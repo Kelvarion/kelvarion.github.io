@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How to write a website audit report for a client (with a checklist)</title>
+<meta name="description" content="A practical structure for website audit reports that clients actually read: what to check for SEO and accessibility, how to prioritize, how to word each issue, and a ready-to-use outline.">
+<link rel="canonical" href="https://kelvarion.github.io/guides/website-audit-report-for-clients/">
+<meta property="og:title" content="How to write a website audit report for a client">
+<meta property="og:description" content="Structure, checklist and wording for audit reports clients actually read.">
+<meta property="og:image" content="https://kelvarion.github.io/client-audit/img/og.png">
+<meta property="og:type" content="article">
+<link rel="stylesheet" href="../../assets/site.css">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"Article","headline":"How to write a website audit report for a client (with a checklist)","datePublished":"2026-12-06","author":{"@type":"Organization","name":"Kelvarion"},"publisher":{"@type":"Organization","name":"Kelvarion"}}
+</script>
+</head>
+<body>
+<header class="top"><a class="home" href="../../">Kelvarion</a><a href="../../proof-packet/">Proof Packet</a><a href="../../client-audit/">Client Audit</a><a href="../">Guides</a></header>
+<main class="article">
+<h1>How to write a website audit report for a client</h1>
+<p class="note">Published December 6, 2026</p>
+<p class="lede">Most audit reports fail for the same reason: they're written for the person who ran the tool, not the person paying for the fix. Here's a structure that works for small-business clients, a checklist of what to look at, and how to word each problem so it gets acted on.</p>
+
+<h2>What the client actually wants to know</h2>
+<p>A business owner reading your report has three questions:</p>
+<ol>
+<li><strong>Is my site OK?</strong> One honest sentence, not a wall of scores.</li>
+<li><strong>What should I fix first?</strong> A short, ordered list.</li>
+<li><strong>What will it take?</strong> Rough effort, and whether you can do it for them.</li>
+</ol>
+<p>Everything else, like raw tool output, technical detail and every minor warning, belongs at the back or not at all.</p>
+
+<h2>A report structure that works</h2>
+<ol>
+<li><strong>Summary (3–5 sentences).</strong> The overall state, the biggest risk, and what you recommend doing first.</li>
+<li><strong>Scores or a simple rating</strong>, if you use them. Explain what they mean in one line. A score with no context worries people without helping them.</li>
+<li><strong>Issues, worst first.</strong> For each one: what's wrong, why it matters to <em>their business</em>, how to fix it, and where on the page it is (a screenshot with the spot marked is worth a paragraph).</li>
+<li><strong>What this report doesn't cover.</strong> Automated checks miss things. Saying so protects you and sets up the next conversation.</li>
+<li><strong>Next steps.</strong> What you suggest, roughly what it costs or how long it takes, and how to say yes.</li>
+</ol>
+
+<h2>How to word each issue</h2>
+<p>Compare these two versions of the same finding:</p>
+<div class="callout">
+<p><strong>Tool-speak:</strong> "3 images missing alt attribute (WCAG 1.1.1, Level A)."</p>
+<p><strong>Client-speak:</strong> "Three of your product photos have no text description. People who use screen readers hear nothing, and Google can't tell what the photos show. Fix: add a one-line description to each image in your site editor, for example 'Round sourdough loaf with a scored crust'. About 10 minutes."</p>
+</div>
+<p>The pattern is <strong>what's wrong → who it affects → the fix → effort</strong>. Keep the standard reference (like the WCAG number) in small print if you want it there for credibility.</p>
+
+<h2>How to prioritize</h2>
+<p>Three buckets are enough:</p>
+<ul>
+<li><strong>Fix now:</strong> anything that stops people or search engines from using the site. Pages blocked from Google by mistake, forms with no labels, text that's hard to read, broken HTTPS.</li>
+<li><strong>Fix soon:</strong> things that cost visibility or customers over time. Missing descriptions, weak titles, missing image descriptions, no mobile viewport.</li>
+<li><strong>Nice to have:</strong> polish. Social sharing tags, structured data, minor heading order issues.</li>
+</ul>
+<p>Put no more than five items in "Fix now". If everything is urgent, nothing is.</p>
+
+<h2>The checklist</h2>
+<h3>Search (on-page SEO)</h3>
+<div class="tablewrap"><table>
+<tr><th>Check</th><th>What good looks like</th></tr>
+<tr><td>Page title</td><td>Unique per page, says what the page is and who it's for, roughly 50–60 characters so it isn't cut off in results.</td></tr>
+<tr><td>Meta description</td><td>Present and specific, roughly 150–160 characters. Google doesn't always use it, but when it's missing Google picks text for you.</td></tr>
+<tr><td>Main heading (H1)</td><td>One clear heading that matches what the page is about.</td></tr>
+<tr><td>Indexing</td><td>No accidental <code>noindex</code> tag, and robots.txt doesn't block pages that should be found. This is the single most expensive mistake to miss.</td></tr>
+<tr><td>Canonical URL</td><td>Points to the page itself (or the preferred version), not to the home page or a staging site.</td></tr>
+<tr><td>Mobile viewport</td><td>A viewport meta tag is present, so the page scales on phones.</td></tr>
+<tr><td>HTTPS</td><td>The page loads over HTTPS with no insecure images or scripts (mixed content).</td></tr>
+<tr><td>Sitemap</td><td>Exists and is listed in robots.txt.</td></tr>
+<tr><td>Social sharing tags</td><td>Open Graph title, description and image, so shared links look right.</td></tr>
+<tr><td>Structured data</td><td>Where it fits (local business, product, article), it's present and valid.</td></tr>
+<tr><td>Content</td><td>Enough real text to explain the page. A page with a photo and one sentence has little for search engines to go on.</td></tr>
+</table></div>
+
+<h3>Accessibility</h3>
+<div class="tablewrap"><table>
+<tr><th>Check</th><th>What good looks like</th></tr>
+<tr><td>Image descriptions (alt text)</td><td>Meaningful images describe what they show; decorative images have empty alt text so screen readers skip them.</td></tr>
+<tr><td>Text contrast</td><td>At least 4.5:1 for normal text and 3:1 for large text (WCAG AA). Light grey on white is the usual offender.</td></tr>
+<tr><td>Form labels</td><td>Every field has a real label, not just placeholder text that disappears when you type.</td></tr>
+<tr><td>Buttons and links</td><td>Each has a name a screen reader can announce. Icon-only buttons (cart, menu, search) are the common miss.</td></tr>
+<tr><td>Link text</td><td>Says where it goes. "Read more" and "Click here" repeated down a page are meaningless out of context.</td></tr>
+<tr><td>Page language</td><td>Set on the page, so screen readers pronounce it correctly.</td></tr>
+<tr><td>Zoom</td><td>Not blocked. A viewport tag with <code>user-scalable=no</code> stops people from zooming in on phones.</td></tr>
+<tr><td>Headings</td><td>In order (H1, then H2, then H3), not chosen for their font size.</td></tr>
+<tr><td>Keyboard</td><td>Everything can be reached with Tab, in a sensible order, with a visible focus outline.</td></tr>
+</table></div>
+
+<h2>Be honest about what automated checks miss</h2>
+<p>Tools can tell you an image has alt text; they can't tell you it's accurate. They can't judge whether the site makes sense with a screen reader, whether error messages are clear, or whether videos have good captions. Add a line like this to every report:</p>
+<div class="callout"><p>"This report covers common problems that can be detected automatically. It isn't a full accessibility audit and doesn't certify compliance with WCAG or any law. A full review includes manual testing with a keyboard and a screen reader."</p></div>
+<p>It's accurate, and it's a natural opening to offer that fuller review.</p>
+
+<h2>Common mistakes</h2>
+<ul>
+<li><strong>Dumping tool output into a PDF.</strong> Clients don't read it.</li>
+<li><strong>Auditing only the home page.</strong> Check at least the home page, one key product or service page, and the contact page.</li>
+<li><strong>No screenshots.</strong> "The button in the header" means nothing to someone who has never looked at their own HTML.</li>
+<li><strong>No price or next step.</strong> If the client can't see how to get it fixed, they won't.</li>
+</ul>
+
+<h2>Tools</h2>
+<p>Free options for gathering the findings: Google's <strong>Lighthouse</strong> (built into Chrome DevTools), <strong>WAVE</strong> and <strong>axe DevTools</strong> for accessibility, and Google Search Console for indexing problems. You'll still need to rewrite their output for the client.</p>
+<p>We make <a href="../../client-audit/">Client Audit</a>, a Chrome extension that runs the checks above on the page you're on, marks each problem on a screenshot, writes the plain-English explanation, and exports the PDF. All the checks are free. It's one way to skip the rewriting step, but the structure above works whatever tool you use.</p>
+</main>
+<footer>Kelvarion · <a href="../">More guides</a> · <a href="mailto:kelvariondev@gmail.com">kelvariondev@gmail.com</a></footer>
+</body>
+</html>
