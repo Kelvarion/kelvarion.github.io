@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://kelvarion.github.io/sitemap.xml

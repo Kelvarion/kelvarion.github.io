@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Client Audit: SEO and accessibility checker with client-ready PDF reports</title>
+<meta name="description" content="Chrome extension that checks any page for SEO and accessibility problems, marks them on a screenshot, explains each in plain English, and exports a PDF report for your client. All checks free.">
+<link rel="canonical" href="https://kelvarion.github.io/client-audit/">
+<meta property="og:title" content="Client Audit: website audits your client can read">
+<meta property="og:description" content="SEO and accessibility checks on any page, explained in plain English, exported as a branded PDF.">
+<meta property="og:image" content="https://kelvarion.github.io/client-audit/img/og.png">
+<meta property="og:url" content="https://kelvarion.github.io/client-audit/">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="img/icon.png">
+<link rel="stylesheet" href="../assets/site.css">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Client Audit","applicationCategory":"DeveloperApplication","operatingSystem":"Chrome","description":"Check any page for SEO and accessibility problems and export a client-ready PDF report.","url":"https://kelvarion.github.io/client-audit/","installUrl":"https://chromewebstore.google.com/detail/mikhlimleclkdgpnniphciiofbfmphna","offers":[{"@type":"Offer","price":"0","priceCurrency":"USD","name":"Free"},{"@type":"Offer","price":"12","priceCurrency":"USD","name":"Pro monthly"},{"@type":"Offer","price":"79","priceCurrency":"USD","name":"Pro yearly"}],"author":{"@type":"Organization","name":"Kelvarion","url":"https://kelvarion.github.io/"}}
+</script>
+</head>
+<body>
+<header class="top"><a class="home" href="../">Kelvarion</a><a href="../proof-packet/">Proof Packet</a><a href="../client-audit/">Client Audit</a><a href="../guides/">Guides</a></header>
+<main>
+<div class="hero"><img src="img/icon.png" alt="" width="64" height="64"><span class="note">Browser extension for Chrome · Firefox version in review</span></div>
+<h1>Turn a website check into a report your client can actually read</h1>
+<p class="lede">Client Audit checks the page you're on for the search and accessibility problems clients ask about, boxes each one on a screenshot, and explains it in plain words: what's wrong, why it matters, and how to fix it. One click exports a tidy PDF.</p>
+<div class="cta">
+<a class="btn" href="https://chromewebstore.google.com/detail/mikhlimleclkdgpnniphciiofbfmphna">Add to Chrome, free</a>
+<a class="btn ghost" aria-disabled="true">Firefox: coming soon</a>
+</div>
+<p class="note">Every check is free. No account, no upload.</p>
+
+<figure><img src="img/1-report.webp" width="1280" height="800" alt="A Client Audit report with an SEO score, an accessibility score and numbered issues boxed on a screenshot of the site"><figcaption>Two scores out of 100, every issue numbered and boxed on the page, worst first.</figcaption></figure>
+
+<h2>Who it's for</h2>
+<ul>
+<li><strong>Freelance web designers and developers</strong> who want to hand over a clear report at the end of a job.</li>
+<li><strong>SEO consultants</strong> who need a quick on-page check to start a conversation.</li>
+<li><strong>Agencies pitching new clients:</strong> audit their homepage before the call and bring a PDF.</li>
+</ul>
+
+<h2>What it checks</h2>
+<div class="grid">
+<div class="card"><h3>Search</h3><p>Page title, meta description, H1, indexing (noindex and robots.txt), canonical URL, mobile viewport, HTTPS and mixed content, social sharing tags, structured data, amount of text, sitemap, site icon, links.</p></div>
+<div class="card"><h3>Accessibility</h3><p>Image alt text, text contrast (WCAG AA), form labels, button and link names, vague link text, page language, zoom blocking, heading structure, main landmark, frame titles, keyboard order, duplicate IDs.</p></div>
+</div>
+
+<figure><img src="img/2-findings.webp" width="1280" height="800" alt="A list of accessibility findings, each with an explanation of why it matters and how to fix it" loading="lazy"><figcaption>Each finding says what's wrong, why it matters, and how to fix it, with examples from the page.</figcaption></figure>
+
+<h2>How it works</h2>
+<ol>
+<li>Open the client's website, click the Client Audit button, then <strong>Audit this page</strong>.</li>
+<li>The report opens in a new tab with both scores and every issue, worst first.</li>
+<li>Add the client's name and click <strong>Export PDF</strong>.</li>
+</ol>
+
+<figure><img src="img/3-pdf.webp" width="1280" height="800" alt="The exported PDF report with a cover, scores and the numbered issue list" loading="lazy"><figcaption>The PDF you send the client.</figcaption></figure>
+
+<h2>Pricing</h2>
+<div class="grid">
+<div class="card"><h3>Free</h3><div class="price">$0</div><ul><li>Every check, with explanations and examples</li><li>Annotated screenshot</li><li>PDF export (footer credits Client Audit)</li><li>Your 3 most recent reports</li></ul></div>
+<div class="card"><h3>Pro</h3><div class="price">$12/mo <span class="note">or $79/yr</span></div><ul><li>Your logo, company name and color on the PDF</li><li>A summary at the top and your own note on each issue</li><li>Choose which items go into the PDF</li><li>Every report kept</li><li>7-day free trial</li></ul></div>
+</div>
+<p class="note">Payments go through ExtensionPay and Stripe; Client Audit never sees your card.</p>
+
+<figure><img src="img/5-pro.webp" width="1280" height="800" alt="A Pro report with a custom logo, a summary paragraph and a personal note on an issue" loading="lazy"><figcaption>Pro: your branding, a summary, and your own notes.</figcaption></figure>
+
+<h2>Questions</h2>
+<details><summary>Does it check the whole site?</summary><p>It checks the page you're on, plus site-wide files that page depends on (robots.txt, the sitemap, the site icon). Run it on each important page, like the home page, a product page and the contact page.</p></details>
+<details><summary>Does a clean report mean the site is WCAG compliant?</summary><p>No. Automated checks catch common problems, not all of them. Things like whether alt text is actually accurate, or whether a site works with a screen reader, need a person to test. Treat the report as a starting point for a fuller review.</p></details>
+<details><summary>Is anything sent to a server?</summary><p>No. The checks run in your browser and reports are stored on your computer.</p></details>
+<details><summary>How is this different from Lighthouse?</summary><p>Lighthouse is built for developers. Client Audit is built for the client conversation: plain-English explanations, the problems boxed on a screenshot, and a PDF you can send without editing.</p></details>
+
+<h2>Related guide</h2>
+<p><a href="../guides/website-audit-report-for-clients/">How to write a website audit report for a client (with a checklist)</a></p>
+</main>
+<footer>Made by Kelvarion · <a href="privacy/">Privacy policy</a> · Support: <a href="mailto:kelvariondev@gmail.com">kelvariondev@gmail.com</a></footer>
+</body>
+</html>

@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How to send screenshots to clients without leaking private information</title>
+<meta name="description" content="Blurring, pixelating and drawing boxes in a PDF editor can all leak what you meant to hide. How to redact screenshots properly, what to look for before you send, and a quick checklist.">
+<link rel="canonical" href="https://kelvarion.github.io/guides/send-screenshots-to-clients-safely/">
+<meta property="og:title" content="How to send screenshots to clients without leaking private information">
+<meta property="og:description" content="Why blur and PDF boxes fail, what to hide, and a checklist before you hit send.">
+<meta property="og:image" content="https://kelvarion.github.io/proof-packet/img/og.png">
+<meta property="og:type" content="article">
+<link rel="stylesheet" href="../../assets/site.css">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"Article","headline":"How to send screenshots to clients without leaking private information","datePublished":"2026-12-06","author":{"@type":"Organization","name":"Kelvarion"},"publisher":{"@type":"Organization","name":"Kelvarion"}}
+</script>
+</head>
+<body>
+<header class="top"><a class="home" href="../../">Kelvarion</a><a href="../../proof-packet/">Proof Packet</a><a href="../../client-audit/">Client Audit</a><a href="../">Guides</a></header>
+<main class="article">
+<h1>How to send screenshots to clients without leaking private information</h1>
+<p class="note">Published December 6, 2026</p>
+<p class="lede">Screenshots are the fastest way to show a client what you did. They're also an easy way to send someone else's email address, an API key, or a customer's order history by accident. Here's what goes wrong and how to avoid it.</p>
+
+<h2>Redaction methods that don't actually hide anything</h2>
+<h3>Blur and pixelation</h3>
+<p>Blurring or pixelating text feels safe, but it often isn't. Pixelated text can sometimes be reconstructed, because there are only so many ways a known font can produce a given block of pixels. Researchers have released tools that do exactly this. Numbers, like account and phone numbers, are the easiest to recover.</p>
+<p><strong>Use solid, fully opaque boxes instead.</strong></p>
+
+<h3>Boxes drawn in a PDF editor</h3>
+<p>Drawing a black rectangle over text in a PDF usually just adds a shape on top. The text is still there underneath, and anyone can select it and copy it out. This has caught out law firms and government agencies in public court filings.</p>
+<p>If you redact a PDF, use a real redaction tool that deletes the content, or redact the <em>image</em> before it ever goes into the PDF.</p>
+
+<h3>Semi-transparent pens and highlighters</h3>
+<p>A marker at 90% opacity looks solid on screen. Turn up the brightness and contrast in any photo editor and the text underneath reappears. Only 100% opaque fills are safe.</p>
+
+<h3>Cropping in some older editors</h3>
+<p>In 2023, bugs in the Google Pixel's Markup tool and the Windows Snipping Tool ("aCropalypse") meant cropped screenshots could still contain the cropped-out part of the original image. Both are patched, but it's a good reminder: <strong>crop and redact, then export a fresh copy</strong>, rather than trusting an edited original.</p>
+
+<h2>What to look for before you send</h2>
+<p>The obvious item is rarely what leaks. Scan the whole screenshot for:</p>
+<ul>
+<li><strong>Other people's data:</strong> customer names, emails, phone numbers and addresses in tables, order lists, CRMs and inboxes.</li>
+<li><strong>Secrets:</strong> API keys, passwords in settings pages, and tokens in the address bar (<code>?token=…</code>, <code>?session=…</code>).</li>
+<li><strong>Payment details:</strong> card numbers (even partial), bank account and routing numbers, invoice amounts for other clients.</li>
+<li><strong>Your browser around the page:</strong> other tabs' titles, bookmarks bar, extension icons, and the signed-in account avatar.</li>
+<li><strong>Things that pop up:</strong> notifications, chat bubbles, autocomplete dropdowns showing past entries.</li>
+<li><strong>Other clients' names</strong> in project lists, dashboards and recent-files menus. This is the one that costs trust.</li>
+</ul>
+
+<h2>A safer way to do it</h2>
+<ol>
+<li><strong>Clean up before you capture.</strong> Use a separate browser profile for client work, close unrelated tabs, hide the bookmarks bar, and turn on Do Not Disturb.</li>
+<li><strong>Capture only the page,</strong> not the whole screen.</li>
+<li><strong>Cover with solid boxes</strong> that are 100% opaque, and cover a little more than the text itself, so the length of an email or name doesn't give it away.</li>
+<li><strong>Flatten:</strong> export a new image or PDF so the boxes are part of the pixels, not a layer on top.</li>
+<li><strong>Check the result.</strong> Zoom in on every box. In a PDF, try selecting text where a box is; if it highlights, the text is still there.</li>
+</ol>
+
+<h2>Checklist</h2>
+<div class="callout">
+<ul>
+<li>☐ Only the page, not the whole screen</li>
+<li>☐ No other tabs, bookmarks or notifications visible</li>
+<li>☐ Address bar has no tokens or session IDs</li>
+<li>☐ No other customers' or clients' data</li>
+<li>☐ All covers are solid and 100% opaque (no blur, no pixelation)</li>
+<li>☐ Exported as a new, flattened file</li>
+<li>☐ Zoomed in and tried selecting text under each cover</li>
+</ul>
+</div>
+
+<h2>Doing this faster</h2>
+<p>If you send screenshots to clients every week, the checklist gets tedious. We make <a href="../../proof-packet/">Proof Packet</a>, a Chrome extension that captures each page as a numbered step, lets you drag solid black-outs over anything private, and burns them into the image before building the PDF, so there's nothing underneath to recover. Manual black-out is free. The Pro plan can also cover emails, phone numbers and card numbers automatically before the screenshot is taken.</p>
+<p>Whatever tool you use, the rules above are what matter: solid covers, flattened output, and a last look before you hit send.</p>
+</main>
+<footer>Kelvarion · <a href="../">More guides</a> · <a href="mailto:kelvariondev@gmail.com">kelvariondev@gmail.com</a></footer>
+</body>
+</html>
