@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Privacy Policy: Signal and Static</title>
+<meta name="description" content="What Signal and Static keeps on your device, and the anonymous play statistics it sends only if you agree.">
+<!--
+  DRAFT, NOT PUBLISHED (7 Dec 2026). When the owner approves, this file goes to the same GitHub Pages site as
+  Last Signal's policy: public repo Kelvarion/kelvarion.github.io, path signal-and-static/privacy/index.html,
+  served at https://kelvarion.github.io/signal-and-static/privacy/ (the address the game already links to:
+  SNS_PRIVACY_URL in alpha/index.html). Steps and checks: docs/beta-release.md, "Privacy page".
+  Keep it true to the build: alpha/telemetry.js (what is sent), alpha/savecode.js (save codes), ui.js feedbackInfo().
+-->
+<style>
+  :root { color-scheme: light dark; --bg: #f6f7f8; --fg: #1b1e22; --mute: #5a626b; --line: #d6dade; --accent: #0a6a86; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #101418; --fg: #e4e7ea; --mute: #9aa4ad; --line: #283038; --accent: #62c6e3; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--fg); font: 16px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 720px; margin: 0 auto; padding: 32px 16px 64px; overflow-wrap: anywhere; }
+  h1 { font-size: 1.65rem; line-height: 1.25; margin: 0 0 6px; }
+  h2 { font-size: 1.12rem; margin: 1.8em 0 .5em; padding-top: .9em; border-top: 1px solid var(--line); }
+  .updated { color: var(--mute); margin: 0 0 1.4em; }
+  a { color: var(--accent); }
+  ul { padding-left: 1.3em; }
+  li { margin: .3em 0; }
+  code { font: .92em ui-monospace, Consolas, monospace; }
+</style>
+</head>
+<body>
+<main>
+<h1>Privacy Policy: Signal and Static</h1>
+<p class="updated"><b>Last updated:</b> December 7, 2026 (public beta, version 0.9.0-beta.1)</p>
+
+<h2>Summary</h2>
+<p>Signal and Static saves your progress on your own device. If you choose to, the beta can also send anonymous play statistics, linked to a randomly generated identifier, to help balance the game. The game has no sign-in, no ads and no purchases.</p>
+
+<h2>What stays on your device</h2>
+<p>Your campaign (bases, raids, the world map, squads and resources), your settings (such as sound, graphics and the guide's voice) and the paint jobs you unlock are saved in your browser or in the Android app's local storage. This data:</p>
+<ul>
+  <li>does not leave your device,</li>
+  <li>can be reset at any time with <b>Settings → Reset all progress</b>, which starts a new campaign, and removed completely by clearing the site's data in your browser or clearing the app's storage in Android Settings.</li>
+</ul>
+<p><b>Settings → Export Save</b> creates a text code (it starts with <code>SNS1:</code>) that holds that same campaign data. It is only shared if you copy it and send it somewhere yourself. <b>Settings → Import Save</b> replaces the campaign on this device with the one in a code, after you confirm. The campaign it replaces is kept on this device so you can put it back.</p>
+
+<h2>Anonymous play statistics (only if you agree)</h2>
+<p>On the title screen, the beta asks whether you want to share anonymous play stats. <b>Nothing is sent unless you choose “Share stats”.</b> You can change your answer at any time in <b>Settings → Anonymous play stats</b>.</p>
+<p>If you agree, the game sends these events to <b>GameAnalytics</b> (gameanalytics.com), an analytics service for games:</p>
+<ul>
+  <li>when a play session starts and ends,</li>
+  <li>when a raid starts and ends: which base it was, the wave, whether you won, lost, ran out of time or pulled out, and how long it lasted,</li>
+  <li>the steps of the first-time guide you complete (pressing Begin on the title screen, then each guide step), to see where new players get stuck,</li>
+  <li>error reports: the error message and the game file and line it came from. Web addresses in them are cut down to the file name.</li>
+</ul>
+<p>GameAnalytics also records technical information it needs to count players and sessions: a random ID created for your browser, your device and browser type, operating system, screen size, approximate country (from your IP address), session times and the game version. We use this only to see how many players come back, where players get stuck and which raids are too hard or too easy. It is not used for advertising and is not sold. GameAnalytics handles this data under its own privacy policy (<a href="https://gameanalytics.com/privacy-policy" rel="noopener">gameanalytics.com/privacy-policy</a>).</p>
+<p>If you turn the setting off, no further statistics are sent. Data already sent is kept by GameAnalytics according to its retention policy. To ask for it to be deleted, contact us (below).</p>
+
+<h2>Feedback</h2>
+<p><b>Send feedback</b> (in Settings and in Help) opens the game's comments page on itch.io. Anything you post there is public on itch.io and handled under itch.io's own terms. The <b>Copy details</b> button copies one line you can add to your comment: the game version, whether you play in a PC or phone browser, the window size, your step in the guide, how many raids you have won and where you are in the game. It is only shared if you paste it yourself.</p>
+
+<h2>What the game does not do</h2>
+<ul>
+  <li>No accounts or sign-in</li>
+  <li>No advertising or ad tracking</li>
+  <li>No purchases and no payment details: paint jobs in the beta unlock for free</li>
+  <li>No collection of names, email addresses, contacts, photos, microphone or precise location</li>
+</ul>
+
+<h2>Distribution platforms</h2>
+<p>The web version is hosted by itch.io, and the Android beta is distributed through Google Play. Those services handle their own account, download and page information under their respective privacy policies (<a href="https://itch.io/docs/legal/privacy-policy" rel="noopener">itch.io privacy policy</a>, <a href="https://policies.google.com/privacy" rel="noopener">Google privacy policy</a>). This policy covers the game itself.</p>
+
+<h2>Children</h2>
+<p>The game is intended for players aged 13 and older. It does not knowingly collect personal information from anyone, including children.</p>
+
+<h2>Changes</h2>
+<p>If a future version changes what is collected (for example, adding accounts or purchases), this policy will be updated before that version is released, and the date above will change.</p>
+
+<h2>Contact</h2>
+<p>Questions about this policy, or requests to delete statistics: <b><a href="mailto:nflaten4183@gmail.com">nflaten4183@gmail.com</a></b></p>
+</main>
+</body>
+</html>
