@@ -30,6 +30,7 @@
 - [YouTube chapters generator and checker](https://kelvarion.github.io/tools/youtube-chapters-generator/): Paste timestamps and titles, check them against the YouTube chapter rules, shift all times, and copy a clean list or Markdown with links.
 - [APA and MLA citation formatter](https://kelvarion.github.io/tools/citation-generator-apa-mla/): Format a web page or journal article reference in APA 7 and MLA 9 from the details you enter, with copy buttons.
 - [Product page launch checklist](https://kelvarion.github.io/tools/product-page-launch-checklist/): An interactive 24-item checklist for online product pages: clarity, trust, images, tags, structured data and mobile. Printable.
+- [Coverfold: PR coverage report builder](https://kelvarion.github.io/coverfold/): Browser extension for publicists and small PR agencies that turns press hits into a client-ready PDF coverage report. Coming soon to Microsoft Edge.
 
 ## Guides
 
