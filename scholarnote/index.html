@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ScholarNote: academic paper notes and citation clipper for Obsidian and BibTeX</title>
+<meta name="description" content="Browser extension that clips a journal article, preprint or PubMed page into a structured reading note with its DOI, arXiv ID or PMID. Copy Obsidian Markdown and BibTeX, or export RIS and CSL-JSON with Pro.">
+<link rel="canonical" href="https://kelvarion.github.io/scholarnote/">
+<meta property="og:title" content="ScholarNote: clip a paper, keep structured notes, export citations">
+<meta property="og:description" content="One click reads a paper's citation metadata and your highlighted quote. Add key claim, method, sample and limitation, then copy Obsidian Markdown or BibTeX.">
+<meta property="og:image" content="https://kelvarion.github.io/scholarnote/img/og.png">
+<meta property="og:url" content="https://kelvarion.github.io/scholarnote/">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="img/icon.png">
+<link rel="stylesheet" href="../assets/site.css">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"SoftwareApplication","name":"ScholarNote","applicationCategory":"EducationalApplication","operatingSystem":"Microsoft Edge","description":"Clip an academic paper's citation metadata and your highlighted quote, keep structured reading notes, and export Obsidian Markdown and BibTeX. Pro adds reading lists and batch export to RIS, CSL-JSON and CSV.","url":"https://kelvarion.github.io/scholarnote/","installUrl":"https://microsoftedge.microsoft.com/addons/detail/cogoihhaebhpfmllhfgodlmdkgjifcni","offers":[{"@type":"Offer","price":"0","priceCurrency":"USD","name":"Free"},{"@type":"Offer","price":"8","priceCurrency":"USD","name":"Pro monthly"},{"@type":"Offer","price":"59","priceCurrency":"USD","name":"Pro yearly"}],"author":{"@type":"Organization","name":"Kelvarion","url":"https://kelvarion.github.io/"}}
+</script>
+</head>
+<body>
+<header class="top"><a class="home" href="../">Kelvarion</a><a href="../#extensions">Extensions</a><a href="../guides/">Guides</a></header>
+<main>
+<div class="hero"><img src="img/icon.png" alt="ScholarNote icon" width="64" height="64"><span class="note">Browser extension for Microsoft Edge · Chrome and Firefox versions coming soon</span></div>
+<h1>Clip a paper, keep structured notes, export clean citations</h1>
+<p class="lede">ScholarNote reads the citation details a journal, preprint server or PubMed page already publishes (title, authors, journal, year, DOI, arXiv ID or PMID, abstract) plus any text you highlighted. You add a key claim, method, sample and limitation, then copy an Obsidian Markdown note or a BibTeX entry.</p>
+<div class="cta">
+<a class="btn" href="https://microsoftedge.microsoft.com/addons/detail/cogoihhaebhpfmllhfgodlmdkgjifcni">Add to Microsoft Edge</a>
+<a class="btn ghost" aria-disabled="true">Chrome: coming soon</a>
+<a class="btn ghost" aria-disabled="true">Firefox: coming soon</a>
+</div>
+<p class="note">Free for up to 15 saved papers. No account, no upload. It only reads a page when you ask it to.</p>
+
+<figure><img src="img/1-capture-popup.webp" width="1280" height="800" alt="The ScholarNote popup beside a sample journal article, showing the captured title, authors, journal, year and DOI, the highlighted quote, and fields for key claim, method, sample and limitation with Copy MD and Copy BibTeX buttons" ><figcaption>Highlight a passage, click ScholarNote (or press Alt+Shift+N), and the paper's details and your quote are filled in. The page in the screenshot is a sample article.</figcaption></figure>
+
+<h2>Who it's for</h2>
+<ul>
+<li><strong>Graduate students</strong> collecting sources for a thesis or literature review.</li>
+<li><strong>Researchers and lab groups</strong> who keep reading notes in Obsidian or another Markdown tool and want each note tied to a DOI.</li>
+<li><strong>Anyone who reads a lot of papers in the browser</strong> and wants the citation and the note saved at the same moment.</li>
+</ul>
+
+<h2>What you get</h2>
+<div class="grid">
+<div class="card"><h3>One-click clipping</h3><p>Reads <code>citation_*</code> meta tags (the Google Scholar and Highwire style), Dublin Core tags and JSON-LD <code>ScholarlyArticle</code> data, along with DOI, arXiv ID and PMID when the page has them. Every field can be edited afterwards.</p></div>
+<div class="card"><h3>Structured reading notes</h3><p>Keep the exact excerpt next to dedicated fields for Key Claim, Method, Sample / Data and Limitation / Critique, plus your own tags.</p></div>
+<div class="card"><h3>Obsidian and BibTeX output</h3><p>Copy or download a Markdown note with YAML frontmatter (title, citekey, authors, year, journal, DOI, arXiv ID, PMID, tags, URL) or a BibTeX <code>@article</code> or <code>@misc</code> entry.</p></div>
+</div>
+
+<figure><img src="img/3-obsidian-bibtex.webp" width="1280" height="800" alt="The ScholarNote notebook with a preview panel showing a generated BibTeX article entry for a sample paper, with title, authors, year, journal, volume, pages, DOI, URL and keywords" loading="lazy"><figcaption>A BibTeX entry generated from a saved paper, with a toggle to preview the Obsidian Markdown version.</figcaption></figure>
+
+<h2>How it works</h2>
+<ol>
+<li>Open a paper page (a journal article, an arXiv listing or a PubMed record). Optionally highlight the passage you want to keep.</li>
+<li>Click <strong>ScholarNote</strong> in the toolbar or press <strong>Alt+Shift+N</strong>. The metadata and your highlighted quote are filled in. Fix anything that came in wrong.</li>
+<li>Add the key claim, method, sample and limitation, then click <strong>Save Paper</strong>. Copy the Markdown note or BibTeX entry from the popup, or open the Notebook to search, filter by tag and export.</li>
+</ol>
+
+<figure><img src="img/2-notebook.webp" width="1280" height="800" alt="The ScholarNote notebook with a list of four saved papers on the left and an editable record on the right showing authors, journal, year, DOI, citekey, volume, issue and pages" loading="lazy"><figcaption>The Notebook: your saved papers, searchable by title, author, DOI, arXiv ID, notes and tags.</figcaption></figure>
+
+<h2>Pricing</h2>
+<div class="grid">
+<div class="card"><h3>Free</h3><div class="price">$0</div><ul><li>Up to 15 saved papers, stored in your browser</li><li>Full metadata and highlighted quote capture</li><li>Structured reading notes and tag filtering</li><li>Single-paper Obsidian Markdown and BibTeX, copy or download</li></ul></div>
+<div class="card"><h3>Pro</h3><div class="price">$8/mo <span class="note">or $59/yr</span></div><ul><li>Unlimited saved papers</li><li>Multiple reading lists, for example a literature review, a thesis chapter or a journal club</li><li>Batch export: Obsidian Markdown bundle, BibTeX, RIS (for Zotero and EndNote), CSL-JSON and CSV</li><li>Open-access lookup: opens a search for the paper on arXiv, PubMed Central or Google Scholar</li><li>JSON library backup and restore</li><li>7-day free trial</li></ul></div>
+</div>
+<p class="note">Payments go through ExtensionPay and Stripe; ScholarNote never sees your card.</p>
+
+<figure><img src="img/4-reading-lists.webp" width="1280" height="800" alt="The ScholarNote notebook toolbar with Obsidian, BibTeX, RIS, CSL-JSON, CSV, Backup and Restore buttons, a reading list menu and a notice that a reading list was created" loading="lazy"><figcaption>Pro: group papers into reading lists and export a whole list at once.</figcaption></figure>
+
+<h2>Questions</h2>
+<details><summary>Which sites does it work on?</summary><p>Any page that publishes citation metadata in its HTML, which covers most journal sites, preprint servers and PubMed. If a page publishes little, ScholarNote falls back to what it can find, and you can type in or correct any field.</p></details>
+<details><summary>Does it get me past a paywall?</summary><p>No. It reads only the page you have open. The Pro open-access lookup just opens a search for the paper on arXiv, PubMed Central or Google Scholar, so you can see whether a legal free copy exists.</p></details>
+<details><summary>Is anything sent to a server?</summary><p>No. It reads the active tab only when you click its button or press the shortcut, and has no access to other tabs or sites. Papers, notes and reading lists are stored in your browser, and exports are made on your computer. There is no analytics or tracking. See the <a href="privacy/">privacy policy</a>.</p></details>
+<details><summary>Does it replace Zotero or another reference manager?</summary><p>No. It is a lightweight way to save a paper and your notes while you read. With Pro you can export RIS, BibTeX or CSL-JSON files to import into a reference manager.</p></details>
+<details><summary>Is there a Chrome version?</summary><p>Not yet. ScholarNote is available for Microsoft Edge now. Chrome and Firefox versions are coming.</p></details>
+
+<h2>Related guides</h2>
+<ul>
+<li><a href="../guides/how-to-take-notes-on-a-research-paper/">How to take notes on a research paper so you can find them later</a></li>
+<li><a href="../guides/how-to-set-up-literature-notes-in-obsidian/">How to set up literature notes in Obsidian</a></li>
+</ul>
+</main>
+<footer>Made by Kelvarion · <a href="privacy/">Privacy policy</a> · Support: <a href="mailto:kelvariondev@gmail.com">kelvariondev@gmail.com</a></footer>
+</body>
+</html>

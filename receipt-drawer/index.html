@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Receipt Drawer: save receipts from Gmail and order pages, export expense CSV</title>
+<meta name="description" content="Browser extension for freelancers and small businesses. Save a receipt from Gmail, Outlook on the web or an order page in one click, pick a category, and export an expense CSV.">
+<link rel="canonical" href="https://kelvarion.github.io/receipt-drawer/">
+<meta property="og:title" content="Receipt Drawer: save receipts in one click and export an expense CSV">
+<meta property="og:description" content="Read the receipt on the page you are viewing, confirm the details, pick a category, and keep a searchable expense list with a saved copy of every receipt.">
+<meta property="og:image" content="https://kelvarion.github.io/receipt-drawer/img/og.png">
+<meta property="og:url" content="https://kelvarion.github.io/receipt-drawer/">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="img/icon.png">
+<link rel="stylesheet" href="../assets/site.css">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Receipt Drawer","applicationCategory":"BusinessApplication","operatingSystem":"Microsoft Edge","description":"Save receipts from Gmail, Outlook on the web and order pages in one click, sort them into expense categories, and export a CSV. Receipts stay in your browser.","url":"https://kelvarion.github.io/receipt-drawer/","offers":[{"@type":"Offer","price":"0","priceCurrency":"USD","name":"Free"},{"@type":"Offer","price":"5","priceCurrency":"USD","name":"Pro monthly"},{"@type":"Offer","price":"39","priceCurrency":"USD","name":"Pro yearly"}],"author":{"@type":"Organization","name":"Kelvarion","url":"https://kelvarion.github.io/"}}
+</script>
+</head>
+<body>
+<header class="top"><a class="home" href="../">Kelvarion</a><a href="../#extensions">Extensions</a><a href="../guides/">Guides</a></header>
+<main>
+<div class="hero"><img src="img/icon.png" alt="Receipt Drawer icon: a receipt sticking out of a small drawer" width="64" height="64"><span class="note">Browser extension for Microsoft Edge · Submitted to the Edge Add-ons store, in review</span></div>
+<h1>Save a receipt in one click, and have a clean expense list at tax time</h1>
+<p class="lede">Receipt Drawer reads the receipt on the page you are viewing, such as a Gmail or Outlook message or an order page, and suggests the vendor, date, total, currency and tax. You check the numbers, pick a category, and save. Every receipt keeps a text copy next to the numbers, and your list exports to CSV.</p>
+<div class="cta">
+<!-- TODO: once the Edge listing is live, replace this disabled button with a live link: https://microsoftedge.microsoft.com/addons/detail/bffdadllnkekocanddckognpgjkdijlf -->
+<a class="btn ghost" aria-disabled="true">Coming soon to Microsoft Edge</a>
+</div>
+<p class="note">Submitted to the Edge Add-ons store, in review. Free for up to 15 receipts per month. No account, no upload.</p>
+
+<figure><img src="img/1-popup.webp" width="1280" height="800" alt="The Receipt Drawer popup open on a Gmail receipt from Figma, with vendor, date, currency, total, tax, category, bill-to-client and notes fields already filled in and a Save receipt button"><figcaption>Click the button on a receipt email and the details are filled in for you to check. The screenshot uses sample data.</figcaption></figure>
+
+<h2>Who it's for</h2>
+<ul>
+<li><strong>Freelancers and contractors</strong> whose receipts arrive as emails and who end up with a year of them to sort at once.</li>
+<li><strong>Small-business owners</strong> who pay for software, supplies and travel online and want a simple list their bookkeeper or accountant can use.</li>
+<li><strong>Anyone who bills expenses to clients</strong> and needs to know which purchases are billable and to whom.</li>
+</ul>
+
+<h2>What you get</h2>
+<div class="grid">
+<div class="card"><h3>One-click capture</h3><p>Open a receipt and click the toolbar button, or press Alt+Shift+D. To save only part of a long page, select that part first. Totals are read from labels like Total, Grand total, Order total and Amount paid, not Subtotal.</p></div>
+<div class="card"><h3>A saved copy of every receipt</h3><p>Each receipt keeps a cleaned text copy of what was on the page, so you can always see where the numbers came from. It is text and tables, not a screenshot, so it is small and searchable.</p></div>
+<div class="card"><h3>Categories and CSV</h3><p>Categories follow the expense lines of the US IRS Schedule C, with a suggestion based on the vendor. Search and filter by month, category or vendor, see totals per currency, and export a CSV.</p></div>
+</div>
+
+<figure><img src="img/2-dashboard.webp" width="1280" height="800" alt="The Receipt Drawer dashboard listing sixteen sample receipts by date, vendor, category, client, tax and total, with search box, filters for month, category, vendor and client, and totals in dollars and euros" loading="lazy"><figcaption>The drawer: search and filter your receipts, with totals shown separately for each currency.</figcaption></figure>
+
+<h2>How it works</h2>
+<ol>
+<li>Open a receipt email in Gmail or Outlook on the web, or an order or billing page. To save only part of the page, select that part first.</li>
+<li>Click <strong>Receipt Drawer</strong> or press <strong>Alt+Shift+D</strong>. Check the suggested vendor, date, total, currency and tax, fix anything that is wrong, and pick a category.</li>
+<li>Click <strong>Save receipt</strong>. Open the drawer any time to search your receipts, filter them, and export a CSV.</li>
+</ol>
+<p>If the extension is not sure about a field, it leaves it blank for you to fill in. It does not guess a total. It reads text on the page, so it is not a scanner for paper receipts or photos.</p>
+
+<figure><img src="img/3-saved-copy.webp" width="1280" height="800" alt="A saved receipt open in Receipt Drawer: editable vendor, date, total, tax, category and client fields on the left, and the saved text copy of the Figma receipt on the right with line items, subtotal, sales tax and amount paid" loading="lazy"><figcaption>Open any saved receipt to edit it and see the text copy it was saved from.</figcaption></figure>
+
+<h2>Pricing</h2>
+<div class="grid">
+<div class="card"><h3>Free</h3><div class="price">$0</div><ul><li>Save up to 15 receipts per month</li><li>List, search and filter receipts, with totals by currency</li><li>Schedule C-style categories with a suggestion for each vendor</li><li>Edit or delete any receipt</li><li>CSV export of the current month</li></ul></div>
+<div class="card"><h3>Pro</h3><div class="price">$5/mo <span class="note">or $39/yr</span></div><ul><li>Unlimited receipts</li><li>CSV export for any date range</li><li>Printable expense report: totals by category and client, every receipt, and the saved copy of each one attached (print it or save it as a PDF)</li><li>Custom categories, and hide the defaults you never use</li><li>Bill-to-client tags and a billable flag on each expense</li><li>7-day free trial</li></ul></div>
+</div>
+<p class="note">Payments go through ExtensionPay and Stripe; Receipt Drawer never sees your card.</p>
+
+<figure><img src="img/4-report.webp" width="1280" height="800" alt="The Pro expense report page showing a date range, a summary by currency, totals by category with receipt counts, tax and totals, and a Print or Save as PDF button" loading="lazy"><figcaption>Pro: a printable expense report with totals by category and client, built from your saved receipts.</figcaption></figure>
+
+<h2>Questions</h2>
+<details><summary>Which sites does it work with?</summary><p>It is built for Gmail, Outlook on the web, and order or billing pages, but it reads the visible text of whatever tab you click it on. If a page does not look like a receipt, it shows "No receipt found" with empty fields, and you can still type the details in yourself.</p></details>
+<details><summary>Is anything sent to a server?</summary><p>No. Receipt Drawer reads a page only when you click its button or press the shortcut, and only that tab. Receipts and their saved copies are stored in your browser, and the parsing is done on your computer with plain rules. There is no account, no analytics and nothing is sent to an AI service. The only network request is the Pro license check made through ExtensionPay. See the <a href="privacy/">privacy policy</a>.</p></details>
+<details><summary>Is this tax or accounting advice?</summary><p>No. Receipt Drawer is a bookkeeping helper. The categories are a convenient starting list, not a statement of what you can deduct. Check what you save against the original receipt, and check your local rules or ask an accountant about what to keep and how.</p></details>
+<details><summary>What happens if I go over 15 receipts in a month on the free plan?</summary><p>You can still view, search, edit and export what you have saved. To save more that month you can delete a receipt to free a slot, wait for the next calendar month, or upgrade to Pro. The free count is by the day a receipt was saved.</p></details>
+<details><summary>Which browsers is it for?</summary><p>Microsoft Edge first. It has been submitted to the Edge Add-ons store and is in review. Other browsers are not available yet.</p></details>
+
+<h2>Related guides</h2>
+<ul>
+<li><a href="../guides/how-to-track-business-expenses-as-a-freelancer/">How to track business expenses as a freelancer (a simple system that works)</a></li>
+<li><a href="../guides/how-to-organize-receipts-for-taxes/">How to organize receipts for tax time (digital or paper)</a></li>
+</ul>
+</main>
+<footer>Made by Kelvarion · <a href="privacy/">Privacy policy</a> · Support: <a href="mailto:kelvariondev@gmail.com">kelvariondev@gmail.com</a></footer>
+</body>
+</html>

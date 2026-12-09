@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Invoice Ledger: a simple tracker for unpaid and overdue freelance invoices</title>
+<meta name="description" content="Extension that keeps a list of invoices you have sent: due dates, paid status, overdue totals. It tracks invoices; it does not create or send them.">
+<link rel="canonical" href="https://kelvarion.github.io/invoice-ledger/">
+<meta property="og:title" content="Invoice Ledger: track which invoices are paid and which are overdue">
+<meta property="og:description" content="Log the invoices you send, mark them paid, and see outstanding, overdue and paid totals. Data stays in your browser. It does not create or send invoices.">
+<meta property="og:image" content="https://kelvarion.github.io/invoice-ledger/img/og.png">
+<meta property="og:url" content="https://kelvarion.github.io/invoice-ledger/">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="img/icon.png">
+<link rel="stylesheet" href="../assets/site.css">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Invoice Ledger","applicationCategory":"BusinessApplication","operatingSystem":"Microsoft Edge","description":"A browser popup that keeps a list of invoices you have already sent, with client, amount, issue and due dates, and paid status, and shows outstanding, overdue and paid totals. It does not create or send invoices.","url":"https://kelvarion.github.io/invoice-ledger/","installUrl":"https://microsoftedge.microsoft.com/addons/detail/bmebglnegapjpbfhjenmachhopddfjpf","offers":[{"@type":"Offer","price":"0","priceCurrency":"USD","name":"Free"},{"@type":"Offer","price":"5","priceCurrency":"USD","name":"Pro monthly"},{"@type":"Offer","price":"39","priceCurrency":"USD","name":"Pro yearly"}],"author":{"@type":"Organization","name":"Kelvarion","url":"https://kelvarion.github.io/"}}
+</script>
+</head>
+<body>
+<header class="top"><a class="home" href="../">Kelvarion</a><a href="../#extensions">Extensions</a><a href="../guides/">Guides</a></header>
+<main>
+<div class="hero"><img src="img/icon.png" alt="Invoice Ledger icon" width="64" height="64"><span class="note">Browser extension for Microsoft Edge · Chrome and Firefox versions coming soon</span></div>
+<h1>A simple list of which invoices are paid and which are overdue</h1>
+<p class="lede">Invoice Ledger is a small popup where you record each invoice you have sent: the client, the amount, the issue date and the due date. It sorts the list by due date, flags invoices that are past due, lets you mark an invoice paid, and shows outstanding, overdue and paid totals at the top.</p>
+<div class="cta">
+<a class="btn" href="https://microsoftedge.microsoft.com/addons/detail/bmebglnegapjpbfhjenmachhopddfjpf">Add to Microsoft Edge</a>
+<a class="btn ghost" aria-disabled="true">Chrome: coming soon</a>
+<a class="btn ghost" aria-disabled="true">Firefox: coming soon</a>
+</div>
+<p class="note">Free for up to 5 invoices. No account, nothing uploaded.</p>
+
+<h2>What it is, and what it is not</h2>
+<div class="callout">
+<p><strong>It is</strong> a personal tracking list. You type in invoices you made somewhere else, and Invoice Ledger keeps count of what is due and what has been paid.</p>
+<p><strong>It is not</strong> invoicing, accounting or tax software. It does not create, send or email invoices, does not contact your clients or send reminders, does not calculate tax, and does not connect to a bank or payment service. It does not give financial, legal or tax advice. It also does not sync between devices or export your list.</p>
+</div>
+
+<figure><img src="img/1-every-invoice.webp" width="1280" height="800" alt="The Invoice Ledger popup with a summary line of outstanding, overdue and paid totals, an add invoice form, and a list of invoices with clients, amounts, due dates and Overdue, Sent or Paid labels"><figcaption>Every invoice you have entered, sorted by due date, with totals at the top.</figcaption></figure>
+
+<h2>Who it's for</h2>
+<ul>
+<li><strong>Freelancers and small agencies</strong> who create invoices in another tool or by hand and lose track of who still owes them.</li>
+<li><strong>Anyone with a handful of open invoices</strong> who wants a quick answer to "what is overdue today?" without opening a spreadsheet.</li>
+</ul>
+
+<h2>What you get</h2>
+<div class="grid">
+<div class="card"><h3>Invoice list</h3><p>Add the client, the amount (stored to the cent), the issue date and the due date. Invoices are listed by due date, soonest first.</p></div>
+<div class="card"><h3>Overdue flag</h3><p>An invoice that has not been marked paid and whose due date has passed is labeled Overdue in red. Others show as Sent or Paid.</p></div>
+<div class="card"><h3>Totals</h3><p>The top of the popup shows the outstanding total, the overdue total with the number of overdue invoices, and the paid total.</p></div>
+<div class="card"><h3>Mark paid, or remove</h3><p>Mark an invoice paid and the date is recorded. You can also remove an invoice. Invoices cannot be edited after you add them, so remove and re-add to correct a mistake.</p></div>
+</div>
+
+<figure><img src="img/2-add-invoice.webp" width="1280" height="800" alt="The Invoice Ledger popup with the add invoice form filled in with a client name, an amount of 1840.00, an issue date and a due date, above a list of invoices marked Paid and Sent" loading="lazy"><figcaption>Adding an invoice takes four fields: client, amount, issue date and due date.</figcaption></figure>
+
+<h2>How it works</h2>
+<ol>
+<li>Create and send your invoice the way you normally do, in whatever tool or document you use.</li>
+<li>Open Invoice Ledger from the toolbar and add the client, amount, issue date and due date.</li>
+<li>Check the popup whenever you want to see what is outstanding or overdue. When a client pays, click <strong>Mark paid</strong>.</li>
+</ol>
+
+<figure><img src="img/3-overdue.webp" width="1280" height="800" alt="The Invoice Ledger popup showing two invoices labeled Overdue in red with Mark paid and Remove buttons, and a summary line showing the overdue total" loading="lazy"><figcaption>Overdue invoices are flagged in red, and the summary shows the amount past due.</figcaption></figure>
+
+<h2>Pricing</h2>
+<div class="grid">
+<div class="card"><h3>Free</h3><div class="price">$0</div><ul><li>Up to 5 invoices in the list (paid invoices count; remove one to add another)</li><li>Outstanding, overdue and paid totals</li><li>Mark invoices paid and remove them</li></ul></div>
+<div class="card"><h3>Pro</h3><div class="price">$5/mo <span class="note">or $39/yr</span></div><ul><li>Unlimited invoices</li><li>7-day free trial</li></ul></div>
+</div>
+<p class="note">Pro adds one thing: no invoice limit. Payments go through ExtensionPay and Stripe; Invoice Ledger never sees your card.</p>
+
+<figure><img src="img/4-mark-paid.webp" width="1280" height="800" alt="The Invoice Ledger popup after invoices were marked paid, showing Paid labels with paid dates and an updated paid total in the summary" loading="lazy"><figcaption>Marked invoices move into the paid total, with the date you recorded the payment.</figcaption></figure>
+
+<h2>Questions</h2>
+<details><summary>Does it send invoices or payment reminders?</summary><p>No. It only keeps a list for you. It never emails or contacts anyone, and it has no notifications.</p></details>
+<details><summary>Where is my data stored?</summary><p>In your browser's local extension storage on your computer. Nothing is uploaded, and there is no account, analytics or tracking. Uninstalling the extension deletes the list. See the <a href="privacy/">privacy policy</a>.</p></details>
+<details><summary>What permissions does it need?</summary><p>Only the browser storage permission, to keep your invoices. It does not read or change the pages you visit. A small script runs on extensionpay.com only, so a Pro purchase or trial can be confirmed.</p></details>
+<details><summary>Which currencies does it support?</summary><p>Amounts are entered and shown in US dollars. There is no currency selector, and no conversion.</p></details>
+<details><summary>Is there a Chrome or Firefox version?</summary><p>Not yet. Invoice Ledger is available for Microsoft Edge now. Chrome and Firefox versions are coming soon.</p></details>
+
+<h2>Related guides</h2>
+<ul>
+<li><a href="../guides/how-to-track-unpaid-invoices-as-a-freelancer/">How to track unpaid invoices as a freelancer</a></li>
+<li><a href="../guides/how-to-follow-up-on-an-overdue-invoice/">How to follow up on an overdue invoice</a></li>
+</ul>
+</main>
+<footer>Made by Kelvarion · <a href="privacy/">Privacy policy</a> · Support: <a href="mailto:kelvariondev@gmail.com">kelvariondev@gmail.com</a></footer>
+</body>
+</html>

@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SubDeck: YouTube language learning with dual subtitles, word saving and Anki export</title>
+<meta name="description" content="Browser extension for learning languages on YouTube: dual subtitles, one-key line repeat, click-to-save words with sentence context, and Anki export.">
+<link rel="canonical" href="https://kelvarion.github.io/subdeck/">
+<meta property="og:title" content="SubDeck: study languages on YouTube with dual subtitles and Anki export">
+<meta property="og:description" content="Dual subtitles, one-key line repeat, click-to-save vocabulary with sentence context, and Anki export, all stored locally in your browser.">
+<meta property="og:image" content="https://kelvarion.github.io/subdeck/img/og.png">
+<meta property="og:url" content="https://kelvarion.github.io/subdeck/">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="img/icon.png">
+<link rel="stylesheet" href="../assets/site.css">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"SoftwareApplication","name":"SubDeck","applicationCategory":"EducationalApplication","operatingSystem":"Microsoft Edge","description":"Language study overlay for YouTube watch pages: dual subtitles, keyboard line repeat, click-to-save vocabulary cards with sentence context and timestamped links, and Anki export.","url":"https://kelvarion.github.io/subdeck/","installUrl":"https://microsoftedge.microsoft.com/addons/detail/lclobaggpoopdlgmigkfnmjlimnibomm","offers":[{"@type":"Offer","price":"0","priceCurrency":"USD","name":"Free"},{"@type":"Offer","price":"5","priceCurrency":"USD","name":"Pro monthly"},{"@type":"Offer","price":"39","priceCurrency":"USD","name":"Pro yearly"}],"author":{"@type":"Organization","name":"Kelvarion","url":"https://kelvarion.github.io/"}}
+</script>
+</head>
+<body>
+<header class="top"><a class="home" href="../">Kelvarion</a><a href="../#extensions">Extensions</a><a href="../guides/">Guides</a></header>
+<main>
+<div class="hero"><img src="img/icon.png" alt="SubDeck icon" width="64" height="64"><span class="note">Browser extension for Microsoft Edge · Chrome and Firefox versions coming soon</span></div>
+<h1>Learn a language on YouTube with dual subtitles and a saved word deck</h1>
+<p class="lede">SubDeck adds a study overlay to YouTube watch pages. It shows a subtitle line in your target language, with a second caption track under it if the video has one, lets you repeat or step through lines with single keys, and saves any word you click together with its sentence and a timestamped link back to the video.</p>
+<div class="cta">
+<a class="btn" href="https://microsoftedge.microsoft.com/addons/detail/lclobaggpoopdlgmigkfnmjlimnibomm">Add to Microsoft Edge</a>
+<a class="btn ghost" aria-disabled="true">Chrome: coming soon</a>
+<a class="btn ghost" aria-disabled="true">Firefox: coming soon</a>
+</div>
+<p class="note">Free for up to 30 saved words. No account, nothing uploaded.</p>
+
+<figure><img src="img/1-dual-subtitles.webp" width="1280" height="800" alt="A YouTube video with Spanish subtitles shown over the player with the English translation underneath, and a SubDeck study bar with buttons for previous, repeat, next, auto-pause, slow speed, A to B loop and transcript"><figcaption>Two subtitle tracks over the player, plus a study bar for line-by-line control.</figcaption></figure>
+
+<h2>Who it's for</h2>
+<ul>
+<li><strong>Self-directed language learners</strong> who watch real YouTube videos (vlogs, interviews, lessons) and want to study the dialogue instead of just letting it play.</li>
+<li><strong>Anki users</strong> who build vocabulary decks from the media they watch and want the sentence and a source link on every card.</li>
+<li><strong>Shadowing practice</strong>: people who repeat a line aloud until it comes out right and need an easy way to replay just that line.</li>
+</ul>
+<p class="note">SubDeck works from the caption tracks YouTube provides for a video. If a video has no captions, there is nothing for it to show.</p>
+
+<h2>What you get</h2>
+<div class="grid">
+<div class="card"><h3>Dual subtitles</h3><p>A subtitle overlay in your target language with a reference translation track under it, or a clean single-track study mode. Words in the subtitle are clickable.</p></div>
+<div class="card"><h3>Keyboard study controls</h3><p><strong>R</strong> repeats the current line, <strong>A</strong> and <strong>D</strong> go to the previous and next subtitle, <strong>P</strong> pauses after each subtitle, and <strong>S</strong> toggles slow playback (0.75x or 1x).</p></div>
+<div class="card"><h3>Click to save a word</h3><p>Click a word to save it with the full sentence, your translation or note, the video title and a timestamped YouTube link. Cards live in a vocabulary deck page in your browser.</p></div>
+<div class="card"><h3>Anki export (Pro)</h3><p>Export a tab-separated file with Front, Back and notes, context sentence, timestamped source link and tags, ready to import into Anki. CSV and JSON backups are included.</p></div>
+<div class="card"><h3>Transcript sidebar (Pro)</h3><p>A searchable transcript that follows the video. Click any line to jump to that moment.</p></div>
+<div class="card"><h3>A to B looping (Pro)</h3><p>Loop a stretch of the video for shadowing practice, with custom subtitle font size and an option to blur the translation until you hover over it.</p></div>
+</div>
+
+<figure><img src="img/2-click-to-save.webp" width="1280" height="800" alt="A word in a Spanish subtitle selected on YouTube with a SubDeck popup showing the sentence, a translation field and a study note field above a Save to Deck button" loading="lazy"><figcaption>Click a word, add a translation or note, and save it with its sentence.</figcaption></figure>
+
+<h2>How it works</h2>
+<ol>
+<li>Open a YouTube video that has captions. If you do not see subtitles, turn captions on in the YouTube player. Press <strong>Alt+Shift+Y</strong> (or use the toolbar button) to toggle the SubDeck overlay.</li>
+<li>Choose your subtitle tracks from the study bar, then use <strong>R</strong>, <strong>A</strong>, <strong>D</strong>, <strong>P</strong> and <strong>S</strong> to repeat, step through and slow down the dialogue.</li>
+<li>Click a word you want to learn, add a translation or note, and save it. Open the vocabulary deck from the popup to review your cards.</li>
+<li>With Pro, export the deck as an Anki-ready TSV file (or CSV or JSON) and import it into Anki.</li>
+</ol>
+
+<figure><img src="img/3-transcript-loop.webp" width="1280" height="800" alt="A YouTube video with a looping label over the subtitle and a SubDeck synced transcript sidebar listing timestamped lines in Spanish with English translations" loading="lazy"><figcaption>Pro: a synced transcript sidebar and A to B looping for shadowing.</figcaption></figure>
+
+<h2>Pricing</h2>
+<div class="grid">
+<div class="card"><h3>Free</h3><div class="price">$0</div><ul><li>Dual subtitle overlay on YouTube watch pages</li><li>Keyboard controls: repeat, previous and next line, auto-pause, slow playback</li><li>Click any word to save it with sentence context and a timestamped link</li><li>Up to 30 saved vocabulary cards, stored locally</li><li>Overlay toggle with Alt+Shift+Y</li></ul></div>
+<div class="card"><h3>Pro</h3><div class="price">$5/mo <span class="note">or $39/yr</span></div><ul><li>Unlimited saved vocabulary cards, filterable by language and video</li><li>Anki export (.tsv), plus CSV and JSON deck backups</li><li>Synced, searchable transcript sidebar</li><li>A to B sentence looping</li><li>Custom subtitle font size and blur-translation-until-hover mode</li><li>7-day free trial</li></ul></div>
+</div>
+<p class="note">Payments go through ExtensionPay and Stripe; SubDeck never sees your card.</p>
+
+<figure><img src="img/4-vocab-deck-anki.webp" width="1280" height="800" alt="The SubDeck vocabulary deck page listing saved Spanish words with sentences, translations and notes, with Export Anki, Export CSV and Backup JSON buttons and a study settings panel" loading="lazy"><figcaption>The vocabulary deck: review saved words, then export to Anki (Pro).</figcaption></figure>
+
+<figure><img src="img/5-popup-controls.webp" width="1280" height="800" alt="The SubDeck toolbar popup with a study overlay switch, toggles for dual subtitles, auto-pause, slow playback, blur translation and the synced transcript, and an Open Deck button" loading="lazy"><figcaption>The toolbar popup: switch study options on and off and open your deck.</figcaption></figure>
+
+<h2>Questions</h2>
+<details><summary>Which sites does it run on?</summary><p>Only YouTube watch pages (<code>https://www.youtube.com/*</code>). It does not read any other site. It never downloads video or audio.</p></details>
+<details><summary>Where is my vocabulary stored?</summary><p>In your browser's local extension storage, on your computer. There is no account, analytics or tracking, and nothing is sent to a server. Exports are made in your browser and saved to your computer. See the <a href="privacy/">privacy policy</a>.</p></details>
+<details><summary>What happens at 30 saved words on the free plan?</summary><p>The free plan holds up to 30 vocabulary cards. For more, upgrade to Pro, which has no limit on saved cards.</p></details>
+<details><summary>Does it translate for me?</summary><p>No. It displays the caption tracks YouTube provides for the video. A reference translation appears only when the video has a second track. For saved words, you type your own translation or note.</p></details>
+<details><summary>Is there a Chrome or Firefox version?</summary><p>Not yet. SubDeck is available for Microsoft Edge now. Chrome and Firefox versions are coming soon.</p></details>
+
+<h2>Related guides</h2>
+<ul>
+<li><a href="../guides/how-to-learn-a-language-with-youtube-subtitles/">How to learn a language with YouTube subtitles (a step-by-step method)</a></li>
+<li><a href="../guides/how-to-make-anki-flashcards-from-youtube-videos/">How to make Anki flashcards from YouTube videos</a></li>
+</ul>
+</main>
+<footer>Made by Kelvarion · <a href="privacy/">Privacy policy</a> · Support: <a href="mailto:kelvariondev@gmail.com">kelvariondev@gmail.com</a></footer>
+</body>
+</html>

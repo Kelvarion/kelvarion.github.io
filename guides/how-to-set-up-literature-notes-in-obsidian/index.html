@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How to set up literature notes in Obsidian (template with DOI and citekey)</title>
+<meta name="description" content="Set up a literature note system in Obsidian: folder layout, one note per paper named by citekey, a YAML frontmatter template with DOI and tags, how to link papers to ideas, and how to keep it consistent.">
+<link rel="canonical" href="https://kelvarion.github.io/guides/how-to-set-up-literature-notes-in-obsidian/">
+<meta property="og:title" content="How to set up literature notes in Obsidian">
+<meta property="og:description" content="A literature note template with frontmatter, plus a simple workflow for reading, linking and citing papers.">
+<meta property="og:image" content="https://kelvarion.github.io/scholarnote/img/og.png">
+<meta property="og:type" content="article">
+<link rel="stylesheet" href="../../assets/site.css">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"Article","headline":"How to set up literature notes in Obsidian (template with DOI and citekey)","datePublished":"2026-12-09","author":{"@type":"Organization","name":"Kelvarion"},"publisher":{"@type":"Organization","name":"Kelvarion"}}
+</script>
+</head>
+<body>
+<header class="top"><a class="home" href="../../">Kelvarion</a><a href="../../#extensions">Extensions</a><a href="../../guides/">Guides</a></header>
+<main class="article">
+<h1>How to set up literature notes in Obsidian</h1>
+<p class="note">Published December 9, 2026</p>
+<p class="lede">Obsidian stores notes as plain Markdown files, which makes it a good home for reading notes on papers: they are searchable, linkable and yours to keep. A little structure up front, one note per paper, a consistent name and a block of metadata at the top, is what keeps the system usable at 300 papers instead of 30. Here is a setup you can build in about ten minutes.</p>
+
+<h2>Step 1: Create a place for literature notes</h2>
+<p>Make a folder called <code>Literature</code> (or <code>Sources</code>) in your vault. Keep one note per paper in it, and keep your own ideas elsewhere, for example in a <code>Concepts</code> folder. The separation matters: a literature note records what a source says, a concept note records what you think. Mixing them makes it hard to tell later which is which.</p>
+
+<h2>Step 2: Name notes by citation key</h2>
+<p>Use a short, unique citation key as the filename, such as <code>okafor2024shorter</code>: first author's surname, year, first meaningful title word. Keys are easy to type in a <code>[[link]]</code>, they never collide, and they match the keys you will use in BibTeX if you write a paper in LaTeX. Pick one convention and stick with it.</p>
+
+<h2>Step 3: Use a frontmatter template</h2>
+<p>Obsidian reads a YAML block at the very top of a note, between two lines of <code>---</code>, as the note's properties. Put the bibliographic details there so you can search and filter on them. A useful set:</p>
+<div class="tablewrap"><pre style="background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:14px;font-size:14px;margin:0"><code>---
+title: "Shorter winters: ice cover trends on inland lakes, 1975-2022"
+citekey: "okafor2024shorter"
+authors:
+  - "Okafor, Chidinma N."
+  - "Lindqvist, Erik"
+year: 2024
+journal: "Journal of Lake Research"
+doi: "10.5555/jlr.2024.0217"
+url: "https://example.org/articles/jlr-2024-0217"
+tags:
+  - "limnology"
+  - "lake-ice"
+status: read
+---</code></pre></div>
+<p>The DOI is the most valuable line. It lets you find the paper again, deduplicate your library, and import the same paper into a reference manager without retyping anything. The example paper above is made up for illustration.</p>
+
+<h2>Step 4: Give the body a fixed shape</h2>
+<p>Under the frontmatter, use the same headings in every note:</p>
+<ul>
+<li><strong>Abstract</strong>, pasted from the paper.</li>
+<li><strong>Key excerpt</strong>, exact quotes in a blockquote (<code>&gt;</code>), with the page or section.</li>
+<li><strong>Key claim</strong>, the main finding in one sentence of your own words.</li>
+<li><strong>Method</strong> and <strong>Sample / data</strong>, a line each.</li>
+<li><strong>Limitation / critique</strong>, what weakens the claim.</li>
+<li><strong>Links</strong>, the DOI link and the source URL.</li>
+</ul>
+
+<h2>Step 5: Link papers to your ideas</h2>
+<p>This is where Obsidian pays off. When a paper supports a point, link to the relevant concept note, for example <code>[[sea-ice-decline]]</code>, from the key claim. On the concept note, Obsidian's backlinks panel then lists every paper that links to it. When you write, you start from the concept note and see your evidence already gathered. Use tags for broad topics and links for specific ideas.</p>
+
+<h2>Step 6: Keep it consistent</h2>
+<ul>
+<li>Add a paper the moment you decide to read it, even if you only fill in the frontmatter. An unread paper with a DOI is still findable.</li>
+<li>Use a small, fixed set of <code>status</code> values, such as <code>to-read</code>, <code>reading</code> and <code>read</code>, so you can filter on them.</li>
+<li>Keep tags lowercase and consistent. <code>lake-ice</code> and <code>Lake Ice</code> become two different tags.</li>
+<li>Back up the vault. Plain files are easy to copy, sync or put under version control.</li>
+</ul>
+
+<h2>Where ScholarNote fits</h2>
+<p>Creating each note by hand means retyping authors, year and DOI, which is where most people give up. We make <a href="../../scholarnote/">ScholarNote</a>, a browser extension for Microsoft Edge that produces a note in the shape described above. On a paper's page, click it (or press Alt+Shift+N), check the captured details, fill in the key claim, method, sample and limitation fields, and save. Then copy or download the paper as an Obsidian Markdown note. It includes YAML frontmatter with title, citekey, authors, year, journal, DOI, arXiv ID, PMID, URL and tags, followed by the abstract, your excerpt and the structured notes. The downloaded file is named after the citation key, so you can drop it straight into your <code>Literature</code> folder.</p>
+<p>Honest limits: the note's layout is ScholarNote's own, so adjust your template to match or edit the output. Metadata depends on what the page publishes, so check it before you save. On the free plan you export one paper at a time and keep up to 15 papers. Pro ($8 per month or $59 per year, 7-day free trial) adds unlimited papers, reading lists and a batch export, which is a single Markdown file with the papers one after another, so you would split it into separate notes yourself. It does not sync into your vault automatically, and it works with Obsidian only through files you copy or download.</p>
+<p><a href="https://microsoftedge.microsoft.com/addons/detail/cogoihhaebhpfmllhfgodlmdkgjifcni">Add ScholarNote to Microsoft Edge</a> · <a href="../../scholarnote/">See what it does</a></p>
+</main>
+<footer>Kelvarion · <a href="../">More guides</a> · <a href="mailto:kelvariondev@gmail.com">kelvariondev@gmail.com</a></footer>
+</body>
+</html>

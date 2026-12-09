@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How to check product schema markup on your store (step by step)</title>
+<meta name="description" content="How to find, read and validate the Product structured data (JSON-LD) on an ecommerce product page: which fields to look for, free tools to test it, common mistakes, and a minimal example.">
+<link rel="canonical" href="https://kelvarion.github.io/guides/how-to-check-product-schema-markup/">
+<meta property="og:title" content="How to check product schema markup on your store">
+<meta property="og:description" content="Find the JSON-LD on a product page, check the fields, validate it with free tools and fix the usual mistakes.">
+<meta property="og:image" content="https://kelvarion.github.io/shopcheck/img/og.png">
+<meta property="og:type" content="article">
+<link rel="stylesheet" href="../../assets/site.css">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"Article","headline":"How to check product schema markup on your store (step by step)","datePublished":"2026-12-09","author":{"@type":"Organization","name":"Kelvarion"},"publisher":{"@type":"Organization","name":"Kelvarion"}}
+</script>
+</head>
+<body>
+<header class="top"><a class="home" href="../../">Kelvarion</a><a href="../../#extensions">Extensions</a><a href="../../guides/">Guides</a></header>
+<main class="article">
+<h1>How to check product schema markup on your store</h1>
+<p class="note">Published December 9, 2026</p>
+<p class="lede">Product schema is a small block of structured data in a product page that tells search engines the product's name, image, price, currency and availability. If it is missing, broken or wrong, your products can lose price and availability details in search results and Google Shopping listings. Here is how to find it, read it and test it without any paid tools.</p>
+
+<h2>What you are looking for</h2>
+<p>Most stores use JSON-LD, a <code>&lt;script type="application/ld+json"&gt;</code> block in the page's HTML. For a product page it should describe an object of type <code>Product</code>. The fields worth checking are:</p>
+<ul>
+<li><code>name</code>: the product name.</li>
+<li><code>image</code>: at least one image URL.</li>
+<li><code>offers</code>, containing <code>price</code>, <code>priceCurrency</code> and <code>availability</code>.</li>
+<li>Recommended extras: <code>description</code>, <code>sku</code>, <code>brand</code>, <code>offers.url</code> and <code>aggregateRating</code> if you have real reviews.</li>
+</ul>
+<p>Structured data helps search engines understand a page. It does not guarantee rich results or a better ranking.</p>
+
+<h2>Step 1: Find the markup</h2>
+<ol>
+<li>Open the product page in your browser.</li>
+<li>Press Ctrl+U (Cmd+Option+U on Mac) to view the page source.</li>
+<li>Search the source for <code>application/ld+json</code>. Press Enter to step through each match.</li>
+<li>Look for the block that contains <code>"@type": "Product"</code>. Some themes wrap several items in an <code>@graph</code> list, so the Product may be nested inside it.</li>
+</ol>
+<p>If there is no match at all, the page has no JSON-LD. Some older themes use another format called microdata, which puts attributes such as <code>itemprop="price"</code> in the visible HTML. That works too, but you will need to read it differently.</p>
+
+<h2>Step 2: Read the fields</h2>
+<p>Copy the block into a text editor and check it against the list above. A minimal, correct block looks like this:</p>
+<div class="tablewrap"><pre style="background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:14px;font-size:14px;margin:0"><code>{
+  "@context": "https://schema.org",
+  "@type": "Product",
+  "name": "Merino Wool Throw Blanket",
+  "image": "https://example.com/img/throw.jpg",
+  "description": "A soft merino throw for the sofa or bed.",
+  "sku": "THROW-OAT",
+  "brand": { "@type": "Brand", "name": "Example Goods" },
+  "offers": {
+    "@type": "Offer",
+    "url": "https://example.com/products/merino-throw",
+    "price": "128.00",
+    "priceCurrency": "USD",
+    "availability": "https://schema.org/InStock"
+  }
+}</code></pre></div>
+
+<h2>Step 3: Validate it with free tools</h2>
+<ul>
+<li><strong>Google's Rich Results Test</strong> reads a URL or a pasted snippet and reports whether the page is eligible for product rich results, with errors and warnings.</li>
+<li><strong>The Schema Markup Validator</strong> (validator.schema.org) checks the markup against the schema.org vocabulary in general, without Google's specific rules.</li>
+<li><strong>Google Search Console</strong>, if you have it set up for the store, lists structured data problems found across your pages over time.</li>
+</ul>
+<p>Test a few different products, not only your best-selling one. Variants, sale items and out-of-stock products often behave differently.</p>
+
+<h2>Step 4: Compare it with the page</h2>
+<p>Structured data should describe what a visitor can actually see. Compare the schema with the visible page:</p>
+<ul>
+<li>Does the <code>price</code> match the price shown on the page for the default variant?</li>
+<li>Does <code>availability</code> match whether the product can be bought right now?</li>
+<li>Is the <code>image</code> the product's real photo?</li>
+</ul>
+
+<h2>Common mistakes</h2>
+<ul>
+<li><strong>No Product block at all</strong> on some templates, such as custom landing pages.</li>
+<li><strong>Two Product blocks</strong>, one from the theme and one from an app, sometimes with different prices.</li>
+<li><strong>Price with a currency symbol or thousands separator</strong>, like <code>"$1,280.00"</code>. Use a plain number such as <code>1280.00</code> and put the currency in <code>priceCurrency</code>.</li>
+<li><strong>Missing <code>priceCurrency</code> or <code>availability</code></strong>, which leaves search engines guessing.</li>
+<li><strong>Invalid JSON</strong>, such as a trailing comma or an unescaped quote in a description.</li>
+<li><strong>Review markup with no real reviews.</strong> Only mark up ratings that are genuinely on the page.</li>
+</ul>
+
+<h2>Step 5: Fix and re-test</h2>
+<p>On most platforms the fix is in the theme or in an app setting. In Shopify that usually means the theme code or the SEO or reviews app that outputs the block. Make one change, reload the page, and run the Rich Results Test again. If you are not comfortable editing theme code, give a developer the exact missing fields from your check.</p>
+
+<h2>Where ShopCheck fits</h2>
+<p>Steps 1 and 2 are the slow, repetitive part when you check many products. We make <a href="../../shopcheck/">ShopCheck</a>, a browser extension for Microsoft Edge. One click on a product page checks whether a Product JSON-LD block exists and whether it has a name, image, price, currency and availability, and lists the problem with a suggested fix among its other storefront checks. With Pro, a deeper check lists ten recommended fields (name, image, description, sku, brand, price, currency, availability, offer URL and aggregate rating) and marks each as present or missing.</p>
+<p>Know what it does not do. It checks whether fields are present, not whether their values are correct or match the visible price, so keep step 4 for yourself. It does not replace Google's Rich Results Test, and it audits one page at a time. The free plan has the core checks and 3 saved audits. Pro costs $9 per month or $79 per year with a 7-day free trial.</p>
+<p><a href="https://microsoftedge.microsoft.com/addons/detail/ieneajgdgofolhljekhbckkkojlphbcp">Add ShopCheck to Microsoft Edge</a> · <a href="../../shopcheck/">See what it checks</a></p>
+</main>
+<footer>Kelvarion · <a href="../">More guides</a> · <a href="mailto:kelvariondev@gmail.com">kelvariondev@gmail.com</a></footer>
+</body>
+</html>

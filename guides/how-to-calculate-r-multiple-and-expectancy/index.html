@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How to calculate R-multiple and expectancy from your trades (with an example)</title>
+<meta name="description" content="Learn how to calculate R-multiple, win rate, profit factor and trading expectancy from your own trade log, with a worked 10-trade example and a spreadsheet layout.">
+<link rel="canonical" href="https://kelvarion.github.io/guides/how-to-calculate-r-multiple-and-expectancy/">
+<meta property="og:title" content="How to calculate R-multiple and expectancy from your trades">
+<meta property="og:description" content="Formulas and a worked example for R-multiple, win rate, profit factor and expectancy.">
+<meta property="og:image" content="https://kelvarion.github.io/fillbook/img/og.png">
+<meta property="og:type" content="article">
+<link rel="stylesheet" href="../../assets/site.css">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"Article","headline":"How to calculate R-multiple and expectancy from your trades (with an example)","datePublished":"2026-12-09","author":{"@type":"Organization","name":"Kelvarion"},"publisher":{"@type":"Organization","name":"Kelvarion"}}
+</script>
+</head>
+<body>
+<header class="top"><a class="home" href="../../">Kelvarion</a><a href="../../#extensions">Extensions</a><a href="../../guides/">Guides</a></header>
+<main class="article">
+<h1>How to calculate R-multiple and expectancy from your trades</h1>
+<p class="note">Published December 9, 2026</p>
+<p class="lede">R-multiple and expectancy are two of the most useful numbers you can compute from a trade log, and neither needs special software. This guide gives the formulas, a worked example with ten made-up trades, and a spreadsheet layout, so you can measure your own results the same way.</p>
+<p class="note">Educational only, not financial advice. The numbers in the example are invented to show the arithmetic. They are not a prediction, a benchmark or a recommendation, and past results do not predict future results.</p>
+
+<h2>What "R" means</h2>
+<p>R is the amount you risk on a single trade, measured from your entry to your stop. If you buy at $50.00 with a stop at $49.00 and you hold 100 shares, you are risking $1.00 per share, so 1R is $100. A result is then expressed as a multiple of that risk. A trade that makes $250 is +2.5R. A trade that loses exactly what you planned is -1R.</p>
+<p>Measuring in R puts all your trades on one scale, whatever the price or position size.</p>
+
+<h2>Step 1: Calculate the risk for each trade</h2>
+<p>Risk equals the distance between entry and stop, multiplied by quantity, multiplied by the contract multiplier:</p>
+<div class="callout"><p><strong>Risk = |entry price - stop price| x quantity x multiplier</strong></p></div>
+<p>For shares the multiplier is 1. For standard stock options it is usually 100. For futures it is the dollar value of one point of the contract. Use the stop you set before entering; one invented afterwards flatters the result.</p>
+
+<h2>Step 2: Calculate the net result</h2>
+<p>Net result is gross profit or loss minus all fees and commissions. Using the net figure keeps costs honest.</p>
+<div class="callout"><p><strong>Net result = (exit - entry) x quantity x multiplier - fees</strong> for a long trade. For a short trade, use (entry - exit).</p></div>
+
+<h2>Step 3: Divide to get the R-multiple</h2>
+<div class="callout"><p><strong>R-multiple = net result / risk</strong></p></div>
+<p>Example: you buy 100 shares at $50.00 with a stop at $49.00, and sell at $52.50 with $1.00 in total fees.</p>
+<ul>
+<li>Risk = $1.00 x 100 = $100.</li>
+<li>Net result = ($52.50 - $50.00) x 100 - $1.00 = $249.00.</li>
+<li>R-multiple = 249 / 100 = <strong>+2.49R</strong>.</li>
+</ul>
+<p>If a trade has no stop, it has no R-multiple. Leave it blank rather than guessing.</p>
+
+<h2>The other numbers you need</h2>
+<ul>
+<li><strong>Win rate</strong> = winning trades / total closed trades.</li>
+<li><strong>Average win</strong> = total of winning results / number of winners.</li>
+<li><strong>Average loss</strong> = total of losing results / number of losers, taken as a positive number.</li>
+<li><strong>Profit factor</strong> = gross profit / gross loss (both as positive numbers). Above 1 means winners outweighed losers in money terms.</li>
+<li><strong>Expectancy</strong> = the average net result per trade. Equivalent form: (win rate x average win) - (loss rate x average loss).</li>
+<li><strong>Average R</strong> = the average of your R-multiples. It is expectancy expressed in units of risk.</li>
+</ul>
+
+<h2>A worked example with ten made-up trades</h2>
+<p>Suppose every trade risked $100 (1R = $100). Here are ten closed trades:</p>
+<div class="tablewrap"><table>
+<tr><th>#</th><th>Net result</th><th>R-multiple</th></tr>
+<tr><td>1</td><td>+$250</td><td>+2.5R</td></tr>
+<tr><td>2</td><td>-$100</td><td>-1.0R</td></tr>
+<tr><td>3</td><td>-$100</td><td>-1.0R</td></tr>
+<tr><td>4</td><td>+$180</td><td>+1.8R</td></tr>
+<tr><td>5</td><td>-$100</td><td>-1.0R</td></tr>
+<tr><td>6</td><td>+$320</td><td>+3.2R</td></tr>
+<tr><td>7</td><td>-$100</td><td>-1.0R</td></tr>
+<tr><td>8</td><td>-$120</td><td>-1.2R</td></tr>
+<tr><td>9</td><td>+$90</td><td>+0.9R</td></tr>
+<tr><td>10</td><td>-$100</td><td>-1.0R</td></tr>
+</table></div>
+<p>Working it through:</p>
+<ul>
+<li>Winners: 4 trades totaling $840. Losers: 6 trades totaling $620. Net result: $840 - $620 = <strong>$220</strong>.</li>
+<li>Win rate = 4 / 10 = <strong>40%</strong>.</li>
+<li>Average win = $840 / 4 = <strong>$210</strong>. Average loss = $620 / 6 = <strong>$103.33</strong>.</li>
+<li>Profit factor = 840 / 620 = <strong>1.35</strong>.</li>
+<li>Expectancy = $220 / 10 = <strong>$22 per trade</strong>. Check with the other form: 0.40 x 210 - 0.60 x 103.33 = 84 - 62 = 22.</li>
+<li>Average R = 2.2R total / 10 trades = <strong>+0.22R</strong>.</li>
+</ul>
+<p>Notice that a 40% win rate still produced a positive result here, because the average win was about twice the average loss. Win rate alone tells you little; read it with the size of wins and losses.</p>
+
+<h2>How to read these numbers carefully</h2>
+<ul>
+<li><strong>Sample size matters.</strong> Ten trades is far too few to trust. A short stretch can be mostly luck.</li>
+<li><strong>Expectancy describes the past.</strong> It summarizes your sample and guarantees nothing about future trades.</li>
+<li><strong>Break it down.</strong> Calculate the same figures for each setup and for trades with and without mistake tags.</li>
+<li><strong>Watch the drawdown.</strong> Max drawdown is the largest fall from a peak in your running total. Positive expectancy can still come with long losing runs.</li>
+</ul>
+
+<h2>A spreadsheet layout</h2>
+<p>One row per closed trade, with these columns, and the formulas for each:</p>
+<div class="tablewrap"><table>
+<tr><th>Column</th><th>Contents</th></tr>
+<tr><td>A: Symbol</td><td>Text</td></tr>
+<tr><td>B: Side</td><td>Long or short</td></tr>
+<tr><td>C: Quantity</td><td>Number</td></tr>
+<tr><td>D: Entry, E: Exit, F: Stop</td><td>Prices</td></tr>
+<tr><td>G: Multiplier</td><td>1 for shares, 100 for typical options</td></tr>
+<tr><td>H: Fees</td><td>Total commissions and fees for the trade</td></tr>
+<tr><td>I: Net result</td><td><code>=IF(B2="long",E2-D2,D2-E2)*C2*G2-H2</code></td></tr>
+<tr><td>J: Risk</td><td><code>=ABS(D2-F2)*C2*G2</code></td></tr>
+<tr><td>K: R-multiple</td><td><code>=IF(J2&gt;0,I2/J2,"")</code></td></tr>
+</table></div>
+<p>Then expectancy is <code>=AVERAGE(I:I)</code>, average R is <code>=AVERAGE(K:K)</code>, win rate is <code>=COUNTIF(I:I,"&gt;0")/COUNT(I:I)</code>, and profit factor is <code>=SUMIF(I:I,"&gt;0")/-SUMIF(I:I,"&lt;0")</code>. Adjust the ranges to your sheet.</p>
+
+<h2>Where an extension can save time</h2>
+<p>If you would rather not maintain the formulas, <a href="../../fillbook/">Tradeshelf</a>, a trading journal extension we make, calculates net P&amp;L after fees live as you enter a trade, and the R-multiple when you give it a stop. It defines R the way this guide does: net result divided by the money at risk between entry and stop. On the free plan (30 trades a month) you see net P&amp;L, win rate and trade count. Profit factor, expectancy, average R and max drawdown, an equity curve, and P&amp;L by setup, mistake, weekday and hour are in Pro. Pro also imports a CSV of fills.</p>
+<p>It is a journal only: it does not place or suggest trades and is not financial advice. It has been submitted to the Microsoft Edge Add-ons store and is in review, and the spreadsheet above gives the same numbers without it.</p>
+</main>
+<footer>Kelvarion · <a href="../">More guides</a> · <a href="mailto:kelvariondev@gmail.com">kelvariondev@gmail.com</a></footer>
+</body>
+</html>

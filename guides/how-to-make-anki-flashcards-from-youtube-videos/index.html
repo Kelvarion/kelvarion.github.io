@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How to make Anki flashcards from YouTube videos (sentence cards with source links)</title>
+<meta name="description" content="Turn words from YouTube videos into Anki cards: what a card needs, how to collect sentences and timestamps, build a tab-separated file, and import it.">
+<link rel="canonical" href="https://kelvarion.github.io/guides/how-to-make-anki-flashcards-from-youtube-videos/">
+<meta property="og:title" content="How to make Anki flashcards from YouTube videos">
+<meta property="og:description" content="Collect words with sentences and timestamped links, build a tab-separated file, and import it into Anki. Works with or without an extension.">
+<meta property="og:image" content="https://kelvarion.github.io/subdeck/img/og.png">
+<meta property="og:type" content="article">
+<link rel="stylesheet" href="../../assets/site.css">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"Article","headline":"How to make Anki flashcards from YouTube videos (sentence cards with source links)","datePublished":"2026-12-09","author":{"@type":"Organization","name":"Kelvarion"},"publisher":{"@type":"Organization","name":"Kelvarion"}}
+</script>
+</head>
+<body>
+<header class="top"><a class="home" href="../../">Kelvarion</a><a href="../../#extensions">Extensions</a><a href="../../guides/">Guides</a></header>
+<main class="article">
+<h1>How to make Anki flashcards from YouTube videos</h1>
+<p class="note">Published December 9, 2026</p>
+<p class="lede">Words you learn from real videos stick better when the card shows the sentence you heard them in. Here is how to collect words from YouTube, put them in a format Anki can import, and keep a link back to the moment in the video. The steps work by hand; a later section covers where a tool can save time.</p>
+
+<h2>What makes a good language card</h2>
+<p>A card that says only "madrugada / dawn" tests whether you can recall a translation. A card that shows the whole sentence tests whether you can understand the word in use, which is closer to what you want from a video. A useful card has:</p>
+<ul>
+<li><strong>Front:</strong> the word or phrase, ideally with the sentence it appeared in.</li>
+<li><strong>Back:</strong> your translation or a short note, such as the base form of a verb or the gender of a noun.</li>
+<li><strong>Context:</strong> the full sentence.</li>
+<li><strong>Source:</strong> a link to the video at that timestamp, so you can hear the line again.</li>
+<li><strong>Tags:</strong> the language or the video, so you can filter later.</li>
+</ul>
+<p>Keep each card about one thing. If a sentence holds three new words, make three cards from the same sentence rather than one overloaded card.</p>
+
+<h2>Step 1: collect words while you watch</h2>
+<p>Do not stop for every unknown word. Watch a passage, then pause when a word comes up for the second time or feels important. For each word, note four things in a spreadsheet or text file, one row per word:</p>
+<ol>
+<li>The word as written in the subtitle.</li>
+<li>The full sentence.</li>
+<li>Your translation or note.</li>
+<li>The timestamped link. In YouTube, right-click the player and choose <strong>Copy video URL at current time</strong>.</li>
+</ol>
+<p>Cap yourself at around five to ten words per video. A short list you review beats a long one you never open.</p>
+
+<h2>Step 2: build a tab-separated file</h2>
+<p>Anki can import plain text where each line is one card and the fields are separated by a tab character. In a spreadsheet, use the columns Front, Back, Context, Source and Tags, then save or export as tab-separated text (TSV). Two things to watch:</p>
+<ul>
+<li><strong>Tabs and line breaks inside a field</strong> will break the layout. Replace them with spaces.</li>
+<li><strong>Save as UTF-8.</strong> Accented letters and non-Latin scripts will otherwise turn into garbage.</li>
+</ul>
+
+<h2>Step 3: set up a note type in Anki</h2>
+<p>The built-in Basic note type has only Front and Back. For context and a source link, add fields:</p>
+<ol>
+<li>In Anki, open <strong>Tools</strong>, then <strong>Manage Note Types</strong>.</li>
+<li>Select Basic and choose <strong>Clone</strong>, so you do not change the original. Name the copy something like "Video sentence".</li>
+<li>Choose <strong>Fields</strong> and add <em>Context</em> and <em>Source</em>.</li>
+<li>Choose <strong>Cards</strong> and put <code>{{Context}}</code> and <code>{{Source}}</code> on the back template, under <code>{{Back}}</code>.</li>
+</ol>
+
+<h2>Step 4: import the file</h2>
+<ol>
+<li>In Anki, choose <strong>File</strong>, then <strong>Import</strong>, and pick your TSV file.</li>
+<li>In the import screen, set the note type to your new "Video sentence" type and choose a deck.</li>
+<li>Check the field mapping. Column 1 goes to Front, column 2 to Back, column 3 to Context, column 4 to Source. Map the tags column to Tags if your version of Anki offers that option.</li>
+<li>Run the import and open the deck to confirm a few cards look right.</li>
+</ol>
+<p>Anki's import screen differs between versions. Newer versions (2.1.54 and later) let you map columns on screen and read option lines at the top of the file. If your screen looks different, check Anki's manual for your version.</p>
+
+<h2>Step 5: review, and fix as you go</h2>
+<p>If a card has a mistake, fix it in Anki. Import each batch of new words once, and if you ever re-import a file that overlaps an earlier one, check the import screen's options for how duplicates are handled.</p>
+
+<h2>Common mistakes</h2>
+<ul>
+<li><strong>Cards with no context.</strong> Single words are easy to confuse. Keep the sentence.</li>
+<li><strong>Too many cards at once.</strong> Your daily review load grows quickly. Add what you can review.</li>
+<li><strong>Trusting automatic captions blindly.</strong> A mis-heard word on YouTube becomes a wrong card. When a line looks odd, listen again before saving it.</li>
+<li><strong>Losing the source.</strong> A timestamped link lets you hear the native pronunciation again when a card is hard.</li>
+</ul>
+
+<h2>Where an extension can help</h2>
+<p>Steps 1 and 2 are the slow, repetitive part: copying the sentence, the title and a timestamped link for each word, and cleaning the file. <a href="../../subdeck/">SubDeck</a> is an extension for Microsoft Edge that does this on YouTube watch pages. You click a word in the subtitle, add a translation or note, and it saves the word with the sentence, the video title and a timestamped YouTube link to a deck stored in your browser. With Pro ($5 per month or $39 per year, with a 7-day free trial), you can export the deck as a tab-separated file with the columns Front, Back, Context, Source and Tags (plus CSV and JSON backups), and import it into Anki as in Step 4.</p>
+<p>You still set up the note type and run the import in Anki yourself, and the free plan holds up to 30 saved words. It only works on YouTube videos that have captions. <a href="https://microsoftedge.microsoft.com/addons/detail/lclobaggpoopdlgmigkfnmjlimnibomm">Add SubDeck to Microsoft Edge</a> or see the <a href="../../subdeck/">SubDeck page</a>.</p>
+</main>
+<footer>Kelvarion · <a href="../">More guides</a> · <a href="mailto:kelvariondev@gmail.com">kelvariondev@gmail.com</a></footer>
+</body>
+</html>
