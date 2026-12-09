@@ -1,11 +1,11 @@
 # Kelvarion
 
-> Paid-and-free browser extensions (Chrome, Edge, Firefox) for freelancers, agents, researchers, creators, sellers and traders. Each extension works locally in the browser with a free tier and an optional paid Pro plan.
+> Free-and-paid browser extensions (mostly Microsoft Edge, some also on Chrome and Firefox) for freelancers, agents, researchers, creators, sellers and traders. Each extension works locally in the browser with a free tier and an optional paid Pro plan.
 
 ## Extensions
 
-- [Proof Packet: screenshot steps, redaction and PDF reports for clients](https://kelvarionworks.com/proof-packet/): Chrome extension that captures web pages as numbered steps, blacks out private details, adds notes, and exports a clean PDF for clients. Free for up to 5 steps.
-- [Client Audit: SEO and accessibility checker with client-ready PDF reports](https://kelvarionworks.com/client-audit/): Chrome extension that checks any page for SEO and accessibility problems, marks them on a screenshot, explains each in plain English, and exports a PDF report for your client. All checks free.
+- [Proof Packet: screenshot steps, redaction and PDF reports for clients](https://kelvarionworks.com/proof-packet/): Chrome, Edge and Firefox extension that captures web pages as numbered steps, blacks out private details, adds notes, and exports a clean PDF for clients. Free for up to 5 steps.
+- [Client Audit: SEO and accessibility checker with client-ready PDF reports](https://kelvarionworks.com/client-audit/): Chrome and Firefox extension that checks any page for SEO and accessibility problems, marks them on a screenshot, explains each in plain English, and exports a PDF report for your client. All checks free.
 - [TourSheet: buyer showing packet and property comparison sheet PDF for agents](https://kelvarionworks.com/toursheet/): Browser extension for real estate agents. Turn open listing tabs into one showing packet PDF: a real estate showing itinerary, a page per home with photo, specs and notes, and a property comparison sheet.
 - [Receipt Drawer: save receipts from Gmail and order pages, export expense CSV](https://kelvarionworks.com/receipt-drawer/): Browser extension for freelancers and small businesses. Save a receipt from Gmail, Outlook on the web or an order page in one click, pick a category, and export an expense CSV.
 - [Tradeshelf: trading journal and trade log in your browser (clip fills, import CSV)](https://kelvarionworks.com/fillbook/): Browser extension trading journal. Log trades in seconds, clip fills from your broker's web page, import a CSV, and review P&L, win rate, expectancy and R-multiples. Data stays on your computer.
@@ -30,7 +30,7 @@
 - [YouTube chapters generator and checker](https://kelvarionworks.com/tools/youtube-chapters-generator/): Paste timestamps and titles, check them against the YouTube chapter rules, shift all times, and copy a clean list or Markdown with links.
 - [APA and MLA citation formatter](https://kelvarionworks.com/tools/citation-generator-apa-mla/): Format a web page or journal article reference in APA 7 and MLA 9 from the details you enter, with copy buttons.
 - [Product page launch checklist](https://kelvarionworks.com/tools/product-page-launch-checklist/): An interactive 24-item checklist for online product pages: clarity, trust, images, tags, structured data and mobile. Printable.
-- [Coverfold: PR coverage report builder](https://kelvarionworks.com/coverfold/): Browser extension for publicists and small PR agencies that turns press hits into a client-ready PDF coverage report. Coming soon to Microsoft Edge.
+- [Coverfold: PR coverage report builder](https://kelvarionworks.com/coverfold/): Browser extension for publicists and small PR agencies that turns press hits into a client-ready PDF coverage report. Coming soon to Microsoft Edge.
 
 ## Guides
 
