@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tradeshelf: trading journal and trade log in your browser (clip fills, import CSV)</title>
+<meta name="description" content="Browser extension trading journal. Log trades in seconds, clip fills from your broker's web page, import a CSV, and review P&L, win rate, expectancy and R-multiples. Data stays on your computer.">
+<link rel="canonical" href="https://kelvarion.github.io/fillbook/">
+<meta property="og:title" content="Tradeshelf: a trading journal that lives in your browser">
+<meta property="og:description" content="Log trades fast, clip fills from your broker page, import CSV, and see net P&L, win rate, profit factor, expectancy and R. A journal only, not financial advice.">
+<meta property="og:image" content="https://kelvarion.github.io/fillbook/img/og.png">
+<meta property="og:url" content="https://kelvarion.github.io/fillbook/">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="img/icon.png">
+<link rel="stylesheet" href="../assets/site.css">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Tradeshelf","applicationCategory":"BusinessApplication","operatingSystem":"Microsoft Edge","description":"A trading journal in your browser: log trades, clip fills from a broker web page, import a CSV, and see net P&L, win rate, expectancy and R-multiples. Journal only; no trading and no financial advice.","url":"https://kelvarion.github.io/fillbook/","offers":[{"@type":"Offer","price":"0","priceCurrency":"USD","name":"Free"},{"@type":"Offer","price":"9","priceCurrency":"USD","name":"Pro monthly"},{"@type":"Offer","price":"69","priceCurrency":"USD","name":"Pro yearly"}],"author":{"@type":"Organization","name":"Kelvarion","url":"https://kelvarion.github.io/"}}
+</script>
+</head>
+<body>
+<header class="top"><a class="home" href="../">Kelvarion</a><a href="../#extensions">Extensions</a><a href="../guides/">Guides</a></header>
+<main>
+<div class="hero"><img src="img/icon.png" alt="Tradeshelf icon: an open journal with a rising line chart" width="64" height="64"><span class="note">Browser extension for Microsoft Edge · Submitted to the Edge Add-ons store, in review</span></div>
+<h1>A trading journal that lives in your browser</h1>
+<p class="lede">Tradeshelf lets you log a trade in seconds, clip fills straight from your broker's web page, import a CSV, and see what is actually working: net P&amp;L, win rate, profit factor, expectancy and R-multiples, all calculated from your own entries.</p>
+<div class="cta">
+<!-- TODO: once the Edge listing is live, replace this disabled button with a live link: https://microsoftedge.microsoft.com/addons/detail/<Tradeshelf Edge product id>. The id is not known yet; get it from Partner Center. -->
+<a class="btn ghost" aria-disabled="true">Coming soon to Microsoft Edge</a>
+</div>
+<p class="note">Submitted to the Edge Add-ons store, in review. Free for up to 30 trades per month. No account, no upload.</p>
+<p class="note">Tradeshelf is a journal. It does not place, change or suggest trades, gives no signals, never reads your broker login, and is not financial advice. Past results do not predict future results.</p>
+
+<figure><img src="img/1-clip.webp" width="1280" height="800" alt="A broker order-history table with two fills selected, next to the Tradeshelf popup showing the short trade it built from them: symbol, side, quantity, entry and exit prices, times, fees, setup and net P&L" ><figcaption>Select the fills on your broker's page and press Clip from page. You check the form before anything is saved. All trades shown are made-up samples.</figcaption></figure>
+
+<h2>Who it's for</h2>
+<ul>
+<li><strong>Self-directed traders</strong> of stocks, options, futures or crypto who want a record of every trade and why they took it.</li>
+<li><strong>Traders who keep a spreadsheet</strong> and would rather not retype fills, work out P&amp;L by hand, or maintain formulas.</li>
+<li><strong>Anyone doing a weekly review</strong> who wants to see results by setup, by mistake tag, by weekday and by hour.</li>
+</ul>
+
+<h2>What you get</h2>
+<div class="grid">
+<div class="card"><h3>Fast trade entry</h3><p>Symbol, side, quantity, entry, exit, fees and times. Add a stop to get the R-multiple, a setup tag, mistake tags and notes. Stocks, options, futures and crypto, including contract multipliers and short trades. Net P&amp;L updates as you type, and money is kept as exact whole cents.</p></div>
+<div class="card"><h3>Clip from page</h3><p>Select a fill or two in an order-history table, a positions grid or a line of text, press Clip from page, and Tradeshelf reads the symbol, side, quantity, price, time and fees on your computer. Anything unclear is left blank for you to fill in.</p></div>
+<div class="card"><h3>Review what works</h3><p>Filter your journal by date, symbol, side, result, setup or mistake. Free shows net P&amp;L, win rate and trade count. Pro adds profit factor, expectancy, average R, max drawdown, an equity curve, and P&amp;L by setup, mistake, weekday and hour.</p></div>
+</div>
+
+<figure><img src="img/2-journal.webp" width="1280" height="800" alt="The Tradeshelf journal page listing sample trades with closed date, symbol, side, quantity, entry, exit, net P&amp;L, R multiple, setup and mistake tags, above filters for date, symbol, side, result, setup and mistake" loading="lazy"><figcaption>Every trade in one filterable list, with net P&amp;L and R multiple.</figcaption></figure>
+
+<h2>How it works</h2>
+<ol>
+<li>Click <strong>Tradeshelf</strong> or press <strong>Alt+Shift+G</strong>. Type a trade into the form, or select fills on your broker's page first and press <strong>Clip from page</strong>.</li>
+<li>Check each field, add a stop, a setup tag, any mistake tags and a note, and press <strong>Save trade</strong>.</li>
+<li>Open the <strong>Journal</strong> to filter your trades and see your stats. With Pro, import a CSV of fills, which are paired first in, first out, and write a daily plan and review.</li>
+</ol>
+<p>Tradeshelf reads a page only when you press Clip from page or Screenshot, and only in the tab you are on. It does not ask for access to all websites.</p>
+
+<figure><img src="img/3-stats.webp" width="1280" height="800" alt="The Tradeshelf Stats page with net P&amp;L, win rate, closed trades, average win, average loss, profit factor, expectancy, average R, largest win and loss, max drawdown, fees paid and an equity curve, using sample data" loading="lazy"><figcaption>Pro stats from sample trades: profit factor, expectancy, average R, drawdown and an equity curve.</figcaption></figure>
+
+<figure><img src="img/4-import.webp" width="1280" height="800" alt="The Tradeshelf Import CSV page with a drop area for a CSV file, column mapping dropdowns for symbol, side, quantity, price and time, a saved mapping, and a preview of trades built from the fills" loading="lazy"><figcaption>Pro: import fills from a CSV, map the columns once, and keep the mapping. The file is read in your browser and never uploaded.</figcaption></figure>
+
+<h2>Pricing</h2>
+<div class="grid">
+<div class="card"><h3>Free</h3><div class="price">$0</div><ul><li>30 trades per month</li><li>Manual log and Clip from page</li><li>Trade journal with filters, editing and deleting</li><li>Basic stats: net P&amp;L, win rate, trade count</li></ul></div>
+<div class="card"><h3>Pro</h3><div class="price">$9/mo <span class="note">or $69/yr</span></div><ul><li>Unlimited trades</li><li>CSV import with column mapping, presets for common broker layouts and saved mappings; fills paired first in, first out, with partial fills, scaling in and out, shorts and open positions</li><li>Full stats: profit factor, expectancy, average R, drawdown, and P&amp;L by setup, mistake, weekday and hour</li><li>Equity curve</li><li>Screenshots of the visible tab attached to a trade</li><li>Daily plan and review prompts</li><li>Export trades and reviews to CSV, and a full JSON backup</li><li>7-day free trial</li></ul></div>
+</div>
+<p class="note">Payments go through ExtensionPay and Stripe; Tradeshelf never sees your card.</p>
+
+<figure><img src="img/5-review.webp" width="1280" height="800" alt="The Tradeshelf Daily review page with a plan for the day, what went well, what to improve, a followed-my-rules question, a one to five day rating, and the day's trades listed above" loading="lazy"><figcaption>Pro: plan the day, then review it next to the trades you took.</figcaption></figure>
+
+<h2>Questions</h2>
+<details><summary>Does it place or suggest trades?</summary><p>No. Tradeshelf is a record-keeping tool. It never places, changes or suggests trades, gives no signals, and never reads your broker login. Nothing in it is financial, investment or tax advice, and past results do not predict future results.</p></details>
+<details><summary>Is anything sent to a server?</summary><p>No. Your trades, notes, screenshots and settings are stored in your browser's extension storage on your computer. There is no account, no analytics and no server of ours. The only network connection is the Pro license check through ExtensionPay. See the <a href="privacy/">privacy policy</a>.</p></details>
+<details><summary>How accurate is Clip from page?</summary><p>It reads the text or table rows you select and fills in the form, and where something is unclear it leaves the field blank instead of guessing. Broker pages vary a lot, so always check the filled-in fields before you save. Nothing is saved until you press Save trade.</p></details>
+<details><summary>What happens at 30 trades on the free plan?</summary><p>You can still open, filter and edit your journal. To log more that month you can wait for the next calendar month or upgrade to Pro. The free count is by the month a trade was added to the journal, not the trade date.</p></details>
+<details><summary>Which browsers is it for?</summary><p>Microsoft Edge first. It has been submitted to the Edge Add-ons store and is in review. Other browsers are not available yet.</p></details>
+
+<h2>Related guides</h2>
+<ul>
+<li><a href="../guides/how-to-keep-a-trading-journal/">How to keep a trading journal (what to record and how to review it)</a></li>
+<li><a href="../guides/how-to-calculate-r-multiple-and-expectancy/">How to calculate R-multiple and expectancy from your trades</a></li>
+</ul>
+</main>
+<footer>Made by Kelvarion · <a href="privacy/">Privacy policy</a> · Support: <a href="mailto:kelvariondev@gmail.com">kelvariondev@gmail.com</a></footer>
+</body>
+</html>

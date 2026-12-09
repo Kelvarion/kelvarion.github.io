@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How to turn tracked time into invoice line items (with examples)</title>
+<meta name="description" content="Convert tracked hours into clear invoice line items: group entries, write descriptions clients understand, calculate amounts correctly, and check totals.">
+<link rel="canonical" href="https://kelvarion.github.io/guides/how-to-turn-tracked-time-into-invoice-line-items/">
+<meta property="og:title" content="How to turn tracked time into invoice line items">
+<meta property="og:description" content="Group entries, write clear descriptions, calculate amounts, and check totals before you send. Works with or without an extension.">
+<meta property="og:image" content="https://kelvarion.github.io/billable-timer/img/og.png">
+<meta property="og:type" content="article">
+<link rel="stylesheet" href="../../assets/site.css">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"Article","headline":"How to turn tracked time into invoice line items (with examples)","datePublished":"2026-12-09","author":{"@type":"Organization","name":"Kelvarion"},"publisher":{"@type":"Organization","name":"Kelvarion"}}
+</script>
+</head>
+<body>
+<header class="top"><a class="home" href="../../">Kelvarion</a><a href="../../#extensions">Extensions</a><a href="../../guides/">Guides</a></header>
+<main class="article">
+<h1>How to turn tracked time into invoice line items</h1>
+<p class="note">Published December 9, 2026</p>
+<p class="lede">You have a list of time entries and a client waiting for an invoice. The gap between the two is where hours get lost, descriptions turn vague and totals come out wrong. This guide walks through turning raw entries into line items a client can read and pay without questions.</p>
+
+<h2>Step 1: pull together one client's entries</h2>
+<p>Start with a single client and a single billing period, such as one calendar month or one project phase. Gather every entry in that period. For each, you want the date, a description, the duration and the rate. Check that nothing is missing: scan your calendar for calls or meetings that may not have a matching entry.</p>
+
+<h2>Step 2: decide how detailed the invoice should be</h2>
+<p>There are three common levels. Pick the one that fits your client and your agreement.</p>
+<table>
+<tr><th>Level</th><th>What it looks like</th><th>Good for</th></tr>
+<tr><td>Summary</td><td>One line: "Design work, May: 22.5 hours at $80".</td><td>Trusting, long-term clients on retainers.</td></tr>
+<tr><td>Grouped</td><td>One line per task or deliverable: "Homepage redesign, 8.0 hours".</td><td>Most project work.</td></tr>
+<tr><td>Itemized</td><td>One line per session, with date and description.</td><td>New clients, disputes, or clients who ask for detail.</td></tr>
+</table>
+<p>When in doubt, group. Itemized is the safest, but a page of 40 lines is hard to read.</p>
+
+<h2>Step 3: write descriptions the client understands</h2>
+<p>The client wants to know what they paid for. Compare:</p>
+<div class="callout">
+<p><strong>Vague:</strong> "Work on website, 3.5 hours."</p>
+<p><strong>Clear:</strong> "Rebuilt the pricing page layout and fixed mobile spacing, 3.5 hours at $80."</p>
+</div>
+<p>Use the client's vocabulary, name the deliverable, and avoid internal shorthand. If you wrote clear descriptions when you tracked the time, this step is quick, which is a good reason to be specific from the start.</p>
+
+<h2>Step 4: calculate each amount carefully</h2>
+<p>The formula is hours times rate. Two details cause most errors:</p>
+<ul>
+<li><strong>Convert minutes to decimal hours.</strong> 1 hour 25 minutes is 1.42 hours (85 divided by 60, rounded to two decimals), not 1.25. Mixing up the two is the most common invoice mistake in time billing.</li>
+<li><strong>Round once, at the end of each line.</strong> Rounding every intermediate number can drift the total by a few cents. Keep full precision while you calculate, then round the money amount.</li>
+</ul>
+<p>A worked example at $95 per hour:</p>
+<div class="tablewrap"><table>
+<tr><th>Description</th><th>Time</th><th>Hours</th><th>Amount</th></tr>
+<tr><td>Homepage copy, first draft</td><td>2:30:00</td><td>2.50</td><td>$237.50</td></tr>
+<tr><td>Homepage copy, revisions</td><td>0:45:00</td><td>0.75</td><td>$71.25</td></tr>
+<tr><td>Client call and notes</td><td>0:30:00</td><td>0.50</td><td>$47.50</td></tr>
+<tr><td><strong>Total</strong></td><td><strong>3:45:00</strong></td><td><strong>3.75</strong></td><td><strong>$356.25</strong></td></tr>
+</table></div>
+
+<h2>Step 5: check the total before you send</h2>
+<ol>
+<li>Add the hours on the invoice and compare them with your own total for the client and period. They should match.</li>
+<li>Confirm the rate on each line is the right one, especially if you charge different rates for different work.</li>
+<li>Look for duplicate lines and for entries from another client.</li>
+<li>Make sure the invoice shows the billing period, an invoice number, the due date and how to pay. Terms and tax rules differ by country and by client, so check what applies to you.</li>
+</ol>
+
+<h2>Step 6: keep the source data</h2>
+<p>Keep your time records for at least as long as you keep the invoice. If a client asks how you reached a figure, you can answer from the original entries. Keeping a copy of the exported hours with each invoice is an easy habit.</p>
+
+<h2>Common mistakes</h2>
+<ul>
+<li><strong>Billing from memory</strong> instead of from records.</li>
+<li><strong>Using minutes as decimals</strong> (1.25 instead of 1.42 for 85 minutes).</li>
+<li><strong>Different rounding on every line</strong> so the total does not match.</li>
+<li><strong>Sending a line with no description.</strong></li>
+</ul>
+
+<h2>Where an extension can help</h2>
+<p>If you record time in a spreadsheet, you can do all of this with formulas. <a href="../../billable-timer/">Billable Timer</a> is an extension for Microsoft Edge that handles the recording and the arithmetic. Each saved entry stores the client, description, duration and rate, and works out the amount from your hourly rate. With Pro ($5 per month or $39 per year, with a 7-day free trial), <strong>Export CSV</strong> downloads one row per entry with the columns Date, Client, Description, Hours (two decimals), Rate and Amount, so you can paste lines into your invoice or spreadsheet.</p>
+<p>It does not build or send the invoice itself; you still choose the level of detail, tidy the descriptions and put the lines into whatever tool or document you invoice with. Free keeps up to 20 entries, and CSV export is Pro only. <a href="https://microsoftedge.microsoft.com/addons/detail/cjlneddmkmalmnllgjajpfkmilnmcngb">Add Billable Timer to Microsoft Edge</a> or see the <a href="../../billable-timer/">Billable Timer page</a>.</p>
+</main>
+<footer>Kelvarion · <a href="../">More guides</a> · <a href="mailto:kelvariondev@gmail.com">kelvariondev@gmail.com</a></footer>
+</body>
+</html>

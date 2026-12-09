@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shopify product page checklist: what to fix before you send traffic</title>
+<meta name="description" content="A practical checklist for ecommerce product pages: clarity, trust links, images and alt text, search and sharing tags, product structured data and mobile basics, with how to check each one by hand.">
+<link rel="canonical" href="https://kelvarion.github.io/guides/shopify-product-page-checklist/">
+<meta property="og:title" content="Shopify product page checklist">
+<meta property="og:description" content="Six groups of checks to run on a product page before you pay for traffic, and how to check each one without special tools.">
+<meta property="og:image" content="https://kelvarion.github.io/shopcheck/img/og.png">
+<meta property="og:type" content="article">
+<link rel="stylesheet" href="../../assets/site.css">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"Article","headline":"Shopify product page checklist: what to fix before you send traffic","datePublished":"2026-12-09","author":{"@type":"Organization","name":"Kelvarion"},"publisher":{"@type":"Organization","name":"Kelvarion"}}
+</script>
+</head>
+<body>
+<header class="top"><a class="home" href="../../">Kelvarion</a><a href="../../#extensions">Extensions</a><a href="../../guides/">Guides</a></header>
+<main class="article">
+<h1>Shopify product page checklist: what to fix before you send traffic</h1>
+<p class="note">Published December 9, 2026</p>
+<p class="lede">Paying for ads or posting a launch to a product page that has a missing price, a broken share image or no returns link wastes the click. This checklist covers the basics worth checking on any product page, with a quick way to verify each one by hand. It applies to Shopify and to other storefronts such as WooCommerce and BigCommerce.</p>
+
+<h2>1. Clarity: can a visitor tell what this is and buy it?</h2>
+<ul>
+<li><strong>One clear H1.</strong> The product name should be the main heading, and only one heading should be an H1. Banners and section titles should use H2 or lower. Check: right-click the product name, choose Inspect, and look at the tag.</li>
+<li><strong>Visible price.</strong> The price sits near the name and the buy button, in text a visitor can read, and sale prices show the original too if you use them.</li>
+<li><strong>Add to Cart without scrolling.</strong> On a normal laptop screen and on a phone, the main button should be visible or close to it when the page loads.</li>
+<li><strong>Shipping and returns in plain words.</strong> A one-line summary near the button ("Ships in 2 business days, 30 day returns") answers the question most people have before buying.</li>
+</ul>
+
+<h2>2. Trust: does the store look real?</h2>
+<ul>
+<li>Footer links to <strong>Shipping</strong>, <strong>Returns or Refunds</strong>, <strong>Privacy Policy</strong> and <strong>Terms of Service</strong>, and each one opens a real page.</li>
+<li>A <strong>Contact or Support</strong> link in the header or footer, or an email address or phone number a visitor can find in a few seconds.</li>
+<li>Policies that match what you actually do. A returns page that contradicts the product page is worse than none.</li>
+</ul>
+
+<h2>3. Images: fast, described and sized sensibly</h2>
+<ul>
+<li><strong>Alt text on every product image.</strong> Describe what is shown: "Merino wool throw in oatmeal, folded on a bed". Decorative images can have an empty alt. In Shopify, you can edit alt text on a product's media in the admin.</li>
+<li><strong>Right-sized files.</strong> A rule of thumb is to avoid serving an image more than about twice as wide as it is displayed. A 4000 pixel photo shown in a 600 pixel box slows the page for no visible gain. Inspect an image and compare its intrinsic size with its rendered size.</li>
+<li><strong>Lazy loading below the fold.</strong> Images the visitor has to scroll to can load later. Keep the main product photo loading immediately.</li>
+<li><strong>Width and height set.</strong> Images with dimensions set stop the page jumping around as it loads.</li>
+</ul>
+
+<h2>4. Search and sharing tags</h2>
+<div class="tablewrap"><table>
+<tr><th>Check</th><th>What good looks like</th></tr>
+<tr><td>Page title</td><td>Product name plus store name, roughly 30 to 65 characters so it is not cut off in results.</td></tr>
+<tr><td>Meta description</td><td>One or two sentences on what the product is and why to buy it, roughly 120 to 155 characters.</td></tr>
+<tr><td>Canonical link</td><td>Present, and pointing at the clean product URL, so variant and tracking parameters do not create duplicates.</td></tr>
+<tr><td>Open Graph tags</td><td><code>og:title</code> and <code>og:image</code> at least, so a shared link shows a title and picture.</td></tr>
+<tr><td>Twitter card</td><td>A <code>twitter:card</code> tag, so links shared on X look right.</td></tr>
+</table></div>
+<p>To check: open the page, press Ctrl+U to view the source, and search for <code>og:image</code>, <code>canonical</code> and <code>description</code>.</p>
+
+<h2>5. Product structured data</h2>
+<p>Product structured data is a block of JSON-LD in the page that tells search engines the product's name, image, price, currency and availability. Many themes output it automatically, but customised themes and apps sometimes break or duplicate it. Look for a <code>&lt;script type="application/ld+json"&gt;</code> block in the source and confirm it includes <code>name</code>, <code>image</code> and an <code>offers</code> object with <code>price</code>, <code>priceCurrency</code> and <code>availability</code>. Google's Rich Results Test will also read the page and report problems.</p>
+
+<h2>6. Mobile basics</h2>
+<ul>
+<li>A viewport tag: <code>&lt;meta name="viewport" content="width=device-width, initial-scale=1"&gt;</code>.</li>
+<li>Zoom is not blocked. Avoid <code>user-scalable=no</code> and <code>maximum-scale=1</code>, because shoppers often zoom in on product photos.</li>
+<li>Look at the page on a real phone. Tap targets, the buy button and the price should all work without pinching.</li>
+</ul>
+
+<h2>Fix in this order</h2>
+<ol>
+<li>Anything that stops a purchase: missing buy button, hidden price, broken page elements.</li>
+<li>Trust gaps: missing policy or contact links.</li>
+<li>Image weight and alt text.</li>
+<li>Search and sharing tags, then structured data.</li>
+</ol>
+
+<h2>Where ShopCheck fits</h2>
+<p>You can run every check above by hand, and it is worth doing once to understand what each means. If you check product pages regularly, we make <a href="../../shopcheck/">ShopCheck</a>, a browser extension for Microsoft Edge that runs these checks on the page you have open. You click Audit this page, and it returns a score out of 100, a screenshot with numbered markers, and a plain-English fix for each problem. It needs no store login or Admin API key.</p>
+<p>Its limits are worth knowing. It audits one page at a time, it does not crawl your site or measure page speed, and the screenshot covers only the part of the page visible when you run the audit. The free plan includes the core checks and keeps your 3 most recent audits. Pro ($9 per month or $79 per year, 7-day free trial) adds four deeper checks, branded PDF and CSV export and unlimited history. We are not affiliated with Shopify.</p>
+<p><a href="https://microsoftedge.microsoft.com/addons/detail/ieneajgdgofolhljekhbckkkojlphbcp">Add ShopCheck to Microsoft Edge</a> · <a href="../../shopcheck/">See what it checks</a></p>
+</main>
+<footer>Kelvarion · <a href="../">More guides</a> · <a href="mailto:kelvariondev@gmail.com">kelvariondev@gmail.com</a></footer>
+</body>
+</html>

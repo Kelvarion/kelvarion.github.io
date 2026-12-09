@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How to get notified when a web page changes (5 ways, step by step)</title>
+<meta name="description" content="Five practical ways to find out when a web page changes: built-in alerts, RSS feeds, Google Alerts, a scheduled manual check, and a page-change extension. With tips on avoiding false alarms.">
+<link rel="canonical" href="https://kelvarion.github.io/guides/get-notified-when-a-web-page-changes/">
+<meta property="og:title" content="How to get notified when a web page changes">
+<meta property="og:description" content="Five ways to find out when a page changes, from free built-in alerts to a page-change extension, and how to avoid false alarms.">
+<meta property="og:image" content="https://kelvarion.github.io/watchlight/img/og.png">
+<meta property="og:type" content="article">
+<link rel="stylesheet" href="../../assets/site.css">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"Article","headline":"How to get notified when a web page changes (5 ways, step by step)","datePublished":"2026-12-09","author":{"@type":"Organization","name":"Kelvarion"},"publisher":{"@type":"Organization","name":"Kelvarion"}}
+</script>
+</head>
+<body>
+<header class="top"><a class="home" href="../../">Kelvarion</a><a href="../../#extensions">Extensions</a><a href="../../guides/">Guides</a></header>
+<main class="article">
+<h1>How to get notified when a web page changes</h1>
+<p class="note">Published December 9, 2026</p>
+<p class="lede">A page you care about updates whenever it feels like it: a job board, a class schedule, a council agenda, a product page. You do not want to reload it all day. Here are five ways to get told instead, starting with the ones that cost nothing and need no extra software.</p>
+
+<h2>Step 1: decide exactly what you are waiting for</h2>
+<p>"Tell me when this page changes" is vague, and vague alerts are noisy. Write down the one thing that matters, for example:</p>
+<ul>
+<li>a new row appears in a list of openings</li>
+<li>a price falls below a number</li>
+<li>a word such as "Sold out" or "Closed" appears or disappears</li>
+<li>a date or a status line changes</li>
+</ul>
+<p>Whichever method you pick, this sentence tells you what to look at and how often it is worth looking.</p>
+
+<h2>Method 1: use the site's own alerts</h2>
+<p>Check this first, because the site can tell you at the moment something changes, with no checking on your side.</p>
+<ol>
+<li>Look for words like "notify me", "get alerts", "subscribe", "follow", or "save this search".</li>
+<li>Job boards, rental sites and marketplaces usually let you save a search and email you new results. Council and government sites often have an email list for agendas or notices.</li>
+<li>Confirm the subscription email, and check your spam folder once.</li>
+</ol>
+<p>The limit: many pages simply do not offer this, and a site decides what counts as worth an alert.</p>
+
+<h2>Method 2: subscribe to the page's feed</h2>
+<p>Many blogs, news pages, release pages and some public notice pages publish an RSS or Atom feed. Look for an orange feed icon, a "feed" link in the footer, or try adding <code>/feed</code> to the address. Paste the feed address into a feed reader and new items show up as they are published. This tells you about new posts, not about edits to an existing page.</p>
+
+<h2>Method 3: use Google Alerts for new pages</h2>
+<p>If what you want is "new pages about this topic", Google Alerts can email you when new results match a search. Search for a phrase in quotes, add a site restriction such as <code>site:example.com</code> if you only care about one website, and choose how often you want emails. It will not tell you that an existing page was edited, and it is not instant.</p>
+
+<h2>Method 4: check on a schedule and compare</h2>
+<p>This is the method that works for any page, and it costs only discipline.</p>
+<ol>
+<li>Bookmark the page. If the part you care about is far down, note which heading to look for.</li>
+<li>Copy the current text of that section into a note, with today's date.</li>
+<li>Set a recurring calendar reminder at a sensible interval (see below).</li>
+<li>At each reminder, open the page and compare it to your note. Any text comparison tool will show you the differences if the section is long.</li>
+<li>Replace the note with the new text.</li>
+</ol>
+<p>It is slow and you will forget, but it requires nothing from the site.</p>
+
+<h2>Method 5: use a page-change extension</h2>
+<p>A browser extension can do the checking and comparing for you: it remembers the text of the part of the page you chose, checks again on a schedule, and notifies you with the difference. The trade-offs worth knowing before you pick any tool:</p>
+<ul>
+<li><strong>Where it runs.</strong> Some tools run on a company's servers, which means they fetch your page from their side. Others run inside your browser. Browser-based tools only check while the browser is open.</li>
+<li><strong>Logins.</strong> A tool that downloads the page for you may not be signed in as you. Pages behind a login need a way to use your session.</li>
+<li><strong>JavaScript pages.</strong> Some pages show their content only after scripts run, so a plain download of the page can come back empty.</li>
+</ul>
+
+<h2>How often should it check?</h2>
+<p>Match the interval to how fast the thing changes and how fast you need to act:</p>
+<ul>
+<li><strong>Once or twice a day</strong> is plenty for agendas, job boards, class schedules and notices.</li>
+<li><strong>Every hour or less</strong> is for things that sell out or are claimed quickly, such as limited stock or tickets.</li>
+</ul>
+<p>Checking more often does not help if you will not see the alert for hours anyway.</p>
+
+<h2>Avoiding false alarms</h2>
+<ul>
+<li><strong>Watch the smallest area that holds your answer.</strong> A whole page includes ads, "recommended" lists, view counters and timestamps that change on every visit.</li>
+<li><strong>Prefer a condition over "any change".</strong> "Price below 80" or "the word 'Sold out' disappears" is more useful than "something is different".</li>
+<li><strong>Test it once.</strong> If you can, wait for or cause a real change and confirm that you were told.</li>
+</ul>
+
+<h2>Where Watchlight fits</h2>
+<p>We make <a href="../../watchlight/">Watchlight</a>, a Microsoft Edge extension for method 5. You click the exact part of a page (a price, a stock badge, a list) or choose the whole page's main text, and it checks in your browser on a schedule and shows a diff with added words in green and removed words struck through. It has no account, no servers of ours, and asks for access to one site at a time, only for sites you watch.</p>
+<p>Limits to know about: it only checks while your browser is open (it catches up when you reopen it), it compares text, so a change that happens only inside an image is not detected, and the free plan watches up to 3 pages with checks every 6 hours at the soonest. Pro ($5/month or $39/year, 7-day free trial) adds unlimited pages, checks as often as every 15 minutes, and alert conditions such as a keyword appearing or a price crossing a number. Chrome and Firefox versions are not available yet.</p>
+<p><a class="btn" href="https://microsoftedge.microsoft.com/addons/detail/ggfjjiffhhcaeeggeohalopbcohiijoo">Add to Microsoft Edge</a></p>
+</main>
+<footer>Kelvarion · <a href="../">More guides</a> · <a href="mailto:kelvariondev@gmail.com">kelvariondev@gmail.com</a></footer>
+</body>
+</html>

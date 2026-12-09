@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How to block distracting websites while you work (4 methods, step by step)</title>
+<meta name="description" content="Four ways to block distracting websites on your computer: the hosts file, built-in parental and screen time tools, network filtering, and a browser extension. Steps, trade-offs, and how to set up a block list that lasts.">
+<link rel="canonical" href="https://kelvarion.github.io/guides/how-to-block-distracting-websites-while-working/">
+<meta property="og:title" content="How to block distracting websites while you work">
+<meta property="og:description" content="Four ways to block distracting sites, with step-by-step instructions, trade-offs, and tips for a block list that actually sticks.">
+<meta property="og:image" content="https://kelvarion.github.io/quiet-gate/img/og.png">
+<meta property="og:type" content="article">
+<link rel="stylesheet" href="../../assets/site.css">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"Article","headline":"How to block distracting websites while you work (4 methods, step by step)","datePublished":"2026-12-09","author":{"@type":"Organization","name":"Kelvarion"},"publisher":{"@type":"Organization","name":"Kelvarion"}}
+</script>
+</head>
+<body>
+<header class="top"><a class="home" href="../../">Kelvarion</a><a href="../../#extensions">Extensions</a><a href="../../guides/">Guides</a></header>
+<main class="article">
+<h1>How to block distracting websites while you work</h1>
+<p class="note">Published December 9, 2026</p>
+<p class="lede">Willpower works until it doesn't. A better plan is to make the distracting sites hard to open during the hours you want to focus. This guide covers four ways to do it on a computer, what each one is good and bad at, and how to set up a block list you will keep using.</p>
+
+<h2>Step 1: choose what to block</h2>
+<p>Do not start with a list of every site you can think of. Start with evidence:</p>
+<ol>
+<li>Look at your browser history for the past week, or your computer's screen-time report if it has one.</li>
+<li>Write down the three to five sites you opened most when you were not working, usually social media, video, news, forums or shopping.</li>
+<li>Block those first. A short list beats a long one you will abandon.</li>
+</ol>
+<p>Include the address variants. A site often answers on several names, such as <code>example.com</code>, <code>www.example.com</code> and <code>m.example.com</code>.</p>
+
+<h2>Method 1: edit the hosts file</h2>
+<p>Every computer has a small text file that maps site names to addresses. Pointing a site at your own machine makes it fail to load.</p>
+<p><strong>On Windows:</strong></p>
+<ol>
+<li>Open Notepad with "Run as administrator".</li>
+<li>Open the file <code>C:\Windows\System32\drivers\etc\hosts</code> (choose "All files" in the open dialog).</li>
+<li>At the bottom, add one line per name: <code>127.0.0.1 example.com</code> and <code>127.0.0.1 www.example.com</code>.</li>
+<li>Save, then run <code>ipconfig /flushdns</code> in a Command Prompt.</li>
+</ol>
+<p><strong>On macOS or Linux:</strong> edit <code>/etc/hosts</code> with administrator rights, add the same kind of lines, and clear the DNS cache for your system.</p>
+<p><strong>Trade-offs:</strong> it is free and works in every browser. But there are no schedules, so the sites are blocked at 6 pm too. Each subdomain needs its own line, you have to edit a system file every time you change the list, and the same file is easy to edit when you are tempted, with no pause at all.</p>
+
+<h2>Method 2: use your operating system's tools</h2>
+<ul>
+<li><strong>macOS, iPhone and iPad:</strong> Screen Time has content and website restrictions and app limits. Look under Screen Time in System Settings (or Settings on iOS) and set limits or restrictions for websites. Setting a Screen Time passcode that someone else holds makes it harder to undo, which also means you need that person.</li>
+<li><strong>Windows:</strong> to our knowledge there is no simple built-in blocker for your own account. Microsoft Family Safety can restrict websites on a child's account, but that is meant for parents.</li>
+</ul>
+<p><strong>Trade-offs:</strong> tools built for parental control are strict and can be awkward for an adult who just wants focus hours.</p>
+
+<h2>Method 3: filter at the network</h2>
+<p>Some routers and DNS services let you block site categories or specific domains for every device on your network. It also applies to everyone else on that network, and it takes more setup.</p>
+
+<h2>Method 4: use a browser extension</h2>
+<p>An extension lives where you spend your day. Compare options on these questions:</p>
+<ul>
+<li>Can it block on a <strong>schedule</strong> and during timed <strong>focus sessions</strong>, not just all the time?</li>
+<li>Does it cover <strong>subdomains</strong> for each site you add?</li>
+<li>What happens when you <strong>change your mind</strong>? Two clicks is too easy. A pause or a typed confirmation helps.</li>
+<li>What <strong>data</strong> does it collect, and does it need an account?</li>
+</ul>
+<p>The limit of any extension: it covers only the browser it is installed in, and anyone can remove or disable it from the extensions page.</p>
+
+<h2>Step 2: choose when to block</h2>
+<ul>
+<li><strong>All the time</strong> suits sites you never want during your day at all.</li>
+<li><strong>Only during sessions and schedules</strong> suits sites you enjoy in your free time. Set a schedule that matches your real working hours, for example weekdays 9 to 12:30, and a shorter evening window if you want a wind-down.</li>
+<li><strong>Timed sessions</strong> of 25 to 90 minutes work well for a single hard task. Write the task down before you start.</li>
+</ul>
+
+<h2>Step 3: test it before you rely on it</h2>
+<ol>
+<li>Open each blocked site and a subdomain of it, and confirm they are blocked.</li>
+<li>Open a site that is not on the list, and confirm it still loads.</li>
+<li>Try your own bypass. If you can undo the block in two clicks without thinking, expect to do it on a bad afternoon.</li>
+<li>Remember your phone. A computer-only block pushes the habit onto the phone, so decide what you will do about that.</li>
+</ol>
+
+<h2>How Quiet Gate does the extension method</h2>
+<p>We make <a href="../../quiet-gate/">Quiet Gate</a>, a Microsoft Edge extension. On a distracting site, click its button and choose <strong>Block this site</strong>; the site and its subdomains are blocked. You can block your list all the time, or only during focus sessions (25, 50, 90 minutes or your own length, with a countdown on the toolbar button) and schedules (days and times, including overnight). The blocked page shows which site, why, how long is left, and a note you wrote about what you meant to do.</p>
+<p>The one thing it does differently: to remove a site or end a session early, you wait one minute on a timer that restarts if you switch tabs, then type a short sentence. It is a pause, not a lock.</p>
+<p>Free: up to 5 blocked sites, focus sessions, one schedule, the standard unlock steps. Pro ($3/month or $24/year, 7-day free trial): unlimited sites and schedules, allow-list sessions (block everything except sites you list), strict mode with no early unlock until the session ends, longer unlock steps (up to 15 minutes and three sentences), and weekly stats kept on your computer.</p>
+<p>Limits: it works only in the browser where it is installed, anyone can still remove the extension, a video embedded in another site still plays because only top-level page loads are blocked, and it asks for access to all sites because the browser requires that for redirects (it does not read page content). Chrome and Firefox versions are not available yet.</p>
+<p><a class="btn" href="https://microsoftedge.microsoft.com/addons/detail/bpeiohhnnlboakjkejlnmmaedhofnplk">Add to Microsoft Edge</a></p>
+</main>
+<footer>Kelvarion · <a href="../">More guides</a> · <a href="mailto:kelvariondev@gmail.com">kelvariondev@gmail.com</a></footer>
+</body>
+</html>

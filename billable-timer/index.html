@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Billable Timer: simple time tracker for freelancers with per-client hours and CSV export</title>
+<meta name="description" content="Time tracker extension for freelancers who bill by the hour. Start a timer per client, see hours and amounts per client, export a CSV. Data stays in your browser.">
+<link rel="canonical" href="https://kelvarion.github.io/billable-timer/">
+<meta property="og:title" content="Billable Timer: track billable hours per client">
+<meta property="og:description" content="Start a timer with a client and hourly rate, see totals per client, and export a CSV for your invoice. Entries stay in your browser.">
+<meta property="og:image" content="https://kelvarion.github.io/billable-timer/img/og.png">
+<meta property="og:url" content="https://kelvarion.github.io/billable-timer/">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="img/icon.png">
+<link rel="stylesheet" href="../assets/site.css">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Billable Timer","applicationCategory":"BusinessApplication","operatingSystem":"Microsoft Edge","description":"A browser popup timer that records billable time per client with an hourly rate, totals hours and amounts per client, and exports entries to CSV.","url":"https://kelvarion.github.io/billable-timer/","installUrl":"https://microsoftedge.microsoft.com/addons/detail/cjlneddmkmalmnllgjajpfkmilnmcngb","offers":[{"@type":"Offer","price":"0","priceCurrency":"USD","name":"Free"},{"@type":"Offer","price":"5","priceCurrency":"USD","name":"Pro monthly"},{"@type":"Offer","price":"39","priceCurrency":"USD","name":"Pro yearly"}],"author":{"@type":"Organization","name":"Kelvarion","url":"https://kelvarion.github.io/"}}
+</script>
+</head>
+<body>
+<header class="top"><a class="home" href="../">Kelvarion</a><a href="../#extensions">Extensions</a><a href="../guides/">Guides</a></header>
+<main>
+<div class="hero"><img src="img/icon.png" alt="Billable Timer icon" width="64" height="64"><span class="note">Browser extension for Microsoft Edge · Chrome and Firefox versions coming soon</span></div>
+<h1>Track billable hours per client from your browser toolbar</h1>
+<p class="lede">Billable Timer is a small popup timer for freelancers and small agencies who bill by the hour. Type a client, what you worked on and your hourly rate, press start, and press stop when you are done. Each session is saved with its start time, duration and amount, and the popup totals hours and money per client.</p>
+<div class="cta">
+<a class="btn" href="https://microsoftedge.microsoft.com/addons/detail/cjlneddmkmalmnllgjajpfkmilnmcngb">Add to Microsoft Edge</a>
+<a class="btn ghost" aria-disabled="true">Chrome: coming soon</a>
+<a class="btn ghost" aria-disabled="true">Firefox: coming soon</a>
+</div>
+<p class="note">Free for up to 20 time entries. No account, nothing uploaded.</p>
+
+<figure><img src="img/2-start-timer.webp" width="1280" height="800" alt="The Billable Timer popup with a running timer for a client showing 0:25:32 and a Stop and save button, above per-client totals and a list of saved time entries"><figcaption>A running timer for a client, with totals per client and the entry list below it.</figcaption></figure>
+
+<h2>Who it's for</h2>
+<ul>
+<li><strong>Freelancers</strong> who bill by the hour and want invoices based on recorded time instead of memory.</li>
+<li><strong>Small agencies and solo consultants</strong> who split their day across several clients and need a quick per-client total.</li>
+<li><strong>Anyone who dislikes heavy time-tracking apps</strong> and only needs client, description, hours and amount.</li>
+</ul>
+
+<h2>What you get</h2>
+<div class="grid">
+<div class="card"><h3>A timer per client</h3><p>Enter a client name, an optional description and an optional hourly rate, then start. The timer keeps running if you close the popup.</p></div>
+<div class="card"><h3>Totals per client</h3><p>The popup shows hours logged for each client and, where you entered a rate, the money earned. Each entry is also listed with its description and amount.</p></div>
+<div class="card"><h3>CSV export (Pro)</h3><p>Export every entry as a CSV with Date, Client, Description, Hours, Rate and Amount, ready to copy into an invoice or spreadsheet.</p></div>
+</div>
+
+<figure><img src="img/3-client-totals.webp" width="1280" height="800" alt="The Billable Timer popup listing four clients with hours and amounts, such as 2:30:00 and $300.00, above a list of individual time entries" loading="lazy"><figcaption>Hours and amounts per client at the top of the popup.</figcaption></figure>
+
+<h2>How it works</h2>
+<ol>
+<li>Click the Billable Timer button in the toolbar, enter the client name, what you are working on and your hourly rate (for example 95 or 95.50), and click <strong>Start timer</strong>.</li>
+<li>Work as usual. You can close the popup; the timer keeps running. Reopen it any time to see the elapsed time.</li>
+<li>Click <strong>Stop and save</strong>. A timer that ran for under a minute is discarded, so an accidental start does not create an entry.</li>
+<li>Check the per-client totals. With Pro, click <strong>Export CSV</strong> to download <code>billable-hours.csv</code> and paste the lines into your invoice.</li>
+</ol>
+
+<h2>What it does not do</h2>
+<p>Billable Timer is deliberately small. It does not create or send invoices, track expenses, sync between devices or let you edit an entry after saving it (you can remove an entry and re-time it). Amounts are shown in dollars.</p>
+
+<h2>Pricing</h2>
+<div class="grid">
+<div class="card"><h3>Free</h3><div class="price">$0</div><ul><li>Up to 20 time entries</li><li>Timer with client, description and hourly rate</li><li>Totals of hours and amounts per client</li></ul></div>
+<div class="card"><h3>Pro</h3><div class="price">$5/mo <span class="note">or $39/yr</span></div><ul><li>Unlimited time entries</li><li>CSV export with date, client, description, hours, rate and amount</li><li>7-day free trial</li></ul></div>
+</div>
+<p class="note">Payments go through ExtensionPay and Stripe; Billable Timer never sees your card.</p>
+
+<figure><img src="img/4-export-csv.webp" width="1280" height="800" alt="The Billable Timer popup with an Export CSV button above client totals, next to text explaining that Pro exports entries with date, hours, rate and amount" loading="lazy"><figcaption>Pro: the Export CSV button downloads all entries as one file.</figcaption></figure>
+
+<h2>Questions</h2>
+<details><summary>Where is my time data stored?</summary><p>In your browser's local extension storage on your computer. Nothing is uploaded, and there is no account, analytics or tracking. Uninstalling the extension deletes the data. See the <a href="privacy/">privacy policy</a>.</p></details>
+<details><summary>What permissions does it need?</summary><p>Only the browser storage permission, to keep your entries and any running timer. It does not read or change the pages you visit. A small script runs on extensionpay.com only, so a Pro purchase or trial can be confirmed.</p></details>
+<details><summary>What happens when I reach 20 entries on the free plan?</summary><p>Saving another entry is refused with a message, and a running timer stays running so you do not lose the time. Remove an old entry or upgrade to Pro for unlimited entries.</p></details>
+<details><summary>Is the CSV in my invoicing tool's format?</summary><p>It is a plain CSV with the columns Date, Client, Description, Hours, Rate and Amount. Hours have two decimals. It is not tied to a specific invoicing product, so you copy or import it however your tool allows.</p></details>
+<details><summary>Is there a Chrome or Firefox version?</summary><p>Not yet. Billable Timer is available for Microsoft Edge now. Chrome and Firefox versions are coming soon.</p></details>
+
+<h2>Related guides</h2>
+<ul>
+<li><a href="../guides/how-to-track-billable-hours-as-a-freelancer/">How to track billable hours as a freelancer</a></li>
+<li><a href="../guides/how-to-turn-tracked-time-into-invoice-line-items/">How to turn tracked time into invoice line items</a></li>
+</ul>
+</main>
+<footer>Made by Kelvarion · <a href="privacy/">Privacy policy</a> · Support: <a href="mailto:kelvariondev@gmail.com">kelvariondev@gmail.com</a></footer>
+</body>
+</html>

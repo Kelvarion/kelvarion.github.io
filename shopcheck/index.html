@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ShopCheck: Shopify and ecommerce product page audit extension</title>
+<meta name="description" content="Browser extension that audits a live Shopify, WooCommerce or other storefront product page for product schema, image alt text, trust policy links and conversion basics. Score out of 100 and plain-English fixes, no store login.">
+<link rel="canonical" href="https://kelvarion.github.io/shopcheck/">
+<meta property="og:title" content="ShopCheck: audit a live product page in one click">
+<meta property="og:description" content="Check product schema, image alt text, policy links and conversion basics on any live storefront page. Get a score, marked screenshot and plain-English fixes.">
+<meta property="og:image" content="https://kelvarion.github.io/shopcheck/img/og.png">
+<meta property="og:url" content="https://kelvarion.github.io/shopcheck/">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="img/icon.png">
+<link rel="stylesheet" href="../assets/site.css">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"SoftwareApplication","name":"ShopCheck","applicationCategory":"BusinessApplication","operatingSystem":"Microsoft Edge","description":"Audit a live storefront or product page for Product schema, image alt text, trust policy links and conversion basics. Get a score out of 100, a marked screenshot and plain-English fixes. Pro adds deep checks, branded PDF and CSV export.","url":"https://kelvarion.github.io/shopcheck/","installUrl":"https://microsoftedge.microsoft.com/addons/detail/ieneajgdgofolhljekhbckkkojlphbcp","offers":[{"@type":"Offer","price":"0","priceCurrency":"USD","name":"Free"},{"@type":"Offer","price":"9","priceCurrency":"USD","name":"Pro monthly"},{"@type":"Offer","price":"79","priceCurrency":"USD","name":"Pro yearly"}],"author":{"@type":"Organization","name":"Kelvarion","url":"https://kelvarion.github.io/"}}
+</script>
+</head>
+<body>
+<header class="top"><a class="home" href="../">Kelvarion</a><a href="../#extensions">Extensions</a><a href="../guides/">Guides</a></header>
+<main>
+<div class="hero"><img src="img/icon.png" alt="ShopCheck icon" width="64" height="64"><span class="note">Browser extension for Microsoft Edge · Chrome and Firefox versions coming soon</span></div>
+<h1>Audit any live product page in one click</h1>
+<p class="lede">ShopCheck reads the storefront or product page you have open, runs a set of fixed checks for product structured data, image alt text, trust policy links and conversion basics, and gives you a score out of 100, a screenshot with numbered markers, and a plain-English fix for each problem. No store login and no Shopify Admin API key.</p>
+<div class="cta">
+<a class="btn" href="https://microsoftedge.microsoft.com/addons/detail/ieneajgdgofolhljekhbckkkojlphbcp">Add to Microsoft Edge</a>
+<a class="btn ghost" aria-disabled="true">Chrome: coming soon</a>
+<a class="btn ghost" aria-disabled="true">Firefox: coming soon</a>
+</div>
+<p class="note">Free for the core checks and up to 3 saved audits. No account, no upload. Not affiliated with Shopify.</p>
+
+<figure><img src="img/1-report.webp" width="1280" height="800" alt="A ShopCheck report for a sample storefront product page: a Storefront Score of 76 out of 100, category scores, a page screenshot with numbered issue markers, and fields for client name and executive summary" ><figcaption>A report for a sample store, with Pro features switched on. The numbered markers on the screenshot match the issues listed below it.</figcaption></figure>
+
+<h2>Who it's for</h2>
+<ul>
+<li><strong>Store owners</strong> who want a quick, concrete list of what to fix on a product page before spending on ads.</li>
+<li><strong>Conversion and SEO freelancers</strong> who check a client's product pages and need to explain the findings in plain language.</li>
+<li><strong>Shopify and ecommerce agencies</strong> that hand merchants a short written audit with the agency's own branding (Pro).</li>
+</ul>
+
+<h2>What it checks</h2>
+<div class="grid">
+<div class="card"><h3>Product schema</h3><p>Looks for Product structured data (JSON-LD) and whether it includes name, image, price, currency and availability, so search engines can read the product.</p></div>
+<div class="card"><h3>Images</h3><p>Flags images with no alt attribute, large images with an empty alt, and images served at more than twice the width they are displayed at.</p></div>
+<div class="card"><h3>Trust and policies</h3><p>Checks for footer links to Shipping, Returns or Refunds, Privacy Policy and Terms of Service, plus a visible contact or support link.</p></div>
+<div class="card"><h3>Conversion basics</h3><p>Checks for a single clear H1, a visible price, an Add to Cart style button above or near the fold, and a mobile viewport tag that allows zoom.</p></div>
+<div class="card"><h3>Search and sharing tags</h3><p>Checks the title length, meta description, canonical link, Open Graph tags and Twitter card.</p></div>
+<div class="card"><h3>Deep checks (Pro)</h3><p>Lazy-loading and missing image dimensions, heading order and sampled text contrast, insecure http assets and empty or placeholder links, and a field-by-field look at the Product schema.</p></div>
+</div>
+<p class="note">The score averages the checks: a pass counts in full, a warning counts half, a fail counts zero. ShopCheck audits the one page you are on. It does not crawl a site, measure page speed or check search rankings, and the contrast check is a sample, not a full accessibility audit.</p>
+
+<h2>How it works</h2>
+<ol>
+<li>Open a live storefront or product page and click ShopCheck in the toolbar, then <strong>Audit this page</strong> (or press <strong>Alt+Shift+M</strong>).</li>
+<li>Read the score and the Pass, Warn and Fail findings. Each issue has a number that matches a marker on the page screenshot, and a plain-English fix.</li>
+<li>Make the fixes. With Pro, add the client name, an executive summary and a note on each issue, then export a branded PDF or a CSV.</li>
+</ol>
+
+<figure><img src="img/2-findings.webp" width="1280" height="800" alt="A list of ShopCheck findings with a warning badge, a short explanation, a How to fix line and the affected image paths for each issue" loading="lazy"><figcaption>Each finding says what was found, how to fix it, and which elements are affected.</figcaption></figure>
+
+<h2>Pricing</h2>
+<div class="grid">
+<div class="card"><h3>Free</h3><div class="price">$0</div><ul><li>All core storefront checks</li><li>Storefront score out of 100</li><li>Screenshot with numbered issue markers</li><li>Plain-English fix instructions</li><li>Up to 3 saved audits (a new audit replaces the oldest once you are over 3)</li></ul></div>
+<div class="card"><h3>Pro</h3><div class="price">$9/mo <span class="note">or $79/yr</span></div><ul><li>The 4 deep storefront checks</li><li>Branded PDF report with your logo, company name and accent color</li><li>Executive summary and per-issue notes, and a tick box to leave issues out of the PDF</li><li>CSV export of all findings</li><li>Unlimited saved audit history</li><li>7-day free trial</li></ul></div>
+</div>
+<p class="note">PDF and CSV export are Pro features. Payments go through ExtensionPay and Stripe; ShopCheck never sees your card.</p>
+
+<figure><img src="img/3-pdf-report.webp" width="1280" height="800" alt="Two pages of a ShopCheck PDF report: a cover with the store name, score, executive summary and annotated screenshot, and a page of pass, warn and fail findings with fix instructions" loading="lazy"><figcaption>Pro: a client-ready PDF with your branding, an executive summary and the fixes in priority order.</figcaption></figure>
+
+<h2>Questions</h2>
+<details><summary>Do I need to give it my store login or an API key?</summary><p>No. It reads the public page you have open, the same page a shopper sees. It does not ask for Shopify Admin API tokens or any login.</p></details>
+<details><summary>Does it only work on Shopify?</summary><p>No. The checks look at the page's HTML, so they apply to Shopify, WooCommerce, BigCommerce and other storefronts. Some checks, such as Product schema, only make sense on a product page.</p></details>
+<details><summary>When does it read the page, and is anything sent to a server?</summary><p>Only when you click Audit this page or press the shortcut, and only on that tab. Audits, screenshots, notes and your brand kit are stored in your browser, and PDF and CSV files are made on your computer. There is no analytics or tracking. See the <a href="privacy/">privacy policy</a>.</p></details>
+<details><summary>Does the screenshot show the whole page?</summary><p>It shows the part of the page visible in the tab when you run the audit. The checks themselves look at the whole page, but markers can only be drawn on what the screenshot shows.</p></details>
+<details><summary>Is there a Chrome version?</summary><p>Not yet. ShopCheck is available for Microsoft Edge now. Chrome and Firefox versions are coming.</p></details>
+
+<h2>Related guides</h2>
+<ul>
+<li><a href="../guides/shopify-product-page-checklist/">A Shopify product page checklist: what to fix before you send traffic</a></li>
+<li><a href="../guides/how-to-check-product-schema-markup/">How to check product schema markup on your store</a></li>
+</ul>
+</main>
+<footer>Made by Kelvarion · <a href="privacy/">Privacy policy</a> · Support: <a href="mailto:kelvariondev@gmail.com">kelvariondev@gmail.com</a></footer>
+</body>
+</html>

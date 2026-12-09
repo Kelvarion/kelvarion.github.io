@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How to add chapters to a YouTube video (rules, timestamps and a workflow)</title>
+<meta name="description" content="Step by step: how YouTube chapters work, the rules your timestamp list has to follow, a fast way to collect timestamps, how to word chapter titles, and what to check when chapters do not appear.">
+<link rel="canonical" href="https://kelvarion.github.io/guides/how-to-add-chapters-to-a-youtube-video/">
+<meta property="og:title" content="How to add chapters to a YouTube video">
+<meta property="og:description" content="The rules for YouTube chapters, a fast way to collect timestamps, and how to write chapter titles viewers will use.">
+<meta property="og:image" content="https://kelvarion.github.io/cuemark/img/og.png">
+<meta property="og:type" content="article">
+<link rel="stylesheet" href="../../assets/site.css">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"Article","headline":"How to add chapters to a YouTube video (rules, timestamps and a workflow)","datePublished":"2026-12-09","author":{"@type":"Organization","name":"Kelvarion"},"publisher":{"@type":"Organization","name":"Kelvarion"}}
+</script>
+</head>
+<body>
+<header class="top"><a class="home" href="../../">Kelvarion</a><a href="../../#extensions">Extensions</a><a href="../../guides/">Guides</a></header>
+<main class="article">
+<h1>How to add chapters to a YouTube video</h1>
+<p class="note">Published December 9, 2026</p>
+<p class="lede">Chapters split a video into labeled sections that viewers can jump between. You make them yourself with a list of timestamps in the video description. The hard part is not the formatting, it is collecting accurate timestamps without scrubbing through the whole video again. Here is how it works and a workflow that keeps it quick.</p>
+
+<h2>How YouTube chapters work</h2>
+<p>When the description contains a list of timestamps with titles, YouTube can show them as chapters in the progress bar and in the video's chapter list. A line looks like this:</p>
+<div class="callout"><p><code>00:00 Intro</code><br><code>01:42 Why most rough cuts feel slow</code><br><code>05:10 Fixing the pacing</code><br><code>11:36 Wrap-up</code></p></div>
+<p>The rules, as YouTube documents them:</p>
+<ul>
+<li>The first timestamp must be <strong>00:00</strong>.</li>
+<li>You need <strong>at least three</strong> timestamps.</li>
+<li>Timestamps must be in <strong>ascending order</strong>.</li>
+<li>Each chapter must be <strong>at least 10 seconds</strong> long.</li>
+</ul>
+<p>Check YouTube's own help page for the current rules before you publish, because platform details change.</p>
+
+<h2>Step 1: Decide what counts as a chapter</h2>
+<p>A chapter is a topic change a viewer might want to jump to, not every sentence. For a 20 minute video, 5 to 10 chapters is usually plenty. Good boundaries are a new question being answered, a new step in a tutorial, a switch of guest or topic in an interview, or the start of a demo.</p>
+
+<h2>Step 2: Collect the timestamps</h2>
+<p>You have three realistic options:</p>
+<ol>
+<li><strong>Watch once and write them down.</strong> Keep a notes file open, and each time the topic changes, note the time shown in the player. Do not pause to polish titles yet, only record the time and two or three words.</li>
+<li><strong>Use your editing timeline.</strong> If you edited the video, your editor already knows where each section starts. Read the times from the timeline markers. Check them against the final export, because intros, cold opens and trimmed pauses shift everything.</li>
+<li><strong>Use a transcript or captions as a map.</strong> Scan the transcript for topic changes and click the lines to land on the right second.</li>
+</ol>
+<p>Whichever you pick, test every timestamp by clicking it. Land a second or two before the topic starts so the viewer does not miss the first words.</p>
+
+<h2>Step 3: Write titles viewers will scan</h2>
+<ul>
+<li>Lead with the topic, not "Part 2". "Fixing the pacing" tells a viewer more than "Section 3".</li>
+<li>Keep each title short enough to read at a glance, roughly 2 to 6 words.</li>
+<li>Use the words a viewer would search for. If someone looks for "export settings", do not call that chapter "Final steps".</li>
+<li>Keep the style consistent: all noun phrases or all verb phrases, not a mix.</li>
+</ul>
+
+<h2>Step 4: Add the list to the description</h2>
+<ol>
+<li>Open YouTube Studio and choose the video, then open its details page.</li>
+<li>Paste the timestamp list into the description. Put it on its own lines, one chapter per line.</li>
+<li>Save. Open the video's public page and check that the progress bar shows the sections.</li>
+</ol>
+<p>You can edit the description at any time, so it is fine to publish and tidy the chapters afterwards.</p>
+
+<h2>If your chapters do not appear</h2>
+<p>Go through the rules in order. The usual causes are a first timestamp that is not 00:00, fewer than three timestamps, a chapter shorter than 10 seconds, or a line out of order. Keep the list tidy too: one chapter per line, with the timestamp first and the title after it.</p>
+
+<h2>A related trick: timestamp links</h2>
+<p>You can link to an exact moment by adding <code>t=</code> and the number of seconds to the video address, for example <code>https://www.youtube.com/watch?v=VIDEO_ID&amp;t=342s</code> for 5:42. This is handy in show notes, blog posts and emails where you want readers to land on a specific moment.</p>
+
+<h2>Where SceneCue fits</h2>
+<p>The workflow above works with any notes app. If you review a lot of videos on YouTube, we make <a href="../../cuemark/">SceneCue</a>, a browser extension for Microsoft Edge that speeds up step 2. It adds a bar to the YouTube watch page. Press M or click Mark Cue while the video plays and it saves the current time with your note. Click a saved cue to jump back and check it, then use Copy Chapters to put the whole list on your clipboard in the <code>00:00 Title</code> format, ready to paste into the description.</p>
+<p>A few honest limits. It copies text; you still paste it into YouTube Studio yourself. Start with a cue at 00:00 so your list meets the first-timestamp rule. Copy Chapters copies every cue for the current video, so if you also mark cuts or fixes, use the Cue Manager's tag filter to show only Chapter cues before copying. The free plan saves up to 25 cues and includes chapter and Markdown show notes copying. Pro ($7 per month or $59 per year, 7-day free trial) adds unlimited cues, projects and SRT, VTT and CSV exports.</p>
+<p><a href="https://microsoftedge.microsoft.com/addons/detail/pjbfcjhbkjeidljacbcgfnbhdbmiioec">Add SceneCue to Microsoft Edge</a> · <a href="../../cuemark/">See what it does</a></p>
+</main>
+<footer>Kelvarion · <a href="../">More guides</a> · <a href="mailto:kelvariondev@gmail.com">kelvariondev@gmail.com</a></footer>
+</body>
+</html>
