@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CSV Expense Category Totals: Sum a Bank or Expense CSV by Category (Free, Private)</title>
+<meta name="description" content="Free tool to total a CSV by category. Paste or drop a bank, card or expense CSV, pick the amount and category columns, and get totals by category with a copyable summary. Your file never leaves your browser.">
+<link rel="canonical" href="https://kelvarion.github.io/tools/csv-expense-category-totals/">
+<meta property="og:title" content="Free CSV expense totals by category">
+<meta property="og:description" content="Paste or drop a CSV, choose the amount and category columns, and see totals by category. Everything stays in your browser.">
+<meta property="og:image" content="https://kelvarion.github.io/receipt-drawer/img/og.png">
+<meta property="og:url" content="https://kelvarion.github.io/tools/csv-expense-category-totals/">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../../receipt-drawer/img/icon.png">
+<link rel="stylesheet" href="../../assets/site.css">
+<link rel="stylesheet" href="../../assets/tools.css">
+<style>
+.drop{border:2px dashed var(--line);border-radius:10px;padding:10px}
+.drop.over{border-color:var(--accent)}
+td.r,th.r{text-align:right;white-space:nowrap}
+.tablewrap table{min-width:0}
+@media (max-width:520px){th,td{padding:6px 5px;font-size:14px}}
+</style>
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"WebApplication","name":"CSV expense category totals","url":"https://kelvarion.github.io/tools/csv-expense-category-totals/","description":"Total a CSV of expenses by category in the browser: choose the amount and category columns and get totals, counts and a copyable summary without uploading the file.","applicationCategory":"FinanceApplication","operatingSystem":"Any (runs in a web browser)","browserRequirements":"Requires JavaScript","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"author":{"@type":"Organization","name":"Kelvarion","url":"https://kelvarion.github.io/"}}
+</script>
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"FAQPage","mainEntity":[{"@type":"Question","name":"How do I total a CSV by category without a spreadsheet?","acceptedAnswer":{"@type":"Answer","text":"Paste the CSV or drop the file here, pick the amount column and the category column, and the totals appear straight away. A spreadsheet pivot table does the same job; this page just skips the setup and keeps the file on your computer."}},{"@type":"Question","name":"Is my CSV uploaded anywhere?","acceptedAnswer":{"@type":"Answer","text":"No. The file is read by your browser and processed on this page. There is no server involved, no analytics and nothing is stored. Closing the tab clears it."}},{"@type":"Question","name":"Why are some rows skipped?","acceptedAnswer":{"@type":"Answer","text":"A row is skipped when its amount cell is empty or is not a number, for example a note or a repeated header. The page counts the skipped rows and shows the first few so you can check them."}},{"@type":"Question","name":"Why do my totals show as negative?","acceptedAnswer":{"@type":"Answer","text":"Many banks export spending as negative numbers. Switch \"Amount sign\" to \"Flip sign\" to show spending as positive totals, or leave it as is if you want to see credits and refunds netted against spending."}}]}
+</script>
+</head>
+<body>
+<header class="top"><a class="home" href="../../">Kelvarion</a><a href="../../#extensions">Extensions</a><a href="../../tools/">Tools</a><a href="../../guides/">Guides</a></header>
+<main>
+<p class="note crumbs"><a href="../">Free tools</a> / CSV expense category totals</p>
+<h1>CSV expense category totals</h1>
+<p class="lede">Paste a CSV or drop a file, choose which column holds the amount and which holds the category, and see the total for each category with a summary you can copy. The file is read in your browser and is never uploaded.</p>
+<p class="note">Runs entirely in your browser. Nothing you type is uploaded, and the page works offline once loaded.</p>
+
+
+<section class="tool" aria-labelledby="in-h">
+<h2 id="in-h">1. Your CSV</h2>
+<div class="drop" id="drop">
+<label class="f" for="csv-in">Paste CSV text here, or drop a .csv file on this box. The default is a small sample.</label>
+<textarea id="csv-in" rows="9" spellcheck="false">Date,Vendor,Category,Amount
+2026-01-03,Adobe,Software,54.99
+2026-01-05,Staples,Office supplies,23.40
+2026-01-09,Delta,Travel,312.00
+2026-01-10,Notion,Software,10.00
+2026-01-15,Uber,Travel,18.60
+2026-01-20,"Cafe, Downtown",Meals,41.25
+2026-01-22,Dell,Office supplies,"1,204.10"</textarea>
+</div>
+<div class="btnrow"><label class="f" for="csv-file" style="flex:1 1 220px">Or choose a file<input type="file" id="csv-file" accept=".csv,.tsv,.txt,text/csv,text/plain"></label></div>
+</section>
+
+<section class="tool" aria-labelledby="op-h">
+<h2 id="op-h">2. Choose columns</h2>
+<div class="fields">
+<label class="f">Amount column<select id="col-amt"></select></label>
+<label class="f">Category column<select id="col-cat"></select></label>
+<label class="f">Separator<select id="sep"><option value="auto">Detect</option><option value=",">Comma</option><option value=";">Semicolon</option><option value="&#9;">Tab</option></select></label>
+<label class="f">Amount sign<select id="sign"><option value="asis">Use as shown</option><option value="flip">Flip sign (spending is negative)</option></select></label>
+<label class="f">Currency symbol<input id="cur" value="$" maxlength="4"></label>
+</div>
+<p><label class="chk"><input type="checkbox" id="hdr" checked> First row is a header</label></p>
+</section>
+
+<section class="tool" aria-labelledby="re-h">
+<h2 id="re-h">3. Totals by category</h2>
+<p class="note" id="info" aria-live="polite"></p>
+<div class="tablewrap"><table><thead><tr><th scope="col">Category</th><th class="r" scope="col">Items</th><th class="r" scope="col">Total</th><th class="r" scope="col">Share</th></tr></thead><tbody id="rows"></tbody><tfoot><tr><th scope="row">All categories</th><th class="r" id="t-n"></th><th class="r" id="t-sum"></th><th class="r"></th></tr></tfoot></table></div>
+<ul class="msgs warn" id="msg"></ul>
+<h3>Summary to copy</h3>
+<pre class="out" id="summary"></pre>
+<div class="btnrow"><button type="button" class="btn small" id="copy-sum">Copy summary</button><button type="button" class="btn small ghost" id="copy-csv">Copy totals as CSV</button><span class="note" id="status" role="status"></span></div>
+</section>
+
+<h2>How it works</h2>
+<ul>
+<li>The CSV is parsed in your browser, including quoted cells that contain commas or line breaks. The separator is detected from the first line unless you choose one.</li>
+<li>Amounts are read as numbers: currency symbols are ignored, <code>(12.50)</code> and <code>12.50-</code> count as negative, and <code>1,204.10</code> and <code>1.204,10</code> are both understood. Each amount is held as whole cents, so totals do not pick up floating point errors.</li>
+<li>Rows are grouped by the text in the category column, ignoring upper and lower case and extra spaces. Rows with an empty category go under "(uncategorized)". Rows whose amount cannot be read are skipped and counted, not guessed.</li>
+<li>Bank exports often show spending as negative numbers. Choose "Flip sign" to report spending as positive totals.</li>
+</ul>
+<p>Worked example with the sample: Office supplies is 23.40 + 1,204.10 = 1,227.50; Travel is 312.00 + 18.60 = 330.60; Software is 54.99 + 10.00 = 64.99; Meals is 41.25. The total of the seven rows is 1,664.34.</p>
+<p class="note">A bank file often has a description column but no category column. In that case pick the vendor or description column as the "category" to see totals per payee, or add a category column in a spreadsheet first. This tool does not guess categories or give tax advice.</p>
+
+
+<h2>Questions</h2>
+<details><summary>How do I total a CSV by category without a spreadsheet?</summary><p>Paste the CSV or drop the file here, pick the amount column and the category column, and the totals appear straight away. A spreadsheet pivot table does the same job; this page just skips the setup and keeps the file on your computer.</p></details>
+<details><summary>Is my CSV uploaded anywhere?</summary><p>No. The file is read by your browser and processed on this page. There is no server involved, no analytics and nothing is stored. Closing the tab clears it.</p></details>
+<details><summary>Why are some rows skipped?</summary><p>A row is skipped when its amount cell is empty or is not a number, for example a note or a repeated header. The page counts the skipped rows and shows the first few so you can check them.</p></details>
+<details><summary>Why do my totals show as negative?</summary><p>Many banks export spending as negative numbers. Switch "Amount sign" to "Flip sign" to show spending as positive totals, or leave it as is if you want to see credits and refunds netted against spending.</p></details>
+
+<aside class="callout cta-box" aria-labelledby="cta-h">
+<h2 id="cta-h">Capture the receipts that feed this CSV</h2>
+<p>Receipt Drawer is a browser extension that reads the receipt on the page you are viewing, such as a Gmail or Outlook message or an order page, and suggests the vendor, date, total, currency and tax. You check the numbers, pick a category (the categories follow the expense lines of the US IRS Schedule C) and save. Your list can be exported to CSV, which you can total here. The free plan saves up to 15 receipts a month and exports the current month; Pro adds unlimited receipts, any date range and a printable expense report. It reads text on a page, so it is not a scanner for paper receipts or photos.</p>
+<div class="cta">
+<a class="btn ghost" aria-disabled="true">Coming soon to Microsoft Edge</a>
+<a class="btn" href="../../receipt-drawer/">See Receipt Drawer</a>
+</div>
+<p class="note">Receipt Drawer is submitted to the Microsoft Edge Add-ons store and in review. No account and no upload. Not tax advice.</p>
+</aside>
+
+<h2>Related guides</h2>
+<ul>
+<li><a href="../../guides/how-to-track-business-expenses-as-a-freelancer/">How to track business expenses as a freelancer: a simple system that works</a></li>
+<li><a href="../../guides/how-to-organize-receipts-for-taxes/">How to organize receipts for tax time (digital or paper)</a></li>
+</ul>
+</main>
+<footer>Made by Kelvarion · <a href="../">All free tools</a> · <a href="../../guides/">Guides</a> · Support: <a href="mailto:kelvariondev@gmail.com">kelvariondev@gmail.com</a></footer>
+<script>
+(function () {
+  function $(id) { return document.getElementById(id); }
+  var prevSig = '';
+
+  function detectSep(text) {
+    var line = text.split(/\r?\n/).filter(function (l) { return l.trim(); })[0] || '', best = ',', bc = -1;
+    [',', ';', '\t'].forEach(function (d) { var inq = false, c = 0; for (var i = 0; i < line.length; i++) { var ch = line[i]; if (ch === '"') inq = !inq; else if (ch === d && !inq) c++; } if (c > bc) { bc = c; best = d; } });
+    return best;
+  }
+  function parse(text, d) {
+    var rows = [], row = [], cell = '', inq = false, i = 0, n = text.length;
+    if (text.charCodeAt(0) === 0xFEFF) i = 1;
+    for (; i < n; i++) {
+      var ch = text[i];
+      if (inq) { if (ch === '"') { if (text[i + 1] === '"') { cell += '"'; i++; } else inq = false; } else cell += ch; }
+      else if (ch === '"' && cell === '') inq = true;
+      else if (ch === d) { row.push(cell); cell = ''; }
+      else if (ch === '\n' || ch === '\r') { if (ch === '\r' && text[i + 1] === '\n') i++; row.push(cell); cell = ''; rows.push(row); row = []; }
+      else cell += ch;
+    }
+    if (cell !== '' || row.length) { row.push(cell); rows.push(row); }
+    return rows.filter(function (r) { return r.some(function (c) { return c.trim() !== ''; }); });
+  }
+  function toCents(s) {
+    s = String(s).trim(); if (!s) return NaN;
+    var neg = false;
+    if (/^\(.*\)$/.test(s)) { neg = true; s = s.slice(1, -1); }
+    if (/[-\u2212]\s*$/.test(s)) { neg = true; s = s.replace(/[-\u2212]\s*$/, ''); }
+    if (/^\s*[-\u2212]/.test(s)) { s = s.replace(/^\s*[-\u2212]/, ''); neg = true; }
+    s = s.replace(/[^\d.,]/g, '');
+    if (!/\d/.test(s)) return NaN;
+    var lc = s.lastIndexOf(','), ld = s.lastIndexOf('.');
+    if (lc >= 0 && ld >= 0) { if (lc > ld) s = s.replace(/\./g, '').replace(',', '.'); else s = s.replace(/,/g, ''); }
+    else if (lc >= 0) { var cm = s.split(',').length - 1, after = s.length - lc - 1; if (cm === 1 && (after === 1 || after === 2)) s = s.replace(',', '.'); else s = s.replace(/,/g, ''); }
+    else if (ld >= 0) { if (s.split('.').length - 1 > 1) s = s.replace(/\./g, ''); }
+    var v = parseFloat(s); if (!isFinite(v)) return NaN;
+    var c = Math.round(v * 100); return neg ? -c : c;
+  }
+  function money(c) { var neg = c < 0; c = Math.abs(c); var w = Math.floor(c / 100), p = c % 100; return (neg ? '-' : '') + $('cur').value + w.toLocaleString('en-US') + '.' + (p < 10 ? '0' : '') + p; }
+  function plain(c) { var neg = c < 0; c = Math.abs(c); var p = c % 100; return (neg ? '-' : '') + Math.floor(c / 100) + '.' + (p < 10 ? '0' : '') + p; }
+
+  var groups = [], total = 0, count = 0;
+
+  function recompute() {
+    var text = $('csv-in').value, d = $('sep').value === 'auto' ? detectSep(text) : $('sep').value;
+    var rows = parse(text, d), hdr = $('hdr').checked, head = hdr && rows.length ? rows[0] : null, data = hdr ? rows.slice(1) : rows;
+    var ncol = rows.reduce(function (a, r) { return Math.max(a, r.length); }, 0);
+    var names = []; for (var i = 0; i < ncol; i++) names.push(head && head[i] && head[i].trim() ? head[i].trim() : 'Column ' + (i + 1));
+    var sig = names.join('|') + '#' + hdr;
+    var ca = $('col-amt'), cc = $('col-cat');
+    if (sig !== prevSig) {
+      prevSig = sig;
+      [ca, cc].forEach(function (sel) { sel.innerHTML = ''; names.forEach(function (nm, k) { var o = document.createElement('option'); o.value = String(k); o.textContent = nm; sel.appendChild(o); }); });
+      function numeric(k) { var t = 0, ok = 0; data.slice(0, 200).forEach(function (r) { if ((r[k] || '').trim()) { t++; if (!isNaN(toCents(r[k]))) ok++; } }); return t ? ok / t : 0; }
+      var ai = -1, ci = -1;
+      names.forEach(function (nm, k) { if (ai < 0 && /amount|total|cost|price|debit|charge|sum|value/i.test(nm)) ai = k; });
+      names.forEach(function (nm, k) { if (ci < 0 && /categor|type|class|label|tag|account/i.test(nm)) ci = k; });
+      if (ai < 0) for (var k = names.length - 1; k >= 0; k--) if (numeric(k) > 0.6) { ai = k; break; }
+      if (ai < 0) ai = names.length - 1;
+      if (ci < 0 || ci === ai) { ci = -1; for (var j = 0; j < names.length; j++) if (j !== ai && numeric(j) < 0.5) { ci = j; break; } }
+      if (ci < 0) ci = ai === 0 ? Math.min(1, names.length - 1) : 0;
+      ca.value = String(Math.max(0, ai)); cc.value = String(Math.max(0, ci));
+    }
+    var a = Number(ca.value), c = Number(cc.value), flip = $('sign').value === 'flip', map = {}, order = [], skipped = [], used = 0;
+    data.forEach(function (r, idx) {
+      var cents = toCents(r[a] === undefined ? '' : r[a]);
+      if (isNaN(cents)) { skipped.push({ row: idx + 1 + (hdr ? 1 : 0), v: (r[a] || '').trim() }); return; }
+      if (flip) cents = -cents;
+      var label = (r[c] === undefined ? '' : r[c]).replace(/\s+/g, ' ').trim(), key = label.toLowerCase() || '(uncategorized)';
+      if (!map[key]) { map[key] = { name: label || '(uncategorized)', cents: 0, n: 0 }; order.push(key); }
+      map[key].cents += cents; map[key].n++; used++;
+    });
+    groups = order.map(function (k) { return map[k]; }).sort(function (x, y) { return y.cents - x.cents; });
+    total = groups.reduce(function (s, g) { return s + g.cents; }, 0); count = used;
+    var tb = $('rows'); tb.innerHTML = '';
+    groups.forEach(function (g) {
+      var tr = document.createElement('tr');
+      [[g.name, ''], [String(g.n), 'r'], [money(g.cents), 'r'], [total > 0 ? (g.cents / total * 100).toFixed(1) + '%' : '-', 'r']].forEach(function (x) { var td = document.createElement('td'); td.textContent = x[0]; if (x[1]) td.className = x[1]; tr.appendChild(td); });
+      tb.appendChild(tr);
+    });
+    $('t-n').textContent = String(count); $('t-sum').textContent = groups.length ? money(total) : '-';
+    $('info').textContent = data.length + ' data row' + (data.length === 1 ? '' : 's') + ' read, ' + groups.length + ' categor' + (groups.length === 1 ? 'y' : 'ies') + ', separator: ' + (d === '\t' ? 'tab' : d === ',' ? 'comma' : 'semicolon') + '.';
+    var ml = $('msg'); ml.innerHTML = '';
+    if (skipped.length) { var li = document.createElement('li'); li.textContent = skipped.length + ' row' + (skipped.length === 1 ? '' : 's') + ' skipped because the amount was empty or not a number (first: ' + skipped.slice(0, 3).map(function (s) { return 'row ' + s.row + (s.v ? ' "' + s.v.slice(0, 20) + '"' : ' empty'); }).join(', ') + ').'; ml.appendChild(li); }
+    if (!rows.length) { var l2 = document.createElement('li'); l2.textContent = 'Paste or drop a CSV to begin.'; ml.appendChild(l2); }
+    var lines = ['Expense totals by category (' + count + ' row' + (count === 1 ? '' : 's') + ')'];
+    groups.forEach(function (g) { lines.push(g.name + ': ' + money(g.cents) + ' (' + g.n + ' item' + (g.n === 1 ? '' : 's') + ')'); });
+    lines.push('Total: ' + money(total));
+    $('summary').textContent = lines.join('\n');
+  }
+  function copy(t, ok) { (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(function () { $('status').textContent = ok; }, function () { $('status').textContent = 'Copy failed. Select the text and copy it by hand.'; }); }
+  function readFile(f) { if (!f) return; var r = new FileReader(); r.onload = function () { $('csv-in').value = String(r.result); prevSig = ''; recompute(); }; r.readAsText(f); }
+
+  ['csv-in', 'sep', 'sign', 'cur', 'hdr', 'col-amt', 'col-cat'].forEach(function (id) { $(id).addEventListener('input', recompute); $(id).addEventListener('change', recompute); });
+  $('csv-file').addEventListener('change', function (e) { readFile(e.target.files[0]); });
+  var drop = $('drop');
+  ['dragenter', 'dragover'].forEach(function (ev) { drop.addEventListener(ev, function (e) { e.preventDefault(); drop.classList.add('over'); }); });
+  ['dragleave', 'drop'].forEach(function (ev) { drop.addEventListener(ev, function (e) { e.preventDefault(); drop.classList.remove('over'); }); });
+  drop.addEventListener('drop', function (e) { var f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]; readFile(f); });
+  $('copy-sum').addEventListener('click', function () { copy($('summary').textContent, 'Summary copied.'); });
+  $('copy-csv').addEventListener('click', function () { copy(['Category,Items,Total'].concat(groups.map(function (g) { return '"' + (/^[=+@-]/.test(g.name) ? "'" : '') + g.name.replace(/"/g, '""') + '",' + g.n + ',' + plain(g.cents); })).concat(['Total,' + count + ',' + plain(total)]).join('\n'), 'Totals copied as CSV.'); });
+  recompute();
+})();
+
+</script>
+</body>
+</html>

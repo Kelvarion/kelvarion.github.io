@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SERP Snippet Preview: Google Title and Meta Description Length Checker</title>
+<meta name="description" content="Free Google SERP snippet preview. Type a page title, meta description and URL to see an approximate search result, character counts and estimated pixel widths, then copy the HTML tags. Runs in your browser.">
+<link rel="canonical" href="https://kelvarion.github.io/tools/serp-snippet-preview/">
+<meta property="og:title" content="Free SERP snippet preview and title length checker">
+<meta property="og:description" content="See an approximate Google result for your title and meta description, with character counts and estimated pixel widths.">
+<meta property="og:image" content="https://kelvarion.github.io/client-audit/img/og.png">
+<meta property="og:url" content="https://kelvarion.github.io/tools/serp-snippet-preview/">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../../client-audit/img/icon.png">
+<link rel="stylesheet" href="../../assets/site.css">
+<link rel="stylesheet" href="../../assets/tools.css">
+<style>
+.serp{background:#fff;color:#202124;border-radius:10px;padding:14px 16px;font-family:Arial,Helvetica,sans-serif;max-width:100%;overflow:hidden}
+.serp.desktop{width:652px}
+.serp.mobile{width:360px}
+.serp .site{display:flex;gap:10px;align-items:center;font-size:14px;line-height:1.3;color:#202124}
+.serp .fav{flex:none;width:26px;height:26px;border-radius:50%;background:#e8eaed;color:#5f6368;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700}
+.serp .site div{min-width:0}
+.serp .sname{font-size:14px;color:#202124}
+.serp .crumb{font-size:12px;color:#4d5156;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.serp .ttl{font-size:20px;line-height:1.3;color:#1a0dab;margin:6px 0 3px;font-weight:400;overflow-wrap:anywhere}
+.serp .dsc{font-size:14px;line-height:1.58;color:#4d5156;margin:0;overflow-wrap:anywhere}
+.serp.mobile .ttl{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.serp.mobile .dsc{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.meter{height:6px;background:var(--bg);border:1px solid var(--line);border-radius:4px;overflow:hidden;margin-top:4px}
+.meter i{display:block;height:100%;width:0;background:#6ee7a1}
+.meter i.over{background:#ff7b7b}.meter i.near{background:#ffb86b}
+.scroll-x{overflow-x:auto;max-width:100%}
+</style>
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"WebApplication","name":"SERP snippet preview and title length checker","url":"https://kelvarion.github.io/tools/serp-snippet-preview/","description":"Preview a search result snippet from a page title, meta description and URL, with character counts, estimated pixel widths and copy-ready HTML tags.","applicationCategory":"DeveloperApplication","operatingSystem":"Any (runs in a web browser)","browserRequirements":"Requires JavaScript","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"author":{"@type":"Organization","name":"Kelvarion","url":"https://kelvarion.github.io/"}}
+</script>
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"FAQPage","mainEntity":[{"@type":"Question","name":"How long should a title tag be?","acceptedAnswer":{"@type":"Answer","text":"There is no official limit. Display is cut off by pixel width, and a figure of around 600 pixels is commonly used, which is roughly 50 to 60 typical characters. Put the most important words first, and check the pixel estimate on this page for your exact wording."}},{"@type":"Question","name":"How long should a meta description be?","acceptedAnswer":{"@type":"Answer","text":"Also no official limit. Descriptions up to roughly 140 to 150 characters usually show in full on desktop and less on a phone. Write one or two plain sentences that say what the page offers. Google may use text from the page instead if it thinks that fits the search better."}},{"@type":"Question","name":"Why does Google show a different title from mine?","acceptedAnswer":{"@type":"Answer","text":"Google may rewrite titles that are too long, stuffed with keywords, repeated across pages, or that do not match the page. A clear title that matches the main heading of the page is less likely to be replaced."}},{"@type":"Question","name":"Is my text sent anywhere?","acceptedAnswer":{"@type":"Answer","text":"No. The preview, the counts and the width estimate are all worked out in your browser. The text you type is kept only in the address bar if you copy the link, and never uploaded."}}]}
+</script>
+</head>
+<body>
+<header class="top"><a class="home" href="../../">Kelvarion</a><a href="../../#extensions">Extensions</a><a href="../../tools/">Tools</a><a href="../../guides/">Guides</a></header>
+<main>
+<p class="note crumbs"><a href="../">Free tools</a> / SERP snippet preview and title length checker</p>
+<h1>SERP snippet preview and title and meta description length checker</h1>
+<p class="lede">Type a page title, meta description and URL to see roughly how they could look as a search result, with character counts and an estimated pixel width for each. Then copy the finished title and meta description tags.</p>
+<p class="note">Runs entirely in your browser. Nothing you type is uploaded, and the page works offline once loaded.</p>
+
+
+<section class="tool" aria-labelledby="in-h">
+<h2 id="in-h">Your title, description and URL</h2>
+<div class="fields wide">
+<label class="f span2" for="sp-title">Page title (the title tag)<input id="sp-title" value="How Sleep Affects Learning: A Practical Guide for Students" autocomplete="off"></label>
+<div class="span2"><span class="note" id="sp-tcount" aria-live="polite"></span><div class="meter" aria-hidden="true"><i id="sp-tbar"></i></div></div>
+<label class="f span2" for="sp-desc">Meta description<textarea id="sp-desc" rows="3">How sleep shapes memory and focus, how many hours students need, and six simple habits that make revision stick. Includes a one-week plan.</textarea></label>
+<div class="span2"><span class="note" id="sp-dcount" aria-live="polite"></span><div class="meter" aria-hidden="true"><i id="sp-dbar"></i></div></div>
+<label class="f span2" for="sp-url">Page URL<input id="sp-url" value="https://www.example.com/blog/sleep-and-learning" autocomplete="off" inputmode="url"></label>
+</div>
+<ul class="msgs" id="sp-msg"></ul>
+</section>
+
+<section class="tool" aria-labelledby="pv-h">
+<h2 id="pv-h">Preview</h2>
+<h3>Desktop-style result</h3>
+<div class="scroll-x"><div class="serp desktop" id="pv-desktop"><div class="site"><span class="fav" id="pv-fav">E</span><div><div class="sname" id="pv-site">Example</div><div class="crumb" id="pv-crumb"></div></div></div><div class="ttl" id="pv-title"></div><p class="dsc" id="pv-desc"></p></div></div>
+<h3>Phone-width result</h3>
+<div class="scroll-x"><div class="serp mobile" id="pv-mobile"><div class="site"><span class="fav" id="pv2-fav">E</span><div><div class="sname" id="pv2-site">Example</div><div class="crumb" id="pv2-crumb"></div></div></div><div class="ttl" id="pv2-title"></div><p class="dsc" id="pv2-desc"></p></div></div>
+<p class="note">Approximate only. Google chooses what to show and often rewrites titles and descriptions, so a real result can differ.</p>
+</section>
+
+<section class="tool" aria-labelledby="out-h">
+<h2 id="out-h">Copy the tags</h2>
+<pre class="out" id="sp-html"></pre>
+<div class="btnrow"><button type="button" class="btn small" id="sp-copy">Copy HTML</button><button type="button" class="btn small ghost" id="copylink">Copy link to this preview</button><span class="note" id="copystatus" role="status"></span></div>
+</section>
+
+<h2>How it works</h2>
+<p>Search engines do not publish a fixed character limit. Display is cut off by width, so a title in wide letters such as W and M is cut sooner than one in narrow letters such as i and l. This page measures your text in your browser with the canvas <code>measureText</code> method, using Arial at 20px for the title and 14px for the description, then compares the result with two rough budgets:</p>
+<ul>
+<li><strong>Title:</strong> about 600 pixels on one line. This is a commonly quoted estimate, not an official figure.</li>
+<li><strong>Description:</strong> about 920 pixels in total, which is usually two lines on desktop, and shorter on a phone. Also an estimate.</li>
+</ul>
+<p>If your text is wider than the budget, the desktop preview cuts it where it would run out and adds an ellipsis. Characters are counted exactly (title tag and description as you typed them, after trimming). As rules of thumb, titles of roughly 30 to 60 characters and descriptions of roughly 70 to 150 characters rarely run over, but the pixel estimate is the better guide.</p>
+<p><strong>Fonts differ.</strong> The width depends on the Arial font on your device and Google's fonts and layout change over time. Use the numbers to catch titles that are clearly too long or too short, not to fine-tune to the pixel.</p>
+
+
+<h2>Questions</h2>
+<details><summary>How long should a title tag be?</summary><p>There is no official limit. Display is cut off by pixel width, and a figure of around 600 pixels is commonly used, which is roughly 50 to 60 typical characters. Put the most important words first, and check the pixel estimate on this page for your exact wording.</p></details>
+<details><summary>How long should a meta description be?</summary><p>Also no official limit. Descriptions up to roughly 140 to 150 characters usually show in full on desktop and less on a phone. Write one or two plain sentences that say what the page offers. Google may use text from the page instead if it thinks that fits the search better.</p></details>
+<details><summary>Why does Google show a different title from mine?</summary><p>Google may rewrite titles that are too long, stuffed with keywords, repeated across pages, or that do not match the page. A clear title that matches the main heading of the page is less likely to be replaced.</p></details>
+<details><summary>Is my text sent anywhere?</summary><p>No. The preview, the counts and the width estimate are all worked out in your browser. The text you type is kept only in the address bar if you copy the link, and never uploaded.</p></details>
+
+<aside class="callout cta-box" aria-labelledby="cta-h">
+<h2 id="cta-h">Check the real page, not just a draft</h2>
+<p>Client Audit is a Chrome extension that checks the page you have open for SEO and accessibility problems, including the page title, meta description, H1, canonical link and social sharing tags, boxes each problem on a screenshot, and explains the fix in plain English. Every check is free, and it can export a PDF report you can hand to a client (the free PDF carries a small Client Audit credit; Pro adds your own branding).</p>
+<div class="cta">
+<a class="btn" href="https://chromewebstore.google.com/detail/mikhlimleclkdgpnniphciiofbfmphna">Add to Chrome, free</a>
+<a class="btn ghost" href="../../client-audit/">About Client Audit</a>
+</div>
+<p class="note">Client Audit checks one page at a time and does not crawl a whole site. It cannot tell you how Google will actually display a result.</p>
+</aside>
+
+<h2>Related guides</h2>
+<ul>
+<li><a href="../../guides/website-audit-report-for-clients/">How to write a website audit report for a client (with a checklist)</a></li>
+<li><a href="../../guides/shopify-product-page-checklist/">Shopify product page checklist: what to fix before you send traffic</a></li>
+</ul>
+</main>
+<footer>Made by Kelvarion · <a href="../">All free tools</a> · <a href="../../guides/">Guides</a> · Support: <a href="mailto:kelvariondev@gmail.com">kelvariondev@gmail.com</a></footer>
+<script>
+(function () {
+  var IDS = ['sp-title', 'sp-desc', 'sp-url'];
+  var TITLE_PX = 600, DESC_PX = 920;
+  function $(id) { return document.getElementById(id); }
+  var ctx = document.createElement('canvas').getContext('2d');
+  function width(text, font) { ctx.font = font; return ctx.measureText(text).width; }
+  var TF = '20px Arial, Helvetica, sans-serif', DF = '14px Arial, Helvetica, sans-serif';
+  function cut(text, font, budget) {
+    if (width(text, font) <= budget) return { text: text, cut: false };
+    var lo = 0, hi = text.length;
+    while (lo < hi) { var mid = Math.ceil((lo + hi) / 2); if (width(text.slice(0, mid).trimEnd() + '\u2026', font) <= budget) lo = mid; else hi = mid - 1; }
+    return { text: text.slice(0, lo).trimEnd() + '\u2026', cut: true };
+  }
+  function bar(id, px, budget) { var b = $(id), r = px / budget; b.style.width = Math.min(100, r * 100) + '%'; b.className = r > 1 ? 'over' : r > 0.92 ? 'near' : ''; }
+  function esc(s) { return s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+
+  function update() {
+    var title = $('sp-title').value.trim(), desc = $('sp-desc').value.replace(/\s+/g, ' ').trim(), url = $('sp-url').value.trim(), m = [];
+    var tw = Math.round(width(title, TF)), dw = Math.round(width(desc, DF));
+    $('sp-tcount').textContent = 'Title: ' + title.length + ' characters, about ' + tw + ' of ' + TITLE_PX + ' px' + (tw > TITLE_PX ? ' (may be cut off)' : '');
+    $('sp-dcount').textContent = 'Description: ' + desc.length + ' characters, about ' + dw + ' of ' + DESC_PX + ' px' + (dw > DESC_PX ? ' (may be cut off)' : '');
+    bar('sp-tbar', tw, TITLE_PX); bar('sp-dbar', dw, DESC_PX);
+    if (!title) m.push(['bad', 'Add a title.']);
+    else if (tw > TITLE_PX) m.push(['warn', 'The title is probably too wide and may be cut off. Shorten it or move the key words to the front.']);
+    else if (title.length < 20) m.push(['warn', 'The title is very short. A little more detail can help people choose your result.']);
+    else m.push(['good', 'The title fits the estimated width.']);
+    if (!desc) m.push(['warn', 'No meta description. Google will build a snippet from the page text instead.']);
+    else if (dw > DESC_PX) m.push(['warn', 'The description is probably too long and may be cut off.']);
+    else if (desc.length < 70) m.push(['warn', 'The description is short. One or two full sentences usually describe a page better.']);
+    else m.push(['good', 'The description fits the estimated width.']);
+    $('sp-msg').innerHTML = '';
+    m.forEach(function (x) { var li = document.createElement('li'); li.className = x[0]; li.textContent = x[1]; $('sp-msg').appendChild(li); });
+
+    var host = 'example.com', crumb = url, path = [];
+    try { var u = new URL(/^https?:\/\//i.test(url) ? url : 'https://' + url); host = u.hostname; path = u.pathname.split('/').filter(Boolean).map(function (s) { try { return decodeURIComponent(s); } catch (e) { return s; } }); crumb = u.origin + (path.length ? ' \u203a ' + path.join(' \u203a ') : ''); } catch (e) { crumb = url; }
+    var site = host.replace(/^www\./, '').split('.')[0]; site = site.charAt(0).toUpperCase() + site.slice(1);
+    var t = cut(title || 'Untitled page', TF, TITLE_PX), d = cut(desc, DF, DESC_PX);
+    $('pv-title').textContent = t.text; $('pv-desc').textContent = d.text; $('pv-crumb').textContent = crumb; $('pv-site').textContent = site; $('pv-fav').textContent = site.charAt(0);
+    $('pv2-title').textContent = title || 'Untitled page'; $('pv2-desc').textContent = desc; $('pv2-crumb').textContent = crumb; $('pv2-site').textContent = site; $('pv2-fav').textContent = site.charAt(0);
+    $('sp-html').textContent = '<title>' + esc(title) + '</title>\n<meta name="description" content="' + esc(desc) + '">';
+    save();
+  }
+  function save() { var p = new URLSearchParams(); IDS.forEach(function (i) { p.set(i, $(i).value); }); try { history.replaceState(null, '', '#' + p.toString()); } catch (e) {} }
+  function load() { var p = new URLSearchParams(location.hash.slice(1)); IDS.forEach(function (i) { if (p.has(i)) $(i).value = p.get(i); }); }
+  function copy(text, status, okMsg) {
+    (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject()).then(function () { $(status).textContent = okMsg; }, function () { $(status).textContent = 'Copy failed. Select the text and copy it by hand.'; });
+  }
+  load();
+  IDS.forEach(function (i) { $(i).addEventListener('input', update); });
+  $('sp-copy').addEventListener('click', function () { copy($('sp-html').textContent, 'copystatus', 'HTML copied.'); });
+  $('copylink').addEventListener('click', function () { save(); copy(location.href, 'copystatus', 'Link copied.'); });
+  update();
+})();
+
+</script>
+</body>
+</html>

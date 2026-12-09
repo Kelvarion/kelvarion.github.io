@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>YouTube Chapters Generator and Timestamp Checker (Free, Copy and Paste)</title>
+<meta name="description" content="Free YouTube chapters generator. Paste your timestamps and titles, check them against YouTube chapter rules (first at 0:00, at least three, ten seconds each), shift all times, and copy a clean list or Markdown with links.">
+<link rel="canonical" href="https://kelvarion.github.io/tools/youtube-chapters-generator/">
+<meta property="og:title" content="Free YouTube chapters generator and timestamp checker">
+<meta property="og:description" content="Clean up your timestamp list, check it against the YouTube chapter rules, shift times, and copy it for your description.">
+<meta property="og:image" content="https://kelvarion.github.io/cuemark/img/og.png">
+<meta property="og:url" content="https://kelvarion.github.io/tools/youtube-chapters-generator/">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../../cuemark/img/icon.png">
+<link rel="stylesheet" href="../../assets/site.css">
+<link rel="stylesheet" href="../../assets/tools.css">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"WebApplication","name":"YouTube chapters generator and checker","url":"https://kelvarion.github.io/tools/youtube-chapters-generator/","description":"Format and validate YouTube chapter timestamps: checks the first-at-0:00, three-minimum, ascending and ten-second rules, shifts times, and outputs a clean list or Markdown with links.","applicationCategory":"MultimediaApplication","operatingSystem":"Any (runs in a web browser)","browserRequirements":"Requires JavaScript","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"author":{"@type":"Organization","name":"Kelvarion","url":"https://kelvarion.github.io/"}}
+</script>
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"FAQPage","mainEntity":[{"@type":"Question","name":"What are the rules for YouTube chapters?","acceptedAnswer":{"@type":"Answer","text":"YouTube documents that the first timestamp must be 0:00, there must be at least three timestamps in ascending order, and each chapter must be at least 10 seconds long. The list goes in the video description, one chapter per line with the time first."}},{"@type":"Question","name":"Why are my chapters not showing on YouTube?","acceptedAnswer":{"@type":"Answer","text":"The usual causes are a first timestamp that is not 0:00, fewer than three timestamps, a chapter shorter than 10 seconds, or lines out of order. This page checks all of those. Even with a valid list, YouTube decides whether to display them, and changes can take a little while to appear."}},{"@type":"Question","name":"Can I shift all timestamps after trimming my video?","acceptedAnswer":{"@type":"Answer","text":"Yes. Enter a number of seconds in the shift box, negative to move everything earlier. If the first chapter would land below 0:00, the checker will say so, and you can edit that first line."}},{"@type":"Question","name":"Does this write the chapters into my video?","acceptedAnswer":{"@type":"Answer","text":"No. It only formats and checks text. You paste the finished list into the video description yourself in YouTube Studio."}}]}
+</script>
+</head>
+<body>
+<header class="top"><a class="home" href="../../">Kelvarion</a><a href="../../#extensions">Extensions</a><a href="../../tools/">Tools</a><a href="../../guides/">Guides</a></header>
+<main>
+<p class="note crumbs"><a href="../">Free tools</a> / YouTube chapters generator and checker</p>
+<h1>YouTube chapters generator and timestamp checker</h1>
+<p class="lede">Paste your timestamps and chapter titles in any common layout. This page tidies them into a clean list for your video description, checks them against the rules YouTube documents for chapters, and can shift every time or build Markdown show notes with links.</p>
+<p class="note">Runs entirely in your browser. Nothing you type is uploaded, and the page works offline once loaded.</p>
+
+
+<section class="tool" aria-labelledby="in-h">
+<h2 id="in-h">1. Paste your timestamps</h2>
+<label class="f" for="yt-in"><span>One chapter per line: a time, then a title. Brackets, dashes and colons after the time are fine, for example <code>[1:15] - Setup</code> or <code>01:15 Setup</code>.</span></label>
+<textarea id="yt-in" rows="8" spellcheck="false">0:00 Intro
+1:15 Setting up the project
+4:40 First build
+9:05 Debugging
+12:30 Wrap-up</textarea>
+<div class="fields" style="margin-top:12px">
+<label class="f">Shift all times by (seconds, can be negative)<input id="yt-off" inputmode="numeric" value="0"></label>
+<label class="f">Video length (optional, m:ss or h:mm:ss)<input id="yt-len" value=""></label>
+<label class="f">Video link or ID (optional, for links)<input id="yt-vid" value="" autocomplete="off"></label>
+</div>
+<p><label class="chk"><input type="checkbox" id="yt-sort"> Sort the chapters by time</label></p>
+<p><label class="chk"><input type="checkbox" id="yt-fix"> Add a 0:00 Intro line if the first timestamp is not 0:00</label></p>
+</section>
+
+<section class="tool" aria-labelledby="chk-h">
+<h2 id="chk-h">2. Check against the chapter rules</h2>
+<ul class="msgs" id="yt-msg" aria-live="polite"></ul>
+</section>
+
+<section class="tool" aria-labelledby="out-h">
+<h2 id="out-h">3. Copy the result</h2>
+<h3>For the video description</h3>
+<pre class="out" id="yt-out"></pre>
+<div class="btnrow"><button type="button" class="btn small" id="yt-copy">Copy list</button></div>
+<h3>Markdown show notes with links</h3>
+<pre class="out" id="yt-md"></pre>
+<div class="btnrow"><button type="button" class="btn small ghost" id="yt-copymd">Copy Markdown</button><button type="button" class="btn small ghost" id="copylink">Copy link to this page with my list</button><span class="note" id="status" role="status"></span></div>
+<div class="tablewrap"><table><thead><tr><th scope="col">Time</th><th scope="col">Title</th><th scope="col">Length</th></tr></thead><tbody id="yt-rows"></tbody></table></div>
+</section>
+
+<h2>How it works</h2>
+<p>As YouTube documents it, a video gets chapters when its description holds a list of timestamps with these properties:</p>
+<ul>
+<li>The first timestamp is 0:00.</li>
+<li>There are at least three timestamps, in ascending order.</li>
+<li>Each chapter is at least 10 seconds long.</li>
+</ul>
+<p>The checker applies exactly those rules, plus two sanity checks: it flags lines it could not read, and, if you enter the video length, any chapter that starts after the end or leaves the last chapter shorter than 10 seconds. YouTube can change its requirements, so confirm them on its help page before you publish. Chapters are not guaranteed to show; the platform decides.</p>
+<p>Times are written as m:ss, or h:mm:ss for chapters an hour in or later, and the first is always 0:00. The Markdown output links each time to that moment using <code>https://www.youtube.com/watch?v=ID&amp;t=SECONDSs</code>. Nothing is sent to YouTube: the page only formats text.</p>
+<p>Worked example: with the default list, the chapters run 1:15, 3:25, 4:25 and 3:25 long, and the last one, 12:30 onward, needs a video length to be checked. Shifting by -30 seconds would move the first stamp below zero, which the checker reports, because the first chapter must start at 0:00.</p>
+
+
+<h2>Questions</h2>
+<details><summary>What are the rules for YouTube chapters?</summary><p>YouTube documents that the first timestamp must be 0:00, there must be at least three timestamps in ascending order, and each chapter must be at least 10 seconds long. The list goes in the video description, one chapter per line with the time first.</p></details>
+<details><summary>Why are my chapters not showing on YouTube?</summary><p>The usual causes are a first timestamp that is not 0:00, fewer than three timestamps, a chapter shorter than 10 seconds, or lines out of order. This page checks all of those. Even with a valid list, YouTube decides whether to display them, and changes can take a little while to appear.</p></details>
+<details><summary>Can I shift all timestamps after trimming my video?</summary><p>Yes. Enter a number of seconds in the shift box, negative to move everything earlier. If the first chapter would land below 0:00, the checker will say so, and you can edit that first line.</p></details>
+<details><summary>Does this write the chapters into my video?</summary><p>No. It only formats and checks text. You paste the finished list into the video description yourself in YouTube Studio.</p></details>
+
+<aside class="callout cta-box" aria-labelledby="cta-h">
+<h2 id="cta-h">Stamp the timestamps while you watch</h2>
+<p>SceneCue adds a small bar to YouTube watch pages. Press M, or click Mark Cue, to save the current time with a short note and a tag, then copy a ready-to-paste chapter list or Markdown show notes with clickable time links. Free for up to 25 saved cues; Pro adds unlimited cues, projects, clip ranges and SRT, VTT and CSV exports. It does not write chapters into YouTube for you or transcribe the video, and it never downloads video or audio.</p>
+<div class="cta">
+<a class="btn" href="https://microsoftedge.microsoft.com/addons/detail/pjbfcjhbkjeidljacbcgfnbhdbmiioec">Add to Microsoft Edge</a>
+<a class="btn ghost" href="../../cuemark/">About SceneCue</a>
+</div>
+<p class="note">SceneCue works on youtube.com/watch pages only. Chrome and Firefox versions are listed as coming soon.</p>
+</aside>
+
+<h2>Related guides</h2>
+<ul>
+<li><a href="../../guides/how-to-add-chapters-to-a-youtube-video/">How to add chapters to a YouTube video (rules, timestamps and a workflow)</a></li>
+<li><a href="../../guides/how-to-give-video-editors-timestamped-feedback/">How to give a video editor timestamped feedback (with a template)</a></li>
+</ul>
+</main>
+<footer>Made by Kelvarion · <a href="../">All free tools</a> · <a href="../../guides/">Guides</a> · Support: <a href="mailto:kelvariondev@gmail.com">kelvariondev@gmail.com</a></footer>
+<script>
+(function () {
+  var IDS = ['yt-in', 'yt-off', 'yt-len', 'yt-vid'];
+  function $(id) { return document.getElementById(id); }
+  function secs(t) { var p = t.split(':').map(Number); if (p.length === 3) return p[0] * 3600 + p[1] * 60 + p[2]; return p[0] * 60 + p[1]; }
+  function valid(t) { var p = t.split(':').map(Number); if (p.length === 3) return p[1] < 60 && p[2] < 60; return p[1] < 60; }
+  function fmt(s) { s = Math.max(0, Math.round(s)); var h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60; return (h ? h + ':' + (m < 10 ? '0' : '') + m : String(m)) + ':' + (x < 10 ? '0' : '') + x; }
+  function len(s) { var m = Math.floor(s / 60), x = s % 60; return m + ' min ' + x + ' s'; }
+  function videoId(v) {
+    v = v.trim(); if (!v) return '';
+    var m = /(?:v=|youtu\.be\/|shorts\/|embed\/|live\/)([A-Za-z0-9_-]{11})/.exec(v); if (m) return m[1];
+    return /^[A-Za-z0-9_-]{11}$/.test(v) ? v : '';
+  }
+  var items = [];
+  function update() {
+    var lines = $('yt-in').value.split(/\r?\n/), msgs = [], off = Number($('yt-off').value.trim() || 0), list = [];
+    if (!isFinite(off)) { off = 0; msgs.push(['warn', 'The shift must be a number of seconds. It was ignored.']); }
+    lines.forEach(function (ln, i) {
+      if (!ln.trim()) return;
+      var m = /^\s*[\[\(]?(\d{1,2}(?::\d{2}){1,2})[\]\)]?\s*[-\u2013\u2014:|.)]*\s*(.*)$/.exec(ln);
+      if (!m || !valid(m[1])) { msgs.push(['warn', 'Line ' + (i + 1) + ' was ignored because it does not start with a valid time: "' + ln.trim().slice(0, 40) + '"']); return; }
+      list.push({ t: secs(m[1]) + off, title: m[2].trim(), line: i + 1 });
+    });
+    if ($('yt-sort').checked) list.sort(function (a, b) { return a.t - b.t; });
+    if ($('yt-fix').checked && list.length && list[0].t !== 0 && list[0].t > 0) list.unshift({ t: 0, title: 'Intro', line: 0 });
+    var total = null, lm = $('yt-len').value.trim();
+    if (lm) { if (/^\d{1,2}(:\d{2}){1,2}$/.test(lm) && valid(lm)) total = secs(lm); else msgs.push(['warn', 'The video length was not understood. Use m:ss or h:mm:ss.']); }
+    var errors = 0;
+    function err(t) { msgs.push(['bad', t]); errors++; }
+    if (list.some(function (x) { return x.t < 0; })) err('After the shift, one or more times are below 0:00.');
+    if (!list.length) err('No timestamps found yet.');
+    else {
+      if (list[0].t !== 0) err('The first timestamp must be 0:00 (it is ' + (list[0].t < 0 ? 'below zero' : fmt(list[0].t, list[0].t >= 3600)) + ').');
+      if (list.length < 3) err('YouTube needs at least three timestamps (found ' + list.length + ').');
+      for (var i = 1; i < list.length; i++) {
+        if (list[i].t <= list[i - 1].t) err('Not in ascending order: ' + fmt(list[i].t, list[i].t >= 3600) + ' comes after ' + fmt(list[i - 1].t, list[i - 1].t >= 3600) + '. Tick "Sort the chapters by time" or fix the line.');
+        else if (list[i].t - list[i - 1].t < 10) err('The chapter at ' + fmt(list[i - 1].t, list[i - 1].t >= 3600) + ' is only ' + (list[i].t - list[i - 1].t) + ' seconds long. Chapters must be at least 10 seconds.');
+      }
+      if (total !== null) {
+        var last = list[list.length - 1];
+        if (last.t >= total) err('The last timestamp starts at or after the end of the video (' + fmt(total, total >= 3600) + ').');
+        else if (total - last.t < 10) err('The last chapter is only ' + (total - last.t) + ' seconds long. Chapters must be at least 10 seconds.');
+      }
+      list.forEach(function (x) { if (!x.title) msgs.push(['warn', 'The chapter at ' + fmt(x.t, x.t >= 3600) + ' has no title.']); });
+    }
+    if (!errors) msgs.unshift(['good', 'This list meets the documented rules: first at 0:00, at least three, ascending, each at least 10 seconds' + (total === null ? '. Add the video length to check the last chapter too.' : '.')]);
+    var ul = $('yt-msg'); ul.innerHTML = '';
+    msgs.forEach(function (x) { var li = document.createElement('li'); li.className = x[0]; li.textContent = x[1]; ul.appendChild(li); });
+    var long = list.some(function (x) { return x.t >= 3600; });
+    var id = videoId($('yt-vid').value);
+    $('yt-out').textContent = list.map(function (x) { return fmt(x.t, long) + ' ' + x.title; }).join('\n');
+    $('yt-md').textContent = list.map(function (x) { var t = fmt(x.t, long); return '- ' + (id ? '[' + t + '](https://www.youtube.com/watch?v=' + id + '&t=' + Math.max(0, Math.round(x.t)) + 's)' : t) + ' ' + x.title; }).join('\n') + (id || !list.length ? '' : '\n\n(Add a video link or ID above to turn the times into links.)');
+    var tb = $('yt-rows'); tb.innerHTML = '';
+    list.forEach(function (x, i) {
+      var end = i < list.length - 1 ? list[i + 1].t : total, tr = document.createElement('tr');
+      [fmt(x.t, long), x.title, end === null || end === undefined ? '-' : len(end - x.t)].forEach(function (c) { var td = document.createElement('td'); td.textContent = c; tr.appendChild(td); });
+      tb.appendChild(tr);
+    });
+    items = list; save();
+  }
+  function save() { var p = new URLSearchParams(); IDS.forEach(function (i) { p.set(i, $(i).value); }); p.set('sort', $('yt-sort').checked ? '1' : '0'); p.set('fix', $('yt-fix').checked ? '1' : '0'); try { history.replaceState(null, '', '#' + p.toString()); } catch (e) {} }
+  function load() { var p = new URLSearchParams(location.hash.slice(1)); IDS.forEach(function (i) { if (p.has(i)) $(i).value = p.get(i); }); if (p.get('sort') === '1') $('yt-sort').checked = true; if (p.get('fix') === '1') $('yt-fix').checked = true; }
+  function copy(t, ok) { (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(function () { $('status').textContent = ok; }, function () { $('status').textContent = 'Copy failed. Select the text and copy it by hand.'; }); }
+  load();
+  IDS.concat(['yt-sort', 'yt-fix']).forEach(function (i) { $(i).addEventListener('input', update); $(i).addEventListener('change', update); });
+  $('yt-copy').addEventListener('click', function () { copy($('yt-out').textContent, 'List copied.'); });
+  $('yt-copymd').addEventListener('click', function () { copy($('yt-md').textContent, 'Markdown copied.'); });
+  $('copylink').addEventListener('click', function () { save(); copy(location.href, 'Link copied.'); });
+  update();
+})();
+
+</script>
+</body>
+</html>
