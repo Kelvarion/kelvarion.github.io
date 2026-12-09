@@ -59,6 +59,18 @@
 - [How to stop opening distracting websites on autopilot (a practical plan)](https://kelvarion.github.io/guides/stop-opening-distracting-websites-on-autopilot/): Why your hand opens the same sites mid-task, and a step-by-step plan to break the habit: spot your triggers, add friction, write if-then plans, schedule real breaks and recover from slips. Works with or without an extension.
 - [How to write a website audit report for a client (with a checklist)](https://kelvarion.github.io/guides/website-audit-report-for-clients/): A practical structure for website audit reports that clients actually read: what to check for SEO and accessibility, how to prioritize, how to word each issue, and a ready-to-use outline.
 
+## Comparisons
+
+- [Compare: alternatives and comparisons](https://kelvarion.github.io/compare/): Honest comparisons of our extensions with paid alternatives and manual methods, each with a table and a "when not to choose ours" section.
+- [Scribe and Tango alternatives for client walkthroughs](https://kelvarion.github.io/compare/scribe-tango-alternative/): Looking for a free Scribe or Tango alternative? Compare Scribe, Tango and Proof Packet on price model, free limits, export, redaction and where your screenshots are stored.
+- [Free alternatives to paid SEO audit report tools for freelancers](https://kelvarion.github.io/compare/seo-audit-report-tool-alternatives/): Compare free ways to audit a client site: Client Audit, Lighthouse, Ahrefs Webmaster Tools, doing it by hand, and paid audit tools such as Sitebulb and Semrush. Honest limits for each.
+- [Showing packet tools for real estate agents: TourSheet vs templates vs showing software](https://kelvarion.github.io/compare/real-estate-showing-packet-tools/): How to make a buyer showing packet: TourSheet, a spreadsheet or Word template, or showing-management software such as ShowingTime and ShowingSmart. Honest pros, limits and when to skip TourSheet.
+- [Trading journal: browser extension vs spreadsheet vs paid journal software](https://kelvarion.github.io/compare/trading-journal-extension-vs-spreadsheet-vs-saas/): Compare a trading journal browser extension (Tradeshelf), a spreadsheet, and paid journal software such as Tradervue and Edgewonk on price model, data storage, imports and limits.
+- [Receipt tracking for freelancers: Receipt Drawer vs a spreadsheet vs receipt-scanner services](https://kelvarion.github.io/compare/receipt-tracking-for-freelancers/): Compare Receipt Drawer, a spreadsheet plus folder, and receipt scanning services such as Shoeboxed for freelancers: price model, limits, where data is stored, and export formats.
+- [Freelancer time tracking: Billable Timer vs Toggl, Clockify and Harvest](https://kelvarion.github.io/compare/billable-timer-vs-toggl-clockify-harvest/): A simple Toggl alternative? Compare Billable Timer with Toggl Track, Clockify and Harvest on price model, free limits, invoicing, export and where your time data is stored.
+- [Page change alerts: Watchlight vs Visualping vs Distill](https://kelvarion.github.io/compare/visualping-distill-alternative-page-change-alerts/): Compare Watchlight with Visualping, Distill and free manual methods for web page change alerts: price model, free limits, check frequency, where checks run, and when not to choose Watchlight.
+- [Website blocker alternatives: Quiet Gate vs BlockSite, LeechBlock NG and Cold Turkey](https://kelvarion.github.io/compare/blocksite-leechblock-alternative-website-blocker/): Compare Quiet Gate with BlockSite, LeechBlock NG and Cold Turkey: free vs paid, browser vs desktop, how hard each is to turn off, and when not to choose Quiet Gate.
+
 ## Contact
 
 kelvariondev@gmail.com
