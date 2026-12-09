@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Visualping and Distill alternative: page change alerts compared</title>
+<meta name="description" content="Watchlight vs Visualping, Distill and manual methods for web page change alerts: price, free limits, check frequency and where checks run.">
+<link rel="canonical" href="https://kelvarion.github.io/compare/visualping-distill-alternative-page-change-alerts/">
+<meta property="og:title" content="Web page change alerts: Watchlight vs Visualping vs Distill">
+<meta property="og:description" content="Free limits, check frequency and where monitoring runs for Watchlight, Visualping and Distill, with honest trade-offs.">
+<meta property="og:image" content="https://kelvarion.github.io/watchlight/img/og.png">
+<meta property="og:url" content="https://kelvarion.github.io/compare/visualping-distill-alternative-page-change-alerts/">
+<meta property="og:type" content="article">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../../watchlight/img/icon.png">
+<link rel="stylesheet" href="../../assets/site.css">
+<link rel="stylesheet" href="../../assets/compare.css">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"FAQPage","mainEntity":[{"@type":"Question","name":"What is a free alternative to Visualping or Distill?","acceptedAnswer":{"@type":"Answer","text":"Both list free plans: Visualping's covers 5 pages and Distill's covers 25 monitors (5 in the cloud), each with its own limits. Watchlight is another free option: up to 3 watched pages, checked in your browser every 6 hours at most, with notifications and a readable diff."}},{"@type":"Question","name":"Does Watchlight work when my browser is closed?","acceptedAnswer":{"@type":"Answer","text":"No. Checks run while your browser is open, and Watchlight catches up when you open it again. If you need around-the-clock checks, use a service that runs monitors on its servers."}},{"@type":"Question","name":"Can Watchlight watch a page behind a login?","acceptedAnswer":{"@type":"Answer","text":"Yes, with \"Check as signed in\" turned on for that page, which sends your cookies for that site with its checks. Pages checked in a background tab load like a normal visit, so they use your existing sign-in. Without it, background checks are made signed out."}},{"@type":"Question","name":"How do I avoid false alerts?","acceptedAnswer":{"@type":"Answer","text":"Watch the smallest area that contains what you care about, and avoid areas with clocks or rotating banners. On Pro, alert conditions limit notifications to a keyword or a price threshold."}}]}
+</script>
+</head>
+<body>
+<!--
+Competitor facts verified on 2026-12-09 from the vendors' own pages (opened with WebFetch):
+  Visualping pricing - https://visualping.io/pricing
+  Distill pricing - https://distill.io/pricing/
+Not verified / omitted: Visualping data handling and element-selection features (not stated on the pricing page); Distill selection options; ChangeTower and other services (not checked).
+Facts about our own extension come from its README and landing page. Re-check before editing numbers.
+-->
+<header class="top"><a class="home" href="../../">Kelvarion</a><a href="../../#extensions">Extensions</a><a href="../../tools/">Tools</a><a href="../../guides/">Guides</a></header>
+<main class="cmpage">
+<p class="crumbs"><a href="../">Compare</a> / Page change alerts compared</p>
+<h1>Page change alerts: Watchlight vs Visualping vs Distill</h1>
+<p class="checked">Last checked: Dec 2026. Prices, plans and limits change, so confirm anything that matters to you on each vendor's own pricing page before you decide.</p>
+<p class="lede">Tools that tell you when a web page changes differ in one big way: where the checking happens. Some run on the vendor's servers around the clock; others run in your browser, only while it is open. That choice decides what each is good for. Here is how Watchlight, Visualping and Distill compare, and when a free manual method is enough.</p>
+
+<div class="callout"><strong>Short answer.</strong> If you need <strong>checks that run when your computer is off</strong>, or alerts by email, SMS or webhook, look at a cloud service such as Visualping or Distill's cloud monitors. If you want <strong>a simple in-browser watcher with no account and no servers in the middle</strong>, <a href="../../watchlight/">Watchlight</a> fits. For one product restock, built-in notify buttons may be all you need.</div>
+
+<h2>Who each option is best for</h2>
+<div class="opts">
+<div class="card"><h3>Watchlight (ours)</h3><p>Best for watching <strong>a price, stock badge or list on a page</strong> from your own browser. Click the exact area, get a notification and a readable diff. Free for up to 3 watched pages, checked as often as every 6 hours; Pro ($5 per month or $39 per year) is unlimited pages, every 15 minutes, with alert conditions.</p></div>
+<div class="card"><h3>Visualping</h3><p>Best for <strong>hosted monitoring with many alert channels</strong>. Its pricing page lists a free plan (5 pages, 150 checks per month, checks as often as every 60 minutes, 1 user) and paid plans from $14 per month ($120 per year) for 10 pages and checks every 15 minutes. Alerts include email, webhooks and more.</p></div>
+<div class="card"><h3>Distill</h3><p>Best for <strong>people who want both local and cloud monitors</strong>. Its pricing page lists a free plan with 25 monitors (5 in the cloud), cloud checks no more often than every 6 hours, and paid plans from $15 per month. Local monitors run on your own device.</p></div>
+<div class="card"><h3>Built-in alerts and manual checks</h3><p>Best for <strong>a single product or page</strong>. Many stores offer notify-me forms or wishlist alerts; RSS and Google Alerts cover some pages. Our <a href="../../guides/get-notified-when-a-web-page-changes/">guide to getting notified when a page changes</a> walks through five methods.</p></div>
+</div>
+
+<h2>Side-by-side comparison</h2>
+<div class="tablewrap"><table class="cmp"><thead><tr><th scope="col">Criteria</th><th scope="col">Watchlight</th><th scope="col">Visualping</th><th scope="col">Distill</th></tr></thead><tbody><tr><th scope="row">Price model</th><td data-label="Watchlight">Free: 3 watched pages. Pro: $5 per month or $39 per year (7-day free trial).</td><td data-label="Visualping">Free plan, then Personal plans from $14 per month ($120 per year), Business plans and custom quotes.</td><td data-label="Distill">Free plan, then Starter from $15 per month, Professional $35, Flexi from $80; annual billing lists a 20% discount.</td></tr><tr><th scope="row">Free-plan limits</th><td data-label="Watchlight">3 pages at a time; checks as often as every 6 hours, plus Check now. Latest change kept per page.</td><td data-label="Visualping">5 pages, 150 checks per month, shortest interval 60 minutes, 1 user.</td><td data-label="Distill">25 monitors, of which 5 in the cloud; cloud checks no more often than every 6 hours, 1,000 cloud checks per month.</td></tr><tr><th scope="row">Where checks run</th><td data-label="Watchlight">In your browser, while it is open. Missed checks catch up when you reopen it. No servers of ours.</td><td data-label="Visualping">See Visualping's pages and privacy policy for how checks run.</td><td data-label="Distill">Cloud monitors run on Distill's servers around the clock. Local monitors run on your device.</td></tr><tr><th scope="row">Alerts</th><td data-label="Watchlight">Desktop notification, a toolbar badge and a readable diff. It does not list email, SMS or webhook alerts.</td><td data-label="Visualping">Email, webhooks, Zapier, Telegram, n8n and more on the free plan; SMS from Personal 5K per its page.</td><td data-label="Distill">Free plan: email (30 per month) and phone push (100 per month). SMS is listed on paid plans.</td></tr><tr><th scope="row">Fastest checks</th><td data-label="Watchlight">Free: 6 hours. Pro: 15 minutes.</td><td data-label="Visualping">Free: 60 minutes. Personal 1K: 15 minutes. Higher plans go lower.</td><td data-label="Distill">Cloud: 6 hours free, down to 2 minutes on higher plans. Local: its page says from 5 seconds onwards.</td></tr><tr><th scope="row">Picking the spot</th><td data-label="Watchlight">Click a price, stock badge or list; adjust with Bigger area or Smaller; or watch the main text. Pro: alert only when a word appears or a price crosses a number.</td><td data-label="Visualping">Its pricing page lists visual and text change detection and scripted actions; check how selection works.</td><td data-label="Distill">Check its docs for selection options.</td></tr><tr><th scope="row">Limits worth knowing</th><td data-label="Watchlight">Browser must be open. Compares text, so image-only changes are missed. Edge only today.</td><td data-label="Visualping">Free plan is small: 5 pages.</td><td data-label="Distill">Local monitors need your device on.</td></tr></tbody></table></div>
+<p class="note">Vendor columns summarize their pricing pages as read in December 2026. Plans, limits and alert options change, and both vendors offer more than we list. Watchlight alerts are notifications on your own computer.</p>
+
+<h2>One site at a time, signed out by default</h2>
+<p>Watchlight does not ask for access to all websites at install. When you start watching a page, it asks your browser for access to that one site, and gives it back when you stop watching the last page there. Background checks are made without your cookies unless you turn on "Check as signed in" for a specific page. Watched pages, snapshots and diffs are stored in your browser.</p>
+<p>To avoid false alarms, watch the smallest area that holds what you care about. A clock or rotating banner inside the area will count as a change.</p>
+
+<h2>When not to choose Watchlight</h2>
+<ul>
+<li>You need checks <strong>while your computer is off</strong> or the browser is closed. Watchlight checks only while the browser is open.</li>
+<li>You want alerts by <strong>email, SMS, Slack or webhook</strong>. Watchlight sends desktop notifications and a toolbar badge.</li>
+<li>You need to monitor <strong>changes inside images</strong>. Watchlight compares text.</li>
+<li>You need <strong>checks every few seconds</strong>. Its fastest interval is 15 minutes on Pro.</li>
+<li>You use <strong>Chrome or Firefox</strong>. Watchlight is available for Microsoft Edge now; Chrome and Firefox are coming soon.</li>
+<li>You only need <strong>one back-in-stock alert</strong>. A store's notify-me button or our <a href="../../guides/back-in-stock-alert-for-any-product/">back in stock guide</a> may be enough.</li>
+</ul>
+
+<div class="callout cta-box">
+<h2>Watch one price or stock badge for free</h2>
+<p>Click the part of a page you care about and get a notification and diff when it changes. Free for up to 3 watched pages. No account; checks run in your browser.</p>
+<div class="cta"><a class="btn" href="https://microsoftedge.microsoft.com/addons/detail/ggfjjiffhhcaeeggeohalopbcohiijoo">Add to Microsoft Edge</a><a class="btn ghost" aria-disabled="true">Chrome: coming soon</a><a class="btn ghost" aria-disabled="true">Firefox: coming soon</a></div>
+<p class="note">Notifications and the diff are on the free plan. Alert conditions and faster checks are Pro ($5/mo or $39/yr, 7-day free trial).</p>
+</div>
+
+<h2>Questions</h2>
+<details><summary>What is a free alternative to Visualping or Distill?</summary><p>Both list free plans: Visualping's covers 5 pages and Distill's covers 25 monitors (5 in the cloud), each with its own limits. Watchlight is another free option: up to 3 watched pages, checked in your browser every 6 hours at most, with notifications and a readable diff.</p></details>
+<details><summary>Does Watchlight work when my browser is closed?</summary><p>No. Checks run while your browser is open, and Watchlight catches up when you open it again. If you need around-the-clock checks, use a service that runs monitors on its servers.</p></details>
+<details><summary>Can Watchlight watch a page behind a login?</summary><p>Yes, with "Check as signed in" turned on for that page, which sends your cookies for that site with its checks. Pages checked in a background tab load like a normal visit, so they use your existing sign-in. Without it, background checks are made signed out.</p></details>
+<details><summary>How do I avoid false alerts?</summary><p>Watch the smallest area that contains what you care about, and avoid areas with clocks or rotating banners. On Pro, alert conditions limit notifications to a keyword or a price threshold.</p></details>
+
+<h2>Related</h2>
+<ul>
+<li>Guides: <a href="../../guides/get-notified-when-a-web-page-changes/">How to get notified when a web page changes</a> and <a href="../../guides/back-in-stock-alert-for-any-product/">How to get a back in stock alert for any product</a></li>
+<li>Free tools: <a href="../../tools/">browser-only calculators and checklists</a></li>
+<li>Next comparison: <a href="../blocksite-leechblock-alternative-website-blocker/">Website blocker alternatives: Quiet Gate vs BlockSite, LeechBlock and Cold Turkey</a></li>
+</ul>
+
+<h2>Sources checked</h2>
+<p class="sources">Competitor details above were read from these pages in December 2026. We state only what the pages showed, and leave out what we could not confirm. Product names belong to their owners and are used here only to identify them.</p>
+<ul class="sources">
+<li>Visualping pricing: <a href="https://visualping.io/pricing" rel="nofollow noopener">https://visualping.io/pricing</a></li>
+<li>Distill pricing: <a href="https://distill.io/pricing/" rel="nofollow noopener">https://distill.io/pricing/</a></li>
+</ul>
+</main>
+<footer>Kelvarion · <a href="../">More comparisons</a> · <a href="mailto:kelvariondev@gmail.com">kelvariondev@gmail.com</a></footer>
+</body>
+</html>

@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Trading journal: browser extension vs spreadsheet vs software</title>
+<meta name="description" content="Tradeshelf, a spreadsheet, Tradervue and Edgewonk compared on price model, where data is stored, imports and limits. Record keeping only, not advice.">
+<link rel="canonical" href="https://kelvarion.github.io/compare/trading-journal-extension-vs-spreadsheet-vs-saas/">
+<meta property="og:title" content="Trading journal: extension vs spreadsheet vs paid software">
+<meta property="og:description" content="Tradeshelf, a spreadsheet, Tradervue and Edgewonk compared on price, where your data lives, imports and limits. Journal only, not advice.">
+<meta property="og:image" content="https://kelvarion.github.io/fillbook/img/og.png">
+<meta property="og:url" content="https://kelvarion.github.io/compare/trading-journal-extension-vs-spreadsheet-vs-saas/">
+<meta property="og:type" content="article">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../../fillbook/img/icon.png">
+<link rel="stylesheet" href="../../assets/site.css">
+<link rel="stylesheet" href="../../assets/compare.css">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"FAQPage","mainEntity":[{"@type":"Question","name":"Is a spreadsheet good enough for a trading journal?","acceptedAnswer":{"@type":"Answer","text":"For a small number of trades, yes. A spreadsheet is free and flexible. The trade-off is upkeep: you maintain the formulas for P&L and R-multiples yourself and retype every fill. Paid services and tools like Tradeshelf automate part of that."}},{"@type":"Question","name":"Does Tradeshelf connect to my broker?","acceptedAnswer":{"@type":"Answer","text":"No. It never reads your broker login. You can select fills on your broker's web page and press Clip from page, or import a CSV on Pro. Anything the clip cannot read is left blank for you to fill in."}},{"@type":"Question","name":"Where does Tradeshelf store my trades?","acceptedAnswer":{"@type":"Answer","text":"In your browser's extension storage on your computer. There is no account, no analytics and no server of ours. The only network connection is the Pro license check through ExtensionPay."}},{"@type":"Question","name":"What is the difference between a free and a paid trading journal?","acceptedAnswer":{"@type":"Answer","text":"It varies by product. Tradervue's pricing page mentions a free plan but lists its paid plans at $29.95 and $49.95 per month; Edgewonk lists paid plans only. Tradeshelf's free plan allows 30 trades per month and Pro adds unlimited trades, CSV import and fuller stats. Check each pricing page for current limits."}}]}
+</script>
+</head>
+<body>
+<!--
+Competitor facts verified on 2026-12-09 from the vendors' own pages (opened with WebFetch):
+  Tradervue pricing - https://www.tradervue.com/site/pricing/
+  Edgewonk pricing - https://edgewonk.com/pricing
+Not verified / omitted: TraderSync pricing page returned HTTP 403, so TraderSync is not listed; Tradervue free-plan limits and annual pricing not stated on its page; where Tradervue/Edgewonk store data; Edgewonk cloud/local not stated.
+Facts about our own extension come from its README and landing page. Re-check before editing numbers.
+-->
+<header class="top"><a class="home" href="../../">Kelvarion</a><a href="../../#extensions">Extensions</a><a href="../../tools/">Tools</a><a href="../../guides/">Guides</a></header>
+<main class="cmpage">
+<p class="crumbs"><a href="../">Compare</a> / Trading journal options</p>
+<h1>Trading journal: browser extension vs spreadsheet vs paid journal software</h1>
+<p class="checked">Last checked: Dec 2026. Prices, plans and limits change, so confirm anything that matters to you on each vendor's own pricing page before you decide.</p>
+<p class="lede">Most traders pick one of three routes: a spreadsheet they build, a paid journal service, or a lightweight tool in the browser. This page compares them on what matters when you choose: cost, where your trade data lives, how trades get in, and what you give up.</p>
+
+<div class="callout"><strong>Short answer.</strong> A spreadsheet is free and fully yours but needs formulas and retyping. Paid journal services such as Tradervue and Edgewonk offer broker import and sync. <a href="../../fillbook/">Tradeshelf</a> is a smaller, local option that keeps data in your browser, for traders who want a journal without a subscription tied to broker sync. It is not live yet: it is in review for Microsoft Edge.</div>
+
+<h2>Who each option is best for</h2>
+<div class="opts">
+<div class="card"><h3>Tradeshelf (ours)</h3><p>Best for a trader who <strong>wants a local, low-cost journal</strong> and does not need broker auto-sync. Log a trade in a popup or clip fills from a broker web page, then review P&amp;L, win rate and (Pro) expectancy and R-multiples. Free for 30 trades per month; Pro is $9 per month or $69 per year. Data stays in your browser.</p></div>
+<div class="card"><h3>Spreadsheet</h3><p>Best for a trader who <strong>likes building their own system</strong> and has few trades. Free, flexible and portable. The cost is maintenance: formulas for P&amp;L and R, and retyping fills. See our <a href="../../guides/how-to-keep-a-trading-journal/">trading journal guide</a> and <a href="../../guides/how-to-calculate-r-multiple-and-expectancy/">R-multiple and expectancy guide</a> for a layout.</p></div>
+<div class="card"><h3>Tradervue</h3><p>Best for traders who <strong>want broker sync and imports</strong> from a hosted service. Its pricing page lists Silver at $29.95 per month and Gold at $49.95 per month, with unlimited trade imports and broker sync, and mentions a free plan (it does not state that plan's limits).</p></div>
+<div class="card"><h3>Edgewonk</h3><p>Best for traders who <strong>want a full-featured paid journal</strong> and are happy to subscribe. Its pricing page lists $197 for 12 months or $35 for 1 month, both with all features, automated trade imports, and a 14-day money-back guarantee.</p></div>
+</div>
+
+<h2>Side-by-side comparison</h2>
+<div class="tablewrap"><table class="cmp"><thead><tr><th scope="col">Criteria</th><th scope="col">Tradeshelf</th><th scope="col">Spreadsheet</th><th scope="col">Tradervue</th><th scope="col">Edgewonk</th></tr></thead><tbody><tr><th scope="row">Price model</th><td data-label="Tradeshelf">Free: 30 trades per month. Pro: $9 per month or $69 per year (7-day free trial).</td><td data-label="Spreadsheet">Free, if you already have spreadsheet software.</td><td data-label="Tradervue">Silver $29.95 per month, Gold $49.95 per month, per its pricing page. A free plan is mentioned; limits are not stated there.</td><td data-label="Edgewonk">$197 per 12 months or $35 per month, per its pricing page. 14-day money-back guarantee.</td></tr><tr><th scope="row">How trades get in</th><td data-label="Tradeshelf">Type in a popup, or select fills on your broker's page and press Clip from page. Pro: CSV import with column mapping.</td><td data-label="Spreadsheet">You type or paste them.</td><td data-label="Tradervue">Pricing page lists unlimited trade imports and broker sync on Silver and Gold.</td><td data-label="Edgewonk">Pricing page lists automated trade imports, and auto sync for MetaTrader 4, MetaTrader 5 and Interactive Brokers.</td></tr><tr><th scope="row">Where data is stored</th><td data-label="Tradeshelf">In your browser's extension storage on your computer. No account, no analytics, no server of ours. The only network request is the Pro license check.</td><td data-label="Spreadsheet">Wherever you keep the file.</td><td data-label="Tradervue">See Tradervue's privacy policy.</td><td data-label="Edgewonk">Its pricing page does not say. See its privacy policy.</td></tr><tr><th scope="row">Stats</th><td data-label="Tradeshelf">Free: net P&L, win rate, trade count. Pro: profit factor, expectancy, average R, max drawdown, equity curve, P&L by setup, mistake, weekday and hour.</td><td data-label="Spreadsheet">Whatever you build.</td><td data-label="Tradervue">Check Tradervue's feature list.</td><td data-label="Edgewonk">Check Edgewonk's feature list.</td></tr><tr><th scope="row">Export</th><td data-label="Tradeshelf">Pro: CSV of trades and reviews, and a JSON backup.</td><td data-label="Spreadsheet">It is already a file.</td><td data-label="Tradervue">Check before you subscribe.</td><td data-label="Edgewonk">Check before you subscribe.</td></tr><tr><th scope="row">Limits worth knowing</th><td data-label="Tradeshelf">No broker sync. No sync between computers. Free plan counts 30 trades added per month. Journal only: no trade signals.</td><td data-label="Spreadsheet">No help with fills or pairing partial exits.</td><td data-label="Tradervue">Priced as a monthly subscription.</td><td data-label="Edgewonk">Priced as a subscription; check what happens to access when it ends.</td></tr></tbody></table></div>
+<p class="note">This is a record-keeping comparison, not financial, investment or tax advice, and no journal makes a trade more likely to win. For tax figures, rely on your broker's official statements. Competitor columns summarize their pricing pages as read in December 2026.</p>
+
+<h2>Availability</h2>
+<p>Tradeshelf is a browser extension that was submitted to the Microsoft Edge Add-ons store and is in review, so the install button on its page still says "Coming soon." Other browsers are not available yet. Until it is live, the free <a href="../../tools/trade-expectancy-calculator/">R-multiple, expectancy and position size calculator</a> runs in any browser.</p>
+<h2>How Tradeshelf pairs fills</h2>
+<p>With Pro CSV import, fills are paired first in, first out into round trips, including partial fills, scaling in and out, shorts, flips and open positions, and duplicates are skipped. Clip from page leaves a field blank rather than guessing when the broker page is unclear, so check each field before you save. Broker pages vary a lot.</p>
+
+<h2>When not to choose Tradeshelf</h2>
+<ul>
+<li>You want <strong>automatic broker sync</strong>. Tradeshelf has no broker connection; you clip fills or import a CSV.</li>
+<li>You want your journal on <strong>more than one computer or on a phone</strong>. Data stays in one browser on one computer, with no account to sync it.</li>
+<li>You need <strong>unlimited trades for free</strong>. The free plan allows 30 trades per month, and CSV import is a Pro feature.</li>
+<li>You trade very actively and want <strong>advanced analytics</strong> beyond the listed stats.</li>
+<li>You need it <strong>today</strong>. It is in review for Microsoft Edge; use a spreadsheet meanwhile.</li>
+<li>You want <strong>signals, trade ideas or advice</strong>. Tradeshelf never places, changes or suggests trades.</li>
+</ul>
+
+<div class="callout cta-box">
+<h2>Tradeshelf is coming to Microsoft Edge</h2>
+<p>Submitted to the Edge Add-ons store and in review. Free for up to 30 trades per month, no account, no upload. Meanwhile, the calculator below works in any browser.</p>
+<div class="cta"><a class="btn ghost" aria-disabled="true">Coming soon to Microsoft Edge</a><a class="btn" href="../../tools/trade-expectancy-calculator/">Open the free calculator</a></div>
+<p class="note">Tradeshelf is a journal. It does not place, change or suggest trades and is not financial advice. Past results do not predict future results.</p>
+</div>
+
+<h2>Questions</h2>
+<details><summary>Is a spreadsheet good enough for a trading journal?</summary><p>For a small number of trades, yes. A spreadsheet is free and flexible. The trade-off is upkeep: you maintain the formulas for P&L and R-multiples yourself and retype every fill. Paid services and tools like Tradeshelf automate part of that.</p></details>
+<details><summary>Does Tradeshelf connect to my broker?</summary><p>No. It never reads your broker login. You can select fills on your broker's web page and press Clip from page, or import a CSV on Pro. Anything the clip cannot read is left blank for you to fill in.</p></details>
+<details><summary>Where does Tradeshelf store my trades?</summary><p>In your browser's extension storage on your computer. There is no account, no analytics and no server of ours. The only network connection is the Pro license check through ExtensionPay.</p></details>
+<details><summary>What is the difference between a free and a paid trading journal?</summary><p>It varies by product. Tradervue's pricing page mentions a free plan but lists its paid plans at $29.95 and $49.95 per month; Edgewonk lists paid plans only. Tradeshelf's free plan allows 30 trades per month and Pro adds unlimited trades, CSV import and fuller stats. Check each pricing page for current limits.</p></details>
+
+<h2>Related</h2>
+<ul>
+<li>Guides: <a href="../../guides/how-to-keep-a-trading-journal/">How to keep a trading journal</a> and <a href="../../guides/how-to-calculate-r-multiple-and-expectancy/">How to calculate R-multiple and expectancy</a></li>
+<li>Free tool: <a href="../../tools/trade-expectancy-calculator/">Trade R-multiple, expectancy and position size calculator</a></li>
+<li>Next comparison: <a href="../receipt-tracking-for-freelancers/">Receipt tracking for freelancers</a></li>
+</ul>
+
+<h2>Sources checked</h2>
+<p class="sources">Competitor details above were read from these pages in December 2026. We state only what the pages showed, and leave out what we could not confirm. Product names belong to their owners and are used here only to identify them.</p>
+<ul class="sources">
+<li>Tradervue pricing: <a href="https://www.tradervue.com/site/pricing/" rel="nofollow noopener">https://www.tradervue.com/site/pricing/</a></li>
+<li>Edgewonk pricing: <a href="https://edgewonk.com/pricing" rel="nofollow noopener">https://edgewonk.com/pricing</a></li>
+</ul>
+</main>
+<footer>Kelvarion · <a href="../">More comparisons</a> · <a href="mailto:kelvariondev@gmail.com">kelvariondev@gmail.com</a></footer>
+</body>
+</html>
