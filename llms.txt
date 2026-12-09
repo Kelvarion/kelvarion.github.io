@@ -19,6 +19,18 @@
 - [ShopCheck: Shopify and ecommerce product page audit extension](https://kelvarion.github.io/shopcheck/): Browser extension that audits a live Shopify, WooCommerce or other storefront product page for product schema, image alt text, trust policy links and conversion basics. Score out of 100 and plain-English fixes, no store login.
 - [ScholarNote: academic paper notes and citation clipper for Obsidian and BibTeX](https://kelvarion.github.io/scholarnote/): Browser extension that clips a journal article, preprint or PubMed page into a structured reading note with its DOI, arXiv ID or PMID. Copy Obsidian Markdown and BibTeX, or export RIS and CSL-JSON with Pro.
 
+## Free tools
+
+- [Free tools index](https://kelvarion.github.io/tools/): Browser-only calculators, generators and checklists. Nothing is uploaded.
+- [Trade R-multiple, expectancy and position size calculator](https://kelvarion.github.io/tools/trade-expectancy-calculator/): Position size from risk, R-multiple of a trade, expectancy, profit factor and break-even win rate, from win rate or a pasted list of results.
+- [SERP snippet preview and title length checker](https://kelvarion.github.io/tools/serp-snippet-preview/): Preview a Google-style search result from your title, meta description and URL, with character counts and estimated pixel widths.
+- [Showing itinerary builder](https://kelvarion.github.io/tools/showing-itinerary-builder/): Enter addresses, showing length and drive buffer, get arrival times for every stop, and print a clean buyer tour schedule.
+- [Freelance rate, project fee and invoice calculator](https://kelvarion.github.io/tools/freelance-rate-invoice-calculator/): Hourly rate from an income goal, project fee with a buffer, invoice total with discount and tax, and a simple late fee.
+- [CSV expense category totals](https://kelvarion.github.io/tools/csv-expense-category-totals/): Paste or drop a bank, card or expense CSV, choose the amount and category columns, and get totals by category with a copyable summary.
+- [YouTube chapters generator and checker](https://kelvarion.github.io/tools/youtube-chapters-generator/): Paste timestamps and titles, check them against the YouTube chapter rules, shift all times, and copy a clean list or Markdown with links.
+- [APA and MLA citation formatter](https://kelvarion.github.io/tools/citation-generator-apa-mla/): Format a web page or journal article reference in APA 7 and MLA 9 from the details you enter, with copy buttons.
+- [Product page launch checklist](https://kelvarion.github.io/tools/product-page-launch-checklist/): An interactive 24-item checklist for online product pages: clarity, trust, images, tags, structured data and mobile. Printable.
+
 ## Guides
 
 - [How to get a back in stock alert for any product, even without a notify button](https://kelvarion.github.io/guides/back-in-stock-alert-for-any-product/): Step-by-step ways to find out when a sold-out product is available again: notify-me forms, wishlists, other stores, and watching the stock text on the page yourself. Works even without an extension.
