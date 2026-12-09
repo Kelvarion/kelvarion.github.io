@@ -72,6 +72,10 @@
 - [Page change alerts: Watchlight vs Visualping vs Distill](https://kelvarion.github.io/compare/visualping-distill-alternative-page-change-alerts/): Compare Watchlight with Visualping, Distill and free manual methods for web page change alerts: price model, free limits, check frequency, where checks run, and when not to choose Watchlight.
 - [Website blocker alternatives: Quiet Gate vs BlockSite, LeechBlock NG and Cold Turkey](https://kelvarion.github.io/compare/blocksite-leechblock-alternative-website-blocker/): Compare Quiet Gate with BlockSite, LeechBlock NG and Cold Turkey: free vs paid, browser vs desktop, how hard each is to turn off, and when not to choose Quiet Gate.
 
+## For contractors
+
+- [Estimating and job costing spreadsheets](https://kelvarion.github.io/trades/): spreadsheet suites for residential trades, plus a free markup vs. margin calculator.
+
 ## Contact
 
 kelvariondev@gmail.com
