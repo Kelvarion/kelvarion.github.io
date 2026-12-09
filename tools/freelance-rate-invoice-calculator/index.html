@@ -1,0 +1,247 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Freelance Hourly Rate, Project Fee and Invoice Total Calculator (with Late Fee)</title>
+<meta name="description" content="Free freelance calculator: find the hourly rate you need from an income goal, price a project with a buffer, total an invoice with discount and tax, and work out a late fee. Runs in your browser, nothing is uploaded.">
+<link rel="canonical" href="https://kelvarion.github.io/tools/freelance-rate-invoice-calculator/">
+<meta property="og:title" content="Free freelance hourly rate, project fee and invoice calculator">
+<meta property="og:description" content="Hourly rate from your income goal, project fee with a buffer, invoice total with discount and tax, and late fee.">
+<meta property="og:image" content="https://kelvarion.github.io/billable-timer/img/og.png">
+<meta property="og:url" content="https://kelvarion.github.io/tools/freelance-rate-invoice-calculator/">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../../billable-timer/img/icon.png">
+<link rel="stylesheet" href="../../assets/site.css">
+<link rel="stylesheet" href="../../assets/tools.css">
+<style>
+.inv-row{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,1fr) minmax(0,1fr) auto;gap:8px;align-items:end;margin:8px 0}
+.inv-row .amt{font-weight:700;color:var(--strong);padding:9px 0;text-align:right;min-width:70px;overflow-wrap:anywhere}
+.inv-row button{padding:9px 12px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--text);cursor:pointer}
+@media (max-width:560px){.inv-row{grid-template-columns:minmax(0,1fr) minmax(0,1fr);}.inv-row label:first-child{grid-column:1/-1}.inv-row .amt{text-align:left}}
+</style>
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"WebApplication","name":"Freelance rate, project fee and invoice calculator","url":"https://kelvarion.github.io/tools/freelance-rate-invoice-calculator/","description":"Calculate the freelance hourly rate needed for an income goal, a project fee with a buffer, an invoice total with discount and tax, and a simple late fee.","applicationCategory":"FinanceApplication","operatingSystem":"Any (runs in a web browser)","browserRequirements":"Requires JavaScript","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"author":{"@type":"Organization","name":"Kelvarion","url":"https://kelvarion.github.io/"}}
+</script>
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"FAQPage","mainEntity":[{"@type":"Question","name":"How do I calculate my freelance hourly rate?","acceptedAnswer":{"@type":"Answer","text":"Work out the revenue you need (take-home goal divided by one minus your tax set-aside, plus business expenses), then divide by the hours you can really bill in a year. Billable hours are usually far fewer than hours worked, because admin, sales and gaps between clients are unpaid."}},{"@type":"Question","name":"Why add a buffer to a project fee?","acceptedAnswer":{"@type":"Answer","text":"Estimates tend to run short: revisions, extra feedback rounds and small scope additions add hours. A percentage buffer builds that in, and a written scope with a stated number of revisions protects the rest."}},{"@type":"Question","name":"How is the late fee calculated?","acceptedAnswer":{"@type":"Answer","text":"Balance due x fee percentage x days overdue / 30, plus an optional flat fee. It is simple, prorated by day, and not compounded. Whether you may charge a late fee at all depends on your contract and local rules, so check both."}},{"@type":"Question","name":"Does this create or send invoices?","acceptedAnswer":{"@type":"Answer","text":"No. It totals the numbers and lets you copy the lines as text. To track which invoices you have sent and which are overdue, a list or the extension below can help."}}]}
+</script>
+</head>
+<body>
+<header class="top"><a class="home" href="../../">Kelvarion</a><a href="../../#extensions">Extensions</a><a href="../../tools/">Tools</a><a href="../../guides/">Guides</a></header>
+<main>
+<p class="note crumbs"><a href="../">Free tools</a> / Freelance rate, project fee and invoice calculator</p>
+<h1>Freelance hourly rate, project fee and invoice calculator</h1>
+<p class="lede">Four calculators for the money side of freelancing: the hourly rate you need to hit an income goal, a project fee with a buffer, an invoice total with discount and tax, and a simple late fee for an overdue invoice.</p>
+<p class="note">Arithmetic only, not tax, legal or accounting advice. The defaults are made-up numbers. Runs in your browser; nothing you type is uploaded.</p>
+
+
+<section class="tool" aria-labelledby="fr-h">
+<h2 id="fr-h">1. Hourly rate from an income goal</h2>
+<div class="fields">
+<label class="f">Take-home income you want per year<input id="fr-take" inputmode="decimal" value="60000"></label>
+<label class="f">Set aside for taxes (% of profit, your estimate)<input id="fr-aside" inputmode="decimal" value="25"></label>
+<label class="f">Business expenses per year<input id="fr-exp" inputmode="decimal" value="6000"></label>
+<label class="f">Billable hours per week<input id="fr-hpw" inputmode="decimal" value="25"></label>
+<label class="f">Weeks worked per year<input id="fr-wk" inputmode="decimal" value="48"></label>
+</div>
+<div class="results" aria-live="polite">
+<div class="stat hi"><div class="k">Hourly rate needed</div><div class="v" id="fr-rate">-</div></div>
+<div class="stat"><div class="k">Revenue needed per year</div><div class="v" id="fr-rev">-</div></div>
+<div class="stat"><div class="k">Billable hours per year</div><div class="v" id="fr-hours">-</div></div>
+<div class="stat"><div class="k">Revenue needed per month</div><div class="v" id="fr-month">-</div></div>
+</div>
+<ul class="msgs warn" id="fr-msg"></ul>
+</section>
+
+<section class="tool" aria-labelledby="pf-h">
+<h2 id="pf-h">2. Project fee with a buffer</h2>
+<div class="fields">
+<label class="f">Estimated hours<input id="pf-hours" inputmode="decimal" value="40"></label>
+<label class="f">Hourly rate<input id="pf-rate" inputmode="decimal" value="75"></label>
+<label class="f">Buffer for revisions and surprises (%)<input id="pf-buf" inputmode="decimal" value="15"></label>
+<label class="f">Fixed costs passed to the client<input id="pf-fixed" inputmode="decimal" value="0"></label>
+<label class="f">Deposit (%)<input id="pf-dep" inputmode="decimal" value="50"></label>
+</div>
+<div class="btnrow"><button type="button" class="btn small ghost" id="pf-use">Use the rate from section 1</button></div>
+<div class="results" aria-live="polite">
+<div class="stat hi"><div class="k">Project fee</div><div class="v" id="pf-fee">-</div></div>
+<div class="stat"><div class="k">Hours including buffer</div><div class="v" id="pf-bh">-</div></div>
+<div class="stat"><div class="k">Deposit due upfront</div><div class="v" id="pf-depamt">-</div></div>
+<div class="stat"><div class="k">Fee per estimated hour</div><div class="v" id="pf-eff">-</div></div>
+</div>
+<ul class="msgs warn" id="pf-msg"></ul>
+</section>
+
+<section class="tool" aria-labelledby="iv-h">
+<h2 id="iv-h">3. Invoice total</h2>
+<div class="fields"><label class="f">Currency symbol<input id="iv-cur" value="$" maxlength="4"></label></div>
+<div id="iv-rows"></div>
+<div class="btnrow"><button type="button" class="btn small ghost" id="iv-add">Add a line</button></div>
+<div class="fields" style="margin-top:14px">
+<label class="f">Discount (%)<input id="iv-disc" inputmode="decimal" value="0"></label>
+<label class="f">Tax (% of the discounted subtotal)<input id="iv-tax" inputmode="decimal" value="0"></label>
+<label class="f">Deposit already paid<input id="iv-paid" inputmode="decimal" value="0"></label>
+</div>
+<div class="results" aria-live="polite">
+<div class="stat"><div class="k">Subtotal</div><div class="v" id="iv-sub">-</div></div>
+<div class="stat"><div class="k">Discount</div><div class="v" id="iv-discamt">-</div></div>
+<div class="stat"><div class="k">Tax</div><div class="v" id="iv-taxamt">-</div></div>
+<div class="stat"><div class="k">Invoice total</div><div class="v" id="iv-total">-</div></div>
+<div class="stat hi"><div class="k">Balance due</div><div class="v" id="iv-due">-</div></div>
+</div>
+<div class="btnrow"><button type="button" class="btn small" id="iv-copy">Copy invoice lines as text</button><span class="note" id="iv-status" role="status"></span></div>
+</section>
+
+<section class="tool" aria-labelledby="lf-h">
+<h2 id="lf-h">4. Late fee on an overdue invoice</h2>
+<p class="note">Uses the balance due from section 3.</p>
+<div class="fields">
+<label class="f">Late fee (% per 30 days)<input id="lf-pct" inputmode="decimal" value="1.5"></label>
+<label class="f">One-time flat fee<input id="lf-flat" inputmode="decimal" value="0"></label>
+<label class="f">Days overdue<input id="lf-days" inputmode="numeric" value="15"></label>
+</div>
+<div class="results" aria-live="polite">
+<div class="stat"><div class="k">Balance due</div><div class="v" id="lf-bal">-</div></div>
+<div class="stat"><div class="k">Late fee</div><div class="v" id="lf-fee">-</div></div>
+<div class="stat hi"><div class="k">New amount due</div><div class="v" id="lf-new">-</div></div>
+</div>
+<p class="note">Late fees are only allowed if your contract says so, and rules differ by place and client. This is arithmetic, not legal advice.</p>
+</section>
+<div class="btnrow"><button type="button" class="btn small" id="copylink">Copy link to these inputs</button><span class="note" id="copystatus" role="status"></span></div>
+
+<h2>How it works</h2>
+<ul>
+<li><strong>Revenue needed</strong> = take-home goal / (1 - set-aside %) + business expenses. The set-aside share is applied to profit, not to revenue, and it is your own estimate for taxes and similar costs, not a tax calculation.</li>
+<li><strong>Hourly rate</strong> = revenue needed / (billable hours per week x weeks worked). Only billable hours count: admin, sales and unpaid time are not in the 25 hours of the default.</li>
+<li><strong>Project fee</strong> = estimated hours x rate x (1 + buffer %) + fixed costs. The deposit is a percentage of that fee.</li>
+<li><strong>Invoice</strong>: each line is quantity x rate, rounded to the cent. Discount = subtotal x discount %. Tax = (subtotal - discount) x tax %. Total = subtotal - discount + tax, and balance due = total - deposit paid.</li>
+<li><strong>Late fee</strong> = balance due x fee % x days overdue / 30, plus any flat fee. It is simple (not compounding) and prorated by day.</li>
+</ul>
+<p>Worked example with the defaults: 60,000 / 0.75 = 80,000, plus 6,000 expenses = 86,000 revenue. Over 25 x 48 = 1,200 hours that is 71.67 per hour. A 40 hour project at 75 with a 15% buffer is 40 x 75 x 1.15 = 3,450, with a 1,725 deposit. The sample invoice is 20 hours at 75 plus 10 hours at 90 = 2,400, and 15 days late at 1.5% per 30 days adds 18.00.</p>
+
+
+<h2>Questions</h2>
+<details><summary>How do I calculate my freelance hourly rate?</summary><p>Work out the revenue you need (take-home goal divided by one minus your tax set-aside, plus business expenses), then divide by the hours you can really bill in a year. Billable hours are usually far fewer than hours worked, because admin, sales and gaps between clients are unpaid.</p></details>
+<details><summary>Why add a buffer to a project fee?</summary><p>Estimates tend to run short: revisions, extra feedback rounds and small scope additions add hours. A percentage buffer builds that in, and a written scope with a stated number of revisions protects the rest.</p></details>
+<details><summary>How is the late fee calculated?</summary><p>Balance due x fee percentage x days overdue / 30, plus an optional flat fee. It is simple, prorated by day, and not compounded. Whether you may charge a late fee at all depends on your contract and local rules, so check both.</p></details>
+<details><summary>Does this create or send invoices?</summary><p>No. It totals the numbers and lets you copy the lines as text. To track which invoices you have sent and which are overdue, a list or the extension below can help.</p></details>
+
+<aside class="callout cta-box" aria-labelledby="cta-h">
+<h2 id="cta-h">Track the hours and the invoices behind these numbers</h2>
+<p><strong>Billable Timer</strong> is a small toolbar timer: enter a client, what you are working on and an hourly rate, start it, and it totals hours and money per client (free for 20 entries; CSV export is in Pro). <strong>Invoice Ledger</strong> keeps a list of the invoices you have sent with due dates, a red overdue flag and outstanding, overdue and paid totals (free for 5 invoices). Invoice Ledger tracks invoices; it does not create or send them or contact your clients.</p>
+<div class="cta">
+<a class="btn" href="https://microsoftedge.microsoft.com/addons/detail/cjlneddmkmalmnllgjajpfkmilnmcngb">Billable Timer for Edge</a>
+<a class="btn" href="https://microsoftedge.microsoft.com/addons/detail/bmebglnegapjpbfhjenmachhopddfjpf">Invoice Ledger for Edge</a>
+<a class="btn ghost" href="../../billable-timer/">About Billable Timer</a>
+<a class="btn ghost" href="../../invoice-ledger/">About Invoice Ledger</a>
+</div>
+<p class="note">Both are Microsoft Edge extensions today; Chrome and Firefox versions are listed as coming soon. No account and nothing uploaded.</p>
+</aside>
+
+<h2>Related guides</h2>
+<ul>
+<li><a href="../../guides/how-to-turn-tracked-time-into-invoice-line-items/">How to turn tracked time into invoice line items (with examples)</a></li>
+<li><a href="../../guides/how-to-follow-up-on-an-overdue-invoice/">How to follow up on an overdue invoice (timeline and email templates)</a></li>
+<li><a href="../../guides/how-to-track-billable-hours-as-a-freelancer/">How to track billable hours as a freelancer (a simple system that works)</a></li>
+</ul>
+</main>
+<footer>Made by Kelvarion · <a href="../">All free tools</a> · <a href="../../guides/">Guides</a> · Support: <a href="mailto:kelvariondev@gmail.com">kelvariondev@gmail.com</a></footer>
+<script>
+(function () {
+  var IDS = ['fr-take','fr-aside','fr-exp','fr-hpw','fr-wk','pf-hours','pf-rate','pf-buf','pf-fixed','pf-dep','iv-cur','iv-disc','iv-tax','iv-paid','lf-pct','lf-flat','lf-days'];
+  var rows = [{ d: 'Design work', q: '20', r: '75' }, { d: 'Development', q: '10', r: '90' }];
+  function $(id) { return document.getElementById(id); }
+  function num(id, def) { var s = $(id).value.replace(/,/g, '').trim(); if (s === '') return def === undefined ? NaN : def; var n = Number(s); return isFinite(n) ? n : NaN; }
+  function nv(s) { s = String(s).replace(/,/g, '').trim(); var n = Number(s); return s !== '' && isFinite(n) ? n : NaN; }
+  function r2(x) { return Math.round((x + Number.EPSILON) * 100) / 100; }
+  function f(x, d) { return isFinite(x) ? x.toLocaleString('en-US', { minimumFractionDigits: d === undefined ? 2 : d, maximumFractionDigits: d === undefined ? 2 : d }) : '-'; }
+  function cur() { return $('iv-cur').value; }
+  function m(x) { return isFinite(x) ? (x < 0 ? '-' : '') + cur() + f(Math.abs(x)) : '-'; }
+  function set(id, t) { $(id).textContent = t; }
+  function msgs(id, l) { $(id).innerHTML = ''; l.forEach(function (t) { var li = document.createElement('li'); li.textContent = t; $(id).appendChild(li); }); }
+
+  function rate() {
+    ['fr-rate','fr-rev','fr-hours','fr-month'].forEach(function (i) { set(i, '-'); });
+    var take = num('fr-take'), a = num('fr-aside', 0), ex = num('fr-exp', 0), h = num('fr-hpw'), w = num('fr-wk');
+    if (isNaN(take) || isNaN(a) || isNaN(ex) || !(h > 0) || !(w > 0)) { msgs('fr-msg', ['Enter an income goal, expenses, billable hours per week and weeks worked.']); return; }
+    if (a < 0 || a >= 100) { msgs('fr-msg', ['The tax set-aside must be at least 0 and below 100.']); return; }
+    var rev = take / (1 - a / 100) + ex, hours = h * w, out = [];
+    set('fr-rev', f(rev)); set('fr-hours', f(hours, 0)); set('fr-rate', f(rev / hours)); set('fr-month', f(rev / 12));
+    if (w > 52) out.push('There are only 52 weeks in a year.');
+    if (h > 40) out.push('More than 40 billable hours a week is hard to sustain once admin and sales time are counted.');
+    msgs('fr-msg', out);
+  }
+
+  function project() {
+    ['pf-fee','pf-bh','pf-depamt','pf-eff'].forEach(function (i) { set(i, '-'); });
+    var h = num('pf-hours'), r = num('pf-rate'), b = num('pf-buf', 0), fx = num('pf-fixed', 0), d = num('pf-dep', 0);
+    if (!(h > 0) || isNaN(r) || isNaN(b) || isNaN(fx) || isNaN(d)) { msgs('pf-msg', ['Enter hours, a rate, a buffer and a deposit percentage.']); return; }
+    var fee = r2(h * r * (1 + b / 100) + fx);
+    set('pf-fee', m(fee)); set('pf-bh', f(h * (1 + b / 100))); set('pf-depamt', m(r2(fee * d / 100))); set('pf-eff', m(r2(fee / h)));
+    msgs('pf-msg', d > 100 ? ['The deposit is more than 100% of the fee.'] : []);
+  }
+
+  var balance = NaN;
+  function invoice() {
+    var sub = 0, ok = true;
+    document.querySelectorAll('#iv-rows .inv-row').forEach(function (el, i) {
+      var q = nv(rows[i].q), p = nv(rows[i].r), amt = isNaN(q) || isNaN(p) ? NaN : r2(q * p);
+      el.querySelector('.amt').textContent = isNaN(amt) ? '-' : m(amt);
+      if (!isNaN(amt)) sub += amt; else if (rows[i].q.trim() || rows[i].r.trim()) ok = false;
+    });
+    var disc = num('iv-disc', 0), tax = num('iv-tax', 0), paid = num('iv-paid', 0);
+    sub = r2(sub);
+    if (isNaN(disc) || isNaN(tax) || isNaN(paid)) { ['iv-sub','iv-discamt','iv-taxamt','iv-total','iv-due'].forEach(function (i) { set(i, '-'); }); balance = NaN; return; }
+    var da = r2(sub * disc / 100), ta = r2((sub - da) * tax / 100), total = r2(sub - da + ta), due = r2(total - paid);
+    set('iv-sub', m(sub)); set('iv-discamt', da ? '-' + m(da) : m(0)); set('iv-taxamt', m(ta)); set('iv-total', m(total)); set('iv-due', m(due));
+    balance = due;
+  }
+
+  function late() {
+    ['lf-bal','lf-fee','lf-new'].forEach(function (i) { set(i, '-'); });
+    var p = num('lf-pct', 0), fl = num('lf-flat', 0), d = num('lf-days', 0);
+    if (isNaN(balance) || isNaN(p) || isNaN(fl) || isNaN(d) || d < 0) return;
+    var fee = d > 0 ? r2(balance * p / 100 * d / 30 + fl) : 0;
+    set('lf-bal', m(balance)); set('lf-fee', m(fee)); set('lf-new', m(r2(balance + fee)));
+  }
+
+  function renderRows() {
+    var box = $('iv-rows'); box.innerHTML = '';
+    rows.forEach(function (r, i) {
+      var d = document.createElement('div'); d.className = 'inv-row';
+      d.innerHTML = '<label class="f">Description<input data-k="d" data-i="' + i + '" autocomplete="off"></label><label class="f">Qty or hours<input data-k="q" data-i="' + i + '" inputmode="decimal"></label><label class="f">Rate<input data-k="r" data-i="' + i + '" inputmode="decimal"></label><div><div class="amt" aria-label="Line amount"></div><button type="button" data-del="' + i + '" aria-label="Remove line ' + (i + 1) + '">Remove</button></div>';
+      box.appendChild(d);
+      d.querySelectorAll('input').forEach(function (el) { el.value = r[el.getAttribute('data-k')]; });
+    });
+  }
+
+  function all() { rate(); project(); invoice(); late(); save(); }
+  function save() {
+    var p = new URLSearchParams(); IDS.forEach(function (i) { p.set(i, $(i).value); }); p.set('rows', JSON.stringify(rows.map(function (r) { return [r.d, r.q, r.r]; })));
+    try { history.replaceState(null, '', '#' + p.toString()); } catch (e) {}
+  }
+  function load() {
+    var p = new URLSearchParams(location.hash.slice(1)); IDS.forEach(function (i) { if (p.has(i)) $(i).value = p.get(i); });
+    if (p.has('rows')) { try { var a = JSON.parse(p.get('rows')); if (Array.isArray(a) && a.length) rows = a.slice(0, 30).map(function (r) { return { d: String(r[0] || ''), q: String(r[1] || ''), r: String(r[2] || '') }; }); } catch (e) {} }
+  }
+  function copy(t, id, ok) { (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(function () { $(id).textContent = ok; }, function () { $(id).textContent = 'Copy failed. Select the text and copy it by hand.'; }); }
+
+  load(); renderRows(); all();
+  IDS.forEach(function (i) { $(i).addEventListener('input', all); });
+  $('iv-rows').addEventListener('input', function (e) { var k = e.target.getAttribute('data-k'); if (!k) return; rows[Number(e.target.getAttribute('data-i'))][k] = e.target.value; all(); });
+  $('iv-rows').addEventListener('click', function (e) { var d = e.target.getAttribute('data-del'); if (d === null) return; if (rows.length > 1) rows.splice(Number(d), 1); else rows[0] = { d: '', q: '', r: '' }; renderRows(); all(); });
+  $('iv-add').addEventListener('click', function () { if (rows.length < 30) rows.push({ d: '', q: '', r: '' }); renderRows(); all(); var ins = document.querySelectorAll('#iv-rows input[data-k="d"]'); ins[ins.length - 1].focus(); });
+  $('pf-use').addEventListener('click', function () { var t = $('fr-rate').textContent.replace(/,/g, ''); if (isFinite(Number(t))) { $('pf-rate').value = t; all(); } });
+  $('iv-copy').addEventListener('click', function () {
+    var lines = rows.filter(function (r) { return r.d || r.q || r.r; }).map(function (r) { var q = nv(r.q), p = nv(r.r); return r.d + ': ' + r.q + ' x ' + cur() + r.r + ' = ' + (isNaN(q) || isNaN(p) ? '-' : m(r2(q * p))); });
+    lines.push('Subtotal: ' + $('iv-sub').textContent, 'Discount: ' + $('iv-discamt').textContent, 'Tax: ' + $('iv-taxamt').textContent, 'Total: ' + $('iv-total').textContent, 'Balance due: ' + $('iv-due').textContent);
+    copy(lines.join('\n'), 'iv-status', 'Copied.');
+  });
+  $('copylink').addEventListener('click', function () { save(); copy(location.href, 'copystatus', 'Link copied.'); });
+})();
+
+</script>
+</body>
+</html>

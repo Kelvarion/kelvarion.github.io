@@ -1,0 +1,252 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>APA and MLA Citation Generator for Web Pages and Journal Articles (Free)</title>
+<meta name="description" content="Free basic APA 7 and MLA 9 citation generator. Enter the author, date, title and URL of a web page, or the journal details of an article, and copy a formatted reference. Runs in your browser; nothing is uploaded.">
+<link rel="canonical" href="https://kelvarion.github.io/tools/citation-generator-apa-mla/">
+<meta property="og:title" content="Free APA and MLA citation generator">
+<meta property="og:description" content="Format a web page or journal article reference in APA 7 and MLA 9 from the details you enter. Runs in your browser.">
+<meta property="og:image" content="https://kelvarion.github.io/scholarnote/img/og.png">
+<meta property="og:url" content="https://kelvarion.github.io/tools/citation-generator-apa-mla/">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../../scholarnote/img/icon.png">
+<link rel="stylesheet" href="../../assets/site.css">
+<link rel="stylesheet" href="../../assets/tools.css">
+<style>
+.cite{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:12px 14px;margin:8px 0 0;padding-left:2.2em;text-indent:-1.4em;overflow-wrap:anywhere}
+.cite i{font-style:italic}
+</style>
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"WebApplication","name":"APA and MLA citation formatter","url":"https://kelvarion.github.io/tools/citation-generator-apa-mla/","description":"Format APA 7 and MLA 9 references for web pages and journal articles from details you enter, with copy buttons.","applicationCategory":"EducationalApplication","operatingSystem":"Any (runs in a web browser)","browserRequirements":"Requires JavaScript","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"author":{"@type":"Organization","name":"Kelvarion","url":"https://kelvarion.github.io/"}}
+</script>
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"FAQPage","mainEntity":[{"@type":"Question","name":"How do I cite a website in APA 7?","acceptedAnswer":{"@type":"Answer","text":"The basic pattern is Author, A. A. (Year, Month Day). Title of page in italics. Site Name. URL. If there is no author, the title goes first; if there is no date, use (n.d.). Leave out the site name when it is the same as the author."}},{"@type":"Question","name":"How do I cite a website in MLA 9?","acceptedAnswer":{"@type":"Answer","text":"The basic pattern is Last, First. \"Title of Page.\" Website Name, Day Month Year, URL. Many people leave off https://, and an access date is optional. With no author, start with the page title in quotation marks."}},{"@type":"Question","name":"Is my information sent anywhere?","acceptedAnswer":{"@type":"Answer","text":"No. The formatting is done in your browser as you type, and no request is made. If you copy the link, the details you entered are stored in the address after the # sign, which is never sent to a server."}},{"@type":"Question","name":"Can I trust the result for my paper?","acceptedAnswer":{"@type":"Answer","text":"Treat it as a first draft. Style guides have many special cases, and your instructor or publisher may require variations. Check the capitalization, the names and the punctuation against the latest edition of your guide."}}]}
+</script>
+</head>
+<body>
+<header class="top"><a class="home" href="../../">Kelvarion</a><a href="../../#extensions">Extensions</a><a href="../../tools/">Tools</a><a href="../../guides/">Guides</a></header>
+<main>
+<p class="note crumbs"><a href="../">Free tools</a> / APA and MLA citation formatter</p>
+<h1>APA and MLA citation generator</h1>
+<p class="lede">Enter the details of a web page or a journal article and get a reference formatted in APA 7th edition and MLA 9th edition style side by side, ready to copy. It formats what you type; it does not look anything up.</p>
+<p class="note">A basic formatter for two common source types. Always check the result against your style guide or instructor, who may have extra rules. Runs in your browser; nothing you type is uploaded.</p>
+
+
+<section class="tool" aria-labelledby="in-h">
+<h2 id="in-h">1. Source details</h2>
+<div class="fields wide">
+<label class="f">Source type<select id="ct-type"><option value="web">Web page</option><option value="article">Journal article</option></select></label>
+<label class="f">Date published (YYYY-MM-DD, YYYY-MM or YYYY; blank if none)<input id="ct-date" value="2024-03-15" autocomplete="off"></label>
+<label class="f span2" for="ct-auth">Authors, one per line (First Last, or Last, First; start a line with org: for an organization)<textarea id="ct-auth" rows="3">Maria Garcia</textarea></label>
+<label class="f span2">Title of the page or article<input id="ct-title" value="How sleep affects learning" autocomplete="off"></label>
+<label class="f web">Website name<input id="ct-site" value="Example Health" autocomplete="off"></label>
+<label class="f web span2">URL<input id="ct-url" value="https://www.example.com/sleep-learning" inputmode="url" autocomplete="off"></label>
+<label class="f web">Date accessed (optional, YYYY-MM-DD)<input id="ct-acc" value="" autocomplete="off"></label>
+<label class="f art span2">Journal name<input id="ct-jour" value="Journal of Example Studies" autocomplete="off"></label>
+<label class="f art">Volume<input id="ct-vol" value="12" autocomplete="off"></label>
+<label class="f art">Issue<input id="ct-iss" value="3" autocomplete="off"></label>
+<label class="f art">Pages<input id="ct-pp" value="45-67" autocomplete="off"></label>
+<label class="f art span2">DOI or URL<input id="ct-doi" value="10.1234/example.2024.001" autocomplete="off"></label>
+</div>
+<p><label class="chk"><input type="checkbox" id="ct-sc"> APA: convert my title to sentence case (check proper nouns afterwards)</label></p>
+<p><label class="chk"><input type="checkbox" id="ct-tc" checked> MLA: capitalize title words automatically</label></p>
+<ul class="msgs warn" id="ct-msg"></ul>
+</section>
+
+<section class="tool" aria-labelledby="out-h">
+<h2 id="out-h">2. Your references</h2>
+<h3>APA 7th edition</h3>
+<div class="cite" id="out-apa"></div>
+<div class="btnrow"><button type="button" class="btn small" id="copy-apa">Copy APA</button></div>
+<h3>MLA 9th edition</h3>
+<div class="cite" id="out-mla"></div>
+<div class="btnrow"><button type="button" class="btn small" id="copy-mla">Copy MLA</button><button type="button" class="btn small ghost" id="copylink">Copy link with these details</button><span class="note" id="status" role="status"></span></div>
+</section>
+
+<h2>How it works</h2>
+<p>The page applies fixed templates to what you enter. Italic text is kept when you copy, so you can paste it into a word processor.</p>
+<ul>
+<li><strong>APA web page:</strong> Author, A. A. (Year, Month Day). <i>Title of page</i>. Site Name. URL. With no author the title moves to the front; with no date it shows (n.d.). The site name is left out when it is the same as the author.</li>
+<li><strong>APA journal article:</strong> Author, A. A., &amp; Author, B. B. (Year). Title of article. <i>Journal Title</i>, <i>Volume</i>(Issue), pages. https://doi.org/...</li>
+<li><strong>MLA web page:</strong> Last, First. "Title of Page." <i>Website Name</i>, Day Mon. Year, URL without https://. Accessed Day Mon. Year.</li>
+<li><strong>MLA journal article:</strong> Last, First. "Title of Article." <i>Journal Title</i>, vol. 12, no. 3, Year, pp. 45-67, DOI.</li>
+<li><strong>Authors:</strong> APA lists surnames with initials (up to 20 authors) joined with an ampersand. MLA gives the first author surname first, then "and" for two authors and "et al." for three or more.</li>
+</ul>
+<h3>What it does not do</h3>
+<ul>
+<li>It does not look up metadata, check that a URL works, or guess missing details.</li>
+<li>It cannot know your capitalization: APA titles use sentence case, MLA titles use title case. The optional switches change capitalization by simple rules and can get proper nouns wrong, so read the result.</li>
+<li>Names with particles or suffixes (van der Berg, Jr.) are best typed as "Last, First". Other source types (books, videos, chapters) are not covered.</li>
+</ul>
+
+
+<h2>Questions</h2>
+<details><summary>How do I cite a website in APA 7?</summary><p>The basic pattern is Author, A. A. (Year, Month Day). Title of page in italics. Site Name. URL. If there is no author, the title goes first; if there is no date, use (n.d.). Leave out the site name when it is the same as the author.</p></details>
+<details><summary>How do I cite a website in MLA 9?</summary><p>The basic pattern is Last, First. "Title of Page." Website Name, Day Month Year, URL. Many people leave off https://, and an access date is optional. With no author, start with the page title in quotation marks.</p></details>
+<details><summary>Is my information sent anywhere?</summary><p>No. The formatting is done in your browser as you type, and no request is made. If you copy the link, the details you entered are stored in the address after the # sign, which is never sent to a server.</p></details>
+<details><summary>Can I trust the result for my paper?</summary><p>Treat it as a first draft. Style guides have many special cases, and your instructor or publisher may require variations. Check the capitalization, the names and the punctuation against the latest edition of your guide.</p></details>
+
+<aside class="callout cta-box" aria-labelledby="cta-h">
+<h2 id="cta-h">Keep the citation with your reading notes</h2>
+<p>ScholarNote is a browser extension that reads the citation details a journal, preprint or PubMed page already publishes (title, authors, journal, year, DOI, arXiv ID or PMID) plus any text you highlighted. You add a key claim, method, sample and limitation, then copy an Obsidian Markdown note or a BibTeX entry. It outputs BibTeX and Markdown notes (Pro adds RIS, CSL-JSON and CSV), not formatted APA or MLA references, so use this page for those. Free for up to 15 saved papers.</p>
+<div class="cta">
+<a class="btn" href="https://microsoftedge.microsoft.com/addons/detail/cogoihhaebhpfmllhfgodlmdkgjifcni">Add to Microsoft Edge</a>
+<a class="btn ghost" href="../../scholarnote/">About ScholarNote</a>
+</div>
+<p class="note">ScholarNote reads a page only when you ask it to, and does not get you past a paywall. Chrome and Firefox versions are listed as coming soon.</p>
+</aside>
+
+<h2>Related guides</h2>
+<ul>
+<li><a href="../../guides/how-to-take-notes-on-a-research-paper/">How to take notes on a research paper so you can find them later</a></li>
+<li><a href="../../guides/how-to-set-up-literature-notes-in-obsidian/">How to set up literature notes in Obsidian (template with DOI and citekey)</a></li>
+</ul>
+</main>
+<footer>Made by Kelvarion · <a href="../">All free tools</a> · <a href="../../guides/">Guides</a> · Support: <a href="mailto:kelvariondev@gmail.com">kelvariondev@gmail.com</a></footer>
+<script>
+(function () {
+  var IDS = ['ct-type','ct-date','ct-auth','ct-title','ct-site','ct-url','ct-acc','ct-jour','ct-vol','ct-iss','ct-pp','ct-doi'];
+  var CB = ['ct-sc', 'ct-tc'];
+  function $(id) { return document.getElementById(id); }
+  function v(id) { return $(id).value.replace(/\s+/g, ' ').trim(); }
+  var MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+  var MLAM = ['Jan.','Feb.','Mar.','Apr.','May','June','July','Aug.','Sept.','Oct.','Nov.','Dec.'];
+
+  function parseDate(s) {
+    s = s.trim(); if (!s) return { none: true };
+    var m = /^(\d{4})(?:-(\d{1,2}))?(?:-(\d{1,2}))?$/.exec(s); if (!m) return { bad: true };
+    var mo = m[2] ? Number(m[2]) : 0, d = m[3] ? Number(m[3]) : 0;
+    if ((m[2] && (mo < 1 || mo > 12)) || (m[3] && (d < 1 || d > 31))) return { bad: true };
+    return { y: m[1], m: mo, d: d };
+  }
+  function apaDate(p) { if (p.none || p.bad) return 'n.d.'; var t = p.y; if (p.m) t += ', ' + MONTHS[p.m - 1] + (p.d ? ' ' + p.d : ''); return t; }
+  function mlaDate(p) { if (p.none || p.bad) return ''; return (p.d ? p.d + ' ' : '') + (p.m ? MLAM[p.m - 1] + ' ' : '') + p.y; }
+
+  function parseAuthors(text) {
+    return text.split(/\r?\n/).map(function (l) { return l.trim(); }).filter(Boolean).map(function (l) {
+      if (/^org:/i.test(l)) return { org: l.replace(/^org:\s*/i, '') };
+      var first, last;
+      if (l.indexOf(',') >= 0) { var p = l.split(','); last = p[0].trim(); first = p.slice(1).join(' ').trim(); }
+      else { var w = l.split(/\s+/); if (w.length === 1) return { org: l }; last = w[w.length - 1]; first = w.slice(0, -1).join(' '); }
+      return { first: first, last: last };
+    });
+  }
+  function initials(first) {
+    return first.split(/\s+/).filter(Boolean).map(function (w) { return w.split('-').filter(Boolean).map(function (x) { return x.charAt(0).toUpperCase() + '.'; }).join('-'); }).join(' ');
+  }
+  function apaAuthor(a) { return a.org ? a.org : a.last + (a.first ? ', ' + initials(a.first) : ''); }
+  function apaAuthors(list) {
+    if (!list.length) return '';
+    var n = list.map(apaAuthor), s;
+    if (n.length === 1) s = n[0];
+    else if (n.length === 2) s = n[0] + ', & ' + n[1];
+    else if (n.length <= 20) s = n.slice(0, -1).join(', ') + ', & ' + n[n.length - 1];
+    else s = n.slice(0, 19).join(', ') + ', . . . ' + n[n.length - 1];
+    return /[.]$/.test(s) ? s : s + '.';
+  }
+  function mlaAuthors(list) {
+    if (!list.length) return '';
+    var f = list[0], first = f.org ? f.org : f.last + (f.first ? ', ' + f.first : ''), s;
+    if (list.length === 1) s = first;
+    else if (list.length === 2) { var b = list[1]; s = first + ', and ' + (b.org ? b.org : (b.first ? b.first + ' ' : '') + b.last); }
+    else s = first + ', et al';
+    return /[.]$/.test(s) ? s : s + '.';
+  }
+  var MINOR = 'a an the and but or nor for so yet as at by in of on to up via with from into onto over per than off out about above across after against along among around before behind below beneath beside between beyond down during except inside like near outside past since through throughout till toward under underneath until upon within without'.split(' ');
+  function titleCase(t) {
+    var words = t.split(' ');
+    return words.map(function (w, i) {
+      var m = /^([^A-Za-z]*)([A-Za-z].*)$/.exec(w); if (!m) return w;
+      var core = m[2], afterColon = i > 0 && /[:?!]$/.test(words[i - 1]), key = core.replace(/[^A-Za-z]/g, '').toLowerCase();
+      if (i !== 0 && i !== words.length - 1 && !afterColon && MINOR.indexOf(key) >= 0 && /^[A-Za-z][a-z]*[^A-Za-z]*$/.test(core)) return m[1] + core.toLowerCase();
+      if (core !== core.toLowerCase()) return w;
+      return m[1] + core.charAt(0).toUpperCase() + core.slice(1);
+    }).join(' ');
+  }
+  function sentenceCase(t) {
+    var words = t.split(' ');
+    return words.map(function (w, i) {
+      var afterColon = i > 0 && /[:?!]$/.test(words[i - 1]);
+      if (i === 0 || afterColon) return w.charAt(0).toUpperCase() + w.slice(1);
+      if (/^[A-Z][a-z]+[^A-Za-z]*$/.test(w) && w !== 'I') return w.toLowerCase();
+      return w;
+    }).join(' ');
+  }
+  function endP(s) { return /[.?!]$/.test(s) ? s : s + '.'; }
+  function doiUrl(d) { d = d.trim(); if (!d) return ''; if (/^https?:\/\//i.test(d)) return d; if (/^doi:/i.test(d)) d = d.slice(4).trim(); return /^10\./.test(d) ? 'https://doi.org/' + d : d; }
+  function stripProto(u) { return u.replace(/^https?:\/\//i, ''); }
+
+  // A citation is an array of [text, italic] segments.
+  function join(parts, sep) { var out = []; parts.filter(function (p) { return p && p.length; }).forEach(function (p, i) { if (i) out.push([sep, false]); p.forEach(function (x) { out.push(x); }); }); return out; }
+  function T(t) { return t ? [[t, false]] : []; }
+  function I(t) { return t ? [[t, true]] : []; }
+
+  function build() {
+    var type = v('ct-type'), auth = parseAuthors($('ct-auth').value), dateP = parseDate(v('ct-date')), msgs = [];
+    var title = v('ct-title'), apaTitle = $('ct-sc').checked ? sentenceCase(title) : title, mlaTitle = $('ct-tc').checked ? titleCase(title) : title;
+    if (dateP.bad) msgs.push('The date was not understood. Use YYYY-MM-DD, YYYY-MM or YYYY. It was left out.');
+    if (!title) msgs.push('Enter a title.');
+    var apa, mla;
+    if (type === 'web') {
+      var site = v('ct-site'), url = v('ct-url'), acc = parseDate(v('ct-acc'));
+      if (v('ct-acc') && acc.bad) msgs.push('The access date was not understood. Use YYYY-MM-DD.');
+      var authStr = apaAuthors(auth), sameAsAuthor = auth.length === 1 && site && apaAuthor(auth[0]).toLowerCase() === site.toLowerCase();
+      var urlPart = acc.y && !acc.bad ? T('Retrieved ' + (MONTHS[acc.m - 1] ? MONTHS[acc.m - 1] + ' ' + (acc.d ? acc.d + ', ' : '') : '') + acc.y + ', from ' + url) : T(url);
+      var titleApa = I(endP(apaTitle)), dateApa = T('(' + apaDate(dateP) + ').');
+      apa = auth.length ? join([T(authStr), dateApa, titleApa, sameAsAuthor ? [] : T(site ? endP(site) : ''), urlPart], ' ') : join([titleApa, dateApa, T(site ? endP(site) : ''), urlPart], ' ');
+      var mt = '\u201C' + endP(mlaTitle) + '\u201D', mlaA = mlaAuthors(auth);
+      var cont = join([I(site), T(mlaDate(dateP)), T(url ? stripProto(url) : '')], ', ');
+      var accM = acc.y && !acc.bad ? T('Accessed ' + mlaDate(acc) + '.') : [];
+      mla = join([T(mlaA), T(mt), cont.length ? cont.concat([['.', false]]) : [], accM], ' ');
+      if (!url) msgs.push('Add the page URL.');
+    } else {
+      var jour = v('ct-jour'), vol = v('ct-vol'), iss = v('ct-iss'), pp = v('ct-pp'), doi = doiUrl($('ct-doi').value);
+      var ppApa = pp.replace(/\s*-+\s*/g, '\u2013'), ppMla = pp;
+      var yrApa = dateP.y ? '(' + dateP.y + ').' : '(n.d.).';
+      var jv = join([I(jour), vol ? [[vol, true]].concat(iss ? [['(' + iss + ')', false]] : []) : [], T(ppApa)], ', ');
+      apa = join([T(apaAuthors(auth)), T(yrApa), T(endP(apaTitle)), jv.length ? jv.concat([['.', false]]) : [], T(doi)], ' ');
+      var contM = join([I(jour), T(vol ? 'vol. ' + vol : ''), T(iss ? 'no. ' + iss : ''), T(dateP.y || ''), T(pp ? (/[-\u2013]/.test(pp) ? 'pp. ' : 'p. ') + ppMla : ''), T(doi)], ', ');
+      mla = join([T(mlaAuthors(auth)), T('\u201C' + endP(mlaTitle) + '\u201D'), contM.length ? contM.concat([['.', false]]) : []], ' ');
+      if (!jour) msgs.push('Add the journal name.');
+    }
+    return { apa: apa, mla: mla, msgs: msgs };
+  }
+  function render(el, segs) {
+    el.innerHTML = '';
+    segs.forEach(function (s) { if (s[1]) { var i = document.createElement('i'); i.textContent = s[0]; el.appendChild(i); } else el.appendChild(document.createTextNode(s[0])); });
+  }
+  function update() {
+    var isWeb = v('ct-type') === 'web';
+    document.querySelectorAll('.web').forEach(function (e) { e.hidden = !isWeb; });
+    document.querySelectorAll('.art').forEach(function (e) { e.hidden = isWeb; });
+    var r = build(); render($('out-apa'), r.apa); render($('out-mla'), r.mla);
+    var ul = $('ct-msg'); ul.innerHTML = ''; r.msgs.forEach(function (t) { var li = document.createElement('li'); li.textContent = t; ul.appendChild(li); });
+    save();
+  }
+  function save() { var p = new URLSearchParams(); IDS.forEach(function (i) { p.set(i, $(i).value); }); CB.forEach(function (i) { p.set(i, $(i).checked ? '1' : '0'); }); try { history.replaceState(null, '', '#' + p.toString()); } catch (e) {} }
+  function load() { var p = new URLSearchParams(location.hash.slice(1)); IDS.forEach(function (i) { if (p.has(i)) $(i).value = p.get(i); }); CB.forEach(function (i) { if (p.has(i)) $(i).checked = p.get(i) === '1'; }); }
+  function copyRich(el, okMsg) {
+    var html = el.innerHTML, text = el.textContent;
+    var done = function () { $('status').textContent = okMsg; }, fail = function () { $('status').textContent = 'Copy failed. Select the text and copy it by hand.'; };
+    try {
+      if (navigator.clipboard && window.ClipboardItem) {
+        navigator.clipboard.write([new ClipboardItem({ 'text/html': new Blob([html], { type: 'text/html' }), 'text/plain': new Blob([text], { type: 'text/plain' }) })]).then(done, function () { navigator.clipboard.writeText(text).then(done, fail); });
+        return;
+      }
+    } catch (e) {}
+    (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject()).then(done, fail);
+  }
+  load();
+  IDS.concat(CB).forEach(function (i) { $(i).addEventListener('input', update); $(i).addEventListener('change', update); });
+  $('copy-apa').addEventListener('click', function () { copyRich($('out-apa'), 'APA reference copied.'); });
+  $('copy-mla').addEventListener('click', function () { copyRich($('out-mla'), 'MLA reference copied.'); });
+  $('copylink').addEventListener('click', function () { save(); (navigator.clipboard ? navigator.clipboard.writeText(location.href) : Promise.reject()).then(function () { $('status').textContent = 'Link copied.'; }, function () { $('status').textContent = 'Copy the address from the address bar.'; }); });
+  update();
+})();
+
+</script>
+</body>
+</html>
