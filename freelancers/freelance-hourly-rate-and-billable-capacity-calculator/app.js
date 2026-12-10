@@ -13,7 +13,10 @@
   let used = false;
   let printed = false;
 
-  const result = () => capacity(Object.fromEntries(fields.map((f) => [f.dataset.field, f.value])));
+  const scenario = window.KelvarionScenario;
+  const SHARED = { takeHome: 1e9, overhead: 1e9, taxPct: 100, hoursWeek: 168, weeksOff: 52, utilization: 100, retainerHours: 1000 };
+  const values = () => Object.fromEntries(fields.map((f) => [f.dataset.field, f.value]));
+  const result = () => capacity(values());
   const terms = (r) => `${count(r.perWeek)} hours a week, ${count(r.weeks)} working weeks, ${count(r.utilization)}% billable, ${count(r.taxPct)}% tax, ${format(r.overhead)} overhead, ${format(r.takeHome)} take-home.`;
 
   function draw() {
@@ -44,6 +47,7 @@
 
   $("reset").addEventListener("click", () => {
     for (const f of fields) f.value = f.defaultValue;
+    if (scenario.decode(location.hash, SHARED)) history.replaceState(null, "", location.pathname + location.search);
     used = printed = false;
     draw();
   });
@@ -78,5 +82,12 @@
     track("print_click");
   });
 
+  $("copy-link").addEventListener("click", async () => {
+    await scenario.share(values(), SHARED);
+    track("scenario_link_copied");
+  });
+
+  const shared = scenario.decode(location.hash, SHARED);
+  for (const f of fields) if (shared && f.dataset.field in shared) f.value = shared[f.dataset.field];
   draw();
 })();

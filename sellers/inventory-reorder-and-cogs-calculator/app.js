@@ -49,9 +49,15 @@
 
   const readList = () => read(WATCHLIST_KEY, (list) => (Array.isArray(list) ? list.map(clean).filter(Boolean).slice(0, MAX_SAVED) : null)) || [];
 
-  let state = read(KEY, clean) || defaults();
+  const scenario = window.KelvarionScenario;
+  const SHARED = { onHand: 1e9, daily: 1e7, peak: 1e7, lead: 3650, maxLead: 3650, cover: 3650, landed: 1e8, price: 1e8 };
+  const shared = scenario.decode(location.hash, SHARED);
+  // A shared link is shown without ever writing over the visitor's own work.
+  const fromLink = !!shared;
+  let state = shared ? { ...defaults(), ...shared } : read(KEY, clean) || defaults();
 
   function save() {
+    if (fromLink) return;
     try {
       localStorage.setItem(KEY, JSON.stringify(state));
     } catch {
@@ -194,6 +200,7 @@
   });
 
   $("blank").addEventListener("click", () => {
+    if (fromLink) return scenario.leave();
     if (unsaved() && !confirm("Clear this item? It has not been saved.")) return;
     start({ ...defaults(), cover: state.cover });
   });
@@ -242,7 +249,7 @@
 
   window.addEventListener("storage", (event) => {
     if (event.key === WATCHLIST_KEY) return drawList();
-    if (event.key !== KEY) return;
+    if (event.key !== KEY || fromLink) return;
     const next = read(KEY, clean);
     if (!next) return;
     state = next;
@@ -250,6 +257,12 @@
     $("status").textContent = "Updated with changes made in another tab.";
   });
 
+  $("copy-link").addEventListener("click", async () => {
+    await scenario.share(state, SHARED);
+    track("scenario_link_copied");
+  });
+
   render();
   drawList();
+  if (fromLink) $("status").textContent = "Opened from a shared link. Your own work in this browser is kept as it was. Use Save to this device to keep this one.";
 })();
