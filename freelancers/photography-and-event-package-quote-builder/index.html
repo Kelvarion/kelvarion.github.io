@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; connect-src https://c.kelvarionworks.com; style-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+  <title>Photography and event quote builder, free | Kelvarion</title>
+  <meta name="description" content="Quote a wedding, portrait or corporate event with a package, add-ons, tax and retainer, then print it, copy it or turn it into an invoice. Free, no account.">
+  <link rel="icon" href="data:,">
+  <link rel="canonical" href="https://kelvarionworks.com/freelancers/photography-and-event-package-quote-builder/">
+  <link rel="stylesheet" href="style.css">
+  <script defer src="/kw.js"></script>
+</head>
+<body>
+  <header class="screen">
+    <p class="crumb"><a href="/">Kelvarion</a> · <a href="/freelancers/">Freelancer tools</a></p>
+    <h1>Photography and event package quote builder</h1>
+    <p>For solo photographers, videographers, DJs and event pros: price the package and add-ons, show the retainer that books the date, then send it. Free, no account. What you type stays in this browser. Amounts are in US dollars.</p>
+  </header>
+
+  <main>
+    <div class="editor screen">
+      <section aria-labelledby="h-event" class="accent">
+        <h2 id="h-event">Event and client</h2>
+        <div class="grid">
+          <label>Client name <input data-field="client" autocomplete="off"></label>
+          <label>Client email <input data-field="clientEmail" type="email" autocomplete="off"></label>
+          <label>Event type <select data-field="eventType"><option>Wedding</option><option>Portrait</option><option>Corporate</option><option>Event</option><option>Other</option></select></label>
+          <label>Event date <input data-field="eventDate" type="date"></label>
+          <label>Venue <input data-field="venue"></label>
+        </div>
+      </section>
+
+      <section aria-labelledby="h-package">
+        <h2 id="h-package">Package and add-ons</h2>
+        <div class="grid">
+          <label>Coverage hours <input data-field="hours" inputmode="decimal" placeholder="e.g. 8"></label>
+          <label>Hourly rate ($) <input data-field="rate" inputmode="decimal" placeholder="e.g. 200"></label>
+          <label>Or flat package fee ($) <input data-field="flat" inputmode="decimal" placeholder="replaces hours × rate"></label>
+        </div>
+        <div id="addons"></div>
+        <div class="actions" id="presets">
+          <button type="button" data-preset="Second shooter">+ Second shooter</button>
+          <button type="button" data-preset="Extra hours">+ Extra hours</button>
+          <button type="button" data-preset="Travel and mileage">+ Travel</button>
+          <button type="button" data-preset="Rush editing">+ Rush editing</button>
+          <button type="button" data-preset="Print and album package">+ Prints and album</button>
+          <button type="button" data-preset="">+ Other add-on</button>
+        </div>
+      </section>
+
+      <section aria-labelledby="h-terms">
+        <h2 id="h-terms">Tax and payment</h2>
+        <div class="grid">
+          <label>Tax (%, optional) <input data-field="taxPct" inputmode="decimal" placeholder="0"></label>
+          <label>Retainer to book (%) <input data-field="retainerPct" inputmode="decimal" placeholder="0"></label>
+          <label>Balance due date <input data-field="balanceDue" type="date"></label>
+          <label>Quote good until <input data-field="expires" type="date"></label>
+        </div>
+        <label>What is included and your terms <textarea data-field="notes" rows="3" placeholder="Edited gallery within 6 weeks. The retainer is applied to the total."></textarea></label>
+        <p class="hint">Whether you must charge tax, and whether a retainer can be kept after a cancellation, depends on where you work and what your contract says.</p>
+      </section>
+
+      <section aria-labelledby="h-you">
+        <h2 id="h-you">You or your studio</h2>
+        <div class="grid">
+          <label>Name or studio <input data-field="biz" autocomplete="organization"></label>
+          <label>Email <input data-field="email" type="email" autocomplete="email"></label>
+          <label>Phone <input data-field="phone" type="tel" autocomplete="tel"></label>
+        </div>
+        <div class="actions logo-row">
+          <label class="file">Your logo (optional) <input type="file" id="logo" accept="image/png,image/jpeg"></label>
+          <button type="button" id="logo-remove" hidden>Remove logo</button>
+        </div>
+        <p class="hint">Shared with the other freelancer tools in this browser. Nothing is uploaded.</p>
+      </section>
+
+      <section aria-labelledby="h-keep">
+        <h2 id="h-keep">Saved quotes</h2>
+        <div class="actions">
+          <button type="button" id="save">Save to this device</button>
+          <button type="button" id="blank">Start another</button>
+        </div>
+        <ul id="history" class="history"></ul>
+        <p class="hint">Keeps your last 10 in this browser only, with client names. Clearing browser data erases them.</p>
+        <p id="status" class="hint" role="status"></p>
+      </section>
+
+      <a class="jump screen" href="#quote">Quote total <strong id="jump-total"></strong> · See the quote</a>
+    </div>
+
+    <div class="preview-col">
+    <div class="preview">
+      <article id="quote" aria-label="Quote preview">
+        <div class="q-head">
+          <div><img class="logo" alt="Logo" hidden><strong id="q-biz"></strong><div id="q-contact"></div></div>
+          <div class="q-meta"><strong>Quote</strong><div id="q-date"></div><div id="q-expires"></div></div>
+        </div>
+        <p id="q-client"></p>
+        <p id="q-event"></p>
+        <table>
+          <thead><tr><th scope="col">Item</th><th scope="col">Amount</th></tr></thead>
+          <tbody id="q-lines"></tbody>
+        </table>
+        <dl class="q-totals">
+          <div id="q-subtotal-row"><dt>Subtotal</dt><dd id="q-subtotal"></dd></div>
+          <div id="q-tax-row"><dt>Tax</dt><dd id="q-tax"></dd></div>
+          <div class="grand"><dt>Total</dt><dd id="q-total"></dd></div>
+          <div id="q-retainer-row"><dt>Retainer due to book</dt><dd id="q-retainer"></dd></div>
+          <div id="q-balance-row"><dt id="q-balance-label">Balance due</dt><dd id="q-balance"></dd></div>
+        </dl>
+        <p id="q-notes" class="pre"></p>
+      </article>
+      <button type="button" id="print" class="screen primary">Print or save as PDF</button>
+      <button type="button" id="copy-text" class="screen">Copy text summary</button>
+      <button type="button" id="convert" class="screen">Convert to invoice</button>
+      <p id="copy-status" class="screen hint" role="status"></p>
+      <label id="summary-box" class="screen" hidden>Text for your client <textarea id="summary" rows="10" readonly></textarea></label>
+      <a class="back screen" href="#h-event">Back to editing</a>
+    </div>
+    </div>
+
+    <p class="screen hint after">Also free: the <a href="/freelancers/invoice-generator/" data-track="invoice_tool_clicked" data-track-meta="event-quote">invoice generator</a>, <a href="/freelancers/project-proposal-and-scope-builder/" data-track="proposal_tool_clicked" data-track-meta="event-quote">proposal builder</a>, <a href="/freelancers/hourly-rate-and-quarterly-tax-calculator/" data-track="rate_tool_clicked" data-track-meta="event-quote">hourly rate calculator</a> and <a href="/freelancers/late-invoice-fee-and-reminder-generator/" data-track="latefee_tool_clicked" data-track-meta="event-quote">late payment reminders</a>. See all <a href="/freelancers/" data-track="hub_clicked" data-track-meta="event-quote">freelancer tools</a>.</p>
+    <section class="screen after about">
+      <h2>What this does and does not do</h2>
+      <p>It prices one quote at a time and can start an invoice from it. It is not a contract, does not book your calendar, take payments, collect signatures or send anything. Put the date, cancellation and usage terms in a written agreement.</p>
+    </section>
+    <aside class="screen interest after">
+      <h2>Prefer spreadsheets?</h2>
+      <p>We sell one-time-purchase spreadsheets on Gumroad. A freelancer workbook is not listed yet.</p>
+      <a href="https://kelvarion.gumroad.com/" data-track="gumroad_click" data-track-meta="event-quote" target="_blank" rel="noopener">Visit our Gumroad store</a>
+    </aside>
+  </main>
+
+  <footer class="screen">
+    <p class="hint">We count visits and a few actions, never what you type. <a href="/privacy/">Privacy</a></p>
+  </footer>
+
+  <template id="addon-row">
+    <div class="line">
+      <label class="desc">Add-on <input data-k="desc"></label>
+      <label>Quantity <input data-k="qty" inputmode="decimal" placeholder="1"></label>
+      <label>Price each ($) <input data-k="price" inputmode="decimal"></label>
+      <button type="button" class="remove">Remove</button>
+    </div>
+  </template>
+
+  <script src="calc.js"></script>
+  <script src="invoice.js"></script>
+  <script src="proposal.js"></script>
+  <script src="eventquote.js"></script>
+  <script src="profile.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
