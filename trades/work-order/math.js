@@ -46,7 +46,37 @@
     };
   }
 
-  const api = { changeTotals, markUp, markupForMargin, hourlyRate };
+  // Typical cubic feet of mixed concrete from one bag, by bag weight in pounds.
+  const BAG_YIELD = { 80: 0.6, 60: 0.45, 40: 0.3 };
+
+  // Volume for a slab (feet, feet, inches), a footing or wall (feet, inches, inches)
+  // or round holes and columns (inches, inches, count), with waste added.
+  function concrete(shape, v) {
+    const size = (x) => num(x, 1e5);
+    let net = 0;
+    if (shape === "slab") net = (size(v.length) * size(v.width) * size(v.thick)) / 12;
+    else if (shape === "footing") net = (size(v.length) * size(v.width) * size(v.thick)) / 144;
+    else if (shape === "round") net = (Math.PI * (size(v.diameter) / 24) ** 2 * size(v.depth) * Math.floor(size(v.count))) / 12;
+    const feet = net * (1 + num(v.waste, 100) / 100);
+    const up = (x) => Math.ceil(x - 1e-7);
+    return {
+      feet,
+      yards: feet / 27,
+      // Ready mix is usually ordered in quarter yards.
+      orderYards: up((feet / 27) * 4) / 4,
+      bags: Object.fromEntries(Object.entries(BAG_YIELD).map(([lb, each]) => [lb, up(feet / each)])),
+    };
+  }
+
+  // Ready mix, other costs and labor, then markup on all of it.
+  function concreteJob(orderYards, v) {
+    const mix = Math.round(orderYards * toCents(v.yardPrice) + 1e-7);
+    const cost = mix + toCents(v.other) + toCents(v.labor);
+    const price = Math.round(cost * (1 + num(v.markup, 1000) / 100) + 1e-7);
+    return { mix, cost, price, profit: price - cost };
+  }
+
+  const api = { changeTotals, markUp, markupForMargin, hourlyRate, concrete, concreteJob };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.TradeMath = api;
 })(globalThis);
