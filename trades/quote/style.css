@@ -52,6 +52,8 @@ th:not(:first-child), td:not(:first-child) { text-align: right; padding-left: 12
 .sign span { border-top: 1px solid var(--ink); font-size: .8rem; color: var(--mute); }
 .interest { margin-top: 16px; }
 .after { grid-column: 1 / -1; margin: 0; }
+/* Keeps the sticky preview inside its own row, so it never covers the sections below. */
+.preview-col { align-self: stretch; min-width: 0; }
 .address { user-select: all; overflow-wrap: anywhere; color: var(--ink); font-weight: 600; }
 .interest .hint { margin-bottom: 0; }
 .interest .hint a { display: inline; padding: 0; border: 0; }

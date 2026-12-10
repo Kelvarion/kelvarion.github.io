@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; connect-src https://c.kelvarionworks.com; style-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+  <title>Free security deposit itemization letter generator | Kelvarion</title>
+  <meta name="description" content="Make an itemized security deposit statement: deductions, refund due or balance owed, then print or save a PDF. Free, no account.">
+  <link rel="icon" href="data:,">
+  <link rel="canonical" href="https://kelvarionworks.com/landlords/security-deposit-itemization-letter/">
+  <link rel="stylesheet" href="style.css">
+  <script defer src="/kw.js"></script>
+</head>
+<body>
+  <header class="screen">
+    <p class="crumb"><a href="/">Kelvarion</a> · <a href="/landlords/">Landlord tools</a></p>
+    <h1>Security deposit itemization letter</h1>
+    <p>List the deductions, see what goes back to your tenant, then print the statement or save a PDF. Free, no account. What you type stays in this browser. Amounts are in US dollars.</p>
+    <p class="warn">For bookkeeping and documentation only, not legal advice. Check your state and local security deposit rules before you send this: the return deadline, interest, what you may deduct, required wording and how it must be delivered.</p>
+  </header>
+
+  <main>
+    <div class="editor screen">
+      <section aria-labelledby="h-tenancy" class="accent">
+        <h2 id="h-tenancy">Tenant and deposit</h2>
+        <div class="grid">
+          <label>Tenant name <input data-field="tenant"></label>
+          <label>Rental property and unit address <input data-field="address"></label>
+          <label>Lease end or move-out date <input data-field="moveOut" type="date"></label>
+          <label>Statement date <input data-field="date" type="date"></label>
+          <label>Original security deposit held ($) <input data-field="deposit" inputmode="decimal"></label>
+          <label>Interest to add ($, if your rules require it) <input data-field="interest" inputmode="decimal" placeholder="0.00"></label>
+        </div>
+        <label>Tenant's forwarding address <textarea data-field="forwarding" rows="2"></textarea></label>
+      </section>
+
+      <section aria-labelledby="h-items">
+        <h2 id="h-items">Deductions</h2>
+        <div id="items"></div>
+        <button type="button" id="add-item">Add deduction</button>
+        <p class="hint">Describe each one plainly and keep the receipts, estimates and photos. Ordinary wear and tear is generally not deductible.</p>
+        <label>Notes, such as how the refund is sent <textarea data-field="notes" rows="2"></textarea></label>
+      </section>
+
+      <section aria-labelledby="h-you">
+        <h2 id="h-you">Landlord</h2>
+        <div class="grid">
+          <label>Your name or LLC <input data-field="biz" autocomplete="organization"></label>
+          <label>Phone <input data-field="phone" type="tel" autocomplete="tel"></label>
+          <label>Email <input data-field="email" type="email" autocomplete="email"></label>
+        </div>
+        <div class="actions logo-row">
+          <label class="file">Your logo (optional) <input type="file" id="logo" accept="image/png,image/jpeg"></label>
+          <button type="button" id="logo-remove" hidden>Remove logo</button>
+        </div>
+        <p class="hint">Shared with the other free tools in this browser. Nothing is uploaded. On a shared computer, others can see it.</p>
+      </section>
+
+      <section aria-labelledby="h-keep">
+        <h2 id="h-keep">Saved statements</h2>
+        <div class="actions">
+          <button type="button" id="save">Save to this device</button>
+          <button type="button" id="blank">Start another</button>
+        </div>
+        <ul id="history" class="history"></ul>
+        <p class="hint">Keeps your last 10 in this browser only. Clearing browser data erases them, so save a PDF of every statement you send.</p>
+        <p id="status" class="hint" role="status"></p>
+      </section>
+
+      <a class="jump screen" href="#statement"><span id="jump-label">Refund</span> <strong id="jump-total"></strong> · See the statement</a>
+    </div>
+
+    <div class="preview-col">
+    <div class="preview">
+      <article id="statement" aria-label="Statement preview">
+        <div class="q-head">
+          <div><img class="logo" alt="Logo" hidden><strong id="d-biz"></strong><div id="d-contact"></div></div>
+          <div class="q-meta"><strong>Security deposit statement</strong><div id="d-date"></div></div>
+        </div>
+        <p id="d-to" class="pre"></p>
+        <p id="d-intro"></p>
+        <table>
+          <thead><tr><th scope="col">Deduction</th><th scope="col">Amount</th></tr></thead>
+          <tbody id="d-lines"></tbody>
+        </table>
+        <dl class="q-totals">
+          <div><dt>Security deposit held</dt><dd id="d-deposit"></dd></div>
+          <div id="d-interest-row"><dt>Interest added</dt><dd id="d-interest"></dd></div>
+          <div><dt>Total deductions</dt><dd id="d-deductions"></dd></div>
+          <div class="grand"><dt id="d-net-label">Net refund due</dt><dd id="d-net"></dd></div>
+        </dl>
+        <p id="d-notes" class="pre"></p>
+        <div class="sign"><span>Landlord signature</span><span>Date</span></div>
+      </article>
+      <button type="button" id="print" class="screen primary">Print or save as PDF</button>
+      <button type="button" id="copy-text" class="screen">Copy text summary</button>
+      <p id="copy-status" class="screen hint" role="status"></p>
+      <label id="summary-box" class="screen" hidden>Summary <textarea id="summary" rows="10" readonly></textarea></label>
+      <p class="screen hint">A text message may not count as the written notice your rules require.</p>
+      <a class="back screen" href="#h-tenancy">Back to editing</a>
+    </div>
+    </div>
+
+    <aside class="screen interest after">
+      <h2>Keeping books on a few units?</h2>
+      <p>We sell spreadsheets on Gumroad. A rental property workbook is not listed yet.</p>
+      <a href="https://kelvarion.gumroad.com/" data-track="gumroad_click" data-track-meta="deposit-statement" target="_blank" rel="noopener">Visit our Gumroad store</a>
+    </aside>
+    <section class="screen after about">
+      <h2>More free tools for landlords</h2>
+      <p><a href="/landlords/rental-cash-flow-calculator/" data-track="rental_tool_clicked" data-track-meta="deposit-statement">Rental cash flow calculator</a> · <a href="/landlords/rent-receipt-generator/" data-track="receipt_tool_clicked" data-track-meta="deposit-statement">Rent receipt generator</a> · <a href="/landlords/schedule-e-expense-checklist-and-rental-cash-flow-guide/" data-track="guide_click" data-track-meta="deposit-statement">Schedule E expense checklist</a> · <a href="/compare/stessa-free-alternative/" data-track="compare_clicked" data-track-meta="deposit-statement">How our tools compare with Stessa</a></p>
+    </section>
+  </main>
+
+  <footer class="screen">
+    <p class="hint">We count visits and a few actions, never what you type. <a href="/privacy/">Privacy</a></p>
+  </footer>
+
+  <template id="item-row">
+    <div class="line">
+      <label class="desc">What it was for <input data-k="desc"></label>
+      <label>Category <select data-k="category"><option>Cleaning</option><option>Repairs beyond normal wear and tear</option><option>Unpaid rent</option><option>Unpaid utilities</option><option>Other</option></select></label>
+      <label>Amount ($) <input data-k="amount" inputmode="decimal"></label>
+      <button type="button" class="remove">Remove</button>
+    </div>
+  </template>
+
+  <script src="calc.js"></script>
+  <script src="deposit.js"></script>
+  <script src="profile.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

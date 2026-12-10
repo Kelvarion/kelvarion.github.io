@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; connect-src https://c.kelvarionworks.com; style-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+  <title>Free freelance invoice generator, no signup | Kelvarion</title>
+  <meta name="description" content="Make a freelance or studio invoice with hourly, fixed-fee or retainer lines, then print it or save a PDF. Free, no account, stays in your browser.">
+  <link rel="icon" href="data:,">
+  <link rel="canonical" href="https://kelvarionworks.com/freelancers/invoice-generator/">
+  <link rel="stylesheet" href="style.css">
+  <script defer src="/kw.js"></script>
+</head>
+<body>
+  <header class="screen">
+    <p class="crumb"><a href="/">Kelvarion</a> · <a href="/freelancers/">Freelancer tools</a></p>
+    <h1>Free freelance invoice generator</h1>
+    <p>For freelancers and small studios: bill hours, fixed fees or a monthly retainer, then print or save a PDF. Free, no account. What you type stays in this browser. Amounts are in US dollars.</p>
+  </header>
+
+  <main>
+    <div class="editor screen">
+      <section aria-labelledby="h-lines" class="accent">
+        <h2 id="h-lines">Line items</h2>
+        <div id="lines"></div>
+        <button type="button" id="add-line">Add line</button>
+        <div class="grid extras">
+          <label>Discount ($) <input data-field="discount" inputmode="decimal" placeholder="0.00"></label>
+          <label>Tax % <input data-field="taxPct" inputmode="decimal" placeholder="0"></label>
+          <label>Deposit or payment already received ($) <input data-field="paid" inputmode="decimal" placeholder="0.00"></label>
+        </div>
+        <p class="hint">Tax is worked out after the discount. Whether you must charge it depends on where you and your client are, so check.</p>
+      </section>
+
+      <section aria-labelledby="h-invoice">
+        <h2 id="h-invoice">Invoice and client</h2>
+        <div class="grid">
+          <label>Invoice number <input data-field="number"></label>
+          <label>Issue date <input data-field="issued" type="date"></label>
+          <label>Payment terms <select data-field="terms"><option value="receipt">Due on receipt</option><option value="net15">Net 15</option><option value="net30">Net 30</option></select></label>
+          <label>Client name <input data-field="client"></label>
+          <label>Client email <input data-field="clientEmail" type="email"></label>
+        </div>
+        <label>Notes <textarea data-field="notes" rows="2"></textarea></label>
+      </section>
+
+      <section aria-labelledby="h-you">
+        <h2 id="h-you">You or your studio</h2>
+        <div class="grid">
+          <label>Name or studio <input data-field="biz" autocomplete="organization"></label>
+          <label>Email <input data-field="email" type="email" autocomplete="email"></label>
+          <label>Phone <input data-field="phone" type="tel" autocomplete="tel"></label>
+          <label>Payment link (https) <input data-field="payLink" type="url" placeholder="https://"></label>
+        </div>
+        <p id="link-error" class="error" role="alert" hidden>That link will not be shown. Paste the full https:// address from your payment provider.</p>
+        <label>Payment instructions <textarea data-field="payNote" rows="2" placeholder="Bank transfer details, or who to make a check out to"></textarea></label>
+        <div class="actions logo-row">
+          <label class="file">Your logo (optional) <input type="file" id="logo" accept="image/png,image/jpeg"></label>
+          <button type="button" id="logo-remove" hidden>Remove logo</button>
+        </div>
+        <p class="hint">Remembered in this browser for your next invoice. Nothing is uploaded. On a shared computer, others can see it.</p>
+      </section>
+
+      <section aria-labelledby="h-keep">
+        <h2 id="h-keep">Saved invoices</h2>
+        <div class="actions">
+          <button type="button" id="save">Save to this device</button>
+          <button type="button" id="new">Start next invoice</button>
+        </div>
+        <ul id="history" class="history"></ul>
+        <p class="hint">Keeps your last 10 in this browser only. Clearing browser data erases them, so save a PDF of anything you need to keep.</p>
+        <p id="status" class="hint" role="status"></p>
+      </section>
+
+      <a class="jump screen" href="#invoice">Balance due <strong id="jump-total"></strong> · See the invoice</a>
+    </div>
+
+    <div class="preview-col">
+    <div class="preview">
+      <article id="invoice" aria-label="Invoice preview">
+        <div class="q-head">
+          <div><img class="logo" alt="Logo" hidden><strong id="i-biz"></strong><div id="i-contact"></div></div>
+          <div class="q-meta"><strong>Invoice</strong><div id="i-number"></div><div id="i-issued"></div><div id="i-due"></div></div>
+        </div>
+        <p id="i-client"></p>
+        <table>
+          <thead><tr><th scope="col">Item</th><th scope="col">Qty</th><th scope="col">Amount</th></tr></thead>
+          <tbody id="i-lines"></tbody>
+        </table>
+        <dl class="q-totals">
+          <div id="i-sub-row"><dt>Subtotal</dt><dd id="i-sub"></dd></div>
+          <div id="i-discount-row"><dt>Discount</dt><dd id="i-discount"></dd></div>
+          <div id="i-tax-row"><dt id="i-tax-label">Tax</dt><dd id="i-tax"></dd></div>
+          <div><dt>Total</dt><dd id="i-total"></dd></div>
+          <div id="i-paid-row"><dt>Already received</dt><dd id="i-paid"></dd></div>
+          <div class="grand"><dt id="i-due-label">Balance due</dt><dd id="i-balance"></dd></div>
+        </dl>
+        <p id="i-pay">Pay online: <a id="i-link" target="_blank" rel="noopener noreferrer"></a></p>
+        <p id="i-paynote" class="pre"></p>
+        <p id="i-notes" class="pre"></p>
+      </article>
+      <button type="button" id="print" class="screen primary">Print or save as PDF</button>
+      <button type="button" id="copy-text" class="screen">Copy text summary</button>
+      <p id="copy-status" class="screen hint" role="status"></p>
+      <label id="summary-box" class="screen" hidden>Text for your client <textarea id="summary" rows="10" readonly></textarea></label>
+      <a class="back screen" href="#h-lines">Back to editing</a>
+    </div>
+    </div>
+
+    <aside class="screen interest after">
+      <h2>Tracking retainers and projects all year?</h2>
+      <p>We sell spreadsheets on Gumroad. A freelancer workbook is not listed yet.</p>
+      <a href="https://kelvarion.gumroad.com/" data-track="gumroad_click" data-track-meta="freelance-invoice" target="_blank" rel="noopener">Visit our Gumroad store</a>
+    </aside>
+    <section class="screen after about">
+      <h2>What this does and does not do</h2>
+      <p>It makes one invoice at a time. It does not send it, take payments, bill a retainer again by itself, chase late payers, keep your books or write contracts. Save the PDF and send it your usual way.</p>
+      <p>Not agreed yet? Write it up with the <a href="/freelancers/project-proposal-and-scope-builder/" data-track="proposal_tool_clicked" data-track-meta="freelance-invoice">proposal and scope builder</a>.</p>
+      <p>Not sure what to charge? Try the <a href="/freelancers/hourly-rate-and-quarterly-tax-calculator/" data-track="rate_tool_clicked" data-track-meta="freelance-invoice">hourly rate and tax set-aside calculator</a>, or read the <a href="/freelancers/quarterly-estimated-tax-and-project-pricing-guide/" data-track="guide_click" data-track-meta="freelance-invoice">guide to estimated tax and fixed-fee pricing</a>.</p>
+    </section>
+  </main>
+
+  <footer class="screen">
+    <p class="hint">We count visits and a few actions, never what you type. <a href="/privacy/">Privacy</a></p>
+  </footer>
+
+  <template id="line-row">
+    <div class="line">
+      <label class="desc">Item <input data-k="desc"></label>
+      <label>Type <select data-k="type"><option value="hourly">Hourly</option><option value="fixed">Fixed fee</option><option value="retainer">Monthly retainer</option></select></label>
+      <label class="qty"><span class="qty-label">Hours</span> <input data-k="qty" inputmode="decimal"></label>
+      <label><span class="rate-label">Rate ($)</span> <input data-k="rate" inputmode="decimal"></label>
+      <button type="button" class="remove">Remove</button>
+    </div>
+  </template>
+
+  <script src="calc.js"></script>
+  <script src="invoice.js"></script>
+  <script src="profile.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
