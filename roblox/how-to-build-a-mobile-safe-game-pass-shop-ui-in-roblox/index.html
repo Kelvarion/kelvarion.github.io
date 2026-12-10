@@ -1,0 +1,419 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Roblox Game Pass Shop UI: Mobile-Safe and Server-Verified</title>
+<meta name="description" content="Build a Game Pass shop in Roblox: a server-owned catalog, ownership checks before every prompt, perks set on the server and a window that fits phones. Copy-paste Luau.">
+<meta name="theme-color" content="#07090c">
+<link rel="canonical" href="https://kelvarionworks.com/roblox/how-to-build-a-mobile-safe-game-pass-shop-ui-in-roblox/">
+<meta property="og:type" content="article">
+<meta property="og:title" content="Roblox Game Pass Shop UI: Mobile-Safe and Server-Verified">
+<meta property="og:description" content="Build a Game Pass shop in Roblox: a server-owned catalog, ownership checks before every prompt, perks set on the server and a window that fits phones. Copy-paste Luau.">
+<meta property="og:url" content="https://kelvarionworks.com/roblox/how-to-build-a-mobile-safe-game-pass-shop-ui-in-roblox/">
+<meta property="og:image" content="https://kelvarionworks.com/assets/og.png">
+<script defer src="/kw.js"></script>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#07090c;color:#e8edf3;font:16px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+a{color:#4fd2f5}
+.wrap{max-width:760px;margin:0 auto;padding:0 20px;overflow-wrap:break-word}
+header{border-bottom:1px solid #1c232d}
+header .wrap{display:flex;justify-content:space-between;align-items:center;min-height:56px}
+header a{text-decoration:none;font-weight:700}
+h1{font-size:clamp(1.7rem,5vw,2.5rem);line-height:1.18;margin:36px 0 12px}
+h2{font-size:1.45rem;line-height:1.25;margin:48px 0 12px;scroll-margin-top:12px}
+.lede{color:#a9b4c2}
+nav{display:flex;flex-wrap:wrap;gap:8px 20px}
+img{display:block;width:100%;height:auto;border-radius:10px;border:1px solid #1c232d}
+pre{background:#10151c;border:1px solid #1c232d;border-radius:10px;padding:14px;overflow-x:auto;font-size:.84rem;line-height:1.5}
+code{font-family:ui-monospace,Consolas,monospace;font-size:.92em}
+.table{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:.95rem}
+th,td{text-align:left;border-bottom:1px solid #1c232d;padding:8px 10px 8px 0}
+.limit{color:#8d99a8;font-size:.9rem}
+aside{background:#10151c;border:1px solid #1c232d;border-radius:14px;padding:4px 18px 18px;margin:20px 0}
+.buy{display:block;text-align:center;background:#4fd2f5;color:#04131b;font-weight:700;text-decoration:none;border-radius:10px;padding:12px}
+.check{list-style:none;padding:0}
+.check li{margin:10px 0}
+.check label{display:flex;gap:10px;align-items:flex-start}
+.check input{flex:none;width:18px;height:18px;margin-top:4px}
+footer{color:#8d99a8;font-size:.9rem;padding:40px 0}
+</style>
+</head>
+<body>
+<header><div class="wrap"><a href="/">Kelvarion</a><a href="/roblox/">Roblox tools</a></div></header>
+<main class="wrap">
+
+<h1>How to build a mobile-safe Game Pass shop UI in Roblox</h1>
+<p class="lede">A pass shop is a short list and a buy button. It goes wrong when the client is trusted with pass IDs
+or ownership, when an owner is asked to buy again, or when the buttons end up under a thumb. These two scripts keep
+those decisions on the server and size the window for a phone.</p>
+<nav><a href="#setup">Set up</a> <a href="#server">Server</a> <a href="#client">Shop window</a> <a href="#check">Check it</a> <a href="#limits">Limits</a></nav>
+
+<h2 id="setup">1. Make the passes</h2>
+<p>Create each Game Pass for your experience on Creator Hub, put it on sale, and copy its ID into
+<code>CATALOG</code>. The name, description and price shown in the window come from
+<a href="https://create.roblox.com/docs/reference/engine/classes/MarketplaceService#GetProductInfoAsync">GetProductInfoAsync</a>, so you do
+not repeat them in code.</p>
+
+<h2 id="server">2. The server decides</h2>
+<ul>
+<li>The client sends a short key such as <code>vip</code>, never a pass ID or a price.</li>
+<li>The prompt opens only after
+<a href="https://create.roblox.com/docs/reference/engine/classes/MarketplaceService#UserOwnsGamePassAsync">UserOwnsGamePassAsync</a>
+clearly says no. A failed check opens nothing.</li>
+<li>Perks are set by the server, on join and when a purchase finishes.</li>
+<li>Ownership is not saved in a data store. Roblox is asked, and only "yes" answers are remembered while the
+player is in the server.</li>
+</ul>
+<pre><code>-- Script in ServerScriptService. The server owns the catalog, checks ownership and opens the prompt.
+local MarketplaceService = game:GetService(&quot;MarketplaceService&quot;)
+local Players = game:GetService(&quot;Players&quot;)
+local ReplicatedStorage = game:GetService(&quot;ReplicatedStorage&quot;)
+
+-- key is what the client sends back; perk is the attribute the server sets on an owner
+local CATALOG = {
+    { key = &quot;vip&quot;, passId = 0, perk = &quot;VIP&quot; }, -- replace 0 with your Game Pass IDs
+    { key = &quot;coins&quot;, passId = 0, perk = &quot;DoubleCoins&quot; },
+}
+
+local folder = Instance.new(&quot;Folder&quot;)
+folder.Name = &quot;PassShop&quot;
+local getCatalog = Instance.new(&quot;RemoteFunction&quot;)
+getCatalog.Name = &quot;GetCatalog&quot;
+getCatalog.Parent = folder
+local buy = Instance.new(&quot;RemoteEvent&quot;)
+buy.Name = &quot;Buy&quot;
+buy.Parent = folder
+local changed = Instance.new(&quot;RemoteEvent&quot;)
+changed.Name = &quot;Changed&quot;
+changed.Parent = folder
+folder.Parent = ReplicatedStorage
+
+local info = {} -- [passId] = name, description and price from Roblox
+local owned = {} -- [player] = { [passId] = true }; only &quot;yes&quot; answers are kept
+
+local function productInfo(passId)
+    if not info[passId] then
+        local ok, result = pcall(function()
+            return MarketplaceService:GetProductInfoAsync(passId, Enum.InfoType.GamePass)
+        end)
+        if ok then
+            info[passId] = result
+        end
+    end
+    return info[passId]
+end
+
+local function grant(player, entry)
+    owned[player] = owned[player] or {}
+    owned[player][entry.passId] = true
+    player:SetAttribute(entry.perk, true) -- safe to run more than once
+end
+
+-- true or false from Roblox, or nil when the check failed
+local function owns(player, entry)
+    if owned[player] and owned[player][entry.passId] then
+        return true
+    end
+    local ok, result = pcall(function()
+        return MarketplaceService:UserOwnsGamePassAsync(player.UserId, entry.passId)
+    end)
+    if not ok then
+        return nil
+    end
+    if result then
+        grant(player, entry)
+    end
+    return result
+end
+
+local function find(key)
+    for _, entry in CATALOG do
+        if entry.key == key and entry.passId &gt; 0 then
+            return entry
+        end
+    end
+    return nil
+end
+
+getCatalog.OnServerInvoke = function(player)
+    local rows = {}
+    for _, entry in CATALOG do
+        local details = entry.passId &gt; 0 and productInfo(entry.passId)
+        local has = nil
+        if entry.passId &gt; 0 then
+            has = owns(player, entry)
+        end
+        table.insert(rows, {
+            key = entry.key,
+            name = if details then details.Name else entry.key,
+            description = if details then details.Description or &quot;&quot; else &quot;&quot;,
+            price = if details and details.IsForSale then details.PriceInRobux else nil,
+            owned = has,
+        })
+    end
+    return rows
+end
+
+local lastPrompt = {}
+buy.OnServerEvent:Connect(function(player, key)
+    local entry = find(key)
+    if not entry or os.clock() - (lastPrompt[player] or -1) &lt; 1 then
+        return
+    end
+    lastPrompt[player] = os.clock()
+    -- only prompt after a clear &quot;no&quot;: never sell to an owner or after a failed check
+    if owns(player, entry) == false then
+        MarketplaceService:PromptGamePassPurchase(player, entry.passId)
+    end
+end)
+
+MarketplaceService.PromptGamePassPurchaseFinished:Connect(function(player, passId, purchased)
+    if not purchased then
+        return
+    end
+    for _, entry in CATALOG do
+        if entry.passId == passId then
+            grant(player, entry)
+            changed:FireClient(player)
+        end
+    end
+end)
+
+-- give perks on join, so owners do not have to open the shop
+local function join(player)
+    for _, entry in CATALOG do
+        if entry.passId &gt; 0 then
+            owns(player, entry)
+        end
+    end
+end
+Players.PlayerAdded:Connect(join)
+for _, player in Players:GetPlayers() do
+    task.spawn(join, player)
+end
+
+Players.PlayerRemoving:Connect(function(player)
+    owned[player] = nil
+    lastPrompt[player] = nil
+end)</code></pre>
+
+<h2 id="client">3. The shop window</h2>
+<p>The window is at most 460 by 320 pixels, keeps a 12 pixel margin on small screens, scrolls when you add more
+passes, and uses 44 pixel buttons. It hides the touch controls while open and puts them back when closed.</p>
+<pre><code>-- LocalScript in StarterPlayerScripts. It draws what the server sends and asks to buy by key.
+local GuiService = game:GetService(&quot;GuiService&quot;)
+local Players = game:GetService(&quot;Players&quot;)
+local ReplicatedStorage = game:GetService(&quot;ReplicatedStorage&quot;)
+
+local folder = ReplicatedStorage:WaitForChild(&quot;PassShop&quot;)
+local getCatalog = folder:WaitForChild(&quot;GetCatalog&quot;)
+local buy = folder:WaitForChild(&quot;Buy&quot;)
+local changed = folder:WaitForChild(&quot;Changed&quot;)
+
+local gui = Instance.new(&quot;ScreenGui&quot;)
+gui.Name = &quot;PassShopGui&quot;
+gui.ResetOnSpawn = false
+gui.DisplayOrder = 10
+gui.Parent = Players.LocalPlayer:WaitForChild(&quot;PlayerGui&quot;)
+
+local DARK = Color3.fromRGB(24, 28, 40)
+local CARD = Color3.fromRGB(44, 50, 68)
+local GREEN = Color3.fromRGB(46, 160, 90)
+local GREY = Color3.fromRGB(185, 195, 215)
+
+local function make(class, parent, properties)
+    local item = Instance.new(class)
+    for name, value in properties do
+        item[name] = value
+    end
+    if item:IsA(&quot;GuiObject&quot;) then
+        item.BorderSizePixel = 0
+        local corner = Instance.new(&quot;UICorner&quot;)
+        corner.CornerRadius = UDim.new(0, 10)
+        corner.Parent = item
+    end
+    item.Parent = parent
+    return item
+end
+
+local function text(class, parent, properties)
+    properties.Font = properties.Font or Enum.Font.GothamBold
+    properties.TextColor3 = properties.TextColor3 or Color3.new(1, 1, 1)
+    properties.TextSize = properties.TextSize or 16
+    properties.TextTruncate = Enum.TextTruncate.AtEnd
+    return make(class, parent, properties)
+end
+
+local openButton = text(&quot;TextButton&quot;, gui, {
+    Name = &quot;Open&quot;,
+    Text = &quot;Passes&quot;,
+    AnchorPoint = Vector2.new(1, 0.5),
+    Position = UDim2.new(1, -12, 0.4, 0),
+    Size = UDim2.fromOffset(84, 44),
+    BackgroundColor3 = DARK,
+})
+local panel = make(&quot;Frame&quot;, gui, {
+    Name = &quot;Panel&quot;,
+    AnchorPoint = Vector2.new(0.5, 0.5),
+    Position = UDim2.fromScale(0.5, 0.5),
+    BackgroundColor3 = DARK,
+    Active = true,
+    Visible = false,
+})
+text(&quot;TextLabel&quot;, panel, {
+    Text = &quot;Game Passes&quot;,
+    TextSize = 20,
+    TextXAlignment = Enum.TextXAlignment.Left,
+    Position = UDim2.fromOffset(16, 12),
+    Size = UDim2.new(1, -80, 0, 44),
+    BackgroundTransparency = 1,
+})
+local closeButton = text(&quot;TextButton&quot;, panel, {
+    Name = &quot;Close&quot;,
+    Text = &quot;X&quot;,
+    AnchorPoint = Vector2.new(1, 0),
+    Position = UDim2.new(1, -12, 0, 12),
+    Size = UDim2.fromOffset(44, 44),
+    BackgroundColor3 = CARD,
+})
+local list = make(&quot;ScrollingFrame&quot;, panel, {
+    Name = &quot;List&quot;,
+    Position = UDim2.fromOffset(12, 64),
+    Size = UDim2.new(1, -24, 1, -76),
+    BackgroundTransparency = 1,
+    CanvasSize = UDim2.new(),
+    AutomaticCanvasSize = Enum.AutomaticSize.Y,
+    ScrollingDirection = Enum.ScrollingDirection.Y,
+    ScrollBarThickness = 5,
+})
+make(&quot;UIListLayout&quot;, list, { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder })
+
+-- fits inside the screen on a phone either way up, and stays small on a desktop
+local function layout()
+    local screen = gui.AbsoluteSize
+    panel.Size = UDim2.fromOffset(math.min(460, screen.X - 24), math.min(320, screen.Y - 24))
+end
+gui:GetPropertyChangedSignal(&quot;AbsoluteSize&quot;):Connect(layout)
+layout()
+
+local function draw(rows)
+    for _, child in list:GetChildren() do
+        if child:IsA(&quot;Frame&quot;) then
+            child:Destroy()
+        end
+    end
+    for order, row in rows do
+        local card = make(&quot;Frame&quot;, list, {
+            Name = row.key,
+            LayoutOrder = order,
+            Size = UDim2.new(1, -8, 0, 72),
+            BackgroundColor3 = CARD,
+        })
+        text(&quot;TextLabel&quot;, card, {
+            Text = row.name,
+            TextXAlignment = Enum.TextXAlignment.Left,
+            Position = UDim2.fromOffset(12, 10),
+            Size = UDim2.new(1, -146, 0, 20),
+            BackgroundTransparency = 1,
+        })
+        text(&quot;TextLabel&quot;, card, {
+            Text = row.description,
+            Font = Enum.Font.Gotham,
+            TextSize = 13,
+            TextColor3 = GREY,
+            TextWrapped = true,
+            TextXAlignment = Enum.TextXAlignment.Left,
+            TextYAlignment = Enum.TextYAlignment.Top,
+            Position = UDim2.fromOffset(12, 32),
+            Size = UDim2.new(1, -146, 0, 32),
+            BackgroundTransparency = 1,
+        })
+        local forSale = row.owned == false and row.price ~= nil
+        local action = text(&quot;TextButton&quot;, card, {
+            Name = &quot;Action&quot;,
+            Text = if row.owned then &quot;Owned&quot; elseif forSale then `R$ {row.price}` else &quot;Unavailable&quot;,
+            AnchorPoint = Vector2.new(1, 0.5),
+            Position = UDim2.new(1, -12, 0.5, 0),
+            Size = UDim2.fromOffset(110, 44),
+            BackgroundColor3 = if forSale then GREEN else DARK,
+            TextColor3 = if forSale then Color3.new(1, 1, 1) else GREY,
+            AutoButtonColor = forSale,
+        })
+        if forSale then
+            action.Activated:Connect(function()
+                buy:FireServer(row.key)
+            end)
+        end
+    end
+end
+
+local function refresh()
+    local ok, rows = pcall(getCatalog.InvokeServer, getCatalog)
+    if ok and rows then
+        draw(rows)
+    end
+end
+
+local touchWas = true
+local function setOpen(open)
+    if open == panel.Visible then
+        return
+    end
+    panel.Visible = open
+    openButton.Visible = not open
+    -- the thumbstick and jump button would sit over the list
+    if open then
+        touchWas = GuiService.TouchControlsEnabled
+        GuiService.TouchControlsEnabled = false
+        refresh()
+    else
+        GuiService.TouchControlsEnabled = touchWas
+    end
+end
+
+openButton.Activated:Connect(function()
+    setOpen(true)
+end)
+closeButton.Activated:Connect(function()
+    setOpen(false)
+end)
+changed.OnClientEvent:Connect(refresh)</code></pre>
+<img src="data:image/webp;base64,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" width="605" height="279" alt="The pass shop with two passes and Robux price buttons on an emulated phone in landscape" loading="lazy">
+<img src="data:image/webp;base64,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" width="279" height="605" alt="The same pass shop on an emulated phone in portrait" loading="lazy">
+<p class="limit">Captured in Studio's device emulator with two passes from our own game, with ownership forced to
+"not owned" for the picture.</p>
+
+<h2 id="check">4. Check it before release</h2>
+<ol>
+<li>Join with an account that does not own the pass, press the price button and confirm that the Roblox prompt
+names the right pass.</li>
+<li>Finish a test purchase in Studio and confirm the perk attribute appears on the player and the button says
+Owned.</li>
+<li>In a published test place, rejoin and confirm the perk comes back without opening the shop.</li>
+<li>Turn the phone both ways in the device emulator.</li>
+</ol>
+<p class="limit">We checked the window's layout and prices in Studio, and ran the server rules (failed check, owner,
+unknown key, repeat taps, purchase, rejoin) outside Studio against stand-ins. We did not complete a purchase prompt.</p>
+
+<h2 id="limits">5. Limits to plan around</h2>
+<ul>
+<li>A perk is only a player attribute here. Your game has to read it, on the server, where it matters.</li>
+<li>A pass bought on the website while the player is already in a server may not show until they join again.</li>
+<li>Developer products work differently and need a <code>ProcessReceipt</code> handler: see the
+<a href="https://kelvarionworks.com/roblox/monetization-processreceipt-and-gamepass-guide/">ProcessReceipt and Game Pass guide</a>.</li>
+</ul>
+<aside><p><strong>ThumbZone</strong> (Free). Our free Studio plugin that draws the thumbstick and jump button areas over your viewport, so the Passes button does not land under a thumb.</p><p class="limit">Sizes are close approximations of Roblox's default controls.</p><a class="buy" href="https://create.roblox.com/store/asset/116591576391762" data-track="roblox_click" data-track-meta="thumbzone">ThumbZone on Creator Store: Free</a></aside>
+<aside><p><strong>ScaleGuard</strong> ($9.99). Our Studio plugin that converts pixel offsets in StarterGui to Scale, with a before and after preview, for UI built at one screen size.</p><p class="limit">It does not see UI that scripts create at runtime, including this shop.</p><a class="buy" href="https://create.roblox.com/store/asset/102731983212126" data-track="roblox_click" data-track-meta="scaleguard">ScaleGuard on Creator Store: $9.99</a></aside>
+<aside><p><strong>TweenCraft</strong> ($12.99). Our Studio plugin for previewing and building UI tweens, if you want your shop to slide or fade in.</p><p class="limit">It builds tweens for objects in your place; this guide's window is created by script.</p><a class="buy" href="https://create.roblox.com/store/asset/138424724606580" data-track="roblox_click" data-track-meta="tweencraft">TweenCraft on Creator Store: $12.99</a></aside>
+<aside><p><strong>DataGuard</strong> ($14.99). Our Studio plugin for reading and repairing DataStore entries, for the currency and inventory your shop sits next to.</p><p class="limit">This guide's pass shop does not use a data store.</p><a class="buy" href="https://create.roblox.com/store/asset/124545796854104" data-track="roblox_click" data-track-meta="dataguard">DataGuard on Creator Store: $14.99</a></aside>
+<p><a href="https://kelvarionworks.com/roblox/">All our Roblox Studio tools</a> and the
+<a href="https://kelvarionworks.com/roblox/mobile-thumb-zone-hud-layout-guide/">mobile HUD layout guide</a>.</p>
+
+</main>
+<footer><div class="wrap">We make the tools linked on this page. Prices checked December 2026; the Creator Store
+price applies. Kelvarion is not affiliated with Roblox Corporation or Apple. <a href="/privacy/">Privacy</a></div></footer>
+</body>
+</html>
