@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Meta Tag Checker: Title, Description and Open Graph, Free</title>
+<meta name="description" content="Paste a page source to check title and description length, Open Graph tags, canonical, viewport and robots. Runs in your browser.">
+<link rel="canonical" href="https://kelvarionworks.com/tools/meta-tag-checker/">
+<meta property="og:title" content="Free meta tag checker">
+<meta property="og:description" content="Check title, description, Open Graph, canonical and viewport tags from pasted HTML. Runs in your browser.">
+<meta property="og:image" content="https://kelvarionworks.com/client-audit/img/og.png">
+<meta property="og:url" content="https://kelvarionworks.com/tools/meta-tag-checker/">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../../client-audit/img/icon.png">
+<link rel="stylesheet" href="../../assets/site.css">
+<link rel="stylesheet" href="../../assets/tools.css">
+<style>
+#src{width:100%;box-sizing:border-box;font-family:ui-monospace,Consolas,monospace;font-size:13px}
+.res{list-style:none;padding:0;margin:0}
+.res li{border-bottom:1px solid var(--line);padding:10px 0;overflow-wrap:anywhere}
+.res b{display:inline-block;min-width:52px;margin-right:8px}
+.res .val{display:block;font-size:14px;opacity:.8;margin-top:2px}
+.pass b{color:#6ee7a1}.warn b{color:#ffb86b}.fix b{color:#ff7b7b}
+</style>
+<script type="application/ld+json">
+{"@context": "https://schema.org", "@type": "WebApplication", "name": "Meta tag checker", "url": "https://kelvarionworks.com/tools/meta-tag-checker/", "description": "Paste a page source to check title and description length, Open Graph tags, canonical, viewport and robots. Runs in your browser.", "applicationCategory": "DeveloperApplication", "operatingSystem": "Any (runs in a web browser)", "isAccessibleForFree": true, "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}, "author": {"@type": "Organization", "name": "Kelvarion", "url": "https://kelvarionworks.com/"}}
+</script>
+<script type="application/ld+json">
+{"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "How do I get a page source?", "acceptedAnswer": {"@type": "Answer", "text": "Open the page, press Ctrl+U (Cmd+Option+U on a Mac), select all and copy. You can also paste just the head section or a few meta tags."}}, {"@type": "Question", "name": "Why can I not just enter a URL?", "acceptedAnswer": {"@type": "Answer", "text": "A web page cannot read another site from your browser, and this tool does not send your input to a server to fetch it for you. Pasting keeps the check local."}}, {"@type": "Question", "name": "Does it see tags added by JavaScript?", "acceptedAnswer": {"@type": "Answer", "text": "Not if you paste View Source, which shows the HTML as the server sent it. To check tags added by scripts, open the developer tools, right click the head element, copy its outer HTML and paste that."}}, {"@type": "Question", "name": "Are the length limits official?", "acceptedAnswer": {"@type": "Answer", "text": "No. Search engines cut titles and descriptions by width and may rewrite them. The 600 and 920 pixel figures here are common estimates."}}, {"@type": "Question", "name": "Is my code sent anywhere?", "acceptedAnswer": {"@type": "Answer", "text": "No. It is read in your browser, scripts in it are never run, and the page-view counter on this site never receives it."}}]}
+</script>
+<script defer src="/kw.js"></script></head>
+<body>
+<header class="top"><a class="home" href="../../">Kelvarion</a><a href="../../#extensions">Extensions</a><a href="../../tools/">Tools</a><a href="../../guides/">Guides</a></header>
+<main>
+<p class="note crumbs"><a href="../">Free tools</a> / Meta tag checker</p>
+<h1>Meta tag checker</h1>
+<p class="lede">Paste a page's source or just its meta tags. See what is missing or too long in the title, description, Open Graph tags, canonical link and viewport.</p>
+<p class="note">Runs entirely in your browser. Nothing you paste is uploaded or run.</p>
+
+<section class="tool" aria-labelledby="in-h">
+<h2 id="in-h">Your HTML</h2>
+<label for="src" class="note">Page source or meta tags</label>
+<textarea id="src" rows="10" spellcheck="false" placeholder="&lt;title&gt;...&lt;/title&gt;&#10;&lt;meta name=&quot;description&quot; content=&quot;...&quot;&gt;"></textarea>
+<div class="btnrow"><button type="button" class="btn small" id="run">Check tags</button><button type="button" class="btn small ghost" id="sample">Try an example</button><button type="button" class="btn small ghost" id="clear">Clear</button></div>
+</section>
+
+<section class="tool" aria-labelledby="out-h">
+<h2 id="out-h">Results</h2>
+<p id="summary" role="status">Paste something above to see results.</p>
+<ul class="res" id="rows"></ul>
+<div class="btnrow"><button type="button" class="btn small ghost" id="copy" hidden>Copy results as text</button><span class="note" id="copystatus" role="status"></span></div>
+</section>
+
+<h2>Questions</h2>
+<details><summary>How do I get a page source?</summary><p>Open the page, press Ctrl+U (Cmd+Option+U on a Mac), select all and copy. You can also paste just the head section or a few meta tags.</p></details>
+<details><summary>Why can I not just enter a URL?</summary><p>A web page cannot read another site from your browser, and this tool does not send your input to a server to fetch it for you. Pasting keeps the check local.</p></details>
+<details><summary>Does it see tags added by JavaScript?</summary><p>Not if you paste View Source, which shows the HTML as the server sent it. To check tags added by scripts, open the developer tools, right click the head element, copy its outer HTML and paste that.</p></details>
+<details><summary>Are the length limits official?</summary><p>No. Search engines cut titles and descriptions by width and may rewrite them. The 600 and 920 pixel figures here are common estimates.</p></details>
+<details><summary>Is my code sent anywhere?</summary><p>No. It is read in your browser, scripts in it are never run, and the page-view counter on this site never receives it.</p></details>
+
+<aside class="callout cta-box" aria-labelledby="cta-h">
+<h2 id="cta-h">Skip the copy and paste</h2>
+<p>Client Audit is a browser extension that checks the page you have open: these tags plus text contrast, alt text, link names and more. It boxes problems on a screenshot, explains each fix in plain English, and exports a PDF report of that page for your client.</p>
+<div class="cta">
+<a class="btn" href="https://chromewebstore.google.com/detail/mikhlimleclkdgpnniphciiofbfmphna">Add to Chrome, free</a>
+<a class="btn ghost" href="https://addons.mozilla.org/en-US/firefox/addon/client-audit/">Add to Firefox</a>
+<a class="btn ghost" href="../../client-audit/" data-track="client_audit_click" data-track-meta="meta-tool">See a sample report</a>
+</div>
+<p class="note">It checks one page at a time and does not crawl a whole site. Every check is free; the free PDF carries a small Client Audit credit.</p>
+</aside>
+
+<h2>Related</h2>
+<ul>
+<li><a href="../serp-snippet-preview/">SERP snippet preview: write and preview a title and description</a></li>
+<li><a href="../color-contrast-checker/">WCAG color contrast checker</a></li>
+<li><a href="../../guides/website-audit-report-for-clients/">How to write a website audit report for a client</a></li>
+</ul>
+</main>
+<footer>Made by Kelvarion · <a href="../">All free tools</a> · <a href="../../guides/">Guides</a> · Support: <a href="mailto:kelvariondev@gmail.com">kelvariondev@gmail.com</a></footer>
+<script>
+(function () {
+  function $(id) { return document.getElementById(id); }
+  var SAMPLE = "<title>Riverside Bakery | Fresh bread daily<\/title>\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1, maximum-scale=1\">\n<meta property=\"og:title\" content=\"Riverside Bakery\">";
+  var ctx = document.createElement('canvas').getContext('2d'), report = '';
+  function px(text, size) { ctx.font = size + 'px Arial, Helvetica, sans-serif'; return Math.round(ctx.measureText(text).width); }
+  function check(src) {
+    // DOMParser builds an inert document: scripts do not run and nothing is loaded.
+    var doc = new DOMParser().parseFromString(src, 'text/html'), out = [];
+    // Only count tags that are page metadata, not ones inside SVG icons.
+    function all(sel) { return Array.prototype.filter.call(doc.querySelectorAll(sel), function (e) { return !e.closest('svg, template, noscript'); }); }
+    function meta(attr, name) { return all('meta[' + attr + ']').filter(function (e) { return e.getAttribute(attr).trim().toLowerCase() === name; }).map(function (e) { return (e.getAttribute('content') || '').trim(); }); }
+    function add(level, label, note, val) { out.push([level, label, note, val || '']); }
+    function text(label, values, size, budget) {
+      if (!values.length || !values[0]) return add('fix', label, 'Missing.');
+      var v = values[0].replace(/\s+/g, ' '), w = px(v, size), len = v.length + ' characters, about ' + w + ' of ' + budget + ' px.';
+      if (values.length > 1) add('warn', label, 'Found ' + values.length + ' times; keep one. First: ' + len, v);
+      else add(w > budget ? 'warn' : 'pass', label, len + (w > budget ? ' It may be cut off in search results.' : ''), v);
+    }
+    text('Title', all('title').map(function (e) { return e.textContent.trim(); }), 20, 600);
+    text('Meta description', meta('name', 'description'), 14, 920);
+    var canon = all('link[rel]').filter(function (e) { return e.getAttribute('rel').toLowerCase().split(/\s+/).indexOf('canonical') >= 0; }).map(function (e) { return (e.getAttribute('href') || '').trim(); });
+    if (!canon.length || !canon[0]) add('warn', 'Canonical link', 'Missing.');
+    else if (canon.length > 1) add('fix', 'Canonical link', 'There are ' + canon.length + '; search engines may ignore them all.', canon.join(' , '));
+    else if (!/^https?:\/\//i.test(canon[0])) add('warn', 'Canonical link', 'Use a full address starting with https://.', canon[0]);
+    else add('pass', 'Canonical link', 'Present.', canon[0]);
+    var vp = meta('name', 'viewport')[0];
+    if (!vp) add('fix', 'Viewport', 'Missing, so phones show a shrunken desktop layout.');
+    else {
+      var max = vp.match(/maximum-scale\s*=\s*([\d.]+)/i);
+      if (/user-scalable\s*=\s*(no|0)\b/i.test(vp) || (max && +max[1] < 2)) add('fix', 'Viewport', 'Limits pinch-zoom, which hurts low-vision visitors. Remove user-scalable and maximum-scale.', vp);
+      else if (!/width\s*=\s*device-width/i.test(vp)) add('warn', 'Viewport', 'Does not set width=device-width.', vp);
+      else add('pass', 'Viewport', 'Set for phones.', vp);
+    }
+    ['og:title', 'og:description', 'og:image', 'og:url'].forEach(function (n) {
+      var v = meta('property', n)[0] || meta('name', n)[0];
+      if (!v) add('warn', n, 'Missing; shared links may look plain or random.');
+      else if ((n === 'og:image' || n === 'og:url') && !/^https?:\/\//i.test(v)) add('warn', n, 'Use a full address starting with https://.', v);
+      else add('pass', n, 'Present.', v);
+    });
+    var card = meta('name', 'twitter:card')[0] || meta('property', 'twitter:card')[0];
+    add(card ? 'pass' : 'warn', 'twitter:card', card ? 'Present.' : 'Missing; X uses a small default card.', card);
+    var robots = meta('name', 'robots').join(', ');
+    if (/\b(noindex|none)\b/i.test(robots)) add('fix', 'Robots', 'This page asks search engines not to list it. Remove noindex if that is not intended.', robots);
+    else add('pass', 'Robots', robots ? 'Does not block indexing.' : 'No robots tag, so indexing is allowed by this page.', robots);
+    var html = /<html[\s>]/i.test(src);
+    if (html) { var lang = doc.documentElement.getAttribute('lang'); add(lang ? 'pass' : 'warn', 'Page language', lang ? 'Present.' : 'The html element has no lang attribute.', lang); }
+    return out;
+  }
+  function el(tag, text, cls) { var e = document.createElement(tag); e.textContent = text; if (cls) e.className = cls; return e; }
+  var NAMES = { pass: 'OK', warn: 'Check', fix: 'Fix' };
+  function run() {
+    var src = $('src').value; $('rows').textContent = ''; $('copystatus').textContent = ''; report = '';
+    if (!/<(title|meta|link|html|head)[\s>\/]/i.test(src)) { $('summary').textContent = src.trim() ? 'No title or meta tags found. Paste the page source, not the visible text.' : 'Paste something above to see results.'; $('copy').hidden = true; return; }
+    var out = check(src), n = { pass: 0, warn: 0, fix: 0 };
+    out.forEach(function (r) {
+      n[r[0]]++;
+      var li = el('li', '', r[0]); li.appendChild(el('b', NAMES[r[0]])); li.appendChild(el('strong', r[1] + ': ')); li.appendChild(document.createTextNode(r[2]));
+      if (r[3]) li.appendChild(el('span', r[3], 'val'));
+      $('rows').appendChild(li);
+    });
+    report = out.map(function (r) { return NAMES[r[0]] + ' - ' + r[1] + ': ' + r[2] + (r[3] ? ' [' + r[3] + ']' : ''); }).join('\n');
+    $('summary').textContent = n.fix + ' to fix, ' + n.warn + ' to check, ' + n.pass + ' OK.';
+    $('copy').hidden = false;
+  }
+  $('run').addEventListener('click', function () { run(); if (report && window.kwTrack) window.kwTrack('tool_used', 'meta-tag-checker'); });
+  $('src').addEventListener('input', run);
+  $('sample').addEventListener('click', function () { $('src').value = SAMPLE; run(); });
+  $('clear').addEventListener('click', function () { $('src').value = ''; run(); $('src').focus(); });
+  $('copy').addEventListener('click', function () {
+    (navigator.clipboard ? navigator.clipboard.writeText(report) : Promise.reject()).then(function () { $('copystatus').textContent = 'Copied.'; }, function () { $('copystatus').textContent = 'Copy failed. Select the results and copy by hand.'; });
+  });
+})();
+</script>
+</body>
+</html>
