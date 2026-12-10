@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; connect-src https://c.kelvarionworks.com; style-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+  <title>Coaching and consulting session rate and tax calculator | Kelvarion</title>
+  <meta name="description" content="Work out monthly take-home, your real hourly rate with prep time, a quarterly tax transfer and the sessions you need. Free, no account.">
+  <link rel="icon" href="data:,">
+  <link rel="canonical" href="https://kelvarionworks.com/freelancers/coaching-and-consulting-session-rate-calculator/">
+  <meta property="og:title" content="Coaching and consulting session rate and tax calculator">
+  <meta property="og:description" content="Work out monthly take-home, your real hourly rate with prep time, a quarterly tax transfer and the sessions you need. Free, no account.">
+  <meta property="og:image" content="https://kelvarionworks.com/assets/og.png">
+  <meta property="og:url" content="https://kelvarionworks.com/freelancers/coaching-and-consulting-session-rate-calculator/">
+  <meta property="og:type" content="website">
+  <link rel="stylesheet" href="style.css">
+  <script defer src="/kw.js"></script>
+</head>
+<body>
+  <header class="screen">
+    <p class="crumb"><a href="/">Kelvarion</a> · <a href="/freelancers/">Freelancer tools</a></p>
+    <h1>Coaching and consulting session rate and tax calculator</h1>
+    <p>For coaches, tutors and consultants who bill by the session: see what a month leaves you once prep time, overhead and tax are counted. Free, no account. What you type stays in this browser. Amounts are in US dollars.</p>
+    <p class="warn">A planning estimate from your own figures, for a typical week. It is not tax or accounting advice.</p>
+  </header>
+
+  <main>
+    <div class="editor screen">
+      <section aria-labelledby="h-sessions" class="accent">
+        <h2 id="h-sessions">Your sessions</h2>
+        <p class="hint">The boxes start with example figures. Replace them with yours.</p>
+        <div class="grid">
+          <label>Billed client sessions per week <input data-field="sessions" inputmode="decimal"></label>
+          <label>Working weeks per year <input data-field="weeks" inputmode="decimal"></label>
+          <label>Session price ($) <input data-field="price" inputmode="decimal"></label>
+          <label>Package discount (%, optional) <input data-field="discount" inputmode="decimal"></label>
+          <label>Session length (minutes) <input data-field="length" inputmode="decimal"></label>
+          <label>Prep and admin per session (minutes) <input data-field="prep" inputmode="decimal"></label>
+        </div>
+        <p class="hint">The discount is taken off every session. If only some clients buy packages, enter the average across all sessions.</p>
+      </section>
+
+      <section aria-labelledby="h-keep">
+        <h2 id="h-keep">Costs, tax and goal</h2>
+        <div class="grid">
+          <label>Business overhead per month ($) <input data-field="overhead" inputmode="decimal"></label>
+          <label>Tax set-aside (%) <input data-field="tax" inputmode="decimal"></label>
+          <label>Monthly take-home you want ($, optional) <input data-field="goal" inputmode="decimal"></label>
+        </div>
+        <p class="hint">For the tax share, use your own estimate or the <a href="/freelancers/quarterly-estimated-tax-and-set-aside-calculator/" data-track="setaside_tool_clicked" data-track-meta="coaching">quarterly tax calculator</a>.</p>
+        <div class="actions"><button type="button" id="blank">Start over</button></div>
+        <p id="status" class="hint" role="status"></p>
+      </section>
+
+      <a class="jump screen" href="#sheet"><span>Take-home a month</span> <strong id="jump-total"></strong> · See the sheet</a>
+    </div>
+
+    <div class="preview-col">
+    <div class="preview">
+      <article id="sheet" aria-label="Session income summary">
+        <div class="q-head">
+          <div><strong>Session income plan</strong><div id="m-biz"></div></div>
+          <div class="q-meta"><div id="m-date"></div></div>
+        </div>
+        <p id="m-problem"></p>
+        <dl class="q-totals">
+          <div><dt>Price per session after discount</dt><dd id="m-each"></dd></div>
+          <div><dt>Revenue a year, before costs</dt><dd id="m-annual"></dd></div>
+          <div><dt>Revenue a month</dt><dd id="m-monthly"></dd></div>
+          <div><dt>Real hourly rate, before tax</dt><dd id="m-effective"></dd></div>
+          <div><dt>Tax set-aside a month</dt><dd id="m-tax"></dd></div>
+          <div class="grand"><dt>Take-home a month</dt><dd id="m-net"></dd></div>
+          <div class="grand"><dt>Move to tax savings each quarter</dt><dd id="m-quarter"></dd></div>
+          <div><dt>Sessions a week for your goal</dt><dd id="m-needed"></dd></div>
+        </dl>
+        <p class="hint" id="m-inputs"></p>
+      </article>
+      <button type="button" id="print" class="screen primary">Print plan</button>
+      <button type="button" id="copy-text" class="screen">Copy summary</button>
+      <button type="button" id="copy-link" class="screen">Copy link to scenario</button>
+      <p id="copy-status" class="screen hint" role="status"></p>
+      <label id="summary-box" class="screen" hidden>Summary <textarea id="summary" rows="10" readonly></textarea></label>
+      <a class="back screen" href="#h-sessions">Back to editing</a>
+    </div>
+    </div>
+
+    <section class="screen after about">
+      <h2>How the figures are worked out</h2>
+      <p><strong>Revenue a year</strong> is sessions per week times working weeks times the price after discount; a month is a twelfth of that. <strong>Take-home</strong> is a month's revenue less overhead, less the tax share of what is left. The quarterly figure is three months of tax set-aside.</p>
+      <p><strong>Real hourly rate</strong> is a year's revenue less a year's overhead, divided by all the hours the sessions take, including prep and admin. <strong>Sessions for your goal</strong> works the same sum backwards and rounds up to a whole session. Check that many sessions fit in your week.</p>
+      <p>More for people who work for themselves: <a href="/freelancers/" data-track="hub_clicked" data-track-meta="coaching">all freelancer tools</a>, <a href="/freelancers/invoice-generator/" data-track="invoice_tool_clicked" data-track-meta="coaching">invoice generator</a> and <a href="/freelancers/late-invoice-fee-and-reminder-generator/" data-track="latefee_tool_clicked" data-track-meta="coaching">late invoice reminders</a>.</p>
+    </section>
+    <aside class="screen interest after">
+      <h2>Tracking sessions and billing all year?</h2>
+      <p>We sell spreadsheets on Gumroad. A freelancer workbook is not listed yet.</p>
+      <a href="https://kelvarion.gumroad.com/" data-track="gumroad_click" data-track-meta="coaching" target="_blank" rel="noopener">Visit our Gumroad store</a>
+    </aside>
+  </main>
+
+  <footer class="screen">
+    <p class="hint">We count visits and a few actions, never what you type. <a href="/privacy/">Privacy</a></p>
+  </footer>
+
+  <script src="calc.js"></script>
+  <script src="coaching.js"></script>
+  <script src="profile.js"></script>
+  <script src="scenario.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
