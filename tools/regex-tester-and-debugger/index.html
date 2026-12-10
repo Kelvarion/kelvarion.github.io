@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Regex Tester with Capture Groups and Replace Preview, Free</title>
+<meta name="description" content="Test JavaScript regular expressions with live highlighting, capture groups and find-and-replace preview. Runs in your browser, nothing is uploaded.">
+<link rel="canonical" href="https://kelvarionworks.com/tools/regex-tester-and-debugger/">
+<meta property="og:title" content="Free regex tester and replace preview">
+<meta property="og:description" content="Test JavaScript regular expressions with live highlighting, capture groups and find-and-replace preview. Runs in your browser, nothing is uploaded.">
+<meta property="og:image" content="https://kelvarionworks.com/assets/og.png">
+<meta property="og:url" content="https://kelvarionworks.com/tools/regex-tester-and-debugger/">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../../client-audit/img/icon.png">
+<link rel="stylesheet" href="../../assets/site.css">
+<link rel="stylesheet" href="../../assets/tools.css">
+<style>
+#pattern,#text,#replacement,#marked,#replaced,td{font-family:ui-monospace,Consolas,monospace}
+.chk{display:inline-flex;align-items:center;gap:6px;margin:8px 16px 0 0}
+.chk span{color:#8a97a8;font-size:13px}
+#marked,#replaced{white-space:pre-wrap;overflow-wrap:anywhere;max-height:320px;overflow:auto;min-height:1.5em}
+mark{background:#4fd2f5;color:#07090c;border-radius:2px}
+mark.empty{border-left:2px solid #4fd2f5}
+table{width:100%;border-collapse:collapse;table-layout:fixed}
+th,td{border-bottom:1px solid #243040;padding:6px;text-align:left;vertical-align:top;font-size:13px;overflow-wrap:anywhere;white-space:pre-wrap}
+th:first-child{width:40px}th:nth-child(2){width:60px}
+[hidden]{display:none!important}
+@media(max-width:600px){table,tbody,tr,td{display:block}thead{display:none}tr{border-bottom:1px solid #243040;padding:8px 0}td{border:0;padding:2px 0}td:before{content:attr(data-label) ": ";color:#8a97a8}}
+</style>
+<script type="application/ld+json">
+{"@context": "https://schema.org", "@type": "WebApplication", "name": "Regex tester, capture group inspector and replace preview", "url": "https://kelvarionworks.com/tools/regex-tester-and-debugger/", "description": "Test JavaScript regular expressions with live highlighting, capture groups and find-and-replace preview. Runs in your browser, nothing is uploaded.", "applicationCategory": "DeveloperApplication", "operatingSystem": "Any (runs in a web browser)", "isAccessibleForFree": true, "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}, "author": {"@type": "Organization", "name": "Kelvarion", "url": "https://kelvarionworks.com/"}}
+</script>
+<script type="application/ld+json">
+{"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "Which regex flavor is this?", "acceptedAnswer": {"@type": "Answer", "text": "JavaScript, as run by your browser. PCRE, Python, Go and other engines differ in details such as lookbehind, named group syntax and escapes."}}, {"@type": "Question", "name": "Is my text uploaded?", "acceptedAnswer": {"@type": "Answer", "text": "No. Matching happens on your device."}}, {"@type": "Question", "name": "What if my pattern hangs?", "acceptedAnswer": {"@type": "Answer", "text": "Some patterns backtrack for a very long time. Matching runs in a separate thread and is stopped after two seconds, so the page keeps working."}}, {"@type": "Question", "name": "What do the flags mean?", "acceptedAnswer": {"@type": "Answer", "text": "g finds every match, i ignores case, m makes ^ and $ match at each line, s lets the dot match line breaks, and u turns on Unicode mode."}}, {"@type": "Question", "name": "How do I use groups in a replacement?", "acceptedAnswer": {"@type": "Answer", "text": "Use $1, $2 for numbered groups, $\u003cname> for named groups, $& for the whole match and $$ for a dollar sign."}}]}
+</script>
+<script defer src="/kw.js"></script></head>
+<body>
+<header class="top"><a class="home" href="../../">Kelvarion</a><a href="../../#extensions">Extensions</a><a href="../../tools/">Tools</a><a href="../../guides/">Guides</a></header>
+<main>
+<p class="note crumbs"><a href="../">Free tools</a> / Regex tester</p>
+<h1>Regex tester, capture groups and replace preview</h1>
+<p class="lede">Write a JavaScript regular expression and see what it matches as you type.</p>
+<p class="note">Runs entirely in your browser. Your pattern and text are not uploaded.</p>
+
+<section class="tool" aria-labelledby="in-h">
+<h2 id="in-h">Pattern and text</h2>
+<label class="f">Pattern (without the slashes)<input type="text" id="pattern" autocomplete="off" spellcheck="false" autocapitalize="off"></label>
+<div><label class="chk"><input type="checkbox" class="flag" value="g" checked> g <span>all matches</span></label><label class="chk"><input type="checkbox" class="flag" value="i"> i <span>ignore case</span></label><label class="chk"><input type="checkbox" class="flag" value="m"> m <span>multiline</span></label><label class="chk"><input type="checkbox" class="flag" value="s"> s <span>dot matches newline</span></label><label class="chk"><input type="checkbox" class="flag" value="u"> u <span>unicode</span></label></div>
+<div class="btnrow"><button type="button" class="btn small ghost preset" data-preset="url">URL</button><button type="button" class="btn small ghost preset" data-preset="email">Email</button><button type="button" class="btn small ghost preset" data-preset="date">ISO date</button><button type="button" class="btn small ghost preset" data-preset="slug">URL slug</button><button type="button" class="btn small ghost preset" data-preset="robots">robots.txt path</button><button type="button" class="btn small ghost preset" data-preset="price">Price</button></div>
+<label class="f" style="margin-top:12px">Test text<textarea id="text" rows="7" spellcheck="false" autocomplete="off"></textarea></label>
+<div class="btnrow"><button type="button" class="btn small" id="copyre">Copy regex</button></div>
+</section>
+
+<section class="tool" aria-labelledby="out-h">
+<h2 id="out-h">Matches</h2>
+<p id="status" role="status"></p>
+<pre id="marked" tabindex="0" aria-label="Text with matches highlighted"></pre>
+<div id="table" hidden><table><thead><tr><th>#</th><th>At</th><th>Match</th><th>Groups</th></tr></thead><tbody id="rows"></tbody></table></div>
+</section>
+
+<section class="tool" aria-labelledby="rep-h">
+<h2 id="rep-h">Replace preview</h2>
+<label class="f">Replacement<input type="text" id="replacement" autocomplete="off" spellcheck="false"></label>
+<pre id="replaced" tabindex="0" aria-label="Replaced text"></pre>
+<div class="btnrow"><button type="button" class="btn small" id="copyout">Copy result</button></div>
+</section>
+
+<h2>Questions</h2>
+<details><summary>Which regex flavor is this?</summary><p>JavaScript, as run by your browser. PCRE, Python, Go and other engines differ in details such as lookbehind, named group syntax and escapes.</p></details>
+<details><summary>Is my text uploaded?</summary><p>No. Matching happens on your device.</p></details>
+<details><summary>What if my pattern hangs?</summary><p>Some patterns backtrack for a very long time. Matching runs in a separate thread and is stopped after two seconds, so the page keeps working.</p></details>
+<details><summary>What do the flags mean?</summary><p>g finds every match, i ignores case, m makes ^ and $ match at each line, s lets the dot match line breaks, and u turns on Unicode mode.</p></details>
+<details><summary>How do I use groups in a replacement?</summary><p>Use $1, $2 for numbered groups, $&lt;name&gt; for named groups, $&amp; for the whole match and $$ for a dollar sign.</p></details>
+
+<aside class="callout cta-box" aria-labelledby="cta-h">
+<h2 id="cta-h">Working on a website?</h2>
+<p><strong>Client Audit</strong> is a single-page audit: it checks the page you have open for title, canonical, headings, alt text, contrast and more, and exports a PDF. Free; Pro with your branding is $12 a month or $79 a year, with a 7-day trial.</p>
+<div class="cta">
+<a class="btn" href="https://chromewebstore.google.com/detail/mikhlimleclkdgpnniphciiofbfmphna">Add Client Audit to Chrome, free</a>
+<a class="btn ghost" href="https://addons.mozilla.org/en-US/firefox/addon/client-audit/">Add to Firefox</a>
+<a class="btn ghost" href="../../client-audit/#sample-report" data-track="client_audit_click" data-track-meta="regex-tool">See a sample report</a>
+</div>
+<p><strong>Proof Packet</strong> captures the visible part of a page when you click and makes a numbered PDF for your client. Free up to 5 steps; Pro is $49 once or $8 a month.</p>
+<div class="cta">
+<a class="btn ghost" href="https://chromewebstore.google.com/detail/imihagoboonaboggoppaijieblpncdhk">Add Proof Packet to Chrome, free</a>
+<a class="btn ghost" href="../../proof-packet/#sample" data-track="proof_packet_click" data-track-meta="regex-tool">See a sample packet</a>
+</div>
+<p class="note">Neither extension runs regular expressions. Free versions carry a small credit on the PDF.</p>
+</aside>
+
+<h2>Related</h2>
+<ul>
+<li><a href="../json-formatter-and-diff-checker/">JSON formatter and diff checker</a></li>
+<li><a href="../redirect-rule-generator/">Redirect rule generator</a></li>
+<li><a href="../robots-txt-checker/">Robots.txt checker</a></li>
+</ul>
+</main>
+<footer>Made by Kelvarion · <a href="../">All free tools</a> · <a href="../../guides/">Guides</a> · Support: <a href="mailto:kelvariondev@gmail.com">kelvariondev@gmail.com</a></footer>
+<script>
+(function () {
+  function $(id) { return document.getElementById(id); }
+  var LIMIT = 100000, SHOWN = 1000, used = false, worker = null, timer = 0, wait = 0, job = 0;
+  function track(n) { if (window.kwTrack) window.kwTrack(n, 'regex-tool'); }
+  var code = 'onmessage=function(e){var d=e.data,re;try{re=new RegExp(d.pattern,d.flags)}catch(x){postMessage({job:d.job,error:x.message});return}' +
+    'var out=[],more=false,m;function add(m){out.push({i:m.index,all:m[0],groups:Array.prototype.slice.call(m,1),named:m.groups?Object.assign({},m.groups):null})}' +
+    'if(re.global){var it=d.text.matchAll(re),n;while(!(n=it.next()).done){if(out.length>=d.max){more=true;break}add(n.value)}}else if((m=re.exec(d.text)))add(m);' +
+    're.lastIndex=0;var replaced=null;try{replaced=d.text.replace(re,d.replacement)}catch(x){}' +
+    'if(replaced!==null&&replaced.length>d.cap)replaced=replaced.slice(0,d.cap);postMessage({job:d.job,matches:out,more:more,replaced:replaced,source:re.source})}';
+  var codeUrl = URL.createObjectURL(new Blob([code], { type: 'text/javascript' }));
+  function start() { worker = new Worker(codeUrl); worker.onmessage = function (e) { if (e.data.job === job) show(e.data); }; }
+
+  var PRESETS = {
+    url: ['https?:\\/\\/[^\\s"\'<>]+', 'g', 'Docs: https://example.com/guide?ref=1 and http://test.example/path', '<$&>'],
+    email: ['([\\w.+-]+)@([\\w-]+(?:\\.[\\w-]+)+)', 'g', 'Write to sam@example.com or billing@shop.example.', '$1 at $2'],
+    date: ['(?<year>\\d{4})-(?<month>0[1-9]|1[0-2])-(?<day>0[1-9]|[12]\\d|3[01])', 'g', 'Invoiced 2026-12-10, due 2027-01-09.', '$<month>/$<day>/$<year>'],
+    slug: ['^[a-z0-9]+(?:-[a-z0-9]+)*$', 'gm', 'my-first-post\nNot A Slug\npricing-2026', '/blog/$&/'],
+    robots: ['^(Allow|Disallow|Sitemap):[ \\t]*(\\S+)', 'gim', 'User-agent: *\nDisallow: /admin/\nAllow: /admin/help\nSitemap: https://example.com/sitemap.xml', '$2'],
+    price: ['(?<currency>[$€£])\\s?(?<amount>(?:\\d{1,3}(?:,\\d{3})+|\\d+)(?:\\.\\d{2})?)', 'g', 'Plans: $12 a month, $79.00 a year, £1,200 once.', '$<amount> $<currency>']
+  };
+
+  function chosen() { return Array.prototype.filter.call(document.querySelectorAll('.flag'), function (f) { return f.checked; }).map(function (f) { return f.value; }).join(''); }
+  function clear(message) {
+    $('status').textContent = message; $('marked').textContent = ''; $('rows').textContent = ''; $('table').hidden = true; $('replaced').textContent = '';
+  }
+  function run() {
+    clearTimeout(timer);
+    job++;
+    var pattern = $('pattern').value, text = $('text').value;
+    if (!pattern) { clear('Enter a pattern.'); return; }
+    if (text.length > LIMIT) { clear('The test text is over ' + LIMIT.toLocaleString('en-US') + ' characters. Use a shorter sample.'); return; }
+    if (pattern.length > 2000) { clear('The pattern is over 2,000 characters.'); return; }
+    if (!worker) start();
+    var mine = job;
+    timer = setTimeout(function () {
+      if (mine !== job) return;
+      worker.terminate(); worker = null;
+      clear('Stopped after 2 seconds. This pattern backtracks too much on this text; look for nested repeats such as (a+)+.');
+    }, 2000);
+    worker.postMessage({ job: job, pattern: pattern, flags: chosen(), text: text, replacement: $('replacement').value, max: SHOWN, cap: LIMIT * 2 });
+  }
+  function el(tag, text) { var e = document.createElement(tag); e.textContent = text; return e; }
+  function show(r) {
+    clearTimeout(timer);
+    clear('');
+    if (r.error) { $('status').textContent = 'Not a valid pattern: ' + r.error; return; }
+    var text = $('text').value, n = r.matches.length, at = 0, marked = $('marked');
+    $('status').textContent = n === 0 ? 'No matches.' : (r.more ? 'First ' + SHOWN.toLocaleString('en-US') + ' matches shown.' : n + (n === 1 ? ' match.' : ' matches.'));
+    r.matches.forEach(function (m) {
+      marked.appendChild(document.createTextNode(text.slice(at, m.i)));
+      var mark = el('mark', m.all);
+      if (!m.all) mark.className = 'empty';
+      marked.appendChild(mark);
+      at = m.i + m.all.length;
+    });
+    marked.appendChild(document.createTextNode(text.slice(at)));
+    r.matches.slice(0, 200).forEach(function (m, k) {
+      var names = m.named ? Object.keys(m.named) : [];
+      var groups = m.groups.map(function (g, j) { return '$' + (j + 1) + ' = ' + (g === undefined ? '(not matched)' : JSON.stringify(g)); });
+      names.forEach(function (key) { groups.push(key + ' = ' + (m.named[key] === undefined ? '(not matched)' : JSON.stringify(m.named[key]))); });
+      var tr = document.createElement('tr');
+      [['#', String(k + 1)], ['At', String(m.i)], ['Match', JSON.stringify(m.all)], ['Groups', groups.join('\n') || 'none']].forEach(function (c) {
+        var td = el('td', c[1]); td.setAttribute('data-label', c[0]); tr.appendChild(td);
+      });
+      $('rows').appendChild(tr);
+    });
+    $('table').hidden = !n;
+    $('replaced').textContent = r.replaced === null ? 'The result is too large to show.' : r.replaced;
+  }
+  var used_ = function () { if (!used) { used = true; track('tool_used'); } };
+  function later() { clearTimeout(wait); wait = setTimeout(function () { run(); used_(); }, 150); }
+  ['pattern', 'text', 'replacement'].forEach(function (id) { $(id).addEventListener('input', later); });
+  Array.prototype.forEach.call(document.querySelectorAll('.flag'), function (f) { f.addEventListener('change', later); });
+  function load(key) {
+    var p = PRESETS[key];
+    $('pattern').value = p[0]; $('text').value = p[2]; $('replacement').value = p[3];
+    Array.prototype.forEach.call(document.querySelectorAll('.flag'), function (f) { f.checked = p[1].indexOf(f.value) >= 0; });
+    run();
+  }
+  Array.prototype.forEach.call(document.querySelectorAll('.preset'), function (b) { b.addEventListener('click', function () { load(b.getAttribute('data-preset')); used_(); }); });
+  function copy(button, text, label, event) {
+    function done(m) { button.textContent = m; setTimeout(function () { button.textContent = label; }, 1500); }
+    navigator.clipboard.writeText(text).then(function () { done('Copied'); track(event); }, function () { done('Select the text and copy'); });
+  }
+  $('copyre').addEventListener('click', function () {
+    var source;
+    try { source = new RegExp($('pattern').value, chosen()).source; } catch (e) { $('status').textContent = 'Not a valid pattern: ' + e.message; return; }
+    copy(this, '/' + source + '/' + chosen(), 'Copy regex', 'regex_copied');
+  });
+  $('copyout').addEventListener('click', function () { copy(this, $('replaced').textContent, 'Copy result', 'replace_copied'); });
+  load('date');
+})();
+</script>
+</body>
+</html>
