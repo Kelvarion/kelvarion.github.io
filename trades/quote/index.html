@@ -20,25 +20,10 @@
 
   <main>
     <div class="editor screen">
-      <section aria-labelledby="h-you">
-        <h2 id="h-you">Your business</h2>
-        <div class="grid">
-          <label>Business name <input data-field="biz" autocomplete="organization"></label>
-          <label>Phone <input data-field="phone" type="tel" autocomplete="tel"></label>
-          <label>Email <input data-field="email" type="email" autocomplete="email"></label>
-          <label>License or insurance number <input data-field="license"></label>
-        </div>
-      </section>
-
-      <section aria-labelledby="h-job">
-        <h2 id="h-job">The job</h2>
-        <div class="grid">
-          <label>Customer name <input data-field="client"></label>
-          <label>Job address <input data-field="address"></label>
-          <label>Quote number <input data-field="number"></label>
-          <label>Good until <input data-field="validUntil" type="date"></label>
-        </div>
-        <label>Scope of work <textarea data-field="scope" rows="3"></textarea></label>
+      <section aria-labelledby="h-start" class="accent">
+        <h2 id="h-start">Start from an example job</h2>
+        <div id="starters" class="chips"></div>
+        <p class="hint">One tap fills in a sample job. The prices are made up: put in your own.</p>
       </section>
 
       <section aria-labelledby="h-lines">
@@ -48,7 +33,7 @@
         <p class="hint">Tick "no markup" for pass-through amounts such as permit fees or sales tax you enter yourself.</p>
       </section>
 
-      <section aria-labelledby="h-forgot">
+      <section aria-labelledby="h-forgot" class="accent">
         <h2 id="h-forgot">Easy to forget</h2>
         <label>Your trade <select data-field="trade" id="trade"></select></label>
         <p id="forgot-count" class="hint" aria-live="polite"></p>
@@ -74,6 +59,27 @@
         <p class="hint">Only you see these. They are never printed.</p>
       </section>
 
+      <section aria-labelledby="h-job">
+        <h2 id="h-job">The job</h2>
+        <div class="grid">
+          <label>Customer name <input data-field="client"></label>
+          <label>Job address <input data-field="address"></label>
+          <label>Quote number <input data-field="number"></label>
+          <label>Good until <input data-field="validUntil" type="date"></label>
+        </div>
+        <label>Scope of work <textarea data-field="scope" rows="3"></textarea></label>
+      </section>
+
+      <section aria-labelledby="h-you">
+        <h2 id="h-you">Your business</h2>
+        <div class="grid">
+          <label>Business name <input data-field="biz" autocomplete="organization"></label>
+          <label>Phone <input data-field="phone" type="tel" autocomplete="tel"></label>
+          <label>Email <input data-field="email" type="email" autocomplete="email"></label>
+          <label>License or insurance number <input data-field="license"></label>
+        </div>
+      </section>
+
       <section aria-labelledby="h-keep">
         <h2 id="h-keep">Keep your work</h2>
         <div class="actions">
@@ -83,6 +89,8 @@
         </div>
         <p id="status" class="hint" role="status"></p>
       </section>
+
+      <a class="jump screen" href="#quote">Total <strong id="jump-total"></strong> · See the customer's quote</a>
     </div>
 
     <div class="preview">
@@ -107,7 +115,9 @@
         <p id="q-terms" class="pre"></p>
         <div class="sign"><span>Accepted by</span><span>Date</span></div>
       </article>
+      <p id="example-note" class="screen warn" role="status" hidden>This quote still has example prices. Change them before you send it.</p>
       <button type="button" id="print" class="screen primary">Print or save as PDF</button>
+      <a class="back screen" href="#h-lines">Back to editing</a>
       <aside class="screen interest">
         <h2>Would you pay for the next step?</h2>
         <p>We have not built this yet: send the quote as a link, let the customer approve it online, and follow up automatically. If that is worth $39 a month to you, tell us.</p>

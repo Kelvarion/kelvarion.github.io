@@ -14,6 +14,19 @@
     "Lawn and landscaping": ["Equipment rental", "Green waste hauling"],
   };
 
+  // Sample jobs so nobody has to start from a blank form. The prices are made up,
+  // and every line stays flagged as an example until the contractor edits it.
+  // Line: description, quantity, unit, unit cost, pass-through.
+  const EXAMPLES = {
+    "Handyman": ["Repair and touch up a damaged wall.", [["Labor", "6", "hr", "45"], ["Drywall and patching materials", "1", "lot", "60"], ["Material pickup time", "1", "hr", "45"], ["Disposal and dump fees", "1", "ea", "35"]]],
+    "Painting": ["Repaint two rooms, walls and ceilings.", [["Painting labor", "16", "hr", "35"], ["Paint", "5", "gal", "42"], ["Surface prep and repairs", "3", "hr", "35"], ["Masking and floor protection", "1", "lot", "45"]]],
+    "Plumbing": ["Replace a water heater.", [["Labor", "4", "hr", "65"], ["Water heater", "1", "ea", "650"], ["Shutoff valves and supply lines", "1", "lot", "55"], ["Permit and inspection fees", "1", "ea", "90", true]]],
+    "Electrical": ["Add four outlets.", [["Labor", "6", "hr", "60"], ["Wire and breakers", "1", "lot", "85"], ["Boxes, connectors and plates", "1", "lot", "40"], ["Permit and inspection fees", "1", "ea", "75", true]]],
+    "HVAC": ["Replace an outdoor condenser unit.", [["Labor", "6", "hr", "65"], ["Condenser unit", "1", "ea", "1800"], ["Refrigerant recovery", "1", "ea", "90"], ["Permit and inspection fees", "1", "ea", "120", true]]],
+    "Roofing": ["Replace the shingles on a small roof.", [["Labor", "24", "hr", "45"], ["Shingles and underlayment", "15", "sq", "120"], ["Flashing and drip edge", "1", "lot", "180"], ["Disposal and dump fees", "1", "ea", "350"]]],
+    "Lawn and landscaping": ["Spring cleanup and new mulch.", [["Labor", "8", "hr", "35"], ["Mulch", "6", "yd", "40"], ["Equipment rental", "1", "day", "90"], ["Green waste hauling", "1", "load", "60"]]],
+  };
+
   const TEXT_FIELDS = ["biz", "phone", "email", "license", "client", "address", "number", "validUntil", "scope", "trade", "markup", "depositPct", "payLink", "payNote", "terms"];
   const JOB_FIELDS = ["client", "address", "validUntil", "scope", "payLink"];
   // The editor enforces these, and restore rejects anything larger. Nothing is ever trimmed.
@@ -21,7 +34,7 @@
   const MAX_CELL = 300;
   const MAX_LINES = 200;
 
-  const blankLine = () => ({ desc: "", qty: "1", unit: "", unitCost: "", passThrough: false });
+  const blankLine = () => ({ desc: "", qty: "1", unit: "", unitCost: "", passThrough: false, example: false });
   const defaults = () => ({
     biz: "", phone: "", email: "", license: "", client: "", address: "", number: "1001", validUntil: "", scope: "",
     trade: "Handyman", markup: "30", depositPct: "30", payLink: "", payNote: "",
@@ -36,7 +49,7 @@
     if (!isObject(data) || !Array.isArray(data.lines) || !data.lines.length || data.lines.length > MAX_LINES) return null;
     if (!TEXT_FIELDS.every((f) => isText(data[f], MAX_TEXT))) return null;
     const goodLine = (l) => isObject(l) && ["desc", "qty", "unit", "unitCost"].every((k) => isText(l[k], MAX_CELL))
-      && (l.passThrough === undefined || typeof l.passThrough === "boolean");
+      && ["passThrough", "example"].every((k) => l[k] === undefined || typeof l[k] === "boolean");
     if (!data.lines.every(goodLine)) return null;
 
     const out = defaults();
@@ -98,9 +111,12 @@
         if (k !== "passThrough") input.maxLength = MAX_CELL;
         input.addEventListener("input", () => {
           line[k] = k === "passThrough" ? input.checked : input.value;
+          line.example = false;
+          row.classList.remove("example");
           update();
         });
       }
+      row.classList.toggle("example", line.example);
       row.querySelector(".remove").addEventListener("click", () => {
         state.lines.splice(i, 1);
         if (!state.lines.length) state.lines.push(blankLine());
@@ -164,7 +180,8 @@
       return tr;
     }));
 
-    $("q-total").textContent = format(t.total);
+    $("q-total").textContent = $("jump-total").textContent = format(t.total);
+    $("example-note").hidden = !state.lines.some((l) => l.example);
     $("q-deposit").textContent = format(t.deposit);
     $("q-balance").textContent = format(t.balance);
     $("q-deposit-row").hidden = $("q-balance-row").hidden = !t.deposit;
@@ -179,6 +196,17 @@
     $("q-paynote").textContent = state.payNote;
     $("etsy").dataset.trackMeta = state.trade;
     $("q-terms").textContent = state.terms;
+  }
+
+  function loadExample(trade) {
+    const mine = state.lines.some((l) => !l.example && (l.desc || l.unitCost));
+    if (mine && !confirm("Replace the line items on this quote with the example?")) return;
+    const [scope, lines] = EXAMPLES[trade];
+    if (!state.scope || Object.values(EXAMPLES).some(([s]) => s === state.scope)) state.scope = scope;
+    state.trade = trade;
+    state.lines = lines.map(([desc, qty, unit, unitCost, passThrough = false]) => ({ desc, qty, unit, unitCost, passThrough, example: true }));
+    render();
+    track("template_loaded");
   }
 
   function draw() {
@@ -202,6 +230,12 @@
   }
 
   $("trade").replaceChildren(...Object.keys(TRADES).map((name) => el("option", name)));
+  $("starters").replaceChildren(...Object.keys(EXAMPLES).map((name) => {
+    const b = el("button", name);
+    b.type = "button";
+    b.addEventListener("click", () => loadExample(name));
+    return b;
+  }));
   for (const f of fields) {
     f.addEventListener("input", () => {
       state[f.dataset.field] = f.value;
@@ -274,7 +308,9 @@
   });
   // Fires for the print button and for the browser's own print command.
   window.addEventListener("beforeprint", () => {
-    if (generated || !totals(state.lines, state.markup, state.depositPct).total) return;
+    // An untouched sample is not a quote anybody wrote, so it does not count.
+    const own = state.lines.some((l) => !l.example && priceLine(l, 0).cost);
+    if (generated || !own || !totals(state.lines, state.markup, state.depositPct).total) return;
     generated = true;
     track("quote_generated");
   });
