@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>llms.txt Generator and Format Checker, Free</title>
+<meta name="description" content="Build an llms.txt file from your site name, summary and key pages, check its Markdown format, then copy or download it. Runs in your browser.">
+<link rel="canonical" href="https://kelvarionworks.com/tools/llms-txt-generator/">
+<meta property="og:title" content="Free llms.txt generator and format checker">
+<meta property="og:description" content="Build an llms.txt file from your site name, summary and key pages, check its Markdown format, then copy or download it. Runs in your browser.">
+<meta property="og:image" content="https://kelvarionworks.com/assets/og.png">
+<meta property="og:url" content="https://kelvarionworks.com/tools/llms-txt-generator/">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../../client-audit/img/icon.png">
+<link rel="stylesheet" href="../../assets/site.css">
+<link rel="stylesheet" href="../../assets/tools.css">
+<style>
+#msgs li,#checks li{overflow-wrap:anywhere}
+#out{white-space:pre-wrap;overflow-wrap:anywhere;max-height:420px;overflow:auto}
+.sec{border-top:1px solid var(--line);padding:12px 0}
+.sec .f{margin-bottom:8px}
+</style>
+<script type="application/ld+json">
+{"@context": "https://schema.org", "@type": "WebApplication", "name": "llms.txt generator and format checker", "url": "https://kelvarionworks.com/tools/llms-txt-generator/", "description": "Build an llms.txt file from your site name, summary and key pages, check its Markdown format, then copy or download it. Runs in your browser.", "applicationCategory": "DeveloperApplication", "operatingSystem": "Any (runs in a web browser)", "isAccessibleForFree": true, "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}, "author": {"@type": "Organization", "name": "Kelvarion", "url": "https://kelvarionworks.com/"}}
+</script>
+<script type="application/ld+json">
+{"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "What is llms.txt?", "acceptedAnswer": {"@type": "Answer", "text": "A proposed Markdown file at the root of a website that gives language models a short description of the site and links to its most useful pages. The proposal is described at llmstxt.org."}}, {"@type": "Question", "name": "Will it improve my search ranking or AI citations?", "acceptedAnswer": {"@type": "Answer", "text": "Do not expect it to. It is a proposal, not a web standard, and we know of no major search engine that says it uses it for ranking."}}, {"@type": "Question", "name": "Where does the file go?", "acceptedAnswer": {"@type": "Answer", "text": "At the root of the site, so it loads at https://yourdomain.com/llms.txt."}}, {"@type": "Question", "name": "What is the Optional section for?", "acceptedAnswer": {"@type": "Answer", "text": "In the proposal, links under a heading called Optional can be skipped when a shorter context is needed."}}, {"@type": "Question", "name": "Does it replace robots.txt or a sitemap?", "acceptedAnswer": {"@type": "Answer", "text": "No. It does not control crawling and does not list every page."}}]}
+</script>
+<script defer src="/kw.js"></script></head>
+<body>
+<header class="top"><a class="home" href="../../">Kelvarion</a><a href="../../#extensions">Extensions</a><a href="../../tools/">Tools</a><a href="../../guides/">Guides</a></header>
+<main>
+<p class="note crumbs"><a href="../">Free tools</a> / llms.txt generator</p>
+<h1>llms.txt generator and format checker</h1>
+<p class="lede">Describe your site, list its key pages, and get a Markdown llms.txt file in the layout proposed at <a href="https://llmstxt.org/" rel="noopener">llmstxt.org</a>.</p>
+<p class="note">Runs entirely in your browser. What you type is not uploaded, and no URL is visited. llms.txt is a proposal, not a standard, and search engines are not known to rank by it.</p>
+
+<section class="tool" aria-labelledby="in-h">
+<h2 id="in-h">Your site</h2>
+<label class="f">Site or project name (required)<input type="text" id="title" autocomplete="off" placeholder="Example Studio"></label>
+<label class="f" style="margin-top:12px">One or two sentence summary<textarea id="summary-in" rows="2"></textarea></label>
+<label class="f" style="margin-top:12px">Notes (optional, plain text, no headings)<textarea id="notes" rows="3"></textarea></label>
+<h3>Key pages</h3>
+<div id="sections"></div>
+<div class="btnrow"><button type="button" class="btn small" id="add">Add section</button><button type="button" class="btn small ghost" id="sample">Try an example</button><button type="button" class="btn small ghost" id="reset">Reset</button></div>
+</section>
+
+<section class="tool" aria-labelledby="out-h">
+<h2 id="out-h">Your llms.txt</h2>
+<ul class="msgs warn" id="msgs"></ul>
+<pre class="out" id="out" tabindex="0"></pre>
+<div class="btnrow"><button type="button" class="btn small" id="copy">Copy</button><button type="button" class="btn small ghost" id="download">Download llms.txt</button><span class="note" id="status" role="status"></span></div>
+</section>
+
+<section class="tool" aria-labelledby="chk-h">
+<h2 id="chk-h">Check an existing file</h2>
+<label class="f">Paste your llms.txt<textarea id="existing" rows="7" spellcheck="false"></textarea></label>
+<div class="btnrow"><button type="button" class="btn small" id="check">Check format</button></div>
+<p id="verdict" role="status"></p>
+<ul class="msgs warn" id="checks"></ul>
+</section>
+
+<h2>Questions</h2>
+<details><summary>What is llms.txt?</summary><p>A proposed Markdown file at the root of a website that gives language models a short description of the site and links to its most useful pages. The proposal is described at llmstxt.org.</p></details>
+<details><summary>Will it improve my search ranking or AI citations?</summary><p>Do not expect it to. It is a proposal, not a web standard, and we know of no major search engine that says it uses it for ranking.</p></details>
+<details><summary>Where does the file go?</summary><p>At the root of the site, so it loads at https://yourdomain.com/llms.txt.</p></details>
+<details><summary>What is the Optional section for?</summary><p>In the proposal, links under a heading called Optional can be skipped when a shorter context is needed.</p></details>
+<details><summary>Does it replace robots.txt or a sitemap?</summary><p>No. It does not control crawling and does not list every page.</p></details>
+
+<aside class="callout cta-box" aria-labelledby="cta-h">
+<h2 id="cta-h">Check the pages you link to</h2>
+<p><strong>Client Audit</strong> is a single-page audit: it checks the page you have open for title, canonical, headings, alt text, contrast and more, and exports a PDF. Free; Pro with your branding is $12 a month or $79 a year, with a 7-day trial.</p>
+<div class="cta">
+<a class="btn" href="https://chromewebstore.google.com/detail/mikhlimleclkdgpnniphciiofbfmphna">Add Client Audit to Chrome, free</a>
+<a class="btn ghost" href="https://addons.mozilla.org/en-US/firefox/addon/client-audit/">Add to Firefox</a>
+<a class="btn ghost" href="../../client-audit/#sample-report" data-track="client_audit_click" data-track-meta="llms-tool">See a sample report</a>
+</div>
+<p><strong>Proof Packet</strong> captures the visible part of a page when you click and makes a numbered PDF for your client. Free up to 5 steps; Pro is $49 once or $8 a month.</p>
+<div class="cta">
+<a class="btn ghost" href="https://chromewebstore.google.com/detail/imihagoboonaboggoppaijieblpncdhk">Add Proof Packet to Chrome, free</a>
+<a class="btn ghost" href="../../proof-packet/#sample" data-track="proof_packet_click" data-track-meta="llms-tool">See a sample packet</a>
+</div>
+<p class="note">Neither extension reads llms.txt. Free versions carry a small credit on the PDF.</p>
+</aside>
+
+<h2>Related</h2>
+<ul>
+<li><a href="../robots-txt-checker/">Robots.txt checker</a></li>
+<li><a href="../sitemap-xml-validator/">XML sitemap validator</a></li>
+<li><a href="../meta-tag-checker/">Meta tag checker</a></li>
+</ul>
+</main>
+<footer>Made by Kelvarion · <a href="../">All free tools</a> · <a href="../../guides/">Guides</a> · Support: <a href="mailto:kelvariondev@gmail.com">kelvariondev@gmail.com</a></footer>
+<script>
+(function () {
+  function $(id) { return document.getElementById(id); }
+  var used = false, text = '';
+  function track(n) { if (window.kwTrack) window.kwTrack(n, 'llms-tool'); }
+  function el(tag, props) { var e = document.createElement(tag); for (var k in props) e[k] = props[k]; return e; }
+  function one(s) { return s.replace(/\s+/g, ' ').trim(); }
+  function addSection(heading, links) {
+    if ($('sections').children.length >= 20) return;
+    var box = el('div', { className: 'sec' });
+    var a = el('label', { className: 'f', textContent: 'Section name' }), b = el('label', { className: 'f', textContent: 'Links, one per line: Name | URL | description (optional)' });
+    var h = el('input', { type: 'text', value: heading || '', placeholder: 'Docs', className: 'head', autocomplete: 'off' });
+    var t = el('textarea', { rows: 4, value: links || '', placeholder: 'Quick start | https://example.com/start | Set up in five minutes', className: 'links', spellcheck: false });
+    var x = el('button', { type: 'button', className: 'btn small ghost', textContent: 'Remove section' });
+    x.addEventListener('click', function () { box.remove(); update(); });
+    h.addEventListener('input', update); t.addEventListener('input', update);
+    a.appendChild(h); b.appendChild(t); box.appendChild(a); box.appendChild(b); box.appendChild(x); $('sections').appendChild(box);
+  }
+  function build(warn) {
+    var title = one($('title').value), summary = one($('summary-in').value), notes = $('notes').value.trim(), parts = [];
+    var sections = [];
+    Array.prototype.forEach.call($('sections').children, function (box, i) {
+      var heading = one(box.querySelector('.head').value).replace(/^#+\s*/, ''), links = [];
+      box.querySelector('.links').value.split(/\r?\n/).forEach(function (line, n) {
+        if (!line.trim()) return;
+        var p = line.split('|').map(function (s) { return s.trim(); });
+        var label = p[0] || '', href = p[1] || '', note = one(p.slice(2).join(' | ')), u = null;
+        try { if (/^https?:\/\//i.test(href) && !/\s/.test(href)) u = new URL(href); } catch (e) {}
+        if (!label || !u) { warn.push('Section ' + (i + 1) + ', line ' + (n + 1) + ': needs a name and a full http or https URL. Left out.'); return; }
+        links.push('- [' + one(label).replace(/\\/g, '\\\\').replace(/([\[\]])/g, '\\$1') + '](' + u.href.replace(/\(/g, '%28').replace(/\)/g, '%29') + ')' + (note ? ': ' + note : ''));
+      });
+      if (!links.length) return;
+      if (!heading) { warn.push('Section ' + (i + 1) + ' has links but no name. Left out.'); return; }
+      sections.push('## ' + heading + '\n\n' + links.join('\n'));
+    });
+    if (!title && !summary && !notes && !sections.length) return '';
+    if (!title) { warn.push('A site or project name is required.'); return ''; }
+    parts.push('# ' + title.replace(/^#+\s*/, ''));
+    if (summary) parts.push('> ' + summary);
+    if (notes) parts.push(notes.split(/\r?\n/).map(function (l) {
+      return /^\s{0,3}(#|(=+|-+)\s*$)/.test(l) ? l.replace(/^(\s*)/, '$1\\') : l;
+    }).join('\n'));
+    return parts.concat(sections).join('\n\n') + '\n';
+  }
+  // Checks any llms.txt text against the layout described at llmstxt.org.
+  function check(src) {
+    var out = [], lines = src.replace(/^﻿/, '').split(/\r?\n/), h1 = 0, quote = false, section = '', count = 0, total = 0, fence = false, first = true, seen = {};
+    function close() { if (section && !count) out.push('Section "' + section + '" has no links.'); }
+    lines.forEach(function (line, i) {
+      var at = 'Line ' + (i + 1) + ': ', m;
+      if (/^\s*(```|~~~)/.test(line)) { fence = !fence; return; }
+      if (fence || !line.trim()) return;
+      if (first) { first = false; if (!/^# \S/.test(line)) out.push(at + 'the file should start with one "# Name" heading.'); }
+      if (/^# \S/.test(line)) { if (++h1 > 1) out.push(at + 'only one "#" heading is expected.'); }
+      else if ((m = /^## +(.*\S)/.exec(line))) { close(); section = m[1]; count = 0; if (seen[section.toLowerCase()]) out.push(at + 'section "' + section + '" appears twice.'); seen[section.toLowerCase()] = true; }
+      else if (/^#{3,}/.test(line)) out.push(at + 'headings below "##" are not part of the format.');
+      else if (/^#/.test(line)) out.push(at + 'a heading needs a space after the "#" marks.');
+      else if (section) {
+        if (/^\s*[-*+] +\[(\\.|[^\]\\])+\]\(https?:\/\/[^\s()]+\)(\s*:\s*.*)?$/.test(line)) { count++; total++; }
+        else if (/^\s*[-*+] +\[(\\.|[^\]\\])+\]\([^\s()]+\)(\s*:\s*.*)?$/.test(line)) { count++; total++; out.push(at + 'use a full http or https URL.'); }
+        else out.push(at + 'lines in a section should look like "- [Name](URL): description".');
+      } else if (/^>/.test(line)) quote = true;
+    });
+    close();
+    if (!h1) out.push('There is no "# Name" heading, which is the one required part.');
+    if (h1 && !quote) out.push('Suggestion: add a "> summary" line under the name.');
+    if (h1 && !total) out.push('Suggestion: add at least one "##" section with links.');
+    return out;
+  }
+  function list(id, items) { $(id).textContent = ''; items.forEach(function (w) { $(id).appendChild(el('li', { textContent: w })); }); }
+  function update() {
+    var warn = [];
+    text = build(warn);
+    if (text) warn = warn.concat(check(text));
+    list('msgs', warn);
+    $('out').textContent = text || 'Enter a name to start.';
+    $('status').textContent = '';
+    if (text && !used) { used = true; track('tool_used'); }
+  }
+  function runCheck() {
+    var src = $('existing').value;
+    if (!src.trim()) { $('verdict').textContent = 'Paste a file first.'; list('checks', []); return; }
+    var found = check(src);
+    $('verdict').textContent = found.length ? found.length + (found.length === 1 ? ' thing to look at.' : ' things to look at.') : 'The format looks right.';
+    list('checks', found);
+    track('check_click');
+  }
+  ['title', 'summary-in', 'notes'].forEach(function (id) { $(id).addEventListener('input', update); });
+  function fill(title, summary, notes, sections) {
+    $('title').value = title; $('summary-in').value = summary; $('notes').value = notes; $('sections').textContent = '';
+    sections.forEach(function (s) { addSection(s[0], s[1]); }); update();
+  }
+  $('add').addEventListener('click', function () { addSection(); update(); });
+  $('sample').addEventListener('click', function () {
+    fill('Example Studio', 'A two-person web design studio that builds small business websites.', 'All prices are listed on the pricing page.', [['Services', 'Web design | https://example.com/design | One-page and multi-page sites\nPricing | https://example.com/pricing'], ['Optional', 'About us | https://example.com/about | Who we are']]);
+  });
+  $('reset').addEventListener('click', function () { fill('', '', '', [['', '']]); });
+  $('copy').addEventListener('click', function () {
+    if (!text) { $('status').textContent = 'Nothing to copy.'; return; }
+    (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject()).then(function () { $('status').textContent = 'Copied.'; track('copy_click'); }, function () { $('status').textContent = 'Copy failed. Select the text and copy it by hand.'; });
+  });
+  $('download').addEventListener('click', function () {
+    if (!text) { $('status').textContent = 'Nothing to download.'; return; }
+    var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type: 'application/octet-stream' })); a.download = 'llms.txt';
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
+    track('download_click');
+  });
+  $('check').addEventListener('click', runCheck);
+  addSection(); update();
+})();
+</script>
+</body>
+</html>
