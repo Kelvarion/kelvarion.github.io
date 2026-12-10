@@ -62,7 +62,9 @@
     }
   }
 
-  let state = load();
+  const profile = window.KelvarionProfile;
+  profile.seed();
+  let state = profile.apply(load());
 
   function save() {
     try {
@@ -174,6 +176,7 @@
   for (const f of fields) {
     f.addEventListener("input", () => {
       state[f.dataset.field] = f.value;
+      profile.set(f.dataset.field, f.value);
       update();
     });
   }
@@ -199,7 +202,7 @@
     if (event.key !== KEY) return;
     const next = parse(event.newValue);
     if (!next) return;
-    state = next;
+    state = profile.apply(next);
     render(false);
     $("status").textContent = "Updated with changes made in another tab.";
   });
@@ -216,5 +219,9 @@
     track("signoff_generated");
   });
 
+  profile.connect(() => {
+    profile.apply(state);
+    render(false);
+  });
   render();
 })();

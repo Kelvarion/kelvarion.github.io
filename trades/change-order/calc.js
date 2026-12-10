@@ -46,6 +46,12 @@
     };
   }
 
+  // What is still owed on a final invoice once the money received is taken off.
+  function settle(totalCents, paid) {
+    const cents = toCents(paid);
+    return { paid: cents, due: Math.max(totalCents - cents, 0), over: Math.max(cents - totalCents, 0) };
+  }
+
   const money = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
   const format = (cents) => money.format(cents / 100);
 
@@ -58,7 +64,7 @@
     }
   }
 
-  const api = { num, toCents, priceLine, totals, format, safePayLink };
+  const api = { num, toCents, priceLine, totals, settle, format, safePayLink };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.QuoteCalc = api;
 })(globalThis);

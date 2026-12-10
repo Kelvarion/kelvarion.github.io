@@ -80,6 +80,11 @@
           <label>Email <input data-field="email" type="email" autocomplete="email"></label>
           <label>License or insurance number <input data-field="license"></label>
         </div>
+        <div class="actions logo-row">
+          <label class="file">Your logo (optional) <input type="file" id="logo" accept="image/png,image/jpeg"></label>
+          <button type="button" id="logo-remove" hidden>Remove logo</button>
+        </div>
+        <p class="hint">Saved in this browser and filled in on all four free tools. Nothing is uploaded.</p>
       </section>
 
       <section aria-labelledby="h-keep">
@@ -89,6 +94,9 @@
           <label class="file">Restore backup <input type="file" id="restore" accept="application/json,.json"></label>
           <button type="button" id="new-quote">Start next quote</button>
         </div>
+        <div class="actions"><button type="button" id="save-job">Save to this device</button></div>
+        <ul id="history" class="history"></ul>
+        <p class="hint">Keeps your last 10 quotes and invoices in this browser only. Clearing browser data erases them, and a backup file holds just the one on screen.</p>
         <p id="status" class="hint" role="status"></p>
       </section>
 
@@ -98,8 +106,8 @@
     <div class="preview">
       <article id="quote" aria-label="Client quote preview">
         <div class="q-head">
-          <div><strong id="q-biz"></strong><div id="q-contact"></div><div id="q-license"></div></div>
-          <div class="q-meta"><strong>Quote</strong><div id="q-number"></div><div id="q-valid"></div></div>
+          <div><img class="logo" alt="Business logo" hidden><strong id="q-biz"></strong><div id="q-contact"></div><div id="q-license"></div></div>
+          <div class="q-meta"><strong id="q-title">Quote</strong><div id="q-number"></div><div id="q-valid"></div></div>
         </div>
         <p id="q-for"></p>
         <p id="q-scope" class="pre"></p>
@@ -109,17 +117,30 @@
         </table>
         <dl class="q-totals">
           <div class="grand"><dt>Total</dt><dd id="q-total"></dd></div>
-          <div id="q-deposit-row"><dt>Deposit to schedule</dt><dd id="q-deposit"></dd></div>
-          <div id="q-balance-row"><dt>Balance on completion</dt><dd id="q-balance"></dd></div>
+          <div id="q-deposit-row"><dt id="q-deposit-label">Deposit to schedule</dt><dd id="q-deposit"></dd></div>
+          <div id="q-balance-row"><dt id="q-balance-label">Balance on completion</dt><dd id="q-balance"></dd></div>
         </dl>
         <p><a id="q-pay" class="pay" target="_blank" rel="noopener noreferrer" hidden>Pay the deposit</a></p>
         <p id="q-paynote"></p>
         <p id="q-terms" class="pre"></p>
-        <div class="sign"><span>Accepted by</span><span>Date</span></div>
+        <div class="sign" id="q-sign"><span>Accepted by</span><span>Date</span></div>
       </article>
-      <p id="example-note" class="screen warn" role="status" hidden>This quote still has example prices. Change them before you send it.</p>
+      <p id="example-note" class="screen warn" role="status" hidden>There are still example prices here. Change them before you send it.</p>
       <button type="button" id="print" class="screen primary">Print or save as PDF</button>
+      <button type="button" id="to-invoice" class="screen">Convert to final invoice</button>
       <a class="back screen" href="#h-lines">Back to editing</a>
+      <section id="invoice-panel" class="screen accent" aria-labelledby="h-invoice" hidden>
+        <h2 id="h-invoice">Final invoice details</h2>
+        <div class="grid">
+          <label>Deposit paid ($) <input data-field="paid" inputmode="decimal" placeholder="0.00"></label>
+          <label>Invoice date <input data-field="invoiceDate" type="date"></label>
+          <label>Payment link for the balance (https) <input data-field="balanceLink" type="url" placeholder="https://"></label>
+        </div>
+        <div class="actions"><button type="button" id="got-deposit" hidden></button></div>
+        <p class="hint">Enter only money you have received, including any later payments. The deposit link on the quote is never reused for the balance.</p>
+        <p class="hint">Some places cap deposits on home work. Check your local rules before you take one.</p>
+        <p id="balance-link-error" class="error" role="alert" hidden>That link will not be shown. Paste the full https:// address from your payment provider.</p>
+      </section>
       <aside class="screen interest">
         <h2>Would you pay for the next step?</h2>
         <p>We have not built this yet: send the quote as a link, let the customer approve it online, and follow up automatically. If that is worth $39 a month to you, tell us.</p>
@@ -161,6 +182,7 @@
   </template>
 
   <script src="calc.js"></script>
+  <script src="profile.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

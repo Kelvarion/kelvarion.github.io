@@ -35,6 +35,14 @@ dd { margin: 0; font-variant-numeric: tabular-nums; }
 .q-meta { text-align: right; flex-shrink: 0; overflow-wrap: normal; }
 thead th { white-space: nowrap; }
 .pre { white-space: pre-wrap; }
+.logo { display: block; max-width: 180px; max-height: 80px; margin-bottom: 8px; }
+.logo-row { align-items: end; }
+.history { list-style: none; margin: 12px 0 0; padding: 0; }
+.history li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 0; border-top: 1px solid var(--line); font-size: .875rem; overflow-wrap: anywhere; }
+.history span { flex: 1 1 100%; }
+.print-only { display: none; }
+#invoice-panel { margin-top: 16px; }
+#to-invoice { margin-left: 8px; }
 table { width: 100%; border-collapse: collapse; }
 th, td { text-align: left; padding: 6px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
 th:not(:first-child), td:not(:first-child) { text-align: right; padding-left: 12px; font-variant-numeric: tabular-nums; }
@@ -65,6 +73,7 @@ footer { max-width: 1120px; margin: 0 auto; }
 @media print {
   @page { margin: 0.6in; }
   .screen { display: none !important; }
+  .print-only { display: block; }
   body { padding: 0; background: #fff; font-size: 11pt; }
   main { display: block; }
   .preview { position: static; max-height: none; overflow: visible; }
@@ -81,4 +90,5 @@ footer { max-width: 1120px; margin: 0 auto; }
 #common { margin-bottom: 12px; }
 dl .grand { font-weight: 700; font-size: 1.2rem; }
 @media print { .about { display: none !important; } }
+#print-head { margin: 0 0 16px; }
 @media print { .print-rate #markup-box, .print-rate .interest, .print-rate .screen, .print-rate .crumb { display: none !important; } }

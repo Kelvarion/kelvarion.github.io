@@ -1,7 +1,10 @@
 (function () {
   "use strict";
-  const { totals, priceLine, format, safePayLink } = window.QuoteCalc;
+  const { totals, priceLine, format, safePayLink, settle } = window.QuoteCalc;
+  const profile = window.KelvarionProfile;
   const KEY = "kelvarion.quote.v1";
+  const HISTORY_KEY = "kelvarion.quotes.v1";
+  const MAX_SAVED = 10;
 
   const COMMON = ["Disposal and dump fees", "Permit and inspection fees", "Travel and fuel", "Consumables and shop supplies", "Cleanup time", "Callback and warranty allowance"];
   const TRADES = {
@@ -27,8 +30,9 @@
     "Lawn and landscaping": ["Spring cleanup and new mulch.", [["Labor", "8", "hr", "35"], ["Mulch", "6", "yd", "40"], ["Equipment rental", "1", "day", "90"], ["Green waste hauling", "1", "load", "60"]]],
   };
 
-  const TEXT_FIELDS = ["biz", "phone", "email", "license", "client", "address", "number", "validUntil", "scope", "trade", "markup", "depositPct", "payLink", "payNote", "terms"];
-  const JOB_FIELDS = ["client", "address", "validUntil", "scope", "payLink"];
+  const TEXT_FIELDS = ["biz", "phone", "email", "license", "client", "address", "number", "validUntil", "scope", "trade", "markup", "depositPct", "payLink", "payNote", "terms", "docType", "paid", "balanceLink", "invoiceDate"];
+  const JOB_FIELDS = ["client", "address", "validUntil", "scope", "payLink", "docType", "paid", "balanceLink", "invoiceDate"];
+  const PROFILE_FIELDS = ["biz", "phone", "email", "license"];
   // The editor enforces these, and restore rejects anything larger. Nothing is ever trimmed.
   const MAX_TEXT = 4000;
   const MAX_CELL = 300;
@@ -38,6 +42,7 @@
   const defaults = () => ({
     biz: "", phone: "", email: "", license: "", client: "", address: "", number: "1001", validUntil: "", scope: "",
     trade: "Handyman", markup: "30", depositPct: "30", payLink: "", payNote: "",
+    docType: "quote", paid: "", balanceLink: "", invoiceDate: "",
     terms: "Changes to the scope are quoted separately before work starts.",
     lines: [blankLine()],
   });
@@ -55,6 +60,7 @@
     const out = defaults();
     for (const f of TEXT_FIELDS) if (data[f] !== undefined) out[f] = data[f];
     if (!Object.hasOwn(TRADES, out.trade)) out.trade = "Handyman";
+    if (out.docType !== "invoice") out.docType = "quote";
     out.lines = data.lines.map((l) => {
       const line = blankLine();
       for (const k of Object.keys(line)) if (l[k] !== undefined) line[k] = l[k];
@@ -67,11 +73,13 @@
   const track = (name) => window.kwTrack?.(name, state.trade);
   let started = false;
   let generated = false;
+  let invoiced = false;
 
   const $ = (id) => document.getElementById(id);
   const el = (tag, text) => Object.assign(document.createElement(tag), { textContent: text });
   const fields = [...document.querySelectorAll("[data-field]")];
-  let state = load();
+  profile.seed();
+  let state = profile.apply(load());
 
   function parse(raw) {
     try {
@@ -170,7 +178,11 @@
     $("q-contact").textContent = [state.phone, state.email].filter(Boolean).join("  ·  ");
     $("q-license").textContent = state.license ? "License / insurance: " + state.license : "";
     $("q-number").textContent = state.number ? "No. " + state.number : "";
-    $("q-valid").textContent = state.validUntil ? "Good until " + state.validUntil : "";
+    const invoice = state.docType === "invoice";
+    $("q-title").textContent = invoice ? "Final invoice" : "Quote";
+    $("q-valid").textContent = invoice
+      ? (state.invoiceDate ? "Date " + state.invoiceDate : "")
+      : (state.validUntil ? "Good until " + state.validUntil : "");
     $("q-for").textContent = [state.client && "For " + state.client, state.address].filter(Boolean).join(", ");
     $("q-scope").textContent = state.scope;
 
@@ -182,17 +194,29 @@
 
     $("q-total").textContent = $("jump-total").textContent = format(t.total);
     $("example-note").hidden = !state.lines.some((l) => l.example);
-    $("q-deposit").textContent = format(t.deposit);
-    $("q-balance").textContent = format(t.balance);
-    $("q-deposit-row").hidden = $("q-balance-row").hidden = !t.deposit;
+    const s = settle(t.total, state.paid);
+    $("q-deposit-label").textContent = invoice ? "Deposit paid" : "Deposit to schedule";
+    $("q-deposit").textContent = format(invoice ? s.paid : t.deposit);
+    $("q-balance-label").textContent = !invoice ? "Balance on completion" : s.over ? "Paid more than the total" : "Balance due";
+    $("q-balance").textContent = format(invoice ? s.over || s.due : t.balance);
+    $("q-deposit-row").hidden = $("q-balance-row").hidden = !invoice && !t.deposit;
 
-    const link = safePayLink(state.payLink);
-    $("link-error").hidden = !state.payLink.trim() || !!link;
+    $("link-error").hidden = !state.payLink.trim() || !!safePayLink(state.payLink);
+    $("balance-link-error").hidden = !state.balanceLink.trim() || !!safePayLink(state.balanceLink);
+    // A quote asks for the deposit and an invoice for the balance, each with its own link.
+    const link = safePayLink(invoice ? state.balanceLink : state.payLink);
+    const owed = invoice ? s.due : t.deposit;
     const pay = $("q-pay");
-    pay.hidden = !link || !t.deposit;
+    pay.hidden = !link || !owed;
     if (pay.hidden) pay.removeAttribute("href");
     else pay.href = link;
-    pay.textContent = `Pay the ${format(t.deposit)} deposit`;
+    pay.textContent = `Pay the ${format(owed)} ${invoice ? "balance" : "deposit"}`;
+
+    $("q-sign").hidden = invoice;
+    $("invoice-panel").hidden = !invoice;
+    $("to-invoice").textContent = invoice ? "Back to quote" : "Convert to final invoice";
+    $("got-deposit").hidden = !t.deposit || s.paid > 0;
+    $("got-deposit").textContent = `I received the ${format(t.deposit)} deposit`;
     $("q-paynote").textContent = state.payNote;
     $("etsy").dataset.trackMeta = state.trade;
     drawPack();
@@ -277,6 +301,7 @@
   for (const f of fields) {
     f.addEventListener("input", () => {
       state[f.dataset.field] = f.value;
+      profile.set(f.dataset.field, f.value);
       update();
     });
   }
@@ -313,28 +338,137 @@
       $("status").textContent = "That file is not a quote backup. Nothing was changed.";
       return;
     }
-    state = next;
+    profile.adopt(next);
+    state = profile.apply(next);
     render();
     $("status").textContent = "Backup restored.";
   });
 
   $("new-quote").addEventListener("click", () => {
-    if (!confirm("Clear the customer, payment link and line items and start the next quote? Download a backup first if you need this one.")) return;
+    if (!confirm("Clear the customer, payment link and line items and start the next quote? Save it or download a backup first if you need this one.")) return;
     const fresh = defaults();
     for (const f of JOB_FIELDS) state[f] = fresh[f];
     const n = parseInt(state.number, 10);
-    state.number = Number.isFinite(n) ? String(n + 1) : "";
+    // Skip past saved jobs, so reopening an old one never hands out a number twice.
+    const used = readHistory().map((e) => parseInt(e.data.number, 10)).filter(Number.isFinite);
+    state.number = Number.isFinite(n) ? String(Math.max(n, ...used) + 1) : "";
     state.lines = fresh.lines;
-    started = generated = false;
+    started = generated = invoiced = false;
     render();
+  });
+
+  const today = () => {
+    const d = new Date();
+    return [d.getFullYear(), d.getMonth() + 1, d.getDate()].map((n) => String(n).padStart(2, "0")).join("-");
+  };
+
+  $("to-invoice").addEventListener("click", () => {
+    const invoice = state.docType !== "invoice";
+    state.docType = invoice ? "invoice" : "quote";
+    if (invoice && !state.invoiceDate) state.invoiceDate = today();
+    render();
+    if (!invoice) return;
+    track("invoice_converted");
+    $("invoice-panel").scrollIntoView({ block: "nearest" });
+  });
+
+  $("got-deposit").addEventListener("click", () => {
+    state.paid = (totals(state.lines, state.markup, state.depositPct).deposit / 100).toFixed(2);
+    render();
+  });
+
+  // Saved jobs: the last few quotes and invoices, kept in this browser.
+  function readHistory() {
+    let raw = null;
+    try {
+      raw = localStorage.getItem(HISTORY_KEY);
+      if (!raw) return [];
+      const list = JSON.parse(raw);
+      const good = list.flatMap((entry) => {
+        const data = clean(entry?.data);
+        return data ? [{ data }] : [];
+      });
+      if (good.length < list.length) localStorage.setItem(HISTORY_KEY + ".unreadable", raw);
+      return good.slice(0, MAX_SAVED);
+    } catch {
+      try {
+        if (raw) localStorage.setItem(HISTORY_KEY + ".unreadable", raw);
+      } catch { /* storage is off */ }
+      return [];
+    }
+  }
+
+  function writeHistory(list, message) {
+    try {
+      localStorage.setItem(HISTORY_KEY, JSON.stringify(list));
+      $("status").textContent = message;
+    } catch {
+      $("status").textContent = "This browser could not save it. Download a backup instead.";
+    }
+    drawHistory();
+  }
+
+  const kind = (d) => (d.docType === "invoice" ? "Invoice" : "Quote");
+  const title = (d) => [`${kind(d)} ${d.number ? "No. " + d.number : "(no number)"}`, d.client || "no customer name",
+    format(totals(d.lines, d.markup, d.depositPct).total)].join(", ");
+  // What makes two versions of a job differ, leaving out the business details.
+  const content = (d) => JSON.stringify([TEXT_FIELDS.filter((f) => !PROFILE_FIELDS.includes(f)).map((f) => d[f]), d.lines]);
+
+  function drawHistory() {
+    $("history").replaceChildren(...readHistory().map(({ data }, i) => {
+      const item = el("li", "");
+      const open = el("button", "Open");
+      const remove = el("button", "Delete");
+      open.type = remove.type = "button";
+      open.setAttribute("aria-label", "Open " + title(data));
+      remove.setAttribute("aria-label", "Delete " + title(data));
+      open.addEventListener("click", () => openSaved(i));
+      remove.addEventListener("click", () => {
+        if (!confirm(`Delete the saved ${title(data)}?`)) return;
+        const list = readHistory();
+        list.splice(i, 1);
+        writeHistory(list, "Deleted.");
+      });
+      item.append(el("span", title(data)), open, remove);
+      return item;
+    }));
+  }
+
+  function openSaved(i) {
+    const list = readHistory();
+    const entry = list[i];
+    if (!entry) return;
+    const unsaved = hasOwnLines() && !list.some((e) => content(e.data) === content(state));
+    if (unsaved && !confirm("Open the saved job? What is on screen now has not been saved.")) return;
+    state = profile.apply(entry.data);
+    started = generated = invoiced = false;
+    render();
+    $("status").textContent = `Opened ${title(state)}.`;
+  }
+
+  $("save-job").addEventListener("click", () => {
+    const list = readHistory();
+    // Saving the same number again replaces it. A quote and its invoice are kept apart.
+    const i = list.findIndex((e) => state.number && e.data.number === state.number && e.data.docType === state.docType);
+    if (i >= 0) {
+      if (list[i].data.client !== state.client && !confirm(`Replace the saved ${title(list[i].data)}?`)) return;
+      list.splice(i, 1);
+    } else if (list.length >= MAX_SAVED) {
+      if (!confirm(`Only ${MAX_SAVED} are kept. Remove the oldest, ${title(list.at(-1).data)}?`)) return;
+      list.pop();
+    }
+    list.unshift({ data: state });
+    writeHistory(list, `Saved ${title(state)} on this device.`);
+    track("quote_saved");
   });
 
   // Another open tab saved: show its version so this tab cannot overwrite it with stale data.
   window.addEventListener("storage", (event) => {
+    if (event.key === HISTORY_KEY) return drawHistory();
     if (event.key !== KEY) return;
     const next = parse(event.newValue);
     if (!next) return;
-    state = next;
+    state = profile.apply(next);
     render(false);
     $("status").textContent = "Updated with changes made in another tab.";
   });
@@ -348,13 +482,24 @@
   window.addEventListener("beforeprint", () => {
     // An untouched sample is not a quote anybody wrote, so it does not count.
     const own = state.lines.some((l) => !l.example && priceLine(l, 0).cost);
-    if (generated || !own || !totals(state.lines, state.markup, state.depositPct).total) return;
-    generated = true;
-    track("quote_generated");
+    if (!own || !totals(state.lines, state.markup, state.depositPct).total) return;
+    // Invoices are counted apart, so they do not inflate the number of quotes.
+    if (state.docType === "invoice") {
+      if (!invoiced) track("invoice_generated");
+      invoiced = true;
+    } else {
+      if (!generated) track("quote_generated");
+      generated = true;
+    }
   });
-  $("q-pay").addEventListener("click", () => track("deposit_link_clicked"));
+  $("q-pay").addEventListener("click", () => track(state.docType === "invoice" ? "balance_link_clicked" : "deposit_link_clicked"));
 
+  profile.connect(() => {
+    profile.apply(state);
+    render(false);
+  });
   render();
+  drawHistory();
   // The counter script is deferred, so it only exists once the document is ready.
   document.addEventListener("DOMContentLoaded", openFromLink);
 })();

@@ -59,6 +59,11 @@
           <label>Email <input data-field="email" type="email" autocomplete="email"></label>
           <label>License or insurance number <input data-field="license"></label>
         </div>
+        <div class="actions logo-row">
+          <label class="file">Your logo (optional) <input type="file" id="logo" accept="image/png,image/jpeg"></label>
+          <button type="button" id="logo-remove" hidden>Remove logo</button>
+        </div>
+        <p class="hint">Saved in this browser and filled in on all four free tools. Nothing is uploaded.</p>
         <div class="actions"><button type="button" id="clear">Start another sign-off</button></div>
         <p id="status" class="hint" role="status"></p>
       </section>
@@ -68,7 +73,7 @@
     <div class="preview">
       <article id="sheet" aria-label="Sign-off sheet preview">
         <div class="q-head">
-          <div><strong id="s-biz"></strong><div id="s-contact"></div><div id="s-license"></div></div>
+          <div><img class="logo" alt="Business logo" hidden><strong id="s-biz"></strong><div id="s-contact"></div><div id="s-license"></div></div>
           <div class="q-meta"><strong>Job sign-off</strong><div id="s-contract"></div><div id="s-date"></div></div>
         </div>
         <p id="s-for"></p>
@@ -131,6 +136,7 @@
   </template>
 
   <script src="calc.js"></script>
+  <script src="profile.js"></script>
   <script src="app.js"></script>
 </body>
 </html>
