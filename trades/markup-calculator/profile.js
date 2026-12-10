@@ -146,5 +146,30 @@
     drawLogo();
   }
 
-  root.KelvarionProfile = { read, seed, apply, set, adopt, connect };
+  // Shows a ready-to-send message and puts it on the clipboard. The visible box is
+  // there to read before sending, and to copy by hand where the clipboard is blocked.
+  async function copy(text) {
+    const box = document.getElementById("summary");
+    const status = document.getElementById("copy-status");
+    box.value = text;
+    document.getElementById("summary-box").hidden = false;
+    try {
+      await navigator.clipboard.writeText(text);
+      status.textContent = "Copied. Paste it into a text to your customer.";
+    } catch {
+      box.focus();
+      box.select();
+      status.textContent = "Your browser blocked copying. Copy the text from the box below.";
+    }
+  }
+
+  // Hides a summary once the job behind it has changed.
+  function clearCopy(message = "") {
+    const box = document.getElementById("summary-box");
+    if (!box) return;
+    box.hidden = true;
+    document.getElementById("copy-status").textContent = message;
+  }
+
+  root.KelvarionProfile = { read, seed, apply, set, adopt, connect, copy, clearCopy };
 })(globalThis);

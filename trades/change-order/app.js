@@ -100,6 +100,7 @@
   }
 
   function draw() {
+    profile.clearCopy();
     const t = changeTotals(state.lines, state.original);
     $("s-biz").textContent = state.biz || "Your business name";
     $("s-contact").textContent = [state.phone, state.email].filter(Boolean).join("  ·  ");
@@ -184,6 +185,25 @@
     track("change_order_started");
   });
   $("print").addEventListener("click", () => window.print());
+
+  // Short enough to text to the customer.
+  $("copy-text").addEventListener("click", async () => {
+    const t = changeTotals(state.lines, state.original);
+    if (!t.lines.some((l) => l.amount)) {
+      profile.clearCopy("Add a priced line first.");
+      return;
+    }
+    await profile.copy([
+      state.biz,
+      ["Change order", state.number && "No. " + state.number, state.client && "for " + state.client].filter(Boolean).join(" "),
+      state.description,
+      "This change: " + format(t.change),
+      t.original && "New contract total: " + format(t.revised),
+      state.days && "Added working days: " + state.days,
+      state.payment && "Payment: " + state.payment,
+    ].filter(Boolean).join("\n"));
+    track("change_order_text_copied");
+  });
   window.addEventListener("beforeprint", () => {
     if (generated || !changeTotals(state.lines, state.original).lines.some((l) => l.amount)) return;
     generated = true;
