@@ -52,4 +52,4 @@ footer a{color:var(--muted)}
   tr, li, .card, .callout { break-inside: avoid; }
 }
 
-@media(max-width:600px){header.top a{padding:8px 0}}
+@media(max-width:600px){header.top{gap:12px}header.top a{padding:10px 0;font-size:13.5px}header.top a.home{font-size:16px}code{overflow-wrap:anywhere}}
