@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>XML Sitemap Validator and URL Extractor, Free</title>
+<meta name="description" content="Paste a sitemap.xml to check XML syntax, loc URLs, duplicates, lastmod dates and size limits, then export the URL list as TXT or CSV. Runs in your browser.">
+<link rel="canonical" href="https://kelvarionworks.com/tools/sitemap-xml-validator/">
+<meta property="og:title" content="Free XML sitemap validator and URL extractor">
+<meta property="og:description" content="Paste a sitemap.xml to check XML syntax, loc URLs, duplicates, lastmod dates and size limits, then export the URL list as TXT or CSV. Runs in your browser.">
+<meta property="og:image" content="https://kelvarionworks.com/assets/og.png">
+<meta property="og:url" content="https://kelvarionworks.com/tools/sitemap-xml-validator/">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../../client-audit/img/icon.png">
+<link rel="stylesheet" href="../../assets/site.css">
+<link rel="stylesheet" href="../../assets/tools.css">
+<style>
+#msgs li{overflow-wrap:anywhere}
+#out{white-space:pre-wrap;overflow-wrap:anywhere;max-height:360px;overflow:auto}
+</style>
+<script type="application/ld+json">
+{"@context": "https://schema.org", "@type": "WebApplication", "name": "XML sitemap validator and URL extractor", "url": "https://kelvarionworks.com/tools/sitemap-xml-validator/", "description": "Paste a sitemap.xml to check XML syntax, loc URLs, duplicates, lastmod dates and size limits, then export the URL list as TXT or CSV. Runs in your browser.", "applicationCategory": "DeveloperApplication", "operatingSystem": "Any (runs in a web browser)", "isAccessibleForFree": true, "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}, "author": {"@type": "Organization", "name": "Kelvarion", "url": "https://kelvarionworks.com/"}}
+</script>
+<script type="application/ld+json">
+{"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "Can it fetch my sitemap from its address?", "acceptedAnswer": {"@type": "Answer", "text": "No. Open the sitemap in your browser, view the source and paste it, or choose the downloaded file. Nothing is requested from your site."}}, {"@type": "Question", "name": "Does it check that the URLs work?", "acceptedAnswer": {"@type": "Answer", "text": "No. It reads the file only. It does not visit any URL, so it cannot find 404s or redirects."}}, {"@type": "Question", "name": "How big can a sitemap be?", "acceptedAnswer": {"@type": "Answer", "text": "One file may hold up to 50,000 URLs and 50 MB uncompressed. Larger sites split into several files listed in a sitemap index."}}, {"@type": "Question", "name": "Which lastmod formats are valid?", "acceptedAnswer": {"@type": "Answer", "text": "W3C date formats such as 2026-12-10 or 2026-12-10T14:30:00+00:00. A time needs a time zone."}}, {"@type": "Question", "name": "Can it read .xml.gz files?", "acceptedAnswer": {"@type": "Answer", "text": "No. Unzip the file first."}}]}
+</script>
+<script defer src="/kw.js"></script></head>
+<body>
+<header class="top"><a class="home" href="../../">Kelvarion</a><a href="../../#extensions">Extensions</a><a href="../../tools/">Tools</a><a href="../../guides/">Guides</a></header>
+<main>
+<p class="note crumbs"><a href="../">Free tools</a> / XML sitemap validator</p>
+<h1>XML sitemap validator and URL extractor</h1>
+<p class="lede">Check a sitemap or sitemap index for errors, then export its URLs as a clean list.</p>
+<p class="note">Runs entirely in your browser. What you paste is not uploaded, and no URL in it is visited.</p>
+
+<section class="tool" aria-labelledby="in-h">
+<h2 id="in-h">Sitemap</h2>
+<label class="f">Paste the XML<textarea id="xml" rows="9" spellcheck="false" placeholder="&lt;?xml version=&quot;1.0&quot; encoding=&quot;UTF-8&quot;?&gt;"></textarea></label>
+<label class="f" style="margin-top:12px">Or choose a file<input type="file" id="file" accept=".xml,text/xml,application/xml"></label>
+<div class="btnrow"><button type="button" class="btn small" id="check">Check sitemap</button><button type="button" class="btn small ghost" id="sample">Try an example</button><button type="button" class="btn small ghost" id="reset">Reset</button></div>
+</section>
+
+<section class="tool" aria-labelledby="out-h">
+<h2 id="out-h">Result</h2>
+<p id="summary" role="status">Nothing checked yet.</p>
+<ul class="msgs warn" id="msgs"></ul>
+<pre class="out" id="out" tabindex="0" hidden></pre>
+<div class="btnrow"><button type="button" class="btn small" id="copy">Copy URLs</button><button type="button" class="btn small ghost" id="txt">Export TXT</button><button type="button" class="btn small ghost" id="csv">Export CSV</button><span class="note" id="status" role="status"></span></div>
+</section>
+
+<h2>Questions</h2>
+<details><summary>Can it fetch my sitemap from its address?</summary><p>No. Open the sitemap in your browser, view the source and paste it, or choose the downloaded file. Nothing is requested from your site.</p></details>
+<details><summary>Does it check that the URLs work?</summary><p>No. It reads the file only. It does not visit any URL, so it cannot find 404s or redirects.</p></details>
+<details><summary>How big can a sitemap be?</summary><p>One file may hold up to 50,000 URLs and 50 MB uncompressed. Larger sites split into several files listed in a sitemap index.</p></details>
+<details><summary>Which lastmod formats are valid?</summary><p>W3C date formats such as 2026-12-10 or 2026-12-10T14:30:00+00:00. A time needs a time zone.</p></details>
+<details><summary>Can it read .xml.gz files?</summary><p>No. Unzip the file first.</p></details>
+
+<aside class="callout cta-box" aria-labelledby="cta-h">
+<h2 id="cta-h">Check the pages your sitemap points to</h2>
+<p><strong>Client Audit</strong> is a single-page audit: it checks the page you have open for title, canonical, headings, alt text, contrast and more, and exports a PDF. Free; Pro with your branding is $12 a month or $79 a year, with a 7-day trial.</p>
+<div class="cta">
+<a class="btn" href="https://chromewebstore.google.com/detail/mikhlimleclkdgpnniphciiofbfmphna">Add Client Audit to Chrome, free</a>
+<a class="btn ghost" href="https://addons.mozilla.org/en-US/firefox/addon/client-audit/">Add to Firefox</a>
+<a class="btn ghost" href="../../client-audit/#sample-report" data-track="client_audit_click" data-track-meta="sitemap-tool">See a sample report</a>
+</div>
+<p><strong>Proof Packet</strong> captures the visible part of a page when you click and makes a numbered PDF for your client. Free up to 5 steps; Pro is $49 once or $8 a month.</p>
+<div class="cta">
+<a class="btn ghost" href="https://chromewebstore.google.com/detail/imihagoboonaboggoppaijieblpncdhk">Add Proof Packet to Chrome, free</a>
+<a class="btn ghost" href="../../proof-packet/#sample" data-track="proof_packet_click" data-track-meta="sitemap-tool">See a sample packet</a>
+</div>
+<p class="note">Free versions carry a small credit on the PDF.</p>
+</aside>
+
+<h2>Related</h2>
+<ul>
+<li><a href="../redirect-rule-generator/">301 redirect rule generator</a></li>
+<li><a href="../robots-txt-checker/">Robots.txt checker</a></li>
+<li><a href="../meta-tag-checker/">Meta tag checker</a></li>
+</ul>
+</main>
+<footer>Made by Kelvarion · <a href="../">All free tools</a> · <a href="../../guides/">Guides</a> · Support: <a href="mailto:kelvariondev@gmail.com">kelvariondev@gmail.com</a></footer>
+<script>
+(function () {
+  function $(id) { return document.getElementById(id); }
+  var NS = 'http://www.sitemaps.org/schemas/sitemap/0.9', MAXBYTES = 52428800, used = false, entries = [], kind = '';
+  var FREQ = ['always', 'hourly', 'daily', 'weekly', 'monthly', 'yearly', 'never'];
+  function track(name) { if (window.kwTrack) window.kwTrack(name, 'sitemap-tool'); }
+  function dateOk(v) {
+    var m = /^(\d{4})(?:-(\d{2})(?:-(\d{2})(?:T(\d{2}):(\d{2})(?::(\d{2})(?:\.\d+)?)?(Z|[+-](\d{2}):(\d{2})))?)?)?$/.exec(v);
+    if (!m) return false;
+    var y = +m[1], mo = m[2] === undefined ? 1 : +m[2], d = m[3] === undefined ? 1 : +m[3];
+    if (mo < 1 || mo > 12 || d < 1 || d > new Date(Date.UTC(2000 + (y % 400), mo, 0)).getUTCDate()) return false;
+    if (m[4] !== undefined && (+m[4] > 23 || +m[5] > 59 || +(m[6] || 0) > 59)) return false;
+    return m[8] === undefined || (+m[8] <= 14 && +m[9] <= 59);
+  }
+  function check(text) {
+    var found = new Map(), list = [], result = { list: list, kind: '', errors: 0, warnings: 0, found: found };
+    function add(level, msg, where) {
+      var key = level + ': ' + msg, f = found.get(key);
+      if (!f) { f = { n: 0, where: [] }; found.set(key, f); }
+      f.n++; if (where && f.where.length < 5) f.where.push(where);
+      if (level === 'Error') result.errors++; else result.warnings++;
+    }
+    text = text.replace(/^\ufeff/, '').trim();
+    var bytes = new Blob([text]).size;
+    if (bytes > MAXBYTES) add('Error', 'The file is larger than 50 MB');
+    if (/<!DOCTYPE/i.test(text)) { add('Error', 'A sitemap should not have a DOCTYPE; the file was not read'); return result; }
+    var doc = new DOMParser().parseFromString(text, 'application/xml');
+    var bad = doc.getElementsByTagName('parsererror')[0];
+    if (bad) {
+      var detail = bad.textContent.replace(/\s+/g, ' ').replace(/^This page contains the following errors:\s*/, '').replace(/Below is a rendering.*$/, '').trim();
+      add('Error', 'The XML is not well formed (' + detail.slice(0, 200) + ')');
+      return result;
+    }
+    var root = doc.documentElement;
+    if (root.localName !== 'urlset' && root.localName !== 'sitemapindex') { add('Error', 'The root element must be urlset or sitemapindex, not ' + root.nodeName); return result; }
+    result.kind = root.localName;
+    if (root.namespaceURI !== NS) add('Error', 'The root element needs xmlns="' + NS + '"');
+    var item = root.localName === 'urlset' ? 'url' : 'sitemap', ns = root.namespaceURI;
+    function kids(el, name) { return Array.prototype.filter.call(el.children, function (c) { return c.localName === name && c.namespaceURI === ns; }); }
+    var items = kids(root, item), seen = new Set(), hosts = new Set(), today = new Date(Date.now() + 86400000).toISOString().slice(0, 10);
+    if (!items.length) add('Error', 'No <' + item + '> entries found');
+    if (items.length > 50000) add('Error', 'More than 50,000 entries in one file');
+    else if (items.length > 45000) add('Warning', 'Close to the 50,000 entry limit');
+    items.forEach(function (el, i) {
+      var at = 'entry ' + (i + 1), locs = kids(el, 'loc');
+      if (locs.length !== 1) add('Error', locs.length ? 'More than one <loc> in an entry' : 'An entry has no <loc>', at);
+      if (!locs.length) return;
+      var loc = locs[0].textContent.trim(), u = null;
+      try { u = new URL(loc); } catch (e) {}
+      if (!u || !/^https?:\/\//i.test(loc) || u.username || u.password) { add('Error', '<loc> is not a full http or https URL', at); return; }
+      if (/\s/.test(loc)) add('Error', '<loc> contains a space; encode it as %20', at);
+      if (loc.length >= 2048) add('Error', '<loc> is 2,048 characters or longer', at);
+      if (u.protocol === 'http:') add('Warning', '<loc> uses http, not https', at);
+      if (u.hash) add('Warning', '<loc> has a #fragment, which search engines ignore', at);
+      hosts.add(u.host);
+      var mods = kids(el, 'lastmod'), mod = mods.length ? mods[0].textContent.trim() : '';
+      if (mods.length > 1) add('Error', 'More than one <lastmod> in an entry', at);
+      if (mods.length && !dateOk(mod)) add('Error', 'Invalid <lastmod> date', at);
+      else if (mod.slice(0, 10) > today) add('Warning', '<lastmod> is in the future', at);
+      kids(el, 'changefreq').forEach(function (c) { if (FREQ.indexOf(c.textContent.trim()) < 0) add('Error', 'Invalid <changefreq> value', at); });
+      kids(el, 'priority').forEach(function (c) { var v = c.textContent.trim(); if (!/^(0(\.\d+)?|1(\.0+)?|\.\d+)$/.test(v)) add('Error', '<priority> must be between 0.0 and 1.0', at); });
+      if (seen.has(u.href)) { add('Warning', 'Duplicate URL (exported once)', at); return; }
+      seen.add(u.href); list.push({ loc: u.href, lastmod: mod });
+    });
+    if (hosts.size > 1) add('Warning', 'URLs use ' + hosts.size + ' different hosts (' + Array.from(hosts).slice(0, 4).join(', ') + '). A sitemap normally lists one host');
+    return result;
+  }
+  function run() {
+    var text = $('xml').value;
+    if (!text.trim()) { clear('Paste a sitemap or choose a file first.'); return; }
+    var r = check(text);
+    entries = r.list; kind = r.kind;
+    $('msgs').textContent = '';
+    Array.from(r.found).sort(function (a, b) { return a[0] < b[0] ? -1 : 1; }).forEach(function (p) {
+      var li = document.createElement('li'), f = p[1];
+      li.textContent = p[0] + (f.where.length ? ' (' + f.n + ': ' + f.where.join(', ') + (f.n > f.where.length ? ' and more' : '') + ')' : '') + '.';
+      $('msgs').appendChild(li);
+    });
+    var n = entries.length;
+    $('summary').textContent = (r.kind === 'sitemapindex' ? 'Sitemap index. ' : r.kind ? 'URL sitemap. ' : '') + (r.errors ? r.errors + (r.errors > 1 ? ' errors' : ' error') : 'No errors') + ', ' + r.warnings + (r.warnings === 1 ? ' warning' : ' warnings') + ', ' + n + ' unique ' + (n === 1 ? 'URL' : 'URLs') + '.';
+    $('out').hidden = !n;
+    $('out').textContent = entries.slice(0, 200).map(function (e) { return e.loc; }).join('\n') + (n > 200 ? '\n... and ' + (n - 200) + ' more (all are included when you export)' : '');
+    $('status').textContent = '';
+    if (!used) { used = true; track('tool_used'); }
+  }
+  function clear(message) { entries = []; kind = ''; $('msgs').textContent = ''; $('out').hidden = true; $('out').textContent = ''; $('summary').textContent = message; $('status').textContent = ''; }
+  function cell(v) { if (/^[=+\-@\t\r]/.test(v)) v = "'" + v; return '"' + v.replace(/"/g, '""') + '"'; }
+  function save(name, body) {
+    var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([body], { type: 'application/octet-stream' })); a.download = name;
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
+    track('download_click');
+  }
+  function need() { if (!entries.length) $('status').textContent = 'No URLs to export yet.'; return entries.length; }
+  function urls() { return entries.map(function (e) { return e.loc; }).join('\n') + '\n'; }
+  $('check').addEventListener('click', run);
+  $('xml').addEventListener('input', function () { clear('Press Check sitemap.'); });
+  $('file').addEventListener('change', function () {
+    var f = this.files[0];
+    if (!f) return;
+    if (f.size > MAXBYTES) { clear('That file is larger than 50 MB, over the sitemap limit.'); return; }
+    f.text().then(function (t) { $('xml').value = t; run(); });
+  });
+  $('sample').addEventListener('click', function () {
+    $('xml').value = '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="' + NS + '">\n  <url><loc>https://example.com/</loc><lastmod>2026-12-01</lastmod></url>\n  <url><loc>https://example.com/services</loc><lastmod>2026-13-40</lastmod></url>\n  <url><loc>http://example.com/about</loc></url>\n  <url><loc>https://example.com/</loc></url>\n</urlset>';
+    run();
+  });
+  $('reset').addEventListener('click', function () { $('xml').value = ''; $('file').value = ''; clear('Nothing checked yet.'); });
+  $('copy').addEventListener('click', function () {
+    if (!need()) return;
+    (navigator.clipboard ? navigator.clipboard.writeText(urls()) : Promise.reject()).then(function () { $('status').textContent = 'Copied.'; track('copy_click'); }, function () { $('status').textContent = 'Copy failed. Use Export TXT instead.'; });
+  });
+  $('txt').addEventListener('click', function () { if (need()) save('sitemap-urls.txt', urls()); });
+  $('csv').addEventListener('click', function () { if (need()) save('sitemap-urls.csv', '\ufeffurl,lastmod\r\n' + entries.map(function (e) { return cell(e.loc) + ',' + cell(e.lastmod); }).join('\r\n') + '\r\n'); });
+})();
+</script>
+</body>
+</html>
