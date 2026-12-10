@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How Contractor Website Hosting Can Be $0 a Month</title>
+<meta name="description" content="Why a one-page contractor website can be hosted for $0 a month on Cloudflare Pages, what the published free-plan limits are, and what it cannot do.">
+<link rel="canonical" href="https://kelvarionworks.com/studio/free-website-hosting-for-contractors-cloudflare-pages/">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%2314181f'/%3E%3Cpath d='M10 7v18M23 7l-11 9 11 9' stroke='%23ffb020' stroke-width='4' fill='none'/%3E%3C/svg%3E">
+<meta property="og:title" content="How Contractor Website Hosting Can Be $0 a Month">
+<meta property="og:description" content="Why a one-page contractor website can be hosted for $0 a month on Cloudflare Pages, what the published free-plan limits are, and what it cannot do.">
+<meta property="og:url" content="https://kelvarionworks.com/studio/free-website-hosting-for-contractors-cloudflare-pages/">
+<meta property="og:type" content="website">
+<style>
+:root{--ink:#14181f;--paper:#f6f3ec;--card:#fff;--muted:#4c5462;--line:#ddd7ca;--amber:#ffb020}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{background:var(--paper);color:var(--ink);font:17px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+a{color:inherit}
+.wrap{max-width:1080px;margin:0 auto;padding:0 20px}
+header{background:var(--ink);color:#fff}
+header .wrap{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:64px}
+.brand{font-weight:800;line-height:1.25}
+.btn{display:inline-block;background:var(--amber);color:var(--ink);font-weight:800;text-decoration:none;padding:13px 22px;border-radius:6px;line-height:1.3}
+.btn.small{padding:9px 14px;font-size:.92rem;white-space:nowrap}
+.btn.ghost{background:transparent;border:2px solid currentColor;color:#fff;padding:11px 20px}
+.btn:focus-visible,a:focus-visible{outline:3px solid #2563eb;outline-offset:2px}
+.hero{background:var(--ink);color:#fff;padding:48px 0 60px;border-bottom:6px solid var(--amber)}
+.kicker{color:var(--amber);font-weight:700;font-size:.82rem;text-transform:uppercase;letter-spacing:.1em;margin-bottom:14px}
+h1{font-size:clamp(1.75rem,4.6vw,3rem);line-height:1.18;letter-spacing:-.015em;max-width:21em}
+.hero p.sub{color:#cdd2da;max-width:36em;margin:20px 0 28px}
+.actions{display:flex;flex-wrap:wrap;gap:12px}
+section{padding:56px 0}
+h2{font-size:clamp(1.5rem,3vw,2rem);line-height:1.2;letter-spacing:-.01em;margin-bottom:10px}
+.lead{color:var(--muted);max-width:40em;margin-bottom:28px}
+.grid{display:grid;gap:20px;grid-template-columns:repeat(auto-fit,minmax(270px,1fr))}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:22px}
+.sample{text-decoration:none;display:block;padding:0;overflow:hidden}
+.sample img{display:block;width:100%;height:380px;object-fit:cover;object-position:top;border-bottom:1px solid var(--line)}
+.sample div{padding:16px 20px}
+.sample strong{display:block}
+.sample span{color:var(--muted);font-size:.92rem}
+#samples .grid{grid-template-columns:repeat(auto-fit,minmax(230px,1fr))}
+.steps{list-style:none;padding:0;counter-reset:s}
+.steps li{margin:0;counter-increment:s}
+.steps h3::before{content:counter(s);display:inline-block;width:28px;height:28px;border-radius:50%;background:var(--amber);text-align:center;line-height:28px;margin-right:10px}
+.price{font-size:2.4rem;font-weight:900;line-height:1.1;margin-bottom:6px}
+.price small{font-size:1rem;font-weight:600;color:var(--muted)}
+ul,ol{padding-left:20px}
+li{margin-bottom:8px}
+h3{font-size:1.08rem;margin-bottom:8px}
+.alt{background:#fff;border-block:1px solid var(--line)}
+.alt .card{background:var(--paper)}
+table{border-collapse:collapse;width:100%;max-width:720px;background:var(--card);font-size:.95rem}
+th,td{border:1px solid var(--line);padding:9px 8px;text-align:center}
+th:first-child,td:first-child{text-align:left}
+.note{color:var(--muted);font-size:.88rem;margin-top:12px;max-width:52em}
+footer{background:var(--ink);color:#cdd2da;padding:32px 0;font-size:.92rem}
+@media (max-width:420px){table{font-size:.8rem}th,td{padding:7px 4px}.brand{font-size:.92rem}}
+.sample img{height:420px}
+.narrow{max-width:760px}
+.narrow h2{margin:36px 0 10px}.narrow p,.narrow ul{margin-bottom:14px}.limits{border-top:6px solid var(--amber)}
+code{background:#fff;border:1px solid var(--line);border-radius:4px;padding:0 4px;font-size:.92em;overflow-wrap:anywhere}.narrow h3{margin-top:18px}.narrow ol{margin-bottom:14px}
+.limits{border-top:6px solid var(--amber)}
+</style>
+<script defer src="/kw.js"></script>
+</head>
+<body>
+<header><div class="wrap"><a class="brand" href="/studio/" style="text-decoration:none">Kelvarion Web Studio</a><a class="btn small" href="mailto:kelvariondev@gmail.com?subject=Hosting%20question&amp;body=Business%20name%3A%0ATown%3A%0ACurrent%20website%3A%0A" data-track="studio_email_click" data-track-meta="hosting-guide">Email us</a></div></header>
+<main>
+<div class="hero"><div class="wrap">
+  <p class="kicker">A plain-English guide for contractors</p>
+  <h1>How can website hosting really be $0 a month?</h1>
+  <p class="sub">What a static page is, what Cloudflare's free plan includes, and what you do not get.</p>
+</div></div>
+<section><div class="wrap narrow">
+<h2>The short answer</h2>
+<p>A one-page contractor website can be a single ready-made file. Handing a file to a visitor costs very little, and Cloudflare Pages does it on a free plan.</p>
+<h2>Static page versus a site that runs software</h2>
+<ul><li><strong>A static page</strong> is already built. When someone visits, the server sends the file as it is. Our plumbing demo is one HTML file of 29 KB, styles included.</li>
+<li><strong>A typical WordPress site</strong> runs a program and a database to assemble pages, so it needs hosting that can run them, plus updates and backups.</li>
+<li><strong>Builders such as Wix</strong> host your site on their own platform, as part of their subscription.</li></ul>
+<p>None of these is wrong. A site that takes bookings or sells products needs software running. A page that says what you do and gets you the call does not.</p>
+<h2>What Cloudflare publishes about the free plan</h2>
+<p class="note" style="margin:0 0 10px">Read on Cloudflare's own documentation on December 10, 2026. Cloudflare can change these.</p>
+<ul><li>Requests to static files are &ldquo;free and unlimited&rdquo; on free and paid plans (<a href="https://developers.cloudflare.com/pages/functions/pricing/">pricing page</a>)</li>
+<li>Up to 20,000 files per site, each no larger than 25 MiB (<a href="https://developers.cloudflare.com/pages/platform/limits/">limits page</a>)</li>
+<li>Up to 100 custom domains per project, and 100 projects per account (<a href="https://developers.cloudflare.com/pages/platform/limits/">limits page</a>)</li>
+<li>500 builds a month, one at a time (<a href="https://developers.cloudflare.com/pages/platform/limits/">limits page</a>)</li></ul>
+<p>A build is publishing an update. A one-page trade site is nowhere near the file limits.</p>
+<h2>What about HTTPS?</h2>
+<p>HTTPS is the padlock in the browser. When your web address is connected to the site, Cloudflare issues the certificate for it, as its <a href="https://developers.cloudflare.com/pages/configuration/custom-domains/">custom domains guide</a> describes. Cloudflare also says that for domains managed on its own service it issues and renews <a href="https://developers.cloudflare.com/ssl/edge-certificates/universal-ssl/">free certificates</a> automatically. We charge nothing for it.</p>
+<p>The usual connection is one <code>www</code> record at your domain company, with the plain name forwarding to it. It can take a little while for the padlock to appear, so we check before telling you the site is live.</p>
+<h2>What it does not cover</h2>
+<div class="card limits" style="margin-bottom:14px"><ul style="margin-bottom:0"><li>Our site is for information and contact only: no member logins, database or online store</li><li>No email mailbox: your email stays wherever it is now</li><li>Your domain's yearly fee is still yours to pay</li><li>$0 hosting depends on Cloudflare's free plan. If that ever changes, you have the HTML file and can host it elsewhere</li></ul></div>
+<h2>What we charge</h2>
+<p>$0 upfront&mdash;you only pay $299 after you approve the finished site, backed by a 30-day full refund if you aren't happy. We charge nothing monthly to host it. The $29 Care Plan is optional.</p>
+<div class="actions"><a class="btn" href="/studio/how-it-works/">How the $299 website works</a><a class="btn" href="/studio/">See demo sites and pricing</a></div>
+<p style="margin-top:18px">Or <a href="mailto:kelvariondev@gmail.com?subject=Hosting%20question&amp;body=Business%20name%3A%0ATown%3A%0ACurrent%20website%3A%0A" data-track="studio_email_click" data-track-meta="hosting-guide">email us your question</a>. We are not affiliated with Cloudflare, WordPress or Wix.</p>
+</div></section>
+</main>
+<footer><div class="wrap"><p><strong>Kelvarion Web Studio</strong> &middot; <a href="mailto:kelvariondev@gmail.com">kelvariondev@gmail.com</a> &middot; <a href="/privacy/">Privacy</a></p></div></footer>
+</body>
+</html>
