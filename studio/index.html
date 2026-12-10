@@ -40,6 +40,10 @@ h2{font-size:clamp(1.5rem,3vw,2rem);line-height:1.2;letter-spacing:-.01em;margin
 .sample div{padding:16px 20px}
 .sample strong{display:block}
 .sample span{color:var(--muted);font-size:.92rem}
+#samples .grid{grid-template-columns:repeat(auto-fit,minmax(230px,1fr))}
+.steps{list-style:none;padding:0;counter-reset:s}
+.steps li{margin:0;counter-increment:s}
+.steps h3::before{content:counter(s);display:inline-block;width:28px;height:28px;border-radius:50%;background:var(--amber);text-align:center;line-height:28px;margin-right:10px}
 .price{font-size:2.4rem;font-weight:900;line-height:1.1;margin-bottom:6px}
 .price small{font-size:1rem;font-weight:600;color:var(--muted)}
 ul,ol{padding-left:20px}
@@ -60,7 +64,7 @@ footer{background:var(--ink);color:#cdd2da;padding:32px 0;font-size:.92rem}
 <header>
   <div class="wrap">
     <span class="brand">Kelvarion Web Studio</span>
-    <a class="btn small" href="mailto:kelvariondev@gmail.com?subject=Website%20for%20my%20business">Email us</a>
+    <a class="btn small" data-track="studio_email_click" data-track-meta="studio" href="mailto:kelvariondev@gmail.com?subject=Website%20for%20my%20business">Email us</a>
   </div>
 </header>
 <main>
@@ -70,28 +74,32 @@ footer{background:var(--ink);color:#cdd2da;padding:32px 0;font-size:.92rem}
     <h1>$0 upfront&mdash;you only pay $299 after you approve the finished site, backed by a 30-day full refund if you aren't happy.</h1>
     <p class="sub">For plumbers, roofers, electricians, HVAC, painters, lawn care and handyman businesses. A one-page site built to be read and tapped on a phone.</p>
     <div class="actions">
-      <a class="btn" href="mailto:kelvariondev@gmail.com?subject=Website%20for%20my%20business&amp;body=Business%20name%3A%0ATown%3A%0ACurrent%20website%20(if%20any)%3A%0A">Send us your business name</a>
-      <a class="btn ghost" href="#samples">See sample sites</a>
+      <a class="btn" data-track="studio_email_click" data-track-meta="studio" href="mailto:kelvariondev@gmail.com?subject=Website%20for%20my%20business&amp;body=Business%20name%3A%0ATown%3A%0ACurrent%20website%20(if%20any)%3A%0A">Send us your business name</a>
+      <a class="btn ghost" href="#samples">See demo examples</a>
     </div>
   </div>
 </div>
 
 <section id="samples">
   <div class="wrap">
-    <h2>Sample builds</h2>
-    <p class="lead">These three businesses are made up, so you can look around without seeing anyone's real details. Yours is built with your own name, town, services and phone number.</p>
+    <h2>Mobile-first trade website examples</h2>
+    <p class="lead"><strong>These are demo examples.</strong> Every business shown is made up, so nobody's real website is on display. Yours is built with your own name, town, services and phone number.</p>
     <div class="grid">
       <a class="card sample" href="/studio/samples/plumbing/">
-        <img src="img/plumbing.jpg" width="585" height="1170" alt="Phone view of the Blue Heron Plumbing sample site" loading="lazy">
-        <div><strong>Blue Heron Plumbing</strong><span>Sample &middot; plumbing &middot; open the site &rarr;</span></div>
+        <img src="img/plumbing.jpg" width="585" height="1170" alt="Phone view of the Blue Heron Plumbing demo site" loading="lazy">
+        <div><strong>Blue Heron Plumbing</strong><span>Demo example &middot; plumbing &middot; open the site &rarr;</span></div>
       </a>
       <a class="card sample" href="/studio/samples/roofing/">
-        <img src="img/roofing.jpg" width="585" height="1170" alt="Phone view of the Ridgeline Roofing sample site" loading="lazy">
-        <div><strong>Ridgeline Roofing</strong><span>Sample &middot; roofing &middot; open the site &rarr;</span></div>
+        <img src="img/roofing.jpg" width="585" height="1170" alt="Phone view of the Ridgeline Roofing demo site" loading="lazy">
+        <div><strong>Ridgeline Roofing</strong><span>Demo example &middot; roofing &middot; open the site &rarr;</span></div>
+      </a>
+      <a class="card sample" href="/studio/samples/hvac/">
+        <img src="img/hvac.jpg" width="585" height="1170" alt="Phone view of the Cedar Comfort Heating &amp; Air demo site" loading="lazy">
+        <div><strong>Cedar Comfort Heating &amp; Air</strong><span>Demo example &middot; HVAC &middot; open the site &rarr;</span></div>
       </a>
       <a class="card sample" href="/studio/samples/lawn/">
-        <img src="img/lawn.jpg" width="585" height="1170" alt="Phone view of the Fernfield Lawn and Landscape sample site" loading="lazy">
-        <div><strong>Fernfield Lawn &amp; Landscape</strong><span>Sample &middot; lawn care &middot; open the site &rarr;</span></div>
+        <img src="img/lawn.jpg" width="585" height="1170" alt="Phone view of the Fernfield Lawn &amp; Landscape demo site" loading="lazy">
+        <div><strong>Fernfield Lawn &amp; Landscape</strong><span>Demo example &middot; lawn care &middot; open the site &rarr;</span></div>
       </a>
     </div>
   </div>
@@ -128,26 +136,27 @@ footer{background:var(--ink);color:#cdd2da;padding:32px 0;font-size:.92rem}
 
 <section id="how">
   <div class="wrap">
-    <h2>How it works</h2>
-    <ol>
-      <li>Email us your business name, town and current website if you have one.</li>
-      <li>We build your site and send you a private preview link.</li>
-      <li>Tell us what to change.</li>
-      <li>When you approve the finished site, you pay $299 and we put it on your domain.</li>
-      <li>Not happy within 30 days? Email us and we refund the $299 in full.</li>
+    <h2>$299 flat, zero monthly fees: 3 steps</h2>
+    <p class="lead">Email us your business name, town and current website, and we build a free preview. Everything happens over email. No sales calls.</p>
+    <ol class="steps grid">
+      <li class="card"><h3>Approve your free preview</h3><p>We send you a private link. Tell us what to change. You pay nothing until you approve the finished site.</p></li>
+      <li class="card"><h3>Pay $299 via Stripe</h3><p>We email you a secure Stripe payment link. One payment, with no monthly fee required.</p></li>
+      <li class="card"><h3>Live on your domain</h3><p>Usually within 24&ndash;48 hours, once you make two small domain changes using our 4-step guide. We never ask for your registrar password.</p></li>
     </ol>
+    <p class="note">More detail: <a href="/studio/no-monthly-fee-contractor-website/">leaving a monthly website retainer</a> &middot; <a href="/studio/plumber-website-299/">websites for plumbers</a> &middot; <a href="/studio/hvac-and-roofing-website-299/">websites for HVAC and roofing</a> &middot; <a href="/studio/electrician-website-299/">websites for electricians</a> &middot; <a href="/studio/lawn-and-tree-service-website-299/">websites for lawn and tree services</a> &middot; <a href="/trades/quote/">free quote builder for contractors</a></p>
+    <p class="note">Not happy within 30 days? Email us and we refund the $299 in full. A $29/month Care Plan is optional, and your domain registration is billed by your registrar.</p>
   </div>
 </section>
 
 <section class="alt" id="speed">
   <div class="wrap">
     <h2>Speed and quality scores</h2>
-    <p class="lead">Google Lighthouse results for the three samples, built the way a client's site is delivered.</p>
+    <p class="lead">Google Lighthouse results for three of the demo examples, built the way a client's site is delivered.</p>
     <table>
       <thead><tr><th>Sample</th><th>Speed</th><th>Access&shy;ibility</th><th>Best practices</th><th>SEO</th></tr></thead>
       <tbody><tr><td>Plumbing</td><td>100</td><td>100</td><td>100</td><td>100</td></tr><tr><td>Roofing</td><td>100</td><td>100</td><td>100</td><td>100</td></tr><tr><td>Lawn care</td><td>100</td><td>100</td><td>100</td><td>100</td></tr></tbody>
     </table>
-    <p class="note">Out of 100. Measured December 9, 2026 with Lighthouse 12.8.2 (mobile setting) on our own test computer, so scores on live hosting can differ. The sample links above are hidden from search engines on purpose; these scores are for the searchable version a client gets.</p>
+    <p class="note">Out of 100. Measured December 9, 2026 with Lighthouse 12.8.2 (mobile setting) on our own test computer, so scores on live hosting can differ. The demo links above are hidden from search engines on purpose; these scores are for the searchable version a client gets.</p>
   </div>
 </section>
 </main>
