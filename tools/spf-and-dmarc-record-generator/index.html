@@ -1,0 +1,279 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SPF and DMARC Record Generator and Checker, Free</title>
+<meta name="description" content="Build SPF and DMARC TXT records for Google Workspace, Microsoft 365 and other senders, or check a record you already have. Runs in your browser.">
+<link rel="canonical" href="https://kelvarionworks.com/tools/spf-and-dmarc-record-generator/">
+<meta property="og:title" content="Free SPF and DMARC record generator and checker">
+<meta property="og:description" content="Build SPF and DMARC TXT records for Google Workspace, Microsoft 365 and other senders, or check a record you already have. Runs in your browser.">
+<meta property="og:image" content="https://kelvarionworks.com/assets/og.png">
+<meta property="og:url" content="https://kelvarionworks.com/tools/spf-and-dmarc-record-generator/">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../../client-audit/img/icon.png">
+<link rel="stylesheet" href="../../assets/site.css">
+<link rel="stylesheet" href="../../assets/tools.css">
+<style>
+.chk{display:inline-flex;align-items:center;gap:6px;margin:0 14px 8px 0}
+pre.rec{white-space:pre-wrap;overflow-wrap:anywhere}
+#msgs li,#found li,#dmarcname,#spfname{overflow-wrap:anywhere}
+</style>
+<script type="application/ld+json">
+{"@context": "https://schema.org", "@type": "WebApplication", "name": "SPF and DMARC record generator", "url": "https://kelvarionworks.com/tools/spf-and-dmarc-record-generator/", "description": "Build SPF and DMARC TXT records for Google Workspace, Microsoft 365 and other senders, or check a record you already have. Runs in your browser.", "applicationCategory": "DeveloperApplication", "operatingSystem": "Any (runs in a web browser)", "isAccessibleForFree": true, "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}, "author": {"@type": "Organization", "name": "Kelvarion", "url": "https://kelvarionworks.com/"}}
+</script>
+<script type="application/ld+json">
+{"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "Where do these records go?", "acceptedAnswer": {"@type": "Answer", "text": "Both are DNS TXT records at your DNS host. The SPF record goes on the domain itself (often entered as @). The DMARC record goes on the name _dmarc."}}, {"@type": "Question", "name": "Can I have two SPF records?", "acceptedAnswer": {"@type": "Answer", "text": "No. A domain with two v=spf1 records fails SPF with a permanent error. Merge them into one record."}}, {"@type": "Question", "name": "What is the 10 lookup limit?", "acceptedAnswer": {"@type": "Answer", "text": "RFC 7208 allows at most 10 terms that cause DNS lookups (include, a, mx, ptr, exists and redirect), counting those inside included records. This page counts only what is written in your record, because it makes no DNS requests."}}, {"@type": "Question", "name": "Which DMARC policy should I start with?", "acceptedAnswer": {"@type": "Answer", "text": "Start with p=none and read the reports. Move to quarantine and then reject once your real mail passes SPF or DKIM with a domain that matches your From address."}}, {"@type": "Question", "name": "Does SPF and DMARC cover DKIM?", "acceptedAnswer": {"@type": "Answer", "text": "No. DKIM keys come from each sending service. Turn DKIM on in each one, because DKIM usually survives forwarding where SPF does not."}}]}
+</script>
+<script defer src="/kw.js"></script></head>
+<body>
+<header class="top"><a class="home" href="../../">Kelvarion</a><a href="../../#extensions">Extensions</a><a href="../../tools/">Tools</a><a href="../../guides/">Guides</a></header>
+<main>
+<p class="note crumbs"><a href="../">Free tools</a> / SPF and DMARC record generator</p>
+<h1>SPF and DMARC record generator</h1>
+<p class="lede">Pick who sends mail for your domain and copy the two TXT records into your DNS.</p>
+<p class="note">Runs entirely in your browser. Nothing you type is uploaded, and no DNS lookup is made.</p>
+
+<section class="tool" aria-labelledby="in-h" id="maker">
+<h2 id="in-h">Who sends your mail</h2>
+<label class="f">Your domain (optional)<input type="text" id="domain" autocomplete="off" spellcheck="false" placeholder="example.com"></label>
+<fieldset style="margin-top:12px"><legend>Services</legend>
+<label class="chk"><input type="checkbox" class="prov" data-inc="include:_spf.google.com" data-note=""> Google Workspace</label>
+<label class="chk"><input type="checkbox" class="prov" data-inc="include:spf.protection.outlook.com" data-note=""> Microsoft 365</label>
+<label class="chk"><input type="checkbox" class="prov" data-inc="include:mailgun.org" data-note=""> Mailgun</label>
+<label class="chk"><input type="checkbox" class="prov" data-inc="include:sendgrid.net" data-note=""> SendGrid (manual setup)</label>
+<label class="chk"><input type="checkbox" class="prov" data-inc="include:amazonses.com" data-note=""> Amazon SES</label>
+<label class="chk"><input type="checkbox" class="prov" data-inc="" data-note="Resend normally puts its SPF record on a sending subdomain (such as send), not your main domain."> Resend</label>
+<label class="chk"><input type="checkbox" class="prov" data-inc="" data-note="Mailchimp domain authentication normally uses DKIM and DMARC records, with no SPF include on your main domain."> Mailchimp</label>
+<label class="chk"><input type="checkbox" class="prov" data-inc="" data-note="Klaviyo sends through a sending subdomain set up with its own records, with no SPF include on your main domain."> Klaviyo</label>
+<label class="chk"><input type="checkbox" class="prov" data-inc="" data-note="Postmark normally uses DKIM and a custom Return-Path record, with no SPF include on your main domain."> Postmark</label>
+<label class="chk"><input type="checkbox" id="mx"> The servers that receive my mail (mx)</label>
+<label class="chk"><input type="checkbox" id="a"> My website's server (a)</label>
+</fieldset>
+<label class="f" style="margin-top:12px">Other include domains<input type="text" id="includes" autocomplete="off" spellcheck="false" placeholder="spf.example.net"></label>
+<label class="f" style="margin-top:12px">Your own sending IP addresses<input type="text" id="ips" autocomplete="off" spellcheck="false" placeholder="192.0.2.10, 198.51.100.0/24"></label>
+<label class="f" style="margin-top:12px">Mail from anywhere else<select id="all"><option value="~all">Mark as suspicious (~all)</option><option value="-all">Reject (-all)</option></select></label>
+<h3>DMARC policy</h3>
+<label class="f">When a message fails<select id="policy"><option value="none">Only report it (p=none)</option><option value="quarantine">Send to spam (p=quarantine)</option><option value="reject">Reject it (p=reject)</option></select></label>
+<label class="f" style="margin-top:12px">Percent of failing mail to apply it to (pct)<input type="text" id="pct" inputmode="numeric" value="100"></label>
+<label class="f" style="margin-top:12px">Send reports to (rua)<input type="text" id="rua" autocomplete="off" spellcheck="false" placeholder="dmarc@example.com"></label>
+</section>
+
+<section class="tool" aria-labelledby="out-h">
+<h2 id="out-h">Your DNS records</h2>
+<h3>SPF</h3>
+<p class="note">Type TXT, name: <span id="spfname"></span></p>
+<pre class="rec" id="spf"></pre>
+<p id="count" role="status"></p>
+<div class="btnrow"><button type="button" class="btn small" data-copy="spf">Copy SPF</button></div>
+<h3>DMARC</h3>
+<p class="note">Type TXT, name: <span id="dmarcname"></span></p>
+<pre class="rec" id="dmarc"></pre>
+<div class="btnrow"><button type="button" class="btn small" data-copy="dmarc">Copy DMARC</button></div>
+<ul class="msgs warn" id="msgs"></ul>
+<p class="note">If your domain already has an SPF record, merge into it. Do not add a second one.</p>
+</section>
+
+<section class="tool" aria-labelledby="chk-h">
+<h2 id="chk-h">Check a record you already have</h2>
+<label class="f">SPF or DMARC record<textarea id="existing" rows="3" spellcheck="false" placeholder="v=spf1 include:_spf.google.com ~all"></textarea></label>
+<div class="btnrow"><button type="button" class="btn small" id="check">Check record</button></div>
+<p id="verdict" role="status"></p>
+<ul class="msgs warn" id="found"></ul>
+</section>
+
+<h2>Questions</h2>
+<details><summary>Where do these records go?</summary><p>Both are DNS TXT records at your DNS host. The SPF record goes on the domain itself (often entered as @). The DMARC record goes on the name _dmarc.</p></details>
+<details><summary>Can I have two SPF records?</summary><p>No. A domain with two v=spf1 records fails SPF with a permanent error. Merge them into one record.</p></details>
+<details><summary>What is the 10 lookup limit?</summary><p>RFC 7208 allows at most 10 terms that cause DNS lookups (include, a, mx, ptr, exists and redirect), counting those inside included records. This page counts only what is written in your record, because it makes no DNS requests.</p></details>
+<details><summary>Which DMARC policy should I start with?</summary><p>Start with p=none and read the reports. Move to quarantine and then reject once your real mail passes SPF or DKIM with a domain that matches your From address.</p></details>
+<details><summary>Does SPF and DMARC cover DKIM?</summary><p>No. DKIM keys come from each sending service. Turn DKIM on in each one, because DKIM usually survives forwarding where SPF does not.</p></details>
+
+<aside class="callout cta-box" aria-labelledby="cta-h">
+<h2 id="cta-h">Looking after the website too?</h2>
+<p><strong>Client Audit</strong> is a single-page audit: it checks the page you have open for title, canonical, headings, alt text, contrast and more, and exports a PDF. Free; Pro with your branding is $12 a month or $79 a year, with a 7-day trial.</p>
+<div class="cta">
+<a class="btn" href="https://chromewebstore.google.com/detail/mikhlimleclkdgpnniphciiofbfmphna">Add Client Audit to Chrome, free</a>
+<a class="btn ghost" href="https://addons.mozilla.org/en-US/firefox/addon/client-audit/">Add to Firefox</a>
+<a class="btn ghost" href="../../client-audit/#sample-report" data-track="client_audit_click" data-track-meta="spf-tool">See a sample report</a>
+</div>
+<p><strong>Proof Packet</strong> captures the visible part of a page when you click and makes a numbered PDF for your client. Free up to 5 steps; Pro is $49 once or $8 a month.</p>
+<div class="cta">
+<a class="btn ghost" href="https://chromewebstore.google.com/detail/imihagoboonaboggoppaijieblpncdhk">Add Proof Packet to Chrome, free</a>
+<a class="btn ghost" href="../../proof-packet/#sample" data-track="proof_packet_click" data-track-meta="spf-tool">See a sample packet</a>
+</div>
+<p class="note">Neither extension checks DNS or email records. Free versions carry a small credit on the PDF.</p>
+</aside>
+
+<h2>Related</h2>
+<ul>
+<li><a href="../security-headers-generator/">Security headers generator</a></li>
+<li><a href="../redirect-rule-generator/">Redirect rule generator</a></li>
+<li><a href="../robots-txt-checker/">Robots.txt checker</a></li>
+</ul>
+</main>
+<footer>Made by Kelvarion · <a href="../">All free tools</a> · <a href="../../guides/">Guides</a> · Support: <a href="mailto:kelvariondev@gmail.com">kelvariondev@gmail.com</a></footer>
+<script>
+(function () {
+  function $(id) { return document.getElementById(id); }
+  var used = false;
+  var DOMAIN = /^(?=.{1,253}$)([a-z0-9_]([a-z0-9_-]{0,61}[a-z0-9_])?\.)+[a-z][a-z0-9-]*[a-z0-9]$/i;
+  function track(n) { if (window.kwTrack) window.kwTrack(n, 'spf-tool'); }
+  function used_() { if (!used) { used = true; track('tool_used'); } }
+  function ip4(v) {
+    var m = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})(\/(\d{1,2}))?$/.exec(v);
+    return !!m && [1, 2, 3, 4].every(function (i) { return +m[i] <= 255; }) && (m[6] === undefined || +m[6] <= 32);
+  }
+  function ip6(v) {
+    var p = v.split('/');
+    if (p.length > 2 || (p.length === 2 && !(/^\d{1,3}$/.test(p[1]) && +p[1] <= 128)) || !/^[0-9a-f:.]+$/i.test(p[0]) || p[0].indexOf(':') < 0) return false;
+    try { new URL('http://[' + p[0] + ']/'); return true; } catch (e) { return false; }
+  }
+  function list(id, items) { $(id).textContent = ''; items.forEach(function (w) { var li = document.createElement('li'); li.textContent = w; $(id).appendChild(li); }); }
+  function words(v) { return v.split(/[\s,;]+/).filter(Boolean); }
+
+  function checkSpf(record) {
+    var out = [], lookups = 0, terms = record.trim().split(/\s+/);
+    if (terms[0].toLowerCase() !== 'v=spf1') out.push('Error: an SPF record must start with v=spf1.');
+    var all = -1, redirect = false;
+    terms.slice(1).forEach(function (term, i) {
+      var low = term.toLowerCase();
+      if (low === 'v=spf1') { out.push('Error: v=spf1 appears twice. Publish one record.'); return; }
+      var mod = /^([a-z][a-z0-9_.-]*)=(.*)$/i.exec(term);
+      if (mod) {
+        if (mod[1].toLowerCase() === 'redirect') { lookups++; redirect = true; if (!mod[2]) out.push('Error: redirect has no domain.'); }
+        return;
+      }
+      var m = /^([+?~-]?)([a-z0-9]+)(?:([:\/])(.*))?$/i.exec(term);
+      var kind = m ? m[2].toLowerCase() : '';
+      var value = m && m[3] ? (m[3] === '/' ? '' : m[4]) : '';
+      if (kind === 'all' && !m[3]) {
+        all = i;
+        if (m[1] === '+' || m[1] === '') out.push('Error: +all lets anyone send as your domain. Use ~all or -all.');
+        if (m[1] === '?') out.push('Warning: ?all is neutral and protects nothing.');
+        if (i < terms.length - 2) out.push('Warning: terms after all are not used.');
+        return;
+      }
+      if (kind === 'include' || kind === 'exists') { lookups++; if (!value || (value.indexOf('%') < 0 && !DOMAIN.test(value))) out.push('Error: ' + term.slice(0, 80) + ' needs a domain name.'); return; }
+      if (kind === 'a' || kind === 'mx') { lookups++; return; }
+      if (kind === 'ptr') { lookups++; out.push('Warning: ptr is deprecated. Remove it.'); return; }
+      if (kind === 'ip4') { if (!ip4(value)) out.push('Error: "' + term.slice(0, 60) + '" is not a valid IPv4 address or range.'); return; }
+      if (kind === 'ip6') { if (!ip6(value)) out.push('Error: "' + term.slice(0, 60) + '" is not a valid IPv6 address or range.'); return; }
+      out.push('Error: "' + term.slice(0, 60) + '" is not an SPF term.');
+    });
+    if (all < 0 && !redirect) out.push('Warning: the record has no all term. End it with ~all or -all.');
+    if (lookups > 10) out.push('Error: ' + lookups + ' DNS lookup terms. RFC 7208 allows 10, so receivers will return a permanent error.');
+    if (record.length > 255) out.push('Note: over 255 characters. DNS stores it as several quoted strings in one record; many DNS hosts split it for you.');
+    return { out: out, lookups: lookups };
+  }
+
+  function checkDmarc(record) {
+    var out = [], tags = {}, order = [];
+    record.split(';').forEach(function (part) {
+      part = part.trim();
+      if (!part) return;
+      var i = part.indexOf('=');
+      if (i < 1) { out.push('Error: "' + part.slice(0, 60) + '" is not a tag=value pair. Separate tags with semicolons.'); return; }
+      var k = part.slice(0, i).trim().toLowerCase();
+      if (k in tags) out.push('Error: the tag ' + k + ' appears twice.');
+      tags[k] = part.slice(i + 1).trim(); order.push(k);
+    });
+    if (order[0] !== 'v' || tags.v !== 'DMARC1') out.push('Error: a DMARC record must start with v=DMARC1.');
+    ['p', 'sp'].forEach(function (k) { if (k in tags && !/^(none|quarantine|reject)$/i.test(tags[k])) out.push('Error: ' + k + ' must be none, quarantine or reject.'); });
+    if (!('p' in tags)) out.push('Error: the p (policy) tag is missing.');
+    else if (/^none$/i.test(tags.p)) out.push('Note: p=none only monitors. Mail that fails is still delivered.');
+    if ('pct' in tags) {
+      if (!/^\d{1,3}$/.test(tags.pct) || +tags.pct > 100) out.push('Error: pct must be a number from 0 to 100.');
+      else if (+tags.pct < 100) out.push('Note: some receivers ignore pct, and newer DMARC drafts drop it.');
+    }
+    if (!('rua' in tags)) out.push('Warning: no rua address, so you get no aggregate reports.');
+    else tags.rua.split(',').forEach(function (a) {
+      if (!/^mailto:[^\s@!,;]+@[^\s@!,;]+\.[a-z]{2,}(![0-9]+[kmgt]?)?$/i.test(a.trim())) out.push('Error: each rua address must look like mailto:name@example.com.');
+    });
+    var unknown = order.filter(function (k) { return ['v', 'p', 'sp', 'np', 'pct', 'rua', 'ruf', 'fo', 'adkim', 'aspf', 'rf', 'ri', 'psd', 't'].indexOf(k) < 0; });
+    if (unknown.length) out.push('Warning: unrecognized tag ' + unknown.join(', ').slice(0, 60) + '.');
+    return { out: out, tags: tags };
+  }
+
+  function build() {
+    var domain = $('domain').value.trim().toLowerCase().replace(/^https?:\/\//, '').replace(/\/.*$/, '').replace(/\.$/, '');
+    var notes = [], parts = [], errors = [];
+    if (domain && !DOMAIN.test(domain)) { errors.push('Error: "' + domain.slice(0, 60) + '" is not a domain name.'); domain = ''; }
+    var providers = 0;
+    Array.prototype.forEach.call(document.querySelectorAll('.prov:checked'), function (b) {
+      if (b.getAttribute('data-inc')) parts.push(b.getAttribute('data-inc'));
+      else notes.push('Note: ' + b.getAttribute('data-note') + ' Add the records its dashboard shows you.');
+      providers++;
+    });
+    if ($('mx').checked) parts.push('mx');
+    if ($('a').checked) parts.push('a');
+    words($('includes').value).forEach(function (w) {
+      var d = w.replace(/^include:/i, '').toLowerCase();
+      if (!DOMAIN.test(d)) errors.push('Error: "' + w.slice(0, 60) + '" is not a domain to include.');
+      else if (parts.indexOf('include:' + d) < 0) parts.push('include:' + d);
+    });
+    words($('ips').value).forEach(function (w) {
+      var v = w.replace(/^ip[46]:/i, '');
+      var term = ip4(v) ? 'ip4:' + v : ip6(v) ? 'ip6:' + v : '';
+      if (!term) errors.push('Error: "' + w.slice(0, 60) + '" is not an IP address or range.');
+      else if (parts.indexOf(term) < 0) parts.push(term);
+    });
+    var spf = ['v=spf1'].concat(parts, $('all').value).join(' ');
+    if (!parts.length) notes.push(providers ? 'Warning: nothing you picked needs an SPF include, so this record authorizes no server for your main domain. Add the service that sends your everyday mail before publishing it.' : 'Warning: no sender is selected, so this record says your domain sends no mail.');
+    var s = checkSpf(spf);
+
+    var policy = $('policy').value, dm = ['v=DMARC1', 'p=' + policy];
+    var pct = $('pct').value.trim();
+    if (pct && pct !== '100') {
+      if (!/^\d{1,3}$/.test(pct) || +pct > 100) errors.push('Error: the percentage must be a whole number from 0 to 100.');
+      else if (policy !== 'none') dm.push('pct=' + pct);
+    }
+    var rua = $('rua').value.trim().replace(/^mailto:/i, '');
+    if (rua) {
+      if (!/^[^\s@!,;:]+@[^\s@!,;:]+\.[a-z]{2,}$/i.test(rua)) errors.push('Error: enter one report email address, such as dmarc@example.com.');
+      else {
+        dm.push('rua=mailto:' + rua);
+        var at = rua.split('@')[1].toLowerCase();
+        if (domain && at !== domain && !at.endsWith('.' + domain) && !domain.endsWith('.' + at)) notes.push('Note: reports go to another domain (' + at + '). That domain must publish a record at ' + domain + '._report._dmarc.' + at + ' with the value v=DMARC1, or reports may not be sent.');
+      }
+    }
+    var dmarc = dm.join('; ');
+    var d = checkDmarc(dmarc);
+    $('spfname').textContent = domain || '@ (your domain)';
+    $('dmarcname').textContent = '_dmarc' + (domain ? '.' + domain : '');
+    $('spf').textContent = spf;
+    $('dmarc').textContent = dmarc;
+    var count = $('count');
+    count.textContent = s.lookups + ' of 10 DNS lookups used by the terms written here.' + (s.lookups ? ' Records inside each include use more, which this page cannot see.' : '') + (s.lookups > 10 ? ' Over the limit.' : '');
+    list('msgs', errors.concat(s.out, notes, d.out));
+    return errors;
+  }
+
+  function changed() { build(); used_(); }
+  Array.prototype.forEach.call(document.querySelectorAll('#maker input, #maker select, #maker textarea'), function (el) {
+    el.addEventListener('input', changed); el.addEventListener('change', changed);
+  });
+  Array.prototype.forEach.call(document.querySelectorAll('[data-copy]'), function (b) {
+    b.addEventListener('click', function () {
+      var id = b.getAttribute('data-copy'), text = $(id).textContent;
+      function done(m) { var label = b.textContent; b.textContent = m; setTimeout(function () { b.textContent = id === 'spf' ? 'Copy SPF' : 'Copy DMARC'; }, 1500); }
+      navigator.clipboard.writeText(text).then(function () { done('Copied'); track(id + '_copied'); }, function () { done('Select the text and copy'); });
+    });
+  });
+  $('check').addEventListener('click', function () {
+    var r = $('existing').value.trim().replace(/"\s*"/g, '').replace(/^"|"$/g, '');
+    if (!r) { $('verdict').textContent = 'Paste a record first.'; list('found', []); return; }
+    var isD = /^v\s*=\s*dmarc1/i.test(r) || (!/^v=spf1/i.test(r) && r.indexOf('p=') >= 0);
+    var res = isD ? checkDmarc(r) : checkSpf(r);
+    var errs = res.out.filter(function (m) { return m.indexOf('Error') === 0; }).length;
+    $('verdict').textContent = (isD ? 'DMARC' : 'SPF') + ' record: ' + (errs ? errs + (errs === 1 ? ' error.' : ' errors.') : 'no syntax errors found.') + (isD ? '' : ' ' + res.lookups + ' direct DNS lookup terms.');
+    list('found', res.out);
+    used_();
+  });
+  $('existing').addEventListener('input', function () { $('verdict').textContent = 'Press Check record.'; list('found', []); });
+  build();
+})();
+</script>
+</body>
+</html>
