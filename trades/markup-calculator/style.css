@@ -81,3 +81,4 @@ footer { max-width: 1120px; margin: 0 auto; }
 #common { margin-bottom: 12px; }
 dl .grand { font-weight: 700; font-size: 1.2rem; }
 @media print { .about { display: none !important; } }
+@media print { .print-rate #markup-box, .print-rate .interest, .print-rate .screen, .print-rate .crumb { display: none !important; } }
