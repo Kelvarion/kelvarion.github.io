@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; connect-src https://c.kelvarionworks.com; style-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+  <title>eBay and Poshmark fee and profit calculator (US) | Kelvarion</title>
+  <meta name="description" content="eBay and Poshmark seller fees, net profit, margin, ROI, break-even price and the price for a target margin. US rates checked December 2026, editable.">
+  <link rel="icon" href="data:,">
+  <link rel="canonical" href="https://kelvarionworks.com/sellers/ebay-and-poshmark-fee-calculator/">
+  <link rel="stylesheet" href="style.css">
+  <script defer src="/kw.js"></script>
+</head>
+<body>
+  <header class="screen">
+    <p class="crumb"><a href="/">Kelvarion</a> · <a href="/sellers/">Seller tools</a></p>
+    <h1>eBay and Poshmark fee and profit calculator</h1>
+    <p>See what a resale really pays you: platform fees, net profit, margin, return on item cost and your break-even price. US rates, checked December 2026. Free, no account. What you type stays in this browser.</p>
+    <p class="warn">For planning estimates only, not accounting or tax advice. Some categories and accounts pay different rates, so verify yours. Not affiliated with or endorsed by eBay or Poshmark.</p>
+  </header>
+
+  <main>
+    <div class="editor screen">
+      <section aria-labelledby="h-sale" class="accent">
+        <h2 id="h-sale">One sale</h2>
+        <div class="grid">
+          <label>Platform <select data-field="platform"><option value="ebay">eBay standard</option><option value="poshmark">Poshmark</option><option value="custom">Custom</option></select></label>
+          <label>Item name or SKU <input data-field="sku"></label>
+          <label>Sale price ($) <input data-field="price" inputmode="decimal" placeholder="e.g. 40"></label>
+          <label data-for="ebay custom">Shipping paid by buyer ($) <input data-field="shippingCharged" inputmode="decimal" placeholder="0.00"></label>
+          <label>Your shipping and packaging cost ($) <input data-field="shippingCost" inputmode="decimal" placeholder="0.00"></label>
+          <label>Item cost, COGS ($) <input data-field="cogs" inputmode="decimal" placeholder="0.00"></label>
+          <label data-for="ebay">Promoted Listings ad rate (%, optional) <input data-field="adRate" inputmode="decimal" placeholder="0"></label>
+          <label data-for="ebay custom">Sales tax estimate (%, optional) <input data-field="salesTax" inputmode="decimal" placeholder="0"></label>
+          <label>Target net margin (%, optional) <input data-field="target" inputmode="decimal" placeholder="e.g. 30"></label>
+        </div>
+        <p class="hint" data-for="poshmark">The Poshmark fee is on the sale price. Enter a shipping cost only for what comes out of your pocket, such as a shipping discount you offer.</p>
+      </section>
+
+      <section aria-labelledby="h-fees">
+        <h2 id="h-fees">Fee rates (US, editable)</h2>
+        <div class="grid">
+          <label>Fee rate (%) <input data-field="rate" inputmode="decimal"></label>
+          <label data-for="ebay custom">Per-order fee ($) <input data-field="flat" inputmode="decimal"></label>
+          <label data-for="ebay">Per-order fee, $10 or less ($) <input data-field="smallFlat" inputmode="decimal"></label>
+          <label data-for="ebay">Higher tier starts above ($) <input data-field="tierAt" inputmode="decimal"></label>
+          <label data-for="ebay">Rate above that (%) <input data-field="tierRate" inputmode="decimal"></label>
+          <label data-for="poshmark">Flat fee for small sales ($) <input data-field="flat" inputmode="decimal"></label>
+          <label data-for="poshmark">Flat fee applies under ($) <input data-field="under" inputmode="decimal"></label>
+          <label>Other fee (%, optional) <input data-field="other" inputmode="decimal" placeholder="0"></label>
+        </div>
+        <p class="hint" data-for="ebay">Use Other fee for eBay's 1.65% international fee, or the extra 6% for a Below Standard seller.</p>
+      </section>
+
+      <section aria-labelledby="h-keep">
+        <h2 id="h-keep">Saved products</h2>
+        <div class="actions">
+          <button type="button" id="save">Save to this device</button>
+          <button type="button" id="blank">Start another</button>
+        </div>
+        <ul id="history" class="history"></ul>
+        <p class="hint">Keeps your last 10 in this browser only. Clearing browser data erases them.</p>
+        <p id="status" class="hint" role="status"></p>
+      </section>
+
+      <a class="jump screen" href="#sheet">Net profit <strong id="jump-total"></strong> · See the costing</a>
+    </div>
+
+    <div class="preview-col">
+    <div class="preview">
+      <article id="sheet" aria-label="Costing sheet">
+        <div class="q-head">
+          <div><strong>Resale costing sheet</strong><div id="e-sku"></div></div>
+          <div class="q-meta"><div id="e-date"></div></div>
+        </div>
+        <p id="e-problem"></p>
+        <dl class="q-totals">
+          <div><dt>Sale price</dt><dd id="e-price"></dd></div>
+          <div id="e-charged-row"><dt>Shipping paid by buyer</dt><dd id="e-charged"></dd></div>
+          <div><dt id="e-commission-label">Platform fee</dt><dd id="e-commission"></dd></div>
+          <div id="e-perOrder-row"><dt>Per-order fee</dt><dd id="e-perOrder"></dd></div>
+          <div id="e-promoted-row"><dt>Promoted Listings fee</dt><dd id="e-promoted"></dd></div>
+          <div id="e-other-row"><dt>Other fee</dt><dd id="e-other"></dd></div>
+          <div><dt>Shipping and packaging cost</dt><dd id="e-shipping"></dd></div>
+          <div><dt>Item cost</dt><dd id="e-goods"></dd></div>
+          <div><dt>Total cost</dt><dd id="e-cost"></dd></div>
+          <div class="grand"><dt>Net profit</dt><dd id="e-net"></dd></div>
+          <div><dt>Net profit margin</dt><dd id="e-margin"></dd></div>
+          <div><dt>ROI on item cost</dt><dd id="e-roi"></dd></div>
+          <div><dt>Break-even sale price</dt><dd id="e-breakeven"></dd></div>
+          <div id="e-target-row"><dt id="e-target-label">Price for target margin</dt><dd id="e-target"></dd></div>
+        </dl>
+        <p id="e-plan"></p>
+      </article>
+      <button type="button" id="print" class="screen primary">Print costing sheet</button>
+      <button type="button" id="copy-text" class="screen">Copy summary</button>
+      <p id="copy-status" class="screen hint" role="status"></p>
+      <label id="summary-box" class="screen" hidden>Summary <textarea id="summary" rows="10" readonly></textarea></label>
+      <a class="back screen" href="#h-sale">Back to editing</a>
+    </div>
+    </div>
+
+    <p class="screen hint after">Selling elsewhere too? Try the <a href="/sellers/etsy-profit-and-fee-calculator/" data-track="etsy_tool_clicked" data-track-meta="resale-calculator">Etsy fee calculator</a>, the <a href="/sellers/shopify-and-stripe-fee-calculator/" data-track="checkout_tool_clicked" data-track-meta="resale-calculator">Shopify and Stripe fee calculator</a>, or see all <a href="/sellers/" data-track="hub_clicked" data-track-meta="resale-calculator">seller tools</a>.</p>
+    <section class="screen after about">
+      <h2>The rates used, checked December 10, 2026</h2>
+      <ul>
+        <li>eBay, no store, most categories: 13.6% of the total sale up to $7,500 per item, 2.35% above that, plus $0.30 per order of $10.00 or less or $0.40 above $10.00. The total includes shipping and sales tax.</li>
+        <li>Some eBay categories differ, for example books, movies and music 15.3%, trading cards 13.25%, women's handbags 15% up to $2,000, guitars and basses 6.7%, and athletic shoes of $150 or more 8% with no per-order fee. Edit the rates to match yours.</li>
+        <li>eBay's Promoted Listings general ad rate applies to the total sale amount, and is charged only when a sale follows an ad click.</li>
+        <li>Poshmark: $2.95 on sales under $15, and 20% on sales of $15 or more. Poshmark also notes an extra Texas Seller Fee Tax for sellers in Texas, not included here.</li>
+      </ul>
+      <p>Margin is net profit divided by the sale price plus any shipping paid to you. ROI is net profit divided by item cost. Not included: store subscriptions, insertion fees, disputes, currency conversion, returns and income tax.</p>
+      <p>Sources: <a href="https://www.ebay.com/help/selling/fees-credits-invoices/selling-fees?id=4822" rel="noopener nofollow">eBay selling fees</a>, <a href="https://www.ebay.com/help/selling/listings/listing-tips/promoted-listings?id=4164" rel="noopener nofollow">eBay general campaigns</a> and <a href="https://support.poshmark.com/s/article/297755057?language=en_US" rel="noopener nofollow">Poshmark seller fees</a>.</p>
+    </section>
+    <aside class="screen interest after">
+      <h2>Prefer spreadsheets?</h2>
+      <p>We sell one-time-purchase spreadsheets on Gumroad. A seller workbook is not listed yet.</p>
+      <a href="https://kelvarion.gumroad.com/" data-track="gumroad_click" data-track-meta="resale-calculator" target="_blank" rel="noopener">Visit our Gumroad store</a>
+    </aside>
+  </main>
+
+  <footer class="screen">
+    <p class="hint">We count visits and a few actions, never what you type. <a href="/privacy/">Privacy</a></p>
+  </footer>
+
+  <script src="calc.js"></script>
+  <script src="price.js"></script>
+  <script src="resale.js"></script>
+  <script src="profile.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
