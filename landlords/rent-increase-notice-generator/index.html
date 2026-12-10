@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; connect-src https://c.kelvarionworks.com; style-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+  <title>Free rent increase notice generator and calculator | Kelvarion</title>
+  <meta name="description" content="Draft a rent increase notice, see the dollar, percent and yearly change and the days of notice, then print or save a PDF. Free, no account.">
+  <link rel="icon" href="data:,">
+  <link rel="canonical" href="https://kelvarionworks.com/landlords/rent-increase-notice-generator/">
+  <link rel="stylesheet" href="style.css">
+  <script defer src="/kw.js"></script>
+</head>
+<body>
+  <header class="screen">
+    <p class="crumb"><a href="/">Kelvarion</a> · <a href="/landlords/">Landlord tools</a></p>
+    <h1>Rent increase notice generator</h1>
+    <p>Draft the notice and see what the increase adds up to, then print it or save a PDF. Free, no account. What you type stays in this browser. Amounts are in US dollars.</p>
+    <p class="warn">For drafting convenience only, not legal advice. Check your state and local rent-cap limits, minimum notice days and required delivery method before serving this. Your lease may not allow an increase before its term ends.</p>
+  </header>
+
+  <main>
+    <div class="editor screen">
+      <section aria-labelledby="h-rent" class="accent">
+        <h2 id="h-rent">Rent and dates</h2>
+        <div class="grid">
+          <label>Current monthly rent ($) <input data-field="current" inputmode="decimal" placeholder="e.g. 1500"></label>
+          <label>New monthly rent ($) <input data-field="next" inputmode="decimal" placeholder="e.g. 1560"></label>
+          <label>Notice date <input data-field="date" type="date"></label>
+          <label>New rent starts <input data-field="effective" type="date"></label>
+          <label>Reply by (optional) <input data-field="deadline" type="date"></label>
+        </div>
+        <p id="impact" role="status"></p>
+        <p class="hint">Days of notice are counted from the notice date. Your rules may count from the day the tenant receives it.</p>
+      </section>
+
+      <section aria-labelledby="h-who">
+        <h2 id="h-who">Tenant and property</h2>
+        <div class="grid">
+          <label>Tenant name <input data-field="tenant"></label>
+          <label>Property and unit address <input data-field="address"></label>
+        </div>
+      </section>
+
+      <section aria-labelledby="h-you">
+        <h2 id="h-you">Landlord</h2>
+        <div class="grid">
+          <label>Your name or LLC <input data-field="biz"></label>
+          <label>Phone <input data-field="phone" type="tel"></label>
+          <label>Email <input data-field="email" type="email"></label>
+        </div>
+        <div class="actions logo-row">
+          <label class="file">Your logo (optional) <input type="file" id="logo" accept="image/png,image/jpeg"></label>
+          <button type="button" id="logo-remove" hidden>Remove logo</button>
+        </div>
+        <p class="hint">Shared with the other free tools in this browser. Nothing is uploaded. On a shared computer, others can see it.</p>
+      </section>
+
+      <section aria-labelledby="h-keep">
+        <h2 id="h-keep">Saved notices</h2>
+        <div class="actions">
+          <button type="button" id="save">Save to this device</button>
+          <button type="button" id="blank">Start another</button>
+        </div>
+        <ul id="history" class="history"></ul>
+        <p class="hint">Keeps your last 10 in this browser only. Clearing browser data erases them, so save a PDF of every notice you serve.</p>
+        <p id="status" class="hint" role="status"></p>
+      </section>
+
+      <a class="jump screen" href="#notice">Increase <strong id="jump-total"></strong> · See the notice</a>
+    </div>
+
+    <div class="preview-col">
+    <div class="preview">
+      <article id="notice" aria-label="Notice preview">
+        <div class="q-head">
+          <div><img class="logo" alt="Logo" hidden><strong id="n-biz"></strong><div id="n-contact"></div></div>
+          <div class="q-meta"><strong>Notice of rent increase</strong><div id="n-date"></div></div>
+        </div>
+        <p id="n-to"></p>
+        <p id="n-about"></p>
+        <p id="n-body"></p>
+        <p id="n-starts"></p>
+        <p id="n-reply"></p>
+        <p id="n-close"></p>
+        <div class="sign"><span>Landlord signature</span><span>Date</span></div>
+        <div class="sign"><span>Delivered how</span><span>Date delivered</span></div>
+      </article>
+      <button type="button" id="print" class="screen primary">Print or save as PDF</button>
+      <button type="button" id="copy-text" class="screen">Copy text summary</button>
+      <p class="screen hint">A text or SMS may not count as the written notice your rules require. Use their delivery method.</p>
+      <p id="copy-status" class="screen hint" role="status"></p>
+      <label id="summary-box" class="screen" hidden>Summary <textarea id="summary" rows="10" readonly></textarea></label>
+      <a class="back screen" href="#h-rent">Back to editing</a>
+    </div>
+    </div>
+
+    <section class="screen after about">
+      <h2>More for landlords</h2>
+      <p><a href="/landlords/" data-track="hub_clicked" data-track-meta="rent-increase">All landlord tools</a> · <a href="/landlords/rental-cash-flow-calculator/" data-track="rental_tool_clicked" data-track-meta="rent-increase">Rental cash flow calculator</a> · <a href="/landlords/rent-receipt-generator/" data-track="receipt_tool_clicked" data-track-meta="rent-increase">Rent receipt generator</a> · <a href="/landlords/prorated-rent-calculator/" data-track="prorate_tool_clicked" data-track-meta="rent-increase">Prorated rent calculator</a> · <a href="/landlords/security-deposit-itemization-letter/" data-track="deposit_tool_clicked" data-track-meta="rent-increase">Security deposit itemization letter</a></p>
+      <p>Guides: <a href="/landlords/security-deposit-deduction-and-rent-receipt-guide/" data-track="guide_click" data-track-meta="rent-increase">deposit deductions and rent receipts</a> and the <a href="/landlords/schedule-e-expense-checklist-and-rental-cash-flow-guide/" data-track="guide_click" data-track-meta="rent-increase">Schedule E expense checklist</a>.</p>
+    </section>
+    <aside class="screen interest after">
+      <h2>Keeping books on a few units?</h2>
+      <p>We sell spreadsheets on Gumroad. A rental property workbook is not listed yet.</p>
+      <a href="https://kelvarion.gumroad.com/" data-track="gumroad_click" data-track-meta="rent-increase" target="_blank" rel="noopener">Visit our Gumroad store</a>
+    </aside>
+  </main>
+
+  <footer class="screen">
+    <p class="hint">We count visits and a few actions, never what you type. <a href="/privacy/">Privacy</a></p>
+  </footer>
+
+  <script src="calc.js"></script>
+  <script src="increase.js"></script>
+  <script src="profile.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
