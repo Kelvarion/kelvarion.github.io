@@ -40,6 +40,9 @@ thead th { white-space: nowrap; }
 .history { list-style: none; margin: 12px 0 0; padding: 0; }
 .history li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 0; border-top: 1px solid var(--line); font-size: .875rem; overflow-wrap: anywhere; }
 .history span { flex: 1 1 100%; }
+/* A long saved name repeats in the status line; the restock table has four columns on a phone. */
+#status { overflow-wrap: anywhere; }
+#e-list table { font-size: .875rem; }
 .print-only { display: none; }
 #invoice-panel { margin-top: 16px; }
 #to-invoice, #copy-text { margin-left: 8px; }

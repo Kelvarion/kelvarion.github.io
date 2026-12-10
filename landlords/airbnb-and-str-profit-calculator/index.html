@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; connect-src https://c.kelvarionworks.com; style-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+  <title>Airbnb and Vrbo profit calculator: occupancy and cash flow | Kelvarion</title>
+  <meta name="description" content="Short-term rental revenue, turnover and operating costs, cash flow, cash-on-cash return, break-even occupancy and a low, base and peak comparison. Free, no account.">
+  <link rel="icon" href="data:,">
+  <link rel="canonical" href="https://kelvarionworks.com/landlords/airbnb-and-str-profit-calculator/">
+  <link rel="stylesheet" href="style.css">
+  <script defer src="/kw.js"></script>
+</head>
+<body>
+  <header class="screen">
+    <p class="crumb"><a href="/">Kelvarion</a> · <a href="/landlords/">Landlord tools</a></p>
+    <h1>Airbnb and short-term rental profit calculator</h1>
+    <p>See what a short-term rental might net a month and a year, how full it has to be to break even, and what a slow season does to it. Free, no account. What you type stays in this browser. Amounts are in US dollars.</p>
+    <p class="warn">For planning estimates only, not financial, legal or tax advice. Check local short-term rental rules and occupancy taxes before you buy or list. Not affiliated with Airbnb or Vrbo.</p>
+  </header>
+
+  <main>
+    <div class="editor screen">
+      <section aria-labelledby="h-book" class="accent">
+        <h2 id="h-book">Bookings</h2>
+        <div class="grid">
+          <label>Property name or address <input data-field="name"></label>
+          <label>Average nightly rate ($) <input data-field="nightly" inputmode="decimal" placeholder="e.g. 150"></label>
+          <label>Expected occupancy (%) <input data-field="occupancy" inputmode="decimal" placeholder="e.g. 60"></label>
+          <label>Average stay (nights) <input data-field="stay" inputmode="decimal" placeholder="e.g. 3"></label>
+          <label>Cleaning fee charged per stay ($) <input data-field="cleaningFee" inputmode="decimal" placeholder="0.00"></label>
+          <label>Your cleaning cost per turnover ($) <input data-field="cleaningCost" inputmode="decimal" placeholder="0.00"></label>
+          <label>Platform host fee (%) <input data-field="platform" inputmode="decimal" placeholder="e.g. 3"></label>
+        </div>
+        <p class="hint">Host fees differ by platform and fee structure. Enter the percentage from your own payout statement. It is applied to nightly revenue plus cleaning fees.</p>
+      </section>
+
+      <section aria-labelledby="h-cost">
+        <h2 id="h-cost">Costs and cash</h2>
+        <div class="grid">
+          <label>Mortgage or rent a month ($) <input data-field="housing" inputmode="decimal" placeholder="0.00"></label>
+          <label>Utilities and internet a month ($) <input data-field="utilities" inputmode="decimal" placeholder="0.00"></label>
+          <label>Supplies and consumables a month ($) <input data-field="supplies" inputmode="decimal" placeholder="0.00"></label>
+          <label>Insurance and license reserve a month ($) <input data-field="reserve" inputmode="decimal" placeholder="0.00"></label>
+          <label>Management fee (% of nightly revenue, optional) <input data-field="management" inputmode="decimal" placeholder="0"></label>
+          <label>Total cash invested up front ($) <input data-field="invested" inputmode="decimal" placeholder="down payment, furniture, closing"></label>
+        </div>
+        <p class="hint">Add property tax, HOA dues and repairs to the monthly figure they fit, if your mortgage payment does not already include them.</p>
+      </section>
+
+      <section aria-labelledby="h-range">
+        <h2 id="h-range">Slow and busy comparison</h2>
+        <div class="grid">
+          <label>Low occupancy (%) <input data-field="low" inputmode="decimal" placeholder="15 points under"></label>
+          <label>Peak occupancy (%) <input data-field="peak" inputmode="decimal" placeholder="15 points over"></label>
+        </div>
+      </section>
+
+      <section aria-labelledby="h-keep">
+        <h2 id="h-keep">Saved properties</h2>
+        <div class="actions">
+          <button type="button" id="save">Save to this device</button>
+          <button type="button" id="blank">Start another</button>
+        </div>
+        <ul id="history" class="history"></ul>
+        <p class="hint">Keeps your last 10 in this browser only. Clearing browser data erases them.</p>
+        <p id="status" class="hint" role="status"></p>
+      </section>
+
+      <a class="jump screen" href="#sheet">Monthly cash flow <strong id="jump-total"></strong> · See the deal sheet</a>
+    </div>
+
+    <div class="preview-col">
+    <div class="preview">
+      <article id="sheet" aria-label="Deal sheet">
+        <div class="q-head">
+          <div><strong>Short-term rental deal sheet</strong><div id="e-name"></div></div>
+          <div class="q-meta"><div id="e-date"></div></div>
+        </div>
+        <p id="e-problem"></p>
+        <dl class="q-totals">
+          <div class="grand"><dt>Net cash flow a month</dt><dd id="e-month"></dd></div>
+          <div><dt>Net cash flow a year</dt><dd id="e-annual"></dd></div>
+          <div><dt>Cash-on-cash return</dt><dd id="e-coc"></dd></div>
+          <div><dt>Break-even occupancy</dt><dd id="e-breakeven"></dd></div>
+        </dl>
+        <table class="scenarios">
+          <thead><tr><th scope="col">Scenario</th><th scope="col">Low</th><th scope="col">Base</th><th scope="col">Peak</th></tr></thead>
+          <tbody id="e-rows"></tbody>
+        </table>
+        <p>Monthly figures are a twelfth of a 365-night year. Not included: occupancy taxes, income tax, depreciation or vacancy beyond the occupancy entered. Planning estimate only.</p>
+      </article>
+      <button type="button" id="print" class="screen primary">Print deal sheet</button>
+      <button type="button" id="copy-text" class="screen">Copy summary</button>
+      <p id="copy-status" class="screen hint" role="status"></p>
+      <label id="summary-box" class="screen" hidden>Summary <textarea id="summary" rows="10" readonly></textarea></label>
+      <a class="back screen" href="#h-book">Back to editing</a>
+    </div>
+    </div>
+
+    <p class="screen hint after">Renting long term instead? Compare with the <a href="/landlords/rental-cash-flow-calculator/" data-track="rental_tool_clicked" data-track-meta="str-calculator">rental cash flow calculator</a>, read the <a href="/landlords/schedule-e-expense-checklist-and-rental-cash-flow-guide/" data-track="guide_clicked" data-track-meta="str-calculator">Schedule E checklist and cash flow guide</a>, or see all <a href="/landlords/" data-track="hub_clicked" data-track-meta="str-calculator">landlord tools</a>.</p>
+    <section class="screen after about">
+      <h2>How it is worked out</h2>
+      <ul>
+        <li>Nights booked = 365 × occupancy. Turnovers = nights ÷ average stay.</li>
+        <li>Gross revenue = nightly rate × nights, plus the cleaning fee × turnovers.</li>
+        <li>Turnover cost = your cleaning cost × turnovers.</li>
+        <li>Cash flow = revenue − turnover cost − platform fee − management fee − monthly costs × 12.</li>
+        <li>Cash-on-cash = yearly cash flow ÷ cash invested.</li>
+        <li>Break-even occupancy is where yearly cash flow is zero.</li>
+      </ul>
+      <p>The result is only as good as the nightly rate and occupancy you enter. Look at comparable listings in your area across a whole year, not one busy month.</p>
+    </section>
+    <aside class="screen interest after">
+      <h2>Prefer spreadsheets?</h2>
+      <p>We sell one-time-purchase spreadsheets on Gumroad. A rental property workbook is not listed yet.</p>
+      <a href="https://kelvarion.gumroad.com/" data-track="gumroad_click" data-track-meta="str-calculator" target="_blank" rel="noopener">Visit our Gumroad store</a>
+    </aside>
+  </main>
+
+  <footer class="screen">
+    <p class="hint">We count visits and a few actions, never what you type. <a href="/privacy/">Privacy</a></p>
+  </footer>
+
+  <script src="calc.js"></script>
+  <script src="str.js"></script>
+  <script src="profile.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

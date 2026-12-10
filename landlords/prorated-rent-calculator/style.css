@@ -40,6 +40,9 @@ thead th { white-space: nowrap; }
 .history { list-style: none; margin: 12px 0 0; padding: 0; }
 .history li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 0; border-top: 1px solid var(--line); font-size: .875rem; overflow-wrap: anywhere; }
 .history span { flex: 1 1 100%; }
+/* A long saved name repeats in the status line; the restock table has four columns on a phone. */
+#status { overflow-wrap: anywhere; }
+#e-list table { font-size: .875rem; }
 .print-only { display: none; }
 #invoice-panel { margin-top: 16px; }
 #to-invoice, #copy-text { margin-left: 8px; }
@@ -106,3 +109,4 @@ dl .grand { font-weight: 700; font-size: 1.2rem; }
 dd { white-space: nowrap; }
 .reminder { border-top: 1px solid #d5dde3; padding: 4px 0 16px; overflow-wrap: anywhere; }
 .reminder button { margin: 0 8px 8px 0; }
+.scenarios { font-size: .8125rem; } .scenarios th, .scenarios td { text-align: right; padding-left: 6px; } .scenarios th:first-child, .scenarios td:first-child { text-align: left; padding-left: 0; }
