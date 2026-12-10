@@ -1,0 +1,253 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Roblox Promo Code System: One-Time Claims and Expiry</title>
+<meta name="description" content="Build a Roblox promo code redemption system: server-side codes, expiry, one claim per player, limited uses and a double-request guard. Copy-paste Luau.">
+<meta name="theme-color" content="#07090c">
+<link rel="canonical" href="https://kelvarionworks.com/roblox/how-to-build-a-roblox-promo-code-redemption-system/">
+<meta property="og:type" content="article">
+<meta property="og:title" content="Roblox Promo Code System: One-Time Claims and Expiry">
+<meta property="og:description" content="Build a Roblox promo code redemption system: server-side codes, expiry, one claim per player, limited uses and a double-request guard. Copy-paste Luau.">
+<meta property="og:url" content="https://kelvarionworks.com/roblox/how-to-build-a-roblox-promo-code-redemption-system/">
+<meta property="og:image" content="https://kelvarionworks.com/assets/og.png">
+<script defer src="/kw.js"></script>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#07090c;color:#e8edf3;font:16px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+a{color:#4fd2f5}
+.wrap{max-width:760px;margin:0 auto;padding:0 20px;overflow-wrap:break-word}
+header{border-bottom:1px solid #1c232d}
+header .wrap{display:flex;justify-content:space-between;align-items:center;min-height:56px}
+header a{text-decoration:none;font-weight:700}
+h1{font-size:clamp(1.7rem,5vw,2.5rem);line-height:1.18;margin:36px 0 12px}
+h2{font-size:1.45rem;line-height:1.25;margin:48px 0 12px;scroll-margin-top:12px}
+.lede{color:#a9b4c2}
+nav{display:flex;flex-wrap:wrap;gap:8px 20px}
+img{display:block;width:100%;height:auto;border-radius:10px;border:1px solid #1c232d}
+pre{background:#10151c;border:1px solid #1c232d;border-radius:10px;padding:14px;overflow-x:auto;font-size:.84rem;line-height:1.5}
+code{font-family:ui-monospace,Consolas,monospace;font-size:.92em}
+.table{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:.95rem}
+th,td{text-align:left;border-bottom:1px solid #1c232d;padding:8px 10px 8px 0}
+.limit{color:#8d99a8;font-size:.9rem}
+aside{background:#10151c;border:1px solid #1c232d;border-radius:14px;padding:4px 18px 18px;margin:20px 0}
+.buy{display:block;text-align:center;background:#4fd2f5;color:#04131b;font-weight:700;text-decoration:none;border-radius:10px;padding:12px}
+.check{list-style:none;padding:0}
+.check li{margin:10px 0}
+.check label{display:flex;gap:10px;align-items:flex-start}
+.check input{flex:none;width:18px;height:18px;margin-top:4px}
+footer{color:#8d99a8;font-size:.9rem;padding:40px 0}
+</style>
+</head>
+<body>
+<header><div class="wrap"><a href="/">Kelvarion</a><a href="/roblox/">Roblox tools</a></div></header>
+<main class="wrap">
+
+<h1>A Roblox promo code system with one-time claims and expiry</h1>
+<p class="lede">A code box is a few lines until someone types the code twice, rejoins and types it again, or fires
+the remote fifty times at once. Keep the codes on the server, record each claim with the reward it paid, and let
+only one request per player run at a time.</p>
+<nav><a href="#problems">What goes wrong</a><a href="#codes">Your codes</a><a href="#check">Checking a code</a>
+<a href="#service">Redeem service</a><a href="#saving">Saving</a><a href="#client">Code box</a>
+<a href="#testing">Testing</a></nav>
+
+<h2 id="problems">What goes wrong</h2>
+<div class="table"><table><tr><th>Problem</th><th>Guard</th></tr>
+<tr><td>Codes readable by exploiters</td><td>The list lives in <code>ServerScriptService</code></td></tr>
+<tr><td>"Welcome " does not match WELCOME</td><td>Strip spaces and use capitals before looking up</td></tr>
+<tr><td>Claim, rejoin, claim again</td><td>The claim is saved in the same record as the reward</td></tr>
+<tr><td>Two requests at once</td><td>A busy flag for each player while the first one waits</td></tr>
+<tr><td>Guessing codes by spamming</td><td>One try every two seconds</td></tr>
+<tr><td>"First 500 players" paid to 800</td><td>Count uses with <code>UpdateAsync</code> across servers</td></tr>
+</table></div>
+
+<h2 id="codes">Your codes</h2>
+<p>A ModuleScript named <code>PromoCodes</code> in <code>ServerScriptService</code>. Expiry times are UTC.
+Publishing a change to this list reaches new servers, not ones already running.</p>
+<pre><code>-- ModuleScript named &quot;PromoCodes&quot; in ServerScriptService, where clients cannot read it.
+-- Write each code in capitals with no spaces. Never reuse an old code: players who claimed it stay claimed.
+return {
+    WELCOME = { reward = 100 },
+    WINTER2027 = { reward = 250, expires = DateTime.fromUniversalTime(2027, 3, 1).UnixTimestamp },
+    FIRST500 = { reward = 500, maxUses = 500 }, -- counted across all servers
+}</code></pre>
+
+<h2 id="check">Checking a code</h2>
+<p>A ModuleScript named <code>Promo</code>.</p>
+<pre><code>-- ModuleScript named &quot;Promo&quot; in ServerScriptService. Pure code checking: no Roblox services in here.
+local Promo = {}
+
+-- &quot; free coins &quot; and &quot;FreeCoins&quot; are the same code. nil if it cannot be a code at all.
+function Promo.normalize(text)
+    if type(text) ~= &quot;string&quot; or #text &gt; 40 then
+        return nil
+    end
+    local code = string.upper((string.gsub(text, &quot;%s+&quot;, &quot;&quot;)))
+    if not string.match(code, &quot;^[A-Z0-9_%-]+$&quot;) then
+        return nil
+    end
+    return code
+end
+
+-- The code and its entry, or nil and why: &quot;invalid&quot;, &quot;expired&quot; or &quot;claimed&quot;.
+function Promo.check(codes, redeemed, text, now)
+    local code = Promo.normalize(text)
+    local entry = code and rawget(codes, code)
+    if not entry then
+        return nil, &quot;invalid&quot;
+    end
+    if entry.expires and now &gt;= entry.expires then
+        return nil, &quot;expired&quot;
+    end
+    if redeemed[code] then
+        return nil, &quot;claimed&quot;
+    end
+    return code, entry
+end
+
+return Promo</code></pre>
+
+<h2 id="service">Redeem service</h2>
+<p>A ModuleScript named <code>PromoService</code>.</p>
+<pre><code>-- ModuleScript named &quot;PromoService&quot; in ServerScriptService. Claimed codes are kept inside the player&#x27;s saved
+-- data, so the reward and the claim are always saved together.
+local Players = game:GetService(&quot;Players&quot;)
+local DataStoreService = game:GetService(&quot;DataStoreService&quot;)
+local ReplicatedStorage = game:GetService(&quot;ReplicatedStorage&quot;)
+local ServerScriptService = game:GetService(&quot;ServerScriptService&quot;)
+
+local Promo = require(ServerScriptService:WaitForChild(&quot;Promo&quot;))
+local CODES = require(ServerScriptService:WaitForChild(&quot;PromoCodes&quot;))
+
+local WAIT = 2 -- seconds between tries, so codes cannot be guessed quickly
+
+local uses = DataStoreService:GetDataStore(&quot;PromoUses_v1&quot;)
+
+local remote = Instance.new(&quot;RemoteEvent&quot;)
+remote.Name = &quot;Redeem&quot;
+
+local sessions = {} -- [player] = { data, grant, asked, busy }
+local PromoService = {}
+
+-- Call once the player&#x27;s data has loaded. grant(amount) pays the reward into that same data.
+function PromoService.join(player, data, grant)
+    data.Redeemed = if type(data.Redeemed) == &quot;table&quot; then data.Redeemed else {}
+    sessions[player] = { data = data, grant = grant }
+end
+
+-- Takes one of a limited code&#x27;s uses. Returns true, or false and why.
+local function reserve(code, maxUses)
+    local full = false
+    local ok, problem = pcall(function()
+        uses:UpdateAsync(code, function(count)
+            count = count or 0
+            full = count &gt;= maxUses
+            if full then
+                return nil
+            end
+            return count + 1
+        end)
+    end)
+    if not ok then
+        warn(`Promo count failed: {problem}`)
+        return false, &quot;later&quot;
+    end
+    return not full, if full then &quot;used_up&quot; else nil
+end
+
+local function redeem(player, session, text)
+    local code, entry = Promo.check(CODES, session.data.Redeemed, text, os.time())
+    if not code then
+        return entry -- why
+    end
+    if entry.maxUses then
+        local ok, why = reserve(code, entry.maxUses) -- yields
+        if sessions[player] ~= session then
+            return nil -- left while we waited: pay nothing
+        end
+        if not ok then
+            return why
+        end
+    end
+    -- no yield between these two lines
+    session.data.Redeemed[code] = true
+    session.grant(entry.reward)
+    return &quot;ok&quot;, entry.reward
+end
+
+remote.OnServerEvent:Connect(function(player, text)
+    local session = sessions[player]
+    -- busy: a second request must not start while the first is still waiting on the store
+    if not session or session.busy or os.clock() - (session.asked or -WAIT) &lt; WAIT then
+        return
+    end
+    session.asked, session.busy = os.clock(), true
+    local ok, result, reward = pcall(redeem, player, session, text)
+    session.busy = false
+    if not ok then
+        warn(`Redeem failed: {result}`)
+    elseif result and sessions[player] == session then
+        remote:FireClient(player, result, reward)
+    end
+end)
+
+Players.PlayerRemoving:Connect(function(player)
+    sessions[player] = nil
+end)
+
+remote.Parent = ReplicatedStorage
+
+return PromoService</code></pre>
+<p>A limited code takes one of its uses before paying. If the player leaves in that moment, or the server crashes
+before their data is saved, that use is spent without a reward. The count can run short, never over.</p>
+
+<h2 id="saving">Saving</h2>
+<p>The service uses the player data loaded by the script in our
+<a href="https://kelvarionworks.com/roblox/how-to-build-safe-roblox-datastore-saving-with-retries-and-auto-save/">auto-save guide</a>, which
+locks the entry to one server. Make two edits to that script. At the top:</p>
+<pre><code>local PromoService = require(game:GetService("ServerScriptService"):WaitForChild("PromoService"))</code></pre>
+<p>At the end of its <code>join</code> function, after <code>stats.Parent = player</code>:</p>
+<pre><code>PromoService.join(player, data, function(amount)
+    data.Coins += amount
+    coins.Value = data.Coins
+end)</code></pre>
+
+<h2 id="client">Code box</h2>
+<p>A LocalScript inside a frame holding a TextBox named <code>Box</code>, a TextButton named <code>Go</code> and a
+TextLabel named <code>Message</code>.</p>
+<pre><code>local redeem = game:GetService("ReplicatedStorage"):WaitForChild("Redeem")
+local frame = script.Parent
+local replies = {
+    ok = "Redeemed!",
+    invalid = "That code does not exist.",
+    expired = "That code has expired.",
+    claimed = "You already used that code.",
+    used_up = "That code is used up.",
+    later = "Try again in a moment.",
+}
+
+frame.Go.Activated:Connect(function()
+    redeem:FireServer(frame.Box.Text)
+end)
+redeem.OnClientEvent:Connect(function(result, reward)
+    frame.Message.Text = if reward then `+{reward} coins` else replies[result] or ""
+end)</code></pre>
+
+<h2 id="testing">Testing</h2>
+<p>These files ran in Lune together with the auto-save script and an in-memory data store: spacing and capitals,
+invalid text, expiry to the second, double claim, rejoin on another server, two requests at once, leaving during a
+limited claim, a used-up code and a store outage.</p>
+<p class="limit">They were not run in Roblox Studio or against the real DataStore service, and the code box was not
+run.</p>
+
+<aside><p><strong>DataGuard</strong> ($14.99). Our Studio plugin for reading and repairing DataStore entries, for checking which codes a player has claimed.</p><p class="limit">A repair tool you use from Studio; it does not redeem codes.</p><a class="buy" href="https://create.roblox.com/store/asset/124545796854104" data-track="roblox_click" data-track-meta="dataguard">DataGuard on Creator Store: $14.99</a></aside>
+<aside><p><strong>MonetizeSafe</strong> ($24.99). Installs a session-locked save module, a receipt handler, a currency ledger and remote guards into your game.</p><p class="limit">It has no promo code system of its own.</p><a class="buy" href="https://create.roblox.com/store/asset/125332396455898" data-track="roblox_click" data-track-meta="monetizesafe">MonetizeSafe on Creator Store: $24.99</a></aside>
+<aside><p><strong>ThumbZone</strong> (Free). Previews where phone thumbs and system buttons cover your screen, before you place the code box.</p><p class="limit">A layout preview; it does not build the code box.</p><a class="buy" href="https://create.roblox.com/store/asset/116591576391762" data-track="roblox_click" data-track-meta="thumbzone">ThumbZone on Creator Store: Free</a></aside>
+
+</main>
+<footer><div class="wrap">We make the tools linked on this page. Prices checked December 2026; the Creator Store
+price applies. Kelvarion is not affiliated with Roblox Corporation or Apple. <a href="/privacy/">Privacy</a></div></footer>
+</body>
+</html>
