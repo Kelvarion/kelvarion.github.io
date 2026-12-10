@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; connect-src https://c.kelvarionworks.com; style-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+  <title>Dimensional weight and free shipping threshold calculator | Kelvarion</title>
+  <meta name="description" content="Check whether your box bills by size, see profit with buyer-paid or free shipping, and find the order value where free shipping still pays. For Etsy, Shopify and handmade sellers.">
+  <link rel="icon" href="data:,">
+  <link rel="canonical" href="https://kelvarionworks.com/sellers/shipping-and-dimensional-weight-cost-calculator/">
+  <link rel="stylesheet" href="style.css">
+  <script defer src="/kw.js"></script>
+</head>
+<body>
+  <header class="screen">
+    <p class="crumb"><a href="/">Kelvarion</a> · <a href="/sellers/">Seller tools</a></p>
+    <h1>Dimensional weight and free shipping calculator</h1>
+    <p>See whether your box is billed by its size, what you keep with buyer-paid or free shipping, and the order value where "free shipping over" still pays. Free, no account. What you type stays in this browser.</p>
+    <p class="warn">Estimates only. Carrier rules, rates and marketplace fees vary by service, zone and account and change often. Check your own rate before you set a price.</p>
+  </header>
+
+  <main>
+    <div class="editor screen">
+      <section aria-labelledby="h-box" class="accent">
+        <h2 id="h-box">The box</h2>
+        <div class="grid">
+          <label>Box or product name <input data-field="name"></label>
+          <label>Length (in) <input data-field="length" inputmode="decimal"></label>
+          <label>Width (in) <input data-field="width" inputmode="decimal"></label>
+          <label>Height (in) <input data-field="height" inputmode="decimal"></label>
+          <label>Packed weight, pounds <input data-field="lb" inputmode="decimal"></label>
+          <label>plus ounces <input data-field="oz" inputmode="decimal"></label>
+          <label>Carrier preset <select id="preset">
+            <option value="139|1728">USPS: 139, over 1 cubic foot</option>
+            <option value="139|0">UPS or FedEx: 139, any size</option>
+            <option value="166|0">A 166 rate card, any size</option>
+            <option value="">My own numbers</option>
+          </select></label>
+          <label>DIM divisor <input data-field="divisor" inputmode="decimal"></label>
+          <label>DIM applies above (cubic inches) <input data-field="over" inputmode="decimal"></label>
+        </div>
+        <p class="hint">USPS uses 139 for rectangular parcels over 1,728 cubic inches, in zones 1 to 9, since July 12, 2026 (<a href="https://pe.usps.com/text/dmm300/133.htm" target="_blank" rel="noopener">USPS Domestic Mail Manual</a>). We could not check UPS or FedEx against their own pages: 139 is widely reported for daily rates and some retail or contract rates differ. Use the divisor on your rate sheet.</p>
+      </section>
+
+      <section aria-labelledby="h-money">
+        <h2 id="h-money">The sale</h2>
+        <div class="grid">
+          <label>Item price ($) <input data-field="price" inputmode="decimal"></label>
+          <label>Cost of goods per item ($) <input data-field="cogs" inputmode="decimal"></label>
+          <label>Packaging per order ($) <input data-field="packaging" inputmode="decimal"></label>
+          <label>Shipping label cost ($) <input data-field="label" inputmode="decimal"></label>
+          <label>Shipping charged to buyer ($) <input data-field="charge" inputmode="decimal" placeholder="same as label"></label>
+          <label>Marketplace and payment fees (%) <input data-field="feePct" inputmode="decimal"></label>
+          <label>Fixed fees per order ($) <input data-field="fixedFee" inputmode="decimal"></label>
+          <label>Target net margin (%) <input data-field="margin" inputmode="decimal"></label>
+        </div>
+        <p class="hint">Price the label for the billable weight shown. For your fee figures, use the <a href="/sellers/etsy-profit-and-fee-calculator/" data-track="etsy_tool_clicked" data-track-meta="shipping">Etsy fee calculator</a> or the <a href="/sellers/shopify-and-stripe-fee-calculator/" data-track="checkout_tool_clicked" data-track-meta="shipping">Shopify and Stripe fee calculator</a>. The filled-in numbers are examples, not rates.</p>
+      </section>
+
+      <section aria-labelledby="h-keep">
+        <h2 id="h-keep">Saved boxes</h2>
+        <div class="actions">
+          <button type="button" id="save">Save to this device</button>
+          <button type="button" id="blank">Start another</button>
+        </div>
+        <ul id="history" class="history"></ul>
+        <p class="hint">Keeps your last 10 in this browser only. Clearing browser data erases them.</p>
+        <p id="status" class="hint" role="status"></p>
+      </section>
+
+      <a class="jump screen" href="#sheet">Billable <strong id="jump-total"></strong> · See the result</a>
+    </div>
+
+    <div class="preview-col">
+    <div class="preview">
+      <article id="sheet" aria-label="Shipping summary">
+        <div class="q-head">
+          <div><strong>Shipping summary</strong><div id="e-name"></div></div>
+          <div class="q-meta"><div id="e-date"></div></div>
+        </div>
+        <p id="e-problem" aria-live="polite"></p>
+        <dl class="q-totals">
+          <div><dt>Box, sides rounded up</dt><dd id="e-box"></dd></div>
+          <div><dt>Actual weight</dt><dd id="e-actual"></dd></div>
+          <div><dt>Dimensional weight</dt><dd id="e-dim"></dd></div>
+          <div class="grand"><dt>Billable weight</dt><dd id="e-billable"></dd></div>
+        </dl>
+        <p id="e-flag"></p>
+        <table class="scenarios">
+          <thead><tr><th scope="col">Per item</th><th scope="col">Buyer pays</th><th scope="col">Free, same price</th><th scope="col">Free, new price</th></tr></thead>
+          <tbody id="e-rows"></tbody>
+        </table>
+        <dl class="q-totals">
+          <div class="grand"><dt>Free shipping over</dt><dd id="e-threshold"></dd></div>
+          <div><dt>That is at least</dt><dd id="e-items"></dd></div>
+          <div><dt>Break-even order with free shipping</dt><dd id="e-breakEven"></dd></div>
+        </dl>
+        <p class="hint">Threshold assumes one box, goods cost in proportion to the order, and the packaging and label above. A bigger order may need a bigger box. Estimate only; carrier rates and fees vary.</p>
+      </article>
+      <button type="button" id="print" class="screen primary">Print or save PDF</button>
+      <button type="button" id="copy-text" class="screen">Copy summary</button>
+      <p id="copy-status" class="screen hint" role="status"></p>
+      <label id="summary-box" class="screen" hidden>Summary <textarea id="summary" rows="10" readonly></textarea></label>
+      <a class="back screen" href="#h-box">Back to editing</a>
+    </div>
+    </div>
+
+    <section class="screen after about">
+      <h2>Formulas</h2>
+      <ul>
+        <li>Each side is rounded up to a whole inch. Dimensional weight = length × width × height ÷ divisor, rounded up to a whole pound, only when the box is bigger than the cubic inches entered.</li>
+        <li>Billable weight = the larger of actual and dimensional weight. Carriers then apply their own weight tiers.</li>
+        <li>Fees = fee % × what the buyer pays + fixed fees. Net profit = what the buyer pays − fees − goods − packaging − label. Margin = profit ÷ what the buyer pays.</li>
+        <li>Price needed with free shipping = (fixed fees + goods + packaging + label) ÷ (1 − fee % − target margin).</li>
+        <li>Free shipping threshold = (fixed fees + packaging + label) ÷ (1 − fee % − goods cost as a share of price − target margin). Break-even uses a 0% margin.</li>
+      </ul>
+      <p>Not included: sales tax, advertising, returns, surcharges, oversize fees and flat-rate boxes. Add ads to the fee percentage if you pay them on most sales. Non-rectangular and very large parcels follow other rules.</p>
+      <p>Guide: <a href="/sellers/dimensional-weight-and-free-shipping-pricing-guide/" data-track="guide_clicked" data-track-meta="shipping">box size, billable weight and free shipping, with a printable worksheet</a></p>
+      <p>More: <a href="/sellers/handmade-and-product-pricing-calculator/" data-track="pricing_tool_clicked" data-track-meta="shipping">product pricing calculator</a>, <a href="/sellers/packing-slip-and-invoice-generator/" data-track="slip_tool_clicked" data-track-meta="shipping">packing slips</a>, or see all <a href="/sellers/" data-track="hub_clicked" data-track-meta="shipping">seller tools</a>.</p>
+    </section>
+    <aside class="screen interest after">
+      <h2>Prefer spreadsheets?</h2>
+      <p>We sell one-time-purchase spreadsheets on Gumroad. A seller workbook is not listed yet.</p>
+      <a href="https://kelvarion.gumroad.com/" data-track="gumroad_click" data-track-meta="shipping" target="_blank" rel="noopener">Visit our Gumroad store</a>
+    </aside>
+  </main>
+
+  <footer class="screen">
+    <p class="hint">We count visits and a few actions, never what you type. <a href="/privacy/">Privacy</a></p>
+  </footer>
+
+  <script src="calc.js"></script>
+  <script src="shipping.js"></script>
+  <script src="profile.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
