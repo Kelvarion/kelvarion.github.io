@@ -28,16 +28,16 @@
           <option value="round">Round post holes or columns</option>
         </select></label>
         <div class="grid" data-shape="slab footing">
-          <label>Length (feet) <input data-field="length" inputmode="decimal" placeholder="20"></label>
-          <label><span id="width-label">Width (feet)</span> <input data-field="width" inputmode="decimal" placeholder="10"></label>
-          <label><span id="thick-label">Thickness (inches)</span> <input data-field="thick" inputmode="decimal" placeholder="4"></label>
+          <label>Length (feet) <input data-field="length" inputmode="decimal" placeholder="e.g. 20"></label>
+          <label><span id="width-label">Width (feet)</span> <input data-field="width" inputmode="decimal" placeholder="e.g. 10"></label>
+          <label><span id="thick-label">Thickness (inches)</span> <input data-field="thick" inputmode="decimal" placeholder="e.g. 4"></label>
         </div>
         <div class="grid" data-shape="round" hidden>
-          <label>Hole or column diameter (inches) <input data-field="diameter" inputmode="decimal" placeholder="10"></label>
-          <label>Depth or height (inches) <input data-field="depth" inputmode="decimal" placeholder="36"></label>
-          <label>How many <input data-field="count" inputmode="decimal" placeholder="1"></label>
+          <label>Hole or column diameter (inches) <input data-field="diameter" inputmode="decimal" placeholder="e.g. 10"></label>
+          <label>Depth or height (inches) <input data-field="depth" inputmode="decimal" placeholder="e.g. 36"></label>
+          <label>How many <input data-field="count" inputmode="decimal" placeholder="e.g. 1"></label>
         </div>
-        <div class="grid"><label>Waste % <input data-field="waste" inputmode="decimal" placeholder="10"></label></div>
+        <div class="grid"><label>Waste % <input data-field="waste" inputmode="decimal" placeholder="e.g. 10"></label></div>
         <dl id="amounts" aria-live="polite">
           <div class="grand"><dt>Concrete, with waste</dt><dd id="yards"></dd></div>
           <div><dt>Ready mix to order (quarter yards)</dt><dd id="order"></dd></div>
@@ -54,7 +54,7 @@
           <label>Ready mix price per cubic yard ($) <input data-field="yardPrice" inputmode="decimal" placeholder=""></label>
           <label>Other materials and fees ($) <input data-field="other" inputmode="decimal" placeholder=""></label>
           <label>Labor and finishing ($) <input data-field="labor" inputmode="decimal" placeholder=""></label>
-          <label>Markup % <input data-field="markup" inputmode="decimal" placeholder="20"></label>
+          <label>Markup % <input data-field="markup" inputmode="decimal" placeholder="e.g. 20"></label>
         </div>
         <p class="hint">Put bags, forms, rebar, delivery and short-load fees under other materials. Buying bags? Leave the ready mix price empty.</p>
         <dl class="private" aria-live="polite">
