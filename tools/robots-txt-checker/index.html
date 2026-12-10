@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Robots.txt Tester: Check Googlebot and AI Crawler Access, Free</title>
-<meta name="description" content="Paste a robots.txt and test a URL path against Googlebot, Bingbot, GPTBot, ClaudeBot and PerplexityBot. See the matching rule and syntax warnings.">
+<meta name="description" content="Paste a robots.txt and test a URL path against Googlebot, Bingbot, GPTBot, ClaudeBot, PerplexityBot and more. See the matching rule, warnings and an AI block snippet.">
 <link rel="canonical" href="https://kelvarionworks.com/tools/robots-txt-checker/">
 <meta property="og:title" content="Free robots.txt and AI crawler tester">
-<meta property="og:description" content="Test a path against Googlebot, Bingbot, GPTBot, ClaudeBot and PerplexityBot. Runs in your browser.">
+<meta property="og:description" content="Test a path against Googlebot, Bingbot and AI crawlers. Runs in your browser.">
 <meta property="og:image" content="https://kelvarionworks.com/assets/og.png">
 <meta property="og:url" content="https://kelvarionworks.com/tools/robots-txt-checker/">
 <meta property="og:type" content="website">
@@ -22,10 +22,13 @@
 .res li{border-bottom:1px solid var(--line);padding:10px 0;overflow-wrap:anywhere}
 .res b{display:inline-block;min-width:92px;margin-right:8px}
 .res .ok b{color:#6ee7a1}.res .no b{color:#ff7b7b}
+#block{color:#ff7b7b;font-weight:700}#block:empty{display:none}
+.chk{display:inline-flex;gap:6px;align-items:center;margin:0 14px 8px 0}
+#snippet{white-space:pre-wrap;overflow-wrap:anywhere;min-height:1.5em}
 .res .why{display:block;font-size:14px;opacity:.8;margin-top:2px}
 </style>
 <script type="application/ld+json">
-{"@context": "https://schema.org", "@type": "WebApplication", "name": "Robots.txt tester and AI crawler checker", "url": "https://kelvarionworks.com/tools/robots-txt-checker/", "description": "Paste a robots.txt and test a URL path against Googlebot, Bingbot, GPTBot, ClaudeBot and PerplexityBot. See the matching rule and syntax warnings.", "applicationCategory": "DeveloperApplication", "operatingSystem": "Any (runs in a web browser)", "isAccessibleForFree": true, "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}, "author": {"@type": "Organization", "name": "Kelvarion", "url": "https://kelvarionworks.com/"}}
+{"@context": "https://schema.org", "@type": "WebApplication", "name": "Robots.txt tester and AI crawler checker", "url": "https://kelvarionworks.com/tools/robots-txt-checker/", "description": "Paste a robots.txt and test a URL path against Googlebot, Bingbot, GPTBot, ClaudeBot, PerplexityBot and more. See the matching rule, warnings and an AI block snippet.", "applicationCategory": "DeveloperApplication", "operatingSystem": "Any (runs in a web browser)", "isAccessibleForFree": true, "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}, "author": {"@type": "Organization", "name": "Kelvarion", "url": "https://kelvarionworks.com/"}}
 </script>
 <script type="application/ld+json">
 {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "How is the winning rule chosen?", "acceptedAnswer": {"@type": "Answer", "text": "The crawler uses the groups that name it, or the * group if none does. Within them the longest matching rule wins, and Allow wins a tie. This follows the robots.txt standard, RFC 9309."}}, {"@type": "Question", "name": "Does blocking a crawler keep a page out of search results?", "acceptedAnswer": {"@type": "Answer", "text": "No. Disallow stops crawling, but a blocked address can still be listed if other pages link to it. To keep a page out of results, let it be crawled and use a noindex tag."}}, {"@type": "Question", "name": "Do AI crawlers obey robots.txt?", "acceptedAnswer": {"@type": "Answer", "text": "GPTBot, ClaudeBot and PerplexityBot are documented by their operators as following it, but robots.txt is a request, not a lock. Fetches made on behalf of a user may be treated differently. Check each operator's current documentation."}}, {"@type": "Question", "name": "Why can I not enter my site address?", "acceptedAnswer": {"@type": "Answer", "text": "A web page cannot read another site from your browser, and this tool does not send anything to a server to fetch it for you. Open yourdomain.com/robots.txt and paste what you see."}}, {"@type": "Question", "name": "Is my file sent anywhere?", "acceptedAnswer": {"@type": "Answer", "text": "No. It is read in your browser, and the page-view counter on this site never receives it or the paths you test."}}]}
@@ -37,7 +40,7 @@
 <p class="note crumbs"><a href="../">Free tools</a> / Robots.txt tester</p>
 <h1>Robots.txt and AI crawler tester</h1>
 <p class="lede">Paste a robots.txt, enter a path, and see whether Google, Bing and the main AI crawlers may fetch it, and which line decided.</p>
-<p class="note">Runs entirely in your browser. Nothing you paste is uploaded.</p>
+<p class="note">Runs entirely in your browser. It tests the text you paste and does not fetch your live site. Nothing you paste is uploaded.</p>
 
 <section class="tool" aria-labelledby="in-h">
 <h2 id="in-h">Your robots.txt</h2>
@@ -45,17 +48,27 @@
 <textarea id="src" rows="10" spellcheck="false" placeholder="User-agent: *&#10;Disallow: /admin/"></textarea>
 <div class="btnrow"><button type="button" class="btn small ghost" id="sample">Try an example</button><button type="button" class="btn small ghost" id="clear">Clear</button></div>
 <p><label for="path" class="note">Path or URL to test</label><input id="path" value="/" autocomplete="off" spellcheck="false"></p>
-<p><label for="agent" class="note">Another crawler to test (optional)</label><input id="agent" placeholder="Google-Extended" autocomplete="off" spellcheck="false"></p>
+<p><label for="agent" class="note">Another crawler to test (optional)</label><input id="agent" placeholder="OAI-SearchBot" autocomplete="off" spellcheck="false"></p>
 </section>
 
 <section class="tool" aria-labelledby="out-h">
 <h2 id="out-h">Result</h2>
+<p id="block" role="alert"></p>
 <p id="summary" role="status"></p>
 <ul class="res" id="rows"></ul>
 <h3>Sitemap lines</h3>
 <ul class="res" id="maps"></ul>
 <h3>Warnings</h3>
 <ul class="res" id="warns"></ul>
+</section>
+
+<section class="tool" aria-labelledby="gen-h">
+<h2 id="gen-h">AI crawler block or allow snippet</h2>
+<p class="note">Tick the crawlers, then copy the lines into your robots.txt.</p>
+<div id="gen"></div>
+<div class="btnrow"><button type="button" class="btn small" id="mk-block">Block ticked</button><button type="button" class="btn small ghost" id="mk-allow">Allow ticked</button><button type="button" class="btn small ghost" id="copysnip" disabled>Copy</button></div>
+<pre class="out" id="snippet" tabindex="0" aria-label="Generated robots.txt lines"></pre>
+<p class="note">A crawler that has its own group ignores the <code>*</code> group, so an allow snippet also lifts your general Disallow lines for that crawler. If your file already names one of these crawlers, edit that group instead of adding a second. Google-Extended controls use in Gemini and does not change Google Search. CCBot builds the Common Crawl dataset.</p>
 </section>
 
 <h2>Questions</h2>
@@ -78,6 +91,8 @@
 <a class="btn ghost" href="https://chromewebstore.google.com/detail/imihagoboonaboggoppaijieblpncdhk">Add Proof Packet to Chrome, free</a>
 <a class="btn ghost" href="../../proof-packet/">About Proof Packet</a>
 </div>
+<p><strong>Checking live sites instead of pasted text?</strong> Our <a href="https://apify.com/kelvarion/ai-search-readiness-auditor" data-track="apify_click" data-track-meta="ai-search-readiness-auditor" target="_blank" rel="noopener">AI Search Readiness Auditor on Apify</a> fetches your sites, checks AI crawler access and llms.txt, and scores each one. It runs on Apify and is billed there. See <a href="../../apify/" data-track="apify_hub_click" data-track-meta="robots-tool">all our Apify tools</a>.</p>
+<p class="note">Client Audit is free, and Pro with your branding is $12 a month or $79 a year with a 7-day trial. Proof Packet Pro is $49 once or $8 a month.</p>
 <p class="note">Client Audit checks one page at a time and does not crawl a whole site. Free versions carry a small credit on the PDF; Proof Packet free is up to 5 steps.</p>
 </aside>
 
@@ -93,7 +108,8 @@
 (function () {
   function $(id) { return document.getElementById(id); }
   var SAMPLE = "User-agent: *\nDisallow: /admin/\nDisallow: /*.pdf$\nAllow: /admin/help\n\nUser-agent: GPTBot\nUser-agent: ClaudeBot\nDisallow: /\n\nSitemap: https://www.example.com/sitemap.xml";
-  var BOTS = ['Googlebot', 'Bingbot', 'GPTBot', 'ClaudeBot', 'PerplexityBot', '*'];
+  var BOTS = ['Googlebot', 'Bingbot', 'GPTBot', 'ClaudeBot', 'PerplexityBot', 'Google-Extended', 'CCBot', '*'];
+  var AI = ['GPTBot', 'ClaudeBot', 'PerplexityBot', 'Google-Extended', 'CCBot'];
   var used = false;
   function el(tag, text, cls) { var e = document.createElement(tag); e.textContent = text; if (cls) e.className = cls; return e; }
   function token(s) { s = s.trim().toLowerCase(); if (s.charAt(0) === '*') return '*'; var m = s.match(/^[a-z_-]+/); return m ? m[0] : ''; }
@@ -162,7 +178,7 @@
   function list(id, items, none) { $(id).textContent = ''; (items.length ? items : [none]).forEach(function (x) { $(id).appendChild(el('li', x)); }); }
   function update() {
     var src = $('src').value;
-    $('rows').textContent = '';
+    $('rows').textContent = ''; $('block').textContent = '';
     if (!src.trim()) { $('summary').textContent = 'Paste a robots.txt to see results.'; list('maps', [], 'None yet.'); list('warns', [], 'None yet.'); return; }
     var file = parse(src), path = target(), bots = BOTS.slice(), extra = $('agent').value.trim(), blocked = 0;
     if (extra) bots.push(extra);
@@ -171,6 +187,8 @@
       var li = el('li', '', r.allow ? 'ok' : 'no'); li.appendChild(el('b', r.allow ? 'Allowed' : 'Disallowed')); li.appendChild(el('strong', bot === '*' ? 'Any other crawler (*)' : bot)); li.appendChild(el('span', r.why, 'why'));
       $('rows').appendChild(li);
     });
+    var shut = ['Googlebot', 'Bingbot', '*'].filter(function (b) { var r = test(file, b, '/'); return !r.allow && file.groups.some(function (g) { return (g.agents.indexOf(token(b)) >= 0 || g.agents.indexOf('*') >= 0) && g.rules.some(function (x) { return !x.allow && (x.path === '/' || x.path === '/*' || x.path === '*'); }); }); });
+    if (shut.length) $('block').textContent = 'Warning: the whole site is blocked for ' + shut.map(function (b) { return b === '*' ? 'unnamed crawlers (*)' : b; }).join(', ') + '. If that is not deliberate, remove the Disallow: / line.';
     $('summary').textContent = path + ': ' + (blocked ? blocked + ' of ' + bots.length + ' disallowed.' : 'allowed for all ' + bots.length + '.');
     list('maps', file.maps, 'No Sitemap line.');
     list('warns', file.warns.slice(0, 30).concat(file.warns.length > 30 ? [(file.warns.length - 30) + ' more not shown.'] : []), 'No syntax warnings.');
@@ -179,6 +197,22 @@
   ['src', 'path', 'agent'].forEach(function (id) { $(id).addEventListener('input', update); });
   $('sample').addEventListener('click', function () { $('src').value = SAMPLE; update(); });
   $('clear').addEventListener('click', function () { $('src').value = ''; update(); $('src').focus(); });
+  AI.forEach(function (b) {
+    var l = el('label', '', 'chk'), c = document.createElement('input'); c.type = 'checkbox'; c.checked = true; c.value = b;
+    l.appendChild(c); l.appendChild(document.createTextNode(b)); $('gen').appendChild(l);
+  });
+  function make(verb) {
+    var picked = [].filter.call($('gen').querySelectorAll('input'), function (c) { return c.checked; }).map(function (c) { return 'User-agent: ' + c.value; });
+    $('snippet').textContent = picked.length ? picked.join('\n') + '\n' + verb + ': /' : 'Tick at least one crawler.';
+    $('copysnip').disabled = !picked.length; $('copysnip').textContent = 'Copy';
+    if (window.kwTrack) window.kwTrack('snippet_made', 'robots-txt-checker');
+  }
+  $('mk-block').addEventListener('click', function () { make('Disallow'); });
+  $('mk-allow').addEventListener('click', function () { make('Allow'); });
+  $('copysnip').addEventListener('click', function () {
+    var b = this;
+    navigator.clipboard.writeText($('snippet').textContent).then(function () { b.textContent = 'Copied'; }, function () { b.textContent = 'Select the text and copy'; });
+  });
   update();
 })();
 </script>
