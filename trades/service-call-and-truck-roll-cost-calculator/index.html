@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; connect-src https://c.kelvarionworks.com; style-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+  <title>Service call fee and truck roll cost calculator | Kelvarion</title>
+  <meta name="description" content="Work out what one truck roll costs, the break-even dispatch fee, a service call fee at your margin and the smallest repair worth waiving it for. For HVAC, plumbing, electrical, locksmith and appliance repair.">
+  <link rel="icon" href="data:,">
+  <link rel="canonical" href="https://kelvarionworks.com/trades/service-call-and-truck-roll-cost-calculator/">
+  <link rel="stylesheet" href="style.css">
+  <script defer src="/kw.js"></script>
+</head>
+<body>
+  <header class="screen">
+    <p class="crumb"><a href="/trades/">Kelvarion contractor tools</a></p>
+    <h1>Service call fee and truck roll cost calculator</h1>
+    <p>What one visit costs you before any repair, and what to charge for it. For HVAC, plumbing, electrical, locksmith and appliance repair shops. Free, no account, and what you type stays in this browser.</p>
+    <p class="warn">Not accounting or tax advice. These are planning estimates from the numbers you enter.</p>
+  </header>
+
+  <main>
+    <div class="editor screen">
+      <section aria-labelledby="h-call" class="accent">
+        <h2 id="h-call">One service call</h2>
+        <p class="hint">The numbers filled in are examples. Replace each with yours.</p>
+        <div class="grid">
+          <label>Name for this profile <input data-field="name" placeholder="In town, after hours..."></label>
+          <label>Round-trip miles <input data-field="miles" inputmode="decimal"></label>
+          <label>Vehicle cost per mile ($) <input data-field="perMile" inputmode="decimal"></label>
+          <label>Tech loaded cost per hour ($) <input data-field="techRate" inputmode="decimal"></label>
+          <label>Drive minutes, round trip <input data-field="driveMin" inputmode="decimal"></label>
+          <label>On-site diagnostic minutes <input data-field="onsiteMin" inputmode="decimal"></label>
+          <label>Office and dispatch minutes <input data-field="officeMin" inputmode="decimal"></label>
+          <label>Office cost per hour ($) <input data-field="officeRate" inputmode="decimal"></label>
+          <label>Fixed truck and overhead per call ($) <input data-field="fixed" inputmode="decimal"></label>
+        </div>
+        <p class="hint">Mileage: the IRS business rate is 76 cents a mile from July 1 to December 31, 2026 (<a href="https://www.irs.gov/tax-professionals/standard-mileage-rates" target="_blank" rel="noopener">IRS standard mileage rates</a>). It is a tax figure, offered as a reference. Your own cost may differ. If your per-mile figure already covers the truck payment, fuel and insurance, leave those out of the per-call amount.</p>
+        <p class="hint">Not sure what an hour of your tech costs? Use the <a href="/trades/1099-vs-w2-hire-cost-calculator/" data-track="hire_tool_clicked" data-track-meta="service-call">loaded hourly cost calculator</a>.</p>
+      </section>
+
+      <section aria-labelledby="h-margin">
+        <h2 id="h-margin">Margins</h2>
+        <div class="grid">
+          <label>Target gross margin on the call (%) <input data-field="margin" inputmode="decimal"></label>
+          <label>Gross margin on repair work (%) <input data-field="repairMargin" inputmode="decimal"></label>
+        </div>
+        <p class="hint">Repair margin is the share of a repair's price left after its parts and labor, not counting this visit.</p>
+      </section>
+
+      <section aria-labelledby="h-keep">
+        <h2 id="h-keep">Saved profiles</h2>
+        <div class="actions">
+          <button type="button" id="save">Save to this device</button>
+          <button type="button" id="blank">Start another</button>
+        </div>
+        <ul id="history" class="history"></ul>
+        <p class="hint">Keeps your last 10 in this browser only. Clearing browser data erases them.</p>
+        <p id="status" class="hint" role="status"></p>
+      </section>
+
+      <a class="jump screen" href="#sheet">Service call fee <strong id="jump-total"></strong> · See the costing</a>
+    </div>
+
+    <div class="preview-col">
+    <div class="preview">
+      <article id="sheet" aria-label="Service call costing">
+        <div class="q-head">
+          <div><strong>Service call costing</strong><div id="e-name"></div></div>
+          <div class="q-meta"><div id="e-date"></div></div>
+        </div>
+        <p id="e-problem"></p>
+        <dl class="q-totals">
+          <div><dt>Vehicle, <span id="e-milesNote"></span></dt><dd id="e-vehicle"></dd></div>
+          <div><dt>Drive time, <span id="e-driveNote"></span></dt><dd id="e-drive"></dd></div>
+          <div><dt>Diagnostic time, <span id="e-onsiteNote"></span></dt><dd id="e-onsite"></dd></div>
+          <div><dt>Office and dispatch, <span id="e-officeNote"></span></dt><dd id="e-office"></dd></div>
+          <div><dt>Fixed truck and overhead</dt><dd id="e-fixed"></dd></div>
+          <div class="grand"><dt>True cost per truck roll</dt><dd id="e-cost"></dd></div>
+          <div class="grand"><dt>Break-even dispatch fee</dt><dd id="e-breakEven"></dd></div>
+          <div class="grand"><dt>Service call fee at <span id="e-marginNote"></span> margin</dt><dd id="e-fee"></dd></div>
+          <div><dt>Gross profit on that fee</dt><dd id="e-feeProfit"></dd></div>
+        </dl>
+        <h2>If you waive the fee on approved work</h2>
+        <dl class="q-totals">
+          <div class="grand"><dt>Smallest repair that covers the visit's cost</dt><dd id="e-waiveBreakEven"></dd></div>
+          <div><dt>Smallest repair that makes up the whole fee</dt><dd id="e-waiveFee"></dd></div>
+        </dl>
+        <p class="hint">Based on a <span id="e-repairNote"></span> gross margin on the repair. Visits where the customer declines the repair are not covered by these figures.</p>
+        <p class="hint">Not accounting or tax advice. Estimate only.</p>
+      </article>
+      <button type="button" id="print" class="screen primary">Print or save PDF</button>
+      <button type="button" id="copy-text" class="screen">Copy summary</button>
+      <p id="copy-status" class="screen hint" role="status"></p>
+      <label id="summary-box" class="screen" hidden>Summary <textarea id="summary" rows="10" readonly></textarea></label>
+      <a class="back screen" href="#h-call">Back to editing</a>
+    </div>
+    </div>
+
+    <section class="screen after about">
+      <h2>Formulas</h2>
+      <ul>
+        <li>Vehicle = round-trip miles × cost per mile.</li>
+        <li>Drive time = drive minutes ÷ 60 × tech cost per hour. Diagnostic time uses on-site minutes the same way.</li>
+        <li>Office and dispatch = office minutes ÷ 60 × office cost per hour.</li>
+        <li>True cost = vehicle + drive + diagnostic + office + fixed per call. The break-even fee is that cost.</li>
+        <li>Service call fee = true cost ÷ (1 − target margin), rounded up to the cent. A 50% margin doubles the cost.</li>
+        <li>Smallest repair that covers a waived visit = true cost ÷ repair margin.</li>
+        <li>Smallest repair that makes up the whole fee = service call fee ÷ repair margin.</li>
+      </ul>
+      <p>Not included: card fees, sales tax, income tax, callbacks and unpaid time between calls. Add them to the fixed amount per call if they matter. Check your state's rules on disclosing trip and diagnostic fees before the visit.</p>
+    </section>
+    <aside class="screen interest after">
+      <h2>Estimating the repair too?</h2>
+      <p>Our paid estimating workbooks cover handyman, lawn care, electrical, plumbing and HVAC jobs. They are spreadsheets, separate from this free calculator.</p>
+      <a href="https://kelvarion.gumroad.com/l/jugsi" data-track="gumroad_click" data-track-meta="service-call" target="_blank" rel="noopener">5-trade estimating bundle on Gumroad</a>
+    </aside>
+  </main>
+
+  <footer class="screen">
+    <p class="hint">Guide: <a href="/trades/service-call-and-dispatch-fee-pricing-guide/" data-track="guide_clicked" data-track-meta="service-call">dispatch fee pricing and when to waive it, with a printable policy sheet</a></p>
+    <nav class="bar" aria-label="Free contractor tools">
+      <a href="/trades/" data-track="hub_clicked" data-track-meta="service-call-bar">All contractor tools</a>
+      <a href="/trades/quote/" data-track="quote_tool_clicked" data-track-meta="service-call-bar">Quote builder</a>
+      <a href="/trades/markup-calculator/">Markup and hourly rate</a>
+      <a href="/trades/1099-vs-w2-hire-cost-calculator/">1099 vs W-2 cost</a>
+      <a href="/trades/service-call-and-truck-roll-cost-calculator/" aria-current="page">Service call fee</a>
+    </nav>
+    <p class="hint">We count visits and a few actions, never what you type. <a href="/privacy/">Privacy</a></p>
+  </footer>
+
+  <script src="calc.js"></script>
+  <script src="profile.js"></script>
+  <script src="service.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

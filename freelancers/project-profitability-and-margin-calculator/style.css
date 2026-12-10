@@ -107,6 +107,13 @@ dl .grand { font-weight: 700; font-size: 1.2rem; }
 @media print { .print-rate #markup-box, .print-rate .interest, .print-rate .screen, .print-rate .crumb { display: none !important; } }
 #sheet h2 { margin: 12px 0 4px; }
 dd { white-space: nowrap; }
+/* 1099 vs W-2 calculator */
+.disclaimer { border-left: 4px solid #b45309; padding-left: 10px; }
+.compare { width: 100%; margin-bottom: 16px; }
+.compare tbody th { text-align: left; font-weight: 400; }
+.compare td, .compare thead th + th { text-align: right; padding-left: 8px; white-space: nowrap; }
+.part { color: #556; padding-left: 14px; }
+.scroll { overflow-x: auto; }
 
 .extras { margin-top: 16px; }
 .reminder { border-top: 1px solid #d5dde3; padding: 4px 0 16px; overflow-wrap: anywhere; }
