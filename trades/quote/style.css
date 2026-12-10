@@ -45,6 +45,7 @@ th:not(:first-child), td:not(:first-child) { text-align: right; padding-left: 12
 .after { grid-column: 1 / -1; margin: 0; }
 .address { user-select: all; overflow-wrap: anywhere; color: var(--ink); font-weight: 600; }
 .interest .hint { margin-bottom: 0; }
+.interest .hint a { display: inline; padding: 0; border: 0; }
 .accent { border-left: 4px solid var(--brand); }
 .line.example input { color: var(--mute); }
 .warn { background: #fff4d6; border: 1px solid #c99a2e; border-radius: 6px; padding: 8px 12px; font-size: .875rem; }

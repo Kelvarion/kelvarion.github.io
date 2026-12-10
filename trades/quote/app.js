@@ -195,7 +195,23 @@
     pay.textContent = `Pay the ${format(t.deposit)} deposit`;
     $("q-paynote").textContent = state.payNote;
     $("etsy").dataset.trackMeta = state.trade;
+    drawPack();
     $("q-terms").textContent = state.terms;
+  }
+
+  // The Gumroad pack that covers this trade. The bundle has no painting or roofing workbook.
+  const BUNDLE = ["jugsi", "5-trade estimating bundle"];
+  const PACKS = {
+    Plumbing: ["kwfpl", "plumbing spreadsheet suite"], Handyman: ["lacmdi", "handyman and remodeling suite"],
+    Electrical: BUNDLE, HVAC: BUNDLE, "Lawn and landscaping": BUNDLE,
+  };
+
+  function drawPack() {
+    const pack = PACKS[state.trade];
+    $("pack-row").hidden = !pack;
+    if (!pack) return;
+    $("pack").href = `https://kelvarion.gumroad.com/l/${pack[0]}/FOUNDING50`;
+    $("pack").textContent = pack[1];
   }
 
   const hasOwnLines = () => state.lines.some((l) => !l.example && (l.desc || l.unitCost));
