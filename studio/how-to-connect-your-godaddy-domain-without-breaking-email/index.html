@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Connect a GoDaddy Domain Without Breaking Email</title>
+<meta name="description" content="Point your GoDaddy domain at a new website and keep your business email working: which records to change, which to leave alone, and how to check.">
+<link rel="canonical" href="https://kelvarionworks.com/studio/how-to-connect-your-godaddy-domain-without-breaking-email/">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%2314181f'/%3E%3Cpath d='M10 7v18M23 7l-11 9 11 9' stroke='%23ffb020' stroke-width='4' fill='none'/%3E%3C/svg%3E">
+<meta property="og:title" content="Connect a GoDaddy Domain Without Breaking Email">
+<meta property="og:description" content="Point your GoDaddy domain at a new website and keep your business email working: which records to change, which to leave alone, and how to check.">
+<meta property="og:url" content="https://kelvarionworks.com/studio/how-to-connect-your-godaddy-domain-without-breaking-email/">
+<meta property="og:type" content="website">
+<style>
+:root{--ink:#14181f;--paper:#f6f3ec;--card:#fff;--muted:#4c5462;--line:#ddd7ca;--amber:#ffb020}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{background:var(--paper);color:var(--ink);font:17px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+a{color:inherit}
+.wrap{max-width:1080px;margin:0 auto;padding:0 20px}
+header{background:var(--ink);color:#fff}
+header .wrap{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:64px}
+.brand{font-weight:800;line-height:1.25}
+.btn{display:inline-block;background:var(--amber);color:var(--ink);font-weight:800;text-decoration:none;padding:13px 22px;border-radius:6px;line-height:1.3}
+.btn.small{padding:9px 14px;font-size:.92rem;white-space:nowrap}
+.btn.ghost{background:transparent;border:2px solid currentColor;color:#fff;padding:11px 20px}
+.btn:focus-visible,a:focus-visible{outline:3px solid #2563eb;outline-offset:2px}
+.hero{background:var(--ink);color:#fff;padding:48px 0 60px;border-bottom:6px solid var(--amber)}
+.kicker{color:var(--amber);font-weight:700;font-size:.82rem;text-transform:uppercase;letter-spacing:.1em;margin-bottom:14px}
+h1{font-size:clamp(1.75rem,4.6vw,3rem);line-height:1.18;letter-spacing:-.015em;max-width:21em}
+.hero p.sub{color:#cdd2da;max-width:36em;margin:20px 0 28px}
+.actions{display:flex;flex-wrap:wrap;gap:12px}
+section{padding:56px 0}
+h2{font-size:clamp(1.5rem,3vw,2rem);line-height:1.2;letter-spacing:-.01em;margin-bottom:10px}
+.lead{color:var(--muted);max-width:40em;margin-bottom:28px}
+.grid{display:grid;gap:20px;grid-template-columns:repeat(auto-fit,minmax(270px,1fr))}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:22px}
+.sample{text-decoration:none;display:block;padding:0;overflow:hidden}
+.sample img{display:block;width:100%;height:380px;object-fit:cover;object-position:top;border-bottom:1px solid var(--line)}
+.sample div{padding:16px 20px}
+.sample strong{display:block}
+.sample span{color:var(--muted);font-size:.92rem}
+#samples .grid{grid-template-columns:repeat(auto-fit,minmax(230px,1fr))}
+.steps{list-style:none;padding:0;counter-reset:s}
+.steps li{margin:0;counter-increment:s}
+.steps h3::before{content:counter(s);display:inline-block;width:28px;height:28px;border-radius:50%;background:var(--amber);text-align:center;line-height:28px;margin-right:10px}
+.price{font-size:2.4rem;font-weight:900;line-height:1.1;margin-bottom:6px}
+.price small{font-size:1rem;font-weight:600;color:var(--muted)}
+ul,ol{padding-left:20px}
+li{margin-bottom:8px}
+h3{font-size:1.08rem;margin-bottom:8px}
+.alt{background:#fff;border-block:1px solid var(--line)}
+.alt .card{background:var(--paper)}
+table{border-collapse:collapse;width:100%;max-width:720px;background:var(--card);font-size:.95rem}
+th,td{border:1px solid var(--line);padding:9px 8px;text-align:center}
+th:first-child,td:first-child{text-align:left}
+.note{color:var(--muted);font-size:.88rem;margin-top:12px;max-width:52em}
+footer{background:var(--ink);color:#cdd2da;padding:32px 0;font-size:.92rem}
+@media (max-width:420px){table{font-size:.8rem}th,td{padding:7px 4px}.brand{font-size:.92rem}}
+.sample img{height:420px}
+.narrow{max-width:760px}
+.narrow h2{margin:36px 0 10px}.narrow p,.narrow ul{margin-bottom:14px}.limits{border-top:6px solid var(--amber)}
+code{background:#fff;border:1px solid var(--line);border-radius:4px;padding:0 4px;font-size:.92em;overflow-wrap:anywhere}.narrow h3{margin-top:18px}.narrow ol{margin-bottom:14px}
+pre{background:#fff;border:1px solid var(--line);border-radius:6px;padding:12px;margin-bottom:14px;white-space:pre-wrap;overflow-wrap:anywhere}
+</style>
+<script defer src="/kw.js"></script>
+</head>
+<body>
+<header><div class="wrap"><a class="brand" href="/studio/" style="text-decoration:none">Kelvarion Web Studio</a><a class="btn small" href="mailto:kelvariondev@gmail.com?subject=GoDaddy%20domain%20question&amp;body=Business%20name%3A%0ATown%3A%0ACurrent%20website%3A%0A" data-track="studio_email_click" data-track-meta="godaddy-guide">Email us</a></div></header>
+<main>
+<div class="hero"><div class="wrap">
+  <p class="kicker">A plain-English guide for contractors</p>
+  <h1>How to connect your GoDaddy domain without breaking your email</h1>
+  <p class="sub">Your website and your email use the same domain name, but different settings. Change one and leave the other alone.</p>
+</div></div>
+<section><div class="wrap narrow">
+<h2>Why a website change does not have to touch email</h2>
+<p>Your domain has a list of records, a bit like a phone directory. Different lines answer different questions.</p>
+<ul><li><strong>A and CNAME records</strong> for <code>www</code> and the plain name say where your <em>website</em> is.</li><li><strong>MX records</strong> say where your <em>email</em> is delivered.</li><li><strong>TXT records</strong> often prove that your email is really from you.</li></ul>
+<p>So: change the website lines, and do not touch MX or TXT. Leave other CNAME records alone too: email services such as Microsoft 365 use some of them.</p>
+<h2>The one big exception</h2>
+<p>If your MX record points at your own web address (<code>yourbusiness.com</code> or <code>www.yourbusiness.com</code>), your email is being delivered to the same place as your website. This also applies if a name such as <code>mail</code> is a CNAME that points at either one. Moving the website would then move, and break, your email. <strong>Stop and get help before changing anything.</strong></p>
+<h2>Before: write down what you have</h2>
+<ol><li>Take screenshots of the whole DNS records page in GoDaddy.</li><li>Check your mail records. On Windows, open Command Prompt and type the first line; on a Mac, open Terminal and type the second.</li></ol>
+<pre><code>nslookup -type=mx yourbusiness.com
+dig mx yourbusiness.com +short</code></pre>
+<ol start="3"><li>Save the result. No result usually means the domain does not receive email.</li></ol>
+<h2>Change the website records</h2>
+<ol><li>Add your domain in your new web host first, and get the address it gives you to point at.</li><li>In GoDaddy, open <strong>My Products</strong> (Domain Portfolio), pick your domain, then <strong>DNS</strong>.</li><li>Edit the <strong>CNAME</strong> record named <code>www</code> so its value is your new host's address.</li><li>Open <strong>Forwarding</strong> and forward your domain to <code>https://www.yourbusiness.com</code> as permanent (301). GoDaddy changes the plain-name <code>@</code> A record for you when you do this (<a href="https://www.godaddy.com/help/forward-my-godaddy-domain-12123">GoDaddy's forwarding help</a>).</li></ol>
+<p><strong>Do not change your nameservers</strong> to follow these steps. Changing nameservers moves the whole directory, and email breaks if the mail records are not copied across first.</p>
+<p>GoDaddy renames menus from time to time. If your domain's nameservers are not GoDaddy's, the records are managed somewhere else, even if you bought the name there.</p>
+<h2>After: check both</h2>
+<ul><li>Run the same mail command again. The result should match what you saved.</li><li>Send an email to your business address from a personal account, and reply to it.</li><li>Open <code>https://www.yourbusiness.com</code> and the plain name on your phone. Changes are often quick, but can take up to 48 hours.</li></ul>
+<h2>Rather not do it alone?</h2>
+<p>When we build your site, we check your mail records first and send you the exact steps. We never ask for your registrar password. $0 upfront&mdash;you only pay $299 after you approve the finished site, backed by a 30-day full refund if you aren't happy.</p>
+<div class="actions"><a class="btn" href="/studio/how-it-works/">How the $299 website works</a><a class="btn" href="/studio/">See demo sites and pricing</a></div>
+<p style="margin-top:18px">Or <a href="mailto:kelvariondev@gmail.com?subject=GoDaddy%20domain%20question&amp;body=Business%20name%3A%0ATown%3A%0ACurrent%20website%3A%0A" data-track="studio_email_click" data-track-meta="godaddy-guide">email us your question</a>. GoDaddy is a trademark of its owner; we are not affiliated with it.</p>
+</div></section>
+</main>
+<footer><div class="wrap"><p><strong>Kelvarion Web Studio</strong> &middot; <a href="mailto:kelvariondev@gmail.com">kelvariondev@gmail.com</a> &middot; <a href="/privacy/">Privacy</a></p></div></footer>
+</body>
+</html>
