@@ -17,6 +17,7 @@
 <script type="application/ld+json">
 {"@context":"https://schema.org","@type":"SoftwareApplication","name":"Client Audit","applicationCategory":"DeveloperApplication","operatingSystem":"Chrome, Firefox","description":"Check any page for SEO and accessibility problems and export a client-ready PDF report.","url":"https://kelvarionworks.com/client-audit/","installUrl":"https://chromewebstore.google.com/detail/mikhlimleclkdgpnniphciiofbfmphna","offers":[{"@type":"Offer","price":"0","priceCurrency":"USD","name":"Free"},{"@type":"Offer","price":"12","priceCurrency":"USD","name":"Pro monthly"},{"@type":"Offer","price":"79","priceCurrency":"USD","name":"Pro yearly"}],"author":{"@type":"Organization","name":"Kelvarion","url":"https://kelvarionworks.com/"}}
 </script>
+<style>.hero{margin-top:4px}.lede{max-width:none}.shot{max-width:774px;margin:18px auto 28px}.phone-only{display:none}@media (max-width:700px){.phone-only{display:block}}table.plans th[scope=row]{background:transparent;font-weight:400;color:var(--text)}table.plans .price{font-size:22px}</style>
 <script defer src="/kw.js"></script></head>
 <body>
 <header class="top"><a class="home" href="../">Kelvarion</a><a href="../#extensions">Extensions</a><a href="../tools/">Tools</a><a href="../guides/">Guides</a></header>
@@ -25,13 +26,15 @@
 <h1>Turn a website check into a report your client can actually read</h1>
 <p class="lede">Client Audit checks the page you're on for the search and accessibility problems clients ask about, boxes each one on a screenshot, and explains it in plain words: what's wrong, why it matters, and how to fix it. One click exports a tidy PDF.</p>
 <div class="cta">
-<a class="btn" href="https://chromewebstore.google.com/detail/mikhlimleclkdgpnniphciiofbfmphna">Add to Chrome, free</a>
-<a class="btn ghost" href="https://addons.mozilla.org/en-US/firefox/addon/client-audit/">Add to Firefox</a>
+<a class="btn" data-browser="chrome" data-track="store_click" data-track-meta="chrome" href="https://chromewebstore.google.com/detail/mikhlimleclkdgpnniphciiofbfmphna">Add to Chrome, free</a>
+<a class="btn ghost" data-browser="firefox" data-track="store_click" data-track-meta="firefox" href="https://addons.mozilla.org/en-US/firefox/addon/client-audit/">Add to Firefox</a>
+<a class="btn ghost" data-track="sample_pdf_click" data-track-meta="top" href="sample-client-audit.pdf" target="_blank" rel="noopener">See a sample report PDF</a>
 </div>
-<p class="note">Every check is free. No account, no upload.</p>
-<p class="note">Free tool: <a href="../tools/serp-snippet-preview/">SERP snippet preview and title length checker</a>.</p>
+<p class="phone-only">On your phone? Client Audit runs in desktop Chrome, Edge and Firefox. <a data-track="send_to_self_click" href="mailto:?subject=Client%20Audit%20for%20my%20computer&amp;body=https%3A%2F%2Fkelvarionworks.com%2Fclient-audit%2F">Email yourself the link</a>.</p>
+<p class="note">Every check is free. No account, no upload. The sample is a free-plan report on a made-up bakery website.</p>
+<p class="note edge-only" hidden>On Microsoft Edge, add it from the Chrome Web Store. Edge asks you once to allow extensions from other stores.</p>
 
-<figure><img src="img/1-report.webp" width="1280" height="800" alt="A Client Audit report with an SEO score, an accessibility score and numbered issues boxed on a screenshot of the site"><figcaption>Two scores out of 100, every issue numbered and boxed on the page, worst first.</figcaption></figure>
+<figure class="shot"><img src="img/hero-report.webp" width="774" height="345" fetchpriority="high" alt="A Client Audit report with an SEO score, an accessibility score and numbered issues boxed on a screenshot of the site"><figcaption>Two scores out of 100, every issue numbered and boxed on the page, worst first.</figcaption></figure>
 
 <figure><video controls muted playsinline preload="none" poster="img/demo-poster.webp" width="1280" height="720" style="display:block;width:100%;height:auto;border-radius:12px;border:1px solid var(--line);background:#000" aria-label="Client Audit demo: auditing a bakery website, reading the findings and exporting a branded PDF"><source src="img/demo.mp4" type="video/mp4"></video><figcaption>See it in under a minute.</figcaption></figure>
 
@@ -57,13 +60,20 @@
 <li>Add the client's name and click <strong>Export PDF</strong>.</li>
 </ol>
 
-<figure><img src="img/3-pdf.webp" width="1280" height="800" alt="The exported PDF report with a cover, scores and the numbered issue list" loading="lazy"><figcaption>The PDF you send the client.</figcaption></figure>
+<figure><img src="img/3-pdf.webp" width="1280" height="800" alt="The exported PDF report with a cover, scores and the numbered issue list" loading="lazy"><figcaption>The PDF you send the client. <a data-track="sample_pdf_click" data-track-meta="figure" href="sample-client-audit.pdf" target="_blank" rel="noopener">Open a 4-page sample report →</a></figcaption></figure>
 
 <h2>Pricing</h2>
-<div class="grid">
-<div class="card"><h3>Free</h3><div class="price">$0</div><ul><li>Every check, with explanations and examples</li><li>Annotated screenshot</li><li>PDF export (footer credits Client Audit)</li><li>Your 3 most recent reports</li></ul></div>
-<div class="card"><h3>Pro</h3><div class="price">$12/mo <span class="note">or $79/yr</span></div><ul><li>Your logo, company name and color on the PDF</li><li>A summary at the top and your own note on each issue</li><li>Choose which items go into the PDF</li><li>Every report kept</li><li>7-day free trial</li></ul></div>
-</div>
+<div class="tablewrap"><table class="plans">
+<tr><th scope="col"></th><th scope="col">Free<br><span class="price">$0</span></th><th scope="col">Pro<br><span class="price">$12/mo</span> <span class="note">or $79/yr</span></th></tr>
+<tr><th scope="row">Every check, with explanations and examples</th><td>Yes</td><td>Yes</td></tr>
+<tr><th scope="row">Issues boxed on a screenshot</th><td>Yes</td><td>Yes</td></tr>
+<tr><th scope="row">PDF export</th><td>Yes, footer credits Client Audit</td><td>Yes</td></tr>
+<tr><th scope="row">Your logo, company name and color on the PDF</th><td>No</td><td>Yes</td></tr>
+<tr><th scope="row">A summary at the top and your note on each issue</th><td>No</td><td>Yes</td></tr>
+<tr><th scope="row">Choose which items go into the PDF</th><td>No</td><td>Yes</td></tr>
+<tr><th scope="row">Saved reports</th><td>3 most recent</td><td>All</td></tr>
+<tr><th scope="row">Free trial</th><td>Not needed</td><td>7 days</td></tr>
+</table></div>
 <p class="note">Payments go through ExtensionPay and Stripe; Client Audit never sees your card.</p>
 
 <figure><img src="img/5-pro.webp" width="1280" height="800" alt="A Pro report with a custom logo, a summary paragraph and a personal note on an issue" loading="lazy"><figcaption>Pro: your branding, a summary, and your own notes.</figcaption></figure>
@@ -71,14 +81,39 @@
 <h2>Questions</h2>
 <details><summary>Does it check the whole site?</summary><p>It checks the page you're on, plus site-wide files that page depends on (robots.txt, the sitemap, the site icon). Run it on each important page, like the home page, a product page and the contact page.</p></details>
 <details><summary>Does a clean report mean the site is WCAG compliant?</summary><p>No. Automated checks catch common problems, not all of them. Things like whether alt text is actually accurate, or whether a site works with a screen reader, need a person to test. Treat the report as a starting point for a fuller review.</p></details>
-<details><summary>Is anything sent to a server?</summary><p>No. The checks run in your browser and reports are stored on your computer.</p></details>
+<details><summary>Is anything sent to a server?</summary><p>Your pages and reports are not sent to us. The checks run in your browser and reports are stored on your computer. The extension reads files such as robots.txt from the site you are checking, and contacts ExtensionPay to check your plan.</p></details>
 <details><summary>How is this different from Lighthouse?</summary><p>Lighthouse is built for developers. Client Audit is built for the client conversation: plain-English explanations, the problems boxed on a screenshot, and a PDF you can send without editing.</p></details>
 
+<h2>Try it on a page you know</h2>
+<div class="cta">
+<a class="btn" data-browser="chrome" data-track="store_click" data-track-meta="chrome-bottom" href="https://chromewebstore.google.com/detail/mikhlimleclkdgpnniphciiofbfmphna">Add to Chrome, free</a>
+<a class="btn ghost" data-browser="firefox" data-track="store_click" data-track-meta="firefox-bottom" href="https://addons.mozilla.org/en-US/firefox/addon/client-audit/">Add to Firefox</a>
+</div>
 <h2>Related guide</h2>
 <p><a href="../guides/website-audit-report-for-clients/">How to write a website audit report for a client (with a checklist)</a></p>
+<p class="note">Free tool: <a href="../tools/serp-snippet-preview/">SERP snippet preview and title length checker</a>.</p>
 <h2>Also from Kelvarion</h2>
 <p>Need the paperwork around the work? <a href="https://www.etsy.com/listing/4635486793" rel="noopener">Freelance Proposal &amp; Client Audit Template</a> on Etsy: editable Word documents for a scope of work, change order and sign-off, plus a margin calculator. It is a separate product from this extension.</p>
 </main>
+<script>
+(function () {
+  var ua = navigator.userAgent;
+  if (/Edg\//.test(ua)) {
+    document.querySelectorAll('[data-browser="chrome"]').forEach(function (a) { a.textContent = 'Add to Edge, free'; });
+    document.querySelectorAll('.edge-only').forEach(function (p) { p.hidden = false; });
+    return;
+  }
+  if (!/Firefox\//.test(ua)) return;
+  document.querySelectorAll('.cta').forEach(function (cta) {
+    var mine = cta.querySelector('[data-browser="firefox"]');
+    var first = cta.querySelector('[data-browser]');
+    if (!mine || first === mine) return;
+    first.classList.add('ghost');
+    mine.classList.remove('ghost');
+    cta.insertBefore(mine, cta.firstElementChild);
+  });
+})();
+</script>
 <footer>Made by Kelvarion · <a href="privacy/">Privacy policy</a> · Support: <a href="mailto:kelvariondev@gmail.com">kelvariondev@gmail.com</a></footer>
 </body>
 </html>
