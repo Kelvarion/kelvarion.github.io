@@ -36,7 +36,7 @@
 
     <section aria-labelledby="h-rate" class="accent" id="rate-box">
       <h2 id="h-rate">Hourly rate with labor burden</h2>
-      <p class="hint">These are example numbers. Replace every one with yours: tax and insurance rates differ by place and trade.</p>
+      <p class="hint">These are example numbers. Replace every one with yours: tax and insurance rates differ by place and trade. Overhead is what you pay whether or not you are on a job: vehicle, liability insurance, phone, software, tools.</p>
       <div class="grid">
         <label>Wage per hour ($) <input data-rate="wage" inputmode="decimal" value="30"></label>
         <label>Payroll taxes % <input data-rate="taxPct" inputmode="decimal" value="10"></label>
@@ -55,6 +55,9 @@
         <div><dt>Break-even rate</dt><dd id="even"></dd></div>
         <div class="grand"><dt>Rate to charge</dt><dd id="rate"></dd></div>
       </dl>
+      <p id="weekly" class="hint"></p>
+      <button type="button" id="print-rate" class="screen">Print or save my rate</button>
+      <p class="hint screen">Quoting from a spreadsheet? Our <a href="https://kelvarion.gumroad.com/l/wdirw/FOUNDING50" data-track="gumroad_click" data-track-meta="founding-rate" target="_blank" rel="noopener">7-trade estimating bundle on Gumroad</a> is half price for the first 10 sales across our paid spreadsheets.</p>
     </section>
 
     <aside class="interest after">

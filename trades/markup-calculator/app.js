@@ -26,6 +26,8 @@
     $("overhead").textContent = format(r.overhead);
     $("even").textContent = format(r.breakEven);
     $("rate").textContent = format(r.rate);
+    const weekly = num(document.querySelector('[data-rate="billableHours"]').value, 1e5) / 52;
+    $("weekly").textContent = `That is about ${weekly.toFixed(1)} billable hours a week over 52 weeks.`;
   }
 
   // Count each calculator once per visit, the first time somebody changes it.
@@ -39,6 +41,13 @@
     });
     draw();
   }
+
+  $("print-rate").addEventListener("click", () => {
+    window.kwTrack?.("rate_printed");
+    document.body.classList.add("print-rate");
+    window.print();
+  });
+  window.addEventListener("afterprint", () => document.body.classList.remove("print-rate"));
 
   watch("markup-box", "markup_calculator_used", drawMarkup);
   watch("rate-box", "rate_calculator_used", drawRate);
