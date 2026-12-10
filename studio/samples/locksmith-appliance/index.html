@@ -104,6 +104,9 @@ a { color: inherit; }
   flex-shrink: 0;
 }
 .brand-ico { width: 20px; height: 20px; }
+.brand-logo { height: 44px; width: auto; max-width: 132px; object-fit: contain; flex-shrink: 0; }
+.hero-photo { padding-top: 24px; }
+.hero-photo img { width: 100%; height: auto; margin: 0 auto; border-radius: var(--radius); }
 .brand-text { display: flex; flex-direction: column; min-width: 0; }
 .brand-name {
   font-size: 1.05rem;
@@ -541,7 +544,7 @@ a { color: inherit; }
 .field input, .field select, .field textarea {
   width: 100%;
   font: inherit;
-  font-size: 0.96rem;
+  font-size: 16px;
   padding: 11px 13px;
   border-radius: 8px;
   border: 1px solid var(--border);
@@ -553,6 +556,10 @@ a { color: inherit; }
   outline-offset: 1px;
   border-color: var(--accent);
 }
+.req { font-weight: 500; color: var(--muted); }
+.form-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.form-actions .btn { flex: 1 1 220px; min-height: 48px; }
+.btn-call { border: 2px solid var(--ink); color: var(--ink); background: var(--card); }
 .form-status {
   margin-top: 12px;
   font-size: 0.9rem;
@@ -607,7 +614,7 @@ a { color: inherit; }
   .services-grid { grid-template-columns: 1fr; }
   .form-row { grid-template-columns: 1fr; }
   .section { padding: 48px 0; }
-  .site-footer { padding-bottom: 92px; }
+  .site-footer { padding-bottom: calc(92px + env(safe-area-inset-bottom, 0px)); }
   .mobile-bar {
     position: fixed;
     left: 0;
@@ -677,6 +684,7 @@ a { color: inherit; }
     </div>
   </section>
 
+  
   
 
   <section class="section" id="services">
@@ -792,15 +800,15 @@ a { color: inherit; }
       </div>
       <form class="quote-form" id="quoteForm" data-email="" data-biz="Brass Badger Lock &amp; Appliance" data-sample="1">
         <h3>Tell Us About Your Project</h3>
-        <p class="form-intro">Share a few quick details about the job.</p>
+        <p class="form-intro">Name, phone and a line about the job are required.</p>
         <div class="form-row">
           <div class="field">
-            <label for="qName">Your Name</label>
-            <input id="qName" name="name" type="text" required autocomplete="name" placeholder="First and last name">
+            <label for="qName">Your Name <span class="req">(required)</span></label>
+            <input id="qName" name="name" type="text" required autocomplete="name" autocapitalize="words" enterkeyhint="next" placeholder="First and last name">
           </div>
           <div class="field">
-            <label for="qPhone">Phone Number</label>
-            <input id="qPhone" name="phone" type="tel" required autocomplete="tel" placeholder="(555) 123-4567">
+            <label for="qPhone">Phone Number <span class="req">(required)</span></label>
+            <input id="qPhone" name="phone" type="tel" required autocomplete="tel" inputmode="tel" enterkeyhint="next" placeholder="(555) 123-4567">
           </div>
         </div>
         <div class="field">
@@ -811,10 +819,13 @@ a { color: inherit; }
           </select>
         </div>
         <div class="field">
-          <label for="qDetails">Brief Description</label>
+          <label for="qDetails">Brief Description <span class="req">(required)</span></label>
           <textarea id="qDetails" name="details" rows="4" required placeholder="Tell us what you need help with and your neighborhood or ZIP code."></textarea>
         </div>
-        <button class="btn btn-primary" type="submit" style="width:100%;">Send Estimate Request</button>
+        <div class="form-actions">
+          <button class="btn btn-primary" type="submit">Send Estimate Request</button>
+          <a class="btn btn-call" href="tel:+15555550168"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg><span>Or call (555) 555-0168</span></a>
+        </div>
         <div class="form-status" id="formStatus" role="status" aria-live="polite"></div>
       </form>
     </div>
