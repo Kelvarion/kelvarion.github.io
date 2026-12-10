@@ -84,3 +84,10 @@ footer { max-width: 1120px; margin: 0 auto; }
   tr, .q-totals, .sign { break-inside: avoid; }
   .pay { color: #fff; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
 }
+
+/* A long email address or reference must wrap, not run off the sheet or the printed page. */
+article { overflow-wrap: anywhere; }
+/* Money stays whole: the last column of a table and the totals. */
+article td:last-child, article th, article dd { overflow-wrap: normal; }
+.q-head > div:first-child { min-width: 0; }
+.q-meta { max-width: 55%; overflow-wrap: anywhere; }
