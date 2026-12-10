@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; connect-src https://c.kelvarionworks.com; style-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+  <title>1099 vs W-2 hire cost calculator: true loaded hourly cost | Kelvarion</title>
+  <meta name="description" content="Work out what a W-2 employee really costs per worked hour, with payroll taxes, workers' comp, paid time off and overhead, and compare it with a 1099 subcontractor rate. Free, no account.">
+  <link rel="icon" href="data:,">
+  <link rel="canonical" href="https://kelvarionworks.com/trades/1099-vs-w2-hire-cost-calculator/">
+  <link rel="stylesheet" href="style.css">
+  <script defer src="/kw.js"></script>
+</head>
+<body>
+  <header>
+    <p class="crumb"><a href="/trades/">Kelvarion contractor tools</a></p>
+    <h1>W-2 employee vs 1099 subcontractor cost calculator</h1>
+    <p>An hourly wage is not what an hour of an employee costs you. Put in the wage and your own tax and insurance rates, then compare with a subcontractor's rate. Free, no account, and nothing you type leaves this browser.</p>
+    <p class="disclaimer"><strong>For cost estimation only — not legal, HR, or tax advice. Worker classification (W-2 vs 1099) is determined by IRS and state law based on behavioral/financial control, not cost preference.</strong></p>
+  </header>
+
+  <main>
+    <div id="print-head" class="print-only after" hidden>
+      <img class="logo" alt="Business logo" hidden>
+      <strong id="p-biz"></strong>
+      <div id="p-contact"></div>
+      <div id="p-license"></div>
+    </div>
+
+    <div id="calc">
+      <section aria-labelledby="h-w2" class="accent">
+        <h2 id="h-w2">The W-2 employee</h2>
+        <p class="hint screen">The wage, hours and days off are examples. State unemployment and workers' comp differ by state, trade and employer, so those boxes start empty: take yours from your state notice and your insurance quote. An empty box counts as zero.</p>
+        <div class="grid">
+          <label>Base wage per hour ($) <input data-v="wage" inputmode="decimal" value="25"></label>
+          <label>Hours a week <input data-v="hours" inputmode="decimal" value="40"></label>
+          <label>Paid days off a year (holidays and PTO) <input data-v="daysOff" inputmode="decimal" value="15"></label>
+          <label>Employer FICA % <input data-v="ficaPct" inputmode="decimal" value="7.65"></label>
+          <label>Federal unemployment (FUTA) % <input data-v="futaPct" inputmode="decimal" value="0.6"></label>
+          <label>State unemployment (SUTA) % <input data-v="sutaPct" inputmode="decimal" placeholder="your state's rate"></label>
+          <label>State unemployment wage base ($) <input data-v="sutaBase" inputmode="decimal" placeholder="empty: all wages"></label>
+          <label>Workers' comp % of wages <input data-v="compPct" inputmode="decimal" placeholder="your policy's rate"></label>
+          <label>Benefits, truck and tools per month ($) <input data-v="monthly" inputmode="decimal" placeholder="optional"></label>
+        </div>
+        <h2>The 1099 subcontractor</h2>
+        <div class="grid">
+          <label>Their hourly rate ($) <input data-v="subRate" inputmode="decimal" placeholder="the rate you were quoted"></label>
+        </div>
+      </section>
+
+      <section aria-labelledby="h-out" class="accent">
+        <h2 id="h-out">What it comes to</h2>
+        <p id="error" class="error" role="alert" hidden>Enter a wage and weekly hours above zero, with fewer than 260 days off.</p>
+        <p id="missing" class="error" hidden></p>
+        <div id="out">
+          <dl aria-live="polite">
+            <div class="grand"><dt>True loaded W-2 cost per worked hour</dt><dd id="loaded"></dd></div>
+            <div><dt>Annual employer cost</dt><dd id="annual"></dd></div>
+            <div><dt>Burden multiplier over base wage</dt><dd id="multiplier"></dd></div>
+            <div class="grand"><dt>Break-even 1099 hourly rate</dt><dd id="even"></dd></div>
+          </dl>
+          <p id="verdict" aria-live="polite"></p>
+          <div class="scroll"><table class="compare">
+            <thead><tr><th scope="col">A year of the same hours</th><th scope="col">W-2</th><th scope="col">1099</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">Cost per worked hour</th><td id="c-w2-hour"></td><td id="c-sub-hour"></td></tr>
+              <tr><th scope="row">Hours worked</th><td id="c-w2-worked"></td><td id="c-sub-worked"></td></tr>
+              <tr><th scope="row">Cost a year</th><td id="c-w2-year"></td><td id="c-sub-year"></td></tr>
+            </tbody>
+          </table></div>
+          <h2>Where the W-2 money goes</h2>
+          <dl>
+            <div><dt>Wages, including paid days off</dt><dd id="wages"></dd></div>
+            <div class="part"><dt>of which paid days off</dt><dd id="daysOffPay"></dd></div>
+            <div><dt>Employer FICA</dt><dd id="fica"></dd></div>
+            <div><dt>Federal unemployment</dt><dd id="futa"></dd></div>
+            <div><dt>State unemployment</dt><dd id="suta"></dd></div>
+            <div><dt>Workers' comp</dt><dd id="comp"></dd></div>
+            <div><dt>Benefits, truck and tools</dt><dd id="monthlyYear"></dd></div>
+          </dl>
+          <p id="overtime" class="hint"></p>
+        </div>
+        <p class="screen"><button type="button" id="copy-text">Copy summary</button> <button type="button" id="print">Print costing sheet</button></p>
+        <p id="copy-status" class="screen hint" role="status"></p>
+        <label id="summary-box" class="screen" hidden>Summary text <textarea id="summary" rows="10" readonly></textarea></label>
+      </section>
+    </div>
+
+    <aside class="interest after screen">
+      <h2>Price the job with that hour in it</h2>
+      <p>Take the loaded hourly cost into your rate: add overhead and the margin you want in the markup and hourly rate calculator.</p>
+      <a href="/trades/markup-calculator/" data-track="markup_tool_clicked" data-track-meta="hire-cost">Open the markup calculator</a>
+      <p class="hint">Working for yourself? See the <a href="/freelancers/" data-track="hub_clicked" data-track-meta="hire-cost">freelancer tools</a>. Prefer spreadsheets? <a href="https://kelvarion.gumroad.com" data-track="gumroad_click" data-track-meta="hire-cost" target="_blank" rel="noopener">Kelvarion on Gumroad</a>.</p>
+    </aside>
+
+    <section class="after about" aria-labelledby="h-how">
+      <h2 id="h-how">How this is worked out</h2>
+      <p>Worked hours are weekly hours × (52 weeks − paid days off ÷ 5). Wages cover all 52 weeks, because days off are paid. Hours over 40 in a worked week are paid at time and a half, the federal rule for employees who are not exempt (<a href="https://www.dol.gov/agencies/whd/overtime" target="_blank" rel="noopener">US Department of Labor</a>). Some states require more.</p>
+      <p>Annual employer cost is wages, plus employer FICA, federal and state unemployment, workers' comp and twelve months of benefits, truck and tools. The loaded hourly cost divides that by worked hours. The break-even 1099 rate is the same figure: a subcontractor billing it for those hours costs the same.</p>
+      <p>Employer FICA is 6.2% Social Security plus 1.45% Medicare (<a href="https://www.irs.gov/taxtopics/tc751" target="_blank" rel="noopener">IRS Tax Topic 751</a>). Social Security stops at $184,500 of wages in 2026 (<a href="https://www.irs.gov/publications/p15" target="_blank" rel="noopener">IRS Publication 15</a>). FUTA is 6.0% of the first $7,000 per employee, and 0.6% when the full state credit applies (<a href="https://www.irs.gov/taxtopics/tc759" target="_blank" rel="noopener">IRS Tax Topic 759</a>). Rates checked December 2026.</p>
+      <p>Not counted: payroll service fees, recruiting, training, general liability insurance, and hours you pay for but cannot bill, such as travel. A subcontractor can also carry costs, such as your time managing them or an insurance audit if they have no coverage of their own.</p>
+      <h2>Cost does not decide who is a 1099</h2>
+      <p>The IRS looks at behavioral control, financial control and the type of relationship, and no single factor decides it. States can use stricter tests. Read the <a href="https://www.irs.gov/businesses/small-businesses-self-employed/independent-contractor-self-employed-or-employee" target="_blank" rel="noopener">IRS page on contractor or employee</a> and your state's rules, and ask an accountant or employment lawyer before you treat anyone as a subcontractor.</p>
+    </section>
+  </main>
+
+  <footer class="screen">
+    <p class="hint">Guide: <a href="/trades/1099-vs-w2-contractor-hiring-cost-guide/" data-track="guide_clicked" data-track-meta="hire-cost">1099 vs W-2 hiring cost, with a printable checklist</a></p>
+    <nav class="bar" aria-label="Free contractor tools">
+      <a href="/trades/" data-track="hub_clicked" data-track-meta="hire-cost-bar">All contractor tools</a>
+      <a href="/trades/quote/" data-track="quote_tool_clicked" data-track-meta="hire-cost-bar">Quote builder</a>
+      <a href="/trades/markup-calculator/">Markup and hourly rate</a>
+      <a href="/trades/1099-vs-w2-hire-cost-calculator/" aria-current="page">1099 vs W-2 cost</a>
+      <a href="/freelancers/">Freelancer tools</a>
+      <a href="https://kelvarion.gumroad.com" data-track="gumroad_click" data-track-meta="hire-cost-bar" target="_blank" rel="noopener">Kelvarion on Gumroad</a>
+    </nav>
+    <p class="hint">We count visits and a few actions, never what you type. <a href="/privacy/">Privacy</a></p>
+  </footer>
+
+  <script src="calc.js"></script>
+  <script src="profile.js"></script>
+  <script src="hire.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

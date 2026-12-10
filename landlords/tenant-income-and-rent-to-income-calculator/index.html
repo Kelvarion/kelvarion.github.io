@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; connect-src https://c.kelvarionworks.com; style-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+  <title>Tenant income and rent-to-income calculator with co-applicants | Kelvarion</title>
+  <meta name="description" content="Combine up to four applicants' pay, see the income-to-rent ratio, rent-to-income percentage and shortfall, and print an income verification worksheet. Free, runs in your browser.">
+  <link rel="icon" href="data:,">
+  <link rel="canonical" href="https://kelvarionworks.com/landlords/tenant-income-and-rent-to-income-calculator/">
+  <link rel="stylesheet" href="style.css">
+  <script defer src="/kw.js"></script>
+</head>
+<body>
+  <header class="screen">
+    <p class="crumb"><a href="/">Kelvarion</a> · <a href="/landlords/">Landlord tools</a></p>
+    <h1>Tenant income and rent-to-income calculator</h1>
+    <p>Add up the gross pay of up to four applicants, compare it with the rent and print a verification worksheet. Free, no account. It runs in your browser: nothing you type is uploaded or saved, and closing the page clears it.</p>
+    <p class="warn">Apply the same written screening criteria to every applicant; check local/state Fair Housing &amp; income-source rules (e.g., housing vouchers) — not legal advice.</p>
+  </header>
+
+  <main>
+    <div class="editor screen">
+      <section aria-labelledby="h-rent" class="accent">
+        <h2 id="h-rent">Rent and your standard</h2>
+        <div class="grid">
+          <label>Property or unit (optional) <input autocomplete="off" data-field="unit" maxlength="100"></label>
+          <label>Monthly rent ($) <input autocomplete="off" data-field="rent" inputmode="decimal" placeholder="e.g. 1500"></label>
+          <label>Tenant-paid utilities a month ($, optional) <input autocomplete="off" data-field="utilities" inputmode="decimal" placeholder="0.00"></label>
+          <label>Rent paid by a voucher or subsidy ($, optional) <input autocomplete="off" data-field="subsidy" inputmode="decimal" placeholder="0.00"></label>
+          <label>Required income, times housing cost <input autocomplete="off" data-field="multiple" inputmode="decimal" value="3.0"></label>
+        </div>
+        <p class="hint">3.0 is a common standard; 2.5 and 3.5 are also used. Use the one in your written criteria. Some states and cities require the standard to apply only to the tenant's share when a voucher pays part of the rent, and some restrict income multiples. Check yours.</p>
+      </section>
+
+      <div id="applicants"></div>
+      <div class="actions after"><button type="button" id="add">Add applicant</button> <button type="button" id="blank">Clear for next household</button></div>
+
+      <a class="jump screen" href="#sheet">Income to rent <strong id="jump-total"></strong> · See the worksheet</a>
+    </div>
+
+    <div class="preview-col">
+    <div class="preview">
+      <article id="sheet" aria-label="Applicant income verification worksheet">
+        <div class="q-head">
+          <div><strong>Applicant income verification worksheet</strong><div id="e-unit"></div></div>
+          <div class="q-meta"><div id="e-date"></div></div>
+        </div>
+        <p id="e-problem" aria-live="polite"></p>
+        <dl class="q-totals">
+          <div class="grand"><dt>Combined gross monthly income</dt><dd id="e-income"></dd></div>
+          <div class="grand"><dt>Income to housing cost</dt><dd id="e-ratio"></dd></div>
+          <div><dt>Housing cost as share of income</dt><dd id="e-rentPct"></dd></div>
+          <div><dt>Housing cost counted</dt><dd id="e-housing"></dd></div>
+          <div><dt>Income required at <span id="e-multiple"></span></dt><dd id="e-required"></dd></div>
+          <div class="grand"><dt id="e-cushionLabel">Cushion a month</dt><dd id="e-cushion"></dd></div>
+          <div><dt>Highest rent at this standard</dt><dd id="e-maxRent"></dd></div>
+          <div id="dti-row"><dt>Debt-to-income, housing included</dt><dd id="e-dtiPct"></dd></div>
+        </dl>
+        <h2>Verification</h2>
+        <div id="e-people"></div>
+        <p class="sheet-line">Screened by: ______________ Date: ________</p>
+        <p class="sheet-line">Written criteria used: ______________</p>
+        <p class="hint">Apply the same written criteria to every applicant and check local and state Fair Housing and income-source rules. Count all lawful income. Not legal advice. This worksheet holds personal information: store and destroy it securely.</p>
+      </article>
+      <button type="button" id="print" class="screen primary">Print or save PDF</button>
+      <p id="print-status" class="screen hint" role="status"></p>
+      <a class="back screen" href="#h-rent">Back to editing</a>
+    </div>
+    </div>
+
+    <section class="screen after about">
+      <h2>How it is worked out</h2>
+      <ul>
+        <li>Hourly pay × hours a week × 52 ÷ 12. Weekly × 52 ÷ 12. Every two weeks × 26 ÷ 12. Twice a month × 2. Annual ÷ 12.</li>
+        <li>Housing cost = rent − any voucher or subsidy + tenant-paid utilities.</li>
+        <li>Income to housing cost = combined gross monthly income ÷ housing cost, rounded down.</li>
+        <li>Cushion or shortfall = income − (housing cost × your multiple).</li>
+        <li>Highest rent = income ÷ multiple − utilities + any subsidy.</li>
+        <li>Debt-to-income = (housing cost + monthly debt payments) ÷ income. Shown only if you enter a debt.</li>
+      </ul>
+      <p>Stated pay is not verified pay. Compare it with pay stubs, bank statements, tax returns or an offer letter before you decide. Hours that vary, overtime and self-employment income are better averaged over several months.</p>
+      <p>Other landlord tools: <a href="/landlords/rental-cash-flow-calculator/" data-track="rental_tool_clicked" data-track-meta="tenant-income">rental cash flow calculator</a>, <a href="/landlords/rent-receipt-generator/" data-track="receipt_tool_clicked" data-track-meta="tenant-income">rent receipts</a>, <a href="/landlords/security-deposit-itemization-letter/" data-track="deposit_tool_clicked" data-track-meta="tenant-income">security deposit letter</a>, or see all <a href="/landlords/" data-track="hub_clicked" data-track-meta="tenant-income">landlord tools</a>.</p>
+    </section>
+    <aside class="screen interest after">
+      <h2>Prefer spreadsheets?</h2>
+      <p>We sell one-time-purchase spreadsheets on Gumroad. A rental property workbook is not listed yet.</p>
+      <a href="https://kelvarion.gumroad.com/" data-track="gumroad_click" data-track-meta="tenant-income" target="_blank" rel="noopener">Visit our Gumroad store</a>
+    </aside>
+  </main>
+
+  <footer class="screen">
+    <p class="hint">We count visits and a few actions, never what you type. <a href="/privacy/">Privacy</a></p>
+  </footer>
+
+  <script src="calc.js"></script>
+  <script src="income.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
