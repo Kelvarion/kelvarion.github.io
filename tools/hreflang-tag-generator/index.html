@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hreflang Tag Generator and Validator, Free</title>
+<meta name="description" content="Make hreflang link tags and XML sitemap entries from language and country URLs, with checks for bad codes, duplicates and a missing x-default. Free.">
+<link rel="canonical" href="https://kelvarionworks.com/tools/hreflang-tag-generator/">
+<meta property="og:title" content="Free hreflang tag generator and validator">
+<meta property="og:description" content="Make hreflang link tags and XML sitemap entries from language and country URLs, with checks for bad codes, duplicates and a missing x-default. Free.">
+<meta property="og:image" content="https://kelvarionworks.com/assets/og.png">
+<meta property="og:url" content="https://kelvarionworks.com/tools/hreflang-tag-generator/">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../../client-audit/img/icon.png">
+<link rel="stylesheet" href="../../assets/site.css">
+<link rel="stylesheet" href="../../assets/tools.css">
+<style>
+#msgs li{overflow-wrap:anywhere}
+.out{white-space:pre-wrap;overflow-wrap:anywhere;max-height:320px;overflow:auto}
+.pair{display:grid;grid-template-columns:minmax(0,150px) minmax(0,1fr) auto;gap:8px;align-items:end;margin-bottom:10px}
+@media (max-width:560px){.pair{grid-template-columns:minmax(0,1fr) auto}.pair label:nth-child(2){grid-column:1/-1;grid-row:2}}
+</style>
+<script type="application/ld+json">
+{"@context": "https://schema.org", "@type": "WebApplication", "name": "XML sitemap validator and URL extractor", "url": "https://kelvarionworks.com/tools/hreflang-tag-generator/", "description": "Make hreflang link tags and XML sitemap entries from language and country URLs, with checks for bad codes, duplicates and a missing x-default. Free.", "applicationCategory": "DeveloperApplication", "operatingSystem": "Any (runs in a web browser)", "isAccessibleForFree": true, "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}, "author": {"@type": "Organization", "name": "Kelvarion", "url": "https://kelvarionworks.com/"}}
+</script>
+<script type="application/ld+json">
+{"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "What goes in an hreflang value?", "acceptedAnswer": {"@type": "Answer", "text": "A two-letter language code (ISO 639-1), optionally followed by a script such as Hant and a two-letter country code (ISO 3166-1), for example en, en-GB or zh-Hant-TW. A country on its own is not valid."}}, {"@type": "Question", "name": "What is x-default?", "acceptedAnswer": {"@type": "Answer", "text": "The page to show when none of your languages or countries match. It is optional but recommended."}}, {"@type": "Question", "name": "Where do the tags go?", "acceptedAnswer": {"@type": "Answer", "text": "Put the same set of link tags in the head of every listed page, or use the XML sitemap version instead. Each page must list itself and all the others."}}, {"@type": "Question", "name": "Does it check my live pages?", "acceptedAnswer": {"@type": "Answer", "text": "No. It checks only what you type. It does not visit any URL, so it cannot confirm that the other pages link back."}}, {"@type": "Question", "name": "Is en-UK valid?", "acceptedAnswer": {"@type": "Answer", "text": "No. The country code for the United Kingdom is GB, so use en-GB."}}]}
+</script>
+<script defer src="/kw.js"></script></head>
+<body>
+<header class="top"><a class="home" href="../../">Kelvarion</a><a href="../../#extensions">Extensions</a><a href="../../tools/">Tools</a><a href="../../guides/">Guides</a></header>
+<main>
+<p class="note crumbs"><a href="../">Free tools</a> / Hreflang tag generator</p>
+<h1>Hreflang tag generator and validator</h1>
+<p class="lede">Enter each language or country version of a page and get matching HTML tags and XML sitemap entries.</p>
+<p class="note">Runs entirely in your browser. What you type is not uploaded, and no URL is visited.</p>
+
+<section class="tool" aria-labelledby="in-h">
+<h2 id="in-h">Versions of one page</h2>
+<div id="rows"></div>
+<div class="btnrow"><button type="button" class="btn small" id="add">Add version</button><button type="button" class="btn small ghost" id="sample">Try an example</button><button type="button" class="btn small ghost" id="reset">Reset</button></div>
+</section>
+
+<section class="tool" aria-labelledby="chk-h">
+<h2 id="chk-h">Checks</h2>
+<p id="summary" role="status">Nothing to check yet.</p>
+<ul class="msgs warn" id="msgs"></ul>
+</section>
+
+<section class="tool" aria-labelledby="html-h">
+<h2 id="html-h">HTML tags</h2>
+<pre class="out" id="html" tabindex="0"></pre>
+<div class="btnrow"><button type="button" class="btn small" id="copyhtml">Copy HTML</button><span class="note" id="htmlstatus" role="status"></span></div>
+</section>
+
+<section class="tool" aria-labelledby="xml-h">
+<h2 id="xml-h">XML sitemap</h2>
+<pre class="out" id="xmlout" tabindex="0"></pre>
+<div class="btnrow"><button type="button" class="btn small" id="copyxml">Copy XML</button><span class="note" id="xmlstatus" role="status"></span></div>
+</section>
+
+<h2>Questions</h2>
+<details><summary>What goes in an hreflang value?</summary><p>A two-letter language code (ISO 639-1), optionally followed by a script such as Hant and a two-letter country code (ISO 3166-1), for example en, en-GB or zh-Hant-TW. A country on its own is not valid.</p></details>
+<details><summary>What is x-default?</summary><p>The page to show when none of your languages or countries match. It is optional but recommended.</p></details>
+<details><summary>Where do the tags go?</summary><p>Put the same set of link tags in the head of every listed page, or use the XML sitemap version instead. Each page must list itself and all the others.</p></details>
+<details><summary>Does it check my live pages?</summary><p>No. It checks only what you type. It does not visit any URL, so it cannot confirm that the other pages link back.</p></details>
+<details><summary>Is en-UK valid?</summary><p>No. The country code for the United Kingdom is GB, so use en-GB.</p></details>
+
+<aside class="callout cta-box" aria-labelledby="cta-h">
+<h2 id="cta-h">Check each language version before you hand it over</h2>
+<p><strong>Client Audit</strong> is a single-page audit: it checks the page you have open for title, canonical, headings, alt text, contrast and more, and exports a PDF. Free; Pro with your branding is $12 a month or $79 a year, with a 7-day trial.</p>
+<div class="cta">
+<a class="btn" href="https://chromewebstore.google.com/detail/mikhlimleclkdgpnniphciiofbfmphna">Add Client Audit to Chrome, free</a>
+<a class="btn ghost" href="https://addons.mozilla.org/en-US/firefox/addon/client-audit/">Add to Firefox</a>
+<a class="btn ghost" href="../../client-audit/#sample-report" data-track="client_audit_click" data-track-meta="hreflang-tool">See a sample report</a>
+</div>
+<p><strong>Proof Packet</strong> captures the visible part of a page when you click and makes a numbered PDF for your client. Free up to 5 steps; Pro is $49 once or $8 a month.</p>
+<div class="cta">
+<a class="btn ghost" href="https://chromewebstore.google.com/detail/imihagoboonaboggoppaijieblpncdhk">Add Proof Packet to Chrome, free</a>
+<a class="btn ghost" href="../../proof-packet/#sample" data-track="proof_packet_click" data-track-meta="hreflang-tool">See a sample packet</a>
+</div>
+<p class="note">Free versions carry a small credit on the PDF.</p>
+</aside>
+
+<h2>Related</h2>
+<ul>
+<li><a href="../sitemap-xml-validator/">XML sitemap validator</a></li>
+<li><a href="../redirect-rule-generator/">301 redirect rule generator</a></li>
+<li><a href="../meta-tag-checker/">Meta tag checker</a></li>
+</ul>
+</main>
+<footer>Made by Kelvarion · <a href="../">All free tools</a> · <a href="../../guides/">Guides</a> · Support: <a href="mailto:kelvariondev@gmail.com">kelvariondev@gmail.com</a></footer>
+<script>
+(function () {
+  function $(id) { return document.getElementById(id); }
+  var LANG = ('aa ab ae af ak am an ar as av ay az ba be bg bh bi bm bn bo br bs ca ce ch co cr cs cu cv cy da de dv dz ee el en eo es et eu fa ff fi fj fo fr fy ga gd gl gn gu gv ha he hi ho hr ht hu hy hz ia id ie ig ii ik io is it iu ja jv ka kg ki kj kk kl km kn ko kr ks ku kv kw ky la lb lg li ln lo lt lu lv mg mh mi mk ml mn mr ms mt my na nb nd ne ng nl nn no nr nv ny oc oj om or os pa pi pl ps pt qu rm rn ro ru rw sa sc sd se sg si sk sl sm sn so sq sr ss st su sv sw ta te tg th ti tk tl tn to tr ts tt tw ty ug uk ur uz ve vi vo wa wo xh yi yo za zh zu').split(' ');
+  var REGION = ('AD AE AF AG AI AL AM AO AQ AR AS AT AU AW AX AZ BA BB BD BE BF BG BH BI BJ BL BM BN BO BQ BR BS BT BV BW BY BZ CA CC CD CF CG CH CI CK CL CM CN CO CR CU CV CW CX CY CZ DE DJ DK DM DO DZ EC EE EG EH ER ES ET FI FJ FK FM FO FR GA GB GD GE GF GG GH GI GL GM GN GP GQ GR GS GT GU GW GY HK HM HN HR HT HU ID IE IL IM IN IO IQ IR IS IT JE JM JO JP KE KG KH KI KM KN KP KR KW KY KZ LA LB LC LI LK LR LS LT LU LV LY MA MC MD ME MF MG MH MK ML MM MN MO MP MQ MR MS MT MU MV MW MX MY MZ NA NC NE NF NG NI NL NO NP NR NU NZ OM PA PE PF PG PH PK PL PM PN PR PS PT PW PY QA RE RO RS RU RW SA SB SC SD SE SG SH SI SJ SK SL SM SN SO SR SS ST SV SX SY SZ TC TD TF TG TH TJ TK TL TM TN TO TR TT TV TW TZ UA UG UM US UY UZ VA VC VE VG VI VN VU WF WS YE YT ZA ZM ZW').split(' ');
+  var used = false, htmlText = '', xmlText = '', n = 0;
+  function track(name) { if (window.kwTrack) window.kwTrack(name, 'hreflang-tool'); }
+  function el(tag, props) { var e = document.createElement(tag); for (var k in props) e[k] = props[k]; return e; }
+  function addRow(code, url) {
+    if ($('rows').children.length >= 100) return;
+    n++;
+    var row = el('div', { className: 'pair' });
+    var a = el('label', { className: 'f', textContent: 'Language or code' }), b = el('label', { className: 'f', textContent: 'Page URL' });
+    var c = el('input', { type: 'text', value: code || '', placeholder: 'en-GB', autocomplete: 'off', spellcheck: false, className: 'code' });
+    var u = el('input', { type: 'text', value: url || '', placeholder: 'https://example.com/uk/', autocomplete: 'off', spellcheck: false, className: 'url' });
+    var x = el('button', { type: 'button', className: 'btn small ghost', textContent: 'Remove' });
+    x.setAttribute('aria-label', 'Remove version ' + n);
+    x.addEventListener('click', function () { row.remove(); update(); });
+    c.addEventListener('input', update); u.addEventListener('input', update);
+    a.appendChild(c); b.appendChild(u); row.appendChild(a); row.appendChild(b); row.appendChild(x); $('rows').appendChild(row);
+  }
+  // Returns {code} in standard casing, or {error}.
+  function locale(raw) {
+    var v = raw.trim();
+    if (v.toLowerCase() === 'x-default') return { code: 'x-default' };
+    if (v.indexOf('_') >= 0) return { error: 'use a hyphen, not an underscore' };
+    var p = v.split('-'), lang = p.shift().toLowerCase(), script = '', region = '';
+    if (LANG.indexOf(lang) < 0) return { error: REGION.indexOf(lang.toUpperCase()) >= 0 && !p.length ? 'that is a country code; start with a language, such as en-' + lang.toUpperCase() : '"' + lang + '" is not an ISO 639-1 language code' };
+    if (p.length && p[0].length === 4) {
+      script = p.shift(); script = script.charAt(0).toUpperCase() + script.slice(1).toLowerCase();
+      if (['Hans', 'Hant', 'Latn', 'Cyrl', 'Arab'].indexOf(script) < 0) return { error: '"' + script + '" is not a script code this tool knows' };
+    }
+    if (p.length) {
+      region = p.shift().toUpperCase();
+      if (region === 'UK') return { error: 'use GB, not UK, for the United Kingdom' };
+      if (REGION.indexOf(region) < 0) return { error: '"' + region + '" is not an ISO 3166-1 country code' };
+    }
+    if (p.length) return { error: 'too many parts' };
+    return { code: [lang, script, region].filter(Boolean).join('-') };
+  }
+  function address(raw) {
+    var v = raw.trim(), u;
+    if (!/^https?:\/\//i.test(v) || /\s/.test(v)) return null;
+    try { u = new URL(v); } catch (e) { return null; }
+    return u.username || u.password || u.hash ? null : u.href;
+  }
+  function esc(s) { return s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+  function update() {
+    var errors = [], warns = [], list = [], seen = new Map(), urls = new Map(), any = false;
+    Array.prototype.forEach.call($('rows').children, function (row, i) {
+      var c = row.querySelector('.code').value.trim(), u = row.querySelector('.url').value.trim(), at = 'Version ' + (i + 1) + ': ';
+      if (!c && !u) return;
+      any = true;
+      if (!c || !u) { errors.push(at + 'needs both a code and a URL.'); return; }
+      var l = locale(c), href = address(u);
+      if (l.error) errors.push(at + l.error + '.');
+      if (!href) errors.push(at + 'the URL must be a full http or https address with no spaces or #fragment.');
+      if (l.error || !href) return;
+      if (seen.has(l.code)) { errors.push(at + l.code + ' is already used by version ' + seen.get(l.code) + '. Left out.'); return; }
+      seen.set(l.code, i + 1);
+      if (href.indexOf('http:') === 0) warns.push(at + 'uses http, not https.');
+      if (l.code !== 'x-default') {
+        if (urls.has(href)) warns.push(at + 'same URL as ' + urls.get(href) + '. That is allowed, but check it is intended.');
+        else urls.set(href, l.code);
+      }
+      list.push({ code: l.code, href: href });
+    });
+    if (list.length && !seen.has('x-default')) warns.push('No x-default version. Add one for visitors who match none of the others.');
+    if (list.length === 1) warns.push('Only one version. Hreflang needs at least two to be useful.');
+    htmlText = list.map(function (x) { return '<link rel="alternate" hreflang="' + x.code + '" href="' + esc(x.href) + '">'; }).join('\n');
+    var links = list.map(function (x) { return '    <xhtml:link rel="alternate" hreflang="' + x.code + '" href="' + esc(x.href) + '"/>'; }).join('\n');
+    var locs = Array.from(new Set(list.map(function (x) { return x.href; })));
+    xmlText = list.length ? '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">\n' + locs.map(function (h) { return '  <url>\n    <loc>' + esc(h) + '</loc>\n' + links + '\n  </url>'; }).join('\n') + '\n</urlset>' : '';
+    $('html').textContent = htmlText || 'Add a code and a URL.';
+    $('xmlout').textContent = xmlText || 'Add a code and a URL.';
+    $('msgs').textContent = '';
+    errors.concat(warns).forEach(function (m) { $('msgs').appendChild(el('li', { textContent: m })); });
+    $('summary').textContent = any ? errors.length + (errors.length === 1 ? ' error, ' : ' errors, ') + warns.length + (warns.length === 1 ? ' warning, ' : ' warnings, ') + list.length + (list.length === 1 ? ' version' : ' versions') + ' in the output.' : 'Nothing to check yet.';
+    $('htmlstatus').textContent = $('xmlstatus').textContent = '';
+    if (list.length && !used) { used = true; track('tool_used'); }
+  }
+  function copy(text, where) {
+    if (!text) { $(where).textContent = 'Nothing to copy.'; return; }
+    (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject()).then(function () { $(where).textContent = 'Copied.'; track('copy_click'); }, function () { $(where).textContent = 'Copy failed. Select the text and copy it by hand.'; });
+  }
+  function fill(pairs) { $('rows').textContent = ''; n = 0; pairs.forEach(function (p) { addRow(p[0], p[1]); }); update(); }
+  $('add').addEventListener('click', function () { addRow(); update(); });
+  $('sample').addEventListener('click', function () { fill([['en-GB', 'https://example.com/uk/'], ['en-US', 'https://example.com/us/'], ['de', 'https://example.com/de/'], ['x-default', 'https://example.com/']]); });
+  $('reset').addEventListener('click', function () { fill([['', ''], ['', '']]); });
+  $('copyhtml').addEventListener('click', function () { copy(htmlText, 'htmlstatus'); });
+  $('copyxml').addEventListener('click', function () { copy(xmlText, 'xmlstatus'); });
+  fill([['', ''], ['', '']]);
+})();
+</script>
+</body>
+</html>
