@@ -57,7 +57,7 @@
   const SHARED = { miles: 1e5, perMile: 1e4, techRate: 1e6, driveMin: 1e5, onsiteMin: 1e5, officeMin: 1e5, officeRate: 1e6, fixed: 1e9, margin: 100, repairMargin: 100 };
   const shared = scenario.decode(location.hash, SHARED);
   // A shared link is shown without replacing the visitor's own work.
-  let fromLink = !!shared;
+  const fromLink = !!shared;
   let state = shared ? { ...defaults(), ...shared } : read(KEY, clean) || defaults();
 
   function save() {
@@ -133,8 +133,6 @@
   const unsaved = () => JSON.stringify(clean(state)) !== JSON.stringify(defaults()) && !readHistory().some((d) => JSON.stringify(d) === JSON.stringify(clean(state)));
 
   function start(next, message = "") {
-    if (fromLink) history.replaceState(null, "", location.pathname + location.search);
-    fromLink = false;
     state = next;
     used = printed = false;
     render();
@@ -185,6 +183,7 @@
   });
 
   $("blank").addEventListener("click", () => {
+    if (fromLink) return scenario.leave();
     if (unsaved() && !confirm("Clear this profile? It has not been saved.")) return;
     start(defaults());
   });

@@ -39,9 +39,15 @@
   let printed = false;
 
   profile.seed();
-  let state = load();
+  const scenario = window.KelvarionScenario;
+  const SHARED = { mode: ["fee", "target"], fee: 1e9, target: 100, billable: 1e6, admin: 1e6, buffer: 1000, cost: 1e6, subs: 1e9, software: 1e9 };
+  const shared = scenario.decode(location.hash, SHARED);
+  // A shared link is shown without ever writing over the visitor's own work.
+  const fromLink = !!shared;
+  let state = shared ? { ...defaults(), ...shared, mode: shared.mode || "fee" } : load();
 
   function save() {
+    if (fromLink) return;
     try {
       localStorage.setItem(KEY, JSON.stringify(state));
     } catch {
@@ -112,6 +118,7 @@
   }
 
   $("blank").addEventListener("click", () => {
+    if (fromLink) return scenario.leave();
     if (!confirm("Clear this project?")) return;
     state = defaults();
     used = printed = false;
@@ -182,12 +189,18 @@
   });
 
   window.addEventListener("storage", (event) => {
-    if (event.key !== KEY) return;
+    if (event.key !== KEY || fromLink) return;
     state = load();
     render();
     $("status").textContent = "Updated with changes made in another tab.";
   });
 
+  $("copy-link").addEventListener("click", async () => {
+    await scenario.share(state, SHARED);
+    track("scenario_link_copied");
+  });
+
   profile.connect(draw);
   render();
+  if (fromLink) $("status").textContent = "Opened from a shared link. Your own figures in this browser are kept as they were.";
 })();
