@@ -4,14 +4,26 @@
   const { num, toCents } = typeof module !== "undefined" && module.exports ? require("../quote-tool/calc.js") : root.QuoteCalc;
 
   // A credit line takes work off the contract, so it counts against the total.
-  function changeTotals(lines, original) {
+  // Optional: markup built into each line, tax on this change, and the net of earlier change orders.
+  function changeTotals(lines, original, opts = {}) {
+    const factor = 1 + num(opts.markup, 1000) / 100;
     const priced = lines.map((line) => {
-      const size = Math.round(num(line.qty, 1e5) * toCents(line.price) + 1e-7);
+      const size = Math.round(Math.round(num(line.qty, 1e5) * toCents(line.price) + 1e-7) * factor + 1e-7);
       return { ...line, amount: line.credit && size ? -size : size };
     });
-    const change = priced.reduce((sum, l) => sum + l.amount, 0);
+    const sum = (list) => list.reduce((total, l) => total + l.amount, 0);
+    const subtotal = sum(priced);
+    const taxable = opts.taxOn === "materials" ? sum(priced.filter((l) => l.kind === "materials")) : subtotal;
+    const tax = Math.round((taxable * num(opts.taxPct, 100)) / 100) || 0;
+    const change = subtotal + tax;
     const before = toCents(original);
-    return { lines: priced, change, original: before, revised: before ? before + change : 0 };
+    // Earlier changes can add up to a credit, so a leading minus counts.
+    const text = String(opts.prior ?? "").trim();
+    const prior = (text.startsWith("-") ? -toCents(text.slice(1)) : toCents(text)) || 0;
+    return {
+      lines: priced, subtotal, tax, change, original: before, prior,
+      current: before ? before + prior : 0, revised: before ? before + prior + change : 0,
+    };
   }
 
   function markUp(cost, markupPct) {
