@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; connect-src https://c.kelvarionworks.com; style-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+  <title>Creator sponsorship rate and tax set-aside calculator | Kelvarion</title>
+  <meta name="description" content="Price a sponsorship from your views and CPM, then see your take-home after a manager fee and tax set-aside. Free, runs in your browser, no account.">
+  <link rel="icon" href="data:,">
+  <link rel="canonical" href="https://kelvarionworks.com/freelancers/creator-sponsorship-rate-and-tax-calculator/">
+  <meta property="og:title" content="Creator sponsorship rate and tax set-aside calculator">
+  <meta property="og:description" content="Price a sponsorship from your views and CPM, then see your take-home after a manager fee and tax set-aside. Free, runs in your browser, no account.">
+  <meta property="og:image" content="https://kelvarionworks.com/assets/og.png">
+  <meta property="og:url" content="https://kelvarionworks.com/freelancers/creator-sponsorship-rate-and-tax-calculator/">
+  <meta property="og:type" content="website">
+  <link rel="stylesheet" href="style.css">
+  <script defer src="/kw.js"></script>
+</head>
+<body>
+  <header class="screen">
+    <p class="crumb"><a href="/">Kelvarion</a> · <a href="/freelancers/">Freelancer tools</a></p>
+    <h1>Creator sponsorship rate and tax set-aside calculator</h1>
+    <p>For YouTubers, newsletter writers, podcasters and other creators: put a price on a sponsorship and see what is yours to keep. Free, no account. What you type stays in this browser. Amounts are in US dollars.</p>
+    <p class="warn">A planning estimate from your own figures. It does not publish market rates, and it is not tax or accounting advice.</p>
+  </header>
+
+  <main>
+    <div class="editor screen">
+      <section aria-labelledby="h-deal" class="accent">
+        <h2 id="h-deal">One sponsorship</h2>
+        <p class="hint">The boxes start with example figures. Replace them with yours.</p>
+        <div class="grid">
+          <label>Average views or opens per post <input data-field="views" inputmode="decimal"></label>
+          <label>Target CPM: your price per 1,000 ($) <input data-field="cpm" inputmode="decimal"></label>
+          <label>Usage rights add-on (%) <input data-field="usage" inputmode="decimal"></label>
+          <label>Exclusivity add-on (%) <input data-field="exclusivity" inputmode="decimal"></label>
+          <label>Extra integrations, flat amount ($) <input data-field="extras" inputmode="decimal"></label>
+          <label>Agency or manager fee (%, optional) <input data-field="fee" inputmode="decimal"></label>
+          <label>Tax set-aside (%) <input data-field="tax" inputmode="decimal"></label>
+        </div>
+        <p class="hint">The percentage add-ons are worked out on views × CPM. For the tax share, use your own estimate or the <a href="/freelancers/quarterly-estimated-tax-and-set-aside-calculator/" data-track="setaside_tool_clicked" data-track-meta="creator">quarterly tax calculator</a>.</p>
+      </section>
+
+      <section aria-labelledby="h-month">
+        <h2 id="h-month">A typical month</h2>
+        <div class="grid">
+          <label>Sponsorships per month <input data-field="deals" inputmode="decimal"></label>
+          <label>Affiliate and ad income per month ($) <input data-field="other" inputmode="decimal"></label>
+          <label>Creator expenses per month ($) <input data-field="expenses" inputmode="decimal"></label>
+        </div>
+        <div class="actions"><button type="button" id="blank">Start over</button></div>
+        <p id="status" class="hint" role="status"></p>
+      </section>
+
+      <a class="jump screen" href="#sheet"><span>Target rate</span> <strong id="jump-total"></strong> · See the sheet</a>
+    </div>
+
+    <div class="preview-col">
+    <div class="preview">
+      <article id="sheet" aria-label="Sponsorship rate and set-aside summary">
+        <div class="q-head">
+          <div><strong>Sponsorship rate — private working sheet</strong><div id="m-biz"></div></div>
+          <div class="q-meta"><div id="m-date"></div></div>
+        </div>
+        <p id="m-problem"></p>
+        <h2>Flat rate for one sponsorship</h2>
+        <dl class="q-totals">
+          <div><dt>Low</dt><dd id="m-low"></dd></div>
+          <div><dt>High</dt><dd id="m-high"></dd></div>
+          <div class="grand"><dt>Target rate</dt><dd id="m-target"></dd></div>
+        </dl>
+        <h2>From one deal at the target rate</h2>
+        <dl class="q-totals">
+          <div><dt>Manager fee</dt><dd id="m-dealfee"></dd></div>
+          <div><dt>Tax set-aside</dt><dd id="m-dealtax"></dd></div>
+          <div class="grand"><dt>You keep, before expenses</dt><dd id="m-dealnet"></dd></div>
+        </dl>
+        <h2>A typical month</h2>
+        <dl class="q-totals">
+          <div><dt>Income</dt><dd id="m-gross"></dd></div>
+          <div><dt>Manager fees</dt><dd id="m-fees"></dd></div>
+          <div><dt>Expenses</dt><dd id="m-expenses"></dd></div>
+          <div><dt>Tax set-aside</dt><dd id="m-tax"></dd></div>
+          <div class="grand"><dt>Net creator income</dt><dd id="m-net"></dd></div>
+          <div class="grand"><dt>Move to tax savings each quarter</dt><dd id="m-quarter"></dd></div>
+        </dl>
+        <p class="hint" id="m-inputs"></p>
+      </article>
+      <button type="button" id="print" class="screen primary">Print working sheet</button>
+      <button type="button" id="copy-text" class="screen">Copy summary</button>
+      <button type="button" id="copy-link" class="screen">Copy link to scenario</button>
+      <p id="copy-status" class="screen hint" role="status"></p>
+      <label id="summary-box" class="screen" hidden>Summary <textarea id="summary" rows="10" readonly></textarea></label>
+      <a class="back screen" href="#h-deal">Back to editing</a>
+    </div>
+    </div>
+
+    <section class="screen after about">
+      <h2>How the figures are worked out</h2>
+      <p>The <strong>target rate</strong> is views divided by 1,000, times your CPM, plus the usage and exclusivity percentages, plus any flat extras. <strong>Low</strong> and <strong>high</strong> use a CPM 25% under and over yours, as room to negotiate; that spread is our choice, not a market figure.</p>
+      <p>The manager fee is taken from sponsorships only. Tax is set aside on what is left: for one deal, after the fee; for the month, after fees and expenses. The quarterly figure is three typical months.</p>
+      <p>More for creators who work for themselves: <a href="/freelancers/" data-track="hub_clicked" data-track-meta="creator">all freelancer tools</a>, <a href="/freelancers/invoice-generator/" data-track="invoice_tool_clicked" data-track-meta="creator">invoice generator</a> to bill the brand, and the <a href="/guides/ftc-disclosure-checklist-sponsored-posts/" data-track="guide_click" data-track-meta="creator">disclosure checklist for sponsored posts</a>.</p>
+    </section>
+    <aside class="screen interest after">
+      <h2>Tracking income all year?</h2>
+      <p>We sell spreadsheets on Gumroad. A freelancer workbook is not listed yet.</p>
+      <a href="https://kelvarion.gumroad.com/" data-track="gumroad_click" data-track-meta="creator" target="_blank" rel="noopener">Visit our Gumroad store</a>
+    </aside>
+  </main>
+
+  <footer class="screen">
+    <p class="hint">We count visits and a few actions, never what you type. <a href="/privacy/">Privacy</a></p>
+  </footer>
+
+  <script src="calc.js"></script>
+  <script src="creator.js"></script>
+  <script src="profile.js"></script>
+  <script src="scenario.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
