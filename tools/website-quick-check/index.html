@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Free 5-point website check you can send to a client</title>
+<meta name="description" content="Paste a page source and get a plain-English 5-point check: title, meta description, heading, image alt text and mobile basics, as text you can send. Runs in your browser.">
+<link rel="canonical" href="https://kelvarionworks.com/tools/website-quick-check/">
+<meta property="og:title" content="Free 5-point website check you can send to a client">
+<meta property="og:description" content="Paste a page source and get a plain-English 5-point check: title, meta description, heading, image alt text and mobile basics, as text you can send. Runs in your browser.">
+<meta property="og:image" content="https://kelvarionworks.com/client-audit/img/og.png">
+<meta property="og:url" content="https://kelvarionworks.com/tools/website-quick-check/">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../../client-audit/img/icon.png">
+<link rel="stylesheet" href="../../assets/site.css">
+<link rel="stylesheet" href="../../assets/tools.css">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"FAQPage","mainEntity":[{"@type":"Question","name":"What are the five checks?","acceptedAnswer":{"@type":"Answer","text":"The page title, the meta description, the main heading, alt text on images, and two basics for phones and screen readers: the viewport tag and the page language."}},{"@type":"Question","name":"Why do I paste the source instead of typing the address?","acceptedAnswer":{"@type":"Answer","text":"A web page is not allowed to read another website from your browser, and this tool does not send the address to a server to do it for you. Pasting the source keeps it all on your computer."}},{"@type":"Question","name":"How do I get a page source?","acceptedAnswer":{"@type":"Answer","text":"Open the page, press Ctrl+U (Option+Command+U on a Mac), select all, copy, and paste it here. Pages that build their content with JavaScript may show little in the source."}},{"@type":"Question","name":"Is this a full audit?","acceptedAnswer":{"@type":"Answer","text":"No. It is a quick first look at five things on one page. It does not check contrast, links, speed or the rest of the site."}}]}
+</script>
+<script defer src="/kw.js"></script>
+</head>
+<body>
+<header class="top"><a class="home" href="../../">Kelvarion</a><a href="../../#extensions">Extensions</a><a href="../../tools/">Tools</a><a href="../../guides/">Guides</a></header>
+<main>
+<p class="note crumbs"><a href="../">Free tools</a> / 5-point website check</p>
+<h1>5-point website quick check for client conversations</h1>
+<p class="lede">Paste the source of a client's page and get five plain-English findings you can copy into an email.</p>
+<p class="note">Runs entirely in your browser. The source you paste is not uploaded or saved.</p>
+
+<section class="tool" aria-labelledby="in-h">
+<h2 id="in-h">The page</h2>
+<div class="fields wide">
+<label class="f" for="site">Page name or address (for the summary)<input id="site" autocomplete="off" placeholder="example.com home page"></label>
+<label class="f" for="by">Your name or business (optional)<input id="by" autocomplete="off"></label>
+<label class="f span2" for="src">Page source (Ctrl+U, select all, copy)<textarea id="src" rows="6" spellcheck="false" placeholder="<!doctype html> ..."></textarea></label>
+</div>
+<div class="btnrow"><button type="button" class="btn small ghost" id="sample">Try a made-up example</button></div>
+</section>
+
+<section class="tool" aria-labelledby="res-h" id="res" hidden>
+<h2 id="res-h">Result</h2>
+<ul class="msgs" id="found" aria-live="polite"></ul>
+<h3>Summary to send</h3>
+<pre class="out" id="summary"></pre>
+<div class="btnrow"><button type="button" class="btn small" id="copy">Copy summary</button><span class="note" id="status" role="status"></span></div>
+</section>
+
+<h2>Questions</h2>
+<details><summary>What are the five checks?</summary><p>The page title, the meta description, the main heading, alt text on images, and two basics for phones and screen readers: the viewport tag and the page language.</p></details>
+<details><summary>Why do I paste the source instead of typing the address?</summary><p>A web page is not allowed to read another website from your browser, and this tool does not send the address to a server to do it for you. Pasting the source keeps it all on your computer.</p></details>
+<details><summary>How do I get a page source?</summary><p>Open the page, press Ctrl+U (Option+Command+U on a Mac), select all, copy, and paste it here. Pages that build their content with JavaScript may show little in the source.</p></details>
+<details><summary>Is this a full audit?</summary><p>No. It is a quick first look at five things on one page. It does not check contrast, links, speed or the rest of the site.</p></details>
+
+<aside class="callout cta-box" aria-labelledby="cta-h">
+<h2 id="cta-h">Want it checked on the live page, with screenshots?</h2>
+<p>Client Audit checks the page you have open for many more search and accessibility problems, boxes each one on a screenshot and exports a PDF. Every check is free; the free PDF carries a small Client Audit credit.</p>
+<div class="cta"><a class="btn" href="https://chromewebstore.google.com/detail/mikhlimleclkdgpnniphciiofbfmphna">Add to Chrome, free</a><a class="btn ghost" href="https://addons.mozilla.org/en-US/firefox/addon/client-audit/">Add to Firefox</a><a class="btn ghost" href="../../client-audit/" data-track="client_audit_page" data-track-meta="quick_check">About Client Audit</a></div>
+</aside>
+
+<h2>Related</h2>
+<ul>
+<li><a href="../../guides/website-audit-report-for-clients/">How to write a website audit report for a client (with a checklist)</a></li>
+<li><a href="../serp-snippet-preview/">Preview the title and description as a search result</a></li>
+</ul>
+</main>
+<footer>Made by Kelvarion · <a href="../">All free tools</a> · <a href="../../guides/">Guides</a> · Support: <a href="mailto:kelvariondev@gmail.com">kelvariondev@gmail.com</a></footer>
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  function text(el) { return el ? el.textContent.replace(/\s+/g, ' ').trim() : ''; }
+  function clip(s) { return s.length > 80 ? s.slice(0, 77) + '...' : s; }
+  function results(doc) {
+    var r = [], title = text(doc.querySelector('head > title'));
+    if (!title) r.push([false, 'Page title', 'Missing. It is the headline in search results and on the browser tab.']);
+    else if (title.length > 60 || title.length < 15) r.push([false, 'Page title', (title.length > 60 ? 'Long (' + title.length + ' characters), so it may be cut off' : 'Very short') + ': "' + clip(title) + '".']);
+    else r.push([true, 'Page title', '"' + title + '" (' + title.length + ' characters).']);
+    var meta = Array.prototype.filter.call(doc.querySelectorAll('meta[name]'), function (m) { return m.getAttribute('name').toLowerCase() === 'description'; })[0];
+    var desc = meta ? (meta.getAttribute('content') || '').trim() : '';
+    if (!desc) r.push([false, 'Meta description', 'Missing. Search engines will pick their own text for the page.']);
+    else if (desc.length > 160 || desc.length < 50) r.push([false, 'Meta description', (desc.length > 160 ? 'Long, so it may be cut off' : 'Very short') + ' (' + desc.length + ' characters).']);
+    else r.push([true, 'Meta description', 'Present (' + desc.length + ' characters).']);
+    var h1 = doc.querySelectorAll('h1');
+    if (h1.length === 1 && text(h1[0])) r.push([true, 'Main heading', '"' + clip(text(h1[0])) + '".']);
+    else r.push([false, 'Main heading', h1.length === 0 ? 'No H1 heading found.' : h1.length === 1 ? 'The H1 heading has no text.' : h1.length + ' H1 headings. One clear main heading is easier to follow.']);
+    var imgs = doc.querySelectorAll('img'), noAlt = doc.querySelectorAll('img:not([alt])').length;
+    if (!imgs.length) r.push([true, 'Image descriptions', 'No images in the source.']);
+    else if (noAlt) r.push([false, 'Image descriptions', noAlt + ' of ' + imgs.length + ' images have no alt text attribute, so screen readers cannot describe them.']);
+    else r.push([true, 'Image descriptions', 'All ' + imgs.length + ' images have an alt attribute. Whether the wording is useful needs a person to check.']);
+    var vp = doc.querySelector('meta[name="viewport" i]'), lang = (doc.documentElement.getAttribute('lang') || '').trim(), miss = [];
+    if (!vp) miss.push('no viewport tag, so phones may show a shrunken desktop page');
+    if (!lang) miss.push('no page language set, which screen readers use to pronounce text');
+    r.push(miss.length ? [false, 'Phone and screen reader basics', miss.join('; ') + '.'] : [true, 'Phone and screen reader basics', 'Viewport tag and language (' + lang + ') are set.']);
+    return r;
+  }
+  function run() {
+    var src = $('src').value, res = $('res');
+    $('status').textContent = '';
+    if (!src.trim()) { res.hidden = true; return; }
+    res.hidden = false;
+    var list = $('found');
+    list.textContent = '';
+    if (!/<(html|head|body|title|meta|div|h1)[\s>]/i.test(src)) {
+      var li = document.createElement('li'); li.className = 'warn'; li.textContent = 'That does not look like page source. Press Ctrl+U on the page and copy everything.'; list.appendChild(li); $('summary').textContent = ''; return;
+    }
+    var r = results(new DOMParser().parseFromString(src, 'text/html'));
+    r.forEach(function (x) { var li = document.createElement('li'); li.className = x[0] ? 'good' : 'warn'; li.textContent = (x[0] ? 'OK. ' : 'Fix. ') + x[1] + ': ' + x[2]; list.appendChild(li); });
+    var passed = r.filter(function (x) { return x[0]; }).length;
+    var lines = ['Quick check of ' + ($('site').value.trim() || 'your page'), passed + ' of 5 basics look fine.', ''];
+    r.forEach(function (x, i) { lines.push((i + 1) + '. [' + (x[0] ? 'OK' : 'Needs work') + '] ' + x[1] + ': ' + x[2]); });
+    lines.push('', 'This is a first look at five things on one page, not a full audit.');
+    if ($('by').value.trim()) lines.push('', $('by').value.trim());
+    $('summary').textContent = lines.join('\n');
+  }
+  ['src', 'site', 'by'].forEach(function (i) { $(i).addEventListener('input', run); });
+  $('sample').addEventListener('click', function () {
+    $('site').value = 'Sample Bakery home page';
+    $('src').value = '<!doctype html><html><head><title>Home</title></head><body><h1>Fresh bread daily</h1><h1>Order online</h1><img src="a.jpg"><img src="b.jpg" alt="Sourdough loaf"></body></html>';
+    run();
+  });
+  $('copy').addEventListener('click', function () {
+    (navigator.clipboard ? navigator.clipboard.writeText($('summary').textContent) : Promise.reject()).then(function () { $('status').textContent = 'Copied.'; }, function () { $('status').textContent = 'Copy failed. Select the text and copy it by hand.'; });
+  });
+  run();
+})();
+</script>
+</body>
+</html>
