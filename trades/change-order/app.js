@@ -117,7 +117,7 @@
     $("s-original").textContent = format(t.original);
     $("s-revised").textContent = format(t.revised);
     $("s-original-row").hidden = $("s-revised-row").hidden = !t.original;
-    $("s-days").textContent = state.days ? "Added to the schedule: " + state.days + " working days." : "";
+    $("s-days").textContent = state.days ? "Added to the schedule: " + state.days + (state.days.trim() === "1" ? " working day." : " working days.") : "";
     $("s-payment").textContent = state.payment ? "Payment: " + state.payment : "";
     $("s-terms").textContent = state.terms;
   }
