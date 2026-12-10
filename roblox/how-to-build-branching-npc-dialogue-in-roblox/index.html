@@ -1,0 +1,322 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Roblox Branching NPC Dialogue: Server-Checked Choices in Luau</title>
+<meta name="description" content="Build NPC dialogue in Roblox with a ProximityPrompt, typewriter text, choice buttons that fit phones and a server that decides what each choice does. Copy-paste Luau.">
+<meta name="theme-color" content="#07090c">
+<link rel="canonical" href="https://kelvarionworks.com/roblox/how-to-build-branching-npc-dialogue-in-roblox/">
+<meta property="og:type" content="article">
+<meta property="og:title" content="Roblox Branching NPC Dialogue: Server-Checked Choices in Luau">
+<meta property="og:description" content="Build NPC dialogue in Roblox with a ProximityPrompt, typewriter text, choice buttons that fit phones and a server that decides what each choice does. Copy-paste Luau.">
+<meta property="og:url" content="https://kelvarionworks.com/roblox/how-to-build-branching-npc-dialogue-in-roblox/">
+<meta property="og:image" content="https://kelvarionworks.com/assets/og.png">
+<script defer src="/kw.js"></script>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#07090c;color:#e8edf3;font:16px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+a{color:#4fd2f5}
+.wrap{max-width:760px;margin:0 auto;padding:0 20px;overflow-wrap:break-word}
+header{border-bottom:1px solid #1c232d}
+header .wrap{display:flex;justify-content:space-between;align-items:center;min-height:56px}
+header a{text-decoration:none;font-weight:700}
+h1{font-size:clamp(1.7rem,5vw,2.5rem);line-height:1.18;margin:36px 0 12px}
+h2{font-size:1.45rem;line-height:1.25;margin:48px 0 12px;scroll-margin-top:12px}
+.lede{color:#a9b4c2}
+nav{display:flex;flex-wrap:wrap;gap:8px 20px}
+img{display:block;width:100%;height:auto;border-radius:10px;border:1px solid #1c232d}
+pre{background:#10151c;border:1px solid #1c232d;border-radius:10px;padding:14px;overflow-x:auto;font-size:.84rem;line-height:1.5}
+code{font-family:ui-monospace,Consolas,monospace;font-size:.92em}
+.table{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:.95rem}
+th,td{text-align:left;border-bottom:1px solid #1c232d;padding:8px 10px 8px 0}
+.limit{color:#8d99a8;font-size:.9rem}
+aside{background:#10151c;border:1px solid #1c232d;border-radius:14px;padding:4px 18px 18px;margin:20px 0}
+.buy{display:block;text-align:center;background:#4fd2f5;color:#04131b;font-weight:700;text-decoration:none;border-radius:10px;padding:12px}
+.check{list-style:none;padding:0}
+.check li{margin:10px 0}
+.check label{display:flex;gap:10px;align-items:flex-start}
+.check input{flex:none;width:18px;height:18px;margin-top:4px}
+footer{color:#8d99a8;font-size:.9rem;padding:40px 0}
+</style>
+</head>
+<body>
+<header><div class="wrap"><a href="/">Kelvarion</a><a href="/roblox/">Roblox tools</a></div></header>
+<main class="wrap">
+
+<h1>How to build branching NPC dialogue in Roblox</h1>
+<p class="lede">A shopkeeper with a few choices needs three things: a way to start talking, a box that fits a phone,
+and a server that decides what each choice does. Here are two copy-paste scripts that do all three.</p>
+<nav><a href="#setup">Set up</a> <a href="#server">Server</a> <a href="#client">Dialogue box</a> <a href="#branches">Add branches</a> <a href="#limits">Limits</a></nav>
+
+<h2 id="setup">1. Set up the NPC</h2>
+<ol>
+<li>Pick your NPC's root part (or any anchored part standing in for one).</li>
+<li>Add a <code>ProximityPrompt</code> inside it and rename it <code>TalkPrompt</code>
+(<a href="https://create.roblox.com/docs/reference/engine/classes/ProximityPrompt">ProximityPrompt</a>).</li>
+<li>Add the two scripts below. The server script creates the <code>RemoteEvent</code> for you.</li>
+</ol>
+
+<h2 id="server">2. The server owns the conversation</h2>
+<p>The client sends only a number: which button it pressed. The server remembers which line that player is on,
+checks they are still near the NPC, ignores answers to an old line, and runs any action itself.
+Never let the client send the name of a reward or a function to run
+(<a href="https://create.roblox.com/docs/scripting/events/remote">remote events</a>).</p>
+<pre><code>-- Script in ServerScriptService. Put a ProximityPrompt inside your NPC and name it &quot;TalkPrompt&quot;.
+local Players = game:GetService(&quot;Players&quot;)
+local ProximityPromptService = game:GetService(&quot;ProximityPromptService&quot;)
+local ReplicatedStorage = game:GetService(&quot;ReplicatedStorage&quot;)
+
+local LINES = {
+    start = {
+        speaker = &quot;Mira&quot;,
+        text = &quot;Welcome to my stall! What can I do for you?&quot;,
+        choices = {
+            { text = &quot;Heard any news?&quot;, next = &quot;news&quot; },
+            { text = &quot;Show me your potions&quot;, next = &quot;shop&quot;, action = &quot;OpenShop&quot; },
+            { text = &quot;Nothing, goodbye&quot; },
+        },
+    },
+    news = { speaker = &quot;Mira&quot;, text = &quot;The north road is closed after dark.&quot;, choices = {} },
+    shop = { speaker = &quot;Mira&quot;, text = &quot;Take your time looking around.&quot;, choices = {} },
+}
+
+-- code a choice can run; it only ever runs on the server
+local ACTIONS = {
+    OpenShop = function(player)
+        player:SetAttribute(&quot;ShopOpen&quot;, true)
+    end,
+}
+
+local remote = Instance.new(&quot;RemoteEvent&quot;)
+remote.Name = &quot;DialogueRemote&quot;
+remote.Parent = ReplicatedStorage
+
+local talks = {} -- [player] = { prompt, line, serial }
+
+local function near(player, prompt)
+    local character = player.Character
+    local root = character and character:FindFirstChild(&quot;HumanoidRootPart&quot;)
+    local part = prompt.Parent
+    return root ~= nil
+        and part ~= nil
+        and part:IsA(&quot;BasePart&quot;)
+        and (root.Position - part.Position).Magnitude &lt;= prompt.MaxActivationDistance + 8
+end
+
+local function close(player)
+    if talks[player] then
+        talks[player] = nil
+        remote:FireClient(player, nil)
+    end
+end
+
+local function send(player)
+    local talk = talks[player]
+    local line = LINES[talk.line]
+    talk.serial += 1
+    local labels = {}
+    for _, choice in line.choices do
+        table.insert(labels, choice.text)
+    end
+    if #labels == 0 then
+        labels = { &quot;Goodbye&quot; }
+    end
+    remote:FireClient(player, { serial = talk.serial, speaker = line.speaker, text = line.text, choices = labels })
+end
+
+ProximityPromptService.PromptTriggered:Connect(function(prompt, player)
+    if prompt.Name == &quot;TalkPrompt&quot; and near(player, prompt) then
+        local serial = talks[player] and talks[player].serial or 0
+        talks[player] = { prompt = prompt, line = &quot;start&quot;, serial = serial }
+        send(player)
+    end
+end)
+
+-- the client says which button it pressed; the server decides what that means
+remote.OnServerEvent:Connect(function(player, serial, index)
+    local talk = talks[player]
+    if not talk or serial ~= talk.serial or type(index) ~= &quot;number&quot; then
+        return
+    end
+    if index == 0 or not near(player, talk.prompt) then
+        close(player)
+        return
+    end
+    local line = LINES[talk.line]
+    local choice = line.choices[index]
+    if not choice then
+        if #line.choices == 0 and index == 1 then
+            close(player)
+        end
+        return
+    end
+    if choice.next then
+        talk.line = choice.next
+        send(player)
+    else
+        close(player)
+    end
+    if choice.action then
+        task.spawn(ACTIONS[choice.action], player)
+    end
+end)
+
+Players.PlayerRemoving:Connect(function(player)
+    talks[player] = nil
+end)
+
+while true do
+    task.wait(0.5)
+    for player, talk in talks do
+        if not near(player, talk.prompt) then
+            close(player)
+        end
+    end
+end</code></pre>
+
+<h2 id="client">3. The dialogue box</h2>
+<p>The box is at most 600 pixels wide, grows to fit its text, and uses 40 pixel buttons. While it is open it hides
+the touch controls it would otherwise cover. The typewriter effect uses
+<code>MaxVisibleGraphemes</code>, so the text is laid out once and does not jump as letters appear
+(<a href="https://create.roblox.com/docs/reference/engine/classes/TextLabel">TextLabel</a>).</p>
+<pre><code>-- LocalScript in StarterPlayer &gt; StarterPlayerScripts. Draws the box and reports button presses.
+local GuiService = game:GetService(&quot;GuiService&quot;)
+local Players = game:GetService(&quot;Players&quot;)
+local ReplicatedStorage = game:GetService(&quot;ReplicatedStorage&quot;)
+local RunService = game:GetService(&quot;RunService&quot;)
+
+local player = Players.LocalPlayer
+local remote = ReplicatedStorage:WaitForChild(&quot;DialogueRemote&quot;)
+
+local screen = Instance.new(&quot;ScreenGui&quot;)
+screen.Name = &quot;NpcDialogue&quot;
+screen.ResetOnSpawn = false
+screen.Enabled = false
+
+local panel = Instance.new(&quot;Frame&quot;)
+panel.Name = &quot;Panel&quot;
+panel.AnchorPoint = Vector2.new(0.5, 1)
+panel.Position = UDim2.new(0.5, 0, 1, -10)
+panel.Size = UDim2.new(1, -24, 0, 0)
+panel.AutomaticSize = Enum.AutomaticSize.Y
+panel.BackgroundColor3 = Color3.fromRGB(15, 23, 42)
+Instance.new(&quot;UICorner&quot;, panel)
+local limit = Instance.new(&quot;UISizeConstraint&quot;, panel)
+limit.MaxSize = Vector2.new(600, math.huge)
+local padding = Instance.new(&quot;UIPadding&quot;, panel)
+padding.PaddingTop, padding.PaddingBottom = UDim.new(0, 10), UDim.new(0, 10)
+padding.PaddingLeft, padding.PaddingRight = UDim.new(0, 10), UDim.new(0, 10)
+local layout = Instance.new(&quot;UIListLayout&quot;, panel)
+layout.Padding = UDim.new(0, 6)
+layout.SortOrder = Enum.SortOrder.LayoutOrder
+panel.Parent = screen
+
+local function textObject(className, name, order, size)
+    local object = Instance.new(className)
+    object.Name = name
+    object.LayoutOrder = order
+    object.Size = UDim2.new(1, 0, 0, size)
+    object.BackgroundTransparency = 1
+    object.Font = Enum.Font.GothamBold
+    object.TextColor3 = Color3.fromRGB(248, 250, 252)
+    object.TextSize = 15
+    object.TextWrapped = true
+    object.Parent = panel
+    return object
+end
+
+local speaker = textObject(&quot;TextLabel&quot;, &quot;Speaker&quot;, 1, 20)
+speaker.TextColor3 = Color3.fromRGB(250, 204, 21)
+local line = textObject(&quot;TextLabel&quot;, &quot;Line&quot;, 2, 0)
+line.AutomaticSize = Enum.AutomaticSize.Y
+line.Font = Enum.Font.Gotham
+
+screen.Parent = player:WaitForChild(&quot;PlayerGui&quot;)
+
+local buttons = {}
+local typing
+
+local function stopTyping()
+    if typing then
+        typing:Disconnect()
+        typing = nil
+    end
+end
+
+local function show(open)
+    screen.Enabled = open
+    -- the box covers the thumbstick and jump button on phones
+    GuiService.TouchControlsEnabled = not open
+end
+
+remote.OnClientEvent:Connect(function(view)
+    stopTyping()
+    for _, button in buttons do
+        button:Destroy()
+    end
+    table.clear(buttons)
+    if not view then
+        show(false)
+        return
+    end
+
+    speaker.Text = view.speaker
+    line.Text = view.text
+    for i, label in view.choices do
+        local button = textObject(&quot;TextButton&quot;, &quot;Choice&quot; .. i, 2 + i, 40) -- 40 px is an easy tap
+        button.BackgroundTransparency = 0
+        button.BackgroundColor3 = Color3.fromRGB(30, 41, 59)
+        button.Text = label
+        Instance.new(&quot;UICorner&quot;, button)
+        button.Activated:Connect(function()
+            remote:FireServer(view.serial, i)
+        end)
+        table.insert(buttons, button)
+    end
+    show(true)
+
+    -- typewriter: reveal letters without rebuilding the string
+    local shown, total = 0, utf8.len(view.text)
+    line.MaxVisibleGraphemes = 0
+    typing = RunService.Heartbeat:Connect(function(dt)
+        shown += dt * 40
+        if shown &gt;= total then
+            line.MaxVisibleGraphemes = -1
+            stopTyping()
+        else
+            line.MaxVisibleGraphemes = math.floor(shown)
+        end
+    end)
+end)</code></pre>
+<img src="data:image/webp;base64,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" width="605" height="279" alt="The dialogue box with three choice buttons on an emulated phone in landscape" loading="lazy">
+<img src="data:image/webp;base64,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" width="279" height="605" alt="The same dialogue box on an emulated phone in portrait" loading="lazy">
+<p class="limit">Captured in Studio's device emulator, not on a physical phone.</p>
+
+<h2 id="branches">4. Add branches</h2>
+<p>Each entry in <code>LINES</code> is one thing the NPC says. A choice with <code>next</code> moves to another
+entry, a choice without it ends the talk, and <code>action</code> runs a server function from
+<code>ACTIONS</code>. A line with no choices gets a Goodbye button. If you add an action that gives something,
+record on the server that the player already has it, because a player can start the talk again.</p>
+
+<h2 id="limits">5. Limits to plan around</h2>
+<ul>
+<li>Every NPC with a <code>TalkPrompt</code> shares one <code>LINES</code> table. For more characters, give each a
+string attribute naming its starting line.</li>
+<li>Long lines on a small screen make a tall box. Keep a line to two or three sentences and use three choices or fewer.</li>
+<li>Text written by players must go through <code>TextService</code> filtering. Lines you write yourself in the script
+do not come from players.</li>
+<li>Conversation progress is not saved between visits.</li>
+</ul>
+<aside><p><strong>ThumbZone</strong> (Free). Our free Studio plugin that draws the thumbstick and jump button areas over your viewport, so a prompt or button does not land under a thumb.</p><p class="limit">Sizes are close approximations of Roblox's default controls.</p><a class="buy" href="https://create.roblox.com/store/asset/116591576391762" data-track="roblox_click" data-track-meta="thumbzone">ThumbZone on Creator Store: Free</a></aside>
+<aside><p><strong>ScaleGuard</strong> ($9.99). Our Studio plugin that converts pixel offsets in StarterGui to Scale, with a before and after preview, for UI built at one screen size.</p><p class="limit">It does not see UI that scripts create at runtime, including the box above.</p><a class="buy" href="https://create.roblox.com/store/asset/102731983212126" data-track="roblox_click" data-track-meta="scaleguard">ScaleGuard on Creator Store: $9.99</a></aside>
+<aside><p><strong>TweenCraft</strong> ($12.99). Our Studio plugin for previewing and building UI tweens, if you want your menus to slide or fade in.</p><p class="limit">It builds tweens for objects in your place; this guide's box is created by script.</p><a class="buy" href="https://create.roblox.com/store/asset/138424724606580" data-track="roblox_click" data-track-meta="tweencraft">TweenCraft on Creator Store: $12.99</a></aside>
+<p><a href="https://kelvarionworks.com/roblox/">All our Roblox Studio tools</a> and the
+<a href="https://kelvarionworks.com/roblox/how-to-build-safe-zones-and-region-triggers-in-roblox/">safe zone guide</a>.</p>
+
+</main>
+<footer><div class="wrap">We make the tools linked on this page. Prices checked December 2026; the Creator Store
+price applies. Kelvarion is not affiliated with Roblox Corporation or Apple. <a href="/privacy/">Privacy</a></div></footer>
+</body>
+</html>
