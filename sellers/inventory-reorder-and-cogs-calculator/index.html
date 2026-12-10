@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; connect-src https://c.kelvarionworks.com; style-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+  <title>Reorder point and safety stock calculator | Kelvarion</title>
+  <meta name="description" content="Safety stock, reorder point, days of stock left, how many to order and the cash it takes, with a restock watchlist. For small online and craft sellers.">
+  <link rel="icon" href="data:,">
+  <link rel="canonical" href="https://kelvarionworks.com/sellers/inventory-reorder-and-cogs-calculator/">
+  <link rel="stylesheet" href="style.css">
+  <script defer src="/kw.js"></script>
+</head>
+<body>
+  <header class="screen">
+    <p class="crumb"><a href="/">Kelvarion</a> · <a href="/sellers/">Seller tools</a></p>
+    <h1>Inventory reorder point and restock calculator</h1>
+    <p>See when to reorder, how many units and how much cash it takes, for one item or a watchlist of 15. Free, no account. What you type stays in this browser.</p>
+    <p class="warn">For planning estimates only. Seasons, promotions and late suppliers can break any formula, so check your own sales before you spend.</p>
+  </header>
+
+  <main>
+    <div class="editor screen">
+      <section aria-labelledby="h-item" class="accent">
+        <h2 id="h-item">One item</h2>
+        <div class="grid">
+          <label>SKU or item name <input data-field="sku"></label>
+          <label>Units on hand now <input data-field="onHand" inputmode="decimal" placeholder="e.g. 80"></label>
+          <label>Average units sold a day <input data-field="daily" inputmode="decimal" placeholder="e.g. 4"></label>
+          <label>Peak units sold a day <input data-field="peak" inputmode="decimal" placeholder="same as average"></label>
+          <label>Average supplier lead time (days) <input data-field="lead" inputmode="decimal" placeholder="e.g. 10"></label>
+          <label>Longest lead time (days) <input data-field="maxLead" inputmode="decimal" placeholder="same as average"></label>
+          <label>Days of cover to restock <input data-field="cover" inputmode="decimal"></label>
+          <label>Landed cost per unit, item plus inbound shipping ($) <input data-field="landed" inputmode="decimal" placeholder="0.00"></label>
+          <label>Selling price per unit ($) <input data-field="price" inputmode="decimal" placeholder="0.00"></label>
+        </div>
+        <p class="hint">Sold 120 in the last 30 days? That is 4 a day.</p>
+      </section>
+
+      <section aria-labelledby="h-keep">
+        <h2 id="h-keep">Restock watchlist</h2>
+        <div class="actions">
+          <button type="button" id="save">Save to this device</button>
+          <button type="button" id="blank">Start another</button>
+        </div>
+        <ul id="history" class="history"></ul>
+        <p class="hint">Holds up to 15 in this browser only. Update units on hand and save again after a count. Clearing browser data erases it.</p>
+        <p id="status" class="hint" role="status"></p>
+      </section>
+
+      <a class="jump screen" href="#sheet">Status <strong id="jump-total"></strong> · See the restock sheet</a>
+    </div>
+
+    <div class="preview-col">
+    <div class="preview">
+      <article id="sheet" aria-label="Restock sheet">
+        <div class="q-head">
+          <div><strong>Restock sheet</strong><div id="e-sku"></div></div>
+          <div class="q-meta"><div id="e-date"></div></div>
+        </div>
+        <p id="e-problem"></p>
+        <dl class="q-totals">
+          <div class="grand"><dt>Reorder status</dt><dd id="e-status"></dd></div>
+          <div><dt>Days of stock left</dt><dd id="e-daysLeft"></dd></div>
+          <div><dt>Safety stock</dt><dd id="e-safety"></dd></div>
+          <div><dt>Reorder point</dt><dd id="e-reorderPoint"></dd></div>
+          <div class="grand"><dt>Suggested order today</dt><dd id="e-quantity"></dd></div>
+          <div><dt>Restock cash needed</dt><dd id="e-cash"></dd></div>
+          <div><dt>Expected gross profit, before fees</dt><dd id="e-profit"></dd></div>
+        </dl>
+        <p id="e-working"></p>
+        <p>Planning estimate only.</p>
+        <div id="e-list" hidden>
+          <h2>Watchlist</h2>
+          <table>
+            <thead><tr><th scope="col">Item</th><th scope="col">Status</th><th scope="col">Order</th><th scope="col">Cash</th></tr></thead>
+            <tbody id="e-list-rows"></tbody>
+          </table>
+          <p id="e-list-total"></p>
+        </div>
+      </article>
+      <button type="button" id="print" class="screen primary">Print restock sheet</button>
+      <button type="button" id="copy-text" class="screen">Copy summary</button>
+      <p id="copy-status" class="screen hint" role="status"></p>
+      <label id="summary-box" class="screen" hidden>Summary <textarea id="summary" rows="10" readonly></textarea></label>
+      <a class="back screen" href="#h-item">Back to editing</a>
+    </div>
+    </div>
+
+    <p class="screen hint after">Also free: the <a href="/sellers/handmade-and-product-pricing-calculator/" data-track="pricing_tool_clicked" data-track-meta="reorder-calculator">pricing calculator</a>, <a href="/sellers/packing-slip-and-invoice-generator/" data-track="slip_tool_clicked" data-track-meta="reorder-calculator">packing slips and receipts</a>, fee calculators for <a href="/sellers/etsy-profit-and-fee-calculator/" data-track="etsy_tool_clicked" data-track-meta="reorder-calculator">Etsy</a>, <a href="/sellers/shopify-and-stripe-fee-calculator/" data-track="checkout_tool_clicked" data-track-meta="reorder-calculator">Shopify and Stripe</a> and <a href="/sellers/ebay-and-poshmark-fee-calculator/" data-track="resale_tool_clicked" data-track-meta="reorder-calculator">eBay and Poshmark</a>, and a <a href="/sellers/marketplace-fee-comparison-and-pricing-guide/" data-track="guide_clicked" data-track-meta="reorder-calculator">fee comparison</a>. See all <a href="/sellers/" data-track="hub_clicked" data-track-meta="reorder-calculator">seller tools</a>.</p>
+    <section class="screen after about">
+      <h2>The formulas</h2>
+      <ul>
+        <li>Safety stock = (peak daily sales × longest lead time) − (average daily sales × average lead time).</li>
+        <li>Reorder point = (average daily sales × average lead time) + safety stock.</li>
+        <li>Days of stock left = units on hand ÷ average daily sales.</li>
+        <li>Order now: at or below the reorder point. Watch: within 7 days of sales above it. Healthy: more than that.</li>
+        <li>Suggested order = reorder point + (average daily sales × days of cover) − units on hand, never below zero.</li>
+        <li>Restock cash = order × landed cost. Gross profit = order × (selling price − landed cost), if it all sells at that price.</li>
+      </ul>
+      <p>Units already on order are not counted: add them to units on hand once you have placed an order. Gross profit does not take off selling fees, ads or returns. Use a fee calculator for those.</p>
+    </section>
+    <aside class="screen interest after">
+      <h2>Prefer spreadsheets?</h2>
+      <p>We sell one-time-purchase spreadsheets on Gumroad. A seller workbook is not listed yet.</p>
+      <a href="https://kelvarion.gumroad.com/" data-track="gumroad_click" data-track-meta="reorder-calculator" target="_blank" rel="noopener">Visit our Gumroad store</a>
+    </aside>
+  </main>
+
+  <footer class="screen">
+    <p class="hint">We count visits and a few actions, never what you type. <a href="/privacy/">Privacy</a></p>
+  </footer>
+
+  <script src="calc.js"></script>
+  <script src="reorder.js"></script>
+  <script src="profile.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
