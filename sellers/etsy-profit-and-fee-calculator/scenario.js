@@ -35,6 +35,9 @@
 
   const link = (values, fields) => location.origin + location.pathname + encode(values, fields);
 
+  // Back to the page without the link, where the visitor's own work is.
+  const leave = () => location.replace(location.pathname + location.search);
+
   // A link pasted over the open page only changes the # part, so load it again.
   root.addEventListener?.("hashchange", () => {
     if (root.location.hash.startsWith("#scenario=1")) root.location.reload();
@@ -47,7 +50,7 @@
     if (status.textContent.startsWith("Copied")) status.textContent = "Link copied. It holds the figures, not names. Anyone who gets it can see them.";
   }
 
-  const api = { clean, encode, decode, share };
+  const api = { clean, encode, decode, share, leave };
   if (typeof module !== "undefined") module.exports = api;
   else root.KelvarionScenario = api;
 })(globalThis);

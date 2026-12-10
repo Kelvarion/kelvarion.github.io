@@ -30,9 +30,18 @@
     return out;
   }
 
-  let state = load();
+  const scenario = window.KelvarionScenario;
+  const SHARED = {
+    price: 1e9, downPct: 100, rate: 100, years: 100, upfront: 1e9, rent: 1e8, vacancyPct: 100, taxYear: 1e9, insuranceYear: 1e9,
+    repairsPct: 100, managementPct: 100, hoa: 1e8, utilities: 1e8,
+  };
+  const shared = scenario.decode(location.hash, SHARED);
+  // A shared link is shown without ever writing over the visitor's own work.
+  const fromLink = !!shared;
+  let state = shared ? { ...defaults(), ...shared } : load();
 
   function save() {
+    if (fromLink) return;
     try {
       localStorage.setItem(KEY, JSON.stringify(state));
     } catch {
@@ -94,6 +103,8 @@
   }
 
   $("clear").addEventListener("click", () => {
+    // Leaving a shared link brings back the visitor's own figures.
+    if (fromLink) return scenario.leave();
     if (!confirm("Clear these numbers? Save the deal sheet first if you need it.")) return;
     state = defaults();
     printed = false;
@@ -130,5 +141,11 @@
     track("copy_summary");
   });
 
+  $("copy-link").addEventListener("click", async () => {
+    await scenario.share(state, SHARED);
+    track("scenario_link_copied");
+  });
+
   render();
+  if (fromLink) $("status").textContent = "Opened from a shared link. Your own figures in this browser are kept as they were.";
 })();

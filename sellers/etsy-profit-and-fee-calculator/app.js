@@ -59,7 +59,7 @@
   };
   const shared = scenario.decode(location.hash, SHARED);
   // A shared link is shown without replacing the visitor's own work.
-  let fromLink = !!shared;
+  const fromLink = !!shared;
   let state = shared ? { ...defaults(), ...shared } : read(KEY, clean) || defaults();
 
   function save() {
@@ -143,8 +143,6 @@
   const unsaved = () => !!(state.sku || ready()) && !readHistory().some((d) => content(d) === content(state));
 
   function start(next, message = "") {
-    if (fromLink) history.replaceState(null, "", location.pathname + location.search);
-    fromLink = false;
     state = next;
     used = printed = false;
     render();
@@ -195,6 +193,7 @@
   });
 
   $("blank").addEventListener("click", () => {
+    if (fromLink) return scenario.leave();
     if (unsaved() && !confirm("Clear this product? It has not been saved.")) return;
     // Fee rates are about your shop, so they stay.
     const fees = Object.fromEntries(Object.keys(US).map((f) => [f, state[f]]));

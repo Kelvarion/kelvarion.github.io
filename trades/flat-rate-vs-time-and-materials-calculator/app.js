@@ -14,7 +14,10 @@
   let used = false;
   let printed = false;
 
-  const result = () => flatRate(Object.fromEntries(fields.map((f) => [f.dataset.field, f.value])));
+  const scenario = window.KelvarionScenario;
+  const SHARED = { parts: 1e9, markup: 1000, hours: 1e5, fast: 1e5, over: 1e5, techCost: 1e6, overhead: 1e9, rate: 1e6, trip: 1e6, margin: 100 };
+  const values = () => Object.fromEntries(fields.map((f) => [f.dataset.field, f.value]));
+  const result = () => flatRate(values());
 
   function draw() {
     profile.clearCopy();
@@ -53,6 +56,7 @@
 
   $("reset").addEventListener("click", () => {
     for (const f of fields) f.value = f.defaultValue;
+    if (scenario.decode(location.hash, SHARED)) history.replaceState(null, "", location.pathname + location.search);
     used = printed = false;
     draw();
   });
@@ -85,5 +89,12 @@
     track("print_click");
   });
 
+  $("copy-link").addEventListener("click", async () => {
+    await scenario.share(values(), SHARED);
+    track("scenario_link_copied");
+  });
+
+  const shared = scenario.decode(location.hash, SHARED);
+  for (const f of fields) if (shared && f.dataset.field in shared) f.value = shared[f.dataset.field];
   draw();
 })();
