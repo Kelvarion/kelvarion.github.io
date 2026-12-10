@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; connect-src https://c.kelvarionworks.com; style-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+  <title>Free client retainer and hours tracker for freelancers | Kelvarion</title>
+  <meta name="description" content="Track retainer hours for up to 5 clients, see overage as you log work, copy a client update, print a monthly report or start an invoice. Free, no account.">
+  <link rel="icon" href="data:,">
+  <link rel="canonical" href="https://kelvarionworks.com/freelancers/retainer-and-hours-tracker/">
+  <link rel="stylesheet" href="style.css">
+  <script defer src="/kw.js"></script>
+</head>
+<body>
+  <header class="screen">
+    <p class="crumb"><a href="/">Kelvarion</a> · <a href="/freelancers/">Freelancer tools</a></p>
+    <h1>Client retainer and hours tracker</h1>
+    <p>Log work against up to 5 monthly retainers, see hours left and any overage, then update the client or start the invoice. Free, no account. Amounts are in US dollars.</p>
+    <p class="warn">Your log is kept only in this browser. It is not backed up or synced, and clearing browser data erases it, so save a PDF report each period.</p>
+  </header>
+
+  <main>
+    <div class="editor screen">
+      <section aria-labelledby="h-client" class="accent">
+        <h2 id="h-client">Client retainer</h2>
+        <label>Showing <select id="pick"></select></label>
+        <div class="actions">
+          <button type="button" id="add-client">Add client</button>
+          <button type="button" id="remove-client">Delete client</button>
+        </div>
+        <div class="grid">
+          <label>Client name <input data-client="name"></label>
+          <label>Included hours a month <input data-client="hours" inputmode="decimal" placeholder="e.g. 10"></label>
+          <label>Monthly retainer fee ($) <input data-client="fee" inputmode="decimal" placeholder="e.g. 1500"></label>
+          <label>Overage rate ($ an hour) <input data-client="rate" inputmode="decimal" placeholder="e.g. 120"></label>
+          <label>Period starts <input data-client="start" type="date"></label>
+          <label>Period ends <input data-client="end" type="date"></label>
+        </div>
+        <div class="actions"><button type="button" id="next-period">Start next month's period</button></div>
+        <p class="hint">Only work dated inside the period is counted. Earlier entries stay saved.</p>
+      </section>
+
+      <section aria-labelledby="h-work">
+        <h2 id="h-work">Add work</h2>
+        <div class="grid">
+          <label>Date <input id="e-date" type="date"></label>
+          <label>Hours <input id="e-hours" inputmode="decimal" placeholder="e.g. 1.5"></label>
+        </div>
+        <label>What you did <input id="e-desc" maxlength="200"></label>
+        <div class="actions"><button type="button" id="add-entry" class="primary">Add entry</button></div>
+        <p id="entry-status" class="hint" role="status"></p>
+        <ul id="entries" class="history"></ul>
+      </section>
+
+      <section aria-labelledby="h-you">
+        <h2 id="h-you">You or your studio</h2>
+        <div class="grid">
+          <label>Name or studio <input data-you="biz"></label>
+          <label>Email <input data-you="email" type="email"></label>
+          <label>Phone <input data-you="phone" type="tel"></label>
+        </div>
+        <p class="hint">Shared with the invoice generator and the other free tools in this browser. Nothing is uploaded.</p>
+        <p id="status" class="hint" role="status"></p>
+      </section>
+
+      <a class="jump screen" href="#report"><span id="jump-total"></span> · See the report</a>
+    </div>
+
+    <div class="preview-col">
+    <div class="preview">
+      <article id="report" aria-label="Monthly report">
+        <div class="q-head">
+          <div><strong id="r-biz"></strong><div id="r-contact"></div></div>
+          <div class="q-meta"><strong>Retainer report</strong><div id="r-period"></div></div>
+        </div>
+        <p id="r-client"></p>
+        <progress id="r-bar" max="100" value="0" aria-label="Share of included hours used"></progress>
+        <p id="r-summary"></p>
+        <table>
+          <thead><tr><th scope="col">Work</th><th scope="col">Hours</th></tr></thead>
+          <tbody id="r-lines"></tbody>
+        </table>
+        <dl class="q-totals">
+          <div><dt>Included hours</dt><dd id="r-included"></dd></div>
+          <div><dt>Hours used</dt><dd id="r-used"></dd></div>
+          <div><dt id="r-left-label">Hours left</dt><dd id="r-left"></dd></div>
+          <div><dt>Retainer fee</dt><dd id="r-fee"></dd></div>
+          <div><dt>Overage</dt><dd id="r-over"></dd></div>
+          <div class="grand"><dt>Retainer plus overage</dt><dd id="r-total"></dd></div>
+        </dl>
+      </article>
+      <button type="button" id="copy-text" class="screen primary">Copy client status update</button>
+      <button type="button" id="print" class="screen">Print or save PDF report</button>
+      <button type="button" id="invoice" class="screen">Send to invoice</button>
+      <p class="screen hint">Send to invoice adds the retainer fee and any overage. Remove a line you have already billed.</p>
+      <p id="copy-status" class="screen hint" role="status"></p>
+      <label id="summary-box" class="screen" hidden>Update for your client <textarea id="summary" rows="10"></textarea></label>
+      <a class="back screen" href="#h-client">Back to editing</a>
+    </div>
+    </div>
+
+    <section class="screen after about">
+      <h2>More for freelancers</h2>
+      <p><a href="/freelancers/" data-track="hub_clicked" data-track-meta="retainer">All freelancer tools</a> · <a href="/freelancers/invoice-generator/" data-track="invoice_tool_clicked" data-track-meta="retainer">Invoice generator</a> · <a href="/freelancers/project-proposal-and-scope-builder/" data-track="proposal_tool_clicked" data-track-meta="retainer">Proposal and scope builder</a> · <a href="/freelancers/hourly-rate-and-quarterly-tax-calculator/" data-track="rate_tool_clicked" data-track-meta="retainer">Hourly rate and tax calculator</a></p>
+    </section>
+    <aside class="screen interest after">
+      <h2>Tracking retainers and projects all year?</h2>
+      <p>We sell spreadsheets on Gumroad. A freelancer workbook is not listed yet.</p>
+      <a href="https://kelvarion.gumroad.com/" data-track="gumroad_click" data-track-meta="retainer" target="_blank" rel="noopener">Visit our Gumroad store</a>
+    </aside>
+  </main>
+
+  <footer class="screen">
+    <p class="hint">We count visits and a few actions, never what you type. <a href="/privacy/">Privacy</a></p>
+  </footer>
+
+  <script src="calc.js"></script>
+  <script src="invoice.js"></script>
+  <script src="proposal.js"></script>
+  <script src="retainer.js"></script>
+  <script src="profile.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; connect-src https://c.kelvarionworks.com; style-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+  <title>Late invoice fee calculator and payment reminder templates | Kelvarion</title>
+  <meta name="description" content="Work out days overdue and any agreed late fee, then copy a friendly, firm or final payment reminder as an email or text. Free, no account.">
+  <link rel="icon" href="data:,">
+  <link rel="canonical" href="https://kelvarionworks.com/freelancers/late-invoice-fee-and-reminder-generator/">
+  <link rel="stylesheet" href="style.css">
+  <script defer src="/kw.js"></script>
+</head>
+<body>
+  <header class="screen">
+    <p class="crumb"><a href="/">Kelvarion</a> · <a href="/freelancers/">Freelancer tools</a></p>
+    <h1>Late invoice fee calculator and payment reminders</h1>
+    <p>Put in the unpaid invoice, see how late it is and what is now due, then copy a reminder as an email or text. Free, no account. What you type stays in this browser. Amounts are in US dollars.</p>
+    <p class="warn">Only add a late fee your client agreed to in your terms. Many places limit late fees. This is not legal advice.</p>
+  </header>
+
+  <main>
+    <div class="editor screen">
+      <section aria-labelledby="h-invoice" class="accent">
+        <h2 id="h-invoice">The invoice</h2>
+        <div class="grid">
+          <label>Client name <input data-field="client"></label>
+          <label>Invoice number <input data-field="number"></label>
+          <label>Invoice amount ($) <input data-field="amount" inputmode="decimal" placeholder="e.g. 1200"></label>
+          <label>Paid so far ($) <input data-field="paid" inputmode="decimal" placeholder="0.00"></label>
+          <label>Due date <input data-field="due" type="date"></label>
+          <label>Days overdue <input data-field="days" inputmode="numeric"></label>
+        </div>
+        <p class="hint">Days overdue are counted from the due date to today. Type over the number to change it, or clear it to count again.</p>
+      </section>
+
+      <section aria-labelledby="h-fee">
+        <h2 id="h-fee">Late fee (optional, $0 unless you add one)</h2>
+        <div class="grid">
+          <label>Fee type <select data-field="feeType"><option value="percent">Percent per month</option><option value="flat">Flat fee, once</option></select></label>
+          <label id="rate-row">Percent per month <input data-field="feeRate" inputmode="decimal" placeholder="0"></label>
+          <label id="flat-row">Flat fee ($) <input data-field="feeFlat" inputmode="decimal" placeholder="0.00"></label>
+        </div>
+        <p class="hint">A monthly percentage is worked out on the unpaid amount by the day (30 days to a month), without compounding.</p>
+        <label>Payment link (https, optional) <input data-field="payLink" type="url" placeholder="https://"></label>
+        <p id="link-error" class="error" role="alert" hidden>That link will not be shown. Paste the full https:// address from your payment provider.</p>
+      </section>
+
+      <section aria-labelledby="h-you">
+        <h2 id="h-you">You or your studio</h2>
+        <div class="grid">
+          <label>Name or studio <input data-field="biz"></label>
+          <label>Email <input data-field="email" type="email"></label>
+          <label>Phone <input data-field="phone" type="tel"></label>
+        </div>
+        <p class="hint">Shared with the invoice generator and the other free tools in this browser. Nothing is uploaded.</p>
+        <div class="actions"><button type="button" id="blank">Start over</button></div>
+        <p id="status" class="hint" role="status"></p>
+      </section>
+
+      <a class="jump screen" href="#totals">Total due <strong id="jump-total"></strong> · See the reminders</a>
+    </div>
+
+    <div class="preview-col">
+    <div class="preview">
+      <article id="totals" aria-label="Amount due">
+        <div class="q-head">
+          <div><strong id="l-biz"></strong></div>
+          <div class="q-meta"><strong>Amount overdue</strong><div id="l-number"></div></div>
+        </div>
+        <p id="l-client"></p>
+        <p id="l-days"></p>
+        <dl class="q-totals">
+          <div><dt>Invoice amount</dt><dd id="l-amount"></dd></div>
+          <div id="l-paid-row"><dt>Paid so far</dt><dd id="l-paid"></dd></div>
+          <div><dt>Late fee</dt><dd id="l-fee"></dd></div>
+          <div class="grand"><dt>Total due now</dt><dd id="l-total"></dd></div>
+        </dl>
+        <p id="l-formula"></p>
+      </article>
+      <a class="back screen" href="#h-invoice">Back to editing</a>
+    </div>
+    </div>
+
+    <section class="screen after about" aria-labelledby="h-reminders">
+      <h2 id="h-reminders">Three reminders, ready to copy</h2>
+      <p>Read each one before you send it and change anything that does not fit. Nothing is sent from this page.</p>
+      <div id="reminders"></div>
+      <div id="copy-area">
+        <p id="copy-status" class="hint" role="status"></p>
+        <label id="summary-box" hidden>Message <textarea id="summary" rows="12"></textarea></label>
+      </div>
+    </section>
+
+    <section class="screen after about">
+      <h2>More for freelancers</h2>
+      <p><a href="/freelancers/" data-track="hub_clicked" data-track-meta="late-invoice">All freelancer tools</a> · <a href="/freelancers/invoice-generator/" data-track="invoice_tool_clicked" data-track-meta="late-invoice">Invoice generator</a> · <a href="/freelancers/project-proposal-and-scope-builder/" data-track="proposal_tool_clicked" data-track-meta="late-invoice">Proposal and scope builder</a> · <a href="/freelancers/scope-creep-and-invoice-terms-guide/" data-track="guide_click" data-track-meta="late-invoice">Scope creep and invoice terms guide</a></p>
+    </section>
+    <aside class="screen interest after">
+      <h2>Tracking retainers and projects all year?</h2>
+      <p>We sell spreadsheets on Gumroad. A freelancer workbook is not listed yet.</p>
+      <a href="https://kelvarion.gumroad.com/" data-track="gumroad_click" data-track-meta="late-invoice" target="_blank" rel="noopener">Visit our Gumroad store</a>
+    </aside>
+  </main>
+
+  <footer class="screen">
+    <p class="hint">We count visits and a few actions, never what you type. <a href="/privacy/">Privacy</a></p>
+  </footer>
+
+  <script src="calc.js"></script>
+  <script src="latefee.js"></script>
+  <script src="profile.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
