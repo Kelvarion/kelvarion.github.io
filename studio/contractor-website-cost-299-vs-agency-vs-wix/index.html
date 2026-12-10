@@ -63,6 +63,13 @@ footer{background:var(--ink);color:#cdd2da;padding:32px 0;font-size:.92rem}
 code{background:#fff;border:1px solid var(--line);border-radius:4px;padding:0 4px;font-size:.92em;overflow-wrap:anywhere}.narrow h3{margin-top:18px}.narrow ol{margin-bottom:14px}
 table.cmp{max-width:100%;margin-bottom:14px}.cmp th,.cmp td{text-align:left;vertical-align:top}
 @media (max-width:620px){.cmp thead{display:none}.cmp,.cmp tbody,.cmp tr,.cmp th,.cmp td{display:block;width:100%}.cmp tr{margin-bottom:14px}.cmp td::before{content:attr(data-label);display:block;font-weight:700;font-size:.8rem;color:var(--muted)}}
+.calc{margin-top:36px}.narrow .calc h2{margin-top:0}
+.fields{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));margin:16px 0}
+.fields label{display:flex;flex-direction:column;justify-content:flex-end;gap:4px;font-weight:700;font-size:.92rem}
+.fields input,.fields select{width:100%;min-width:0;font:inherit;padding:10px;border:1px solid var(--muted);border-radius:6px;background:#fff;color:var(--ink)}
+.totals{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(180px,1fr))}
+.totals div{background:var(--paper);border:1px solid var(--line);border-radius:8px;padding:14px;overflow-wrap:anywhere}
+.totals b{display:block;font-size:1.7rem;line-height:1.2}.totals span{font-size:.88rem;color:var(--muted)}
 </style>
 <script defer src="/kw.js"></script>
 </head>
@@ -73,9 +80,47 @@ table.cmp{max-width:100%;margin-bottom:14px}.cmp th,.cmp td{text-align:left;vert
   <p class="kicker">Comparing your options</p>
   <h1>What should a contractor website cost? $299, an agency, or Wix</h1>
   <p class="sub">Three honest routes, what each asks of you, and when we are the wrong choice.</p>
+  <div class="actions"><a class="btn" href="#calculator">Add up your own cost</a></div>
 </div></div>
 <section><div class="wrap narrow">
 <table class="cmp"><thead><tr><th scope="col"></th><th scope="col">DIY builder (Wix, Squarespace)</th><th scope="col">Local agency</th><th scope="col">Kelvarion Web Studio</th></tr></thead><tbody><tr><th scope="row">Money</th><td data-label="DIY builder (Wix, Squarespace)">A subscription, billed monthly or yearly. Prices and plans change, so check the builder's own pricing page.</td><td data-label="Local agency">Varies widely by agency and scope: a build fee, often with a monthly retainer.</td><td data-label="Kelvarion Web Studio">$299 once, after you approve the site. $0/month hosting. Optional Care Plan $29/month.</td></tr><tr><th scope="row">Your time</th><td data-label="DIY builder (Wix, Squarespace)">You choose a template, write the text, add photos and keep it up to date.</td><td data-label="Local agency">Less of your time, though you will have briefs, reviews and often calls.</td><td data-label="Kelvarion Web Studio">You email your details and corrections. We build it.</td></tr><tr><th scope="row">What you can have</th><td data-label="DIY builder (Wix, Squarespace)">Many pages, and on suitable plans online stores, booking and more.</td><td data-label="Local agency">Whatever you pay for: custom design, many pages, SEO, ads.</td><td data-label="Kelvarion Web Studio">One page: services, service area, tap-to-call, and a quote form that opens an email to you.</td></tr><tr><th scope="row">Changes later</th><td data-label="DIY builder (Wix, Squarespace)">You make them yourself, any time.</td><td data-label="Local agency">Depends on the agreement.</td><td data-label="Kelvarion Web Studio">Care Plan, or have anyone edit the HTML file.</td></tr><tr><th scope="row">If you leave</th><td data-label="DIY builder (Wix, Squarespace)">The site usually stays on the builder's platform; check what can be exported.</td><td data-label="Local agency">Depends on the contract. Check who owns the site and domain.</td><td data-label="Kelvarion Web Studio">You get the HTML file and your domain stays in your name.</td></tr></tbody></table><p class="note">General descriptions, not quotes. Wix and Squarespace are named as examples; we are not affiliated with them.</p>
+<div class="card calc" id="calculator">
+<h2>Website cost calculator: 1 to 5 years</h2>
+<p>Enter what <em>you</em> pay now, from your own bill. The sum is done in your browser; the figures you type are not sent or saved.</p>
+<form class="fields" id="calc-form" onsubmit="return false">
+<label for="c-month">Monthly web, hosting or agency fee ($)<input id="c-month" type="number" min="0" step="any" inputmode="decimal" autocomplete="off"></label>
+<label for="c-ssl">SSL certificate per year, if billed separately ($)<input id="c-ssl" type="number" min="0" step="any" inputmode="decimal" autocomplete="off"></label>
+<label for="c-edit">Paid edits per year, if any ($)<input id="c-edit" type="number" min="0" step="any" inputmode="decimal" autocomplete="off"></label>
+<label for="c-years">Timeframe<select id="c-years"><option value="1">1 year</option><option value="2">2 years</option><option value="3" selected>3 years</option><option value="4">4 years</option><option value="5">5 years</option></select></label>
+</form>
+<div class="totals" aria-live="polite">
+<div>Current setup<b id="t-now">&ndash;</b><span id="d-now">Enter your monthly or yearly cost</span></div>
+<div>Kelvarion $299 flat<b id="t-flat">$299</b><span>Self-managed, $0/month hosting</span></div>
+<div>Kelvarion $299 + Care Plan<b id="t-care">$1,343</b><span id="d-care">Optional $29/month</span></div>
+</div>
+<p id="c-diff" style="margin:14px 0 0"></p>
+<p class="note">Domain renewal (about $10&ndash;$20 a year at your own registrar) stays yours either way and is not in any total, so leave it out of your figures. Self-managed means changes after launch are yours to make or to pay someone for. Leaving a current provider may involve contract terms or fees that are not counted here.</p>
+<noscript><p class="note">The calculator needs JavaScript. By hand: your monthly fee &times; 12 &times; years, compared with $299.</p></noscript>
+</div>
+<script>
+(function(){
+var $=function(id){return document.getElementById(id)};
+function num(id){var v=parseFloat($(id).value);return v>0?Math.min(v,1e6):0}
+function money(v){return "$"+v.toLocaleString("en-US",{maximumFractionDigits:2})}
+function update(){
+  var years=+$("c-years").value,now=(num("c-month")*12+num("c-ssl")+num("c-edit"))*years,care=299+29*12*years;
+  var over=years===1?"1 year":years+" years";
+  $("t-care").textContent=money(care);
+  $("t-now").textContent=now?money(now):"–";
+  $("d-now").textContent=now?"Over "+over:"Enter your monthly or yearly cost";
+  function side(total){var d=Math.round((now-total)*100)/100;return d?money(Math.abs(d))+(d>0?" less":" more"):"the same"}
+  $("c-diff").textContent=now?"Over "+over+", compared with your current setup: $299 flat comes to "+side(299)+", and with the Care Plan "+side(care)+".":"";
+}
+$("calc-form").addEventListener("input",update);
+$("calc-form").addEventListener("change",update);
+update();
+})();
+</script>
 <h2>Use a DIY builder instead if&hellip;</h2>
 <ul><li>you enjoy doing it yourself and will actually keep it updated</li><li>you want to sell products online or take bookings or payments on the site</li><li>you change pages, photos or offers often and want to do it the same minute</li></ul>
 <h2>Hire an agency instead if&hellip;</h2>
