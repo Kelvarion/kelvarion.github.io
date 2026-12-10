@@ -37,3 +37,17 @@ code{background:var(--panel);padding:1px 5px;border-radius:4px}
 .callout{background:var(--panel);border-left:3px solid var(--accent);padding:14px 18px;border-radius:6px;margin:24px 0}
 footer{max-width:960px;margin:0 auto;padding:24px 16px 48px;color:var(--muted);font-size:14px;border-top:1px solid var(--line)}
 footer a{color:var(--muted)}
+
+/* Proposed for the end of /assets/site.css: printed guides keep the content and drop site chrome and store boxes. */
+@media print {
+  @page { margin: 14mm; }
+  :root { --bg: #fff; --panel: #fff; --text: #000; --strong: #000; --muted: #333; --accent: #000; --line: #999; }
+  body > header, body > footer, nav, button,
+  h2:has(+ p a[href*="gumroad.com"], + p a[href*="etsy.com"]),
+  .callout:has(a[href*="gumroad.com"], a[href*="etsy.com"]),
+  p:has(a[href*="gumroad.com"], a[href*="etsy.com"]),
+  li:has(a[href*="gumroad.com"], a[href*="etsy.com"]) { display: none !important; }
+  body { background: #fff; color: #000; font-size: 10.5pt; }
+  h1, h2, h3 { break-after: avoid; }
+  tr, li, .card, .callout { break-inside: avoid; }
+}
