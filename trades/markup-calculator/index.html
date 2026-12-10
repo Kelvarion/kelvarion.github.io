@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; connect-src https://c.kelvarionworks.com; style-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+  <title>Contractor markup vs margin and hourly rate calculator | Kelvarion</title>
+  <meta name="description" content="Turn markup into margin and back, and work out the hourly rate that covers wages, labor burden, overhead and profit. Free, no account.">
+  <link rel="icon" href="data:,">
+  <link rel="canonical" href="https://kelvarionworks.com/trades/markup-calculator/">
+  <link rel="stylesheet" href="style.css">
+  <script defer src="/kw.js"></script>
+</head>
+<body>
+  <header>
+    <p class="crumb"><a href="/trades/">Kelvarion contractor tools</a></p>
+    <h1>Contractor markup and hourly rate calculator</h1>
+    <p>Markup is what you add to cost. Margin is the share of the price you keep. They are not the same number. Free, no account, and nothing you type leaves this browser.</p>
+  </header>
+
+  <main>
+    <section aria-labelledby="h-markup" class="accent" id="markup-box">
+      <h2 id="h-markup">Markup and margin</h2>
+      <div class="grid">
+        <label>Job cost ($) <input id="cost" inputmode="decimal" value="1000"></label>
+        <label>Markup % <input id="markup" inputmode="decimal" value="30"></label>
+      </div>
+      <dl aria-live="polite">
+        <div><dt>Price to charge</dt><dd id="price"></dd></div>
+        <div><dt>Profit before overhead</dt><dd id="profit"></dd></div>
+        <div><dt>Margin</dt><dd id="margin"></dd></div>
+      </dl>
+      <label>Margin you want % <input id="target" inputmode="decimal" value="25"></label>
+      <p id="needed" aria-live="polite"></p>
+    </section>
+
+    <section aria-labelledby="h-rate" class="accent" id="rate-box">
+      <h2 id="h-rate">Hourly rate with labor burden</h2>
+      <p class="hint">These are example numbers. Replace every one with yours: tax and insurance rates differ by place and trade.</p>
+      <div class="grid">
+        <label>Wage per hour ($) <input data-rate="wage" inputmode="decimal" value="30"></label>
+        <label>Payroll taxes % <input data-rate="taxPct" inputmode="decimal" value="10"></label>
+        <label>Workers' comp % <input data-rate="compPct" inputmode="decimal" value="8"></label>
+        <label>Benefits per hour ($) <input data-rate="benefits" inputmode="decimal" value="2"></label>
+        <label>Paid hours a year <input data-rate="paidHours" inputmode="decimal" value="2080"></label>
+        <label>Billable hours a year <input data-rate="billableHours" inputmode="decimal" value="1400"></label>
+        <label>Overhead a year per worker ($) <input data-rate="overhead" inputmode="decimal" value="18000"></label>
+        <label>Profit margin you want % <input data-rate="margin" inputmode="decimal" value="15"></label>
+      </div>
+      <p id="rate-error" class="error" role="alert" hidden>Enter a wage and hours above zero, billable hours no higher than paid hours, and a margin below 100%.</p>
+      <dl id="rate-out" aria-live="polite">
+        <div><dt>Wage plus burden, per paid hour</dt><dd id="burdened"></dd></div>
+        <div><dt>Labor cost per billable hour</dt><dd id="labor"></dd></div>
+        <div><dt>Overhead per billable hour</dt><dd id="overhead"></dd></div>
+        <div><dt>Break-even rate</dt><dd id="even"></dd></div>
+        <div class="grand"><dt>Rate to charge</dt><dd id="rate"></dd></div>
+      </dl>
+    </section>
+
+    <aside class="interest after">
+      <h2>Put it into a quote</h2>
+      <p>The free quote builder applies your markup, keeps it off the customer copy and lists costs that are easy to forget.</p>
+      <a href="/trades/quote/" data-track="quote_tool_clicked" data-track-meta="calculator">Open the quote builder</a>
+      <p class="hint">Also: <a href="/trades/change-order/">free change order form</a> · <a href="https://kelvarion.etsy.com" data-track="etsy_upsell_clicked" data-track-meta="calculator" target="_blank" rel="noopener">spreadsheet trade suites on Etsy</a></p>
+    </aside>
+
+    <section class="after about" aria-labelledby="h-table">
+      <h2 id="h-table">Markup to margin table</h2>
+      <table>
+        <thead><tr><th scope="col">Markup</th><th scope="col">Margin</th></tr></thead>
+        <tbody>
+          <tr><td>10%</td><td>9.1%</td></tr>
+          <tr><td>20%</td><td>16.7%</td></tr>
+          <tr><td>25%</td><td>20.0%</td></tr>
+          <tr><td>30%</td><td>23.1%</td></tr>
+          <tr><td>40%</td><td>28.6%</td></tr>
+          <tr><td>50%</td><td>33.3%</td></tr>
+          <tr><td>75%</td><td>42.9%</td></tr>
+          <tr><td>100%</td><td>50.0%</td></tr>
+        </tbody>
+      </table>
+      <p>Margin = markup ÷ (100 + markup). Markup = margin ÷ (100 − margin).</p>
+      <h2>How the hourly rate is worked out</h2>
+      <p>Wage, plus payroll taxes and workers' comp as a percentage of wage, plus benefits, gives the cost of a paid hour. Multiply by paid hours and divide by billable hours, because travel, estimates and holidays are paid but not billed. Add overhead per billable hour. Divide by one minus your margin to get the rate.</p>
+    </section>
+  </main>
+
+  <footer>
+    <p class="hint">We count visits and button clicks, never what you type. <a href="/privacy/">Privacy</a></p>
+  </footer>
+
+  <script src="calc.js"></script>
+  <script src="math.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

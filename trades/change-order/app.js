@@ -1,0 +1,191 @@
+(function () {
+  "use strict";
+  const { format } = window.QuoteCalc;
+  const { changeTotals } = window.TradeMath;
+  const KEY = "kelvarion.changeorder.v1";
+  const JOB_FIELDS = ["description", "reason", "original", "days", "client", "address", "contract", "date", "payment"];
+  const MAX_TEXT = 4000;
+  const MAX_CELL = 300;
+  const MAX_LINES = 100;
+
+  const blankLine = () => ({ desc: "", qty: "1", price: "", credit: false });
+  const defaults = () => ({
+    description: "", reason: "", original: "", days: "", payment: "", client: "", address: "", number: "1", contract: "", date: "",
+    biz: "", phone: "", email: "", license: "",
+    terms: "Work on this change starts after both signatures. All other terms of the original agreement stay as they are.",
+    lines: [blankLine()],
+  });
+
+  const $ = (id) => document.getElementById(id);
+  const el = (tag, text) => Object.assign(document.createElement(tag), { textContent: text });
+  const fields = [...document.querySelectorAll("[data-field]")];
+  const track = (name) => window.kwTrack?.(name);
+  let started = false;
+  let generated = false;
+
+  // Returns null for anything this page could not have saved.
+  function parse(raw) {
+    try {
+      const data = JSON.parse(raw);
+      const out = defaults();
+      for (const key of Object.keys(out)) {
+        if (key === "lines" || data[key] === undefined) continue;
+        if (typeof data[key] !== "string" || data[key].length > MAX_TEXT) return null;
+        out[key] = data[key];
+      }
+      if (!Array.isArray(data.lines) || !data.lines.length || data.lines.length > MAX_LINES) return null;
+      out.lines = data.lines.map((l) => {
+        const line = blankLine();
+        for (const k of Object.keys(line)) {
+          if (l[k] === undefined) continue;
+          if (typeof l[k] !== typeof line[k] || String(l[k]).length > MAX_CELL) throw new Error("bad line");
+          line[k] = l[k];
+        }
+        return line;
+      });
+      return out;
+    } catch {
+      return null;
+    }
+  }
+
+  function load() {
+    try {
+      const raw = localStorage.getItem(KEY);
+      const saved = parse(raw);
+      // Keep unreadable data aside instead of letting the next save destroy it.
+      if (raw && !saved) localStorage.setItem(KEY + ".unreadable", raw);
+      return saved || defaults();
+    } catch {
+      return defaults();
+    }
+  }
+
+  let state = load();
+
+  function save() {
+    try {
+      localStorage.setItem(KEY, JSON.stringify(state));
+    } catch {
+      $("status").textContent = "This browser is not saving your work. Print or save the PDF before you close the page.";
+    }
+  }
+
+  function drawLines() {
+    $("lines").replaceChildren(...state.lines.map((line, i) => {
+      const row = $("line-row").content.firstElementChild.cloneNode(true);
+      for (const input of row.querySelectorAll("[data-k]")) {
+        const k = input.dataset.k;
+        if (k === "credit") input.checked = line[k];
+        else {
+          input.value = line[k];
+          input.maxLength = MAX_CELL;
+        }
+        input.addEventListener("input", () => {
+          line[k] = k === "credit" ? input.checked : input.value;
+          update();
+        });
+      }
+      row.querySelector(".remove").addEventListener("click", () => {
+        state.lines.splice(i, 1);
+        if (!state.lines.length) state.lines.push(blankLine());
+        drawLines();
+        update();
+        $("add-line").focus();
+      });
+      return row;
+    }));
+  }
+
+  function draw() {
+    const t = changeTotals(state.lines, state.original);
+    $("s-biz").textContent = state.biz || "Your business name";
+    $("s-contact").textContent = [state.phone, state.email].filter(Boolean).join("  ·  ");
+    $("s-license").textContent = state.license ? "License / insurance: " + state.license : "";
+    $("s-number").textContent = state.number ? "No. " + state.number : "";
+    $("s-date").textContent = state.date;
+    $("s-for").textContent = [state.client && "For " + state.client, state.address].filter(Boolean).join(", ");
+    $("s-contract").textContent = state.contract ? "Changes quote or contract " + state.contract : "";
+    $("s-description").textContent = state.description;
+    $("s-reason").textContent = state.reason ? "Reason: " + state.reason : "";
+    $("s-lines").replaceChildren(...t.lines.filter((l) => l.desc || l.amount).map((l) => {
+      const tr = document.createElement("tr");
+      tr.append(el("td", (l.desc || "Item") + (l.credit ? " (credit)" : "")), el("td", l.qty), el("td", format(l.amount)));
+      return tr;
+    }));
+    $("s-change").textContent = $("jump-total").textContent = format(t.change);
+    $("s-original").textContent = format(t.original);
+    $("s-revised").textContent = format(t.revised);
+    $("s-original-row").hidden = $("s-revised-row").hidden = !t.original;
+    $("s-days").textContent = state.days ? "Added to the schedule: " + state.days + " working days." : "";
+    $("s-payment").textContent = state.payment ? "Payment: " + state.payment : "";
+    $("s-terms").textContent = state.terms;
+  }
+
+  function update() {
+    draw();
+    save();
+  }
+
+  function render(keep = true) {
+    for (const f of fields) {
+      if (f.type !== "date") f.maxLength = MAX_TEXT;
+      f.value = state[f.dataset.field];
+    }
+    drawLines();
+    if (keep) update();
+    else draw();
+  }
+
+  for (const f of fields) {
+    f.addEventListener("input", () => {
+      state[f.dataset.field] = f.value;
+      update();
+    });
+  }
+
+  $("add-line").addEventListener("click", () => {
+    if (state.lines.length >= MAX_LINES) {
+      $("status").textContent = `A change order holds ${MAX_LINES} lines.`;
+      return;
+    }
+    state.lines.push(blankLine());
+    drawLines();
+    update();
+    $("lines").lastElementChild.querySelector("input").focus();
+  });
+
+  $("clear").addEventListener("click", () => {
+    if (!confirm("Clear this change order and start the next one? Save the PDF first if you need it.")) return;
+    const fresh = defaults();
+    for (const f of JOB_FIELDS) state[f] = fresh[f];
+    const n = parseInt(state.number, 10);
+    state.number = Number.isFinite(n) ? String(n + 1) : "";
+    state.lines = fresh.lines;
+    started = generated = false;
+    render();
+  });
+
+  window.addEventListener("storage", (event) => {
+    if (event.key !== KEY) return;
+    const next = parse(event.newValue);
+    if (!next) return;
+    state = next;
+    render(false);
+    $("status").textContent = "Updated with changes made in another tab.";
+  });
+
+  document.querySelector(".editor").addEventListener("input", () => {
+    if (started) return;
+    started = true;
+    track("change_order_started");
+  });
+  $("print").addEventListener("click", () => window.print());
+  window.addEventListener("beforeprint", () => {
+    if (generated || !changeTotals(state.lines, state.original).lines.some((l) => l.amount)) return;
+    generated = true;
+    track("change_order_generated");
+  });
+
+  render();
+})();

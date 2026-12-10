@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; connect-src https://c.kelvarionworks.com; style-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+  <title>Free contractor change order form: print or PDF | Kelvarion</title>
+  <meta name="description" content="Fill in a contractor change order in your browser: added work, credits, new contract total and signature lines. Print it or save it as a PDF. No account.">
+  <link rel="icon" href="data:,">
+  <link rel="canonical" href="https://kelvarionworks.com/trades/change-order/">
+  <link rel="stylesheet" href="style.css">
+  <script defer src="/kw.js"></script>
+</head>
+<body>
+  <header class="screen">
+    <p class="crumb"><a href="/trades/">Kelvarion contractor tools</a></p>
+    <h1>Contractor change order form</h1>
+    <p>The customer wants something extra. Write it down, price it and get a signature before you start. Free, no account. What you type stays in this browser.</p>
+  </header>
+
+  <main>
+    <div class="editor screen">
+      <section aria-labelledby="h-change" class="accent">
+        <h2 id="h-change">The change</h2>
+        <label>What is changing <textarea data-field="description" rows="3" placeholder="Add two outlets in the garage"></textarea></label>
+        <label>Why <input data-field="reason" placeholder="Asked for by the customer"></label>
+        <div id="lines"></div>
+        <button type="button" id="add-line">Add line</button>
+        <p class="hint">Enter the price the customer pays. Tick "credit" for work you are taking off the job.</p>
+        <div class="grid">
+          <label>Contract total before this change <input data-field="original" inputmode="decimal"></label>
+          <label>Extra working days <input data-field="days" inputmode="numeric"></label>
+        </div>
+        <label>Payment for this change <input data-field="payment" placeholder="Due on completion of the added work"></label>
+        <label>Terms <textarea data-field="terms" rows="3"></textarea></label>
+      </section>
+
+      <section aria-labelledby="h-job">
+        <h2 id="h-job">The job</h2>
+        <div class="grid">
+          <label>Customer name <input data-field="client"></label>
+          <label>Job address <input data-field="address"></label>
+          <label>Change order number <input data-field="number"></label>
+          <label>Original quote or contract number <input data-field="contract"></label>
+          <label>Date <input data-field="date" type="date"></label>
+        </div>
+      </section>
+
+      <section aria-labelledby="h-you">
+        <h2 id="h-you">Your business</h2>
+        <div class="grid">
+          <label>Business name <input data-field="biz" autocomplete="organization"></label>
+          <label>Phone <input data-field="phone" type="tel" autocomplete="tel"></label>
+          <label>Email <input data-field="email" type="email" autocomplete="email"></label>
+          <label>License or insurance number <input data-field="license"></label>
+        </div>
+        <div class="actions"><button type="button" id="clear">Start another change order</button></div>
+        <p id="status" class="hint" role="status"></p>
+      </section>
+      <a class="jump screen" href="#sheet">Change <strong id="jump-total"></strong> · See the form</a>
+    </div>
+
+    <div class="preview">
+      <article id="sheet" aria-label="Change order preview">
+        <div class="q-head">
+          <div><strong id="s-biz"></strong><div id="s-contact"></div><div id="s-license"></div></div>
+          <div class="q-meta"><strong>Change order</strong><div id="s-number"></div><div id="s-date"></div></div>
+        </div>
+        <p id="s-for"></p>
+        <p id="s-contract"></p>
+        <p id="s-description" class="pre"></p>
+        <p id="s-reason"></p>
+        <table>
+          <thead><tr><th scope="col">Item</th><th scope="col">Qty</th><th scope="col">Amount</th></tr></thead>
+          <tbody id="s-lines"></tbody>
+        </table>
+        <dl class="q-totals">
+          <div id="s-original-row"><dt>Contract before this change</dt><dd id="s-original"></dd></div>
+          <div class="grand"><dt>This change</dt><dd id="s-change"></dd></div>
+          <div id="s-revised-row"><dt>New contract total</dt><dd id="s-revised"></dd></div>
+        </dl>
+        <p id="s-days"></p>
+        <p id="s-payment"></p>
+        <p id="s-terms" class="pre"></p>
+        <div class="sign"><span>Customer signature</span><span>Date</span></div>
+        <div class="sign"><span>Contractor signature</span><span>Date</span></div>
+      </article>
+      <button type="button" id="print" class="screen primary">Print or save as PDF</button>
+      <aside class="screen interest">
+        <h2>Quoting the next job?</h2>
+        <p>The free quote builder lists costs that are easy to forget and keeps your markup off the customer copy.</p>
+        <a href="/trades/quote/" data-track="quote_tool_clicked" data-track-meta="change-order">Open the quote builder</a>
+      </aside>
+    </div>
+    <aside class="screen interest after">
+      <h2>Need job costing and invoices too?</h2>
+      <p>Our spreadsheet suites for Excel and Google Sheets cover the paperwork around a job. Bought once.</p>
+      <a href="https://kelvarion.etsy.com" data-track="etsy_upsell_clicked" data-track-meta="change-order" target="_blank" rel="noopener">See the trade suites on Etsy</a>
+    </aside>
+    <section class="screen after about">
+      <h2>What to put on a change order</h2>
+      <p>Describe the added or removed work in plain words, price it, say what it does to the contract total and the schedule, and have the customer sign before the work starts. Keep a signed copy with the original quote.</p>
+      <p class="hint">Your contract and local law decide what a change order must contain and when it binds. This page is a form, not legal advice.</p>
+    </section>
+  </main>
+
+  <footer class="screen">
+    <p class="hint">More free tools: <a href="/trades/quote/">quote builder</a> · <a href="/trades/markup-calculator/">markup and hourly rate calculator</a></p>
+    <p class="hint">We count visits and button clicks, never what you type. <a href="/privacy/">Privacy</a></p>
+  </footer>
+
+  <template id="line-row">
+    <div class="line">
+      <label class="desc">Item <input data-k="desc"></label>
+      <label>Qty <input data-k="qty" inputmode="decimal"></label>
+      <label>Price each <input data-k="price" inputmode="decimal"></label>
+      <label class="check"><input type="checkbox" data-k="credit"> credit</label>
+      <button type="button" class="remove" aria-label="Remove line">Remove</button>
+    </div>
+  </template>
+
+  <script src="calc.js"></script>
+  <script src="math.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

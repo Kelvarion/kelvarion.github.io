@@ -81,6 +81,8 @@
 
 ## For contractors
 
+- [Free contractor change order form](https://kelvarionworks.com/trades/change-order/): added work, credits, new contract total and signature lines; print or save as PDF. No account.
+- [Contractor markup and hourly rate calculator](https://kelvarionworks.com/trades/markup-calculator/): markup to margin, and an hourly rate that covers wages, labor burden, overhead and profit.
 - [Free contractor quote builder](https://kelvarionworks.com/trades/quote/): build a client quote in the browser, with a forgotten-cost checklist, private markup and your own deposit link. No account.
 - [Estimating and job costing spreadsheets](https://kelvarionworks.com/trades/): spreadsheet suites for residential trades, plus a free markup vs. margin calculator.
 
