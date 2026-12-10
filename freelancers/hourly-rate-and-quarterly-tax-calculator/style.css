@@ -106,3 +106,6 @@ dl .grand { font-weight: 700; font-size: 1.2rem; }
 dd { white-space: nowrap; }
 
 .extras { margin-top: 16px; }
+.reminder { border-top: 1px solid #d5dde3; padding: 4px 0 16px; overflow-wrap: anywhere; }
+.reminder button { margin: 0 8px 8px 0; }
+progress { width: 100%; height: 16px; }

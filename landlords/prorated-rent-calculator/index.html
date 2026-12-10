@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; connect-src https://c.kelvarionworks.com; style-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+  <title>Free prorated rent calculator with move-in total | Kelvarion</title>
+  <meta name="description" content="Work out prorated rent for a move-in or move-out by actual days, 30-day month or 365-day year, add deposit and fees, then print, text or start a rent receipt.">
+  <link rel="icon" href="data:,">
+  <link rel="canonical" href="https://kelvarionworks.com/landlords/prorated-rent-calculator/">
+  <link rel="stylesheet" href="style.css">
+  <script defer src="/kw.js"></script>
+</head>
+<body>
+  <header class="screen">
+    <p class="crumb"><a href="/">Kelvarion</a> · <a href="/landlords/">Landlord tools</a></p>
+    <h1>Prorated rent and move-in cost calculator</h1>
+    <p>Work out part of a month's rent for a move-in or move-out, see the formula, and add the deposit and fees to get the total due. Free, no account. What you type stays in this browser. Amounts are in US dollars.</p>
+    <p class="warn">Not legal advice. Your lease or local rules may set how rent is prorated, what you can collect at move-in and when. Check before you charge it.</p>
+  </header>
+
+  <main>
+    <div class="editor screen">
+      <section aria-labelledby="h-rent" class="accent">
+        <h2 id="h-rent">Rent and date</h2>
+        <div class="grid">
+          <label>Monthly rent ($) <input data-field="rent" inputmode="decimal" placeholder="e.g. 1500"></label>
+          <label>This is a <select data-field="kind"><option value="in">Move-in</option><option value="out">Move-out</option></select></label>
+          <label><span id="date-label">Move-in date</span> <input data-field="date" type="date"></label>
+          <label>Proration method <select data-field="method"><option value="actual">Actual days in the month</option><option value="thirty">30-day month</option><option value="annual">Annualized (rent x 12 / 365)</option></select></label>
+        </div>
+        <p class="hint">The move-in day and the move-out day are both counted. A whole month is always the monthly rent, and part of a month is never more than it.</p>
+      </section>
+
+      <section aria-labelledby="h-extra" id="extras">
+        <h2 id="h-extra">Also due at move-in (optional)</h2>
+        <div class="grid">
+          <label>Security deposit ($) <input data-field="deposit" inputmode="decimal" placeholder="0.00"></label>
+          <label>Pet fee ($) <input data-field="petFee" inputmode="decimal" placeholder="0.00"></label>
+          <label>Next month's rent ($) <input data-field="nextRent" inputmode="decimal" placeholder="0.00"></label>
+        </div>
+        <p class="hint">Some places limit deposits, pet fees and rent collected in advance.</p>
+      </section>
+
+      <section aria-labelledby="h-who">
+        <h2 id="h-who">Tenant and property</h2>
+        <div class="grid">
+          <label>Tenant name <input data-field="tenant"></label>
+          <label>Property and unit address <input data-field="address"></label>
+        </div>
+      </section>
+
+      <section aria-labelledby="h-you">
+        <h2 id="h-you">Landlord</h2>
+        <div class="grid">
+          <label>Your name or LLC <input data-field="biz"></label>
+          <label>Phone <input data-field="phone" type="tel"></label>
+          <label>Email <input data-field="email" type="email"></label>
+        </div>
+        <div class="actions logo-row">
+          <label class="file">Your logo (optional) <input type="file" id="logo" accept="image/png,image/jpeg"></label>
+          <button type="button" id="logo-remove" hidden>Remove logo</button>
+        </div>
+        <p class="hint">Shared with the other free tools in this browser. Nothing is uploaded. On a shared computer, others can see it.</p>
+        <div class="actions"><button type="button" id="blank">Start over</button></div>
+        <p id="status" class="hint" role="status"></p>
+      </section>
+
+      <a class="jump screen" href="#summary-sheet"><span id="jump-label">Total due</span> <strong id="jump-total"></strong> · See the summary</a>
+    </div>
+
+    <div class="preview-col">
+    <div class="preview">
+      <article id="summary-sheet" aria-label="Summary preview">
+        <div class="q-head">
+          <div><img class="logo" alt="Logo" hidden><strong id="s-biz"></strong><div id="s-contact"></div></div>
+          <div class="q-meta"><strong id="s-title">Move-in cost summary</strong></div>
+        </div>
+        <p id="s-tenant"></p>
+        <p id="s-address"></p>
+        <p id="s-period"></p>
+        <dl class="q-totals">
+          <div><dt>Prorated rent</dt><dd id="s-amount"></dd></div>
+          <div id="s-deposit-row"><dt>Security deposit</dt><dd id="s-deposit"></dd></div>
+          <div id="s-petFee-row"><dt>Pet fee</dt><dd id="s-petFee"></dd></div>
+          <div id="s-nextRent-row"><dt>Next month's rent</dt><dd id="s-nextRent"></dd></div>
+          <div class="grand"><dt id="s-total-label">Total due at move-in</dt><dd id="s-total"></dd></div>
+        </dl>
+        <p id="s-method"></p>
+        <p id="s-formula"></p>
+        <p id="s-daily"></p>
+      </article>
+      <button type="button" id="print" class="screen primary">Print or save as PDF</button>
+      <button type="button" id="copy-text" class="screen">Copy text summary (SMS)</button>
+      <button type="button" id="receipt" class="screen">Create rent receipt</button>
+      <p class="screen hint">The receipt gets the prorated rent and its period only. Enter what you were paid once you have it.</p>
+      <p id="copy-status" class="screen hint" role="status"></p>
+      <label id="summary-box" class="screen" hidden>Text for your tenant <textarea id="summary" rows="10" readonly></textarea></label>
+      <a class="back screen" href="#h-rent">Back to editing</a>
+    </div>
+    </div>
+
+    <section class="screen after about">
+      <h2>How the three methods differ</h2>
+      <p><strong>Actual days:</strong> monthly rent / days in that month x days charged, so February has a higher daily rate than January. <strong>30-day month:</strong> monthly rent / 30 x days charged. <strong>Annualized:</strong> monthly rent x 12 / 365 x days charged, the same daily rate all year. The total is rounded to the cent once, at the end. Use the one your lease names.</p>
+      <p>More for landlords: <a href="/landlords/" data-track="hub_clicked" data-track-meta="prorated-rent">all landlord tools</a>, the <a href="/landlords/rent-receipt-generator/" data-track="receipt_tool_clicked" data-track-meta="prorated-rent">rent receipt generator</a>, the <a href="/landlords/security-deposit-itemization-letter/" data-track="deposit_tool_clicked" data-track-meta="prorated-rent">security deposit itemization letter</a> and the <a href="/landlords/rental-cash-flow-calculator/" data-track="rental_tool_clicked" data-track-meta="prorated-rent">rental cash flow calculator</a>.</p>
+    </section>
+    <aside class="screen interest after">
+      <h2>Keeping books on a few units?</h2>
+      <p>We sell spreadsheets on Gumroad. A rental property workbook is not listed yet.</p>
+      <a href="https://kelvarion.gumroad.com/" data-track="gumroad_click" data-track-meta="prorated-rent" target="_blank" rel="noopener">Visit our Gumroad store</a>
+    </aside>
+  </main>
+
+  <footer class="screen">
+    <p class="hint">We count visits and a few actions, never what you type. <a href="/privacy/">Privacy</a></p>
+  </footer>
+
+  <script src="calc.js"></script>
+  <script src="invoice.js"></script>
+  <script src="prorate.js"></script>
+  <script src="profile.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
