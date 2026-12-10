@@ -42,6 +42,19 @@
     draw();
   }
 
+  // The business details typed into the other tools head the printout.
+  const profile = window.KelvarionProfile;
+  function drawHead() {
+    const p = profile.read();
+    $("print-head").hidden = !p || !(p.biz || p.logo);
+    $("p-biz").textContent = p?.biz || "";
+    $("p-contact").textContent = [p?.phone, p?.email].filter(Boolean).join("  ·  ");
+    $("p-license").textContent = p?.license ? "License / insurance: " + p.license : "";
+  }
+  profile.seed();
+  profile.connect(drawHead);
+  drawHead();
+
   $("print-rate").addEventListener("click", () => {
     window.kwTrack?.("rate_printed");
     document.body.classList.add("print-rate");
