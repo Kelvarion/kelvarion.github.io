@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; connect-src https://c.kelvarionworks.com; style-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+  <title>GRM, cap rate and 1% rule calculator with max offer price | Kelvarion</title>
+  <meta name="description" content="Screen a rental listing: 1% rule, gross rent multiplier, NOI, cap rate and the highest price that still meets your target. Free, nothing saved or uploaded.">
+  <link rel="icon" href="data:,">
+  <link rel="canonical" href="https://kelvarionworks.com/landlords/cap-rate-grm-and-1-percent-rule-calculator/">
+  <link rel="stylesheet" href="style.css">
+  <script defer src="/kw.js"></script>
+</head>
+<body>
+  <header class="screen">
+    <p class="crumb"><a href="/">Kelvarion</a> · <a href="/landlords/">Landlord tools</a></p>
+    <h1>Cap rate, GRM and 1% rule calculator</h1>
+    <p>Screen a listing in a minute, before you work out a loan: the usual quick ratios, and the highest price that still meets your target. Free, no account. It runs in your browser: nothing you type is uploaded or saved, and closing the page clears it.</p>
+    <p class="warn">A planning estimate, not financial advice. A quick screen cannot show a property's condition, location or financing.</p>
+  </header>
+
+  <main>
+    <div class="editor screen">
+      <section aria-labelledby="h-list" class="accent">
+        <h2 id="h-list">The listing</h2>
+        <div class="grid">
+          <label>Asking price ($) <input autocomplete="off" data-field="price" inputmode="decimal" placeholder="e.g. 200000"></label>
+          <label>Monthly rent ($) <input autocomplete="off" data-field="rent" inputmode="decimal" placeholder="e.g. 1800"></label>
+          <label>Other income a month ($, optional) <input autocomplete="off" data-field="other" inputmode="decimal" placeholder="Parking, laundry"></label>
+          <label>Vacancy % <input autocomplete="off" data-field="vacancyPct" inputmode="decimal" value="5"></label>
+          <label>Your target cap rate % <input autocomplete="off" data-field="targetCap" inputmode="decimal" value="7.5"></label>
+        </div>
+      </section>
+
+      <section aria-labelledby="h-cost">
+        <h2 id="h-cost">Operating expenses</h2>
+        <div class="grid">
+          <label>How to enter them <select autocomplete="off" data-field="mode">
+            <option value="percent">One percentage</option>
+            <option value="items">Item by item</option>
+          </select></label>
+          <label class="by-percent">Expenses, % of income collected <input autocomplete="off" data-field="expensePct" inputmode="decimal" value="40"></label>
+          <label class="by-items" hidden>Property tax a year ($) <input autocomplete="off" data-field="taxYear" inputmode="decimal"></label>
+          <label class="by-items" hidden>Insurance a year ($) <input autocomplete="off" data-field="insuranceYear" inputmode="decimal"></label>
+          <label class="by-items" hidden>Repairs and CapEx a year ($) <input autocomplete="off" data-field="repairsYear" inputmode="decimal"></label>
+          <label class="by-items" hidden>Management, % of income collected <input autocomplete="off" data-field="managementPct" inputmode="decimal"></label>
+          <label class="by-items" hidden>HOA, utilities and other a year ($) <input autocomplete="off" data-field="otherYear" inputmode="decimal"></label>
+        </div>
+        <p class="hint">The 40%, 5% and 7.5% are only starting figures. Replace them with the property's real costs and the return you require. Leave loan payments out.</p>
+        <button type="button" id="reset">Reset figures</button>
+      </section>
+
+      <a class="jump screen" href="#sheet">Cap rate <strong id="jump-total"></strong> · See the screen</a>
+    </div>
+
+    <div class="preview-col">
+    <div class="preview">
+      <article id="sheet" aria-label="Listing quick-screen sheet">
+        <div class="q-head">
+          <div><strong>Listing quick-screen</strong></div>
+          <div class="q-meta"><div id="l-date"></div></div>
+        </div>
+        <p id="l-problem" aria-live="polite"></p>
+        <p id="l-terms" class="hint"></p>
+        <dl class="q-totals">
+          <div class="grand"><dt>Cap rate</dt><dd id="l-cap">—</dd></div>
+          <div><dt>1% rule: rent ÷ price</dt><dd id="l-rule">—</dd></div>
+          <div><dt>Gross rent multiplier</dt><dd id="l-grm">—</dd></div>
+          <div><dt>Net operating income a year</dt><dd id="l-noi">—</dd></div>
+          <div class="grand"><dt id="l-maxCapLabel">Highest price at your cap rate</dt><dd id="l-maxCap">—</dd></div>
+          <div><dt>Highest price that meets the 1% rule</dt><dd id="l-maxRule">—</dd></div>
+        </dl>
+        <p id="l-verdict" class="sheet-line"></p>
+        <p class="hint sheet-line">Seen on: ________ · Address: ____________________</p>
+        <p class="hint">Check before offering: real rent, tax bill after a sale, insurance quote, roof, systems and loan terms. A planning estimate, not financial advice.</p>
+      </article>
+      <button type="button" id="print" class="screen primary">Print or save PDF</button>
+      <button type="button" id="copy-text" class="screen">Copy summary</button>
+      <p id="copy-status" class="screen hint" role="status"></p>
+      <label id="summary-box" class="screen" hidden>Summary <textarea id="summary" rows="10" readonly></textarea></label>
+      <a class="back screen" href="#h-list">Back to editing</a>
+    </div>
+    </div>
+
+    <section class="screen after about">
+      <h2>Formulas</h2>
+      <ul>
+        <li>Income collected = (rent + other income) × (1 − vacancy).</li>
+        <li>NOI (net operating income) = a year of income collected − a year of operating expenses, with no loan payments.</li>
+        <li>Cap rate = NOI ÷ price.</li>
+        <li>1% rule = monthly rent ÷ price. Rent only, before vacancy. "Meets" means 1% or more.</li>
+        <li>Gross rent multiplier = price ÷ a year of rent. Lower means fewer years of rent to equal the price.</li>
+        <li>Highest price at your cap rate = NOI ÷ target cap rate. Highest price for the 1% rule = monthly rent × 100.</li>
+      </ul>
+      <p>Property tax and insurance can change with the sale price, so recheck them at the price you would offer.</p>
+      <p>Passed the screen? Add the loan with the <a href="/landlords/rental-cash-flow-calculator/" data-track="rental_tool_clicked" data-track-meta="screen">rental cash flow calculator</a>, or model a rehab and refinance with the <a href="/landlords/brrrr-and-rental-refinance-calculator/" data-track="brrrr_tool_clicked" data-track-meta="screen">BRRRR calculator</a>. See all <a href="/landlords/" data-track="hub_clicked" data-track-meta="screen">landlord tools</a>.</p>
+    </section>
+    <aside class="screen interest after">
+      <h2>Prefer spreadsheets?</h2>
+      <p>We sell one-time-purchase spreadsheets on Gumroad. A rental property workbook is not listed yet.</p>
+      <a href="https://kelvarion.gumroad.com/" data-track="gumroad_click" data-track-meta="screen" target="_blank" rel="noopener">Visit our Gumroad store</a>
+    </aside>
+  </main>
+
+  <footer class="screen">
+    <p class="hint">We count visits and a few actions, never what you type. <a href="/privacy/">Privacy</a></p>
+  </footer>
+
+  <script src="calc.js"></script>
+  <script src="screen.js"></script>
+  <script src="profile.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
