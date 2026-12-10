@@ -22,6 +22,10 @@
 .sample{border:1px solid var(--line);border-radius:12px;padding:18px;overflow-wrap:anywhere}
 .sample .big{font-size:24px;margin:0 0 8px}
 .sample p{margin:0;font-size:16px;color:inherit}
+.ui{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px;align-items:center}
+.ui span{padding:8px 14px;border-radius:8px;border:2px solid currentColor;font-weight:600}
+.ui .solid b{font-weight:600}
+.card-demo{border:1px solid currentColor;border-radius:10px;padding:12px;margin-top:14px}
 .ratio{font-size:44px;font-weight:700;line-height:1.1;margin:14px 0 6px}
 table.res{width:100%;border-collapse:collapse}
 table.res th,table.res td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--line)}
@@ -54,7 +58,7 @@ table.res th,table.res td{text-align:left;padding:8px 6px;border-bottom:1px soli
 
 <section class="tool" aria-labelledby="out-h">
 <h2 id="out-h">Result</h2>
-<div class="sample" id="sample"><p class="big">Large heading text (24px)</p><p>Normal body text at 16px. If you have to squint to read this, your visitors do too.</p></div>
+<div class="sample" id="sample"><p class="big">Large heading text (24px)</p><p>Normal body text at 16px. If you have to squint to read this, your visitors do too.</p><div class="card-demo"><p>A card with a border and a <u>text link</u>.</p></div><div class="ui" aria-hidden="true"><span class="solid" id="solid"><b>Filled button</b></span><span>Outline button</span><span>&#10003; Icon label</span></div></div>
 <p class="ratio" id="ratio" aria-live="polite"></p>
 <table class="res"><thead><tr><th scope="col">Use</th><th scope="col">AA</th><th scope="col">AAA</th></tr></thead><tbody id="rows"></tbody></table>
 <div id="fix"></div>
@@ -77,13 +81,14 @@ table.res th,table.res td{text-align:left;padding:8px 6px;border-bottom:1px soli
 
 <aside class="callout cta-box" aria-labelledby="cta-h">
 <h2 id="cta-h">Check every text color on a page at once</h2>
-<p>Client Audit is a browser extension that checks the page you have open: text contrast, SEO tags, alt text, link names and more. It boxes the problems on a screenshot, explains each fix in plain English, and exports a one-page-at-a-time PDF report for your client in one click.</p>
+<p>Client Audit is a browser extension that checks the page you have open: text contrast, SEO tags, alt text, link names and more. It boxes the problems on a screenshot, explains each fix in plain English, and exports a one-page-at-a-time PDF report for your client in one click. Free; Pro with your branding is $12 a month or $79 a year, with a 7-day trial.</p>
 <div class="cta">
 <a class="btn" href="https://chromewebstore.google.com/detail/mikhlimleclkdgpnniphciiofbfmphna">Add to Chrome, free</a>
 <a class="btn ghost" href="https://addons.mozilla.org/en-US/firefox/addon/client-audit/">Add to Firefox</a>
 <a class="btn ghost" href="../../client-audit/" data-track="client_audit_click" data-track-meta="contrast-tool">See a sample report</a>
 </div>
 <p class="note">It checks one page at a time and does not crawl a whole site. Every check is free; the free PDF carries a small Client Audit credit.</p>
+<p><b>Documenting the fix?</b> Proof Packet captures the visible part of a page when you click and makes a numbered PDF for your client. Free up to 5 steps with a footer credit; Pro is $49 once or $8 a month. <a href="../../proof-packet/" data-track="proof_packet_click" data-track-meta="contrast-tool">See a sample packet</a>.</p>
 </aside>
 
 <h2>Related</h2>
@@ -127,6 +132,7 @@ table.res th,table.res td{text-align:left;padding:8px 6px;border-bottom:1px soli
     if (!fg || !bg) { $('ratio').textContent = 'Enter two valid colors'; $('rows').innerHTML = ''; $('fix').innerHTML = ''; return; }
     var r = ratio(fg, bg);
     $('sample').style.color = hex(fg); $('sample').style.background = hex(bg);
+    $('solid').style.background = hex(fg); $('solid').style.color = hex(bg); $('solid').style.borderColor = hex(fg);
     $('ratio').textContent = show(r) + ':1';
     $('rows').innerHTML = [['Normal text', 4.5, 7], ['Large text', 3, 4.5], ['Icons and control borders', 3, null]].map(function (x) {
       return '<tr><th scope="row">' + x[0] + '</th>' + cell(r >= x[1]) + cell(x[2] === null ? null : r >= x[2]) + '</tr>';
