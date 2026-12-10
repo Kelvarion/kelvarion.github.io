@@ -17,6 +17,7 @@
 <script type="application/ld+json">
 {"@context":"https://schema.org","@type":"SoftwareApplication","name":"Receipt Drawer","applicationCategory":"BusinessApplication","operatingSystem":"Microsoft Edge","installUrl":"https://microsoftedge.microsoft.com/addons/detail/bffdadllnkekocanddckognpgjkdijlf","description":"Save receipts from Gmail, Outlook on the web and order pages in one click, sort them into expense categories, and export a CSV. Receipts stay in your browser.","url":"https://kelvarionworks.com/receipt-drawer/","offers":[{"@type":"Offer","price":"0","priceCurrency":"USD","name":"Free"},{"@type":"Offer","price":"5","priceCurrency":"USD","name":"Pro monthly"},{"@type":"Offer","price":"39","priceCurrency":"USD","name":"Pro yearly"}],"author":{"@type":"Organization","name":"Kelvarion","url":"https://kelvarionworks.com/"}}
 </script>
+<style>.hero{margin-top:4px}.lede{max-width:none}.shot{max-width:340px;margin:18px auto 28px}.phone-only{display:none}@media (max-width:700px){.phone-only{display:block}}table.plans th[scope=row]{background:transparent;font-weight:400;color:var(--text)}table.plans .price{font-size:22px}</style>
 <script defer src="/kw.js"></script></head>
 <body>
 <header class="top"><a class="home" href="../">Kelvarion</a><a href="../#extensions">Extensions</a><a href="../tools/">Tools</a><a href="../guides/">Guides</a></header>
@@ -26,12 +27,14 @@
 <p class="lede">Receipt Drawer reads the receipt on the page you are viewing, such as a Gmail or Outlook message or an order page, and suggests the vendor, date, total, currency and tax. You check the numbers, pick a category, and save. Every receipt keeps a text copy next to the numbers, and your list exports to CSV.</p>
 <div class="cta">
 
-<a class="btn" href="https://microsoftedge.microsoft.com/addons/detail/bffdadllnkekocanddckognpgjkdijlf">Add to Microsoft Edge</a>
+<a class="btn" data-track="store_click" data-track-meta="edge" href="https://microsoftedge.microsoft.com/addons/detail/bffdadllnkekocanddckognpgjkdijlf">Add to Microsoft Edge, free</a>
 </div>
+<p class="phone-only">On your phone? Receipt Drawer runs in Microsoft Edge on a computer. <a data-track="send_to_self_click" href="mailto:?subject=Receipt%20Drawer%20for%20my%20computer&amp;body=https%3A%2F%2Fkelvarionworks.com%2Freceipt-drawer%2F">Email yourself the link</a>.</p>
 <p class="note">Free for up to 15 receipts per month. No account, no upload.</p>
+<p class="note other-browser" hidden>You are not using Microsoft Edge, and Receipt Drawer installs only in Edge. Edge comes with Windows and is a free download for Mac: open this page there to add it.</p>
 <p class="note">Free tool: <a href="../tools/csv-expense-category-totals/">CSV expense category totals</a>.</p>
 
-<figure><img src="img/1-popup.webp" width="1280" height="800" alt="The Receipt Drawer popup open on a Gmail receipt from Figma, with vendor, date, currency, total, tax, category, bill-to-client and notes fields already filled in and a Save receipt button"><figcaption>Click the button on a receipt email and the details are filled in for you to check. The screenshot uses sample data.</figcaption></figure><figure><video controls muted playsinline preload="none" poster="img/demo-poster.webp" width="1280" height="720" style="display:block;width:100%;height:auto;border-radius:12px;border:1px solid var(--line);background:#000" aria-label="Receipt Drawer demo: saving a receipt from an order page, searching the drawer and exporting an expense CSV"><source src="img/demo.mp4" type="video/mp4"></video><figcaption>See it in about 30 seconds. The expense report is a Pro feature. The clip uses fictional data.</figcaption></figure>
+<figure class="shot"><img src="img/hero-popup.webp" width="380" height="800" fetchpriority="high" alt="The Receipt Drawer popup open on a Gmail receipt from Figma, with vendor, date, currency, total, tax, category, bill-to-client and notes fields already filled in and a Save receipt button"><figcaption>Click the button on a receipt email and the details are filled in for you to check. The screenshot uses sample data.</figcaption></figure><figure><video controls muted playsinline preload="none" poster="img/demo-poster.webp" width="1280" height="720" style="display:block;width:100%;height:auto;border-radius:12px;border:1px solid var(--line);background:#000" aria-label="Receipt Drawer demo: saving a receipt from an order page, searching the drawer and exporting an expense CSV"><source src="img/demo.mp4" type="video/mp4"></video><figcaption>See it in about 30 seconds. The expense report is a Pro feature. The clip uses fictional data.</figcaption></figure>
 
 
 <h2>Who it's for</h2>
@@ -61,10 +64,18 @@
 <figure><img src="img/3-saved-copy.webp" width="1280" height="800" alt="A saved receipt open in Receipt Drawer: editable vendor, date, total, tax, category and client fields on the left, and the saved text copy of the Figma receipt on the right with line items, subtotal, sales tax and amount paid" loading="lazy"><figcaption>Open any saved receipt to edit it and see the text copy it was saved from.</figcaption></figure>
 
 <h2>Pricing</h2>
-<div class="grid">
-<div class="card"><h3>Free</h3><div class="price">$0</div><ul><li>Save up to 15 receipts per month</li><li>List, search and filter receipts, with totals by currency</li><li>Schedule C-style categories with a suggestion for each vendor</li><li>Edit or delete any receipt</li><li>CSV export of the current month</li></ul></div>
-<div class="card"><h3>Pro</h3><div class="price">$5/mo <span class="note">or $39/yr</span></div><ul><li>Unlimited receipts</li><li>CSV export for any date range</li><li>Printable expense report: totals by category and client, every receipt, and the saved copy of each one attached (print it or save it as a PDF)</li><li>Custom categories, and hide the defaults you never use</li><li>Bill-to-client tags and a billable flag on each expense</li><li>7-day free trial</li></ul></div>
-</div>
+<div class="tablewrap"><table class="plans">
+<tr><th scope="col"></th><th scope="col">Free<br><span class="price">$0</span></th><th scope="col">Pro<br><span class="price">$5/mo</span> <span class="note">or $39/yr</span></th></tr>
+<tr><th scope="row">Receipts you can save</th><td>15 a month</td><td>Unlimited</td></tr>
+<tr><th scope="row">Reads vendor, date, total, currency and tax</th><td>Yes</td><td>Yes</td></tr>
+<tr><th scope="row">Saved text copy of each receipt</th><td>Yes</td><td>Yes</td></tr>
+<tr><th scope="row">Search, filters and totals by currency</th><td>Yes</td><td>Yes</td></tr>
+<tr><th scope="row">CSV export</th><td>Current month</td><td>Any date range</td></tr>
+<tr><th scope="row">Printable expense report with the saved copies</th><td>No</td><td>Yes</td></tr>
+<tr><th scope="row">Custom categories</th><td>No</td><td>Yes</td></tr>
+<tr><th scope="row">Bill-to-client tags and billable flag</th><td>No</td><td>Yes</td></tr>
+<tr><th scope="row">Free trial</th><td>Not needed</td><td>7 days</td></tr>
+</table></div>
 <p class="note">Payments go through ExtensionPay and Stripe; Receipt Drawer never sees your card.</p>
 
 <figure><img src="img/4-report.webp" width="1280" height="800" alt="The Pro expense report page showing a date range, a summary by currency, totals by category with receipt counts, tax and totals, and a Print or Save as PDF button" loading="lazy"><figcaption>Pro: a printable expense report with totals by category and client, built from your saved receipts.</figcaption></figure>
@@ -76,12 +87,21 @@
 <details><summary>What happens if I go over 15 receipts in a month on the free plan?</summary><p>You can still view, search, edit and export what you have saved. To save more that month you can delete a receipt to free a slot, wait for the next calendar month, or upgrade to Pro. The free count is by the day a receipt was saved.</p></details>
 <details><summary>Which browsers is it for?</summary><p>Microsoft Edge. Other browsers are not available yet.</p></details>
 
+<h2>Try it on your last receipt email</h2>
+<div class="cta">
+<a class="btn" data-track="store_click" data-track-meta="edge-bottom" href="https://microsoftedge.microsoft.com/addons/detail/bffdadllnkekocanddckognpgjkdijlf">Add to Microsoft Edge, free</a>
+</div>
 <h2>Related guides</h2>
 <ul>
 <li><a href="../guides/how-to-track-business-expenses-as-a-freelancer/">How to track business expenses as a freelancer (a simple system that works)</a></li>
 <li><a href="../guides/how-to-organize-receipts-for-taxes/">How to organize receipts for tax time (digital or paper)</a></li>
 </ul>
 </main>
+<script>
+if (!/Edg(A|iOS)?\//.test(navigator.userAgent) && !/Android|iPhone|iPad/.test(navigator.userAgent)) {
+  document.querySelectorAll('.other-browser').forEach(function (p) { p.hidden = false; });
+}
+</script>
 <footer>Made by Kelvarion · <a href="privacy/">Privacy policy</a> · Support: <a href="mailto:kelvariondev@gmail.com">kelvariondev@gmail.com</a></footer>
 </body>
 </html>
