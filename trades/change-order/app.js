@@ -3,14 +3,14 @@
   const { format } = window.QuoteCalc;
   const { changeTotals } = window.TradeMath;
   const KEY = "kelvarion.changeorder.v1";
-  const JOB_FIELDS = ["description", "reason", "original", "days", "client", "address", "contract", "date", "payment"];
+  const JOB_FIELDS = ["description", "reason", "original", "prior", "days", "client", "address", "contract", "date", "payment"];
   const MAX_TEXT = 4000;
   const MAX_CELL = 300;
   const MAX_LINES = 100;
 
-  const blankLine = () => ({ desc: "", qty: "1", price: "", credit: false });
+  const blankLine = () => ({ desc: "", kind: "", qty: "1", price: "", credit: false });
   const defaults = () => ({
-    description: "", reason: "", original: "", days: "", payment: "", client: "", address: "", number: "1", contract: "", date: "",
+    description: "", reason: "", original: "", prior: "", markup: "", taxPct: "", taxOn: "all", days: "", payment: "", client: "", address: "", number: "1", contract: "", date: "",
     biz: "", phone: "", email: "", license: "",
     terms: "Work on this change starts after both signatures. All other terms of the original agreement stay as they are.",
     lines: [blankLine()],
@@ -62,6 +62,8 @@
   }
 
   const profile = window.KelvarionProfile;
+  const totals = () => changeTotals(state.lines, state.original, state);
+  const KINDS = { labor: "Labor: ", materials: "Materials: " };
   profile.seed();
   let state = profile.apply(load());
 
@@ -81,7 +83,7 @@
         if (k === "credit") input.checked = line[k];
         else {
           input.value = line[k];
-          input.maxLength = MAX_CELL;
+          if (input.tagName === "INPUT") input.maxLength = MAX_CELL;
         }
         input.addEventListener("input", () => {
           line[k] = k === "credit" ? input.checked : input.value;
@@ -101,7 +103,7 @@
 
   function draw() {
     profile.clearCopy();
-    const t = changeTotals(state.lines, state.original);
+    const t = totals();
     $("s-biz").textContent = state.biz || "Your business name";
     $("s-contact").textContent = [state.phone, state.email].filter(Boolean).join("  ·  ");
     $("s-license").textContent = state.license ? "License / insurance: " + state.license : "";
@@ -113,13 +115,19 @@
     $("s-reason").textContent = state.reason ? "Reason: " + state.reason : "";
     $("s-lines").replaceChildren(...t.lines.filter((l) => l.desc || l.amount).map((l) => {
       const tr = document.createElement("tr");
-      tr.append(el("td", (l.desc || "Item") + (l.credit ? " (credit)" : "")), el("td", l.qty), el("td", format(l.amount)));
+      tr.append(el("td", (KINDS[l.kind] || "") + (l.desc || "Item") + (l.credit ? " (credit)" : "")), el("td", l.qty), el("td", format(l.amount)));
       return tr;
     }));
     $("s-change").textContent = $("jump-total").textContent = format(t.change);
     $("s-original").textContent = format(t.original);
     $("s-revised").textContent = format(t.revised);
+    $("s-prior").textContent = format(t.prior);
+    $("s-current").textContent = format(t.current);
+    $("s-subtotal").textContent = format(t.subtotal);
+    $("s-tax").textContent = format(t.tax);
     $("s-original-row").hidden = $("s-revised-row").hidden = !t.original;
+    $("s-prior-row").hidden = $("s-current-row").hidden = !t.original || !t.prior;
+    $("s-subtotal-row").hidden = $("s-tax-row").hidden = !t.tax;
     $("s-days").textContent = state.days ? "Added to the schedule: " + state.days + (state.days.trim() === "1" ? " working day." : " working days.") : "";
     $("s-payment").textContent = state.payment ? "Payment: " + state.payment : "";
     $("s-terms").textContent = state.terms;
@@ -188,7 +196,7 @@
 
   // Short enough to text to the customer.
   $("copy-text").addEventListener("click", async () => {
-    const t = changeTotals(state.lines, state.original);
+    const t = totals();
     if (!t.lines.some((l) => l.amount)) {
       profile.clearCopy("Add a priced line first.");
       return;
@@ -197,7 +205,7 @@
       state.biz,
       ["Change order", state.number && "No. " + state.number, state.client && "for " + state.client].filter(Boolean).join(" "),
       state.description,
-      "This change: " + format(t.change),
+      "This change: " + format(t.change) + (t.tax ? " (includes " + format(t.tax) + " tax)" : ""),
       t.original && "New contract total: " + format(t.revised),
       state.days && "Added working days: " + state.days,
       state.payment && "Payment: " + state.payment,
@@ -205,7 +213,7 @@
     track("change_order_text_copied");
   });
   window.addEventListener("beforeprint", () => {
-    if (generated || !changeTotals(state.lines, state.original).lines.some((l) => l.amount)) return;
+    if (generated || !totals().lines.some((l) => l.amount)) return;
     generated = true;
     track("change_order_generated");
   });
