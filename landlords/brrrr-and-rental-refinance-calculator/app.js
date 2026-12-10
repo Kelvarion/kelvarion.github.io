@@ -24,7 +24,9 @@
   const flag = (r) => (!r.allOut ? `${format(r.cashLeft)} of your cash stays in the deal.`
     : r.cashLeft ? `All cash pulled out, plus ${format(-r.cashLeft)} more than you put in.` : "All cash pulled out.")
     + (r.cashFlowMonth < 0 ? ` The rent does not cover the new payment and costs: ${format(-r.cashFlowMonth)} short each month.` : "");
-  const terms = (v) => `ARV $${v.arv.trim()}, ${v.ltv.trim() || 0}% loan to value, ${v.rate.trim() || 0}% for ${v.years.trim()} years, rent $${v.rent.trim()} a month.`;
+  // A negative entry counts as zero in the sums, so it is not echoed back.
+  const shown = (value) => value.trim().replace(/^-.*/, "") || "0";
+  const terms = (v) => `ARV $${shown(v.arv)}, ${shown(v.ltv)}% loan to value, ${shown(v.rate)}% for ${shown(v.years)} years, rent $${shown(v.rent)} a month.`;
 
   function draw() {
     profile.clearCopy();
