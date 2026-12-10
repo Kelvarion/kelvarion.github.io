@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Canonical and Meta Robots Conflict Checker, Free</title>
+<meta name="description" content="Paste your page head to check rel=canonical and robots meta tags for relative or duplicate canonicals and noindex conflicts. Runs in your browser.">
+<link rel="canonical" href="https://kelvarionworks.com/tools/canonical-and-meta-robots-checker/">
+<meta property="og:title" content="Free canonical and meta robots conflict checker">
+<meta property="og:description" content="Paste your page head to check rel=canonical and robots meta tags for relative or duplicate canonicals and noindex conflicts. Runs in your browser.">
+<meta property="og:image" content="https://kelvarionworks.com/assets/og.png">
+<meta property="og:url" content="https://kelvarionworks.com/tools/canonical-and-meta-robots-checker/">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../../client-audit/img/icon.png">
+<link rel="stylesheet" href="../../assets/site.css">
+<link rel="stylesheet" href="../../assets/tools.css">
+<style>
+#msgs li,#facts li{overflow-wrap:anywhere}
+</style>
+<script type="application/ld+json">
+{"@context": "https://schema.org", "@type": "WebApplication", "name": "Canonical and meta robots conflict checker", "url": "https://kelvarionworks.com/tools/canonical-and-meta-robots-checker/", "description": "Paste your page head to check rel=canonical and robots meta tags for relative or duplicate canonicals and noindex conflicts. Runs in your browser.", "applicationCategory": "DeveloperApplication", "operatingSystem": "Any (runs in a web browser)", "isAccessibleForFree": true, "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}, "author": {"@type": "Organization", "name": "Kelvarion", "url": "https://kelvarionworks.com/"}}
+</script>
+<script type="application/ld+json">
+{"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "Does it fetch my page?", "acceptedAnswer": {"@type": "Answer", "text": "No. It reads only the HTML you paste, and makes no requests. Open your page, view the source and copy the head section."}}, {"@type": "Question", "name": "Can I use noindex and a canonical together?", "acceptedAnswer": {"@type": "Answer", "text": "You can, but if the canonical points to another URL the two send mixed signals: one says drop this page, the other says treat it as a copy of that one. Pick the one you mean."}}, {"@type": "Question", "name": "Is a relative canonical wrong?", "acceptedAnswer": {"@type": "Answer", "text": "It can work, but an absolute https URL avoids mistakes across domains, protocols and staging copies."}}, {"@type": "Question", "name": "What can it not see?", "acceptedAnswer": {"@type": "Answer", "text": "The X-Robots-Tag HTTP header, robots.txt rules, redirects, and tags added by JavaScript after the page loads, unless you paste the rendered HTML."}}]}
+</script>
+<script defer src="/kw.js"></script></head>
+<body>
+<header class="top"><a class="home" href="../../">Kelvarion</a><a href="../../#extensions">Extensions</a><a href="../../tools/">Tools</a><a href="../../guides/">Guides</a></header>
+<main>
+<p class="note crumbs"><a href="../">Free tools</a> / Canonical and meta robots checker</p>
+<h1>Canonical and meta robots conflict checker</h1>
+<p class="lede">Paste a page's head section to find canonical and robots tags that contradict each other.</p>
+<p class="note">Runs entirely in your browser. What you paste is not uploaded, and no URL is visited.</p>
+
+<section class="tool" aria-labelledby="in-h">
+<h2 id="in-h">Your tags</h2>
+<label class="f">Page URL (optional, needed for same-page and cross-domain checks)<input type="text" id="page" autocomplete="off" spellcheck="false" placeholder="https://example.com/services"></label>
+<label class="f" style="margin-top:12px">HTML of the head section<textarea id="source" rows="9" spellcheck="false" placeholder="&lt;head&gt; ... &lt;/head&gt;"></textarea></label>
+<div class="btnrow"><button type="button" class="btn small" id="check">Check tags</button><button type="button" class="btn small ghost" id="sample">Try an example</button><button type="button" class="btn small ghost" id="reset">Reset</button></div>
+</section>
+
+<section class="tool" aria-labelledby="out-h">
+<h2 id="out-h">Result</h2>
+<p id="summary" role="status">Nothing checked yet.</p>
+<ul class="msgs warn" id="msgs"></ul>
+<h3>Tags found</h3>
+<ul id="facts"></ul>
+</section>
+
+<h2>Questions</h2>
+<details><summary>Does it fetch my page?</summary><p>No. It reads only the HTML you paste, and makes no requests. Open your page, view the source and copy the head section.</p></details>
+<details><summary>Can I use noindex and a canonical together?</summary><p>You can, but if the canonical points to another URL the two send mixed signals: one says drop this page, the other says treat it as a copy of that one. Pick the one you mean.</p></details>
+<details><summary>Is a relative canonical wrong?</summary><p>It can work, but an absolute https URL avoids mistakes across domains, protocols and staging copies.</p></details>
+<details><summary>What can it not see?</summary><p>The X-Robots-Tag HTTP header, robots.txt rules, redirects, and tags added by JavaScript after the page loads, unless you paste the rendered HTML.</p></details>
+
+<aside class="callout cta-box" aria-labelledby="cta-h">
+<h2 id="cta-h">Check the rest of the page</h2>
+<p><strong>Client Audit</strong> is a single-page audit: it checks the page you have open for title, canonical, headings, alt text, contrast and more, and exports a PDF. Free; Pro with your branding is $12 a month or $79 a year, with a 7-day trial.</p>
+<div class="cta">
+<a class="btn" href="https://chromewebstore.google.com/detail/mikhlimleclkdgpnniphciiofbfmphna">Add Client Audit to Chrome, free</a>
+<a class="btn ghost" href="https://addons.mozilla.org/en-US/firefox/addon/client-audit/">Add to Firefox</a>
+<a class="btn ghost" href="../../client-audit/#sample-report" data-track="client_audit_click" data-track-meta="canonical-tool">See a sample report</a>
+</div>
+<p><strong>Proof Packet</strong> captures the visible part of a page when you click and makes a numbered PDF for your client. Free up to 5 steps; Pro is $49 once or $8 a month.</p>
+<div class="cta">
+<a class="btn ghost" href="https://chromewebstore.google.com/detail/imihagoboonaboggoppaijieblpncdhk">Add Proof Packet to Chrome, free</a>
+<a class="btn ghost" href="../../proof-packet/#sample" data-track="proof_packet_click" data-track-meta="canonical-tool">See a sample packet</a>
+</div>
+<p class="note">Free versions carry a small credit on the PDF.</p>
+</aside>
+
+<h2>Related</h2>
+<ul>
+<li><a href="../meta-tag-checker/">Meta tag checker</a></li>
+<li><a href="../hreflang-tag-generator/">Hreflang tag generator</a></li>
+<li><a href="../robots-txt-checker/">Robots.txt checker</a></li>
+</ul>
+</main>
+<footer>Made by Kelvarion · <a href="../">All free tools</a> · <a href="../../guides/">Guides</a> · Support: <a href="mailto:kelvariondev@gmail.com">kelvariondev@gmail.com</a></footer>
+<script>
+(function () {
+  function $(id) { return document.getElementById(id); }
+  var used = false;
+  var KNOWN = ['all', 'index', 'noindex', 'follow', 'nofollow', 'none', 'noarchive', 'nocache', 'nosnippet', 'noimageindex', 'notranslate', 'indexifembedded', 'nositelinkssearchbox'];
+  function track(n) { if (window.kwTrack) window.kwTrack(n, 'canonical-tool'); }
+  function web(v) { try { var u = new URL(v); return /^https?:$/.test(u.protocol) ? u : null; } catch (e) { return null; } }
+  function analyze(source, pageRaw) {
+    var out = [], facts = [];
+    function add(level, msg) { out.push(level + ': ' + msg); }
+    var page = pageRaw.trim() ? web(pageRaw.trim()) : null;
+    if (pageRaw.trim() && !page) add('Note', 'the page URL is not a full http or https address, so it was ignored.');
+    // DOMParser builds an inert document: nothing in it runs or loads.
+    var doc = new DOMParser().parseFromString(source, 'text/html');
+    var links = Array.prototype.filter.call(doc.getElementsByTagName('link'), function (l) {
+      return (l.getAttribute('rel') || '').toLowerCase().split(/\s+/).indexOf('canonical') >= 0;
+    });
+    var base = doc.querySelector('base[href]');
+    var hrefs = [], target = null;
+    links.forEach(function (l) {
+      var h = (l.getAttribute('href') || '').trim();
+      facts.push('canonical: ' + (h || '(empty)'));
+      if (l.closest('body')) add('Warning', 'a canonical tag ends up in the body, where search engines ignore it. Check for an element above it that does not belong in the head.');
+      if (!h) { add('Error', 'a canonical tag has an empty href.'); return; }
+      var absolute = web(h);
+      if (!absolute) {
+        if (/^[a-z][a-z0-9+.-]*:/i.test(h)) { add('Error', 'the canonical is not an http or https URL.'); return; }
+        add('Warning', (h.slice(0, 2) === '//' ? 'the canonical has no protocol' : 'the canonical is relative') + '. Use a full https URL.');
+        var from = base && web(base.getAttribute('href')) ? base.getAttribute('href') : page && page.href;
+        try { absolute = from ? new URL(h, from) : null; } catch (e) { absolute = null; }
+      }
+      hrefs.push(absolute ? absolute.href : h);
+      if (absolute) {
+        target = absolute;
+        if (absolute.protocol === 'http:' && /^http:/i.test(h)) add('Warning', 'the canonical uses http, not https.');
+        if (absolute.hash) add('Warning', 'the canonical has a #fragment, which search engines drop.');
+      }
+    });
+    if (!links.length) add('Note', 'no canonical tag found.');
+    var distinct = hrefs.filter(function (h, i) { return hrefs.indexOf(h) === i; });
+    if (links.length > 1) {
+      if (distinct.length > 1) { add('Error', links.length + ' canonical tags point to different URLs. Search engines may ignore all of them.'); target = null; }
+      else add('Warning', 'the canonical tag appears ' + links.length + ' times. Keep one.');
+    }
+    var elsewhere = false, otherHost = false;
+    if (page && target) {
+      var a = new URL(page.href); a.hash = '';
+      var b = new URL(target.href); b.hash = '';
+      elsewhere = a.href !== b.href;
+      otherHost = a.hostname !== b.hostname;
+      if (otherHost) add('Warning', 'the canonical points to a different host (' + b.hostname + '). That hands the page to that site unless you mean it.');
+      else if (elsewhere) add('Note', 'the canonical points to a different URL from this page: ' + b.href);
+      else facts.push('canonical points to this page');
+    } else if (target && !page) add('Note', 'enter the page URL to check whether the canonical points to this page or elsewhere.');
+    var bots = {};
+    Array.prototype.forEach.call(doc.getElementsByTagName('meta'), function (m) {
+      var who = (m.getAttribute('name') || '').trim().toLowerCase();
+      if (who !== 'robots' && who !== 'googlebot') return;
+      var content = m.getAttribute('content') || '';
+      facts.push(who + ': ' + (content.trim() || '(empty)'));
+      var b = bots[who] || (bots[who] = { tags: 0, set: [] });
+      b.tags++;
+      content.toLowerCase().split(',').forEach(function (t) {
+        t = t.trim();
+        if (!t) return;
+        if (b.set.indexOf(t) < 0) b.set.push(t);
+        if (KNOWN.indexOf(t) < 0 && !/^(max-snippet|max-image-preview|max-video-preview|unavailable_after)\s*:/.test(t) && !/^\d/.test(t) && !/\d{4}/.test(t)) add('Warning', who + ' has an unrecognized value "' + t.slice(0, 40) + '".');
+      });
+    });
+    var noindex = [], nofollow = [];
+    ['robots', 'googlebot'].forEach(function (who) {
+      var b = bots[who];
+      if (!b) return;
+      function has(t) { return b.set.indexOf(t) >= 0; }
+      var ni = has('noindex') || has('none'), nf = has('nofollow') || has('none');
+      if (b.tags > 1) add('Warning', 'there are ' + b.tags + ' ' + who + ' tags. Their rules are combined; use one.');
+      if (ni && (has('index') || has('all'))) add('Error', who + ' says both index and noindex. The stricter rule, noindex, applies.');
+      if (nf && (has('follow') || has('all'))) add('Error', who + ' says both follow and nofollow. The stricter rule, nofollow, applies.');
+      if (ni) noindex.push(who);
+      if (nf) nofollow.push(who);
+    });
+    if (noindex.length) add('Warning', noindex.join(' and ') + ' sets noindex: this page asks to be left out of search results.');
+    if (noindex.length && target && otherHost) add('Error', 'noindex together with a canonical to another domain sends conflicting signals.');
+    else if (noindex.length && target && elsewhere) add('Error', 'noindex together with a canonical to another URL sends conflicting signals.');
+    else if (noindex.length && target && !page) add('Warning', 'noindex and a canonical are both present. If the canonical is another URL, they conflict.');
+    if (nofollow.length) add('Warning', nofollow.join(' and ') + ' sets nofollow: search engines are asked not to follow any link on this page.');
+    if (bots.robots && bots.googlebot && bots.robots.set.join() !== bots.googlebot.set.join()) add('Note', 'robots and googlebot differ. Google combines them and applies the stricter rules.');
+    var order = { Error: 0, Warning: 1, Note: 2 };
+    out.sort(function (x, y) { return order[x.split(':')[0]] - order[y.split(':')[0]]; });
+    return { problems: out, facts: facts };
+  }
+  function list(id, items) { $(id).textContent = ''; items.forEach(function (w) { var li = document.createElement('li'); li.textContent = w; $(id).appendChild(li); }); }
+  function clear(message) { $('summary').textContent = message; list('msgs', []); list('facts', []); }
+  function run() {
+    var source = $('source').value;
+    if (!source.trim()) { clear('Paste some HTML first.'); return; }
+    var r = analyze(source, $('page').value);
+    var count = function (k) { return r.problems.filter(function (p) { return p.indexOf(k + ':') === 0; }).length; };
+    var e = count('Error'), w = count('Warning'), n = count('Note');
+    $('summary').textContent = e + (e === 1 ? ' error, ' : ' errors, ') + w + (w === 1 ? ' warning, ' : ' warnings, ') + n + (n === 1 ? ' note.' : ' notes.');
+    list('msgs', r.problems);
+    list('facts', r.facts.length ? r.facts : ['No canonical, robots or googlebot tags found.']);
+    if (!used) { used = true; track('tool_used'); }
+  }
+  $('check').addEventListener('click', run);
+  ['source', 'page'].forEach(function (id) { $(id).addEventListener('input', function () { clear('Press Check tags.'); }); });
+  $('sample').addEventListener('click', function () {
+    $('page').value = 'https://example.com/services';
+    $('source').value = '<head>\n  <link rel="canonical" href="https://other.example/services">\n  <meta name="robots" content="noindex, nofollow">\n  <meta name="googlebot" content="index">\n</head>';
+    run();
+  });
+  $('reset').addEventListener('click', function () { $('page').value = ''; $('source').value = ''; clear('Nothing checked yet.'); });
+})();
+</script>
+</body>
+</html>
