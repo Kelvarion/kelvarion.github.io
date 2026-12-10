@@ -12,6 +12,11 @@
   let used = false;
   let printed = false;
 
+  const scenario = window.KelvarionScenario;
+  const SHARED = {
+    price: 1e9, closing: 1e9, rehab: 1e9, owed: 1e9, arv: 1e9, ltv: 100, rate: 100, years: 100, refiCosts: 1e9,
+    rent: 1e8, vacancyPct: 100, taxYear: 1e9, insuranceYear: 1e9, maintenancePct: 100, managementPct: 100, other: 1e8,
+  };
   const values = () => Object.fromEntries(fields.map((f) => [f.dataset.field, f.value]));
   const money = (cents) => (cents === null || cents === undefined ? "n/a" : format(cents));
   const dscr = (r) => (r.dscr === null ? "n/a" : r.dscr.toFixed(2));
@@ -51,6 +56,7 @@
 
   $("reset").addEventListener("click", () => {
     for (const f of fields) f.value = f.defaultValue;
+    if (scenario.decode(location.hash, SHARED)) history.replaceState(null, "", location.pathname + location.search);
     used = printed = false;
     draw();
   });
@@ -87,5 +93,12 @@
     track("print_click");
   });
 
+  $("copy-link").addEventListener("click", async () => {
+    await scenario.share(values(), SHARED);
+    track("scenario_link_copied");
+  });
+
+  const shared = scenario.decode(location.hash, SHARED);
+  for (const f of fields) if (shared && f.dataset.field in shared) f.value = shared[f.dataset.field];
   draw();
 })();
