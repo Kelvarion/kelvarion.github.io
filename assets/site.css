@@ -51,3 +51,5 @@ footer a{color:var(--muted)}
   h1, h2, h3 { break-after: avoid; }
   tr, li, .card, .callout { break-inside: avoid; }
 }
+
+@media(max-width:600px){header.top a{padding:8px 0}}
