@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; connect-src https://c.kelvarionworks.com; style-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+  <title>Freelance day rate and billable capacity calculator | Kelvarion</title>
+  <meta name="description" content="Turn the take-home you want into an hourly, half-day, day and retainer rate, using your billable utilization, weeks off, overhead and tax rate. Free, nothing saved.">
+  <link rel="icon" href="data:,">
+  <link rel="canonical" href="https://kelvarionworks.com/freelancers/freelance-hourly-rate-and-billable-capacity-calculator/">
+  <link rel="stylesheet" href="style.css">
+  <script defer src="/kw.js"></script>
+</head>
+<body>
+  <header class="screen">
+    <p class="crumb"><a href="/">Kelvarion</a> · <a href="/freelancers/">Freelancer tools</a></p>
+    <h1>Freelance hourly and day rate calculator</h1>
+    <p>See how many hours you can really bill, then the hourly, half-day, day and retainer rates that reach your target take-home. Free, no account. It runs in your browser: nothing you type is uploaded or saved, and closing the page clears it.</p>
+    <p class="warn">A planning estimate, not tax, accounting or financial advice. It does not know what clients in your field will pay.</p>
+  </header>
+
+  <main>
+    <div class="editor screen">
+      <section aria-labelledby="h-money" class="accent">
+        <h2 id="h-money">Your yearly target</h2>
+        <div class="grid">
+          <label>Take-home you want a year, after tax ($) <input autocomplete="off" data-field="takeHome" inputmode="decimal" placeholder="e.g. 70000"></label>
+          <label>Overhead a year ($) <input autocomplete="off" data-field="overhead" inputmode="decimal" placeholder="Software, insurance, gear, health"></label>
+          <label>Effective tax rate on profit (%) <input autocomplete="off" data-field="taxPct" inputmode="decimal" value="25"></label>
+        </div>
+        <p class="hint">25% is only a starting figure. For your own, use the <a href="/freelancers/quarterly-estimated-tax-and-set-aside-calculator/" data-track="setaside_tool_clicked" data-track-meta="capacity">quarterly tax calculator</a> and divide its estimated tax for the year by its net profit.</p>
+      </section>
+
+      <section aria-labelledby="h-time">
+        <h2 id="h-time">Your time</h2>
+        <div class="grid">
+          <label>Working hours a week <input autocomplete="off" data-field="hoursWeek" inputmode="decimal" value="40"></label>
+          <label>Weeks off: vacation, holidays, sick <input autocomplete="off" data-field="weeksOff" inputmode="decimal" value="5"></label>
+          <label>Billable utilization (%) <input autocomplete="off" data-field="utilization" inputmode="decimal" value="65"></label>
+          <label>Hours in a monthly retainer <input autocomplete="off" data-field="retainerHours" inputmode="decimal" value="20"></label>
+        </div>
+        <p class="hint">Utilization is the share of working hours a client pays for. Sales, invoicing and admin take the rest. 65% is an assumption to start from, so change it to match your own time records.</p>
+        <button type="button" id="reset">Reset figures</button>
+      </section>
+
+      <a class="jump screen" href="#sheet">Rate <strong id="jump-total"></strong> an hour · See the summary</a>
+    </div>
+
+    <div class="preview-col">
+    <div class="preview">
+      <article id="sheet" aria-label="Freelance rate summary">
+        <div class="q-head">
+          <div><strong>Freelance rate summary</strong></div>
+          <div class="q-meta"><div id="c-date"></div></div>
+        </div>
+        <p id="c-problem" aria-live="polite"></p>
+        <p id="c-terms" class="hint"></p>
+        <dl class="q-totals">
+          <div class="grand"><dt>Recommended hourly rate</dt><dd id="c-hourly"></dd></div>
+          <div><dt>Half day (4 hours)</dt><dd id="c-half"></dd></div>
+          <div><dt>Full day (8 hours)</dt><dd id="c-day"></dd></div>
+          <div><dt id="c-retainerLabel">Monthly retainer</dt><dd id="c-retainer"></dd></div>
+          <div class="grand"><dt>Revenue needed a year</dt><dd id="c-revenue"></dd></div>
+          <div><dt>Average a month</dt><dd id="c-month"></dd></div>
+          <div><dt>Of which tax set-aside</dt><dd id="c-tax"></dd></div>
+          <div><dt>Billable hours a year</dt><dd id="c-hours"></dd></div>
+        </dl>
+        <h2>If your utilization differs</h2>
+        <table class="scenarios">
+          <thead><tr><th scope="col">Billable</th><th scope="col">Hours a year</th><th scope="col">Hourly</th><th scope="col">Day</th></tr></thead>
+          <tbody id="c-compare"></tbody>
+        </table>
+        <p class="hint">A planning estimate, not tax, accounting or financial advice.</p>
+      </article>
+      <button type="button" id="print" class="screen primary">Print or save PDF</button>
+      <button type="button" id="copy-text" class="screen">Copy summary</button>
+      <p id="copy-status" class="screen hint" role="status"></p>
+      <label id="summary-box" class="screen" hidden>Summary <textarea id="summary" rows="10" readonly></textarea></label>
+      <a class="back screen" href="#h-money">Back to editing</a>
+    </div>
+    </div>
+
+    <section class="screen after about">
+      <h2>Formulas</h2>
+      <ul>
+        <li>Billable hours a year = working hours a week × (52 − weeks off) × utilization.</li>
+        <li>Profit needed = take-home ÷ (1 − tax rate).</li>
+        <li>Revenue needed = profit needed + overhead.</li>
+        <li>Hourly rate = revenue needed ÷ billable hours, rounded up to the cent.</li>
+        <li>Half day = 4 × hourly. Day = 8 × hourly. Retainer = hourly × retainer hours, with no discount.</li>
+      </ul>
+      <p>One tax rate is applied to all profit. Real tax depends on brackets, deductions and where you live, and some costs, such as your own health insurance, are not treated like other business expenses on a tax return.</p>
+      <p>The rate covers your costs and target. Compare it with what clients in your field pay before you quote it.</p>
+      <p>Next: check what a fixed-fee job really earns with the <a href="/freelancers/project-profitability-and-margin-calculator/" data-track="margin_tool_clicked" data-track-meta="capacity">project margin calculator</a>, estimate <a href="/freelancers/quarterly-estimated-tax-and-set-aside-calculator/" data-track="setaside_tool_clicked" data-track-meta="capacity">quarterly taxes</a>, track a <a href="/freelancers/retainer-and-hours-tracker/" data-track="retainer_tool_clicked" data-track-meta="capacity">retainer</a>, or see all <a href="/freelancers/" data-track="hub_clicked" data-track-meta="capacity">freelancer tools</a>. If you would rather set separate federal, state and self-employment percentages, use the <a href="/freelancers/hourly-rate-and-quarterly-tax-calculator/" data-track="rate_tool_clicked" data-track-meta="capacity">simpler rate and quarterly tax calculator</a>.</p>
+    </section>
+    <aside class="screen interest after">
+      <h2>Prefer spreadsheets?</h2>
+      <p>We sell one-time-purchase spreadsheets on Gumroad. A freelancer workbook is not listed yet.</p>
+      <a href="https://kelvarion.gumroad.com/" data-track="gumroad_click" data-track-meta="capacity" target="_blank" rel="noopener">Visit our Gumroad store</a>
+    </aside>
+  </main>
+
+  <footer class="screen">
+    <p class="hint">We count visits and a few actions, never what you type. <a href="/privacy/">Privacy</a></p>
+  </footer>
+
+  <script src="calc.js"></script>
+  <script src="capacity.js"></script>
+  <script src="profile.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
