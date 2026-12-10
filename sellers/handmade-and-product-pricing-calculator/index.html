@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; connect-src https://c.kelvarionworks.com; style-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+  <title>Handmade pricing calculator: wholesale and retail | Kelvarion</title>
+  <meta name="description" content="Add up materials, labor, packaging and overhead, then get a wholesale and retail price, profit, margin and the units that pay back your setup cost.">
+  <link rel="icon" href="data:,">
+  <link rel="canonical" href="https://kelvarionworks.com/sellers/handmade-and-product-pricing-calculator/">
+  <link rel="stylesheet" href="style.css">
+  <script defer src="/kw.js"></script>
+</head>
+<body>
+  <header class="screen">
+    <p class="crumb"><a href="/">Kelvarion</a> · <a href="/sellers/">Seller tools</a></p>
+    <h1>Handmade and product pricing calculator</h1>
+    <p>Add up what one item costs you to make, then see a wholesale price, a retail price and what each leaves you. Free, no account. What you type stays in this browser.</p>
+    <p class="warn">For planning estimates only, not accounting or tax advice. A formula cannot tell you what buyers will pay.</p>
+  </header>
+
+  <main>
+    <div class="editor screen">
+      <section aria-labelledby="h-materials" class="accent">
+        <h2 id="h-materials">Materials for one item</h2>
+        <div class="grid"><label>Product name <input data-field="product"></label></div>
+        <div id="rows"></div>
+        <div class="actions"><button type="button" id="add-row">Add material</button></div>
+        <p class="hint">Enter what goes into one finished item. For a $12 bag that makes 8, enter 1.50.</p>
+      </section>
+
+      <section aria-labelledby="h-costs">
+        <h2 id="h-costs">Time and other costs</h2>
+        <div class="grid">
+          <label>Labor minutes per item <input data-field="minutes" inputmode="decimal" placeholder="e.g. 15"></label>
+          <label>Your hourly rate ($) <input data-field="hourly" inputmode="decimal" placeholder="e.g. 20"></label>
+          <label>Packaging and label per item ($) <input data-field="packaging" inputmode="decimal" placeholder="0.00"></label>
+          <label>Overhead per item ($) <input data-field="overhead" inputmode="decimal" placeholder="0.00"></label>
+          <label>One-time setup or tooling cost ($, optional) <input data-field="setup" inputmode="decimal" placeholder="0.00"></label>
+        </div>
+      </section>
+
+      <section aria-labelledby="h-price">
+        <h2 id="h-price">Pricing</h2>
+        <div class="grid">
+          <label>Wholesale margin (%) <input data-field="margin" inputmode="decimal"></label>
+          <label>Retail = wholesale times <input data-field="multiplier" inputmode="decimal"></label>
+          <label>Marketplace fee on retail (%, optional) <input data-field="fee" inputmode="decimal" placeholder="0"></label>
+        </div>
+        <p class="hint">A percentage only. For flat fees, shipping and ads, check the retail price in a fee calculator below.</p>
+      </section>
+
+      <section aria-labelledby="h-keep">
+        <h2 id="h-keep">Saved products</h2>
+        <div class="actions">
+          <button type="button" id="save">Save to this device</button>
+          <button type="button" id="blank">Start another</button>
+        </div>
+        <ul id="history" class="history"></ul>
+        <p class="hint">Keeps your last 10 in this browser only. Clearing browser data erases them.</p>
+        <p id="status" class="hint" role="status"></p>
+      </section>
+
+      <a class="jump screen" href="#sheet">Retail price <strong id="jump-total"></strong> · See the costing</a>
+    </div>
+
+    <div class="preview-col">
+    <div class="preview">
+      <article id="sheet" aria-label="Costing sheet">
+        <div class="q-head">
+          <div><strong>Product costing sheet</strong><div id="e-product"></div></div>
+          <div class="q-meta"><div id="e-date"></div></div>
+        </div>
+        <p id="e-problem"></p>
+        <dl class="q-totals" id="e-rows"></dl>
+        <dl class="q-totals">
+          <div><dt>Materials</dt><dd id="e-materials"></dd></div>
+          <div><dt>Labor</dt><dd id="e-labor"></dd></div>
+          <div><dt>Packaging and label</dt><dd id="e-packaging"></dd></div>
+          <div><dt>Overhead</dt><dd id="e-overhead"></dd></div>
+          <div class="grand"><dt>Total unit cost</dt><dd id="e-cost"></dd></div>
+          <div class="grand"><dt>Wholesale price</dt><dd id="e-wholesale"></dd></div>
+          <div><dt>Wholesale profit</dt><dd id="e-wholesaleProfit"></dd></div>
+          <div><dt>Wholesale margin</dt><dd id="e-wholesaleMargin"></dd></div>
+          <div class="grand"><dt>Retail price</dt><dd id="e-retail"></dd></div>
+          <div><dt>Retail profit, before fees</dt><dd id="e-retailProfit"></dd></div>
+          <div><dt>Retail margin, before fees</dt><dd id="e-retailMargin"></dd></div>
+          <div class="with-fee"><dt>Marketplace fee</dt><dd id="e-fee"></dd></div>
+          <div class="with-fee"><dt>Retail profit, after fee</dt><dd id="e-netProfit"></dd></div>
+          <div class="with-fee"><dt>Retail margin, after fee</dt><dd id="e-netMargin"></dd></div>
+          <div class="with-setup"><dt>Units to recoup setup, wholesale</dt><dd id="e-wholesaleUnits"></dd></div>
+          <div class="with-setup"><dt>Units to recoup setup, retail</dt><dd id="e-retailUnits"></dd></div>
+        </dl>
+        <p>Retail break-even units use profit after any marketplace fee. Estimate only.</p>
+      </article>
+      <button type="button" id="print" class="screen primary">Print costing sheet</button>
+      <button type="button" id="copy-text" class="screen">Copy summary</button>
+      <p id="copy-status" class="screen hint" role="status"></p>
+      <label id="summary-box" class="screen" hidden>Summary <textarea id="summary" rows="10" readonly></textarea></label>
+      <a class="back screen" href="#h-materials">Back to editing</a>
+    </div>
+    </div>
+
+    <p class="screen hint after">Check the retail price against real fees: <a href="/sellers/etsy-profit-and-fee-calculator/" data-track="etsy_tool_clicked" data-track-meta="pricing-calculator">Etsy</a>, <a href="/sellers/shopify-and-stripe-fee-calculator/" data-track="checkout_tool_clicked" data-track-meta="pricing-calculator">Shopify and Stripe</a> or <a href="/sellers/ebay-and-poshmark-fee-calculator/" data-track="resale_tool_clicked" data-track-meta="pricing-calculator">eBay and Poshmark</a>. Read the <a href="/sellers/marketplace-fee-comparison-and-pricing-guide/" data-track="guide_clicked" data-track-meta="pricing-calculator">marketplace fee comparison</a>, or see all <a href="/sellers/" data-track="hub_clicked" data-track-meta="pricing-calculator">seller tools</a>.</p>
+    <section class="screen after about">
+      <h2>How the prices are worked out</h2>
+      <ul>
+        <li>Unit cost is materials, plus labor minutes at your hourly rate, packaging and overhead.</li>
+        <li>Wholesale price is unit cost divided by (1 minus the margin). At a 50% margin, an $11 item is $22 wholesale.</li>
+        <li>Retail price is wholesale times the multiplier. 2 is a common starting point, not a rule.</li>
+        <li>Margin is profit divided by price. It is not the same as markup on cost.</li>
+        <li>Break-even units are the setup cost divided by profit per item, rounded up. Setup is not part of unit cost.</li>
+      </ul>
+      <p>Not included: sales tax, income tax, returns, waste and unsold stock. Add waste to your material costs if it matters.</p>
+    </section>
+    <aside class="screen interest after">
+      <h2>Prefer spreadsheets?</h2>
+      <p>We sell one-time-purchase spreadsheets on Gumroad. A seller workbook is not listed yet.</p>
+      <a href="https://kelvarion.gumroad.com/" data-track="gumroad_click" data-track-meta="pricing-calculator" target="_blank" rel="noopener">Visit our Gumroad store</a>
+    </aside>
+  </main>
+
+  <footer class="screen">
+    <p class="hint">We count visits and a few actions, never what you type. <a href="/privacy/">Privacy</a></p>
+  </footer>
+
+  <script src="calc.js"></script>
+  <script src="pricing.js"></script>
+  <script src="profile.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
