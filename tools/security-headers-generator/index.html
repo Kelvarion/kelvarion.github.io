@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HTTP Security Headers Generator, Free</title>
+<meta name="description" content="Build HSTS, CSP, Referrer-Policy and other security headers, then copy the config for Cloudflare Pages, Apache, Nginx or Vercel. Runs in your browser.">
+<link rel="canonical" href="https://kelvarionworks.com/tools/security-headers-generator/">
+<meta property="og:title" content="Free HTTP security headers generator">
+<meta property="og:description" content="Build HSTS, CSP, Referrer-Policy and other security headers, then copy the config for Cloudflare Pages, Apache, Nginx or Vercel. Runs in your browser.">
+<meta property="og:image" content="https://kelvarionworks.com/assets/og.png">
+<meta property="og:url" content="https://kelvarionworks.com/tools/security-headers-generator/">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../../client-audit/img/icon.png">
+<link rel="stylesheet" href="../../assets/site.css">
+<link rel="stylesheet" href="../../assets/tools.css">
+<style>
+#msgs li{overflow-wrap:anywhere}
+#out{white-space:pre-wrap;overflow-wrap:anywhere;max-height:420px;overflow:auto}
+</style>
+<script type="application/ld+json">
+{"@context": "https://schema.org", "@type": "WebApplication", "name": "HTTP security headers generator", "url": "https://kelvarionworks.com/tools/security-headers-generator/", "description": "Build HSTS, CSP, Referrer-Policy and other security headers, then copy the config for Cloudflare Pages, Apache, Nginx or Vercel. Runs in your browser.", "applicationCategory": "DeveloperApplication", "operatingSystem": "Any (runs in a web browser)", "isAccessibleForFree": true, "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}, "author": {"@type": "Organization", "name": "Kelvarion", "url": "https://kelvarionworks.com/"}}
+</script>
+<script type="application/ld+json">
+{"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "Will these headers make my site secure?", "acceptedAnswer": {"@type": "Answer", "text": "No. They tell the browser to refuse some kinds of misuse. They do not fix vulnerable code, weak passwords or old software."}}, {"@type": "Question", "name": "Why start with Content-Security-Policy in Report-Only mode?", "acceptedAnswer": {"@type": "Answer", "text": "A strict policy can block your own scripts, styles, fonts, analytics or payment forms. Report-Only logs what would be blocked in the browser console without blocking it. Without a reporting address, you only see this in your own browser."}}, {"@type": "Question", "name": "Is HSTS safe to turn on?", "acceptedAnswer": {"@type": "Answer", "text": "Only when every page works over HTTPS. Browsers remember it for the whole max-age, so start short. includeSubDomains covers every subdomain, and preload is slow to undo."}}, {"@type": "Question", "name": "How do I check that it worked?", "acceptedAnswer": {"@type": "Answer", "text": "Deploy, open a page, and look at the response headers in the Network tab of your browser developer tools."}}]}
+</script>
+<script defer src="/kw.js"></script></head>
+<body>
+<header class="top"><a class="home" href="../../">Kelvarion</a><a href="../../#extensions">Extensions</a><a href="../../tools/">Tools</a><a href="../../guides/">Guides</a></header>
+<main>
+<p class="note crumbs"><a href="../">Free tools</a> / Security headers generator</p>
+<h1>HTTP security headers generator</h1>
+<p class="lede">Pick a starting point, adjust each header, and copy the config for your host.</p>
+<p class="note">Runs entirely in your browser. It does not scan or change your site.</p>
+<p class="callout"><strong>Test the Content-Security-Policy first.</strong> Both presets send it as Report-Only. Check your pages, forms and payments in the browser console before you enforce it.</p>
+
+<section class="tool" aria-labelledby="in-h">
+<h2 id="in-h">Headers</h2>
+<div class="btnrow"><button type="button" class="btn small ghost" id="basic">Basic preset</button><button type="button" class="btn small ghost" id="strict">Strict preset</button></div>
+<label class="f" style="margin-top:12px">Strict-Transport-Security<select id="hsts" class="opt"><option value="">Off</option><option value="300">5 minutes (testing)</option><option value="86400">1 day</option><option value="31536000">1 year</option><option value="63072000">2 years</option></select></label>
+<label class="chk"><input type="checkbox" id="sub" class="opt"> includeSubDomains</label>
+<label class="chk"><input type="checkbox" id="preload" class="opt"> preload</label>
+<label class="chk"><input type="checkbox" id="nosniff" class="opt"> X-Content-Type-Options: nosniff</label>
+<label class="f" style="margin-top:12px">X-Frame-Options<select id="frame" class="opt"><option value="">Off</option><option value="SAMEORIGIN">SAMEORIGIN: only your own site may frame it</option><option value="DENY">DENY: no framing</option></select></label>
+<label class="f" style="margin-top:12px">Referrer-Policy<select id="referrer" class="opt"><option value="">Off</option><option value="strict-origin-when-cross-origin">strict-origin-when-cross-origin</option><option value="same-origin">same-origin</option><option value="strict-origin">strict-origin</option><option value="no-referrer">no-referrer</option></select></label>
+<p class="note" style="margin:12px 0 4px">Permissions-Policy: block these browser features</p>
+<label class="chk"><input type="checkbox" class="opt feature" value="camera"> camera</label>
+<label class="chk"><input type="checkbox" class="opt feature" value="microphone"> microphone</label>
+<label class="chk"><input type="checkbox" class="opt feature" value="geolocation"> geolocation</label>
+<label class="chk"><input type="checkbox" class="opt feature" value="payment"> payment</label>
+<label class="chk"><input type="checkbox" class="opt feature" value="usb"> usb</label>
+<label class="f" style="margin-top:12px">Content-Security-Policy mode<select id="cspmode" class="opt"><option value="report">Report-Only (recommended for testing)</option><option value="enforce">Enforce</option><option value="off">Off</option></select></label>
+<label class="f" style="margin-top:12px">Policy<textarea id="csp" class="opt" rows="5" spellcheck="false"></textarea></label>
+</section>
+
+<section class="tool" aria-labelledby="out-h">
+<h2 id="out-h">Config</h2>
+<label class="f">Host<select id="format" class="opt"><option value="cloudflare">Cloudflare Pages (_headers)</option><option value="apache">Apache (.htaccess)</option><option value="nginx">Nginx</option><option value="vercel">Vercel (vercel.json)</option></select></label>
+<ul class="msgs warn" id="msgs"></ul>
+<pre class="out" id="out" tabindex="0"></pre>
+<p class="note" id="where"></p>
+<div class="btnrow"><button type="button" class="btn small" id="copy">Copy</button><button type="button" class="btn small ghost" id="download">Download</button><span class="note" id="status" role="status"></span></div>
+</section>
+
+<h2>Questions</h2>
+<details><summary>Will these headers make my site secure?</summary><p>No. They tell the browser to refuse some kinds of misuse. They do not fix vulnerable code, weak passwords or old software.</p></details>
+<details><summary>Why start with Content-Security-Policy in Report-Only mode?</summary><p>A strict policy can block your own scripts, styles, fonts, analytics or payment forms. Report-Only logs what would be blocked in the browser console without blocking it. Without a reporting address, you only see this in your own browser.</p></details>
+<details><summary>Is HSTS safe to turn on?</summary><p>Only when every page works over HTTPS. Browsers remember it for the whole max-age, so start short. includeSubDomains covers every subdomain, and preload is slow to undo.</p></details>
+<details><summary>How do I check that it worked?</summary><p>Deploy, open a page, and look at the response headers in the Network tab of your browser developer tools.</p></details>
+
+<aside class="callout cta-box" aria-labelledby="cta-h">
+<h2 id="cta-h">Check the pages after you deploy</h2>
+<p><strong>Client Audit</strong> is a single-page audit: it checks the page you have open for title, canonical, headings, alt text, contrast and more, and exports a PDF. Free; Pro with your branding is $12 a month or $79 a year, with a 7-day trial.</p>
+<div class="cta">
+<a class="btn" href="https://chromewebstore.google.com/detail/mikhlimleclkdgpnniphciiofbfmphna">Add Client Audit to Chrome, free</a>
+<a class="btn ghost" href="https://addons.mozilla.org/en-US/firefox/addon/client-audit/">Add to Firefox</a>
+<a class="btn ghost" href="../../client-audit/#sample-report" data-track="client_audit_click" data-track-meta="headers-tool">See a sample report</a>
+</div>
+<p><strong>Proof Packet</strong> captures the visible part of a page when you click and makes a numbered PDF for your client. Free up to 5 steps; Pro is $49 once or $8 a month.</p>
+<div class="cta">
+<a class="btn ghost" href="https://chromewebstore.google.com/detail/imihagoboonaboggoppaijieblpncdhk">Add Proof Packet to Chrome, free</a>
+<a class="btn ghost" href="../../proof-packet/#sample" data-track="proof_packet_click" data-track-meta="headers-tool">See a sample packet</a>
+</div>
+<p class="note">Neither extension checks HTTP security headers. Free versions carry a small credit on the PDF.</p>
+</aside>
+
+<h2>Related</h2>
+<ul>
+<li><a href="../redirect-rule-generator/">301 redirect rule generator</a></li>
+<li><a href="../robots-txt-checker/">Robots.txt checker</a></li>
+<li><a href="../url-leak-checker/">URL leak checker</a></li>
+</ul>
+</main>
+<footer>Made by Kelvarion · <a href="../">All free tools</a> · <a href="../../guides/">Guides</a> · Support: <a href="mailto:kelvariondev@gmail.com">kelvariondev@gmail.com</a></footer>
+<script>
+(function () {
+  function $(id) { return document.getElementById(id); }
+  var STARTER = "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'self'; form-action 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'";
+  var STRICT = "default-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'";
+  var PRESETS = {
+    basic: { hsts: '86400', sub: false, preload: false, nosniff: true, frame: 'SAMEORIGIN', referrer: 'strict-origin-when-cross-origin', features: ['camera', 'microphone', 'geolocation'], cspmode: 'report', csp: STARTER },
+    strict: { hsts: '31536000', sub: true, preload: false, nosniff: true, frame: 'DENY', referrer: 'no-referrer', features: ['camera', 'microphone', 'geolocation', 'payment', 'usb'], cspmode: 'report', csp: STRICT }
+  };
+  var FILES = { cloudflare: '_headers', apache: 'htaccess.txt', nginx: 'security-headers.conf', vercel: 'vercel.json' };
+  var WHERE = {
+    cloudflare: 'Save as _headers in the folder Cloudflare Pages publishes. It does not apply to responses made by Pages Functions.',
+    apache: 'Add to the .htaccess file in your site root (needs mod_headers). The download is named htaccess.txt: rename it, or paste the lines into your existing file.',
+    nginx: 'Add inside the server block, test with nginx -t, then reload. A location block with its own add_header lines drops these, so repeat them there.',
+    vercel: 'Save as vercel.json in the project root, or merge the "headers" list into the one you have.'
+  };
+  var used = false, text = '';
+  function track(name) { if (window.kwTrack) window.kwTrack(name, 'headers-tool'); }
+  function features() { return Array.prototype.filter.call(document.querySelectorAll('.feature'), function (c) { return c.checked; }).map(function (c) { return c.value; }); }
+  function headers(warn) {
+    var list = [], hsts = $('hsts').value, mode = $('cspmode').value, frame = $('frame').value;
+    if (hsts) {
+      list.push(['Strict-Transport-Security', 'max-age=' + hsts + ($('sub').checked ? '; includeSubDomains' : '') + ($('preload').checked ? '; preload' : '')]);
+      if ($('sub').checked) warn.push('includeSubDomains forces HTTPS on every subdomain. Check them all first.');
+      if ($('preload').checked) {
+        warn.push('preload is slow to undo. Only use it if you mean to submit the domain to the preload list.');
+        if (!$('sub').checked || +hsts < 31536000) warn.push('The preload list also requires includeSubDomains and a max-age of at least one year.');
+      }
+    }
+    if ($('nosniff').checked) list.push(['X-Content-Type-Options', 'nosniff']);
+    if (frame) list.push(['X-Frame-Options', frame]);
+    if ($('referrer').value) list.push(['Referrer-Policy', $('referrer').value]);
+    var off = features();
+    if (off.length) list.push(['Permissions-Policy', off.map(function (f) { return f + '=()'; }).join(', ')]);
+    if (off.indexOf('payment') >= 0) warn.push('payment=() can break checkout forms that use the Payment Request API.');
+    if (mode !== 'off') {
+      var csp = $('csp').value.replace(/\s+/g, ' ').trim();
+      if (!csp) warn.push('The Content-Security-Policy box is empty, so no policy is included.');
+      else if (/[^\x20-\x7e]|["\\$]/.test(csp)) warn.push('The Content-Security-Policy is left out: remove double quotes, backslashes, $ and non-ASCII characters.');
+      else {
+        list.push([mode === 'enforce' ? 'Content-Security-Policy' : 'Content-Security-Policy-Report-Only', csp]);
+        if (mode === 'enforce') warn.push('The policy will block anything it does not allow. Test it in Report-Only mode first.');
+        var fa = /(?:^|;)\s*frame-ancestors\s+([^;]+)/i.exec(csp);
+        if (fa && frame === 'DENY' && fa[1].trim() !== "'none'") warn.push('X-Frame-Options is DENY but frame-ancestors allows some framing. Browsers follow an enforced frame-ancestors.');
+        if (fa && frame === 'SAMEORIGIN' && fa[1].trim() !== "'self'") warn.push('X-Frame-Options and frame-ancestors do not match. Browsers follow an enforced frame-ancestors.');
+      }
+    }
+    return list;
+  }
+  function format(kind, list) {
+    if (!list.length) return '';
+    if (kind === 'cloudflare') return '/*\n' + list.map(function (h) { return '  ' + h[0] + ': ' + h[1]; }).join('\n') + '\n';
+    if (kind === 'apache') return '<IfModule mod_headers.c>\n' + list.map(function (h) { return '  Header always set ' + h[0] + ' "' + h[1].replace(/%/g, '%%') + '"'; }).join('\n') + '\n</IfModule>\n';
+    if (kind === 'nginx') return list.map(function (h) { return 'add_header ' + h[0] + ' "' + h[1] + '" always;'; }).join('\n') + '\n';
+    return JSON.stringify({ headers: [{ source: '/(.*)', headers: list.map(function (h) { return { key: h[0], value: h[1] }; }) }] }, null, 2) + '\n';
+  }
+  function update() {
+    var warn = [], kind = $('format').value, list = headers(warn);
+    text = format(kind, list);
+    $('msgs').textContent = '';
+    warn.forEach(function (w) { var li = document.createElement('li'); li.textContent = w; $('msgs').appendChild(li); });
+    $('out').textContent = text || 'Turn on at least one header.';
+    $('where').textContent = WHERE[kind];
+    $('status').textContent = '';
+  }
+  function touched() { update(); if (!used && text) { used = true; track('tool_used'); } }
+  function apply(p) {
+    $('hsts').value = p.hsts; $('sub').checked = p.sub; $('preload').checked = p.preload; $('nosniff').checked = p.nosniff;
+    $('frame').value = p.frame; $('referrer').value = p.referrer; $('cspmode').value = p.cspmode; $('csp').value = p.csp;
+    Array.prototype.forEach.call(document.querySelectorAll('.feature'), function (c) { c.checked = p.features.indexOf(c.value) >= 0; });
+  }
+  Array.prototype.forEach.call(document.querySelectorAll('.opt'), function (e) {
+    e.addEventListener(e.tagName === 'TEXTAREA' ? 'input' : 'change', touched);
+  });
+  $('basic').addEventListener('click', function () { apply(PRESETS.basic); touched(); });
+  $('strict').addEventListener('click', function () { apply(PRESETS.strict); touched(); });
+  $('copy').addEventListener('click', function () {
+    if (!text) { $('status').textContent = 'Nothing to copy.'; return; }
+    (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject()).then(function () { $('status').textContent = 'Copied.'; track('copy_click'); }, function () { $('status').textContent = 'Copy failed. Select the text and copy it by hand.'; });
+  });
+  $('download').addEventListener('click', function () {
+    if (!text) { $('status').textContent = 'Nothing to download.'; return; }
+    var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type: 'application/octet-stream' })); a.download = FILES[$('format').value];
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
+    track('download_click');
+  });
+  apply(PRESETS.basic);
+  update();
+})();
+</script>
+</body>
+</html>
