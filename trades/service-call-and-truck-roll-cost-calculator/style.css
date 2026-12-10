@@ -119,3 +119,17 @@ dd { white-space: nowrap; }
 .compare.four td, .compare.four th { padding-left: 4px; }
 .compare.four thead th span { display: block; }
 .compare.four td.part { text-align: left; padding-left: 0; }
+/* Printed sheets: no site links, and the two long calculators fit one page. */
+@media print {
+  .crumb { display: none !important; }
+  .compact-print section { border: 0; padding: 0; margin: 0 0 8px; box-shadow: none; }
+  body:has(.compact-print) { font-size: 9.5pt; line-height: 1.35; }
+  body:has(.compact-print) header p:not(.disclaimer) { display: none; }
+  body:has(.compact-print) h1 { font-size: 14pt; margin: 0 0 6px; }
+  .compact-print .grid { grid-template-columns: repeat(4, 1fr); gap: 4px 10px; margin-bottom: 4px; align-items: end; }
+  .compact-print dl div { padding-top: 0; padding-bottom: 0; }
+  .compact-print input { min-height: 0; padding: 2px 6px; }
+  .compact-print h2 { margin: 6px 0 4px; }
+  .compact-print p, .compact-print dl { margin-top: 2px; margin-bottom: 4px; }
+  .compact-print th, .compact-print td { padding-top: 2px; padding-bottom: 2px; }
+}
