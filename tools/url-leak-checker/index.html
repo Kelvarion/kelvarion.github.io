@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>URL leak checker: find private data in a link before you share it</title>
+<meta name="description" content="Paste a link and see the tokens, email addresses, IDs and search words hiding in it, then copy a shorter version. Free, runs in your browser, nothing is uploaded.">
+<link rel="canonical" href="https://kelvarionworks.com/tools/url-leak-checker/">
+<meta property="og:title" content="URL leak checker: find private data in a link before you share it">
+<meta property="og:description" content="Paste a link and see the tokens, email addresses, IDs and search words hiding in it, then copy a shorter version. Free, runs in your browser, nothing is uploaded.">
+<meta property="og:image" content="https://kelvarionworks.com/proof-packet/img/og.png">
+<meta property="og:url" content="https://kelvarionworks.com/tools/url-leak-checker/">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../../proof-packet/img/icon.png">
+<link rel="stylesheet" href="../../assets/site.css">
+<link rel="stylesheet" href="../../assets/tools.css">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"FAQPage","mainEntity":[{"@type":"Question","name":"Why can a link give away private information?","acceptedAnswer":{"@type":"Answer","text":"Addresses often carry more than the page: search words, email addresses, order numbers, and one-time sign-in or share tokens, mostly after the ? or the #. Anyone who sees the address in an email, a chat or a screenshot can read it, and a token may let them open the page."}},{"@type":"Question","name":"Does a black box on a screenshot hide the address?","acceptedAnswer":{"@type":"Answer","text":"Only if the box covers it in the picture. If your document also prints the address as text, for example a caption under each screenshot, the box does nothing for that copy."}},{"@type":"Question","name":"Is the link I paste sent anywhere?","acceptedAnswer":{"@type":"Answer","text":"No. The check runs in your browser. The page does not upload the text, save it or put it in its own address. The site counts page views and button clicks, never what you type."}},{"@type":"Question","name":"Does a clean result mean the link is safe?","acceptedAnswer":{"@type":"Answer","text":"No. This looks for common patterns. A private ID in the path can look like an ordinary word, so read the safer version yourself before you send it."}}]}
+</script>
+<script defer src="/kw.js"></script>
+</head>
+<body>
+<header class="top"><a class="home" href="../../">Kelvarion</a><a href="../../#extensions">Extensions</a><a href="../../tools/">Tools</a><a href="../../guides/">Guides</a></header>
+<main>
+<p class="note crumbs"><a href="../">Free tools</a> / URL leak checker</p>
+<h1>URL leak checker: what does this link give away?</h1>
+<p class="lede">Before you paste a link into an email, a ticket or a screenshot report, see what is inside it: sign-in tokens, email addresses, order numbers and search words.</p>
+<p class="note">Runs entirely in your browser. The link you paste is not uploaded or saved.</p>
+
+<section class="tool" aria-labelledby="in-h">
+<h2 id="in-h">Your link</h2>
+<label class="f" for="u">Paste one link<textarea id="u" rows="3" spellcheck="false" autocomplete="off" placeholder="https://app.example.com/orders/48213?email=pat@example.com&amp;token=..."></textarea></label>
+<div class="btnrow"><button type="button" class="btn small ghost" id="sample">Try a made-up example</button></div>
+</section>
+
+<section class="tool" aria-labelledby="res-h" id="res" hidden>
+<h2 id="res-h">What it contains</h2>
+<ul class="msgs" id="found" aria-live="polite"></ul>
+<h3>Shorter version</h3>
+<pre class="out" id="safe"></pre>
+<div class="btnrow"><button type="button" class="btn small" id="copy">Copy shorter version</button><span class="note" id="status" role="status"></span></div>
+<p class="note">Everything after the ? and the # is removed, along with any sign-in name. The page may not open without them, and the path can still identify someone, so read it before you send it.</p>
+</section>
+
+<h2>Questions</h2>
+<details><summary>Why can a link give away private information?</summary><p>Addresses often carry more than the page: search words, email addresses, order numbers, and one-time sign-in or share tokens, mostly after the ? or the #. Anyone who sees the address in an email, a chat or a screenshot can read it, and a token may let them open the page.</p></details>
+<details><summary>Does a black box on a screenshot hide the address?</summary><p>Only if the box covers it in the picture. If your document also prints the address as text, for example a caption under each screenshot, the box does nothing for that copy.</p></details>
+<details><summary>Is the link I paste sent anywhere?</summary><p>No. The check runs in your browser. The page does not upload the text, save it or put it in its own address. The site counts page views and button clicks, never what you type.</p></details>
+<details><summary>Does a clean result mean the link is safe?</summary><p>No. This looks for common patterns. A private ID in the path can look like an ordinary word, so read the safer version yourself before you send it.</p></details>
+
+<aside class="callout cta-box" aria-labelledby="cta-h">
+<h2 id="cta-h">Sending screenshots, not just links?</h2>
+<p>Proof Packet captures pages as numbered steps, lets you black out private details, and exports one PDF. From version 0.1.4 the address printed under each step leaves out the ?query and #part by default. Check which version your store has installed.</p>
+<div class="cta"><a class="btn" href="https://chromewebstore.google.com/detail/imihagoboonaboggoppaijieblpncdhk">Add to Chrome, free</a><a class="btn ghost" href="https://microsoftedge.microsoft.com/addons/detail/gbkjgecnmacfdehiamhpcfofpfiggmcd">Add to Edge</a><a class="btn ghost" href="../../proof-packet/" data-track="proof_packet_page" data-track-meta="url_checker">About Proof Packet</a></div>
+<p class="note">Free for up to 5 steps per packet, with a small credit in the PDF footer.</p>
+</aside>
+
+<h2>Related</h2>
+<ul>
+<li><a href="../../guides/send-screenshots-to-clients-safely/">How to send screenshots to clients without leaking private information</a></li>
+</ul>
+</main>
+<footer>Made by Kelvarion · <a href="../">All free tools</a> · <a href="../../guides/">Guides</a> · Support: <a href="mailto:kelvariondev@gmail.com">kelvariondev@gmail.com</a></footer>
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var NAMES = /(token|key|secret|auth|session|sess|sid|sig|signature|code|pass|pwd|otp|jwt|ticket|invite|reset|magic|access|refresh|credential)/i;
+  var PERSON = /(e-?mail|user|name|phone|account|acct|customer|client|order|invoice|member|patient|address|zip|dob|^id$|_id$|Id$)/;
+  var EMAIL = /[^\s@/=&]+@[^\s@/=&]+\.[a-z]{2,}/i;
+  var LONG = /^(?=.*\d)(?=.*[A-Za-z])[A-Za-z0-9_\-.=]{20,}$/;
+  function dec(s) { try { return decodeURIComponent(s.replace(/\+/g, ' ')); } catch (e) { return s; } }
+  function short(s) { return s.length > 40 ? s.slice(0, 37) + '...' : s; }
+  function add(list, level, text) { var li = document.createElement('li'); li.className = level; li.textContent = text; list.appendChild(li); }
+  function check() {
+    var raw = $('u').value.trim(), res = $('res'), list = $('found');
+    $('status').textContent = '';
+    if (!raw) { res.hidden = true; return; }
+    res.hidden = false;
+    list.textContent = '';
+    var u;
+    try { u = new URL(/^[a-z][a-z0-9+.-]*:/i.test(raw) ? raw : 'https://' + raw); } catch (e) { add(list, 'warn', 'That does not look like a link.'); $('safe').textContent = ''; return; }
+    var hits = 0;
+    function hit(level, text) { hits++; add(list, level, text); }
+    if (u.username || u.password) hit('bad', 'A sign-in name or password is written into the link. Do not share it.');
+    if (u.protocol === 'file:') hit('warn', 'A file on a computer. The folder names often include the user name, and nobody else can open it.');
+    if (u.protocol === 'http:') hit('warn', 'Not encrypted (http, not https).');
+    u.search.slice(1).split('&').filter(Boolean).forEach(function (pair) {
+      var i = pair.indexOf('='), k = dec(i < 0 ? pair : pair.slice(0, i)), v = i < 0 ? '' : dec(pair.slice(i + 1));
+      if (EMAIL.test(v) || EMAIL.test(k)) hit('bad', '"' + k + '" holds an email address: ' + short(v || k));
+      else if (NAMES.test(k) && v) hit('bad', '"' + k + '" looks like a token or password. It may let someone else open this page.');
+      else if (LONG.test(v)) hit('bad', '"' + k + '" holds a long random string, which is often a token.');
+      else if (/^utm_|^(fbclid|gclid|msclkid|mc_eid|igshid)$/i.test(k)) hit('warn', '"' + k + '" is a tracking tag. It can show where you got the link.');
+      else if (/^(q|query|search|s)$/i.test(k) && v) hit('warn', '"' + k + '" shows what was searched for: ' + short(v));
+      else if (PERSON.test(k) && v) hit('warn', '"' + k + '" may identify a person or record: ' + short(v));
+      else hit('warn', '"' + k + '" is extra information: ' + (v ? short(v) : '(no value)'));
+    });
+    if (u.hash.length > 1) {
+      var h = dec(u.hash.slice(1));
+      if (EMAIL.test(h) || NAMES.test(h) || LONG.test(h)) hit('bad', 'The part after # looks like it holds a token or personal data.');
+      else hit('warn', 'The part after # names a place or view in the page: ' + short(h));
+    }
+    u.pathname.split('/').filter(Boolean).forEach(function (seg) {
+      var s = dec(seg);
+      if (EMAIL.test(s)) hit('bad', 'The path holds an email address: ' + short(s) + '. The shorter version still includes it.');
+      else if (LONG.test(s) && !/^[a-z0-9]+(-[a-z0-9]+){2,}$/.test(s)) hit('bad', 'The path holds a long random string (' + short(s) + '), which may be a share or reset token. The shorter version still includes it.');
+      else if (/^\d{4,}$/.test(s)) hit('warn', 'The path holds a number that may be a record ID: ' + s);
+    });
+    if (!hits) add(list, 'good', 'No common warning signs found. Read the path yourself anyway.');
+    $('safe').textContent = u.protocol === 'file:' ? 'file: ' + (u.pathname.split('/').pop() || '') : u.protocol + '//' + u.host + u.pathname;
+  }
+  $('u').addEventListener('input', check);
+  $('sample').addEventListener('click', function () { $('u').value = 'https://app.example.com/orders/48213/receipt?email=pat%40example.com&token=eyJhbGciOiJIUzI1NiJ9abc123&utm_source=newsletter#card-ending-4242'; check(); });
+  $('copy').addEventListener('click', function () {
+    (navigator.clipboard ? navigator.clipboard.writeText($('safe').textContent) : Promise.reject()).then(function () { $('status').textContent = 'Copied.'; }, function () { $('status').textContent = 'Copy failed. Select the text and copy it by hand.'; });
+  });
+  check();
+})();
+</script>
+</body>
+</html>
