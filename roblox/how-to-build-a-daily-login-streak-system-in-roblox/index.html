@@ -1,0 +1,446 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Roblox Daily Login Streak System: UTC Days and Safe Saves</title>
+<meta name="description" content="Build a daily reward streak in Roblox: UTC day keys, a grace window, one UpdateAsync claim that cannot pay twice, and a claim panel that fits phones. Copy-paste Luau.">
+<meta name="theme-color" content="#07090c">
+<link rel="canonical" href="https://kelvarionworks.com/roblox/how-to-build-a-daily-login-streak-system-in-roblox/">
+<meta property="og:type" content="article">
+<meta property="og:title" content="Roblox Daily Login Streak System: UTC Days and Safe Saves">
+<meta property="og:description" content="Build a daily reward streak in Roblox: UTC day keys, a grace window, one UpdateAsync claim that cannot pay twice, and a claim panel that fits phones. Copy-paste Luau.">
+<meta property="og:url" content="https://kelvarionworks.com/roblox/how-to-build-a-daily-login-streak-system-in-roblox/">
+<meta property="og:image" content="https://kelvarionworks.com/assets/og.png">
+<script defer src="/kw.js"></script>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#07090c;color:#e8edf3;font:16px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+a{color:#4fd2f5}
+.wrap{max-width:760px;margin:0 auto;padding:0 20px;overflow-wrap:break-word}
+header{border-bottom:1px solid #1c232d}
+header .wrap{display:flex;justify-content:space-between;align-items:center;min-height:56px}
+header a{text-decoration:none;font-weight:700}
+h1{font-size:clamp(1.7rem,5vw,2.5rem);line-height:1.18;margin:36px 0 12px}
+h2{font-size:1.45rem;line-height:1.25;margin:48px 0 12px;scroll-margin-top:12px}
+.lede{color:#a9b4c2}
+nav{display:flex;flex-wrap:wrap;gap:8px 20px}
+img{display:block;width:100%;height:auto;border-radius:10px;border:1px solid #1c232d}
+pre{background:#10151c;border:1px solid #1c232d;border-radius:10px;padding:14px;overflow-x:auto;font-size:.84rem;line-height:1.5}
+code{font-family:ui-monospace,Consolas,monospace;font-size:.92em}
+.table{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:.95rem}
+th,td{text-align:left;border-bottom:1px solid #1c232d;padding:8px 10px 8px 0}
+.limit{color:#8d99a8;font-size:.9rem}
+aside{background:#10151c;border:1px solid #1c232d;border-radius:14px;padding:4px 18px 18px;margin:20px 0}
+.buy{display:block;text-align:center;background:#4fd2f5;color:#04131b;font-weight:700;text-decoration:none;border-radius:10px;padding:12px}
+.check{list-style:none;padding:0}
+.check li{margin:10px 0}
+.check label{display:flex;gap:10px;align-items:flex-start}
+.check input{flex:none;width:18px;height:18px;margin-top:4px}
+footer{color:#8d99a8;font-size:.9rem;padding:40px 0}
+</style>
+</head>
+<body>
+<header><div class="wrap"><a href="/">Kelvarion</a><a href="/roblox/">Roblox tools</a></div></header>
+<main class="wrap">
+
+<h1>How to build a daily login streak system in Roblox</h1>
+<p class="lede">A daily reward looks like a timer and a counter. What breaks it is the edges: when a day starts,
+what a missed day does, and a save that fails or runs twice. Here are two copy-paste scripts that handle those,
+with a claim panel that fits a phone.</p>
+<nav><a href="#days">Day keys</a> <a href="#server">Server</a> <a href="#client">Claim panel</a> <a href="#test">Test it</a> <a href="#limits">Limits</a></nav>
+
+<h2 id="days">1. Count days in UTC, with a grace window</h2>
+<p>Store a day number, not a time of day. <code>math.floor(os.time() / 86400)</code> is the number of whole UTC
+days since 1970 (<a href="https://create.roblox.com/docs/reference/engine/libraries/os">os.time</a>), so every server computes the same
+value and a new reward unlocks at 00:00 UTC. Waiting a fixed 24 hours instead pushes a player's reward later
+each time they claim a bit later than the day before.</p>
+<div class="table"><table>
+<tr><th>Today minus last claim</th><th>With 1 grace day</th></tr>
+<tr><td>0 (or negative: this server's clock is behind)</td><td>Already claimed</td></tr>
+<tr><td>1</td><td>Streak + 1</td></tr>
+<tr><td>2 (one day missed)</td><td>Streak + 1</td></tr>
+<tr><td>3 or more</td><td>Back to day 1</td></tr>
+</table></div>
+
+<h2 id="server">2. The server claims inside UpdateAsync</h2>
+<p>The client only says "claim". The server reads the saved entry inside
+<a href="https://create.roblox.com/docs/reference/engine/classes/GlobalDataStore#UpdateAsync">UpdateAsync</a>, checks the day there and
+returns the new entry. Returning <code>nil</code> cancels the write. This gives you four things:</p>
+<ul>
+<li>A second tap, a second server or a retry after an unclear error cannot pay twice.</li>
+<li>The streak and the coins are in one entry, so they save together or not at all.</li>
+<li>If the entry cannot be loaded or is not in the expected shape, nothing is written over it.</li>
+<li>Nothing is held in memory to save later, so there is no save-on-leave step to lose.</li>
+</ul>
+<p>The function given to <code>UpdateAsync</code> can run more than once and must not yield.</p>
+<pre><code>-- Script in ServerScriptService. The server decides the day, the streak and the reward.
+local ReplicatedStorage = game:GetService(&quot;ReplicatedStorage&quot;)
+local DataStoreService = game:GetService(&quot;DataStoreService&quot;)
+
+local REWARDS = { 100, 150, 200, 250, 300, 400, 600 } -- coins for days 1 to 7, then it repeats
+local GRACE_DAYS = 1 -- days a player can miss without losing the streak
+local DAY = 86400
+
+local store = DataStoreService:GetDataStore(&quot;DailyStreak_v1&quot;)
+
+local remote = Instance.new(&quot;RemoteEvent&quot;)
+remote.Name = &quot;StreakRemote&quot;
+remote.Parent = ReplicatedStorage
+
+-- the day key: whole UTC days since 1970, so every server agrees and a new day starts at 00:00 UTC
+local function dayKey(now)
+    return math.floor(now / DAY)
+end
+
+-- what is saved for a player; nil means &quot;I cannot read this, so do not overwrite it&quot;
+local function read(saved)
+    if saved == nil then
+        return { last = -1, streak = 0, coins = 0 }
+    end
+    if
+        type(saved) == &quot;table&quot;
+        and type(saved.last) == &quot;number&quot;
+        and type(saved.streak) == &quot;number&quot;
+        and type(saved.coins) == &quot;number&quot;
+    then
+        return saved
+    end
+    return nil
+end
+
+-- can this entry be claimed today, and what would the streak become?
+local function status(entry, today)
+    if today &lt;= entry.last then
+        return false, entry.streak
+    end
+    local missed = today - entry.last - 1
+    if entry.last &gt;= 0 and missed &lt;= GRACE_DAYS then
+        return true, entry.streak + 1
+    end
+    return true, 1
+end
+
+local function rewardDay(streak)
+    return (math.max(streak, 1) - 1) % #REWARDS + 1
+end
+
+local function keyFor(player)
+    return &quot;u_&quot; .. player.UserId
+end
+
+local function show(player, entry)
+    local now = os.time()
+    local claimable, streak = status(entry, dayKey(now))
+
+    local stats = player:FindFirstChild(&quot;leaderstats&quot;)
+    if not stats then
+        stats = Instance.new(&quot;Folder&quot;)
+        stats.Name = &quot;leaderstats&quot;
+        stats.Parent = player
+    end
+    local coins = stats:FindFirstChild(&quot;Coins&quot;)
+    if not coins then
+        coins = Instance.new(&quot;IntValue&quot;)
+        coins.Name = &quot;Coins&quot;
+        coins.Parent = stats
+    end
+    coins.Value = entry.coins
+
+    remote:FireClient(player, {
+        claimable = claimable,
+        streak = if claimable then streak - 1 else streak,
+        day = rewardDay(streak),
+        rewards = REWARDS,
+        secondsLeft = DAY - now % DAY,
+    })
+end
+
+local function load(player)
+    for attempt = 1, 3 do
+        local ok, saved = pcall(store.GetAsync, store, keyFor(player))
+        if ok then
+            return read(saved)
+        end
+        warn(&quot;DailyStreak load failed:&quot;, saved)
+        task.wait(attempt)
+    end
+    return nil
+end
+
+-- The check and the reward happen inside one UpdateAsync, on the value that is saved right now.
+-- Claiming twice, from two servers or after an unclear error, cannot pay twice.
+local function claim(player)
+    local today = dayKey(os.time())
+    local ok, saved = pcall(store.UpdateAsync, store, keyFor(player), function(old)
+        local entry = read(old)
+        if not entry then
+            return nil
+        end
+        local claimable, streak = status(entry, today)
+        if not claimable then
+            return nil -- cancels the write
+        end
+        local coins = entry.coins + REWARDS[rewardDay(streak)]
+        return { last = today, streak = streak, coins = coins }, { player.UserId }
+    end)
+    if not ok then
+        warn(&quot;DailyStreak save failed:&quot;, saved)
+    elseif saved then
+        return saved
+    end
+    return load(player) -- cancelled or failed: show what is really saved
+end
+
+local busy = {} -- [player] = true while a data store call is running
+
+local function handle(player, request)
+    if busy[player] or (request ~= &quot;get&quot; and request ~= &quot;claim&quot;) then
+        return
+    end
+    busy[player] = true
+    local entry = if request == &quot;claim&quot; then claim(player) else load(player)
+    if player.Parent then
+        if entry then
+            show(player, entry)
+        else
+            remote:FireClient(player, { problem = &quot;Rewards could not load. Try again soon.&quot; })
+        end
+    end
+    task.wait(1) -- one request per second per player
+    busy[player] = nil
+end
+
+remote.OnServerEvent:Connect(handle)
+
+-- let a claim that is being saved finish before the server closes
+game:BindToClose(function()
+    while next(busy) do
+        task.wait()
+    end
+end)</code></pre>
+
+<h2 id="client">3. The claim panel</h2>
+<p>The panel is at most 520 pixels wide, shows seven days in one row when they fit and two rows on a narrow
+screen, and uses a 52 pixel claim button and 44 pixel close button. It opens by itself once, only when there is
+something to claim, and the Daily button brings it back.</p>
+<pre><code>-- LocalScript in StarterPlayerScripts. It only shows what the server says and asks to claim.
+local Players = game:GetService(&quot;Players&quot;)
+local ReplicatedStorage = game:GetService(&quot;ReplicatedStorage&quot;)
+
+local remote = ReplicatedStorage:WaitForChild(&quot;StreakRemote&quot;)
+
+local gui = Instance.new(&quot;ScreenGui&quot;)
+gui.Name = &quot;DailyStreakGui&quot;
+gui.ResetOnSpawn = false
+gui.DisplayOrder = 5
+gui.Parent = Players.LocalPlayer:WaitForChild(&quot;PlayerGui&quot;)
+
+local function make(class, parent, properties)
+    local item = Instance.new(class)
+    for name, value in properties do
+        item[name] = value
+    end
+    if item:IsA(&quot;GuiObject&quot;) then
+        item.BorderSizePixel = 0
+        local corner = Instance.new(&quot;UICorner&quot;)
+        corner.CornerRadius = UDim.new(0, 10)
+        corner.Parent = item
+    end
+    item.Parent = parent
+    return item
+end
+
+local function text(class, parent, properties)
+    properties.Font = Enum.Font.GothamBold
+    properties.TextColor3 = properties.TextColor3 or Color3.new(1, 1, 1)
+    properties.TextSize = properties.TextSize or 16
+    return make(class, parent, properties)
+end
+
+local DARK = Color3.fromRGB(24, 28, 40)
+local CELL = Color3.fromRGB(46, 52, 70)
+local GOLD = Color3.fromRGB(255, 196, 66)
+local GREEN = Color3.fromRGB(46, 160, 90)
+
+local openButton = text(&quot;TextButton&quot;, gui, {
+    Text = &quot;Daily&quot;,
+    AnchorPoint = Vector2.new(0, 0.5),
+    Position = UDim2.new(0, 12, 0.4, 0),
+    Size = UDim2.fromOffset(76, 44),
+    BackgroundColor3 = DARK,
+})
+local panel = make(&quot;Frame&quot;, gui, {
+    AnchorPoint = Vector2.new(0.5, 0.5),
+    Position = UDim2.fromScale(0.5, 0.5),
+    BackgroundColor3 = DARK,
+    Visible = false,
+})
+local title = text(&quot;TextLabel&quot;, panel, {
+    Text = &quot;Daily reward&quot;,
+    TextSize = 20,
+    TextXAlignment = Enum.TextXAlignment.Left,
+    Position = UDim2.fromOffset(16, 12),
+    Size = UDim2.new(1, -80, 0, 44),
+    BackgroundTransparency = 1,
+})
+local closeButton = text(&quot;TextButton&quot;, panel, {
+    Name = &quot;Close&quot;,
+    Text = &quot;X&quot;,
+    AnchorPoint = Vector2.new(1, 0),
+    Position = UDim2.new(1, -12, 0, 12),
+    Size = UDim2.fromOffset(44, 44),
+    BackgroundColor3 = CELL,
+})
+local row =
+    make(&quot;Frame&quot;, panel, { Position = UDim2.fromOffset(12, 64), BackgroundTransparency = 1 })
+local grid = make(&quot;UIGridLayout&quot;, row, {
+    CellPadding = UDim2.fromOffset(6, 6),
+    SortOrder = Enum.SortOrder.LayoutOrder,
+    HorizontalAlignment = Enum.HorizontalAlignment.Center,
+})
+local note = text(&quot;TextLabel&quot;, panel, {
+    Text = &quot;Loading...&quot;,
+    TextSize = 14,
+    TextColor3 = Color3.fromRGB(185, 195, 215),
+    AnchorPoint = Vector2.new(0, 1),
+    Position = UDim2.new(0, 12, 1, -72),
+    Size = UDim2.new(1, -24, 0, 24),
+    BackgroundTransparency = 1,
+})
+local claimButton = text(&quot;TextButton&quot;, panel, {
+    Name = &quot;Claim&quot;,
+    Text = &quot;...&quot;,
+    TextSize = 18,
+    AnchorPoint = Vector2.new(0, 1),
+    Position = UDim2.new(0, 12, 1, -12),
+    Size = UDim2.new(1, -24, 0, 52),
+    BackgroundColor3 = CELL,
+})
+
+local cells = {}
+for day = 1, 7 do
+    cells[day] = text(&quot;TextLabel&quot;, row, { LayoutOrder = day, TextSize = 14, Text = &quot;Day &quot; .. day })
+    cells[day].BackgroundColor3 = CELL
+end
+
+-- seven days in a row when they fit, two rows on a narrow screen
+local function layout()
+    local screen = gui.AbsoluteSize
+    local width = math.min(520, screen.X - 24)
+    local columns = if width &gt;= 480 then 7 else 4
+    local rows = math.ceil(7 / columns)
+    local gridHeight = rows * 62 + (rows - 1) * 6
+    grid.CellSize = UDim2.fromOffset(math.floor((width - 24 - (columns - 1) * 6) / columns), 62)
+    row.Size = UDim2.fromOffset(width - 24, gridHeight)
+    panel.Size = UDim2.fromOffset(width, 64 + gridHeight + 8 + 24 + 8 + 52 + 12)
+end
+gui:GetPropertyChangedSignal(&quot;AbsoluteSize&quot;):Connect(layout)
+layout()
+
+local state, receivedAt, autoOpened = nil, 0, false
+
+local function render()
+    if not state or state.problem then
+        note.Text = if state then state.problem else &quot;Loading...&quot;
+        claimButton.Text = &quot;Try again&quot;
+        claimButton.BackgroundColor3 = CELL
+        return
+    end
+    local left = math.max(state.secondsLeft - (os.clock() - receivedAt), 0)
+    for day, cell in cells do
+        local done = day &lt; state.day or (day == state.day and not state.claimable)
+        cell.Text = `Day {day}\n{if done then &quot;Claimed&quot; else state.rewards[day]}`
+        cell.BackgroundColor3 = if done then GREEN elseif day == state.day then GOLD else CELL
+        cell.TextColor3 = if cell.BackgroundColor3 == GOLD then DARK else Color3.new(1, 1, 1)
+    end
+    title.Text = `Daily reward: streak {state.streak}`
+    note.Text = &quot;A new day starts at 00:00 UTC&quot;
+    if state.claimable then
+        claimButton.Text = `Claim {state.rewards[state.day]} coins`
+        claimButton.BackgroundColor3 = GREEN
+    else
+        claimButton.Text =
+            `Next reward in {math.floor(left / 3600)}h {math.floor(left % 3600 / 60)}m`
+        claimButton.BackgroundColor3 = CELL
+    end
+end
+
+remote.OnClientEvent:Connect(function(newState)
+    state, receivedAt = newState, os.clock()
+    render()
+    if state.claimable and not autoOpened then
+        autoOpened = true
+        panel.Visible = true
+    end
+end)
+
+openButton.Activated:Connect(function()
+    panel.Visible = not panel.Visible
+    remote:FireServer(&quot;get&quot;)
+end)
+closeButton.Activated:Connect(function()
+    panel.Visible = false
+end)
+claimButton.Activated:Connect(function()
+    if not state or state.problem then
+        remote:FireServer(&quot;get&quot;)
+    elseif state.claimable then
+        remote:FireServer(&quot;claim&quot;)
+    end
+end)
+
+remote:FireServer(&quot;get&quot;)
+
+-- keep the countdown current, and ask again when the new day starts
+while true do
+    task.wait(10)
+    if state and not state.problem then
+        render()
+        if not state.claimable and os.clock() - receivedAt &gt;= state.secondsLeft then
+            remote:FireServer(&quot;get&quot;)
+        end
+    end
+end</code></pre>
+<img src="data:image/webp;base64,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" width="605" height="279" alt="The daily reward panel with seven day cells and a claim button on an emulated phone in landscape" loading="lazy">
+<img src="data:image/webp;base64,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" width="279" height="605" alt="The same panel with the days in two rows on an emulated phone in portrait" loading="lazy">
+<p class="limit">Captured in Studio's device emulator, not on a physical phone.</p>
+
+<h2 id="test">4. Test it</h2>
+<ol>
+<li>Publish the place. In a place that has never been published, <code>GetDataStore</code> fails and the server
+script stops.</li>
+<li>Turn on <strong>File &gt; Experience Settings &gt; Security &gt; Enable Studio Access to API Services</strong>.
+Do this in a test copy: Studio then reads and writes the same data stores as that experience's live servers.</li>
+<li>Claim, stop, play again: the panel should show the day as claimed.</li>
+<li>To try a missed day without waiting, add to <code>today</code> in <code>claim</code> in your test copy, for
+example <code>dayKey(os.time()) + 2</code>. The panel's own status still uses the real clock, so tap the button
+and watch the coins. Remove it before you publish.</li>
+</ol>
+<p class="limit">We play-tested these scripts in Studio with an in-memory stand-in for the data store, and ran
+the day rules, grace window and failed-save cases outside Studio. We have not run them against a live data
+store.</p>
+
+<h2 id="limits">5. Limits to plan around</h2>
+<ul>
+<li>Pick the rewards and grace days before launch. If you change the entry's fields later, update
+<code>read</code> first, or older entries will be treated as unreadable.</li>
+<li>If your game already saves coins in another data store or in memory, add the reward through that code instead
+of keeping a second balance here.</li>
+<li>Each request costs a data store call. Check the
+<a href="https://create.roblox.com/docs/cloud-services/data-stores/error-codes-and-limits">request limits</a> before adding more.</li>
+<li>Read the <a href="https://create.roblox.com/docs/production/promotion/promotional-guidelines">current Roblox guidelines</a> before
+rewarding anything random.</li>
+</ul>
+<aside><p><strong>DataGuard</strong> ($14.99). Our Studio plugin for reading and repairing DataStore entries, with a review step before saving and version restore. Useful when a player says their streak is wrong.</p><p class="limit">It works on live data when Studio has API access. Practise on a test copy.</p><a class="buy" href="https://create.roblox.com/store/asset/124545796854104" data-track="roblox_click" data-track-meta="dataguard">DataGuard on Creator Store: $14.99</a></aside>
+<aside><p><strong>ThumbZone</strong> (Free). Our free Studio plugin that draws the thumbstick and jump button areas over your viewport, so a Daily button does not land under a thumb.</p><p class="limit">Sizes are close approximations of Roblox's default controls.</p><a class="buy" href="https://create.roblox.com/store/asset/116591576391762" data-track="roblox_click" data-track-meta="thumbzone">ThumbZone on Creator Store: Free</a></aside>
+<aside><p><strong>ScaleGuard</strong> ($9.99). Our Studio plugin that converts pixel offsets in StarterGui to Scale, with a before and after preview, for UI built at one screen size.</p><p class="limit">It does not see UI that scripts create at runtime, including this panel.</p><a class="buy" href="https://create.roblox.com/store/asset/102731983212126" data-track="roblox_click" data-track-meta="scaleguard">ScaleGuard on Creator Store: $9.99</a></aside>
+<p><a href="https://kelvarionworks.com/roblox/">All our Roblox Studio tools</a> and the
+<a href="https://kelvarionworks.com/roblox/datastore-safe-editing-guide/">safe DataStore editing guide</a>.</p>
+
+</main>
+<footer><div class="wrap">We make the tools linked on this page. Prices checked December 2026; the Creator Store
+price applies. Kelvarion is not affiliated with Roblox Corporation or Apple. <a href="/privacy/">Privacy</a></div></footer>
+</body>
+</html>
