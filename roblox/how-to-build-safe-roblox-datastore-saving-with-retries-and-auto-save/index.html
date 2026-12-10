@@ -82,6 +82,18 @@ local ATTEMPTS = 4
 local SERVER = HttpService:GenerateGUID(false)
 local sessions = {} -- [userId] = session, kept until its last save has finished
 
+-- tables inside TEMPLATE must be copied too, or players would share them
+local function copy(value)
+    if type(value) ~= &quot;table&quot; then
+        return value
+    end
+    local new = {}
+    for key, inner in value do
+        new[key] = copy(inner)
+    end
+    return new
+end
+
 -- run a data store call again after 1, 2 and 4 seconds
 local function retry(call)
     for attempt = 1, ATTEMPTS do
@@ -104,7 +116,7 @@ local function load(session)
         local ok = retry(function()
             store:UpdateAsync(session.key, function(record)
                 data, why = nil, nil
-                record = record or { data = table.clone(TEMPLATE) }
+                record = record or { data = copy(TEMPLATE) }
                 if type(record) ~= &quot;table&quot; or type(record.data) ~= &quot;table&quot; then
                     why = &quot;unreadable&quot;
                     return nil -- never write over something we do not understand
@@ -191,7 +203,7 @@ local function join(player)
     end
     for name, value in TEMPLATE do
         if data[name] == nil then
-            data[name] = value
+            data[name] = copy(value)
         end
     end
     session.data = data
