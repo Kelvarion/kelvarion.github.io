@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; connect-src https://c.kelvarionworks.com; style-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+  <title>Free packing slip and order receipt generator | Kelvarion</title>
+  <meta name="description" content="Print a gift packing slip without prices, or a priced order receipt, from one form. For Etsy, Shopify, eBay and craft fair sellers. Free, no account.">
+  <link rel="icon" href="data:,">
+  <link rel="canonical" href="https://kelvarionworks.com/sellers/packing-slip-and-invoice-generator/">
+  <link rel="stylesheet" href="style.css">
+  <script defer src="/kw.js"></script>
+</head>
+<body>
+  <header class="screen">
+    <p class="crumb"><a href="/">Kelvarion</a> · <a href="/sellers/">Seller tools</a></p>
+    <h1>Free packing slip and order receipt generator</h1>
+    <p>For small Etsy, Shopify, eBay and craft fair sellers: type an order once, then print a packing slip with no prices or a full priced receipt. Free, no account. Nothing you type is uploaded. Amounts are in US dollars.</p>
+  </header>
+
+  <main>
+    <div class="editor screen">
+      <section aria-labelledby="h-order" class="accent">
+        <h2 id="h-order">Order</h2>
+        <label class="check"><input type="checkbox" id="gift"> Packing slip / gift mode (hide prices)</label>
+        <div class="grid">
+          <label>Order number <input data-field="number"></label>
+          <label>Order date <input data-field="date" type="date"></label>
+          <label>Shipping method (optional) <input data-field="method" placeholder="e.g. USPS Ground Advantage"></label>
+          <label>Tracking number (optional) <input data-field="tracking"></label>
+          <label>Buyer name <input data-field="buyer" autocomplete="off"></label>
+        </div>
+        <label>Shipping address <textarea data-field="address" rows="3" autocomplete="off"></textarea></label>
+      </section>
+
+      <section aria-labelledby="h-items">
+        <h2 id="h-items">Items</h2>
+        <div id="lines"></div>
+        <button type="button" id="add-line">Add item</button>
+        <div class="grid extras">
+          <label>Shipping charged ($) <input data-field="shipping" inputmode="decimal" placeholder="0.00"></label>
+          <label>Tax ($) <input data-field="tax" inputmode="decimal" placeholder="0.00"></label>
+          <label>Discount ($) <input data-field="discount" inputmode="decimal" placeholder="0.00"></label>
+        </div>
+        <label>Thank-you or coupon note (optional) <textarea data-field="note" rows="2" placeholder="Thank you! Use code THANKS10 on your next order."></textarea></label>
+      </section>
+
+      <section aria-labelledby="h-shop">
+        <h2 id="h-shop">Your shop</h2>
+        <div class="grid">
+          <label>Shop name <input data-field="biz" autocomplete="organization"></label>
+          <label>Website or store link <input data-field="site" placeholder="yourshop.example"></label>
+          <label>Support email <input data-field="email" type="email" autocomplete="email"></label>
+        </div>
+        <label>Returns and exchanges note <textarea data-field="policy" rows="2"></textarea></label>
+        <div class="actions logo-row">
+          <label class="file">Your logo (optional) <input type="file" id="logo" accept="image/png,image/jpeg"></label>
+          <button type="button" id="logo-remove" hidden>Remove logo</button>
+        </div>
+        <p class="hint">Remembered in this browser for your next order.</p>
+      </section>
+
+      <section aria-labelledby="h-keep">
+        <h2 id="h-keep">Saved orders</h2>
+        <div class="actions">
+          <button type="button" id="save">Save to this device</button>
+          <button type="button" id="new">Start next order</button>
+        </div>
+        <ul id="history" class="history"></ul>
+        <p class="hint">Keeps your last 10 in this browser only, with buyer names and addresses. Delete what you no longer need, and avoid saving on a shared computer.</p>
+        <p id="status" class="hint" role="status"></p>
+      </section>
+
+      <a class="jump screen" href="#slip">See the <span id="jump-kind"></span></a>
+    </div>
+
+    <div class="preview-col">
+    <div class="preview">
+      <article id="slip" aria-label="Printable preview">
+        <div class="q-head">
+          <div><img class="logo" alt="Logo" hidden><strong id="s-biz"></strong><div id="s-contact"></div></div>
+          <div class="q-meta"><strong id="s-kind"></strong><div id="s-number"></div><div id="s-date"></div></div>
+        </div>
+        <p id="s-ship" class="pre"></p>
+        <p id="s-method"></p>
+        <table>
+          <thead><tr><th scope="col">Item</th><th scope="col">Qty</th><th scope="col" class="money">Amount</th></tr></thead>
+          <tbody id="s-lines"></tbody>
+        </table>
+        <p id="s-count"></p>
+        <dl class="q-totals" id="s-totals">
+          <div><dt>Items</dt><dd id="s-items"></dd></div>
+          <div id="s-shipping-row"><dt>Shipping</dt><dd id="s-shipping"></dd></div>
+          <div id="s-tax-row"><dt>Tax</dt><dd id="s-tax"></dd></div>
+          <div id="s-discount-row"><dt>Discount</dt><dd id="s-discount"></dd></div>
+          <div class="grand"><dt>Order total</dt><dd id="s-total"></dd></div>
+        </dl>
+        <p id="s-note" class="pre"></p>
+        <p id="s-policy" class="pre"></p>
+      </article>
+      <button type="button" id="print" class="screen primary">Print or save as PDF</button>
+      <button type="button" id="copy-text" class="screen">Copy order summary</button>
+      <p id="copy-status" class="screen hint" role="status"></p>
+      <label id="summary-box" class="screen" hidden>Summary <textarea id="summary" rows="10" readonly></textarea></label>
+      <a class="back screen" href="#h-order">Back to editing</a>
+    </div>
+    </div>
+
+    <p class="screen hint after">Also free: the <a href="/sellers/handmade-and-product-pricing-calculator/" data-track="pricing_tool_clicked" data-track-meta="packing-slip">pricing calculator</a>, fee calculators for <a href="/sellers/etsy-profit-and-fee-calculator/" data-track="etsy_tool_clicked" data-track-meta="packing-slip">Etsy</a>, <a href="/sellers/shopify-and-stripe-fee-calculator/" data-track="checkout_tool_clicked" data-track-meta="packing-slip">Shopify and Stripe</a> and <a href="/sellers/ebay-and-poshmark-fee-calculator/" data-track="resale_tool_clicked" data-track-meta="packing-slip">eBay and Poshmark</a>, and a <a href="/sellers/marketplace-fee-comparison-and-pricing-guide/" data-track="guide_clicked" data-track-meta="packing-slip">fee comparison</a>. See all <a href="/sellers/" data-track="hub_clicked" data-track-meta="packing-slip">seller tools</a>.</p>
+    <section class="screen after about">
+      <h2>What this does and does not do</h2>
+      <p>It prints a slip or receipt for an order you type in. It does not import orders, buy postage, make shipping labels, take payments or send anything to your buyer. A receipt from this page is not proof of payment and not tax advice; check what your records and your sales tax rules require.</p>
+      <p>We are not affiliated with Etsy, Shopify or eBay.</p>
+    </section>
+    <aside class="screen interest after">
+      <h2>Prefer spreadsheets?</h2>
+      <p>We sell one-time-purchase spreadsheets on Gumroad. A seller workbook is not listed yet.</p>
+      <a href="https://kelvarion.gumroad.com/" data-track="gumroad_click" data-track-meta="packing-slip" target="_blank" rel="noopener">Visit our Gumroad store</a>
+    </aside>
+  </main>
+
+  <footer class="screen">
+    <p class="hint">We count visits and a few actions, never what you type. <a href="/privacy/">Privacy</a></p>
+  </footer>
+
+  <template id="line-row">
+    <div class="line">
+      <label class="desc">Item name or SKU <input data-k="item"></label>
+      <label>Quantity <input data-k="qty" inputmode="decimal"></label>
+      <label>Unit price ($) <input data-k="price" inputmode="decimal"></label>
+      <button type="button" class="remove">Remove</button>
+    </div>
+  </template>
+
+  <script src="calc.js"></script>
+  <script src="slip.js"></script>
+  <script src="profile.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
