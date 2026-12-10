@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; connect-src https://c.kelvarionworks.com; style-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+  <title>Shopify and Stripe fee and profit calculator (US) | Kelvarion</title>
+  <meta name="description" content="Card processing fees on Shopify or Stripe, net profit, margin, break-even price and the price for a target margin. US rates checked December 2026, editable.">
+  <link rel="icon" href="data:,">
+  <link rel="canonical" href="https://kelvarionworks.com/sellers/shopify-and-stripe-fee-calculator/">
+  <link rel="stylesheet" href="style.css">
+  <script defer src="/kw.js"></script>
+</head>
+<body>
+  <header class="screen">
+    <p class="crumb"><a href="/">Kelvarion</a> · <a href="/sellers/">Seller tools</a></p>
+    <h1>Shopify and Stripe fee and profit calculator</h1>
+    <p>See the card fee on an order, what you keep, your break-even price and the price for the margin you want. US rates, checked December 2026. Free, no account. What you type stays in this browser.</p>
+    <p class="warn">For planning estimates only, not accounting or tax advice. Verify the rate on your own account. Not affiliated with or endorsed by Shopify or Stripe.</p>
+  </header>
+
+  <main>
+    <div class="editor screen">
+      <section aria-labelledby="h-sale" class="accent">
+        <h2 id="h-sale">One order</h2>
+        <div class="grid">
+          <label>Product name or SKU <input data-field="sku"></label>
+          <label>Sale price ($) <input data-field="price" inputmode="decimal" placeholder="e.g. 50"></label>
+          <label>Shipping charged to buyer ($) <input data-field="shippingCharged" inputmode="decimal" placeholder="0.00"></label>
+          <label>Your shipping and packaging cost ($) <input data-field="shippingCost" inputmode="decimal" placeholder="0.00"></label>
+          <label>Product cost, COGS ($) <input data-field="cogs" inputmode="decimal" placeholder="0.00"></label>
+          <label>Ad cost per order ($, optional) <input data-field="adSpend" inputmode="decimal" placeholder="0.00"></label>
+          <label>Target net margin (%, optional) <input data-field="target" inputmode="decimal" placeholder="e.g. 40"></label>
+        </div>
+      </section>
+
+      <section aria-labelledby="h-fees">
+        <h2 id="h-fees">Processor and rates (US, editable)</h2>
+        <div class="grid">
+          <label>Plan or processor <select data-field="plan"><option value="basic">Shopify Basic</option><option value="grow">Shopify Grow</option><option value="advanced">Shopify Advanced</option><option value="stripe">Stripe Standard</option><option value="custom">Custom</option></select></label>
+          <label>Card rate (%) <input data-field="rate" inputmode="decimal"></label>
+          <label>Per-order fee ($) <input data-field="flat" inputmode="decimal"></label>
+          <label>Card surcharge (%, optional) <input data-field="surcharge" inputmode="decimal" placeholder="0"></label>
+          <label>Other platform fee (%, optional) <input data-field="platform" inputmode="decimal" placeholder="0"></label>
+          <label>Sales tax on the order (%, optional) <input data-field="salesTax" inputmode="decimal" placeholder="0"></label>
+        </div>
+        <p class="hint">Surcharge: Shopify adds 1% for international cards; Stripe adds 1.5% for international and 0.5% for typed-in cards. Platform fee: using another payment provider on Shopify adds 2% (Basic), 1% (Grow) or 0.6% (Advanced).</p>
+      </section>
+
+      <section aria-labelledby="h-keep">
+        <h2 id="h-keep">Saved products</h2>
+        <div class="actions">
+          <button type="button" id="save">Save to this device</button>
+          <button type="button" id="blank">Start another</button>
+        </div>
+        <ul id="history" class="history"></ul>
+        <p class="hint">Keeps your last 10 in this browser only. Clearing browser data erases them.</p>
+        <p id="status" class="hint" role="status"></p>
+      </section>
+
+      <a class="jump screen" href="#sheet">Net profit <strong id="jump-total"></strong> · See the costing</a>
+    </div>
+
+    <div class="preview-col">
+    <div class="preview">
+      <article id="sheet" aria-label="Costing sheet">
+        <div class="q-head">
+          <div><strong>Order costing sheet</strong><div id="e-sku"></div></div>
+          <div class="q-meta"><div id="e-date"></div></div>
+        </div>
+        <p id="e-problem"></p>
+        <dl class="q-totals">
+          <div><dt>Sale price</dt><dd id="e-price"></dd></div>
+          <div><dt>Shipping charged</dt><dd id="e-charged"></dd></div>
+          <div><dt>Card processing</dt><dd id="e-processing"></dd></div>
+          <div id="e-surcharge-row"><dt>Card surcharge</dt><dd id="e-surcharge"></dd></div>
+          <div id="e-platform-row"><dt>Other platform fee</dt><dd id="e-platform"></dd></div>
+          <div><dt>Shipping and packaging cost</dt><dd id="e-shipping"></dd></div>
+          <div><dt>Product cost</dt><dd id="e-goods"></dd></div>
+          <div id="e-ads-row"><dt>Ad cost</dt><dd id="e-ads"></dd></div>
+          <div><dt>Total cost</dt><dd id="e-cost"></dd></div>
+          <div class="grand"><dt>Net profit</dt><dd id="e-net"></dd></div>
+          <div><dt>Net profit margin</dt><dd id="e-margin"></dd></div>
+          <div><dt>Break-even sale price</dt><dd id="e-breakeven"></dd></div>
+          <div id="e-target-row"><dt id="e-target-label">Price for target margin</dt><dd id="e-target"></dd></div>
+        </dl>
+        <p id="e-plan"></p>
+      </article>
+      <button type="button" id="print" class="screen primary">Print costing sheet</button>
+      <button type="button" id="copy-text" class="screen">Copy summary</button>
+      <p id="copy-status" class="screen hint" role="status"></p>
+      <label id="summary-box" class="screen" hidden>Summary <textarea id="summary" rows="10" readonly></textarea></label>
+      <a class="back screen" href="#h-sale">Back to editing</a>
+    </div>
+    </div>
+
+    <p class="screen hint after">Selling on Etsy too? Try the <a href="/sellers/etsy-profit-and-fee-calculator/" data-track="etsy_tool_clicked" data-track-meta="checkout-calculator">Etsy fee calculator</a>, or see all <a href="/sellers/" data-track="hub_clicked" data-track-meta="checkout-calculator">seller tools</a>.</p>
+    <section class="screen after about">
+      <h2>The rates used, checked December 10, 2026</h2>
+      <ul>
+        <li>US online domestic standard cards: Shopify Basic 2.9% + 30¢, Grow 2.7% + 30¢, Advanced 2.5% + 30¢, using Shopify Payments.</li>
+        <li>Shopify lists higher rates for premium cards (3.5%, 3.3% and 3.1% + 30¢). Choose Custom to use them.</li>
+        <li>Stripe: 2.9% + 30¢ for domestic cards, plus 1% if currency conversion is needed.</li>
+      </ul>
+      <p>Card fees are applied to the price, shipping and any sales tax. Margin is net profit divided by price plus shipping. Not included: your monthly plan subscription, apps, refunds, chargebacks and income tax.</p>
+      <p>Sources: <a href="https://www.shopify.com/pricing" rel="noopener nofollow">Shopify pricing</a>, <a href="https://stripe.com/pricing" rel="noopener nofollow">Stripe pricing</a> and <a href="https://stripe.com/payments/pricing" rel="noopener nofollow">Stripe payment method pricing</a>.</p>
+    </section>
+    <aside class="screen interest after">
+      <h2>Prefer spreadsheets?</h2>
+      <p>We sell one-time-purchase spreadsheets on Gumroad. A seller workbook is not listed yet.</p>
+      <a href="https://kelvarion.gumroad.com/" data-track="gumroad_click" data-track-meta="checkout-calculator" target="_blank" rel="noopener">Visit our Gumroad store</a>
+    </aside>
+  </main>
+
+  <footer class="screen">
+    <p class="hint">We count visits and a few actions, never what you type. <a href="/privacy/">Privacy</a></p>
+  </footer>
+
+  <script src="calc.js"></script>
+  <script src="price.js"></script>
+  <script src="checkout.js"></script>
+  <script src="profile.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
