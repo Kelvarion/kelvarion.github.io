@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; connect-src https://c.kelvarionworks.com; style-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+  <title>Etsy fee and profit calculator (US), checked December 2026 | Kelvarion</title>
+  <meta name="description" content="Itemized Etsy fees, net profit, margin, break-even price and the price for a target margin. US fees checked December 2026, all editable. Free, no account.">
+  <link rel="icon" href="data:,">
+  <link rel="canonical" href="https://kelvarionworks.com/sellers/etsy-profit-and-fee-calculator/">
+  <link rel="stylesheet" href="style.css">
+  <script defer src="/kw.js"></script>
+</head>
+<body>
+  <header class="screen">
+    <p class="crumb"><a href="/">Kelvarion</a> · <a href="/tools/">Tools</a></p>
+    <h1>Etsy fee and profit calculator</h1>
+    <p>See each Etsy fee on a sale, what you keep, your break-even price and the price for the margin you want. US fees, checked December 2026. Free, no account. What you type stays in this browser.</p>
+    <p class="warn">For planning estimates only, not accounting or tax advice. Verify your shop's exact Etsy Payments country rate. Not affiliated with or endorsed by Etsy.</p>
+  </header>
+
+  <main>
+    <div class="editor screen">
+      <section aria-labelledby="h-sale" class="accent">
+        <h2 id="h-sale">One sale</h2>
+        <div class="grid">
+          <label>Product name or SKU <input data-field="sku"></label>
+          <label>Sale price ($) <input data-field="price" inputmode="decimal" placeholder="e.g. 30"></label>
+          <label>Discount (%) <input data-field="discount" inputmode="decimal" placeholder="0"></label>
+          <label>Shipping charged to buyer ($) <input data-field="shippingCharged" inputmode="decimal" placeholder="0.00"></label>
+          <label>Your shipping and packaging cost ($) <input data-field="shippingCost" inputmode="decimal" placeholder="0.00"></label>
+          <label>Materials and item cost ($) <input data-field="cogs" inputmode="decimal" placeholder="0.00"></label>
+          <label>Ad spend per order ($, optional) <input data-field="adSpend" inputmode="decimal" placeholder="0.00"></label>
+          <label>Offsite Ads <select data-field="offsite"><option value="off">Off (not an Offsite Ads sale)</option><option value="15">15% (under $10,000 a year)</option><option value="12">12% ($10,000 or more)</option></select></label>
+          <label>Target net margin (%, optional) <input data-field="target" inputmode="decimal" placeholder="e.g. 40"></label>
+        </div>
+      </section>
+
+      <section aria-labelledby="h-fees">
+        <h2 id="h-fees">Etsy fees (US, editable)</h2>
+        <div class="grid">
+          <label>Listing fee ($) <input data-field="listing" inputmode="decimal"></label>
+          <label>Transaction fee (%) <input data-field="transaction" inputmode="decimal"></label>
+          <label>Payment processing (%) <input data-field="processing" inputmode="decimal"></label>
+          <label>Processing flat fee ($) <input data-field="flat" inputmode="decimal"></label>
+          <label>Regulatory operating fee (%) <input data-field="regulatory" inputmode="decimal"></label>
+          <label>Sales tax on the order (%, optional) <input data-field="salesTax" inputmode="decimal" placeholder="0"></label>
+        </div>
+        <p class="hint">Sales tax only raises the processing fee here, because Etsy charges that fee on the tax too. The US has no regulatory operating fee. Outside the US, enter your country's rates.</p>
+        <div class="actions"><button type="button" id="reset-fees">Reset to US fees</button></div>
+      </section>
+
+      <section aria-labelledby="h-keep">
+        <h2 id="h-keep">Saved products</h2>
+        <div class="actions">
+          <button type="button" id="save">Save to this device</button>
+          <button type="button" id="blank">Start another</button>
+        </div>
+        <ul id="history" class="history"></ul>
+        <p class="hint">Keeps your last 10 in this browser only. Clearing browser data erases them.</p>
+        <p id="status" class="hint" role="status"></p>
+      </section>
+
+      <a class="jump screen" href="#sheet">Net profit <strong id="jump-total"></strong> · See the costing</a>
+    </div>
+
+    <div class="preview-col">
+    <div class="preview">
+      <article id="sheet" aria-label="Costing sheet">
+        <div class="q-head">
+          <div><strong>Etsy costing sheet</strong><div id="e-sku"></div></div>
+          <div class="q-meta"><div id="e-date"></div></div>
+        </div>
+        <p id="e-problem"></p>
+        <dl class="q-totals">
+          <div><dt>Item price after discount</dt><dd id="e-item"></dd></div>
+          <div><dt>Shipping charged</dt><dd id="e-charged"></dd></div>
+          <div><dt>Listing fee</dt><dd id="e-listing"></dd></div>
+          <div><dt>Transaction fee</dt><dd id="e-transaction"></dd></div>
+          <div><dt>Payment processing</dt><dd id="e-processing"></dd></div>
+          <div id="e-offsite-row"><dt>Offsite Ads fee</dt><dd id="e-offsite"></dd></div>
+          <div id="e-regulatory-row"><dt>Regulatory operating fee</dt><dd id="e-regulatory"></dd></div>
+          <div><dt>Total Etsy fees</dt><dd id="e-etsy"></dd></div>
+          <div><dt>Shipping and packaging cost</dt><dd id="e-shipping"></dd></div>
+          <div><dt>Materials and item cost</dt><dd id="e-goods"></dd></div>
+          <div id="e-ads-row"><dt>Ad spend</dt><dd id="e-ads"></dd></div>
+          <div><dt>Total cost</dt><dd id="e-cost"></dd></div>
+          <div class="grand"><dt>Net profit</dt><dd id="e-net"></dd></div>
+          <div><dt>Net profit margin</dt><dd id="e-margin"></dd></div>
+          <div><dt>Break-even sale price</dt><dd id="e-breakeven"></dd></div>
+          <div id="e-target-row"><dt id="e-target-label">Price for target margin</dt><dd id="e-target"></dd></div>
+        </dl>
+        <p>Fees as entered; US defaults checked December 2026. Estimate only.</p>
+      </article>
+      <button type="button" id="print" class="screen primary">Print costing sheet</button>
+      <button type="button" id="copy-text" class="screen">Copy summary</button>
+      <p id="copy-status" class="screen hint" role="status"></p>
+      <label id="summary-box" class="screen" hidden>Summary <textarea id="summary" rows="10" readonly></textarea></label>
+      <a class="back screen" href="#h-sale">Back to editing</a>
+    </div>
+    </div>
+
+    <section class="screen after about">
+      <h2>The fees used, checked December 10, 2026</h2>
+      <ul>
+        <li>Listing: $0.20 per listing, and again when a sold item renews.</li>
+        <li>Transaction: 6.5% of the order total, including shipping and gift wrapping you charge for.</li>
+        <li>US payment processing: 3% plus $0.25, on the total including shipping and any sales tax.</li>
+        <li>Offsite Ads, only on a sale that came from one: 15% if your shop has always made less than $10,000 in any 365 days, 12% after that, never more than $100 an order. Under $10,000 you can opt out.</li>
+      </ul>
+      <p>Etsy's pages describe the Offsite Ads base as the order total in some places and the amount you made before the fee in others. We use item price plus shipping. Margin is net profit divided by item price plus shipping. Not included: currency conversion, subscriptions such as Etsy Plus, refunds and income tax.</p>
+      <p>Sources: <a href="https://help.etsy.com/hc/en-us/articles/115014483627" rel="noopener nofollow">Etsy fees and taxes</a>, <a href="https://help.etsy.com/hc/en-us/articles/115015628847" rel="noopener nofollow">payment processing fees</a>, <a href="https://help.etsy.com/hc/en-us/articles/360000338367" rel="noopener nofollow">Offsite Ads</a>.</p>
+    </section>
+    <aside class="screen interest after">
+      <h2>Prefer spreadsheets?</h2>
+      <p>We sell one-time-purchase spreadsheets on Gumroad. A seller workbook is not listed yet.</p>
+      <a href="https://kelvarion.gumroad.com/" data-track="gumroad_click" data-track-meta="etsy-calculator" target="_blank" rel="noopener">Visit our Gumroad store</a>
+    </aside>
+  </main>
+
+  <footer class="screen">
+    <p class="hint">We count visits and a few actions, never what you type. <a href="/privacy/">Privacy</a></p>
+  </footer>
+
+  <script src="calc.js"></script>
+  <script src="etsy.js"></script>
+  <script src="profile.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
