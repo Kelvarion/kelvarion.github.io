@@ -50,27 +50,25 @@ a { color: inherit; }
 
 /* Preview Bar */
 .preview-bar {
-  background: #070B11;
-  color: #C7D0DC;
-  font-size: 13px;
-  border-bottom: 1px solid rgba(255,255,255,0.08);
+  background: #FFB020;
+  color: #14181F;
+  font-size: 14px;
+  line-height: 1.4;
+  border-bottom: 2px solid #14181F;
 }
 .preview-bar-inner {
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
-  gap: 8px 16px;
-  padding-top: 8px;
-  padding-bottom: 8px;
+  gap: 4px 20px;
+  padding-top: 10px;
+  padding-bottom: 10px;
 }
-.preview-bar strong { color: #FFFFFF; font-weight: 600; }
-.preview-bar a {
-  color: var(--pill-ink);
-  text-decoration: none;
-  font-weight: 600;
-}
-.preview-bar a:hover { text-decoration: underline; }
+.preview-pitch { margin: 0; font-size: 15px; }
+.preview-fine { margin: 0; font-size: 12.5px; }
+.preview-bar strong { font-weight: 800; }
+.preview-bar a { color: #14181F; font-weight: 700; text-decoration: underline; }
 
 /* Header */
 .site-header {
@@ -635,7 +633,7 @@ a { color: inherit; }
 <body>
 <div class="preview-bar" role="region" aria-label="Sample notice">
   <div class="wrap preview-bar-inner">
-    <span><strong>Sample design.</strong> This business is made up, to show our work.</span>
+    <span><strong>Demo example.</strong> This business is made up, to show our work.</span>
     <a href="/studio/">&larr; Kelvarion Web Studio</a>
   </div>
 </div>
