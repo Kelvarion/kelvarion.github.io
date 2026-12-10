@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; connect-src https://c.kelvarionworks.com; style-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+  <title>Free freelance hourly rate and quarterly tax set-aside calculator | Kelvarion</title>
+  <meta name="description" content="Find the hourly and day rate you need, what to set aside for tax each quarter, and what a fixed-fee project really paid per hour. Free, no account.">
+  <link rel="icon" href="data:,">
+  <link rel="canonical" href="https://kelvarionworks.com/freelancers/hourly-rate-and-quarterly-tax-calculator/">
+  <link rel="stylesheet" href="style.css">
+  <script defer src="/kw.js"></script>
+</head>
+<body>
+  <header class="screen">
+    <p class="crumb"><a href="/">Kelvarion</a></p>
+    <h1>Freelance hourly rate and quarterly tax calculator</h1>
+    <p>Work back from the take-home pay you want to the rate you need to charge, see what to put aside each quarter, and check what a fixed-fee project really paid. Free, no account. What you type stays in this browser.</p>
+  </header>
+
+  <main>
+    <div class="editor screen">
+      <section aria-labelledby="h-target" class="accent">
+        <h2 id="h-target">Your target</h2>
+        <div class="grid">
+          <label>Take-home you want a year, after tax ($) <input data-field="takeHome" inputmode="decimal" placeholder="60000"></label>
+          <label>Business expenses a year ($) <input data-field="expenses" inputmode="decimal" placeholder="Software, insurance, gear"></label>
+          <label>Billable hours a week <input data-field="hoursWeek" inputmode="decimal"></label>
+          <label>Weeks off a year <input data-field="vacationWeeks" inputmode="decimal"></label>
+          <label>Billable hours in a day rate <input data-field="dayHours" inputmode="decimal"></label>
+        </div>
+        <p class="hint">Billable means hours a client pays for. Selling and admin time does not count. Count holidays and sick time in weeks off.</p>
+      </section>
+
+      <section aria-labelledby="h-tax">
+        <h2 id="h-tax">Tax set-aside</h2>
+        <div class="grid">
+          <label>Federal income tax % <input data-field="federalPct" inputmode="decimal"></label>
+          <label>State and local tax % <input data-field="statePct" inputmode="decimal"></label>
+          <label>Self-employment tax % <input data-field="sePct" inputmode="decimal"></label>
+        </div>
+        <p class="hint">These starting figures are placeholders, not your tax rate. Use the percentages your last return or your accountant points to.</p>
+      </section>
+
+      <section aria-labelledby="h-project">
+        <h2 id="h-project">Fixed-fee project check <small>optional</small></h2>
+        <div class="grid">
+          <label>Project price ($) <input data-field="price" inputmode="decimal"></label>
+          <label>Direct costs for this project ($) <input data-field="costs" inputmode="decimal" placeholder="Subcontractors, stock, fees"></label>
+          <label>Hours you actually spent <input data-field="projectHours" inputmode="decimal"></label>
+        </div>
+        <p class="hint">Count every hour the project took, including calls and revisions. Leave these costs out of the yearly expenses above.</p>
+        <div class="actions"><button type="button" id="clear">Clear everything</button></div>
+        <p id="status" class="hint" role="status"></p>
+      </section>
+      <a class="jump screen" href="#sheet">Rate <strong id="jump-total">-</strong> an hour · See the summary</a>
+    </div>
+
+    <div class="preview">
+      <article id="sheet" aria-label="Rate summary">
+        <div class="q-head">
+          <div><strong>Rate and set-aside summary</strong><div id="s-terms"></div></div>
+        </div>
+        <p id="s-empty" class="hint">Enter the take-home you want to see your rate.</p>
+        <div id="s-results" aria-live="polite">
+          <dl class="q-totals">
+            <div class="grand"><dt>Minimum hourly rate</dt><dd id="r-hourly"></dd></div>
+            <div><dt>Day rate</dt><dd id="r-day"></dd></div>
+            <div><dt>Set aside each quarter</dt><dd id="r-quarter"></dd></div>
+            <div><dt>Tax set-aside a year</dt><dd id="r-tax"></dd></div>
+            <div><dt>Income to bill a year</dt><dd id="r-revenue"></dd></div>
+            <div><dt>Billable hours a year</dt><dd id="r-hours"></dd></div>
+          </dl>
+        </div>
+        <div id="p-results" aria-live="polite">
+          <h2>Project check</h2>
+          <dl class="q-totals">
+            <div class="grand"><dt>Effective hourly rate</dt><dd id="p-effective"></dd></div>
+            <div class="vs"><dt>Compared with your target</dt><dd id="p-percent"></dd></div>
+            <div class="vs"><dt>Price that meets your target</dt><dd id="p-needed"></dd></div>
+          </dl>
+          <p id="p-verdict"></p>
+        </div>
+        <p class="hint">For planning and bookkeeping estimates only, not tax or legal advice. Each percentage is applied to all profit (income less expenses). Real tax depends on brackets, deductions, limits and where you live.</p>
+      </article>
+      <button type="button" id="print" class="screen primary">Print or save summary</button>
+      <button type="button" id="copy-text" class="screen">Copy text summary</button>
+      <p id="copy-status" class="screen hint" role="status"></p>
+      <label id="summary-box" class="screen" hidden>Summary <textarea id="summary" rows="10" readonly></textarea></label>
+    </div>
+    <!-- Workbook offer. Swap the store link for the product page once it is confirmed live. -->
+    <aside class="screen interest after" id="workbook">
+      <h2>Tracking retainers and projects all year?</h2>
+      <p>We sell spreadsheets on Gumroad. A freelancer workbook is not listed yet.</p>
+      <a href="https://kelvarion.gumroad.com/" data-track="gumroad_click" data-track-meta="freelance-rate" target="_blank" rel="noopener">Visit our Gumroad store</a>
+    </aside>
+    <section class="screen after about">
+      <h2>How the numbers are worked out</h2>
+      <p><strong>Profit needed</strong> is your take-home divided by what is left after the three tax percentages. <strong>Income to bill</strong> is that profit plus business expenses. <strong>Hourly rate</strong> is that income divided by billable hours a week times the weeks you work. The <strong>quarterly set-aside</strong> is a quarter of the year's tax estimate. Estimated tax payments have their own due dates, so check them with the tax agency.</p>
+      <p>The <strong>effective hourly rate</strong> of a project is its price less direct costs, divided by the hours it took.</p>
+    </section>
+  </main>
+
+  <footer class="screen">
+    <p class="hint">We count visits and a few actions, never what you type. <a href="/privacy/">Privacy</a></p>
+  </footer>
+
+  <script src="calc.js"></script>
+  <script src="freelance.js"></script>
+  <script src="profile.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

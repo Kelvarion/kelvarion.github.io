@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; connect-src https://c.kelvarionworks.com; style-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+  <title>Free rental property cash flow, cap rate and cash-on-cash calculator | Kelvarion</title>
+  <meta name="description" content="Work out monthly cash flow, NOI, cap rate, cash-on-cash return and the 1% rule for a rental property. Print a deal sheet. Free, no account.">
+  <link rel="icon" href="data:,">
+  <link rel="canonical" href="https://kelvarionworks.com/landlords/rental-cash-flow-calculator/">
+  <link rel="stylesheet" href="style.css">
+  <script defer src="/kw.js"></script>
+</head>
+<body>
+  <header class="screen">
+    <p class="crumb"><a href="/">Kelvarion</a></p>
+    <h1>Rental property cash flow calculator</h1>
+    <p>See monthly cash flow, NOI, cap rate and cash-on-cash return before you buy, or for a unit you already rent out. Free, no account. What you type stays in this browser.</p>
+  </header>
+
+  <main>
+    <div class="editor screen">
+      <section aria-labelledby="h-buy" class="accent">
+        <h2 id="h-buy">Purchase and loan</h2>
+        <div class="grid">
+          <label>Purchase price ($) <input data-field="price" inputmode="decimal" placeholder="200000"></label>
+          <label>Down payment % <input data-field="downPct" inputmode="decimal"></label>
+          <label>Interest rate % <input data-field="rate" inputmode="decimal" placeholder="Your quoted rate"></label>
+          <label>Loan term (years) <input data-field="years" inputmode="numeric"></label>
+          <label>Closing costs and up-front repairs ($) <input data-field="upfront" inputmode="decimal" placeholder="0"></label>
+        </div>
+      </section>
+
+      <section aria-labelledby="h-rent">
+        <h2 id="h-rent">Rent and running costs</h2>
+        <div class="grid">
+          <label>Monthly rent ($) <input data-field="rent" inputmode="decimal" placeholder="2000"></label>
+          <label>Vacancy % <input data-field="vacancyPct" inputmode="decimal"></label>
+          <label>Property tax a year ($) <input data-field="taxYear" inputmode="decimal"></label>
+          <label>Insurance a year ($) <input data-field="insuranceYear" inputmode="decimal"></label>
+          <label>Repairs and CapEx, % of rent <input data-field="repairsPct" inputmode="decimal"></label>
+          <label>Management, % of rent collected <input data-field="managementPct" inputmode="decimal"></label>
+          <label>HOA a month ($) <input data-field="hoa" inputmode="decimal"></label>
+          <label>Utilities you pay a month ($) <input data-field="utilities" inputmode="decimal"></label>
+        </div>
+        <p class="hint">Vacancy, repairs, down payment and term start with common planning assumptions. Change them to fit the property.</p>
+      </section>
+
+      <section aria-labelledby="h-name">
+        <h2 id="h-name">Label this deal <small>optional</small></h2>
+        <label>Address or nickname <input data-field="name" placeholder="12 Example Street"></label>
+        <div class="actions"><button type="button" id="clear">Start another deal</button></div>
+        <p id="status" class="hint" role="status"></p>
+      </section>
+      <a class="jump screen" href="#sheet">Cash flow <strong id="jump-total">-</strong> a month · See the deal sheet</a>
+    </div>
+
+    <div class="preview">
+      <article id="sheet" aria-label="Deal sheet">
+        <div class="q-head">
+          <div><strong id="s-name"></strong><div id="s-terms"></div></div>
+          <div class="q-meta"><strong>Deal sheet</strong></div>
+        </div>
+        <p id="s-empty" class="hint">Enter a purchase price, a monthly rent and an interest rate to see the numbers.</p>
+        <div id="s-results" aria-live="polite">
+          <dl class="q-totals">
+            <div class="grand"><dt>Cash flow a month</dt><dd id="r-cashMonth"></dd></div>
+            <div><dt>Cash flow a year</dt><dd id="r-cashYear"></dd></div>
+            <div><dt>Cap rate</dt><dd id="r-cap"></dd></div>
+            <div><dt>Cash-on-cash return</dt><dd id="r-coc"></dd></div>
+            <div><dt>NOI a month</dt><dd id="r-noiMonth"></dd></div>
+            <div><dt>NOI a year</dt><dd id="r-noi"></dd></div>
+            <div><dt>1% rule</dt><dd id="r-rule"></dd></div>
+          </dl>
+          <table>
+            <thead><tr><th scope="col">A month</th><th scope="col">Amount</th></tr></thead>
+            <tbody id="s-lines"></tbody>
+          </table>
+          <p id="s-cash"></p>
+        </div>
+        <p class="hint">For planning and comparison only, not financial or tax advice. Leaves out mortgage insurance, income tax, depreciation and changes in value.</p>
+      </article>
+      <button type="button" id="print" class="screen primary">Print or save deal sheet</button>
+      <button type="button" id="copy-text" class="screen">Copy text summary</button>
+      <p id="copy-status" class="screen hint" role="status"></p>
+      <label id="summary-box" class="screen" hidden>Summary <textarea id="summary" rows="10" readonly></textarea></label>
+    </div>
+    <!-- Workbook offer. Swap the store link for the product page once it is confirmed live. -->
+    <aside class="screen interest after" id="workbook">
+      <h2>Tracking more than one deal?</h2>
+      <p>We sell spreadsheets on Gumroad. A rental property workbook is not listed yet.</p>
+      <a href="https://kelvarion.gumroad.com/" data-track="gumroad_click" data-track-meta="rental-cash-flow" target="_blank" rel="noopener">Visit our Gumroad store</a>
+    </aside>
+    <section class="screen after about">
+      <h2>How the numbers are worked out</h2>
+      <p><strong>NOI</strong> (net operating income) is rent, less vacancy, less running costs, before any loan payment. <strong>Cap rate</strong> is a year of NOI divided by the purchase price. <strong>Cash flow</strong> is NOI less the loan payments. <strong>Cash-on-cash return</strong> is a year of cash flow divided by the cash you put in: down payment plus closing costs and up-front repairs.</p>
+      <p>The <strong>1% rule</strong> is a quick screen: is the monthly rent at least 1% of the price? Passing it does not make a deal good, and failing it does not make one bad.</p>
+    </section>
+  </main>
+
+  <footer class="screen">
+    <p class="hint">We count visits and a few actions, never what you type. <a href="/privacy/">Privacy</a></p>
+  </footer>
+
+  <script src="calc.js"></script>
+  <script src="rental.js"></script>
+  <script src="profile.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
