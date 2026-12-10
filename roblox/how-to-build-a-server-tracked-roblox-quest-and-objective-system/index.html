@@ -1,0 +1,268 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Roblox Quest System: Server-Tracked and Rejoin-Safe</title>
+<meta name="description" content="Build a Roblox quest and objective system: server-tracked progress, one claim per quest, daily resets and saves that survive rejoining. Copy-paste Luau.">
+<meta name="theme-color" content="#07090c">
+<link rel="canonical" href="https://kelvarionworks.com/roblox/how-to-build-a-server-tracked-roblox-quest-and-objective-system/">
+<meta property="og:type" content="article">
+<meta property="og:title" content="Roblox Quest System: Server-Tracked and Rejoin-Safe">
+<meta property="og:description" content="Build a Roblox quest and objective system: server-tracked progress, one claim per quest, daily resets and saves that survive rejoining. Copy-paste Luau.">
+<meta property="og:url" content="https://kelvarionworks.com/roblox/how-to-build-a-server-tracked-roblox-quest-and-objective-system/">
+<meta property="og:image" content="https://kelvarionworks.com/assets/og.png">
+<script defer src="/kw.js"></script>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#07090c;color:#e8edf3;font:16px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+a{color:#4fd2f5}
+.wrap{max-width:760px;margin:0 auto;padding:0 20px;overflow-wrap:break-word}
+header{border-bottom:1px solid #1c232d}
+header .wrap{display:flex;justify-content:space-between;align-items:center;min-height:56px}
+header a{text-decoration:none;font-weight:700}
+h1{font-size:clamp(1.7rem,5vw,2.5rem);line-height:1.18;margin:36px 0 12px}
+h2{font-size:1.45rem;line-height:1.25;margin:48px 0 12px;scroll-margin-top:12px}
+.lede{color:#a9b4c2}
+nav{display:flex;flex-wrap:wrap;gap:8px 20px}
+img{display:block;width:100%;height:auto;border-radius:10px;border:1px solid #1c232d}
+pre{background:#10151c;border:1px solid #1c232d;border-radius:10px;padding:14px;overflow-x:auto;font-size:.84rem;line-height:1.5}
+code{font-family:ui-monospace,Consolas,monospace;font-size:.92em}
+.table{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:.95rem}
+th,td{text-align:left;border-bottom:1px solid #1c232d;padding:8px 10px 8px 0}
+.limit{color:#8d99a8;font-size:.9rem}
+aside{background:#10151c;border:1px solid #1c232d;border-radius:14px;padding:4px 18px 18px;margin:20px 0}
+.buy{display:block;text-align:center;background:#4fd2f5;color:#04131b;font-weight:700;text-decoration:none;border-radius:10px;padding:12px}
+.check{list-style:none;padding:0}
+.check li{margin:10px 0}
+.check label{display:flex;gap:10px;align-items:flex-start}
+.check input{flex:none;width:18px;height:18px;margin-top:4px}
+footer{color:#8d99a8;font-size:.9rem;padding:40px 0}
+</style>
+</head>
+<body>
+<header><div class="wrap"><a href="/">Kelvarion</a><a href="/roblox/">Roblox tools</a></div></header>
+<main class="wrap">
+
+<h1>A server-tracked Roblox quest system that survives rejoining</h1>
+<p class="lede">A quest system has to remember three things: how far each player got, what they already claimed
+and which day it is. Keep all three on the server, inside the same saved record as the reward, and rejoining cannot
+pay a quest twice.</p>
+<nav><a href="#problems">What goes wrong</a><a href="#rules">Quest rules</a><a href="#service">Quest service</a>
+<a href="#saving">Saving</a><a href="#use">Using it</a><a href="#testing">Testing</a></nav>
+
+<h2 id="problems">What goes wrong</h2>
+<div class="table"><table><tr><th>Problem</th><th>Guard</th></tr>
+<tr><td>Client reports its own progress</td><td>Only server code calls <code>add</code>; the remote can list and
+claim</td></tr>
+<tr><td>Progress runs past the goal</td><td>Whole steps only, clamped to the goal</td></tr>
+<tr><td>Claim fired twice</td><td>Marked claimed before paying, with no yield between</td></tr>
+<tr><td>Reward saved but "claimed" is not</td><td>Both live in one record and are written together</td></tr>
+<tr><td>Daily quest after midnight, or on a server with a slow clock</td><td>Reset only when the day moves
+forward</td></tr>
+<tr><td>You remove a quest and later bring it back</td><td>Its saved claim is kept</td></tr></table></div>
+
+<h2 id="rules">Quest rules</h2>
+<p>A ModuleScript named <code>Quests</code> in <code>ServerScriptService</code>. Edit <code>LIST</code>, and never
+reuse an <code>id</code> for a different quest.</p>
+<pre><code>-- ModuleScript named &quot;Quests&quot; in ServerScriptService. Pure quest rules: no Roblox services in here.
+local Quests = {}
+
+Quests.LIST = {
+    { id = &quot;chop&quot;, text = &quot;Chop 5 trees&quot;, goal = 5, reward = 50, daily = true },
+    { id = &quot;well&quot;, text = &quot;Find the old well&quot;, goal = 1, reward = 100 },
+}
+
+local byId = {}
+for _, quest in Quests.LIST do
+    byId[quest.id] = quest
+end
+
+-- days since 1970, so a new day starts at 00:00 UTC
+function Quests.day(now)
+    return now // 86400
+end
+
+-- Daily quests start again on a later day. An earlier day (another server&#x27;s clock) changes nothing.
+function Quests.refresh(state, today)
+    if today &lt;= state.day then
+        return false
+    end
+    state.day = today
+    for id, quest in byId do
+        if quest.daily then
+            state.progress[id], state.claimed[id] = nil, nil
+        end
+    end
+    return true
+end
+
+-- Turns whatever was saved into a usable state. Entries for quests you removed are kept, so bringing a quest
+-- back does not let players claim it again.
+function Quests.restore(saved, today)
+    local state = if type(saved) == &quot;table&quot; then saved else {}
+    state.day = if type(state.day) == &quot;number&quot; then state.day else 0
+    state.progress = if type(state.progress) == &quot;table&quot; then state.progress else {}
+    state.claimed = if type(state.claimed) == &quot;table&quot; then state.claimed else {}
+    for id, quest in byId do
+        local done = state.progress[id]
+        if done ~= nil then
+            local ok = type(done) == &quot;number&quot; and done &gt;= 0
+            state.progress[id] = if ok then math.floor(math.min(done, quest.goal)) else nil
+        end
+    end
+    Quests.refresh(state, today)
+    return state
+end
+
+-- Adds whole steps, never past the goal. True if something changed.
+function Quests.progress(state, id, amount)
+    local quest = byId[id]
+    if not quest or type(amount) ~= &quot;number&quot; or not (amount &gt;= 1) or amount % 1 ~= 0 then
+        return false
+    end
+    local before = state.progress[id] or 0
+    local after = math.min(before + amount, quest.goal)
+    state.progress[id] = after
+    return after ~= before
+end
+
+-- The reward, once. nil if the quest is unknown, unfinished or already claimed.
+function Quests.claim(state, id)
+    local quest = type(id) == &quot;string&quot; and byId[id]
+    if not quest or state.claimed[id] or (state.progress[id] or 0) &lt; quest.goal then
+        return nil
+    end
+    state.claimed[id] = true
+    return quest.reward
+end
+
+return Quests</code></pre>
+
+<h2 id="service">Quest service</h2>
+<p>A ModuleScript named <code>QuestService</code> in <code>ServerScriptService</code>.</p>
+<pre><code>-- ModuleScript named &quot;QuestService&quot; in ServerScriptService. It keeps quest progress inside the player&#x27;s saved
+-- data, so a reward and its &quot;claimed&quot; mark are always saved together.
+local Players = game:GetService(&quot;Players&quot;)
+local ReplicatedStorage = game:GetService(&quot;ReplicatedStorage&quot;)
+local ServerScriptService = game:GetService(&quot;ServerScriptService&quot;)
+
+local Quests = require(ServerScriptService:WaitForChild(&quot;Quests&quot;))
+
+local remote = Instance.new(&quot;RemoteEvent&quot;)
+remote.Name = &quot;Quest&quot;
+
+local sessions = {} -- [player] = { data, grant, asked }
+local QuestService = {}
+
+local function today()
+    return Quests.day(os.time())
+end
+
+local function send(player, state)
+    local list = {}
+    for _, quest in Quests.LIST do
+        table.insert(list, {
+            id = quest.id,
+            text = quest.text,
+            goal = quest.goal,
+            reward = quest.reward,
+            progress = state.progress[quest.id] or 0,
+            claimed = state.claimed[quest.id] == true,
+        })
+    end
+    remote:FireClient(player, list)
+end
+
+-- Call once the player&#x27;s data has loaded. grant(amount) pays the reward into that same data.
+function QuestService.join(player, data, grant)
+    data.Quests = Quests.restore(data.Quests, today())
+    sessions[player] = { data = data, grant = grant }
+    send(player, data.Quests)
+end
+
+-- Call from your server code when something happens. Never from a RemoteEvent the client controls.
+function QuestService.add(player, id, amount)
+    local session = sessions[player]
+    if not session then
+        return
+    end
+    local state = session.data.Quests
+    local newDay = Quests.refresh(state, today())
+    if Quests.progress(state, id, amount) or newDay then
+        send(player, state)
+    end
+end
+
+remote.OnServerEvent:Connect(function(player, action, id)
+    local session = sessions[player]
+    if not session or os.clock() - (session.asked or -1) &lt; 0.2 then
+        return
+    end
+    session.asked = os.clock()
+    local state = session.data.Quests
+    Quests.refresh(state, today())
+    if action == &quot;claim&quot; then
+        local reward = Quests.claim(state, id)
+        if reward then
+            session.grant(reward) -- no yield between marking it claimed and paying
+        end
+        send(player, state)
+    elseif action == &quot;list&quot; then
+        send(player, state)
+    end
+end)
+
+Players.PlayerRemoving:Connect(function(player)
+    sessions[player] = nil
+end)
+
+remote.Parent = ReplicatedStorage
+
+return QuestService</code></pre>
+
+<h2 id="saving">Saving</h2>
+<p>The service does not open its own DataStore. It uses the player data loaded by the script in our
+<a href="https://kelvarionworks.com/roblox/how-to-build-safe-roblox-datastore-saving-with-retries-and-auto-save/">auto-save guide</a>, which
+locks the entry to one server. Make two edits to that script. At the top:</p>
+<pre><code>local QuestService = require(game:GetService("ServerScriptService"):WaitForChild("QuestService"))</code></pre>
+<p>At the end of its <code>join</code> function, after <code>stats.Parent = player</code>:</p>
+<pre><code>QuestService.join(player, data, function(amount)
+    data.Coins += amount
+    coins.Value = data.Coins
+end)</code></pre>
+<p>If you save data another way, call <code>join</code> with your loaded table once it is ready, and keep the
+reward inside that table.</p>
+
+<h2 id="use">Using it</h2>
+<p>Report progress from server code, for example a ProximityPrompt on a tree:</p>
+<pre><code>prompt.Triggered:Connect(function(player)
+    QuestService.add(player, "chop", 1) -- also put a cooldown on the tree
+end)</code></pre>
+<p>The client asks for the list and claims:</p>
+<pre><code>local quest = game:GetService("ReplicatedStorage"):WaitForChild("Quest")
+quest.OnClientEvent:Connect(function(list)
+    -- draw text, progress, goal and claimed for each entry
+end)
+quest:FireServer("list")
+-- from a button: quest:FireServer("claim", "chop")</code></pre>
+<p>Days change at 00:00 UTC. A player who stays online sees the reset the next time they ask for the list or make
+progress.</p>
+
+<h2 id="testing">Testing</h2>
+<p>These files ran in Lune together with the auto-save script and an in-memory data store: bad progress values,
+clamping, double claim, leaving and joining a different server, a second claim after rejoining, and the daily reset
+both between visits and while playing.</p>
+<p class="limit">They were not run in Roblox Studio or against the real DataStore service, and no quest window is
+included.</p>
+
+<aside><p><strong>DataGuard</strong> ($14.99). Our Studio plugin for reading and repairing DataStore entries, for checking what a player's quest data actually holds.</p><p class="limit">A repair tool you use from Studio; it does not track quests.</p><a class="buy" href="https://create.roblox.com/store/asset/124545796854104" data-track="roblox_click" data-track-meta="dataguard">DataGuard on Creator Store: $14.99</a></aside>
+<aside><p><strong>ThumbZone</strong> (Free). Previews where phone thumbs and system buttons cover your screen, before you place a quest tracker.</p><p class="limit">A layout preview; it does not build the tracker.</p><a class="buy" href="https://create.roblox.com/store/asset/116591576391762" data-track="roblox_click" data-track-meta="thumbzone">ThumbZone on Creator Store: Free</a></aside>
+<aside><p><strong>ScaleGuard</strong> ($9.99). Our Studio plugin that converts pixel offsets in StarterGui to Scale, for a quest window built at one screen size.</p><p class="limit">It changes layout values only.</p><a class="buy" href="https://create.roblox.com/store/asset/102731983212126" data-track="roblox_click" data-track-meta="scaleguard">ScaleGuard on Creator Store: $9.99</a></aside>
+
+</main>
+<footer><div class="wrap">We make the tools linked on this page. Prices checked December 2026; the Creator Store
+price applies. Kelvarion is not affiliated with Roblox Corporation or Apple. <a href="/privacy/">Privacy</a></div></footer>
+</body>
+</html>
