@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; connect-src https://c.kelvarionworks.com; style-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+  <title>Free concrete calculator: yards, bags and job price | Kelvarion</title>
+  <meta name="description" content="Cubic yards and 80, 60 and 40 lb bag counts for slabs, footings and post holes, plus a printable job price. No account.">
+  <link rel="icon" href="data:,">
+  <link rel="canonical" href="https://kelvarionworks.com/trades/concrete-calculator/">
+  <link rel="stylesheet" href="style.css">
+  <script defer src="/kw.js"></script>
+</head>
+<body>
+  <header class="screen">
+    <p class="crumb"><a href="/trades/">Kelvarion contractor tools</a></p>
+    <h1>Concrete yardage, bag and job cost calculator</h1>
+    <p>Work out how much concrete a slab, footing or set of post holes needs, then price the job. Free, no account. What you type stays in this browser.</p>
+  </header>
+
+  <main>
+    <div class="editor screen">
+      <section aria-labelledby="h-size" class="accent">
+        <h2 id="h-size">What you are pouring</h2>
+        <label>Shape <select data-field="shape">
+          <option value="slab">Slab, driveway or patio</option>
+          <option value="footing">Footing or wall</option>
+          <option value="round">Round post holes or columns</option>
+        </select></label>
+        <div class="grid" data-shape="slab footing">
+          <label>Length (feet) <input data-field="length" inputmode="decimal" placeholder="20"></label>
+          <label><span id="width-label">Width (feet)</span> <input data-field="width" inputmode="decimal" placeholder="10"></label>
+          <label><span id="thick-label">Thickness (inches)</span> <input data-field="thick" inputmode="decimal" placeholder="4"></label>
+        </div>
+        <div class="grid" data-shape="round" hidden>
+          <label>Hole or column diameter (inches) <input data-field="diameter" inputmode="decimal" placeholder="10"></label>
+          <label>Depth or height (inches) <input data-field="depth" inputmode="decimal" placeholder="36"></label>
+          <label>How many <input data-field="count" inputmode="decimal" placeholder="1"></label>
+        </div>
+        <div class="grid"><label>Waste % <input data-field="waste" inputmode="decimal" placeholder="10"></label></div>
+        <dl id="amounts" aria-live="polite">
+          <div class="grand"><dt>Concrete, with waste</dt><dd id="yards"></dd></div>
+          <div><dt>Ready mix to order (quarter yards)</dt><dd id="order"></dd></div>
+          <div><dt>Or 80 lb bags</dt><dd id="bags80"></dd></div>
+          <div><dt>Or 60 lb bags</dt><dd id="bags60"></dd></div>
+          <div><dt>Or 40 lb bags</dt><dd id="bags40"></dd></div>
+        </dl>
+        <p class="hint">Bag counts assume 0.60, 0.45 and 0.30 cubic feet of concrete from an 80, 60 and 40 lb bag. Check the yield printed on your bag.</p>
+      </section>
+
+      <section aria-labelledby="h-price">
+        <h2 id="h-price">Price the job <small>optional</small></h2>
+        <div class="grid">
+          <label>Ready mix price per cubic yard ($) <input data-field="yardPrice" inputmode="decimal" placeholder=""></label>
+          <label>Other materials and fees ($) <input data-field="other" inputmode="decimal" placeholder=""></label>
+          <label>Labor and finishing ($) <input data-field="labor" inputmode="decimal" placeholder=""></label>
+          <label>Markup % <input data-field="markup" inputmode="decimal" placeholder="20"></label>
+        </div>
+        <p class="hint">Put bags, forms, rebar, delivery and short-load fees under other materials. Buying bags? Leave the ready mix price empty.</p>
+        <dl class="private" aria-live="polite">
+          <div><dt>Ready mix</dt><dd id="p-mix"></dd></div>
+          <div><dt>Your cost</dt><dd id="p-cost"></dd></div>
+          <div><dt>Profit</dt><dd id="p-profit"></dd></div>
+        </dl>
+        <p class="hint">Only you see these. The customer's estimate shows the price.</p>
+      </section>
+
+      <section aria-labelledby="h-job">
+        <h2 id="h-job">The job</h2>
+        <div class="grid">
+          <label>Customer name <input data-field="client"></label>
+          <label>Job address <input data-field="address"></label>
+          <label>Date <input data-field="date" type="date"></label>
+        </div>
+        <label>Description <textarea data-field="description" rows="3" placeholder="Pour a broom-finished patio"></textarea></label>
+      </section>
+
+      <section aria-labelledby="h-you">
+        <h2 id="h-you">Your business</h2>
+        <div class="grid">
+          <label>Business name <input data-field="biz" autocomplete="organization"></label>
+          <label>Phone <input data-field="phone" type="tel" autocomplete="tel"></label>
+          <label>Email <input data-field="email" type="email" autocomplete="email"></label>
+          <label>License or insurance number <input data-field="license"></label>
+        </div>
+        <div class="actions logo-row">
+          <label class="file">Your logo (optional) <input type="file" id="logo" accept="image/png,image/jpeg"></label>
+          <button type="button" id="logo-remove" hidden>Remove logo</button>
+        </div>
+        <p class="hint">Saved in this browser and filled in on all the free tools. Nothing is uploaded.</p>
+        <div class="actions"><button type="button" id="clear">Start another estimate</button></div>
+        <p id="status" class="hint" role="status"></p>
+      </section>
+      <a class="jump screen" href="#sheet">See the estimate</a>
+    </div>
+
+    <div class="preview">
+      <article id="sheet" aria-label="Estimate preview">
+        <div class="q-head">
+          <div><img class="logo" alt="Business logo" hidden><strong id="s-biz"></strong><div id="s-contact"></div><div id="s-license"></div></div>
+          <div class="q-meta"><strong>Concrete estimate</strong><div id="s-date"></div></div>
+        </div>
+        <p id="s-for"></p>
+        <p id="s-description" class="pre"></p>
+        <p id="s-size"></p>
+        <p id="s-amount"></p>
+        <dl class="q-totals"><div class="grand" id="s-price-row"><dt>Estimated price</dt><dd id="s-price"></dd></div></dl>
+        <p class="hint">An estimate from the sizes above. Site conditions can change it.</p>
+        <div class="sign"><span>Accepted by</span><span>Date</span></div>
+      </article>
+      <button type="button" id="print" class="screen primary">Print or save as PDF</button>
+      <button type="button" id="copy-text" class="screen">Copy text summary (SMS)</button>
+      <p id="copy-status" class="screen hint" role="status"></p>
+      <label id="summary-box" class="screen" hidden>Text for your customer <textarea id="summary" rows="9" readonly></textarea></label>
+      <aside class="screen interest">
+        <h2>Need a deposit or more line items?</h2>
+        <p>The free quote builder adds both and keeps your markup off the customer copy.</p>
+        <a href="/trades/quote/" data-track="quote_tool_clicked" data-track-meta="concrete">Open the quote builder</a>
+      </aside>
+    </div>
+    <aside class="screen interest after">
+      <h2>Quoting from a spreadsheet?</h2>
+      <p class="hint">Our <a href="https://kelvarion.gumroad.com/l/wdirw/FOUNDING50" data-track="gumroad_click" data-track-meta="founding-concrete" target="_blank" rel="noopener">7-trade estimating bundle on Gumroad</a> is half price for the first 10 sales across our paid spreadsheets.</p>
+      <p class="hint">It covers handyman, lawn care, electrical, plumbing, HVAC, painting and roofing, with no concrete takeoff sheet.</p>
+    </aside>
+    <section class="screen after about">
+      <h2>How the yards are worked out</h2>
+      <p>A slab is length × width × thickness in feet, divided by 27 to get cubic yards. A footing or wall uses its width and height in inches. A round hole is 3.1416 × radius × radius × depth. Waste is added on top for uneven ground, spills and form flex.</p>
+      <p class="hint">An estimating aid, not an engineering design. Thickness, reinforcement and footing sizes follow your local code and the plans.</p>
+    </section>
+  </main>
+
+  <footer class="screen">
+    <p class="hint">Guides: <a href="/guides/">contractor quoting and pricing guides</a></p>
+    <nav class="bar" aria-label="Free contractor tools">
+      <a href="/trades/quote/" data-track="quote_tool_clicked" data-track-meta="concrete-calculator-bar">Quote builder</a>
+      <a href="/trades/change-order/">Change order form</a>
+      <a href="/trades/work-order/">Work order form</a>
+      <a href="/trades/markup-calculator/">Markup and hourly rate</a>
+      <a href="/trades/concrete-calculator/" aria-current="page">Concrete calculator</a>
+      <a href="/trades/sign-off/">Job sign-off form</a>
+      <a href="https://kelvarion.etsy.com" data-track="etsy_upsell_clicked" data-track-meta="concrete-calculator-bar" target="_blank" rel="noopener">Paid trade spreadsheet suites on Etsy</a>
+      <a href="https://kelvarion.gumroad.com/l/pjiebc" data-track="gumroad_click" data-track-meta="concrete-calculator-bar" target="_blank" rel="noopener">Free spreadsheet calculator (asks for your email)</a>
+      <a href="https://kelvarionworks.com/studio/?utm_source=trades_tool" data-track="studio_clicked">Websites for trade businesses (Kelvarion Web Studio)</a>
+    </nav>
+    <p class="hint">We count visits and a few actions, never what you type. <a href="/privacy/">Privacy</a></p>
+  </footer>
+
+  <script src="calc.js"></script>
+  <script src="math.js"></script>
+  <script src="profile.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
