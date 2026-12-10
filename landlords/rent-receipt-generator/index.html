@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; connect-src https://c.kelvarionworks.com; style-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+  <title>Free printable rent receipt generator, no signup | Kelvarion</title>
+  <meta name="description" content="Make a rent receipt with the period, late fee or credit, payment method and balance, then print it or save a PDF. Free, no account.">
+  <link rel="icon" href="data:,">
+  <link rel="canonical" href="https://kelvarionworks.com/landlords/rent-receipt-generator/">
+  <link rel="stylesheet" href="style.css">
+  <script defer src="/kw.js"></script>
+</head>
+<body>
+  <header class="screen">
+    <p class="crumb"><a href="/">Kelvarion</a> · <a href="/landlords/">Landlord tools</a></p>
+    <h1>Free printable rent receipt generator</h1>
+    <p>For landlords with a few units: fill in the payment, then print the receipt, save a PDF or copy a text for your tenant. Free, no account. What you type stays in this browser. Amounts are in US dollars.</p>
+  </header>
+
+  <main>
+    <div class="editor screen">
+      <section aria-labelledby="h-pay" class="accent">
+        <h2 id="h-pay">The payment</h2>
+        <div class="grid">
+          <label>Tenant name <input data-field="tenant"></label>
+          <label>Property and unit address <input data-field="address"></label>
+          <label>Rent for the period ($) <input data-field="rent" inputmode="decimal"></label>
+          <label>Late fee ($) <input data-field="lateFee" inputmode="decimal" placeholder="0.00"></label>
+          <label>Credit or adjustment taken off ($) <input data-field="credit" inputmode="decimal" placeholder="0.00"></label>
+          <label>Amount paid ($) <input data-field="paid" inputmode="decimal" placeholder="0.00"></label>
+        </div>
+        <div class="actions"><button type="button" id="full" hidden></button></div>
+        <p class="hint">Enter only money you have received.</p>
+        <div class="grid">
+          <label>Payment method <select data-field="method"><option>Check</option><option>Bank Transfer/ACH</option><option>Zelle</option><option>Cash</option><option>Money Order</option><option>Other</option></select></label>
+          <label>Check or reference number <input data-field="reference"></label>
+          <label>Date paid <input data-field="datePaid" type="date"></label>
+          <label>Receipt number <input data-field="number"></label>
+          <label>Rental period from <input data-field="periodFrom" type="date"></label>
+          <label>Rental period to <input data-field="periodTo" type="date"></label>
+        </div>
+        <label>Credit reason or other note <textarea data-field="notes" rows="2"></textarea></label>
+      </section>
+
+      <section aria-labelledby="h-you">
+        <h2 id="h-you">Landlord</h2>
+        <div class="grid">
+          <label>Your name or LLC <input data-field="biz" autocomplete="organization"></label>
+          <label>Phone <input data-field="phone" type="tel" autocomplete="tel"></label>
+          <label>Email <input data-field="email" type="email" autocomplete="email"></label>
+        </div>
+        <div class="actions logo-row">
+          <label class="file">Your logo (optional) <input type="file" id="logo" accept="image/png,image/jpeg"></label>
+          <button type="button" id="logo-remove" hidden>Remove logo</button>
+        </div>
+        <p class="hint">Remembered in this browser for your next receipt. Nothing is uploaded. On a shared computer, others can see it.</p>
+      </section>
+
+      <section aria-labelledby="h-keep">
+        <h2 id="h-keep">Saved receipts</h2>
+        <div class="actions">
+          <button type="button" id="save">Save to this device</button>
+          <button type="button" id="new">Next month, same tenant</button>
+          <button type="button" id="blank">Blank receipt</button>
+        </div>
+        <ul id="history" class="history"></ul>
+        <p class="hint">Keeps your last 10 in this browser only. Clearing browser data erases them, so save a PDF of every receipt you need for your records.</p>
+        <p id="status" class="hint" role="status"></p>
+      </section>
+
+      <a class="jump screen" href="#receipt">Balance <strong id="jump-total"></strong> · See the receipt</a>
+    </div>
+
+    <div class="preview-col">
+    <div class="preview">
+      <article id="receipt" aria-label="Receipt preview">
+        <div class="q-head">
+          <div><img class="logo" alt="Logo" hidden><strong id="r-biz"></strong><div id="r-contact"></div></div>
+          <div class="q-meta"><strong>Rent receipt</strong><div id="r-number"></div><div id="r-date"></div></div>
+        </div>
+        <p id="r-statement"></p>
+        <p id="r-address"></p>
+        <p id="r-period"></p>
+        <dl class="q-totals">
+          <div><dt>Rent</dt><dd id="r-rent"></dd></div>
+          <div id="r-late-row"><dt>Late fee</dt><dd id="r-late"></dd></div>
+          <div id="r-credit-row"><dt>Credit or adjustment</dt><dd id="r-credit"></dd></div>
+          <div><dt>Due for the period</dt><dd id="r-due"></dd></div>
+          <div><dt>Amount paid</dt><dd id="r-paid"></dd></div>
+          <div class="grand"><dt id="r-balance-label">Balance remaining</dt><dd id="r-balance"></dd></div>
+        </dl>
+        <p id="r-method"></p>
+        <p id="r-notes" class="pre"></p>
+        <div class="sign"><span>Received by</span><span>Date</span></div>
+      </article>
+      <button type="button" id="print" class="screen primary">Print or save as PDF</button>
+      <button type="button" id="copy-text" class="screen">Copy text summary (SMS)</button>
+      <p id="copy-status" class="screen hint" role="status"></p>
+      <label id="summary-box" class="screen" hidden>Text for your tenant <textarea id="summary" rows="10" readonly></textarea></label>
+      <a class="back screen" href="#h-pay">Back to editing</a>
+    </div>
+    </div>
+
+    <aside class="screen interest after">
+      <h2>Keeping books on a few units?</h2>
+      <p>We sell spreadsheets on Gumroad. A rental property workbook is not listed yet.</p>
+      <a href="https://kelvarion.gumroad.com/" data-track="gumroad_click" data-track-meta="rent-receipt" target="_blank" rel="noopener">Visit our Gumroad store</a>
+    </aside>
+    <section class="screen after about">
+      <h2>What this does and does not do</h2>
+      <p>It writes one receipt at a time. It does not collect rent, send the receipt, keep a ledger or remind tenants. Some places set rules on when a receipt is required and what it must show, so check yours.</p>
+      <p>Tenant moving out? Make a <a href="/landlords/security-deposit-itemization-letter/" data-track="deposit_tool_clicked" data-track-meta="rent-receipt">security deposit itemization letter</a>.</p>
+      <p>More for landlords: the <a href="/landlords/rental-cash-flow-calculator/" data-track="rental_tool_clicked" data-track-meta="rent-receipt">rental cash flow calculator</a>, the <a href="/landlords/schedule-e-expense-checklist-and-rental-cash-flow-guide/" data-track="guide_click" data-track-meta="rent-receipt">Schedule E expense checklist</a>, and <a href="/compare/stessa-free-alternative/" data-track="compare_clicked" data-track-meta="rent-receipt">how our tools compare with Stessa</a>.</p>
+    </section>
+  </main>
+
+  <footer class="screen">
+    <p class="hint">We count visits and a few actions, never what you type. <a href="/privacy/">Privacy</a></p>
+  </footer>
+
+  <script src="calc.js"></script>
+  <script src="invoice.js"></script>
+  <script src="receipt.js"></script>
+  <script src="profile.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

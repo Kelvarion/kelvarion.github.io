@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; connect-src https://c.kelvarionworks.com; style-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+  <title>Free freelance proposal and scope of work builder | Kelvarion</title>
+  <meta name="description" content="Write a project proposal with priced deliverables, what is not included, payment schedule and signature lines. Print it or save a PDF. Free, no account.">
+  <link rel="icon" href="data:,">
+  <link rel="canonical" href="https://kelvarionworks.com/freelancers/project-proposal-and-scope-builder/">
+  <link rel="stylesheet" href="style.css">
+  <script defer src="/kw.js"></script>
+</head>
+<body>
+  <header class="screen">
+    <p class="crumb"><a href="/">Kelvarion</a> · <a href="/freelancers/">Freelancer tools</a></p>
+    <h1>Free freelance proposal and scope of work builder</h1>
+    <p>Set out what you will deliver, what it costs and what is not included, then print it for your client to approve. Free, no account. What you type stays in this browser. Amounts are in US dollars.</p>
+  </header>
+
+  <main>
+    <div class="editor screen">
+      <section aria-labelledby="h-project" class="accent">
+        <h2 id="h-project">Client and project</h2>
+        <div class="grid">
+          <label>Client name <input data-field="client"></label>
+          <label>Client email <input data-field="clientEmail" type="email"></label>
+          <label>Project title <input data-field="title"></label>
+          <label>Proposal date <input data-field="date" type="date"></label>
+          <label>Good until <input data-field="expires" type="date"></label>
+        </div>
+        <label>Goals and summary <textarea data-field="summary" rows="4"></textarea></label>
+      </section>
+
+      <section aria-labelledby="h-items">
+        <h2 id="h-items">Deliverables and milestones</h2>
+        <div id="items"></div>
+        <button type="button" id="add-item">Add deliverable</button>
+        <label>What's NOT included (out of scope), one per line <textarea data-field="excluded" rows="4" placeholder="Extra revision rounds beyond two&#10;Stock photography&#10;Ongoing maintenance"></textarea></label>
+        <p class="hint">Naming what is left out is how you point to it when the project starts to grow.</p>
+      </section>
+
+      <section aria-labelledby="h-terms">
+        <h2 id="h-terms">Payment and terms</h2>
+        <label>Payment schedule <textarea data-field="schedule" rows="3" placeholder="40% to start, 30% at design approval, 30% on delivery"></textarea></label>
+        <label>Other terms <textarea data-field="terms" rows="3" placeholder="How changes are priced, who owns the work and when"></textarea></label>
+        <p class="hint">This is a layout for your own wording, not a contract written by a lawyer. For work that matters, have your terms checked.</p>
+      </section>
+
+      <section aria-labelledby="h-you">
+        <h2 id="h-you">You or your studio</h2>
+        <div class="grid">
+          <label>Name or studio <input data-field="biz" autocomplete="organization"></label>
+          <label>Email <input data-field="email" type="email" autocomplete="email"></label>
+          <label>Phone <input data-field="phone" type="tel" autocomplete="tel"></label>
+        </div>
+        <div class="actions logo-row">
+          <label class="file">Your logo (optional) <input type="file" id="logo" accept="image/png,image/jpeg"></label>
+          <button type="button" id="logo-remove" hidden>Remove logo</button>
+        </div>
+        <p class="hint">Shared with the invoice generator and the other free tools in this browser. Nothing is uploaded.</p>
+      </section>
+
+      <section aria-labelledby="h-keep">
+        <h2 id="h-keep">Saved proposals</h2>
+        <div class="actions">
+          <button type="button" id="save">Save to this device</button>
+          <button type="button" id="blank">Start another</button>
+        </div>
+        <ul id="history" class="history"></ul>
+        <p class="hint">Keeps your last 10 in this browser only. Clearing browser data erases them, so save a PDF of every proposal you send.</p>
+        <p id="status" class="hint" role="status"></p>
+      </section>
+
+      <a class="jump screen" href="#proposal">Total <strong id="jump-total"></strong> · See the proposal</a>
+    </div>
+
+    <div class="preview-col">
+    <div class="preview">
+      <article id="proposal" aria-label="Proposal preview">
+        <div class="q-head">
+          <div><img class="logo" alt="Logo" hidden><strong id="p-biz"></strong><div id="p-contact"></div></div>
+          <div class="q-meta"><strong>Proposal</strong><div id="p-date"></div><div id="p-expires"></div></div>
+        </div>
+        <p id="p-client"></p>
+        <h2 id="p-title"></h2>
+        <p id="p-summary" class="pre"></p>
+        <table>
+          <thead><tr><th scope="col">Deliverable</th><th scope="col">Price</th></tr></thead>
+          <tbody id="p-lines"></tbody>
+        </table>
+        <dl class="q-totals"><div class="grand"><dt>Total</dt><dd id="p-total"></dd></div></dl>
+        <div id="p-excluded-block"><h3>Not included</h3><ul id="p-excluded"></ul><p>Anything not listed above is quoted separately before work on it starts.</p></div>
+        <div id="p-schedule-block"><h3>Payment schedule</h3><p id="p-schedule" class="pre"></p></div>
+        <div id="p-terms-block"><h3>Terms</h3><p id="p-terms" class="pre"></p></div>
+        <div class="sign"><span id="p-sign-client">Client approval</span><span>Date</span></div>
+        <div class="sign"><span id="p-sign-you">Freelancer</span><span>Date</span></div>
+      </article>
+      <button type="button" id="print" class="screen primary">Print or save as PDF</button>
+      <button type="button" id="copy-text" class="screen">Copy text summary</button>
+      <button type="button" id="convert" class="screen">Convert to invoice</button>
+      <p class="screen hint">Convert opens the invoice generator with this client and these prices as fixed-fee lines. Remove any milestone that is not due yet.</p>
+      <p id="copy-status" class="screen hint" role="status"></p>
+      <label id="summary-box" class="screen" hidden>Summary <textarea id="summary" rows="10" readonly></textarea></label>
+      <a class="back screen" href="#h-project">Back to editing</a>
+    </div>
+    </div>
+
+    <aside class="screen interest after">
+      <h2>Tracking retainers and projects all year?</h2>
+      <p>We sell spreadsheets on Gumroad. A freelancer workbook is not listed yet.</p>
+      <a href="https://kelvarion.gumroad.com/" data-track="gumroad_click" data-track-meta="freelance-proposal" target="_blank" rel="noopener">Visit our Gumroad store</a>
+    </aside>
+    <section class="screen after about">
+      <h2>What this does and does not do</h2>
+      <p>It writes a proposal you print or save as a PDF. It does not send it, collect an online signature, or tell you whether your client opened it.</p>
+      <p>More for freelancers: the <a href="/freelancers/hourly-rate-and-quarterly-tax-calculator/" data-track="rate_tool_clicked" data-track-meta="freelance-proposal">hourly rate and tax set-aside calculator</a>, the <a href="/freelancers/invoice-generator/" data-track="invoice_tool_clicked" data-track-meta="freelance-proposal">invoice generator</a>, the <a href="/freelancers/quarterly-estimated-tax-and-project-pricing-guide/" data-track="guide_click" data-track-meta="freelance-proposal">estimated tax and pricing guide</a>, and how our tools compare with <a href="/compare/bonsai-free-alternative/" data-track="compare_clicked" data-track-meta="freelance-proposal">Bonsai</a> and <a href="/compare/freshbooks-free-alternative/" data-track="compare_clicked" data-track-meta="freelance-proposal">FreshBooks</a>.</p>
+    </section>
+  </main>
+
+  <footer class="screen">
+    <p class="hint">We count visits and a few actions, never what you type. <a href="/privacy/">Privacy</a></p>
+  </footer>
+
+  <template id="item-row">
+    <div class="line">
+      <label class="desc">Deliverable <input data-k="desc"></label>
+      <label>Milestone or timing <input data-k="when" placeholder="Week 2"></label>
+      <label>Price ($) <input data-k="price" inputmode="decimal"></label>
+      <button type="button" class="remove">Remove</button>
+    </div>
+  </template>
+
+  <script src="calc.js"></script>
+  <script src="invoice.js"></script>
+  <script src="proposal.js"></script>
+  <script src="profile.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
