@@ -1,0 +1,378 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Roblox Trading System: Atomic Swaps and Disconnect Guards</title>
+<meta name="description" content="Build a safe Roblox player-to-player trading system: server-held offers, last-second switch protection, all-or-nothing swaps and leave handling. Copy-paste Luau.">
+<meta name="theme-color" content="#07090c">
+<link rel="canonical" href="https://kelvarionworks.com/roblox/how-to-build-a-safe-player-to-player-trading-system-in-roblox/">
+<meta property="og:type" content="article">
+<meta property="og:title" content="Roblox Trading System: Atomic Swaps and Disconnect Guards">
+<meta property="og:description" content="Build a safe Roblox player-to-player trading system: server-held offers, last-second switch protection, all-or-nothing swaps and leave handling. Copy-paste Luau.">
+<meta property="og:url" content="https://kelvarionworks.com/roblox/how-to-build-a-safe-player-to-player-trading-system-in-roblox/">
+<meta property="og:image" content="https://kelvarionworks.com/assets/og.png">
+<script defer src="/kw.js"></script>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#07090c;color:#e8edf3;font:16px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+a{color:#4fd2f5}
+.wrap{max-width:760px;margin:0 auto;padding:0 20px;overflow-wrap:break-word}
+header{border-bottom:1px solid #1c232d}
+header .wrap{display:flex;justify-content:space-between;align-items:center;min-height:56px}
+header a{text-decoration:none;font-weight:700}
+h1{font-size:clamp(1.7rem,5vw,2.5rem);line-height:1.18;margin:36px 0 12px}
+h2{font-size:1.45rem;line-height:1.25;margin:48px 0 12px;scroll-margin-top:12px}
+.lede{color:#a9b4c2}
+nav{display:flex;flex-wrap:wrap;gap:8px 20px}
+img{display:block;width:100%;height:auto;border-radius:10px;border:1px solid #1c232d}
+pre{background:#10151c;border:1px solid #1c232d;border-radius:10px;padding:14px;overflow-x:auto;font-size:.84rem;line-height:1.5}
+code{font-family:ui-monospace,Consolas,monospace;font-size:.92em}
+.table{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:.95rem}
+th,td{text-align:left;border-bottom:1px solid #1c232d;padding:8px 10px 8px 0}
+.limit{color:#8d99a8;font-size:.9rem}
+aside{background:#10151c;border:1px solid #1c232d;border-radius:14px;padding:4px 18px 18px;margin:20px 0}
+.buy{display:block;text-align:center;background:#4fd2f5;color:#04131b;font-weight:700;text-decoration:none;border-radius:10px;padding:12px}
+.check{list-style:none;padding:0}
+.check li{margin:10px 0}
+.check label{display:flex;gap:10px;align-items:flex-start}
+.check input{flex:none;width:18px;height:18px;margin-top:4px}
+footer{color:#8d99a8;font-size:.9rem;padding:40px 0}
+</style>
+</head>
+<body>
+<header><div class="wrap"><a href="/">Kelvarion</a><a href="/roblox/">Roblox tools</a></div></header>
+<main class="wrap">
+
+<h1>A safe player-to-player trading system in Roblox</h1>
+<p class="lede">A trade changes two inventories at once, and the other player is trying to get the better of it.
+They may swap their offer just before you press accept, press accept twice, or leave halfway. This system keeps
+the offers on the server and moves everything in one step or moves nothing.</p>
+<nav><a href="#problems">What goes wrong</a><a href="#rules">Trade rules</a><a href="#server">Server script</a>
+<a href="#client">Client calls</a><a href="#saving">Saving trades</a><a href="#testing">Testing</a></nav>
+
+<h2 id="problems">What goes wrong</h2>
+<div class="table"><table><tr><th>Problem</th><th>Guard</th></tr>
+<tr><td>Offer switched at the last moment</td><td>Any change cancels both accepts and raises a version number. An
+accept only counts for the current version</td></tr>
+<tr><td>Accept pressed or fired twice</td><td>Each side accepts once; one countdown starts</td></tr>
+<tr><td>A player leaves during the countdown</td><td>The trade closes and nothing moves</td></tr>
+<tr><td>Items spent elsewhere while the window is open</td><td>The swap checks ownership again as it runs</td></tr>
+<tr><td>Half a trade goes through</td><td>Both new inventories are built first, then written together with no
+yield in between</td></tr>
+<tr><td>Client sends -5 or 0.5 items</td><td>Whole numbers from 0 to 99 that the player owns, and known item ids
+only</td></tr></table></div>
+
+<h2 id="rules">Trade rules</h2>
+<p>This builds on the <code>Inventory</code> module from our
+<a href="https://kelvarionworks.com/roblox/how-to-build-a-server-authoritative-roblox-inventory-and-crafting-system/">inventory and crafting
+guide</a>, so make that ModuleScript first. Then add a ModuleScript named <code>TradeRules</code> in
+<code>ServerScriptService</code>. It has no Roblox services in it, so it can be tested on its own.</p>
+<pre><code>-- ModuleScript named &quot;TradeRules&quot; in ServerScriptService. Pure rules for one trade between two sides, 1 and 2.
+-- Uses the Inventory module from our inventory guide.
+local Rules = {}
+
+function Rules.new()
+    return { offers = { {}, {} }, accepted = { false, false }, version = 1 }
+end
+
+local function other(side)
+    return 3 - side
+end
+Rules.other = other
+
+-- count 0 takes the item back. Any change cancels both accepts.
+function Rules.offer(trade, side, Inventory, items, id, count)
+    if type(id) ~= &quot;string&quot; or rawget(Inventory.ITEMS, id) == nil then
+        return false
+    end
+    if type(count) ~= &quot;number&quot; or not (count &gt;= 0 and count &lt;= 99) or count % 1 ~= 0 then
+        return false
+    end
+    if count &gt; (items[id] or 0) or count == (trade.offers[side][id] or 0) then
+        return false
+    end
+    trade.offers[side][id] = if count &gt; 0 then count else nil
+    trade.accepted = { false, false }
+    trade.version += 1
+    return true
+end
+
+-- The player accepts the version they were shown. True only when this accept makes it two of two.
+function Rules.accept(trade, side, version)
+    if version ~= trade.version or trade.accepted[side] then
+        return false
+    end
+    trade.accepted[side] = true
+    return trade.accepted[other(side)]
+end
+
+-- Both new inventories, or nil and why. Everything is removed before anything is added, so a trade between two
+-- full inventories still works.
+function Rules.swap(Inventory, first, second, offers)
+    local items = { first, second }
+    for side = 1, 2 do
+        for id, count in offers[side] do
+            local new = Inventory.remove(items[side], id, count)
+            if not new then
+                return nil, nil, &quot;missing&quot;
+            end
+            items[side] = new
+        end
+    end
+    for side = 1, 2 do
+        for id, count in offers[side] do
+            local new = Inventory.add(items[other(side)], id, count)
+            if not new then
+                return nil, nil, &quot;full&quot;
+            end
+            items[other(side)] = new
+        end
+    end
+    return items[1], items[2]
+end
+
+return Rules</code></pre>
+
+<h2 id="server">Server script</h2>
+<p>A Script in <code>ServerScriptService</code>. It asks the target before a trade opens, waits three seconds
+after both accept, and then swaps.</p>
+<pre><code>-- Script in ServerScriptService. Clients ask; the server holds the offers and moves the items.
+local Players = game:GetService(&quot;Players&quot;)
+local ReplicatedStorage = game:GetService(&quot;ReplicatedStorage&quot;)
+local ServerScriptService = game:GetService(&quot;ServerScriptService&quot;)
+
+local Inventory = require(ServerScriptService:WaitForChild(&quot;Inventory&quot;))
+local Rules = require(ServerScriptService:WaitForChild(&quot;TradeRules&quot;))
+
+local CONFIRM_SECONDS = 3
+local INVITE_SECONDS = 20
+
+local inventories = {} -- [player] = { itemId = count }
+
+-- Point these at the same inventories your game uses (crafting, shop, saved data).
+local function read(player)
+    return inventories[player]
+end
+
+local function write(player, items)
+    inventories[player] = items
+    for id in Inventory.ITEMS do
+        player:SetAttribute(&quot;Item_&quot; .. id, items[id] or 0)
+    end
+end
+
+local remote = Instance.new(&quot;RemoteEvent&quot;)
+remote.Name = &quot;Trade&quot;
+
+local trades = {} -- [player] = trade; both players point at the same table
+local invites = {} -- [invited player] = { from, expires }
+local last = {}
+
+local function send(trade, message)
+    for side, player in trade.players do
+        local them = Rules.other(side)
+        remote:FireClient(player, {
+            kind = &quot;trade&quot;,
+            with = trade.players[them].Name,
+            version = trade.rules.version,
+            yours = trade.rules.offers[side],
+            theirs = trade.rules.offers[them],
+            youAccepted = trade.rules.accepted[side],
+            theyAccepted = trade.rules.accepted[them],
+            message = message,
+        })
+    end
+end
+
+local function close(trade, reason)
+    if trade.closed then
+        return
+    end
+    trade.closed = true
+    for _, player in trade.players do
+        trades[player] = nil
+        if player.Parent then
+            remote:FireClient(player, { kind = &quot;closed&quot;, reason = reason })
+        end
+    end
+end
+
+-- Nothing yields in here: both inventories are read, checked and written in one go.
+local function finish(trade, version)
+    local rules = trade.rules
+    if trade.closed or rules.version ~= version or not (rules.accepted[1] and rules.accepted[2]) then
+        return
+    end
+    local one, two = trade.players[1], trade.players[2]
+    local first, second = read(one), read(two)
+    if not (first and second and one.Parent and two.Parent) then
+        close(trade, &quot;left&quot;)
+        return
+    end
+    local newFirst, newSecond, why = Rules.swap(Inventory, first, second, rules.offers)
+    if not newFirst then
+        rules.accepted = { false, false }
+        rules.version += 1
+        send(trade, why)
+        return
+    end
+    write(one, newFirst)
+    write(two, newSecond)
+    close(trade, &quot;done&quot;)
+end
+
+local actions = {}
+
+function actions.invite(player, userId)
+    local target = type(userId) == &quot;number&quot; and Players:GetPlayerByUserId(userId)
+    if not target or target == player or trades[player] or trades[target] or not read(target) then
+        return
+    end
+    local waiting = invites[target]
+    if waiting and os.clock() &lt; waiting.expires then
+        return
+    end
+    invites[target] = { from = player, expires = os.clock() + INVITE_SECONDS }
+    remote:FireClient(target, { kind = &quot;invite&quot;, from = player.Name })
+end
+
+function actions.answer(player, yes)
+    local invite = invites[player]
+    invites[player] = nil
+    if yes ~= true or not invite or os.clock() &gt;= invite.expires then
+        return
+    end
+    local from = invite.from
+    if trades[player] or trades[from] or not (from.Parent and read(from) and read(player)) then
+        return
+    end
+    local trade = { players = { from, player }, rules = Rules.new() }
+    trades[from], trades[player] = trade, trade
+    send(trade)
+end
+
+local function sideOf(trade, player)
+    return if trade.players[1] == player then 1 else 2
+end
+
+function actions.offer(player, id, count)
+    local trade = trades[player]
+    local items = read(player)
+    if trade and items and Rules.offer(trade.rules, sideOf(trade, player), Inventory, items, id, count) then
+        send(trade)
+    end
+end
+
+function actions.accept(player, version)
+    local trade = trades[player]
+    if not trade then
+        return
+    end
+    local both = Rules.accept(trade.rules, sideOf(trade, player), version)
+    send(trade)
+    if both then
+        task.delay(CONFIRM_SECONDS, finish, trade, version)
+    end
+end
+
+function actions.cancel(player)
+    if trades[player] then
+        close(trades[player], &quot;cancelled&quot;)
+    end
+end
+
+remote.OnServerEvent:Connect(function(player, action, a, b)
+    local run = type(action) == &quot;string&quot; and rawget(actions, action)
+    if not run or not read(player) then
+        return
+    end
+    -- cancel is never rate limited
+    if action ~= &quot;cancel&quot; then
+        if os.clock() - (last[player] or -1) &lt; 0.1 then
+            return
+        end
+        last[player] = os.clock()
+    end
+    run(player, a, b)
+end)
+
+local function join(player)
+    write(player, { wood = 10 }) -- starting items for a test; use your loaded data
+end
+Players.PlayerAdded:Connect(join)
+for _, player in Players:GetPlayers() do
+    join(player)
+end
+
+Players.PlayerRemoving:Connect(function(player)
+    if trades[player] then
+        close(trades[player], &quot;left&quot;)
+    end
+    invites[player] = nil
+    for target, invite in invites do
+        if invite.from == player then
+            invites[target] = nil
+        end
+    end
+    inventories[player] = nil
+    last[player] = nil
+end)
+
+remote.Parent = ReplicatedStorage</code></pre>
+<p><strong>Connect it to your real inventories.</strong> Replace the <code>read</code> and <code>write</code>
+functions so they use the same table as your crafting and shop code. The <code>join</code> function hands out 10
+wood for testing and would <strong>overwrite saved items</strong>: delete it once your loading code calls
+<code>write(player, data.Items)</code>.</p>
+
+<h2 id="client">Client calls</h2>
+<p>The client only asks. Draw your trade window from what the server sends back, and send the version you drew
+when the player presses accept.</p>
+<pre><code>local trade = game:GetService("ReplicatedStorage"):WaitForChild("Trade")
+local shown -- the last trade message
+
+trade.OnClientEvent:Connect(function(state)
+    if state.kind == "trade" then
+        shown = state -- redraw: with, yours, theirs, youAccepted, theyAccepted, message
+    elseif state.kind == "invite" then
+        -- show a yes / no prompt naming state.from
+    else
+        shown = nil -- state.reason: "done", "left" or "cancelled"
+    end
+end)
+
+-- from your buttons:
+-- trade:FireServer("invite", otherPlayer.UserId)
+-- trade:FireServer("answer", true)
+-- trade:FireServer("offer", "wood", 4)   -- 0 takes it back
+-- trade:FireServer("accept", shown.version)
+-- trade:FireServer("cancel")</code></pre>
+<p>Never send the version the server holds at the moment of the click. It has to be the one on screen, or a
+switched offer gets accepted unseen.</p>
+
+<h2 id="saving">Saving trades</h2>
+<p>Both inventories change together on the running server, but two players are two DataStore keys, and Roblox
+gives no way to save two keys as one step. If one save fails and the other succeeds, items can be duplicated or
+lost. For ordinary items, save both players straight after a trade and keep a session lock on each key, as in our
+<a href="https://kelvarionworks.com/roblox/how-to-build-safe-roblox-datastore-saving-with-retries-and-auto-save/">auto-save guide</a>. For items worth real
+money you also need a trade log with a unique id that you can replay or review.</p>
+<p>Check Roblox's current rules on trading and paid items before you let players trade anything bought with
+Robux.</p>
+
+<h2 id="testing">Testing</h2>
+<p>These files ran in Lune with a stand-in Players service, RemoteEvent, clock and an in-memory inventory: a normal
+trade, double accept, a last-second offer switch, a change during the countdown, a player leaving, items missing
+at swap time, bad numbers, and 2,000 random swaps with item totals unchanged.</p>
+<p class="limit">They were not run in Roblox Studio or with real players, and no trade window is included. Saving
+to DataStores was not part of the test.</p>
+
+<aside><p><strong>DataGuard</strong> ($14.99). Our Studio plugin for reading and repairing DataStore entries, for checking what each side of a disputed trade actually has saved.</p><p class="limit">A repair tool you use from Studio; it does not trade or save during play.</p><a class="buy" href="https://create.roblox.com/store/asset/124545796854104" data-track="roblox_click" data-track-meta="dataguard">DataGuard on Creator Store: $14.99</a></aside>
+<aside><p><strong>MonetizeSafe</strong> ($24.99). Installs a session-locked save module, a receipt handler, a currency ledger and remote guards into your game.</p><p class="limit">It has no trading or item inventory of its own.</p><a class="buy" href="https://create.roblox.com/store/asset/125332396455898" data-track="roblox_click" data-track-meta="monetizesafe">MonetizeSafe on Creator Store: $24.99</a></aside>
+<aside><p><strong>ThumbZone</strong> (Free). Previews where phone thumbs and system buttons cover your screen, before you place the accept button.</p><p class="limit">A layout preview; it does not build the trade window.</p><a class="buy" href="https://create.roblox.com/store/asset/116591576391762" data-track="roblox_click" data-track-meta="thumbzone">ThumbZone on Creator Store: Free</a></aside>
+
+</main>
+<footer><div class="wrap">We make the tools linked on this page. Prices checked December 2026; the Creator Store
+price applies. Kelvarion is not affiliated with Roblox Corporation or Apple. <a href="/privacy/">Privacy</a></div></footer>
+</body>
+</html>
