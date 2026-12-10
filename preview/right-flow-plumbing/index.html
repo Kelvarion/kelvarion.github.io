@@ -6,7 +6,7 @@
 <meta name="robots" content="noindex, nofollow">
 <title>Right Flow Plumbing | Plumbing Services in Gardena, CA</title>
 <meta name="description" content="Right Flow Plumbing: plumbing services in Gardena, CA. Call (310) 817-4177.">
-<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2032%2032%22%3E%3Crect%20width%3D%2232%22%20height%3D%2232%22%20rx%3D%227%22%20fill%3D%22%230B192C%22/%3E%3Ccircle%20cx%3D%2216%22%20cy%3D%2216%22%20r%3D%227%22%20fill%3D%22%23D96B27%22/%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2032%2032%22%3E%3Crect%20width%3D%2232%22%20height%3D%2232%22%20rx%3D%227%22%20fill%3D%22%230B192C%22/%3E%3Ccircle%20cx%3D%2216%22%20cy%3D%2216%22%20r%3D%227%22%20fill%3D%22%23B4541A%22/%3E%3C/svg%3E">
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
@@ -61,10 +61,10 @@
 :root {
   --bg-dark: #0B192C;
   --bg-dark-2: #122640;
-  --accent: #D96B27;
-  --accent-hover: #BF5A1C;
+  --accent: #B4541A;
+  --accent-hover: #9A4614;
   --accent-ink: #FFFFFF;
-  --accent-text: #D96B27;
+  --accent-text: #B4541A;
   --surface: #F8F7F4;
   --card: #FFFFFF;
   --ink: #141D29;
@@ -685,7 +685,7 @@ a { color: inherit; }
 <div class="preview-bar" role="region" aria-label="Preview notice">
   <div class="wrap preview-bar-inner">
     <span>Unofficial design concept by Kelvarion for <strong>Right Flow Plumbing</strong>. Not their official website.</span>
-    <a href="mailto:kelvariondev@gmail.com?subject=Website%20Preview%20for%20Right%20Flow%20Plumbing">Put this live on your domain ($299 one-time) &rarr;</a>
+    <a href="mailto:kelvariondev@gmail.com?subject=Website%20Preview%20for%20Right%20Flow%20Plumbing">$0 upfront. $299 only after you approve it &rarr;</a>
   </div>
 </div>
 <header class="site-header">
@@ -850,7 +850,7 @@ a { color: inherit; }
 </div>
         
       </div>
-      <form class="quote-form" id="quoteForm" data-email="rightflowplumbing@yahoo.com" data-biz="Right Flow Plumbing">
+      <form class="quote-form" id="quoteForm" data-email="rightflowplumbing@yahoo.com" data-biz="Right Flow Plumbing" data-sample="">
         <h3>Tell Us About Your Project</h3>
         <p class="form-intro">Share a few quick details about the job.</p>
         <div class="form-row">
@@ -908,6 +908,10 @@ a { color: inherit; }
   if (!form || !status) return;
   form.addEventListener("submit", function (e) {
     e.preventDefault();
+    if (form.getAttribute("data-sample")) {
+      status.textContent = "This is a sample site, so nothing was sent.";
+      return;
+    }
     var name = form.elements.name.value.trim();
     var phone = form.elements.phone.value.trim();
     var service = form.elements.service.value;
