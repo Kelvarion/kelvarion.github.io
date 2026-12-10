@@ -6,7 +6,7 @@
 <meta name="robots" content="noindex, nofollow">
 <title>Affordable Heating &amp; Air Conditioning | Heating &amp; Cooling in Rochester, NY</title>
 <meta name="description" content="Affordable Heating &amp; Air Conditioning: heating &amp; cooling in Rochester, NY. Call (585) 746-0558.">
-<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2032%2032%22%3E%3Crect%20width%3D%2232%22%20height%3D%2232%22%20rx%3D%227%22%20fill%3D%22%230E1D2B%22/%3E%3Ccircle%20cx%3D%2216%22%20cy%3D%2216%22%20r%3D%227%22%20fill%3D%22%23DF731B%22/%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2032%2032%22%3E%3Crect%20width%3D%2232%22%20height%3D%2232%22%20rx%3D%227%22%20fill%3D%22%230E1D2B%22/%3E%3Ccircle%20cx%3D%2216%22%20cy%3D%2216%22%20r%3D%227%22%20fill%3D%22%23AD560C%22/%3E%3C/svg%3E">
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
@@ -31,10 +31,10 @@
 :root {
   --bg-dark: #0E1D2B;
   --bg-dark-2: #172E44;
-  --accent: #DF731B;
-  --accent-hover: #C46212;
+  --accent: #AD560C;
+  --accent-hover: #944909;
   --accent-ink: #FFFFFF;
-  --accent-text: #DF731B;
+  --accent-text: #AD560C;
   --surface: #F4F7FA;
   --card: #FFFFFF;
   --ink: #12202E;
@@ -655,7 +655,7 @@ a { color: inherit; }
 <div class="preview-bar" role="region" aria-label="Preview notice">
   <div class="wrap preview-bar-inner">
     <span>Unofficial design concept by Kelvarion for <strong>Affordable Heating &amp; Air Conditioning</strong>. Not their official website.</span>
-    <a href="mailto:kelvariondev@gmail.com?subject=Website%20Preview%20for%20Affordable%20Heating%20%26%20Air%20Conditioning">Put this live on your domain ($299 one-time) &rarr;</a>
+    <a href="mailto:kelvariondev@gmail.com?subject=Website%20Preview%20for%20Affordable%20Heating%20%26%20Air%20Conditioning">$0 upfront. $299 only after you approve it &rarr;</a>
   </div>
 </div>
 <header class="site-header">
@@ -820,7 +820,7 @@ a { color: inherit; }
 </div>
         
       </div>
-      <form class="quote-form" id="quoteForm" data-email="affordableairdoc@gmail.com" data-biz="Affordable Heating &amp; Air Conditioning">
+      <form class="quote-form" id="quoteForm" data-email="affordableairdoc@gmail.com" data-biz="Affordable Heating &amp; Air Conditioning" data-sample="">
         <h3>Tell Us About Your Project</h3>
         <p class="form-intro">Share a few quick details about the job.</p>
         <div class="form-row">
@@ -878,6 +878,10 @@ a { color: inherit; }
   if (!form || !status) return;
   form.addEventListener("submit", function (e) {
     e.preventDefault();
+    if (form.getAttribute("data-sample")) {
+      status.textContent = "This is a sample site, so nothing was sent.";
+      return;
+    }
     var name = form.elements.name.value.trim();
     var phone = form.elements.phone.value.trim();
     var service = form.elements.service.value;

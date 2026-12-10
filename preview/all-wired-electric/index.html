@@ -656,7 +656,7 @@ a { color: inherit; }
 <div class="preview-bar" role="region" aria-label="Preview notice">
   <div class="wrap preview-bar-inner">
     <span>Unofficial design concept by Kelvarion for <strong>All Wired Electric LLC</strong>. Not their official website.</span>
-    <a href="mailto:kelvariondev@gmail.com?subject=Website%20Preview%20for%20All%20Wired%20Electric%20LLC">Put this live on your domain ($299 one-time) &rarr;</a>
+    <a href="mailto:kelvariondev@gmail.com?subject=Website%20Preview%20for%20All%20Wired%20Electric%20LLC">$0 upfront. $299 only after you approve it &rarr;</a>
   </div>
 </div>
 <header class="site-header">
@@ -821,7 +821,7 @@ a { color: inherit; }
 </div>
         
       </div>
-      <form class="quote-form" id="quoteForm" data-email="Travis@AllWiredElectric.com" data-biz="All Wired Electric LLC">
+      <form class="quote-form" id="quoteForm" data-email="Travis@AllWiredElectric.com" data-biz="All Wired Electric LLC" data-sample="">
         <h3>Tell Us About Your Project</h3>
         <p class="form-intro">Share a few quick details about the job.</p>
         <div class="form-row">
@@ -879,6 +879,10 @@ a { color: inherit; }
   if (!form || !status) return;
   form.addEventListener("submit", function (e) {
     e.preventDefault();
+    if (form.getAttribute("data-sample")) {
+      status.textContent = "This is a sample site, so nothing was sent.";
+      return;
+    }
     var name = form.elements.name.value.trim();
     var phone = form.elements.phone.value.trim();
     var service = form.elements.service.value;

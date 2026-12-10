@@ -6,7 +6,7 @@
 <meta name="robots" content="noindex, nofollow">
 <title>Home Team Handyman | Handyman &amp; Repairs in Philadelphia, PA</title>
 <meta name="description" content="Home Team Handyman: handyman &amp; repairs in Philadelphia, PA. Call 267-660-5573.">
-<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2032%2032%22%3E%3Crect%20width%3D%2232%22%20height%3D%2232%22%20rx%3D%227%22%20fill%3D%22%23191D23%22/%3E%3Ccircle%20cx%3D%2216%22%20cy%3D%2216%22%20r%3D%227%22%20fill%3D%22%23C45525%22/%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2032%2032%22%3E%3Crect%20width%3D%2232%22%20height%3D%2232%22%20rx%3D%227%22%20fill%3D%22%23191D23%22/%3E%3Ccircle%20cx%3D%2216%22%20cy%3D%2216%22%20r%3D%227%22%20fill%3D%22%23B84D20%22/%3E%3C/svg%3E">
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
@@ -30,10 +30,10 @@
 :root {
   --bg-dark: #191D23;
   --bg-dark-2: #252B33;
-  --accent: #C45525;
-  --accent-hover: #A9451A;
+  --accent: #B84D20;
+  --accent-hover: #9C3F17;
   --accent-ink: #FFFFFF;
-  --accent-text: #C45525;
+  --accent-text: #B84D20;
   --surface: #F8F7F4;
   --card: #FFFFFF;
   --ink: #171A1F;
@@ -654,7 +654,7 @@ a { color: inherit; }
 <div class="preview-bar" role="region" aria-label="Preview notice">
   <div class="wrap preview-bar-inner">
     <span>Unofficial design concept by Kelvarion for <strong>Home Team Handyman</strong>. Not their official website.</span>
-    <a href="mailto:kelvariondev@gmail.com?subject=Website%20Preview%20for%20Home%20Team%20Handyman">Put this live on your domain ($299 one-time) &rarr;</a>
+    <a href="mailto:kelvariondev@gmail.com?subject=Website%20Preview%20for%20Home%20Team%20Handyman">$0 upfront. $299 only after you approve it &rarr;</a>
   </div>
 </div>
 <header class="site-header">
@@ -814,7 +814,7 @@ a { color: inherit; }
 </div>
         
       </div>
-      <form class="quote-form" id="quoteForm" data-email="info@the-hometeam-handyman.com" data-biz="Home Team Handyman">
+      <form class="quote-form" id="quoteForm" data-email="info@the-hometeam-handyman.com" data-biz="Home Team Handyman" data-sample="">
         <h3>Tell Us About Your Project</h3>
         <p class="form-intro">Share a few quick details about the job.</p>
         <div class="form-row">
@@ -872,6 +872,10 @@ a { color: inherit; }
   if (!form || !status) return;
   form.addEventListener("submit", function (e) {
     e.preventDefault();
+    if (form.getAttribute("data-sample")) {
+      status.textContent = "This is a sample site, so nothing was sent.";
+      return;
+    }
     var name = form.elements.name.value.trim();
     var phone = form.elements.phone.value.trim();
     var service = form.elements.service.value;
