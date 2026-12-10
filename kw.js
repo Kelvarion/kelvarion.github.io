@@ -1,0 +1,56 @@
+// Cookieless page and click counter for kelvarionworks.com. See /privacy/.
+// Usage: window.kwTrack('quote_started') or window.kwTrack('event_name', 'short label'). Never pass anything a visitor typed.
+(function () {
+  var endpoint = 'https://c.kelvarionworks.com/e';
+  var nav = navigator;
+  var off = location.hostname !== 'kelvarionworks.com';
+  try {
+    var q = new URLSearchParams(location.search);
+    // The owner can stop counting their own visits with ?kw=off (and undo it with ?kw=on).
+    if (q.get('kw') === 'off') localStorage.setItem('kw_off', '1');
+    if (q.get('kw') === 'on') localStorage.removeItem('kw_off');
+    off = off || localStorage.getItem('kw_off') === '1';
+  } catch (e) {}
+  off = off || nav.doNotTrack === '1' || nav.globalPrivacyControl === true;
+
+  var source = '';
+  try {
+    var params = new URLSearchParams(location.search);
+    source = params.get('utm_source') || params.get('ref') || '';
+    if (!source && document.referrer) {
+      var host = new URL(document.referrer).hostname;
+      if (host !== location.hostname) source = host;
+    }
+    source = source.toLowerCase().replace(/[^a-z0-9._-]/g, '').slice(0, 60);
+  } catch (e) {}
+
+  function track(name, meta) {
+    if (off || !nav.sendBeacon) return;
+    var label = meta == null ? '' : typeof meta === 'string' ? meta : JSON.stringify(meta);
+    // Path only: query strings and fragments are never sent.
+    nav.sendBeacon(endpoint, JSON.stringify({ e: String(name), p: location.pathname, s: source, m: label.slice(0, 80) }));
+  }
+  window.kwTrack = track;
+
+  var outbound = {
+    'chromewebstore.google.com': ['store_click', 'chrome'],
+    'microsoftedge.microsoft.com': ['store_click', 'edge'],
+    'addons.mozilla.org': ['store_click', 'firefox'],
+    'www.etsy.com': ['etsy_click', ''],
+    'kelvarion.etsy.com': ['etsy_click', ''],
+    'create.roblox.com': ['roblox_click', ''],
+  };
+  function onClick(ev) {
+    if (!ev.target || !ev.target.closest) return;
+    var marked = ev.target.closest('[data-track]');
+    if (marked) return track(marked.getAttribute('data-track'), marked.getAttribute('data-track-meta'));
+    var a = ev.target.closest('a[href]');
+    if (!a || !a.hostname) return;
+    var hit = outbound[a.hostname] || (/(^|\.)gumroad\.com$/.test(a.hostname) ? ['gumroad_click', ''] : null);
+    if (hit) track(hit[0], hit[1]);
+  }
+  document.addEventListener('click', onClick, true);
+  document.addEventListener('auxclick', function (ev) { if (ev.button === 1) onClick(ev); }, true);
+
+  track('pageview');
+})();
