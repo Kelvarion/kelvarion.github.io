@@ -198,15 +198,36 @@
     $("q-terms").textContent = state.terms;
   }
 
+  const hasOwnLines = () => state.lines.some((l) => !l.example && (l.desc || l.unitCost));
+
   function loadExample(trade) {
-    const mine = state.lines.some((l) => !l.example && (l.desc || l.unitCost));
-    if (mine && !confirm("Replace the line items on this quote with the example?")) return;
+    if (hasOwnLines() && !confirm("Replace the line items on this quote with the example?")) return;
+    fillExample(trade);
+    track("template_loaded");
+  }
+
+  function fillExample(trade) {
     const [scope, lines] = EXAMPLES[trade];
     if (!state.scope || Object.values(EXAMPLES).some(([s]) => s === state.scope)) state.scope = scope;
     state.trade = trade;
     state.lines = lines.map(([desc, qty, unit, unitCost, passThrough = false]) => ({ desc, qty, unit, unitCost, passThrough, example: true }));
     render();
-    track("template_loaded");
+  }
+
+  // ?trade=plumbing opens that example on arrival. It never replaces lines the contractor wrote.
+  function openFromLink() {
+    const asked = new URLSearchParams(location.search).get("trade")?.trim().toLowerCase();
+    const trade = asked && Object.keys(EXAMPLES).find((name) => name.toLowerCase().split(" ")[0] === asked);
+    if (!trade) return;
+    if (hasOwnLines()) {
+      $("preset-note").textContent = "Your saved quote is still here. Tap a trade above to replace it with an example.";
+    } else {
+      fillExample(trade);
+      $("preset-note").textContent = `${trade} example loaded. The prices are made up: put in your own.`;
+      // Counted apart from a tap, so arriving by link is not mistaken for using the page.
+      track("preset_loaded");
+    }
+    $("preset-note").hidden = false;
   }
 
   function draw() {
@@ -317,4 +338,6 @@
   $("q-pay").addEventListener("click", () => track("deposit_link_clicked"));
 
   render();
+  // The counter script is deferred, so it only exists once the document is ready.
+  document.addEventListener("DOMContentLoaded", openFromLink);
 })();
