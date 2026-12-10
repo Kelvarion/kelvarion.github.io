@@ -70,7 +70,8 @@
   }
 
   const money = (cents) => (cents === null ? "—" : format(cents));
-  const shown = (value) => String(value).trim().replace(/[$%]/g, "") || "0";
+  // A negative entry counts as zero in the sums, so it is not echoed back.
+  const shown = (value) => String(value).trim().replace(/[$%]/g, "").replace(/^-.*/, "") || "0";
 
   function draw() {
     profile.clearCopy();

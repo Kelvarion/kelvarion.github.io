@@ -53,7 +53,7 @@
   }
 
   const money = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
-  const format = (cents) => money.format(cents / 100);
+  const format = (cents) => money.format(cents / 100 || 0); // never "-$0.00"
 
   function safePayLink(value) {
     try {

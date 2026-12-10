@@ -70,6 +70,8 @@
     }
   }
 
+  // A negative entry counts as zero in the sums, so it is not echoed back.
+  const shown = (value) => String(value).trim().replace(/^-.*/, "") || "0";
   const ready = () => toCents(state.price) > 0;
   const percent = (n) => (n === null ? "n/a" : `${n.toFixed(1)}%`);
   const priceText = (cents) => (cents === null ? "Not possible at these rates" : format(cents));
@@ -89,7 +91,7 @@
     $("e-platform-row").hidden = !c.fees.platform;
     $("e-ads-row").hidden = !c.ads;
     for (const f of ["shipping", "goods", "ads", "cost", "net"]) $("e-" + f).textContent = money(c[f]);
-    $("e-plan").textContent = `${PLANS[state.plan].name}: ${state.rate || 0}% + $${state.flat || 0}. US defaults checked December 2026. Estimate only.`;
+    $("e-plan").textContent = `${PLANS[state.plan].name}: ${shown(state.rate)}% + $${shown(state.flat)}. US defaults checked December 2026. Estimate only.`;
     $("e-margin").textContent = on ? percent(c.margin) : "—";
     $("e-breakeven").textContent = priceText(c.breakEven);
     $("e-target-row").hidden = c.target === null;
