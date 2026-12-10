@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; connect-src https://c.kelvarionworks.com; style-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+  <title>Discount, coupon and bundle break-even calculator for sellers | Kelvarion</title>
+  <meta name="description" content="See profit before and after a sale, coupon or bundle, how many more units you must sell to earn the same, and the deepest discount before you lose money. Free.">
+  <link rel="icon" href="data:,">
+  <link rel="canonical" href="https://kelvarionworks.com/sellers/bundle-discount-and-promo-code-margin-calculator/">
+  <link rel="stylesheet" href="style.css">
+  <script defer src="/kw.js"></script>
+</head>
+<body>
+  <header class="screen">
+    <p class="crumb"><a href="/">Kelvarion</a> · <a href="/sellers/">Seller tools</a></p>
+    <h1>Discount and bundle break-even calculator</h1>
+    <p>Check a sale, coupon or bundle before you run it: profit on each sale, and how many more units you have to sell to earn the same money. Free, no account. It runs in your browser: nothing you type is uploaded or saved, and closing the page clears it.</p>
+    <p class="warn">A planning estimate. It cannot tell you how many more people will buy.</p>
+  </header>
+
+  <main>
+    <div class="editor screen">
+      <section aria-labelledby="h-item" class="accent">
+        <h2 id="h-item">Your item</h2>
+        <div class="grid">
+          <label>Regular price ($) <input autocomplete="off" data-field="price" inputmode="decimal" placeholder="e.g. 40"></label>
+          <label>Cost of goods per unit ($) <input autocomplete="off" data-field="cogs" inputmode="decimal"></label>
+          <label>Packaging and shipping you pay, per order ($) <input autocomplete="off" data-field="ship" inputmode="decimal"></label>
+          <label>Units you sell now, per period <input autocomplete="off" data-field="units" inputmode="numeric" value="100"></label>
+          <label>Marketplace and payment fees (%) <input autocomplete="off" data-field="feePct" inputmode="decimal"></label>
+          <label>Fixed fee per order ($) <input autocomplete="off" data-field="fixed" inputmode="decimal"></label>
+        </div>
+        <p class="hint">Not sure of your fees? Use the <a href="/sellers/etsy-profit-and-fee-calculator/" data-track="etsy_tool_clicked" data-track-meta="promo">Etsy fee calculator</a> or the <a href="/sellers/shopify-and-stripe-fee-calculator/" data-track="checkout_tool_clicked" data-track-meta="promo">Shopify and Stripe fee calculator</a>.</p>
+      </section>
+
+      <section aria-labelledby="h-promo">
+        <h2 id="h-promo">The promotion</h2>
+        <div class="grid">
+          <label>Type <select autocomplete="off" data-field="type">
+            <option value="percent">% off</option>
+            <option value="dollar">$ off</option>
+            <option value="bundle">Bundle: buy N for a price</option>
+          </select></label>
+          <label id="amount-box"><span id="amount-label">Discount (%)</span> <input autocomplete="off" data-field="amount" inputmode="decimal" value="20"></label>
+          <label class="bundle-only" hidden>Units in the bundle <input autocomplete="off" data-field="bundleQty" inputmode="numeric" value="2"></label>
+          <label class="bundle-only" hidden>Bundle price ($) <input autocomplete="off" data-field="bundlePrice" inputmode="decimal"></label>
+          <label class="bundle-only" hidden>Extra shipping per added unit ($) <input autocomplete="off" data-field="extraShip" inputmode="decimal"></label>
+        </div>
+        <button type="button" id="reset">Clear all figures</button>
+      </section>
+
+      <a class="jump screen" href="#sheet">Sales needed <strong id="jump-total"></strong> · See the summary</a>
+    </div>
+
+    <div class="preview-col">
+    <div class="preview">
+      <article id="sheet" aria-label="Promotion summary">
+        <div class="q-head">
+          <div><strong>Promotion break-even summary</strong></div>
+          <div class="q-meta"><div id="p-date"></div></div>
+        </div>
+        <p id="p-problem" aria-live="polite"></p>
+        <p id="p-terms" class="hint"></p>
+        <p id="p-verdict" class="sheet-line"></p>
+        <table class="scenarios">
+          <thead><tr><th scope="col">Per unit</th><th scope="col">Before</th><th scope="col">With promo</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">Price</th><td id="p-price0">—</td><td id="p-price1">—</td></tr>
+            <tr><th scope="row">Profit</th><td id="p-profit0">—</td><td id="p-profit1">—</td></tr>
+            <tr><th scope="row">Margin</th><td id="p-margin0">—</td><td id="p-margin1">—</td></tr>
+          </tbody>
+        </table>
+        <dl class="q-totals">
+          <div class="grand"><dt>Extra sales needed</dt><dd id="p-extraPct">—</dd></div>
+          <div><dt>Units to earn the same</dt><dd id="p-needed">—</dd></div>
+          <div><dt>Total profit now</dt><dd id="p-baseTotal">—</dd></div>
+          <div><dt>Deepest discount without a loss</dt><dd id="p-maxDiscount">—</dd></div>
+        </dl>
+        <h2>Single-unit discounts compared</h2>
+        <table class="scenarios">
+          <thead><tr><th scope="col">Off</th><th scope="col">Price</th><th scope="col">Profit each</th><th scope="col">Units needed</th></tr></thead>
+          <tbody id="p-table"></tbody>
+        </table>
+        <p class="hint">A planning estimate. Fees and costs are the figures you entered.</p>
+      </article>
+      <button type="button" id="print" class="screen primary">Print or save PDF</button>
+      <button type="button" id="copy-text" class="screen">Copy summary</button>
+      <p id="copy-status" class="screen hint" role="status"></p>
+      <label id="summary-box" class="screen" hidden>Summary <textarea id="summary" rows="10" readonly></textarea></label>
+      <a class="back screen" href="#h-item">Back to editing</a>
+    </div>
+    </div>
+
+    <section class="screen after about">
+      <h2>Formulas</h2>
+      <ul>
+        <li>Fees = price paid × fee % + the fixed fee per order.</li>
+        <li>Profit on an order = price paid − fees − cost of goods × units − packaging and shipping − extra shipping for added units.</li>
+        <li>Margin = profit ÷ price paid. Total profit now = profit on one unit at the regular price × units sold now.</li>
+        <li>Units needed = total profit now ÷ profit on a promotion order, rounded up to a whole order, × units in the order.</li>
+        <li>Extra sales = (units needed − units sold now) ÷ units sold now.</li>
+        <li>Deepest discount = the largest single-unit discount that does not lose money, rounded down to 0.1%.</li>
+      </ul>
+      <p>"Before" assumes one unit per order. If your buyers already buy several at once, a bundle saves you less on fees and shipping than shown. Not included: ad costs, returns, sales tax, and shipping charged to the buyer. Add ads to the fee percentage if you pay them on most sales.</p>
+      <p>More: <a href="/sellers/handmade-and-product-pricing-calculator/" data-track="pricing_tool_clicked" data-track-meta="promo">product pricing calculator</a>, <a href="/sellers/shipping-and-dimensional-weight-cost-calculator/" data-track="shipping_tool_clicked" data-track-meta="promo">shipping and free shipping calculator</a>, or see all <a href="/sellers/" data-track="hub_clicked" data-track-meta="promo">seller tools</a>.</p>
+    </section>
+    <aside class="screen interest after">
+      <h2>Prefer spreadsheets?</h2>
+      <p>We sell one-time-purchase spreadsheets on Gumroad. A seller workbook is not listed yet.</p>
+      <a href="https://kelvarion.gumroad.com/" data-track="gumroad_click" data-track-meta="promo" target="_blank" rel="noopener">Visit our Gumroad store</a>
+    </aside>
+  </main>
+
+  <footer class="screen">
+    <p class="hint">We count visits and a few actions, never what you type. <a href="/privacy/">Privacy</a></p>
+  </footer>
+
+  <script src="calc.js"></script>
+  <script src="promo.js"></script>
+  <script src="profile.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
