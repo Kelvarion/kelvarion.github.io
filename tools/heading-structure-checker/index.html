@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Heading Structure Checker: H1 to H6 Outline, Free</title>
+<meta name="description" content="Paste page HTML to see the H1 to H6 outline and find a missing or repeated H1, skipped levels and empty headings. Runs in your browser.">
+<link rel="canonical" href="https://kelvarionworks.com/tools/heading-structure-checker/">
+<meta property="og:title" content="Free heading structure checker">
+<meta property="og:description" content="See a page's H1 to H6 outline and flag missing, repeated or skipped headings.">
+<meta property="og:image" content="https://kelvarionworks.com/assets/og.png">
+<meta property="og:url" content="https://kelvarionworks.com/tools/heading-structure-checker/">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../../client-audit/img/icon.png">
+<link rel="stylesheet" href="../../assets/site.css">
+<link rel="stylesheet" href="../../assets/tools.css">
+<style>
+#src{box-sizing:border-box;width:100%;font-family:ui-monospace,Consolas,monospace;font-size:13px}
+.res{list-style:none;padding:0;margin:0}
+.res li{border-bottom:1px solid var(--line);padding:8px 0;overflow-wrap:anywhere}
+.res b{display:inline-block;min-width:34px;margin-right:8px;color:#4fd2f5}
+.res .flag{display:block;font-size:14px;color:#ffb86b}
+</style>
+<script type="application/ld+json">
+{"@context": "https://schema.org", "@type": "WebApplication", "name": "Heading structure checker", "url": "https://kelvarionworks.com/tools/heading-structure-checker/", "description": "Paste page HTML to see the H1 to H6 outline and find a missing or repeated H1, skipped levels and empty headings. Runs in your browser.", "applicationCategory": "DeveloperApplication", "operatingSystem": "Any (runs in a web browser)", "isAccessibleForFree": true, "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}, "author": {"@type": "Organization", "name": "Kelvarion", "url": "https://kelvarionworks.com/"}}
+</script>
+<script type="application/ld+json">
+{"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "Why does heading order matter?", "acceptedAnswer": {"@type": "Answer", "text": "Screen reader users move through a page by its headings, so the levels should describe how the content is organised. Search engines also read headings to understand a page."}}, {"@type": "Question", "name": "Is more than one H1 an error?", "acceptedAnswer": {"@type": "Answer", "text": "Not under WCAG. One H1 that names the page is usually clearer, so this tool marks extra ones for review rather than as failures."}}, {"@type": "Question", "name": "Is a skipped level a failure?", "acceptedAnswer": {"@type": "Answer", "text": "It is not automatically a WCAG failure, but going from H2 straight to H4 suggests a missing level or a heading chosen for its size."}}, {"@type": "Question", "name": "How do I check headings added by JavaScript?", "acceptedAnswer": {"@type": "Answer", "text": "View Source shows only what the server sent. In developer tools, right click the body element, copy its outer HTML and paste that."}}, {"@type": "Question", "name": "Is my HTML sent anywhere?", "acceptedAnswer": {"@type": "Answer", "text": "No. It is read in your browser, scripts are never run, and the page-view counter on this site never receives it."}}]}
+</script>
+<script defer src="/kw.js"></script></head>
+<body>
+<header class="top"><a class="home" href="../../">Kelvarion</a><a href="../../#extensions">Extensions</a><a href="../../tools/">Tools</a><a href="../../guides/">Guides</a></header>
+<main>
+<p class="note crumbs"><a href="../">Free tools</a> / Heading structure checker</p>
+<h1>Heading structure checker</h1>
+<p class="lede">Paste a page's HTML to see its H1 to H6 outline and spot a missing H1, skipped levels and empty headings.</p>
+<p class="note">Runs entirely in your browser. Nothing you paste is uploaded or run.</p>
+
+<section class="tool" aria-labelledby="in-h">
+<h2 id="in-h">Your HTML</h2>
+<label for="src" class="note">Page source or a fragment</label>
+<textarea id="src" rows="10" spellcheck="false" placeholder="&lt;h1&gt;...&lt;/h1&gt;"></textarea>
+<div class="btnrow"><button type="button" class="btn small ghost" id="sample">Try an example</button><button type="button" class="btn small ghost" id="clear">Clear</button><button type="button" class="btn small ghost" id="copy">Copy outline</button><span class="note" id="copystatus" role="status"></span></div>
+</section>
+
+<section class="tool" aria-labelledby="out-h">
+<h2 id="out-h">Outline</h2>
+<p id="summary" role="status"></p>
+<ul class="res" id="rows"></ul>
+</section>
+
+<p class="note">The tool reads the HTML only. It cannot tell whether a stylesheet hides a heading, or whether text merely looks like one.</p>
+
+<h2>Questions</h2>
+<details><summary>Why does heading order matter?</summary><p>Screen reader users move through a page by its headings, so the levels should describe how the content is organised. Search engines also read headings to understand a page.</p></details>
+<details><summary>Is more than one H1 an error?</summary><p>Not under WCAG. One H1 that names the page is usually clearer, so this tool marks extra ones for review rather than as failures.</p></details>
+<details><summary>Is a skipped level a failure?</summary><p>It is not automatically a WCAG failure, but going from H2 straight to H4 suggests a missing level or a heading chosen for its size.</p></details>
+<details><summary>How do I check headings added by JavaScript?</summary><p>View Source shows only what the server sent. In developer tools, right click the body element, copy its outer HTML and paste that.</p></details>
+<details><summary>Is my HTML sent anywhere?</summary><p>No. It is read in your browser, scripts are never run, and the page-view counter on this site never receives it.</p></details>
+
+<aside class="callout cta-box" aria-labelledby="cta-h">
+<h2 id="cta-h">Check the live page and report it</h2>
+<p><strong>Client Audit</strong> checks the page you have open for heading structure, contrast, alt text, link names, title, description and more, and exports a PDF report of that page for your client.</p>
+<div class="cta">
+<a class="btn" href="https://chromewebstore.google.com/detail/mikhlimleclkdgpnniphciiofbfmphna">Add Client Audit to Chrome, free</a>
+<a class="btn ghost" href="https://addons.mozilla.org/en-US/firefox/addon/client-audit/">Add to Firefox</a>
+<a class="btn ghost" href="../../client-audit/#sample-report" data-track="client_audit_click" data-track-meta="heading-tool">See a sample report</a>
+</div>
+<p><strong>Proof Packet</strong> turns screenshots of what you changed into a numbered PDF for the client.</p>
+<div class="cta">
+<a class="btn ghost" href="https://chromewebstore.google.com/detail/imihagoboonaboggoppaijieblpncdhk">Add Proof Packet to Chrome, free</a>
+<a class="btn ghost" href="../../proof-packet/">About Proof Packet</a>
+</div>
+<p class="note">Client Audit checks one page at a time and does not crawl a whole site. Free versions carry a small credit on the PDF; Proof Packet free is up to 5 steps.</p>
+</aside>
+
+<h2>Related</h2>
+<ul>
+<li><a href="../meta-tag-checker/">Meta tag checker</a></li>
+<li><a href="../color-contrast-checker/">WCAG color contrast checker</a></li>
+<li><a href="../schema-markup-checker/">JSON-LD schema checker</a></li>
+</ul>
+</main>
+<footer>Made by Kelvarion · <a href="../">All free tools</a> · <a href="../../guides/">Guides</a> · Support: <a href="mailto:kelvariondev@gmail.com">kelvariondev@gmail.com</a></footer>
+<script>
+(function () {
+  function $(id) { return document.getElementById(id); }
+  var SAMPLE = "<h1>Riverside Bakery<\/h1>\n<h2>Our bread<\/h2>\n<h4>Sourdough<\/h4>\n<h2>Visit us<\/h2>\n<h3><\/h3>\n<h1>Order online<\/h1>";
+  var outline = '', used = false;
+  function el(tag, text, cls) { var e = document.createElement(tag); e.textContent = text; if (cls) e.className = cls; return e; }
+  function read(src) {
+    // DOMParser builds an inert document: scripts do not run and nothing is loaded.
+    var doc = new DOMParser().parseFromString(src, 'text/html');
+    return Array.prototype.filter.call(doc.querySelectorAll('h1,h2,h3,h4,h5,h6,[role="heading"]'), function (e) { return !e.closest('template,noscript,svg,[hidden],[aria-hidden="true"]'); }).map(function (e) {
+      var tag = e.tagName.match(/^H([1-6])$/), level = +e.getAttribute('aria-level') || (tag ? +tag[1] : 2);
+      var copy = e.cloneNode(true);
+      Array.prototype.forEach.call(copy.querySelectorAll('script,style,[aria-hidden="true"]'), function (x) { x.remove(); });
+      Array.prototype.forEach.call(copy.querySelectorAll('img[alt]'), function (x) { x.replaceWith(' ' + x.getAttribute('alt') + ' '); });
+      var label = copy.textContent.replace(/\s+/g, ' ').trim() || (e.getAttribute('aria-label') || '').trim();
+      return { level: Math.min(Math.max(level, 1), 6), text: label };
+    });
+  }
+  function update() {
+    var src = $('src').value; $('rows').textContent = ''; outline = ''; $('copystatus').textContent = '';
+    if (!src.trim()) { $('summary').textContent = 'Paste HTML to see the outline.'; return; }
+    var heads = read(src), notes = [], ones = 0, skips = 0, empty = 0, prev = 0;
+    if (!heads.length) { $('summary').textContent = 'No headings found in this HTML.'; return; }
+    heads.forEach(function (h, i) {
+      var flags = [];
+      if (h.level === 1 && ++ones > 1) flags.push('Another H1. One is usually clearer.');
+      if (prev && h.level > prev + 1) { skips++; flags.push('Skips from H' + prev + ' to H' + h.level + '.'); }
+      if (!prev && h.level > 1) flags.push('The first heading is not an H1.');
+      if (!h.text) { empty++; flags.push('Empty heading.'); }
+      prev = h.level;
+      if (i >= 300) return;
+      var li = el('li', ''); li.style.paddingLeft = (h.level - 1) * 16 + 'px';
+      li.appendChild(el('b', 'H' + h.level)); li.appendChild(document.createTextNode(h.text.slice(0, 200) || '(no text)'));
+      flags.forEach(function (f) { li.appendChild(el('span', f, 'flag')); });
+      $('rows').appendChild(li);
+      outline += new Array(h.level).join('  ') + 'H' + h.level + ' ' + h.text + (flags.length ? '  [' + flags.join(' ') + ']' : '') + '\n';
+    });
+    if (!ones) notes.push('no H1'); if (ones > 1) notes.push(ones + ' H1s'); if (skips) notes.push(skips + ' skipped level' + (skips > 1 ? 's' : '')); if (empty) notes.push(empty + ' empty');
+    $('summary').textContent = heads.length + ' heading' + (heads.length > 1 ? 's' : '') + ': ' + (notes.length ? notes.join(', ') + '.' : 'one H1, no skipped levels, none empty.') + (heads.length > 300 ? ' Showing the first 300.' : '');
+    if (!used && window.kwTrack) { used = true; window.kwTrack('tool_used', 'heading-structure-checker'); }
+  }
+  $('src').addEventListener('input', update);
+  $('sample').addEventListener('click', function () { $('src').value = SAMPLE; update(); });
+  $('clear').addEventListener('click', function () { $('src').value = ''; update(); $('src').focus(); });
+  $('copy').addEventListener('click', function () {
+    if (!outline) { $('copystatus').textContent = 'Nothing to copy.'; return; }
+    (navigator.clipboard ? navigator.clipboard.writeText(outline) : Promise.reject()).then(function () { $('copystatus').textContent = 'Copied.'; }, function () { $('copystatus').textContent = 'Copy failed. Select the outline and copy it by hand.'; });
+  });
+  update();
+})();
+</script>
+</body>
+</html>
