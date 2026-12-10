@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; connect-src https://c.kelvarionworks.com; style-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+  <title>Late rent fee calculator and polite payment reminders | Kelvarion</title>
+  <meta name="description" content="Work out unpaid rent and any lease late fee after the grace period, then copy a polite reminder or print a balance summary. Free, no account.">
+  <link rel="icon" href="data:,">
+  <link rel="canonical" href="https://kelvarionworks.com/landlords/late-rent-reminder-and-fee-calculator/">
+  <link rel="stylesheet" href="style.css">
+  <script defer src="/kw.js"></script>
+</head>
+<body>
+  <header class="screen">
+    <p class="crumb"><a href="/">Kelvarion</a> · <a href="/landlords/">Landlord tools</a></p>
+    <h1>Late rent fee calculator and payment reminders</h1>
+    <p>See what is unpaid after the grace period, then copy a polite reminder or print a balance summary. Free, no account. What you type stays in this browser. Amounts are in US dollars.</p>
+    <p class="warn">For polite rent reminders and bookkeeping only. This is NOT a formal legal pay-or-quit or eviction notice, and not legal advice. Check your lease and local landlord-tenant laws.</p>
+  </header>
+
+  <main>
+    <div class="editor screen">
+      <section aria-labelledby="h-rent" class="accent">
+        <h2 id="h-rent">The rent</h2>
+        <div class="grid">
+          <label>Tenant name <input data-field="tenant"></label>
+          <label>Property and unit address <input data-field="address"></label>
+          <label>Rent period <input data-field="period" placeholder="e.g. December 2026"></label>
+          <label>Rent due ($) <input data-field="rent" inputmode="decimal" placeholder="e.g. 1500"></label>
+          <label>Paid so far ($) <input data-field="paid" inputmode="decimal" placeholder="0.00"></label>
+          <label>Due date <input data-field="due" type="date"></label>
+          <label>Grace period (days) <input data-field="grace" inputmode="numeric"></label>
+          <label>Days past due <input data-field="days" inputmode="numeric"></label>
+        </div>
+        <p class="hint">Days past due are counted from the due date to today. Type over the number to change it, or clear it to count again. Use the grace period in your lease; local rules may require a longer one.</p>
+      </section>
+
+      <section aria-labelledby="h-fee">
+        <h2 id="h-fee">Late fee (optional, $0 unless you add one)</h2>
+        <p class="hint">Only apply a late fee written in the signed lease and allowed by state and local law. It is added once, after the grace period.</p>
+        <div class="grid">
+          <label>Fee type <select data-field="feeType"><option value="flat">Flat fee</option><option value="percent">Percent of unpaid balance</option></select></label>
+          <label id="flat-row">Flat fee ($) <input data-field="feeFlat" inputmode="decimal" placeholder="0.00"></label>
+          <label id="rate-row">Percent of balance <input data-field="feeRate" inputmode="decimal" placeholder="0"></label>
+        </div>
+      </section>
+
+      <section aria-labelledby="h-you">
+        <h2 id="h-you">Landlord</h2>
+        <div class="grid">
+          <label>Your name or LLC <input data-field="biz"></label>
+          <label>Phone <input data-field="phone" type="tel"></label>
+          <label>Email <input data-field="email" type="email"></label>
+        </div>
+        <p class="hint">Shared with the other free tools in this browser. Nothing is uploaded.</p>
+        <div class="actions"><button type="button" id="blank">Start over</button></div>
+        <p id="status" class="hint" role="status"></p>
+      </section>
+
+      <a class="jump screen" href="#balance">Total due <strong id="jump-total"></strong> · See the reminders</a>
+    </div>
+
+    <div class="preview-col">
+    <div class="preview">
+      <article id="balance" aria-label="Balance summary">
+        <div class="q-head">
+          <div><strong id="l-biz"></strong><div id="l-contact"></div></div>
+          <div class="q-meta"><strong>Rent balance summary</strong><div id="l-date"></div></div>
+        </div>
+        <p id="l-tenant"></p>
+        <p id="l-address"></p>
+        <p id="l-days"></p>
+        <dl class="q-totals">
+          <div><dt>Rent due</dt><dd id="l-rent"></dd></div>
+          <div><dt>Paid so far</dt><dd id="l-paid"></dd></div>
+          <div><dt>Unpaid balance</dt><dd id="l-balance"></dd></div>
+          <div><dt>Late fee</dt><dd id="l-fee"></dd></div>
+          <div class="grand"><dt>Total due</dt><dd id="l-total"></dd></div>
+        </dl>
+        <p>A bookkeeping summary. This is not a legal notice.</p>
+      </article>
+      <button type="button" id="print" class="screen primary">Print balance summary</button>
+      <p id="print-status" class="screen hint" role="status"></p>
+      <a class="back screen" href="#h-rent">Back to editing</a>
+    </div>
+    </div>
+
+    <section class="screen after about" aria-labelledby="h-reminders">
+      <h2 id="h-reminders">Three polite reminders</h2>
+      <p>Read each one before you send it and change anything that does not fit. Nothing is sent from this page.</p>
+      <div id="reminders"></div>
+      <div id="copy-area">
+        <p id="copy-status" class="hint" role="status"></p>
+        <label id="summary-box" hidden>Message <textarea id="summary" rows="12"></textarea></label>
+      </div>
+    </section>
+
+    <section class="screen after about">
+      <h2>More for landlords</h2>
+      <p><a href="/landlords/" data-track="hub_clicked" data-track-meta="late-rent">All landlord tools</a> · <a href="/landlords/rent-receipt-generator/" data-track="receipt_tool_clicked" data-track-meta="late-rent">Rent receipt generator</a> · <a href="/landlords/prorated-rent-calculator/" data-track="prorate_tool_clicked" data-track-meta="late-rent">Prorated rent calculator</a> · <a href="/landlords/rent-increase-notice-generator/" data-track="increase_tool_clicked" data-track-meta="late-rent">Rent increase notice</a> · <a href="/landlords/security-deposit-itemization-letter/" data-track="deposit_tool_clicked" data-track-meta="late-rent">Security deposit itemization letter</a> · <a href="/landlords/rental-cash-flow-calculator/" data-track="rental_tool_clicked" data-track-meta="late-rent">Rental cash flow calculator</a></p>
+      <p>Guides: <a href="/landlords/security-deposit-deduction-and-rent-receipt-guide/" data-track="guide_click" data-track-meta="late-rent">deposit deductions and rent receipts</a> and the <a href="/landlords/schedule-e-expense-checklist-and-rental-cash-flow-guide/" data-track="guide_click" data-track-meta="late-rent">Schedule E expense checklist</a>.</p>
+    </section>
+    <aside class="screen interest after">
+      <h2>Keeping books on a few units?</h2>
+      <p>We sell spreadsheets on Gumroad. A rental property workbook is not listed yet.</p>
+      <a href="https://kelvarion.gumroad.com/" data-track="gumroad_click" data-track-meta="late-rent" target="_blank" rel="noopener">Visit our Gumroad store</a>
+    </aside>
+  </main>
+
+  <footer class="screen">
+    <p class="hint">We count visits and a few actions, never what you type. <a href="/privacy/">Privacy</a></p>
+  </footer>
+
+  <script src="calc.js"></script>
+  <script src="laterent.js"></script>
+  <script src="profile.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

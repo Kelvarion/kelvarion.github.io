@@ -104,3 +104,5 @@ dl .grand { font-weight: 700; font-size: 1.2rem; }
 @media print { .print-rate #markup-box, .print-rate .interest, .print-rate .screen, .print-rate .crumb { display: none !important; } }
 #sheet h2 { margin: 12px 0 4px; }
 dd { white-space: nowrap; }
+.reminder { border-top: 1px solid #d5dde3; padding: 4px 0 16px; overflow-wrap: anywhere; }
+.reminder button { margin: 0 8px 8px 0; }
