@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; connect-src https://c.kelvarionworks.com; style-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+  <title>Micro-SaaS MRR, churn, LTV and runway calculator | Kelvarion</title>
+  <meta name="description" content="Free calculator for net new MRR, 12-month MRR, customer lifetime value, LTV to CAC and cash runway. Runs in your browser, no account.">
+  <link rel="icon" href="data:,">
+  <link rel="canonical" href="https://kelvarionworks.com/freelancers/saas-mrr-churn-ltv-runway-calculator/">
+  <meta property="og:title" content="Micro-SaaS MRR, churn, LTV and runway calculator">
+  <meta property="og:description" content="Free calculator for net new MRR, 12-month MRR, customer lifetime value, LTV to CAC and cash runway. Runs in your browser, no account.">
+  <meta property="og:image" content="https://kelvarionworks.com/assets/og.png">
+  <meta property="og:url" content="https://kelvarionworks.com/freelancers/saas-mrr-churn-ltv-runway-calculator/">
+  <meta property="og:type" content="website">
+  <link rel="stylesheet" href="style.css">
+  <script defer src="/kw.js"></script>
+</head>
+<body>
+  <header class="screen">
+    <p class="crumb"><a href="/">Kelvarion</a> · <a href="/freelancers/">Freelancer tools</a></p>
+    <h1>Micro-SaaS MRR, churn, LTV and runway calculator</h1>
+    <p>For small subscription software businesses: see where monthly recurring revenue (MRR) is heading, what a customer is worth and how long your cash lasts. Free, no account. What you type stays in this browser. Amounts are in US dollars.</p>
+    <p class="warn">A planning estimate that holds your figures steady month after month. Real results will differ. It is not financial or accounting advice.</p>
+  </header>
+
+  <main>
+    <div class="editor screen">
+      <section aria-labelledby="h-revenue" class="accent">
+        <h2 id="h-revenue">Revenue</h2>
+        <p class="hint">The boxes start with example figures. Replace them with yours.</p>
+        <div class="grid">
+          <label>MRR today ($) <input data-field="mrr" inputmode="decimal"></label>
+          <label>New MRR added each month ($) <input data-field="newMrr" inputmode="decimal"></label>
+          <label>Monthly churn (%) <input data-field="churn" inputmode="decimal"></label>
+          <label>Average revenue per customer, per month ($) <input data-field="arpu" inputmode="decimal"></label>
+          <label>Gross margin (%) <input data-field="margin" inputmode="decimal"></label>
+          <label>Cost to win a customer, CAC ($, optional) <input data-field="cac" inputmode="decimal"></label>
+        </div>
+        <p class="hint">Use revenue churn: the share of last month's MRR you lose. If your customers all pay about the same, customer (logo) churn is close to it.</p>
+      </section>
+
+      <section aria-labelledby="h-cash">
+        <h2 id="h-cash">Cash</h2>
+        <div class="grid">
+          <label>Cash on hand ($) <input data-field="cash" inputmode="decimal"></label>
+          <label>Monthly spending ($) <input data-field="burn" inputmode="decimal"></label>
+        </div>
+        <p class="hint">Spending is everything you pay out each month apart from the costs already taken off in gross margin, including your own pay.</p>
+        <div class="actions"><button type="button" id="blank">Start over</button></div>
+        <p id="status" class="hint" role="status"></p>
+      </section>
+
+      <a class="jump screen" href="#sheet"><span>Cash runway</span> <strong id="jump-total"></strong> · See the sheet</a>
+    </div>
+
+    <div class="preview-col">
+    <div class="preview">
+      <article id="sheet" aria-label="MRR and runway summary">
+        <div class="q-head">
+          <div><strong>MRR and runway summary</strong><div id="m-biz"></div></div>
+          <div class="q-meta"><div id="m-date"></div></div>
+        </div>
+        <p id="m-problem"></p>
+        <dl class="q-totals">
+          <div><dt>Revenue lost to churn this month</dt><dd id="m-lost"></dd></div>
+          <div><dt>Net new MRR this month</dt><dd id="m-net"></dd></div>
+          <div><dt>MRR in 12 months</dt><dd id="m-year"></dd></div>
+          <div><dt>Annual run rate then</dt><dd id="m-arr"></dd></div>
+          <div><dt>Customer lifetime value (LTV)</dt><dd id="m-ltv"></dd></div>
+          <div><dt>LTV to CAC</dt><dd id="m-ratio"></dd></div>
+          <div class="grand"><dt>Cash runway</dt><dd id="m-runway"></dd></div>
+        </dl>
+        <p id="m-note"></p>
+        <p class="hint" id="m-inputs"></p>
+      </article>
+      <button type="button" id="print" class="screen primary">Print summary</button>
+      <button type="button" id="copy-text" class="screen">Copy summary</button>
+      <button type="button" id="copy-link" class="screen">Copy link to scenario</button>
+      <p id="copy-status" class="screen hint" role="status"></p>
+      <label id="summary-box" class="screen" hidden>Summary <textarea id="summary" rows="10" readonly></textarea></label>
+      <a class="back screen" href="#h-revenue">Back to editing</a>
+    </div>
+    </div>
+
+    <section class="screen after about">
+      <h2>How the figures are worked out</h2>
+      <p>Each month, last month's MRR shrinks by your churn rate and the new MRR is added. <strong>Net new MRR</strong> is the new revenue less what churn takes this month. <strong>Annual run rate</strong> is the 12th month's MRR times 12; it is not what you will collect over the year.</p>
+      <p><strong>LTV</strong> is average revenue per customer times gross margin, divided by monthly churn: gross profit over a customer's expected life, with no discounting. <strong>LTV to CAC</strong> divides that by what a customer costs to win.</p>
+      <p><strong>Runway</strong> takes each month's gross profit, less your spending, from your cash, and stops after ten years. It assumes new MRR and spending stay the same, and leaves out taxes, annual prepayments and funding.</p>
+      <p>More for people who work for themselves: <a href="/freelancers/" data-track="hub_clicked" data-track-meta="saas">all freelancer tools</a>, <a href="/freelancers/quarterly-estimated-tax-and-set-aside-calculator/" data-track="setaside_tool_clicked" data-track-meta="saas">quarterly tax and set-aside calculator</a>, <a href="/freelancers/project-profitability-and-margin-calculator/" data-track="margin_tool_clicked" data-track-meta="saas">project profitability calculator</a> and <a href="/freelancers/invoice-generator/" data-track="invoice_tool_clicked" data-track-meta="saas">invoice generator</a>.</p>
+    </section>
+    <aside class="screen interest after">
+      <h2>Planning the year in a spreadsheet?</h2>
+      <p>We sell spreadsheets on Gumroad. A freelancer workbook is not listed yet.</p>
+      <a href="https://kelvarion.gumroad.com/" data-track="gumroad_click" data-track-meta="saas" target="_blank" rel="noopener">Visit our Gumroad store</a>
+    </aside>
+  </main>
+
+  <footer class="screen">
+    <p class="hint">We count visits and a few actions, never what you type. <a href="/privacy/">Privacy</a></p>
+  </footer>
+
+  <script src="calc.js"></script>
+  <script src="saas.js"></script>
+  <script src="profile.js"></script>
+  <script src="scenario.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
