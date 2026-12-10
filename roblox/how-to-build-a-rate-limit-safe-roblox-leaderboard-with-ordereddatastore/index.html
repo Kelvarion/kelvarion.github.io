@@ -1,0 +1,309 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Roblox OrderedDataStore Leaderboard Without Rate Limits</title>
+<meta name="description" content="Build a Roblox leaderboard with OrderedDataStore: cached reads, throttled writes, safe score checks and log encoding for huge numbers. Copy-paste Luau.">
+<meta name="theme-color" content="#07090c">
+<link rel="canonical" href="https://kelvarionworks.com/roblox/how-to-build-a-rate-limit-safe-roblox-leaderboard-with-ordereddatastore/">
+<meta property="og:type" content="article">
+<meta property="og:title" content="Roblox OrderedDataStore Leaderboard Without Rate Limits">
+<meta property="og:description" content="Build a Roblox leaderboard with OrderedDataStore: cached reads, throttled writes, safe score checks and log encoding for huge numbers. Copy-paste Luau.">
+<meta property="og:url" content="https://kelvarionworks.com/roblox/how-to-build-a-rate-limit-safe-roblox-leaderboard-with-ordereddatastore/">
+<meta property="og:image" content="https://kelvarionworks.com/assets/og.png">
+<script defer src="/kw.js"></script>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#07090c;color:#e8edf3;font:16px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+a{color:#4fd2f5}
+.wrap{max-width:760px;margin:0 auto;padding:0 20px;overflow-wrap:break-word}
+header{border-bottom:1px solid #1c232d}
+header .wrap{display:flex;justify-content:space-between;align-items:center;min-height:56px}
+header a{text-decoration:none;font-weight:700}
+h1{font-size:clamp(1.7rem,5vw,2.5rem);line-height:1.18;margin:36px 0 12px}
+h2{font-size:1.45rem;line-height:1.25;margin:48px 0 12px;scroll-margin-top:12px}
+.lede{color:#a9b4c2}
+nav{display:flex;flex-wrap:wrap;gap:8px 20px}
+img{display:block;width:100%;height:auto;border-radius:10px;border:1px solid #1c232d}
+pre{background:#10151c;border:1px solid #1c232d;border-radius:10px;padding:14px;overflow-x:auto;font-size:.84rem;line-height:1.5}
+code{font-family:ui-monospace,Consolas,monospace;font-size:.92em}
+.table{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:.95rem}
+th,td{text-align:left;border-bottom:1px solid #1c232d;padding:8px 10px 8px 0}
+.limit{color:#8d99a8;font-size:.9rem}
+aside{background:#10151c;border:1px solid #1c232d;border-radius:14px;padding:4px 18px 18px;margin:20px 0}
+.buy{display:block;text-align:center;background:#4fd2f5;color:#04131b;font-weight:700;text-decoration:none;border-radius:10px;padding:12px}
+.check{list-style:none;padding:0}
+.check li{margin:10px 0}
+.check label{display:flex;gap:10px;align-items:flex-start}
+.check input{flex:none;width:18px;height:18px;margin-top:4px}
+footer{color:#8d99a8;font-size:.9rem;padding:40px 0}
+</style>
+</head>
+<body>
+<header><div class="wrap"><a href="/">Kelvarion</a><a href="/roblox/">Roblox tools</a></div></header>
+<main class="wrap">
+
+<h1>A rate-limit-safe Roblox leaderboard with OrderedDataStore</h1>
+<p class="lede">The usual leaderboard saves a score every time it changes and reads the top list in a short loop.
+Both use up the server's DataStore request budget. Cache the reads, space out the writes and check each score
+before it is stored.</p>
+<nav><a href="#problems">What goes wrong</a><a href="#module">The module</a><a href="#server">Server script</a>
+<a href="#big">Very large scores</a><a href="#client">Showing it</a><a href="#testing">Testing</a></nav>
+
+<h2 id="problems">What goes wrong</h2>
+<div class="table"><table><tr><th>Problem</th><th>Guard</th></tr>
+<tr><td>A write on every point scored</td><td>Keep the latest value and write it at most once a minute per
+player</td></tr>
+<tr><td>Every player or sign asks for the top list</td><td>One request a minute per server, shared by all</td></tr>
+<tr><td>The request fails</td><td>Keep showing the old list; keep the score waiting</td></tr>
+<tr><td>Decimals, negative numbers or NaN</td><td>Round down to a whole number; refuse the rest</td></tr>
+<tr><td>Scores too big to count exactly</td><td>Store a scaled logarithm</td></tr>
+<tr><td>Score not loaded yet reads as 0</td><td>No attribute means no write</td></tr></table></div>
+<p>DataStore request budgets grow with the number of players and are shared by everything in your server.
+<code>DataStoreService:GetRequestBudgetForRequestType</code> shows what is left, and Roblox's documentation lists
+the current limits.</p>
+
+<h2 id="module">The module</h2>
+<p>A ModuleScript named <code>Leaderboard</code> in <code>ServerScriptService</code>.</p>
+<pre><code>-- ModuleScript named &quot;Leaderboard&quot; in ServerScriptService. Caches reads, spaces out writes and checks scores.
+-- Give it an OrderedDataStore; it has no Roblox services of its own.
+local Leaderboard = {}
+Leaderboard.__index = Leaderboard
+
+local LARGEST_EXACT = 2 ^ 53 -- above this, a number can no longer count by ones
+local LOG_SCALE = 1e13 -- the largest double encodes to about 3.1e15, still below LARGEST_EXACT
+
+-- The whole number to store, or nil if the score must not be stored.
+-- useLog = true is for idle-game sized numbers: order is kept, the last digits are not.
+function Leaderboard.encode(score, useLog)
+    -- score ~= score is only true for NaN
+    if type(score) ~= &quot;number&quot; or score ~= score or score &lt; 0 or score == math.huge then
+        return nil
+    end
+    if useLog then
+        return math.floor(math.log10(score + 1) * LOG_SCALE)
+    end
+    if score &gt; LARGEST_EXACT then
+        return nil -- use a log board for these
+    end
+    return math.floor(score)
+end
+
+-- For display. A log board gives back an approximation.
+function Leaderboard.decode(stored, useLog)
+    if useLog then
+        return 10 ^ (stored / LOG_SCALE) - 1
+    end
+    return stored
+end
+
+-- options: store, log, size, readEvery, writeEvery, clock
+function Leaderboard.new(options)
+    return setmetatable({
+        store = options.store,
+        log = options.log == true,
+        size = options.size or 10,
+        readEvery = options.readEvery or 60,
+        writeEvery = options.writeEvery or 60,
+        clock = options.clock or os.clock,
+        cache = {},
+        readAt = nil,
+        reading = false,
+        pending = {}, -- [userId] = value waiting to be written
+        saved = {}, -- [userId] = value last written
+        wroteAt = {},
+        writing = {},
+        gone = {},
+    }, Leaderboard)
+end
+
+-- Remember a score. Nothing is sent yet.
+function Leaderboard:set(userId, score)
+    local value = Leaderboard.encode(score, self.log)
+    if not value then
+        return false
+    end
+    self.gone[userId] = nil
+    self.pending[userId] = if value ~= self.saved[userId] then value else nil
+    return true
+end
+
+local function forget(self, userId)
+    if self.gone[userId] and not self.pending[userId] and not self.writing[userId] then
+        self.gone[userId], self.saved[userId], self.wroteAt[userId] = nil, nil, nil
+    end
+end
+
+-- Write one player&#x27;s score if it changed and is due. force skips the wait.
+function Leaderboard:flush(userId, force)
+    local value = self.pending[userId]
+    if not value or self.writing[userId] then
+        return
+    end
+    local last = self.wroteAt[userId]
+    if not force and last and self.clock() - last &lt; self.writeEvery then
+        return
+    end
+    self.writing[userId], self.wroteAt[userId] = true, self.clock()
+    local ok, problem = pcall(function()
+        self.store:SetAsync(tostring(userId), value)
+    end)
+    self.writing[userId] = nil
+    if ok then
+        self.saved[userId] = value
+        -- a newer score may have arrived while this one was being written
+        if self.pending[userId] == value then
+            self.pending[userId] = nil
+        end
+    else
+        warn(`Leaderboard write failed: {problem}`) -- stays pending
+    end
+    forget(self, userId)
+end
+
+-- Call every few seconds.
+function Leaderboard:step()
+    for userId in table.clone(self.pending) do
+        self:flush(userId)
+    end
+end
+
+-- Call when a player leaves.
+function Leaderboard:remove(userId)
+    self.gone[userId] = true
+    self:flush(userId, true)
+    forget(self, userId)
+end
+
+-- { { userId, score }, ... }, highest first. Asks the store at most once per readEvery seconds, however many
+-- callers there are, and keeps the old list if the request fails.
+function Leaderboard:top()
+    local now = self.clock()
+    if self.reading or (self.readAt and now - self.readAt &lt; self.readEvery) then
+        return self.cache
+    end
+    self.reading, self.readAt = true, now
+    local ok, result = pcall(function()
+        local page = self.store:GetSortedAsync(false, self.size):GetCurrentPage()
+        local list = {}
+        for _, entry in page do
+            table.insert(list, { userId = tonumber(entry.key), score = Leaderboard.decode(entry.value, self.log) })
+        end
+        return list
+    end)
+    self.reading = false
+    if ok then
+        self.cache = result
+    else
+        warn(`Leaderboard read failed: {result}`)
+    end
+    return self.cache
+end
+
+return Leaderboard</code></pre>
+
+<h2 id="server">Server script</h2>
+<p>A Script in <code>ServerScriptService</code>. Have your own server code set each player's <code>Score</code>
+attribute, only after their data has loaded, for example from the script in our
+<a href="https://kelvarionworks.com/roblox/how-to-build-safe-roblox-datastore-saving-with-retries-and-auto-save/">auto-save guide</a>.
+OrderedDataStore holds one number per key, so it is not a place for the rest of their data.</p>
+<pre><code>-- Script in ServerScriptService. Your game sets the player&#x27;s &quot;Score&quot; attribute on the server, after loading.
+local Players = game:GetService(&quot;Players&quot;)
+local DataStoreService = game:GetService(&quot;DataStoreService&quot;)
+local ReplicatedStorage = game:GetService(&quot;ReplicatedStorage&quot;)
+local ServerScriptService = game:GetService(&quot;ServerScriptService&quot;)
+
+local Leaderboard = require(ServerScriptService:WaitForChild(&quot;Leaderboard&quot;))
+
+local board = Leaderboard.new({
+    store = DataStoreService:GetOrderedDataStore(&quot;TopScores_v1&quot;),
+    size = 10,
+    readEvery = 60,
+    writeEvery = 60,
+})
+
+local remote = Instance.new(&quot;RemoteEvent&quot;)
+remote.Name = &quot;TopScores&quot;
+remote.Parent = ReplicatedStorage
+
+-- no Score yet means &quot;not loaded&quot;, never zero: writing 0 would wipe the player&#x27;s entry
+local function note(player)
+    local score = player:GetAttribute(&quot;Score&quot;)
+    if score ~= nil then
+        board:set(player.UserId, score)
+    end
+end
+
+local function tick()
+    for _, player in Players:GetPlayers() do
+        note(player)
+    end
+    board:step()
+    remote:FireAllClients(board:top())
+    task.delay(10, tick)
+end
+
+Players.PlayerRemoving:Connect(function(player)
+    note(player)
+    board:remove(player.UserId)
+end)
+
+game:BindToClose(function()
+    for _, player in Players:GetPlayers() do
+        note(player)
+        board:remove(player.UserId)
+    end
+    -- a write started by PlayerRemoving may still be on its way
+    while next(board.writing) do
+        task.wait()
+    end
+end)
+
+task.delay(5, tick)</code></pre>
+<p>To try it in Studio, turn on API access for DataStores in a test place, never your live one.</p>
+
+<h2 id="big">Very large scores</h2>
+<p>Luau numbers count exactly only up to 2^53, about 9 quadrillion. For idle and clicker games past that, create the
+board with <code>log = true</code>. It stores <code>log10(score + 1)</code> scaled to a whole number, so a larger
+score still sorts higher. What you read back is an approximation, and scores that differ by less than about one
+part in a trillion tie.</p>
+<p>Pick one mode when you create a store. Mixing plain and log values in the same store scrambles the order.</p>
+
+<h2 id="client">Showing it</h2>
+<pre><code>local Players = game:GetService("Players")
+local remote = game:GetService("ReplicatedStorage"):WaitForChild("TopScores")
+local names = {}
+
+local function nameOf(userId)
+    if not names[userId] then
+        local ok, name = pcall(Players.GetNameFromUserIdAsync, Players, userId)
+        names[userId] = if ok then name else nil
+    end
+    return names[userId] or "Player"
+end
+
+remote.OnClientEvent:Connect(function(list)
+    for rank, entry in list do
+        print(rank, nameOf(entry.userId), math.floor(entry.score + 0.5)) -- put these in your labels
+    end
+end)</code></pre>
+<p>A new score can take a minute or two to appear, because both the write and the read wait their turn.</p>
+
+<h2 id="testing">Testing</h2>
+<p>These files ran in Lune with an in-memory ordered store and a stand-in clock: bad scores, log encoding order and
+decoding up to 1.7e308, 1,000 rapid changes, failed and overlapping writes, leaving, shutdown, and 500 reads served
+from one request.</p>
+<p class="limit">They were not run in Roblox Studio or against the real DataStore service, so request budgets were
+not measured. The leaderboard trusts the score your server gives it: it does not detect cheating.</p>
+
+<aside><p><strong>DataGuard</strong> ($14.99). Our Studio plugin for reading and repairing DataStore entries, for checking what a player's saved data holds when their score looks wrong.</p><p class="limit">A repair tool you use from Studio; it does not run a leaderboard.</p><a class="buy" href="https://create.roblox.com/store/asset/124545796854104" data-track="roblox_click" data-track-meta="dataguard">DataGuard on Creator Store: $14.99</a></aside>
+<aside><p><strong>PulseAudit</strong> ($14.99). Our Studio plugin that scans a place for phone performance problems and risky script patterns.</p><p class="limit">A static scan in Studio. It does not measure DataStore request use.</p><a class="buy" href="https://create.roblox.com/store/asset/113703683973641" data-track="roblox_click" data-track-meta="pulseaudit">PulseAudit on Creator Store: $14.99</a></aside>
+<aside><p><strong>ScaleGuard</strong> ($9.99). Our Studio plugin that converts pixel offsets in StarterGui to Scale, for a leaderboard panel built at one screen size.</p><p class="limit">It changes layout values only.</p><a class="buy" href="https://create.roblox.com/store/asset/102731983212126" data-track="roblox_click" data-track-meta="scaleguard">ScaleGuard on Creator Store: $9.99</a></aside>
+
+</main>
+<footer><div class="wrap">We make the tools linked on this page. Prices checked December 2026; the Creator Store
+price applies. Kelvarion is not affiliated with Roblox Corporation or Apple. <a href="/privacy/">Privacy</a></div></footer>
+</body>
+</html>
