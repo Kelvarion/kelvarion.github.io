@@ -1,0 +1,299 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>JSON Formatter, Validator and Diff Checker, Free</title>
+<meta name="description" content="Format, minify and validate JSON with the exact line of any error, and compare two documents by key path. Runs in your browser, nothing is uploaded.">
+<link rel="canonical" href="https://kelvarionworks.com/tools/json-formatter-and-diff-checker/">
+<meta property="og:title" content="Free JSON formatter, validator and diff checker">
+<meta property="og:description" content="Format, minify and validate JSON with the exact line of any error, and compare two documents by key path. Runs in your browser, nothing is uploaded.">
+<meta property="og:image" content="https://kelvarionworks.com/assets/og.png">
+<meta property="og:url" content="https://kelvarionworks.com/tools/json-formatter-and-diff-checker/">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../../client-audit/img/icon.png">
+<link rel="stylesheet" href="../../assets/site.css">
+<link rel="stylesheet" href="../../assets/tools.css">
+<style>
+textarea{font-family:ui-monospace,Consolas,monospace}
+.pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px}
+#out{white-space:pre;overflow:auto;max-height:420px}
+#status,#verdict,#msgs li,td{overflow-wrap:anywhere}
+table{width:100%;border-collapse:collapse;table-layout:fixed}
+th,td{border-bottom:1px solid #243040;padding:6px;text-align:left;vertical-align:top;font-size:14px}
+th:first-child{width:90px}
+[hidden]{display:none!important}
+@media(max-width:600px){table,tbody,tr,td{display:block}thead{display:none}tr{border-bottom:1px solid #243040;padding:8px 0}td{border:0;padding:2px 0}td:before{content:attr(data-label) ": ";color:#8a97a8}}
+</style>
+<script type="application/ld+json">
+{"@context": "https://schema.org", "@type": "WebApplication", "name": "JSON formatter, validator and diff checker", "url": "https://kelvarionworks.com/tools/json-formatter-and-diff-checker/", "description": "Format, minify and validate JSON with the exact line of any error, and compare two documents by key path. Runs in your browser, nothing is uploaded.", "applicationCategory": "DeveloperApplication", "operatingSystem": "Any (runs in a web browser)", "isAccessibleForFree": true, "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}, "author": {"@type": "Organization", "name": "Kelvarion", "url": "https://kelvarionworks.com/"}}
+</script>
+<script type="application/ld+json">
+{"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "Is my JSON uploaded?", "acceptedAnswer": {"@type": "Answer", "text": "No. It is processed on this page by your browser. No request is made with your text."}}, {"@type": "Question", "name": "Are large numbers kept exactly?", "acceptedAnswer": {"@type": "Answer", "text": "Yes. Numbers are copied as written, so long IDs and long decimals are not rounded."}}, {"@type": "Question", "name": "How does the comparison work?", "acceptedAnswer": {"@type": "Answer", "text": "It compares values, not text. Key order and spacing are ignored. Object keys are matched by name and array items by position, so inserting an item at the start of an array shows as changes to the items after it."}}, {"@type": "Question", "name": "Are comments or trailing commas allowed?", "acceptedAnswer": {"@type": "Answer", "text": "No. They are not valid JSON, and the validator reports where they appear."}}]}
+</script>
+<script defer src="/kw.js"></script></head>
+<body>
+<header class="top"><a class="home" href="../../">Kelvarion</a><a href="../../#extensions">Extensions</a><a href="../../tools/">Tools</a><a href="../../guides/">Guides</a></header>
+<main>
+<p class="note crumbs"><a href="../">Free tools</a> / JSON formatter and diff checker</p>
+<h1>JSON formatter, validator and diff checker</h1>
+<p class="lede">Tidy or shrink JSON, find the exact spot of an error, and see what changed between two versions.</p>
+<p class="note">Runs entirely in your browser. Your JSON is not uploaded.</p>
+
+<section class="tool" aria-labelledby="in-h">
+<h2 id="in-h">Format and validate</h2>
+<label class="f">Your JSON<textarea id="source" rows="10" spellcheck="false" autocomplete="off" placeholder='{"hello": "world"}'></textarea></label>
+<label class="f" style="margin-top:12px">Indent<select id="indent"><option value="2">2 spaces</option><option value="4">4 spaces</option><option value="tab">Tab</option></select></label>
+<div class="btnrow"><button type="button" class="btn small" id="format">Format</button><button type="button" class="btn small ghost" id="minify">Minify</button><button type="button" class="btn small ghost" id="validate">Validate</button><button type="button" class="btn small ghost" id="sample">Try an example</button><button type="button" class="btn small ghost" id="reset">Reset</button></div>
+<p id="status" role="status">Nothing checked yet.</p>
+<ul class="msgs warn" id="msgs"></ul>
+<div id="outwrap" hidden>
+<pre id="out" tabindex="0" aria-label="Result"></pre>
+<div class="btnrow"><button type="button" class="btn small" id="copy">Copy</button><button type="button" class="btn small ghost" id="download">Download</button></div>
+</div>
+</section>
+
+<section class="tool" aria-labelledby="diff-h">
+<h2 id="diff-h">Compare two documents</h2>
+<div class="pair">
+<label class="f">Original<textarea id="left" rows="8" spellcheck="false" autocomplete="off"></textarea></label>
+<label class="f">New version<textarea id="right" rows="8" spellcheck="false" autocomplete="off"></textarea></label>
+</div>
+<div class="btnrow"><button type="button" class="btn small" id="compare">Compare</button><button type="button" class="btn small ghost" id="diffsample">Try an example</button></div>
+<p id="verdict" role="status"></p>
+<div id="table" hidden><table><thead><tr><th>Change</th><th>Path</th><th>Original</th><th>New</th></tr></thead><tbody id="rows"></tbody></table></div>
+</section>
+
+<h2>Questions</h2>
+<details><summary>Is my JSON uploaded?</summary><p>No. It is processed on this page by your browser. No request is made with your text.</p></details>
+<details><summary>Are large numbers kept exactly?</summary><p>Yes. Numbers are copied as written, so long IDs and long decimals are not rounded.</p></details>
+<details><summary>How does the comparison work?</summary><p>It compares values, not text. Key order and spacing are ignored. Object keys are matched by name and array items by position, so inserting an item at the start of an array shows as changes to the items after it.</p></details>
+<details><summary>Are comments or trailing commas allowed?</summary><p>No. They are not valid JSON, and the validator reports where they appear.</p></details>
+
+<aside class="callout cta-box" aria-labelledby="cta-h">
+<h2 id="cta-h">Working on a website?</h2>
+<p><strong>Client Audit</strong> is a single-page audit: it checks the page you have open for title, canonical, headings, alt text, contrast and more, and exports a PDF. Free; Pro with your branding is $12 a month or $79 a year, with a 7-day trial.</p>
+<div class="cta">
+<a class="btn" href="https://chromewebstore.google.com/detail/mikhlimleclkdgpnniphciiofbfmphna">Add Client Audit to Chrome, free</a>
+<a class="btn ghost" href="https://addons.mozilla.org/en-US/firefox/addon/client-audit/">Add to Firefox</a>
+<a class="btn ghost" href="../../client-audit/#sample-report" data-track="client_audit_click" data-track-meta="json-tool">See a sample report</a>
+</div>
+<p><strong>Proof Packet</strong> captures the visible part of a page when you click and makes a numbered PDF for your client. Free up to 5 steps; Pro is $49 once or $8 a month.</p>
+<div class="cta">
+<a class="btn ghost" href="https://chromewebstore.google.com/detail/imihagoboonaboggoppaijieblpncdhk">Add Proof Packet to Chrome, free</a>
+<a class="btn ghost" href="../../proof-packet/#sample" data-track="proof_packet_click" data-track-meta="json-tool">See a sample packet</a>
+</div>
+<p class="note">Neither extension reads JSON files. Free versions carry a small credit on the PDF.</p>
+</aside>
+
+<h2>Related</h2>
+<ul>
+<li><a href="../schema-markup-checker/">Schema markup checker</a></li>
+<li><a href="../url-leak-checker/">URL leak checker</a></li>
+<li><a href="../csv-expense-category-totals/">CSV expense category totals</a></li>
+</ul>
+</main>
+<footer>Made by Kelvarion · <a href="../">All free tools</a> · <a href="../../guides/">Guides</a> · Support: <a href="mailto:kelvariondev@gmail.com">kelvariondev@gmail.com</a></footer>
+<script>
+(function () {
+  function $(id) { return document.getElementById(id); }
+  var used = {};
+  function once(n) { if (!used[n]) { used[n] = true; if (window.kwTrack) window.kwTrack(n, 'json-tool'); } }
+  function track(n) { if (window.kwTrack) window.kwTrack(n, 'json-tool'); }
+
+  // Strict RFC 8259 parser. Numbers and strings keep their source text, so nothing is rounded.
+  function parse(text) {
+    var i = 0, depth = 0, n = text.length, dupes = [];
+    function fail(msg, at) {
+      at = at === undefined ? i : at;
+      var before = text.slice(0, at).split('\n');
+      var e = new Error(msg);
+      e.line = before.length; e.col = before[before.length - 1].length + 1; e.at = at;
+      throw e;
+    }
+    function found() { return i >= n ? 'the end of the text' : JSON.stringify(text.charAt(i)); }
+    function ws() { while (i < n && ' \t\n\r'.indexOf(text.charAt(i)) >= 0) i++; }
+    function string() {
+      var start = i++;
+      while (i < n) {
+        var c = text.charAt(i);
+        if (c === '"') { i++; var raw = text.slice(start, i); return { t: 's', raw: raw, v: JSON.parse(raw) }; }
+        if (c === '\\') {
+          var next = text.charAt(i + 1);
+          if (next === 'u') { if (!/^[0-9a-fA-F]{4}$/.test(text.substr(i + 2, 4))) fail('Bad \\u escape: four hex digits are required'); i += 6; continue; }
+          if (!next || '"\\/bfnrt'.indexOf(next) < 0) fail('Bad escape in a string');
+          i += 2; continue;
+        }
+        if (c < ' ') fail(c === '\n' ? 'Line break inside a string (missing closing quote?)' : 'Control character inside a string; escape it');
+        i++;
+      }
+      fail('String is never closed', start);
+    }
+    function value() {
+      ws();
+      var c = text.charAt(i);
+      if (c === '"') return string();
+      if (c === '{' || c === '[') {
+        if (++depth > 500) fail('Nested more than 500 levels deep');
+        var obj = c === '{', close = obj ? '}' : ']', items = [], keys = new Set();
+        i++; ws();
+        if (text.charAt(i) === close) { i++; depth--; return { t: obj ? 'o' : 'a', items: items }; }
+        for (;;) {
+          ws();
+          var key = null;
+          if (obj) {
+            if (text.charAt(i) !== '"') fail(text.charAt(i) === '}' ? 'Trailing comma before }' : text.charAt(i) === "'" ? 'Keys need double quotes, not single quotes' : 'Expected a key in double quotes, found ' + found());
+            var at = i;
+            key = string();
+            if (keys.has(key.v)) { var l = text.slice(0, at).split('\n').length; dupes.push('Duplicate key ' + key.raw.slice(0, 60) + ' on line ' + l + '. Most programs keep only the last one.'); }
+            keys.add(key.v);
+            ws();
+            if (text.charAt(i) !== ':') fail('Expected a colon after the key, found ' + found());
+            i++;
+          } else if (text.charAt(i) === ']') fail('Trailing comma before ]');
+          var v = value();
+          items.push(obj ? { k: key, v: v } : v);
+          ws();
+          if (text.charAt(i) === ',') { i++; continue; }
+          if (text.charAt(i) === close) { i++; depth--; return { t: obj ? 'o' : 'a', items: items }; }
+          fail('Expected a comma or ' + close + ', found ' + found());
+        }
+      }
+      var m = /^-?(0|[1-9]\d*)(\.\d+)?([eE][+-]?\d+)?/.exec(text.slice(i, i + 5000));
+      if (m) { i += m[0].length; if (/[0-9.eE+-]/.test(text.charAt(i))) fail('Badly formed number'); return { t: 'n', raw: m[0] }; }
+      var words = ['true', 'false', 'null'];
+      for (var w = 0; w < 3; w++) if (text.substr(i, words[w].length) === words[w]) { i += words[w].length; return { t: 'l', raw: words[w] }; }
+      if (c === "'") fail('Strings need double quotes, not single quotes');
+      if (c === '/') fail('Comments are not allowed in JSON');
+      fail('Expected a value, found ' + found());
+    }
+    if (text.charCodeAt(0) === 0xFEFF) text = text.slice(1), n = text.length;
+    var root = value();
+    ws();
+    if (i < n) fail('Extra text after the JSON value, starting with ' + found());
+    return { root: root, dupes: dupes };
+  }
+
+  function format(node, pad, level) {
+    if (node.t !== 'o' && node.t !== 'a') return node.raw;
+    var open = node.t === 'o' ? '{' : '[', close = node.t === 'o' ? '}' : ']';
+    if (!node.items.length) return open + close;
+    var inner = pad ? '\n' + pad.repeat(level + 1) : '';
+    var parts = node.items.map(function (it) {
+      return node.t === 'o' ? it.k.raw + (pad ? ': ' : ':') + format(it.v, pad, level + 1) : format(it, pad, level + 1);
+    });
+    return open + inner + parts.join(',' + inner) + (pad ? '\n' + pad.repeat(level) : '') + close;
+  }
+
+  // 1, 1.0 and 1e0 are the same number; long integers stay distinct.
+  function numberKey(raw) {
+    var m = /^(-?)(\d+)(?:\.(\d+))?(?:[eE]([+-]?\d+))?$/.exec(raw);
+    var frac = m[3] || '', digits = (m[2] + frac).replace(/^0+/, ''), exp = Number(m[4] || 0) - frac.length;
+    var zeros = digits.length - digits.replace(/0+$/, '').length;
+    digits = digits.slice(0, digits.length - zeros);
+    return digits ? m[1] + digits + 'e' + (exp + zeros) : '0';
+  }
+  function short(node) { var s = format(node, '', 0); return s.length > 120 ? s.slice(0, 117) + '...' : s; }
+  function child(path, key) { return /^[A-Za-z_$][A-Za-z0-9_$]*$/.test(key) ? path + '.' + key : path + '[' + JSON.stringify(key) + ']'; }
+  function diff(a, b, path, out) {
+    if (a.t !== b.t) { out.push(['Changed', path, short(a), short(b)]); return; }
+    if (a.t === 'o') {
+      var left = new Map(), right = new Map();
+      a.items.forEach(function (it) { left.set(it.k.v, it.v); });
+      b.items.forEach(function (it) { right.set(it.k.v, it.v); });
+      left.forEach(function (v, k) { if (right.has(k)) diff(v, right.get(k), child(path, k), out); else out.push(['Removed', child(path, k), short(v), '']); });
+      right.forEach(function (v, k) { if (!left.has(k)) out.push(['Added', child(path, k), '', short(v)]); });
+    } else if (a.t === 'a') {
+      for (var i = 0; i < Math.max(a.items.length, b.items.length); i++) {
+        var p = path + '[' + i + ']';
+        if (i >= a.items.length) out.push(['Added', p, '', short(b.items[i])]);
+        else if (i >= b.items.length) out.push(['Removed', p, short(a.items[i]), '']);
+        else diff(a.items[i], b.items[i], p, out);
+      }
+    } else if (a.t === 'n' ? numberKey(a.raw) !== numberKey(b.raw) : a.t === 's' ? a.v !== b.v : a.raw !== b.raw) out.push(['Changed', path, short(a), short(b)]);
+  }
+
+  function list(items) { $('msgs').textContent = ''; items.forEach(function (w) { var li = document.createElement('li'); li.textContent = w; $('msgs').appendChild(li); }); }
+  function read(id, label, status) {
+    var box = $(id), text = box.value;
+    if (!text.trim()) { $(status).textContent = 'Paste ' + label + ' first.'; return null; }
+    try { return parse(text); }
+    catch (e) {
+      if (!e.line) throw e;
+      $(status).textContent = 'Not valid JSON' + (label === 'some JSON' ? '' : ' in ' + label) + ': line ' + e.line + ', column ' + e.col + '. ' + e.message + '.';
+      box.focus(); box.setSelectionRange(e.at, Math.min(e.at + 1, text.length));
+      return null;
+    }
+  }
+  function output(text) { $('out').textContent = text; $('outwrap').hidden = !text; }
+  var last = 'format';
+  function run(mode) {
+    last = mode; output(''); list([]);
+    var doc = read('source', 'some JSON', 'status');
+    if (!doc) return;
+    list(doc.dupes.slice(0, 20));
+    if (mode === 'validate') $('status').textContent = 'Valid JSON.';
+    else {
+      var pad = mode === 'minify' ? '' : $('indent').value === '4' ? '    ' : $('indent').value === 'tab' ? '\t' : '  ';
+      var text = format(doc.root, pad, 0);
+      output(text);
+      $('status').textContent = 'Valid JSON. ' + (mode === 'minify' ? 'Minified' : 'Formatted') + ', ' + text.length.toLocaleString('en-US') + ' characters.';
+    }
+    once('tool_used');
+  }
+  ['format', 'minify', 'validate'].forEach(function (m) { $(m).addEventListener('click', function () { run(m); }); });
+  $('indent').addEventListener('change', function () { if (!$('outwrap').hidden && last === 'format') run('format'); });
+  $('source').addEventListener('input', function () { output(''); list([]); $('status').textContent = 'Choose Format, Minify or Validate.'; });
+  $('sample').addEventListener('click', function () {
+    $('source').value = '{"name":"Acme","id":12345678901234567890,"tags":["a","b"],"active":true}';
+    run('format');
+  });
+  $('reset').addEventListener('click', function () { $('source').value = ''; output(''); list([]); $('status').textContent = 'Nothing checked yet.'; });
+  $('copy').addEventListener('click', function () {
+    var b = this;
+    function done(m) { b.textContent = m; setTimeout(function () { b.textContent = 'Copy'; }, 1500); }
+    navigator.clipboard.writeText($('out').textContent).then(function () { done('Copied'); track('json_copied'); }, function () { done('Select the text and copy'); });
+  });
+  $('download').addEventListener('click', function () {
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([$('out').textContent + '\n'], { type: 'application/json' }));
+    a.download = last === 'minify' ? 'data.min.json' : 'data.json';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
+    track('json_downloaded');
+  });
+
+  function clearDiff(message) { $('verdict').textContent = message; $('rows').textContent = ''; $('table').hidden = true; }
+  function compare() {
+    clearDiff('');
+    var a = read('left', 'the original', 'verdict');
+    if (!a) return;
+    var b = read('right', 'the new version', 'verdict');
+    if (!b) return;
+    var out = [];
+    diff(a.root, b.root, '$', out);
+    var count = function (k) { return out.filter(function (r) { return r[0] === k; }).length; };
+    var warn = a.dupes.length || b.dupes.length ? ' Duplicate keys were found; the last value of each was compared.' : '';
+    $('verdict').textContent = (out.length ? count('Added') + ' added, ' + count('Removed') + ' removed, ' + count('Changed') + ' changed.' + (out.length > 500 ? ' Showing the first 500.' : '') : 'No differences. The two documents hold the same data.') + warn;
+    out.slice(0, 500).forEach(function (r) {
+      var tr = document.createElement('tr');
+      ['Change', 'Path', 'Original', 'New'].forEach(function (h, i) {
+        var td = document.createElement('td'); td.textContent = r[i]; td.setAttribute('data-label', h); tr.appendChild(td);
+      });
+      $('rows').appendChild(tr);
+    });
+    $('table').hidden = !out.length;
+    once('json_compared');
+  }
+  $('compare').addEventListener('click', compare);
+  ['left', 'right'].forEach(function (id) { $(id).addEventListener('input', function () { clearDiff('Press Compare.'); }); });
+  $('diffsample').addEventListener('click', function () {
+    $('left').value = '{"plan": "pro", "seats": 3, "tags": ["a", "b"], "trial": true}';
+    $('right').value = '{"seats": 5, "plan": "pro", "tags": ["a"], "owner": "sam"}';
+    compare();
+  });
+})();
+</script>
+</body>
+</html>
