@@ -15,6 +15,8 @@
   let used = false;
   let printed = false;
 
+  const scenario = window.KelvarionScenario;
+  const SHARED = { type: ["percent", "dollar", "bundle"], price: 1e9, cogs: 1e9, ship: 1e8, units: 1e7, feePct: 100, fixed: 1e8, amount: 1e9, bundleQty: 1000, bundlePrice: 1e9, extraShip: 1e8 };
   const values = () => Object.fromEntries(fields.map((f) => [f.dataset.field, f.value]));
   const extra = (o) => (o.extraPct === null ? "n/a" : o.extra <= 0 ? "None" : `+${o.extraPct.toFixed(1)}% (+${count(o.extra)} units)`);
 
@@ -73,6 +75,7 @@
 
   $("reset").addEventListener("click", () => {
     for (const f of fields) f.value = f.dataset.field === "type" ? "percent" : f.defaultValue;
+    if (scenario.decode(location.hash, SHARED)) history.replaceState(null, "", location.pathname + location.search);
     used = printed = false;
     draw();
   });
@@ -108,5 +111,12 @@
     track("print_click");
   });
 
+  $("copy-link").addEventListener("click", async () => {
+    await scenario.share(values(), SHARED);
+    track("scenario_link_copied");
+  });
+
+  const shared = scenario.decode(location.hash, SHARED);
+  for (const f of fields) if (shared && f.dataset.field in shared) f.value = shared[f.dataset.field];
   draw();
 })();

@@ -11,7 +11,10 @@
   let used = false;
   let printed = false;
 
-  const result = () => listing(Object.fromEntries(fields.map((f) => [f.dataset.field, f.value])));
+  const scenario = window.KelvarionScenario;
+  const SHARED = { mode: ["percent", "items"], price: 1e9, rent: 1e8, other: 1e8, vacancyPct: 100, targetCap: 100, expensePct: 100, taxYear: 1e9, insuranceYear: 1e9, repairsYear: 1e9, managementPct: 100, otherYear: 1e9 };
+  const values = () => Object.fromEntries(fields.map((f) => [f.dataset.field, f.value]));
+  const result = () => listing(values());
   const rule = (r) => `${r.rulePct.toFixed(2)}%, ${r.meetsRule ? "meets it" : "below it"}`;
   const maxCap = (r) => (r.maxByCap === null ? (r.noi <= 0 ? "None: no operating income" : "Enter a target") : format(r.maxByCap));
   const terms = (r) => `Asking ${format(r.price)}, rent ${format(r.rent)} a month, expenses ${format(r.expensesYear)} a year.`;
@@ -55,6 +58,7 @@
 
   $("reset").addEventListener("click", () => {
     for (const f of fields) f.value = f.dataset.field === "mode" ? "percent" : f.defaultValue;
+    if (scenario.decode(location.hash, SHARED)) history.replaceState(null, "", location.pathname + location.search);
     used = printed = false;
     draw();
   });
@@ -89,5 +93,12 @@
     track("print_click");
   });
 
+  $("copy-link").addEventListener("click", async () => {
+    await scenario.share(values(), SHARED);
+    track("scenario_link_copied");
+  });
+
+  const shared = scenario.decode(location.hash, SHARED);
+  for (const f of fields) if (shared && f.dataset.field in shared) f.value = shared[f.dataset.field];
   draw();
 })();

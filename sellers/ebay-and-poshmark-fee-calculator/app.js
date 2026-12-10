@@ -55,9 +55,15 @@
 
   const readHistory = () => read(HISTORY_KEY, (list) => (Array.isArray(list) ? list.map(clean).filter(Boolean).slice(0, MAX_SAVED) : null)) || [];
 
-  let state = read(KEY, clean) || defaults();
+  const scenario = window.KelvarionScenario;
+  const SHARED = { platform: Object.keys(PLATFORMS), price: 1e9, shippingCharged: 1e9, shippingCost: 1e9, cogs: 1e9, adRate: 100, salesTax: 100, target: 100, rate: 100, flat: 1e6, smallFlat: 1e6, tierAt: 1e9, tierRate: 100, under: 1e9, other: 100 };
+  const shared = scenario.decode(location.hash, SHARED);
+  // A shared link is shown without ever writing over the visitor's own work.
+  const fromLink = !!shared;
+  let state = shared ? { ...defaults(), ...preset(shared.platform || "ebay"), ...shared } : read(KEY, clean) || defaults();
 
   function save() {
+    if (fromLink) return;
     try {
       localStorage.setItem(KEY, JSON.stringify(state));
     } catch {
@@ -192,6 +198,7 @@
   });
 
   $("blank").addEventListener("click", () => {
+    if (fromLink) return scenario.leave();
     if (unsaved() && !confirm("Clear this product? It has not been saved.")) return;
     // The platform and rates are about your account, so they stay.
     const keep = Object.fromEntries(["platform", ...RATES].map((f) => [f, state[f]]));
@@ -240,7 +247,7 @@
 
   window.addEventListener("storage", (event) => {
     if (event.key === HISTORY_KEY) return drawHistory();
-    if (event.key !== KEY) return;
+    if (event.key !== KEY || fromLink) return;
     const next = read(KEY, clean);
     if (!next) return;
     state = next;
@@ -248,6 +255,12 @@
     $("status").textContent = "Updated with changes made in another tab.";
   });
 
+  $("copy-link").addEventListener("click", async () => {
+    await scenario.share(state, SHARED);
+    track("scenario_link_copied");
+  });
+
   render();
   drawHistory();
+  if (fromLink) $("status").textContent = "Opened from a shared link. Your own work in this browser is kept as it was. Use Save to this device to keep this one.";
 })();
