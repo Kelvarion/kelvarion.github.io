@@ -1,12 +1,13 @@
 // Etsy fee and profit arithmetic. Money is integer cents.
 (function (root) {
   "use strict";
-  const { toCents, num } = typeof module !== "undefined" && module.exports ? require("../quote-tool/calc.js") : root.QuoteCalc;
+  const node = typeof module !== "undefined" && module.exports;
+  const { toCents, num } = node ? require("../quote-tool/calc.js") : root.QuoteCalc;
+  const { lowestPrice } = node ? require("./price.js") : root.SellerPrice;
 
   // US figures from Etsy's Help Center, checked December 10, 2026.
   const US = { listing: "0.20", transaction: "6.5", processing: "3", flat: "0.25", regulatory: "0" };
   const OFFSITE_CAP = 10000;
-  const MAX_PRICE = 1e9;
 
   const share = (cents, percent) => Math.round((cents * percent) / 100 + 1e-7);
 
@@ -35,23 +36,7 @@
   }
 
   // The lowest list price that reaches a net margin, or null when no price can.
-  function priceFor(v, marginPct) {
-    const meets = (price) => {
-      const o = order(v, price);
-      return o.revenue > 0 && o.net * 100 >= o.revenue * marginPct - 1e-6;
-    };
-    if (marginPct >= 100 || !meets(MAX_PRICE)) return null;
-    let low = 0;
-    let high = MAX_PRICE;
-    while (low < high) {
-      const mid = Math.floor((low + high) / 2);
-      if (meets(mid)) high = mid;
-      else low = mid + 1;
-    }
-    // Fees are rounded to the cent, so a slightly lower price can also qualify.
-    for (let price = Math.max(low - 25, 0); price < low; price++) if (meets(price)) return price;
-    return low;
-  }
+  const priceFor = (v, marginPct) => lowestPrice((price) => order(v, price), marginPct);
 
   function calculate(v) {
     const typed = String(v.target ?? "").trim() !== "";
