@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Roblox Pre-Launch Checklist: Mobile UI Safe Zones &amp; Safe DevProduct Receipts</title>
+<meta name="description" content="Fix Roblox mobile buttons hidden under the thumbstick or jump button, and write a ProcessReceipt handler that does not lose or double-grant a developer product purchase. Zone sizes and code included.">
+<meta name="theme-color" content="#07090c">
+<link rel="canonical" href="https://kelvarionworks.com/roblox/pre-launch-checklist/">
+<meta property="og:type" content="article">
+<meta property="og:title" content="Roblox Pre-Launch Checklist: Mobile UI Safe Zones &amp; Safe DevProduct Receipts">
+<meta property="og:description" content="Fix Roblox mobile buttons hidden under the thumbstick or jump button, and write a ProcessReceipt handler that does not lose or double-grant a developer product purchase. Zone sizes and code included.">
+<meta property="og:url" content="https://kelvarionworks.com/roblox/pre-launch-checklist/">
+<meta property="og:image" content="https://kelvarionworks.com/assets/og.png">
+<script defer src="/kw.js"></script>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#07090c;color:#e8edf3;font:16px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+a{color:#4fd2f5}
+.wrap{max-width:760px;margin:0 auto;padding:0 20px;overflow-wrap:break-word}
+header{border-bottom:1px solid #1c232d}
+header .wrap{display:flex;justify-content:space-between;align-items:center;min-height:56px}
+header a{text-decoration:none;font-weight:700}
+h1{font-size:clamp(1.7rem,5vw,2.5rem);line-height:1.18;margin:36px 0 12px}
+h2{font-size:1.45rem;line-height:1.25;margin:48px 0 12px;scroll-margin-top:12px}
+.lede{color:#a9b4c2}
+nav{display:flex;flex-wrap:wrap;gap:8px 20px}
+img{display:block;width:100%;height:auto;border-radius:10px;border:1px solid #1c232d}
+pre{background:#10151c;border:1px solid #1c232d;border-radius:10px;padding:14px;overflow-x:auto;font-size:.84rem;line-height:1.5}
+code{font-family:ui-monospace,Consolas,monospace;font-size:.92em}
+.table{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:.95rem}
+th,td{text-align:left;border-bottom:1px solid #1c232d;padding:8px 10px 8px 0}
+.limit{color:#8d99a8;font-size:.9rem}
+aside{background:#10151c;border:1px solid #1c232d;border-radius:14px;padding:4px 18px 18px;margin:20px 0}
+.buy{display:block;text-align:center;background:#4fd2f5;color:#04131b;font-weight:700;text-decoration:none;border-radius:10px;padding:12px}
+.check{list-style:none;padding:0}
+.check li{margin:10px 0}
+.check label{display:flex;gap:10px;align-items:flex-start}
+.check input{flex:none;width:18px;height:18px;margin-top:4px}
+footer{color:#8d99a8;font-size:.9rem;padding:40px 0}
+</style>
+</head>
+<body>
+<header><div class="wrap"><a href="/">Kelvarion</a><a href="/roblox/">Roblox tools</a></div></header>
+<main class="wrap">
+
+<h1>Roblox pre-launch checklist: mobile UI safe zones and safe DevProduct receipts</h1>
+<p class="lede">Two problems that are easy to miss on a desktop: buttons a phone player cannot press, and a
+purchase that is confirmed before it is saved. Here is how to check for both and fix them.</p>
+<nav><a href="#mobile">Mobile buttons</a> <a href="#receipts">ProcessReceipt</a> <a href="#checklist">Checklist</a></nav>
+
+<h2 id="mobile">1. Why is my mobile button hidden or not working?</h2>
+<p>On touch devices Roblox draws its own controls over your game. A button placed in the bottom corners can sit
+under them. These are the areas we keep clear, in offset pixels from each corner:</p>
+<div class="table"><table>
+<tr><th>Corner</th><th>Phone</th><th>Tablet</th></tr>
+<tr><td>Bottom left (thumbstick)</td><td>190 x 170</td><td>220 x 200</td></tr>
+<tr><td>Bottom right (jump)</td><td>130 x 130</td><td>190 x 230</td></tr>
+<tr><td>Top left (Roblox buttons)</td><td>220 x 58</td><td>220 x 58</td></tr>
+</table></div>
+<p class="limit">Approximate zones with some margin, based on Roblox's default controls as of December 2026.
+"Phone" means a screen whose short side is 500 or less. Custom controls differ.</p>
+<img src="data:image/webp;base64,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" width="960" height="443" alt="Thumbstick and jump button zones drawn over a sample phone HUD, covering two buttons">
+<p>A second trap: on a touch screen, a tap near the thumbstick side that misses your button can start moving the
+character instead. Leave room around anything in the lower left.</p>
+<h3>The fix</h3>
+<p>Anchor a corner button to its corner, then move it above the zone. Keep it at least 44 x 44 so a thumb can hit it.</p>
+<pre><code>-- LocalScript inside a button in a ScreenGui
+local button = script.Parent
+
+button.AnchorPoint = Vector2.new(1, 1)
+button.Position = UDim2.new(1, -16, 1, -240) -- 240 up clears both jump zones
+button.Size = UDim2.fromOffset(120, 56)</code></pre>
+<p>Then open Studio's Device Emulator and check at least one phone and one tablet. The tablet jump button is
+larger and sits higher, so a layout that works on a phone can still fail there.</p>
+<aside><p><strong>ThumbZone</strong> (Free). Our Studio plugin that draws these zones over your viewport.</p><p class="limit">It shows the zones. It does not check your UI for you.</p><a class="buy" href="https://create.roblox.com/store/asset/116591576391762">Get ThumbZone free</a></aside>
+<aside><p><strong>ThumbSafe</strong> ($4.99). Our checker for StarterGui: small buttons, UI under Roblox's controls, off screen items and tiny text.</p><p class="limit">It does not see UI created at runtime or your own buttons overlapping each other. Auto-Fix only adds a minimum button size.</p><a class="buy" href="https://create.roblox.com/store/asset/127236627274008">ThumbSafe on Creator Store: $4.99</a></aside>
+
+<h2 id="receipts">2. Why did a player pay and not get the item, or get it twice?</h2>
+<p><code>MarketplaceService.ProcessReceipt</code> is where a developer product is delivered. Common mistakes:</p>
+<ul>
+<li>Returning <code>PurchaseGranted</code> before the reward is saved. If the save then fails, the reward is gone
+and Roblox will not call you again.</li>
+<li>Not remembering <code>PurchaseId</code>. If the same receipt arrives again, the player is paid twice.</li>
+<li>Granting from <code>PromptProductPurchaseFinished</code>. It is a UI signal, not proof of purchase.</li>
+<li>Setting <code>ProcessReceipt</code> in more than one script. Only one callback is kept.</li>
+</ul>
+<p>The safe order: save the reward and the PurchaseId in one write, and return <code>PurchaseGranted</code> only
+if that write succeeded. Otherwise return <code>NotProcessedYet</code> so Roblox tries again later.</p>
+<pre><code>local DataStoreService = game:GetService(&quot;DataStoreService&quot;)
+local MarketplaceService = game:GetService(&quot;MarketplaceService&quot;)
+
+local store = DataStoreService:GetDataStore(&quot;PlayerData_v1&quot;)
+
+local COINS_FOR_PRODUCT = {
+    [0] = 100, -- replace 0 with your developer product id
+}
+
+MarketplaceService.ProcessReceipt = function(receipt)
+    local amount = COINS_FOR_PRODUCT[receipt.ProductId]
+    if not amount then
+        return Enum.ProductPurchaseDecision.NotProcessedYet
+    end
+
+    local saved = pcall(function()
+        store:UpdateAsync(&quot;player_&quot; .. receipt.PlayerId, function(data)
+            data = data or {}
+            data.Receipts = data.Receipts or {}
+            if not data.Receipts[receipt.PurchaseId] then
+                data.Receipts[receipt.PurchaseId] = true
+                data.Coins = (data.Coins or 0) + amount
+            end
+            return data
+        end)
+    end)
+
+    if saved then
+        return Enum.ProductPurchaseDecision.PurchaseGranted
+    end
+    return Enum.ProductPurchaseDecision.NotProcessedYet
+end</code></pre>
+<p class="limit">A minimal example for a Script in ServerScriptService. If your game also keeps player data in
+memory and saves it separately, that save can overwrite this one: put the reward and PurchaseId into that same
+record instead. Trim old PurchaseIds if a player can buy very often. Test purchases in Studio before you publish.</p>
+<aside><p><strong>MonetizeSafe</strong> ($24.99). Our plugin that adds four server modules: session-locked saves, a receipt handler, currency helpers and remote rate limits.</p><p class="limit">You still add your product IDs and reward code, and test purchases yourself.</p><a class="buy" href="https://create.roblox.com/store/asset/125332396455898">MonetizeSafe on Creator Store: $24.99</a></aside>
+
+<h2 id="checklist">3. Before you publish</h2>
+<ul class="check">
+<li><label><input type="checkbox"><span>No button under the thumbstick, jump button or top-left Roblox buttons</span></label></li>
+<li><label><input type="checkbox"><span>Buttons are at least 44 x 44 and text is readable on a phone</span></label></li>
+<li><label><input type="checkbox"><span>Checked one phone and one tablet in the Device Emulator</span></label></li>
+<li><label><input type="checkbox"><span>Reward and PurchaseId are saved before <code>PurchaseGranted</code></span></label></li>
+<li><label><input type="checkbox"><span>A test purchase works, and the reward is still there after rejoining</span></label></li>
+<li><label><input type="checkbox"><span>The server checks every RemoteEvent argument</span></label></li>
+<li><label><input type="checkbox"><span>No loose unanchored parts, and tiny parts do not cast shadows</span></label></li>
+</ul>
+<aside><p><strong>PulseAudit</strong> ($14.99). Our static place audit for the last two lines: it lists unanchored parts, shadow casters, legacy wait() and unchecked remote handlers.</p><p class="limit">A static check: it does not measure frame time, and its remote scan is not a security guarantee.</p><a class="buy" href="https://create.roblox.com/store/asset/113703683973641">PulseAudit on Creator Store: $14.99</a></aside>
+<p><a href="https://kelvarionworks.com/roblox/">All our Roblox Studio tools</a></p>
+
+</main>
+<footer><div class="wrap">We make the tools linked on this page. Prices checked December 2026; the Creator Store
+price applies. Kelvarion is not affiliated with Roblox Corporation. <a href="/privacy/">Privacy</a></div></footer>
+</body>
+</html>
