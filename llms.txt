@@ -86,6 +86,7 @@
 - [Contractor markup vs. margin: why 30% markup is only 23% profit](https://kelvarionworks.com/guides/contractor-markup-vs-margin/): Markup is a share of your cost, margin is a share of your price. Formulas, a conversion table, and what overhead does to the number.
 - [Free contractor change order form](https://kelvarionworks.com/trades/change-order/): added work, credits, new contract total and signature lines; print or save as PDF. No account.
 - [Contractor markup and hourly rate calculator](https://kelvarionworks.com/trades/markup-calculator/): markup to margin, and an hourly rate that covers wages, labor burden, overhead and profit.
+- [Free job completion sign-off form](https://kelvarionworks.com/trades/sign-off/): walkthrough list, balance due, your own payment link and signature lines; print or save as PDF. No account.
 - [Free contractor quote builder](https://kelvarionworks.com/trades/quote/): build a client quote in the browser, with a forgotten-cost checklist, private markup and your own deposit link. No account.
 - [Estimating and job costing spreadsheets](https://kelvarionworks.com/trades/): spreadsheet suites for residential trades, plus a free markup vs. margin calculator.
 
