@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>UTM Link Builder with Bulk CSV Export, Free</title>
+<meta name="description" content="Build UTM campaign URLs for one page or many, save the batch in your browser and export it as CSV. No signup, nothing you type is uploaded.">
+<link rel="canonical" href="https://kelvarionworks.com/tools/utm-link-builder/">
+<meta property="og:title" content="Free UTM link builder with CSV export">
+<meta property="og:description" content="Tag one page or many, keep the batch in your browser and export it as CSV.">
+<meta property="og:image" content="https://kelvarionworks.com/assets/og.png">
+<meta property="og:url" content="https://kelvarionworks.com/tools/utm-link-builder/">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../../client-audit/img/icon.png">
+<link rel="stylesheet" href="../../assets/site.css">
+<link rel="stylesheet" href="../../assets/tools.css">
+<style>
+.res{list-style:none;padding:0;margin:0}
+.res li{border-bottom:1px solid var(--line);padding:10px 0;overflow-wrap:anywhere;font-size:14px}
+.res .row-actions{margin-top:6px}
+.res code{display:block}
+</style>
+<script type="application/ld+json">
+{"@context": "https://schema.org", "@type": "WebApplication", "name": "UTM link builder and bulk exporter", "url": "https://kelvarionworks.com/tools/utm-link-builder/", "description": "Build UTM campaign URLs for one page or many, save the batch in your browser and export it as CSV. No signup, nothing you type is uploaded.", "applicationCategory": "BusinessApplication", "operatingSystem": "Any (runs in a web browser)", "isAccessibleForFree": true, "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}, "author": {"@type": "Organization", "name": "Kelvarion", "url": "https://kelvarionworks.com/"}}
+</script>
+<script type="application/ld+json">
+{"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "Which UTM parameters do I need?", "acceptedAnswer": {"@type": "Answer", "text": "Use utm_source (where the click comes from), utm_medium (the kind of channel, such as email or cpc) and utm_campaign (the name of the campaign). utm_term, utm_content and utm_id are optional."}}, {"@type": "Question", "name": "Are UTM values case sensitive?", "acceptedAnswer": {"@type": "Answer", "text": "Yes. Google Analytics reports Newsletter and newsletter as two different sources, so lowercase everything unless you have a reason not to. The tool does that by default."}}, {"@type": "Question", "name": "Should I tag links inside my own site?", "acceptedAnswer": {"@type": "Answer", "text": "No. UTM parameters describe how someone arrived. Putting them on internal links can overwrite where the visit really came from."}}, {"@type": "Question", "name": "What happens to parameters already in my URL?", "acceptedAnswer": {"@type": "Answer", "text": "Other query parameters and the #fragment are kept. Existing utm_ parameters with the same names are replaced."}}, {"@type": "Question", "name": "Where is my list saved?", "acceptedAnswer": {"@type": "Answer", "text": "In this browser only, using local storage. Clearing site data removes it, so export the CSV to keep or share it."}}]}
+</script>
+<script defer src="/kw.js"></script></head>
+<body>
+<header class="top"><a class="home" href="../../">Kelvarion</a><a href="../../#extensions">Extensions</a><a href="../../tools/">Tools</a><a href="../../guides/">Guides</a></header>
+<main>
+<p class="note crumbs"><a href="../">Free tools</a> / UTM link builder</p>
+<h1>UTM link builder and bulk exporter</h1>
+<p class="lede">Tag one page or a whole list with the same campaign, copy the clean URLs, and keep a batch you can export as CSV.</p>
+<p class="note">Runs entirely in your browser. The addresses and names you type are not uploaded.</p>
+
+<section class="tool" aria-labelledby="in-h">
+<h2 id="in-h">Campaign</h2>
+<label class="f">Page address (one per line for a batch)<textarea id="urls" rows="3" spellcheck="false" placeholder="https://example.com/offer"></textarea></label>
+<div class="fields wide" style="margin-top:12px"><label class="f">Source (utm_source) *<input type="text" id="utm_source" placeholder="newsletter" autocomplete="off" spellcheck="false" aria-required="true"></label><label class="f">Medium (utm_medium) *<input type="text" id="utm_medium" placeholder="email" autocomplete="off" spellcheck="false" aria-required="true"></label><label class="f">Campaign (utm_campaign) *<input type="text" id="utm_campaign" placeholder="spring_sale" autocomplete="off" spellcheck="false" aria-required="true"></label><label class="f">Content (utm_content)<input type="text" id="utm_content" placeholder="header_button" autocomplete="off" spellcheck="false"></label><label class="f">Term (utm_term)<input type="text" id="utm_term" placeholder="running shoes" autocomplete="off" spellcheck="false"></label><label class="f">Campaign ID (utm_id)<input type="text" id="utm_id" placeholder="abc123" autocomplete="off" spellcheck="false"></label></div>
+<label class="chk" style="margin-top:12px"><input type="checkbox" id="clean" checked> Lowercase and use _ for spaces</label>
+<div class="btnrow"><button type="button" class="btn small ghost" id="sample">Try an example</button><button type="button" class="btn small ghost" id="reset">Reset</button></div>
+</section>
+
+<section class="tool" aria-labelledby="out-h">
+<h2 id="out-h">Tagged links</h2>
+<ul class="msgs warn" id="msgs"></ul>
+<pre class="out" id="out" tabindex="0">Enter a page address and a source, medium and campaign.</pre>
+<div class="btnrow"><button type="button" class="btn small" id="copy">Copy</button><button type="button" class="btn small ghost" id="save">Save to list</button><span class="note" id="status" role="status"></span></div>
+</section>
+
+<section class="tool" aria-labelledby="list-h">
+<h2 id="list-h">Saved links <span class="note" id="count"></span></h2>
+<p class="note" id="empty">Nothing saved yet.</p>
+<ul class="res" id="rows"></ul>
+<div class="btnrow"><button type="button" class="btn small" id="csv">Export CSV</button><button type="button" class="btn small ghost" id="copyall">Copy all</button><button type="button" class="btn small ghost" id="wipe">Delete all</button><span class="note" id="liststatus" role="status"></span></div>
+</section>
+
+<h2>Questions</h2>
+<details><summary>Which UTM parameters do I need?</summary><p>Use utm_source (where the click comes from), utm_medium (the kind of channel, such as email or cpc) and utm_campaign (the name of the campaign). utm_term, utm_content and utm_id are optional.</p></details>
+<details><summary>Are UTM values case sensitive?</summary><p>Yes. Google Analytics reports Newsletter and newsletter as two different sources, so lowercase everything unless you have a reason not to. The tool does that by default.</p></details>
+<details><summary>Should I tag links inside my own site?</summary><p>No. UTM parameters describe how someone arrived. Putting them on internal links can overwrite where the visit really came from.</p></details>
+<details><summary>What happens to parameters already in my URL?</summary><p>Other query parameters and the #fragment are kept. Existing utm_ parameters with the same names are replaced.</p></details>
+<details><summary>Where is my list saved?</summary><p>In this browser only, using local storage. Clearing site data removes it, so export the CSV to keep or share it.</p></details>
+
+<aside class="callout cta-box" aria-labelledby="cta-h">
+<h2 id="cta-h">Check the landing page before you send traffic to it</h2>
+<p><strong>Client Audit</strong> checks the page you have open for title, description, headings, contrast, alt text, link names and more, and exports a PDF report of that page.</p>
+<div class="cta">
+<a class="btn" href="https://chromewebstore.google.com/detail/mikhlimleclkdgpnniphciiofbfmphna">Add Client Audit to Chrome, free</a>
+<a class="btn ghost" href="https://addons.mozilla.org/en-US/firefox/addon/client-audit/">Add to Firefox</a>
+<a class="btn ghost" href="../../client-audit/#sample-report" data-track="client_audit_click" data-track-meta="utm-tool">See a sample report</a>
+</div>
+<p><strong>Proof Packet</strong> turns screenshots of the campaign you set up into a numbered PDF for the client.</p>
+<div class="cta">
+<a class="btn ghost" href="https://chromewebstore.google.com/detail/imihagoboonaboggoppaijieblpncdhk">Add Proof Packet to Chrome, free</a>
+<a class="btn ghost" href="../../proof-packet/#sample" data-track="proof_packet_click" data-track-meta="utm-tool">See a sample packet</a>
+</div>
+<p class="note">Client Audit checks one page at a time. Free versions carry a small credit on the PDF; Proof Packet free is up to 5 steps.</p>
+</aside>
+
+<h2>Related</h2>
+<ul>
+<li><a href="../open-graph-preview/">Open Graph and social card preview</a></li>
+<li><a href="../meta-tag-checker/">Meta tag checker</a></li>
+<li><a href="../serp-snippet-preview/">SERP snippet preview</a></li>
+</ul>
+</main>
+<footer>Made by Kelvarion · <a href="../">All free tools</a> · <a href="../../guides/">Guides</a> · Support: <a href="mailto:kelvariondev@gmail.com">kelvariondev@gmail.com</a></footer>
+<script>
+(function () {
+  function $(id) { return document.getElementById(id); }
+  var KEYS = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term', 'utm_id'];
+  var STORE = 'kw-utm-links', MAX = 500, links = [], saved = [], used = false;
+  function el(tag, text, cls) { var e = document.createElement(tag); e.textContent = text; if (cls) e.className = cls; return e; }
+  function track() { if (!used && window.kwTrack) { used = true; window.kwTrack('tool_used', 'utm-link-builder'); } }
+  try { saved = (JSON.parse(localStorage.getItem(STORE)) || []).filter(function (x) { return x && typeof x.url === 'string'; }).slice(0, MAX); } catch (e) { saved = []; }
+  function persist() { try { localStorage.setItem(STORE, JSON.stringify(saved)); return true; } catch (e) { $('liststatus').textContent = 'This browser will not store the list. Export the CSV before you leave.'; return false; } }
+  function value(k) { var v = $(k).value.trim(); return $('clean').checked && k !== 'utm_id' ? v.toLowerCase().replace(/\s+/g, '_') : v; }
+  function build(line, params) {
+    var text = /^[a-z][a-z0-9+.-]*:\/\//i.test(line) ? line : 'https://' + line, u;
+    try { u = new URL(text); } catch (e) { return null; }
+    if (!/^https?:$/.test(u.protocol) || u.hostname.indexOf('.') < 0 || u.username || u.password) return null;
+    // Rebuild the query by hand so parameters we do not touch keep their exact encoding.
+    var kept = u.search.slice(1).split('&').filter(function (p) { var k = p.split('=')[0]; return p && !params.some(function (x) { return x[0] === k; }); });
+    u.search = kept.concat(params.map(function (x) { return x[0] + '=' + encodeURIComponent(x[1]); })).join('&');
+    return u.href;
+  }
+  function update() {
+    var lines = $('urls').value.split(/\r?\n/).map(function (s) { return s.trim(); }).filter(Boolean).slice(0, MAX);
+    var params = KEYS.map(function (k) { return [k, value(k)]; }).filter(function (x) { return x[1]; });
+    var warn = [], missing = ['utm_source', 'utm_medium', 'utm_campaign'].filter(function (k) { return !value(k); });
+    links = [];
+    var bad = 0;
+    if (lines.length && !missing.length) lines.forEach(function (line) {
+      var out = build(line, params);
+      if (out) links.push({ url: out, page: line, p: params }); else bad++;
+    });
+    if (lines.length && missing.length) warn.push('Still needed: ' + missing.join(', ') + '.');
+    if (bad) warn.push(bad + (bad > 1 ? ' lines are' : ' line is') + ' not a web address and ' + (bad > 1 ? 'were' : 'was') + ' left out.');
+    if (params.some(function (x) { return x[1].indexOf('@') >= 0; })) warn.push('A value contains @. Do not put email addresses or other personal data in links.');
+    if (links.some(function (l) { return l.url.length > 2000; })) warn.push('A link is longer than 2000 characters and may be cut off in some apps.');
+    $('msgs').textContent = ''; warn.forEach(function (w) { $('msgs').appendChild(el('li', w)); });
+    $('out').textContent = links.length ? links.map(function (l) { return l.url; }).join('\n') : 'Enter a page address and a source, medium and campaign.';
+    $('status').textContent = '';
+    if (links.length) track();
+  }
+  function copy(text, where) {
+    (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject()).then(function () { $(where).textContent = 'Copied.'; }, function () { $(where).textContent = 'Copy failed. Select the link and copy it by hand.'; });
+  }
+  function render() {
+    $('rows').textContent = ''; $('count').textContent = saved.length ? '(' + saved.length + ')' : ''; $('empty').hidden = saved.length > 0;
+    saved.forEach(function (item, i) {
+      var li = el('li', ''), actions = el('div', '', 'row-actions'), c = el('button', 'Copy'), d = el('button', 'Remove');
+      c.type = d.type = 'button';
+      c.addEventListener('click', function () { copy(item.url, 'liststatus'); });
+      d.addEventListener('click', function () { saved.splice(i, 1); persist(); render(); });
+      actions.appendChild(c); actions.appendChild(d);
+      li.appendChild(el('code', item.url)); li.appendChild(actions); $('rows').appendChild(li);
+    });
+  }
+  function cell(v) { v = String(v == null ? '' : v); if (/^[=+\-@\t\r]/.test(v)) v = "'" + v; return '"' + v.replace(/"/g, '""') + '"'; }
+  $('urls').addEventListener('input', update);
+  KEYS.forEach(function (k) { $(k).addEventListener('input', update); });
+  $('clean').addEventListener('change', update);
+  $('sample').addEventListener('click', function () {
+    $('urls').value = 'https://example.com/offer\nhttps://example.com/pricing?plan=pro#faq';
+    $('utm_source').value = 'newsletter'; $('utm_medium').value = 'email'; $('utm_campaign').value = 'Spring Sale'; $('utm_content').value = 'header button'; $('utm_term').value = ''; $('utm_id').value = ''; update();
+  });
+  $('reset').addEventListener('click', function () { $('urls').value = ''; KEYS.forEach(function (k) { $(k).value = ''; }); update(); $('urls').focus(); });
+  $('copy').addEventListener('click', function () { if (!links.length) { $('status').textContent = 'Nothing to copy.'; return; } copy(links.map(function (l) { return l.url; }).join('\n'), 'status'); });
+  $('save').addEventListener('click', function () {
+    if (!links.length) { $('status').textContent = 'Nothing to save.'; return; }
+    var added = 0, full = false;
+    links.forEach(function (l) {
+      if (saved.some(function (s) { return s.url === l.url; })) return;
+      if (saved.length >= MAX) { full = true; return; }
+      var item = { url: l.url }; l.p.forEach(function (x) { item[x[0]] = x[1]; }); saved.push(item); added++;
+    });
+    var ok = persist(); render();
+    $('status').textContent = (full ? 'List is full at ' + MAX + '. ' : '') + added + ' saved' + (ok ? '.' : ' for this visit only.');
+  });
+  $('csv').addEventListener('click', function () {
+    if (!saved.length) { $('liststatus').textContent = 'Save some links first.'; return; }
+    var cols = ['url'].concat(KEYS);
+    var text = '\ufeff' + [cols].concat(saved.map(function (s) { return cols.map(function (k) { return s[k]; }); })).map(function (r) { return r.map(cell).join(','); }).join('\r\n') + '\r\n';
+    var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type: 'text/csv;charset=utf-8' })); a.download = 'utm-links.csv';
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
+  });
+  $('copyall').addEventListener('click', function () { if (!saved.length) { $('liststatus').textContent = 'Nothing to copy.'; return; } copy(saved.map(function (s) { return s.url; }).join('\n'), 'liststatus'); });
+  $('wipe').addEventListener('click', function () { if (saved.length && window.confirm('Delete all ' + saved.length + ' saved links?')) { saved = []; persist(); render(); $('liststatus').textContent = ''; } });
+  render(); update();
+})();
+</script>
+</body>
+</html>
