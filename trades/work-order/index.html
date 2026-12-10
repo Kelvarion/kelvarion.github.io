@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; connect-src https://c.kelvarionworks.com; style-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+  <title>Free contractor work order form with completion sign-off | Kelvarion</title>
+  <meta name="description" content="Make a work order for a job: work performed, materials used, status, warranty notes and signature lines. Print, save as PDF or copy a text summary. No account.">
+  <link rel="icon" href="data:,">
+  <link rel="canonical" href="https://kelvarionworks.com/trades/work-order/">
+  <link rel="stylesheet" href="style.css">
+  <script defer src="/kw.js"></script>
+</head>
+<body>
+  <header class="screen">
+    <p class="crumb"><a href="/trades/">Kelvarion contractor tools</a></p>
+    <h1>Work order and job completion form</h1>
+    <p>Write down the job, what you did and what you used, then have the customer sign. Free, no account. What you type stays in this browser.</p>
+  </header>
+
+  <main>
+    <div class="editor screen">
+      <section aria-labelledby="h-job" class="accent">
+        <h2 id="h-job">Customer and job</h2>
+        <div class="grid">
+          <label>Customer name <input data-field="client"></label>
+          <label>Customer phone <input data-field="clientPhone" type="tel"></label>
+          <label>Job address <input data-field="address"></label>
+          <label>Work order number <input data-field="number"></label>
+          <label>Date <input data-field="date" type="date"></label>
+          <label>Job status <select data-field="status" id="status-pick"></select></label>
+        </div>
+        <label>Work performed <textarea data-field="description" rows="4" placeholder="Replaced the kitchen faucet and both supply lines"></textarea></label>
+      </section>
+
+      <section aria-labelledby="h-parts">
+        <h2 id="h-parts">Materials and parts used</h2>
+        <div id="lines"></div>
+        <button type="button" id="add-line">Add line</button>
+      </section>
+
+      <section aria-labelledby="h-notes">
+        <h2 id="h-notes">Warranty and notes</h2>
+        <label>Notes for this job <textarea data-field="notes" rows="3"></textarea></label>
+        <label>Your warranty <textarea data-field="warranty" rows="3" placeholder="Your own wording, kept for the next work order"></textarea></label>
+        <label>Statement above the signatures <textarea data-field="terms" rows="3"></textarea></label>
+      </section>
+
+      <section aria-labelledby="h-you">
+        <h2 id="h-you">Your business</h2>
+        <div class="grid">
+          <label>Business name <input data-field="biz" autocomplete="organization"></label>
+          <label>Phone <input data-field="phone" type="tel" autocomplete="tel"></label>
+          <label>Email <input data-field="email" type="email" autocomplete="email"></label>
+          <label>License or insurance number <input data-field="license"></label>
+        </div>
+        <div class="actions logo-row">
+          <label class="file">Your logo (optional) <input type="file" id="logo" accept="image/png,image/jpeg"></label>
+          <button type="button" id="logo-remove" hidden>Remove logo</button>
+        </div>
+        <p class="hint">Saved in this browser and filled in on all five free tools. Nothing is uploaded.</p>
+        <div class="actions"><button type="button" id="clear">Start another work order</button></div>
+        <p id="status" class="hint" role="status"></p>
+      </section>
+      <a class="jump screen" href="#sheet">See the work order</a>
+    </div>
+
+    <div class="preview">
+      <article id="sheet" aria-label="Work order preview">
+        <div class="q-head">
+          <div><img class="logo" alt="Business logo" hidden><strong id="s-biz"></strong><div id="s-contact"></div><div id="s-license"></div></div>
+          <div class="q-meta"><strong>Work order</strong><div id="s-number"></div><div id="s-date"></div></div>
+        </div>
+        <p id="s-for"></p>
+        <p id="s-status"></p>
+        <h2 id="s-work-head">Work performed</h2>
+        <p id="s-description" class="pre"></p>
+        <table id="s-parts">
+          <thead><tr><th scope="col">Material or part</th><th scope="col">Qty</th></tr></thead>
+          <tbody id="s-lines"></tbody>
+        </table>
+        <p id="s-notes" class="pre"></p>
+        <p id="s-warranty" class="pre"></p>
+        <p id="s-terms" class="pre"></p>
+        <div class="sign"><span>Customer signature</span><span>Date</span></div>
+        <div class="sign"><span>Contractor signature</span><span>Date</span></div>
+      </article>
+      <button type="button" id="print" class="screen primary">Print or save as PDF</button>
+      <button type="button" id="copy-text" class="screen">Copy text summary (SMS)</button>
+      <p id="copy-status" class="screen hint" role="status"></p>
+      <label id="summary-box" class="screen" hidden>Text for your customer <textarea id="summary" rows="9" readonly></textarea></label>
+      <aside class="screen interest">
+        <h2>Collecting the last payment?</h2>
+        <p>The sign-off form adds a punch list and shows the balance due with your payment link.</p>
+        <a href="/trades/sign-off/">Open the sign-off form</a>
+      </aside>
+    </div>
+    <aside class="screen interest after">
+      <h2>Need job costing and invoices too?</h2>
+      <p>Our spreadsheet suites for Excel and Google Sheets cover the paperwork around a job. Bought once.</p>
+      <a href="https://kelvarion.etsy.com" data-track="etsy_upsell_clicked" data-track-meta="work-order" target="_blank" rel="noopener">See the trade suites on Etsy</a>
+      <p class="hint">Handyman, lawn care, electrical, plumbing or HVAC? The <a href="https://kelvarion.gumroad.com/l/jugsi/FOUNDING50" data-track="gumroad_click" data-track-meta="founding-work-order" target="_blank" rel="noopener">5-trade estimating bundle on Gumroad</a> is half price for the first 10 sales across our paid spreadsheets.</p>
+    </aside>
+    <section class="screen after about">
+      <h2>What a work order is for</h2>
+      <p>It is the record of one visit or job: who it was for, what you did, what went into it and where it stands. Leave a copy with the customer and keep one with the quote.</p>
+      <p class="hint">This is a record form, not legal advice, a warranty on its own or a lien waiver. Your contract and local law decide what a signature means.</p>
+    </section>
+  </main>
+
+  <footer class="screen">
+    <p class="hint">Guides: <a href="/guides/">contractor quoting and pricing guides</a></p>
+    <nav class="bar" aria-label="Free contractor tools">
+      <a href="/trades/quote/" data-track="quote_tool_clicked" data-track-meta="work-order-bar">Quote builder</a>
+      <a href="/trades/change-order/">Change order form</a>
+      <a href="/trades/work-order/" aria-current="page">Work order form</a>
+      <a href="/trades/markup-calculator/">Markup and hourly rate</a>
+      <a href="/trades/sign-off/">Job sign-off form</a>
+      <a href="https://kelvarion.etsy.com" data-track="etsy_upsell_clicked" data-track-meta="work-order-bar" target="_blank" rel="noopener">Paid trade spreadsheet suites on Etsy</a>
+      <a href="https://kelvarion.gumroad.com/l/pjiebc" data-track="gumroad_click" data-track-meta="work-order-bar" target="_blank" rel="noopener">Free spreadsheet calculator (asks for your email)</a>
+      <a href="https://kelvarionworks.com/studio/?utm_source=trades_tool" data-track="studio_clicked">Websites for trade businesses (Kelvarion Web Studio)</a>
+    </nav>
+    <p class="hint">We count visits and a few actions, never what you type. <a href="/privacy/">Privacy</a></p>
+  </footer>
+
+  <template id="line-row">
+    <div class="line">
+      <label class="desc">Material or part <input data-k="desc"></label>
+      <label>Qty <input data-k="qty" inputmode="decimal"></label>
+      <button type="button" class="remove" aria-label="Remove line">Remove</button>
+    </div>
+  </template>
+
+  <script src="calc.js"></script>
+  <script src="profile.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
