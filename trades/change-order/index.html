@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; connect-src https://c.kelvarionworks.com; style-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
-  <title>Free contractor change order form: print or PDF | Kelvarion</title>
-  <meta name="description" content="Fill in a contractor change order in your browser: added work, credits, new contract total and signature lines. Print it or save it as a PDF. No account.">
+  <title>Contractor change order form and price calculator, printable | Kelvarion</title>
+  <meta name="description" content="Price a contractor change order: labor, materials, credits, markup, tax, earlier changes, new contract total and added days. Print or save as PDF. Free, no account.">
   <link rel="icon" href="data:,">
   <link rel="canonical" href="https://kelvarionworks.com/trades/change-order/">
   <link rel="stylesheet" href="style.css">
@@ -16,6 +16,7 @@
     <p class="crumb"><a href="/trades/">Kelvarion contractor tools</a></p>
     <h1>Contractor change order form</h1>
     <p>The customer wants something extra. Write it down, price it and get a signature before you start. Free, no account. What you type stays in this browser.</p>
+    <p class="disclaimer"><strong>General form template only — not legal advice; check your state's home-improvement contract rules.</strong></p>
   </header>
 
   <main>
@@ -26,9 +27,13 @@
         <label>Why <input data-field="reason" placeholder="Asked for by the customer"></label>
         <div id="lines"></div>
         <button type="button" id="add-line">Add line</button>
-        <p class="hint">Enter the price the customer pays. Tick "credit" for work you are taking off the job.</p>
+        <p class="hint">Tick "credit" for work you are taking off the job. Enter the price the customer pays, or enter your cost and add a markup: it is built into each line and not shown on the form.</p>
         <div class="grid">
-          <label>Contract total before this change <input data-field="original" inputmode="decimal"></label>
+          <label>Markup added to every line % (optional) <input data-field="markup" inputmode="decimal"></label>
+          <label>Sales tax % (optional) <input data-field="taxPct" inputmode="decimal"></label>
+          <label>Tax applies to <select data-field="taxOn"><option value="all">All lines</option><option value="materials">Materials lines only</option></select></label>
+          <label>Original contract total ($) <input data-field="original" inputmode="decimal"></label>
+          <label>Earlier change orders, net ($, optional) <input data-field="prior" inputmode="text" placeholder="e.g. 600 or -150"></label>
           <label>Extra working days <input data-field="days" inputmode="numeric"></label>
         </div>
         <label>Payment for this change <input data-field="payment" placeholder="Due on completion of the added work"></label>
@@ -81,7 +86,11 @@
           <tbody id="s-lines"></tbody>
         </table>
         <dl class="q-totals">
-          <div id="s-original-row"><dt>Contract before this change</dt><dd id="s-original"></dd></div>
+          <div id="s-original-row"><dt>Original contract</dt><dd id="s-original"></dd></div>
+          <div id="s-prior-row"><dt>Earlier change orders</dt><dd id="s-prior"></dd></div>
+          <div id="s-current-row"><dt>Contract before this change</dt><dd id="s-current"></dd></div>
+          <div id="s-subtotal-row"><dt>Lines in this change</dt><dd id="s-subtotal"></dd></div>
+          <div id="s-tax-row"><dt>Tax</dt><dd id="s-tax"></dd></div>
           <div class="grand"><dt>This change</dt><dd id="s-change"></dd></div>
           <div id="s-revised-row"><dt>New contract total</dt><dd id="s-revised"></dd></div>
         </dl>
@@ -90,10 +99,12 @@
         <p id="s-terms" class="pre"></p>
         <div class="sign"><span>Customer signature</span><span>Date</span></div>
         <div class="sign"><span>Contractor signature</span><span>Date</span></div>
+        <p class="hint">General form template only — not legal advice; check your state's home-improvement contract rules.</p>
       </article>
       <button type="button" id="print" class="screen primary">Print or save as PDF</button>
       <button type="button" id="copy-text" class="screen">Copy text summary (SMS)</button>
       <p id="copy-status" class="screen hint" role="status"></p>
+      <p class="screen hint">A printable form: sign it on paper. There is no online e-signature and nothing is stored on a server.</p>
       <label id="summary-box" class="screen" hidden>Text for your customer <textarea id="summary" rows="9" readonly></textarea></label>
       <aside class="screen interest">
         <h2>Quoting the next job?</h2>
@@ -111,7 +122,8 @@
     <section class="screen after about">
       <h2>What to put on a change order</h2>
       <p>Describe the added or removed work in plain words, price it, say what it does to the contract total and the schedule, and have the customer sign before the work starts. Keep a signed copy with the original quote.</p>
-      <p class="hint">Your contract and local law decide what a change order must contain and when it binds. This page is a form, not legal advice.</p>
+      <p>All free tools: <a href="/trades/" data-track="hub_clicked" data-track-meta="change-order">contractor tools</a>.</p>
+      <p class="hint">Your contract and local law decide what a change order must contain and when it binds.</p>
     </section>
   </main>
 
@@ -134,6 +146,7 @@
   <template id="line-row">
     <div class="line">
       <label class="desc">Item <input data-k="desc"></label>
+      <label>Type <select data-k="kind"><option value="">Other</option><option value="labor">Labor</option><option value="materials">Materials</option></select></label>
       <label>Qty <input data-k="qty" inputmode="decimal"></label>
       <label>Price each <input data-k="price" inputmode="decimal"></label>
       <label class="check"><input type="checkbox" data-k="credit"> credit</label>
