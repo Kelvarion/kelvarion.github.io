@@ -272,6 +272,7 @@
   }
 
   function draw() {
+    profile.clearCopy();
     drawForgot();
     drawQuote();
   }
@@ -375,6 +376,42 @@
   $("got-deposit").addEventListener("click", () => {
     state.paid = (totals(state.lines, state.markup, state.depositPct).deposit / 100).toFixed(2);
     render();
+  });
+
+  // What the customer needs to see, short enough to text. Never costs or markup.
+  function summary() {
+    const invoice = state.docType === "invoice";
+    const t = totals(state.lines, state.markup, state.depositPct);
+    const s = settle(t.total, state.paid);
+    const link = safePayLink(invoice ? state.balanceLink : state.payLink);
+    const owed = invoice ? s.due : t.deposit;
+    return [
+      state.biz,
+      [invoice ? "Final invoice" : "Quote", state.number && "No. " + state.number, state.client && "for " + state.client].filter(Boolean).join(" "),
+      "Total: " + format(t.total),
+      invoice && "Deposit paid: " + format(s.paid),
+      invoice && (s.over ? "Paid more than the total: " + format(s.over) : "Balance due: " + format(s.due)),
+      !invoice && t.deposit && "Deposit to schedule: " + format(t.deposit),
+      !invoice && t.deposit && "Balance on completion: " + format(t.balance),
+      !invoice && state.validUntil && "Good until " + state.validUntil,
+      link && owed && `Pay the ${invoice ? "balance" : "deposit"}: ${link}`,
+      owed && state.payNote,
+    ].filter(Boolean).join("\n");
+  }
+
+  $("copy-text").addEventListener("click", async () => {
+    if (!totals(state.lines, state.markup, state.depositPct).total) {
+      profile.clearCopy("Add a priced line first.");
+      return;
+    }
+    // Made-up prices must never reach a customer by text.
+    if (state.lines.some((l) => l.example)) {
+      profile.clearCopy("There are still example prices here. Change them before you text it.");
+      return;
+    }
+    const name = state.docType === "invoice" ? "invoice_text_copied" : "quote_text_copied";
+    await profile.copy(summary());
+    track(name);
   });
 
   // Saved jobs: the last few quotes and invoices, kept in this browser.

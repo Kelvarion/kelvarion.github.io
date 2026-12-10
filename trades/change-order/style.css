@@ -42,7 +42,8 @@ thead th { white-space: nowrap; }
 .history span { flex: 1 1 100%; }
 .print-only { display: none; }
 #invoice-panel { margin-top: 16px; }
-#to-invoice { margin-left: 8px; }
+#to-invoice, #copy-text { margin-left: 8px; }
+@media (max-width: 880px) { #to-invoice, #copy-text { margin: 8px 8px 0 0; } }
 table { width: 100%; border-collapse: collapse; }
 th, td { text-align: left; padding: 6px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
 th:not(:first-child), td:not(:first-child) { text-align: right; padding-left: 12px; font-variant-numeric: tabular-nums; }
