@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>UTM Link Builder and Tracking Parameter Cleaner, Free</title>
+<meta name="description" content="Tag up to 20 URLs with the same UTM campaign and export CSV, or strip utm, fbclid and gclid tracking from links. Runs in your browser.">
+<link rel="canonical" href="https://kelvarionworks.com/tools/utm-link-builder-and-campaign-cleaner/">
+<meta property="og:title" content="Free UTM link builder and tracking parameter cleaner">
+<meta property="og:description" content="Tag up to 20 URLs with the same UTM campaign and export CSV, or strip utm, fbclid and gclid tracking from links. Runs in your browser.">
+<meta property="og:image" content="https://kelvarionworks.com/assets/og.png">
+<meta property="og:url" content="https://kelvarionworks.com/tools/utm-link-builder-and-campaign-cleaner/">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../../client-audit/img/icon.png">
+<link rel="stylesheet" href="../../assets/site.css">
+<link rel="stylesheet" href="../../assets/tools.css">
+<style>
+#results{list-style:none;padding:0}
+#results li{display:flex;gap:10px;align-items:flex-start;justify-content:space-between;border-bottom:1px solid #243040;padding:8px 0}
+#results code,#cleaned{overflow-wrap:anywhere;min-width:0}
+#cleaned{white-space:pre-wrap;max-height:320px;overflow:auto;min-height:1.5em}
+.chk{display:flex;align-items:center;gap:8px;margin-top:12px}
+button:disabled{opacity:.45;cursor:default}
+</style>
+<script type="application/ld+json">
+{"@context": "https://schema.org", "@type": "WebApplication", "name": "UTM link builder, bulk tagger and tracking parameter cleaner", "url": "https://kelvarionworks.com/tools/utm-link-builder-and-campaign-cleaner/", "description": "Tag up to 20 URLs with the same UTM campaign and export CSV, or strip utm, fbclid and gclid tracking from links. Runs in your browser.", "applicationCategory": "BusinessApplication", "operatingSystem": "Any (runs in a web browser)", "isAccessibleForFree": true, "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}, "author": {"@type": "Organization", "name": "Kelvarion", "url": "https://kelvarionworks.com/"}}
+</script>
+<script type="application/ld+json">
+{"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "Which parameters do I need?", "acceptedAnswer": {"@type": "Answer", "text": "utm_source (where the click comes from), utm_medium (the kind of channel) and utm_campaign (the campaign name). utm_term and utm_content are optional."}}, {"@type": "Question", "name": "Why lowercase the values?", "acceptedAnswer": {"@type": "Answer", "text": "Analytics tools treat Email and email as different values, which splits one campaign across several rows."}}, {"@type": "Question", "name": "What does the cleaner remove?", "acceptedAnswer": {"@type": "Answer", "text": "Any utm_ parameter, plus fbclid, gclid, gbraid, wbraid, dclid, msclkid, mc_cid and mc_eid, and ref if you leave that box ticked. Everything else is kept as written."}}, {"@type": "Question", "name": "Can removing a parameter break a link?", "acceptedAnswer": {"@type": "Answer", "text": "It can with ref, which some sites use for something other than tracking, such as a version or branch. Untick it if a cleaned link stops working."}}, {"@type": "Question", "name": "Should I tag links within my own site?", "acceptedAnswer": {"@type": "Answer", "text": "No. UTM tags describe how someone arrived, and tagging internal links can overwrite that."}}]}
+</script>
+<script defer src="/kw.js"></script></head>
+<body>
+<header class="top"><a class="home" href="../../">Kelvarion</a><a href="../../#extensions">Extensions</a><a href="../../tools/">Tools</a><a href="../../guides/">Guides</a></header>
+<main>
+<p class="note crumbs"><a href="../">Free tools</a> / UTM builder and link cleaner</p>
+<h1>UTM link builder and tracking parameter cleaner</h1>
+<p class="lede">Tag a batch of links for a campaign, or strip tracking from links before you share them.</p>
+<p class="note">Runs entirely in your browser. The addresses and names you type are not uploaded.</p>
+
+<section class="tool" aria-labelledby="in-h">
+<h2 id="in-h">Build tagged links</h2>
+<label class="f">Page addresses, one per line (up to 20)<textarea id="urls" rows="4" spellcheck="false" placeholder="https://example.com/offer"></textarea></label>
+<div class="fields wide" style="margin-top:12px"><label class="f">Source (utm_source) *<input type="text" id="utm_source" placeholder="newsletter" autocomplete="off" spellcheck="false"></label><label class="f">Medium (utm_medium) *<input type="text" id="utm_medium" placeholder="email" autocomplete="off" spellcheck="false"></label><label class="f">Campaign (utm_campaign) *<input type="text" id="utm_campaign" placeholder="spring-sale" autocomplete="off" spellcheck="false"></label><label class="f">Term (utm_term)<input type="text" id="utm_term" placeholder="running shoes" autocomplete="off" spellcheck="false"></label><label class="f">Content (utm_content)<input type="text" id="utm_content" placeholder="header button" autocomplete="off" spellcheck="false"></label></div>
+<label class="chk"><input type="checkbox" id="normalize" checked> Lowercase and use hyphens for spaces</label>
+<div class="btnrow"><button type="button" class="btn small ghost" id="sample">Try an example</button><button type="button" class="btn small ghost" id="reset">Reset</button></div>
+<p id="summary" role="status"></p>
+<ul class="msgs warn" id="msgs"></ul>
+<ul id="results"></ul>
+<div class="btnrow"><button type="button" class="btn small" id="copyall">Copy all</button><button type="button" class="btn small ghost" id="csv">Export CSV</button></div>
+</section>
+
+<section class="tool" aria-labelledby="clean-h">
+<h2 id="clean-h">Clean tracking from links</h2>
+<label class="f">Links, one per line<textarea id="dirty" rows="4" spellcheck="false" placeholder="https://example.com/page?utm_source=x&amp;fbclid=y"></textarea></label>
+<label class="chk"><input type="checkbox" id="ref" checked> Also remove ref</label>
+<div class="btnrow"><button type="button" class="btn small ghost" id="sampleclean">Try an example</button></div>
+<p id="cleanstatus" role="status"></p>
+<pre class="out" id="cleaned" tabindex="0" aria-label="Cleaned links"></pre>
+<div class="btnrow"><button type="button" class="btn small" id="copyclean">Copy cleaned links</button></div>
+</section>
+
+<h2>Questions</h2>
+<details><summary>Which parameters do I need?</summary><p>utm_source (where the click comes from), utm_medium (the kind of channel) and utm_campaign (the campaign name). utm_term and utm_content are optional.</p></details>
+<details><summary>Why lowercase the values?</summary><p>Analytics tools treat Email and email as different values, which splits one campaign across several rows.</p></details>
+<details><summary>What does the cleaner remove?</summary><p>Any utm_ parameter, plus fbclid, gclid, gbraid, wbraid, dclid, msclkid, mc_cid and mc_eid, and ref if you leave that box ticked. Everything else is kept as written.</p></details>
+<details><summary>Can removing a parameter break a link?</summary><p>It can with ref, which some sites use for something other than tracking, such as a version or branch. Untick it if a cleaned link stops working.</p></details>
+<details><summary>Should I tag links within my own site?</summary><p>No. UTM tags describe how someone arrived, and tagging internal links can overwrite that.</p></details>
+
+<aside class="callout cta-box" aria-labelledby="cta-h">
+<h2 id="cta-h">Check the landing page too</h2>
+<p><strong>Client Audit</strong> is a single-page audit: it checks the page you have open for title, canonical, headings, alt text, contrast and more, and exports a PDF. Free; Pro with your branding is $12 a month or $79 a year, with a 7-day trial.</p>
+<div class="cta">
+<a class="btn" href="https://chromewebstore.google.com/detail/mikhlimleclkdgpnniphciiofbfmphna">Add Client Audit to Chrome, free</a>
+<a class="btn ghost" href="https://addons.mozilla.org/en-US/firefox/addon/client-audit/">Add to Firefox</a>
+<a class="btn ghost" href="../../client-audit/#sample-report" data-track="client_audit_click" data-track-meta="utm-tool">See a sample report</a>
+</div>
+<p><strong>Proof Packet</strong> captures the visible part of a page when you click and makes a numbered PDF for your client. Free up to 5 steps; Pro is $49 once or $8 a month.</p>
+<div class="cta">
+<a class="btn ghost" href="https://chromewebstore.google.com/detail/imihagoboonaboggoppaijieblpncdhk">Add Proof Packet to Chrome, free</a>
+<a class="btn ghost" href="../../proof-packet/#sample" data-track="proof_packet_click" data-track-meta="utm-tool">See a sample packet</a>
+</div>
+<p class="note">Neither extension tracks your links. Free versions carry a small credit on the PDF.</p>
+</aside>
+
+<h2>Related</h2>
+<ul>
+<li><a href="../url-leak-checker/">URL leak checker</a></li>
+<li><a href="../redirect-rule-generator/">Redirect rule generator</a></li>
+<li><a href="../open-graph-preview/">Open Graph preview</a></li>
+</ul>
+</main>
+<footer>Made by Kelvarion · <a href="../">All free tools</a> · <a href="../../guides/">Guides</a> · Support: <a href="mailto:kelvariondev@gmail.com">kelvariondev@gmail.com</a></footer>
+<script>
+(function () {
+  function $(id) { return document.getElementById(id); }
+  var KEYS = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content'];
+  var TRACKERS = ['fbclid', 'gclid', 'gbraid', 'wbraid', 'dclid', 'msclkid', 'mc_cid', 'mc_eid'];
+  var built = [], cleaned = [], used = {};
+  function track(n) { if (window.kwTrack) window.kwTrack(n, 'utm-tool'); }
+  function once(n) { if (!used[n]) { used[n] = true; track(n); } }
+  function parse(line) {
+    var text = /^[a-z][a-z0-9+.-]*:\/\//i.test(line) ? line : 'https://' + line, u;
+    try { u = new URL(text); } catch (e) { return null; }
+    if (!/^https?:$/.test(u.protocol) || u.hostname.indexOf('.') < 0 || u.username || u.password) return null;
+    return u;
+  }
+  function key(pair) { var k = pair.split('=')[0]; try { return decodeURIComponent(k.replace(/\+/g, ' ')).toLowerCase(); } catch (e) { return k.toLowerCase(); } }
+  // Edit the query text directly so parameters we keep are not re-encoded.
+  function withQuery(u, pairs) {
+    var base = u.origin + u.pathname;
+    return base + (pairs.length ? '?' + pairs.join('&') : '') + u.hash;
+  }
+  function pairs(u) { return u.search.slice(1).split('&').filter(Boolean); }
+  function lines(id) { return $(id).value.split(/\r?\n/).map(function (s) { return s.trim(); }).filter(Boolean); }
+  function list(id, items) { $(id).textContent = ''; items.forEach(function (w) { var li = document.createElement('li'); li.textContent = w; $(id).appendChild(li); }); }
+  function value(k) { var v = $(k).value.trim(); return $('normalize').checked ? v.toLowerCase().replace(/\s+/g, '-') : v; }
+
+  function build() {
+    var all = lines('urls'), rows = all.slice(0, 20), warn = [], bad = 0;
+    var params = KEYS.map(function (k) { return [k, value(k)]; }).filter(function (x) { return x[1]; });
+    var missing = KEYS.slice(0, 3).filter(function (k) { return !value(k); });
+    built = [];
+    if (rows.length && !missing.length) rows.forEach(function (line) {
+      var u = parse(line);
+      if (!u) { bad++; return; }
+      var kept = pairs(u).filter(function (p) { return !params.some(function (x) { return x[0] === key(p); }); });
+      var out = withQuery(u, kept.concat(params.map(function (x) { return x[0] + '=' + encodeURIComponent(x[1]); })));
+      built.push({ page: line, url: out });
+    });
+    if (rows.length && missing.length) warn.push('Still needed: ' + missing.join(', ') + '.');
+    if (all.length > 20) warn.push('Only the first 20 addresses are tagged.');
+    if (bad) warn.push(bad + (bad > 1 ? ' lines are not web addresses and were' : ' line is not a web address and was') + ' left out.');
+    if (params.some(function (x) { return x[1].indexOf('@') >= 0; })) warn.push('A value contains @. Do not put email addresses or other personal data in links.');
+    list('msgs', warn);
+    var ul = $('results'); ul.textContent = '';
+    built.forEach(function (b) {
+      var li = document.createElement('li'), code = document.createElement('code'), btn = document.createElement('button');
+      code.textContent = b.url; btn.type = 'button'; btn.className = 'btn small ghost'; btn.textContent = 'Copy';
+      btn.addEventListener('click', function () { copy(btn, b.url, 'Copy', 'link_copied'); });
+      li.appendChild(code); li.appendChild(btn); ul.appendChild(li);
+    });
+    $('summary').textContent = built.length ? built.length + (built.length === 1 ? ' tagged link.' : ' tagged links.') : 'Enter an address, source, medium and campaign.';
+    $('copyall').disabled = $('csv').disabled = !built.length;
+  }
+
+  function clean() {
+    var ref = $('ref').checked, out = [], bad = 0, removed = 0;
+    lines('dirty').slice(0, 500).forEach(function (line) {
+      var u = parse(line);
+      if (!u) { bad++; return; }
+      var all = pairs(u);
+      var kept = all.filter(function (p) { var k = key(p); return !(k.indexOf('utm_') === 0 || TRACKERS.indexOf(k) >= 0 || (ref && k === 'ref')); });
+      removed += all.length - kept.length;
+      out.push(withQuery(u, kept));
+    });
+    cleaned = out;
+    $('cleaned').textContent = out.join('\n');
+    var had = lines('dirty').length;
+    $('cleanstatus').textContent = !had ? 'Paste links to clean.' : out.length + (out.length === 1 ? ' link, ' : ' links, ') + removed + (removed === 1 ? ' parameter removed.' : ' parameters removed.') + (bad ? ' ' + bad + (bad > 1 ? ' lines were not web addresses.' : ' line was not a web address.') : '') + (had > 500 ? ' Only the first 500 lines were read.' : '');
+    $('copyclean').disabled = !out.length;
+  }
+
+  function copy(button, text, label, event) {
+    function done(m) { button.textContent = m; setTimeout(function () { button.textContent = label; }, 1500); }
+    navigator.clipboard.writeText(text).then(function () { done('Copied'); track(event); }, function () { done('Select the text and copy'); });
+  }
+  // Quote every cell and defuse spreadsheet formulas.
+  function cell(v) { v = String(v); if (/^[=+\-@\t\r]/.test(v)) v = "'" + v; return '"' + v.replace(/"/g, '""') + '"'; }
+
+  ['urls', 'normalize'].concat(KEYS).forEach(function (id) { $(id).addEventListener('input', function () { build(); once('tool_used'); }); });
+  ['dirty', 'ref'].forEach(function (id) { $(id).addEventListener('input', function () { clean(); once('links_cleaned'); }); });
+  $('copyall').addEventListener('click', function () { copy(this, built.map(function (b) { return b.url; }).join('\n'), 'Copy all', 'links_copied'); });
+  $('copyclean').addEventListener('click', function () { copy(this, cleaned.join('\n'), 'Copy cleaned links', 'clean_copied'); });
+  $('csv').addEventListener('click', function () {
+    var rows = [['page', 'tagged_url'].concat(KEYS)].concat(built.map(function (b) { return [b.page, b.url].concat(KEYS.map(value)); }));
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob(['﻿' + rows.map(function (r) { return r.map(cell).join(','); }).join('\r\n') + '\r\n'], { type: 'text/csv;charset=utf-8' }));
+    a.download = 'utm-links.csv';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
+    track('csv_exported');
+  });
+  $('sample').addEventListener('click', function () {
+    $('urls').value = 'https://example.com/offer?id=7#pricing\nexample.com/blog';
+    $('utm_source').value = 'Newsletter'; $('utm_medium').value = 'email'; $('utm_campaign').value = 'Spring Sale'; $('utm_term').value = ''; $('utm_content').value = '';
+    build(); once('tool_used');
+  });
+  $('sampleclean').addEventListener('click', function () {
+    $('dirty').value = 'https://example.com/p?id=7&utm_source=x&fbclid=abc&ref=home#top\nhttps://shop.example/?gclid=123&mc_cid=a&mc_eid=b';
+    clean(); once('links_cleaned');
+  });
+  $('reset').addEventListener('click', function () { ['urls'].concat(KEYS).forEach(function (id) { $(id).value = ''; }); build(); });
+  build(); clean();
+})();
+</script>
+</body>
+</html>
