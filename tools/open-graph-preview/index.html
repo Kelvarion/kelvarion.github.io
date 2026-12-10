@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Open Graph Preview: Social Card Checker for X, LinkedIn, Facebook</title>
+<meta name="description" content="Preview how a link looks on Facebook, LinkedIn and X. Paste the head HTML or type the fields, and see which Open Graph tags are missing.">
+<link rel="canonical" href="https://kelvarionworks.com/tools/open-graph-preview/">
+<meta property="og:title" content="Free Open Graph and social card preview">
+<meta property="og:description" content="See how a link looks on Facebook, LinkedIn and X, and which tags are missing.">
+<meta property="og:image" content="https://kelvarionworks.com/assets/og.png">
+<meta property="og:url" content="https://kelvarionworks.com/tools/open-graph-preview/">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../../client-audit/img/icon.png">
+<link rel="stylesheet" href="../../assets/site.css">
+<link rel="stylesheet" href="../../assets/tools.css">
+<style>
+#src,.f input{box-sizing:border-box;width:100%}
+#src{font-family:ui-monospace,Consolas,monospace;font-size:13px}
+.card-p{max-width:520px;background:#fff;color:#1c1e21;border:1px solid #d4d7dc;border-radius:10px;overflow:hidden;font-family:Arial,Helvetica,sans-serif;position:relative;overflow-wrap:anywhere}
+.card-p .img{aspect-ratio:1200/630;background:#e4e6eb;display:flex;align-items:center;justify-content:center;color:#606770;font-size:14px;text-align:center;overflow:hidden}
+.card-p .img img{width:100%;height:100%;object-fit:cover}
+.card-p .txt{padding:10px 14px}
+.card-p p{margin:0;color:inherit}
+.card-p .d{font-size:12px;color:#606770;text-transform:uppercase}
+.card-p .t{font-weight:700;font-size:16px;line-height:1.3;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.card-p .s{font-size:14px;color:#606770;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.li .d{text-transform:none}.li .txt{display:flex;flex-direction:column}.li .d{order:2}
+.xc{border-radius:16px}
+.xc .badge{position:absolute;left:10px;bottom:10px;right:10px;background:rgba(0,0,0,.75);color:#fff;border-radius:4px;padding:2px 8px;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;width:max-content;max-width:calc(100% - 36px)}
+.xc.small{display:flex;border-radius:12px}.xc.small .txt{min-width:0}#load{width:auto;display:inline;margin:0 6px 0 0;vertical-align:middle}.xc.small .img{aspect-ratio:1;width:110px;flex:none}.xc.small .badge{display:none}
+.res{list-style:none;padding:0;margin:0}
+.res li{border-bottom:1px solid var(--line);padding:8px 0;overflow-wrap:anywhere}
+.res b{display:inline-block;min-width:64px}
+.res .pass b{color:#6ee7a1}.res .warn b{color:#ffb86b}.res .fix b{color:#ff7b7b}
+</style>
+<script type="application/ld+json">
+{"@context": "https://schema.org", "@type": "WebApplication", "name": "Open Graph preview", "url": "https://kelvarionworks.com/tools/open-graph-preview/", "description": "Preview how a link looks on Facebook, LinkedIn and X. Paste the head HTML or type the fields, and see which Open Graph tags are missing.", "applicationCategory": "DeveloperApplication", "operatingSystem": "Any (runs in a web browser)", "isAccessibleForFree": true, "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}, "author": {"@type": "Organization", "name": "Kelvarion", "url": "https://kelvarionworks.com/"}}
+</script>
+<script type="application/ld+json">
+{"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "Which tags make a link preview?", "acceptedAnswer": {"@type": "Answer", "text": "og:title, og:description, og:image and og:url cover Facebook and LinkedIn. X also reads twitter:card, and falls back to the Open Graph tags for the text and image."}}, {"@type": "Question", "name": "What size should og:image be?", "acceptedAnswer": {"@type": "Answer", "text": "1200 by 630 pixels is the common recommendation for a large card. Use a full https:// address."}}, {"@type": "Question", "name": "Will the real preview look exactly like this?", "acceptedAnswer": {"@type": "Answer", "text": "No. Each service lays out cards its own way and changes the layout from time to time. Use this to catch missing or cut-off text and the wrong image."}}, {"@type": "Question", "name": "I fixed my tags but the old preview still shows. Why?", "acceptedAnswer": {"@type": "Answer", "text": "Services cache previews. Facebook and LinkedIn each offer a post inspector tool that fetches the page again."}}, {"@type": "Question", "name": "Is my HTML sent anywhere?", "acceptedAnswer": {"@type": "Answer", "text": "No. The HTML you paste is read in your browser, scripts in it are never run, and the page-view counter on this site never receives it. If you leave image loading on, your browser requests the image from its own address, as it would on any web page."}}]}
+</script>
+<script defer src="/kw.js"></script></head>
+<body>
+<header class="top"><a class="home" href="../../">Kelvarion</a><a href="../../#extensions">Extensions</a><a href="../../tools/">Tools</a><a href="../../guides/">Guides</a></header>
+<main>
+<p class="note crumbs"><a href="../">Free tools</a> / Open Graph preview</p>
+<h1>Open Graph and social card preview</h1>
+<p class="lede">See how a shared link could look on Facebook, LinkedIn and X, and which Open Graph tags are missing.</p>
+<p class="note">Pasted HTML never leaves your browser.</p>
+
+<section class="tool" aria-labelledby="in-h">
+<h2 id="in-h">Paste HTML or type the fields</h2>
+<label for="src" class="note">Page source or head HTML (optional)</label>
+<textarea id="src" rows="6" spellcheck="false" placeholder="&lt;meta property=&quot;og:title&quot; content=&quot;...&quot;&gt;"></textarea>
+<div class="btnrow"><button type="button" class="btn small ghost" id="sample">Try an example</button><button type="button" class="btn small ghost" id="clear">Clear</button></div>
+<div class="fields wide">
+<label class="f span2" for="t">Title (og:title)<input id="t" autocomplete="off"></label>
+<label class="f span2" for="d">Description (og:description)<input id="d" autocomplete="off"></label>
+<label class="f span2" for="i">Image URL (og:image)<input id="i" autocomplete="off" inputmode="url"></label>
+<label class="f span2" for="u">Page URL (og:url)<input id="u" autocomplete="off" inputmode="url"></label>
+</div>
+<p><label><input type="checkbox" id="load" checked> Load the image</label> <span class="note">(your browser requests it from the image's own address)</span></p>
+</section>
+
+<section class="tool" aria-labelledby="chk-h">
+<h2 id="chk-h">Tag check</h2>
+<p id="summary" role="status"></p>
+<ul class="res" id="rows"></ul>
+</section>
+
+<section class="tool" aria-labelledby="pv-h">
+<h2 id="pv-h">Previews</h2>
+<p class="note">Approximate. Each service changes its layout from time to time.</p>
+<h3>Facebook</h3>
+<div class="card-p fb"><div class="img"></div><div class="txt"><p class="d"></p><p class="t"></p><p class="s"></p></div></div>
+<h3>LinkedIn</h3>
+<div class="card-p li"><div class="img"></div><div class="txt"><p class="t"></p><p class="d"></p></div></div>
+<h3>X</h3>
+<div class="card-p xc"><div class="img"></div><p class="badge"></p><div class="txt" hidden><p class="d"></p><p class="t"></p><p class="s"></p></div></div>
+</section>
+
+<h2>Questions</h2>
+<details><summary>Which tags make a link preview?</summary><p>og:title, og:description, og:image and og:url cover Facebook and LinkedIn. X also reads twitter:card, and falls back to the Open Graph tags for the text and image.</p></details>
+<details><summary>What size should og:image be?</summary><p>1200 by 630 pixels is the common recommendation for a large card. Use a full https:// address.</p></details>
+<details><summary>Will the real preview look exactly like this?</summary><p>No. Each service lays out cards its own way and changes the layout from time to time. Use this to catch missing or cut-off text and the wrong image.</p></details>
+<details><summary>I fixed my tags but the old preview still shows. Why?</summary><p>Services cache previews. Facebook and LinkedIn each offer a post inspector tool that fetches the page again.</p></details>
+<details><summary>Is my HTML sent anywhere?</summary><p>No. The HTML you paste is read in your browser, scripts in it are never run, and the page-view counter on this site never receives it. If you leave image loading on, your browser requests the image from its own address, as it would on any web page.</p></details>
+
+<aside class="callout cta-box" aria-labelledby="cta-h">
+<h2 id="cta-h">Check the live page, then show your client</h2>
+<p><strong>Client Audit</strong> checks the page you have open, including its social sharing tags, title, description, contrast and alt text, and exports a one-page-at-a-time PDF report.</p>
+<div class="cta">
+<a class="btn" href="https://chromewebstore.google.com/detail/mikhlimleclkdgpnniphciiofbfmphna">Add Client Audit to Chrome, free</a>
+<a class="btn ghost" href="https://addons.mozilla.org/en-US/firefox/addon/client-audit/">Add to Firefox</a>
+<a class="btn ghost" href="../../client-audit/" data-track="client_audit_click" data-track-meta="og-tool">See a sample report</a>
+</div>
+<p><strong>Proof Packet</strong> turns screenshots of your before and after into a numbered PDF for the client.</p>
+<div class="cta">
+<a class="btn ghost" href="https://chromewebstore.google.com/detail/imihagoboonaboggoppaijieblpncdhk">Add Proof Packet to Chrome, free</a>
+<a class="btn ghost" href="../../proof-packet/">About Proof Packet</a>
+</div>
+<p class="note">Client Audit checks one page at a time and does not crawl a whole site. Free versions carry a small credit on the PDF; Proof Packet free is up to 5 steps.</p>
+</aside>
+
+<h2>Related</h2>
+<ul>
+<li><a href="../meta-tag-checker/">Meta tag checker</a></li>
+<li><a href="../serp-snippet-preview/">SERP snippet preview and title length checker</a></li>
+<li><a href="../color-contrast-checker/">WCAG color contrast checker</a></li>
+</ul>
+</main>
+<footer>Made by Kelvarion · <a href="../">All free tools</a> · <a href="../../guides/">Guides</a> · Support: <a href="mailto:kelvariondev@gmail.com">kelvariondev@gmail.com</a></footer>
+<script>
+(function () {
+  function $(id) { return document.getElementById(id); }
+  var SAMPLE = "<meta property=\"og:title\" content=\"Riverside Bakery: fresh bread daily\">\n<meta property=\"og:description\" content=\"Sourdough, rye and pastries baked every morning on Main Street.\">\n<meta property=\"og:image\" content=\"https://kelvarionworks.com/assets/og.png\">\n<meta property=\"og:url\" content=\"https://www.example.com/\">";
+  var card = '', used = false;
+  function el(tag, text, cls) { var e = document.createElement(tag); e.textContent = text; if (cls) e.className = cls; return e; }
+  function track() { if (!used && window.kwTrack) { used = true; window.kwTrack('tool_used', 'open-graph-preview'); } }
+  function web(s) { return /^https?:\/\//i.test(s); }
+  function host(s) { try { return new URL(web(s) ? s : 'https://' + s).hostname.replace(/^www\./, ''); } catch (e) { return ''; } }
+  function fromHtml() {
+    // DOMParser builds an inert document: scripts do not run and nothing is loaded.
+    var doc = new DOMParser().parseFromString($('src').value, 'text/html');
+    function meta(name) {
+      var all = doc.querySelectorAll('meta[property], meta[name]');
+      for (var i = 0; i < all.length; i++) if ((all[i].getAttribute('property') || all[i].getAttribute('name') || '').trim().toLowerCase() === name) return (all[i].getAttribute('content') || '').trim();
+      return '';
+    }
+    $('t').value = meta('og:title'); $('d').value = meta('og:description'); $('i').value = meta('og:image'); $('u').value = meta('og:url');
+    var title = doc.querySelector('head > title'), md = meta('description');
+    $('t').dataset.fallback = meta('twitter:title') || (title ? title.textContent.trim() : '');
+    $('d').dataset.fallback = meta('twitter:description') || md;
+    card = meta('twitter:card').toLowerCase();
+    update();
+  }
+  var shown = null;
+  function images(src) {
+    var key = $('load').checked + '|' + src;
+    if (key === shown) return;
+    shown = key;
+    Array.prototype.forEach.call(document.querySelectorAll('.card-p .img'), function (box) {
+      box.textContent = '';
+      if (!src) { box.textContent = 'No image'; return; }
+      if (!web(src)) { box.textContent = 'Image needs a full https:// address'; return; }
+      if (!$('load').checked) { box.textContent = 'Image loading is off'; return; }
+      var img = new Image(); img.alt = ''; img.referrerPolicy = 'no-referrer';
+      img.onerror = function () { box.textContent = 'The image did not load'; };
+      img.src = src; box.appendChild(img);
+    });
+  }
+  function update() {
+    var t = $('t').value.trim(), d = $('d').value.trim(), i = $('i').value.trim(), u = $('u').value.trim();
+    var shownTitle = t || $('t').dataset.fallback || '', shownDesc = d || $('d').dataset.fallback || '', domain = host(u) || 'your-site.com';
+    var empty = !(t || d || i || u || $('src').value.trim()), out = [];
+    function check(name, value, extra) { if (!value) out.push(['fix', name, 'Missing.']); else if (extra) out.push(['warn', name, extra]); else out.push(['pass', name, 'Present.']); }
+    if (!empty) {
+      check('og:title', t, t.length > 90 ? 'Long (' + t.length + ' characters); it may be cut off.' : '');
+      check('og:description', d, d.length > 200 ? 'Long (' + d.length + ' characters); it may be cut off.' : '');
+      check('og:image', i, i && !web(i) ? 'Use a full address starting with https://.' : '');
+      if (!u) out.push(['warn', 'og:url', 'Missing.']); else out.push(web(u) ? ['pass', 'og:url', 'Present.'] : ['warn', 'og:url', 'Use a full address starting with https://.']);
+      if ($('src').value.trim()) out.push(card ? ['pass', 'twitter:card', card] : ['warn', 'twitter:card', 'Missing; X uses a small card.']);
+    }
+    $('rows').textContent = '';
+    out.forEach(function (r) { var li = el('li', '', r[0]); li.appendChild(el('b', r[0] === 'pass' ? 'OK' : r[0] === 'warn' ? 'Check' : 'Missing')); li.appendChild(el('strong', r[1] + ': ')); li.appendChild(document.createTextNode(r[2])); $('rows').appendChild(li); });
+    var missing = out.filter(function (r) { return r[0] === 'fix'; }).length;
+    $('summary').textContent = empty ? 'Paste HTML or fill in a field to check the tags.' : missing ? missing + ' main tag' + (missing > 1 ? 's' : '') + ' missing.' : 'og:title, og:description and og:image are all present.';
+    Array.prototype.forEach.call(document.querySelectorAll('.card-p'), function (c) {
+      c.querySelector('.d').textContent = domain;
+      c.querySelector('.t').textContent = shownTitle || 'No title';
+      var s = c.querySelector('.s'); if (s) s.textContent = shownDesc;
+    });
+    var x = document.querySelector('.xc'), small = !!$('src').value.trim() && card !== 'summary_large_image';
+    x.classList.toggle('small', small); x.querySelector('.txt').hidden = !small;
+    x.querySelector('.badge').textContent = shownTitle || domain;
+    images(i);
+    if (!empty) track();
+  }
+  function reset() { ['t', 'd'].forEach(function (id) { delete $(id).dataset.fallback; }); card = ''; }
+  $('src').addEventListener('input', function () { if ($('src').value.trim()) fromHtml(); else { reset(); ['t', 'd', 'i', 'u'].forEach(function (id) { $(id).value = ''; }); update(); } });
+  ['t', 'd', 'i', 'u'].forEach(function (id) { $(id).addEventListener('input', update); });
+  $('load').addEventListener('change', update);
+  $('sample').addEventListener('click', function () { reset(); $('src').value = SAMPLE; fromHtml(); });
+  $('clear').addEventListener('click', function () { reset(); ['src', 't', 'd', 'i', 'u'].forEach(function (id) { $(id).value = ''; }); update(); });
+  update();
+})();
+</script>
+</body>
+</html>
