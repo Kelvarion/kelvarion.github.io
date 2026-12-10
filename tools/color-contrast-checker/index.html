@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WCAG Contrast Checker: AA and AAA Color Contrast, Free</title>
+<meta name="description" content="Free WCAG contrast checker. Enter text and background colors to get the contrast ratio, AA and AAA pass or fail, and the nearest passing color. Runs in your browser.">
+<link rel="canonical" href="https://kelvarionworks.com/tools/color-contrast-checker/">
+<meta property="og:title" content="Free WCAG color contrast checker">
+<meta property="og:description" content="Contrast ratio, AA and AAA results and the nearest passing color. Runs in your browser.">
+<meta property="og:image" content="https://kelvarionworks.com/client-audit/img/og.png">
+<meta property="og:url" content="https://kelvarionworks.com/tools/color-contrast-checker/">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../../client-audit/img/icon.png">
+<link rel="stylesheet" href="../../assets/site.css">
+<link rel="stylesheet" href="../../assets/tools.css">
+<style>
+.pick{display:flex;gap:8px;align-items:center}
+.pick input[type=color]{flex:none;width:48px;height:42px;padding:2px;cursor:pointer}
+.pick input[type=text]{flex:1;min-width:0;font-family:ui-monospace,Consolas,monospace}
+.sample{border:1px solid var(--line);border-radius:12px;padding:18px;overflow-wrap:anywhere}
+.sample .big{font-size:24px;margin:0 0 8px}
+.sample p{margin:0;font-size:16px;color:inherit}
+.ratio{font-size:44px;font-weight:700;line-height:1.1;margin:14px 0 6px}
+table.res{width:100%;border-collapse:collapse}
+table.res th,table.res td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--line)}
+.ok{color:#6ee7a1;font-weight:700}.no{color:#ff7b7b;font-weight:700}
+</style>
+<script type="application/ld+json">
+{"@context": "https://schema.org", "@type": "WebApplication", "name": "WCAG color contrast checker", "url": "https://kelvarionworks.com/tools/color-contrast-checker/", "description": "Free WCAG contrast checker. Enter text and background colors to get the contrast ratio, AA and AAA pass or fail, and the nearest passing color. Runs in your browser.", "applicationCategory": "DeveloperApplication", "operatingSystem": "Any (runs in a web browser)", "isAccessibleForFree": true, "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}, "author": {"@type": "Organization", "name": "Kelvarion", "url": "https://kelvarionworks.com/"}}
+</script>
+<script type="application/ld+json">
+{"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "What contrast ratio does WCAG AA require?", "acceptedAnswer": {"@type": "Answer", "text": "At least 4.5:1 for normal text and 3:1 for large text. Large text means at least 24px, or at least 18.66px (14pt) when bold. Icons, form borders and other parts needed to use a control need 3:1."}}, {"@type": "Question", "name": "What does AAA require?", "acceptedAnswer": {"@type": "Answer", "text": "At least 7:1 for normal text and 4.5:1 for large text. AAA is a stricter level that most sites treat as a goal rather than a requirement."}}, {"@type": "Question", "name": "How is the ratio calculated?", "acceptedAnswer": {"@type": "Answer", "text": "Each color is converted to relative luminance, then the ratio is (lighter + 0.05) divided by (darker + 0.05). It runs from 1:1 for identical colors to 21:1 for black on white. A result is never rounded up to pass: 4.499:1 fails 4.5:1."}}, {"@type": "Question", "name": "What about text over images or gradients?", "acceptedAnswer": {"@type": "Answer", "text": "Contrast then differs from pixel to pixel. Check the text color against the lightest and the darkest part of the background behind it, and use the worse result."}}, {"@type": "Question", "name": "Are my colors sent anywhere?", "acceptedAnswer": {"@type": "Answer", "text": "No. The calculation runs in your browser. The colors are kept in the address bar so you can share a link, and the page-view counter on this site never receives them."}}]}
+</script>
+<script defer src="/kw.js"></script></head>
+<body>
+<header class="top"><a class="home" href="../../">Kelvarion</a><a href="../../#extensions">Extensions</a><a href="../../tools/">Tools</a><a href="../../guides/">Guides</a></header>
+<main>
+<p class="note crumbs"><a href="../">Free tools</a> / WCAG contrast checker</p>
+<h1>WCAG color contrast checker</h1>
+<p class="lede">Enter a text color and a background color to see the contrast ratio, whether it passes WCAG AA and AAA, and the closest color that does.</p>
+<p class="note">Runs entirely in your browser. No upload, no account.</p>
+
+<section class="tool" aria-labelledby="in-h">
+<h2 id="in-h">Your colors</h2>
+<div class="fields">
+<label class="f" for="fg">Text color<span class="pick"><input type="color" id="fg-pick" value="#767676" aria-label="Text color, color picker"><input type="text" id="fg" value="#767676" autocomplete="off" spellcheck="false" maxlength="30"></span></label>
+<label class="f" for="bg">Background color<span class="pick"><input type="color" id="bg-pick" value="#ffffff" aria-label="Background color, color picker"><input type="text" id="bg" value="#ffffff" autocomplete="off" spellcheck="false" maxlength="30"></span></label>
+</div>
+<p class="note">Use hex (#1a2b3c or #abc) or rgb(26, 43, 60).</p>
+<div class="btnrow"><button type="button" class="btn small ghost" id="swap">Swap colors</button><button type="button" class="btn small ghost" id="copylink">Copy link to this result</button><span class="note" id="copystatus" role="status"></span></div>
+</section>
+
+<section class="tool" aria-labelledby="out-h">
+<h2 id="out-h">Result</h2>
+<div class="sample" id="sample"><p class="big">Large heading text (24px)</p><p>Normal body text at 16px. If you have to squint to read this, your visitors do too.</p></div>
+<p class="ratio" id="ratio" aria-live="polite"></p>
+<table class="res"><thead><tr><th scope="col">Use</th><th scope="col">AA</th><th scope="col">AAA</th></tr></thead><tbody id="rows"></tbody></table>
+<div id="fix"></div>
+</section>
+
+<h2>The WCAG contrast rules in one table</h2>
+<table class="res"><thead><tr><th scope="col">What it is</th><th scope="col">AA</th><th scope="col">AAA</th></tr></thead><tbody>
+<tr><th scope="row">Normal text</th><td>4.5:1</td><td>7:1</td></tr>
+<tr><th scope="row">Large text (24px, or 18.66px bold)</th><td>3:1</td><td>4.5:1</td></tr>
+<tr><th scope="row">Icons and control borders</th><td>3:1</td><td>no AAA level</td></tr>
+</tbody></table>
+<p>Logos, disabled controls and purely decorative text are exempt. A passing ratio is one check among many; it does not make a page accessible on its own.</p>
+
+<h2>Questions</h2>
+<details><summary>What contrast ratio does WCAG AA require?</summary><p>At least 4.5:1 for normal text and 3:1 for large text. Large text means at least 24px, or at least 18.66px (14pt) when bold. Icons, form borders and other parts needed to use a control need 3:1.</p></details>
+<details><summary>What does AAA require?</summary><p>At least 7:1 for normal text and 4.5:1 for large text. AAA is a stricter level that most sites treat as a goal rather than a requirement.</p></details>
+<details><summary>How is the ratio calculated?</summary><p>Each color is converted to relative luminance, then the ratio is (lighter + 0.05) divided by (darker + 0.05). It runs from 1:1 for identical colors to 21:1 for black on white. A result is never rounded up to pass: 4.499:1 fails 4.5:1.</p></details>
+<details><summary>What about text over images or gradients?</summary><p>Contrast then differs from pixel to pixel. Check the text color against the lightest and the darkest part of the background behind it, and use the worse result.</p></details>
+<details><summary>Are my colors sent anywhere?</summary><p>No. The calculation runs in your browser. The colors are kept in the address bar so you can share a link, and the page-view counter on this site never receives them.</p></details>
+
+<aside class="callout cta-box" aria-labelledby="cta-h">
+<h2 id="cta-h">Check every text color on a page at once</h2>
+<p>Client Audit is a browser extension that checks the page you have open: text contrast, SEO tags, alt text, link names and more. It boxes the problems on a screenshot, explains each fix in plain English, and exports a one-page-at-a-time PDF report for your client in one click.</p>
+<div class="cta">
+<a class="btn" href="https://chromewebstore.google.com/detail/mikhlimleclkdgpnniphciiofbfmphna">Add to Chrome, free</a>
+<a class="btn ghost" href="https://addons.mozilla.org/en-US/firefox/addon/client-audit/">Add to Firefox</a>
+<a class="btn ghost" href="../../client-audit/" data-track="client_audit_click" data-track-meta="contrast-tool">See a sample report</a>
+</div>
+<p class="note">It checks one page at a time and does not crawl a whole site. Every check is free; the free PDF carries a small Client Audit credit.</p>
+</aside>
+
+<h2>Related</h2>
+<ul>
+<li><a href="../serp-snippet-preview/">SERP snippet preview and title length checker</a></li>
+<li><a href="../../guides/website-audit-report-for-clients/">How to write a website audit report for a client</a></li>
+</ul>
+</main>
+<footer>Made by Kelvarion · <a href="../">All free tools</a> · <a href="../../guides/">Guides</a> · Support: <a href="mailto:kelvariondev@gmail.com">kelvariondev@gmail.com</a></footer>
+<script>
+(function () {
+  function $(id) { return document.getElementById(id); }
+  function parse(s) {
+    s = s.trim().toLowerCase();
+    var m = s.match(/^#?([0-9a-f]{3}|[0-9a-f]{6})$/);
+    if (m) { var h = m[1]; if (h.length === 3) h = h[0] + h[0] + h[1] + h[1] + h[2] + h[2]; return [0, 2, 4].map(function (i) { return parseInt(h.slice(i, i + 2), 16); }); }
+    m = s.match(/^rgb\(\s*(\d{1,3})\s*[, ]\s*(\d{1,3})\s*[, ]\s*(\d{1,3})\s*\)$/);
+    if (m && m.slice(1).every(function (n) { return +n <= 255; })) return m.slice(1).map(Number);
+    return null;
+  }
+  function hex(c) { return '#' + c.map(function (v) { return ('0' + v.toString(16)).slice(-2); }).join(''); }
+  function lum(c) { var l = c.map(function (v) { v /= 255; return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }); return 0.2126 * l[0] + 0.7152 * l[1] + 0.0722 * l[2]; }
+  function ratio(a, b) { var x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); }
+  // Floor, never round, so a failing value is not displayed as passing.
+  function show(r) { return (Math.floor(r * 100) / 100).toFixed(2); }
+  // Smallest blend of the text color toward black or white that reaches the target.
+  function nearest(fg, bg, target) {
+    var best = null;
+    [0, 255].forEach(function (end) {
+      for (var i = 1; i <= 1000; i++) {
+        var c = fg.map(function (v) { return Math.round(v + (end - v) * i / 1000); });
+        if (ratio(c, bg) >= target) { if (!best || i < best.i) best = { i: i, c: c }; break; }
+      }
+    });
+    return best && best.c;
+  }
+  function cell(ok) { return ok === null ? '<td>n/a</td>' : '<td class="' + (ok ? 'ok">Pass' : 'no">Fail') + '</td>'; }
+  function update() {
+    var fg = parse($('fg').value), bg = parse($('bg').value);
+    ['fg', 'bg'].forEach(function (id) { var c = parse($(id).value); $(id).setAttribute('aria-invalid', c ? 'false' : 'true'); if (c) $(id + '-pick').value = hex(c); });
+    if (!fg || !bg) { $('ratio').textContent = 'Enter two valid colors'; $('rows').innerHTML = ''; $('fix').innerHTML = ''; return; }
+    var r = ratio(fg, bg);
+    $('sample').style.color = hex(fg); $('sample').style.background = hex(bg);
+    $('ratio').textContent = show(r) + ':1';
+    $('rows').innerHTML = [['Normal text', 4.5, 7], ['Large text', 3, 4.5], ['Icons and control borders', 3, null]].map(function (x) {
+      return '<tr><th scope="row">' + x[0] + '</th>' + cell(r >= x[1]) + cell(x[2] === null ? null : r >= x[2]) + '</tr>';
+    }).join('');
+    $('fix').innerHTML = '';
+    [[4.5, 'AA'], [7, 'AAA']].forEach(function (t) {
+      if (r >= t[0]) return;
+      var c = nearest(fg, bg, t[0]), p = document.createElement('p');
+      if (!c) p.textContent = 'No text color reaches ' + t[0] + ':1 on this background. Change the background.';
+      else {
+        p.textContent = 'Closest text color for ' + t[1] + ' normal text: ' + hex(c) + ' (' + show(ratio(c, bg)) + ':1) ';
+        var b = document.createElement('button'); b.type = 'button'; b.className = 'btn small ghost'; b.textContent = 'Use it';
+        b.addEventListener('click', function () { $('fg').value = hex(c); update(); });
+        p.appendChild(b);
+      }
+      $('fix').appendChild(p);
+    });
+    try { history.replaceState(null, '', '#fg=' + hex(fg).slice(1) + '&bg=' + hex(bg).slice(1)); } catch (e) {}
+  }
+  var q = new URLSearchParams(location.hash.slice(1));
+  ['fg', 'bg'].forEach(function (id) {
+    if (q.has(id) && parse(q.get(id))) $(id).value = hex(parse(q.get(id)));
+    $(id).addEventListener('input', update);
+    $(id + '-pick').addEventListener('input', function () { $(id).value = this.value; update(); });
+  });
+  $('swap').addEventListener('click', function () { var t = $('fg').value; $('fg').value = $('bg').value; $('bg').value = t; update(); });
+  $('copylink').addEventListener('click', function () {
+    (navigator.clipboard ? navigator.clipboard.writeText(location.href) : Promise.reject()).then(function () { $('copystatus').textContent = 'Link copied.'; }, function () { $('copystatus').textContent = 'Copy failed. Copy the address bar instead.'; });
+  });
+  update();
+})();
+</script>
+</body>
+</html>

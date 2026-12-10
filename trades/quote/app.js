@@ -199,11 +199,12 @@
     $("q-terms").textContent = state.terms;
   }
 
-  // The Gumroad pack that covers this trade. The bundle has no painting or roofing workbook.
-  const BUNDLE = ["jugsi", "5-trade estimating bundle"];
+  // The Gumroad pack for each trade. Lawn work is covered by the bundle.
   const PACKS = {
-    Plumbing: ["kwfpl", "plumbing spreadsheet suite"], Handyman: ["lacmdi", "handyman and remodeling suite"],
-    Electrical: BUNDLE, HVAC: BUNDLE, "Lawn and landscaping": BUNDLE,
+    Handyman: ["lacmdi", "handyman and remodeling suite"], Painting: ["gkhbuu", "painting spreadsheet suite"],
+    Plumbing: ["kwfpl", "plumbing spreadsheet suite"], Electrical: ["idiqp", "electrical spreadsheet suite"],
+    HVAC: ["wmimvt", "HVAC spreadsheet suite"], Roofing: ["cggly", "roofing spreadsheet suite"],
+    "Lawn and landscaping": ["jugsi", "5-trade estimating bundle"],
   };
 
   function drawPack() {
