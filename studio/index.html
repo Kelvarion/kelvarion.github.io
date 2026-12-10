@@ -57,6 +57,24 @@ th:first-child,td:first-child{text-align:left}
 .note{color:var(--muted);font-size:.88rem;margin-top:12px;max-width:52em}
 footer{background:var(--ink);color:#cdd2da;padding:32px 0;font-size:.92rem}
 @media (max-width:420px){table{font-size:.8rem}th,td{padding:7px 4px}.brand{font-size:.92rem}}
+.tight{padding:36px 0}
+.jump{display:flex;flex-wrap:wrap;gap:4px 18px;margin-top:16px;font-size:.95rem}
+.jump a{color:#cdd2da;padding:4px 0}
+.trades{list-style:none;padding:0;display:grid;gap:8px;grid-template-columns:repeat(auto-fill,minmax(210px,1fr))}
+.trades li{margin:0;display:flex}
+.trades a{display:block;width:100%;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px 12px;text-decoration:none;font-weight:700;line-height:1.3}
+.trades small{display:block;font-weight:400;color:var(--muted);font-size:.8rem}
+.guides{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));align-items:start}
+.guides details{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:0 16px}
+.guides summary{cursor:pointer;font-weight:800;padding:13px 0}
+.guides ul{padding:0 0 8px 18px}
+@media (max-width:620px){
+.hero{padding:28px 0 28px}.hero p.sub{margin:14px 0 20px}.actions .btn{width:100%;text-align:center}
+.trades{grid-template-columns:1fr 1fr}.trades a{font-size:.9rem;padding:9px 10px}
+#samples .grid{grid-template-columns:1fr 1fr;gap:10px}
+#samples .sample img{height:210px}#samples .sample div{padding:9px 10px}
+#samples .sample strong{font-size:.88rem;line-height:1.3}#samples .sample span{font-size:.76rem;display:block;line-height:1.4}
+}
 </style>
 <script defer src="/kw.js"></script>
 </head>
@@ -71,16 +89,41 @@ footer{background:var(--ink);color:#cdd2da;padding:32px 0;font-size:.92rem}
 <div class="hero">
   <div class="wrap">
     <p class="kicker">Websites for home-trade businesses</p>
-    <h1>$0 upfront&mdash;you only pay $299 after you approve the finished site, backed by a 30-day full refund if you aren't happy.</h1>
-    <p class="sub">For plumbers, roofers, electricians, HVAC, painters, lawn care and handyman businesses. A one-page site built to be read and tapped on a phone.</p>
+    <h1>A $299 website for your trade, with no monthly fee</h1>
+    <p class="sub">$0 upfront&mdash;you only pay $299 after you approve the finished site, backed by a 30-day full refund if you aren't happy.</p>
     <div class="actions">
-      <a class="btn" data-track="studio_email_click" data-track-meta="studio" href="mailto:kelvariondev@gmail.com?subject=Website%20for%20my%20business&amp;body=Business%20name%3A%0ATown%3A%0ACurrent%20website%20(if%20any)%3A%0A">Send us your business name</a>
-      <a class="btn ghost" href="#samples">See demo examples</a>
+      <a class="btn" data-track="studio_email_click" data-track-meta="studio" href="mailto:kelvariondev@gmail.com?subject=Website%20for%20my%20business&amp;body=Business%20name%3A%0ATown%3A%0ACurrent%20website%20(if%20any)%3A%0A">Email us for a free preview</a>
+      <a class="btn ghost" href="/studio/website-check/">Check your current website</a>
     </div>
+    <nav class="jump" aria-label="On this page"><a href="#trades">Find your trade</a><a href="#samples">Demo sites</a><a href="#price">Price</a><a href="#guides">Guides</a></nav>
   </div>
 </div>
 
-<section id="samples">
+<section class="tight" id="trades">
+  <div class="wrap">
+    <h2>Find your trade</h2>
+    <ul class="trades">
+      <li><a href="/studio/plumber-website-299/">Plumbing</a></li>
+      <li><a href="/studio/electrician-website-299/">Electrical</a></li>
+      <li><a href="/studio/hvac-and-roofing-website-299/">HVAC and roofing</a></li>
+      <li><a href="/studio/roofing-and-gutters-website-299/">Roofing and gutters</a></li>
+      <li><a href="/studio/concrete-and-masonry-website-299/">Concrete and masonry</a></li>
+      <li><a href="/studio/painting-and-drywall-website-299/">Painting and drywall</a></li>
+      <li><a href="/studio/handyman-and-remodeling-website-299/">Handyman and remodeling</a></li>
+      <li><a href="/studio/fencing-and-decks-website-299/">Fencing and decks</a></li>
+      <li><a href="/studio/landscaping-and-lawn-care-website-299/">Landscaping and lawn care<small>Planting, design, sod, mowing</small></a></li>
+      <li><a href="/studio/lawn-and-tree-service-website-299/">Lawn and tree service<small>If you also do tree work</small></a></li>
+      <li><a href="/studio/garage-door-and-tree-service-website-299/">Garage door or tree service</a></li>
+      <li><a href="/studio/asphalt-paving-and-excavation-website-299/">Paving and excavation</a></li>
+      <li><a href="/studio/well-drilling-and-septic-website-299/">Well drilling and septic</a></li>
+      <li><a href="/studio/pest-control-and-chimney-website-299/">Pest control and chimney</a></li>
+      <li><a href="/studio/locksmith-and-appliance-repair-website-299/">Locksmith and appliance repair</a></li>
+    </ul>
+    <p class="note">Don't see yours? Email us your business name anyway. Contractors can also use our <a href="/trades/quote/">free quote builder</a>.</p>
+  </div>
+</section>
+
+<section class="tight" id="samples">
   <div class="wrap">
     <h2>Mobile-first trade website examples</h2>
     <p class="lead"><strong>These are demo examples.</strong> Every business shown is made up, so nobody's real website is on display. Yours is built with your own name, town, services and phone number.</p>
@@ -99,7 +142,15 @@ footer{background:var(--ink);color:#cdd2da;padding:32px 0;font-size:.92rem}
       </a>
       <a class="card sample" href="/studio/samples/lawn/">
         <img src="img/lawn.jpg" width="585" height="1170" alt="Phone view of the Fernfield Lawn &amp; Landscape demo site" loading="lazy">
-        <div><strong>Fernfield Lawn &amp; Landscape</strong><span>Demo example &middot; lawn care &middot; open the site &rarr;</span></div>
+        <div><strong>Fernfield Lawn &amp; Landscape</strong><span>Demo example &middot; lawn care: mowing, feeding, trimming &middot; open the site &rarr;</span></div>
+      </a>
+      <a class="card sample" href="/studio/samples/landscaping/">
+        <img src="img/landscaping.jpg" width="585" height="1170" alt="Phone view of the Meadow Tern Landscaping &amp; Lawn demo site" loading="lazy">
+        <div><strong>Meadow Tern Landscaping &amp; Lawn</strong><span>Demo example &middot; landscaping: design, planting, sod &middot; open the site &rarr;</span></div>
+      </a>
+      <a class="card sample" href="/studio/samples/electrical/">
+        <img src="img/electrical.jpg" width="585" height="1170" alt="Phone view of the Brightline Electric demo site" loading="lazy">
+        <div><strong>Brightline Electric</strong><span>Demo example &middot; electrical &middot; open the site &rarr;</span></div>
       </a>
       <a class="card sample" href="/studio/samples/masonry/">
         <img src="img/masonry.jpg" width="585" height="1170" alt="Phone view of the Slate Finch Masonry &amp; Concrete demo site" loading="lazy">
@@ -167,8 +218,18 @@ footer{background:var(--ink);color:#cdd2da;padding:32px 0;font-size:.92rem}
       <li class="card"><h3>Pay $299 via Stripe</h3><p>We email you a secure Stripe payment link. One payment, with no monthly fee required.</p></li>
       <li class="card"><h3>Live on your domain</h3><p>Usually within 24&ndash;48 hours, once you make two small domain changes using our 4-step guide. We never ask for your registrar password.</p></li>
     </ol>
-    <p class="note"><a href="/studio/website-check/">Check your current website in 5 questions</a>. Also for <a href="/studio/concrete-and-masonry-website-299/">concrete and masonry</a> and <a href="/studio/pest-control-and-chimney-website-299/">pest control and chimney</a>, <a href="/studio/painting-and-drywall-website-299/">painting and drywall</a>, <a href="/studio/well-drilling-and-septic-website-299/">well drilling and septic</a>, <a href="/studio/roofing-and-gutters-website-299/">roofing and gutters</a>, <a href="/studio/locksmith-and-appliance-repair-website-299/">locksmith and appliance repair</a>, <a href="/studio/fencing-and-decks-website-299/">fencing and decks</a>, <a href="/studio/garage-door-and-tree-service-website-299/">garage door and tree service</a>, <a href="/studio/asphalt-paving-and-excavation-website-299/">asphalt paving and excavation</a>, <a href="/studio/landscaping-and-lawn-care-website-299/">landscaping and lawn care</a>, <a href="/studio/handyman-and-remodeling-website-299/">handyman and remodeling</a>. <a href="/studio/how-it-works/">How it works: ownership, hosting, edits and what is not included</a>. <a href="/studio/why-your-contractor-website-shows-not-secure/">Why a website shows &ldquo;Not secure&rdquo;</a>. <a href="/studio/how-to-tell-if-your-contractor-website-works-on-phones/">Does your site work on phones?</a>. <a href="/studio/contractor-website-cost-299-vs-agency-vs-wix/">$299 vs agency vs DIY builder</a>. <a href="/studio/how-to-connect-your-godaddy-domain-without-breaking-email/">GoDaddy domain without breaking email</a>. <a href="/studio/google-business-profile-website-checklist-for-contractors/">Google profile and website checklist</a>. <a href="/studio/before-and-after-trade-website-examples/">Before and after examples</a>. <a href="/studio/contractor-website-launch-checklist/">Printable launch checklist</a>. <a href="/studio/free-website-hosting-for-contractors-cloudflare-pages/">How hosting can be $0 a month</a>. More detail: <a href="/studio/no-monthly-fee-contractor-website/">leaving a monthly website retainer</a> &middot; <a href="/studio/plumber-website-299/">websites for plumbers</a> &middot; <a href="/studio/hvac-and-roofing-website-299/">websites for HVAC and roofing</a> &middot; <a href="/studio/electrician-website-299/">websites for electricians</a> &middot; <a href="/studio/lawn-and-tree-service-website-299/">websites for lawn and tree services</a> &middot; <a href="/trades/quote/">free quote builder for contractors</a></p>
     <p class="note">Not happy within 30 days? Email us and we refund the $299 in full. A $29/month Care Plan is optional, and your domain registration is billed by your registrar.</p>
+  </div>
+</section>
+
+<section class="tight" id="guides">
+  <div class="wrap">
+    <h2>Guides and free checks</h2>
+    <div class="guides">
+      <details><summary>Before you buy</summary><ul><li><a href="/studio/how-it-works/">How it works: ownership, hosting, edits and what is not included</a></li><li><a href="/studio/contractor-website-cost-299-vs-agency-vs-wix/">$299 vs agency vs DIY builder, with a cost calculator</a></li><li><a href="/studio/free-website-hosting-for-contractors-cloudflare-pages/">How hosting can be $0 a month</a></li><li><a href="/studio/before-and-after-trade-website-examples/">Before and after examples</a></li></ul></details>
+      <details><summary>Check the site you have</summary><ul><li><a href="/studio/website-check/">Check your current website in 5 questions</a></li><li><a href="/studio/how-to-tell-if-your-contractor-website-works-on-phones/">Does your site work on phones?</a></li><li><a href="/studio/why-your-contractor-website-shows-not-secure/">Why a website shows &ldquo;Not secure&rdquo;</a></li><li><a href="/studio/google-business-profile-website-checklist-for-contractors/">Google profile and website checklist</a></li></ul></details>
+      <details><summary>Switching and launching</summary><ul><li><a href="/studio/no-monthly-fee-contractor-website/">Leaving a monthly website retainer</a></li><li><a href="/studio/how-to-connect-your-godaddy-domain-without-breaking-email/">GoDaddy domain without breaking email</a></li><li><a href="/studio/contractor-website-launch-checklist/">Printable launch checklist</a></li></ul></details>
+    </div>
   </div>
 </section>
 
