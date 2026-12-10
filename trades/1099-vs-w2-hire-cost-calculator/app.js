@@ -9,6 +9,9 @@
   const hours = (n) => n.toLocaleString("en-US", { maximumFractionDigits: 1 });
   const whole = (cents) => "$" + Math.round(cents / 100).toLocaleString("en-US");
 
+  const scenario = window.KelvarionScenario;
+  const SHARED = { wage: 1e6, hours: 168, daysOff: 366, ficaPct: 100, futaPct: 100, sutaPct: 100, sutaBase: 1e9, compPct: 100, monthly: 1e9, subRate: 1e6 };
+
   function verdict(r) {
     if (!r.subRate) return "Enter the subcontractor's rate to compare the two.";
     if (!r.difference) return "At that rate the two cost the same for these hours.";
@@ -88,11 +91,17 @@
     if ($("copy-status").textContent.startsWith("Copied.")) $("copy-status").textContent = "Copied.";
   });
   $("print").addEventListener("click", () => window.print());
+  $("copy-link").addEventListener("click", async () => {
+    await scenario.share(values(), SHARED);
+    window.kwTrack?.("scenario_link_copied", "hire-cost");
+  });
   let printed = false;
   window.addEventListener("beforeprint", () => {
     if (printed) return;
     printed = true;
     window.kwTrack?.("print_click");
   });
+  const shared = scenario.decode(location.hash, SHARED);
+  for (const i of inputs) if (shared && i.dataset.v in shared) i.value = shared[i.dataset.v];
   draw();
 })();
