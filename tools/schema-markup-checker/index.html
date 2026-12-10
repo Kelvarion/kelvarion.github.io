@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>JSON-LD Schema Checker and Generator, Free in Your Browser</title>
+<meta name="description" content="Paste JSON-LD or page source to check JSON syntax, @context, @type and key fields for LocalBusiness, Organization, FAQPage, Article and Product.">
+<link rel="canonical" href="https://kelvarionworks.com/tools/schema-markup-checker/">
+<meta property="og:title" content="Free JSON-LD schema checker and generator">
+<meta property="og:description" content="Check JSON-LD syntax and key fields, or start from a template. Runs in your browser.">
+<meta property="og:image" content="https://kelvarionworks.com/assets/og.png">
+<meta property="og:url" content="https://kelvarionworks.com/tools/schema-markup-checker/">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../../client-audit/img/icon.png">
+<link rel="stylesheet" href="../../assets/site.css">
+<link rel="stylesheet" href="../../assets/tools.css">
+<style>
+#src,#type{box-sizing:border-box}
+#src{width:100%;font-family:ui-monospace,Consolas,monospace;font-size:13px}
+.res{list-style:none;padding:0;margin:0}
+.res li{border-bottom:1px solid var(--line);padding:8px 0;overflow-wrap:anywhere}
+.res b{display:inline-block;min-width:112px;margin-right:6px}
+.res .pass b{color:#6ee7a1}.res .warn b{color:#ffb86b}.res .fix b{color:#ff7b7b}
+</style>
+<script type="application/ld+json">
+{"@context": "https://schema.org", "@type": "WebApplication", "name": "JSON-LD schema checker and generator", "url": "https://kelvarionworks.com/tools/schema-markup-checker/", "description": "Paste JSON-LD or page source to check JSON syntax, @context, @type and key fields for LocalBusiness, Organization, FAQPage, Article and Product.", "applicationCategory": "DeveloperApplication", "operatingSystem": "Any (runs in a web browser)", "isAccessibleForFree": true, "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}, "author": {"@type": "Organization", "name": "Kelvarion", "url": "https://kelvarionworks.com/"}}
+</script>
+<script type="application/ld+json">
+{"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "Is this Google's validator?", "acceptedAnswer": {"@type": "Answer", "text": "No. It checks JSON syntax and the main fields Google documents for these five types. Confirm eligibility for rich results with Google's Rich Results Test, and general vocabulary with the validator at schema.org."}}, {"@type": "Question", "name": "Does valid markup guarantee a rich result?", "acceptedAnswer": {"@type": "Answer", "text": "No. Markup makes a page eligible at most; Google decides whether to show anything. Google now shows FAQ rich results for very few sites."}}, {"@type": "Question", "name": "What is the difference between needed and recommended?", "acceptedAnswer": {"@type": "Answer", "text": "Needed fields are those without which the item is incomplete or not eligible. Recommended fields add detail. Never add information the page does not actually show."}}, {"@type": "Question", "name": "Where do I put the code?", "acceptedAnswer": {"@type": "Answer", "text": "In a script element of type application/ld+json, in the head or body of the page it describes."}}, {"@type": "Question", "name": "Is my code sent anywhere?", "acceptedAnswer": {"@type": "Answer", "text": "No. It is read in your browser, scripts are never run, and the page-view counter on this site never receives it."}}]}
+</script>
+<script defer src="/kw.js"></script></head>
+<body>
+<header class="top"><a class="home" href="../../">Kelvarion</a><a href="../../#extensions">Extensions</a><a href="../../tools/">Tools</a><a href="../../guides/">Guides</a></header>
+<main>
+<p class="note crumbs"><a href="../">Free tools</a> / JSON-LD schema checker</p>
+<h1>JSON-LD schema checker and generator</h1>
+<p class="lede">Paste structured data to find syntax errors and missing fields, or start from a template for a business, organization, FAQ, article or product.</p>
+<p class="note">Runs entirely in your browser. Nothing you paste is uploaded or run.</p>
+
+<section class="tool" aria-labelledby="in-h">
+<h2 id="in-h">Your JSON-LD</h2>
+<label for="src" class="note">JSON-LD, or page source that contains it</label>
+<textarea id="src" rows="14" spellcheck="false" placeholder="{ &quot;@context&quot;: &quot;https://schema.org&quot;, &quot;@type&quot;: &quot;LocalBusiness&quot; }"></textarea>
+<div class="btnrow"><label for="type" class="note">Template</label><select id="type"><option>LocalBusiness</option><option>Organization</option><option>FAQPage</option><option>Article</option><option>Product</option></select><button type="button" class="btn small" id="make">Insert template</button><button type="button" class="btn small ghost" id="copy">Copy as script tag</button><button type="button" class="btn small ghost" id="clear">Clear</button><span class="note" id="copystatus" role="status"></span></div>
+</section>
+
+<section class="tool" aria-labelledby="out-h">
+<h2 id="out-h">Results</h2>
+<p id="summary" role="status"></p>
+<div id="out"></div>
+</section>
+
+<p class="note">This is a field checklist, not Google's validator. Only describe what the page really shows.</p>
+
+<h2>Questions</h2>
+<details><summary>Is this Google's validator?</summary><p>No. It checks JSON syntax and the main fields Google documents for these five types. Confirm eligibility for rich results with Google's Rich Results Test, and general vocabulary with the validator at schema.org.</p></details>
+<details><summary>Does valid markup guarantee a rich result?</summary><p>No. Markup makes a page eligible at most; Google decides whether to show anything. Google now shows FAQ rich results for very few sites.</p></details>
+<details><summary>What is the difference between needed and recommended?</summary><p>Needed fields are those without which the item is incomplete or not eligible. Recommended fields add detail. Never add information the page does not actually show.</p></details>
+<details><summary>Where do I put the code?</summary><p>In a script element of type application/ld+json, in the head or body of the page it describes.</p></details>
+<details><summary>Is my code sent anywhere?</summary><p>No. It is read in your browser, scripts are never run, and the page-view counter on this site never receives it.</p></details>
+
+<aside class="callout cta-box" aria-labelledby="cta-h">
+<h2 id="cta-h">Check the rest of the page</h2>
+<p><strong>Client Audit</strong> checks the page you have open for title, description, headings, social tags, contrast, alt text and more, and exports a PDF report of that page for your client.</p>
+<div class="cta">
+<a class="btn" href="https://chromewebstore.google.com/detail/mikhlimleclkdgpnniphciiofbfmphna">Add Client Audit to Chrome, free</a>
+<a class="btn ghost" href="https://addons.mozilla.org/en-US/firefox/addon/client-audit/">Add to Firefox</a>
+<a class="btn ghost" href="../../client-audit/" data-track="client_audit_click" data-track-meta="schema-tool">See a sample report</a>
+</div>
+<p><strong>Proof Packet</strong> turns screenshots of what you changed into a numbered PDF for the client.</p>
+<div class="cta">
+<a class="btn ghost" href="https://chromewebstore.google.com/detail/imihagoboonaboggoppaijieblpncdhk">Add Proof Packet to Chrome, free</a>
+<a class="btn ghost" href="../../proof-packet/">About Proof Packet</a>
+</div>
+<p class="note">Client Audit checks one page at a time and does not crawl a whole site. Free versions carry a small credit on the PDF; Proof Packet free is up to 5 steps.</p>
+</aside>
+
+<h2>Related</h2>
+<ul>
+<li><a href="../meta-tag-checker/">Meta tag checker</a></li>
+<li><a href="../robots-txt-checker/">Robots.txt and AI crawler tester</a></li>
+<li><a href="../../guides/how-to-check-product-schema-markup/">How to check product schema markup</a></li>
+</ul>
+</main>
+<footer>Made by Kelvarion · <a href="../">All free tools</a> · <a href="../../guides/">Guides</a> · Support: <a href="mailto:kelvariondev@gmail.com">kelvariondev@gmail.com</a></footer>
+<script>
+(function () {
+  function $(id) { return document.getElementById(id); }
+  var TEMPLATES = {"LocalBusiness": {"@context": "https://schema.org", "@type": "LocalBusiness", "name": "YOUR BUSINESS NAME", "url": "https://www.example.com/", "telephone": "+1-555-555-0100", "image": "https://www.example.com/photo.jpg", "priceRange": "$$", "address": {"@type": "PostalAddress", "streetAddress": "YOUR STREET", "addressLocality": "YOUR CITY", "addressRegion": "ST", "postalCode": "00000", "addressCountry": "US"}, "geo": {"@type": "GeoCoordinates", "latitude": 0, "longitude": 0}, "openingHoursSpecification": [{"@type": "OpeningHoursSpecification", "dayOfWeek": ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"], "opens": "09:00", "closes": "17:00"}]}, "Organization": {"@context": "https://schema.org", "@type": "Organization", "name": "YOUR ORGANIZATION", "url": "https://www.example.com/", "logo": "https://www.example.com/logo.png", "sameAs": ["https://www.example.com/your-profile"], "contactPoint": {"@type": "ContactPoint", "contactType": "customer service", "email": "you@example.com"}}, "FAQPage": {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "YOUR QUESTION?", "acceptedAnswer": {"@type": "Answer", "text": "YOUR ANSWER."}}]}, "Article": {"@context": "https://schema.org", "@type": "Article", "headline": "YOUR HEADLINE", "image": "https://www.example.com/photo.jpg", "datePublished": "2026-01-15", "dateModified": "2026-01-15", "author": {"@type": "Person", "name": "AUTHOR NAME", "url": "https://www.example.com/about/"}}, "Product": {"@context": "https://schema.org", "@type": "Product", "name": "YOUR PRODUCT", "image": "https://www.example.com/product.jpg", "description": "YOUR DESCRIPTION", "sku": "YOUR-SKU", "brand": {"@type": "Brand", "name": "YOUR BRAND"}, "offers": {"@type": "Offer", "price": "0.00", "priceCurrency": "USD", "availability": "https://schema.org/InStock", "url": "https://www.example.com/product"}}};
+  var LOCAL = /^(LocalBusiness|Restaurant|CafeOrCoffeeShop|Bakery|BarOrPub|Dentist|MedicalBusiness|Physician|Store|ProfessionalService|HomeAndConstructionBusiness|Plumber|Electrician|HVACBusiness|RoofingContractor|GeneralContractor|HousePainter|Locksmith|MovingCompany|AutoRepair|AutoDealer|HairSalon|BeautySalon|DaySpa|HealthClub|LegalService|Attorney|AccountingService|RealEstateAgent|InsuranceAgency|FinancialService|LodgingBusiness|Hotel|ChildCare|PetStore|VeterinaryCare)$/;
+  var RULES = {
+    LocalBusiness: [['name', 'address'], ['telephone', 'url', 'image', 'geo', 'openingHoursSpecification|openingHours', 'priceRange']],
+    Organization: [['name', 'url'], ['logo', 'sameAs', 'contactPoint|telephone|email', 'description']],
+    FAQPage: [['mainEntity'], []],
+    Article: [['headline'], ['image', 'datePublished', 'dateModified', 'author']],
+    Product: [['name', 'offers|review|aggregateRating'], ['image', 'description', 'brand', 'sku|gtin|gtin13|mpn']]
+  };
+  var used = false;
+  function el(tag, text, cls) { var e = document.createElement(tag); e.textContent = text; if (cls) e.className = cls; return e; }
+  function has(o, k) { var v = o[k]; return v !== undefined && v !== null && v !== '' && !(Array.isArray(v) && !v.length); }
+  function any(o, spec) { return spec.split('|').some(function (k) { return has(o, k); }); }
+  function list(v) { return Array.isArray(v) ? v : v === undefined || v === null ? [] : [v]; }
+  function kind(t) { return LOCAL.test(t) ? 'LocalBusiness' : /^(Article|BlogPosting|NewsArticle)$/.test(t) ? 'Article' : /^(Corporation|NGO|EducationalOrganization|Organization)$/.test(t) ? 'Organization' : t === 'FAQPage' || t === 'Product' ? t : ''; }
+  function blocks(text) {
+    var t = text.trim();
+    if (t.charAt(0) === '{' || t.charAt(0) === '[') return [t];
+    // DOMParser builds an inert document: scripts do not run and nothing is loaded.
+    var doc = new DOMParser().parseFromString(text, 'text/html');
+    return Array.prototype.filter.call(doc.querySelectorAll('script[type]'), function (s) { return s.getAttribute('type').trim().toLowerCase() === 'application/ld+json'; }).map(function (s) { return s.textContent.trim(); });
+  }
+  function placeholders(v, path, found) {
+    if (typeof v === 'string') { if (/\bYOUR\b|example\.com|AUTHOR NAME|555-555-0100/.test(v)) found.push(path); }
+    else if (v && typeof v === 'object') Object.keys(v).forEach(function (k) { placeholders(v[k], path ? path + '.' + k : k, found); });
+  }
+  function checkItem(item, context, rows) {
+    var types = list(item['@type']).map(String), name = types.join(', ');
+    if (!types.length) { rows.push(['fix', 'Fix', '@type is missing.']); return 'Item without @type'; }
+    if (!context) rows.push(['fix', 'Fix', '@context is missing. Use "https://schema.org".']);
+    else if (!/^https?:\/\/(www\.)?schema\.org\/?$/i.test(context)) rows.push(['warn', 'Check', '@context is not https://schema.org.']);
+    var k = types.map(kind).filter(Boolean)[0];
+    if (!k) { rows.push(['warn', 'Check', 'No field checklist for this type here; only the syntax and @context were checked.']); return name; }
+    RULES[k][0].forEach(function (f) { rows.push(any(item, f) ? ['pass', 'OK', f.replace(/\|/g, ' or ')] : ['fix', 'Needed', f.replace(/\|/g, ' or ') + ' is missing.']); });
+    RULES[k][1].forEach(function (f) { rows.push(any(item, f) ? ['pass', 'OK', f.replace(/\|/g, ' or ')] : ['warn', 'Recommended', f.replace(/\|/g, ' or ') + ' is missing.']); });
+    if (k === 'FAQPage') list(item.mainEntity).forEach(function (q, i) {
+      var a = q && list(q.acceptedAnswer)[0];
+      if (!q || !has(q, 'name')) rows.push(['fix', 'Needed', 'Question ' + (i + 1) + ' has no name (the question text).']);
+      if (!a || !has(a, 'text')) rows.push(['fix', 'Needed', 'Question ' + (i + 1) + ' has no acceptedAnswer.text.']);
+    });
+    if (k === 'Product') list(item.offers).forEach(function (o) {
+      if (!o || typeof o !== 'object') return;
+      var agg = list(o['@type']).indexOf('AggregateOffer') >= 0;
+      if (!has(o, agg ? 'lowPrice' : 'price') && !has(o, 'priceSpecification')) rows.push(['fix', 'Needed', (agg ? 'offers.lowPrice' : 'offers.price') + ' is missing.']);
+      if (!has(o, 'priceCurrency') && !has(o, 'priceSpecification')) rows.push(['warn', 'Recommended', 'offers.priceCurrency is missing.']);
+      if (!agg && !has(o, 'availability')) rows.push(['warn', 'Recommended', 'offers.availability is missing.']);
+    });
+    var left = []; placeholders(item, '', left);
+    if (left.length) rows.push(['warn', 'Check', 'Template placeholders still in: ' + left.slice(0, 12).join(', ') + '.']);
+    return name;
+  }
+  function update() {
+    var text = $('src').value, out = $('out'); out.textContent = '';
+    if (!text.trim()) { $('summary').textContent = 'Paste something or insert a template.'; return; }
+    var found = blocks(text), fix = 0, warn = 0;
+    if (!found.length) { $('summary').textContent = 'No application/ld+json block found.'; return; }
+    function card(title, rows) {
+      out.appendChild(el('h3', title));
+      var ul = el('ul', '', 'res');
+      rows.forEach(function (r) { if (r[0] === 'fix') fix++; if (r[0] === 'warn') warn++; var li = el('li', '', r[0]); li.appendChild(el('b', r[1])); li.appendChild(document.createTextNode(r[2])); ul.appendChild(li); });
+      out.appendChild(ul);
+    }
+    found.forEach(function (raw, n) {
+      var data, label = found.length > 1 ? 'Block ' + (n + 1) + ': ' : '';
+      try { data = JSON.parse(raw); } catch (e) {
+        var m = String(e.message), pos = m.match(/position (\d+)/), where = pos && !/line \d+/.test(m) ? ' (line ' + raw.slice(0, +pos[1]).split('\n').length + ')' : '';
+        return card(label + 'Invalid JSON', [['fix', 'Fix', m.slice(0, 200) + where]]);
+      }
+      var items = [];
+      list(data).forEach(function (d) {
+        if (!d || typeof d !== 'object') return;
+        if (d['@graph']) list(d['@graph']).forEach(function (g) { if (g && typeof g === 'object') items.push([g, d['@context'] || g['@context']]); });
+        else items.push([d, d['@context']]);
+      });
+      if (!items.length) return card(label + 'Nothing to check', [['fix', 'Fix', 'The JSON holds no object.']]);
+      items.slice(0, 40).forEach(function (x) {
+        // Small helper nodes inside a @graph (WebSite, ImageObject and so on) are listed, not graded.
+        var rows = [['pass', 'OK', 'JSON syntax is valid.']], context = typeof x[1] === 'string' ? x[1] : x[1] ? 'https://schema.org' : '';
+        var title = checkItem(x[0], context, rows); card(label + title, rows);
+      });
+    });
+    $('summary').textContent = fix + ' to fix, ' + warn + ' to review.';
+    if (!used && window.kwTrack) { used = true; window.kwTrack('tool_used', 'schema-markup-checker'); }
+  }
+  $('src').addEventListener('input', update);
+  $('make').addEventListener('click', function () {
+    var cur = $('src').value.trim(), ours = Object.keys(TEMPLATES).some(function (k) { return cur === JSON.stringify(TEMPLATES[k], null, 2); });
+    if (cur && !ours && !window.confirm('Replace what is in the box with a template?')) return;
+    $('src').value = JSON.stringify(TEMPLATES[$('type').value], null, 2); update();
+  });
+  $('copy').addEventListener('click', function () {
+    var found = blocks($('src').value);
+    if (!found.length || !found[0]) { $('copystatus').textContent = 'Nothing to copy.'; return; }
+    var tags = found.map(function (b) { return '<script type="application/ld+json">\n' + b.replace(/<\//g, '<\\/') + '\n</scr' + 'ipt>'; }).join('\n');
+    (navigator.clipboard ? navigator.clipboard.writeText(tags) : Promise.reject()).then(function () { $('copystatus').textContent = 'Copied.'; }, function () { $('copystatus').textContent = 'Copy failed. Select the text and copy it by hand.'; });
+  });
+  $('clear').addEventListener('click', function () { $('src').value = ''; $('copystatus').textContent = ''; update(); $('src').focus(); });
+  update();
+})();
+</script>
+</body>
+</html>
