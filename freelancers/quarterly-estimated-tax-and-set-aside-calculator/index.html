@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; connect-src https://c.kelvarionworks.com; style-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+  <title>2026 freelance self-employment and quarterly estimated tax calculator | Kelvarion</title>
+  <meta name="description" content="Estimate 2026 self-employment tax, federal income tax, how much to set aside from each paid invoice and your 1040-ES quarterly payments. Free, nothing saved or uploaded.">
+  <link rel="icon" href="data:,">
+  <link rel="canonical" href="https://kelvarionworks.com/freelancers/quarterly-estimated-tax-and-set-aside-calculator/">
+  <link rel="stylesheet" href="style.css">
+  <script defer src="/kw.js"></script>
+</head>
+<body>
+  <header class="screen">
+    <p class="crumb"><a href="/">Kelvarion</a> · <a href="/freelancers/">Freelancer tools</a></p>
+    <h1>Freelancer quarterly tax and set-aside calculator (2026)</h1>
+    <p>A rough US federal estimate of self-employment and income tax, the share of each payment to put aside, and your 1040-ES installments. Free, no account. It runs in your browser: nothing you type is uploaded or saved, and closing the page clears it.</p>
+    <p class="warn">Rough planning estimate only — not tax or accounting advice; excludes QBI deduction, credits, and itemized deductions.</p>
+  </header>
+
+  <main>
+    <div class="editor screen">
+      <section aria-labelledby="h-work" class="accent">
+        <h2 id="h-work">Your 2026 freelance work</h2>
+        <div class="grid">
+          <label>Gross freelance income for the year ($) <input autocomplete="off" data-field="gross" inputmode="decimal" placeholder="e.g. 80000"></label>
+          <label>Business expenses for the year ($) <input autocomplete="off" data-field="expenses" inputmode="decimal" placeholder="0.00"></label>
+        </div>
+        <p class="hint">Estimate the whole year, not only what has come in. If you only know your net profit, enter it as income and leave expenses empty.</p>
+      </section>
+
+      <section aria-labelledby="h-you">
+        <h2 id="h-you">Your return</h2>
+        <div class="grid">
+          <label>Filing status <select autocomplete="off" data-field="status">
+            <option value="single">Single</option>
+            <option value="joint">Married filing jointly</option>
+            <option value="head">Head of household</option>
+          </select></label>
+          <label>Your own W-2 wages this year ($, optional) <input autocomplete="off" data-field="wages" inputmode="decimal" placeholder="0.00"></label>
+          <label id="spouse-box" hidden>Spouse's W-2 wages ($, optional) <input autocomplete="off" data-field="spouse" inputmode="decimal" placeholder="0.00"></label>
+          <label>State tax, flat % of profit (optional) <input autocomplete="off" data-field="statePct" inputmode="decimal" value="0"></label>
+          <label>Estimated payments already made ($) <input autocomplete="off" data-field="paid" inputmode="decimal" placeholder="0.00"></label>
+        </div>
+        <p class="hint">Wages are used to place your freelance profit in the right bracket and to stop Social Security at the wage base. Tax on the wages themselves is assumed to be covered by paycheck withholding. State income taxes work very differently; the flat rate is only a placeholder.</p>
+        <button type="button" id="reset">Clear all figures</button>
+      </section>
+
+      <a class="jump screen" href="#sheet">Set aside <strong id="jump-total"></strong> of each payment · See the estimate</a>
+    </div>
+
+    <div class="preview-col">
+    <div class="preview">
+      <article id="sheet" aria-label="2026 estimated tax summary">
+        <div class="q-head">
+          <div><strong>2026 estimated tax summary</strong></div>
+          <div class="q-meta"><div id="e-date"></div></div>
+        </div>
+        <p id="e-problem" aria-live="polite"></p>
+        <dl class="q-totals">
+          <div class="grand"><dt>Set aside from every paid invoice</dt><dd id="e-pct"></dd></div>
+          <div class="grand"><dt>Estimated tax for the year</dt><dd id="e-total"></dd></div>
+          <div class="grand"><dt>One quarter of the year</dt><dd id="e-quarter"></dd></div>
+          <div><dt>Net profit</dt><dd id="e-profit"></dd></div>
+          <div><dt>Social Security, 12.4%</dt><dd id="e-ss"></dd></div>
+          <div><dt>Medicare, 2.9%</dt><dd id="e-medicare"></dd></div>
+          <div><dt>Additional Medicare, 0.9%</dt><dd id="e-additional"></dd></div>
+          <div><dt>Federal income tax added</dt><dd id="e-federal"></dd></div>
+          <div><dt>State tax, flat</dt><dd id="e-state"></dd></div>
+          <div><dt>Deductible half of SE tax</dt><dd id="e-half"></dd></div>
+          <div><dt>Already paid</dt><dd id="e-paid"></dd></div>
+          <div class="grand"><dt id="e-remainingLabel">Still to pay</dt><dd id="e-remaining"></dd></div>
+        </dl>
+        <h2>1040-ES due dates</h2>
+        <table class="scenarios">
+          <thead><tr><th scope="col">Due</th><th scope="col">For income received</th><th scope="col">Pay</th></tr></thead>
+          <tbody id="e-dates"></tbody>
+        </table>
+        <p id="e-late" class="hint"></p>
+        <p class="hint">Rough planning estimate only — not tax or accounting advice; excludes QBI deduction, credits, and itemized deductions.</p>
+      </article>
+      <button type="button" id="print" class="screen primary">Print or save PDF</button>
+      <button type="button" id="copy-text" class="screen">Copy summary</button>
+      <p id="copy-status" class="screen hint" role="status"></p>
+      <label id="summary-box" class="screen" hidden>Summary <textarea id="summary" rows="10" readonly></textarea></label>
+      <a class="back screen" href="#h-work">Back to editing</a>
+    </div>
+    </div>
+
+    <section class="screen after about">
+      <h2>Formulas and 2026 figures</h2>
+      <ul>
+        <li>Net profit = gross income − expenses. Self-employment (SE) earnings = profit × 92.35%. Under $400 there is no SE tax.</li>
+        <li>Social Security = 12.4% of SE earnings, up to $184,500 less your own W-2 wages. Medicare = 2.9% of all SE earnings.</li>
+        <li>Additional Medicare = 0.9% of SE earnings above $200,000 (single or head of household) or $250,000 (joint), with W-2 wages using up the threshold first.</li>
+        <li>Half of the Social Security and Medicare amount is deducted before income tax. The 0.9% is not.</li>
+        <li>Income tax = tax on (wages + profit − half SE tax − standard deduction), minus tax on (wages − standard deduction).</li>
+        <li>Standard deduction: $16,100 single, $32,200 joint, $24,150 head of household.</li>
+        <li>Set-aside % = estimated tax ÷ gross freelance income. Still to pay is split equally over the due dates not yet passed.</li>
+      </ul>
+      <table class="scenarios">
+        <thead><tr><th scope="col">Rate from</th><th scope="col">Single</th><th scope="col">Joint</th><th scope="col">Head</th></tr></thead>
+        <tbody>
+          <tr><td>10%</td><td>$0</td><td>$0</td><td>$0</td></tr>
+          <tr><td>12%</td><td>$12,400</td><td>$24,800</td><td>$17,700</td></tr>
+          <tr><td>22%</td><td>$50,400</td><td>$100,800</td><td>$67,450</td></tr>
+          <tr><td>24%</td><td>$105,700</td><td>$211,400</td><td>$105,700</td></tr>
+          <tr><td>32%</td><td>$201,775</td><td>$403,550</td><td>$201,750</td></tr>
+          <tr><td>35%</td><td>$256,225</td><td>$512,450</td><td>$256,200</td></tr>
+          <tr><td>37%</td><td>$640,600</td><td>$768,700</td><td>$640,600</td></tr>
+        </tbody>
+      </table>
+      <p>Sources, read December 10, 2026: <a href="https://www.irs.gov/taxtopics/tc554" target="_blank" rel="noopener">IRS Tax Topic 554 (SE tax)</a>, <a href="https://www.irs.gov/businesses/small-businesses-self-employed/self-employment-tax-social-security-and-medicare-taxes" target="_blank" rel="noopener">IRS self-employment tax and wage base</a>, <a href="https://www.irs.gov/taxtopics/tc560" target="_blank" rel="noopener">IRS Tax Topic 560 (Additional Medicare)</a>, <a href="https://www.irs.gov/publications/p505" target="_blank" rel="noopener">IRS Publication 505 (2026 rate schedules and estimated tax)</a> and <a href="https://www.irs.gov/newsroom/irs-releases-tax-inflation-adjustments-for-tax-year-2026-including-amendments-from-the-one-big-beautiful-bill" target="_blank" rel="noopener">IRS 2026 inflation adjustments</a>.</p>
+      <h2>About penalties</h2>
+      <p>The IRS says most people avoid the estimated tax penalty if they owe under $1,000 after withholding and credits, or paid in at least 90% of this year's tax or 100% of last year's, whichever is smaller. If last year's adjusted gross income was over $150,000 ($75,000 married filing separately), that 100% becomes 110%. The penalty is worked out by period, so paying everything in January may not clear a missed earlier quarter. See Publication 505.</p>
+      <p>Also not covered: other income, age 65 or blindness deductions, the net investment income tax, and any change in law after the date above.</p>
+      <p>Planning your rate instead? Use the <a href="/freelancers/hourly-rate-and-quarterly-tax-calculator/" data-track="rate_tool_clicked" data-track-meta="set-aside">hourly rate calculator</a>, read the <a href="/freelancers/quarterly-estimated-tax-and-project-pricing-guide/" data-track="guide_clicked" data-track-meta="set-aside">quarterly tax and pricing guide</a>, send an <a href="/freelancers/invoice-generator/" data-track="invoice_tool_clicked" data-track-meta="set-aside">invoice</a>, or see all <a href="/freelancers/" data-track="hub_clicked" data-track-meta="set-aside">freelancer tools</a>.</p>
+    </section>
+    <aside class="screen interest after">
+      <h2>Prefer spreadsheets?</h2>
+      <p>We sell one-time-purchase spreadsheets on Gumroad. A freelancer tax workbook is not listed yet.</p>
+      <a href="https://kelvarion.gumroad.com/" data-track="gumroad_click" data-track-meta="set-aside" target="_blank" rel="noopener">Visit our Gumroad store</a>
+    </aside>
+  </main>
+
+  <footer class="screen">
+    <p class="hint">We count visits and a few actions, never what you type. <a href="/privacy/">Privacy</a></p>
+  </footer>
+
+  <script src="calc.js"></script>
+  <script src="setaside.js"></script>
+  <script src="profile.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

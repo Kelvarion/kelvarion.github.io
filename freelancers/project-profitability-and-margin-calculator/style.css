@@ -119,3 +119,4 @@ dd { white-space: nowrap; }
 .reminder { border-top: 1px solid #d5dde3; padding: 4px 0 16px; overflow-wrap: anywhere; }
 .reminder button { margin: 0 8px 8px 0; }
 progress { width: 100%; height: 16px; }
+.scenarios { font-size: .8125rem; width: 100%; } .scenarios th, .scenarios td { text-align: right; padding-left: 6px; } .scenarios th:first-child, .scenarios td:first-child { text-align: left; padding-left: 0; }
