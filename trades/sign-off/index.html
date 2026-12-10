@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; connect-src https://c.kelvarionworks.com; style-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+  <title>Free job completion sign-off form for contractors | Kelvarion</title>
+  <meta name="description" content="Make a job completion and walkthrough sign-off sheet: punch list, balance due, your own payment link and signature lines. Print or PDF. No account.">
+  <link rel="icon" href="data:,">
+  <link rel="canonical" href="https://kelvarionworks.com/trades/sign-off/">
+  <link rel="stylesheet" href="style.css">
+  <script defer src="/kw.js"></script>
+</head>
+<body>
+  <header class="screen">
+    <p class="crumb"><a href="/trades/">Kelvarion contractor tools</a></p>
+    <h1>Job completion sign-off form</h1>
+    <p>Walk the job with the customer, note anything still open, show the balance and get a signature. Free, no account. What you type stays in this browser.</p>
+  </header>
+
+  <main>
+    <div class="editor screen">
+      <section aria-labelledby="h-check" class="accent">
+        <h2 id="h-check">Walkthrough list</h2>
+        <div id="common" class="chips"></div>
+        <div id="lines"></div>
+        <button type="button" id="add-line">Add line</button>
+        <p class="hint">Tick "done" for what is finished. Anything unticked prints as still to finish.</p>
+      </section>
+
+      <section aria-labelledby="h-money">
+        <h2 id="h-money">Final payment</h2>
+        <div class="grid">
+          <label>Job total ($) <input data-field="total" inputmode="decimal"></label>
+          <label>Already paid ($) <input data-field="paid" inputmode="decimal"></label>
+          <label>Your payment link (https) <input data-field="payLink" type="url" placeholder="https://"></label>
+          <label>Other ways to pay <input data-field="payNote" placeholder="Check payable to..."></label>
+        </div>
+        <p id="link-error" class="error" role="alert" hidden>That link will not be shown. Paste the full https:// address from your payment provider.</p>
+      </section>
+
+      <section aria-labelledby="h-job">
+        <h2 id="h-job">The job</h2>
+        <div class="grid">
+          <label>Customer name <input data-field="client"></label>
+          <label>Job address <input data-field="address"></label>
+          <label>Quote or contract number <input data-field="contract"></label>
+          <label>Date of walkthrough <input data-field="date" type="date"></label>
+        </div>
+        <label>Work completed <textarea data-field="description" rows="2"></textarea></label>
+        <label>Acknowledgement the customer signs <textarea data-field="terms" rows="4"></textarea></label>
+      </section>
+
+      <section aria-labelledby="h-you">
+        <h2 id="h-you">Your business</h2>
+        <div class="grid">
+          <label>Business name <input data-field="biz" autocomplete="organization"></label>
+          <label>Phone <input data-field="phone" type="tel" autocomplete="tel"></label>
+          <label>Email <input data-field="email" type="email" autocomplete="email"></label>
+          <label>License or insurance number <input data-field="license"></label>
+        </div>
+        <div class="actions"><button type="button" id="clear">Start another sign-off</button></div>
+        <p id="status" class="hint" role="status"></p>
+      </section>
+      <a class="jump screen" href="#sheet">Balance <strong id="jump-total"></strong> · See the sheet</a>
+    </div>
+
+    <div class="preview">
+      <article id="sheet" aria-label="Sign-off sheet preview">
+        <div class="q-head">
+          <div><strong id="s-biz"></strong><div id="s-contact"></div><div id="s-license"></div></div>
+          <div class="q-meta"><strong>Job sign-off</strong><div id="s-contract"></div><div id="s-date"></div></div>
+        </div>
+        <p id="s-for"></p>
+        <p id="s-description" class="pre"></p>
+        <table>
+          <thead><tr><th scope="col">Checked</th><th scope="col">Status</th></tr></thead>
+          <tbody id="s-lines"></tbody>
+        </table>
+        <dl class="q-totals">
+          <div id="s-total-row"><dt>Job total</dt><dd id="s-total"></dd></div>
+          <div id="s-paid-row"><dt>Already paid</dt><dd id="s-paid"></dd></div>
+          <div class="grand" id="s-due-row"><dt id="s-due-label">Balance due</dt><dd id="s-due"></dd></div>
+        </dl>
+        <p><a id="s-pay" class="pay" target="_blank" rel="noopener noreferrer" hidden></a></p>
+        <p id="s-paynote"></p>
+        <p id="s-terms" class="pre"></p>
+        <div class="sign"><span>Customer signature</span><span>Date</span></div>
+        <div class="sign"><span>Contractor signature</span><span>Date</span></div>
+      </article>
+      <button type="button" id="print" class="screen primary">Print or save as PDF</button>
+      <aside class="screen interest">
+        <h2>Quoting the next job?</h2>
+        <p>The free quote builder lists costs that are easy to forget and keeps your markup off the customer copy.</p>
+        <a href="/trades/quote/" data-track="quote_tool_clicked" data-track-meta="sign-off">Open the quote builder</a>
+      </aside>
+    </div>
+    <aside class="screen interest after">
+      <h2>Need job costing and invoices too?</h2>
+      <p>Our spreadsheet suites for Excel and Google Sheets cover the paperwork around a job. Bought once.</p>
+      <a href="https://kelvarion.etsy.com" data-track="etsy_upsell_clicked" data-track-meta="sign-off" target="_blank" rel="noopener">See the trade suites on Etsy</a>
+    </aside>
+    <section class="screen after about">
+      <h2>How to use a sign-off sheet</h2>
+      <p>Walk the finished work together before you leave. Tick what is done, write down what is not and when you will finish it, then both sign and each keep a copy.</p>
+      <p class="hint">This is a record of a walkthrough, not legal advice and not a lien waiver. Your contract and local law decide what a signature means and when payment is due.</p>
+    </section>
+  </main>
+
+  <footer class="screen">
+    <nav class="bar" aria-label="Free contractor tools">
+      <a href="/trades/quote/" data-track="quote_tool_clicked" data-track-meta="sign-off-bar">Quote builder</a>
+      <a href="/trades/change-order/">Change order form</a>
+      <a href="/trades/markup-calculator/">Markup and hourly rate</a>
+      <a href="/trades/sign-off/" aria-current="page">Job sign-off form</a>
+      <a href="https://kelvarion.etsy.com" data-track="etsy_upsell_clicked" data-track-meta="sign-off-bar" target="_blank" rel="noopener">Paid trade spreadsheet suites on Etsy</a>
+      <a href="https://nflaten.gumroad.com/l/pjiebc" data-track="gumroad_click" data-track-meta="sign-off-bar" target="_blank" rel="noopener">Free spreadsheet calculator (asks for your email)</a>
+    </nav>
+    <p class="hint">We count visits and a few actions, never what you type. <a href="/privacy/">Privacy</a></p>
+  </footer>
+
+  <template id="line-row">
+    <div class="line">
+      <label class="desc">Item <input data-k="desc"></label>
+      <label class="desc">Note <input data-k="note" placeholder="What is left, and by when"></label>
+      <label class="check"><input type="checkbox" data-k="done"> done</label>
+      <button type="button" class="remove" aria-label="Remove line">Remove</button>
+    </div>
+  </template>
+
+  <script src="calc.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
