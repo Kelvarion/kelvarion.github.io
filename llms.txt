@@ -81,6 +81,9 @@
 
 ## For contractors
 
+- [How to write a contractor change order so you get paid](https://kelvarionworks.com/guides/how-to-write-a-contractor-change-order/): What to put on a change order, how to price it, a filled-in example, and how to get a signature before the extra work starts.
+- [How to ask for a job deposit without scaring off the customer](https://kelvarionworks.com/guides/how-to-ask-for-a-job-deposit/): Check your legal limit, tie the deposit to something real, and use wording that makes paying it feel normal. With scripts.
+- [Contractor markup vs. margin: why 30% markup is only 23% profit](https://kelvarionworks.com/guides/contractor-markup-vs-margin/): Markup is a share of your cost, margin is a share of your price. Formulas, a conversion table, and what overhead does to the number.
 - [Free contractor change order form](https://kelvarionworks.com/trades/change-order/): added work, credits, new contract total and signature lines; print or save as PDF. No account.
 - [Contractor markup and hourly rate calculator](https://kelvarionworks.com/trades/markup-calculator/): markup to margin, and an hourly rate that covers wages, labor burden, overhead and profit.
 - [Free contractor quote builder](https://kelvarionworks.com/trades/quote/): build a client quote in the browser, with a forgotten-cost checklist, private markup and your own deposit link. No account.

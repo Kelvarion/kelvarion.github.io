@@ -17,6 +17,7 @@
 <script type="application/ld+json">
 {"@context":"https://schema.org","@type":"SoftwareApplication","name":"Proof Packet","applicationCategory":"BusinessApplication","operatingSystem":"Chrome, Microsoft Edge, Firefox","description":"Capture web pages as numbered steps, black out private details, add notes, and export a PDF for clients.","url":"https://kelvarionworks.com/proof-packet/","installUrl":"https://chromewebstore.google.com/detail/imihagoboonaboggoppaijieblpncdhk","offers":[{"@type":"Offer","price":"0","priceCurrency":"USD","name":"Free"},{"@type":"Offer","price":"8","priceCurrency":"USD","name":"Pro monthly"},{"@type":"Offer","price":"49","priceCurrency":"USD","name":"Pro lifetime"}],"author":{"@type":"Organization","name":"Kelvarion","url":"https://kelvarionworks.com/"}}
 </script>
+<style>.hero{margin-top:4px}.lede{max-width:none}.shot{max-width:768px;margin:18px auto 28px}.phone-only{display:none}@media (max-width:700px){.phone-only{display:block}}table.plans th[scope=row]{background:transparent;font-weight:400;color:var(--text)}table.plans .price{font-size:22px}</style>
 <script defer src="/kw.js"></script></head>
 <body>
 <header class="top"><a class="home" href="../">Kelvarion</a><a href="../#extensions">Extensions</a><a href="../tools/">Tools</a><a href="../guides/">Guides</a></header>
@@ -25,14 +26,15 @@
 <h1>Show clients what you did, without a pile of messy screenshots</h1>
 <p class="lede">Proof Packet turns any web page into a numbered step. Black out anything private, highlight what matters, add a short note, and export one PDF your client can read and keep.</p>
 <div class="cta">
-<a class="btn" href="https://chromewebstore.google.com/detail/imihagoboonaboggoppaijieblpncdhk">Add to Chrome, free</a>
-<a class="btn ghost" href="https://microsoftedge.microsoft.com/addons/detail/gbkjgecnmacfdehiamhpcfofpfiggmcd">Add to Microsoft Edge</a>
-<a class="btn ghost" href="https://addons.mozilla.org/en-US/firefox/addon/proof-packet/">Add to Firefox</a>
-<a class="btn ghost" href="sample-proof-packet.pdf" target="_blank" rel="noopener">Inspect 5-step sample PDF</a>
+<a class="btn" data-browser="chrome" data-track="store_click" data-track-meta="chrome" href="https://chromewebstore.google.com/detail/imihagoboonaboggoppaijieblpncdhk">Add to Chrome, free</a>
+<a class="btn ghost" data-browser="edge" data-track="store_click" data-track-meta="edge" href="https://microsoftedge.microsoft.com/addons/detail/gbkjgecnmacfdehiamhpcfofpfiggmcd">Add to Microsoft Edge</a>
+<a class="btn ghost" data-browser="firefox" data-track="store_click" data-track-meta="firefox" href="https://addons.mozilla.org/en-US/firefox/addon/proof-packet/">Add to Firefox</a>
+<a class="btn ghost" data-track="sample_pdf_click" data-track-meta="top" href="sample-proof-packet.pdf" target="_blank" rel="noopener">See a 5-step sample PDF</a>
 </div>
+<p class="phone-only">On your phone? Proof Packet runs in desktop Chrome, Edge and Firefox. <a data-track="send_to_self_click" href="mailto:?subject=Proof%20Packet%20for%20my%20computer&amp;body=https%3A%2F%2Fkelvarionworks.com%2Fproof-packet%2F">Email yourself the link</a>.</p>
 <p class="note">Free for up to 5 steps per packet. No account, no upload. Open the sample PDF, zoom to 400%, and try selecting text under the black boxes to verify nothing leaks.</p>
 
-<figure><img src="img/1-editor.webp" width="1280" height="800" alt="The Proof Packet editor showing a captured web page with a black-out box, a highlight box and a caption"><figcaption>Each capture becomes a step. Drag to black out or highlight, then add a caption.</figcaption></figure>
+<figure class="shot"><img src="img/hero-editor.webp" width="768" height="480" fetchpriority="high" alt="The Proof Packet editor showing a captured web page with a black-out box, a highlight box and a caption"><figcaption>Each capture becomes a step. Drag to black out or highlight, then add a caption.</figcaption></figure>
 
 <figure><video controls muted playsinline preload="none" poster="img/demo-poster.webp" width="1280" height="720" style="display:block;width:100%;height:auto;border-radius:12px;border:1px solid var(--line);background:#000" aria-label="Proof Packet demo: capturing two pages, blacking out private details, adding notes and exporting a PDF"><source src="img/demo.mp4" type="video/mp4"></video><figcaption>See it in under a minute.</figcaption></figure>
 
@@ -53,7 +55,7 @@
 <li>Click <strong>Export PDF</strong>. You get a tidy, numbered PDF with your notes and the page address under each step.</li>
 </ol>
 
-<figure><img src="img/3-pdf.png" width="1280" height="800" alt="A finished 5-step Proof Packet PDF with numbered steps, captions and page links" loading="lazy"><figcaption>The exported 5-step PDF: numbered steps, your captions, and the page link under each one. <a href="sample-proof-packet.pdf" target="_blank" rel="noopener">Open the actual 5-step PDF →</a></figcaption></figure>
+<figure><img src="img/3-pdf.png" width="1280" height="800" alt="A finished 5-step Proof Packet PDF with numbered steps, captions and page links" loading="lazy"><figcaption>The exported 5-step PDF: numbered steps, your captions, and the page link under each one. <a data-track="sample_pdf_click" data-track-meta="figure" href="sample-proof-packet.pdf" target="_blank" rel="noopener">Open the actual 5-step PDF →</a></figcaption></figure>
 
 <h2>Private by design</h2>
 <ul>
@@ -62,15 +64,21 @@
 <li><strong>It only sees the tab you click it on</strong>, and only when you click. No "read all your data on all websites" warning.</li>
 </ul>
 
-<figure><img src="img/5-pdf-redaction-zoom.png" width="1280" height="800" alt="400% zoom on a redacted leads table inside the actual exported Proof Packet PDF" loading="lazy"><figcaption>400% zoom on the actual exported PDF: black-outs are flattened into pixels with no hidden text layer underneath. <a href="sample-proof-packet.pdf" target="_blank" rel="noopener">Download the 5-step PDF to check it yourself →</a></figcaption></figure>
+<figure><img src="img/5-pdf-redaction-zoom.png" width="1280" height="800" alt="400% zoom on a redacted leads table inside the actual exported Proof Packet PDF" loading="lazy"><figcaption>400% zoom on the actual exported PDF: black-outs are flattened into pixels with no hidden text layer underneath. <a data-track="sample_pdf_click" data-track-meta="redaction" href="sample-proof-packet.pdf" target="_blank" rel="noopener">Download the 5-step PDF to check it yourself →</a></figcaption></figure>
 
 <figure><img src="img/2-auto-hide.webp" width="1280" height="800" alt="A page where email addresses and phone numbers have been covered automatically before capture" loading="lazy"><figcaption>Pro auto-hide covers emails, phone numbers and card numbers before the screenshot is taken.</figcaption></figure>
 
 <h2>Pricing</h2>
-<div class="grid">
-<div class="card"><h3>Free</h3><div class="price">$0</div><ul><li>Up to 5 steps per packet</li><li>Black-out and highlight boxes, captions, reordering</li><li>PDF export (footer credits Proof Packet)</li></ul></div>
-<div class="card"><h3>Pro</h3><div class="price">$8/mo <span class="note">or $49 once</span></div><ul><li>Unlimited steps</li><li>Your logo, company name and color on every PDF</li><li>Auto-hide emails, phone, card and account numbers before capture</li><li>7-day free trial</li></ul></div>
-</div>
+<div class="tablewrap"><table class="plans">
+<tr><th scope="col"></th><th scope="col">Free<br><span class="price">$0</span></th><th scope="col">Pro<br><span class="price">$8/mo</span> <span class="note">or $49 once</span></th></tr>
+<tr><th scope="row">Steps per packet</th><td>Up to 5</td><td>Unlimited</td></tr>
+<tr><th scope="row">Black-out and highlight boxes</th><td>Yes</td><td>Yes</td></tr>
+<tr><th scope="row">Captions and reordering</th><td>Yes</td><td>Yes</td></tr>
+<tr><th scope="row">PDF export</th><td>Yes, footer credits Proof Packet</td><td>Yes</td></tr>
+<tr><th scope="row">Your logo, company name and color on the PDF</th><td>No</td><td>Yes</td></tr>
+<tr><th scope="row">Auto-hide emails, phone, card and account numbers before capture</th><td>No</td><td>Yes</td></tr>
+<tr><th scope="row">Free trial</th><td>Not needed</td><td>7 days</td></tr>
+</table></div>
 <p class="note">Manual black-out is free on purpose: privacy shouldn't be a paid feature. Payments go through ExtensionPay and Stripe; Proof Packet never sees your card.</p>
 
 <figure><img src="img/4-brand-kit.webp" width="1280" height="800" alt="The Pro brand kit settings with a logo, company name and accent color" loading="lazy"><figcaption>Pro brand kit: your logo, name and color on the PDF.</figcaption></figure>
@@ -82,11 +90,33 @@
 <details><summary>Is there a keyboard shortcut?</summary><p>Yes: <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>S</kbd> in Chrome and Edge (change it at <code>chrome://extensions/shortcuts</code>), and <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>R</kbd> in Firefox.</p></details>
 <details><summary>What happens after the free trial?</summary><p>If you don't subscribe, you go back to the free plan with its 5-step limit. Nothing is charged unless you choose a plan.</p></details>
 
+<h2>Try it on your next job</h2>
+<div class="cta">
+<a class="btn" data-browser="chrome" data-track="store_click" data-track-meta="chrome-bottom" href="https://chromewebstore.google.com/detail/imihagoboonaboggoppaijieblpncdhk">Add to Chrome, free</a>
+<a class="btn ghost" data-browser="edge" data-track="store_click" data-track-meta="edge-bottom" href="https://microsoftedge.microsoft.com/addons/detail/gbkjgecnmacfdehiamhpcfofpfiggmcd">Add to Microsoft Edge</a>
+<a class="btn ghost" data-browser="firefox" data-track="store_click" data-track-meta="firefox-bottom" href="https://addons.mozilla.org/en-US/firefox/addon/proof-packet/">Add to Firefox</a>
+</div>
 <h2>Related guide</h2>
 <p><a href="../guides/send-screenshots-to-clients-safely/">How to send screenshots to clients without leaking private information</a></p>
 <h2>Also from Kelvarion</h2>
 <p>Need the paperwork around the work? <a href="https://www.etsy.com/listing/4635486793" rel="noopener">Freelance Proposal &amp; Client Audit Template</a> on Etsy: editable Word documents for a scope of work, change order and sign-off, plus a margin calculator. It is a separate product from this extension.</p>
 </main>
+<script>
+(function () {
+  var ua = navigator.userAgent;
+  var mine = /Edg\//.test(ua) ? 'edge' : /Firefox\//.test(ua) ? 'firefox' : '';
+  if (!mine) return;
+  document.querySelectorAll('.cta').forEach(function (cta) {
+    var button = cta.querySelector('[data-browser="' + mine + '"]');
+    if (!button) return;
+    var first = cta.querySelector('[data-browser]');
+    if (first === button) return;
+    first.classList.add('ghost');
+    button.classList.remove('ghost');
+    cta.insertBefore(button, cta.firstElementChild);
+  });
+})();
+</script>
 <footer>Made by Kelvarion · <a href="privacy/">Privacy policy</a> · Support: <a href="mailto:kelvariondev@gmail.com">kelvariondev@gmail.com</a></footer>
 </body>
 </html>
