@@ -1,0 +1,284 @@
+(function () {
+  "use strict";
+  const { totals, priceLine, format, safePayLink } = window.QuoteCalc;
+  const KEY = "kelvarion.quote.v1";
+
+  const COMMON = ["Disposal and dump fees", "Permit and inspection fees", "Travel and fuel", "Consumables and shop supplies", "Cleanup time", "Callback and warranty allowance"];
+  const TRADES = {
+    "Handyman": ["Material pickup time", "Wall or trim patching"],
+    "Painting": ["Surface prep and repairs", "Masking and floor protection", "Primer"],
+    "Plumbing": ["Shutoff valves and supply lines", "Access holes and patching"],
+    "Electrical": ["Boxes, connectors and plates", "Troubleshooting time"],
+    "HVAC": ["Refrigerant recovery", "Crane or lift rental"],
+    "Roofing": ["Rotten decking allowance", "Flashing and drip edge"],
+    "Lawn and landscaping": ["Equipment rental", "Green waste hauling"],
+  };
+
+  const TEXT_FIELDS = ["biz", "phone", "email", "license", "client", "address", "number", "validUntil", "scope", "trade", "markup", "depositPct", "payLink", "payNote", "terms"];
+  const JOB_FIELDS = ["client", "address", "validUntil", "scope", "payLink"];
+  // The editor enforces these, and restore rejects anything larger. Nothing is ever trimmed.
+  const MAX_TEXT = 4000;
+  const MAX_CELL = 300;
+  const MAX_LINES = 200;
+
+  const blankLine = () => ({ desc: "", qty: "1", unit: "", unitCost: "", passThrough: false });
+  const defaults = () => ({
+    biz: "", phone: "", email: "", license: "", client: "", address: "", number: "1001", validUntil: "", scope: "",
+    trade: "Handyman", markup: "30", depositPct: "30", payLink: "", payNote: "",
+    terms: "Changes to the scope are quoted separately before work starts.",
+    lines: [blankLine()],
+  });
+
+  // All or nothing: returns null for anything this page could not have saved.
+  function clean(data) {
+    const isObject = (v) => !!v && typeof v === "object" && !Array.isArray(v);
+    const isText = (v, max) => v === undefined || (typeof v === "string" && v.length <= max);
+    if (!isObject(data) || !Array.isArray(data.lines) || !data.lines.length || data.lines.length > MAX_LINES) return null;
+    if (!TEXT_FIELDS.every((f) => isText(data[f], MAX_TEXT))) return null;
+    const goodLine = (l) => isObject(l) && ["desc", "qty", "unit", "unitCost"].every((k) => isText(l[k], MAX_CELL))
+      && (l.passThrough === undefined || typeof l.passThrough === "boolean");
+    if (!data.lines.every(goodLine)) return null;
+
+    const out = defaults();
+    for (const f of TEXT_FIELDS) if (data[f] !== undefined) out[f] = data[f];
+    if (!Object.hasOwn(TRADES, out.trade)) out.trade = "Handyman";
+    out.lines = data.lines.map((l) => {
+      const line = blankLine();
+      for (const k of Object.keys(line)) if (l[k] !== undefined) line[k] = l[k];
+      return line;
+    });
+    return out;
+  }
+
+  // Counts a button press for the site owner. Only fixed labels, never anything typed.
+  const track = (name) => window.kwTrack?.(name, state.trade);
+  let started = false;
+  let generated = false;
+
+  const $ = (id) => document.getElementById(id);
+  const el = (tag, text) => Object.assign(document.createElement(tag), { textContent: text });
+  const fields = [...document.querySelectorAll("[data-field]")];
+  let state = load();
+
+  function parse(raw) {
+    try {
+      return clean(JSON.parse(raw));
+    } catch {
+      return null;
+    }
+  }
+
+  function load() {
+    try {
+      const raw = localStorage.getItem(KEY);
+      const saved = parse(raw);
+      // Keep unreadable data aside instead of letting the next save destroy it.
+      if (raw && !saved) localStorage.setItem(KEY + ".unreadable", raw);
+      return saved || defaults();
+    } catch {
+      return defaults();
+    }
+  }
+
+  function save() {
+    try {
+      localStorage.setItem(KEY, JSON.stringify(state));
+    } catch {
+      $("status").textContent = "This browser is not saving your work. Download a backup before you close the page.";
+    }
+  }
+
+  function drawLines() {
+    $("lines").replaceChildren(...state.lines.map((line, i) => {
+      const row = $("line-row").content.firstElementChild.cloneNode(true);
+      for (const input of row.querySelectorAll("[data-k]")) {
+        const k = input.dataset.k;
+        if (k === "passThrough") input.checked = line[k];
+        else input.value = line[k];
+        if (k !== "passThrough") input.maxLength = MAX_CELL;
+        input.addEventListener("input", () => {
+          line[k] = k === "passThrough" ? input.checked : input.value;
+          update();
+        });
+      }
+      row.querySelector(".remove").addEventListener("click", () => {
+        state.lines.splice(i, 1);
+        if (!state.lines.length) state.lines.push(blankLine());
+        drawLines();
+        update();
+        $("add-line").focus();
+      });
+      return row;
+    }));
+  }
+
+  function drawForgot() {
+    const have = new Set(state.lines.map((l) => l.desc.trim().toLowerCase()));
+    const missing = [...COMMON, ...TRADES[state.trade]].filter((name) => !have.has(name.toLowerCase()));
+    const unpriced = state.lines.filter((l) => l.desc.trim() && !priceLine(l, 0).cost).length;
+    const covered = missing.length
+      ? `${missing.length} common costs are not on this quote. Add the ones that apply.`
+      : "Every item on this list is on the quote.";
+    $("forgot-count").textContent = unpriced
+      ? `${covered} Lines with no cost yet: ${unpriced}. Your customer will see $0.00.`
+      : covered;
+    $("forgot").replaceChildren(...missing.map((name) => {
+      const b = el("button", "+ " + name);
+      b.type = "button";
+      b.addEventListener("click", () => {
+        const line = { ...blankLine(), desc: name, passThrough: name.startsWith("Permit") };
+        const empty = state.lines.findIndex((l) => !l.desc && !l.unitCost);
+        if (empty >= 0) state.lines[empty] = line;
+        else if (state.lines.length < MAX_LINES) state.lines.push(line);
+        else return full();
+        drawLines();
+        update();
+        const i = state.lines.indexOf(line);
+        $("lines").children[i].querySelector('[data-k="unitCost"]').focus();
+      });
+      return b;
+    }));
+  }
+
+  function full() {
+    $("status").textContent = `A quote holds ${MAX_LINES} lines. Remove one to add another.`;
+  }
+
+  function drawQuote() {
+    const t = totals(state.lines, state.markup, state.depositPct);
+    $("p-cost").textContent = format(t.cost);
+    $("p-profit").textContent = format(t.profit);
+    $("p-margin").textContent = t.marginPct.toFixed(1) + "%";
+
+    $("q-biz").textContent = state.biz || "Your business name";
+    $("q-contact").textContent = [state.phone, state.email].filter(Boolean).join("  ·  ");
+    $("q-license").textContent = state.license ? "License / insurance: " + state.license : "";
+    $("q-number").textContent = state.number ? "No. " + state.number : "";
+    $("q-valid").textContent = state.validUntil ? "Good until " + state.validUntil : "";
+    $("q-for").textContent = [state.client && "For " + state.client, state.address].filter(Boolean).join(", ");
+    $("q-scope").textContent = state.scope;
+
+    $("q-lines").replaceChildren(...t.lines.filter((l) => l.desc || l.price).map((l) => {
+      const tr = document.createElement("tr");
+      tr.append(el("td", l.desc || "Item"), el("td", [l.qty, l.unit].filter(Boolean).join(" ")), el("td", format(l.price)));
+      return tr;
+    }));
+
+    $("q-total").textContent = format(t.total);
+    $("q-deposit").textContent = format(t.deposit);
+    $("q-balance").textContent = format(t.balance);
+    $("q-deposit-row").hidden = $("q-balance-row").hidden = !t.deposit;
+
+    const link = safePayLink(state.payLink);
+    $("link-error").hidden = !state.payLink.trim() || !!link;
+    const pay = $("q-pay");
+    pay.hidden = !link || !t.deposit;
+    if (pay.hidden) pay.removeAttribute("href");
+    else pay.href = link;
+    pay.textContent = `Pay the ${format(t.deposit)} deposit`;
+    $("q-paynote").textContent = state.payNote;
+    $("etsy").dataset.trackMeta = state.trade;
+    $("q-terms").textContent = state.terms;
+  }
+
+  function draw() {
+    drawForgot();
+    drawQuote();
+  }
+
+  function update() {
+    draw();
+    save();
+  }
+
+  function render(keep = true) {
+    for (const f of fields) {
+      if (f.tagName !== "SELECT" && f.type !== "date") f.maxLength = MAX_TEXT;
+      f.value = state[f.dataset.field];
+    }
+    drawLines();
+    if (keep) update();
+    else draw();
+  }
+
+  $("trade").replaceChildren(...Object.keys(TRADES).map((name) => el("option", name)));
+  for (const f of fields) {
+    f.addEventListener("input", () => {
+      state[f.dataset.field] = f.value;
+      update();
+    });
+  }
+
+  $("add-line").addEventListener("click", () => {
+    if (state.lines.length >= MAX_LINES) return full();
+    state.lines.push(blankLine());
+    drawLines();
+    update();
+    $("lines").lastElementChild.querySelector("input").focus();
+  });
+
+  $("print").addEventListener("click", () => window.print());
+
+  $("backup").addEventListener("click", () => {
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([JSON.stringify(state, null, 2)], { type: "application/json" }));
+    a.download = "quote-backup.json";
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  });
+
+  $("restore").addEventListener("change", async (event) => {
+    const file = event.target.files[0];
+    event.target.value = "";
+    if (!file) return;
+    let next = null;
+    try {
+      if (file.size < 2e6) next = clean(JSON.parse(await file.text()));
+    } catch {
+      next = null;
+    }
+    if (!next) {
+      $("status").textContent = "That file is not a quote backup. Nothing was changed.";
+      return;
+    }
+    state = next;
+    render();
+    $("status").textContent = "Backup restored.";
+  });
+
+  $("new-quote").addEventListener("click", () => {
+    if (!confirm("Clear the customer, payment link and line items and start the next quote? Download a backup first if you need this one.")) return;
+    const fresh = defaults();
+    for (const f of JOB_FIELDS) state[f] = fresh[f];
+    const n = parseInt(state.number, 10);
+    state.number = Number.isFinite(n) ? String(n + 1) : "";
+    state.lines = fresh.lines;
+    started = generated = false;
+    render();
+  });
+
+  // Another open tab saved: show its version so this tab cannot overwrite it with stale data.
+  window.addEventListener("storage", (event) => {
+    if (event.key !== KEY) return;
+    const next = parse(event.newValue);
+    if (!next) return;
+    state = next;
+    render(false);
+    $("status").textContent = "Updated with changes made in another tab.";
+  });
+
+  document.querySelector(".editor").addEventListener("input", (event) => {
+    if (started || !event.target.matches("[data-field], [data-k]")) return;
+    started = true;
+    track("quote_started");
+  });
+  // Fires for the print button and for the browser's own print command.
+  window.addEventListener("beforeprint", () => {
+    if (generated || !totals(state.lines, state.markup, state.depositPct).total) return;
+    generated = true;
+    track("quote_generated");
+  });
+  $("q-pay").addEventListener("click", () => track("deposit_link_clicked"));
+
+  render();
+})();

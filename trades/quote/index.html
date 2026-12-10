@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; connect-src https://c.kelvarionworks.com; style-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+  <title>Free contractor quote builder with deposit link | Kelvarion</title>
+  <meta name="description" content="Build a client quote in your browser. Catch forgotten costs, keep your markup private, and add your own deposit link. No account.">
+  <link rel="icon" href="data:,">
+  <link rel="canonical" href="https://kelvarionworks.com/trades/quote/">
+  <link rel="stylesheet" href="style.css">
+  <script defer src="/kw.js"></script>
+</head>
+<body>
+  <header class="screen">
+    <p class="crumb"><a href="/trades/">Kelvarion contractor tools</a></p>
+    <h1>Contractor quote builder</h1>
+    <p>Catch the costs that get forgotten, keep your markup to yourself, and ask for a deposit. Free, no account. What you type stays in this browser.</p>
+  </header>
+
+  <main>
+    <div class="editor screen">
+      <section aria-labelledby="h-you">
+        <h2 id="h-you">Your business</h2>
+        <div class="grid">
+          <label>Business name <input data-field="biz" autocomplete="organization"></label>
+          <label>Phone <input data-field="phone" type="tel" autocomplete="tel"></label>
+          <label>Email <input data-field="email" type="email" autocomplete="email"></label>
+          <label>License or insurance number <input data-field="license"></label>
+        </div>
+      </section>
+
+      <section aria-labelledby="h-job">
+        <h2 id="h-job">The job</h2>
+        <div class="grid">
+          <label>Customer name <input data-field="client"></label>
+          <label>Job address <input data-field="address"></label>
+          <label>Quote number <input data-field="number"></label>
+          <label>Good until <input data-field="validUntil" type="date"></label>
+        </div>
+        <label>Scope of work <textarea data-field="scope" rows="3"></textarea></label>
+      </section>
+
+      <section aria-labelledby="h-lines">
+        <h2 id="h-lines">Line items <small>your cost, before markup</small></h2>
+        <div id="lines"></div>
+        <button type="button" id="add-line">Add line</button>
+        <p class="hint">Tick "no markup" for pass-through amounts such as permit fees or sales tax you enter yourself.</p>
+      </section>
+
+      <section aria-labelledby="h-forgot">
+        <h2 id="h-forgot">Easy to forget</h2>
+        <label>Your trade <select data-field="trade" id="trade"></select></label>
+        <p id="forgot-count" class="hint" aria-live="polite"></p>
+        <div id="forgot" class="chips"></div>
+      </section>
+
+      <section aria-labelledby="h-money">
+        <h2 id="h-money">Markup and deposit</h2>
+        <div class="grid">
+          <label>Markup % <input data-field="markup" inputmode="decimal"></label>
+          <label>Deposit % <input data-field="depositPct" inputmode="decimal"></label>
+          <label>Your payment link (https) <input data-field="payLink" type="url" placeholder="https://"></label>
+          <label>Other ways to pay <input data-field="payNote" placeholder="Check payable to..."></label>
+        </div>
+        <p class="hint">The payment link is cleared when you start the next quote, so one customer never gets another's.</p>
+        <p id="link-error" class="error" role="alert" hidden>That link will not be shown. Paste the full https:// address from your payment provider.</p>
+        <label>Terms <textarea data-field="terms" rows="3"></textarea></label>
+        <dl class="private" aria-live="polite">
+          <div><dt>Your cost</dt><dd id="p-cost"></dd></div>
+          <div><dt>Profit</dt><dd id="p-profit"></dd></div>
+          <div><dt>Margin</dt><dd id="p-margin"></dd></div>
+        </dl>
+        <p class="hint">Only you see these. They are never printed.</p>
+      </section>
+
+      <section aria-labelledby="h-keep">
+        <h2 id="h-keep">Keep your work</h2>
+        <div class="actions">
+          <button type="button" id="backup">Download backup</button>
+          <label class="file">Restore backup <input type="file" id="restore" accept="application/json,.json"></label>
+          <button type="button" id="new-quote">Start next quote</button>
+        </div>
+        <p id="status" class="hint" role="status"></p>
+      </section>
+    </div>
+
+    <div class="preview">
+      <article id="quote" aria-label="Client quote preview">
+        <div class="q-head">
+          <div><strong id="q-biz"></strong><div id="q-contact"></div><div id="q-license"></div></div>
+          <div class="q-meta"><strong>Quote</strong><div id="q-number"></div><div id="q-valid"></div></div>
+        </div>
+        <p id="q-for"></p>
+        <p id="q-scope" class="pre"></p>
+        <table>
+          <thead><tr><th scope="col">Item</th><th scope="col">Qty</th><th scope="col">Amount</th></tr></thead>
+          <tbody id="q-lines"></tbody>
+        </table>
+        <dl class="q-totals">
+          <div class="grand"><dt>Total</dt><dd id="q-total"></dd></div>
+          <div id="q-deposit-row"><dt>Deposit to schedule</dt><dd id="q-deposit"></dd></div>
+          <div id="q-balance-row"><dt>Balance on completion</dt><dd id="q-balance"></dd></div>
+        </dl>
+        <p><a id="q-pay" class="pay" target="_blank" rel="noopener noreferrer" hidden>Pay the deposit</a></p>
+        <p id="q-paynote"></p>
+        <p id="q-terms" class="pre"></p>
+        <div class="sign"><span>Accepted by</span><span>Date</span></div>
+      </article>
+      <button type="button" id="print" class="screen primary">Print or save as PDF</button>
+      <aside class="screen interest">
+        <h2>Would you pay for the next step?</h2>
+        <p>We have not built this yet: send the quote as a link, let the customer approve it online, and follow up automatically. If that is worth $39 a month to you, tell us.</p>
+        <a data-track="interest_email_clicked" href="mailto:kelvariondev@gmail.com?subject=Quote%20sending%20and%20follow-ups&amp;body=My%20trade%3A%0AQuotes%20I%20send%20a%20month%3A%0AWould%20%2439%20a%20month%20be%20worth%20it%3F%20">Email us your answer</a>
+      </aside>
+    </div>
+      <aside class="screen interest after">
+        <h2>Need job costing, change orders and invoices too?</h2>
+        <p>Our spreadsheet suites for Excel and Google Sheets cover the paperwork around a job. Bought once.</p>
+        <a id="etsy" data-track="etsy_upsell_clicked" href="https://kelvarion.etsy.com" target="_blank" rel="noopener">See the trade suites on Etsy</a>
+      </aside>
+  </main>
+
+  <footer class="screen">
+    <p class="hint">We count visits and button clicks, never what you type. <a href="/privacy/">Privacy</a></p>
+  </footer>
+
+  <template id="line-row">
+    <div class="line">
+      <label class="desc">Item <input data-k="desc"></label>
+      <label>Qty <input data-k="qty" inputmode="decimal"></label>
+      <label>Unit <input data-k="unit" placeholder="ea, hr"></label>
+      <label>Your unit cost <input data-k="unitCost" inputmode="decimal"></label>
+      <label class="check"><input type="checkbox" data-k="passThrough"> no markup</label>
+      <button type="button" class="remove" aria-label="Remove line">Remove</button>
+    </div>
+  </template>
+
+  <script src="calc.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
