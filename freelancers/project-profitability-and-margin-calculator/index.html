@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; connect-src https://c.kelvarionworks.com; style-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+  <title>Freelance project profitability and break-even calculator | Kelvarion</title>
+  <meta name="description" content="Check a project's profit, margin, effective hourly rate and break-even hours, or find the fee for a target margin. Free, no account.">
+  <link rel="icon" href="data:,">
+  <link rel="canonical" href="https://kelvarionworks.com/freelancers/project-profitability-and-margin-calculator/">
+  <link rel="stylesheet" href="style.css">
+  <script defer src="/kw.js"></script>
+</head>
+<body>
+  <header class="screen">
+    <p class="crumb"><a href="/">Kelvarion</a> · <a href="/freelancers/">Freelancer tools</a></p>
+    <h1>Project profitability and break-even calculator</h1>
+    <p>For freelancers and small agencies: check what a project fee really leaves you, or find the fee for the margin you want. Free, no account. What you type stays in this browser. Amounts are in US dollars.</p>
+    <p class="warn">A planning estimate from your own figures, before income tax. It is not accounting or tax advice.</p>
+  </header>
+
+  <main>
+    <div class="editor screen">
+      <section aria-labelledby="h-project" class="accent">
+        <h2 id="h-project">The project</h2>
+        <div class="grid">
+          <label>Project name <input data-field="name"></label>
+          <label>I want to <select data-field="mode"><option value="fee">Check a fee</option><option value="target">Find a fee for a target margin</option></select></label>
+          <label id="fee-row">Quoted fee ($) <input data-field="fee" inputmode="decimal" placeholder="e.g. 5000"></label>
+          <label id="target-row">Target net margin (%) <input data-field="target" inputmode="decimal" placeholder="e.g. 30"></label>
+        </div>
+      </section>
+
+      <section aria-labelledby="h-time">
+        <h2 id="h-time">Time</h2>
+        <div class="grid">
+          <label>Estimated billable hours <input data-field="billable" inputmode="decimal" placeholder="e.g. 40"></label>
+          <label>Unbillable PM and admin hours <input data-field="admin" inputmode="decimal" placeholder="e.g. 8"></label>
+          <label>Revision buffer (%) <input data-field="buffer" inputmode="decimal" placeholder="e.g. 25"></label>
+          <label>Your internal cost per hour ($) <input data-field="cost" inputmode="decimal" placeholder="e.g. 50"></label>
+        </div>
+        <p class="hint">Internal cost is what an hour costs you: pay you want or wages, plus overhead. The buffer is added to billable and unbillable hours.</p>
+      </section>
+
+      <section aria-labelledby="h-costs">
+        <h2 id="h-costs">Outside costs</h2>
+        <div class="grid">
+          <label>Subcontractors and pass-through ($) <input data-field="subs" inputmode="decimal" placeholder="0.00"></label>
+          <label>Software and assets for this project ($) <input data-field="software" inputmode="decimal" placeholder="0.00"></label>
+        </div>
+        <div class="actions"><button type="button" id="blank">Start over</button></div>
+        <p id="status" class="hint" role="status"></p>
+      </section>
+
+      <a class="jump screen" href="#sheet"><span id="jump-label">Net profit</span> <strong id="jump-total"></strong> · See the sheet</a>
+    </div>
+
+    <div class="preview-col">
+    <div class="preview">
+      <article id="sheet" aria-label="Internal costing sheet">
+        <div class="q-head">
+          <div><strong>Internal Costing Sheet — Not for Client</strong><div id="m-biz"></div></div>
+          <div class="q-meta"><div id="m-date"></div></div>
+        </div>
+        <p id="m-name"></p>
+        <p id="m-problem"></p>
+        <dl class="q-totals">
+          <div><dt id="m-fee-label">Quoted fee</dt><dd id="m-fee"></dd></div>
+          <div><dt>Subcontractors, pass-through, software</dt><dd id="m-direct"></dd></div>
+          <div><dt>Gross profit</dt><dd id="m-gross"></dd></div>
+          <div><dt>Your time (<span id="m-hours"></span> hours)</dt><dd id="m-labor"></dd></div>
+          <div class="grand"><dt>Net profit</dt><dd id="m-net"></dd></div>
+          <div><dt>Net margin</dt><dd id="m-margin"></dd></div>
+          <div><dt>Markup on all costs</dt><dd id="m-markup"></dd></div>
+          <div><dt>Effective hourly rate</dt><dd id="m-effective"></dd></div>
+          <div><dt>Break-even hours</dt><dd id="m-breakeven"></dd></div>
+        </dl>
+        <p id="m-note"></p>
+      </article>
+      <button type="button" id="print" class="screen primary">Print internal deal sheet</button>
+      <button type="button" id="copy-text" class="screen">Copy summary</button>
+      <button type="button" id="proposal" class="screen">Start client proposal</button>
+      <p class="screen hint">The proposal gets the project name and fee only. Your hours, costs and margin stay here.</p>
+      <p id="copy-status" class="screen hint" role="status"></p>
+      <label id="summary-box" class="screen" hidden>Internal summary <textarea id="summary" rows="10" readonly></textarea></label>
+      <a class="back screen" href="#h-project">Back to editing</a>
+    </div>
+    </div>
+
+    <section class="screen after about">
+      <h2>How the figures are worked out</h2>
+      <p><strong>Gross profit</strong> is the fee less subcontractor, pass-through and software costs. <strong>Net profit</strong> also takes off your time: all hours, with the buffer, at your internal cost. <strong>Margin</strong> is net profit as a share of the fee; <strong>markup</strong> is net profit as a share of all costs. <strong>Effective hourly rate</strong> is gross profit divided by all hours. <strong>Break-even hours</strong> is gross profit divided by your hourly cost: past that, the project loses money.</p>
+      <p>More for freelancers: <a href="/freelancers/" data-track="hub_clicked" data-track-meta="margin">all tools</a>, <a href="/freelancers/hourly-rate-and-quarterly-tax-calculator/" data-track="rate_tool_clicked" data-track-meta="margin">hourly rate and tax calculator</a>, <a href="/freelancers/project-proposal-and-scope-builder/" data-track="proposal_tool_clicked" data-track-meta="margin">proposal and scope builder</a>, <a href="/freelancers/invoice-generator/" data-track="invoice_tool_clicked" data-track-meta="margin">invoice generator</a>, <a href="/freelancers/retainer-and-hours-tracker/" data-track="retainer_tool_clicked" data-track-meta="margin">retainer tracker</a> and <a href="/freelancers/late-invoice-fee-and-reminder-generator/" data-track="latefee_tool_clicked" data-track-meta="margin">late invoice reminders</a>.</p>
+      <p>Guides: <a href="/freelancers/quarterly-estimated-tax-and-project-pricing-guide/" data-track="guide_click" data-track-meta="margin">estimated tax and fixed-fee pricing</a> and <a href="/freelancers/scope-creep-and-invoice-terms-guide/" data-track="guide_click" data-track-meta="margin">scope creep and invoice terms</a>.</p>
+    </section>
+    <aside class="screen interest after">
+      <h2>Tracking retainers and projects all year?</h2>
+      <p>We sell spreadsheets on Gumroad. A freelancer workbook is not listed yet.</p>
+      <a href="https://kelvarion.gumroad.com/" data-track="gumroad_click" data-track-meta="margin" target="_blank" rel="noopener">Visit our Gumroad store</a>
+    </aside>
+  </main>
+
+  <footer class="screen">
+    <p class="hint">We count visits and a few actions, never what you type. <a href="/privacy/">Privacy</a></p>
+  </footer>
+
+  <script src="calc.js"></script>
+  <script src="margin.js"></script>
+  <script src="profile.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
