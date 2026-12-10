@@ -114,3 +114,8 @@ dd { white-space: nowrap; }
 .compare td, .compare thead th + th { text-align: right; padding-left: 8px; white-space: nowrap; }
 .part { color: #556; padding-left: 14px; }
 .scroll { overflow-x: auto; }
+/* Flat rate vs T&M: four columns of money on a phone. */
+.compare.four { font-size: .8125rem; table-layout: fixed; }
+.compare.four td, .compare.four th { padding-left: 4px; }
+.compare.four thead th span { display: block; }
+.compare.four td.part { text-align: left; padding-left: 0; }
