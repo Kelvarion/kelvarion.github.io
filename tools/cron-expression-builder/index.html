@@ -1,0 +1,278 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cron Expression Builder and Next-Run Calculator, Free</title>
+<meta name="description" content="Build or paste a 5-field cron expression, read it in plain English and see the next 10 run times in local time and UTC. Runs in your browser.">
+<link rel="canonical" href="https://kelvarionworks.com/tools/cron-expression-builder/">
+<meta property="og:title" content="Free cron expression builder and next-run calculator">
+<meta property="og:description" content="Build or paste a 5-field cron expression, read it in plain English and see the next 10 run times in local time and UTC. Runs in your browser.">
+<meta property="og:image" content="https://kelvarionworks.com/assets/og.png">
+<meta property="og:url" content="https://kelvarionworks.com/tools/cron-expression-builder/">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../../client-audit/img/icon.png">
+<link rel="stylesheet" href="../../assets/site.css">
+<link rel="stylesheet" href="../../assets/tools.css">
+<style>
+#expr{font-family:ui-monospace,Consolas,monospace;font-size:18px}
+.flds{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:12px}
+.fld{min-width:0;margin:0}
+.fld select,.fld input{width:100%;box-sizing:border-box;margin-top:6px}
+.fld input:disabled{opacity:.45}
+#english{font-size:18px}
+table{width:100%;border-collapse:collapse}
+th,td{border-bottom:1px solid #243040;padding:6px;text-align:left;font-size:14px}
+@media(max-width:600px){table,tbody,tr,td{display:block}thead{display:none}tr{border-bottom:1px solid #243040;padding:6px 0}td{border:0;padding:2px 0}td:before{content:attr(data-label) ": ";color:#8a97a8}}
+</style>
+<script type="application/ld+json">
+{"@context": "https://schema.org", "@type": "WebApplication", "name": "Cron expression builder and next-run simulator", "url": "https://kelvarionworks.com/tools/cron-expression-builder/", "description": "Build or paste a 5-field cron expression, read it in plain English and see the next 10 run times in local time and UTC. Runs in your browser.", "applicationCategory": "DeveloperApplication", "operatingSystem": "Any (runs in a web browser)", "isAccessibleForFree": true, "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}, "author": {"@type": "Organization", "name": "Kelvarion", "url": "https://kelvarionworks.com/"}}
+</script>
+<script type="application/ld+json">
+{"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "What are the five fields?", "acceptedAnswer": {"@type": "Answer", "text": "In order: minute (0-59), hour (0-23), day of month (1-31), month (1-12 or JAN-DEC) and day of week (0-7 or SUN-SAT, where both 0 and 7 mean Sunday)."}}, {"@type": "Question", "name": "What if I set both day of month and day of week?", "acceptedAnswer": {"@type": "Answer", "text": "Standard cron runs when either one matches, not only when both do. For example 0 0 13 * 5 runs on every 13th and also on every Friday."}}, {"@type": "Question", "name": "Which time zone does cron use?", "acceptedAnswer": {"@type": "Answer", "text": "Usually the time zone of the machine or service running the job, which is often UTC. Check yours, then pick it above."}}, {"@type": "Question", "name": "What about daylight saving time?", "acceptedAnswer": {"@type": "Answer", "text": "Cron programs differ on skipped and repeated hours. This page skips a local time that does not exist and lists a repeated time once."}}, {"@type": "Question", "name": "Does it support seconds, L, W or #?", "acceptedAnswer": {"@type": "Answer", "text": "No. Those belong to Quartz and some cloud schedulers. This page covers the standard 5-field format and the @hourly style shortcuts."}}]}
+</script>
+<script defer src="/kw.js"></script></head>
+<body>
+<header class="top"><a class="home" href="../../">Kelvarion</a><a href="../../#extensions">Extensions</a><a href="../../tools/">Tools</a><a href="../../guides/">Guides</a></header>
+<main>
+<p class="note crumbs"><a href="../">Free tools</a> / Cron expression builder</p>
+<h1>Cron expression builder and next-run simulator</h1>
+<p class="lede">Build or paste a cron schedule, read it in plain English and see when it will run next.</p>
+<p class="note">Runs entirely in your browser. Nothing is uploaded.</p>
+
+<section class="tool" aria-labelledby="in-h">
+<h2 id="in-h">Schedule</h2>
+<label class="f">Cron expression (minute, hour, day of month, month, day of week)<input type="text" id="expr" value="0 9 * * 1-5" autocomplete="off" spellcheck="false"></label>
+<div class="btnrow"><button type="button" class="btn small" id="copy">Copy expression</button></div>
+<div class="flds">
+<fieldset class="fld" id="f0"><legend>Minute</legend><select class="mode" aria-label="Minute: type"><option value="any">Every</option><option value="step">Every N</option><option value="range">Range</option><option value="list">Specific</option></select><input type="text" class="val" aria-label="Minute: value" autocomplete="off" spellcheck="false"></fieldset>
+<fieldset class="fld" id="f1"><legend>Hour</legend><select class="mode" aria-label="Hour: type"><option value="any">Every</option><option value="step">Every N</option><option value="range">Range</option><option value="list">Specific</option></select><input type="text" class="val" aria-label="Hour: value" autocomplete="off" spellcheck="false"></fieldset>
+<fieldset class="fld" id="f2"><legend>Day of month</legend><select class="mode" aria-label="Day of month: type"><option value="any">Every</option><option value="step">Every N</option><option value="range">Range</option><option value="list">Specific</option></select><input type="text" class="val" aria-label="Day of month: value" autocomplete="off" spellcheck="false"></fieldset>
+<fieldset class="fld" id="f3"><legend>Month</legend><select class="mode" aria-label="Month: type"><option value="any">Every</option><option value="step">Every N</option><option value="range">Range</option><option value="list">Specific</option></select><input type="text" class="val" aria-label="Month: value" autocomplete="off" spellcheck="false"></fieldset>
+<fieldset class="fld" id="f4"><legend>Day of week</legend><select class="mode" aria-label="Day of week: type"><option value="any">Every</option><option value="step">Every N</option><option value="range">Range</option><option value="list">Specific</option></select><input type="text" class="val" aria-label="Day of week: value" autocomplete="off" spellcheck="false"></fieldset>
+</div>
+<div class="btnrow"><button type="button" class="btn small ghost preset" data-expr="*/5 * * * *">Every 5 minutes</button><button type="button" class="btn small ghost preset" data-expr="0 * * * *">Hourly</button><button type="button" class="btn small ghost preset" data-expr="0 0 * * *">Daily at midnight</button><button type="button" class="btn small ghost preset" data-expr="0 9 * * 1-5">Weekdays at 9:00</button><button type="button" class="btn small ghost preset" data-expr="0 0 * * 0">Sundays at midnight</button><button type="button" class="btn small ghost preset" data-expr="0 0 1 * *">First of the month</button></div>
+</section>
+
+<section class="tool" aria-labelledby="out-h">
+<h2 id="out-h">What it does</h2>
+<p id="english" role="status"></p>
+<p class="note" id="note"></p>
+<label class="f">The server running the job uses<select id="zone"><option value="utc">UTC</option><option value="local">My local time</option></select></label>
+<h3>Next 10 runs</h3>
+<p class="note">Local means <span id="yourzone"></span>.</p>
+<table><thead><tr><th>Local</th><th>UTC</th></tr></thead><tbody id="rows"></tbody></table>
+</section>
+
+<h2>Questions</h2>
+<details><summary>What are the five fields?</summary><p>In order: minute (0-59), hour (0-23), day of month (1-31), month (1-12 or JAN-DEC) and day of week (0-7 or SUN-SAT, where both 0 and 7 mean Sunday).</p></details>
+<details><summary>What if I set both day of month and day of week?</summary><p>Standard cron runs when either one matches, not only when both do. For example 0 0 13 * 5 runs on every 13th and also on every Friday.</p></details>
+<details><summary>Which time zone does cron use?</summary><p>Usually the time zone of the machine or service running the job, which is often UTC. Check yours, then pick it above.</p></details>
+<details><summary>What about daylight saving time?</summary><p>Cron programs differ on skipped and repeated hours. This page skips a local time that does not exist and lists a repeated time once.</p></details>
+<details><summary>Does it support seconds, L, W or #?</summary><p>No. Those belong to Quartz and some cloud schedulers. This page covers the standard 5-field format and the @hourly style shortcuts.</p></details>
+
+<aside class="callout cta-box" aria-labelledby="cta-h">
+<h2 id="cta-h">Working on a website?</h2>
+<p><strong>Client Audit</strong> is a single-page audit: it checks the page you have open for title, canonical, headings, alt text, contrast and more, and exports a PDF. Free; Pro with your branding is $12 a month or $79 a year, with a 7-day trial.</p>
+<div class="cta">
+<a class="btn" href="https://chromewebstore.google.com/detail/mikhlimleclkdgpnniphciiofbfmphna">Add Client Audit to Chrome, free</a>
+<a class="btn ghost" href="https://addons.mozilla.org/en-US/firefox/addon/client-audit/">Add to Firefox</a>
+<a class="btn ghost" href="../../client-audit/#sample-report" data-track="client_audit_click" data-track-meta="cron-tool">See a sample report</a>
+</div>
+<p><strong>Proof Packet</strong> captures the visible part of a page when you click and makes a numbered PDF for your client. Free up to 5 steps; Pro is $49 once or $8 a month.</p>
+<div class="cta">
+<a class="btn ghost" href="https://chromewebstore.google.com/detail/imihagoboonaboggoppaijieblpncdhk">Add Proof Packet to Chrome, free</a>
+<a class="btn ghost" href="../../proof-packet/#sample" data-track="proof_packet_click" data-track-meta="cron-tool">See a sample packet</a>
+</div>
+<p class="note">Neither extension runs scheduled jobs. Free versions carry a small credit on the PDF.</p>
+</aside>
+
+<h2>Related</h2>
+<ul>
+<li><a href="../json-formatter-and-diff-checker/">JSON formatter and diff checker</a></li>
+<li><a href="../redirect-rule-generator/">Redirect rule generator</a></li>
+<li><a href="../spf-and-dmarc-record-generator/">SPF and DMARC record generator</a></li>
+</ul>
+</main>
+<footer>Made by Kelvarion · <a href="../">All free tools</a> · <a href="../../guides/">Guides</a> · Support: <a href="mailto:kelvariondev@gmail.com">kelvariondev@gmail.com</a></footer>
+<script>
+(function () {
+  function $(id) { return document.getElementById(id); }
+  var used = false;
+  function track(n) { if (window.kwTrack) window.kwTrack(n, 'cron-tool'); }
+  var MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  var DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+  var F = [
+    { name: 'minute', min: 0, max: 59 }, { name: 'hour', min: 0, max: 23 }, { name: 'day of month', min: 1, max: 31 },
+    { name: 'month', min: 1, max: 12, names: 'JAN FEB MAR APR MAY JUN JUL AUG SEP OCT NOV DEC'.split(' ') },
+    { name: 'day of week', min: 0, max: 7, names: 'SUN MON TUE WED THU FRI SAT'.split(' ') }
+  ];
+  var SHORT = { '@yearly': '0 0 1 1 *', '@annually': '0 0 1 1 *', '@monthly': '0 0 1 * *', '@weekly': '0 0 * * 0', '@daily': '0 0 * * *', '@midnight': '0 0 * * *', '@hourly': '0 * * * *' };
+
+  function parseField(text, f) {
+    var set = new Set();
+    function num(s) {
+      var i = f.names ? f.names.indexOf(s.toUpperCase()) : -1;
+      if (i >= 0) return i + f.min;
+      if (!/^\d{1,4}$/.test(s) || +s < f.min || +s > f.max) throw new Error('"' + s.slice(0, 20) + '" is not a valid ' + f.name + ' (' + f.min + '-' + f.max + ')');
+      return +s;
+    }
+    text.split(',').forEach(function (part) {
+      var m = /^(\*|[A-Za-z0-9]+(?:-[A-Za-z0-9]+)?)(?:\/(\d{1,4}))?$/.exec(part);
+      if (!m) throw new Error('cannot read "' + part.slice(0, 20) + '" in the ' + f.name + ' field');
+      var step = m[2] === undefined ? 1 : +m[2];
+      if (!step) throw new Error('a step of 0 is not allowed in the ' + f.name + ' field');
+      var from, to;
+      if (m[1] === '*') { from = f.min; to = f.max === 7 ? 6 : f.max; }
+      else {
+        var r = m[1].split('-');
+        from = num(r[0]);
+        to = r.length > 1 ? num(r[1]) : m[2] !== undefined ? f.max : from;
+        if (r.length > 1 && f.max === 7 && to === 0 && from > 0) to = 7;
+        if (to < from) throw new Error('the range ' + m[1] + ' runs backwards in the ' + f.name + ' field');
+      }
+      for (var v = from; v <= to; v += step) set.add(f.max === 7 ? v % 7 : v);
+    });
+    return Array.from(set).sort(function (a, b) { return a - b; });
+  }
+
+  function parse(raw) {
+    var text = raw.trim();
+    if (!text) throw new Error('enter an expression');
+    if (text.charAt(0) === '@') {
+      if (text.toLowerCase() === '@reboot') throw new Error('@reboot runs once at startup, so it has no schedule to show');
+      if (!SHORT[text.toLowerCase()]) throw new Error('unknown shortcut ' + text.slice(0, 20));
+      text = SHORT[text.toLowerCase()];
+    }
+    var parts = text.split(/\s+/);
+    if (parts.length !== 5) throw new Error('expected 5 fields, found ' + parts.length + (parts.length > 5 ? '. Some schedulers add seconds or a year; remove them here' : ''));
+    var sets = parts.map(function (p, i) { return parseField(p, F[i]); });
+    return { parts: parts, sets: sets, domStar: parts[2].charAt(0) === '*', dowStar: parts[4].charAt(0) === '*' };
+  }
+
+  function pad(n) { return (n < 10 ? '0' : '') + n; }
+  function join(items) { return items.length < 2 ? items.join('') : items.slice(0, -1).join(', ') + ' and ' + items[items.length - 1]; }
+  function runs(values, label) {
+    var out = [], i = 0;
+    while (i < values.length) {
+      var j = i;
+      while (j + 1 < values.length && values[j + 1] === values[j] + 1) j++;
+      if (j - i >= 2) out.push(label(values[i]) + ' through ' + label(values[j]));
+      else for (var k = i; k <= j; k++) out.push(label(values[k]));
+      i = j + 1;
+    }
+    return join(out);
+  }
+  function plural(word, values) { return word + (values.length > 1 ? 's ' : ' ') + runs(values, String); }
+  function describe(c) {
+    var min = c.sets[0], hour = c.sets[1], allMin = min.length === 60, allHour = hour.length === 24, time;
+    var step = /^\*\/(\d+)$/.exec(c.parts[0]);
+    var hours = allHour ? 'every hour' : 'the ' + plural('hour', hour);
+    if (allMin) time = allHour ? 'Every minute' : 'Every minute during ' + hours;
+    else if (step && +step[1] > 1) time = 'Every ' + step[1] + ' minutes' + (allHour ? '' : ' during ' + hours);
+    else if (!allHour && hour.length * min.length <= 8) {
+      var times = [];
+      hour.forEach(function (h) { min.forEach(function (m) { times.push(pad(h) + ':' + pad(m)); }); });
+      time = 'At ' + join(times);
+    } else time = 'At ' + plural('minute', min) + ' past ' + hours;
+    var dom = c.sets[2].length === 31 ? '' : 'on ' + plural('day', c.sets[2]) + ' of the month';
+    var dow = c.sets[4].length === 7 ? '' : 'on ' + runs(c.sets[4], function (d) { return DAYS[d]; });
+    var day = '';
+    if (c.domStar || c.dowStar) day = [dom, dow].filter(Boolean).join(', and only ');
+    else if (dom && dow) day = dom + ' or ' + dow;
+    var month = c.sets[3].length === 12 ? '' : 'in ' + runs(c.sets[3], function (m) { return MONTHS[m - 1]; });
+    return [time, day, month].filter(Boolean).join(', ') + '.';
+  }
+
+  function nextRuns(c, zone, from, count) {
+    var utc = zone === 'utc', out = [];
+    var y = utc ? from.getUTCFullYear() : from.getFullYear(), mo = utc ? from.getUTCMonth() : from.getMonth(), d = utc ? from.getUTCDate() : from.getDate();
+    var month = new Set(c.sets[3]), dom = new Set(c.sets[2]), dow = new Set(c.sets[4]);
+    for (var n = 0; n < 366 * 45 && out.length < count; n++) {
+      var day = new Date(Date.UTC(y, mo, d + n, 12));
+      var Y = day.getUTCFullYear(), M = day.getUTCMonth(), D = day.getUTCDate();
+      if (!month.has(M + 1)) continue;
+      var a = dom.has(D), b = dow.has(day.getUTCDay());
+      if (!(c.domStar || c.dowStar ? a && b : a || b)) continue;
+      for (var i = 0; i < c.sets[1].length && out.length < count; i++) {
+        for (var j = 0; j < c.sets[0].length && out.length < count; j++) {
+          var h = c.sets[1][i], m = c.sets[0][j];
+          var t = utc ? new Date(Date.UTC(Y, M, D, h, m)) : new Date(Y, M, D, h, m);
+          if (!utc && (t.getHours() !== h || t.getMinutes() !== m)) continue;
+          if (t > from) out.push(t);
+        }
+      }
+    }
+    return out;
+  }
+
+  var boxes = [0, 1, 2, 3, 4].map(function (i) { var f = $('f' + i); return { mode: f.querySelector('.mode'), val: f.querySelector('.val') }; });
+  function syncBuilder(parts) {
+    parts.forEach(function (p, i) {
+      var b = boxes[i], m;
+      if (p === '*') { b.mode.value = 'any'; b.val.value = ''; }
+      else if ((m = /^\*\/(\d+)$/.exec(p))) { b.mode.value = 'step'; b.val.value = m[1]; }
+      else if (/^[A-Za-z0-9]+-[A-Za-z0-9]+$/.test(p)) { b.mode.value = 'range'; b.val.value = p; }
+      else { b.mode.value = 'list'; b.val.value = p; }
+      b.val.disabled = b.mode.value === 'any';
+    });
+  }
+  var stamp = { weekday: 'short', year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZoneName: 'short' };
+  function render(sync) {
+    var rows = $('rows');
+    rows.textContent = '';
+    var c;
+    try { c = parse($('expr').value); }
+    catch (e) { $('english').textContent = 'Not a valid expression: ' + e.message + '.'; $('note').textContent = ''; return; }
+    if (sync) syncBuilder(c.parts);
+    $('english').textContent = describe(c);
+    var list = nextRuns(c, $('zone').value, new Date(), 10);
+    var notes = [];
+    if (!list.length) notes.push('This schedule never runs: no calendar date matches it.');
+    var s = /^\*\/(\d+)$/.exec(c.parts[0]);
+    if (s && 60 % +s[1]) notes.push('60 is not divisible by ' + s[1] + ', so the gap is shorter at the end of each hour.');
+    if (!c.domStar && !c.dowStar) notes.push('Both day fields are set, so it runs when either one matches.');
+    $('note').textContent = notes.join(' ');
+    list.forEach(function (t) {
+      var tr = document.createElement('tr');
+      [['Local', t.toLocaleString('en-US', stamp)], ['UTC', t.toLocaleString('en-US', Object.assign({ timeZone: 'UTC' }, stamp))]].forEach(function (x) {
+        var td = document.createElement('td'); td.textContent = x[1]; td.setAttribute('data-label', x[0]); tr.appendChild(td);
+      });
+      rows.appendChild(tr);
+    });
+  }
+  function edited(sync) { render(sync); if (!used) { used = true; track('tool_used'); } }
+  boxes.forEach(function (b, i) {
+    function apply() {
+      var mode = b.mode.value, v = b.val.value.replace(/\s+/g, '');
+      b.val.disabled = mode === 'any';
+      var parts = $('expr').value.trim().split(/\s+/);
+      if (parts.length !== 5) parts = ['*', '*', '*', '*', '*'];
+      parts[i] = mode === 'any' ? '*' : mode === 'step' ? '*/' + (v || '1') : v || '*';
+      $('expr').value = parts.join(' ');
+      edited(false);
+    }
+    b.mode.addEventListener('change', function () {
+      var low = F[i].min, high = F[i].max === 7 ? 5 : F[i].max;
+      b.val.value = b.mode.value === 'step' ? '2' : b.mode.value === 'range' ? (i === 4 ? '1-5' : i === 1 ? '9-17' : low + '-' + high) : b.mode.value === 'list' ? String(low) : '';
+      apply();
+    });
+    b.val.addEventListener('input', apply);
+  });
+  $('expr').addEventListener('input', function () { edited(true); });
+  $('zone').addEventListener('change', function () { edited(false); });
+  Array.prototype.forEach.call(document.querySelectorAll('.preset'), function (p) {
+    p.addEventListener('click', function () { $('expr').value = p.getAttribute('data-expr'); edited(true); });
+  });
+  $('copy').addEventListener('click', function () {
+    var b = this;
+    function done(m) { b.textContent = m; setTimeout(function () { b.textContent = 'Copy expression'; }, 1500); }
+    navigator.clipboard.writeText($('expr').value.trim()).then(function () { done('Copied'); track('cron_copied'); }, function () { done('Select the text and copy'); });
+  });
+  $('yourzone').textContent = Intl.DateTimeFormat().resolvedOptions().timeZone || 'your device time zone';
+  render(true);
+})();
+</script>
+</body>
+</html>
