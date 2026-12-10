@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; connect-src https://c.kelvarionworks.com; style-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+  <title>BRRRR and cash-out refinance calculator for rentals | Kelvarion</title>
+  <meta name="description" content="See the refinance loan, cash back, cash left in the deal, post-refinance cash flow, DSCR and cash-on-cash return for a BRRRR rental. Free, nothing saved or uploaded.">
+  <link rel="icon" href="data:,">
+  <link rel="canonical" href="https://kelvarionworks.com/landlords/brrrr-and-rental-refinance-calculator/">
+  <link rel="stylesheet" href="style.css">
+  <script defer src="/kw.js"></script>
+</head>
+<body>
+  <header class="screen">
+    <p class="crumb"><a href="/">Kelvarion</a> · <a href="/landlords/">Landlord tools</a></p>
+    <h1>BRRRR and rental refinance calculator</h1>
+    <p>Buy, rehab, rent, refinance: see how much cash a refinance gives back, how much stays in the deal and whether the rent still covers the new payment. Free, no account. It runs in your browser: nothing you type is uploaded or saved, and closing the page clears it.</p>
+    <p class="warn">Planning estimate only — not financial, lending, or tax advice. A lender sets the appraisal, loan limit, rate, costs and waiting period.</p>
+  </header>
+
+  <main>
+    <div class="editor screen">
+      <section aria-labelledby="h-buy" class="accent">
+        <h2 id="h-buy">Buy and rehab</h2>
+        <div class="grid">
+          <label>Purchase price ($) <input autocomplete="off" data-field="price" inputmode="decimal" placeholder="e.g. 100000"></label>
+          <label>Closing and holding costs ($) <input autocomplete="off" data-field="closing" inputmode="decimal" placeholder="0"></label>
+          <label>Rehab budget ($) <input autocomplete="off" data-field="rehab" inputmode="decimal" placeholder="0"></label>
+          <label>Purchase or rehab loan to pay off ($, optional) <input autocomplete="off" data-field="owed" inputmode="decimal" placeholder="0"></label>
+        </div>
+        <p class="hint">Paying cash? Leave the loan empty. With a hard money or private loan, enter what will still be owed at the refinance, and include its interest and fees in closing and holding costs.</p>
+      </section>
+
+      <section aria-labelledby="h-refi">
+        <h2 id="h-refi">Refinance</h2>
+        <div class="grid">
+          <label>After-repair value, ARV ($) <input autocomplete="off" data-field="arv" inputmode="decimal" placeholder="e.g. 180000"></label>
+          <label>Loan to value % <input autocomplete="off" data-field="ltv" inputmode="decimal" value="75"></label>
+          <label>Interest rate % <input autocomplete="off" data-field="rate" inputmode="decimal" placeholder="Your quoted rate"></label>
+          <label>Loan term (years) <input autocomplete="off" data-field="years" inputmode="numeric" value="30"></label>
+          <label>Refinance closing costs ($) <input autocomplete="off" data-field="refiCosts" inputmode="decimal" placeholder="0"></label>
+        </div>
+      </section>
+
+      <section aria-labelledby="h-rent">
+        <h2 id="h-rent">Rent and running costs</h2>
+        <div class="grid">
+          <label>Monthly rent ($) <input autocomplete="off" data-field="rent" inputmode="decimal" placeholder="e.g. 1600"></label>
+          <label>Vacancy % <input autocomplete="off" data-field="vacancyPct" inputmode="decimal" value="5"></label>
+          <label>Property tax a year ($) <input autocomplete="off" data-field="taxYear" inputmode="decimal"></label>
+          <label>Insurance a year ($) <input autocomplete="off" data-field="insuranceYear" inputmode="decimal"></label>
+          <label>Maintenance and CapEx, % of rent <input autocomplete="off" data-field="maintenancePct" inputmode="decimal" value="10"></label>
+          <label>Management, % of rent collected <input autocomplete="off" data-field="managementPct" inputmode="decimal"></label>
+          <label>HOA, utilities and other a month ($) <input autocomplete="off" data-field="other" inputmode="decimal"></label>
+          <label>Address or nickname (optional) <input autocomplete="off" data-field="name" maxlength="80"></label>
+        </div>
+        <p class="hint">Loan to value, term, vacancy and maintenance start with planning assumptions, not quotes. Change them to fit your deal.</p>
+        <button type="button" id="reset">Reset figures</button>
+      </section>
+
+      <a class="jump screen" href="#sheet">Cash left in deal <strong id="jump-total"></strong> · See the summary</a>
+    </div>
+
+    <div class="preview-col">
+    <div class="preview">
+      <article id="sheet" aria-label="Refinance summary">
+        <div class="q-head">
+          <div><strong id="b-name">Refinance summary</strong></div>
+          <div class="q-meta"><div id="b-date"></div></div>
+        </div>
+        <p id="b-problem" aria-live="polite"></p>
+        <p id="b-terms" class="hint"></p>
+        <p id="b-flag" class="sheet-line"></p>
+        <dl class="q-totals">
+          <div class="grand"><dt>Cash left in deal</dt><dd id="b-cashLeft"></dd></div>
+          <div><dt>All-in cost</dt><dd id="b-allIn"></dd></div>
+          <div><dt>Your own cash in before the refinance</dt><dd id="b-cashIn"></dd></div>
+          <div><dt>Refinance loan</dt><dd id="b-loan"></dd></div>
+          <div><dt id="b-cashOutLabel">Cash back at the refinance</dt><dd id="b-cashOut"></dd></div>
+          <div><dt>Equity left (ARV less loan)</dt><dd id="b-equity"></dd></div>
+          <div class="grand"><dt>Cash flow a month</dt><dd id="b-cashFlowMonth"></dd></div>
+          <div><dt>Cash flow a year</dt><dd id="b-cashFlow"></dd></div>
+          <div><dt>Mortgage P&amp;I a month</dt><dd id="b-payment"></dd></div>
+          <div><dt>NOI a year</dt><dd id="b-noiYear"></dd></div>
+          <div><dt>DSCR</dt><dd id="b-dscr"></dd></div>
+          <div><dt>Cash-on-cash return</dt><dd id="b-coc"></dd></div>
+          <div><dt>Break-even rent a month</dt><dd id="b-breakEvenRent"></dd></div>
+          <div><dt>ARV needed to get all cash out</dt><dd id="b-arvForAllOut"></dd></div>
+        </dl>
+        <p class="hint">Planning estimate only — not financial, lending, or tax advice.</p>
+      </article>
+      <button type="button" id="print" class="screen primary">Print or save PDF</button>
+      <button type="button" id="copy-text" class="screen">Copy summary</button>
+      <p id="copy-status" class="screen hint" role="status"></p>
+      <label id="summary-box" class="screen" hidden>Summary <textarea id="summary" rows="10" readonly></textarea></label>
+      <a class="back screen" href="#h-buy">Back to editing</a>
+    </div>
+    </div>
+
+    <section class="screen after about">
+      <h2>Formulas</h2>
+      <ul>
+        <li>All-in cost = purchase price + closing and holding costs + rehab.</li>
+        <li>Your cash in = all-in cost − purchase or rehab loan.</li>
+        <li>Refinance loan = ARV × loan to value.</li>
+        <li>Cash back = refinance loan − refinance costs − the loan paid off. Below zero means you bring money to closing.</li>
+        <li>Cash left in deal = your cash in − cash back. Zero or less means all of it came back.</li>
+        <li>P&amp;I = level monthly payment on a fully amortizing fixed-rate loan.</li>
+        <li>NOI = rent − vacancy − property tax − insurance − maintenance − management − other costs.</li>
+        <li>Cash flow = NOI − P&amp;I. DSCR = NOI ÷ P&amp;I, rounded down to two places.</li>
+        <li>Cash-on-cash = a year of cash flow ÷ cash left in the deal. It is not shown when no cash is left, because there is nothing to divide by.</li>
+        <li>Break-even rent = the lowest rent with no negative cash flow. ARV needed = (all-in cost + refinance costs) ÷ loan to value.</li>
+      </ul>
+      <p>Many lenders work out DSCR differently, for example as rent divided by the full payment with taxes and insurance, so ask yours. A cash-out loan is new debt that has to be repaid. Mortgage insurance, income tax and changes in value are left out.</p>
+      <p>Not refinancing yet? Check a purchase with the <a href="/landlords/rental-cash-flow-calculator/" data-track="rental_tool_clicked" data-track-meta="brrrr">rental property cash flow calculator</a>, or see all <a href="/landlords/" data-track="hub_clicked" data-track-meta="brrrr">landlord tools</a>.</p>
+    </section>
+    <aside class="screen interest after">
+      <h2>Prefer spreadsheets?</h2>
+      <p>We sell one-time-purchase spreadsheets on Gumroad. A rental property workbook is not listed yet.</p>
+      <a href="https://kelvarion.gumroad.com/" data-track="gumroad_click" data-track-meta="brrrr" target="_blank" rel="noopener">Visit our Gumroad store</a>
+    </aside>
+  </main>
+
+  <footer class="screen">
+    <p class="hint">We count visits and a few actions, never what you type. <a href="/privacy/">Privacy</a></p>
+  </footer>
+
+  <script src="calc.js"></script>
+  <script src="rental.js"></script>
+  <script src="brrrr.js"></script>
+  <script src="profile.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
