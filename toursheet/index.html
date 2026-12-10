@@ -17,6 +17,7 @@
 <script type="application/ld+json">
 {"@context":"https://schema.org","@type":"SoftwareApplication","name":"TourSheet","applicationCategory":"BusinessApplication","operatingSystem":"Microsoft Edge","description":"Turn open real estate listing tabs into one client-ready showing packet PDF with an itinerary, property sheets, notes and a side-by-side comparison.","url":"https://kelvarionworks.com/toursheet/","installUrl":"https://microsoftedge.microsoft.com/addons/detail/bigfgfknemdhcojckochakadkgfpbnei","offers":[{"@type":"Offer","price":"0","priceCurrency":"USD","name":"Free"},{"@type":"Offer","price":"12","priceCurrency":"USD","name":"Pro monthly"},{"@type":"Offer","price":"89","priceCurrency":"USD","name":"Pro yearly"}],"author":{"@type":"Organization","name":"Kelvarion","url":"https://kelvarionworks.com/"}}
 </script>
+<style>.hero{margin-top:4px}.lede{max-width:none}.shot{max-width:838px;margin:18px auto 28px}.phone-only{display:none}@media (max-width:700px){.phone-only{display:block}}table.plans th[scope=row]{background:transparent;font-weight:400;color:var(--text)}table.plans .price{font-size:22px}</style>
 <script defer src="/kw.js"></script></head>
 <body>
 <header class="top"><a class="home" href="../">Kelvarion</a><a href="../#extensions">Extensions</a><a href="../tools/">Tools</a><a href="../guides/">Guides</a></header>
@@ -25,12 +26,14 @@
 <h1>Turn your open listing tabs into one buyer showing packet</h1>
 <p class="lede">TourSheet pulls the address, price, specs and photo from each listing you have open, lets you set showing times and put the stops in order, and exports a clean PDF: a showing itinerary up front, then one page per home with your notes and a map link.</p>
 <div class="cta">
-<a class="btn" href="https://microsoftedge.microsoft.com/addons/detail/bigfgfknemdhcojckochakadkgfpbnei">Add to Microsoft Edge</a>
+<a class="btn" data-track="store_click" data-track-meta="edge" href="https://microsoftedge.microsoft.com/addons/detail/bigfgfknemdhcojckochakadkgfpbnei">Add to Microsoft Edge, free</a>
 </div>
+<p class="phone-only">On your phone? TourSheet runs in Microsoft Edge on a computer. <a data-track="send_to_self_click" href="mailto:?subject=TourSheet%20for%20my%20computer&amp;body=https%3A%2F%2Fkelvarionworks.com%2Ftoursheet%2F">Email yourself the link</a>.</p>
 <p class="note">Free for up to 3 homes per packet. No account, no upload.</p>
+<p class="note other-browser" hidden>You are not using Microsoft Edge, and TourSheet installs only in Edge. Edge comes with Windows and is a free download for Mac: open this page there to add it.</p>
 <p class="note">Free tool: <a href="../tools/showing-itinerary-builder/">showing itinerary builder</a>.</p>
 
-<figure><img src="img/4-property-sheet-pdf.webp" width="1280" height="800" alt="Two pages of a TourSheet showing packet PDF: a cover with the showing itinerary table, and a property sheet with photo, specs, pros, cons and agent tour notes"><figcaption>The PDF your buyers get: the tour itinerary, then a full page for each home.</figcaption></figure><figure><video controls muted playsinline preload="none" poster="img/demo-poster.webp" width="1280" height="720" style="display:block;width:100%;height:auto;border-radius:12px;border:1px solid var(--line);background:#000" aria-label="TourSheet demo: adding listing tabs, setting showing times and notes, and exporting the itinerary and comparison PDF"><source src="img/demo.mp4" type="video/mp4"></video><figcaption>See it in about 30 seconds. The comparison page is a Pro feature.</figcaption></figure>
+<figure class="shot"><img src="img/hero-packet.webp" width="838" height="560" fetchpriority="high" alt="Two pages of a TourSheet showing packet PDF: a cover with the showing itinerary table, and a property sheet with photo, specs, pros, cons and agent tour notes"><figcaption>The PDF your buyers get: the tour itinerary, then a full page for each home.</figcaption></figure><figure><video controls muted playsinline preload="none" poster="img/demo-poster.webp" width="1280" height="720" style="display:block;width:100%;height:auto;border-radius:12px;border:1px solid var(--line);background:#000" aria-label="TourSheet demo: adding listing tabs, setting showing times and notes, and exporting the itinerary and comparison PDF"><source src="img/demo.mp4" type="video/mp4"></video><figcaption>See it in about 30 seconds. The comparison page is a Pro feature.</figcaption></figure>
 
 
 <h2>Who it's for</h2>
@@ -59,24 +62,41 @@
 <figure><img src="img/2-packet-editor.webp" width="1280" height="800" alt="The TourSheet packet editor with packet title, client name, tour date and a tour stop showing address, price, specs, showing time, rating, pros, cons and agent notes" loading="lazy"><figcaption>The packet editor: order the stops, set times, and write notes for each home.</figcaption></figure>
 
 <h2>Pricing</h2>
-<div class="grid">
-<div class="card"><h3>Free</h3><div class="price">$0</div><ul><li>Capture listings from any property site</li><li>Up to 3 homes per showing packet</li><li>Showing times, notes, pros and cons, ratings</li><li>Reorder stops, automatic $/sqft</li><li>Showing packet PDF (small TourSheet credit in the footer)</li></ul></div>
-<div class="card"><h3>Pro</h3><div class="price">$12/mo <span class="note">or $89/yr</span></div><ul><li>Unlimited homes per packet</li><li>Multiple saved packets, one per client</li><li>Agent Brand Kit: your logo, name, brokerage, phone, email, license number and accent color on every page, with no TourSheet credit</li><li>Side-by-side comparison page with client feedback lines</li><li>CSV export for spreadsheets and CRMs</li><li>7-day free trial</li></ul></div>
-</div>
+<div class="tablewrap"><table class="plans">
+<tr><th scope="col"></th><th scope="col">Free<br><span class="price">$0</span></th><th scope="col">Pro<br><span class="price">$12/mo</span> <span class="note">or $89/yr</span></th></tr>
+<tr><th scope="row">Capture listings from property sites</th><td>Yes</td><td>Yes</td></tr>
+<tr><th scope="row">Homes in one showing packet</th><td>Up to 3</td><td>Unlimited</td></tr>
+<tr><th scope="row">Showing times, notes, ratings, reordering, $/sqft</th><td>Yes</td><td>Yes</td></tr>
+<tr><th scope="row">Showing packet PDF</th><td>Yes, small TourSheet credit in the footer</td><td>Yes</td></tr>
+<tr><th scope="row">Your logo and contact details on every page</th><td>No</td><td>Yes</td></tr>
+<tr><th scope="row">Side-by-side comparison page</th><td>No</td><td>Yes</td></tr>
+<tr><th scope="row">Saved packets</th><td>One</td><td>One per client</td></tr>
+<tr><th scope="row">CSV export</th><td>No</td><td>Yes</td></tr>
+<tr><th scope="row">Free trial</th><td>Not needed</td><td>7 days</td></tr>
+</table></div>
 <p class="note">Payments go through ExtensionPay and Stripe; TourSheet never sees your card.</p>
 
 <figure><img src="img/3-comparison-pdf.webp" width="1280" height="800" alt="A side-by-side property comparison page in the PDF comparing three homes by price, price per square foot, beds and baths, size, lot, year built, showing time, rating, pros and cons" loading="lazy"><figcaption>Pro: a property comparison sheet with lines for the client's ranking and feedback.</figcaption></figure>
 
 <h2>Questions</h2>
 <details><summary>Which listing sites does it work with?</summary><p>Any page that shows a property. It reads the structured data most listing sites publish and falls back to reading the page itself. If a field comes in wrong or empty, type over it, or add a home by hand with <strong>Add Property Manually</strong>.</p></details>
-<details><summary>Is anything sent to a server?</summary><p>No. TourSheet reads a tab only when you click its button or press the shortcut, and has no access to other sites. Packets, photos, notes and your brand kit are stored in your browser, and the PDF and CSV are made on your computer. There's no account, analytics or tracking. See the <a href="privacy/">privacy policy</a>.</p></details>
+<details><summary>Is anything sent to a server?</summary><p>Your listings and packets are not sent to us. TourSheet reads a tab only when you click its button or press the shortcut, and the only network request is the Pro license check made through ExtensionPay. Packets, photos, notes and your brand kit are stored in your browser, and the PDF and CSV are made on your computer. There's no account, analytics or tracking. See the <a href="privacy/">privacy policy</a>.</p></details>
 <details><summary>Does it pull owner or contact information?</summary><p>No. It only reads the public listing details shown on the page: address, price, beds, baths, square feet, lot size, year built, the listing link and the main photo.</p></details>
 <details><summary>Can I print it?</summary><p>Yes. The PDF is laid out for letter-size paper, with blank lines on each property page and on the comparison page so buyers can write notes during the tour.</p></details>
 <details><summary>Is there a Chrome version?</summary><p>Not yet. TourSheet is available for Microsoft Edge only.</p></details>
 
+<h2>Build your next packet</h2>
+<div class="cta">
+<a class="btn" data-track="store_click" data-track-meta="edge-bottom" href="https://microsoftedge.microsoft.com/addons/detail/bigfgfknemdhcojckochakadkgfpbnei">Add to Microsoft Edge, free</a>
+</div>
 <h2>Related guide</h2>
 <p><a href="../guides/how-to-make-a-buyer-showing-packet/">How to make a buyer showing packet (what to include, and how to order the tour)</a></p>
 </main>
+<script>
+if (!/Edg(A|iOS)?\//.test(navigator.userAgent) && !/Android|iPhone|iPad/.test(navigator.userAgent)) {
+  document.querySelectorAll('.other-browser').forEach(function (p) { p.hidden = false; });
+}
+</script>
 <footer>Made by Kelvarion · <a href="privacy/">Privacy policy</a> · Support: <a href="mailto:kelvariondev@gmail.com">kelvariondev@gmail.com</a></footer>
 </body>
 </html>
