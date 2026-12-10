@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>301 Redirect Rule Generator: .htaccess, Nginx, Cloudflare</title>
+<meta name="description" content="Paste old and new URLs and get Apache .htaccess, Nginx or Cloudflare Pages _redirects rules, with loop and duplicate warnings. Free, runs in your browser.">
+<link rel="canonical" href="https://kelvarionworks.com/tools/redirect-rule-generator/">
+<meta property="og:title" content="Free 301 redirect rule generator">
+<meta property="og:description" content="Paste old and new URLs and get Apache .htaccess, Nginx or Cloudflare Pages _redirects rules, with loop and duplicate warnings. Free, runs in your browser.">
+<meta property="og:image" content="https://kelvarionworks.com/assets/og.png">
+<meta property="og:url" content="https://kelvarionworks.com/tools/redirect-rule-generator/">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../../client-audit/img/icon.png">
+<link rel="stylesheet" href="../../assets/site.css">
+<link rel="stylesheet" href="../../assets/tools.css">
+<style>
+#msgs li{overflow-wrap:anywhere}
+#out{white-space:pre-wrap;overflow-wrap:anywhere;max-height:420px;overflow:auto}
+</style>
+<script type="application/ld+json">
+{"@context": "https://schema.org", "@type": "WebApplication", "name": "301 redirect rule generator", "url": "https://kelvarionworks.com/tools/redirect-rule-generator/", "description": "Paste old and new URLs and get Apache .htaccess, Nginx or Cloudflare Pages _redirects rules, with loop and duplicate warnings. Free, runs in your browser.", "applicationCategory": "DeveloperApplication", "operatingSystem": "Any (runs in a web browser)", "isAccessibleForFree": true, "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}, "author": {"@type": "Organization", "name": "Kelvarion", "url": "https://kelvarionworks.com/"}}
+</script>
+<script type="application/ld+json">
+{"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "Which format should I use?", "acceptedAnswer": {"@type": "Answer", "text": "Use .htaccess for Apache hosting, the Nginx block if you edit an Nginx server configuration, and _redirects for Cloudflare Pages."}}, {"@type": "Question", "name": "Do the rules match query strings?", "acceptedAnswer": {"@type": "Answer", "text": "No. Each rule matches an exact path. Old URLs that contain a query string are left out and listed, because these simple rules cannot match them."}}, {"@type": "Question", "name": "Is /about the same as /about/?", "acceptedAnswer": {"@type": "Answer", "text": "Not to these rules. Matches are exact, so add a line for each form you need."}}, {"@type": "Question", "name": "What is a redirect loop?", "acceptedAnswer": {"@type": "Answer", "text": "A path that sends the visitor back to itself, directly or through other redirects. The browser gives up with an error, so those rules are left out of the output."}}, {"@type": "Question", "name": "Should I test the rules?", "acceptedAnswer": {"@type": "Answer", "text": "Yes. Back up the existing file, add the rules on a test copy if you can, and open several old URLs. Hosts differ in what they allow."}}]}
+</script>
+<script defer src="/kw.js"></script></head>
+<body>
+<header class="top"><a class="home" href="../../">Kelvarion</a><a href="../../#extensions">Extensions</a><a href="../../tools/">Tools</a><a href="../../guides/">Guides</a></header>
+<main>
+<p class="note crumbs"><a href="../">Free tools</a> / 301 redirect rule generator</p>
+<h1>301 redirect rule generator</h1>
+<p class="lede">Paste your old and new URLs and get redirect rules for Apache, Nginx or Cloudflare Pages, with loops and duplicates flagged.</p>
+<p class="note">Runs entirely in your browser. The addresses you paste are not uploaded.</p>
+
+<section class="tool" aria-labelledby="in-h">
+<h2 id="in-h">Old and new URLs</h2>
+<label class="f">One redirect per line: old, then new, separated by a space, tab, comma or -&gt;<textarea id="pairs" rows="7" spellcheck="false" placeholder="/old-page /new-page"></textarea></label>
+<label class="f" style="margin-top:12px">Your domain (optional, helps find loops)<input type="text" id="domain" placeholder="example.com" autocomplete="off" spellcheck="false"></label>
+<label class="f" style="margin-top:12px">Output format<select id="format"><option value="apache">Apache (.htaccess)</option><option value="nginx">Nginx</option><option value="cloudflare">Cloudflare Pages (_redirects)</option></select></label>
+<div class="btnrow"><button type="button" class="btn small ghost" id="sample">Try an example</button><button type="button" class="btn small ghost" id="reset">Reset</button></div>
+</section>
+
+<section class="tool" aria-labelledby="out-h">
+<h2 id="out-h">Rules <span class="note" id="count"></span></h2>
+<ul class="msgs warn" id="msgs"></ul>
+<pre class="out" id="out" tabindex="0">Paste at least one old and new URL.</pre>
+<p class="note" id="where"></p>
+<div class="btnrow"><button type="button" class="btn small" id="copy">Copy</button><button type="button" class="btn small ghost" id="download">Download</button><span class="note" id="status" role="status"></span></div>
+</section>
+
+<h2>Questions</h2>
+<details><summary>Which format should I use?</summary><p>Use .htaccess for Apache hosting, the Nginx block if you edit an Nginx server configuration, and _redirects for Cloudflare Pages.</p></details>
+<details><summary>Do the rules match query strings?</summary><p>No. Each rule matches an exact path. Old URLs that contain a query string are left out and listed, because these simple rules cannot match them.</p></details>
+<details><summary>Is /about the same as /about/?</summary><p>Not to these rules. Matches are exact, so add a line for each form you need.</p></details>
+<details><summary>What is a redirect loop?</summary><p>A path that sends the visitor back to itself, directly or through other redirects. The browser gives up with an error, so those rules are left out of the output.</p></details>
+<details><summary>Should I test the rules?</summary><p>Yes. Back up the existing file, add the rules on a test copy if you can, and open several old URLs. Hosts differ in what they allow.</p></details>
+
+<aside class="callout cta-box" aria-labelledby="cta-h">
+<h2 id="cta-h">Check the new pages after you move them</h2>
+<p><strong>Client Audit</strong> is a single-page audit: it checks the page you have open for title, canonical, headings, alt text, contrast and more, and exports a PDF. Free; Pro with your branding is $12 a month or $79 a year.</p>
+<div class="cta">
+<a class="btn" href="https://chromewebstore.google.com/detail/mikhlimleclkdgpnniphciiofbfmphna">Add Client Audit to Chrome, free</a>
+<a class="btn ghost" href="https://addons.mozilla.org/en-US/firefox/addon/client-audit/">Add to Firefox</a>
+<a class="btn ghost" href="../../client-audit/#sample-report" data-track="client_audit_click" data-track-meta="redirect-tool">See a sample report</a>
+</div>
+<p><strong>Proof Packet</strong> turns screenshots of the work into a numbered PDF for your client. Free up to 5 steps; Pro is $49 once or $8 a month.</p>
+<div class="cta">
+<a class="btn ghost" href="https://chromewebstore.google.com/detail/imihagoboonaboggoppaijieblpncdhk">Add Proof Packet to Chrome, free</a>
+<a class="btn ghost" href="../../proof-packet/#sample" data-track="proof_packet_click" data-track-meta="redirect-tool">See a sample packet</a>
+</div>
+<p class="note">Free versions carry a small credit on the PDF.</p>
+</aside>
+
+<h2>Related</h2>
+<ul>
+<li><a href="../robots-txt-checker/">Robots.txt checker</a></li>
+<li><a href="../meta-tag-checker/">Meta tag checker</a></li>
+<li><a href="../url-leak-checker/">URL leak checker</a></li>
+</ul>
+</main>
+<footer>Made by Kelvarion · <a href="../">All free tools</a> · <a href="../../guides/">Guides</a> · Support: <a href="mailto:kelvariondev@gmail.com">kelvariondev@gmail.com</a></footer>
+<script>
+(function () {
+  function $(id) { return document.getElementById(id); }
+  var MAX = 2000, BASE = 'https://placeholder.invalid', used = false, text = '';
+  var FILES = { apache: 'htaccess.txt', nginx: 'redirects.conf', cloudflare: '_redirects' };
+  var WHERE = {
+    apache: 'Add to the .htaccess file in your site root (needs mod_rewrite). The download is named htaccess.txt: rename it to .htaccess, or paste the rules into your existing file.',
+    nginx: 'Add inside the server block for your site, test with nginx -t, then reload. A path that already has a "location =" block will cause a config error.',
+    cloudflare: 'Save as _redirects in the folder Cloudflare Pages publishes (your build output).'
+  };
+  function track(name) { if (window.kwTrack) window.kwTrack(name, 'redirect-tool'); }
+  function el(t) { var e = document.createElement('li'); e.textContent = t; return e; }
+  function host(h) { return h.toLowerCase().replace(/^www\./, ''); }
+  // Returns {path, decoded, search, hash, host} or null.
+  function parse(raw) {
+    var absolute = /^https?:\/\//i.test(raw), u, decoded;
+    if (!absolute && (raw.charAt(0) !== '/' || raw.charAt(1) === '/')) {
+      if (/^[a-z][a-z0-9+.-]*:/i.test(raw) || raw.charAt(0) === '/') return null;
+      raw = '/' + raw;
+    }
+    try { u = new URL(raw, BASE); decoded = decodeURIComponent(u.pathname); } catch (e) { return null; }
+    if (/[\x00-\x1f\x7f"\\]/.test(decoded)) return null;
+    return { path: u.pathname, decoded: decoded, search: u.search, hash: u.hash, host: absolute ? u.host : '', href: u.href };
+  }
+  function read() {
+    var warn = [], rules = [], seen = new Map(), mine = host($('domain').value.trim().replace(/^https?:\/\//i, '').replace(/\/.*$/, ''));
+    var lines = $('pairs').value.split(/\r?\n/), total = 0;
+    lines.forEach(function (line, i) {
+      line = line.trim();
+      if (!line || line.charAt(0) === '#') return;
+      var n = 'Line ' + (i + 1) + ': ';
+      var parts = line.split(/\s*->\s*|\s*=>\s*|\t+|\s*,\s*(?=\/|https?:)|\s+/i).filter(Boolean);
+      if (parts.length !== 2) { warn.push(n + 'needs exactly one old and one new URL (write spaces in a URL as %20). Left out.'); return; }
+      if (++total > MAX) return;
+      var from = parse(parts[0]), to = parse(parts[1]);
+      if (!from || !to) { warn.push(n + 'not a usable URL or path. Left out.'); return; }
+      if (from.search || from.hash) { warn.push(n + 'the old URL has a query string or #fragment, which these rules cannot match. Left out.'); return; }
+      var toHost = to.host ? host(to.host) : '';
+      var internal = !toHost || (mine && toHost === mine) || (from.host && toHost === host(from.host));
+      var target = internal ? to.path + to.search + to.hash : to.href;
+      var key = from.decoded;
+      if (internal && to.decoded === key) { warn.push(n + 'redirects ' + key + ' to itself (a loop). Left out.'); return; }
+      if (!internal && !mine && !from.host && to.decoded === key) warn.push(n + 'same path on ' + to.host + '. If that is the same site, this is a loop: fill in your domain to check.');
+      if (seen.has(key)) {
+        var first = seen.get(key);
+        warn.push(n + (first.target === target ? 'duplicate of line ' + first.line : 'conflicts with line ' + first.line + ' (same old path, different target)') + '. Only line ' + first.line + ' is used.');
+        return;
+      }
+      var rule = { line: i + 1, from: from, key: key, target: target, next: internal ? to.decoded : null };
+      seen.set(key, rule); rules.push(rule);
+    });
+    if (total > MAX) warn.push('Only the first ' + MAX + ' redirects are used.');
+    var loops = [], chains = [];
+    rules.forEach(function (r) {
+      var visited = new Set([r.key]), step = r.next, hops = 0;
+      while (step !== null && seen.has(step)) {
+        if (visited.has(step)) { r.loop = true; break; }
+        visited.add(step); step = seen.get(step).next; hops++;
+      }
+      if (r.loop) loops.push(r.line); else if (hops) chains.push(r.line);
+    });
+    if (loops.length) warn.unshift('Redirect loop: lines ' + loops.join(', ') + ' lead round in a circle (or into one). Left out.');
+    if (chains.length) warn.push('Redirect chain on lines ' + chains.join(', ') + ': the new URL is itself redirected. Point them straight at the final URL.');
+    return { rules: rules.filter(function (r) { return !r.loop; }), warn: warn };
+  }
+  function build(format, rules, warn) {
+    var out = [];
+    rules.forEach(function (r) {
+      var t = r.target;
+      if (format === 'apache') {
+        var pattern = '^' + r.key.slice(1).replace(/[.*+?^${}()|[\]]/g, '\\$&') + '$';
+        out.push('RewriteRule "' + pattern + '" "' + t.replace(/[$%]/g, '\\$&') + '" [R=301,L,NE]');
+      } else if (format === 'nginx') {
+        var cut = t.indexOf('#'), main = cut < 0 ? t : t.slice(0, cut), frag = cut < 0 ? '' : t.slice(cut);
+        main = main.replace(/\$/g, '%24');
+        out.push('location = "' + r.key + '" { return 301 "' + main + (main.indexOf('?') < 0 ? '$is_args$args' : '') + frag.replace(/\$/g, '%24') + '"; }');
+      } else {
+        if (/[*]|\/:/.test(r.from.path)) { warn.push('Line ' + r.line + ': * and :name mean wildcards in _redirects. Left out.'); return; }
+        out.push(r.from.path + ' ' + t + ' 301');
+      }
+    });
+    if (!out.length) return { count: 0, text: '' };
+    return { count: out.length, text: (format === 'apache' ? 'RewriteEngine On\n' : '') + out.join('\n') + '\n' };
+  }
+  function update() {
+    var format = $('format').value, r = read(), result = build(format, r.rules, r.warn);
+    text = result.text;
+    $('msgs').textContent = '';
+    r.warn.slice(0, 40).forEach(function (w) { $('msgs').appendChild(el(w)); });
+    if (r.warn.length > 40) $('msgs').appendChild(el((r.warn.length - 40) + ' more warnings not shown.'));
+    $('out').textContent = text || 'Paste at least one old and new URL.';
+    $('count').textContent = result.count ? '(' + result.count + ')' : '';
+    $('where').textContent = WHERE[format];
+    $('status').textContent = '';
+    if (text && !used) { used = true; track('tool_used'); }
+  }
+  ['pairs', 'domain'].forEach(function (id) { $(id).addEventListener('input', update); });
+  $('format').addEventListener('change', update);
+  $('sample').addEventListener('click', function () {
+    $('domain').value = 'example.com';
+    $('pairs').value = '/about-us /about\n/services.html -> https://example.com/services\n/blog/old%20post /blog/new-post\n/contact /contact\n/a /b\n/b /a\n/about-us /team';
+    update();
+  });
+  $('reset').addEventListener('click', function () { $('pairs').value = ''; $('domain').value = ''; update(); $('pairs').focus(); });
+  $('copy').addEventListener('click', function () {
+    if (!text) { $('status').textContent = 'Nothing to copy.'; return; }
+    (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject()).then(function () { $('status').textContent = 'Copied.'; track('copy_click'); }, function () { $('status').textContent = 'Copy failed. Select the rules and copy them by hand.'; });
+  });
+  $('download').addEventListener('click', function () {
+    if (!text) { $('status').textContent = 'Nothing to download.'; return; }
+    var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type: 'application/octet-stream' })); a.download = FILES[$('format').value];
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
+    track('download_click');
+  });
+  update();
+})();
+</script>
+</body>
+</html>
