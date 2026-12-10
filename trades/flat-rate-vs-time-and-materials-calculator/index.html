@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; connect-src https://c.kelvarionworks.com; style-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+  <title>Flat rate vs time and materials calculator for contractors | Kelvarion</title>
+  <meta name="description" content="Price a job both ways: a flat rate at your target margin against time and materials, with profit, margin and earnings per hour if it runs fast or long. Free.">
+  <link rel="icon" href="data:,">
+  <link rel="canonical" href="https://kelvarionworks.com/trades/flat-rate-vs-time-and-materials-calculator/">
+  <link rel="stylesheet" href="style.css">
+  <script defer src="/kw.js"></script>
+</head>
+<body>
+  <header class="screen">
+    <p class="crumb"><a href="/trades/">Kelvarion contractor tools</a></p>
+    <h1>Flat rate vs time and materials calculator</h1>
+    <p>Price one job both ways and see what happens to your profit when it goes quickly or hits a snag. Free, no account. It runs in your browser: nothing you type is uploaded or saved, and closing the page clears it.</p>
+    <p class="disclaimer">A planning estimate from the figures you enter. It does not know your local market or contract rules.</p>
+  </header>
+
+  <main>
+    <div class="editor screen">
+      <section aria-labelledby="h-job" class="accent">
+        <h2 id="h-job">The job</h2>
+        <div class="grid">
+          <label>Parts and materials, your cost ($) <input autocomplete="off" data-field="parts" inputmode="decimal" placeholder="e.g. 200"></label>
+          <label>Parts markup on T&amp;M (%) <input autocomplete="off" data-field="markup" inputmode="decimal" value="25"></label>
+          <label>Expected job hours <input autocomplete="off" data-field="hours" inputmode="decimal" placeholder="e.g. 4"></label>
+          <label>If it goes fast, hours <input autocomplete="off" data-field="fast" inputmode="decimal" placeholder="e.g. 3"></label>
+          <label>If it hits a snag, hours <input autocomplete="off" data-field="over" inputmode="decimal" placeholder="e.g. 6"></label>
+        </div>
+      </section>
+
+      <section aria-labelledby="h-rates">
+        <h2 id="h-rates">Your costs and rates</h2>
+        <div class="grid">
+          <label>Loaded cost of an hour of tech time ($) <input autocomplete="off" data-field="techCost" inputmode="decimal"></label>
+          <label>Truck roll and overhead per job ($) <input autocomplete="off" data-field="overhead" inputmode="decimal"></label>
+          <label>Hourly rate billed on T&amp;M ($) <input autocomplete="off" data-field="rate" inputmode="decimal"></label>
+          <label>Trip fee billed on T&amp;M ($, optional) <input autocomplete="off" data-field="trip" inputmode="decimal"></label>
+          <label>Target margin on the flat rate (%) <input autocomplete="off" data-field="margin" inputmode="decimal" value="40"></label>
+        </div>
+        <p class="hint">Not sure of your costs? Work out the <a href="/trades/1099-vs-w2-hire-cost-calculator/" data-track="hire_tool_clicked" data-track-meta="flat-rate">hourly cost of a tech</a> and the <a href="/trades/service-call-and-truck-roll-cost-calculator/" data-track="service_tool_clicked" data-track-meta="flat-rate">cost of a truck roll</a>. The 25% markup and 40% margin are only starting figures.</p>
+        <button type="button" id="reset">Clear all figures</button>
+      </section>
+
+      <a class="jump screen" href="#sheet">Flat rate <strong id="jump-total"></strong> · See the comparison</a>
+    </div>
+
+    <div class="preview-col">
+    <div class="preview">
+      <article id="sheet" aria-label="Flat rate and time and materials comparison">
+        <div class="q-head">
+          <div><strong>Flat rate vs time and materials</strong></div>
+          <div class="q-meta"><div id="f-date"></div></div>
+        </div>
+        <p id="f-problem" aria-live="polite"></p>
+        <dl class="q-totals">
+          <div class="grand"><dt>Recommended flat rate</dt><dd id="f-flat">—</dd></div>
+          <div><dt>T&amp;M total at expected hours</dt><dd id="f-tm">—</dd></div>
+          <div><dt>Flat rate covers cost up to</dt><dd id="f-breakEven">—</dd></div>
+          <div><dt>Both bill the same at</dt><dd id="f-same">—</dd></div>
+        </dl>
+        <table class="compare four">
+          <thead><tr><th scope="col">Job hours</th><th scope="col">Fast <span id="f-h0"></span></th><th scope="col">Expected <span id="f-h1"></span></th><th scope="col">Overrun <span id="f-h2"></span></th></tr></thead>
+          <tbody id="f-table"></tbody>
+        </table>
+        <p class="hint">A planning estimate. "Per hour" is the price less parts cost and overhead, divided by job hours; compare it with your hourly tech cost.</p>
+      </article>
+      <button type="button" id="print" class="screen primary">Print or save PDF</button>
+      <button type="button" id="copy-text" class="screen">Copy summary</button>
+      <p id="copy-status" class="screen hint" role="status"></p>
+      <label id="summary-box" class="screen" hidden>Summary <textarea id="summary" rows="10" readonly></textarea></label>
+      <a class="back screen" href="#h-job">Back to editing</a>
+    </div>
+    </div>
+
+    <section class="screen after about">
+      <h2>Formulas</h2>
+      <ul>
+        <li>Job cost = parts cost + hourly tech cost × hours + truck roll and overhead.</li>
+        <li>Flat rate = job cost at expected hours ÷ (1 − target margin), rounded up to the cent. It does not change if the hours do.</li>
+        <li>T&amp;M total = parts cost × (1 + markup) + billed rate × hours + trip fee.</li>
+        <li>Profit = price − job cost. Margin = profit ÷ price. Per hour = (price − parts cost − overhead) ÷ hours.</li>
+        <li>The flat rate covers cost up to (flat rate − parts cost − overhead) ÷ hourly tech cost hours.</li>
+      </ul>
+      <p>With one tech, use one tech's hours. With two, add their hours together. Sales tax, permits, callbacks and warranty work are not included unless you put them in the costs.</p>
+      <p>Flat rate moves the risk of a long job to you and keeps the gain from a quick one. T&amp;M moves the risk to the customer, who may want an estimate or a cap first.</p>
+      <p>More: the <a href="/guides/hvac-estimate-template-and-flat-rate-pricing/" data-track="guide_clicked" data-track-meta="flat-rate">HVAC flat-rate pricing guide</a>, <a href="/compare/servicem8-and-gorilladesk-free-alternative/" data-track="compare_clicked" data-track-meta="flat-rate">ServiceM8 and GorillaDesk compared with free tools</a>, and all <a href="/trades/" data-track="hub_clicked" data-track-meta="flat-rate">contractor tools</a>.</p>
+    </section>
+    <aside class="screen interest after">
+      <h2>Prefer spreadsheets?</h2>
+      <p>Our 5-trade estimating bundle covers handyman, lawn care, electrical, plumbing and HVAC jobs. Bought once.</p>
+      <a href="https://kelvarion.gumroad.com/l/jugsi" data-track="gumroad_click" data-track-meta="flat-rate" target="_blank" rel="noopener">5-trade estimating bundle on Gumroad</a>
+    </aside>
+  </main>
+
+  <footer class="screen">
+    <p class="hint">We count visits and a few actions, never what you type. <a href="/privacy/">Privacy</a></p>
+  </footer>
+
+  <script src="calc.js"></script>
+  <script src="flatrate.js"></script>
+  <script src="profile.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
