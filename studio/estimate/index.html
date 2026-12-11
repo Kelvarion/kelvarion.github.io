@@ -60,6 +60,12 @@ footer{background:var(--ink);color:#cdd2da;padding:32px 0;font-size:.92rem}
 @media (max-width:420px){table{font-size:.8rem}th,td{padding:7px 4px}.brand{font-size:.92rem}}
 .sample img{height:420px}
 .narrow{max-width:760px}
+.steps{counter-reset:s;list-style:none;display:grid;gap:14px;grid-template-columns:minmax(0,1fr);padding:0;margin:14px 0 0}
+@media(min-width:800px){.steps{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.steps li{counter-increment:s;background:#fff;border:1px solid var(--line);border-radius:10px;padding:16px;min-width:0}
+.steps li::before{content:counter(s);display:inline-block;background:var(--ink);color:#fff;border-radius:50%;width:28px;height:28px;line-height:28px;text-align:center;font-weight:800;margin-bottom:8px}
+.steps strong{display:block;margin-bottom:4px}
+#demonote{background:#fff;border:1px solid var(--line);border-left:5px solid var(--amber);border-radius:6px;padding:12px 14px;margin:0 0 16px;max-width:none}
 </style>
 <style>
 .js .pane[hidden]{display:none}
@@ -127,6 +133,7 @@ footer{background:var(--ink);color:#cdd2da;padding:32px 0;font-size:.92rem}
 <section class="alt" id="scope"><div class="wrap">
   <h2>Build your request</h2>
   <p class="lead">Choose what you need. The price stays the same: it is one page, and the only optional monthly cost is the Care Plan. Nothing here is sent anywhere; you copy the summary into an email yourself.</p>
+  <p class="note" id="demonote" hidden></p>
   <div class="tool">
     <form id="f" onsubmit="return false">
       <label class="txt">Business name<input type="text" name="biz" autocomplete="organization"></label>
@@ -161,11 +168,28 @@ footer{background:var(--ink);color:#cdd2da;padding:32px 0;font-size:.92rem}
   <p class="note">Already have a website? Website redesign pages by trade: <a href="/studio/plumber-website-redesign/">plumbing</a>, <a href="/studio/hvac-website-redesign/">HVAC</a>, <a href="/studio/electrician-website-redesign/">electrical</a>, <a href="/studio/roofing-website-redesign/">roofing</a>, <a href="/studio/landscaping-website-redesign/">landscaping</a>, <a href="/studio/concrete-contractor-website-redesign/">concrete</a>, <a href="/studio/painting-contractor-website-redesign/">painting</a>, <a href="/studio/handyman-website-redesign/">handyman</a>, <a href="/studio/pressure-washing-website-redesign/">pressure washing</a>, <a href="/studio/tree-service-website-redesign/">tree service</a> and <a href="/studio/pest-control-website-redesign/">pest control</a>.</p>
   <p class="note">Want to see how the process works first? <a href="/studio/how-it-works/">How it works, ownership and hosting</a>. Not sure your current site is a problem? <a href="/studio/website-check/">Take the 10-point website self-audit</a> or print the <a href="/studio/contractor-website-call-leak-checklist.pdf">one-page call-leak checklist (PDF)</a>.</p>
 </div></section>
+<section id="after-email"><div class="wrap narrow">
+  <h2>What happens after you email us</h2>
+  <ol class="steps">
+    <li><strong>We read it and reply</strong>You send your business name, town and current website (the summary above does this). We answer by email.</li>
+    <li><strong>You get a private preview, free</strong>We build it from your details and send a private link. Tell us what to change: wording, services, towns, hours, photos. It costs nothing and you are not obliged to buy.</li>
+    <li><strong>You approve, then pay $299</strong>Only after you approve the finished site, you pay through a Stripe link. We send 4 steps for your domain and you make the change yourself. 30-day full refund if you aren't happy.</li>
+  </ol>
+  <p class="note">Hosting is $0 a month, and the $29 a month Care Plan is optional. More detail: <a href="/studio/how-it-works/">how it works, ownership and hosting</a>.</p>
+</div></section>
 </main>
 <footer><div class="wrap"><p><strong>Kelvarion Web Studio</strong> &middot; <a href="mailto:kelvariondev@gmail.com">kelvariondev@gmail.com</a> &middot; <a href="/privacy/">Privacy</a></p></div></footer>
 <script>
 (function(){
   var $=function(i){return document.getElementById(i)}, f=$("f");
+  var DEMOS={"plumbing": ["Blue Heron Plumbing", "Plumbing", "/studio/samples/plumbing/"], "hvac": ["Cedar Comfort Heating & Air", "HVAC", "/studio/samples/hvac/"], "electrical": ["Brightline Electric", "Electrical", "/studio/samples/electrical/"], "roofing": ["Ridgeline Roofing", "Roofing", "/studio/samples/roofing/"], "landscaping": ["Meadow Tern Landscaping & Lawn", "Landscaping and lawn care", "/studio/samples/landscaping/"], "masonry": ["Slate Finch Masonry & Concrete", "Concrete and masonry", "/studio/samples/masonry/"], "painting": ["Amber Heron Painting & Drywall", "Painting and drywall", "/studio/samples/painting/"], "handyman-remodel": ["Brass Heron Handyman & Remodeling", "Handyman and remodeling", "/studio/samples/handyman-remodel/"], "pressure-washing": ["Silver Kestrel Pressure Washing", "Pressure washing", "/studio/samples/pressure-washing/"], "tree-service": ["Birchwing Tree Care", "Lawn and tree service", "/studio/samples/tree-service/"], "pest-control": ["Quiet Finch Pest Control", "Pest control and chimney", "/studio/samples/pest-control/"]}, dm=(/[?&]demo=([a-z-]+)/.exec(location.search)||[])[1];
+  if(!(dm&&Object.prototype.hasOwnProperty.call(DEMOS,dm)))dm="";
+  if(dm){
+    f.elements.trade.value=DEMOS[dm][1];
+    var n=$("demonote");n.hidden=false;
+    n.appendChild(document.createTextNode("You chose the "+DEMOS[dm][0]+" demo layout, so we picked "+DEMOS[dm][1]+" as your trade. Change it if that is wrong. "));
+    var a=document.createElement("a");a.href=DEMOS[dm][2];a.textContent="Open that demo again";n.appendChild(a);
+  }
   function show(v){
     ["before","after"].forEach(function(n){$(n).hidden=n!==v});
     [].forEach.call($("toggle").children,function(b){b.setAttribute("aria-pressed",String(b.dataset.view===v))});
@@ -179,7 +203,7 @@ footer{background:var(--ink);color:#cdd2da;padding:32px 0;font-size:.92rem}
     var extra=(more?["More than one page, or a blog"]:[]).concat(out.filter(function(x){return !(more&&x===out[0]&&x.indexOf("More than")===0)}));
     extra=extra.filter(function(x,i){return extra.indexOf(x)===i});
     var t=["Website request for Kelvarion Web Studio","",
-      "Business: "+(d.get("biz")||"").trim(),"Trade: "+d.get("trade"),"Town: "+(d.get("town")||"").trim(),
+      "Business: "+(d.get("biz")||"").trim(),"Trade: "+d.get("trade"),(dm?"Demo layout I liked: "+DEMOS[dm][0]+" (https://kelvarionworks.com"+DEMOS[dm][2]+")":"Demo layout I liked: none chosen"),"Town: "+(d.get("town")||"").trim(),
       "Current website: "+((d.get("site")||"").trim()||"none"),
       "Pages: "+(more?"more than one (not covered by the $299 one-page site)":"one page"),
       "Care Plan ($29 a month, optional): "+(care?"yes":"no"),

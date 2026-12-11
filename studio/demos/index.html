@@ -111,7 +111,7 @@ footer{background:var(--ink);color:#cdd2da;padding:32px 0;font-size:.92rem}
       <div class="seg" role="group" aria-label="Preview size"><button type="button" data-v="m" aria-pressed="true">Mobile</button><button type="button" data-v="d" aria-pressed="false">Desktop</button></div></div>
     <div class="frame"><div id="vp" style="width:300px;height:400px"><div id="empty">Pick a trade to preview its demo here.</div></div></div>
     <p class="note" id="links" hidden><a id="open" href="/studio/samples/plumbing/" data-track="studio_demo_open" data-track-meta="demos-gallery">Open this demo full screen</a> &middot; <a id="redesign" href="/studio/plumber-website-redesign/">Website redesign for this trade</a></p>
-    <div class="cta actions"><a class="btn" href="/studio/estimate/" data-track="studio_estimate_open" data-track-meta="demos-stage">Want this layout for your business? ($0 upfront)</a></div>
+    <div class="cta actions"><a class="btn" id="want" href="/studio/estimate/" data-track="studio_estimate_open" data-track-meta="demos-stage">Want this layout for your business? ($0 upfront)</a></div>
     <noscript><p class="note">The preview frame needs JavaScript. Each demo is a normal page: <a href="/studio/">see the list on the Web Studio page</a>.</p></noscript>
   </div>
   <p class="note">Already have a website? Redesign pages by trade: <a href="/studio/plumber-website-redesign/">plumbing</a>, <a href="/studio/hvac-website-redesign/">HVAC</a>, <a href="/studio/electrician-website-redesign/">electrical</a>, <a href="/studio/roofing-website-redesign/">roofing</a>, <a href="/studio/landscaping-website-redesign/">landscaping</a>, <a href="/studio/concrete-contractor-website-redesign/">concrete</a>, <a href="/studio/painting-contractor-website-redesign/">painting</a>, <a href="/studio/handyman-website-redesign/">handyman</a>, <a href="/studio/pressure-washing-website-redesign/">pressure washing</a>, <a href="/studio/tree-service-website-redesign/">tree service</a>, <a href="/studio/pest-control-website-redesign/">pest control</a>.</p>
@@ -138,6 +138,7 @@ footer{background:var(--ink);color:#cdd2da;padding:32px 0;font-size:.92rem}
     document.getElementById("open").href = "/studio/samples/" + btn.dataset.slug + "/";
     document.getElementById("redesign").href = "/studio/" + btn.dataset.redesign + "-website-redesign/";
     document.getElementById("links").hidden = false;
+    document.getElementById("want").href = "/studio/estimate/?demo=" + btn.dataset.slug + "#scope";
     fit();
   }
   picks.forEach(function (p) { p.addEventListener("click", function () { show(p); }); });
