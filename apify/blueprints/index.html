@@ -30,6 +30,7 @@ pre code{padding:0;background:none;overflow-wrap:normal}
 <h1>Automation blueprints</h1>
 <p class="lede">Five ready-made workflows that run our data tools on a schedule. The files are free; each run of a tool is billed per event to your own Apify account.</p>
 <div class="callout">Kelvarion builds and sells the Actors these files call. The files were written with AI assistance and tested against the live Actors on December 10, 2026.</div>
+<p><a href="/apify/apify-monitoring-blueprints-cheat-sheet.pdf" data-track="blueprint_download" data-track-meta="cheat-sheet.pdf">One-page printable cheat sheet (PDF)</a>: Actors, prices, workflows and a sample call.</p>
 <h2>Set up</h2>
 <p><strong>n8n:</strong> paste the file onto an empty canvas. Create a Header Auth credential named <code>Authorization</code> with the value <code>Bearer &lt;your Apify token&gt;</code>, select it on each node that calls <code>api.apify.com</code>, then edit the <strong>Config</strong> node.</p>
 <p><strong>GitHub Actions:</strong> copy the file into <code>.github/workflows/</code> in your repository and add the secrets it names.</p>
