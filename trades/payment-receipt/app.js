@@ -68,6 +68,34 @@
   profile.seed();
   let state = profile.apply(load());
 
+  // A quote can hand its job over in sessionStorage. Read once, then removed; anything odd is ignored.
+  function takeHandoff() {
+    let raw = null;
+    try {
+      raw = sessionStorage.getItem("kelvarion.handoff.v1");
+      sessionStorage.removeItem("kelvarion.handoff.v1");
+      const data = JSON.parse(raw);
+      const keys = ["title", "client", "address", "number", "total", "deposit"];
+      if (!data || data.v !== 1 || data.to !== "payment-receipt" || keys.some((k) => typeof data[k] !== "string" || data[k].length > 300)) return null;
+      return data;
+    } catch {
+      return null;
+    }
+  }
+
+  let handoffNote = "";
+  const handed = takeHandoff();
+  if (handed) {
+    const untouched = !state.total && !state.client && state.lines.every((l) => !l.amount && !l.method);
+    if (untouched) {
+      Object.assign(state, { total: handed.total, client: handed.client, address: handed.address, contract: handed.number, description: handed.title });
+      if (handed.deposit) state.lines = [{ ...blankLine("Deposit"), amount: handed.deposit }];
+      handoffNote = "Filled in from your quote. The deposit line is the amount quoted: change it to what you actually received.";
+    } else {
+      handoffNote = "Your saved receipt is still here, so nothing from the quote was filled in. Start another receipt to use it.";
+    }
+  }
+
   function save() {
     try {
       localStorage.setItem(KEY, JSON.stringify(state));
@@ -218,4 +246,5 @@
     render(false);
   });
   render();
+  if (handoffNote) $("status").textContent = handoffNote;
 })();
