@@ -4,13 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Game dev asset packs: UI kit, Godot 4 code kits and UI sounds</title>
-<meta name="description" content="Six Kelvarion packs for indie games: a UI and HUD kit, four Godot 4 code kits (saves and inventory; dialogue and quests; combat and enemy AI; procedural dungeons) and 216 menu sounds. Free Lite downloads on itch.io.">
+<meta name="description" content="Seven Kelvarion packs for indie games: a UI and HUD kit, five Godot 4 code kits (saves and inventory; dialogue and quests; combat and enemy AI; procedural dungeons; inventory, equipment and crafting) and 216 menu sounds. Free Lite downloads on itch.io.">
 <meta name="theme-color" content="#07090c">
 <link rel="canonical" href="https://kelvarionworks.com/assets/">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Kelvarion">
 <meta property="og:title" content="Game dev asset packs: UI kit, Godot 4 code kits and UI sounds">
-<meta property="og:description" content="Six Kelvarion packs for indie games: a UI and HUD kit, four Godot 4 code kits (saves and inventory; dialogue and quests; combat and enemy AI; procedural dungeons) and 216 menu sounds. Free Lite downloads on itch.io.">
+<meta property="og:description" content="Seven Kelvarion packs for indie games: a UI and HUD kit, five Godot 4 code kits (saves and inventory; dialogue and quests; combat and enemy AI; procedural dungeons; inventory, equipment and crafting) and 216 menu sounds. Free Lite downloads on itch.io.">
 <meta property="og:url" content="https://kelvarionworks.com/assets/">
 <meta property="og:image" content="https://kelvarionworks.com/assets/og/game-dev-assets.png">
 <meta property="og:image:width" content="1200">
@@ -38,7 +38,7 @@ audio{width:100%}
 <h1>Game dev asset packs</h1>
 <p class="lede">Practical building blocks for indie games: interface art, core systems code and menu sounds. The full packs are not on sale yet; each has a free Lite download on itch.io.</p>
 <div class="callout">How these are made: original code, written with AI assistance, generates the art and sounds. No third-party art, recordings or AI image or audio generators are used.</div>
-<nav class="cta" aria-label="Packs"><a class="btn ghost" href="#ui-hud-kit">UI &amp; HUD kit</a><a class="btn ghost" href="#godot-core-systems">Core systems</a><a class="btn ghost" href="#godot-dialogue-quest">Dialogue &amp; quests</a><a class="btn ghost" href="#godot-combat-ai">Combat &amp; AI</a><a class="btn ghost" href="#godot-dungeon-gen">Dungeon generator</a><a class="btn ghost" href="#ui-sfx">UI sounds</a><a class="btn ghost" href="#tutorials">Tutorials</a></nav>
+<nav class="cta" aria-label="Packs"><a class="btn ghost" href="#ui-hud-kit">UI &amp; HUD kit</a><a class="btn ghost" href="#godot-core-systems">Core systems</a><a class="btn ghost" href="#godot-dialogue-quest">Dialogue &amp; quests</a><a class="btn ghost" href="#godot-combat-ai">Combat &amp; AI</a><a class="btn ghost" href="#godot-dungeon-gen">Dungeon generator</a><a class="btn ghost" href="#godot-inventory-crafting">Inventory &amp; crafting</a><a class="btn ghost" href="#ui-sfx">UI sounds</a><a class="btn ghost" href="#tutorials">Tutorials</a></nav>
 <section class="pack" id="ui-hud-kit">
 <h2>Clean UI &amp; HUD Kit</h2>
 <p class="status"><span class="price">$12</span> <span class="soon">Full pack launching soon on Gumroad</span></p>
@@ -89,6 +89,16 @@ audio{width:100%}
 <ul><li>Binary-space-partitioning generator: every dungeon is connected; loops, corridor width and a boss room are settings</li><li>Same seed, same dungeon on Godot 4.3, 4.7.2 and 4.8</li><li>Spawn markers with a power value that grows with distance from the start</li><li>TileMapLayer painter with wall collision, fog of war and shortest-path search</li><li>A playable demo; 27 headless tests you can run yourself; tested on Godot 4.3, 4.7.2 and 4.8 (Windows)</li><li>Free Lite on itch.io (MIT): the grid room generator</li></ul>
 <div class="shots"><a href="store/dungeon-map.webp"><img src="store/dungeon-map.webp" alt="A generated dungeon in the demo: connected rooms with the hero, enemies, loot, boss and exit marked" width="1280" height="720" loading="lazy"></a><a href="store/dungeon-seeds.webp"><img src="store/dungeon-seeds.webp" alt="Three seeds, fog of war and generator settings with demo screenshots" width="1280" height="960" loading="lazy"></a><a href="store/dungeon-code.webp"><img src="store/dungeon-code.webp" alt="GDScript that generates a dungeon, places spawn markers and saves the seed" width="1280" height="960" loading="lazy"></a></div>
 <p class="note">2D grid with rectangular rooms and one floor per map. No doors, keys or tile art. Web, mobile, console and C# projects have not been tested.</p>
+</section>
+<section class="pack" id="godot-inventory-crafting">
+<h2>Godot 4 Inventory, Equipment &amp; Crafting Kit</h2>
+<p class="status"><span class="price">$19</span> <span class="soon">Full pack launching soon on Gumroad</span></p>
+<p class="cta"><a class="btn" href="https://kelvarion.itch.io/godot-stacking-inventory">Download Free Lite on itch.io</a></p>
+<p>A stacking slot inventory with a weight limit, equipment slots with stat bonuses, batch crafting with unlockable recipes and weighted loot that drops on any died signal, in typed GDScript. It layers on top of the <a href="#godot-core-systems">Godot 4 Core Systems</a> GridInventory instead of replacing it (that kit keeps the drag-and-drop grid), and it drops loot from the <a href="#godot-combat-ai">Top-Down Combat, Hitbox &amp; Enemy AI Kit</a> (both sold separately; neither is required).</p>
+<figure><img src="store/items-banner.webp" alt="Godot 4 Inventory, Equipment and Crafting Kit banner" width="1280" height="720" loading="lazy"></figure>
+<ul><li>Inventory with stacks, slot and weight limits, move, split, sort and a click-to-move panel</li><li>Equipment slots with stat modifiers; swapping returns the old item or refuses cleanly</li><li>Crafting is all or nothing: batches, craft-as-many, recipes that start locked, unlocks saved</li><li>Loot tables and a dropper that listens to any died signal</li><li>A playable demo; 32 headless tests you can run yourself; tested on Godot 4.3, 4.7.2 and 4.8 (Windows)</li><li>Free Lite on itch.io (MIT): the stacking inventory</li></ul>
+<div class="shots"><a href="store/items-demo.webp"><img src="store/items-demo.webp" alt="The demo: a backpack with weight, equipped gear with stats, and nine recipes, some locked" width="1280" height="720" loading="lazy"></a><a href="store/items-systems.webp"><img src="store/items-systems.webp" alt="Slots and weight, equipment with stats, recipes with batch crafting and loot from a died signal" width="1280" height="960" loading="lazy"></a><a href="store/items-code.webp"><img src="store/items-code.webp" alt="GDScript that builds a bag, crafts, equips, drops loot and saves with Core Systems" width="1280" height="960" loading="lazy"></a></div>
+<p class="note">No drag and drop (use the Core Systems grid view for that), no crafting time or stations, and no per-item data such as durability. Web, mobile, console and C# projects have not been tested.</p>
 </section>
 <section class="pack" id="ui-sfx">
 <h2>UI &amp; Menu SFX Library</h2>
