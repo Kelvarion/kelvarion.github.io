@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How to detect the CMS, analytics tags and ad pixels a website uses</title>
+<meta name="description" content="Find which CMS, framework, analytics tags, ad pixels, chat widgets and CDN a website uses, for a list of sites, with a short Node.js script and curl.">
+<link rel="canonical" href="https://kelvarionworks.com/guides/detect-website-cms-analytics-and-ad-pixels-for-a-list-of-sites/">
+<meta property="og:title" content="How to detect the CMS, analytics tags and ad pixels a website uses">
+<meta property="og:description" content="Find which CMS, framework, analytics tags, ad pixels, chat widgets and CDN a website uses, for a list of sites, with a short Node.js script and curl.">
+<meta property="og:image" content="https://kelvarionworks.com/assets/og/guide-detect-website-cms-analytics-and-ad-pixels-for-a-list-of-sites.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:url" content="https://kelvarionworks.com/guides/detect-website-cms-analytics-and-ad-pixels-for-a-list-of-sites/">
+<meta property="og:type" content="article">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="../../assets/site.css">
+<style>
+.codeblock{position:relative;margin:16px 0}
+pre{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:44px 14px 14px;overflow-x:auto;font-size:13.5px;line-height:1.5}
+pre code{padding:0;background:none;overflow-wrap:normal}
+.copy{position:absolute;top:8px;right:8px;background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:6px;padding:4px 12px;font:inherit;font-size:13px;cursor:pointer}
+</style>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"Article","headline":"How to detect the CMS, analytics tags and ad pixels a website uses","datePublished":"2026-12-11","author":{"@type":"Organization","name":"Kelvarion"},"publisher":{"@type":"Organization","name":"Kelvarion"}}</script><script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Kelvarion","item":"https://kelvarionworks.com/"},{"@type":"ListItem","position":2,"name":"Guides","item":"https://kelvarionworks.com/guides/"},{"@type":"ListItem","position":3,"name":"How to detect the CMS, analytics tags and ad pixels a website uses","item":"https://kelvarionworks.com/guides/detect-website-cms-analytics-and-ad-pixels-for-a-list-of-sites/"}]}</script>
+<script defer src="/kw.js"></script>
+</head>
+<body>
+<header class="nav"><nav class="wrap" aria-label="Main"><a class="logo" href="/"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#4fd2f5"/><path d="M9 7h4.4v7.6L19.8 7H25l-7.2 8.4L25.4 25h-5.3l-5.3-6.8-1.4 1.6V25H9z" fill="#04131b"/></svg>Kelvarion</a><input type="checkbox" id="nvt" class="nvt" aria-label="Open menu"><span class="burger" aria-hidden="true"><span></span></span><div class="navlinks"><details class="dd"><summary>Products</summary><div class="ddp"><a href="/trades/">Contractor spreadsheets<small>Estimating, quotes and job costing</small></a><a href="/landlords/">Landlord tools<small>Rent, repairs and rental math</small></a><a href="/freelancers/">Freelancer tools<small>Quotes, invoices and rates</small></a><a href="/sellers/">Seller tools<small>Fees, shipping and margins</small></a><a href="/#extensions">Browser extensions<small>Free to start, Pro when you need it</small></a><a href="/plugins/">WordPress and Shopify plugins<small>For contractor and shop sites</small></a><a href="/assets/">Game and dev assets<small>Free Lite packs and Godot tutorials</small></a><a href="/roblox/">Roblox Studio tools<small>Plugins, guides and our games</small></a><a href="/apify/">Apify data<small>Public-web Actors and blueprints</small></a><a href="/apps/">Android apps<small>Ledger apps, in testing</small></a><a href="/games/">Games<small>Seven free browser games</small></a><a href="/studio/">Web Studio<small>Websites for local businesses</small></a></div></details><a href="/studio/">Websites</a><a href="/compare/">Compare</a><a href="/guides/">Guides</a><a class="navcta" href="/tools/">Free tools &rarr;</a></div></nav></header>
+<main class="article">
+<h1>How to detect the CMS, analytics tags and ad pixels a website uses</h1>
+<p class="note">Published December 11, 2026</p>
+<p>Sales and marketing teams often need to know what a site runs on: is it WordPress or Shopify, does it have Google Analytics, does it run a Meta Pixel, which chat tool does it use? You can see most of it in the page source and the response headers, because each tool loads a script from a known address or leaves a marker.</p>
+<p>Common uses: checking your own sites for tags you forgot to remove, an audit before a privacy review, and sorting a list of leads by the tools they use.</p>
+<h2>Check one site by hand</h2>
+<p>Open the page, choose &quot;View page source&quot;, and search for a few file names. Or use <code>curl</code> for the source and the headers. <code>-s</code> hides the progress bar and <code>-L</code> follows redirects:</p>
+<div class="codeblock"><button type="button" class="copy" data-copy="code-40" data-track="blueprint_copy" data-track-meta="detect-website-cms-analytics-and-ad-pixels-for-a-list-of-sites">Copy</button><pre id="code-40"><code>curl -sL https://example.com | grep -oiE &quot;googletagmanager\.com/[a-z/.]+\?id=[A-Za-z0-9-]+|connect\.facebook\.net/[^\&quot;']+fbevents\.js|/wp-content/|cdn\.shopify\.com|/_next/static/&quot; | sort -u
+curl -sIL https://example.com | grep -iE &quot;^(server|via|x-powered-by|x-vercel-id|cf-ray|x-nf-request-id)&quot;</code></pre></div>
+<h2>Check a list of sites</h2>
+<p>This script needs Node.js 18 or newer and no packages. It downloads each page once, then checks the source and headers against a list of about thirty rules. Each rule looks for a file address that the tool loads (for example <code>cdn.shopify.com</code> for Shopify, or <code>fbevents.js</code> for the Meta Pixel), or for a response header. A word in the page text is not enough to count. It also pulls out Google Analytics 4 (<code>G-...</code>) and Tag Manager (<code>GTM-...</code>) IDs. Save it as <code>detect-tech-stack.mjs</code>:</p>
+<details><summary>Show the file (95 lines)</summary><div class="codeblock"><button type="button" class="copy" data-copy="code-41" data-track="blueprint_copy" data-track-meta="detect-website-cms-analytics-and-ad-pixels-for-a-list-of-sites">Copy</button><pre id="code-41"><code>import { pathToFileURL } from 'node:url';
+
+// Each rule is a guess based on a file name, a header or a marker that the technology usually leaves.
+// &quot;html&quot; rules look at the page source. &quot;header&quot; rules look at the response headers (name: pattern).
+const RULES = [
+    { name: 'WordPress', group: 'CMS and shops', html: /\/wp-content\/|\/wp-includes\/|&lt;meta[^&gt;]+generator[^&gt;]+WordPress/i },
+    { name: 'Shopify', group: 'CMS and shops', html: /cdn\.shopify\.com|Shopify\.theme/i },
+    { name: 'Webflow', group: 'CMS and shops', html: /data-wf-(page|site)=|&lt;meta[^&gt;]+generator[^&gt;]+Webflow/i },
+    { name: 'Squarespace', group: 'CMS and shops', html: /static1\.squarespace\.com|&lt;meta[^&gt;]+generator[^&gt;]+Squarespace/i },
+    { name: 'Wix', group: 'CMS and shops', html: /static\.parastorage\.com|wixstatic\.com/i },
+    { name: 'Next.js', group: 'Frameworks', html: /\/_next\/static\/|__NEXT_DATA__/ },
+    { name: 'Nuxt', group: 'Frameworks', html: /\/_nuxt\/|window\.__NUXT__/ },
+    { name: 'Astro', group: 'Frameworks', html: /&lt;astro-island|&lt;meta[^&gt;]+generator[^&gt;]+Astro/i },
+    { name: 'Google Analytics 4', group: 'Analytics', html: /googletagmanager\.com\/gtag\/js\?id=G-/i },
+    { name: 'Google Tag Manager', group: 'Analytics', html: /googletagmanager\.com\/gtm\.js\?id=GTM-|googletagmanager\.com\/ns\.html\?id=GTM-/i },
+    { name: 'Plausible', group: 'Analytics', html: /plausible\.io\/js\//i },
+    { name: 'PostHog', group: 'Analytics', html: /posthog\.com\/static|us\.i\.posthog\.com|eu\.i\.posthog\.com/i },
+    { name: 'Hotjar', group: 'Analytics', html: /static\.hotjar\.com/i },
+    { name: 'Microsoft Clarity', group: 'Analytics', html: /clarity\.ms\/tag/i },
+    { name: 'Segment', group: 'Analytics', html: /cdn\.segment\.com\/analytics\.js/i },
+    { name: 'Meta Pixel', group: 'Ad pixels', html: /connect\.facebook\.net\/[^&quot;']*\/fbevents\.js/i },
+    { name: 'TikTok Pixel', group: 'Ad pixels', html: /analytics\.tiktok\.com\/i18n\/pixel/i },
+    { name: 'LinkedIn Insight Tag', group: 'Ad pixels', html: /snap\.licdn\.com\/li\.lms-analytics/i },
+    { name: 'Google Ads tag', group: 'Ad pixels', html: /googletagmanager\.com\/gtag\/js\?id=AW-|googleadservices\.com\/pagead\/conversion/i },
+    { name: 'HubSpot', group: 'CRM and chat', html: /js\.hs-scripts\.com|js\.hsforms\.net|js\.hs-analytics\.net/i },
+    { name: 'Intercom', group: 'CRM and chat', html: /widget\.intercom\.io/i },
+    { name: 'Klaviyo', group: 'CRM and chat', html: /static\.klaviyo\.com/i },
+    { name: 'Crisp', group: 'CRM and chat', html: /client\.crisp\.chat/i },
+    { name: 'Cloudflare', group: 'Hosting and CDN', header: ['server', /cloudflare/i], header2: ['cf-ray', /./] },
+    { name: 'Vercel', group: 'Hosting and CDN', header: ['server', /vercel/i], header2: ['x-vercel-id', /./] },
+    { name: 'Netlify', group: 'Hosting and CDN', header: ['server', /netlify/i], header2: ['x-nf-request-id', /./] },
+    { name: 'Amazon CloudFront', group: 'Hosting and CDN', header: ['via', /cloudfront/i], header2: ['x-amz-cf-id', /./] },
+    { name: 'Fastly', group: 'Hosting and CDN', header: ['x-fastly-request-id', /./] },
+];
+
+function detect(html, headers) {
+    const found = [];
+    for (const rule of RULES) {
+        const byHtml = rule.html?.test(html);
+        const byHeader = [rule.header, rule.header2].some((h) =&gt; h &amp;&amp; h[1].test(headers.get(h[0]) ?? ''));
+        if (byHtml || byHeader) found.push(rule);
+    }
+    return found;
+}
+
+export async function check(input, doFetch = fetch) {
+    const url = /^https?:\/\//i.test(input) ? input : `https://${input}`;
+    const r = { input, finalUrl: null, status: null, technologies: {}, ids: { ga4: [], gtm: [] }, generator: null, notes: [], error: null };
+    let html;
+    let headers;
+    try {
+        const res = await doFetch(url, { redirect: 'follow', headers: { 'user-agent': 'tech-stack-check/1.0', accept: 'text/html' }, signal: AbortSignal.timeout(15000) });
+        r.status = res.status;
+        r.finalUrl = res.url || url;
+        headers = res.headers;
+        html = (await res.text()).slice(0, 3_000_000);
+    } catch (err) {
+        r.error = err instanceof Error ? err.message : String(err);
+        return r;
+    }
+    if (r.status &gt;= 400) r.notes.push(`The page answered HTTP ${r.status}, so this may be an error page and not your real site.`);
+    for (const rule of detect(html, headers)) (r.technologies[rule.group] ??= []).push(rule.name);
+    r.ids.ga4 = [...new Set(html.match(/\bG-[A-Z0-9]{6,12}\b/g) ?? [])];
+    r.ids.gtm = [...new Set(html.match(/\bGTM-[A-Z0-9]{4,8}\b/g) ?? [])];
+    r.generator = html.match(/&lt;meta[^&gt;]+name=[&quot;']generator[&quot;'][^&gt;]+content=[&quot;']([^&quot;']+)[&quot;']/i)?.[1] ?? null;
+    if (Object.keys(r.technologies).length === 0) r.notes.push('Nothing recognised in the page source. Tools loaded later by JavaScript or a tag manager are not visible here.');
+    if (r.technologies['Analytics']?.includes('Google Tag Manager')) r.notes.push('Google Tag Manager is present. Pixels it loads after the page opens are not detected.');
+    return r;
+}
+
+function print(r) {
+    console.log(`\n${r.input}  [${r.error ? 'ERROR' : 'OK'}]`);
+    if (r.error) return console.log(`  could not check: ${r.error}`);
+    console.log(`  ${r.finalUrl}  HTTP ${r.status}`);
+    for (const [group, names] of Object.entries(r.technologies)) console.log(`  ${group.padEnd(16)} ${names.join(', ')}`);
+    if (r.ids.ga4.length) console.log(`  GA4 ids          ${r.ids.ga4.join(', ')}`);
+    if (r.ids.gtm.length) console.log(`  GTM ids          ${r.ids.gtm.join(', ')}`);
+    if (r.generator) console.log(`  generator        ${r.generator}`);
+    for (const n of r.notes) console.log(`  note             ${n}`);
+}
+
+if (process.argv[1] &amp;&amp; import.meta.url === pathToFileURL(process.argv[1]).href) {
+    const targets = process.argv.slice(2);
+    if (targets.length === 0) {
+        console.error('Usage: node detect-tech-stack.mjs example.com https://www.example.org ...');
+        process.exit(2);
+    }
+    const results = [];
+    for (const target of targets) {
+        const r = await check(target);
+        print(r);
+        results.push(r);
+    }
+    process.exit(results.some((r) =&gt; r.error) ? 1 : 0);
+}</code></pre></div></details>
+<p>Run it with the sites on the command line:</p>
+<div class="codeblock"><button type="button" class="copy" data-copy="code-42" data-track="blueprint_copy" data-track-meta="detect-website-cms-analytics-and-ad-pixels-for-a-list-of-sites">Copy</button><pre id="code-42"><code>node detect-tech-stack.mjs apify.com wordpress.org github.com vercel.com</code></pre></div>
+<h2>What it printed</h2>
+<p>We ran it on December 11, 2026. Sites change what they load, so treat this as an example of the format:</p>
+<div class="codeblock"><button type="button" class="copy" data-copy="code-43" data-track="blueprint_copy" data-track-meta="detect-website-cms-analytics-and-ad-pixels-for-a-list-of-sites">Copy</button><pre id="code-43"><code>apify.com  [OK]
+  https://apify.com/  HTTP 200
+  Frameworks       Next.js
+  Analytics        Google Tag Manager
+  CRM and chat     HubSpot, Intercom
+  Hosting and CDN  Amazon CloudFront
+  GTM ids          GTM-MNGXGGB
+  note             Google Tag Manager is present. Pixels it loads after the page opens are not detected.
+
+wordpress.org  [OK]
+  https://wordpress.org/  HTTP 200
+  CMS and shops    WordPress
+  Analytics        Google Tag Manager
+  GTM ids          GTM-P24PF4B
+  generator        WordPress 7.3-alpha-66005
+  note             Google Tag Manager is present. Pixels it loads after the page opens are not detected.
+
+github.com  [OK]
+  https://github.com/  HTTP 200
+  note             Nothing recognised in the page source. Tools loaded later by JavaScript or a tag manager are not visible here.
+
+vercel.com  [OK]
+  https://vercel.com/  HTTP 200
+  Frameworks       Next.js
+  Hosting and CDN  Vercel</code></pre></div>
+<p>Read these results with care:</p>
+<ul><li><strong>apify.com</strong> and <strong>wordpress.org</strong> both use Google Tag Manager. The script warns that anything Tag Manager loads later, such as an ad pixel, is not visible. Many &quot;no pixel found&quot; results on sites that use a tag manager are wrong for this reason.</li><li><strong>github.com</strong> shows nothing. The page source has no marker from our list, and the script says so instead of guessing. We removed a &quot;GitHub Pages&quot; rule from an earlier draft because the main github.com site sends the same <code>Server: GitHub.com</code> header.</li><li><strong>vercel.com</strong> is detected through both its page markers and its headers.</li></ul>
+<h2>How to read the result</h2>
+<ul><li><strong>Found means the page refers to it.</strong> A script tag for a pixel means the page loads it. It does not prove the pixel fires, that it has a valid account behind it, or that visitors agreed to it.</li><li><strong>Not found does not mean absent.</strong> The script reads the source the server sends. It does not run JavaScript, so tools added by a tag manager, by a consent banner after a click, or by the page after it loads are missed.</li><li><strong>The IDs help with audits.</strong> If a site you manage shows a GA4 ID you do not recognise, ask who added it.</li><li><strong>Detection is only guessing from signs.</strong> A page can load a Meta Pixel file for another reason, and a site can hide its CMS. Use the result as a lead, not as proof.</li></ul>
+<h2>Limits of this script</h2>
+<ul><li><strong>The rule list is short.</strong> It covers about thirty common tools. Add more rules to the <code>RULES</code> list: a name, a group, and a pattern for the page source or a header.</li><li><strong>It reads one page per site.</strong> A site can use different tools on its home page, its shop and its blog.</li><li><strong>It sees what the server sends to a script.</strong> A bot filter may send a script a block page. The script reports the status it gets and does not try to get around a block.</li><li><strong>Respect privacy rules.</strong> Finding a pixel on someone else's site tells you what it loads, not whether it is legal there.</li><li><strong>A timeout counts as an error.</strong> Each request waits 15 seconds.</li></ul>
+<h2>Without running it yourself</h2>
+<p>We also build an Apify Actor for this, <code>kelvarion/tech-stack-pixel-detector</code>, due on the Apify Store on December 11, 2026. It takes a list of websites and returns one row per site: the CMS or shop platform, frontend framework, analytics and tag manager tools, ad pixels, CRM and chat widgets, and CDN or hosting, with GA4, Tag Manager and Google Ads IDs. Each row also has yes-or-no fields (<code>hasEcommerce</code>, <code>hasAdPixels</code>, <code>hasAnalytics</code>, <code>hasLiveChat</code>) that are easy to filter in a spreadsheet or CRM. Sites are read in parallel, and <code>maxConcurrency</code> is an input.</p>
+<div class="codeblock"><button type="button" class="copy" data-copy="code-44" data-track="blueprint_copy" data-track-meta="detect-website-cms-analytics-and-ad-pixels-for-a-list-of-sites">Copy</button><pre id="code-44"><code>{
+    &quot;urls&quot;: [&quot;https://apify.com&quot;, &quot;https://crawlee.dev&quot;],
+    &quot;maxConcurrency&quot;: 5
+}</code></pre></div>
+<p>It costs $0.004 per site scanned, billed to your Apify account. Like the script, it reads the page source and headers, so it cannot see tools that a tag manager loads later. It keeps no record of earlier runs. Put it on an Apify schedule to re-scan your sites every month. Our other data tools are on the <a href="/apify/">data tools page</a>.</p>
+<p><em>Disclosure: Kelvarion builds and sells the Actor described here. This guide was drafted with AI assistance. The script was run on December 11, 2026 against the four live sites shown, and its logic was tested against a fake <code>fetch</code> covering the cases above (a Shopify store with several tags, WordPress, Next.js on Vercel, CloudFront, nothing recognised, look-alike text, look-alike IDs, other tools, errors).</em></p>
+</main>
+<footer><div class="fcols"><div><p>Products</p><a href="/trades/">Contractor spreadsheets</a><a href="/landlords/">Landlord tools</a><a href="/freelancers/">Freelancer tools</a><a href="/sellers/">Seller tools</a><a href="/#extensions">Browser extensions</a><a href="/plugins/">WordPress and Shopify plugins</a></div><div><p>Build and play</p><a href="/assets/">Game and dev assets</a><a href="/roblox/">Roblox Studio tools</a><a href="/apify/">Apify data</a><a href="/apps/">Android apps</a><a href="/games/">Games</a><a href="/studio/">Web Studio</a></div><div><p>Learn</p><a href="/tools/">Free tools</a><a href="/guides/">Guides</a><a href="/compare/">Comparisons</a><a href="/samples/">Worked examples</a><a href="/roblox/pre-launch-checklist/">Pre-launch checklist</a></div><div><p>Company</p><a href="/privacy/">Website privacy</a><a href="mailto:kelvariondev@gmail.com">kelvariondev@gmail.com</a></div></div>Kelvarion · <a href="/privacy/">Privacy</a> · <a href="mailto:kelvariondev@gmail.com">kelvariondev@gmail.com</a></footer>
+<script>
+document.addEventListener('click', function (ev) {
+  var b = ev.target.closest && ev.target.closest('button[data-copy]');
+  if (!b) return;
+  var text = document.getElementById(b.getAttribute('data-copy')).textContent;
+  navigator.clipboard.writeText(text).then(function () { b.textContent = 'Copied'; }, function () { b.textContent = 'Select and copy'; });
+});
+</script>
+</body>
+</html>
