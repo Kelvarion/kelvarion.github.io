@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How to monitor website and API uptime and latency for a list of URLs</title>
+<meta name="description" content="Check status codes, response time, certificate errors and page content for many websites and APIs with curl or a short Node.js script that exits non-zero on failure.">
+<link rel="canonical" href="https://kelvarionworks.com/guides/monitor-website-and-api-uptime-and-latency-for-a-list-of-urls/">
+<meta property="og:title" content="How to monitor website and API uptime and latency for a list of URLs">
+<meta property="og:description" content="Check status codes, response time, certificate errors and page content for many websites and APIs with curl or a short Node.js script that exits non-zero on failure.">
+<meta property="og:image" content="https://kelvarionworks.com/assets/og/guide-monitor-website-and-api-uptime-and-latency-for-a-list-of-urls.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:url" content="https://kelvarionworks.com/guides/monitor-website-and-api-uptime-and-latency-for-a-list-of-urls/">
+<meta property="og:type" content="article">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="../../assets/site.css">
+<style>
+.codeblock{position:relative;margin:16px 0}
+pre{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:44px 14px 14px;overflow-x:auto;font-size:13.5px;line-height:1.5}
+pre code{padding:0;background:none;overflow-wrap:normal}
+.copy{position:absolute;top:8px;right:8px;background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:6px;padding:4px 12px;font:inherit;font-size:13px;cursor:pointer}
+</style>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"Article","headline":"How to monitor website and API uptime and latency for a list of URLs","datePublished":"2026-12-11","author":{"@type":"Organization","name":"Kelvarion"},"publisher":{"@type":"Organization","name":"Kelvarion"}}</script><script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Kelvarion","item":"https://kelvarionworks.com/"},{"@type":"ListItem","position":2,"name":"Guides","item":"https://kelvarionworks.com/guides/"},{"@type":"ListItem","position":3,"name":"How to monitor website and API uptime and latency for a list of URLs","item":"https://kelvarionworks.com/guides/monitor-website-and-api-uptime-and-latency-for-a-list-of-urls/"}]}</script>
+<script defer src="/kw.js"></script>
+</head>
+<body>
+<header class="nav"><nav class="wrap" aria-label="Main"><a class="logo" href="/"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#4fd2f5"/><path d="M9 7h4.4v7.6L19.8 7H25l-7.2 8.4L25.4 25h-5.3l-5.3-6.8-1.4 1.6V25H9z" fill="#04131b"/></svg>Kelvarion</a><input type="checkbox" id="nvt" class="nvt" aria-label="Open menu"><span class="burger" aria-hidden="true"><span></span></span><div class="navlinks"><details class="dd"><summary>Products</summary><div class="ddp"><a href="/trades/">Contractor spreadsheets<small>Estimating, quotes and job costing</small></a><a href="/landlords/">Landlord tools<small>Rent, repairs and rental math</small></a><a href="/freelancers/">Freelancer tools<small>Quotes, invoices and rates</small></a><a href="/sellers/">Seller tools<small>Fees, shipping and margins</small></a><a href="/#extensions">Browser extensions<small>Free to start, Pro when you need it</small></a><a href="/plugins/">WordPress and Shopify plugins<small>For contractor and shop sites</small></a><a href="/assets/">Game and dev assets<small>Free Lite packs and Godot tutorials</small></a><a href="/roblox/">Roblox Studio tools<small>Plugins, guides and our games</small></a><a href="/apify/">Apify data<small>Public-web Actors and blueprints</small></a><a href="/apps/">Android apps<small>Ledger apps, in testing</small></a><a href="/games/">Games<small>Seven free browser games</small></a><a href="/studio/">Web Studio<small>Websites for local businesses</small></a></div></details><a href="/studio/">Websites</a><a href="/compare/">Compare</a><a href="/guides/">Guides</a><a class="navcta" href="/tools/">Free tools &rarr;</a></div></nav></header>
+<main class="article">
+<h1>How to monitor website and API uptime and latency for a list of URLs</h1>
+<p class="note">Published December 11, 2026</p>
+<p>&quot;Is it up?&quot; is really four questions:</p>
+<ul><li><strong>Does it answer?</strong> A server that is down, a DNS record that is gone, or an expired certificate all look the same to a visitor: an error page.</li><li><strong>Is the status right?</strong> <code>200</code> is normal. <code>503</code> means the server is overloaded or in maintenance, <code>404</code> means a route has gone.</li><li><strong>Is it fast enough?</strong> A site that answers in 12 seconds is &quot;up&quot; to a status check and broken to a visitor.</li><li><strong>Is the content right?</strong> A page can return <code>200</code> and show an error message or an empty list. An API can return <code>200</code> with <code>{&quot;error&quot;: ...}</code>.</li></ul>
+<h2>Check one address by hand</h2>
+<p><code>curl</code> can print the status and both timings. <code>time_starttransfer</code> is the time until the first byte arrives (often called TTFB) and <code>time_total</code> is the time for the whole answer. <code>--max-time 10</code> gives up after 10 seconds:</p>
+<div class="codeblock"><button type="button" class="copy" data-copy="code-45" data-track="blueprint_copy" data-track-meta="monitor-website-and-api-uptime-and-latency-for-a-list-of-urls">Copy</button><pre id="code-45"><code>curl -s -o /dev/null -w &quot;%{http_code}  first byte %{time_starttransfer}s  total %{time_total}s\n&quot; --max-time 10 https://example.com</code></pre></div>
+<h2>Check a list of addresses</h2>
+<p>This script needs Node.js 18 or newer and no packages. For each address it checks the status (200 unless you say otherwise), the time to the first byte and the total time (3 seconds is the default limit), and, if you ask, that a piece of text is in the body or that a path exists in the JSON. It says what was wrong in words: a certificate problem, a DNS failure, a timeout. It checks up to five addresses at a time and exits with code 1 if any check fails, so a scheduled job can act on it. Save it as <code>check-endpoints.mjs</code>:</p>
+<details><summary>Show the file (91 lines)</summary><div class="codeblock"><button type="button" class="copy" data-copy="code-46" data-track="blueprint_copy" data-track-meta="monitor-website-and-api-uptime-and-latency-for-a-list-of-urls">Copy</button><pre id="code-46"><code>import { readFileSync } from 'node:fs';
+import { pathToFileURL } from 'node:url';
+
+const DEFAULTS = { expectedStatus: 200, maxLatencyMs: 3000, timeoutMs: 10000 };
+
+/** Reads a path like &quot;data.status&quot; or &quot;items.0.id&quot; from parsed JSON. */
+export function hasPath(value, path) {
+    let node = value;
+    for (const key of String(path).split('.')) {
+        if (node === null || typeof node !== 'object' || !(key in node)) return false;
+        node = node[key];
+    }
+    return node !== undefined &amp;&amp; node !== null;
+}
+
+/** Certificate problems surface as a TypeError(&quot;fetch failed&quot;) with the real reason in err.cause.code. */
+function describeError(err) {
+    const code = err?.cause?.code ?? err?.code ?? '';
+    if (err?.name === 'TimeoutError' || err?.name === 'AbortError') return 'Timed out';
+    if (/CERT|SELF_SIGNED|UNABLE_TO_VERIFY|ERR_TLS/i.test(code)) return `Certificate problem (${code})`;
+    if (code === 'ENOTFOUND') return 'DNS lookup failed (ENOTFOUND)';
+    if (code === 'ECONNREFUSED') return 'Connection refused';
+    return err?.cause?.message ?? err?.message ?? String(err);
+}
+
+/** Checks one endpoint: status, time to first byte, total time, and optional text or JSON-path assertions. */
+export async function checkEndpoint(input, { doFetch = fetch, now = () =&gt; performance.now() } = {}) {
+    const spec = typeof input === 'string' ? { url: input } : input;
+    const s = { ...DEFAULTS, ...spec };
+    const r = { name: s.name ?? s.url, url: s.url, status: null, ttfbMs: null, totalMs: null, ok: false, failures: [] };
+    const t0 = now();
+    let body = '';
+    try {
+        const res = await doFetch(s.url, { redirect: 'follow', headers: { 'user-agent': 'endpoint-check/1.0', accept: 'application/json, text/html;q=0.9, */*;q=0.5' }, signal: AbortSignal.timeout(s.timeoutMs) });
+        r.ttfbMs = Math.round(now() - t0); // headers have arrived, the body has not been read yet
+        r.status = res.status;
+        body = await res.text();
+        r.totalMs = Math.round(now() - t0);
+    } catch (err) {
+        r.failures.push(describeError(err));
+        return r;
+    }
+    if (r.status !== s.expectedStatus) r.failures.push(`Status ${r.status}, expected ${s.expectedStatus}`);
+    if (r.totalMs &gt; s.maxLatencyMs) r.failures.push(`Slow: ${r.totalMs} ms, limit ${s.maxLatencyMs} ms`);
+    if (s.mustContainText &amp;&amp; !body.includes(s.mustContainText)) r.failures.push(`Text not found: &quot;${s.mustContainText}&quot;`);
+    if (s.jsonPathExists) {
+        let json;
+        try {
+            json = JSON.parse(body);
+        } catch {
+            r.failures.push('Body is not valid JSON');
+        }
+        if (json !== undefined &amp;&amp; !hasPath(json, s.jsonPathExists)) r.failures.push(`JSON path not found: ${s.jsonPathExists}`);
+    }
+    r.ok = r.failures.length === 0;
+    return r;
+}
+
+export async function checkAll(specs, options = {}, concurrency = 5) {
+    const results = new Array(specs.length);
+    let next = 0;
+    await Promise.all(
+        Array.from({ length: Math.min(concurrency, specs.length) }, async () =&gt; {
+            while (next &lt; specs.length) {
+                const i = next++;
+                results[i] = await checkEndpoint(specs[i], options);
+            }
+        }),
+    );
+    return results;
+}
+
+function print(results) {
+    for (const r of results) {
+        const timing = r.totalMs === null ? '' : `  ${r.status}  first byte ${r.ttfbMs} ms, total ${r.totalMs} ms`;
+        console.log(`${r.ok ? 'UP  ' : 'FAIL'}  ${r.name}${timing}`);
+        for (const f of r.failures) console.log(`      - ${f}`);
+    }
+}
+
+if (process.argv[1] &amp;&amp; import.meta.url === pathToFileURL(process.argv[1]).href) {
+    const args = process.argv.slice(2);
+    if (args.length === 0) {
+        console.error('Usage: node check-endpoints.mjs https://example.com https://api.example.com/health\n   or: node check-endpoints.mjs endpoints.json   (a list of { name, url, expectedStatus, maxLatencyMs, mustContainText, jsonPathExists })');
+        process.exit(2);
+    }
+    const specs = args.length === 1 &amp;&amp; args[0].endsWith('.json') ? JSON.parse(readFileSync(args[0], 'utf8')) : args;
+    const results = await checkAll(specs);
+    print(results);
+    process.exit(results.every((r) =&gt; r.ok) ? 0 : 1);
+}</code></pre></div></details>
+<p>Run it with addresses, or with a JSON file when you want different limits for each:</p>
+<div class="codeblock"><button type="button" class="copy" data-copy="code-47" data-track="blueprint_copy" data-track-meta="monitor-website-and-api-uptime-and-latency-for-a-list-of-urls">Copy</button><pre id="code-47"><code>node check-endpoints.mjs https://example.com https://api.example.com/health
+node check-endpoints.mjs endpoints.json</code></pre></div>
+<p>The <code>endpoints.json</code> used for the output below:</p>
+<div class="codeblock"><button type="button" class="copy" data-copy="code-48" data-track="blueprint_copy" data-track-meta="monitor-website-and-api-uptime-and-latency-for-a-list-of-urls">Copy</button><pre id="code-48"><code>[
+  { &quot;name&quot;: &quot;Example home page&quot;, &quot;url&quot;: &quot;https://example.com&quot;, &quot;mustContainText&quot;: &quot;Example Domain&quot; },
+  { &quot;name&quot;: &quot;GitHub API&quot;, &quot;url&quot;: &quot;https://api.github.com&quot;, &quot;jsonPathExists&quot;: &quot;current_user_url&quot;, &quot;maxLatencyMs&quot;: 2000 },
+  { &quot;name&quot;: &quot;Apify home page&quot;, &quot;url&quot;: &quot;https://apify.com&quot;, &quot;maxLatencyMs&quot;: 4000 },
+  { &quot;name&quot;: &quot;Expired certificate (test site)&quot;, &quot;url&quot;: &quot;https://expired.badssl.com&quot; },
+  { &quot;name&quot;: &quot;Server error (test page)&quot;, &quot;url&quot;: &quot;https://httpbin.org/status/503&quot; }
+]</code></pre></div>
+<p>Each entry can set <code>name</code>, <code>url</code>, <code>expectedStatus</code>, <code>maxLatencyMs</code>, <code>timeoutMs</code>, <code>mustContainText</code> and <code>jsonPathExists</code>. The last two are the ones that catch a &quot;200 but broken&quot; page.</p>
+<h2>What it printed</h2>
+<p>We ran it on December 11, 2026. Times change from run to run and from place to place, so treat this as an example of the format:</p>
+<div class="codeblock"><button type="button" class="copy" data-copy="code-49" data-track="blueprint_copy" data-track-meta="monitor-website-and-api-uptime-and-latency-for-a-list-of-urls">Copy</button><pre id="code-49"><code>UP    Example home page  200  first byte 117 ms, total 119 ms
+UP    GitHub API  200  first byte 210 ms, total 210 ms
+UP    Apify home page  200  first byte 331 ms, total 410 ms
+FAIL  Expired certificate (test site)
+      - Certificate problem (CERT_HAS_EXPIRED)
+FAIL  Server error (test page)  503  first byte 236 ms, total 236 ms
+      - Status 503, expected 200</code></pre></div>
+<p>The last two entries fail on purpose. <code>expired.badssl.com</code> is a public test site with a deliberately expired certificate, and <code>httpbin.org/status/503</code> is a test page that answers with a server error. The script exits with code 1 here because those two failed.</p>
+<h2>What the checks mean</h2>
+<ul><li><strong>First byte vs total.</strong> The first byte arrives when the server has started to answer. A big gap between the two means a large or slow download. A large first-byte time means a slow server or a slow connection set-up. Both include the time to look up the name and to set up the secure connection.</li><li><strong>Text and JSON checks.</strong> <code>mustContainText</code> looks for a piece of text in the body. <code>jsonPathExists</code> follows a path such as <code>data.status</code> or <code>items.0.id</code> and passes when it finds a value. Use them for the pages where a wrong answer would still be a <code>200</code>.</li><li><strong>Certificate problems</strong> are reported as <code>Certificate problem (CERT_HAS_EXPIRED)</code> and similar. Node refuses to talk to a site with a bad certificate, which is what you want from a monitor.</li><li><strong>A redirect is followed.</strong> The status and times are those of the final answer, and the time includes the redirects.</li></ul>
+<h2>Make it a monitor</h2>
+<p>A script that runs once is a check, not a monitor. Run it on a schedule and act on the exit code. On Linux or macOS, this cron line (an example, not tested here) runs it every five minutes and appends the output to a log:</p>
+<div class="codeblock"><button type="button" class="copy" data-copy="code-50" data-track="blueprint_copy" data-track-meta="monitor-website-and-api-uptime-and-latency-for-a-list-of-urls">Copy</button><pre id="code-50"><code>*/5 * * * * cd /home/you/checks &amp;&amp; node check-endpoints.mjs endpoints.json &gt;&gt; uptime.log 2&gt;&amp;1</code></pre></div>
+<p>On Windows use Task Scheduler. In GitHub Actions use a <code>schedule:</code> trigger. Decide what happens on exit code 1: an email, a Slack message, a ticket.</p>
+<h2>Limits of this script</h2>
+<ul><li><strong>One place, one moment.</strong> It checks from the machine it runs on, at the time it runs. A site can be up for the world and down for you, or the other way round.</li><li><strong>No history and no retries.</strong> A single failed check can be a blip. Many teams alert only after two failures in a row. This script does not keep track.</li><li><strong>No alerts on its own.</strong> It prints and sets an exit code. Sending the message is up to you.</li><li><strong>Latency includes your own network.</strong> A slow office connection looks like a slow site.</li><li><strong>It does not check what a browser would do.</strong> It does not run JavaScript, so a page that loads its content with a script can pass the check and still show a blank page.</li><li><strong>A timeout counts as a failure.</strong> The default is 10 seconds per address.</li><li><strong>Be kind to the sites you check.</strong> Do not run it every second against a site you do not own.</li></ul>
+<h2>Without running it yourself</h2>
+<p>We also build an Apify Actor for this, <code>kelvarion/api-uptime-latency-monitor</code>, due on the Apify Store on December 12, 2026. It takes a list of endpoints, each with its own expected status, latency limit, text check and JSON-path check, and returns one row per endpoint: the status, time to first byte, total time, whether the certificate is valid, and a list of what failed. It can also post an alert to an HTTPS webhook you set. Run it on an Apify schedule instead of your own cron.</p>
+<div class="codeblock"><button type="button" class="copy" data-copy="code-51" data-track="blueprint_copy" data-track-meta="monitor-website-and-api-uptime-and-latency-for-a-list-of-urls">Copy</button><pre id="code-51"><code>{
+    &quot;endpoints&quot;: [
+        { &quot;name&quot;: &quot;GitHub API Root&quot;, &quot;url&quot;: &quot;https://api.github.com&quot;, &quot;expectedStatus&quot;: 200, &quot;maxLatencyMs&quot;: 3000, &quot;jsonPathExists&quot;: &quot;current_user_url&quot; },
+        { &quot;name&quot;: &quot;Apify Homepage&quot;, &quot;url&quot;: &quot;https://apify.com&quot;, &quot;mustContainText&quot;: &quot;Apify&quot; }
+    ]
+}</code></pre></div>
+<p>It costs $0.003 per endpoint checked, plus $0.01 for each endpoint that fails a check. It checks from Apify's servers, which is one more place to look from, and not a replacement for a full monitoring service. Our other data tools are on the <a href="/apify/">data tools page</a>.</p>
+<p><em>Disclosure: Kelvarion builds and sells the Actor described here. This guide was drafted with AI assistance. The script was run on December 11, 2026 against the five live addresses shown, and its logic was tested against a fake <code>fetch</code> and a fake clock covering the cases above (healthy, wrong status, slow, missing text, JSON path found and missing, certificate, DNS, refused and timeout errors, redirects, concurrency).</em></p>
+</main>
+<footer><div class="fcols"><div><p>Products</p><a href="/trades/">Contractor spreadsheets</a><a href="/landlords/">Landlord tools</a><a href="/freelancers/">Freelancer tools</a><a href="/sellers/">Seller tools</a><a href="/#extensions">Browser extensions</a><a href="/plugins/">WordPress and Shopify plugins</a></div><div><p>Build and play</p><a href="/assets/">Game and dev assets</a><a href="/roblox/">Roblox Studio tools</a><a href="/apify/">Apify data</a><a href="/apps/">Android apps</a><a href="/games/">Games</a><a href="/studio/">Web Studio</a></div><div><p>Learn</p><a href="/tools/">Free tools</a><a href="/guides/">Guides</a><a href="/compare/">Comparisons</a><a href="/samples/">Worked examples</a><a href="/roblox/pre-launch-checklist/">Pre-launch checklist</a></div><div><p>Company</p><a href="/privacy/">Website privacy</a><a href="mailto:kelvariondev@gmail.com">kelvariondev@gmail.com</a></div></div>Kelvarion · <a href="/privacy/">Privacy</a> · <a href="mailto:kelvariondev@gmail.com">kelvariondev@gmail.com</a></footer>
+<script>
+document.addEventListener('click', function (ev) {
+  var b = ev.target.closest && ev.target.closest('button[data-copy]');
+  if (!b) return;
+  var text = document.getElementById(b.getAttribute('data-copy')).textContent;
+  navigator.clipboard.writeText(text).then(function () { b.textContent = 'Copied'; }, function () { b.textContent = 'Select and copy'; });
+});
+</script>
+</body>
+</html>
