@@ -67,6 +67,8 @@ footer{background:var(--ink);color:#cdd2da;padding:32px 0;font-size:.92rem}
 .kit li{margin:0}
 .kit a,.kit span.cur{display:inline-block;padding:8px 12px;border:1px solid var(--line);border-radius:999px;font-size:.9rem;font-weight:700;text-decoration:none;min-height:36px}
 .kit span.cur{background:var(--ink);color:#fff;border-color:var(--ink)}
+.kit .kitnote{font-size:.85rem;color:var(--muted);margin:0;flex-basis:100%}
+.kit .kitnote button{font:inherit;font-size:.85rem;background:none;border:0;padding:6px 2px;text-decoration:underline;cursor:pointer;color:inherit;min-height:36px}
 .kit a.est{background:var(--amber);border-color:var(--ink);color:var(--ink)}
 /*endkit*/
 </style>
@@ -129,7 +131,7 @@ body.ready>#printwrap{display:block!important}
   <h1>Printable Google review card and text message generator</h1>
   <p class="sub">Add your business name and Google review link. Get a card to print and hand to customers after a job, with a QR code, and a text message you can copy. It all happens in your browser and nothing is sent anywhere.</p>
 </div></div>
-<!--kit--><nav class="kit" aria-label="Free Contractor Marketing Kit"><div class="wrap"><strong>Free Contractor Marketing Kit</strong><ol><li><a href="/studio/gbp-bio-builder/">1. Profile text</a></li><li><span class="cur" aria-current="step">2. Review card</span></li><li><a href="/studio/door-hanger/">3. Door hanger</a></li><li><a href="/studio/yard-sign/">4. Jobsite sign</a></li><li><a class="est" href="/studio/estimate/" data-track="studio_estimate_open" data-track-meta="kit-review-card">Need a website? $0 upfront</a></li></ol></div></nav><!--endkit-->
+<!--kit--><nav class="kit" aria-label="Free Contractor Marketing Kit"><div class="wrap"><strong>Free Contractor Marketing Kit</strong><ol><li><a href="/studio/gbp-bio-builder/">1. Profile text</a></li><li><span class="cur" aria-current="step">2. Review card</span></li><li><a href="/studio/door-hanger/">3. Door hanger</a></li><li><a href="/studio/yard-sign/">4. Jobsite sign</a></li><li><a href="/studio/email-signature/">5. Email signature</a></li><li><a class="est" href="/studio/estimate/" data-track="studio_estimate_open" data-track-meta="kit-review-card">Need a website? $0 upfront</a></li></ol><p class="kitnote" id="kitnote" hidden>Your details carry to the other tools in this tab only. <button type="button" id="kitforget">Forget them</button></p></div></nav><!--endkit-->
 <section><div class="wrap">
   <noscript><p class="panel">This tool needs JavaScript to draw the card.</p></noscript>
   <div class="tool">
@@ -442,5 +444,43 @@ var KRQR = (function () {
 })();
 
 </script>
+<!--kitshare--><script>/*kitshare*/(function () {
+  var KEY = "kwKit1", MAP = {"biz": "biz", "phone": "phone", "review": "link"}, store = {}, filling = false;
+  function load() { try { var s = JSON.parse(sessionStorage.getItem(KEY) || "{}"); return s && typeof s === "object" && !Array.isArray(s) ? s : {}; } catch (e) { return {}; } }
+  function save() { try { sessionStorage.setItem(KEY, JSON.stringify(store)); } catch (e) {} }
+  function note() { var n = document.getElementById("kitnote"); if (n) n.hidden = !Object.keys(load()).length; }
+  function fill() {
+    store = load();
+    Object.keys(MAP).forEach(function (k) {
+      var e = document.getElementById(MAP[k]), v = store[k];
+      if (!e || typeof v !== "string" || !v) return;
+      if (e.maxLength > 0) v = v.slice(0, e.maxLength);
+      if (e.tagName === "SELECT") {
+        if (e.dataset.kitTouched || e.value === v || ![].some.call(e.options, function (o) { return o.value === v; })) return;
+      } else if (e.value.trim() || e.dataset.kitTouched) return;
+      filling = true; e.value = v;
+      e.dispatchEvent(new Event("input", { bubbles: true })); e.dispatchEvent(new Event("change", { bubbles: true }));
+      filling = false;
+    });
+    note();
+  }
+  Object.keys(MAP).forEach(function (k) {
+    var e = document.getElementById(MAP[k]);
+    if (!e) return;
+    function onUser() {
+      if (filling) return;
+      e.dataset.kitTouched = "1";
+      var v = e.value.trim().slice(0, 200);
+      store = load();
+      if (v) store[k] = v; else delete store[k];
+      save(); note();
+    }
+    e.addEventListener("input", onUser); e.addEventListener("change", onUser);
+  });
+  var b = document.getElementById("kitforget");
+  if (b) b.addEventListener("click", function () { try { sessionStorage.removeItem(KEY); } catch (e) {} store = {}; note(); });
+  window.addEventListener("pageshow", function (ev) { if (ev.persisted) fill(); });
+  fill();
+})();</script><!--endkitshare-->
 </body>
 </html>
