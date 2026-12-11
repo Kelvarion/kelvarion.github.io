@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Game dev asset packs: UI kit, Godot systems and UI sounds</title>
+<meta name="description" content="Three Kelvarion packs for indie games: a vector UI and HUD kit, Godot 4 save, inventory, juice and audio systems, and 216 synthesized menu sounds. Launching soon.">
+<meta name="theme-color" content="#07090c">
+<link rel="canonical" href="https://kelvarionworks.com/assets/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Kelvarion">
+<meta property="og:title" content="Game dev asset packs: UI kit, Godot systems and UI sounds">
+<meta property="og:description" content="Three Kelvarion packs for indie games: a vector UI and HUD kit, Godot 4 save, inventory, juice and audio systems, and 216 synthesized menu sounds. Launching soon.">
+<meta property="og:url" content="https://kelvarionworks.com/assets/">
+<meta property="og:image" content="https://kelvarionworks.com/assets/og/game-dev-assets.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Kelvarion game dev asset packs">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2032%2032%22%3E%3Crect%20width%3D%2232%22%20height%3D%2232%22%20rx%3D%228%22%20fill%3D%22%234fd2f5%22%2F%3E%3Cpath%20d%3D%22M9%207h4.4v7.6L19.8%207H25l-7.2%208.4L25.4%2025h-5.3l-5.3-6.8-1.4%201.6V25H9z%22%20fill%3D%22%2304131b%22%2F%3E%3C%2Fsvg%3E">
+<link rel="stylesheet" href="site.css">
+<style>
+.pack{border-top:1px solid var(--line);margin-top:48px}
+.pack h2{margin-top:32px}
+.status{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin:0}
+.soon{border:1px solid var(--line);border-radius:999px;padding:3px 12px;font-size:14px;color:var(--muted)}
+.shots{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;margin:16px 0}
+.shots img{display:block;width:100%;height:auto;border-radius:10px;border:1px solid var(--line)}
+.player{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:4px 18px 18px}
+audio{width:100%}
+</style>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Kelvarion","item":"https://kelvarionworks.com/"},{"@type":"ListItem","position":2,"name":"Game dev assets","item":"https://kelvarionworks.com/assets/"}]}</script>
+<script defer src="/kw.js"></script>
+</head>
+<body>
+<header class="top"><a class="home" href="../">Kelvarion</a><a href="../#extensions">Extensions</a><a href="../tools/">Tools</a><a href="../guides/">Guides</a></header>
+<main>
+<h1>Game dev asset packs</h1>
+<p class="lede">Practical building blocks for indie games: interface art, core systems code and menu sounds. None of them is on sale yet.</p>
+<div class="callout">How these are made: original code, written with AI assistance, generates the art and sounds. No third-party art, recordings or AI image or audio generators are used.</div>
+<nav class="cta" aria-label="Packs"><a class="btn ghost" href="#ui-hud-kit">UI &amp; HUD kit</a><a class="btn ghost" href="#godot-core-systems">Godot systems</a><a class="btn ghost" href="#ui-sfx">UI sounds</a></nav>
+<section class="pack" id="ui-hud-kit">
+<h2>Clean UI &amp; HUD Kit</h2>
+<p class="status"><span class="price">$12</span> <span class="soon">Launching soon on Gumroad and itch.io</span></p>
+<p>Pixel-aligned 9-slice widgets and tintable HUD icons in three themes: Dark Slate Sci-Fi, Warm Cozy Parchment and Clean Minimalist.</p>
+<figure><img src="store/ui-banner.webp" alt="UI and HUD kit banner with widgets in the three themes" width="1280" height="720" fetchpriority="high"></figure>
+<ul><li>186 assets: 138 themed widgets and 48 HUD icons</li><li>Each asset as SVG source, 1x PNG and 2x PNG (558 files)</li><li>Normal, hover, pressed and disabled states for every button</li><li>9-slice margins listed in the README and a manifest file</li><li>Free 20-asset Lite sample at launch</li></ul>
+<div class="shots"><a href="store/ui-widgets.webp"><img src="store/ui-widgets.webp" alt="Buttons, panels, bars and slots in the dark, parchment and minimalist themes" width="1280" height="960" loading="lazy"></a><a href="store/ui-icons.webp"><img src="store/ui-icons.webp" alt="The HUD icon set and a mock game HUD built from the kit" width="1280" height="864" loading="lazy"></a></div>
+<p class="note">It is a 2D art kit: no engine scenes, scripts or fonts are included.</p>
+</section>
+<section class="pack" id="godot-core-systems">
+<h2>Godot 4 Core Systems</h2>
+<p class="status"><span class="price">$19</span> <span class="soon">Launching soon on Gumroad and itch.io</span></p>
+<p>Drop-in GDScript for the parts every game needs: saving, inventory, game feel and sound effect playback. Use one system or all four.</p>
+<figure><img src="store/godot-banner.webp" alt="Godot 4 Core Systems banner" width="1280" height="720" loading="lazy"></figure>
+<ul><li>SaveManager: backup-before-replace writes, recovery from damaged files, schema migrations</li><li>GridInventory: stacks, weight limits and a drag-and-drop grid with keyboard and gamepad support</li><li>JuiceManager: camera shake, hitstop, squash and stretch, reduced-motion switch</li><li>AudioPool: pooled voices with priorities, per-sound caps and pitch variance</li><li>25 headless tests you can run yourself; tested on Godot 4.3, 4.7.2 and 4.8 (Windows)</li><li>Free Lite sample at launch: the complete AudioPool system</li></ul>
+<div class="shots"><a href="store/godot-architecture.webp"><img src="store/godot-architecture.webp" alt="Diagram of the save, inventory, juice and audio systems" width="1280" height="960" loading="lazy"></a><a href="store/godot-api.webp"><img src="store/godot-api.webp" alt="API reference sheet for the four Godot systems" width="1280" height="960" loading="lazy"></a></div>
+<p class="note">Web, mobile and C# projects have not been tested. The save checksum detects damage; it is not encryption or anti-cheat.</p>
+</section>
+<section class="pack" id="ui-sfx">
+<h2>UI &amp; Menu SFX Library</h2>
+<p class="status"><span class="price">$9</span> <span class="soon">Launching soon on Gumroad and itch.io</span></p>
+<p>216 synthesized interface sounds in three styles: Clean Minimal, Sci-Fi Glass and Warm Wood.</p>
+<figure><img src="store/sfx-banner.webp" alt="UI and menu sound library with waveforms in three styles" width="1280" height="720" loading="lazy"></figure>
+<div class="player">
+<p><strong>Listen:</strong> one sound from each category, Clean Minimal first, then Sci-Fi Glass, then Warm Wood (43 seconds).</p>
+<audio controls preload="none" data-reel>
+<source src="store/ui-sfx-audition-reel.ogg" type="audio/ogg">
+<source src="store/ui-sfx-audition-reel.mp3" type="audio/mpeg">
+<a href="store/ui-sfx-audition-reel.mp3">Download the audio sample (MP3)</a>
+</audio>
+</div>
+<ul><li>16 categories, including click, hover, confirm, cancel, error, pickup, equip, level up and achievement</li><li>WAV (44.1 kHz, 16-bit, mono) and OGG for every sound</li><li>Peaks below -1 dBFS, trimmed, and level-matched within each category</li><li>Royalty-free for commercial games</li><li>Free 30-sound Lite sample at launch</li></ul>
+<div class="shots"><a href="store/sfx-catalog.webp"><img src="store/sfx-catalog.webp" alt="All sixteen sound categories with a waveform for each style" width="1280" height="960" loading="lazy"></a><a href="store/sfx-spectrograms.webp"><img src="store/sfx-spectrograms.webp" alt="Waveforms and spectrograms comparing the three sound styles" width="1280" height="960" loading="lazy"></a></div>
+<p class="note">These are synthesized sounds: no recorded foley, voices, music or loops.</p>
+</section>
+</main>
+<footer>Made by Kelvarion &middot; Support: <a href="mailto:kelvariondev@gmail.com">kelvariondev@gmail.com</a></footer>
+<script>
+document.querySelector('audio[data-reel]').addEventListener('play', function () {
+  if (window.kwTrack) window.kwTrack('audio_sample_play', 'ui-sfx');
+}, { once: true });
+</script>
+</body>
+</html>
