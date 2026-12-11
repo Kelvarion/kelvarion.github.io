@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How to check your robots.txt for AI crawlers</title>
+<meta name="description" content="What GPTBot, OAI-SearchBot, ClaudeBot, PerplexityBot and Google-Extended each do, how to audit your robots.txt for them, and how to check /llms.txt.">
+<link rel="canonical" href="https://kelvarionworks.com/guides/check-robots-txt-for-ai-crawlers/">
+<meta property="og:title" content="How to check your robots.txt for AI crawlers">
+<meta property="og:description" content="What GPTBot, OAI-SearchBot, ClaudeBot, PerplexityBot and Google-Extended each do, how to audit your robots.txt for them, and how to check /llms.txt.">
+<meta property="og:image" content="https://kelvarionworks.com/assets/og/guide-check-robots-txt-for-ai-crawlers.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:url" content="https://kelvarionworks.com/guides/check-robots-txt-for-ai-crawlers/">
+<meta property="og:type" content="article">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="../../assets/site.css">
+<style>
+.codeblock{position:relative;margin:16px 0}
+pre{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:44px 14px 14px;overflow-x:auto;font-size:13.5px;line-height:1.5}
+pre code{padding:0;background:none;overflow-wrap:normal}
+.copy{position:absolute;top:8px;right:8px;background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:6px;padding:4px 12px;font:inherit;font-size:13px;cursor:pointer}
+</style>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"Article","headline":"How to check your robots.txt for AI crawlers","datePublished":"2026-12-11","author":{"@type":"Organization","name":"Kelvarion"},"publisher":{"@type":"Organization","name":"Kelvarion"}}</script><script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Kelvarion","item":"https://kelvarionworks.com/"},{"@type":"ListItem","position":2,"name":"Guides","item":"https://kelvarionworks.com/guides/"},{"@type":"ListItem","position":3,"name":"How to check your robots.txt for AI crawlers","item":"https://kelvarionworks.com/guides/check-robots-txt-for-ai-crawlers/"}]}</script>
+<script defer src="/kw.js"></script>
+</head>
+<body>
+<header class="top"><a class="home" href="../../">Kelvarion</a><a href="../../tools/">Tools</a><a href="../../guides/">Guides</a></header>
+<main class="article">
+<h1>How to check your robots.txt for AI crawlers</h1>
+<p class="note">Published December 11, 2026</p>
+<p>&quot;Block AI&quot; is not one switch. Some crawler names control model training, others control whether a site can show up in an AI search answer. A rule copied from a blog post can easily do the opposite of what you meant.</p>
+<h2>What each name controls</h2>
+<div class="tablewrap"><table><thead><tr><th>Name in robots.txt</th><th>Operator</th><th>What the operator says it is for</th></tr></thead><tbody><tr><td><code>GPTBot</code></td><td>OpenAI</td><td>Content that may be used to train its models</td></tr><tr><td><code>OAI-SearchBot</code></td><td>OpenAI</td><td>Showing websites in ChatGPT's search features</td></tr><tr><td><code>ChatGPT-User</code></td><td>OpenAI</td><td>Fetches a person asks for. robots.txt rules may not apply</td></tr><tr><td><code>ClaudeBot</code></td><td>Anthropic</td><td>Content that could contribute to model training</td></tr><tr><td><code>Claude-SearchBot</code></td><td>Anthropic</td><td>Improving search result quality</td></tr><tr><td><code>Claude-User</code></td><td>Anthropic</td><td>Fetches made when a person asks Claude a question</td></tr><tr><td><code>PerplexityBot</code></td><td>Perplexity</td><td>Surfacing and linking sites in Perplexity results, not model training</td></tr><tr><td><code>Perplexity-User</code></td><td>Perplexity</td><td>Fetches a person asks for. Generally ignores robots.txt</td></tr><tr><td><code>Google-Extended</code></td><td>Google</td><td>A control token for Gemini training and some grounding. Not a separate crawler</td></tr></tbody></table></div>
+<p>Sources, checked December 11, 2026: <a href="https://developers.openai.com/api/docs/bots" rel="noopener">OpenAI</a>, <a href="https://support.claude.com/en/articles/8896518-does-anthropic-crawl-data-from-the-web-and-how-can-site-owners-block-the-crawler" rel="noopener">Anthropic</a>, <a href="https://docs.perplexity.ai/guides/bots" rel="noopener">Perplexity</a>, <a href="https://developers.google.com/search/docs/crawling-indexing/google-common-crawlers" rel="noopener">Google</a>.</p>
+<p>Google says <code>Google-Extended</code> does not affect whether your site is in Google Search and is not a ranking signal. So blocking it does not remove you from Search. You will also never see it in your server logs, because it has no user agent of its own.</p>
+<h2>A starting file</h2>
+<p>This one asks the training crawlers to stay out and leaves the search crawlers in:</p>
+<div class="codeblock"><button type="button" class="copy" data-copy="code-13" data-track="blueprint_copy" data-track-meta="check-robots-txt-for-ai-crawlers">Copy</button><pre id="code-13"><code>User-agent: GPTBot
+User-agent: ClaudeBot
+User-agent: Google-Extended
+Disallow: /
+
+User-agent: *
+Disallow: /admin/
+
+Sitemap: https://example.com/sitemap.xml</code></pre></div>
+<p>Whether to block training crawlers is your decision, not a technical best practice.</p>
+<h2>Three mistakes to look for</h2>
+<ul><li><strong>A named group replaces the <code>*</code> group.</strong> If you add <code>User-agent: GPTBot</code> with only <code>Allow: /</code>, GPTBot no longer follows your <code>Disallow: /admin/</code>. Repeat the rules you still want.</li><li><strong>Several <code>User-agent</code> lines share the rules below them.</strong> A blank line in between does not split the group under <a href="https://www.rfc-editor.org/rfc/rfc9309.html" rel="noopener">RFC 9309</a>. Only a new <code>User-agent</code> line after a rule starts a new one.</li><li><strong>robots.txt is a request, not a lock.</strong> Anything private needs a login. A firewall or CDN bot rule can also block a crawler that your robots.txt allows.</li></ul>
+<h2>Check it by hand</h2>
+<p>Read the live file, not the one in your repository:</p>
+<div class="codeblock"><button type="button" class="copy" data-copy="code-14" data-track="blueprint_copy" data-track-meta="check-robots-txt-for-ai-crawlers">Copy</button><pre id="code-14"><code>curl -sSL https://example.com/robots.txt
+curl -sSI -A &quot;GPTBot&quot; https://example.com/ | head -n 1</code></pre></div>
+<p>The second command shows whether your server or CDN answers that user agent name differently. A <code>403</code> is worth investigating. A <code>200</code> is not proof that the real crawler gets through, since some firewalls check the sender's IP address too.</p>
+<p>To test a path against a file without sending anything anywhere, paste it into our free <a href="/tools/robots-txt-checker/" rel="noopener">robots.txt tester</a>. It runs in your browser and shows which rule wins.</p>
+<h2>Check /llms.txt</h2>
+<p><a href="https://llmstxt.org/" rel="noopener">llms.txt</a> is a proposed Markdown file at the root of a site, with a short description and links to your most useful pages. It is a proposal, not a web standard, and we know of no major search engine that says it uses it for ranking. If you publish one, check three things:</p>
+<ul><li>It returns <code>200</code> with text, not your site's &quot;page not found&quot; HTML.</li><li>It starts with a <code>#</code> heading naming the site. That is the only required section.</li><li>The links in it still work.</li></ul>
+<div class="codeblock"><button type="button" class="copy" data-copy="code-15" data-track="blueprint_copy" data-track-meta="check-robots-txt-for-ai-crawlers">Copy</button><pre id="code-15"><code>curl -sS -w &quot;\nHTTP %{http_code}, %{content_type}\n&quot; https://example.com/llms.txt | head -n 20</code></pre></div>
+<p>Our free <a href="/tools/llms-txt-generator/" rel="noopener">llms.txt generator and format checker</a> builds one or checks the one you have.</p>
+<h2>Check many domains at once</h2>
+<p>For a list of sites, our <a href="https://apify.com/kelvarion/ai-search-readiness-auditor" data-track="apify_click" data-track-meta="ai-search-readiness-auditor" rel="noopener">AI-Search Readiness Auditor</a> reads each domain's robots.txt, <code>/llms.txt</code>, <code>/llms-full.txt</code> and homepage metadata, and returns one row per domain. It costs $0.005 per domain plus $0.005 per run, billed to your own Apify account.</p>
+<div class="codeblock"><button type="button" class="copy" data-copy="code-16" data-track="blueprint_copy" data-track-meta="check-robots-txt-for-ai-crawlers">Copy</button><pre id="code-16"><code>curl -X POST &quot;https://api.apify.com/v2/acts/kelvarion~ai-search-readiness-auditor/run-sync-get-dataset-items&quot; \
+  -H &quot;Authorization: Bearer $APIFY_TOKEN&quot; \
+  -H &quot;Content-Type: application/json&quot; \
+  -d '{&quot;urls&quot;: [&quot;example.com&quot;, &quot;crawlee.dev&quot;]}'</code></pre></div>
+<p>It reports on <code>GPTBot</code>, <code>OAI-SearchBot</code>, <code>ChatGPT-User</code>, <code>ClaudeBot</code>, <code>Anthropic-AI</code>, <code>PerplexityBot</code>, <code>Google-Extended</code>, <code>Googlebot</code> and <code>Bingbot</code>. It does not yet report <code>Claude-SearchBot</code> or <code>Claude-User</code>, so check those two by hand. Its 0 to 100 score is our own rule of thumb, not a measure any search engine uses.</p>
+<p><em>Disclosure: Kelvarion builds and sells the Actor and the free tools linked here. This guide was drafted with AI assistance. Crawler behavior changes, so confirm it on the operators' pages before you rely on it.</em></p>
+</main>
+<footer>Kelvarion · <a href="/privacy/">Privacy</a> · <a href="mailto:kelvariondev@gmail.com">kelvariondev@gmail.com</a></footer>
+<script>
+document.addEventListener('click', function (ev) {
+  var b = ev.target.closest && ev.target.closest('button[data-copy]');
+  if (!b) return;
+  var text = document.getElementById(b.getAttribute('data-copy')).textContent;
+  navigator.clipboard.writeText(text).then(function () { b.textContent = 'Copied'; }, function () { b.textContent = 'Select and copy'; });
+});
+</script>
+</body>
+</html>

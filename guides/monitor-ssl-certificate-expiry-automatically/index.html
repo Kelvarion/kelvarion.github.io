@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How to monitor SSL certificate expiry automatically</title>
+<meta name="description" content="Check many TLS certificates on a schedule and post a Slack alert before one expires, with openssl, a short Node.js script or an Apify Actor.">
+<link rel="canonical" href="https://kelvarionworks.com/guides/monitor-ssl-certificate-expiry-automatically/">
+<meta property="og:title" content="How to monitor SSL certificate expiry automatically">
+<meta property="og:description" content="Check many TLS certificates on a schedule and post a Slack alert before one expires, with openssl, a short Node.js script or an Apify Actor.">
+<meta property="og:image" content="https://kelvarionworks.com/assets/og/guide-monitor-ssl-certificate-expiry-automatically.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:url" content="https://kelvarionworks.com/guides/monitor-ssl-certificate-expiry-automatically/">
+<meta property="og:type" content="article">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="../../assets/site.css">
+<style>
+.codeblock{position:relative;margin:16px 0}
+pre{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:44px 14px 14px;overflow-x:auto;font-size:13.5px;line-height:1.5}
+pre code{padding:0;background:none;overflow-wrap:normal}
+.copy{position:absolute;top:8px;right:8px;background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:6px;padding:4px 12px;font:inherit;font-size:13px;cursor:pointer}
+</style>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"Article","headline":"How to monitor SSL certificate expiry automatically","datePublished":"2026-12-11","author":{"@type":"Organization","name":"Kelvarion"},"publisher":{"@type":"Organization","name":"Kelvarion"}}</script><script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Kelvarion","item":"https://kelvarionworks.com/"},{"@type":"ListItem","position":2,"name":"Guides","item":"https://kelvarionworks.com/guides/"},{"@type":"ListItem","position":3,"name":"How to monitor SSL certificate expiry automatically","item":"https://kelvarionworks.com/guides/monitor-ssl-certificate-expiry-automatically/"}]}</script>
+<script defer src="/kw.js"></script>
+</head>
+<body>
+<header class="top"><a class="home" href="../../">Kelvarion</a><a href="../../tools/">Tools</a><a href="../../guides/">Guides</a></header>
+<main class="article">
+<h1>How to monitor SSL certificate expiry automatically</h1>
+<p class="note">Published December 11, 2026</p>
+<p>Automated renewal fails quietly: a DNS change, a firewall rule or a stopped cron job, and nobody notices until browsers show a warning. Monitor the certificate your server actually presents, from outside, whatever renews it.</p>
+<p>Two changes make this more important:</p>
+<ul><li>Let's Encrypt <a href="https://letsencrypt.org/2025/06/26/expiration-notification-service-has-ended" rel="noopener">stopped sending expiry emails</a> on June 4, 2025.</li><li>Public certificates are getting shorter-lived. Under CA/Browser Forum ballot SC-081 the maximum fell to 200 days on March 15, 2026, drops to 100 days in March 2027 and to 47 days in March 2029 (<a href="https://www.digicert.com/blog/tls-certificate-lifetimes-will-officially-reduce-to-47-days" rel="noopener">DigiCert's summary</a>).</li></ul>
+<h2>Check one host</h2>
+<div class="codeblock"><button type="button" class="copy" data-copy="code-17" data-track="blueprint_copy" data-track-meta="monitor-ssl-certificate-expiry-automatically">Copy</button><pre id="code-17"><code>echo | openssl s_client -connect example.com:443 -servername example.com 2&gt;/dev/null \
+  | openssl x509 -noout -enddate</code></pre></div>
+<p><code>-servername</code> matters: on shared hosting, leaving it out can return a different site's certificate.</p>
+<h2>Check a list and alert Slack</h2>
+<p>This script needs Node.js 18 or newer and no packages. It prints each host and posts one Slack message listing the problems. Save it as <code>certs.mjs</code>:</p>
+<div class="codeblock"><button type="button" class="copy" data-copy="code-18" data-track="blueprint_copy" data-track-meta="monitor-ssl-certificate-expiry-automatically">Copy</button><pre id="code-18"><code>import tls from 'node:tls';
+
+const hosts = process.argv.length &gt; 2 ? process.argv.slice(2) : ['example.com', 'github.com'];
+const warnDays = Number(process.env.WARN_DAYS ?? 21);
+
+function check(host) {
+    return new Promise((resolve) =&gt; {
+        const socket = tls.connect({ host, port: 443, servername: host, timeout: 10000 }, () =&gt; {
+            const days = Math.floor((new Date(socket.getPeerCertificate().valid_to) - Date.now()) / 86400000);
+            socket.end();
+            resolve({ host, days, problem: days &lt;= warnDays ? `expires in ${days} days` : null });
+        });
+        socket.on('timeout', () =&gt; socket.destroy(new Error('timed out')));
+        // Expired, self-signed and wrong-host certificates land here.
+        socket.on('error', (err) =&gt; resolve({ host, problem: err.message }));
+    });
+}
+
+const results = await Promise.all(hosts.map(check));
+for (const r of results) console.log(`${r.host}: ${r.problem ?? `ok, ${r.days} days left`}`);
+
+const problems = results.filter((r) =&gt; r.problem);
+if (problems.length &amp;&amp; process.env.SLACK_WEBHOOK_URL) {
+    const res = await fetch(process.env.SLACK_WEBHOOK_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text: ['Certificate problems:', ...problems.map((r) =&gt; `- ${r.host}: ${r.problem}`)].join('\n') }),
+    });
+    if (!res.ok) throw new Error(`Slack returned HTTP ${res.status}`);
+}
+if (problems.length) process.exitCode = 1;</code></pre></div>
+<p>Create the webhook with <a href="https://docs.slack.dev/messaging/sending-messages-using-incoming-webhooks/" rel="noopener">Slack's incoming webhooks guide</a>, and keep the URL secret.</p>
+<h2>Run it every day</h2>
+<p>On a server, one cron line runs it each morning. <code>SLACK_WEBHOOK_URL</code> has to be set in the crontab too:</p>
+<div class="codeblock"><button type="button" class="copy" data-copy="code-19" data-track="blueprint_copy" data-track-meta="monitor-ssl-certificate-expiry-automatically">Copy</button><pre id="code-19"><code>0 8 * * * /usr/bin/node /opt/monitor/certs.mjs example.com shop.example.com</code></pre></div>
+<p>On GitHub Actions, use a <code>schedule</code> trigger and store the webhook as a repository secret. Either way, remember that a monitor on the same machine as the website goes down with it, and a scheduled job that stops running sends no alert at all. Check now and then that it still runs.</p>
+<p>Pick a warning threshold well inside your renewal window. If certificates last 90 days and renew with 30 days left, a 21-day warning means renewal has already failed several days running.</p>
+<h2>Without hosting the script</h2>
+<p>We also build an Apify Actor for this, <code>kelvarion/ssl-certificate-expiry-monitor</code>, due on the Apify Store on December 11, 2026. It takes a list of hosts, reports expiry date, issuer, chain trust, covered names and TLS version, and posts to a Slack incoming webhook when a host needs attention. Put it on an Apify schedule to run it daily.</p>
+<div class="codeblock"><button type="button" class="copy" data-copy="code-20" data-track="blueprint_copy" data-track-meta="monitor-ssl-certificate-expiry-automatically">Copy</button><pre id="code-20"><code>{
+    &quot;hosts&quot;: [&quot;example.com&quot;, &quot;github.com:443&quot;],
+    &quot;warnDaysThreshold&quot;: 21,
+    &quot;webhookUrl&quot;: &quot;https://hooks.slack.com/services/YOUR/WEBHOOK/URL&quot;
+}</code></pre></div>
+<p>It costs $0.003 per host checked plus $0.01 per host that raises an alert, billed to your Apify account. It does not remember earlier runs, so a failing host alerts, and is charged, on every run until you fix it. Our other data tools are on the <a href="/apify/">data tools page</a>.</p>
+<p><em>Disclosure: Kelvarion builds and sells the Actor described here. This guide was drafted with AI assistance. The commands and script were run on December 11, 2026, with a test server in place of Slack.</em></p>
+</main>
+<footer>Kelvarion · <a href="/privacy/">Privacy</a> · <a href="mailto:kelvariondev@gmail.com">kelvariondev@gmail.com</a></footer>
+<script>
+document.addEventListener('click', function (ev) {
+  var b = ev.target.closest && ev.target.closest('button[data-copy]');
+  if (!b) return;
+  var text = document.getElementById(b.getAttribute('data-copy')).textContent;
+  navigator.clipboard.writeText(text).then(function () { b.textContent = 'Copied'; }, function () { b.textContent = 'Select and copy'; });
+});
+</script>
+</body>
+</html>
