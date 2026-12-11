@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; connect-src https://c.kelvarionworks.com; style-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+  <title>YouTube and podcast ad revenue calculator | Kelvarion</title>
+  <meta name="description" content="Estimate monthly YouTube ad revenue, podcast ad income and flat sponsorships, with expenses and a tax set-aside. Free, no account.">
+  <link rel="icon" href="data:,">
+  <link rel="canonical" href="https://kelvarionworks.com/freelancers/youtube-and-podcast-ad-revenue-calculator/">
+  <meta property="og:title" content="YouTube and podcast ad revenue calculator">
+  <meta property="og:description" content="Estimate monthly YouTube ad revenue, podcast ad income and flat sponsorships, with expenses and a tax set-aside. Free, no account.">
+  <meta property="og:image" content="https://kelvarionworks.com/assets/og.png">
+  <meta property="og:url" content="https://kelvarionworks.com/freelancers/youtube-and-podcast-ad-revenue-calculator/">
+  <meta property="og:type" content="website">
+  <link rel="stylesheet" href="style.css">
+  <script defer src="/kw.js"></script>
+</head>
+<body>
+  <header class="screen">
+    <p class="crumb"><a href="/">Kelvarion</a> · <a href="/freelancers/">Freelancer tools</a></p>
+    <h1>YouTube and podcast ad revenue calculator</h1>
+    <p>For creators with a channel, a show or both: add up ad and sponsor income for an average month and see what is left. Free, no account. What you type stays in this browser. Amounts are in US dollars.</p>
+    <p class="warn">A planning estimate from your own rates. They are not market rates or a promise of earnings, and this is not tax advice.</p>
+  </header>
+
+  <main>
+    <div class="editor screen">
+      <section aria-labelledby="h-0" class="accent">
+        <h2 id="h-0">YouTube</h2>
+        <p class="hint">The boxes start with made-up example figures. Replace them with yours.</p>
+        <div class="grid">
+          <label>Views a month <input data-field="views" inputmode="decimal"></label>
+          <label>RPM: your revenue per 1,000 views ($) <input data-field="rpm" inputmode="decimal"></label>
+        </div>
+        <p class="hint">Use the RPM shown in YouTube Studio, which is already after YouTube's share. Leave views blank if you have no channel.</p>
+      </section>
+
+      <section aria-labelledby="h-1">
+        <h2 id="h-1">Podcast ads</h2>
+        <div class="grid">
+          <label>Downloads per episode <input data-field="downloads" inputmode="decimal"></label>
+          <label>Episodes a month <input data-field="episodes" inputmode="decimal"></label>
+          <label>Ad slots per episode <input data-field="slots" inputmode="decimal"></label>
+          <label>Rate per 1,000 downloads, per slot ($) <input data-field="cpm" inputmode="decimal"></label>
+          <label>Slots actually sold (%) <input data-field="fill" inputmode="decimal"></label>
+          <label>Network or host share (%) <input data-field="cut" inputmode="decimal"></label>
+        </div>
+        <p class="hint">Enter the rate your network or sponsor quotes. Leave downloads blank if you have no podcast.</p>
+      </section>
+
+      <section aria-labelledby="h-2">
+        <h2 id="h-2">Sponsorships, costs and tax</h2>
+        <div class="grid">
+          <label>Flat-fee sponsorships a month <input data-field="sponsors" inputmode="decimal"></label>
+          <label>Fee for each ($) <input data-field="fee" inputmode="decimal"></label>
+          <label>Expenses a month ($) <input data-field="expenses" inputmode="decimal"></label>
+          <label>Tax set-aside (%) <input data-field="tax" inputmode="decimal"></label>
+          <label>Monthly take-home you want ($, optional) <input data-field="goal" inputmode="decimal"></label>
+        </div>
+        <p class="hint">To price a sponsorship, use the <a href="/freelancers/creator-sponsorship-rate-and-tax-calculator/" data-track="creator_tool_clicked" data-track-meta="ad-revenue">sponsorship rate calculator</a>.</p>
+        <div class="actions"><button type="button" id="blank">Start over</button></div>
+        <p id="status" class="hint" role="status"></p>
+      </section>
+
+      <a class="jump screen" href="#sheet"><span>Take-home a month</span> <strong id="jump-total"></strong> · See the sheet</a>
+    </div>
+
+    <div class="preview-col">
+    <div class="preview">
+      <article id="sheet" aria-label="Ad income plan">
+        <div class="q-head">
+          <div><strong>Ad income plan</strong><div id="m-biz"></div></div>
+          <div class="q-meta"><div id="m-date"></div></div>
+        </div>
+        <p id="m-problem"></p>
+        <dl class="q-totals">
+          <div><dt>YouTube ad revenue a month</dt><dd id="m-youtube"></dd></div>
+          <div><dt>Podcast ads a month, after network share</dt><dd id="m-podcast"></dd></div>
+          <div><dt>Flat sponsorships a month</dt><dd id="m-sponsorship"></dd></div>
+          <div><dt>Total income a month</dt><dd id="m-revenue"></dd></div>
+          <div><dt>Total income a year</dt><dd id="m-annual"></dd></div>
+          <div><dt>Tax set-aside a month</dt><dd id="m-tax"></dd></div>
+          <div class="grand"><dt>Take-home a month</dt><dd id="m-net"></dd></div>
+          <div class="grand"><dt>Move to tax savings each quarter</dt><dd id="m-quarter"></dd></div>
+          <div><dt>YouTube views a month for your take-home</dt><dd id="m-viewsNeeded"></dd></div>
+        </dl>
+        <p class="hint" id="m-inputs"></p>
+      </article>
+      <button type="button" id="print" class="screen primary">Print plan</button>
+      <button type="button" id="copy-text" class="screen">Copy summary</button>
+      <button type="button" id="copy-link" class="screen">Copy link to scenario</button>
+      <p id="copy-status" class="screen hint" role="status"></p>
+      <label id="summary-box" class="screen" hidden>Summary <textarea id="summary" rows="10" readonly></textarea></label>
+      <a class="back screen" href="#h-0">Back to editing</a>
+    </div>
+    </div>
+
+    <section class="screen after about">
+      <h2>How the figures are worked out</h2>
+      <p><strong>YouTube</strong> is views divided by 1,000, times your RPM. <strong>Podcast ads</strong> are downloads per episode times episodes times slots, divided by 1,000, times the rate, times the share of slots sold, less the network's share. <strong>Take-home</strong> is total income less expenses, less the tax percentage of what is left; the quarterly figure is three months of set-aside.</p>
+      <p><strong>Views for your take-home</strong> keeps podcast and sponsor income as entered and asks how many views would make up the rest at the same RPM.</p>
+      <p>More for creators: <a href="/guides/how-to-price-youtube-and-newsletter-sponsorships/" data-track="guide_click" data-track-meta="ad-revenue">how to price sponsorships</a>, <a href="/freelancers/quarterly-estimated-tax-and-set-aside-calculator/" data-track="setaside_tool_clicked" data-track-meta="ad-revenue">quarterly tax calculator</a> and <a href="/freelancers/" data-track="hub_clicked" data-track-meta="ad-revenue">all freelancer tools</a>.</p>
+    </section>
+    <aside class="screen interest after">
+      <h2>Tracking creator income all year?</h2>
+      <p>We sell spreadsheets on Gumroad. A freelancer workbook is not listed yet.</p>
+      <a href="https://kelvarion.gumroad.com/" data-track="gumroad_click" data-track-meta="ad-revenue" target="_blank" rel="noopener">Visit our Gumroad store</a>
+    </aside>
+  </main>
+
+  <footer class="screen">
+    <p class="hint">We count visits and a few actions, never what you type. <a href="/privacy/">Privacy</a></p>
+  </footer>
+
+  <script src="calc.js"></script>
+  <script src="adrevenue.js"></script>
+  <script src="profile.js"></script>
+  <script src="scenario.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
