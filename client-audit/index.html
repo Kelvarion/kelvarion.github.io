@@ -25,7 +25,7 @@
 <body>
 <header class="nav"><nav class="wrap" aria-label="Main"><a class="logo" href="/"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#4fd2f5"/><path d="M9 7h4.4v7.6L19.8 7H25l-7.2 8.4L25.4 25h-5.3l-5.3-6.8-1.4 1.6V25H9z" fill="#04131b"/></svg>Kelvarion</a><input type="checkbox" id="nvt" class="nvt" aria-label="Open menu"><span class="burger" aria-hidden="true"><span></span></span><div class="navlinks"><details class="dd"><summary>Products</summary><div class="ddp"><a href="/trades/">Contractor spreadsheets<small>Estimating, quotes and job costing</small></a><a href="/landlords/">Landlord tools<small>Rent, repairs and rental math</small></a><a href="/freelancers/">Freelancer tools<small>Quotes, invoices and rates</small></a><a href="/sellers/">Seller tools<small>Fees, shipping and margins</small></a><a href="/#extensions">Browser extensions<small>Free to start, Pro when you need it</small></a><a href="/plugins/">WordPress and Shopify plugins<small>For contractor and shop sites</small></a><a href="/assets/">Game and dev assets<small>Free Lite packs and Godot tutorials</small></a><a href="/roblox/">Roblox Studio tools<small>Plugins, guides and our games</small></a><a href="/apify/">Apify data<small>Public-web Actors and blueprints</small></a><a href="/apps/">Android apps<small>Ledger apps, in testing</small></a><a href="/games/">Games<small>Seven free browser games</small></a><a href="/studio/">Web Studio<small>Websites for local businesses</small></a></div></details><a href="/studio/">Websites</a><a href="/compare/">Compare</a><a href="/guides/">Guides</a><a class="navcta" href="/tools/">Free tools &rarr;</a></div></nav></header>
 <main>
-<div class="hero"><img src="img/icon.png" alt="" width="64" height="64"><span class="note">Browser extension for Chrome &amp; Firefox</span></div>
+<div class="hero"><img src="img/icon.png" alt="" width="64" height="64"><span class="note">Browser extension for Chrome, Edge &amp; Firefox</span></div>
 <h1>Turn a website check into a report your client can actually read</h1>
 <ul class="lede">
 <li><strong>Finds SEO and accessibility problems</strong> on the page you're on and boxes each one on a screenshot.</li>
@@ -34,13 +34,13 @@
 </ul>
 <div class="cta">
 <a class="btn" data-browser="chrome" data-track="store_click" data-track-meta="chrome" href="https://chromewebstore.google.com/detail/mikhlimleclkdgpnniphciiofbfmphna">Add to Chrome, free</a>
+<a class="btn ghost" data-browser="edge" data-track="store_click" data-track-meta="edge" href="https://microsoftedge.microsoft.com/addons/detail/cfblhlcooijnlpmjlkngdcfpanoclgki">Add to Microsoft Edge</a>
 <a class="btn ghost" data-browser="firefox" data-track="store_click" data-track-meta="firefox" href="https://addons.mozilla.org/en-US/firefox/addon/client-audit/">Add to Firefox</a>
 <a class="btn ghost" data-track="sample_pdf_click" data-track-meta="top" href="sample-client-audit.pdf" target="_blank" rel="noopener">See a sample report PDF</a>
 </div>
-<p class="phone-only">On your phone? Client Audit runs in desktop Chrome and Firefox (Edge can add the Chrome version). <a data-track="send_to_self_click" href="mailto:?subject=Client%20Audit%20for%20my%20computer&amp;body=https%3A%2F%2Fkelvarionworks.com%2Fclient-audit%2F">Email yourself the link</a>.</p>
+<p class="phone-only">On your phone? Client Audit runs in desktop Chrome, Edge and Firefox. <a data-track="send_to_self_click" href="mailto:?subject=Client%20Audit%20for%20my%20computer&amp;body=https%3A%2F%2Fkelvarionworks.com%2Fclient-audit%2F">Email yourself the link</a>.</p>
 <p class="note"><strong>Free:</strong> every check and PDF export (the footer credits Client Audit). <strong>Pro, $12/mo or $79/yr:</strong> your logo and color, a summary and your own notes. The sample is a free-plan report on a made-up bakery website.</p>
 <p class="note"><strong>Why do store labels list email and payment info?</strong> That is Pro billing only. Page scans, screenshots and reports stay in your browser and are never uploaded to us. ExtensionPay and Stripe handle your email and payment details only if you start a Pro trial, buy Pro or sign in.</p>
-<p class="note edge-only" hidden>On Microsoft Edge, add it from the Chrome Web Store. Edge asks you once to allow extensions from other stores.</p>
 
 <figure class="shot"><img src="img/hero-report.webp" width="774" height="345" fetchpriority="high" alt="A Client Audit report with an SEO score, an accessibility score and numbered issues boxed on a screenshot of the site"><figcaption>Two scores out of 100, every issue numbered and boxed on the page, worst first.</figcaption></figure>
 
@@ -102,6 +102,7 @@
 <h2>Try it on a page you know</h2>
 <div class="cta">
 <a class="btn" data-browser="chrome" data-track="store_click" data-track-meta="chrome-bottom" href="https://chromewebstore.google.com/detail/mikhlimleclkdgpnniphciiofbfmphna">Add to Chrome, free</a>
+<a class="btn ghost" data-browser="edge" data-track="store_click" data-track-meta="edge" href="https://microsoftedge.microsoft.com/addons/detail/cfblhlcooijnlpmjlkngdcfpanoclgki">Add to Microsoft Edge</a>
 <a class="btn ghost" data-browser="firefox" data-track="store_click" data-track-meta="firefox-bottom" href="https://addons.mozilla.org/en-US/firefox/addon/client-audit/">Add to Firefox</a>
 </div>
 <h2>Related guide</h2>
@@ -116,8 +117,8 @@
 (function () {
   var ua = navigator.userAgent;
   if (/Edg\//.test(ua)) {
-    document.querySelectorAll('[data-browser="chrome"]').forEach(function (a) { a.textContent = 'Add to Edge, free'; });
-    document.querySelectorAll('.edge-only').forEach(function (p) { p.hidden = false; });
+    document.querySelectorAll('[data-browser="chrome"]').forEach(function (a) { a.textContent = 'Add to Edge, free'; a.href = 'https://microsoftedge.microsoft.com/addons/detail/cfblhlcooijnlpmjlkngdcfpanoclgki'; a.setAttribute('data-track-meta', 'edge'); });
+    document.querySelectorAll('[data-browser="edge"]').forEach(function (a) { a.hidden = true; });
     return;
   }
   if (!/Firefox\//.test(ua)) return;
