@@ -399,6 +399,28 @@
     ].filter(Boolean).join("\n");
   }
 
+  // Hands the job to the change order or receipt form in this tab. It travels in sessionStorage, never in the
+  // address, so customer details stay out of history and server logs, and it is gone once the form has read it.
+  function handOff(to) {
+    const t = totals(state.lines, state.markup, state.depositPct);
+    const payload = {
+      v: 1, to,
+      title: state.scope.split("\n")[0].trim().slice(0, 200),
+      client: state.client.slice(0, 200), address: state.address.slice(0, 300), number: state.number.slice(0, 100),
+      total: t.total ? (t.total / 100).toFixed(2) : "",
+      deposit: t.deposit ? (t.deposit / 100).toFixed(2) : "",
+    };
+    try {
+      sessionStorage.setItem("kelvarion.handoff.v1", JSON.stringify(payload));
+    } catch {
+      // Blocked storage: the form simply opens empty.
+    }
+    track(to === "change-order" ? "handoff_change_order" : "handoff_receipt");
+    location.assign("../" + to + "/");
+  }
+  $("to-change-order").addEventListener("click", () => handOff("change-order"));
+  $("to-receipt").addEventListener("click", () => handOff("payment-receipt"));
+
   $("copy-text").addEventListener("click", async () => {
     if (!totals(state.lines, state.markup, state.depositPct).total) {
       profile.clearCopy("Add a priced line first.");
