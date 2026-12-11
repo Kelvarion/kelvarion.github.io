@@ -1,0 +1,226 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How to check JSON-LD structured data and Open Graph tags for a list of URLs</title>
+<meta name="description" content="Check JSON-LD, Open Graph, Twitter Card and canonical tags for many pages with curl or a short Node.js script, and find broken or missing tags.">
+<link rel="canonical" href="https://kelvarionworks.com/guides/check-json-ld-structured-data-and-open-graph-for-a-list-of-urls/">
+<meta property="og:title" content="How to check JSON-LD structured data and Open Graph tags for a list of URLs">
+<meta property="og:description" content="Check JSON-LD, Open Graph, Twitter Card and canonical tags for many pages with curl or a short Node.js script, and find broken or missing tags.">
+<meta property="og:image" content="https://kelvarionworks.com/assets/og/guide-check-json-ld-structured-data-and-open-graph-for-a-list-of-urls.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:url" content="https://kelvarionworks.com/guides/check-json-ld-structured-data-and-open-graph-for-a-list-of-urls/">
+<meta property="og:type" content="article">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="../../assets/site.css">
+<style>
+.codeblock{position:relative;margin:16px 0}
+pre{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:44px 14px 14px;overflow-x:auto;font-size:13.5px;line-height:1.5}
+pre code{padding:0;background:none;overflow-wrap:normal}
+.copy{position:absolute;top:8px;right:8px;background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:6px;padding:4px 12px;font:inherit;font-size:13px;cursor:pointer}
+</style>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"Article","headline":"How to check JSON-LD structured data and Open Graph tags for a list of URLs","datePublished":"2026-12-11","author":{"@type":"Organization","name":"Kelvarion"},"publisher":{"@type":"Organization","name":"Kelvarion"}}</script><script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Kelvarion","item":"https://kelvarionworks.com/"},{"@type":"ListItem","position":2,"name":"Guides","item":"https://kelvarionworks.com/guides/"},{"@type":"ListItem","position":3,"name":"How to check JSON-LD structured data and Open Graph tags for a list of URLs","item":"https://kelvarionworks.com/guides/check-json-ld-structured-data-and-open-graph-for-a-list-of-urls/"}]}</script>
+<script defer src="/kw.js"></script>
+</head>
+<body>
+<header class="nav"><nav class="wrap" aria-label="Main"><a class="logo" href="/"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#4fd2f5"/><path d="M9 7h4.4v7.6L19.8 7H25l-7.2 8.4L25.4 25h-5.3l-5.3-6.8-1.4 1.6V25H9z" fill="#04131b"/></svg>Kelvarion</a><input type="checkbox" id="nvt" class="nvt" aria-label="Open menu"><span class="burger" aria-hidden="true"><span></span></span><div class="navlinks"><details class="dd"><summary>Products</summary><div class="ddp"><a href="/trades/">Contractor spreadsheets<small>Estimating, quotes and job costing</small></a><a href="/landlords/">Landlord tools<small>Rent, repairs and rental math</small></a><a href="/freelancers/">Freelancer tools<small>Quotes, invoices and rates</small></a><a href="/sellers/">Seller tools<small>Fees, shipping and margins</small></a><a href="/#extensions">Browser extensions<small>Free to start, Pro when you need it</small></a><a href="/plugins/">WordPress and Shopify plugins<small>For contractor and shop sites</small></a><a href="/assets/">Game and dev assets<small>Free Lite packs and Godot tutorials</small></a><a href="/roblox/">Roblox Studio tools<small>Plugins, guides and our games</small></a><a href="/apify/">Apify data<small>Public-web Actors and blueprints</small></a><a href="/apps/">Android apps<small>Ledger apps, in testing</small></a><a href="/games/">Games<small>Seven free browser games</small></a><a href="/studio/">Web Studio<small>Websites for local businesses</small></a></div></details><a href="/studio/">Websites</a><a href="/compare/">Compare</a><a href="/guides/">Guides</a><a class="navcta" href="/tools/">Free tools &rarr;</a></div></nav></header>
+<main class="article">
+<h1>How to check JSON-LD structured data and Open Graph tags for a list of URLs</h1>
+<p class="note">Published December 11, 2026</p>
+<p>Search engines and social networks read hidden tags in your page's <code>&lt;head&gt;</code> and in a script block. When they are missing or broken, shared links show no picture, and search results lose rich features. The ones this guide checks:</p>
+<ul><li><strong>JSON-LD</strong> is a block of JSON in a <code>&lt;script type=&quot;application/ld+json&quot;&gt;</code> tag. It describes the page for search engines: a product, an article, an organization, a list of FAQs. See <a href="https://developers.google.com/search/docs/appearance/structured-data/intro-structured-data" rel="noopener">Google's introduction to structured data</a> and <a href="https://schema.org/docs/gs.html" rel="noopener">schema.org</a>.</li><li><strong>Open Graph</strong> tags (<code>og:title</code>, <code>og:image</code> and others) decide how the page looks when someone shares it in Slack, LinkedIn or Facebook. See <a href="https://ogp.me/" rel="noopener">ogp.me</a>.</li><li><strong>Twitter Card</strong> tags (<code>twitter:card</code>) do the same for X.</li><li><strong>The canonical link</strong> says which address is the main one when several addresses show the same page. See <a href="https://developers.google.com/search/docs/crawling-indexing/consolidate-duplicate-urls" rel="noopener">Google on canonical URLs</a>.</li></ul>
+<h2>Check one page by hand</h2>
+<p><code>curl</code> can print the tags. <code>-s</code> hides the progress bar, <code>-L</code> follows redirects, and <code>grep -o</code> prints only the matching tags, which matters on pages whose source is one long line:</p>
+<div class="codeblock"><button type="button" class="copy" data-copy="code-35" data-track="blueprint_copy" data-track-meta="check-json-ld-structured-data-and-open-graph-for-a-list-of-urls">Copy</button><pre id="code-35"><code>curl -sL https://example.com | grep -oiE &quot;&lt;title[^&gt;]*&gt;[^&lt;]*|&lt;link[^&gt;]+canonical[^&gt;]*&gt;|&lt;meta[^&gt;]+(og:|twitter:)[^&gt;]*&gt;&quot;</code></pre></div>
+<p>Open Google's <a href="https://search.google.com/test/rich-results" rel="noopener">Rich Results Test</a> or the <a href="https://validator.schema.org/" rel="noopener">Schema Markup Validator</a> to see how one page is read. They work one page at a time, so a list of pages needs a script.</p>
+<h2>Check a list of pages</h2>
+<p>This script needs Node.js 18 or newer and no packages. It downloads each page, reads the tags, parses every JSON-LD block, and prints problems and notes. It exits with code 1 if any page has a problem, so it also works in a scheduled job. Save it as <code>check-structured-data.mjs</code>:</p>
+<details><summary>Show the file (130 lines)</summary><div class="codeblock"><button type="button" class="copy" data-copy="code-36" data-track="blueprint_copy" data-track-meta="check-json-ld-structured-data-and-open-graph-for-a-list-of-urls">Copy</button><pre id="code-36"><code>import { pathToFileURL } from 'node:url';
+
+const ENTITIES = { amp: '&amp;', lt: '&lt;', gt: '&gt;', quot: '&quot;', apos: &quot;'&quot;, nbsp: ' ' };
+const decode = (s) =&gt;
+    s
+        .replace(/&amp;#x([0-9a-f]+);/gi, (_, h) =&gt; String.fromCodePoint(parseInt(h, 16)))
+        .replace(/&amp;#(\d+);/g, (_, d) =&gt; String.fromCodePoint(Number(d)))
+        .replace(/&amp;([a-z]+);/gi, (m, n) =&gt; ENTITIES[n.toLowerCase()] ?? m);
+
+/** Reads the attributes of one tag, for example &lt;meta property=&quot;og:title&quot; content=&quot;Hi&quot;&gt;. */
+function attrs(tag) {
+    const out = {};
+    for (const m of tag.matchAll(/([a-zA-Z_:][-a-zA-Z0-9_:.]*)\s*=\s*(?:&quot;([^&quot;]*)&quot;|'([^']*)'|([^\s&quot;'&gt;]+))/g)) {
+        out[m[1].toLowerCase()] = decode(m[2] ?? m[3] ?? m[4] ?? '');
+    }
+    return out;
+}
+
+/** Flattens JSON-LD: a single object, an array, or an @graph list all become a flat list of entities. */
+function flatten(node, out = []) {
+    if (Array.isArray(node)) node.forEach((n) =&gt; flatten(n, out));
+    else if (node &amp;&amp; typeof node === 'object') {
+        if (Array.isArray(node['@graph'])) flatten(node['@graph'], out);
+        else out.push(node);
+    }
+    return out;
+}
+
+const typesOf = (e) =&gt; [].concat(e['@type'] ?? []).map(String);
+const has = (e, key) =&gt; e[key] !== undefined &amp;&amp; e[key] !== null &amp;&amp; e[key] !== '' &amp;&amp; !(Array.isArray(e[key]) &amp;&amp; e[key].length === 0);
+
+// Fields we look for, by type. These are common recommendations, not a full copy of Google's rules.
+const EXPECTED = {
+    Product: ['name', 'offers'],
+    Article: ['headline', 'datePublished', 'author'],
+    NewsArticle: ['headline', 'datePublished', 'author'],
+    BlogPosting: ['headline', 'datePublished', 'author'],
+    Organization: ['name', 'url'],
+    LocalBusiness: ['name', 'address'],
+    FAQPage: ['mainEntity'],
+    BreadcrumbList: ['itemListElement'],
+    JobPosting: ['title', 'datePosted', 'hiringOrganization'],
+    Event: ['name', 'startDate', 'location'],
+};
+
+export async function check(input, doFetch = fetch) {
+    const url = /^https?:\/\//i.test(input) ? input : `https://${input}`;
+    const r = { input, finalUrl: null, status: null, title: null, canonical: null, jsonLdTypes: [], problems: [], notes: [], error: null };
+    let html;
+    try {
+        const res = await doFetch(url, { redirect: 'follow', headers: { 'user-agent': 'structured-data-check/1.0', accept: 'text/html' }, signal: AbortSignal.timeout(15000) });
+        r.status = res.status;
+        r.finalUrl = res.url || url;
+        const type = res.headers.get('content-type') ?? '';
+        if (type &amp;&amp; !/html/i.test(type)) {
+            await res.body?.cancel();
+            r.error = `Not an HTML page (${type.split(';')[0]})`;
+            return r;
+        }
+        html = (await res.text()).slice(0, 3_000_000);
+    } catch (err) {
+        r.error = err instanceof Error ? err.message : String(err);
+        return r;
+    }
+    if (r.status &gt;= 400) r.notes.push(`The page answered HTTP ${r.status}, so these tags may differ from your real pages.`);
+
+    r.title = decode((html.match(/&lt;title[^&gt;]*&gt;([\s\S]*?)&lt;\/title&gt;/i)?.[1] ?? '').replace(/\s+/g, ' ').trim()) || null;
+    const metas = [...html.matchAll(/&lt;meta\b[^&gt;]*&gt;/gi)].map((m) =&gt; attrs(m[0]));
+    const metaBy = (key) =&gt; metas.filter((m) =&gt; (m.property ?? m.name ?? '').toLowerCase() === key).map((m) =&gt; m.content ?? '');
+    const links = [...html.matchAll(/&lt;link\b[^&gt;]*&gt;/gi)].map((m) =&gt; attrs(m[0]));
+
+    if (!r.title) r.problems.push('Missing &lt;title&gt;');
+    if (!metaBy('description')[0]) r.notes.push('No meta description');
+    if (metaBy('robots').some((v) =&gt; /noindex/i.test(v))) r.problems.push('meta robots says noindex');
+
+    const canon = links.filter((l) =&gt; /(^|\s)canonical(\s|$)/i.test(l.rel ?? '') &amp;&amp; l.href).map((l) =&gt; new URL(l.href, r.finalUrl).href);
+    r.canonical = canon[0] ?? null;
+    if (canon.length === 0) r.problems.push('Missing canonical link');
+    else if (new Set(canon).size &gt; 1) r.problems.push('More than one different canonical link');
+
+    for (const key of ['og:title', 'og:image']) if (!metaBy(key)[0]) r.problems.push(`Missing ${key}`);
+    for (const key of ['og:description', 'og:url', 'og:type']) if (!metaBy(key)[0]) r.notes.push(`Missing ${key}`);
+    const ogImage = metaBy('og:image')[0];
+    if (ogImage &amp;&amp; !/^https?:\/\//i.test(ogImage)) r.problems.push('og:image is not a full web address (https://...)');
+    if (!metaBy('twitter:card')[0]) r.notes.push('Missing twitter:card');
+
+    let invalid = 0;
+    const entities = [];
+    for (const m of html.matchAll(/&lt;script\b[^&gt;]*type\s*=\s*[&quot;']application\/ld\+json[&quot;'][^&gt;]*&gt;([\s\S]*?)&lt;\/script&gt;/gi)) {
+        try {
+            flatten(JSON.parse(m[1].trim()), entities);
+        } catch {
+            invalid++;
+        }
+    }
+    if (invalid &gt; 0) r.problems.push(`${invalid} JSON-LD block${invalid === 1 ? ' is' : 's are'} not valid JSON`);
+    r.jsonLdTypes = [...new Set(entities.flatMap(typesOf))];
+    if (entities.length === 0 &amp;&amp; invalid === 0) r.notes.push('No JSON-LD structured data');
+    for (const e of entities) {
+        for (const t of typesOf(e)) {
+            const missing = (EXPECTED[t] ?? []).filter((k) =&gt; !has(e, k));
+            if (missing.length &gt; 0) r.notes.push(`${t} is missing: ${missing.join(', ')}`);
+        }
+    }
+    return r;
+}
+
+function print(r) {
+    const status = r.error ? 'ERROR' : r.problems.length ? 'PROBLEMS' : 'OK';
+    console.log(`\n${r.input}  [${status}]`);
+    if (r.error) return console.log(`  could not check: ${r.error}`);
+    console.log(`  ${r.finalUrl}  HTTP ${r.status}  JSON-LD: ${r.jsonLdTypes.join(', ') || 'none'}`);
+    for (const p of r.problems) console.log(`  PROBLEM  ${p}`);
+    for (const n of r.notes) console.log(`  note     ${n}`);
+}
+
+if (process.argv[1] &amp;&amp; import.meta.url === pathToFileURL(process.argv[1]).href) {
+    const targets = process.argv.slice(2);
+    if (targets.length === 0) {
+        console.error('Usage: node check-structured-data.mjs https://example.com/page https://example.org/ ...');
+        process.exit(2);
+    }
+    const results = [];
+    for (const target of targets) {
+        const r = await check(target);
+        print(r);
+        results.push(r);
+    }
+    process.exit(results.some((r) =&gt; r.error || r.problems.length &gt; 0) ? 1 : 0);
+}</code></pre></div></details>
+<p>Run it with full page addresses:</p>
+<div class="codeblock"><button type="button" class="copy" data-copy="code-37" data-track="blueprint_copy" data-track-meta="check-json-ld-structured-data-and-open-graph-for-a-list-of-urls">Copy</button><pre id="code-37"><code>node check-structured-data.mjs https://apify.com https://github.com https://example.com https://en.wikipedia.org/wiki/Web_scraping</code></pre></div>
+<h2>What it printed</h2>
+<p>We ran it on December 11, 2026. Sites change their tags, so treat this as an example of the format:</p>
+<div class="codeblock"><button type="button" class="copy" data-copy="code-38" data-track="blueprint_copy" data-track-meta="check-json-ld-structured-data-and-open-graph-for-a-list-of-urls">Copy</button><pre id="code-38"><code>https://apify.com  [OK]
+  https://apify.com/  HTTP 200  JSON-LD: Organization, WebSite, SoftwareApplication
+
+https://github.com  [OK]
+  https://github.com/  HTTP 200  JSON-LD: none
+  note     No JSON-LD structured data
+
+https://example.com  [PROBLEMS]
+  https://example.com/  HTTP 200  JSON-LD: none
+  PROBLEM  Missing canonical link
+  PROBLEM  Missing og:title
+  PROBLEM  Missing og:image
+  note     No meta description
+  note     Missing og:description
+  note     Missing og:url
+  note     Missing og:type
+  note     Missing twitter:card
+  note     No JSON-LD structured data
+
+https://en.wikipedia.org/wiki/Web_scraping  [PROBLEMS]
+  https://en.wikipedia.org/wiki/Web_scraping  HTTP 200  JSON-LD: Article
+  PROBLEM  Missing og:image
+  note     No meta description
+  note     Missing og:description
+  note     Missing og:url
+  note     Missing twitter:card</code></pre></div>
+<p>Read these results with care:</p>
+<ul><li><strong>github.com</strong> has no JSON-LD. That is a note, not a problem: the script reports what is missing, but not every page needs structured data.</li><li><strong>example.com</strong> is a documentation page with almost no tags, and nobody expects a fix.</li><li><strong>The Wikipedia page</strong> has JSON-LD and passes the checks, but it sets no <code>og:image</code>. When you share that link, most apps will show no picture. This is the script's opinion about sharing, not an error in the page.</li></ul>
+<h2>What the checks mean</h2>
+<ul><li><strong>Problems</strong> are things that usually break something: a missing <code>&lt;title&gt;</code>, no canonical link, two different canonical links, a <code>noindex</code> robots tag (check that it is on purpose), no <code>og:title</code> or <code>og:image</code>, an <code>og:image</code> that is not a full web address, and a JSON-LD block that is not valid JSON.</li><li><strong>Notes</strong> are weaker: a missing meta description, <code>og:description</code>, <code>og:url</code>, <code>og:type</code> or <code>twitter:card</code>, no JSON-LD at all, and recommended fields missing on a type.</li><li><strong>The recommended fields are our short list</strong>, for example <code>offers</code> on a <code>Product</code> and <code>headline</code>, <code>datePublished</code> and <code>author</code> on an <code>Article</code>. Google's real rules differ by feature and change over time. Use the Rich Results Test before you decide a page is not eligible.</li><li><strong>Relative canonical links</strong> are turned into full addresses before they are compared.</li></ul>
+<h2>Limits of this script</h2>
+<ul><li><strong>It reads the page source only.</strong> If your tags are added by JavaScript after the page loads, the script does not see them. Search engines that run JavaScript might.</li><li><strong>It uses a simple pattern search, not a full HTML parser.</strong> Unusual markup, such as a tag inside a comment, can fool it.</li><li><strong>It checks that JSON-LD is valid JSON and has some common fields.</strong> It does not check every schema.org rule, and a page can pass here and still be rejected by Google's rich result checks.</li><li><strong>It sees what the server sends to a script.</strong> A site can send different HTML to a script than to a browser or search engine, for example behind a bot filter. The script reports the status it gets and does not try to get around a block.</li><li><strong>A timeout counts as an error.</strong> Each request waits 15 seconds.</li></ul>
+<h2>Without running it yourself</h2>
+<p>We also build an Apify Actor for this, <code>kelvarion/structured-data-og-extractor</code>, due on the Apify Store on December 11, 2026. It takes a list of URLs and returns one row per page: the JSON-LD blocks (flattened, with their types and a count of invalid blocks), every Open Graph and Twitter Card tag, the canonical link, the robots meta tag, <code>hreflang</code> alternates, and RSS or Atom feeds the page advertises. It also gives a score from 0 to 100 with a grade from A to F, and plain-English warnings. Pages are read in parallel, and <code>maxConcurrency</code> is an input.</p>
+<div class="codeblock"><button type="button" class="copy" data-copy="code-39" data-track="blueprint_copy" data-track-meta="check-json-ld-structured-data-and-open-graph-for-a-list-of-urls">Copy</button><pre id="code-39"><code>{
+    &quot;urls&quot;: [&quot;https://apify.com&quot;, &quot;https://crawlee.dev&quot;],
+    &quot;includeRawJsonLd&quot;: true,
+    &quot;maxConcurrency&quot;: 5
+}</code></pre></div>
+<p>It costs $0.003 per page extracted, billed to your Apify account. It reads public pages only and keeps no record of earlier runs. Put it on an Apify schedule to re-check your pages every week. Our other data tools are on the <a href="/apify/">data tools page</a>.</p>
+<p><em>Disclosure: Kelvarion builds and sells the Actor described here. This guide was drafted with AI assistance. The script was run on December 11, 2026 against the four live pages shown, and its logic was tested against a fake <code>fetch</code> covering the cases above (complete page, bare page, noindex, two canonicals, invalid JSON-LD, missing fields, non-HTML and error pages).</em></p>
+</main>
+<footer><div class="fcols"><div><p>Products</p><a href="/trades/">Contractor spreadsheets</a><a href="/landlords/">Landlord tools</a><a href="/freelancers/">Freelancer tools</a><a href="/sellers/">Seller tools</a><a href="/#extensions">Browser extensions</a><a href="/plugins/">WordPress and Shopify plugins</a></div><div><p>Build and play</p><a href="/assets/">Game and dev assets</a><a href="/roblox/">Roblox Studio tools</a><a href="/apify/">Apify data</a><a href="/apps/">Android apps</a><a href="/games/">Games</a><a href="/studio/">Web Studio</a></div><div><p>Learn</p><a href="/tools/">Free tools</a><a href="/guides/">Guides</a><a href="/compare/">Comparisons</a><a href="/samples/">Worked examples</a><a href="/roblox/pre-launch-checklist/">Pre-launch checklist</a></div><div><p>Company</p><a href="/privacy/">Website privacy</a><a href="mailto:kelvariondev@gmail.com">kelvariondev@gmail.com</a></div></div>Kelvarion · <a href="/privacy/">Privacy</a> · <a href="mailto:kelvariondev@gmail.com">kelvariondev@gmail.com</a></footer>
+<script>
+document.addEventListener('click', function (ev) {
+  var b = ev.target.closest && ev.target.closest('button[data-copy]');
+  if (!b) return;
+  var text = document.getElementById(b.getAttribute('data-copy')).textContent;
+  navigator.clipboard.writeText(text).then(function () { b.textContent = 'Copied'; }, function () { b.textContent = 'Select and copy'; });
+});
+</script>
+</body>
+</html>
