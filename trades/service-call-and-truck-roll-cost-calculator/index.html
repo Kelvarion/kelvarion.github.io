@@ -75,14 +75,14 @@
           <div><strong>Service call costing</strong><div id="e-name"></div></div>
           <div class="q-meta"><div id="e-date"></div></div>
         </div>
-        <p id="e-problem"></p>
+        <p id="e-problem" aria-live="polite"></p>
         <dl class="q-totals">
           <div><dt>Vehicle, <span id="e-milesNote"></span></dt><dd id="e-vehicle"></dd></div>
           <div><dt>Drive time, <span id="e-driveNote"></span></dt><dd id="e-drive"></dd></div>
           <div><dt>Diagnostic time, <span id="e-onsiteNote"></span></dt><dd id="e-onsite"></dd></div>
           <div><dt>Office and dispatch, <span id="e-officeNote"></span></dt><dd id="e-office"></dd></div>
           <div><dt>Fixed truck and overhead</dt><dd id="e-fixed"></dd></div>
-          <div class="grand"><dt>True cost per truck roll</dt><dd id="e-cost"></dd></div>
+          <div class="grand" aria-live="polite" aria-atomic="true"><dt>True cost per truck roll</dt><dd id="e-cost"></dd></div>
           <div class="grand"><dt>Break-even dispatch fee</dt><dd id="e-breakEven"></dd></div>
           <div class="grand"><dt>Service call fee at <span id="e-marginNote"></span> margin</dt><dd id="e-fee"></dd></div>
           <div><dt>Gross profit on that fee</dt><dd id="e-feeProfit"></dd></div>

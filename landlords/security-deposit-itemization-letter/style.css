@@ -14,7 +14,7 @@ label { display: block; font-size: .875rem; font-weight: 600; min-width: 0; }
 input, textarea, select { display: block; width: 100%; margin-top: 2px; padding: 8px; font: inherit; font-weight: 400; color: inherit; background: #fff; border: 1px solid #8696a3; border-radius: 6px; }
 /* Below 16px an iPhone zooms the page when a box is tapped. Screen only, so printed sheets keep their size. */
 @media screen { input, textarea, select { font-size: 1rem; } }
-:focus-visible { outline: 3px solid #4fd2f5; outline-offset: 1px; }
+:focus-visible { outline: 3px solid var(--brand); outline-offset: 2px; }
 button, .file, .interest a, .pay { display: inline-block; font: inherit; font-weight: 600; padding: 8px 14px; border: 1px solid var(--brand); border-radius: 6px; background: #fff; color: var(--brand); cursor: pointer; text-decoration: none; }
 button.primary, .pay { background: var(--brand); color: #fff; }
 .line { display: grid; gap: 8px; grid-template-columns: repeat(3, minmax(0, 1fr)); padding-bottom: 12px; margin-bottom: 12px; border-bottom: 1px solid var(--line); }
