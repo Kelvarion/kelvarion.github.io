@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cookie Consent Banner Generator, Free, No Dependencies</title>
+<meta name="description" content="Make a small cookie banner that holds your tracking scripts until a visitor accepts, with an equal Reject button. Copy one snippet. Runs in your browser.">
+<link rel="canonical" href="https://kelvarionworks.com/tools/cookie-consent-banner-generator/">
+<meta property="og:title" content="Cookie consent banner generator">
+<meta property="og:description" content="A small banner that holds tracking scripts until the visitor accepts.">
+<meta property="og:image" content="https://kelvarionworks.com/assets/og.png">
+<meta property="og:url" content="https://kelvarionworks.com/tools/cookie-consent-banner-generator/">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../../client-audit/img/icon.png">
+<link rel="stylesheet" href="../../assets/site.css">
+<link rel="stylesheet" href="../../assets/tools.css">
+<style>
+#out,#frame{box-sizing:border-box;width:100%}
+#out{font-family:ui-monospace,Consolas,monospace;font-size:13px}
+#frame{height:300px;border:1px solid var(--line);border-radius:8px;background:#fff}
+pre{white-space:pre-wrap;overflow-wrap:anywhere}
+</style>
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"WebApplication","name":"Cookie consent banner generator","url":"https://kelvarionworks.com/tools/cookie-consent-banner-generator/","applicationCategory":"DeveloperApplication","operatingSystem":"Any","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"}}
+</script>
+<script defer src="/kw.js"></script></head>
+<body>
+<header class="top"><a class="home" href="../../">Kelvarion</a><a href="../../#extensions">Extensions</a><a href="../../tools/">Tools</a><a href="../../guides/">Guides</a></header>
+<main>
+<p class="note crumbs"><a href="../">Free tools</a> / Cookie consent banner generator</p>
+<h1>Cookie consent banner generator</h1>
+<p class="lede">A small banner with Accept and Reject side by side. Scripts you mark stay switched off until the visitor accepts.</p>
+<p class="note">Runs entirely in your browser. This is a starting point, not legal advice, and adding a banner does not by itself make a site comply with GDPR, CCPA or any other law.</p>
+
+<section class="tool" aria-labelledby="in-h">
+<h2 id="in-h">Your banner</h2>
+<p><label class="f">Message<textarea id="text" rows="3">We use optional cookies to measure visits. They stay off unless you accept.</textarea></label></p>
+<p><label class="f">Privacy policy address<input id="policy" autocomplete="off" value="/privacy/"></label></p>
+<p><label class="f">Button colour<input id="color" type="color" value="#1d4ed8"></label></p>
+<p><label class="f">Position<select id="position"><option value="bar">Full width, bottom</option><option value="box">Box, bottom left</option></select></label></p>
+</section>
+
+<section class="tool" aria-labelledby="p-h">
+<h2 id="p-h">Preview</h2>
+<iframe id="frame" title="Banner preview" sandbox="allow-scripts"></iframe>
+</section>
+
+<section class="tool" aria-labelledby="o-h">
+<h2 id="o-h">Snippet</h2>
+<p class="note">Paste it just before the closing body tag on every page.</p>
+<textarea id="out" rows="14" readonly spellcheck="false" aria-labelledby="o-h"></textarea>
+<div class="btnrow"><button type="button" class="btn small" id="copy">Copy snippet</button></div>
+<p id="msg" role="status"></p>
+</section>
+
+<h2>Mark the scripts to hold back</h2>
+<p>Change each optional script so the browser does not run it until consent:</p>
+<pre><code>&lt;script type="text/plain" data-consent src="https://example.com/analytics.js"&gt;&lt;/script&gt;</code></pre>
+<p>Add a link so people can change their mind:</p>
+<pre><code>&lt;a href="#" onclick="cookieSettings();return false"&gt;Cookie settings&lt;/a&gt;</code></pre>
+
+<h2>Know the limits</h2>
+<ul>
+<li>Only marked scripts are held back. Embedded videos, maps, fonts and tags added by a tag manager can set cookies on their own.</li>
+<li>Switching to Reject reloads the page so marked scripts stop. It does not delete cookies they already set.</li>
+<li>A browser sending Global Privacy Control is treated as Reject until the visitor chooses otherwise.</li>
+<li>The choice is saved in that browser only. This snippet keeps no consent records.</li>
+</ul>
+
+<h2>Check the rest of the site</h2>
+<p><a href="../../client-audit/">Client Audit</a> is our browser extension that checks a page for common SEO and accessibility problems and makes a report for your client. If a small business needs a website, see <a href="../../studio/">Kelvarion Studio</a>.</p>
+</main>
+<script>
+(function(){
+function $(id){return document.getElementById(id)}
+function js(v){return JSON.stringify(v).replace(/</g,"\\u003c")}
+function safeUrl(v){v=String(v||"").trim();return /^(https?:\/\/|\/)[^\s]*$/i.test(v)?v:""}
+function snippet(o){
+  var color=/^#[0-9a-f]{6}$/i.test(o.color)?o.color:"#1d4ed8";
+  var place=o.position==="box"?"left:12px;bottom:12px;max-width:360px":"left:0;right:0;bottom:0";
+  var css="#cc-bar{position:fixed;z-index:2147483647;"+place+";box-sizing:border-box;padding:14px 16px;background:#fff;color:#111;border:1px solid #bbb;border-radius:8px;font:15px/1.45 system-ui,sans-serif}#cc-bar p{margin:0 0 10px}#cc-bar a{color:#111}#cc-bar button{margin:0 8px 0 0;min-width:110px;min-height:44px;border:2px solid "+color+";border-radius:6px;background:#fff;color:#111;font:inherit;font-weight:600;cursor:pointer}";
+  return "<script>\n(function(){\n"+
+"var KEY='cc-choice',TEXT="+js(String(o.text||"").trim())+",POLICY="+js(safeUrl(o.policy))+",CSS="+js(css)+";\n"+
+"var ran=false;\n"+
+"function get(){try{return localStorage.getItem(KEY)}catch(e){return null}}\n"+
+"function set(v){try{localStorage.setItem(KEY,v)}catch(e){}}\n"+
+"function run(){if(ran)return;ran=true;document.querySelectorAll('script[type=\"text/plain\"][data-consent]').forEach(function(old){var s=document.createElement('script');for(var i=0;i<old.attributes.length;i++){var a=old.attributes[i];if(a.name!=='type')s.setAttribute(a.name,a.value)}s.async=false;s.text=old.text;old.parentNode.replaceChild(s,old)})}\n"+
+"function choose(v,bar){set(v);bar.remove();if(v==='yes')run();else if(ran)location.reload()}\n"+
+"function button(label,v,bar){var b=document.createElement('button');b.type='button';b.textContent=label;b.onclick=function(){choose(v,bar)};return b}\n"+
+"function show(){if(document.getElementById('cc-bar'))return;var st=document.createElement('style');st.textContent=CSS;document.head.appendChild(st);var bar=document.createElement('div');bar.id='cc-bar';bar.setAttribute('role','region');bar.setAttribute('aria-label','Cookie choice');var p=document.createElement('p');p.textContent=TEXT+' ';if(POLICY){var l=document.createElement('a');l.href=POLICY;l.textContent='Privacy policy';p.appendChild(l)}bar.appendChild(p);bar.appendChild(button('Accept','yes',bar));bar.appendChild(button('Reject','no',bar));document.body.appendChild(bar)}\n"+
+"window.cookieSettings=show;\n"+
+"function start(){var c=get();if(c==='yes')run();else if(c!=='no'&&!navigator.globalPrivacyControl)show()}\n"+
+"if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start);else start();\n"+
+"})();\n<\/script>";
+}
+function update(){
+  var s=snippet({text:$("text").value,policy:$("policy").value,color:$("color").value,position:$("position").value});
+  $("out").value=s;
+  $("frame").srcdoc='<!doctype html><meta name="viewport" content="width=device-width"><body style="font:15px system-ui;color:#555;padding:12px">Your page'+s+"</body>";
+  $("msg").textContent="";
+}
+["text","policy","color","position"].forEach(function(id){$(id).addEventListener("input",update);$(id).addEventListener("change",update)});
+$("copy").addEventListener("click",function(){
+  var el=$("out");
+  var done=function(){$("msg").textContent="Copied."};
+  var manual=function(){el.focus();el.select();$("msg").textContent="Copy was blocked. The text is selected, so press Ctrl+C or Command+C."};
+  if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(el.value).then(done,manual);else manual();
+});
+update();
+})();
+</script>
+</body>
+</html>
