@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; connect-src https://c.kelvarionworks.com; style-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+  <title>Sell or keep a rental: return on equity calculator | Kelvarion</title>
+  <meta name="description" content="See cash-on-cash return, the cash a sale would free, return on that equity and whether keeping the rental beats investing it. Free, no account.">
+  <link rel="icon" href="data:,">
+  <link rel="canonical" href="https://kelvarionworks.com/landlords/sell-or-keep-rental-return-on-equity-calculator/">
+  <meta property="og:title" content="Sell or keep a rental: return on equity calculator">
+  <meta property="og:description" content="See cash-on-cash return, the cash a sale would free, return on that equity and whether keeping the rental beats investing it. Free, no account.">
+  <meta property="og:image" content="https://kelvarionworks.com/assets/og.png">
+  <meta property="og:url" content="https://kelvarionworks.com/landlords/sell-or-keep-rental-return-on-equity-calculator/">
+  <meta property="og:type" content="website">
+  <link rel="stylesheet" href="style.css">
+  <script defer src="/kw.js"></script>
+</head>
+<body>
+  <header class="screen">
+    <p class="crumb"><a href="/">Kelvarion</a> · <a href="/landlords/">Landlord tools</a></p>
+    <h1>Sell or keep a rental: return on equity calculator</h1>
+    <p>For landlords who already own a rental and wonder whether the money tied up in it is still earning enough. Free, no account. What you type stays in this browser. Amounts are in US dollars.</p>
+    <p class="warn">A planning estimate. Growth and the other return are your guesses, not forecasts, and this is not tax or investment advice.</p>
+  </header>
+
+  <main>
+    <div class="editor screen">
+      <section aria-labelledby="h-0" class="accent">
+        <h2 id="h-0">If you sold today</h2>
+        <p class="hint">The boxes start with made-up example figures. Replace them with yours.</p>
+        <div class="grid">
+          <label>What it would sell for ($) <input data-field="value" inputmode="decimal"></label>
+          <label>Loan still owed ($) <input data-field="balance" inputmode="decimal"></label>
+          <label>Selling costs (% of price) <input data-field="sellPct" inputmode="decimal"></label>
+          <label>Tax due on the sale ($) <input data-field="saleTax" inputmode="decimal"></label>
+        </div>
+        <p class="hint">Ask an accountant for the tax figure. This page does not work out capital gains or depreciation recapture.</p>
+      </section>
+
+      <section aria-labelledby="h-1">
+        <h2 id="h-1">A year of keeping it</h2>
+        <div class="grid">
+          <label>Monthly rent ($) <input data-field="rent" inputmode="decimal"></label>
+          <label>Vacancy (%) <input data-field="vacancy" inputmode="decimal"></label>
+          <label>Taxes, insurance, repairs, management and reserve a year ($) <input data-field="costs" inputmode="decimal"></label>
+          <label>Monthly loan principal and interest ($) <input data-field="payment" inputmode="decimal"></label>
+          <label>Principal paid down this year ($) <input data-field="principal" inputmode="decimal"></label>
+        </div>
+        <p class="hint">Your loan statement or amortization schedule shows the principal.</p>
+      </section>
+
+      <section aria-labelledby="h-2">
+        <h2 id="h-2">Comparison</h2>
+        <div class="grid">
+          <label>Cash you first put in ($) <input data-field="invested" inputmode="decimal"></label>
+          <label>Value growth a year (%) <input data-field="growth" inputmode="decimal"></label>
+          <label>Return elsewhere on the freed cash (% a year) <input data-field="alt" inputmode="decimal"></label>
+        </div>
+        <p class="hint">Set growth to zero to see what the property earns without it.</p>
+        <div class="actions"><button type="button" id="blank">Start over</button></div>
+        <p id="status" class="hint" role="status"></p>
+      </section>
+
+      <a class="jump screen" href="#sheet"><span>Keep minus sell, a year</span> <strong id="jump-total"></strong> · See the sheet</a>
+    </div>
+
+    <div class="preview-col">
+    <div class="preview">
+      <article id="sheet" aria-label="Sell or keep">
+        <div class="q-head">
+          <div><strong>Sell or keep</strong><div id="m-biz"></div></div>
+          <div class="q-meta"><div id="m-date"></div></div>
+        </div>
+        <p id="m-problem"></p>
+        <dl class="q-totals">
+          <div class="grand"><dt>Cash a sale would free</dt><dd id="m-net"></dd></div>
+          <div><dt>Cash flow a year</dt><dd id="m-cashflow"></dd></div>
+          <div><dt>Cash-on-cash on what you first put in</dt><dd id="m-coc"></dd></div>
+          <div><dt>Cash flow, principal and growth a year</dt><dd id="m-gain"></dd></div>
+          <div class="grand"><dt>Return on equity</dt><dd id="m-roe"></dd></div>
+          <div><dt>Cash flow only, on equity</dt><dd id="m-cashRoe"></dd></div>
+          <div><dt>The freed cash elsewhere, a year</dt><dd id="m-elsewhere"></dd></div>
+          <div class="grand"><dt>Keeping earns this much more a year</dt><dd id="m-difference"></dd></div>
+          <div><dt>Growth needed to match selling</dt><dd id="m-needed"></dd></div>
+        </dl>
+        <p class="hint" id="m-inputs"></p>
+      </article>
+      <button type="button" id="print" class="screen primary">Print plan</button>
+      <button type="button" id="copy-text" class="screen">Copy summary</button>
+      <button type="button" id="copy-link" class="screen">Copy link to scenario</button>
+      <p id="copy-status" class="screen hint" role="status"></p>
+      <label id="summary-box" class="screen" hidden>Summary <textarea id="summary" rows="10" readonly></textarea></label>
+      <a class="back screen" href="#h-0">Back to editing</a>
+    </div>
+    </div>
+
+    <section class="screen after about">
+      <h2>How the figures are worked out</h2>
+      <p><strong>Cash a sale would free</strong> is the price less selling costs, the loan and the tax you enter. <strong>Cash flow</strong> is a year of rent less vacancy, running costs and loan payments.</p>
+      <p><strong>Return on equity</strong> is cash flow plus principal paid plus value growth, divided by the cash a sale would free. A negative difference means the other return comes out ahead on these figures. Risk, your time and later taxes are not counted.</p>
+      <p>More for landlords: <a href="/landlords/brrrr-and-rental-refinance-calculator/" data-track="brrrr_tool_clicked" data-track-meta="sell-or-keep">pull cash out with a refinance instead</a>, <a href="/landlords/rental-capex-and-maintenance-reserve-calculator/" data-track="capex_tool_clicked" data-track-meta="sell-or-keep">work out the repair reserve</a> and <a href="/landlords/" data-track="hub_clicked" data-track-meta="sell-or-keep">all landlord tools</a>.</p>
+    </section>
+    <aside class="screen interest after">
+      <h2>Tracking what each rental earns?</h2>
+      <p><a href="https://kelvarion.gumroad.com/l/qztqh" data-track="gumroad_click" data-track-meta="wb-landlord:sell-or-keep" target="_blank" rel="noopener">Landlord Rent Roll, Cash Flow and Schedule E Spreadsheet (Excel) on Gumroad</a>: a $29 Excel workbook.</p>
+    </aside>
+  </main>
+
+  <footer class="screen">
+    <p class="hint">We count visits and a few actions, never what you type. <a href="/privacy/">Privacy</a></p>
+  </footer>
+
+  <script src="calc.js"></script>
+  <script src="keep.js"></script>
+  <script src="profile.js"></script>
+  <script src="scenario.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

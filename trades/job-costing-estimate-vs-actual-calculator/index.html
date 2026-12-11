@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; connect-src https://c.kelvarionworks.com; style-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+  <title>Job costing calculator: estimate vs actual | Kelvarion</title>
+  <meta name="description" content="Compare a job's estimated and actual labor, materials, subs and other costs, and see the profit you kept or lost. Free, no account.">
+  <link rel="icon" href="data:,">
+  <link rel="canonical" href="https://kelvarionworks.com/trades/job-costing-estimate-vs-actual-calculator/">
+  <meta property="og:title" content="Job costing calculator: estimate vs actual">
+  <meta property="og:description" content="Compare a job's estimated and actual labor, materials, subs and other costs, and see the profit you kept or lost. Free, no account.">
+  <meta property="og:image" content="https://kelvarionworks.com/assets/og.png">
+  <meta property="og:url" content="https://kelvarionworks.com/trades/job-costing-estimate-vs-actual-calculator/">
+  <meta property="og:type" content="website">
+  <link rel="stylesheet" href="style.css">
+  <script defer src="/kw.js"></script>
+</head>
+<body>
+  <header class="screen">
+    <p class="crumb"><a href="/">Kelvarion</a> · <a href="/trades/">Contractor tools</a></p>
+    <h1>Job costing calculator: estimate vs actual</h1>
+    <p>For contractors and service businesses closing out a job: find where the profit went before you price the next one. Free, no account. What you type stays in this browser. Amounts are in US dollars.</p>
+    <p class="warn">A job record from your own figures. It is not accounting advice.</p>
+  </header>
+
+  <main>
+    <div class="editor screen">
+      <section aria-labelledby="h-0" class="accent">
+        <h2 id="h-0">Price and labor</h2>
+        <p class="hint">The boxes start with made-up example figures. Replace them with yours.</p>
+        <div class="grid">
+          <label>Quoted price ($) <input data-field="price" inputmode="decimal"></label>
+          <label>Change orders billed on top ($) <input data-field="extra" inputmode="decimal"></label>
+          <label>Loaded labor cost per hour ($) <input data-field="rate" inputmode="decimal"></label>
+          <label>Overhead per labor hour ($) <input data-field="overhead" inputmode="decimal"></label>
+          <label>Estimated labor hours <input data-field="estHours" inputmode="decimal"></label>
+          <label>Actual labor hours <input data-field="actHours" inputmode="decimal"></label>
+        </div>
+        <p class="hint">Loaded cost includes payroll taxes, insurance and benefits. <a href="/trades/1099-vs-w2-hire-cost-calculator/" data-track="hire_tool_clicked" data-track-meta="job-costing">Work yours out</a>.</p>
+      </section>
+
+      <section aria-labelledby="h-1">
+        <h2 id="h-1">Everything else</h2>
+        <div class="grid">
+          <label>Estimated materials ($) <input data-field="estMaterials" inputmode="decimal"></label>
+          <label>Actual materials ($) <input data-field="actMaterials" inputmode="decimal"></label>
+          <label>Estimated subcontractors ($) <input data-field="estSubs" inputmode="decimal"></label>
+          <label>Actual subcontractors ($) <input data-field="actSubs" inputmode="decimal"></label>
+          <label>Estimated equipment, permits, other ($) <input data-field="estOther" inputmode="decimal"></label>
+          <label>Actual equipment, permits, other ($) <input data-field="actOther" inputmode="decimal"></label>
+          <label>Margin you want next time (%) <input data-field="target" inputmode="decimal"></label>
+        </div>
+        <p class="hint">Use what you paid, from receipts and time records.</p>
+        <div class="actions"><button type="button" id="blank">Start over</button></div>
+        <p id="status" class="hint" role="status"></p>
+      </section>
+
+      <a class="jump screen" href="#sheet"><span>Actual profit</span> <strong id="jump-total"></strong> · See the sheet</a>
+    </div>
+
+    <div class="preview-col">
+    <div class="preview">
+      <article id="sheet" aria-label="Job cost report">
+        <div class="q-head">
+          <div><strong>Job cost report</strong><div id="m-biz"></div></div>
+          <div class="q-meta"><div id="m-date"></div></div>
+        </div>
+        <p id="m-problem"></p>
+        <dl class="q-totals">
+          <div><dt>Estimated cost</dt><dd id="m-estCost"></dd></div>
+          <div><dt>Estimated profit</dt><dd id="m-estProfit"></dd></div>
+          <div><dt>Actual cost</dt><dd id="m-actCost"></dd></div>
+          <div class="grand"><dt>Actual profit</dt><dd id="m-actProfit"></dd></div>
+          <div class="grand"><dt>Actual margin</dt><dd id="m-actMargin"></dd></div>
+          <div><dt>Labor and overhead over estimate</dt><dd id="m-labor"></dd></div>
+          <div><dt>Materials over estimate</dt><dd id="m-materials"></dd></div>
+          <div><dt>Subcontractors over estimate</dt><dd id="m-subs"></dd></div>
+          <div><dt>Other over estimate</dt><dd id="m-other"></dd></div>
+          <div class="grand"><dt>Profit lost against the estimate</dt><dd id="m-lost"></dd></div>
+          <div><dt>Price for your margin at actual cost</dt><dd id="m-needed"></dd></div>
+        </dl>
+        <p class="hint" id="m-inputs"></p>
+      </article>
+      <button type="button" id="print" class="screen primary">Print plan</button>
+      <button type="button" id="copy-text" class="screen">Copy summary</button>
+      <button type="button" id="copy-link" class="screen">Copy link to scenario</button>
+      <p id="copy-status" class="screen hint" role="status"></p>
+      <label id="summary-box" class="screen" hidden>Summary <textarea id="summary" rows="10" readonly></textarea></label>
+      <a class="back screen" href="#h-0">Back to editing</a>
+    </div>
+    </div>
+
+    <section class="screen after about">
+      <h2>How the figures are worked out</h2>
+      <p><strong>Cost</strong> is labor hours times the loaded rate plus overhead per hour, plus materials, subcontractors and other costs. <strong>Profit</strong> is the price less cost; the actual figure includes change orders billed. <strong>Margin</strong> is profit as a share of what you billed.</p>
+      <p>A negative "over estimate" line came in under. A negative "profit lost" means the job did better than estimated. The price for your margin is actual cost divided by one less the margin, rounded up to a whole dollar.</p>
+      <p>Bill changes as they happen with a <a href="/trades/change-order/" data-track="changeorder_tool_clicked" data-track-meta="job-costing">change order</a>, read the <a href="/guides/contractor-truck-roll-and-job-costing-checklist/" data-track="guide_click" data-track-meta="job-costing">job costing checklist</a>, or see <a href="/trades/" data-track="hub_clicked" data-track-meta="job-costing">all contractor tools</a>.</p>
+    </section>
+    <aside class="screen interest after">
+      <h2>Costing jobs all year?</h2>
+      <p>We sell spreadsheets on Gumroad. A contractor workbook is not listed yet.</p>
+      <a href="https://kelvarion.gumroad.com/" data-track="gumroad_click" data-track-meta="job-costing" target="_blank" rel="noopener">Visit our Gumroad store</a>
+      <p>Our estimating workbooks for handyman, lawn care, electrical, plumbing and HVAC jobs are listed now: <a href="https://kelvarion.gumroad.com/l/jugsi" data-track="gumroad_click" data-track-meta="job-costing" target="_blank" rel="noopener">5-trade estimating bundle on Gumroad</a>.</p>
+    </aside>
+  </main>
+
+  <footer class="screen">
+    <p class="hint">We count visits and a few actions, never what you type. <a href="/privacy/">Privacy</a></p>
+  </footer>
+
+  <script src="calc.js"></script>
+  <script src="jobcost.js"></script>
+  <script src="profile.js"></script>
+  <script src="scenario.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
