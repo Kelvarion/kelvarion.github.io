@@ -81,9 +81,15 @@
       <button type="button" id="print" class="screen primary">Print or save PDF</button>
       <button type="button" id="copy-text" class="screen">Copy summary</button>
       <button type="button" id="copy-link" class="screen">Copy link to scenario</button>
+      <button type="button" id="export-csv" class="screen">Export Summary CSV</button>
       <p id="copy-status" class="screen hint" role="status"></p>
       <label id="summary-box" class="screen" hidden>Summary <textarea id="summary" rows="10" readonly></textarea></label>
       <a class="back screen" href="#h-money">Back to editing</a>
+    <aside class="screen interest">
+      <h2>Prefer spreadsheets?</h2>
+      <p>We sell one-time-purchase spreadsheets on Gumroad. A freelancer workbook is not listed yet.</p>
+      <a href="https://kelvarion.gumroad.com/" data-track="gumroad_click" data-track-meta="capacity" target="_blank" rel="noopener">Visit our Gumroad store</a>
+    </aside>
     </div>
     </div>
 
@@ -100,11 +106,6 @@
       <p>The rate covers your costs and target. Compare it with what clients in your field pay before you quote it.</p>
       <p>Next: check what a fixed-fee job really earns with the <a href="/freelancers/project-profitability-and-margin-calculator/" data-track="margin_tool_clicked" data-track-meta="capacity">project margin calculator</a>, estimate <a href="/freelancers/quarterly-estimated-tax-and-set-aside-calculator/" data-track="setaside_tool_clicked" data-track-meta="capacity">quarterly taxes</a>, track a <a href="/freelancers/retainer-and-hours-tracker/" data-track="retainer_tool_clicked" data-track-meta="capacity">retainer</a>, or see all <a href="/freelancers/" data-track="hub_clicked" data-track-meta="capacity">freelancer tools</a>. If you would rather set separate federal, state and self-employment percentages, use the <a href="/freelancers/hourly-rate-and-quarterly-tax-calculator/" data-track="rate_tool_clicked" data-track-meta="capacity">simpler rate and quarterly tax calculator</a>.</p>
     </section>
-    <aside class="screen interest after">
-      <h2>Prefer spreadsheets?</h2>
-      <p>We sell one-time-purchase spreadsheets on Gumroad. A freelancer workbook is not listed yet.</p>
-      <a href="https://kelvarion.gumroad.com/" data-track="gumroad_click" data-track-meta="capacity" target="_blank" rel="noopener">Visit our Gumroad store</a>
-    </aside>
   </main>
 
   <footer class="screen">
@@ -116,5 +117,6 @@
   <script src="profile.js"></script>
   <script src="scenario.js"></script>
   <script src="app.js"></script>
+  <script src="csv.js"></script>
 </body>
 </html>

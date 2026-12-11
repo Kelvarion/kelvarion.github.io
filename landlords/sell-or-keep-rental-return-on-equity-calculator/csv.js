@@ -29,15 +29,16 @@
     const results = [...sheet.querySelectorAll("dl > div")].filter((d) => d.checkVisibility())
       .map((d) => [text(d.querySelector("dt")), text(d.querySelector("dd"))]);
     if (text(sheet.querySelector('[id$="-problem"]')) || !results.some(([, v]) => v && v !== "—")) return null;
-    const inputs = [...document.querySelectorAll(".editor [data-field]")].filter((f) => f.value.trim())
-      .map((f) => [text(f.closest("label")?.firstChild) || f.dataset.field, f.tagName === "SELECT" ? text(f.selectedOptions[0]) : f.value.trim()]);
-    const lines = [...sheet.querySelectorAll("tbody tr")].filter((r) => r.checkVisibility()).map((r) => [...r.cells].map(text));
+    const shown = (f) => f.tagName === "SELECT" ? text(f.selectedOptions[0]) : f.type === "checkbox" ? (f.checked ? "Yes" : "No") : f.value.trim();
+    const inputs = [...document.querySelectorAll(".editor [data-field]")]
+      .map((f) => [text(f.closest("label")?.firstChild) || f.dataset.field, shown(f)]).filter(([, v]) => v);
+    const tables = [...sheet.querySelectorAll("table")].filter((t) => t.checkVisibility()).flatMap((t) => [[], ...[...t.rows].map((r) => [...r.cells].map(text))]);
     return [
       [text(document.querySelector("h1"))],
       ["Exported from", location.origin + location.pathname],
       [], ["Your figures"], ...inputs,
       [], ["Results"], ...results,
-      ...(lines.length ? [[], ["A month", "Amount"], ...lines] : []),
+      ...tables,
       [], ["Planning figures only, not financial or tax advice."],
     ];
   }
