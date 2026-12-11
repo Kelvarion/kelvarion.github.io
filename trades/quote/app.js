@@ -415,11 +415,13 @@
     } catch {
       // Blocked storage: the form simply opens empty.
     }
-    track(to === "change-order" ? "handoff_change_order" : "handoff_receipt");
+    track("handoff_" + to.replace("-", "_").replace("payment_receipt", "receipt"));
     location.assign("../" + to + "/");
   }
   $("to-change-order").addEventListener("click", () => handOff("change-order"));
   $("to-receipt").addEventListener("click", () => handOff("payment-receipt"));
+  $("to-work-order").addEventListener("click", () => handOff("work-order"));
+  $("to-sign-off").addEventListener("click", () => handOff("sign-off"));
 
   $("copy-text").addEventListener("click", async () => {
     if (!totals(state.lines, state.markup, state.depositPct).total) {

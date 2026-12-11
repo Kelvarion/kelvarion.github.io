@@ -66,6 +66,33 @@
   profile.seed();
   let state = profile.apply(load());
 
+  // A quote can hand its job over in sessionStorage. Read once, then removed; anything odd is ignored.
+  function takeHandoff() {
+    try {
+      const raw = sessionStorage.getItem("kelvarion.handoff.v1");
+      sessionStorage.removeItem("kelvarion.handoff.v1");
+      const data = JSON.parse(raw);
+      const keys = ["title", "client", "address", "number", "total", "deposit"];
+      if (!data || data.v !== 1 || data.to !== "work-order" || keys.some((k) => typeof data[k] !== "string" || data[k].length > 300)) return null;
+      return data;
+    } catch {
+      return null;
+    }
+  }
+
+  let handoffNote = "";
+  const handed = takeHandoff();
+  if (handed) {
+    const untouched = !state.client && !state.address && !state.description && state.lines.every((l) => !l.desc);
+    if (untouched) {
+      Object.assign(state, { client: handed.client, address: handed.address, description: handed.title });
+      if (handed.number && !state.notes) state.notes = "Quote no. " + handed.number;
+      handoffNote = "Filled in from your quote. Add the work to do, the date and the lines.";
+    } else {
+      handoffNote = "Your saved work order is still here, so nothing from the quote was filled in. Start another work order to use it.";
+    }
+  }
+
   function save() {
     try {
       localStorage.setItem(KEY, JSON.stringify(state));
@@ -214,4 +241,5 @@
     render(false);
   });
   render();
+  if (handoffNote) $("status").textContent = handoffNote;
 })();
