@@ -3,14 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Game dev asset packs: UI kit, Godot systems and UI sounds</title>
-<meta name="description" content="Three Kelvarion packs for indie games: a vector UI and HUD kit, Godot 4 save, inventory, juice and audio systems, and 216 synthesized menu sounds. Launching soon.">
+<title>Game dev asset packs: UI kit, Godot 4 code kits and UI sounds</title>
+<meta name="description" content="Four Kelvarion packs for indie games: a UI and HUD kit, two Godot 4 code kits (saves and inventory; dialogue and quests) and 216 menu sounds. Launching soon.">
 <meta name="theme-color" content="#07090c">
 <link rel="canonical" href="https://kelvarionworks.com/assets/">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Kelvarion">
-<meta property="og:title" content="Game dev asset packs: UI kit, Godot systems and UI sounds">
-<meta property="og:description" content="Three Kelvarion packs for indie games: a vector UI and HUD kit, Godot 4 save, inventory, juice and audio systems, and 216 synthesized menu sounds. Launching soon.">
+<meta property="og:title" content="Game dev asset packs: UI kit, Godot 4 code kits and UI sounds">
+<meta property="og:description" content="Four Kelvarion packs for indie games: a UI and HUD kit, two Godot 4 code kits (saves and inventory; dialogue and quests) and 216 menu sounds. Launching soon.">
 <meta property="og:url" content="https://kelvarionworks.com/assets/">
 <meta property="og:image" content="https://kelvarionworks.com/assets/og/game-dev-assets.png">
 <meta property="og:image:width" content="1200">
@@ -38,7 +38,7 @@ audio{width:100%}
 <h1>Game dev asset packs</h1>
 <p class="lede">Practical building blocks for indie games: interface art, core systems code and menu sounds. None of them is on sale yet.</p>
 <div class="callout">How these are made: original code, written with AI assistance, generates the art and sounds. No third-party art, recordings or AI image or audio generators are used.</div>
-<nav class="cta" aria-label="Packs"><a class="btn ghost" href="#ui-hud-kit">UI &amp; HUD kit</a><a class="btn ghost" href="#godot-core-systems">Godot systems</a><a class="btn ghost" href="#ui-sfx">UI sounds</a></nav>
+<nav class="cta" aria-label="Packs"><a class="btn ghost" href="#ui-hud-kit">UI &amp; HUD kit</a><a class="btn ghost" href="#godot-core-systems">Core systems</a><a class="btn ghost" href="#godot-dialogue-quest">Dialogue &amp; quests</a><a class="btn ghost" href="#ui-sfx">UI sounds</a></nav>
 <section class="pack" id="ui-hud-kit">
 <h2>Clean UI &amp; HUD Kit</h2>
 <p class="status"><span class="price">$12</span> <span class="soon">Launching soon on Gumroad and itch.io</span></p>
@@ -53,9 +53,19 @@ audio{width:100%}
 <p class="status"><span class="price">$19</span> <span class="soon">Launching soon on Gumroad and itch.io</span></p>
 <p>Drop-in GDScript for the parts every game needs: saving, inventory, game feel and sound effect playback. Use one system or all four.</p>
 <figure><img src="store/godot-banner.webp" alt="Godot 4 Core Systems banner" width="1280" height="720" loading="lazy"></figure>
+<p>Writing a story game? SaveManager can store the dialogue flags and quest progress from the <a href="#godot-dialogue-quest">Dialogue, Quest &amp; State Machine Kit</a>.</p>
 <ul><li>SaveManager: backup-before-replace writes, recovery from damaged files, schema migrations</li><li>GridInventory: stacks, weight limits and a drag-and-drop grid with keyboard and gamepad support</li><li>JuiceManager: camera shake, hitstop, squash and stretch, reduced-motion switch</li><li>AudioPool: pooled voices with priorities, per-sound caps and pitch variance</li><li>25 headless tests you can run yourself; tested on Godot 4.3, 4.7.2 and 4.8 (Windows)</li><li>Free Lite sample at launch: the complete AudioPool system</li></ul>
 <div class="shots"><a href="store/godot-architecture.webp"><img src="store/godot-architecture.webp" alt="Diagram of the save, inventory, juice and audio systems" width="1280" height="960" loading="lazy"></a><a href="store/godot-api.webp"><img src="store/godot-api.webp" alt="API reference sheet for the four Godot systems" width="1280" height="960" loading="lazy"></a></div>
 <p class="note">Web, mobile and C# projects have not been tested. The save checksum detects damage; it is not encryption or anti-cheat.</p>
+</section>
+<section class="pack" id="godot-dialogue-quest">
+<h2>Godot 4 Dialogue, Quest &amp; State Machine Kit</h2>
+<p class="status"><span class="price">$19</span> <span class="soon">Launching soon on Gumroad and itch.io</span></p>
+<p>Branching conversations, quest chains and node-based states in GDScript. Its save data goes straight into the SaveManager from <a href="#godot-core-systems">Godot 4 Core Systems</a> (sold separately; not required).</p>
+<figure><img src="store/quest-banner.webp" alt="Godot 4 Dialogue, Quest and State Machine Kit banner" width="1280" height="720" loading="lazy"></figure>
+<ul><li>Dialogue: JSON branching, conditions, variables, choices and a typewriter box with portraits and a reduced-motion switch</li><li>Quests: multi-step objectives, prerequisite chains and rewards that pay once</li><li>State machine: one node per state, with guards and history</li><li>28 headless tests you can run yourself; tested on Godot 4.3, 4.7.2 and 4.8 (Windows)</li><li>Free Lite sample at launch: the complete state machine</li></ul>
+<div class="shots"><a href="store/quest-dialogue.webp"><img src="store/quest-dialogue.webp" alt="The demo running in Godot: a character offers four dialogue choices" width="1280" height="720" loading="lazy"></a><a href="store/quest-systems.webp"><img src="store/quest-systems.webp" alt="The dialogue, quest and state machine systems with demo screenshots" width="1280" height="960" loading="lazy"></a><a href="store/quest-code.webp"><img src="store/quest-code.webp" alt="Dialogue and quest JSON beside the GDScript that runs them" width="1280" height="960" loading="lazy"></a></div>
+<p class="note">No visual graph editor or translation system. Web, mobile, console and C# projects have not been tested.</p>
 </section>
 <section class="pack" id="ui-sfx">
 <h2>UI &amp; Menu SFX Library</h2>
