@@ -146,6 +146,7 @@
       "Effective hourly rate: " + (p.effective === null ? "n/a" : format(p.effective)),
       "Break-even client count: " + p.breakEven,
       inputs(),
+      "Calculated at kelvarionworks.com/freelancers/agency-capacity-and-retainer-calculator/",
     ].join("\n"));
     track("copy_summary");
   });

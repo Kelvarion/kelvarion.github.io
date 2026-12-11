@@ -135,6 +135,7 @@
       `Cash-on-cash ${pct(r.cashOnCash)} on ${format(r.invested)} put in`,
       `1% rule: ${rule(r)}`,
       "Planning figures only, not financial or tax advice.",
+      "Calculated at kelvarionworks.com/landlords/rental-cash-flow-calculator/",
     ].join("\n"));
     // The shared message is written for customers; this one is for the investor.
     if ($("copy-status").textContent.startsWith("Copied")) $("copy-status").textContent = "Copied.";
