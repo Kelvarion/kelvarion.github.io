@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Roblox Game Pass and Developer Product Revenue Calculator</title>
+<meta name="description" content="Free Roblox calculator for a price list of up to four game passes and developer products: Robux after the 30% fee, and the price that nets what you want per sale.">
+<meta name="theme-color" content="#07090c">
+<link rel="canonical" href="https://kelvarionworks.com/roblox/game-pass-price-list-calculator/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Roblox Game Pass and Developer Product Revenue Calculator">
+<meta property="og:description" content="Free Roblox calculator for a price list of up to four game passes and developer products: Robux after the 30% fee, and the price that nets what you want per sale.">
+<meta property="og:url" content="https://kelvarionworks.com/roblox/game-pass-price-list-calculator/">
+<meta property="og:image" content="https://kelvarionworks.com/assets/og/roblox-game-pass-price-list-calculator.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Roblox Game Pass and Developer Product Revenue Calculator">
+<meta name="twitter:card" content="summary_large_image">
+<script defer src="/kw.js"></script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Kelvarion", "item": "https://kelvarionworks.com/"}, {"@type": "ListItem", "position": 2, "name": "Roblox tools", "item": "https://kelvarionworks.com/roblox/"}, {"@type": "ListItem", "position": 3, "name": "Roblox Game Pass and Developer Product Revenue Calculator", "item": "https://kelvarionworks.com/roblox/game-pass-price-list-calculator/"}]}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Roblox Game Pass and Developer Product Revenue Calculator", "url": "https://kelvarionworks.com/roblox/game-pass-price-list-calculator/", "description": "Free Roblox calculator for a price list of up to four game passes and developer products: Robux after the 30% fee, and the price that nets what you want per sale.", "applicationCategory": "DeveloperApplication", "operatingSystem": "Any (web browser)", "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}}</script>
+<style>
+:root { --bg:#07090c; --card:#10151c; --text:#e8edf3; --muted:#a9b4c2; --line:#1c232d; --accent:#4fd2f5; --good:#86efac; --bad:#fca5a5; }
+* { box-sizing:border-box; }
+body { margin:0; padding:24px 16px; background:var(--bg); color:var(--text); font:16px/1.5 system-ui, sans-serif; overflow-wrap:break-word; }
+main { max-width:640px; margin:0 auto; }
+h1 { font-size:1.6rem; margin:0 0 4px; }
+h2, legend { font-size:1.05rem; font-weight:700; margin:0 0 8px; padding:0; }
+p { margin:0 0 12px; }
+.muted { color:var(--muted); font-size:.9rem; }
+section { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:16px; margin:16px 0; }
+fieldset { border:0; padding:0; margin:0 0 12px; display:grid; grid-template-columns:1fr 1fr; gap:8px; min-width:0; }
+legend { font-size:.95rem; }
+label { display:block; font-size:.85rem; min-width:0; }
+input { display:block; width:100%; margin-top:4px; padding:10px; font:inherit; color:var(--text); background:var(--bg); border:1px solid var(--line); border-radius:8px; }
+dl { display:grid; grid-template-columns:1fr auto; gap:6px 12px; margin:0 0 12px; }
+dt { min-width:0; }
+dd { margin:0; text-align:right; font-variant-numeric:tabular-nums; font-weight:600; }
+a { color:var(--accent); }
+body { padding:0; overflow-wrap:break-word; }
+.wrap { max-width:760px; margin:0 auto; padding-left:20px; padding-right:20px; }
+header { border-bottom:1px solid var(--line); }
+header .wrap { display:flex; justify-content:space-between; align-items:center; min-height:56px; }
+header a { text-decoration:none; font-weight:700; }
+main.wrap { padding-top:28px; }
+aside { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:16px 18px; margin:20px 0; }
+.buy { display:block; text-align:center; background:var(--accent); color:#04131b; font-weight:700; text-decoration:none; border-radius:10px; padding:12px; }
+body > footer { color:var(--muted); font-size:.9rem; padding:24px 0 40px; }
+</style>
+</head>
+<body>
+<header><div class="wrap"><a href="/">Kelvarion</a><a href="/roblox/">Roblox tools</a></div></header>
+<main class="wrap">
+<h1>Roblox Pass and Product Price List</h1>
+<p class="muted">What a month of game pass and developer product sales in your own experience could net after the 30% marketplace fee. Rates checked 2026-12-10. An estimate, not a promise of payment.</p>
+
+<section id="items"></section>
+
+<section>
+  <h2>Per month, all items</h2>
+  <dl>
+    <dt>Robux buyers spend</dt><dd id="gross"></dd>
+    <dt>Roblox marketplace fee (30%)</dt><dd id="fee"></dd>
+    <dt>Earned Robux after the fee</dt><dd id="net"></dd>
+    <dt>DevEx value at $0.0038 per Earned Robux</dt><dd id="usd"></dd>
+  </dl>
+  <p class="muted" id="minimum" aria-live="polite"></p>
+</section>
+
+<section>
+  <h2>Work backwards</h2>
+  <label>Robux you want from each sale
+    <input id="target" type="text" inputmode="numeric" autocomplete="off" value="70">
+  </label>
+  <p id="needed" aria-live="polite" style="margin:12px 0 0"></p>
+</section>
+
+<section>
+  <h2>Selling it safely</h2>
+  <p>Developer product purchases need a <code>ProcessReceipt</code> handler that grants each purchase once. Our paid Creator Store plugin, <a href="https://create.roblox.com/store/asset/125332396455898">MonetizeSafe &amp; NetGuard Wizard</a> ($24.99), installs DataStore, purchase and rate-limit modules into your game.</p>
+  <p class="muted">Free guide: <a href="https://kelvarionworks.com/roblox/monetization-processreceipt-and-gamepass-guide/">ProcessReceipt and game passes</a>.</p>
+</section>
+
+<p class="muted">Each sale is rounded down to whole Robux (an assumption). Refunds, taxes, ad spend and the sales hold are not included. DevEx has its own eligibility rules and a minimum balance of 30,000 Earned Robux; Robux earned before September 5, 2025 cash out at a lower rate. Sources: <a href="https://create.roblox.com/docs/monetize-experiences">Monetize your games</a>, <a href="https://create.roblox.com/docs/production/monetization/developer-exchange">Developer Exchange</a>.</p>
+
+<aside><p><strong>ThumbSafe</strong> ($4.99). Our plugin that checks shop buttons on phone and tablet sizes: too small, or under the thumbstick and jump button.</p><p class="muted">It reads StarterGui in Studio, so it does not see UI that scripts create while the game runs.</p><a class="buy" href="https://create.roblox.com/store/asset/127236627274008" data-track="roblox_click" data-track-meta="thumbsafe">ThumbSafe on Creator Store: $4.99</a></aside>
+<p>More free calculators: <a href="https://kelvarionworks.com/roblox/datastore-budget-calculator/">DataStore budget</a> &middot; <a href="https://kelvarionworks.com/roblox/devex-payout-calculator/">DevEx payout</a></p>
+<p>Free guides: <a href="https://kelvarionworks.com/roblox/monetization-processreceipt-and-gamepass-guide/">ProcessReceipt and game passes</a> &middot; <a href="https://kelvarionworks.com/roblox/how-to-build-a-mobile-safe-game-pass-shop-ui-in-roblox/">A game pass shop that works on phones</a></p>
+<p><a href="https://kelvarionworks.com/roblox/">All our Roblox Studio tools</a></p>
+</main>
+<footer><div class="wrap">We make the tools linked on this page. Prices checked December 2026; the Creator Store
+price applies. Made with AI assistance. Page views and link clicks are counted without cookies; what you type is
+never sent. Kelvarion is not affiliated with Roblox Corporation. <a href="/privacy/">Privacy</a></div></footer>
+<script>
+var MOST = 1000000000;
+var START = [[99, 100], [199, 40], [25, 300], [0, 0]];
+var $ = function (id) { return document.getElementById(id); };
+
+// "1,000" and "1 000" are thousands; otherwise a comma is a decimal point
+function whole(text) {
+  var s = String(text).trim();
+  s = /^\d{1,3}([, ]\d{3})+(\.\d+)?$/.test(s) ? s.replace(/[, ]/g, "") : s.replace(",", ".");
+  var n = Number(s);
+  return isFinite(n) && n > 0 ? Math.min(Math.floor(n), MOST) : 0;
+}
+function show(n) { return n.toLocaleString("en-US"); }
+
+function render() {
+  var gross = 0, net = 0;
+  START.forEach(function (_, i) {
+    var price = whole($("price" + i).value), sales = whole($("sales" + i).value);
+    gross += price * sales;
+    net += Math.floor(price * 7 / 10) * sales;
+  });
+  $("gross").textContent = show(gross);
+  $("fee").textContent = show(gross - net);
+  $("net").textContent = show(net);
+  $("usd").textContent = "$" + (net * 38 / 10000).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  $("minimum").textContent = net >= 30000
+    ? "One month reaches the 30,000 minimum. You still have to meet the other requirements."
+    : show(30000 - net) + " more Earned Robux would reach the 30,000 minimum.";
+  var target = whole($("target").value);
+  var price = Math.ceil(target * 10 / 7);
+  $("needed").textContent = target ? "Set the price to at least " + show(price) + " Robux." : "Enter a whole number above 0.";
+}
+
+$("items").innerHTML = START.map(function (item, i) {
+  var field = function (id, label, value) {
+    return "<label>" + label + "<input id=\"" + id + i + "\" type=\"text\" inputmode=\"numeric\" autocomplete=\"off\" value=\"" + value + "\"></label>";
+  };
+  return "<fieldset><legend>Item " + (i + 1) + "</legend>" + field("price", "Price (Robux)", item[0]) + field("sales", "Sales per month", item[1]) + "</fieldset>";
+}).join("");
+document.addEventListener("input", render);
+render();
+</script>
+</body>
+</html>
