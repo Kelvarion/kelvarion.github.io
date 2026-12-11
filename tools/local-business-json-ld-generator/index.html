@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LocalBusiness Schema Generator for Trades, Free JSON-LD</title>
+<meta name="description" content="Fill in a form and copy LocalBusiness JSON-LD for a plumber, HVAC, electrician, roofer or other trade, with hours and service area. Runs in your browser.">
+<link rel="canonical" href="https://kelvarionworks.com/tools/local-business-json-ld-generator/">
+<meta property="og:title" content="LocalBusiness schema generator for trades">
+<meta property="og:description" content="Fill in a form and copy JSON-LD for a local trade business.">
+<meta property="og:image" content="https://kelvarionworks.com/assets/og.png">
+<meta property="og:url" content="https://kelvarionworks.com/tools/local-business-json-ld-generator/">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../../client-audit/img/icon.png">
+<link rel="stylesheet" href="../../assets/site.css">
+<link rel="stylesheet" href="../../assets/tools.css">
+<style>
+#out{box-sizing:border-box;width:100%;font-family:ui-monospace,Consolas,monospace;font-size:13px}
+.grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(220px,1fr))}
+.days{display:flex;flex-wrap:wrap;gap:6px 16px;margin:8px 0}
+</style>
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"WebApplication","name":"LocalBusiness schema generator for trades","url":"https://kelvarionworks.com/tools/local-business-json-ld-generator/","applicationCategory":"DeveloperApplication","operatingSystem":"Any","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"}}
+</script>
+<script defer src="/kw.js"></script></head>
+<body>
+<header class="top"><a class="home" href="../../">Kelvarion</a><a href="../../#extensions">Extensions</a><a href="../../tools/">Tools</a><a href="../../guides/">Guides</a></header>
+<main>
+<p class="note crumbs"><a href="../">Free tools</a> / LocalBusiness schema generator</p>
+<h1>LocalBusiness schema generator for trades</h1>
+<p class="lede">Fill in what is true about the business and copy the JSON-LD into the site. Empty fields are left out.</p>
+<p class="note">Runs entirely in your browser. Nothing you type is uploaded.</p>
+
+<section class="tool" aria-labelledby="b-h">
+<h2 id="b-h">The business</h2>
+<div class="grid">
+<label class="f">Type<select id="type"><option value="Plumber">Plumber</option><option value="HVACBusiness">Heating and cooling (HVAC)</option><option value="Electrician">Electrician</option><option value="RoofingContractor">Roofing contractor</option><option value="HousePainter">House painter</option><option value="Locksmith">Locksmith</option><option value="MovingCompany">Moving company</option><option value="GeneralContractor">General contractor</option><option value="HomeAndConstructionBusiness">Other home service</option><option value="LocalBusiness">Other local business</option></select></label>
+<label class="f">Business name<input id="name" autocomplete="off"></label>
+<label class="f">Website<input id="url" autocomplete="off" placeholder="https://example.com"></label>
+<label class="f">Phone<input id="telephone" autocomplete="off" placeholder="+1-555-0100"></label>
+<label class="f">Street address<input id="street" autocomplete="off"></label>
+<label class="f">City<input id="city" autocomplete="off"></label>
+<label class="f">State or region<input id="region" autocomplete="off"></label>
+<label class="f">Postal code<input id="postal" autocomplete="off"></label>
+<label class="f">Country code<input id="country" autocomplete="off" placeholder="US"></label>
+<label class="f">Photo or logo address<input id="image" autocomplete="off"></label>
+</div>
+<p><label class="f">Areas served, separated by commas<input id="areas" autocomplete="off" placeholder="Springfield, Shelbyville"></label></p>
+<p><label class="f">Profile pages (Facebook, Google, Yelp), one per line<textarea id="same" rows="3" spellcheck="false"></textarea></label></p>
+<h3>Opening hours</h3>
+<div class="days">
+<label class="chk"><input type="checkbox" id="Monday">Mon</label><label class="chk"><input type="checkbox" id="Tuesday">Tue</label><label class="chk"><input type="checkbox" id="Wednesday">Wed</label><label class="chk"><input type="checkbox" id="Thursday">Thu</label><label class="chk"><input type="checkbox" id="Friday">Fri</label><label class="chk"><input type="checkbox" id="Saturday">Sat</label><label class="chk"><input type="checkbox" id="Sunday">Sun</label>
+</div>
+<div class="grid"><label class="f">Opens<input type="time" id="opens"></label><label class="f">Closes<input type="time" id="closes"></label></div>
+<p class="note">Hours are added only when at least one day and both times are set.</p>
+</section>
+
+<section class="tool" aria-labelledby="o-h">
+<h2 id="o-h">Your JSON-LD</h2>
+<textarea id="out" rows="18" readonly spellcheck="false" aria-labelledby="o-h"></textarea>
+<div class="btnrow"><button type="button" class="btn small" id="copy">Copy</button></div>
+<p id="msg" role="status"></p>
+</section>
+
+<h2>Before you add it</h2>
+<ul>
+<li>Use only details that are also visible on the site, and keep them the same as on the Google Business Profile.</li>
+<li>Google expects a name and an address for local business results. A business that works only at customers' homes may not want a street address public; leave it out rather than inventing one.</li>
+<li>Structured data helps search engines read the page. It does not guarantee a rich result or a better ranking.</li>
+<li>Paste the finished code into the <a href="../schema-markup-checker/">JSON-LD schema checker</a> to catch syntax mistakes.</li>
+</ul>
+
+<h2>For client work</h2>
+<p><a href="../../client-audit/">Client Audit</a> is our browser extension that checks a page for common SEO and accessibility problems and makes a report for your client. If a trade business needs the website itself, see <a href="../../studio/">Kelvarion Studio</a>.</p>
+</main>
+<script>
+(function(){
+var DAYS=["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"];
+var TEXT=["type","name","url","telephone","street","city","region","postal","country","image","areas","same","opens","closes"];
+function $(id){return document.getElementById(id)}
+function one(v){return String(v||"").replace(/\s+/g," ").trim()}
+function web(v){v=one(v);if(!v)return "";return /^https?:\/\//i.test(v)?v:"https://"+v}
+function build(d){
+  var o={"@context":"https://schema.org","@type":d.type||"LocalBusiness"};
+  function put(k,v){if(v&&v.length!==0)o[k]=v}
+  put("name",one(d.name));put("url",web(d.url));put("telephone",one(d.telephone));put("image",web(d.image));
+  var a={"@type":"PostalAddress"},n=0;
+  [["streetAddress",d.street],["addressLocality",d.city],["addressRegion",d.region],["postalCode",d.postal],["addressCountry",d.country]].forEach(function(p){if(one(p[1])){a[p[0]]=one(p[1]);n++}});
+  if(n)o.address=a;
+  put("areaServed",String(d.areas||"").split(",").map(one).filter(Boolean));
+  put("sameAs",String(d.same||"").split(/\r?\n/).map(web).filter(Boolean));
+  if(d.days.length&&d.opens&&d.closes)o.openingHoursSpecification={"@type":"OpeningHoursSpecification",dayOfWeek:d.days,opens:d.opens,closes:d.closes};
+  return o;
+}
+function snippet(o){return '<script type="application/ld+json">\n'+JSON.stringify(o,null,2).replace(/</g,"\\u003c")+'\n<\/script>'}
+function update(){
+  var d={};TEXT.forEach(function(k){d[k]=$(k).value});
+  d.days=DAYS.filter(function(x){return $(x).checked});
+  $("out").value=snippet(build(d));$("msg").textContent="";
+}
+TEXT.concat(DAYS).forEach(function(id){$(id).addEventListener("input",update);$(id).addEventListener("change",update)});
+$("copy").addEventListener("click",function(){
+  var el=$("out");
+  var done=function(){$("msg").textContent="Copied."};
+  var manual=function(){el.focus();el.select();$("msg").textContent="Copy was blocked. The text is selected, so press Ctrl+C or Command+C."};
+  if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(el.value).then(done,manual);else manual();
+});
+update();
+})();
+</script>
+</body>
+</html>
