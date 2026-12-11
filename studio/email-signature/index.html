@@ -1,0 +1,287 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Free Contractor Email Signature Builder for Gmail and Outlook | Kelvarion</title>
+<meta name="description" content="Build a clean email signature for your trade business: rich, plain text and HTML versions for Gmail, Outlook and Apple Mail. Runs in your browser; nothing is sent anywhere.">
+<link rel="canonical" href="https://kelvarionworks.com/studio/email-signature/">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%2314181f'/%3E%3Cpath d='M10 7v18M23 7l-11 9 11 9' stroke='%23ffb020' stroke-width='4' fill='none'/%3E%3C/svg%3E">
+<meta property="og:title" content="Free Contractor Email Signature Builder for Gmail and Outlook | Kelvarion">
+<meta property="og:description" content="Build a clean email signature for your trade business: rich, plain text and HTML versions for Gmail, Outlook and Apple Mail. Runs in your browser; nothing is sent anywhere.">
+<meta property="og:url" content="https://kelvarionworks.com/studio/email-signature/">
+<meta property="og:type" content="website">
+<meta property="og:image" content="https://kelvarionworks.com/assets/og/studio.png">
+<style>
+:root{--ink:#14181f;--paper:#f6f3ec;--card:#fff;--muted:#4c5462;--line:#ddd7ca;--amber:#ffb020}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{background:var(--paper);color:var(--ink);font:17px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+a{color:inherit}
+.wrap{max-width:1080px;margin:0 auto;padding:0 20px}
+header{background:var(--ink);color:#fff}
+header .wrap{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:64px}
+.brand{font-weight:800;line-height:1.25}
+.btn{display:inline-block;background:var(--amber);color:var(--ink);font-weight:800;text-decoration:none;padding:13px 22px;border-radius:6px;line-height:1.3}
+.btn.small{padding:11px 14px;font-size:.92rem;white-space:nowrap}
+.btn.ghost{background:transparent;border:2px solid currentColor;color:#fff;padding:11px 20px}
+.btn:focus-visible,a:focus-visible{outline:3px solid #2563eb;outline-offset:2px}
+.hero{background:var(--ink);color:#fff;padding:48px 0 60px;border-bottom:6px solid var(--amber)}
+.kicker{color:var(--amber);font-weight:700;font-size:.82rem;text-transform:uppercase;letter-spacing:.1em;margin-bottom:14px}
+h1{font-size:clamp(1.75rem,4.6vw,3rem);line-height:1.18;letter-spacing:-.015em;max-width:21em}
+.hero p.sub{color:#cdd2da;max-width:36em;margin:20px 0 28px}
+.actions{display:flex;flex-wrap:wrap;gap:12px}
+section{padding:56px 0}
+h2{font-size:clamp(1.5rem,3vw,2rem);line-height:1.2;letter-spacing:-.01em;margin-bottom:10px}
+.lead{color:var(--muted);max-width:40em;margin-bottom:28px}
+.grid{display:grid;gap:20px;grid-template-columns:repeat(auto-fit,minmax(270px,1fr))}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:22px}
+.sample{text-decoration:none;display:block;padding:0;overflow:hidden}
+.sample img{display:block;width:100%;height:380px;object-fit:cover;object-position:top;border-bottom:1px solid var(--line)}
+.sample div{padding:16px 20px}
+.sample strong{display:block}
+.sample span{color:var(--muted);font-size:.92rem}
+#samples .grid{grid-template-columns:repeat(auto-fit,minmax(230px,1fr))}
+.steps{list-style:none;padding:0;counter-reset:s}
+.steps li{margin:0;counter-increment:s}
+.steps h3::before{content:counter(s);display:inline-block;width:28px;height:28px;border-radius:50%;background:var(--amber);text-align:center;line-height:28px;margin-right:10px}
+.price{font-size:2.4rem;font-weight:900;line-height:1.1;margin-bottom:6px}
+.price small{font-size:1rem;font-weight:600;color:var(--muted)}
+ul,ol{padding-left:20px}
+li{margin-bottom:8px}
+h3{font-size:1.08rem;margin-bottom:8px}
+.alt{background:#fff;border-block:1px solid var(--line)}
+.alt .card{background:var(--paper)}
+table{border-collapse:collapse;width:100%;max-width:720px;background:var(--card);font-size:.95rem}
+th,td{border:1px solid var(--line);padding:9px 8px;text-align:center}
+th:first-child,td:first-child{text-align:left}
+.note{color:var(--muted);font-size:.88rem;margin-top:12px;max-width:52em}
+footer{background:var(--ink);color:#cdd2da;padding:32px 0;font-size:.92rem}
+@media (max-width:420px){table{font-size:.8rem}th,td{padding:7px 4px}.brand{font-size:.92rem}}
+.sample img{height:420px}
+.narrow{max-width:760px}
+/*kit*/.kit{background:#fff;border-bottom:1px solid var(--line);padding:10px 0}
+.kit .wrap{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center}
+.kit strong{font-size:.9rem}
+.kit ol{display:flex;flex-wrap:wrap;gap:6px;list-style:none;padding:0;margin:0}
+.kit li{margin:0}
+.kit a,.kit span.cur{display:inline-block;padding:8px 12px;border:1px solid var(--line);border-radius:999px;font-size:.9rem;font-weight:700;text-decoration:none;min-height:36px}
+.kit span.cur{background:var(--ink);color:#fff;border-color:var(--ink)}
+.kit .kitnote{font-size:.85rem;color:var(--muted);margin:0;flex-basis:100%}
+.kit .kitnote button{font:inherit;font-size:.85rem;background:none;border:0;padding:6px 2px;text-decoration:underline;cursor:pointer;color:inherit;min-height:36px}
+.kit a.est{background:var(--amber);border-color:var(--ink);color:var(--ink)}
+/*endkit*/
+</style>
+<style>
+.tool{display:grid;gap:24px;grid-template-columns:minmax(0,1fr)}
+@media (min-width:900px){.tool{grid-template-columns:minmax(0,360px) minmax(0,1fr);align-items:start}}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:18px}
+.panel label{display:block;font-weight:700;margin-top:12px}
+.panel label:first-child{margin-top:0}
+.hint{color:var(--muted);font-weight:400;font-size:.88rem}
+.panel input,.panel select,.panel textarea{display:block;width:100%;font:inherit;padding:10px 12px;border:1px solid var(--line);border-radius:6px;background:#fff;color:var(--ink);margin-top:4px;min-height:44px}
+.panel textarea{min-height:110px;resize:vertical}
+.btnrow{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
+.btnrow button{font:inherit;font-weight:800;min-height:44px;padding:10px 18px;border:2px solid var(--ink);border-radius:6px;background:var(--amber);color:var(--ink);cursor:pointer}
+.btnrow button.alt{background:#fff}
+.btnrow button:disabled{opacity:.5;cursor:not-allowed}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid #2563eb;outline-offset:2px}
+#msg{color:#a4161a;font-weight:700;margin-top:8px;min-height:1.4em}
+#msg.ok{color:#0b6b2f}
+.cutnote{color:var(--muted);font-size:.88rem;margin-top:10px}
+.out{margin-top:20px}
+.out h2{font-size:1.15rem;margin:0 0 6px}
+.out textarea{display:block;width:100%;font:inherit;padding:10px 12px;border:1px solid var(--line);border-radius:6px;background:#fff;color:var(--ink);min-height:120px;resize:vertical}
+.out .meta{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;margin-top:6px}
+.copy{font:inherit;font-weight:800;min-height:44px;padding:8px 16px;border:2px solid var(--ink);border-radius:6px;background:var(--amber);color:var(--ink);cursor:pointer}
+.copied{color:#0b6b2f;font-size:.9rem;font-weight:700}
+#preview{background:#fff;border:1px dashed var(--line);border-radius:8px;padding:16px;overflow-x:auto;min-width:0}
+.empty{padding:30px 6px;color:#555}
+.panel textarea{min-height:0}
+</style>
+<script defer src="/kw.js"></script>
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Kelvarion Works","item":"https://kelvarionworks.com/"},{"@type":"ListItem","position":2,"name":"Web Studio","item":"https://kelvarionworks.com/studio/"},{"@type":"ListItem","position":3,"name":"Email signature builder","item":"https://kelvarionworks.com/studio/email-signature/"}]}]}</script>
+</head>
+<body>
+<header><div class="wrap"><a class="brand" href="/studio/" style="text-decoration:none">Kelvarion Web Studio</a><a class="btn small" href="/studio/estimate/" data-track="studio_estimate_open" data-track-meta="email-signature">Get your site</a></div></header>
+<main>
+<div class="hero"><div class="wrap">
+  <p class="kicker">Free tool for local trades</p>
+  <h1>Contractor email signature builder</h1>
+  <p class="sub">Add your business details and get a clean email signature to paste into Gmail, Outlook or Apple Mail: a rich version, plain text, and HTML. No pictures, so nothing loads from outside. It runs in your browser and nothing is sent anywhere.</p>
+</div></div>
+<!--kit--><nav class="kit" aria-label="Free Contractor Marketing Kit"><div class="wrap"><strong>Free Contractor Marketing Kit</strong><ol><li><a href="/studio/gbp-bio-builder/">1. Profile text</a></li><li><a href="/studio/review-card/">2. Review card</a></li><li><a href="/studio/door-hanger/">3. Door hanger</a></li><li><a href="/studio/yard-sign/">4. Jobsite sign</a></li><li><span class="cur" aria-current="step">5. Email signature</span></li><li><a class="est" href="/studio/estimate/" data-track="studio_estimate_open" data-track-meta="kit-email-signature">Need a website? $0 upfront</a></li></ol><p class="kitnote" id="kitnote" hidden>Your details carry to the other tools in this tab only. <button type="button" id="kitforget">Forget them</button></p></div></nav><!--endkit-->
+<section><div class="wrap">
+  <noscript><p class="panel">This tool needs JavaScript to build the signature.</p></noscript>
+  <div class="tool">
+    <form class="panel" id="form" autocomplete="off" onsubmit="return false">
+      <label for="biz">Business name</label>
+      <input id="biz" maxlength="60">
+      <label for="name">Your name <span class="hint">(optional)</span></label>
+      <input id="name" maxlength="60" autocomplete="off">
+      <label for="title">Your role <span class="hint">(optional, for example Owner)</span></label>
+      <input id="title" maxlength="40">
+      <label for="trade">Trade <span class="hint">(optional)</span></label>
+      <select id="trade"><option value="">(skip)</option><option value="plumbing">Plumbing</option><option value="hvac">Heating and cooling</option><option value="electrical">Electrical</option><option value="roofing">Roofing</option><option value="landscaping">Landscaping and lawn care</option><option value="painting">Painting</option><option value="tree">Tree service</option><option value="pest">Pest control</option><option value="handyman">Handyman</option><option value="pressure">Pressure washing</option><option value="masonry">Concrete and masonry</option><option value="other">Another trade</option></select>
+      <label for="phone">Phone <span class="hint">(optional)</span></label>
+      <input id="phone" inputmode="tel" maxlength="30" placeholder="your phone number">
+      <label for="email">Email <span class="hint">(optional)</span></label>
+      <input id="email" inputmode="email" maxlength="80">
+      <label for="area">Service area <span class="hint">(optional)</span></label>
+      <input id="area" maxlength="80" placeholder="for example: Springfield and nearby towns">
+      <label for="license">License number <span class="hint">(optional, only if true)</span></label>
+      <input id="license" maxlength="40">
+      <label for="site">Website <span class="hint">(optional)</span></label>
+      <input id="site" inputmode="url" maxlength="120" placeholder="yourbusiness.com">
+      <label for="review">Google review link <span class="hint">(optional)</span></label>
+      <input id="review" inputmode="url" maxlength="200" placeholder="https://...">
+      <p id="msg" role="status" aria-live="polite"></p>
+    </form>
+    <div style="min-width:0" id="outs" aria-live="polite"></div>
+  </div>
+</div></section>
+<section class="alt"><div class="wrap narrow">
+  <h2>Put it in your email app</h2>
+  <ul><li><strong>Gmail:</strong> open Settings, choose See all settings, find Signature, create one and paste the rich signature into the box.</li><li><strong>Outlook:</strong> open Settings, then Mail, then Compose and reply, and paste it under Email signature.</li><li><strong>Apple Mail:</strong> open Settings, then Signatures, add one and paste it in. Menus change, so search your app's help for "email signature" if you cannot find it.</li><li>Send a test message to yourself and tap every link on your phone.</li><li>Only list a license number if it is real and current, and only add a review link you have tested.</li></ul>
+  <p class="note">Using an email address on your own domain? Before you change any domain settings, read the <a href="/studio/domain-switch-checklist.pdf" data-track="studio_checklist_open" data-track-meta="email-signature">domain switch checklist (PDF)</a> so your email keeps working.</p>
+</div></section>
+<section><div class="wrap narrow">
+  <h2>Need a website to link from your signature?</h2>
+  <p>Your signature sends people to a website, and it should be quick on a phone. $0 upfront&mdash;you only pay $299 after you approve the finished site, backed by a 30-day full refund if you aren't happy.</p>
+  <div class="actions" style="margin-top:14px"><a class="btn" href="/studio/estimate/" data-track="studio_estimate_open" data-track-meta="email-signature">Build your request ($0 upfront)</a></div>
+  <p class="note">Also free: the <a href="/studio/review-card/">Google review card maker</a>, the <a href="/studio/door-hanger/">door hanger and flyer maker</a>, the <a href="/studio/yard-sign/">jobsite sign maker</a>, the <a href="/studio/gbp-bio-builder/">Google profile text builder</a> and a <a href="/studio/gbp-checklist.pdf" data-track="studio_checklist_open" data-track-meta="email-signature">profile and website consistency checklist (PDF)</a>. See the <a href="/studio/demos/">live demos</a>.</p>
+  <p class="note">Hosting is $0 a month. A $29 a month Care Plan for edits is optional. <a href="/studio/how-it-works/">How it works, ownership and hosting</a>.</p>
+  <p class="note">Built with AI assistance: we use AI tools to help draft and build our pages and the sites we make. You see and approve the finished site before you pay anything.</p>
+</div></section>
+</main>
+<footer><div class="wrap"><p><strong>Kelvarion Web Studio</strong> &middot; <a href="mailto:kelvariondev@gmail.com">kelvariondev@gmail.com</a> &middot; <a href="/privacy/">Privacy</a></p></div></footer>
+<script>
+
+
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var ids = ["biz", "name", "title", "trade", "phone", "email", "area", "license", "site", "review"], el = {};
+  ids.forEach(function (i) { el[i] = $(i); });
+  var outs = $("outs"), msg = $("msg"), last = null;
+  function esc(s) { return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); }
+  function https(raw) {
+    var s = raw.trim();
+    if (!s) return "";
+    if (!/^https?:\/\//i.test(s)) s = "https://" + s;
+    try { var u = new URL(s); return u.protocol === "https:" && u.hostname.indexOf(".") > 0 ? u.href : null; } catch (e) { return null; }
+  }
+  function build(d) {
+    function a(url, label) { return '<a href=' + '"' + esc(url) + '" style="color:#1a56db;text-decoration:underline">' + esc(label) + "</a>"; }
+    var rows = [], text = [];
+    var head = d.name || d.biz;
+    rows.push('<div style="font-size:16px;font-weight:bold;color:#14181f">' + esc(head) + "</div>"); text.push(head);
+    var line2 = [];
+    if (d.name) { if (d.title) line2.push(d.title); line2.push(d.biz); if (d.trade) line2.push(d.trade); } else if (d.trade) line2.push(d.trade);
+    if (line2.length) { rows.push("<div>" + esc(line2.join(" | ")) + "</div>"); text.push(line2.join(" | ")); }
+    if (d.phone) { var tel = d.phone.replace(/[^0-9+]/g, ""); rows.push("<div>Phone: " + a("tel:" + tel, d.phone) + "</div>"); text.push("Phone: " + d.phone); }
+    if (d.email) { rows.push("<div>Email: " + a("mailto:" + d.email, d.email) + "</div>"); text.push("Email: " + d.email); }
+    if (d.site) { rows.push("<div>Web: " + a(d.site, d.siteShow) + "</div>"); text.push("Web: " + d.site); }
+    if (d.area) { rows.push("<div>Serving " + esc(d.area) + "</div>"); text.push("Serving " + d.area); }
+    if (d.license) { rows.push("<div>License no. " + esc(d.license) + "</div>"); text.push("License no. " + d.license); }
+    if (d.review) { rows.push("<div>" + a(d.review, "Review us on Google") + "</div>"); text.push("Review us on Google: " + d.review); }
+    var html = '<div style="font-family:Arial,Helvetica,sans-serif;font-size:14px;line-height:1.5;color:#222222">' + rows.join("") + "</div>";
+    return { html: html, text: text.join("\n") };
+  }
+  function block(title, id, value, hint) {
+    var w = document.createElement("div"); w.className = "out";
+    var h = document.createElement("h2"); h.textContent = title; w.appendChild(h);
+    var t = document.createElement("textarea"); t.id = id; t.readOnly = true; t.textContent = value; t.value = value; t.setAttribute("aria-label", title); w.appendChild(t);
+    var m = document.createElement("div"); m.className = "meta";
+    var b = document.createElement("button"); b.type = "button"; b.className = "copy"; b.textContent = "Copy";
+    var k = document.createElement("span"); k.className = "copied"; k.setAttribute("role", "status");
+    function done() { k.textContent = "Copied."; setTimeout(function () { k.textContent = ""; }, 2500); }
+    function fallback() { t.focus(); t.select(); try { document.execCommand("copy"); done(); } catch (e) { k.textContent = "Press Ctrl+C to copy."; } }
+    b.addEventListener("click", function () { if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t.value).then(done, fallback); else fallback(); });
+    m.appendChild(b); m.appendChild(k); w.appendChild(m);
+    if (hint) { var p = document.createElement("p"); p.className = "hint"; p.textContent = hint; w.appendChild(p); }
+    return w;
+  }
+  function richBlock(o) {
+    var w = document.createElement("div"); w.className = "out";
+    var h = document.createElement("h2"); h.textContent = "Signature preview"; w.appendChild(h);
+    var p = document.createElement("div"); p.id = "preview"; p.innerHTML = o.html; w.appendChild(p);
+    var m = document.createElement("div"); m.className = "meta";
+    var b = document.createElement("button"); b.type = "button"; b.className = "copy"; b.id = "copyrich"; b.textContent = "Copy rich signature";
+    var k = document.createElement("span"); k.className = "copied"; k.setAttribute("role", "status");
+    function done() { k.textContent = "Copied. Paste it into your email signature box."; setTimeout(function () { k.textContent = ""; }, 3500); }
+    function fallback() {
+      try { var r = document.createRange(); r.selectNodeContents(p); var s = window.getSelection(); s.removeAllRanges(); s.addRange(r); document.execCommand("copy"); s.removeAllRanges(); done(); }
+      catch (e) { k.textContent = "Select the signature above and copy it."; }
+    }
+    b.addEventListener("click", function () {
+      if (window.ClipboardItem && navigator.clipboard && navigator.clipboard.write) {
+        navigator.clipboard.write([new ClipboardItem({ "text/html": new Blob([o.html], { type: "text/html" }), "text/plain": new Blob([o.text], { type: "text/plain" }) })]).then(done, fallback);
+      } else fallback();
+    });
+    m.appendChild(b); m.appendChild(k); w.appendChild(m);
+    return w;
+  }
+  function update() {
+    var d = { biz: el.biz.value.trim(), name: el.name.value.trim(), title: el.title.value.trim(), trade: el.trade.value ? el.trade.options[el.trade.selectedIndex].text : "",
+      phone: el.phone.value.trim(), email: el.email.value.trim(), area: el.area.value.trim(), license: el.license.value.trim() };
+    if (d.trade === "Another trade") d.trade = "";
+    var text = "", ok = true;
+    var s = https(el.site.value), r = https(el.review.value);
+    if (s === null) { ok = false; text = "That website address does not look right. Leave it empty, or use something like yourbusiness.com"; }
+    else if (r === null) { ok = false; text = "That review link does not look right. Leave it empty, or paste the full https link."; }
+    else if (d.email && !/^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]+$/.test(d.email)) { ok = false; text = "That email address does not look right."; }
+    d.site = s || ""; d.siteShow = d.site.replace(/^https:\/\//, "").replace(/\/$/, ""); d.review = r || "";
+    if (ok && !d.biz) { ok = false; text = "Add your business name."; }
+    msg.className = ok ? "ok" : ""; msg.textContent = ok ? "" : text;
+    outs.textContent = "";
+    if (!ok) { var p = document.createElement("p"); p.className = "empty"; p.textContent = "Your signature appears here once you add your business name."; outs.appendChild(p); return; }
+    last = build(d);
+    outs.appendChild(richBlock(last));
+    outs.appendChild(block("Plain text", "o-plain", last.text, "For email apps or settings that only take plain text."));
+    outs.appendChild(block("HTML", "o-html", last.html, "For email apps that let you paste HTML source. The signature has no pictures, so nothing loads from outside."));
+  }
+  ids.forEach(function (i) { el[i].addEventListener("input", update); el[i].addEventListener("change", update); });
+  update();
+})();
+
+</script>
+<!--kitshare--><script>/*kitshare*/(function () {
+  var KEY = "kwKit1", MAP = {"biz": "biz", "phone": "phone", "site": "site", "area": "area", "trade": "trade", "review": "review"}, store = {}, filling = false;
+  function load() { try { var s = JSON.parse(sessionStorage.getItem(KEY) || "{}"); return s && typeof s === "object" && !Array.isArray(s) ? s : {}; } catch (e) { return {}; } }
+  function save() { try { sessionStorage.setItem(KEY, JSON.stringify(store)); } catch (e) {} }
+  function note() { var n = document.getElementById("kitnote"); if (n) n.hidden = !Object.keys(load()).length; }
+  function fill() {
+    store = load();
+    Object.keys(MAP).forEach(function (k) {
+      var e = document.getElementById(MAP[k]), v = store[k];
+      if (!e || typeof v !== "string" || !v) return;
+      if (e.maxLength > 0) v = v.slice(0, e.maxLength);
+      if (e.tagName === "SELECT") {
+        if (e.dataset.kitTouched || e.value === v || ![].some.call(e.options, function (o) { return o.value === v; })) return;
+      } else if (e.value.trim() || e.dataset.kitTouched) return;
+      filling = true; e.value = v;
+      e.dispatchEvent(new Event("input", { bubbles: true })); e.dispatchEvent(new Event("change", { bubbles: true }));
+      filling = false;
+    });
+    note();
+  }
+  Object.keys(MAP).forEach(function (k) {
+    var e = document.getElementById(MAP[k]);
+    if (!e) return;
+    function onUser() {
+      if (filling) return;
+      e.dataset.kitTouched = "1";
+      var v = e.value.trim().slice(0, 200);
+      store = load();
+      if (v) store[k] = v; else delete store[k];
+      save(); note();
+    }
+    e.addEventListener("input", onUser); e.addEventListener("change", onUser);
+  });
+  var b = document.getElementById("kitforget");
+  if (b) b.addEventListener("click", function () { try { sessionStorage.removeItem(KEY); } catch (e) {} store = {}; note(); });
+  window.addEventListener("pageshow", function (ev) { if (ev.persisted) fill(); });
+  fill();
+})();</script><!--endkitshare-->
+</body>
+</html>
