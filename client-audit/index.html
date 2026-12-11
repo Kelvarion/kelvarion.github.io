@@ -68,6 +68,29 @@
 
 <figure><img src="img/2-findings.webp" width="1280" height="800" alt="A list of accessibility findings, each with an explanation of why it matters and how to fix it" loading="lazy"><figcaption>Each finding says what's wrong, why it matters, and how to fix it, with examples from the page.</figcaption></figure>
 
+<h2>What the scores mean</h2>
+<p>You get two scores out of 100, one for Search and one for Accessibility. Each check counts by how much it matters, and "to improve" items count half as much as "to fix" items.</p>
+<div class="tablewrap"><table class="plans">
+<tr><th scope="col">Score</th><th scope="col">Colour</th><th scope="col">What to tell the client</th></tr>
+<tr><th scope="row">90 to 100</th><td>Green</td><td>The common problems are covered. Still worth a human look.</td></tr>
+<tr><th scope="row">50 to 89</th><td>Amber</td><td>Several things to fix; the report lists them worst first.</td></tr>
+<tr><th scope="row">Under 50</th><td>Red</td><td>Basics are missing. Start with the first few numbered issues.</td></tr>
+</table></div>
+<p class="note">A score is a conversation starter, not a certification. A green accessibility score does not mean the page is WCAG compliant.</p>
+
+<h2>Client Audit and Lighthouse side by side</h2>
+<div class="tablewrap"><table class="plans">
+<tr><th scope="col"></th><th scope="col">Client Audit</th><th scope="col">Lighthouse (built into Chrome)</th></tr>
+<tr><th scope="row">Built for</th><td>The client conversation</td><td>Developers</td></tr>
+<tr><th scope="row">Issues marked on a screenshot</th><td>Yes, numbered</td><td>No</td></tr>
+<tr><th scope="row">Plain-English why and how to fix</th><td>Yes, for each finding</td><td>Short descriptions, links to docs</td></tr>
+<tr><th scope="row">Client-ready PDF</th><td>One click</td><td>No (JSON or HTML report)</td></tr>
+<tr><th scope="row">Your own branding on the report</th><td>Pro</td><td>No</td></tr>
+<tr><th scope="row">Page speed and performance</th><td>Not measured</td><td>Yes</td></tr>
+<tr><th scope="row">Price</th><td>Free, Pro $12/mo or $79/yr</td><td>Free</td></tr>
+</table></div>
+<p class="note">They answer different questions. Use Lighthouse for speed; use Client Audit when you need to hand someone a readable report.</p>
+
 <h2>How it works</h2>
 <ol>
 <li>Open the client's website, click the Client Audit button, then <strong>Audit this page</strong>.</li>
