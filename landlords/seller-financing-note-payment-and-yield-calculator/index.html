@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; connect-src https://c.kelvarionworks.com; style-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+  <title>Seller financing payment and note yield calculator | Kelvarion</title>
+  <meta name="description" content="Work out the monthly payment, balloon balance and interest on a seller-financed sale, and the yield to someone buying the note at a discount. Free.">
+  <link rel="icon" href="data:,">
+  <link rel="canonical" href="https://kelvarionworks.com/landlords/seller-financing-note-payment-and-yield-calculator/">
+  <meta property="og:title" content="Seller financing payment and note yield calculator">
+  <meta property="og:description" content="Work out the monthly payment, balloon balance and interest on a seller-financed sale, and the yield to someone buying the note at a discount. Free.">
+  <meta property="og:image" content="https://kelvarionworks.com/assets/og.png">
+  <meta property="og:url" content="https://kelvarionworks.com/landlords/seller-financing-note-payment-and-yield-calculator/">
+  <meta property="og:type" content="website">
+  <link rel="stylesheet" href="style.css">
+  <script defer src="/kw.js"></script>
+</head>
+<body>
+  <header class="screen">
+    <p class="crumb"><a href="/">Kelvarion</a> · <a href="/landlords/">Landlord tools</a></p>
+    <h1>Seller financing payment and note yield calculator</h1>
+    <p>For owners thinking of carrying the loan when they sell, and anyone pricing a private mortgage note. Free, no account. What you type stays in this browser. Amounts are in US dollars.</p>
+    <p class="warn">A planning estimate, not legal or tax advice. Lending, usury, licensing and minimum interest rules can apply to seller financing: use an attorney.</p>
+  </header>
+
+  <main>
+    <div class="editor screen">
+      <section aria-labelledby="h-0" class="accent">
+        <h2 id="h-0">The sale</h2>
+        <p class="hint">The boxes start with made-up example figures. Replace them with yours.</p>
+        <div class="grid">
+          <label>Sale price ($) <input data-field="price" inputmode="decimal"></label>
+          <label>Down payment ($) <input data-field="down" inputmode="decimal"></label>
+        </div>
+        <p class="hint">The note is the price less the down payment.</p>
+      </section>
+
+      <section aria-labelledby="h-1">
+        <h2 id="h-1">The note</h2>
+        <div class="grid">
+          <label>Interest rate (% a year) <input data-field="rate" inputmode="decimal"></label>
+          <label>Years the payment is spread over <input data-field="years" inputmode="decimal"></label>
+          <label>Balloon due after (years, optional) <input data-field="balloon" inputmode="decimal"></label>
+        </div>
+        <p class="hint">Leave the balloon empty if the payments run to the end.</p>
+      </section>
+
+      <section aria-labelledby="h-2">
+        <h2 id="h-2">Selling the note</h2>
+        <div class="grid">
+          <label>Price a buyer pays for the note ($, optional) <input data-field="buy" inputmode="decimal"></label>
+        </div>
+        <p class="hint">Assumes the note is bought before the first payment and every payment arrives on time.</p>
+        <div class="actions"><button type="button" id="blank">Start over</button></div>
+        <p id="status" class="hint" role="status"></p>
+      </section>
+
+      <a class="jump screen" href="#sheet"><span>Monthly payment</span> <strong id="jump-total"></strong> · See the sheet</a>
+    </div>
+
+    <div class="preview-col">
+    <div class="preview">
+      <article id="sheet" aria-label="Note terms">
+        <div class="q-head">
+          <div><strong>Note terms</strong><div id="m-biz"></div></div>
+          <div class="q-meta"><div id="m-date"></div></div>
+        </div>
+        <p id="m-problem"></p>
+        <dl class="q-totals">
+          <div><dt>Amount of the note</dt><dd id="m-loan"></dd></div>
+          <div class="grand"><dt>Monthly payment</dt><dd id="m-payment"></dd></div>
+          <div class="grand"><dt>Balloon balance due</dt><dd id="m-balloonDue"></dd></div>
+          <div><dt>Interest in the first year</dt><dd id="m-firstInterest"></dd></div>
+          <div><dt>Interest over the life of the note</dt><dd id="m-interest"></dd></div>
+          <div><dt>Total the note pays</dt><dd id="m-total"></dd></div>
+          <div><dt>Discount to a buyer</dt><dd id="m-discount"></dd></div>
+          <div class="grand"><dt>Buyer's yearly yield</dt><dd id="m-yield"></dd></div>
+        </dl>
+        <p class="hint" id="m-inputs"></p>
+      </article>
+      <button type="button" id="print" class="screen primary">Print plan</button>
+      <button type="button" id="copy-text" class="screen">Copy summary</button>
+      <button type="button" id="copy-link" class="screen">Copy link to scenario</button>
+      <p id="copy-status" class="screen hint" role="status"></p>
+      <label id="summary-box" class="screen" hidden>Summary <textarea id="summary" rows="10" readonly></textarea></label>
+      <a class="back screen" href="#h-0">Back to editing</a>
+    </div>
+    </div>
+
+    <section class="screen after about">
+      <h2>How the figures are worked out</h2>
+      <p><strong>Payment</strong> repays the note evenly over the years entered, with interest on the balance each month. With a balloon, the balance left on that date is due in one sum.</p>
+      <p><strong>Yield</strong> is the monthly rate at which all the payments are worth the price paid, times 12. Late payment, default, prepayment, servicing fees and taxes are left out; each can change what a note is worth.</p>
+      <p>More for landlords: <a href="/landlords/sell-or-keep-rental-return-on-equity-calculator/" data-track="keep_tool_clicked" data-track-meta="seller-note">sell or keep the rental</a>, <a href="/landlords/1031-exchange-vs-sell-tax-calculator/" data-track="exchange_tool_clicked" data-track-meta="seller-note">1031 exchange estimate</a> and <a href="/landlords/" data-track="hub_clicked" data-track-meta="seller-note">all landlord tools</a>.</p>
+    </section>
+    <aside class="screen interest after">
+      <h2>Still renting other properties?</h2>
+      <p><a href="https://kelvarion.gumroad.com/l/qztqh" data-track="gumroad_click" data-track-meta="wb-landlord:seller-note" target="_blank" rel="noopener">Landlord Rent Roll, Cash Flow and Schedule E Spreadsheet (Excel) on Gumroad</a>: a $29 Excel workbook.</p>
+    </aside>
+  </main>
+
+  <footer class="screen">
+    <p class="hint">We count visits and a few actions, never what you type. <a href="/privacy/">Privacy</a></p>
+  </footer>
+
+  <script src="calc.js"></script>
+  <script src="note.js"></script>
+  <script src="profile.js"></script>
+  <script src="scenario.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
