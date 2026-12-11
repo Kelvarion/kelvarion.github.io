@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Client Audit vs Lighthouse vs WAVE for client reports</title>
+<meta name="description" content="Lighthouse and WAVE are free tools for people who fix pages. Client Audit makes an annotated PDF for the client. What each checks, and when to use which.">
+<link rel="canonical" href="https://kelvarionworks.com/client-audit/client-audit-vs-lighthouse-and-wave/">
+<meta property="og:title" content="Client Audit vs Lighthouse vs WAVE for client reports">
+<meta property="og:description" content="Lighthouse and WAVE are free tools for people who fix pages. Client Audit makes an annotated PDF for the client. What each checks, and when to use which.">
+<meta property="og:image" content="https://kelvarionworks.com/client-audit/img/og.png">
+<meta property="og:url" content="https://kelvarionworks.com/client-audit/client-audit-vs-lighthouse-and-wave/">
+<meta property="og:type" content="article">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../../client-audit/img/icon.png">
+<link rel="stylesheet" href="../../assets/site.css">
+<link rel="stylesheet" href="../../assets/compare.css">
+<script type="application/ld+json">
+{"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "Does Client Audit replace WAVE or Lighthouse?", "acceptedAnswer": {"@type": "Answer", "text": "No. It covers search basics and accessibility on one page and turns them into a client report. Use Lighthouse for performance, and WAVE or manual testing for deeper accessibility work."}}, {"@type": "Question", "name": "Does Client Audit upload the page it checks?", "acceptedAnswer": {"@type": "Answer", "text": "Pages and reports are not sent to us. The checks run in your browser, and the extension reads files such as robots.txt from the site you are checking."}}]}
+</script>
+<script defer src="/kw.js"></script></head>
+<body>
+<header class="top"><a class="home" href="../../">Kelvarion</a><a href="../../#extensions">Extensions</a><a href="../../tools/">Tools</a><a href="../../guides/">Guides</a></header>
+<main class="cmpage">
+<p class="crumbs"><a href="../">Client Audit</a> / Compared with Lighthouse and WAVE</p>
+<h1>Client Audit vs Lighthouse and WAVE</h1>
+<p class="checked">Last checked: December 2026.</p>
+<p class="lede">All three look at a web page and report problems. The difference is who reads the result. Lighthouse and WAVE are built to help the person fixing the page. Client Audit is built to hand findings to the person paying for the work.</p>
+<p><strong>Short answer.</strong> Fixing accessibility problems: use WAVE. Measuring speed: use Lighthouse. Sending a client a PDF of search and accessibility problems in plain English: use Client Audit. Many agencies will use more than one.</p>
+<div class="tablewrap"><table class="plans cmp"><thead><tr><th scope="col"></th><th scope="col">Lighthouse</th><th scope="col">WAVE</th><th scope="col">Client Audit</th></tr></thead><tbody><tr><th scope="row">Main job</th><td data-label="Lighthouse">Audit a page for developers</td><td data-label="WAVE">Review accessibility on the page</td><td data-label="Client Audit">Report problems to a client</td></tr><tr><th scope="row">Checks</th><td data-label="Lighthouse">Performance, accessibility, SEO and more</td><td data-label="WAVE">Accessibility</td><td data-label="Client Audit">Search basics and accessibility; no speed test</td></tr><tr><th scope="row">What you get</th><td data-label="Lighthouse">A scored report in the browser; JSON export</td><td data-label="WAVE">Icons and details shown on the page itself</td><td data-label="Client Audit">Two scores and a numbered, annotated screenshot, exported as PDF</td></tr><tr><th scope="row">Where it runs</th><td data-label="Lighthouse">Chrome DevTools, command line, Node, PageSpeed Insights</td><td data-label="WAVE">Chrome, Firefox and Edge extensions, plus a web service</td><td data-label="Client Audit">Chrome and Firefox extension (Edge can add the Chrome version)</td></tr><tr><th scope="row">Price</th><td data-label="Lighthouse">Free</td><td data-label="WAVE">The browser extension is free</td><td data-label="Client Audit">Every check free; Pro $12/month or $79/year with a 7-day trial</td></tr><tr><th scope="row">Your branding</th><td data-label="Lighthouse">Not what it is for</td><td data-label="WAVE">Not what it is for</td><td data-label="Client Audit">Pro: your logo, company name, color, summary and notes</td></tr></tbody></table></div>
+<h2>Use WAVE or Lighthouse instead when</h2>
+<ul>
+<li>You are the one fixing the page. WAVE shows each accessibility issue where it sits, and WebAIM says its extension sends nothing to the WAVE server.</li>
+<li>The question is page speed. Client Audit does not measure it.</li>
+<li>You want audits in a command line or build pipeline. Lighthouse offers that.</li>
+</ul>
+<h2>Where Client Audit fits</h2>
+<ul>
+<li>You are pitching a prospect and want them to see their own page with the problems boxed on it.</li>
+<li>A client asks "what is wrong with our site?" and will not open developer tools.</li>
+<li>You want a one-click PDF. Free PDFs carry a "Client Audit" credit; Pro replaces it with your branding.</li>
+</ul>
+<p>No automated tool catches everything, and a clean result from any of these does not show that a site meets WCAG or any law. Manual testing is still needed.</p>
+<div class="callout cta-box"><h2>See the output first</h2><p><a href="../sample-client-audit.pdf" data-track="sample_pdf_click">Open the 4-page sample report</a> (made-up bakery site, free plan). Your pages and reports are not uploaded to us.</p>
+<div class="cta"><a class="btn" data-track="store_click" data-track-meta="chrome" href="https://chromewebstore.google.com/detail/mikhlimleclkdgpnniphciiofbfmphna">Add to Chrome, free</a> <a class="btn ghost" data-track="store_click" data-track-meta="firefox" href="https://addons.mozilla.org/en-US/firefox/addon/client-audit/">Add to Firefox</a> <a class="btn ghost" href="../">About Client Audit</a></div></div>
+<p>Related: <a href="../../compare/lighthouse-client-report-pdf/">saving a Lighthouse report as a client PDF</a> · <a href="../../guides/website-audit-report-for-clients/">writing a website audit report for clients</a></p>
+<h2>Sources checked</h2>
+<p class="sources">Details about other products come from these pages, read in December 2026. Product names belong to their owners.</p>
+<ul class="sources"><li>Lighthouse overview: <a href="https://developer.chrome.com/docs/lighthouse/overview" rel="noopener">https://developer.chrome.com/docs/lighthouse/overview</a></li><li>WAVE browser extensions: <a href="https://wave.webaim.org/extension/" rel="noopener">https://wave.webaim.org/extension/</a></li></ul>
+<h2>Questions</h2>
+<details><summary>Does Client Audit replace WAVE or Lighthouse?</summary><p>No. It covers search basics and accessibility on one page and turns them into a client report. Use Lighthouse for performance, and WAVE or manual testing for deeper accessibility work.</p></details>
+<details><summary>Does Client Audit upload the page it checks?</summary><p>Pages and reports are not sent to us. The checks run in your browser, and the extension reads files such as robots.txt from the site you are checking.</p></details>
+
+<p class="note">Kelvarion builds and sells Client Audit. This page was drafted with AI assistance.</p>
+</main>
+<footer>Made by Kelvarion · <a href="../../compare/">More comparisons</a> · <a href="mailto:kelvariondev@gmail.com">kelvariondev@gmail.com</a></footer>
+</body>
+</html>
