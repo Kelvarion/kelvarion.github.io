@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI Crawler robots.txt and llms.txt Generator, Free</title>
+<meta name="description" content="Choose which AI crawlers to block (GPTBot, ClaudeBot, PerplexityBot, Google-Extended, CCBot), then copy a starter robots.txt and llms.txt. Runs in your browser.">
+<link rel="canonical" href="https://kelvarionworks.com/tools/ai-crawler-robots-txt-generator/">
+<meta property="og:title" content="AI crawler robots.txt and llms.txt generator">
+<meta property="og:description" content="Pick which AI crawlers to block and copy both starter files.">
+<meta property="og:image" content="https://kelvarionworks.com/assets/og.png">
+<meta property="og:url" content="https://kelvarionworks.com/tools/ai-crawler-robots-txt-generator/">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../../client-audit/img/icon.png">
+<link rel="stylesheet" href="../../assets/site.css">
+<link rel="stylesheet" href="../../assets/tools.css">
+<style>
+#site,#paths,#name,#summary,#pages,#robots,#llms{box-sizing:border-box;width:100%}
+#paths,#pages,#robots,#llms{font-family:ui-monospace,Consolas,monospace;font-size:13px}
+.bot{display:flex;gap:10px;align-items:flex-start;margin:0 0 12px}
+.bot input{margin-top:5px}
+</style>
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"WebApplication","name":"AI crawler robots.txt and llms.txt generator","url":"https://kelvarionworks.com/tools/ai-crawler-robots-txt-generator/","applicationCategory":"DeveloperApplication","operatingSystem":"Any","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"}}
+</script>
+<script defer src="/kw.js"></script></head>
+<body>
+<header class="top"><a class="home" href="../../">Kelvarion</a><a href="../../#extensions">Extensions</a><a href="../../tools/">Tools</a><a href="../../guides/">Guides</a></header>
+<main>
+<p class="note crumbs"><a href="../">Free tools</a> / AI crawler robots.txt generator</p>
+<h1>AI crawler robots.txt and llms.txt generator</h1>
+<p class="lede">Tick the AI crawlers you want to keep out, add a few details about your site, and copy two starter files.</p>
+<p class="note">Runs entirely in your browser. Nothing you type is uploaded.</p>
+
+<section class="tool" aria-labelledby="bots-h">
+<h2 id="bots-h">Block these crawlers</h2>
+<label class="bot"><input type="checkbox" id="GPTBot" checked><span><b>GPTBot</b>: OpenAI's crawler for model training. ChatGPT search uses a different one, OAI-SearchBot.</span></label>
+<label class="bot"><input type="checkbox" id="ClaudeBot" checked><span><b>ClaudeBot</b>: Anthropic's crawler for model training.</span></label>
+<label class="bot"><input type="checkbox" id="PerplexityBot"><span><b>PerplexityBot</b>: indexes pages for Perplexity's search results. Blocking it can remove you from them.</span></label>
+<label class="bot"><input type="checkbox" id="Google-Extended" checked><span><b>Google-Extended</b>: controls use of your content for Gemini. It does not affect Google Search.</span></label>
+<label class="bot"><input type="checkbox" id="CCBot" checked><span><b>CCBot</b>: Common Crawl, a public web archive often used as training data.</span></label>
+<p><label for="site" class="note">Your site address (adds the sitemap line)</label><input id="site" autocomplete="off" spellcheck="false" placeholder="https://example.com"></p>
+<p><label for="paths" class="note">Paths no crawler should visit, one per line (optional)</label><textarea id="paths" rows="3" spellcheck="false" placeholder="/admin/&#10;/cart/"></textarea></p>
+</section>
+
+<section class="tool" aria-labelledby="r-h">
+<h2 id="r-h">robots.txt</h2>
+<textarea id="robots" rows="14" readonly spellcheck="false" aria-labelledby="r-h"></textarea>
+<div class="btnrow"><button type="button" class="btn small" id="copy-robots">Copy robots.txt</button></div>
+</section>
+
+<section class="tool" aria-labelledby="l-h">
+<h2 id="l-h">llms.txt</h2>
+<p><label for="name" class="note">Site or business name</label><input id="name" autocomplete="off" placeholder="Example Plumbing"></p>
+<p><label for="summary" class="note">One sentence about it</label><input id="summary" autocomplete="off" placeholder="Licensed plumber serving the Springfield area."></p>
+<p><label for="pages" class="note">Key pages, one per line: Title | address | short note</label><textarea id="pages" rows="4" spellcheck="false" placeholder="Services | https://example.com/services/ | What we do and what it costs"></textarea></p>
+<textarea id="llms" rows="10" readonly spellcheck="false" aria-labelledby="l-h"></textarea>
+<div class="btnrow"><button type="button" class="btn small" id="copy-llms">Copy llms.txt</button></div>
+<p id="msg" role="status"></p>
+</section>
+
+<h2>Before you upload</h2>
+<ul>
+<li>Both files go at the top level of your site: /robots.txt and /llms.txt.</li>
+<li>If you already have a robots.txt, merge these lines into it. Do not replace rules you rely on.</li>
+<li>robots.txt is a request. Well-behaved crawlers follow it; it does not lock anything.</li>
+<li>llms.txt is a proposed format. Adding it does not guarantee that any AI service reads it.</li>
+</ul>
+
+<h2>Check the result</h2>
+<p>Paste your finished file into the <a href="../robots-txt-checker/">robots.txt tester</a> to see which line applies to each crawler. For a longer llms.txt with several sections, use the <a href="../llms-txt-generator/">llms.txt generator and format checker</a>.</p>
+<p>To check live sites, our <a href="../../apify/">AI Search Readiness Auditor</a> is a pay-per-use tool on Apify. <a href="../../client-audit/">Client Audit</a> is our browser extension that checks a page for common SEO and accessibility problems and makes a report for your client.</p>
+</main>
+<script>
+(function(){
+var BOTS=["GPTBot","ClaudeBot","PerplexityBot","Google-Extended","CCBot"];
+function $(id){return document.getElementById(id)}
+function one(v){return String(v||"").replace(/\s+/g," ").trim()}
+function origin(v){
+  v=one(v);if(!v)return "";
+  if(!/^https?:\/\//i.test(v))v="https://"+v;
+  try{var u=new URL(v);return u.hostname.indexOf(".")>0?u.origin:""}catch(e){return ""}
+}
+function paths(v){
+  return String(v||"").split(/\r?\n/).map(function(l){
+    l=l.trim();if(!l)return "";
+    if(/^https?:\/\//i.test(l)){try{l=new URL(l).pathname}catch(e){return ""}}
+    l=l.split(/\s/)[0];
+    return l.charAt(0)==="/"||l.charAt(0)==="*"?l:"/"+l;
+  }).filter(Boolean);
+}
+function robots(blocked,site,hidden){
+  var out=["User-agent: *"],p=paths(hidden);
+  if(p.length)p.forEach(function(x){out.push("Disallow: "+x)});else out.push("Disallow:");
+  if(blocked.length){out.push("");blocked.forEach(function(b){out.push("User-agent: "+b)});out.push("Disallow: /")}
+  var o=origin(site);if(o)out.push("","Sitemap: "+o+"/sitemap.xml");
+  return out.join("\n")+"\n";
+}
+function llms(name,summary,pages){
+  var out=["# "+(one(name)||"Your site name")];
+  if(one(summary))out.push("","> "+one(summary));
+  var links=String(pages||"").split(/\r?\n/).map(function(l){
+    var f=l.split("|").map(one);
+    if(!f[0]||!f[1])return "";
+    var note=f.slice(2).join(" | ");
+    return "- ["+f[0].replace(/[\[\]]/g,"")+"]("+f[1].replace(/ /g,"%20").replace(/\)/g,"%29")+")"+(note?": "+note:"");
+  }).filter(Boolean);
+  if(links.length)out.push("","## Key pages","",links.join("\n"));
+  return out.join("\n")+"\n";
+}
+function update(){
+  var blocked=BOTS.filter(function(b){return $(b).checked});
+  $("robots").value=robots(blocked,$("site").value,$("paths").value);
+  $("llms").value=llms($("name").value,$("summary").value,$("pages").value);
+  $("msg").textContent="";
+}
+function copy(id){
+  var el=$(id);
+  var done=function(){$("msg").textContent=id+".txt copied."};
+  var manual=function(){el.focus();el.select();$("msg").textContent="Copy was blocked. The text is selected, so press Ctrl+C or Command+C."};
+  if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(el.value).then(done,manual);else manual();
+}
+BOTS.concat(["site","paths","name","summary","pages"]).forEach(function(id){$(id).addEventListener("input",update);$(id).addEventListener("change",update)});
+$("copy-robots").addEventListener("click",function(){copy("robots")});
+$("copy-llms").addEventListener("click",function(){copy("llms")});
+update();
+})();
+</script>
+</body>
+</html>
