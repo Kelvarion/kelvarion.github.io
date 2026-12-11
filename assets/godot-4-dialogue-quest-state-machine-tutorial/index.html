@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Godot 4 tutorial: state machine, dialogue and a simple quest</title>
+<meta name="description" content="Build a node-based state machine in Godot 4, freeze the player in a Talk state while dialogue runs, and track a quest that pays its reward once.">
+<meta name="theme-color" content="#07090c">
+<link rel="canonical" href="https://kelvarionworks.com/assets/godot-4-dialogue-quest-state-machine-tutorial/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Kelvarion">
+<meta property="og:title" content="Godot 4 tutorial: state machine, dialogue and a simple quest">
+<meta property="og:description" content="Build a node-based state machine in Godot 4, freeze the player in a Talk state while dialogue runs, and track a quest that pays its reward once.">
+<meta property="og:url" content="https://kelvarionworks.com/assets/godot-4-dialogue-quest-state-machine-tutorial/">
+<meta property="og:image" content="https://kelvarionworks.com/assets/og/game-dev-assets.png">
+<meta property="og:image:alt" content="Kelvarion game dev asset packs">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2032%2032%22%3E%3Crect%20width%3D%2232%22%20height%3D%2232%22%20rx%3D%228%22%20fill%3D%22%234fd2f5%22%2F%3E%3Cpath%20d%3D%22M9%207h4.4v7.6L19.8%207H25l-7.2%208.4L25.4%2025h-5.3l-5.3-6.8-1.4%201.6V25H9z%22%20fill%3D%22%2304131b%22%2F%3E%3C%2Fsvg%3E">
+<link rel="stylesheet" href="../site.css">
+<style>
+pre{overflow-x:auto;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px;font-size:14px;line-height:1.55}
+code{font-family:ui-monospace,Consolas,monospace;overflow-wrap:anywhere}
+pre code{overflow-wrap:normal;padding:0;border:0;background:none;font-size:inherit}
+main h2{margin-top:36px}
+</style>
+<script type="application/ld+json">[{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Kelvarion","item":"https://kelvarionworks.com/"},{"@type":"ListItem","position":2,"name":"Game dev assets","item":"https://kelvarionworks.com/assets/"},{"@type":"ListItem","position":3,"name":"Godot 4 state machine, dialogue and quests","item":"https://kelvarionworks.com/assets/godot-4-dialogue-quest-state-machine-tutorial/"}]},{"@context":"https://schema.org","@type":"TechArticle","headline":"Godot 4 tutorial: state machine, dialogue and a simple quest","description":"Build a node-based state machine in Godot 4, freeze the player in a Talk state while dialogue runs, and track a quest that pays its reward once.","url":"https://kelvarionworks.com/assets/godot-4-dialogue-quest-state-machine-tutorial/","author":{"@type":"Organization","name":"Kelvarion"}}]</script>
+<script defer src="/kw.js"></script>
+</head>
+<body>
+<header class="top"><a class="home" href="../../">Kelvarion</a><a href="../../#extensions">Extensions</a><a href="../../tools/">Tools</a><a href="../../guides/">Guides</a></header>
+<main>
+<p><a href="../">Game dev assets</a></p>
+<h1>Godot 4 state machine, dialogue and a quest</h1>
+<p class="lede">A player that walks, dashes and talks soon collects flags such as <code>is_dashing</code> and <code>in_dialogue</code>, and every new one has to be checked against the others. A state machine keeps one behaviour active at a time.</p>
+<h2>1. A minimal state machine</h2>
+<p>Each state is a child node with its own script. The base class says what a state can do:</p>
+<p class="note">mini_state.gd</p>
+<pre><code>class_name MiniState
+extends Node
+## Base class. One script per state; the node&#x27;s name is the state&#x27;s name.
+
+var machine: MiniStateMachine
+
+
+func enter() -&gt; void:
+    pass
+
+
+func exit() -&gt; void:
+    pass
+
+
+func physics_update(_delta: float) -&gt; void:
+    pass
+</code></pre>
+<p>The machine runs one child and swaps it on request:</p>
+<p class="note">mini_state_machine.gd</p>
+<pre><code>class_name MiniStateMachine
+extends Node
+## Add MiniState children. The first one starts.
+
+var current: MiniState
+
+
+func _ready() -&gt; void:
+    for child in get_children():
+        (child as MiniState).machine = self
+    current = get_child(0) as MiniState
+    current.enter()
+
+
+func transition_to(state_name: StringName) -&gt; void:
+    var next := get_node(NodePath(state_name)) as MiniState
+    current.exit()
+    current = next
+    current.enter()
+
+
+func _physics_process(delta: float) -&gt; void:
+    current.physics_update(delta)
+</code></pre>
+<p>Add a <code>MiniStateMachine</code> node under your player, give it children named <code>Idle</code> and <code>Walk</code> with scripts that extend <code>MiniState</code>, and call <code>machine.transition_to(&amp;"Walk")</code> from <code>Idle</code> when input arrives.</p>
+<h2>2. Dialogue as a state</h2>
+<p>Dialogue fits this pattern: while the <code>Talk</code> state is active, no walking code runs. This example uses our free <a href="https://github.com/Kelvarion/godot-state-machine">state machine on GitHub</a> (MIT), which adds messages, guards and history. Copy <code>addons/kelvarion_quest/</code> into your project, put <code>Idle</code> and <code>Talk</code> under a <code>KlvStateMachine</code> node, and attach this script to <code>Talk</code>.</p>
+<p class="note">talk_state.gd</p>
+<pre><code>extends KlvState
+## A &quot;Talk&quot; state: the player stands still until the last line is read.
+
+signal line_shown(text: String)
+signal finished
+
+var _lines: Array = []
+var _index: int = 0
+
+
+func enter(message: Dictionary) -&gt; void:
+    _lines = message.get(&quot;lines&quot;, [])
+    _index = 0
+    _show()
+
+
+## Call this from your &quot;next line&quot; button or input action.
+func advance() -&gt; void:
+    _index += 1
+    _show()
+
+
+func _show() -&gt; void:
+    if _index &lt; _lines.size():
+        line_shown.emit(String(_lines[_index]))
+    else:
+        finished.emit()
+        transition_to(&amp;&quot;Idle&quot;)
+</code></pre>
+<p>Start a conversation with <code>state_machine.transition_to(&amp;"Talk", {"lines": ["Hi.", "Bring me three apples."]})</code>. Connect <code>line_shown</code> to a label.</p>
+<h2>3. A quest that pays once</h2>
+<p>Keep quest progress outside the player, so a scene change does not lose it. Add this as an autoload named <code>Quest</code>, call <code>Quest.collect()</code> from each apple, and connect <code>completed</code> to the reward.</p>
+<p class="note">mini_quest.gd</p>
+<pre><code>extends Node
+## Autoload as &quot;Quest&quot;: one counting objective with a one-time reward.
+
+signal completed
+
+var goal: int = 3
+var count: int = 0
+var done: bool = false
+
+
+func collect() -&gt; void:
+    if done:
+        return
+    count += 1
+    if count &gt;= goal:
+        done = true
+        completed.emit()
+
+
+func to_dict() -&gt; Dictionary:
+    return {&quot;count&quot;: count, &quot;done&quot;: done}
+
+
+func from_dict(data: Dictionary) -&gt; void:
+    count = int(data.get(&quot;count&quot;, 0))
+    done = bool(data.get(&quot;done&quot;, false))
+</code></pre>
+<p><code>to_dict()</code> and <code>from_dict()</code> give your save system plain data to store.</p>
+<div class="callout"><strong>Get the state machine:</strong> <a href="https://github.com/Kelvarion/godot-state-machine">GitHub repository</a> or the <a href="https://kelvarion.itch.io/godot-state-machine">free download on itch.io</a>.</div>
+<h2>The full kit</h2>
+<p>The dialogue and quest code above is deliberately small. The <a href="../#godot-dialogue-quest">Dialogue, Quest &amp; State Machine Kit</a> ($19, launching soon) adds branching JSON conversations with choices and a typewriter box, and quests with multiple steps and chains. A $29 bundle with <a href="../#godot-core-systems">Godot 4 Core Systems</a> is also planned.</p>
+<p class="note">The code on this page was written with AI assistance and run headless on Godot 4.3, 4.7.2 and 4.8 (standard build, Windows). Web, mobile and C# projects have not been tested. Kelvarion is not affiliated with the Godot Foundation.</p>
+</main>
+<footer>Made by Kelvarion &middot; Support: <a href="mailto:kelvariondev@gmail.com">kelvariondev@gmail.com</a></footer>
+</body>
+</html>
