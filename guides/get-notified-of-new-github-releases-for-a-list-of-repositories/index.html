@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How to get notified of new GitHub releases for a list of repositories</title>
+<meta name="description" content="Find out when the projects you depend on publish a release, with a short Node.js script, the GitHub API and curl. Covers rate limits and what counts as a release.">
+<link rel="canonical" href="https://kelvarionworks.com/guides/get-notified-of-new-github-releases-for-a-list-of-repositories/">
+<meta property="og:title" content="How to get notified of new GitHub releases for a list of repositories">
+<meta property="og:description" content="Find out when the projects you depend on publish a release, with a short Node.js script, the GitHub API and curl. Covers rate limits and what counts as a release.">
+<meta property="og:image" content="https://kelvarionworks.com/assets/og/guide-get-notified-of-new-github-releases-for-a-list-of-repositories.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:url" content="https://kelvarionworks.com/guides/get-notified-of-new-github-releases-for-a-list-of-repositories/">
+<meta property="og:type" content="article">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="../../assets/site.css">
+<style>
+.codeblock{position:relative;margin:16px 0}
+pre{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:44px 14px 14px;overflow-x:auto;font-size:13.5px;line-height:1.5}
+pre code{padding:0;background:none;overflow-wrap:normal}
+.copy{position:absolute;top:8px;right:8px;background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:6px;padding:4px 12px;font:inherit;font-size:13px;cursor:pointer}
+</style>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"Article","headline":"How to get notified of new GitHub releases for a list of repositories","datePublished":"2026-12-11","author":{"@type":"Organization","name":"Kelvarion"},"publisher":{"@type":"Organization","name":"Kelvarion"}}</script><script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Kelvarion","item":"https://kelvarionworks.com/"},{"@type":"ListItem","position":2,"name":"Guides","item":"https://kelvarionworks.com/guides/"},{"@type":"ListItem","position":3,"name":"How to get notified of new GitHub releases for a list of repositories","item":"https://kelvarionworks.com/guides/get-notified-of-new-github-releases-for-a-list-of-repositories/"}]}</script>
+<script defer src="/kw.js"></script>
+</head>
+<body>
+<header class="nav"><nav class="wrap" aria-label="Main"><a class="logo" href="/"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#4fd2f5"/><path d="M9 7h4.4v7.6L19.8 7H25l-7.2 8.4L25.4 25h-5.3l-5.3-6.8-1.4 1.6V25H9z" fill="#04131b"/></svg>Kelvarion</a><input type="checkbox" id="nvt" class="nvt" aria-label="Open menu"><span class="burger" aria-hidden="true"><span></span></span><div class="navlinks"><details class="dd"><summary>Products</summary><div class="ddp"><a href="/trades/">Contractor spreadsheets<small>Estimating, quotes and job costing</small></a><a href="/landlords/">Landlord tools<small>Rent, repairs and rental math</small></a><a href="/freelancers/">Freelancer tools<small>Quotes, invoices and rates</small></a><a href="/sellers/">Seller tools<small>Fees, shipping and margins</small></a><a href="/#extensions">Browser extensions<small>Free to start, Pro when you need it</small></a><a href="/plugins/">WordPress and Shopify plugins<small>For contractor and shop sites</small></a><a href="/assets/">Game and dev assets<small>Free Lite packs and Godot tutorials</small></a><a href="/roblox/">Roblox Studio tools<small>Plugins, guides and our games</small></a><a href="/apify/">Apify data<small>Public-web Actors and blueprints</small></a><a href="/apps/">Android apps<small>Ledger apps, in testing</small></a><a href="/games/">Games<small>Seven free browser games</small></a><a href="/studio/">Web Studio<small>Websites for local businesses</small></a></div></details><a href="/studio/">Websites</a><a href="/compare/">Compare</a><a href="/guides/">Guides</a><a class="navcta" href="/tools/">Free tools &rarr;</a></div></nav></header>
+<main class="article">
+<h1>How to get notified of new GitHub releases for a list of repositories</h1>
+<p class="note">Published December 11, 2026</p>
+<p>When a library you depend on ships a new version, you want to know: for a security fix, a breaking change, or just to plan an upgrade. GitHub can tell you in several ways. This guide covers the one that scales to a list of repositories: the GitHub API.</p>
+<h2>Three ways, from simplest</h2>
+<ul><li><strong>GitHub's own watch button.</strong> On a repository page choose <strong>Watch</strong>, then <strong>Custom</strong>, then <strong>Releases</strong>. GitHub emails you. This is the easiest option for a few projects.</li><li><strong>A feed.</strong> Every repository has a releases feed at <code>https://github.com/&lt;owner&gt;/&lt;repo&gt;/releases.atom</code>, for example <a href="https://github.com/apify/crawlee/releases.atom" rel="noopener">apify/crawlee</a>. Add it to any feed reader.</li><li><strong>The API, from a script.</strong> Best when you want one list for many repositories, a record of what you have seen, and an exit code for a scheduled job. That is the script below.</li></ul>
+<h2>Check one repository by hand</h2>
+<p>The API returns the latest release as JSON. <code>grep</code> with two leading spaces keeps only the top-level fields:</p>
+<div class="codeblock"><button type="button" class="copy" data-copy="code-52" data-track="blueprint_copy" data-track-meta="get-notified-of-new-github-releases-for-a-list-of-repositories">Copy</button><pre id="code-52"><code>curl -s https://api.github.com/repos/apify/crawlee/releases/latest | grep -E '^  &quot;(tag_name|published_at|html_url)&quot;'</code></pre></div>
+<p>See <a href="https://docs.github.com/en/rest/releases/releases#get-the-latest-release" rel="noopener">GitHub's documentation for the latest release</a>.</p>
+<h2>Check a list of repositories</h2>
+<p>This script needs Node.js 18 or newer and no packages. It asks GitHub for the latest release of each repository (one request each) and saves the tag it saw in <code>release-state.json</code>. <strong>The first run only saves a baseline.</strong> From the second run on, it prints <code>NEW</code> for each repository whose latest release changed. With <code>--fail-on-new</code> it exits with code 1 when something is new, so a scheduled job can react. Save it as <code>check-github-releases.mjs</code>:</p>
+<details><summary>Show the file (85 lines)</summary><div class="codeblock"><button type="button" class="copy" data-copy="code-53" data-track="blueprint_copy" data-track-meta="get-notified-of-new-github-releases-for-a-list-of-repositories">Copy</button><pre id="code-53"><code>import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { pathToFileURL } from 'node:url';
+
+const STATE_FILE = 'release-state.json';
+
+/** Accepts &quot;owner/repo&quot; or a github.com address. */
+export function parseRepo(input) {
+    const m = String(input).trim().replace(/\.git$/, '').match(/^(?:https?:\/\/(?:www\.)?github\.com\/)?([A-Za-z0-9](?:[A-Za-z0-9-]{0,38}))\/([A-Za-z0-9._-]{1,100})\/?$/);
+    return m ? `${m[1]}/${m[2]}` : null;
+}
+
+/** Asks GitHub for the latest published release of one repository (one request). */
+export async function latestRelease(repo, { doFetch = fetch, token = process.env.GITHUB_TOKEN } = {}) {
+    const headers = { accept: 'application/vnd.github+json', 'user-agent': 'release-check/1.0', 'x-github-api-version': '2022-11-28' };
+    if (token) headers.authorization = `Bearer ${token}`;
+    const res = await doFetch(`https://api.github.com/repos/${repo}/releases/latest`, { headers, signal: AbortSignal.timeout(15000) });
+    const left = res.headers.get('x-ratelimit-remaining');
+    if (res.status === 404) return { repo, release: null, note: 'No published release (or the repository does not exist). Some projects only use tags.', rateLeft: left };
+    if (res.status === 403 || res.status === 429) {
+        const reset = Number(res.headers.get('x-ratelimit-reset'));
+        const when = reset ? ` Resets at ${new Date(reset * 1000).toISOString().slice(11, 16)} UTC.` : '';
+        return { repo, error: left === '0' ? `GitHub rate limit reached.${when} Set GITHUB_TOKEN to raise it.` : `GitHub refused the request (HTTP ${res.status})`, rateLeft: left };
+    }
+    if (!res.ok) return { repo, error: `GitHub answered HTTP ${res.status}`, rateLeft: left };
+    const j = await res.json();
+    return { repo, release: { tag: j.tag_name, name: j.name || j.tag_name, publishedAt: j.published_at, url: j.html_url }, rateLeft: left };
+}
+
+/** Compares with the saved state. The first time a repository is seen it is a baseline, not an alert. */
+export function compare(state, result) {
+    if (result.error || !result.release) return { status: result.error ? 'error' : 'none' };
+    const seen = state[result.repo];
+    if (seen === undefined) return { status: 'baseline' };
+    return { status: seen === result.release.tag ? 'unchanged' : 'new', previous: seen };
+}
+
+export async function run(repos, { statePath = STATE_FILE, doFetch = fetch, token } = {}) {
+    const state = existsSync(statePath) ? JSON.parse(readFileSync(statePath, 'utf8')) : {};
+    const rows = [];
+    const next = { ...state };
+    for (const input of repos) {
+        const repo = parseRepo(input);
+        if (!repo) {
+            rows.push({ input, status: 'error', error: 'Not a repository (use owner/repo)' });
+            continue;
+        }
+        let result;
+        try {
+            result = await latestRelease(repo, { doFetch, token });
+        } catch (err) {
+            result = { repo, error: err instanceof Error ? err.message : String(err) };
+        }
+        const verdict = compare(state, result);
+        rows.push({ input, repo, ...result, ...verdict });
+        if (result.release) next[repo] = result.release.tag; // saved only after a successful check
+    }
+    writeFileSync(statePath, `${JSON.stringify(next, null, 2)}\n`);
+    return rows;
+}
+
+function print(rows) {
+    for (const r of rows) {
+        if (r.status === 'error') console.log(`ERROR      ${r.repo ?? r.input}  ${r.error}`);
+        else if (r.status === 'none') console.log(`NO RELEASE ${r.repo}  ${r.note}`);
+        else if (r.status === 'new') console.log(`NEW        ${r.repo}  ${r.previous} -&gt; ${r.release.tag}  (${r.release.publishedAt?.slice(0, 10)})  ${r.release.url}`);
+        else if (r.status === 'baseline') console.log(`BASELINE   ${r.repo}  ${r.release.tag}  (saved; alerts start next run)`);
+        else console.log(`unchanged  ${r.repo}  ${r.release.tag}`);
+    }
+    const left = rows.map((r) =&gt; r.rateLeft).filter((v) =&gt; v !== null &amp;&amp; v !== undefined).pop();
+    if (left !== undefined) console.log(`GitHub requests left this hour: ${left}`);
+}
+
+if (process.argv[1] &amp;&amp; import.meta.url === pathToFileURL(process.argv[1]).href) {
+    const args = process.argv.slice(2);
+    const failOnNew = args.includes('--fail-on-new');
+    const repos = args.filter((a) =&gt; a !== '--fail-on-new');
+    if (repos.length === 0) {
+        console.error('Usage: node check-github-releases.mjs apify/crawlee nodejs/node [--fail-on-new]\nSet GITHUB_TOKEN to raise the limit from 60 to 5,000 requests an hour.');
+        process.exit(2);
+    }
+    const rows = await run(repos);
+    print(rows);
+    const anyError = rows.some((r) =&gt; r.status === 'error');
+    process.exit(anyError || (failOnNew &amp;&amp; rows.some((r) =&gt; r.status === 'new')) ? 1 : 0);
+}</code></pre></div></details>
+<p>Run it with repositories as <code>owner/repo</code> or as GitHub addresses:</p>
+<div class="codeblock"><button type="button" class="copy" data-copy="code-54" data-track="blueprint_copy" data-track-meta="get-notified-of-new-github-releases-for-a-list-of-repositories">Copy</button><pre id="code-54"><code>node check-github-releases.mjs apify/crawlee https://github.com/nodejs/node vercel/next.js torvalds/linux</code></pre></div>
+<h2>What it printed</h2>
+<p>We ran it on December 11, 2026. The first run saves the baseline:</p>
+<div class="codeblock"><button type="button" class="copy" data-copy="code-55" data-track="blueprint_copy" data-track-meta="get-notified-of-new-github-releases-for-a-list-of-repositories">Copy</button><pre id="code-55"><code>BASELINE   apify/crawlee  v4.0.0  (saved; alerts start next run)
+BASELINE   nodejs/node  v27.0.0-alpha.0.3.0  (saved; alerts start next run)
+BASELINE   vercel/next.js  v16.5.1  (saved; alerts start next run)
+NO RELEASE torvalds/linux  No published release (or the repository does not exist). Some projects only use tags.
+GitHub requests left this hour: 47</code></pre></div>
+<p>To show what a new release looks like, we then edited <code>release-state.json</code> by hand and set the saved tag for <code>apify/crawlee</code> back to an older one, as if we had last checked before the latest release. The second run:</p>
+<div class="codeblock"><button type="button" class="copy" data-copy="code-56" data-track="blueprint_copy" data-track-meta="get-notified-of-new-github-releases-for-a-list-of-repositories">Copy</button><pre id="code-56"><code>NEW        apify/crawlee  v3.99.0 -&gt; v4.0.0  (2026-12-03)  https://github.com/apify/crawlee/releases/tag/v4.0.0
+unchanged  nodejs/node  v27.0.0-alpha.0.3.0
+unchanged  vercel/next.js  v16.5.1
+NO RELEASE torvalds/linux  No published release (or the repository does not exist). Some projects only use tags.
+GitHub requests left this hour: 43</code></pre></div>
+<p><code>torvalds/linux</code> has no published releases on GitHub (the project uses tags only), so the script says so instead of guessing.</p>
+<h2>How it behaves</h2>
+<ul><li><strong>&quot;Latest release&quot; means the latest published release.</strong> GitHub's endpoint leaves out drafts and pre-releases. If you want to hear about a pre-release, this script will not tell you.</li><li><strong>Tags are not releases.</strong> A project that only pushes tags, like the Linux kernel, shows <code>NO RELEASE</code>.</li><li><strong>A failed check never overwrites the saved tag.</strong> If GitHub is down or you hit the rate limit, the next run still compares against the last tag that was seen, so a release is not lost.</li><li><strong>If two releases appear between runs, you see only the newest.</strong> The script shows the previous tag so you can tell.</li><li><strong>It uses one request per repository.</strong> See the next section.</li></ul>
+<h2>Rate limits</h2>
+<p>Without a token, GitHub allows 60 API requests an hour per IP address, and the script prints how many are left. A list of 50 repositories checked hourly uses most of that, and everyone behind the same office address shares it. Authenticated requests get 5,000 an hour. Set an access token in the environment variable <code>GITHUB_TOKEN</code> and the script sends it in the <code>Authorization</code> header, and nowhere else. Keep the token out of your code and your repository. When the limit is reached, the script says when it resets. Details: <a href="https://docs.github.com/en/rest/using-the-rest-api/rate-limits-for-the-rest-api" rel="noopener">GitHub's rate limit documentation</a>.</p>
+<h2>Make it a monitor</h2>
+<p>Run it on a schedule. On Linux or macOS, this cron line (an example, not tested here) checks once an hour and appends to a log:</p>
+<div class="codeblock"><button type="button" class="copy" data-copy="code-57" data-track="blueprint_copy" data-track-meta="get-notified-of-new-github-releases-for-a-list-of-repositories">Copy</button><pre id="code-57"><code>0 * * * * cd /home/you/checks &amp;&amp; node check-github-releases.mjs apify/crawlee nodejs/node &gt;&gt; releases.log 2&gt;&amp;1</code></pre></div>
+<p>On Windows use Task Scheduler. In GitHub Actions use a <code>schedule:</code> trigger and keep <code>release-state.json</code> in a cache or a committed file.</p>
+<h2>Limits of this script</h2>
+<ul><li><strong>It does not read release notes.</strong> It prints the tag, the date and the link. Read the notes on GitHub before you upgrade.</li><li><strong>It does not check versions you use.</strong> It compares only with what the script last saw, not with the version in your own project.</li><li><strong>It sends no messages.</strong> It prints and sets an exit code. Sending an email or a Slack message is up to you.</li><li><strong>Public repositories only.</strong> Private repositories need a token with access, and this guide does not cover that.</li><li><strong>An unknown repository looks like &quot;no release&quot;.</strong> GitHub answers <code>404</code> for both, so the script cannot tell them apart. Check the spelling.</li></ul>
+<h2>Without running it yourself</h2>
+<p>We also build an Apify Actor for this, <code>kelvarion/github-repo-release-monitor</code>, due on the Apify Store on December 12, 2026. It takes a list of repositories (<code>owner/repo</code> or GitHub addresses) and returns one row per repository: the latest release tag and the previous one, whether a new release was detected, the publish date, a short preview of the release notes, and the star count with the change since the last run. It remembers what it saw in a named Apify Key-Value Store, and can post an alert to an HTTPS webhook you set. You can pass your own GitHub token to raise GitHub's limit.</p>
+<div class="codeblock"><button type="button" class="copy" data-copy="code-58" data-track="blueprint_copy" data-track-meta="get-notified-of-new-github-releases-for-a-list-of-repositories">Copy</button><pre id="code-58"><code>{
+    &quot;repos&quot;: [&quot;apify/crawlee&quot;, &quot;https://github.com/apify/apify-sdk-js&quot;],
+    &quot;stateStoreName&quot;: &quot;github-repo-release-monitor-state&quot;
+}</code></pre></div>
+<p>It costs $0.004 per repository checked, plus $0.01 for each new release found. Put it on an Apify schedule so you do not run your own cron. Our other data tools are on the <a href="/apify/">data tools page</a>.</p>
+<p><em>Disclosure: Kelvarion builds and sells the Actor described here. This guide was drafted with AI assistance. The script was run on December 11, 2026 against the live GitHub API for the four repositories shown, and its logic was tested against a fake GitHub covering the cases above (baseline, unchanged, new release, rate limit, failed checks that keep the saved tag, no release, errors, the token header).</em></p>
+</main>
+<footer><div class="fcols"><div><p>Products</p><a href="/trades/">Contractor spreadsheets</a><a href="/landlords/">Landlord tools</a><a href="/freelancers/">Freelancer tools</a><a href="/sellers/">Seller tools</a><a href="/#extensions">Browser extensions</a><a href="/plugins/">WordPress and Shopify plugins</a></div><div><p>Build and play</p><a href="/assets/">Game and dev assets</a><a href="/roblox/">Roblox Studio tools</a><a href="/apify/">Apify data</a><a href="/apps/">Android apps</a><a href="/games/">Games</a><a href="/studio/">Web Studio</a></div><div><p>Learn</p><a href="/tools/">Free tools</a><a href="/guides/">Guides</a><a href="/compare/">Comparisons</a><a href="/samples/">Worked examples</a><a href="/roblox/pre-launch-checklist/">Pre-launch checklist</a></div><div><p>Company</p><a href="/privacy/">Website privacy</a><a href="mailto:kelvariondev@gmail.com">kelvariondev@gmail.com</a></div></div>Kelvarion · <a href="/privacy/">Privacy</a> · <a href="mailto:kelvariondev@gmail.com">kelvariondev@gmail.com</a></footer>
+<script>
+document.addEventListener('click', function (ev) {
+  var b = ev.target.closest && ev.target.closest('button[data-copy]');
+  if (!b) return;
+  var text = document.getElementById(b.getAttribute('data-copy')).textContent;
+  navigator.clipboard.writeText(text).then(function () { b.textContent = 'Copied'; }, function () { b.textContent = 'Select and copy'; });
+});
+</script>
+</body>
+</html>
