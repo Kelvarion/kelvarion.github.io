@@ -1,0 +1,438 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Free Printable Door Hanger and Jobsite Flyer Maker | Kelvarion</title>
+<meta name="description" content="Make printable neighbor door hangers or a jobsite flyer with your phone number and a QR code to your website. Runs in your browser; nothing is sent anywhere.">
+<link rel="canonical" href="https://kelvarionworks.com/studio/door-hanger/">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%2314181f'/%3E%3Cpath d='M10 7v18M23 7l-11 9 11 9' stroke='%23ffb020' stroke-width='4' fill='none'/%3E%3C/svg%3E">
+<meta property="og:title" content="Free Printable Door Hanger and Jobsite Flyer Maker | Kelvarion">
+<meta property="og:description" content="Make printable neighbor door hangers or a jobsite flyer with your phone number and a QR code to your website. Runs in your browser; nothing is sent anywhere.">
+<meta property="og:url" content="https://kelvarionworks.com/studio/door-hanger/">
+<meta property="og:type" content="website">
+<meta property="og:image" content="https://kelvarionworks.com/assets/og/studio.png">
+<style>
+:root{--ink:#14181f;--paper:#f6f3ec;--card:#fff;--muted:#4c5462;--line:#ddd7ca;--amber:#ffb020}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{background:var(--paper);color:var(--ink);font:17px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+a{color:inherit}
+.wrap{max-width:1080px;margin:0 auto;padding:0 20px}
+header{background:var(--ink);color:#fff}
+header .wrap{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:64px}
+.brand{font-weight:800;line-height:1.25}
+.btn{display:inline-block;background:var(--amber);color:var(--ink);font-weight:800;text-decoration:none;padding:13px 22px;border-radius:6px;line-height:1.3}
+.btn.small{padding:11px 14px;font-size:.92rem;white-space:nowrap}
+.btn.ghost{background:transparent;border:2px solid currentColor;color:#fff;padding:11px 20px}
+.btn:focus-visible,a:focus-visible{outline:3px solid #2563eb;outline-offset:2px}
+.hero{background:var(--ink);color:#fff;padding:48px 0 60px;border-bottom:6px solid var(--amber)}
+.kicker{color:var(--amber);font-weight:700;font-size:.82rem;text-transform:uppercase;letter-spacing:.1em;margin-bottom:14px}
+h1{font-size:clamp(1.75rem,4.6vw,3rem);line-height:1.18;letter-spacing:-.015em;max-width:21em}
+.hero p.sub{color:#cdd2da;max-width:36em;margin:20px 0 28px}
+.actions{display:flex;flex-wrap:wrap;gap:12px}
+section{padding:56px 0}
+h2{font-size:clamp(1.5rem,3vw,2rem);line-height:1.2;letter-spacing:-.01em;margin-bottom:10px}
+.lead{color:var(--muted);max-width:40em;margin-bottom:28px}
+.grid{display:grid;gap:20px;grid-template-columns:repeat(auto-fit,minmax(270px,1fr))}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:22px}
+.sample{text-decoration:none;display:block;padding:0;overflow:hidden}
+.sample img{display:block;width:100%;height:380px;object-fit:cover;object-position:top;border-bottom:1px solid var(--line)}
+.sample div{padding:16px 20px}
+.sample strong{display:block}
+.sample span{color:var(--muted);font-size:.92rem}
+#samples .grid{grid-template-columns:repeat(auto-fit,minmax(230px,1fr))}
+.steps{list-style:none;padding:0;counter-reset:s}
+.steps li{margin:0;counter-increment:s}
+.steps h3::before{content:counter(s);display:inline-block;width:28px;height:28px;border-radius:50%;background:var(--amber);text-align:center;line-height:28px;margin-right:10px}
+.price{font-size:2.4rem;font-weight:900;line-height:1.1;margin-bottom:6px}
+.price small{font-size:1rem;font-weight:600;color:var(--muted)}
+ul,ol{padding-left:20px}
+li{margin-bottom:8px}
+h3{font-size:1.08rem;margin-bottom:8px}
+.alt{background:#fff;border-block:1px solid var(--line)}
+.alt .card{background:var(--paper)}
+table{border-collapse:collapse;width:100%;max-width:720px;background:var(--card);font-size:.95rem}
+th,td{border:1px solid var(--line);padding:9px 8px;text-align:center}
+th:first-child,td:first-child{text-align:left}
+.note{color:var(--muted);font-size:.88rem;margin-top:12px;max-width:52em}
+footer{background:var(--ink);color:#cdd2da;padding:32px 0;font-size:.92rem}
+@media (max-width:420px){table{font-size:.8rem}th,td{padding:7px 4px}.brand{font-size:.92rem}}
+.sample img{height:420px}
+.narrow{max-width:760px}
+</style>
+<style>
+.tool{display:grid;gap:24px;grid-template-columns:minmax(0,1fr)}
+@media (min-width:900px){.tool{grid-template-columns:minmax(0,360px) minmax(0,1fr);align-items:start}}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:18px}
+.panel label{display:block;font-weight:700;margin-top:12px}
+.panel label:first-child{margin-top:0}
+.hint{color:var(--muted);font-weight:400;font-size:.88rem}
+.panel input,.panel select{display:block;width:100%;font:inherit;padding:10px 12px;border:1px solid var(--line);border-radius:6px;background:#fff;color:var(--ink);margin-top:4px;min-height:44px}
+.btnrow{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
+.btnrow button{font:inherit;font-weight:800;min-height:44px;padding:10px 18px;border:2px solid var(--ink);border-radius:6px;background:var(--amber);color:var(--ink);cursor:pointer}
+.btnrow button:disabled{opacity:.5;cursor:not-allowed}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #2563eb;outline-offset:2px}
+#msg{color:#a4161a;font-weight:700;margin-top:8px;min-height:1.4em}
+#msg.ok{color:#0b6b2f}
+#sheet{display:flex;flex-wrap:wrap;gap:16px;justify-content:center;align-items:flex-start}
+.dh{position:relative;background:#fff;color:#000;border:2px dashed #888;border-radius:8px;display:flex;flex-direction:column;align-items:center;text-align:center;padding:62px 14px 16px;gap:10px;min-width:0;overflow:hidden;overflow-wrap:anywhere;width:min(100%,250px);aspect-ratio:89/216}
+.dh.flyer{width:min(100%,520px);aspect-ratio:200/255;padding:28px 24px;gap:16px;justify-content:center}
+.dh .hole{position:absolute;top:14px;left:50%;width:38px;height:38px;margin-left:-19px;border:2px dashed #888;border-radius:50%}
+.flyer .hole{display:none}
+.dh h3{font-size:1.2rem;line-height:1.15;margin:0}
+.dh .b{font-weight:700;font-size:.95rem}
+.dh ul{list-style:none;padding:0;margin:0;font-size:.9rem;line-height:1.35}
+.dh li{margin:0 0 3px}
+.dh .ph{font-weight:900;font-size:1.45rem;line-height:1.1}
+.dh .qr{width:min(110px,50%);aspect-ratio:1}
+.dh .qr svg{display:block;width:100%;height:100%}
+.dh .u{font-size:.7rem;color:#333}
+.dh .scan{font-size:.78rem}
+.flyer h3{font-size:2rem}.flyer .b{font-size:1.3rem}.flyer ul{font-size:1.2rem}.flyer .ph{font-size:2.4rem}.flyer .qr{width:min(190px,45%)}.flyer .u{font-size:.85rem}.flyer .scan{font-size:1rem}
+.empty{padding:30px 6px;color:#555;width:100%}
+.cutnote{color:var(--muted);font-size:.88rem;margin-top:10px}
+#printwrap{display:none}
+@media print{
+@page{size:letter;margin:8mm}
+body.ready{background:#fff}
+body.ready>*{display:none!important}
+body.ready>#printwrap{display:block!important}
+#psheet{display:flex;gap:6mm;justify-content:center;align-items:flex-start}
+#psheet .dh{width:89mm;height:216mm;aspect-ratio:auto;padding:30mm 6mm 6mm;gap:4mm;border:1px dashed #666;border-radius:0;justify-content:flex-start;overflow:hidden}
+#psheet .dh .hole{top:7mm;width:18mm;height:18mm;margin-left:-9mm;border:1px dashed #666}
+#psheet .dh h3{font-size:18pt}
+#psheet .dh .b{font-size:13pt}
+#psheet .dh ul{font-size:12pt}
+#psheet .dh .ph{font-size:22pt}
+#psheet .dh .qr{width:44mm}
+#psheet .dh .u{font-size:7pt}
+#psheet .dh .scan{font-size:9pt}
+#psheet .dh.flyer{width:198mm;height:254mm;padding:14mm 12mm;gap:8mm;justify-content:center}
+#psheet .flyer h3{font-size:40pt}
+#psheet .flyer .b{font-size:24pt}
+#psheet .flyer ul{font-size:22pt}
+#psheet .flyer li{margin-bottom:3mm}
+#psheet .flyer .ph{font-size:46pt}
+#psheet .flyer .qr{width:60mm}
+#psheet .flyer .u{font-size:12pt}
+#psheet .flyer .scan{font-size:14pt}
+}
+</style>
+<script defer src="/kw.js"></script>
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Kelvarion Works","item":"https://kelvarionworks.com/"},{"@type":"ListItem","position":2,"name":"Web Studio","item":"https://kelvarionworks.com/studio/"},{"@type":"ListItem","position":3,"name":"Door hanger and flyer maker","item":"https://kelvarionworks.com/studio/door-hanger/"}]}]}</script>
+</head>
+<body>
+<header><div class="wrap"><a class="brand" href="/studio/" style="text-decoration:none">Kelvarion Web Studio</a><a class="btn small" href="/studio/estimate/" data-track="studio_estimate_open" data-track-meta="door-hanger-header">Get your site</a></div></header>
+<main>
+<div class="hero"><div class="wrap">
+  <p class="kicker">Free tool for local trades</p>
+  <h1>Printable door hangers and jobsite flyer maker</h1>
+  <p class="sub">Tell the neighbors who is working on their street. Add your details and, if you like, your website for a QR code. Print two cut-apart door hangers or one full-page flyer. It all happens in your browser and nothing is sent anywhere.</p>
+</div></div>
+<section><div class="wrap">
+  <noscript><p class="panel">This tool needs JavaScript to draw the printout.</p></noscript>
+  <div class="tool">
+    <form class="panel" id="form" autocomplete="off" onsubmit="return false">
+      <label for="head">Headline <span class="hint">(optional)</span></label>
+      <input id="head" maxlength="70" value="We're working on your street today">
+      <label for="biz">Business name</label>
+      <input id="biz" maxlength="60">
+      <label for="phone">Phone</label>
+      <input id="phone" inputmode="tel" maxlength="30" placeholder="your phone number">
+      <label for="b1">Up to three short lines <span class="hint">(what you do)</span></label>
+      <input id="b1" maxlength="45" aria-label="First line">
+      <input id="b2" maxlength="45" aria-label="Second line">
+      <input id="b3" maxlength="45" aria-label="Third line">
+      <label for="site">Website <span class="hint">(optional, makes a QR code)</span></label>
+      <input id="site" inputmode="url" maxlength="120" placeholder="yourbusiness.com">
+      <p id="msg" role="status" aria-live="polite"></p>
+      <label for="per">Layout</label>
+      <select id="per"><option value="2">2 door hangers, cut apart</option><option value="1">1 full-page flyer</option></select>
+      <div class="btnrow"><button type="button" id="print" disabled data-track="studio_door_hanger_print" data-track-meta="door-hanger">Print</button></div>
+      <p class="cutnote">In the print window, choose Letter size and turn off headers and footers. Cut out the dashed circle for the door handle.</p>
+    </form>
+    <div style="min-width:0">
+      <div id="sheet" aria-label="Printout preview"></div>
+      <p class="note">The printout carries only your details. Nothing about us is printed on it.</p>
+    </div>
+  </div>
+</div></section>
+<section class="alt"><div class="wrap narrow">
+  <h2>Before you hand them out</h2>
+  <ul><li>Hang it on the door handle. Do not put it in a mailbox: US law reserves mailboxes for mail.</li><li>Some towns and HOAs limit flyers. Check yours first.</li><li>Test the QR code by scanning the printed page with your own phone.</li><li>Only claim what is true: your real services, your real license if you list one.</li></ul>
+</div></section>
+<section><div class="wrap narrow">
+  <h2>Need a website for that QR code to open?</h2>
+  <p>A QR code is only as good as the page behind it. Need a fast mobile website for it to point to? $0 upfront&mdash;you only pay $299 after you approve the finished site, backed by a 30-day full refund if you aren't happy.</p>
+  <div class="actions" style="margin-top:14px"><a class="btn" href="/studio/estimate/" data-track="studio_estimate_open" data-track-meta="door-hanger">Build your request ($0 upfront)</a></div>
+  <p class="note">Also free: a printable <a href="/studio/review-card/">Google review card with a QR code</a>, and a one-page <a href="/studio/gbp-checklist.pdf" data-track="studio_checklist_open" data-track-meta="door-hanger">Google profile and website consistency checklist (PDF)</a>. See the <a href="/studio/demos/">live demos</a>.</p>
+  <p class="note">Hosting is $0 a month. A $29 a month Care Plan for edits is optional. <a href="/studio/how-it-works/">How it works, ownership and hosting</a>.</p>
+  <p class="note">Built with AI assistance: we use AI tools to help draft and build our pages and the sites we make. You see and approve the finished site before you pay anything.</p>
+</div></section>
+</main>
+<footer><div class="wrap"><p><strong>Kelvarion Web Studio</strong> &middot; <a href="mailto:kelvariondev@gmail.com">kelvariondev@gmail.com</a> &middot; <a href="/privacy/">Privacy</a></p></div></footer>
+<div id="printwrap" aria-hidden="true"><div id="psheet"></div></div>
+<script>
+/* Minimal QR Code generator: byte mode, error correction level M, versions 1 to 10 (up to 213 bytes). No dependencies. */
+var KRQR = (function () {
+  "use strict";
+  var EC_PER_BLOCK = [0, 10, 16, 26, 18, 24, 16, 18, 22, 22, 26];   // level M, index = version
+  var NUM_BLOCKS = [0, 1, 1, 1, 2, 2, 4, 4, 4, 5, 5];
+  var MAX_VERSION = 10;
+
+  function rawModules(v) {
+    var r = (16 * v + 128) * v + 64;
+    if (v >= 2) { var a = Math.floor(v / 7) + 2; r -= (25 * a - 10) * a - 55; if (v >= 7) r -= 36; }
+    return r;
+  }
+  function dataCodewords(v) { return Math.floor(rawModules(v) / 8) - EC_PER_BLOCK[v] * NUM_BLOCKS[v]; }
+
+  function utf8(str) {
+    var out = [], s = unescape(encodeURIComponent(str));
+    for (var i = 0; i < s.length; i++) out.push(s.charCodeAt(i));
+    return out;
+  }
+
+  // Reed-Solomon over GF(256), polynomial 0x11D
+  var EXP = [], LOG = [];
+  (function () { var x = 1; for (var i = 0; i < 255; i++) { EXP[i] = x; LOG[x] = i; x <<= 1; if (x & 256) x ^= 0x11D; } for (i = 255; i < 512; i++) EXP[i] = EXP[i - 255]; })();
+  function mul(a, b) { return a && b ? EXP[LOG[a] + LOG[b]] : 0; }
+  function generator(degree) {
+    var g = [1];
+    for (var i = 0; i < degree; i++) {
+      var next = new Array(g.length + 1).fill(0);
+      for (var j = 0; j < g.length; j++) { next[j] ^= g[j]; next[j + 1] ^= mul(g[j], EXP[i]); }
+      g = next;
+    }
+    return g;   // highest degree first, leading 1
+  }
+  function remainder(data, degree) {
+    var g = generator(degree), res = new Array(degree).fill(0);
+    for (var i = 0; i < data.length; i++) {
+      var factor = data[i] ^ res[0];
+      res.shift(); res.push(0);
+      for (var j = 0; j < degree; j++) res[j] ^= mul(g[j + 1], factor);
+    }
+    return res;
+  }
+
+  function addEcc(data, v) {
+    var nb = NUM_BLOCKS[v], ecl = EC_PER_BLOCK[v], raw = Math.floor(rawModules(v) / 8);
+    var shortLen = Math.floor(raw / nb), numShort = nb - raw % nb, blocks = [], k = 0;
+    for (var i = 0; i < nb; i++) {
+      var len = shortLen - ecl + (i < numShort ? 0 : 1), d = data.slice(k, k + len);
+      k += len;
+      blocks.push({ d: d, e: remainder(d, ecl) });
+    }
+    var out = [];
+    for (i = 0; i <= shortLen - ecl; i++) blocks.forEach(function (b) { if (i < b.d.length) out.push(b.d[i]); });
+    for (i = 0; i < ecl; i++) blocks.forEach(function (b) { out.push(b.e[i]); });
+    return out;
+  }
+
+  function alignPositions(v) {
+    if (v === 1) return [];
+    var n = Math.floor(v / 7) + 2, size = v * 4 + 17;
+    var step = Math.ceil((v * 4 + 4) / (n * 2 - 2)) * 2, pos = [6];
+    for (var p = size - 7; pos.length < n; p -= step) pos.splice(1, 0, p);
+    return pos;
+  }
+
+  function encode(text) {
+    var bytes = utf8(String(text)), v;
+    for (v = 1; v <= MAX_VERSION; v++) {
+      if (4 + (v < 10 ? 8 : 16) + bytes.length * 8 <= dataCodewords(v) * 8) break;
+    }
+    if (v > MAX_VERSION) throw new Error("Text is too long for this QR code (" + bytes.length + " bytes, the limit is 213).");
+
+    var bits = [];
+    function put(val, n) { for (var i = n - 1; i >= 0; i--) bits.push((val >>> i) & 1); }
+    put(4, 4); put(bytes.length, v < 10 ? 8 : 16);
+    bytes.forEach(function (b) { put(b, 8); });
+    var cap = dataCodewords(v) * 8;
+    put(0, Math.min(4, cap - bits.length));
+    while (bits.length % 8) bits.push(0);
+    for (var pad = 0xEC; bits.length < cap; pad ^= 0xEC ^ 0x11) put(pad, 8);
+    var data = [];
+    for (var i = 0; i < bits.length; i += 8) { var x = 0; for (var j = 0; j < 8; j++) x = (x << 1) | bits[i + j]; data.push(x); }
+    var all = addEcc(data, v);
+
+    var size = v * 4 + 17, m = [], fn = [];
+    for (var y = 0; y < size; y++) { m.push(new Array(size).fill(0)); fn.push(new Array(size).fill(false)); }
+    function set(x, y, dark) { if (x >= 0 && x < size && y >= 0 && y < size) { m[y][x] = dark ? 1 : 0; fn[y][x] = true; } }
+
+    for (i = 0; i < size; i++) { set(6, i, i % 2 === 0); set(i, 6, i % 2 === 0); }
+    function finder(cx, cy) {
+      for (var dy = -4; dy <= 4; dy++) for (var dx = -4; dx <= 4; dx++) {
+        var d = Math.max(Math.abs(dx), Math.abs(dy)); set(cx + dx, cy + dy, d !== 2 && d !== 4);
+      }
+    }
+    finder(3, 3); finder(size - 4, 3); finder(3, size - 4);
+    var ap = alignPositions(v);
+    ap.forEach(function (ay, a) { ap.forEach(function (ax, b) {
+      if ((a === 0 && b === 0) || (a === 0 && b === ap.length - 1) || (a === ap.length - 1 && b === 0)) return;
+      for (var dy = -2; dy <= 2; dy++) for (var dx = -2; dx <= 2; dx++) set(ax + dx, ay + dy, Math.max(Math.abs(dx), Math.abs(dy)) !== 1);
+    }); });
+
+    function formatBits(mask) {
+      var d = mask, rem = d;     // level M = 00
+      for (var k = 0; k < 10; k++) rem = (rem << 1) ^ ((rem >>> 9) * 0x537);
+      return ((d << 10) | rem) ^ 0x5412;
+    }
+    function drawFormat(mask) {
+      var f = formatBits(mask), bit = function (k) { return ((f >>> k) & 1) !== 0; };
+      for (var k = 0; k <= 5; k++) set(8, k, bit(k));
+      set(8, 7, bit(6)); set(8, 8, bit(7)); set(7, 8, bit(8));
+      for (k = 9; k < 15; k++) set(14 - k, 8, bit(k));
+      for (k = 0; k < 8; k++) set(size - 1 - k, 8, bit(k));
+      for (k = 8; k < 15; k++) set(8, size - 15 + k, bit(k));
+      set(8, size - 8, true);
+    }
+    drawFormat(0);   // reserve the format area before placing data
+    if (v >= 7) {
+      var rem = v;
+      for (var k = 0; k < 12; k++) rem = (rem << 1) ^ ((rem >>> 11) * 0x1F25);
+      var vb = (v << 12) | rem;
+      for (k = 0; k < 18; k++) { var a = size - 11 + (k % 3), b = Math.floor(k / 3), on = ((vb >>> k) & 1) !== 0; set(a, b, on); set(b, a, on); }
+    }
+
+    var idx = 0;
+    for (var right = size - 1; right >= 1; right -= 2) {
+      if (right === 6) right = 5;
+      for (var vert = 0; vert < size; vert++) for (var j = 0; j < 2; j++) {
+        var xx = right - j, up = ((right + 1) & 2) === 0, yy = up ? size - 1 - vert : vert;
+        if (!fn[yy][xx] && idx < all.length * 8) { m[yy][xx] = (all[idx >>> 3] >>> (7 - (idx & 7))) & 1; idx++; }
+      }
+    }
+
+    function applyMask(mask) {
+      for (var yy = 0; yy < size; yy++) for (var xx = 0; xx < size; xx++) {
+        var inv;
+        switch (mask) {
+          case 0: inv = (xx + yy) % 2 === 0; break;
+          case 1: inv = yy % 2 === 0; break;
+          case 2: inv = xx % 3 === 0; break;
+          case 3: inv = (xx + yy) % 3 === 0; break;
+          case 4: inv = (Math.floor(xx / 3) + Math.floor(yy / 2)) % 2 === 0; break;
+          case 5: inv = (xx * yy) % 2 + (xx * yy) % 3 === 0; break;
+          case 6: inv = ((xx * yy) % 2 + (xx * yy) % 3) % 2 === 0; break;
+          default: inv = ((xx + yy) % 2 + (xx * yy) % 3) % 2 === 0;
+        }
+        if (inv && !fn[yy][xx]) m[yy][xx] ^= 1;
+      }
+    }
+    function penalty() {
+      // The four rules from the QR specification (runs, 2x2 blocks, finder-like patterns, dark balance).
+      var total = 0, yy, xx;
+      function addHistory(len, h) { if (h[0] === 0) len += size; h.pop(); h.unshift(len); }
+      function countPatterns(h) {
+        var n = h[1], core = n > 0 && h[2] === n && h[3] === n * 3 && h[4] === n && h[5] === n;
+        return (core && h[0] >= n * 4 && h[6] >= n ? 1 : 0) + (core && h[6] >= n * 4 && h[0] >= n ? 1 : 0);
+      }
+      function scan(get) {
+        var color = 0, run = 0, h = [0, 0, 0, 0, 0, 0, 0], k;
+        for (k = 0; k < size; k++) {
+          if (get(k) === color) { run++; if (run === 5) total += 3; else if (run > 5) total++; }
+          else { addHistory(run, h); if (!color) total += countPatterns(h) * 40; color = get(k); run = 1; }
+        }
+        if (color) { addHistory(run, h); run = 0; }
+        run += size; addHistory(run, h);
+        total += countPatterns(h) * 40;
+      }
+      for (yy = 0; yy < size; yy++) scan(function (k) { return m[yy][k]; });
+      for (xx = 0; xx < size; xx++) scan(function (k) { return m[k][xx]; });
+      for (yy = 0; yy < size - 1; yy++) for (xx = 0; xx < size - 1; xx++) {
+        var c = m[yy][xx]; if (c === m[yy][xx + 1] && c === m[yy + 1][xx] && c === m[yy + 1][xx + 1]) total += 3;
+      }
+      var dark = 0; m.forEach(function (r) { r.forEach(function (c) { dark += c; }); });
+      total += (Math.ceil(Math.abs(dark * 20 - size * size * 10) / (size * size)) - 1) * 10;
+      return total;
+    }
+
+    var best = 0, bestScore = Infinity;
+    for (var mask = 0; mask < 8; mask++) {
+      applyMask(mask); drawFormat(mask);
+      var s = penalty();
+      if (s < bestScore) { bestScore = s; best = mask; }
+      applyMask(mask);   // undo
+    }
+    applyMask(best); drawFormat(best);
+    return { version: v, size: size, mask: best, modules: m };
+  }
+
+  // SVG with a 4-module quiet zone. One path, so it prints crisply at any size.
+  function svg(text, pixels) {
+    var q = encode(text), n = q.size + 8, d = [];
+    q.modules.forEach(function (row, y) { row.forEach(function (c, x) { if (c) d.push("M" + (x + 4) + " " + (y + 4) + "h1v1h-1z"); }); });
+    return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + n + " " + n + '" width="' + (pixels || n * 4) + '" height="' + (pixels || n * 4) +
+      '" shape-rendering="crispEdges" role="img" aria-label="QR code"><rect width="' + n + '" height="' + n + '" fill="#fff"/><path d="' + d.join("") + '" fill="#000"/></svg>';
+  }
+
+  return { encode: encode, svg: svg, MAX_BYTES: dataCodewords(MAX_VERSION) - 3 };
+})();
+
+
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var ids = ["head", "biz", "phone", "b1", "b2", "b3", "site", "per"], el = {};
+  ids.forEach(function (i) { el[i] = $(i); });
+  var sheet = $("sheet"), psheet = $("psheet"), msg = $("msg");
+  function make(cls, tag, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+  function siteUrl(raw) {
+    var s = raw.trim();
+    if (!s) return "";
+    if (!/^https?:\/\//i.test(s)) s = "https://" + s;
+    try { var u = new URL(s); return u.protocol === "https:" && u.hostname.indexOf(".") > 0 ? u.href : null; } catch (e) { return null; }
+  }
+  function hanger(flyer, d) {
+    var c = make("dh" + (flyer ? " flyer" : ""), "div");
+    c.appendChild(make("hole", "div"));
+    c.appendChild(make("", "h3", d.head));
+    c.appendChild(make("b", "p", d.biz));
+    if (d.bullets.length) {
+      var ul = make("", "ul");
+      d.bullets.forEach(function (t) { ul.appendChild(make("", "li", "\u2713 " + t)); });
+      c.appendChild(ul);
+    }
+    c.appendChild(make("ph", "p", d.phone));
+    if (d.svg) {
+      var q = make("qr", "div"); q.innerHTML = d.svg; c.appendChild(q);
+      c.appendChild(make("scan", "p", "Scan to visit our website"));
+      c.appendChild(make("u", "p", d.show));
+    }
+    return c;
+  }
+  function update() {
+    var d = { head: el.head.value.trim(), biz: el.biz.value.trim(), phone: el.phone.value.trim(),
+      bullets: [el.b1, el.b2, el.b3].map(function (x) { return x.value.trim(); }).filter(Boolean), svg: "", show: "" };
+    var ok = true, text = "";
+    var u = siteUrl(el.site.value);
+    if (u === null) { ok = false; text = "That website address does not look right. Leave it empty, or use something like yourbusiness.com"; }
+    else if (u) {
+      try { d.svg = KRQR.svg(u); d.show = u.replace(/^https:\/\//, "").replace(/\/$/, ""); }
+      catch (e) { ok = false; text = e.message + " Use a shorter address."; }
+    }
+    if (ok && !d.biz) { ok = false; text = "Add your business name."; }
+    if (ok && !d.phone) { ok = false; text = "Add your phone number."; }
+    msg.className = ""; msg.textContent = text;
+    sheet.textContent = ""; psheet.textContent = "";
+    if (ok) {
+      if (!d.head) d.head = "We are working in your neighborhood";
+      var flyer = el.per.value === "1", n = flyer ? 1 : 2;
+      for (var i = 0; i < n; i++) { sheet.appendChild(hanger(flyer, d)); psheet.appendChild(hanger(flyer, d)); }
+      msg.className = "ok"; msg.textContent = "Ready to print.";
+    } else {
+      sheet.appendChild(make("empty", "p", "Your door hanger appears here once you add your business name and phone number."));
+    }
+    document.body.classList.toggle("ready", ok);
+    $("print").disabled = !ok;
+  }
+  ids.forEach(function (i) { el[i].addEventListener("input", update); el[i].addEventListener("change", update); });
+  $("print").addEventListener("click", function () { window.print(); });
+  update();
+})();
+
+</script>
+</body>
+</html>
