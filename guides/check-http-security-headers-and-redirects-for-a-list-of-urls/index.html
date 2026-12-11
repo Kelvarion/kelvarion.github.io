@@ -1,0 +1,225 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How to check HTTP security headers and redirect chains for a list of URLs</title>
+<meta name="description" content="Check HSTS, CSP, X-Content-Type-Options and other security headers, and trace every redirect hop, for many URLs with curl or a short Node.js script.">
+<link rel="canonical" href="https://kelvarionworks.com/guides/check-http-security-headers-and-redirects-for-a-list-of-urls/">
+<meta property="og:title" content="How to check HTTP security headers and redirect chains for a list of URLs">
+<meta property="og:description" content="Check HSTS, CSP, X-Content-Type-Options and other security headers, and trace every redirect hop, for many URLs with curl or a short Node.js script.">
+<meta property="og:image" content="https://kelvarionworks.com/assets/og/guide-check-http-security-headers-and-redirects-for-a-list-of-urls.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:url" content="https://kelvarionworks.com/guides/check-http-security-headers-and-redirects-for-a-list-of-urls/">
+<meta property="og:type" content="article">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="../../assets/site.css">
+<style>
+.codeblock{position:relative;margin:16px 0}
+pre{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:44px 14px 14px;overflow-x:auto;font-size:13.5px;line-height:1.5}
+pre code{padding:0;background:none;overflow-wrap:normal}
+.copy{position:absolute;top:8px;right:8px;background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:6px;padding:4px 12px;font:inherit;font-size:13px;cursor:pointer}
+</style>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"Article","headline":"How to check HTTP security headers and redirect chains for a list of URLs","datePublished":"2026-12-11","author":{"@type":"Organization","name":"Kelvarion"},"publisher":{"@type":"Organization","name":"Kelvarion"}}</script><script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Kelvarion","item":"https://kelvarionworks.com/"},{"@type":"ListItem","position":2,"name":"Guides","item":"https://kelvarionworks.com/guides/"},{"@type":"ListItem","position":3,"name":"How to check HTTP security headers and redirect chains for a list of URLs","item":"https://kelvarionworks.com/guides/check-http-security-headers-and-redirects-for-a-list-of-urls/"}]}</script>
+<script defer src="/kw.js"></script>
+</head>
+<body>
+<header class="nav"><nav class="wrap" aria-label="Main"><a class="logo" href="/"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#4fd2f5"/><path d="M9 7h4.4v7.6L19.8 7H25l-7.2 8.4L25.4 25h-5.3l-5.3-6.8-1.4 1.6V25H9z" fill="#04131b"/></svg>Kelvarion</a><input type="checkbox" id="nvt" class="nvt" aria-label="Open menu"><span class="burger" aria-hidden="true"><span></span></span><div class="navlinks"><details class="dd"><summary>Products</summary><div class="ddp"><a href="/trades/">Contractor spreadsheets<small>Estimating, quotes and job costing</small></a><a href="/landlords/">Landlord tools<small>Rent, repairs and rental math</small></a><a href="/freelancers/">Freelancer tools<small>Quotes, invoices and rates</small></a><a href="/sellers/">Seller tools<small>Fees, shipping and margins</small></a><a href="/#extensions">Browser extensions<small>Free to start, Pro when you need it</small></a><a href="/plugins/">WordPress and Shopify plugins<small>For contractor and shop sites</small></a><a href="/assets/">Game and dev assets<small>Free Lite packs and Godot tutorials</small></a><a href="/roblox/">Roblox Studio tools<small>Plugins, guides and our games</small></a><a href="/apify/">Apify data<small>Public-web Actors and blueprints</small></a><a href="/apps/">Android apps<small>Ledger apps, in testing</small></a><a href="/games/">Games<small>Seven free browser games</small></a><a href="/studio/">Web Studio<small>Websites for local businesses</small></a></div></details><a href="/studio/">Websites</a><a href="/compare/">Compare</a><a href="/guides/">Guides</a><a class="navcta" href="/tools/">Free tools &rarr;</a></div></nav></header>
+<main class="article">
+<h1>How to check HTTP security headers and redirect chains for a list of URLs</h1>
+<p class="note">Published December 11, 2026</p>
+<p>Two things about a web address are easy to get wrong and easy to check:</p>
+<ul><li><strong>The redirect chain.</strong> <code>http://example.com</code> should reach <code>https://example.com</code> in one step, with a permanent redirect. Long chains slow every visit, and a chain that drops back from https to http is a security hole.</li><li><strong>The security headers.</strong> These are response headers that tell the browser to be strict. The ones this guide checks:</li></ul>
+<p>  - <code>Strict-Transport-Security</code> (HSTS): use https only, for a set time.</p>
+<p>  - <code>Content-Security-Policy</code> (CSP): which sources may load scripts, styles and frames.</p>
+<p>  - <code>X-Content-Type-Options: nosniff</code>: do not guess file types.</p>
+<p>  - <code>Referrer-Policy</code>: how much of the page address is shared when a visitor clicks a link.</p>
+<p>  - <code>X-Frame-Options</code>: whether other sites may put your page in a frame.</p>
+<h2>Check one address by hand</h2>
+<p><code>curl</code> shows both. <code>-I</code> asks for the headers only, <code>-L</code> follows redirects, and <code>-s</code> hides the progress bar:</p>
+<div class="codeblock"><button type="button" class="copy" data-copy="code-30" data-track="blueprint_copy" data-track-meta="check-http-security-headers-and-redirects-for-a-list-of-urls">Copy</button><pre id="code-30"><code>curl -sIL http://example.com
+curl -sIL https://github.com | grep -iE &quot;^(HTTP|location|strict-transport|content-security|x-content-type|x-frame|referrer-policy|permissions-policy)&quot;</code></pre></div>
+<p>Each <code>HTTP/</code> line is one hop. The headers that matter are the ones on the <strong>last</strong> response. Some servers answer a <code>HEAD</code> request (which is what <code>-I</code> sends) differently from a normal <code>GET</code>, so if the result looks odd, try <code>curl -s -D - -o /dev/null -L https://example.com</code> instead, which sends a normal <code>GET</code> and prints only the headers.</p>
+<h2>Check a list of addresses</h2>
+<p>This script needs Node.js 18 or newer and no packages. It follows redirects one step at a time, so you see every hop, then checks the headers of the final page. It reads only the headers and drops the page itself. It exits with code 1 if any address has a problem, so it also works in a scheduled job. Save it as <code>check-security-headers.mjs</code>:</p>
+<details><summary>Show the file (118 lines)</summary><div class="codeblock"><button type="button" class="copy" data-copy="code-31" data-track="blueprint_copy" data-track-meta="check-http-security-headers-and-redirects-for-a-list-of-urls">Copy</button><pre id="code-31"><code>import { pathToFileURL } from 'node:url';
+
+const MAX_HOPS = 10;
+const HSTS_MIN_SECONDS = 15552000; // 180 days
+
+/** Follows redirects by hand so every hop is visible, then reads the security headers of the last response. */
+export async function check(input, doFetch = fetch) {
+    const start = /^https?:\/\//i.test(input) ? input : `http://${input}`;
+    const result = { input, hops: [], finalUrl: null, finalStatus: null, problems: [], notes: [], error: null };
+    let url = start;
+    let last = null;
+    const seen = new Set();
+    try {
+        url = new URL(start).href; // normalises the address, so a loop back to it is recognised
+        for (let i = 0; i &lt;= MAX_HOPS; i++) {
+            if (seen.has(url)) {
+                result.problems.push('Redirect loop');
+                break;
+            }
+            seen.add(url);
+            const t0 = Date.now();
+            const res = await doFetch(url, {
+                redirect: 'manual',
+                headers: { 'user-agent': 'security-header-check/1.0' },
+                signal: AbortSignal.timeout(10000),
+            });
+            await res.body?.cancel(); // headers are enough, so skip the page itself
+            const location = res.headers.get('location');
+            result.hops.push({ url, status: res.status, location, ms: Date.now() - t0 });
+            last = res;
+            if (res.status &gt;= 300 &amp;&amp; res.status &lt; 400 &amp;&amp; location) {
+                url = new URL(location, url).href;
+                if (i === MAX_HOPS) result.problems.push(`More than ${MAX_HOPS} redirects`);
+                continue;
+            }
+            break;
+        }
+    } catch (err) {
+        result.error = err instanceof Error ? err.message : String(err);
+        return result;
+    }
+
+    const finalHop = result.hops[result.hops.length - 1];
+    result.finalUrl = finalHop.url;
+    result.finalStatus = finalHop.status;
+    checkRedirects(result);
+    if (last &amp;&amp; finalHop.status &lt; 300 &amp;&amp; !result.problems.includes('Redirect loop')) checkHeaders(result, last.headers);
+    else if (last &amp;&amp; finalHop.status &gt;= 400) result.notes.push(`The final page answered HTTP ${finalHop.status}, so its headers may differ from your real pages.`);
+    return result;
+}
+
+function checkRedirects(r) {
+    const first = r.hops[0];
+    const firstIsHttp = first.url.startsWith('http://');
+    const finalIsHttps = r.finalUrl.startsWith('https://');
+    if (firstIsHttp &amp;&amp; !finalIsHttps &amp;&amp; r.finalStatus &lt; 400) r.problems.push('http:// address never reaches https://');
+    if (firstIsHttp &amp;&amp; finalIsHttps &amp;&amp; ![301, 308].includes(first.status)) {
+        r.notes.push(`The first redirect is HTTP ${first.status}. Use 301 or 308 to send http:// visitors to https:// for good.`);
+    }
+    for (let i = 1; i &lt; r.hops.length; i++) {
+        if (r.hops[i - 1].url.startsWith('https://') &amp;&amp; r.hops[i].url.startsWith('http://')) r.problems.push('Redirects from https:// back to http://');
+    }
+    const redirects = r.hops.filter((h) =&gt; h.status &gt;= 300 &amp;&amp; h.status &lt; 400).length;
+    if (redirects &gt; 2) r.notes.push(`${redirects} redirects before the final page. Each one adds delay.`);
+}
+
+function checkHeaders(r, h) {
+    const get = (name) =&gt; h.get(name);
+    const csp = get('content-security-policy');
+    if (!r.finalUrl.startsWith('https://')) {
+        r.problems.push('Final page is not https://, so Strict-Transport-Security does not apply');
+    } else {
+        const hsts = get('strict-transport-security');
+        const age = hsts?.match(/max-age=(\d+)/i);
+        if (!hsts) r.problems.push('Missing Strict-Transport-Security');
+        else if (!age) r.problems.push('Strict-Transport-Security has no max-age');
+        else if (Number(age[1]) &lt; HSTS_MIN_SECONDS) r.problems.push(`Strict-Transport-Security max-age is ${age[1]} seconds (under 180 days)`);
+        else if (!/includeSubDomains/i.test(hsts)) r.notes.push('Strict-Transport-Security has no includeSubDomains');
+    }
+    if (!csp) r.problems.push('Missing Content-Security-Policy');
+    else {
+        if (/'unsafe-inline'/i.test(csp) &amp;&amp; !/'(nonce-|sha(256|384|512)-)/i.test(csp)) r.notes.push(&quot;Content-Security-Policy allows 'unsafe-inline' scripts or styles&quot;);
+        if (/'unsafe-eval'/i.test(csp)) r.notes.push(&quot;Content-Security-Policy allows 'unsafe-eval'&quot;);
+        if (/(^|[;\s])(script-src|default-src)[^;]*\s\*(\s|;|$)/i.test(csp)) r.notes.push('Content-Security-Policy allows scripts from any host (*)');
+    }
+    if (!/^nosniff$/i.test((get('x-content-type-options') ?? '').trim())) r.problems.push('Missing X-Content-Type-Options: nosniff');
+    if (!get('x-frame-options') &amp;&amp; !/frame-ancestors/i.test(csp ?? '')) r.problems.push('No clickjacking protection (X-Frame-Options or CSP frame-ancestors)');
+    if (!get('referrer-policy')) r.problems.push('Missing Referrer-Policy');
+    if (!get('permissions-policy')) r.notes.push('No Permissions-Policy');
+    const server = get('server');
+    if (server &amp;&amp; /\d+\.\d+/.test(server)) r.notes.push(`Server header shows a version: ${server}`);
+    const powered = get('x-powered-by');
+    if (powered) r.notes.push(`X-Powered-By is set: ${powered}`);
+}
+
+function print(r) {
+    const status = r.error ? 'ERROR' : r.problems.length ? 'PROBLEMS' : 'OK';
+    console.log(`\n${r.input}  [${status}]`);
+    if (r.error) return console.log(`  could not check: ${r.error}`);
+    console.log(`  ${r.hops.map((h) =&gt; `${h.status}`).join(' -&gt; ')}  ${r.finalUrl}  (${r.hops.reduce((s, h) =&gt; s + h.ms, 0)} ms)`);
+    for (const p of r.problems) console.log(`  PROBLEM  ${p}`);
+    for (const n of r.notes) console.log(`  note     ${n}`);
+}
+
+if (process.argv[1] &amp;&amp; import.meta.url === pathToFileURL(process.argv[1]).href) {
+    const targets = process.argv.slice(2);
+    if (targets.length === 0) {
+        console.error('Usage: node check-security-headers.mjs example.com https://www.example.org ...');
+        process.exit(2);
+    }
+    const results = [];
+    for (const target of targets) {
+        const r = await check(target);
+        print(r);
+        results.push(r);
+    }
+    process.exit(results.some((r) =&gt; r.error || r.problems.length &gt; 0) ? 1 : 0);
+}</code></pre></div></details>
+<p>Run it with the addresses on the command line. A bare name such as <code>example.com</code> is tried as <code>http://</code>, which shows whether visitors who type the address without <code>https://</code> end up on https:</p>
+<div class="codeblock"><button type="button" class="copy" data-copy="code-32" data-track="blueprint_copy" data-track-meta="check-http-security-headers-and-redirects-for-a-list-of-urls">Copy</button><pre id="code-32"><code>node check-security-headers.mjs example.com github.com apify.com google.com</code></pre></div>
+<h2>What it printed</h2>
+<p>We ran it on December 11, 2026. Your numbers will differ, and sites change their headers, so treat this as an example of the format:</p>
+<div class="codeblock"><button type="button" class="copy" data-copy="code-33" data-track="blueprint_copy" data-track-meta="check-http-security-headers-and-redirects-for-a-list-of-urls">Copy</button><pre id="code-33"><code>example.com  [PROBLEMS]
+  200  http://example.com/  (148 ms)
+  PROBLEM  http:// address never reaches https://
+  PROBLEM  Final page is not https://, so Strict-Transport-Security does not apply
+  PROBLEM  Missing Content-Security-Policy
+  PROBLEM  Missing X-Content-Type-Options: nosniff
+  PROBLEM  No clickjacking protection (X-Frame-Options or CSP frame-ancestors)
+  PROBLEM  Missing Referrer-Policy
+  note     No Permissions-Policy
+
+github.com  [OK]
+  301 -&gt; 200  https://github.com/  (377 ms)
+  note     No Permissions-Policy
+
+apify.com  [PROBLEMS]
+  301 -&gt; 200  https://apify.com/  (333 ms)
+  PROBLEM  Missing Referrer-Policy
+  note     Strict-Transport-Security has no includeSubDomains
+  note     Content-Security-Policy allows 'unsafe-inline' scripts or styles
+  note     Content-Security-Policy allows 'unsafe-eval'
+  note     No Permissions-Policy
+
+google.com  [PROBLEMS]
+  301 -&gt; 200  http://www.google.com/  (243 ms)
+  PROBLEM  http:// address never reaches https://
+  PROBLEM  Final page is not https://, so Strict-Transport-Security does not apply
+  PROBLEM  Missing Content-Security-Policy
+  PROBLEM  Missing X-Content-Type-Options: nosniff
+  PROBLEM  Missing Referrer-Policy
+  note     No Permissions-Policy</code></pre></div>
+<p>Read these results with care:</p>
+<ul><li><strong>example.com</strong> is a documentation site that serves plain http. The script is right that it has no https and no headers, but nobody expects a fix.</li><li><strong>google.com</strong> is flagged because the script starts at <code>http://</code>, and Google's <code>www</code> host answers there on plain http with no upgrade. That is what the server does when asked that way. Many visitors never meet it, because browsers often try https first, but the script cannot see what a browser does on its own.</li><li><strong>apify.com</strong> gets a &quot;problem&quot; for a missing Referrer-Policy. That is the script's opinion. Browsers apply a safe default when the header is missing.</li></ul>
+<h2>What the checks mean</h2>
+<ul><li><strong>Strict-Transport-Security.</strong> The script flags a missing header, no <code>max-age</code>, and a <code>max-age</code> under 180 days (15,552,000 seconds). The choice of 180 days is ours. The HSTS preload list at <a href="https://hstspreload.org/" rel="noopener">hstspreload.org</a> asks for at least one year, <code>includeSubDomains</code> and <code>preload</code>. Add <code>includeSubDomains</code> only when every subdomain works over https, and <code>preload</code> only when you are sure, because getting off the list is slow.</li><li><strong>Content-Security-Policy.</strong> The script flags a missing header. It adds a note for <code>'unsafe-inline'</code> (unless the policy also uses a nonce or hash), for <code>'unsafe-eval'</code>, and for a <code>*</code> in <code>script-src</code> or <code>default-src</code>. These are warnings and not proof of a hole: many sites need <code>'unsafe-inline'</code> for old code. See <a href="https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Content-Security-Policy" rel="noopener">MDN: Content-Security-Policy</a>.</li><li><strong>Clickjacking.</strong> <code>X-Frame-Options</code> and the CSP directive <code>frame-ancestors</code> do the same job. The script accepts either.</li><li><strong>Redirects.</strong> It flags an <code>http://</code> address that never reaches <code>https://</code>, a step from https back to http, and a loop. It notes a first redirect that is not 301 or 308, and more than two redirects in a row.</li><li><strong>Server and X-Powered-By.</strong> A note, not a problem, when they show a version such as <code>nginx/1.18.0</code>. Hiding it does not make the server safer, but it saves attackers a step.</li></ul>
+<p>For a longer list of headers and what to send, see the <a href="https://owasp.org/www-project-secure-headers/" rel="noopener">OWASP Secure Headers Project</a>.</p>
+<h2>Limits of this script</h2>
+<ul><li><strong>It checks one page.</strong> It reads the headers of the address you give. Other pages, and API routes, can send different headers.</li><li><strong>It starts at the address you type.</strong> Only that path is checked. Test the pages that matter: the home page, the login page and a typical article.</li><li><strong>Some sites treat scripts differently.</strong> A firewall or bot filter can answer a script with a block page or an error. The script then shows the status of that page, and says so for 4xx and 5xx answers. It does not try to get around a block.</li><li><strong>It does not see what a browser does on its own.</strong> Browsers can switch to https before sending anything, for example from their built-in HSTS preload list or an HTTPS-first setting. A problem here can be one that most visitors never meet. See the google.com example above.</li><li><strong>The checks are a short list, not a score.</strong> A site can pass every line here and still have weak code. The script looks at headers only.</li><li><strong>A timeout counts as an error.</strong> Each request waits 10 seconds. A slow or unreachable site is shown as <code>ERROR</code>, not as a problem with its headers.</li></ul>
+<h2>Without running it yourself</h2>
+<p>We also build an Apify Actor for this, <code>kelvarion/redirect-security-headers-auditor</code>, due on the Apify Store on December 11, 2026. It takes a list of URLs and returns one row per URL: every redirect hop with its status, address and response time, whether the address was upgraded to https and whether the redirect was permanent, the final status, the values of six security headers (plus <code>Server</code> and <code>X-Powered-By</code>), a score from 0 to 100 with a grade from A to F, and plain-English lists of redirect and security issues. It checks many URLs at the same time, and <code>maxHops</code> and <code>maxConcurrency</code> are inputs.</p>
+<div class="codeblock"><button type="button" class="copy" data-copy="code-34" data-track="blueprint_copy" data-track-meta="check-http-security-headers-and-redirects-for-a-list-of-urls">Copy</button><pre id="code-34"><code>{
+    &quot;urls&quot;: [&quot;http://github.com&quot;, &quot;https://apify.com&quot;, &quot;http://example.com&quot;],
+    &quot;maxHops&quot;: 10,
+    &quot;maxConcurrency&quot;: 10
+}</code></pre></div>
+<p>It costs $0.003 per URL audited, billed to your Apify account. It reads public response headers only and keeps no record of earlier runs. Put it on an Apify schedule to re-check your sites every week. Our other data tools are on the <a href="/apify/">data tools page</a>.</p>
+<p><em>Disclosure: Kelvarion builds and sells the Actor described here. This guide was drafted with AI assistance. The script was run on December 11, 2026 against the four live sites shown, and its logic was tested against a fake <code>fetch</code> covering the cases above (clean site, missing and weak headers, a nonce next to <code>'unsafe-inline'</code>, 302 upgrade, long chains, downgrade, loops, errors and 404 pages).</em></p>
+</main>
+<footer><div class="fcols"><div><p>Products</p><a href="/trades/">Contractor spreadsheets</a><a href="/landlords/">Landlord tools</a><a href="/freelancers/">Freelancer tools</a><a href="/sellers/">Seller tools</a><a href="/#extensions">Browser extensions</a><a href="/plugins/">WordPress and Shopify plugins</a></div><div><p>Build and play</p><a href="/assets/">Game and dev assets</a><a href="/roblox/">Roblox Studio tools</a><a href="/apify/">Apify data</a><a href="/apps/">Android apps</a><a href="/games/">Games</a><a href="/studio/">Web Studio</a></div><div><p>Learn</p><a href="/tools/">Free tools</a><a href="/guides/">Guides</a><a href="/compare/">Comparisons</a><a href="/samples/">Worked examples</a><a href="/roblox/pre-launch-checklist/">Pre-launch checklist</a></div><div><p>Company</p><a href="/privacy/">Website privacy</a><a href="mailto:kelvariondev@gmail.com">kelvariondev@gmail.com</a></div></div>Kelvarion · <a href="/privacy/">Privacy</a> · <a href="mailto:kelvariondev@gmail.com">kelvariondev@gmail.com</a></footer>
+<script>
+document.addEventListener('click', function (ev) {
+  var b = ev.target.closest && ev.target.closest('button[data-copy]');
+  if (!b) return;
+  var text = document.getElementById(b.getAttribute('data-copy')).textContent;
+  navigator.clipboard.writeText(text).then(function () { b.textContent = 'Copied'; }, function () { b.textContent = 'Select and copy'; });
+});
+</script>
+</body>
+</html>
