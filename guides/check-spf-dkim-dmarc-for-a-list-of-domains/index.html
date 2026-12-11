@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How to check SPF, DKIM and DMARC for a list of domains</title>
+<meta name="description" content="Look up SPF, DKIM and DMARC records for many domains with nslookup or a short Node.js script, count SPF DNS lookups, and avoid the common mistakes.">
+<link rel="canonical" href="https://kelvarionworks.com/guides/check-spf-dkim-dmarc-for-a-list-of-domains/">
+<meta property="og:title" content="How to check SPF, DKIM and DMARC for a list of domains">
+<meta property="og:description" content="Look up SPF, DKIM and DMARC records for many domains with nslookup or a short Node.js script, count SPF DNS lookups, and avoid the common mistakes.">
+<meta property="og:image" content="https://kelvarionworks.com/assets/og/guide-check-spf-dkim-dmarc-for-a-list-of-domains.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:url" content="https://kelvarionworks.com/guides/check-spf-dkim-dmarc-for-a-list-of-domains/">
+<meta property="og:type" content="article">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="../../assets/site.css">
+<style>
+.codeblock{position:relative;margin:16px 0}
+pre{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:44px 14px 14px;overflow-x:auto;font-size:13.5px;line-height:1.5}
+pre code{padding:0;background:none;overflow-wrap:normal}
+.copy{position:absolute;top:8px;right:8px;background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:6px;padding:4px 12px;font:inherit;font-size:13px;cursor:pointer}
+</style>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"Article","headline":"How to check SPF, DKIM and DMARC for a list of domains","datePublished":"2026-12-11","author":{"@type":"Organization","name":"Kelvarion"},"publisher":{"@type":"Organization","name":"Kelvarion"}}</script><script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Kelvarion","item":"https://kelvarionworks.com/"},{"@type":"ListItem","position":2,"name":"Guides","item":"https://kelvarionworks.com/guides/"},{"@type":"ListItem","position":3,"name":"How to check SPF, DKIM and DMARC for a list of domains","item":"https://kelvarionworks.com/guides/check-spf-dkim-dmarc-for-a-list-of-domains/"}]}</script>
+<script defer src="/kw.js"></script>
+</head>
+<body>
+<header class="nav"><nav class="wrap" aria-label="Main"><a class="logo" href="/"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#4fd2f5"/><path d="M9 7h4.4v7.6L19.8 7H25l-7.2 8.4L25.4 25h-5.3l-5.3-6.8-1.4 1.6V25H9z" fill="#04131b"/></svg>Kelvarion</a><input type="checkbox" id="nvt" class="nvt" aria-label="Open menu"><span class="burger" aria-hidden="true"><span></span></span><div class="navlinks"><details class="dd"><summary>Products</summary><div class="ddp"><a href="/trades/">Contractor spreadsheets<small>Estimating, quotes and job costing</small></a><a href="/landlords/">Landlord tools<small>Rent, repairs and rental math</small></a><a href="/freelancers/">Freelancer tools<small>Quotes, invoices and rates</small></a><a href="/sellers/">Seller tools<small>Fees, shipping and margins</small></a><a href="/#extensions">Browser extensions<small>Free to start, Pro when you need it</small></a><a href="/plugins/">WordPress and Shopify plugins<small>For contractor and shop sites</small></a><a href="/assets/">Game and dev assets<small>Free Lite packs and Godot tutorials</small></a><a href="/roblox/">Roblox Studio tools<small>Plugins, guides and our games</small></a><a href="/apify/">Apify data<small>Public-web Actors and blueprints</small></a><a href="/apps/">Android apps<small>Ledger apps, in testing</small></a><a href="/games/">Games<small>Seven free browser games</small></a><a href="/studio/">Web Studio<small>Websites for local businesses</small></a></div></details><a href="/studio/">Websites</a><a href="/compare/">Compare</a><a href="/guides/">Guides</a><a class="navcta" href="/tools/">Free tools &rarr;</a></div></nav></header>
+<main class="article">
+<h1>How to check SPF, DKIM and DMARC for a list of domains</h1>
+<p class="note">Published December 11, 2026</p>
+<p>Mail from your domain lands in spam, or gets rejected, when its DNS records are wrong or missing. Three records matter:</p>
+<ul><li><strong>SPF</strong> is a TXT record on the domain that lists which servers may send its mail.</li><li><strong>DKIM</strong> is a public key published at <code>&lt;selector&gt;._domainkey.&lt;domain&gt;</code>. Your mail provider signs each message, and the receiver checks the signature against that key.</li><li><strong>DMARC</strong> is a TXT record at <code>_dmarc.&lt;domain&gt;</code> that tells receivers what to do when SPF and DKIM checks fail, and where to send reports.</li></ul>
+<p>This matters most if you send in volume. <a href="https://support.google.com/a/answer/81126" rel="noopener">Google's sender guidelines</a> say that senders of 5,000 or more messages a day to Gmail accounts must set up SPF, DKIM and DMARC.</p>
+<h2>Check one domain by hand</h2>
+<p><code>nslookup</code> ships with Windows, macOS and most Linux systems:</p>
+<div class="codeblock"><button type="button" class="copy" data-copy="code-25" data-track="blueprint_copy" data-track-meta="check-spf-dkim-dmarc-for-a-list-of-domains">Copy</button><pre id="code-25"><code>nslookup -type=TXT example.com
+nslookup -type=TXT _dmarc.example.com
+nslookup -type=TXT google._domainkey.example.com</code></pre></div>
+<p>The first shows the SPF record (the TXT line that starts with <code>v=spf1</code>), the second the DMARC record, the third a DKIM key for the selector <code>google</code>. A DKIM selector is a name the sender picks, such as <code>google</code> or <code>selector1</code>, so you need to know it. It is usually in your provider's setup instructions, and in the <code>DKIM-Signature</code> header of a message you received (<code>s=</code>).</p>
+<h2>Check a list of domains</h2>
+<p>This script needs Node.js 18 or newer and no packages. It checks SPF (including how many DNS lookups it needs), DMARC, a few common DKIM selectors, and MX records. It exits with code 1 if any domain has a problem, so it also works in a scheduled job. Save it as <code>email-auth-check.mjs</code>:</p>
+<details><summary>Show the file (97 lines)</summary><div class="codeblock"><button type="button" class="copy" data-copy="code-26" data-track="blueprint_copy" data-track-meta="check-spf-dkim-dmarc-for-a-list-of-domains">Copy</button><pre id="code-26"><code>import { resolveMx, resolveTxt } from 'node:dns/promises';
+
+// DKIM selectors are chosen by the sender, so these are only common guesses.
+// A record with an empty p= is a revoked key, so it does not count.
+const SELECTORS = ['google', 'selector1', 'selector2', 'default', 'k1', 's1', 's2'];
+
+// &quot;No such record&quot; is an answer. A timeout or SERVFAIL is not, so it is passed on as an error.
+async function txt(name) {
+    try {
+        return (await resolveTxt(name)).map((chunks) =&gt; chunks.join(''));
+    } catch (err) {
+        if (err.code === 'ENODATA' || err.code === 'ENOTFOUND') return [];
+        throw err;
+    }
+}
+
+const spfRecords = async (domain) =&gt; (await txt(domain)).filter((r) =&gt; /^v=spf1(\s|$)/i.test(r));
+
+// SPF allows 10 DNS-querying terms in total, counting those inside include: and redirect= (RFC 7208, section 4.6.4).
+async function countLookups(record, seen = new Set()) {
+    let count = 0;
+    for (const term of record.split(/\s+/).slice(1)) {
+        const [, mechanism, value] = term.match(/^[+\-~?]?([a-z0-9]+)[:=]?(.*)$/i) ?? [];
+        const name = mechanism?.toLowerCase();
+        if (!['include', 'redirect', 'a', 'mx', 'ptr', 'exists'].includes(name)) continue;
+        count++;
+        if ((name === 'include' || name === 'redirect') &amp;&amp; value &amp;&amp; !seen.has(value.toLowerCase())) {
+            seen.add(value.toLowerCase());
+            const [inner] = await spfRecords(value);
+            if (inner) count += await countLookups(inner, seen);
+        }
+    }
+    return count;
+}
+
+export async function check(domain) {
+    const problems = [];
+    const notes = [];
+
+    const spf = await spfRecords(domain);
+    if (spf.length === 0) problems.push('no SPF record');
+    else if (spf.length &gt; 1) problems.push(`${spf.length} SPF records (only one is allowed)`);
+    else {
+        const all = spf[0].match(/(?:^|\s)([+\-~?]?)all(?:\s|$)/i)?.[1];
+        if (all === undefined &amp;&amp; !/(?:^|\s)redirect=/i.test(spf[0])) problems.push('SPF has no &quot;all&quot; ending');
+        else if (all === '' || all === '+') problems.push('SPF ends in +all (anyone may send as you)');
+        else if (all === '?') problems.push('SPF ends in ?all (no policy)');
+        else if (all === '~') notes.push('SPF ends in ~all (softfail)');
+        const lookups = await countLookups(spf[0]);
+        if (lookups &gt; 10) problems.push(`SPF needs about ${lookups} DNS lookups (the limit is 10)`);
+    }
+
+    const dmarc = (await txt(`_dmarc.${domain}`)).filter((r) =&gt; /^v=DMARC1\s*;/i.test(r));
+    if (dmarc.length === 0) problems.push('no DMARC record');
+    else {
+        const tags = Object.fromEntries(dmarc[0].split(';').map((t) =&gt; t.trim().split('=')).filter(([k, v]) =&gt; k &amp;&amp; v).map(([k, v]) =&gt; [k.toLowerCase(), v]));
+        if (!tags.p || tags.p.toLowerCase() === 'none') notes.push('DMARC policy is none (monitoring only)');
+        if (!tags.rua) notes.push('DMARC has no rua address, so you get no reports');
+    }
+
+    const found = [];
+    for (const selector of SELECTORS) {
+        if ((await txt(`${selector}._domainkey.${domain}`)).some((r) =&gt; /\bp=\s*[A-Za-z0-9+\/]{20,}/.test(r))) found.push(selector);
+    }
+    notes.push(found.length ? `DKIM key found for selector: ${found.join(', ')}` : 'no DKIM key for the common selectors (yours may use another name)');
+
+    let mx = [];
+    try {
+        mx = await resolveMx(domain);
+    } catch (err) {
+        if (err.code !== 'ENODATA' &amp;&amp; err.code !== 'ENOTFOUND') throw err;
+    }
+    if (mx.length === 0) notes.push('no MX records (fine if the domain sends no mail and receives none)');
+
+    return { domain, problems, notes };
+}
+
+const domains = process.argv.slice(2);
+if (domains.length === 0) {
+    console.error('Usage: node email-auth-check.mjs example.com github.com');
+    process.exit(2);
+}
+
+let failed = false;
+for (const domain of domains) {
+    try {
+        const { problems, notes } = await check(domain);
+        console.log(`${domain}: ${problems.length ? 'PROBLEMS' : 'ok'}`);
+        for (const p of problems) console.log(`  problem: ${p}`);
+        for (const n of notes) console.log(`  note: ${n}`);
+        if (problems.length) failed = true;
+    } catch (err) {
+        console.log(`${domain}: lookup failed (${err.code ?? err.message})`);
+        failed = true;
+    }
+}
+process.exitCode = failed ? 1 : 0;</code></pre></div></details>
+<p>Run it with a list of domains:</p>
+<div class="codeblock"><button type="button" class="copy" data-copy="code-27" data-track="blueprint_copy" data-track-meta="check-spf-dkim-dmarc-for-a-list-of-domains">Copy</button><pre id="code-27"><code>node email-auth-check.mjs example.com github.com apify.com google.com</code></pre></div>
+<p>Real output from December 11, 2026 (your results will differ if the records change):</p>
+<div class="codeblock"><button type="button" class="copy" data-copy="code-28" data-track="blueprint_copy" data-track-meta="check-spf-dkim-dmarc-for-a-list-of-domains">Copy</button><pre id="code-28"><code>example.com: ok
+  note: DMARC has no rua address, so you get no reports
+  note: no DKIM key for the common selectors (yours may use another name)
+github.com: ok
+  note: SPF ends in ~all (softfail)
+  note: DKIM key found for selector: google, selector1, k1, s1, s2
+apify.com: ok
+  note: DKIM key found for selector: google
+google.com: ok
+  note: SPF ends in ~all (softfail)
+  note: no DKIM key for the common selectors (yours may use another name)</code></pre></div>
+<h2>What the checks mean</h2>
+<ul><li><strong>One SPF record only.</strong> A domain with two <code>v=spf1</code> records fails SPF. Merge them into one.</li><li><strong>The ending.</strong> <code>-all</code> rejects mail from other servers and <code>~all</code> marks it as suspicious. Both are normal. <code>+all</code> (or a bare <code>all</code>) lets anyone send as you, and <code>?all</code> says nothing. The script flags those two.</li><li><strong>Ten lookups.</strong> SPF allows ten DNS-querying terms in total (<code>include</code>, <code>a</code>, <code>mx</code>, <code>ptr</code>, <code>exists</code> and <code>redirect</code>), counting the ones inside <code>include:</code> records (<a href="https://www.rfc-editor.org/rfc/rfc7208#section-4.6.4" rel="noopener">RFC 7208, section 4.6.4</a>). Go over and receivers can treat SPF as failed. Many marketing and support tools each add an <code>include:</code>, so the total creeps up.</li><li><strong>DMARC policy.</strong> <code>p=none</code> only monitors. It is a sensible first step, but it blocks nothing. Move to <code>p=quarantine</code> and then <code>p=reject</code> once the reports (<code>rua=</code>) show your real mail passes. See <a href="https://www.rfc-editor.org/rfc/rfc7489" rel="noopener">RFC 7489</a>.</li><li><strong>An empty DKIM key.</strong> A record that reads <code>v=DKIM1; p=</code> with nothing after <code>p=</code> is a revoked key. The script does not count it. (example.com publishes these for every selector.)</li></ul>
+<h2>Limits of this script</h2>
+<ul><li><strong>DKIM selectors are guessed.</strong> The script tries seven common names. &quot;No DKIM key found&quot; means none of those exist, not that DKIM is missing. Add your own selector to the <code>SELECTORS</code> list.</li><li><strong>The lookup count is an estimate.</strong> It follows <code>include:</code> and <code>redirect=</code> and counts the terms listed above. It does not model every rule in the RFC, so use a dedicated SPF validator before you rely on the exact number.</li><li><strong>DMARC alignment is not tested.</strong> The script checks that records exist and are sensible. It does not send a test message or check that your mail passes. For that, send an email to a mailbox that shows the headers.</li><li><strong>DNS answers are cached.</strong> After you change a record, the old answer can last until its TTL runs out.</li><li><strong>A lookup that fails is not the same as a missing record.</strong> The script reports timeouts and server errors as &quot;lookup failed&quot; and does not treat them as a missing record.</li></ul>
+<h2>Without running it yourself</h2>
+<p>We also build an Apify Actor for this, <code>kelvarion/email-deliverability-auditor</code>, due on the Apify Store on December 11, 2026. It takes a list of domains, web addresses or email addresses and returns one row per domain: a score and grade, the mail provider found from the MX records, SPF details (record, ending, estimated lookups), DMARC details (policy, <code>pct</code>, whether reports are set), DKIM selectors found, and CAA records. You can add your own DKIM selectors.</p>
+<div class="codeblock"><button type="button" class="copy" data-copy="code-29" data-track="blueprint_copy" data-track-meta="check-spf-dkim-dmarc-for-a-list-of-domains">Copy</button><pre id="code-29"><code>{
+    &quot;domains&quot;: [&quot;example.com&quot;, &quot;github.com&quot;],
+    &quot;checkDkimSelectors&quot;: true,
+    &quot;customDkimSelectors&quot;: [&quot;mail2026&quot;]
+}</code></pre></div>
+<p>It costs $0.004 per domain audited, billed to your Apify account. It reads public DNS only and keeps no record of earlier runs. Put it on an Apify schedule to re-check your domains weekly. Our other data tools are on the <a href="/apify/">data tools page</a>.</p>
+<p><em>Disclosure: Kelvarion builds and sells the Actor described here. This guide was drafted with AI assistance. The script was run on December 11, 2026 against live DNS for the four domains shown, and its logic was tested against a fake DNS server covering the cases above (clean, missing, duplicate, <code>+all</code>, lookup limit, revoked key, DNS errors).</em></p>
+</main>
+<footer><div class="fcols"><div><p>Products</p><a href="/trades/">Contractor spreadsheets</a><a href="/landlords/">Landlord tools</a><a href="/freelancers/">Freelancer tools</a><a href="/sellers/">Seller tools</a><a href="/#extensions">Browser extensions</a><a href="/plugins/">WordPress and Shopify plugins</a></div><div><p>Build and play</p><a href="/assets/">Game and dev assets</a><a href="/roblox/">Roblox Studio tools</a><a href="/apify/">Apify data</a><a href="/apps/">Android apps</a><a href="/games/">Games</a><a href="/studio/">Web Studio</a></div><div><p>Learn</p><a href="/tools/">Free tools</a><a href="/guides/">Guides</a><a href="/compare/">Comparisons</a><a href="/samples/">Worked examples</a><a href="/roblox/pre-launch-checklist/">Pre-launch checklist</a></div><div><p>Company</p><a href="/privacy/">Website privacy</a><a href="mailto:kelvariondev@gmail.com">kelvariondev@gmail.com</a></div></div>Kelvarion · <a href="/privacy/">Privacy</a> · <a href="mailto:kelvariondev@gmail.com">kelvariondev@gmail.com</a></footer>
+<script>
+document.addEventListener('click', function (ev) {
+  var b = ev.target.closest && ev.target.closest('button[data-copy]');
+  if (!b) return;
+  var text = document.getElementById(b.getAttribute('data-copy')).textContent;
+  navigator.clipboard.writeText(text).then(function () { b.textContent = 'Copied'; }, function () { b.textContent = 'Select and copy'; });
+});
+</script>
+</body>
+</html>
