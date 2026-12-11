@@ -1,0 +1,63 @@
+// Shareable scenarios: the figures on screen, carried in the link's # part, which browsers
+// never send to a server. Only the listed fields travel, so names and notes cannot.
+(function (root) {
+  "use strict";
+  const MAX_LINK = 2000;
+
+  // "6,5" is six and a half, not sixty-five: one comma before one or two final digits is a
+  // decimal comma. Any other comma separates thousands.
+  function plain(value) {
+    const text = String(value ?? "").replace(/[$%\s]/g, "");
+    return /^-?(\d{1,3}(\.\d{3})+|\d*),\d{1,2}$/.test(text) ? text.replace(/\./g, "").replace(",", ".") : text.replace(/,/g, "");
+  }
+
+  // A rule is the largest number a field takes, or the list of values a choice allows.
+  function clean(value, rule) {
+    if (typeof value !== "string") return null;
+    if (Array.isArray(rule)) return rule.includes(value) ? value : null;
+    const text = plain(value);
+    if (text === "") return "";
+    if (text.length > 15 || !/^(\d+(\.\d*)?|\.\d+)$/.test(text)) return null;
+    return Number(text) > rule ? String(rule) : text;
+  }
+
+  function encode(values, fields) {
+    const params = new URLSearchParams({ scenario: "1" });
+    for (const [key, rule] of Object.entries(fields)) params.set(key, clean(values[key], rule) ?? "");
+    return "#" + params;
+  }
+
+  // Returns only the fields the link holds with a usable value, or null if it is not a scenario.
+  function decode(hash, fields) {
+    if (typeof hash !== "string" || hash.length > MAX_LINK) return null;
+    const params = new URLSearchParams(hash.replace(/^#/, ""));
+    if (params.get("scenario") !== "1") return null;
+    const out = {};
+    for (const [key, rule] of Object.entries(fields)) {
+      const value = clean(params.get(key), rule);
+      if (value !== null) out[key] = value;
+    }
+    return out;
+  }
+
+  const link = (values, fields) => location.origin + location.pathname + encode(values, fields);
+
+  // Back to the page without the link, where the visitor's own work is.
+  const leave = () => location.replace(location.pathname + location.search);
+
+  // A link pasted over the open page only changes the # part, so load it again.
+  root.addEventListener?.("hashchange", () => {
+    if (root.location.hash.startsWith("#scenario=1")) root.location.reload();
+  });
+
+  // Copies the link, using the page's own copy box.
+  async function share(values, fields) {
+    await root.KelvarionProfile.copy(link(values, fields));
+    const status = document.getElementById("copy-status");
+    if (status.textContent.startsWith("Copied")) status.textContent = "Link copied. It holds the figures, not names. Anyone who gets it can see them.";
+  }
+
+  const api = { clean, encode, decode, share, leave };
+  if (typeof module !== "undefined") module.exports = api;
+  else root.KelvarionScenario = api;
+})(globalThis);

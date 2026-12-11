@@ -30,6 +30,13 @@
     $("weekly").textContent = `That is about ${weekly.toFixed(1)} billable hours a week over 52 weeks.`;
   }
 
+  // A shared link fills in the figures; this page keeps no saved draft, so nothing of the visitor's is replaced.
+  const scenario = window.KelvarionScenario;
+  const SHARED = { cost: 1e9, markup: 1000, target: 1000, wage: 1e5, taxPct: 100, compPct: 100, benefits: 1e5, paidHours: 1e5, billableHours: 1e5, overhead: 1e8, margin: 100 };
+  const box = (key) => ["cost", "markup", "target"].includes(key) ? $(key) : document.querySelector(`[data-rate="${key}"]`);
+  const shared = scenario.decode(location.hash, SHARED);
+  if (shared) for (const [key, value] of Object.entries(shared)) box(key).value = value;
+
   // Count each calculator once per visit, the first time somebody changes it.
   function watch(box, name, draw) {
     let used = false;
@@ -85,6 +92,11 @@
     window.print();
   });
   window.addEventListener("afterprint", () => document.body.classList.remove("print-rate"));
+
+  $("copy-link").addEventListener("click", async () => {
+    await scenario.share(Object.fromEntries(Object.keys(SHARED).map((k) => [k, box(k).value])), SHARED);
+    window.kwTrack?.("scenario_link_copied");
+  });
 
   watch("markup-box", "markup_calculator_used", drawMarkup);
   watch("rate-box", "rate_calculator_used", drawRate);

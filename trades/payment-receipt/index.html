@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; connect-src https://c.kelvarionworks.com; style-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+  <title>Free contractor payment receipt and deposit form | Kelvarion</title>
+  <meta name="description" content="Make a payment receipt for a deposit, milestone or final payment: payments to date, balance remaining, signature line. Print or PDF. No account.">
+  <link rel="icon" href="data:,">
+  <link rel="canonical" href="https://kelvarionworks.com/trades/payment-receipt/">
+  <meta property="og:title" content="Free contractor payment receipt and deposit form">
+  <meta property="og:description" content="Make a payment receipt for a deposit, milestone or final payment: payments to date, balance remaining, signature line. Print or PDF. No account.">
+  <meta property="og:image" content="https://kelvarionworks.com/assets/og.png">
+  <meta property="og:url" content="https://kelvarionworks.com/trades/payment-receipt/">
+  <meta property="og:type" content="website">
+  <link rel="stylesheet" href="style.css">
+  <script defer src="/kw.js"></script>
+<script type="application/ld+json" data-ld="page">{"@context":"https://schema.org","@graph":[{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Kelvarion","item":"https://kelvarionworks.com/"},{"@type":"ListItem","position":2,"name":"Contractor tools","item":"https://kelvarionworks.com/trades/"},{"@type":"ListItem","position":3,"name":"Free contractor payment receipt and deposit form","item":"https://kelvarionworks.com/trades/payment-receipt/"}]},{"@type":"SoftwareApplication","name":"Free contractor payment receipt and deposit form","url":"https://kelvarionworks.com/trades/payment-receipt/","description":"Make a payment receipt for a deposit, milestone or final payment: payments to date, balance remaining, signature line. Print or PDF. No account.","applicationCategory":"BusinessApplication","operatingSystem":"Any (web browser)","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"publisher":{"@type":"Organization","name":"Kelvarion"}}]}</script>
+</head>
+<body>
+  <header class="screen">
+    <p class="crumb"><a href="/trades/">Kelvarion contractor tools</a></p>
+    <h1>Payment receipt and milestone payments</h1>
+    <p>Record a deposit, a milestone or a final payment you received, show what has been paid to date and what is left, and hand the customer a receipt. Free, no account. What you type stays in this browser.</p>
+  </header>
+
+  <main>
+    <div class="editor screen">
+      <section aria-labelledby="h-pay" class="accent">
+        <h2 id="h-pay">Payments received</h2>
+        <div id="common" class="chips"></div>
+        <div id="lines"></div>
+        <button type="button" id="add-line">Add payment</button>
+        <p class="hint">Enter only money you have actually received, one line each. The receipt adds them up.</p>
+      </section>
+
+      <section aria-labelledby="h-money">
+        <h2 id="h-money">The contract</h2>
+        <div class="grid">
+          <label>Contract or job total ($) <input data-field="total" inputmode="decimal"></label>
+          <label>Receipt number <input data-field="receiptNo"></label>
+        </div>
+      </section>
+
+      <section aria-labelledby="h-job">
+        <h2 id="h-job">The job and customer</h2>
+        <div class="grid">
+          <label>Customer name <input data-field="client"></label>
+          <label>Job address <input data-field="address"></label>
+          <label>Quote or contract number <input data-field="contract"></label>
+        </div>
+        <label>What the payments are for <textarea data-field="description" rows="2"></textarea></label>
+        <label>Note printed on the receipt <textarea data-field="terms" rows="3"></textarea></label>
+      </section>
+
+      <section aria-labelledby="h-you">
+        <h2 id="h-you">Your business</h2>
+        <div class="grid">
+          <label>Business name <input data-field="biz" autocomplete="organization"></label>
+          <label>Phone <input data-field="phone" type="tel" autocomplete="tel"></label>
+          <label>Email <input data-field="email" type="email" autocomplete="email"></label>
+          <label>License or insurance number <input data-field="license"></label>
+        </div>
+        <div class="actions logo-row">
+          <label class="file">Your logo (optional) <input type="file" id="logo" accept="image/png,image/jpeg"></label>
+          <button type="button" id="logo-remove" hidden>Remove logo</button>
+        </div>
+        <p class="hint">Saved in this browser and filled in on all the free tools. Nothing is uploaded.</p>
+        <div class="actions"><button type="button" id="clear">Start another receipt</button></div>
+        <p id="status" class="hint" role="status"></p>
+      </section>
+      <a class="jump screen" href="#sheet">Remaining <strong id="jump-total"></strong> · See the receipt</a>
+    </div>
+
+    <div class="preview-col">
+    <div class="preview">
+      <article id="sheet" aria-label="Payment receipt preview">
+        <div class="q-head">
+          <div><img class="logo" alt="Business logo" hidden><strong id="s-biz"></strong><div id="s-contact"></div><div id="s-license"></div></div>
+          <div class="q-meta"><strong>Payment receipt</strong><div id="s-number"></div><div id="s-contract"></div></div>
+        </div>
+        <p id="s-for"></p>
+        <p id="s-description" class="pre"></p>
+        <table>
+          <thead><tr><th scope="col">Date</th><th scope="col">Payment</th><th scope="col">Amount</th></tr></thead>
+          <tbody id="s-lines"></tbody>
+        </table>
+        <dl class="q-totals">
+          <div id="s-total-row"><dt>Contract total</dt><dd id="s-total"></dd></div>
+          <div class="grand" id="s-paid-row" aria-live="polite" aria-atomic="true"><dt>Received to date</dt><dd id="s-paid"></dd></div>
+          <div id="s-due-row"><dt id="s-due-label">Balance remaining</dt><dd id="s-due"></dd></div>
+        </dl>
+        <p id="s-terms" class="pre"></p>
+        <div class="sign"><span>Received by</span><span>Date</span></div>
+      </article>
+      <button type="button" id="print" class="screen primary">Print or save as PDF</button>
+      <aside class="screen interest">
+        <h2>Quoting the next job?</h2>
+        <p>The free quote builder lists costs that are easy to forget and keeps your markup off the customer copy.</p>
+        <a href="/trades/quote/" data-track="quote_tool_clicked" data-track-meta="payment-receipt">Open the quote builder</a>
+      </aside>
+    </div>
+    </div>
+    <aside class="screen interest after">
+      <h2>Need job costing and invoices too?</h2>
+      <p>Our spreadsheet suites for Excel and Google Sheets cover the paperwork around a job. Bought once.</p>
+      <a href="https://kelvarion.etsy.com" data-track="etsy_upsell_clicked" data-track-meta="payment-receipt" target="_blank" rel="noopener">See the trade suites on Etsy</a>
+      <p class="hint">Handyman, lawn care, electrical, plumbing or HVAC? The <a href="https://kelvarion.gumroad.com/l/jugsi/FOUNDING50" data-track="gumroad_click" data-track-meta="founding-payment-receipt" target="_blank" rel="noopener">5-trade estimating bundle on Gumroad</a> is half price for the first 10 sales across our paid spreadsheets.</p>
+    </aside>
+    <section class="screen after about">
+      <h2>How to use a payment receipt</h2>
+      <p>Give a receipt each time money changes hands, even for a small deposit. List every payment received so far, so the customer and you both see the same running total and what is left on the contract.</p>
+      <p class="hint">A receipt is a record, not legal advice and not a lien waiver or release. Your contract and local law decide when payments are due, how much a deposit may be, and what a signature means.</p>
+    </section>
+  </main>
+
+  <footer class="screen">
+    <nav class="bar" aria-label="Free contractor tools">
+      <a href="/trades/quote/" data-track="quote_tool_clicked" data-track-meta="payment-receipt-bar">Quote builder</a>
+      <a href="/trades/change-order/">Change order form</a>
+      <a href="/trades/work-order/">Work order form</a>
+      <a href="/trades/markup-calculator/">Markup and hourly rate</a>
+      <a href="/trades/concrete-calculator/">Concrete calculator</a>
+      <a href="/trades/sign-off/">Job sign-off form</a>
+      <a href="/trades/payment-receipt/" aria-current="page">Payment receipt form</a>
+      <a href="https://kelvarion.etsy.com" data-track="etsy_upsell_clicked" data-track-meta="payment-receipt-bar" target="_blank" rel="noopener">Paid trade spreadsheet suites on Etsy</a>
+      <a href="https://kelvarion.gumroad.com/l/pjiebc" data-track="gumroad_click" data-track-meta="payment-receipt-bar" target="_blank" rel="noopener">Free spreadsheet calculator (asks for your email)</a>
+      <a href="https://kelvarionworks.com/studio/?utm_source=trades_tool" data-track="studio_clicked">Websites for trade businesses (Kelvarion Web Studio)</a>
+    </nav>
+    <p class="hint">We count visits and a few actions, never what you type. <a href="/privacy/">Privacy</a></p>
+  </footer>
+
+  <template id="line-row">
+    <div class="line">
+      <label>Date <input data-k="date" type="date"></label>
+      <label>Payment
+        <select data-k="kind"><option>Deposit</option><option>Progress payment</option><option>Milestone payment</option><option>Final payment</option><option>Other</option></select>
+      </label>
+      <label>How paid <input data-k="method" placeholder="Check 1042, card, cash"></label>
+      <label>Amount ($) <input data-k="amount" inputmode="decimal"></label>
+      <button type="button" class="remove" aria-label="Remove payment">Remove</button>
+    </div>
+  </template>
+
+  <script src="calc.js"></script>
+  <script src="profile.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
