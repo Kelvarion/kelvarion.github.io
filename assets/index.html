@@ -4,13 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Game dev asset packs: UI kit, Godot 4 code kits and UI sounds</title>
-<meta name="description" content="Four Kelvarion packs for indie games: a UI and HUD kit, two Godot 4 code kits (saves and inventory; dialogue and quests) and 216 menu sounds. Free Lite downloads on itch.io.">
+<meta name="description" content="Five Kelvarion packs for indie games: a UI and HUD kit, three Godot 4 code kits (saves and inventory; dialogue and quests; combat and enemy AI) and 216 menu sounds. Free Lite downloads on itch.io.">
 <meta name="theme-color" content="#07090c">
 <link rel="canonical" href="https://kelvarionworks.com/assets/">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Kelvarion">
 <meta property="og:title" content="Game dev asset packs: UI kit, Godot 4 code kits and UI sounds">
-<meta property="og:description" content="Four Kelvarion packs for indie games: a UI and HUD kit, two Godot 4 code kits (saves and inventory; dialogue and quests) and 216 menu sounds. Free Lite downloads on itch.io.">
+<meta property="og:description" content="Five Kelvarion packs for indie games: a UI and HUD kit, three Godot 4 code kits (saves and inventory; dialogue and quests; combat and enemy AI) and 216 menu sounds. Free Lite downloads on itch.io.">
 <meta property="og:url" content="https://kelvarionworks.com/assets/">
 <meta property="og:image" content="https://kelvarionworks.com/assets/og/game-dev-assets.png">
 <meta property="og:image:width" content="1200">
@@ -38,7 +38,7 @@ audio{width:100%}
 <h1>Game dev asset packs</h1>
 <p class="lede">Practical building blocks for indie games: interface art, core systems code and menu sounds. The full packs are not on sale yet; each has a free Lite download on itch.io.</p>
 <div class="callout">How these are made: original code, written with AI assistance, generates the art and sounds. No third-party art, recordings or AI image or audio generators are used.</div>
-<nav class="cta" aria-label="Packs"><a class="btn ghost" href="#ui-hud-kit">UI &amp; HUD kit</a><a class="btn ghost" href="#godot-core-systems">Core systems</a><a class="btn ghost" href="#godot-dialogue-quest">Dialogue &amp; quests</a><a class="btn ghost" href="#ui-sfx">UI sounds</a><a class="btn ghost" href="#tutorials">Tutorials</a></nav>
+<nav class="cta" aria-label="Packs"><a class="btn ghost" href="#ui-hud-kit">UI &amp; HUD kit</a><a class="btn ghost" href="#godot-core-systems">Core systems</a><a class="btn ghost" href="#godot-dialogue-quest">Dialogue &amp; quests</a><a class="btn ghost" href="#godot-combat-ai">Combat &amp; AI</a><a class="btn ghost" href="#ui-sfx">UI sounds</a><a class="btn ghost" href="#tutorials">Tutorials</a></nav>
 <section class="pack" id="ui-hud-kit">
 <h2>Clean UI &amp; HUD Kit</h2>
 <p class="status"><span class="price">$12</span> <span class="soon">Full pack launching soon on Gumroad</span></p>
@@ -69,6 +69,16 @@ audio{width:100%}
 <ul><li>Dialogue: JSON branching, conditions, variables, choices and a typewriter box with portraits and a reduced-motion switch</li><li>Quests: multi-step objectives, prerequisite chains and rewards that pay once</li><li>State machine: one node per state, with guards and history</li><li>28 headless tests you can run yourself; tested on Godot 4.3, 4.7.2 and 4.8 (Windows)</li><li>Free Lite on itch.io: the complete state machine</li></ul>
 <div class="shots"><a href="store/quest-dialogue.webp"><img src="store/quest-dialogue.webp" alt="The demo running in Godot: a character offers four dialogue choices" width="1280" height="720" loading="lazy"></a><a href="store/quest-systems.webp"><img src="store/quest-systems.webp" alt="The dialogue, quest and state machine systems with demo screenshots" width="1280" height="960" loading="lazy"></a><a href="store/quest-code.webp"><img src="store/quest-code.webp" alt="Dialogue and quest JSON beside the GDScript that runs them" width="1280" height="960" loading="lazy"></a></div>
 <p class="note">No visual graph editor or translation system. Web, mobile, console and C# projects have not been tested.</p>
+</section>
+<section class="pack" id="godot-combat-ai">
+<h2>Godot 4 Top-Down Combat, Hitbox &amp; Enemy AI Kit</h2>
+<p class="status"><span class="price">$19</span> <span class="soon">Launching Mon Dec 14 on Gumroad</span></p>
+<p class="cta"><a class="btn" href="https://kelvarion.itch.io/godot-hitbox-hurtbox">Download Free Lite on itch.io</a> <a class="btn ghost" href="https://github.com/Kelvarion/godot-hitbox-hurtbox">MIT source on GitHub</a></p>
+<p>Hitbox, hurtbox, health and enemy behaviour for 2D action games in GDScript. Health saves through the SaveManager from <a href="#godot-core-systems">Godot 4 Core Systems</a> and kills can feed quests in the <a href="#godot-dialogue-quest">Dialogue, Quest &amp; State Machine Kit</a> (both sold separately; neither is required).</p>
+<figure><img src="store/combat-banner.webp" alt="Godot 4 Top-Down Combat, Hitbox and Enemy AI Kit banner" width="1280" height="720" loading="lazy"></figure>
+<ul><li>Hitbox and hurtbox: teams, one hit per swing, aimed knockback, critical hits</li><li>Health component: invincibility frames, damage numbers, knockback resistance, save-ready</li><li>Enemy brain: patrol, chase, attack with a wind-up telegraph, and retreat</li><li>A playable arena with slimes and brutes; 36 headless tests you can run yourself; tested on Godot 4.3, 4.7.2 and 4.8 (Windows)</li><li>Free Lite on itch.io and GitHub (MIT): the complete hitbox and hurtbox</li></ul>
+<div class="shots"><a href="store/combat-wave.webp"><img src="store/combat-wave.webp" alt="The demo running in Godot: a hero fights a wave of slimes and brutes" width="1280" height="720" loading="lazy"></a><a href="store/combat-systems.webp"><img src="store/combat-systems.webp" alt="The hitbox and hurtbox, health and enemy brain parts with demo screenshots" width="1280" height="960" loading="lazy"></a><a href="store/combat-code.webp"><img src="store/combat-code.webp" alt="GDScript that wires a sword swing, an enemy, saving and quests" width="1280" height="960" loading="lazy"></a></div>
+<p class="note">2D only. No pathfinding, animation or sound, and melee attacks only. Web, mobile, console and C# projects have not been tested.</p>
 </section>
 <section class="pack" id="ui-sfx">
 <h2>UI &amp; Menu SFX Library</h2>
