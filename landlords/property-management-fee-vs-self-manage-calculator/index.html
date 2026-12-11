@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; connect-src https://c.kelvarionworks.com; style-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+  <title>Property manager fee vs self-managing calculator | Kelvarion</title>
+  <meta name="description" content="Compare a property manager's monthly, leasing and renewal fees with your own hours and costs of self-managing. Free, no account.">
+  <link rel="icon" href="data:,">
+  <link rel="canonical" href="https://kelvarionworks.com/landlords/property-management-fee-vs-self-manage-calculator/">
+  <meta property="og:title" content="Property manager fee vs self-managing calculator">
+  <meta property="og:description" content="Compare a property manager's monthly, leasing and renewal fees with your own hours and costs of self-managing. Free, no account.">
+  <meta property="og:image" content="https://kelvarionworks.com/assets/og.png">
+  <meta property="og:url" content="https://kelvarionworks.com/landlords/property-management-fee-vs-self-manage-calculator/">
+  <meta property="og:type" content="website">
+  <link rel="stylesheet" href="style.css">
+  <script defer src="/kw.js"></script>
+</head>
+<body>
+  <header class="screen">
+    <p class="crumb"><a href="/">Kelvarion</a> · <a href="/landlords/">Landlord tools</a></p>
+    <h1>Property manager fee vs self-managing calculator</h1>
+    <p>For small landlords deciding whether to hire a manager: a year of the manager's fees against a year of your own time and costs. Free, no account. What you type stays in this browser. Amounts are in US dollars.</p>
+    <p class="warn">A planning estimate from your own figures. Management agreements differ, so read the fee schedule before you compare.</p>
+  </header>
+
+  <main>
+    <div class="editor screen">
+      <section aria-labelledby="h-0" class="accent">
+        <h2 id="h-0">Your rentals</h2>
+        <p class="hint">The boxes start with made-up example figures. Replace them with yours.</p>
+        <div class="grid">
+          <label>Monthly rent per unit ($) <input data-field="rent" inputmode="decimal"></label>
+          <label>Number of units <input data-field="units" inputmode="decimal"></label>
+          <label>Vacancy (%) <input data-field="vacancy" inputmode="decimal"></label>
+          <label>New leases a year, all units <input data-field="turnovers" inputmode="decimal"></label>
+          <label>Renewals a year, all units <input data-field="renewals" inputmode="decimal"></label>
+        </div>
+        <p class="hint">Rent collected is rent times units for twelve months, less vacancy.</p>
+      </section>
+
+      <section aria-labelledby="h-1">
+        <h2 id="h-1">The manager's fees</h2>
+        <div class="grid">
+          <label>Monthly fee (% of rent collected) <input data-field="feePct" inputmode="decimal"></label>
+          <label>Leasing fee (% of one month's rent per new lease) <input data-field="leasePct" inputmode="decimal"></label>
+          <label>Renewal fee ($ each) <input data-field="renewalFee" inputmode="decimal"></label>
+          <label>Other manager fees a year ($) <input data-field="otherFees" inputmode="decimal"></label>
+          <label>Hours a month you would still spend <input data-field="keptHours" inputmode="decimal"></label>
+        </div>
+        <p class="hint">Take these from the manager's agreement. Maintenance markups and setup fees go in other fees.</p>
+      </section>
+
+      <section aria-labelledby="h-2">
+        <h2 id="h-2">Doing it yourself</h2>
+        <div class="grid">
+          <label>Your hours a month <input data-field="hours" inputmode="decimal"></label>
+          <label>Extra hours per new lease <input data-field="turnHours" inputmode="decimal"></label>
+          <label>What an hour of yours is worth ($) <input data-field="value" inputmode="decimal"></label>
+          <label>Your costs a year: software, ads, screening ($) <input data-field="selfCosts" inputmode="decimal"></label>
+        </div>
+        <p class="hint">The value of your hour is your choice. The break-even figure below shows where the answer flips.</p>
+        <div class="actions"><button type="button" id="blank">Start over</button></div>
+        <p id="status" class="hint" role="status"></p>
+      </section>
+
+      <a class="jump screen" href="#sheet"><span>Manager minus self, a year</span> <strong id="jump-total"></strong> · See the sheet</a>
+    </div>
+
+    <div class="preview-col">
+    <div class="preview">
+      <article id="sheet" aria-label="Manager or self-manage">
+        <div class="q-head">
+          <div><strong>Manager or self-manage</strong><div id="m-biz"></div></div>
+          <div class="q-meta"><div id="m-date"></div></div>
+        </div>
+        <p id="m-problem"></p>
+        <dl class="q-totals">
+          <div><dt>Rent collected a year</dt><dd id="m-collected"></dd></div>
+          <div><dt>Manager: monthly fees a year</dt><dd id="m-monthlyFees"></dd></div>
+          <div><dt>Manager: leasing and renewal fees a year</dt><dd id="m-leasing"></dd></div>
+          <div><dt>Manager: total a year, with your remaining hours</dt><dd id="m-manager"></dd></div>
+          <div><dt>Self-managing: time and costs a year</dt><dd id="m-self"></dd></div>
+          <div class="grand"><dt>Manager costs this much more a year</dt><dd id="m-difference"></dd></div>
+          <div class="grand"><dt>Hourly value where the two are equal</dt><dd id="m-breakEven"></dd></div>
+          <div><dt>Manager fees as a share of rent collected</dt><dd id="m-share"></dd></div>
+        </dl>
+        <p class="hint" id="m-inputs"></p>
+      </article>
+      <button type="button" id="print" class="screen primary">Print plan</button>
+      <button type="button" id="copy-text" class="screen">Copy summary</button>
+      <button type="button" id="copy-link" class="screen">Copy link to scenario</button>
+      <p id="copy-status" class="screen hint" role="status"></p>
+      <label id="summary-box" class="screen" hidden>Summary <textarea id="summary" rows="10" readonly></textarea></label>
+      <a class="back screen" href="#h-0">Back to editing</a>
+    </div>
+    </div>
+
+    <section class="screen after about">
+      <h2>How the figures are worked out</h2>
+      <p><strong>Manager</strong> is the monthly percentage of rent collected, plus the leasing fee for each new lease, the renewal fee for each renewal, other fees, and the hours you would still spend, at your hourly value. <strong>Self-managing</strong> is your monthly hours for a year, plus the extra hours for each new lease, at that value, plus your costs.</p>
+      <p>A negative difference means the manager costs less than doing it yourself. Neither side counts how well the work is done, or how far away you live.</p>
+      <p>More for landlords: <a href="/landlords/rental-cash-flow-calculator/" data-track="rental_tool_clicked" data-track-meta="self-manage">rental cash flow calculator</a>, <a href="/landlords/tenant-income-and-rent-to-income-calculator/" data-track="income_tool_clicked" data-track-meta="self-manage">tenant income calculator</a> and <a href="/landlords/" data-track="hub_clicked" data-track-meta="self-manage">all landlord tools</a>.</p>
+      <p>Comparing software? <a href="/compare/stessa-vs-rentredi-for-small-landlords/" data-track="compare_clicked" data-track-meta="self-manage">Stessa vs RentRedi</a>.</p>
+    </section>
+    <aside class="screen interest after">
+      <h2>Keeping the books on those rentals?</h2>
+      <p><a href="https://kelvarion.gumroad.com/l/qztqh" data-track="gumroad_click" data-track-meta="wb-landlord:self-manage" target="_blank" rel="noopener">Landlord Rent Roll, Cash Flow and Schedule E Spreadsheet (Excel) on Gumroad</a>: a $29 Excel workbook.</p>
+    </aside>
+  </main>
+
+  <footer class="screen">
+    <p class="hint">We count visits and a few actions, never what you type. <a href="/privacy/">Privacy</a></p>
+  </footer>
+
+  <script src="calc.js"></script>
+  <script src="management.js"></script>
+  <script src="profile.js"></script>
+  <script src="scenario.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
