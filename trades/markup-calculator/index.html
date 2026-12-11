@@ -22,7 +22,7 @@
     <p class="crumb"><a href="/trades/">Kelvarion contractor tools</a></p>
     <h1>Contractor markup and hourly rate calculator</h1>
     <p>Markup is what you add to cost. Margin is the share of the price you keep. They are not the same number. Free, no account, and nothing you type leaves this browser.</p>
-    <p class="hint">Prefer a spreadsheet? Our <a href="https://kelvarion.gumroad.com/l/zcrhkq/FOUNDING50" data-track="gumroad_click" data-track-meta="top-markup-calc" rel="noopener">crew cost, truck roll and job margin spreadsheet</a>: <strong>$14.50</strong> instead of $29, or the <a href="https://kelvarion.gumroad.com/l/jugsi/FOUNDING50" data-track="gumroad_click" data-track-meta="top-markup-calc" rel="noopener">5-trade estimating bundle</a>: $39.50 instead of $79, with code FOUNDING50 while the first 10 sales across our paid spreadsheets last. Tested in LibreOffice, not yet in Excel.</p>
+    <p class="hint">Prefer a spreadsheet? Our <a href="https://kelvarion.gumroad.com/l/zcrhkq/FOUNDING50" data-track="gumroad_click" data-track-meta="top-markup-calc" rel="noopener">crew cost, truck roll and job margin spreadsheet</a>: <strong>$14.50</strong> instead of $29, or the <a href="https://kelvarion.gumroad.com/l/jugsi/FOUNDING50" data-track="gumroad_click" data-track-meta="top-markup-calc" rel="noopener">5-trade estimating bundle</a>: $39.50 instead of $79, with code FOUNDING50 while the first 10 sales across our paid spreadsheets last. Tested in LibreOffice, not yet in Excel. <a href="/samples/contractor-crew-cost-workbook-worked-example/" data-track="sample_click" data-track-meta="markup-calc">Inspect a worked example &rarr;</a></p>
   </header>
 
   <main class="compact-print">
@@ -70,6 +70,9 @@
       </dl>
       <p id="weekly" class="hint"></p>
       <button type="button" id="print-rate" class="screen">Print or save my rate</button>
+      <button type="button" id="copy-text" class="screen">Copy text summary</button>
+      <p id="copy-status" class="screen hint" role="status"></p>
+      <label id="summary-box" class="screen" hidden>Summary <textarea id="summary" rows="9" readonly></textarea></label>
       <p class="hint screen">Quoting from a spreadsheet? Our <a href="https://kelvarion.gumroad.com/l/wdirw/FOUNDING50" data-track="gumroad_click" data-track-meta="founding-rate" target="_blank" rel="noopener">7-trade estimating bundle on Gumroad</a> is half price for the first 10 sales across our paid spreadsheets.</p>
     </section>
 

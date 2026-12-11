@@ -92,6 +92,7 @@
       verdict(r),
       r.maxDiscountPct === null ? "The regular price already loses money." : `Deepest discount without a loss: ${pct(r.maxDiscountPct)}`,
       "A planning estimate from the figures entered.",
+      "Calculated at kelvarionworks.com/sellers/bundle-discount-and-promo-code-margin-calculator/",
     ].join("\n");
   }
 

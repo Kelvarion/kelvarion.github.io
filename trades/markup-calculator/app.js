@@ -55,6 +55,30 @@
   profile.connect(drawHead);
   drawHead();
 
+  // Plain text for an email or a note. Only what is on the screen, plus where it came from.
+  $("copy-text").addEventListener("click", async () => {
+    const rate = $("rate-out").hidden ? null : $("rate").textContent;
+    const lines = [
+      "Markup and margin (planning estimate)",
+      `Cost ${format((r => r.price - r.profit)(markUp($("cost").value, $("markup").value)))}, markup ${num($("markup").value, 1000)}%: price ${$("price").textContent}, profit ${$("profit").textContent}, margin ${$("margin").textContent}`,
+      $("needed").textContent,
+      rate ? `Hourly rate: break-even ${$("even").textContent}, rate to charge ${rate} (${$("weekly").textContent.replace(/^That is about /, "about ").replace(/\.$/, "")})` : "Hourly rate: enter valid figures first.",
+      "Example numbers unless you changed them; not financial or tax advice.",
+      "Calculated at kelvarionworks.com/trades/markup-calculator/",
+    ].join("\n");
+    $("summary").value = lines;
+    $("summary-box").hidden = false;
+    try {
+      await navigator.clipboard.writeText(lines);
+      $("copy-status").textContent = "Copied.";
+    } catch {
+      $("summary").focus();
+      $("summary").select();
+      $("copy-status").textContent = "Your browser blocked copying. Copy the text from the box below.";
+    }
+    window.kwTrack?.("copy_summary");
+  });
+
   $("print-rate").addEventListener("click", () => {
     window.kwTrack?.("rate_printed");
     document.body.classList.add("print-rate");
