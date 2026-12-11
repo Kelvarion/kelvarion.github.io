@@ -1,0 +1,254 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Roblox Texture Memory Estimator</title>
+<meta name="description" content="Free Roblox texture memory estimator: how much memory a set of textures could take, what each size costs, and whether a texture is bigger than Roblox&#x27;s sizing guidance for its object.">
+<meta name="theme-color" content="#07090c">
+<link rel="canonical" href="https://kelvarionworks.com/roblox/texture-memory-estimator/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Roblox Texture Memory Estimator">
+<meta property="og:description" content="Free Roblox texture memory estimator: how much memory a set of textures could take, what each size costs, and whether a texture is bigger than Roblox&#x27;s sizing guidance for its object.">
+<meta property="og:url" content="https://kelvarionworks.com/roblox/texture-memory-estimator/">
+<meta property="og:image" content="https://kelvarionworks.com/assets/og/roblox-texture-memory-estimator.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Roblox Texture Memory Estimator">
+<meta name="twitter:card" content="summary_large_image">
+<script defer src="/kw.js"></script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Kelvarion", "item": "https://kelvarionworks.com/"}, {"@type": "ListItem", "position": 2, "name": "Roblox tools", "item": "https://kelvarionworks.com/roblox/"}, {"@type": "ListItem", "position": 3, "name": "Roblox Texture Memory Estimator", "item": "https://kelvarionworks.com/roblox/texture-memory-estimator/"}]}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Roblox Texture Memory Estimator", "url": "https://kelvarionworks.com/roblox/texture-memory-estimator/", "description": "Free Roblox texture memory estimator: how much memory a set of textures could take, what each size costs, and whether a texture is bigger than Roblox's sizing guidance for its object.", "applicationCategory": "DeveloperApplication", "operatingSystem": "Any (web browser)", "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}}</script>
+<style>
+:root { --bg:#07090c; --card:#10151c; --text:#e8edf3; --muted:#a9b4c2; --line:#1c232d; --accent:#4fd2f5; --good:#86efac; --bad:#fca5a5; }
+* { box-sizing: border-box; }
+body { margin:0; padding:24px 16px; background:var(--bg); color:var(--text); font:16px/1.5 system-ui, sans-serif; }
+main { max-width:760px; margin:0 auto; }
+h1 { font-size:1.6rem; margin:0 0 4px; }
+h2 { font-size:1.15rem; margin:0 0 8px; }
+p, ul { margin:0 0 12px; }
+ul { padding-left:20px; }
+.muted { color:var(--muted); font-size:.9rem; }
+section { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:16px; margin:16px 0; }
+.inputs, .row { display:grid; grid-template-columns:repeat(auto-fit, minmax(130px, 1fr)); gap:12px; }
+.row { padding-bottom:12px; border-bottom:1px solid var(--line); margin-bottom:12px; }
+.row .advice { grid-column:1 / -1; margin:0; min-height:1.4em; }
+label { display:block; font-size:.9rem; font-weight:600; }
+input, select { display:block; width:100%; margin-top:4px; padding:10px; font:inherit; color:var(--text); background:var(--bg); border:1px solid var(--line); border-radius:8px; }
+.check { display:flex; align-items:center; gap:8px; }
+.check input { width:auto; margin:0; }
+.scroll { overflow-x:auto; }
+table { width:100%; border-collapse:collapse; font-size:.95rem; }
+th, td { text-align:left; padding:6px 8px; border-bottom:1px solid var(--line); vertical-align:top; }
+td.n { text-align:right; font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
+.good { color:var(--good); font-weight:600; }
+.warn { color:var(--warn); font-weight:600; }
+a { color:var(--accent); }
+body { padding:0; overflow-wrap:break-word; }
+.wrap { max-width:760px; margin:0 auto; padding-left:20px; padding-right:20px; }
+header { border-bottom:1px solid var(--line); }
+header .wrap { display:flex; justify-content:space-between; align-items:center; min-height:56px; }
+header a { text-decoration:none; font-weight:700; }
+main.wrap { padding-top:28px; }
+aside { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:16px 18px; margin:20px 0; }
+.buy { display:block; text-align:center; background:var(--accent); color:#04131b; font-weight:700; text-decoration:none; border-radius:10px; padding:12px; }
+body > footer { color:var(--muted); font-size:.9rem; padding:24px 0 40px; }
+</style>
+</head>
+<body>
+<header><div class="wrap"><a href="/">Kelvarion</a><a href="/roblox/">Roblox tools</a></div></header>
+<main class="wrap">
+<h1>Roblox Texture Memory Estimate</h1>
+<p class="muted">Work out how much memory your textures could take, and whether each one is bigger than Roblox's sizing guidance for its object. A planning estimate from arithmetic, not a measurement.</p>
+
+<section>
+  <h2>Your textures</h2>
+  <p class="muted">Up to four groups of same-sized textures. Leave a group empty to skip it.</p>
+  <div class="row">
+    <label>Width (px)<input id="w0" type="text" inputmode="numeric" autocomplete="off" value="1024"></label>
+    <label>Height (px)<input id="h0" type="text" inputmode="numeric" autocomplete="off" value="1024"></label>
+    <label>How many<input id="n0" type="text" inputmode="numeric" autocomplete="off" value="20"></label>
+    <label>Object size (studs, optional)<input id="s0" type="text" inputmode="decimal" autocomplete="off" value="10"></label>
+    <p class="muted advice" id="a0" aria-live="polite"></p>
+  </div>
+  <div class="row">
+    <label>Width (px)<input id="w1" type="text" inputmode="numeric" autocomplete="off" value="2048"></label>
+    <label>Height (px)<input id="h1" type="text" inputmode="numeric" autocomplete="off" value="2048"></label>
+    <label>How many<input id="n1" type="text" inputmode="numeric" autocomplete="off" value="4"></label>
+    <label>Object size (studs, optional)<input id="s1" type="text" inputmode="decimal" autocomplete="off" value="20"></label>
+    <p class="muted advice" id="a1" aria-live="polite"></p>
+  </div>
+  <div class="row">
+    <label>Width (px)<input id="w2" type="text" inputmode="numeric" autocomplete="off" value="512"></label>
+    <label>Height (px)<input id="h2" type="text" inputmode="numeric" autocomplete="off" value="512"></label>
+    <label>How many<input id="n2" type="text" inputmode="numeric" autocomplete="off" value="60"></label>
+    <label>Object size (studs, optional)<input id="s2" type="text" inputmode="decimal" autocomplete="off" value="5"></label>
+    <p class="muted advice" id="a2" aria-live="polite"></p>
+  </div>
+  <div class="row">
+    <label>Width (px)<input id="w3" type="text" inputmode="numeric" autocomplete="off" value=""></label>
+    <label>Height (px)<input id="h3" type="text" inputmode="numeric" autocomplete="off" value=""></label>
+    <label>How many<input id="n3" type="text" inputmode="numeric" autocomplete="off" value=""></label>
+    <label>Object size (studs, optional)<input id="s3" type="text" inputmode="decimal" autocomplete="off" value=""></label>
+    <p class="muted advice" id="a3" aria-live="polite"></p>
+  </div>
+  <div class="inputs">
+    <label>Memory per pixel
+      <select id="bpp">
+        <option value="4">4 bytes (RGBA)</option>
+        <option value="3">3 bytes (RGB)</option>
+        <option value="1">1 byte (grayscale)</option>
+      </select>
+    </label>
+    <label>Your texture budget (MB)
+      <input id="budget" type="text" inputmode="numeric" autocomplete="off" value="100">
+    </label>
+    <label class="check"><input id="mips" type="checkbox" checked> Count mipmaps (+33%)</label>
+  </div>
+</section>
+
+<section>
+  <h2>Result</h2>
+  <div class="scroll"><table><tbody>
+    <tr><td>Textures counted</td><td class="n" id="count"></td></tr>
+    <tr><td>Estimated memory if all are fully loaded</td><td class="n"><strong id="total"></strong></td></tr>
+    <tr><td>Same as this many 1024 x 1024 textures</td><td class="n" id="equiv"></td></tr>
+    <tr><td>Largest single group</td><td class="n" id="largest"></td></tr>
+  </tbody></table></div>
+  <p id="verdict" aria-live="polite" style="margin-top:12px"></p>
+</section>
+
+<section>
+  <h2>What one square texture costs</h2>
+  <p class="muted">With the memory per pixel and mipmap choice above. Each step up in size costs four times as much.</p>
+  <div class="scroll"><table><tbody id="ladder"></tbody></table></div>
+</section>
+
+<section>
+  <h2>What this does and does not tell you</h2>
+  <ul>
+    <li>The sum is width x height x memory per pixel (uncompressed, plus a third for mipmaps), for every texture. Real devices may store textures in a compressed form that uses less, so treat the total as a worst-case planning number and compare sizes with each other.</li>
+    <li>Roblox says it supports textures up to 4096 x 4096, and that the engine starts a game with lower quality versions and ramps up quality based on device resources. So not every texture sits fully loaded at once.</li>
+    <li>Roblox's sizing guidance is 256 x 256 for a 5 x 5 stud object, 512 x 512 for 10 x 10 studs and 1024 x 1024 for 20 x 20 studs. The advice line under each group compares your size with that. Larger objects are not covered by those examples, so test them on a phone.</li>
+    <li>This does not read your place. To see real memory use, test on a real phone and look at the memory figures Roblox shows while the game runs.</li>
+  </ul>
+  <p class="muted">Sources:
+    <a href="https://create.roblox.com/docs/art/modeling/texture-specifications">Texture specifications</a>. Checked 2026-12-11; Roblox may change its limits, so check them before relying on this.</p>
+</section>
+
+
+
+<aside><p><strong>PulseAudit</strong> ($14.99). Our Studio plugin that scans your place for phone problems: unanchored parts, shadow casters, legacy wait() loops and unchecked remotes, with a 0 to 100 score.</p><p class="muted">It is a static scan. It does not measure texture or memory use, so use this estimate and a real phone for that.</p><a class="buy" href="https://create.roblox.com/store/asset/113703683973641" data-track="roblox_click" data-track-meta="pulseaudit">PulseAudit on Creator Store: $14.99</a></aside>
+<p>More free calculators: <a href="https://kelvarionworks.com/roblox/datastore-budget-calculator/">DataStore budget</a> &middot; <a href="https://kelvarionworks.com/roblox/devex-payout-calculator/">DevEx payout</a> &middot; <a href="https://kelvarionworks.com/roblox/game-pass-price-list-calculator/">Price list revenue</a></p>
+<p>Free guides: <a href="https://kelvarionworks.com/roblox/performance-and-lag-checklist/">Roblox performance and lag checklist</a> &middot; <a href="https://kelvarionworks.com/roblox/mobile-thumb-zone-hud-layout-guide/">Mobile thumb-zone HUD layout</a></p>
+<p><a href="https://kelvarionworks.com/roblox/">All our Roblox Studio tools</a></p>
+</main>
+<footer><div class="wrap">We make the tools linked on this page. Prices checked December 2026; the Creator Store
+price applies. Made with AI assistance. Page views and link clicks are counted without cookies; what you type is
+never sent. Kelvarion is not affiliated with Roblox Corporation. <a href="/privacy/">Privacy</a></div></footer>
+<script>
+var MOST_SIDE = 65536;
+var MOST_COUNT = 1000000;
+var ROBLOX_MAX_SIDE = 4096;
+var MIP_FACTOR = 4 / 3;
+
+// "1,000" and "1 000" are thousands; otherwise a comma is a decimal point
+function number(text) {
+  var s = String(text).trim();
+  s = /^\d{1,3}([, ]\d{3})+(\.\d+)?$/.test(s) ? s.replace(/[, ]/g, "") : s.replace(",", ".");
+  var n = Number(s);
+  return isFinite(n) && n > 0 ? n : 0;
+}
+
+function whole(text, most) {
+  return Math.min(Math.floor(number(text)), most);
+}
+
+// Roblox's guidance: 256 for 5 studs, 512 for 10, 1024 for 20.
+function guidance(studs) {
+  if (studs <= 0) return 0;
+  if (studs <= 5) return 256;
+  if (studs <= 10) return 512;
+  if (studs <= 20) return 1024;
+  return 0;
+}
+
+function bytesFor(width, height, count, bpp, mips) {
+  return width * height * bpp * (mips ? MIP_FACTOR : 1) * count;
+}
+
+function mb(bytes) {
+  return bytes / 1048576;
+}
+
+function show(n, places) {
+  return n.toLocaleString("en-US", { minimumFractionDigits: places, maximumFractionDigits: places });
+}
+
+function adviceFor(width, height, studs) {
+  if (!width || !height) return "";
+  var parts = [];
+  if (width > ROBLOX_MAX_SIDE || height > ROBLOX_MAX_SIDE) {
+    parts.push("Roblox supports textures up to 4096 x 4096; this is larger.");
+  }
+  var want = guidance(studs);
+  if (want && Math.max(width, height) > want) {
+    parts.push("Larger than the " + want + " x " + want + " guidance for an object this size.");
+  } else if (want) {
+    parts.push("Within the " + want + " x " + want + " guidance for this size.");
+  } else if (studs > 20) {
+    parts.push("Objects over 20 studs are not covered by the guidance examples; test on a phone.");
+  }
+  return parts.join(" ");
+}
+
+function render() {
+  var bpp = Number(document.getElementById("bpp").value) || 4;
+  var mips = document.getElementById("mips").checked;
+  var totalBytes = 0;
+  var count = 0;
+  var largest = 0;
+  for (var i = 0; i < 4; i++) {
+    var w = whole(document.getElementById("w" + i).value, MOST_SIDE);
+    var h = whole(document.getElementById("h" + i).value, MOST_SIDE);
+    var n = whole(document.getElementById("n" + i).value, MOST_COUNT);
+    var studs = number(document.getElementById("s" + i).value);
+    document.getElementById("a" + i).textContent = adviceFor(w, h, studs);
+    if (w && h && n) {
+      var bytes = bytesFor(w, h, n, bpp, mips);
+      totalBytes += bytes;
+      count += n;
+      largest = Math.max(largest, bytes);
+    }
+  }
+  document.getElementById("count").textContent = count.toLocaleString("en-US");
+  var totalMb = mb(totalBytes);
+  document.getElementById("total").textContent = show(totalMb, 1) + " MB";
+  document.getElementById("equiv").textContent = show(totalBytes / bytesFor(1024, 1024, 1, bpp, mips), 1);
+  document.getElementById("largest").textContent = show(mb(largest), 1) + " MB";
+  var budget = Math.min(number(document.getElementById("budget").value), 1000000000);
+  var verdict;
+  if (count === 0) {
+    verdict = "Enter a width, height and count to see an estimate.";
+  } else if (!budget) {
+    verdict = "Enter a budget in MB to compare.";
+  } else if (totalMb <= budget) {
+    verdict = "<span class=\"good\">Within your " + show(budget, 0) + " MB budget</span> if every texture were fully loaded.";
+  } else {
+    verdict = "<span class=\"warn\">" + show(totalMb / budget, 1) + " times your " + show(budget, 0) +
+      " MB budget</span> if every texture were fully loaded. Smaller textures help most: halving both sides cuts a texture to a quarter.";
+  }
+  document.getElementById("verdict").innerHTML = verdict;
+  var ladder = "";
+  [128, 256, 512, 1024, 2048, 4096].forEach(function (side) {
+    ladder += "<tr><td>" + side + " x " + side + "</td><td class=\"n\">" + show(mb(bytesFor(side, side, 1, bpp, mips)), 2) + " MB</td></tr>";
+  });
+  document.getElementById("ladder").innerHTML = ladder;
+}
+
+document.addEventListener("input", render);
+document.addEventListener("change", render);
+render();
+</script>
+</body>
+</html>
