@@ -58,9 +58,11 @@
     };
   }
 
+  const count = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
+
   function inputs() {
     const money = (v) => format(toCents(v));
-    return `From: ${num(state.units, 10000)} units at ${money(state.rent)}, vacancy ${num(state.vacancy, 100)}%, ${num(state.turnovers, 10000)} new leases and ${num(state.renewals, 10000)} renewals a year, manager ${num(state.feePct, 100)}% plus ${num(state.leasePct, 300)}% per lease, your ${num(state.hours, 744)} hours a month at ${money(state.value)}.`;
+    return `From: ${count(num(state.units, 10000), "unit")} at ${money(state.rent)}, vacancy ${num(state.vacancy, 100)}%, ${count(num(state.turnovers, 10000), "new lease")} and ${count(num(state.renewals, 10000), "renewal")} a year, manager ${num(state.feePct, 100)}% plus ${num(state.leasePct, 300)}% per lease, your ${count(num(state.hours, 744), "hour")} a month at ${money(state.value)}.`;
   }
 
   function draw() {

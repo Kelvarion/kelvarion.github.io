@@ -61,9 +61,11 @@
     };
   }
 
+  const count = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
+
   function inputs() {
     const money = (v) => format(toCents(v));
-    return `From: ${num(state.views, 1e9)} views at ${money(state.rpm)} RPM; ${num(state.downloads, 1e8)} downloads, ${num(state.episodes, 1000)} episodes, ${num(state.slots, 20)} slots at ${money(state.cpm)}, ${num(state.fill, 100)}% sold, ${num(state.cut, 100)}% share; ${num(state.sponsors, 1000)} sponsorships at ${money(state.fee)}; expenses ${money(state.expenses)}, tax ${num(state.tax, 100)}%.`;
+    return `From: ${count(num(state.views, 1e9), "view")} at ${money(state.rpm)} RPM; ${count(num(state.downloads, 1e8), "download")}, ${count(num(state.episodes, 1000), "episode")}, ${count(num(state.slots, 20), "slot")} at ${money(state.cpm)}, ${num(state.fill, 100)}% sold, ${num(state.cut, 100)}% share; ${count(num(state.sponsors, 1000), "sponsorship")} at ${money(state.fee)}; expenses ${money(state.expenses)}, tax ${num(state.tax, 100)}%.`;
   }
 
   function draw() {
