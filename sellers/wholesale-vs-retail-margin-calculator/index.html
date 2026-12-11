@@ -89,9 +89,15 @@
       <button type="button" id="print" class="screen primary">Print plan</button>
       <button type="button" id="copy-text" class="screen">Copy summary</button>
       <button type="button" id="copy-link" class="screen">Copy link to scenario</button>
+      <button type="button" id="export-csv" class="screen">Export Summary CSV</button>
       <p id="copy-status" class="screen hint" role="status"></p>
       <label id="summary-box" class="screen" hidden>Summary <textarea id="summary" rows="10" readonly></textarea></label>
       <a class="back screen" href="#h-0">Back to editing</a>
+    <aside class="screen interest">
+      <h2>Tracking costs and stock?</h2>
+      <p>We sell spreadsheets on Gumroad. A seller workbook is not listed yet.</p>
+      <a href="https://kelvarion.gumroad.com/" data-track="gumroad_click" data-track-meta="wholesale" target="_blank" rel="noopener">Visit our Gumroad store</a>
+    </aside>
     </div>
     </div>
 
@@ -101,11 +107,6 @@
       <p><strong>Cash for one run</strong> is the run times unit cost, plus the one-off costs on the wholesale side. <strong>Units to earn it back</strong> divides that cash by what each sale brings in after fees, shipping and ads. Both run profits assume every unit sells through that one channel, which direct sales often do more slowly.</p>
       <p>More for sellers: <a href="/sellers/handmade-and-product-pricing-calculator/" data-track="pricing_tool_clicked" data-track-meta="wholesale">work out a wholesale and retail price</a>, <a href="/sellers/inventory-reorder-and-cogs-calculator/" data-track="reorder_tool_clicked" data-track-meta="wholesale">reorder and cost of goods</a> and <a href="/sellers/" data-track="hub_clicked" data-track-meta="wholesale">all seller tools</a>.</p>
     </section>
-    <aside class="screen interest after">
-      <h2>Tracking costs and stock?</h2>
-      <p>We sell spreadsheets on Gumroad. A seller workbook is not listed yet.</p>
-      <a href="https://kelvarion.gumroad.com/" data-track="gumroad_click" data-track-meta="wholesale" target="_blank" rel="noopener">Visit our Gumroad store</a>
-    </aside>
   </main>
 
   <footer class="screen">
@@ -117,5 +118,6 @@
   <script src="profile.js"></script>
   <script src="scenario.js"></script>
   <script src="app.js"></script>
+  <script src="csv.js"></script>
 </body>
 </html>

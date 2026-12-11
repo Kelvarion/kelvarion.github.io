@@ -78,9 +78,15 @@
       <button type="button" id="print" class="screen primary">Print summary</button>
       <button type="button" id="copy-text" class="screen">Copy summary</button>
       <button type="button" id="copy-link" class="screen">Copy link to scenario</button>
+      <button type="button" id="export-csv" class="screen">Export Summary CSV</button>
       <p id="copy-status" class="screen hint" role="status"></p>
       <label id="summary-box" class="screen" hidden>Summary <textarea id="summary" rows="10" readonly></textarea></label>
       <a class="back screen" href="#h-revenue">Back to editing</a>
+    <aside class="screen interest">
+      <h2>Planning the year in a spreadsheet?</h2>
+      <p>We sell spreadsheets on Gumroad. A freelancer workbook is not listed yet.</p>
+      <a href="https://kelvarion.gumroad.com/" data-track="gumroad_click" data-track-meta="saas" target="_blank" rel="noopener">Visit our Gumroad store</a>
+    </aside>
     </div>
     </div>
 
@@ -94,11 +100,6 @@
       <p>Comparing software? <a href="/compare/baremetrics-vs-chartmogul-for-micro-saas/" data-track="compare_clicked" data-track-meta="saas">Baremetrics vs ChartMogul</a>.</p>
       <p>Offering annual plans? <a href="/freelancers/annual-vs-monthly-prepay-discount-calculator/" data-track="prepay_tool_clicked" data-track-meta="saas">Check the discount</a>.</p>
     </section>
-    <aside class="screen interest after">
-      <h2>Planning the year in a spreadsheet?</h2>
-      <p>We sell spreadsheets on Gumroad. A freelancer workbook is not listed yet.</p>
-      <a href="https://kelvarion.gumroad.com/" data-track="gumroad_click" data-track-meta="saas" target="_blank" rel="noopener">Visit our Gumroad store</a>
-    </aside>
   </main>
 
   <footer class="screen">
@@ -110,5 +111,6 @@
   <script src="profile.js"></script>
   <script src="scenario.js"></script>
   <script src="app.js"></script>
+  <script src="csv.js"></script>
 </body>
 </html>
