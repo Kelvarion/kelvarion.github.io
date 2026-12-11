@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How to list the third-party scripts and trackers on a client site</title>
+<meta name="description" content="How to find which other companies a client website talks to: scripts, advertising pixels, analytics, session recording, outside fonts and cookies, and how to report it without making legal claims.">
+<link rel="canonical" href="https://kelvarionworks.com/guides/how-to-list-third-party-scripts-on-a-client-site/">
+<meta property="og:title" content="How to list the third-party scripts and trackers on a client site">
+<meta property="og:description" content="How to find which other companies a client website talks to: scripts, advertising pixels, analytics, session recording, outside fonts and cookies, and">
+<meta property="og:image" content="https://kelvarionworks.com/script-tracker-audit/img/og.png">
+<meta property="og:type" content="article">
+<link rel="stylesheet" href="../../assets/site.css">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"Article","headline":"How to list the third-party scripts and trackers on a client site","datePublished":"2026-12-11","author":{"@type":"Organization","name":"Kelvarion"},"publisher":{"@type":"Organization","name":"Kelvarion"}}
+</script>
+<script defer src="/kw.js"></script></head>
+<body>
+<header class="nav"><nav class="wrap" aria-label="Main"><a class="logo" href="/"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#4fd2f5"/><path d="M9 7h4.4v7.6L19.8 7H25l-7.2 8.4L25.4 25h-5.3l-5.3-6.8-1.4 1.6V25H9z" fill="#04131b"/></svg>Kelvarion</a><input type="checkbox" id="nvt" class="nvt" aria-label="Open menu"><span class="burger" aria-hidden="true"><span></span></span><div class="navlinks"><details class="dd"><summary>Products</summary><div class="ddp"><a href="/trades/">Contractor spreadsheets<small>Estimating, quotes and job costing</small></a><a href="/landlords/">Landlord tools<small>Rent, repairs and rental math</small></a><a href="/freelancers/">Freelancer tools<small>Quotes, invoices and rates</small></a><a href="/sellers/">Seller tools<small>Fees, shipping and margins</small></a><a href="/#extensions">Browser extensions<small>Free to start, Pro when you need it</small></a><a href="/plugins/">WordPress and Shopify plugins<small>For contractor and shop sites</small></a><a href="/assets/">Game and dev assets<small>Free Lite packs and Godot tutorials</small></a><a href="/roblox/">Roblox Studio tools<small>Plugins, guides and our games</small></a><a href="/apify/">Apify data<small>Public-web Actors and blueprints</small></a><a href="/apps/">Android apps<small>Ledger apps, in testing</small></a><a href="/games/">Games<small>Seven free browser games</small></a><a href="/studio/">Web Studio<small>Websites for local businesses</small></a></div></details><a href="/studio/">Websites</a><a href="/compare/">Compare</a><a href="/guides/">Guides</a><a class="navcta" href="/tools/">Free tools &rarr;</a></div></nav></header>
+<main class="article">
+<h1>How to list the third-party scripts and trackers on a client site</h1>
+<p class="note">Published December 11, 2026</p>
+<p class="lede">Most small-business websites load code from other companies: analytics, chat widgets, ad pixels, fonts, maps. The owner often does not know the full list. Here is a way to list what one page loads, what to say about it, and what not to say.</p>
+<h2>What to look for</h2>
+<ul>
+<li><strong>Scripts from other sites.</strong> Anything loaded from a host that is not the client's own. Note whether each one blocks the page from drawing until it loads.</li>
+<li><strong>Every host the page contacts.</strong> Scripts, images, fonts and requests all count. Group them by company.</li>
+<li><strong>Advertising and retargeting pixels,</strong> <strong>analytics tools</strong> and <strong>session recording tools.</strong> These are the ones owners most often forget they installed.</li>
+<li><strong>Fonts loaded from other sites.</strong> Convenient, but they mean visitors contact another company just to see text.</li>
+<li><strong>Cookies and browser storage.</strong> Which cookies can a script read, and what is stored locally. Names and sizes are enough; you do not need the values.</li>
+<li><strong>Share of the page weight.</strong> How much of what the page downloads comes from other sites, and which outside hosts are heaviest.</li>
+</ul>
+<h2>How to do it by hand</h2>
+<p>Open the page, open your browser's developer tools and the Network tab, reload, and sort by domain. Anything that is not the client's own domain is third-party. Look each unfamiliar host up. Then check the Application tab for cookies and storage. It works, but it takes a while and the result is a screen of technical rows the client cannot read.</p>
+<h2>How to report it</h2>
+<p>Group the findings into plain categories: "analytics", "advertising", "chat", "fonts", "unknown". For each, say what it is, why it is there, and whether it is worth keeping. Unknown hosts are the most useful line in the report: "We could not tell what these three are. Please check whether someone on your team added them."</p>
+<h2>What not to say</h2>
+<p>A list of what a page loads is not a legal opinion. Do not tell a client their site is, or is not, compliant with any privacy law. A tracker appearing in the list shows the page contacts that company, not what was sent or whether visitors agreed. If the client asks, suggest they speak to a qualified adviser and give them your list as the starting point.</p>
+<h2>Limits</h2>
+<p>You only see what the page had loaded when you looked. Requests made later, content in frames and workers, and tracking done on the server are not visible from the browser. Say so in the report.</p>
+<h2>A tool for this</h2>
+<p>We are building <a href="../../script-tracker-audit/">Script &amp; Tracker Audit</a>, a browser extension that lists the scripts, tracker hosts, fonts and cookies on the page you are on, scores the page out of 100 and exports a PDF, CSV or JSON. It is coming soon to Edge and Firefox and is not in any store yet. There is a <a href="../../script-tracker-audit/sample-script-tracker-audit.pdf">sample report PDF</a> (made-up interiors shop). It describes what a page loads and never says a site is compliant or not.</p>
+<p class="note">Related: <a href="../website-audit-report-for-clients/">how to write a website audit report for a client</a>.</p>
+</main>
+<footer><div class="fcols"><div><p>Products</p><a href="/trades/">Contractor spreadsheets</a><a href="/landlords/">Landlord tools</a><a href="/freelancers/">Freelancer tools</a><a href="/sellers/">Seller tools</a><a href="/#extensions">Browser extensions</a><a href="/plugins/">WordPress and Shopify plugins</a></div><div><p>Build and play</p><a href="/assets/">Game and dev assets</a><a href="/roblox/">Roblox Studio tools</a><a href="/apify/">Apify data</a><a href="/apps/">Android apps</a><a href="/games/">Games</a><a href="/studio/">Web Studio</a></div><div><p>Learn</p><a href="/tools/">Free tools</a><a href="/guides/">Guides</a><a href="/compare/">Comparisons</a><a href="/samples/">Worked examples</a><a href="/roblox/pre-launch-checklist/">Pre-launch checklist</a></div><div><p>Company</p><a href="/privacy/">Website privacy</a><a href="mailto:kelvariondev@gmail.com">kelvariondev@gmail.com</a></div></div>Kelvarion · <a href="../">More guides</a> · <a href="mailto:kelvariondev@gmail.com">kelvariondev@gmail.com</a></footer>
+</body>
+</html>

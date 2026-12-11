@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How to audit the images on a client website (and explain it simply)</title>
+<meta name="description" content="A practical checklist for finding heavy, oversized and badly loaded images on a client page, what each problem costs the visitor, and how to explain the fixes in plain English.">
+<link rel="canonical" href="https://kelvarionworks.com/guides/how-to-audit-images-on-a-client-website/">
+<meta property="og:title" content="How to audit the images on a client website">
+<meta property="og:description" content="A practical checklist for finding heavy, oversized and badly loaded images on a client page, what each problem costs the visitor, and how to explain t">
+<meta property="og:image" content="https://kelvarionworks.com/image-audit/img/og.png">
+<meta property="og:type" content="article">
+<link rel="stylesheet" href="../../assets/site.css">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"Article","headline":"How to audit the images on a client website (and explain it simply)","datePublished":"2026-12-11","author":{"@type":"Organization","name":"Kelvarion"},"publisher":{"@type":"Organization","name":"Kelvarion"}}
+</script>
+<script defer src="/kw.js"></script></head>
+<body>
+<header class="nav"><nav class="wrap" aria-label="Main"><a class="logo" href="/"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#4fd2f5"/><path d="M9 7h4.4v7.6L19.8 7H25l-7.2 8.4L25.4 25h-5.3l-5.3-6.8-1.4 1.6V25H9z" fill="#04131b"/></svg>Kelvarion</a><input type="checkbox" id="nvt" class="nvt" aria-label="Open menu"><span class="burger" aria-hidden="true"><span></span></span><div class="navlinks"><details class="dd"><summary>Products</summary><div class="ddp"><a href="/trades/">Contractor spreadsheets<small>Estimating, quotes and job costing</small></a><a href="/landlords/">Landlord tools<small>Rent, repairs and rental math</small></a><a href="/freelancers/">Freelancer tools<small>Quotes, invoices and rates</small></a><a href="/sellers/">Seller tools<small>Fees, shipping and margins</small></a><a href="/#extensions">Browser extensions<small>Free to start, Pro when you need it</small></a><a href="/plugins/">WordPress and Shopify plugins<small>For contractor and shop sites</small></a><a href="/assets/">Game and dev assets<small>Free Lite packs and Godot tutorials</small></a><a href="/roblox/">Roblox Studio tools<small>Plugins, guides and our games</small></a><a href="/apify/">Apify data<small>Public-web Actors and blueprints</small></a><a href="/apps/">Android apps<small>Ledger apps, in testing</small></a><a href="/games/">Games<small>Seven free browser games</small></a><a href="/studio/">Web Studio<small>Websites for local businesses</small></a></div></details><a href="/studio/">Websites</a><a href="/compare/">Compare</a><a href="/guides/">Guides</a><a class="navcta" href="/tools/">Free tools &rarr;</a></div></nav></header>
+<main class="article">
+<h1>How to audit the images on a client website</h1>
+<p class="note">Published December 11, 2026</p>
+<p class="lede">Images are usually the biggest part of a web page, so they are the first place to look when a client says the site feels slow. Here is a short way to audit the images on one page, what each finding means, and how to say it so a non-technical client acts on it.</p>
+<h2>Start with the weight</h2>
+<p>List every image the page loads, including pictures set in CSS as backgrounds, not only the ones in the page text. For each one, note the file size, the pixel size of the file, and the size it is actually shown at. Then add up the total. Two quick flags: any single file over 200 KB deserves a look, and anything over 500 KB is usually a mistake worth fixing first.</p>
+<h2>Compare the file to the space it fills</h2>
+<p>A photo that is 4000 pixels wide but shown in a 400 pixel column makes every visitor download pixels they never see. As a rule of thumb, if the file has more than about twice the pixels the space needs, resize it. Allow for high-density screens: twice the display size is enough for almost everyone.</p>
+<h2>Check the format</h2>
+<p>Older JPEG and PNG files are often much larger than the same picture saved as WebP or AVIF, which current browsers read. Logos and icons are usually better as SVG. Do not convert blindly: look at the result, and keep a fallback if the client's audience uses very old browsers.</p>
+<h2>Check how the images load</h2>
+<ul>
+<li><strong>Missing width and height.</strong> The page jumps around while images arrive, which is annoying and can hurt layout stability scores.</li>
+<li><strong>No lazy loading below the first screen.</strong> Pictures far down the page can wait until the visitor scrolls near them.</li>
+<li><strong>The main picture lazy-loaded by mistake.</strong> The big picture at the top should load right away; lazy-loading it makes the page feel slower.</li>
+<li><strong>Large pictures with no srcset.</strong> Phones then download the desktop-size file.</li>
+</ul>
+<h2>How to word it for the client</h2>
+<p>Skip "unoptimised assets". Say what the visitor sees: "The photo gallery on the home page downloads about 6 MB, so on a phone the page takes a while to appear. Resizing and converting these eight pictures should cut that by more than half. This takes about an hour." Put the worst offenders first and show them on a screenshot so the client can see which picture you mean.</p>
+<h2>What a manual audit misses</h2>
+<p>You are looking at one page at one moment. Pictures added by scripts after you looked, images that only load on some screens, and pages you did not open are not covered. Run it on the home page and the two or three pages that matter most to the business.</p>
+<h2>A tool for this</h2>
+<p>We are building <a href="../../image-audit/">Image Audit</a>, a browser extension that does this audit on the page you are on, boxes the problem images on a screenshot, explains each finding and exports a PDF. It is coming soon to Edge and Firefox and is not in any store yet. You can <a href="../../image-audit/sample-image-audit.pdf">see a sample report PDF</a> (made-up pottery shop) first. Everything above also works by hand with your browser's developer tools.</p>
+<p class="note">Related: <a href="../website-audit-report-for-clients/">how to write a website audit report for a client</a>.</p>
+</main>
+<footer><div class="fcols"><div><p>Products</p><a href="/trades/">Contractor spreadsheets</a><a href="/landlords/">Landlord tools</a><a href="/freelancers/">Freelancer tools</a><a href="/sellers/">Seller tools</a><a href="/#extensions">Browser extensions</a><a href="/plugins/">WordPress and Shopify plugins</a></div><div><p>Build and play</p><a href="/assets/">Game and dev assets</a><a href="/roblox/">Roblox Studio tools</a><a href="/apify/">Apify data</a><a href="/apps/">Android apps</a><a href="/games/">Games</a><a href="/studio/">Web Studio</a></div><div><p>Learn</p><a href="/tools/">Free tools</a><a href="/guides/">Guides</a><a href="/compare/">Comparisons</a><a href="/samples/">Worked examples</a><a href="/roblox/pre-launch-checklist/">Pre-launch checklist</a></div><div><p>Company</p><a href="/privacy/">Website privacy</a><a href="mailto:kelvariondev@gmail.com">kelvariondev@gmail.com</a></div></div>Kelvarion · <a href="../">More guides</a> · <a href="mailto:kelvariondev@gmail.com">kelvariondev@gmail.com</a></footer>
+</body>
+</html>
