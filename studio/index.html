@@ -82,6 +82,13 @@ footer{background:var(--ink);color:#cdd2da;padding:32px 0;font-size:.92rem}
 }
 .more{margin-top:14px}.more summary{cursor:pointer;font-weight:800;background:var(--card);border:2px solid var(--ink);border-radius:8px;padding:13px 16px;text-align:center}
 .more[open] summary{margin-bottom:14px}
+/*kit*/.kitgrid{display:grid;gap:14px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:700px){.kitgrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(min-width:1000px){.kitgrid{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.kitgrid a{display:block;background:#fff;border:1px solid var(--line);border-radius:10px;padding:14px;text-decoration:none;color:inherit;min-width:0}
+.kitgrid a strong{display:block}.kitgrid a span{color:var(--muted);font-size:.9rem}
+.kitgrid .step{display:inline-block;background:var(--ink);color:#fff;border-radius:999px;font-size:.8rem;font-weight:800;padding:2px 10px;margin-bottom:6px}
+/*endkit*/
 </style>
 <script defer src="/kw.js"></script>
 <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Kelvarion Works","item":"https://kelvarionworks.com/"},{"@type":"ListItem","position":2,"name":"Web Studio","item":"https://kelvarionworks.com/studio/"}]},{"@type":"Service","name":"A $299 website for your trade, with no monthly fee","serviceType":"Website design","description":"Mobile-first websites for plumbers, roofers, lawn care and other home trades. $299 one-time after you approve it, $0/mo hosting, 30-day full refund.","url":"https://kelvarionworks.com/studio/","provider":{"@type":"Organization","name":"Kelvarion Web Studio","url":"https://kelvarionworks.com/studio/"},"areaServed":{"@type":"Country","name":"United States"},"offers":{"@type":"Offer","price":"299","priceCurrency":"USD","url":"https://kelvarionworks.com/studio/"}}]}</script>
@@ -103,7 +110,7 @@ footer{background:var(--ink);color:#cdd2da;padding:32px 0;font-size:.92rem}
       <a class="btn" data-track="studio_email_click" data-track-meta="studio" href="mailto:kelvariondev@gmail.com?subject=Website%20for%20my%20business&amp;body=Business%20name%3A%0ATown%3A%0ACurrent%20website%20(if%20any)%3A%0A">Email us for a free preview</a>
       <a class="btn ghost" href="/studio/website-check/">Check your current website</a>
     </div>
-    <nav class="jump" aria-label="On this page"><a href="#trades">Find your trade</a><a href="#samples">Demo sites</a><a href="#price">Price</a><a href="#guides">Guides</a></nav>
+    <nav class="jump" aria-label="On this page"><a href="#trades">Find your trade</a><a href="#kit">Free kit</a><a href="#samples">Demo sites</a><a href="#price">Price</a><a href="#guides">Guides</a></nav>
   </div>
 </div>
 
@@ -137,7 +144,7 @@ footer{background:var(--ink);color:#cdd2da;padding:32px 0;font-size:.92rem}
       <li><a href="/studio/junk-removal-website-299/">Junk removal</a></li>
       <li><a href="/studio/pressure-washing-website-299/">Pressure washing</a></li>
     </ul>
-    <p class="note">Free tool: make a printable <a href="/studio/review-card/">Google review card with a QR code, and a text message to send</a>, a <a href="/studio/door-hanger/">door hanger and jobsite flyer maker</a>, a <a href="/studio/yard-sign/">jobsite sign and truck-window flyer maker</a>, and a <a href="/studio/gbp-bio-builder/">Google profile description and text-back message builder</a>.</p>
+    <p class="note">Free tools: see the <a href="#kit">Free Contractor Marketing Kit</a>.</p>
     <p class="note">Want to try them yourself? <a href="/studio/demos/">Open the live demo gallery</a> and flip any of eleven trade demos between phone and desktop.</p>
     <p class="note">Already have a website? See redesigns for <a href="/studio/plumber-website-redesign/">plumbing</a>, <a href="/studio/hvac-website-redesign/">HVAC</a>, <a href="/studio/electrician-website-redesign/">electrical</a>, <a href="/studio/roofing-website-redesign/">roofing</a>, <a href="/studio/landscaping-website-redesign/">landscaping</a>, <a href="/studio/concrete-contractor-website-redesign/">concrete</a>, <a href="/studio/painting-contractor-website-redesign/">painting</a>, <a href="/studio/handyman-website-redesign/">handyman</a>, <a href="/studio/pressure-washing-website-redesign/">pressure washing</a>, <a href="/studio/tree-service-website-redesign/">tree service</a> and <a href="/studio/pest-control-website-redesign/">pest control</a> businesses.</p>
     <p class="note">Not sure what you need? <a href="/studio/estimate/">See a before and after on a phone and build your request</a>.</p>
@@ -145,6 +152,21 @@ footer{background:var(--ink);color:#cdd2da;padding:32px 0;font-size:.92rem}
   </div>
 </section>
 
+<!--hubkit--><section class="tight" id="kit">
+  <div class="wrap">
+    <h2>Free Contractor Marketing Kit</h2>
+    <p class="lead">Four free tools and three checklists for a local trade business. Each runs in your browser, sends nothing anywhere, and prints nothing about us. Work through them in order, or take only what you need.</p>
+    <div class="kitgrid">
+      <a href="/studio/gbp-bio-builder/"><span class="step">Step 1</span><strong>Google profile text builder</strong><span>Profile description, service list and text-back messages.</span></a>
+      <a href="/studio/review-card/"><span class="step">Step 2</span><strong>Review card maker</strong><span>Printable card with a QR code, plus a text to send.</span></a>
+      <a href="/studio/door-hanger/"><span class="step">Step 3</span><strong>Door hanger and flyer maker</strong><span>Neighbor door hangers or a jobsite flyer.</span></a>
+      <a href="/studio/yard-sign/"><span class="step">Step 4</span><strong>Jobsite sign maker</strong><span>Big phone number sign for the yard or truck window.</span></a>
+    </div>
+    <p class="note"><strong>Checklists:</strong> <a href="/studio/website-check/">10-point website check</a> &middot; <a href="/studio/gbp-checklist.pdf" data-track="studio_checklist_open" data-track-meta="studio-hub">Google profile and website consistency checklist (PDF)</a> &middot; <a href="/studio/domain-switch-checklist.pdf" data-track="studio_checklist_open" data-track-meta="studio-hub">Domain switch checklist (PDF)</a></p>
+    <p class="note">Need a fast mobile website for the QR codes to point to? <a href="/studio/estimate/" data-track="studio_estimate_open" data-track-meta="studio-kit">Build your request</a>. $0 upfront&mdash;you only pay $299 after you approve the finished site, backed by a 30-day full refund if you aren't happy.</p>
+  </div>
+</section>
+<!--endhubkit-->
 <section class="tight" id="samples">
   <div class="wrap">
     <h2>Mobile-first trade website examples</h2>

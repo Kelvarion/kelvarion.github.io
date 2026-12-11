@@ -60,6 +60,15 @@ footer{background:var(--ink);color:#cdd2da;padding:32px 0;font-size:.92rem}
 @media (max-width:420px){table{font-size:.8rem}th,td{padding:7px 4px}.brand{font-size:.92rem}}
 .sample img{height:420px}
 .narrow{max-width:760px}
+/*kit*/.kit{background:#fff;border-bottom:1px solid var(--line);padding:10px 0}
+.kit .wrap{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center}
+.kit strong{font-size:.9rem}
+.kit ol{display:flex;flex-wrap:wrap;gap:6px;list-style:none;padding:0;margin:0}
+.kit li{margin:0}
+.kit a,.kit span.cur{display:inline-block;padding:8px 12px;border:1px solid var(--line);border-radius:999px;font-size:.9rem;font-weight:700;text-decoration:none;min-height:36px}
+.kit span.cur{background:var(--ink);color:#fff;border-color:var(--ink)}
+.kit a.est{background:var(--amber);border-color:var(--ink);color:var(--ink)}
+/*endkit*/
 </style>
 <style>
 .tool{display:grid;gap:24px;grid-template-columns:minmax(0,1fr)}
@@ -115,6 +124,7 @@ body.ready>#printwrap{display:block!important}
   <h1>Printable jobsite sign and truck-window flyer maker</h1>
   <p class="sub">Put a sign in the yard or the truck window while you work. Your phone number prints as big as the page allows, with an optional QR code to your website. Plain black on white or on yellow, no ads. It runs in your browser and nothing is sent anywhere.</p>
 </div></div>
+<!--kit--><nav class="kit" aria-label="Free Contractor Marketing Kit"><div class="wrap"><strong>Free Contractor Marketing Kit</strong><ol><li><a href="/studio/gbp-bio-builder/">1. Profile text</a></li><li><a href="/studio/review-card/">2. Review card</a></li><li><a href="/studio/door-hanger/">3. Door hanger</a></li><li><span class="cur" aria-current="step">4. Jobsite sign</span></li><li><a class="est" href="/studio/estimate/" data-track="studio_estimate_open" data-track-meta="kit-yard-sign">Need a website? $0 upfront</a></li></ol></div></nav><!--endkit-->
 <section><div class="wrap">
   <noscript><p class="panel">This tool needs JavaScript to draw the sign.</p></noscript>
   <div class="tool">
