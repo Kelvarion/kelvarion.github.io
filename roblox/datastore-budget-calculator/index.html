@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Roblox DataStore Request Budget Calculator</title>
+<meta name="description" content="Free Roblox DataStore calculator: request limits per server and per experience for your player counts, and whether your autosave interval fits.">
+<meta name="theme-color" content="#07090c">
+<link rel="canonical" href="https://kelvarionworks.com/roblox/datastore-budget-calculator/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Roblox DataStore Request Budget Calculator">
+<meta property="og:description" content="Free Roblox DataStore calculator: request limits per server and per experience for your player counts, and whether your autosave interval fits.">
+<meta property="og:url" content="https://kelvarionworks.com/roblox/datastore-budget-calculator/">
+<meta property="og:image" content="https://kelvarionworks.com/assets/og/roblox-datastore-budget-calculator.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Roblox DataStore Request Budget Calculator">
+<meta name="twitter:card" content="summary_large_image">
+<script defer src="/kw.js"></script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Kelvarion", "item": "https://kelvarionworks.com/"}, {"@type": "ListItem", "position": 2, "name": "Roblox tools", "item": "https://kelvarionworks.com/roblox/"}, {"@type": "ListItem", "position": 3, "name": "Roblox DataStore Request Budget Calculator", "item": "https://kelvarionworks.com/roblox/datastore-budget-calculator/"}]}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Roblox DataStore Request Budget Calculator", "url": "https://kelvarionworks.com/roblox/datastore-budget-calculator/", "description": "Free Roblox DataStore calculator: request limits per server and per experience for your player counts, and whether your autosave interval fits.", "applicationCategory": "DeveloperApplication", "operatingSystem": "Any (web browser)", "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}}</script>
+<style>
+:root { --bg:#07090c; --card:#10151c; --text:#e8edf3; --muted:#a9b4c2; --line:#1c232d; --accent:#4fd2f5; --good:#86efac; --bad:#fca5a5; }
+* { box-sizing: border-box; }
+body { margin:0; padding:24px 16px; background:var(--bg); color:var(--text); font:16px/1.5 system-ui, sans-serif; }
+main { max-width:760px; margin:0 auto; }
+h1 { font-size:1.6rem; margin:0 0 4px; }
+h2 { font-size:1.15rem; margin:0 0 8px; }
+p { margin:0 0 12px; }
+.muted { color:var(--muted); font-size:.9rem; }
+section { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:16px; margin:16px 0; }
+.inputs { display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:12px; }
+label { display:block; font-size:.9rem; font-weight:600; }
+input { display:block; width:100%; margin-top:4px; padding:10px; font:inherit; color:var(--text); background:var(--bg); border:1px solid var(--line); border-radius:8px; }
+.scroll { overflow-x:auto; }
+table { width:100%; border-collapse:collapse; font-size:.95rem; }
+th, td { text-align:left; padding:6px 8px; border-bottom:1px solid var(--line); vertical-align:top; }
+td.n, th.n { text-align:right; font-variant-numeric:tabular-nums; }
+td.n { white-space:nowrap; }
+.good { color:var(--good); font-weight:600; }
+.bad { color:var(--bad); font-weight:600; }
+code { font-family:ui-monospace, monospace; font-size:.9em; overflow-wrap:anywhere; }
+@media (max-width:480px) { table { font-size:.85rem; } th, td { padding:6px 4px; overflow-wrap:anywhere; } th.n { overflow-wrap:normal; } }
+a { color:var(--accent); }
+body { padding:0; overflow-wrap:break-word; }
+.wrap { max-width:760px; margin:0 auto; padding-left:20px; padding-right:20px; }
+header { border-bottom:1px solid var(--line); }
+header .wrap { display:flex; justify-content:space-between; align-items:center; min-height:56px; }
+header a { text-decoration:none; font-weight:700; }
+main.wrap { padding-top:28px; }
+aside { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:16px 18px; margin:20px 0; }
+.buy { display:block; text-align:center; background:var(--accent); color:#04131b; font-weight:700; text-decoration:none; border-radius:10px; padding:12px; }
+body > footer { color:var(--muted); font-size:.9rem; padding:24px 0 40px; }
+</style>
+</head>
+<body>
+<header><div class="wrap"><a href="/">Kelvarion</a><a href="/roblox/">Roblox tools</a></div></header>
+<main class="wrap">
+<h1>Roblox DataStore Request Budget</h1>
+<p class="muted">Requests per minute under Roblox's documented default limits, checked 2026-12-10. A planning estimate, not a guarantee.</p>
+
+<section class="inputs">
+  <label>Players in one server
+    <input id="server" type="text" inputmode="numeric" autocomplete="off" value="20">
+  </label>
+  <label>Concurrent players in the whole experience
+    <input id="total" type="text" inputmode="numeric" autocomplete="off" value="500">
+  </label>
+  <label>Autosave every (seconds)
+    <input id="interval" type="text" inputmode="numeric" autocomplete="off" value="60">
+  </label>
+</section>
+
+<section>
+  <h2>Does your autosave fit?</h2>
+  <p id="verdict" aria-live="polite"></p>
+  <p class="muted">Counts one <code>UpdateAsync</code> per player per interval, and nothing else your game does. Each call uses one read and one write.</p>
+</section>
+
+<section>
+  <h2>Standard data stores</h2>
+  <div class="scroll"><table>
+    <thead><tr><th>Requests</th><th class="n">One server</th><th class="n">Whole experience</th></tr></thead>
+    <tbody id="standard"></tbody>
+  </table></div>
+</section>
+
+<section>
+  <h2>Ordered data stores</h2>
+  <div class="scroll"><table>
+    <thead><tr><th>Requests</th><th class="n">One server</th><th class="n">Whole experience</th></tr></thead>
+    <tbody id="ordered"></tbody>
+  </table></div>
+</section>
+
+<section>
+  <h2>Reading the numbers</h2>
+  <p><code>UpdateAsync</code> spends from the read budget and the write budget at once. It does not have a budget of its own to add on top.</p>
+  <p>Both columns apply: each server has its own limit, and all servers (with Open Cloud calls) share the experience limit. One key also has a size per minute limit: 25 MB read and 4 MB written.</p>
+  <p>Many older posts use <code>60 + players x 10</code>. Roblox's current documentation lists higher defaults, shown in the tables. In a live server, check <code>DataStoreService:GetRequestBudgetForRequestType()</code>, and recheck the <a href="https://create.roblox.com/docs/cloud-services/data-stores/error-codes-and-limits">official limits page</a>, because these can change.</p>
+</section>
+
+
+<aside><p><strong>DataGuard</strong> ($14.99). Our Studio plugin for looking at and fixing one player's saved entry, with a review step before it writes.</p><p class="muted">It edits real data in a published place with API access on. Standard data stores only.</p><a class="buy" href="https://create.roblox.com/store/asset/124545796854104" data-track="roblox_click" data-track-meta="dataguard">DataGuard on Creator Store: $14.99</a></aside>
+<aside><p><strong>MonetizeSafe &amp; NetGuard</strong> ($24.99). Our plugin that adds readable server modules for saves, developer product receipts, currency and rate limits.</p><p class="muted">You still connect them to your own game and test with a real server.</p><a class="buy" href="https://create.roblox.com/store/asset/125332396455898" data-track="roblox_click" data-track-meta="monetizesafe">MonetizeSafe &amp; NetGuard on Creator Store: $24.99</a></aside>
+<p>More free calculators: <a href="https://kelvarionworks.com/roblox/devex-payout-calculator/">DevEx payout</a> &middot; <a href="https://kelvarionworks.com/roblox/game-pass-price-list-calculator/">Price list revenue</a></p>
+<p>Free guides: <a href="https://kelvarionworks.com/roblox/how-to-build-safe-roblox-datastore-saving-with-retries-and-auto-save/">Saving with retries and auto-save</a> &middot; <a href="https://kelvarionworks.com/roblox/datastore-safe-editing-guide/">Editing saved data safely</a></p>
+<p><a href="https://kelvarionworks.com/roblox/">All our Roblox Studio tools</a></p>
+</main>
+<footer><div class="wrap">We make the tools linked on this page. Prices checked December 2026; the Creator Store
+price applies. Made with AI assistance. Page views and link clicks are counted without cookies; what you type is
+never sent. Kelvarion is not affiliated with Roblox Corporation. <a href="/privacy/">Privacy</a></div></footer>
+<script>
+// base + perPlayer x players, from the Roblox error codes and limits page
+var LIMITS = {
+  standard: [
+    { label: "Read: GetAsync, UpdateAsync, versions", server: [60, 40], total: [300, 40] },
+    { label: "Write: SetAsync, IncrementAsync, UpdateAsync", server: [60, 40], total: [300, 20] },
+    { label: "Remove: RemoveAsync", server: [60, 40], total: [300, 40] },
+    { label: "List: ListDataStoresAsync, ListKeysAsync, ListVersionsAsync", server: [5, 2], total: [300, 2] }
+  ],
+  ordered: [
+    { label: "Read: GetAsync, UpdateAsync", server: [60, 40], total: [300, 40] },
+    { label: "Write: SetAsync, IncrementAsync, UpdateAsync", server: [30, 5], total: [300, 20] },
+    { label: "Remove: RemoveAsync", server: [30, 5], total: [300, 40] },
+    { label: "Sorted list: GetSortedAsync", server: [5, 2], total: [300, 2] }
+  ]
+};
+
+// "1,000" and "1 000" are thousands; otherwise a comma is a decimal point
+function number(text) {
+  var s = String(text).trim();
+  s = /^\d{1,3}([, ]\d{3})+(\.\d+)?$/.test(s) ? s.replace(/[, ]/g, "") : s.replace(",", ".");
+  var n = Number(s);
+  return isFinite(n) && n > 0 ? n : 0;
+}
+
+function whole(text) {
+  return Math.min(Math.floor(number(text)), 1000000000);
+}
+
+function budget(pair, players) {
+  return pair[0] + pair[1] * players;
+}
+
+function autosave(server, total, interval) {
+  var every = Math.max(1, whole(interval));
+  var row = LIMITS.standard;
+  var here = server * 60 / every;
+  var all = total * 60 / every;
+  return {
+    here: here,
+    hereLimit: Math.min(budget(row[0].server, server), budget(row[1].server, server)),
+    all: all,
+    allLimit: Math.min(budget(row[0].total, total), budget(row[1].total, total))
+  };
+}
+
+function render() {
+  var server = Math.min(whole(document.getElementById("server").value), 700);
+  var total = Math.max(whole(document.getElementById("total").value), server);
+  ["standard", "ordered"].forEach(function (kind) {
+    document.getElementById(kind).innerHTML = LIMITS[kind].map(function (row) {
+      return "<tr><td>" + row.label + "</td><td class=\"n\">" + budget(row.server, server).toLocaleString("en-US") +
+        "</td><td class=\"n\">" + budget(row.total, total).toLocaleString("en-US") + "</td></tr>";
+    }).join("");
+  });
+  var use = autosave(server, total, document.getElementById("interval").value);
+  var fits = use.here <= use.hereLimit && use.all <= use.allLimit;
+  var text = function (n) { return (Math.ceil(n * 10) / 10).toLocaleString("en-US"); };
+  document.getElementById("verdict").innerHTML =
+    "<span class=\"" + (fits ? "good" : "bad") + "\">" + (fits ? "Within the limits." : "Over the limit.") + "</span> " +
+    "One server: " + text(use.here) + " of " + text(use.hereLimit) + " per minute. " +
+    "Whole experience: " + text(use.all) + " of " + text(use.allLimit) + " per minute.";
+}
+
+["server", "total", "interval"].forEach(function (id) {
+  document.getElementById(id).addEventListener("input", render);
+});
+render();
+</script>
+</body>
+</html>
