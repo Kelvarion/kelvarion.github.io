@@ -82,6 +82,7 @@ footer { max-width: 1120px; margin: 0 auto; }
   @page { margin: 0.6in; }
   .screen { display: none !important; }
   .print-only { display: block; }
+  .print-ref { margin-top: 18px; padding-top: 6px; border-top: 1px solid #999; font-size: 9pt; color: #444; }
   body { padding: 0; background: #fff; font-size: 11pt; }
   main { display: block; }
   .preview { position: static; max-height: none; overflow: visible; }
