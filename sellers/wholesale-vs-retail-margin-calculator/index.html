@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; connect-src https://c.kelvarionworks.com; style-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+  <title>Wholesale vs retail margin calculator | Kelvarion</title>
+  <meta name="description" content="Compare profit and margin selling direct and wholesale, the cash a minimum production run ties up, and units to earn it back. Free, no account.">
+  <link rel="icon" href="data:,">
+  <link rel="canonical" href="https://kelvarionworks.com/sellers/wholesale-vs-retail-margin-calculator/">
+  <meta property="og:title" content="Wholesale vs retail margin calculator">
+  <meta property="og:description" content="Compare profit and margin selling direct and wholesale, the cash a minimum production run ties up, and units to earn it back. Free, no account.">
+  <meta property="og:image" content="https://kelvarionworks.com/assets/og.png">
+  <meta property="og:url" content="https://kelvarionworks.com/sellers/wholesale-vs-retail-margin-calculator/">
+  <meta property="og:type" content="website">
+  <link rel="stylesheet" href="style.css">
+  <script defer src="/kw.js"></script>
+</head>
+<body>
+  <header class="screen">
+    <p class="crumb"><a href="/">Kelvarion</a> · <a href="/sellers/">Seller tools</a></p>
+    <h1>Wholesale vs retail margin calculator</h1>
+    <p>For small product sellers offered a wholesale order, or thinking of one: the same product sold direct and sold to a shop. Free, no account. What you type stays in this browser. Amounts are in US dollars.</p>
+    <p class="warn">A planning estimate from your own costs and prices. It does not count your time, returns, unsold stock or tax.</p>
+  </header>
+
+  <main>
+    <div class="editor screen">
+      <section aria-labelledby="h-0" class="accent">
+        <h2 id="h-0">Your product and run</h2>
+        <p class="hint">The boxes start with made-up example figures. Replace them with yours.</p>
+        <div class="grid">
+          <label>Unit cost, materials and making ($) <input data-field="cost" inputmode="decimal"></label>
+          <label>Units in one production run (minimum order) <input data-field="moq" inputmode="decimal"></label>
+        </div>
+        <p class="hint">The run is the smallest quantity you have to make or buy at once.</p>
+      </section>
+
+      <section aria-labelledby="h-1">
+        <h2 id="h-1">Selling direct</h2>
+        <div class="grid">
+          <label>Retail price ($) <input data-field="price" inputmode="decimal"></label>
+          <label>Platform and card fees (% of price) <input data-field="retailPct" inputmode="decimal"></label>
+          <label>Shipping and packaging per unit ($) <input data-field="retailShip" inputmode="decimal"></label>
+          <label>Ad cost per unit sold ($) <input data-field="retailAds" inputmode="decimal"></label>
+        </div>
+        <p class="hint">Use what you actually pay per sale, not what the buyer pays for shipping.</p>
+      </section>
+
+      <section aria-labelledby="h-2">
+        <h2 id="h-2">Selling wholesale</h2>
+        <div class="grid">
+          <label>Wholesale price per unit ($) <input data-field="wholesale" inputmode="decimal"></label>
+          <label>Marketplace commission or fees (%) <input data-field="wholesalePct" inputmode="decimal"></label>
+          <label>Shipping and packaging per unit ($) <input data-field="wholesaleShip" inputmode="decimal"></label>
+          <label>One-off costs: samples, show, line sheet ($) <input data-field="setup" inputmode="decimal"></label>
+        </div>
+        <p class="hint">Leave commission at 0 if you sell to shops directly.</p>
+        <div class="actions"><button type="button" id="blank">Start over</button></div>
+        <p id="status" class="hint" role="status"></p>
+      </section>
+
+      <a class="jump screen" href="#sheet"><span>Wholesale profit on one run</span> <strong id="jump-total"></strong> · See the sheet</a>
+    </div>
+
+    <div class="preview-col">
+    <div class="preview">
+      <article id="sheet" aria-label="Wholesale or direct">
+        <div class="q-head">
+          <div><strong>Wholesale or direct</strong><div id="m-biz"></div></div>
+          <div class="q-meta"><div id="m-date"></div></div>
+        </div>
+        <p id="m-problem"></p>
+        <dl class="q-totals">
+          <div><dt>Direct: profit per unit</dt><dd id="m-retailEach"></dd></div>
+          <div><dt>Direct: margin</dt><dd id="m-retailMargin"></dd></div>
+          <div><dt>Wholesale: profit per unit</dt><dd id="m-wholesaleEach"></dd></div>
+          <div><dt>Wholesale: margin</dt><dd id="m-wholesaleMargin"></dd></div>
+          <div><dt>Cash for one run, with one-off costs</dt><dd id="m-cash"></dd></div>
+          <div class="grand"><dt>Direct: profit if the whole run sells</dt><dd id="m-retailRun"></dd></div>
+          <div class="grand"><dt>Wholesale: profit if the whole run sells</dt><dd id="m-wholesaleRun"></dd></div>
+          <div><dt>Direct: units to earn the cash back</dt><dd id="m-retailEven"></dd></div>
+          <div><dt>Wholesale: units to earn the cash back</dt><dd id="m-wholesaleEven"></dd></div>
+          <div><dt>Wholesale units that earn one direct sale</dt><dd id="m-ratio"></dd></div>
+        </dl>
+        <p class="hint" id="m-inputs"></p>
+      </article>
+      <button type="button" id="print" class="screen primary">Print plan</button>
+      <button type="button" id="copy-text" class="screen">Copy summary</button>
+      <button type="button" id="copy-link" class="screen">Copy link to scenario</button>
+      <p id="copy-status" class="screen hint" role="status"></p>
+      <label id="summary-box" class="screen" hidden>Summary <textarea id="summary" rows="10" readonly></textarea></label>
+      <a class="back screen" href="#h-0">Back to editing</a>
+    </div>
+    </div>
+
+    <section class="screen after about">
+      <h2>How the figures are worked out</h2>
+      <p><strong>Profit per unit</strong> is the price less fees, shipping, ads (direct only) and unit cost. <strong>Margin</strong> is that profit divided by the price.</p>
+      <p><strong>Cash for one run</strong> is the run times unit cost, plus the one-off costs on the wholesale side. <strong>Units to earn it back</strong> divides that cash by what each sale brings in after fees, shipping and ads. Both run profits assume every unit sells through that one channel, which direct sales often do more slowly.</p>
+      <p>More for sellers: <a href="/sellers/handmade-and-product-pricing-calculator/" data-track="pricing_tool_clicked" data-track-meta="wholesale">work out a wholesale and retail price</a>, <a href="/sellers/inventory-reorder-and-cogs-calculator/" data-track="reorder_tool_clicked" data-track-meta="wholesale">reorder and cost of goods</a> and <a href="/sellers/" data-track="hub_clicked" data-track-meta="wholesale">all seller tools</a>.</p>
+    </section>
+    <aside class="screen interest after">
+      <h2>Tracking costs and stock?</h2>
+      <p>We sell spreadsheets on Gumroad. A seller workbook is not listed yet.</p>
+      <a href="https://kelvarion.gumroad.com/" data-track="gumroad_click" data-track-meta="wholesale" target="_blank" rel="noopener">Visit our Gumroad store</a>
+    </aside>
+  </main>
+
+  <footer class="screen">
+    <p class="hint">We count visits and a few actions, never what you type. <a href="/privacy/">Privacy</a></p>
+  </footer>
+
+  <script src="calc.js"></script>
+  <script src="wholesale.js"></script>
+  <script src="profile.js"></script>
+  <script src="scenario.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
