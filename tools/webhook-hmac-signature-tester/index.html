@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Webhook HMAC SHA-256 Signature Tester, Free</title>
+<meta name="description" content="Create and check HMAC SHA-256 webhook signatures in the GitHub, Stripe and Shopify formats, or as plain hex or Base64. Computed in your browser.">
+<link rel="canonical" href="https://kelvarionworks.com/tools/webhook-hmac-signature-tester/">
+<meta property="og:title" content="Webhook signature tester">
+<meta property="og:description" content="Create and check HMAC SHA-256 webhook signatures in your browser.">
+<meta property="og:image" content="https://kelvarionworks.com/assets/og.png">
+<meta property="og:url" content="https://kelvarionworks.com/tools/webhook-hmac-signature-tester/">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../../client-audit/img/icon.png">
+<link rel="stylesheet" href="../../assets/site.css">
+<link rel="stylesheet" href="../../assets/tools.css">
+<style>
+#body,#secret,#received,#out{box-sizing:border-box;width:100%;font-family:ui-monospace,Consolas,monospace;font-size:13px}
+#result{font-weight:700;overflow-wrap:anywhere}
+</style>
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"WebApplication","name":"Webhook HMAC SHA-256 signature tester","url":"https://kelvarionworks.com/tools/webhook-hmac-signature-tester/","applicationCategory":"DeveloperApplication","operatingSystem":"Any","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"}}
+</script>
+<script defer src="/kw.js"></script></head>
+<body>
+<header class="top"><a class="home" href="../../">Kelvarion</a><a href="../../#extensions">Extensions</a><a href="../../tools/">Tools</a><a href="../../guides/">Guides</a></header>
+<main>
+<p class="note crumbs"><a href="../">Free tools</a> / Webhook signature tester</p>
+<h1>Webhook HMAC signature tester</h1>
+<p class="lede">Sign a test payload, or find out why a webhook signature does not match.</p>
+<p class="note">Computed in your browser with the Web Crypto API; the secret and payload are not sent anywhere. Even so, prefer a test secret, and rotate any live secret you have pasted into a web page.</p>
+
+<section class="tool" aria-labelledby="in-h">
+<h2 id="in-h">Payload and secret</h2>
+<p><label class="f">Format<select id="format"><option value="github">GitHub (X-Hub-Signature-256)</option><option value="stripe">Stripe (Stripe-Signature)</option><option value="shopify">Shopify (X-Shopify-Hmac-Sha256)</option><option value="hex">Plain hex</option><option value="base64">Plain Base64</option></select></label></p>
+<p><label class="f">Signing secret<input id="secret" type="password" autocomplete="off" spellcheck="false"></label></p>
+<p><label class="chk"><input type="checkbox" id="show">Show secret</label></p>
+<p><label class="f">Raw request body<textarea id="body" rows="8" spellcheck="false" placeholder="{&quot;event&quot;:&quot;test&quot;}"></textarea></label></p>
+<p><label class="f" id="ts-row">Timestamp in seconds (Stripe)<input id="ts" inputmode="numeric" autocomplete="off"></label></p>
+</section>
+
+<section class="tool" aria-labelledby="o-h">
+<h2 id="o-h">Signature</h2>
+<label class="f">Header value<textarea id="out" rows="3" readonly spellcheck="false"></textarea></label>
+<div class="btnrow"><button type="button" class="btn small" id="copy">Copy</button></div>
+<p id="msg" role="status"></p>
+<h3>Check a received signature</h3>
+<label class="f">Header value you received<input id="received" autocomplete="off" spellcheck="false"></label>
+<p id="result" role="status"></p>
+</section>
+
+<h2>If it does not match</h2>
+<ul>
+<li>Sign the body exactly as it arrived. Parsing JSON and writing it out again changes spaces and key order.</li>
+<li>This box turns Windows line endings into plain line feeds, and a trailing newline counts. For bodies where that matters, check in code against the raw bytes.</li>
+<li>Use the secret for that endpoint. Test and live secrets differ.</li>
+<li>Stripe signs the timestamp, a full stop and the body. Its libraries also reject old timestamps, five minutes by default.</li>
+<li>Compare signatures in your server with a constant time function, not with ==.</li>
+</ul>
+
+<h2>Related</h2>
+<p>Inspect tokens with the <a href="../jwt-decoder-and-inspector/">JWT decoder</a> or tidy a payload with the <a href="../json-formatter-and-diff-checker/">JSON formatter</a>. For scheduled website and data checks, see <a href="../../apify/">our tools on Apify</a>.</p>
+</main>
+<script>
+(function(){
+function $(id){return document.getElementById(id)}
+var enc=new TextEncoder(),seq=0;
+function hex(b){return Array.from(new Uint8Array(b)).map(function(x){return x.toString(16).padStart(2,"0")}).join("")}
+function b64(b){return btoa(String.fromCharCode.apply(null,new Uint8Array(b)))}
+async function mac(secret,text){
+  var key=await crypto.subtle.importKey("raw",enc.encode(secret),{name:"HMAC",hash:"SHA-256"},false,["sign"]);
+  return crypto.subtle.sign("HMAC",key,enc.encode(text));
+}
+async function sign(format,secret,body,ts){
+  if(format==="stripe")return "t="+ts+",v1="+hex(await mac(secret,ts+"."+body));
+  var m=await mac(secret,body);
+  return format==="github"?"sha256="+hex(m):format==="shopify"||format==="base64"?b64(m):hex(m);
+}
+async function check(format,secret,body,received){
+  var r=String(received||"").trim().replace(/^[A-Za-z0-9-]+:\s*/,"");
+  if(format==="stripe"){
+    var t="",sigs=[];
+    r.split(",").forEach(function(p){var i=p.indexOf("="),k=p.slice(0,i).trim(),v=p.slice(i+1).trim();if(k==="t")t=v;if(k==="v1")sigs.push(v.toLowerCase())});
+    if(!/^\d+$/.test(t)||!sigs.length)return {ok:false,text:"Expected a value like t=1700000000,v1=..."};
+    var want=hex(await mac(secret,t+"."+body));
+    if(sigs.indexOf(want)<0)return {ok:false,text:"Does not match."};
+    var age=Math.floor(Date.now()/1000)-Number(t);
+    return {ok:true,text:"Matches."+(Math.abs(age)>300?" The timestamp is more than five minutes from now, so a server with the default tolerance would reject it.":"")};
+  }
+  var expected=await sign(format,secret,body,"");
+  var same=format==="github"||format==="hex"?r.toLowerCase()===expected:r===expected;
+  return {ok:same,text:same?"Matches.":"Does not match."};
+}
+async function update(){
+  var n=++seq,f=$("format").value,s=$("secret").value,body=$("body").value,ts=$("ts").value.trim();
+  $("msg").textContent="";$("ts-row").hidden=f!=="stripe";
+  if(!s){$("out").value="";$("result").textContent="";return}
+  var out=f==="stripe"&&!/^\d+$/.test(ts)?"":await sign(f,s,body,ts);
+  var res=$("received").value.trim()?await check(f,s,body,$("received").value):null;
+  if(n!==seq)return;
+  $("out").value=out;$("result").textContent=res?res.text:"";
+}
+$("ts").value=String(Math.floor(Date.now()/1000));
+["format","secret","body","ts","received"].forEach(function(id){$(id).addEventListener("input",update);$(id).addEventListener("change",update)});
+$("show").addEventListener("change",function(){$("secret").type=$("show").checked?"text":"password"});
+$("copy").addEventListener("click",function(){
+  var el=$("out");
+  if(!el.value){$("msg").textContent="Enter a secret first.";return}
+  var done=function(){$("msg").textContent="Copied."};
+  var manual=function(){el.focus();el.select();$("msg").textContent="Copy was blocked. The text is selected, so press Ctrl+C or Command+C."};
+  if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(el.value).then(done,manual);else manual();
+});
+update();
+})();
+</script>
+</body>
+</html>
