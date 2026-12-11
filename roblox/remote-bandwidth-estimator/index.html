@@ -1,0 +1,276 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Roblox RemoteEvent Traffic Estimator</title>
+<meta name="description" content="Free Roblox RemoteEvent traffic estimator: roughly how many KB per second your remotes send to each player and from the server, for your message rate, contents and player count.">
+<meta name="theme-color" content="#07090c">
+<link rel="canonical" href="https://kelvarionworks.com/roblox/remote-bandwidth-estimator/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Roblox RemoteEvent Traffic Estimator">
+<meta property="og:description" content="Free Roblox RemoteEvent traffic estimator: roughly how many KB per second your remotes send to each player and from the server, for your message rate, contents and player count.">
+<meta property="og:url" content="https://kelvarionworks.com/roblox/remote-bandwidth-estimator/">
+<meta property="og:image" content="https://kelvarionworks.com/assets/og/roblox-remote-bandwidth-estimator.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Roblox RemoteEvent Traffic Estimator">
+<meta name="twitter:card" content="summary_large_image">
+<script defer src="/kw.js"></script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Kelvarion", "item": "https://kelvarionworks.com/"}, {"@type": "ListItem", "position": 2, "name": "Roblox tools", "item": "https://kelvarionworks.com/roblox/"}, {"@type": "ListItem", "position": 3, "name": "Roblox RemoteEvent Traffic Estimator", "item": "https://kelvarionworks.com/roblox/remote-bandwidth-estimator/"}]}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Roblox RemoteEvent Traffic Estimator", "url": "https://kelvarionworks.com/roblox/remote-bandwidth-estimator/", "description": "Free Roblox RemoteEvent traffic estimator: roughly how many KB per second your remotes send to each player and from the server, for your message rate, contents and player count.", "applicationCategory": "DeveloperApplication", "operatingSystem": "Any (web browser)", "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}}</script>
+<style>
+:root { --bg:#07090c; --card:#10151c; --text:#e8edf3; --muted:#a9b4c2; --line:#1c232d; --accent:#4fd2f5; --good:#86efac; --bad:#fca5a5; }
+* { box-sizing: border-box; }
+body { margin:0; padding:24px 16px; background:var(--bg); color:var(--text); font:16px/1.5 system-ui, sans-serif; }
+main { max-width:760px; margin:0 auto; }
+h1 { font-size:1.6rem; margin:0 0 4px; }
+h2 { font-size:1.15rem; margin:0 0 8px; }
+p, ul { margin:0 0 12px; }
+ul { padding-left:20px; }
+.muted { color:var(--muted); font-size:.9rem; }
+section { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:16px; margin:16px 0; }
+.inputs, .row { display:grid; grid-template-columns:repeat(auto-fit, minmax(130px, 1fr)); gap:12px; }
+.row { padding-bottom:12px; border-bottom:1px solid var(--line); margin-bottom:12px; }
+.row .advice { grid-column:1 / -1; margin:0; min-height:1.4em; }
+label { display:block; font-size:.9rem; font-weight:600; }
+input, select { display:block; width:100%; margin-top:4px; padding:10px; font:inherit; color:var(--text); background:var(--bg); border:1px solid var(--line); border-radius:8px; }
+.check { display:flex; align-items:center; gap:8px; }
+.check input { width:auto; margin:0; }
+.scroll { overflow-x:auto; }
+table { width:100%; border-collapse:collapse; font-size:.95rem; }
+th, td { text-align:left; padding:6px 8px; border-bottom:1px solid var(--line); vertical-align:top; }
+td.n { text-align:right; font-variant-numeric:tabular-nums; overflow-wrap:anywhere; min-width:5em; }
+.good { color:var(--good); font-weight:600; }
+.warn { color:var(--warn); font-weight:600; }
+a { color:var(--accent); }
+body { padding:0; overflow-wrap:break-word; }
+.wrap { max-width:760px; margin:0 auto; padding-left:20px; padding-right:20px; }
+header { border-bottom:1px solid var(--line); }
+header .wrap { display:flex; justify-content:space-between; align-items:center; min-height:56px; }
+header a { text-decoration:none; font-weight:700; }
+main.wrap { padding-top:28px; }
+aside { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:16px 18px; margin:20px 0; }
+.buy { display:block; text-align:center; background:var(--accent); color:#04131b; font-weight:700; text-decoration:none; border-radius:10px; padding:12px; }
+body > footer { color:var(--muted); font-size:.9rem; padding:24px 0 40px; }
+</style>
+</head>
+<body>
+<header><div class="wrap"><a href="/">Kelvarion</a><a href="/roblox/">Roblox tools</a></div></header>
+<main class="wrap">
+<h1>Roblox Remote Traffic Estimate</h1>
+<p class="muted">Add up roughly how much data your RemoteEvents send per second. A planning estimate from the sizes below, which are assumptions you can change. It is not a profiler and does not read your game.</p>
+
+<section>
+  <h2>Your remote events</h2>
+  <p class="muted">Up to four kinds of message. For each: how many are sent per second, who gets them, and what is in them. Leave one empty to skip it. "Server to all" counts each send once for everyone; "Server to each" and "Player to server" count sends per player.</p>
+  <div class="row">
+    <label>Sent per second<input id="f0" type="text" inputmode="decimal" autocomplete="off" value="20"></label>
+    <label>Direction
+      <select id="m0">
+        <option value="all" selected>Server to all</option>
+        <option value="one">Server to each</option>
+        <option value="up">Player to server</option>
+      </select>
+    </label>
+    <label>Numbers<input id="n0" type="text" inputmode="numeric" autocomplete="off" value="3"></label>
+    <label>True/false values<input id="b0" type="text" inputmode="numeric" autocomplete="off" value="1"></label>
+    <label>Vector3 values<input id="v0" type="text" inputmode="numeric" autocomplete="off" value="1"></label>
+    <label>Text (total characters)<input id="c0" type="text" inputmode="numeric" autocomplete="off" value="0"></label>
+    <p class="muted advice" id="a0" aria-live="polite"></p>
+  </div>
+  <div class="row">
+    <label>Sent per second<input id="f1" type="text" inputmode="decimal" autocomplete="off" value="5"></label>
+    <label>Direction
+      <select id="m1">
+        <option value="all">Server to all</option>
+        <option value="one">Server to each</option>
+        <option value="up" selected>Player to server</option>
+      </select>
+    </label>
+    <label>Numbers<input id="n1" type="text" inputmode="numeric" autocomplete="off" value="2"></label>
+    <label>True/false values<input id="b1" type="text" inputmode="numeric" autocomplete="off" value="0"></label>
+    <label>Vector3 values<input id="v1" type="text" inputmode="numeric" autocomplete="off" value="0"></label>
+    <label>Text (total characters)<input id="c1" type="text" inputmode="numeric" autocomplete="off" value="12"></label>
+    <p class="muted advice" id="a1" aria-live="polite"></p>
+  </div>
+  <div class="row">
+    <label>Sent per second<input id="f2" type="text" inputmode="decimal" autocomplete="off" value=""></label>
+    <label>Direction
+      <select id="m2">
+        <option value="all" selected>Server to all</option>
+        <option value="one">Server to each</option>
+        <option value="up">Player to server</option>
+      </select>
+    </label>
+    <label>Numbers<input id="n2" type="text" inputmode="numeric" autocomplete="off" value=""></label>
+    <label>True/false values<input id="b2" type="text" inputmode="numeric" autocomplete="off" value=""></label>
+    <label>Vector3 values<input id="v2" type="text" inputmode="numeric" autocomplete="off" value=""></label>
+    <label>Text (total characters)<input id="c2" type="text" inputmode="numeric" autocomplete="off" value=""></label>
+    <p class="muted advice" id="a2" aria-live="polite"></p>
+  </div>
+  <div class="row">
+    <label>Sent per second<input id="f3" type="text" inputmode="decimal" autocomplete="off" value=""></label>
+    <label>Direction
+      <select id="m3">
+        <option value="all" selected>Server to all</option>
+        <option value="one">Server to each</option>
+        <option value="up">Player to server</option>
+      </select>
+    </label>
+    <label>Numbers<input id="n3" type="text" inputmode="numeric" autocomplete="off" value=""></label>
+    <label>True/false values<input id="b3" type="text" inputmode="numeric" autocomplete="off" value=""></label>
+    <label>Vector3 values<input id="v3" type="text" inputmode="numeric" autocomplete="off" value=""></label>
+    <label>Text (total characters)<input id="c3" type="text" inputmode="numeric" autocomplete="off" value=""></label>
+    <p class="muted advice" id="a3" aria-live="polite"></p>
+  </div>
+  <div class="inputs">
+    <label>Players in a server
+      <input id="players" type="text" inputmode="numeric" autocomplete="off" value="20">
+    </label>
+    <label>Your limit per player (KB/s, download)
+      <input id="budget" type="text" inputmode="decimal" autocomplete="off" value="50">
+    </label>
+  </div>
+</section>
+
+<section>
+  <h2>Result</h2>
+  <div class="scroll"><table><tbody>
+    <tr><td>Each player downloads (KB/s)</td><td class="n"><strong id="down"></strong></td></tr>
+    <tr><td>Each player uploads (KB/s)</td><td class="n" id="up"></td></tr>
+    <tr><td>Server sends in total (KB/s)</td><td class="n" id="serverUp"></td></tr>
+    <tr><td>Server receives in total (KB/s)</td><td class="n" id="serverDown"></td></tr>
+    <tr><td>Player-to-server sends per second, per player</td><td class="n" id="rate"></td></tr>
+  </tbody></table></div>
+  <p id="verdict" aria-live="polite" style="margin-top:12px"></p>
+</section>
+
+<section>
+  <h2>Sizes this page assumes</h2>
+  <p class="muted">These are planning assumptions, not Roblox figures. Roblox does not publish one size per type, and real traffic depends on compression and batching. Change them to match what you measure. 1 KB is 1,000 bytes.</p>
+  <div class="inputs">
+    <label>Bytes per message (overhead)
+      <input id="overhead" type="text" inputmode="numeric" autocomplete="off" value="20">
+    </label>
+    <label>Bytes per number
+      <input id="sizeN" type="text" inputmode="numeric" autocomplete="off" value="8">
+    </label>
+    <label>Bytes per true/false
+      <input id="sizeB" type="text" inputmode="numeric" autocomplete="off" value="1">
+    </label>
+    <label>Bytes per Vector3
+      <input id="sizeV" type="text" inputmode="numeric" autocomplete="off" value="12">
+    </label>
+  </div>
+</section>
+
+<section>
+  <h2>What this does and does not tell you</h2>
+  <ul>
+    <li>Each message is the overhead plus its values; traffic is messages per second times that size, times the number of players who receive it.</li>
+    <li>A broadcast gets more expensive with every player: the server sends one copy to each. The download each player sees stays the same.</li>
+    <li>Roblox says player-to-server remote events and functions are throttled at roughly 500 requests per second per player, shared among all remotes of the same type. The page flags rates near that.</li>
+    <li>Roblox's reference says an UnreliableRemoteEvent drops payloads over 1,000 bytes. The page flags a message that big.</li>
+    <li>Roblox does not give a single bandwidth budget that suits every game, so the limit is your own. Check real use on a real phone and on a slow connection.</li>
+    <li>This counts remote events only. Part movement, property changes and other replication are not included.</li>
+  </ul>
+  <p class="muted">Sources:
+    <a href="https://create.roblox.com/docs/reference/engine/classes/RemoteEvent">RemoteEvent</a>,
+    <a href="https://create.roblox.com/docs/reference/engine/classes/UnreliableRemoteEvent">UnreliableRemoteEvent</a>,
+    <a href="https://create.roblox.com/docs/scripting/events/remote">Remote events and callbacks</a>. Checked 2026-12-11; Roblox may change its limits, so check them before relying on this.</p>
+</section>
+
+
+
+<aside><p><strong>MonetizeSafe &amp; NetGuard</strong> ($24.99). Our plugin that adds readable server modules for saves, developer product receipts, currency and rate limits.</p><p class="muted">You still connect them to your own game and test with a real server.</p><a class="buy" href="https://create.roblox.com/store/asset/125332396455898" data-track="roblox_click" data-track-meta="monetizesafe">MonetizeSafe &amp; NetGuard on Creator Store: $24.99</a></aside>
+<aside><p><strong>PulseAudit</strong> ($14.99). Our Studio plugin that scans your place for phone problems: unanchored parts, shadow casters, legacy wait() loops and unchecked remotes, with a 0 to 100 score.</p><p class="muted">It is a static scan. It does not measure texture, memory or network use, so use the estimates here and a real phone for that.</p><a class="buy" href="https://create.roblox.com/store/asset/113703683973641" data-track="roblox_click" data-track-meta="pulseaudit">PulseAudit on Creator Store: $14.99</a></aside>
+<p>More free calculators: <a href="https://kelvarionworks.com/roblox/datastore-budget-calculator/">DataStore budget</a> &middot; <a href="https://kelvarionworks.com/roblox/devex-payout-calculator/">DevEx payout</a> &middot; <a href="https://kelvarionworks.com/roblox/game-pass-price-list-calculator/">Price list revenue</a> &middot; <a href="https://kelvarionworks.com/roblox/texture-memory-estimator/">Texture memory</a></p>
+<p>Free guides: <a href="https://kelvarionworks.com/roblox/how-to-build-server-side-cooldowns-and-remoteevent-rate-limiting-in-roblox/">Server-side cooldowns and RemoteEvent rate limiting</a> &middot; <a href="https://kelvarionworks.com/roblox/performance-and-lag-checklist/">Roblox performance and lag checklist</a></p>
+<p><a href="https://kelvarionworks.com/roblox/">All our Roblox Studio tools</a></p>
+</main>
+<footer><div class="wrap">We make the tools linked on this page. Prices checked December 2026; the Creator Store
+price applies. Made with AI assistance. Page views and link clicks are counted without cookies; what you type is
+never sent. Kelvarion is not affiliated with Roblox Corporation. <a href="/privacy/">Privacy</a></div></footer>
+<script>
+var MOST = 1000000;
+var THROTTLE = 500;
+var BIG_PAYLOAD = 1000;
+
+// "1,000" and "1 000" are thousands; otherwise a comma is a decimal point
+function number(text) {
+  var s = String(text).trim();
+  s = /^\d{1,3}([, ]\d{3})+(\.\d+)?$/.test(s) ? s.replace(/[, ]/g, "") : s.replace(",", ".");
+  var n = Number(s);
+  return isFinite(n) && n > 0 ? n : 0;
+}
+
+function val(id) {
+  return Math.min(number(document.getElementById(id).value), MOST);
+}
+
+function show(n, places) {
+  return n.toLocaleString("en-US", { minimumFractionDigits: places, maximumFractionDigits: places });
+}
+
+function kb(bytes) {
+  return show(bytes / 1000, 2);
+}
+
+function render() {
+  var players = Math.floor(val("players"));
+  var overhead = Math.floor(val("overhead"));
+  var sizeN = val("sizeN");
+  var sizeB = val("sizeB");
+  var sizeV = val("sizeV");
+  var clientDown = 0, clientUp = 0, serverUp = 0, serverDown = 0, upRate = 0;
+  for (var i = 0; i < 4; i++) {
+    var rate = val("f" + i);
+    var mode = document.getElementById("m" + i).value;
+    var bytes = overhead + val("n" + i) * sizeN + val("b" + i) * sizeB + val("v" + i) * sizeV + Math.floor(val("c" + i));
+    var advice = [];
+    if (rate > 0) {
+      if (mode === "up") {
+        clientUp += rate * bytes;
+        serverDown += rate * bytes * players;
+        upRate += rate;
+      } else {
+        clientDown += rate * bytes;
+        serverUp += rate * bytes * players;
+      }
+      advice.push("About " + show(bytes, 0) + " bytes per message, " + kb(rate * bytes) + " KB/s " + (mode === "up" ? "up from each player." : "down to each player."));
+      if (bytes > BIG_PAYLOAD) {
+        advice.push("Over 1,000 bytes: an UnreliableRemoteEvent would drop this.");
+      }
+    }
+    document.getElementById("a" + i).textContent = advice.join(" ");
+  }
+  document.getElementById("down").textContent = kb(clientDown);
+  document.getElementById("up").textContent = kb(clientUp);
+  document.getElementById("serverUp").textContent = kb(serverUp);
+  document.getElementById("serverDown").textContent = kb(serverDown);
+  document.getElementById("rate").textContent = show(upRate, 1);
+  var budget = val("budget");
+  var parts = [];
+  if (clientDown === 0 && clientUp === 0) {
+    parts.push("Enter how many messages are sent per second to see an estimate.");
+  } else if (!budget) {
+    parts.push("Enter a limit in KB/s to compare.");
+  } else if (clientDown / 1000 <= budget) {
+    parts.push("<span class=\"good\">Each player downloads " + kb(clientDown) + " KB/s, within your " + show(budget, 0) + " KB/s limit.</span>");
+  } else {
+    parts.push("<span class=\"warn\">" + show(clientDown / 1000 / budget, 1) + " times your " + show(budget, 0) +
+      " KB/s limit per player.</span> Sending less often, or batching several values into one message, lowers it.");
+  }
+  if (upRate >= THROTTLE * 0.8) {
+    parts.push("<span class=\"warn\">Player-to-server sends are near Roblox's throttle of about 500 per second per player.</span>");
+  }
+  document.getElementById("verdict").innerHTML = parts.join(" ");
+}
+
+document.addEventListener("input", render);
+document.addEventListener("change", render);
+render();
+</script>
+</body>
+</html>
