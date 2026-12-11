@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; connect-src https://c.kelvarionworks.com; style-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+  <title>Photography and event package pricing calculator | Kelvarion</title>
+  <meta name="description" content="Turn shoot and editing hours, second shooter, gear, travel, overhead and tax into a package price and real hourly rate. Free, no account.">
+  <link rel="icon" href="data:,">
+  <link rel="canonical" href="https://kelvarionworks.com/freelancers/photography-and-event-package-pricing-calculator/">
+  <meta property="og:title" content="Photography and event package pricing calculator">
+  <meta property="og:description" content="Turn shoot and editing hours, second shooter, gear, travel, overhead and tax into a package price and real hourly rate. Free, no account.">
+  <meta property="og:image" content="https://kelvarionworks.com/assets/og.png">
+  <meta property="og:url" content="https://kelvarionworks.com/freelancers/photography-and-event-package-pricing-calculator/">
+  <meta property="og:type" content="website">
+  <link rel="stylesheet" href="style.css">
+  <script defer src="/kw.js"></script>
+</head>
+<body>
+  <header class="screen">
+    <p class="crumb"><a href="/">Kelvarion</a> · <a href="/freelancers/">Freelancer tools</a></p>
+    <h1>Photography and event package pricing calculator</h1>
+    <p>For photographers and event vendors setting a package price: count every hour and cost behind one booking. Free, no account. What you type stays in this browser. Amounts are in US dollars.</p>
+    <p class="warn">A planning estimate from your own figures. It is not a market rate or tax advice.</p>
+  </header>
+
+  <main>
+    <div class="editor screen">
+      <section aria-labelledby="h-0" class="accent">
+        <h2 id="h-0">Hours for one booking</h2>
+        <p class="hint">The boxes start with made-up example figures. Replace them with yours.</p>
+        <div class="grid">
+          <label>Shooting or event hours <input data-field="shoot" inputmode="decimal"></label>
+          <label>Culling and editing hours <input data-field="edit" inputmode="decimal"></label>
+          <label>Calls, travel time and admin hours <input data-field="admin" inputmode="decimal"></label>
+          <label>Pay you want per hour, before tax ($) <input data-field="rate" inputmode="decimal"></label>
+        </div>
+        <p class="hint">Count the hours you would otherwise forget: the consultation, the drive and the gallery delivery.</p>
+      </section>
+
+      <section aria-labelledby="h-1">
+        <h2 id="h-1">Costs for one booking</h2>
+        <div class="grid">
+          <label>Second shooter or assistant ($) <input data-field="second" inputmode="decimal"></label>
+          <label>Gear rental and wear ($) <input data-field="gear" inputmode="decimal"></label>
+          <label>Travel: mileage, parking, lodging ($) <input data-field="travel" inputmode="decimal"></label>
+          <label>Prints, album, gallery and other ($) <input data-field="other" inputmode="decimal"></label>
+        </div>
+        <p class="hint">Gear wear is what you set aside from each job to replace cameras, lenses and lights.</p>
+      </section>
+
+      <section aria-labelledby="h-2">
+        <h2 id="h-2">Studio, fees and tax</h2>
+        <div class="grid">
+          <label>Studio overhead a month ($) <input data-field="overhead" inputmode="decimal"></label>
+          <label>Bookings a month <input data-field="bookings" inputmode="decimal"></label>
+          <label>Card or platform fee (% of price) <input data-field="fee" inputmode="decimal"></label>
+          <label>Tax set-aside (% of profit) <input data-field="tax" inputmode="decimal"></label>
+          <label>Your current price ($, optional) <input data-field="current" inputmode="decimal"></label>
+        </div>
+        <p class="hint">Overhead is spread evenly over the month's bookings.</p>
+        <div class="actions"><button type="button" id="blank">Start over</button></div>
+        <p id="status" class="hint" role="status"></p>
+      </section>
+
+      <a class="jump screen" href="#sheet"><span>Price for this package</span> <strong id="jump-total"></strong> · See the sheet</a>
+    </div>
+
+    <div class="preview-col">
+    <div class="preview">
+      <article id="sheet" aria-label="Package price">
+        <div class="q-head">
+          <div><strong>Package price</strong><div id="m-biz"></div></div>
+          <div class="q-meta"><div id="m-date"></div></div>
+        </div>
+        <p id="m-problem"></p>
+        <dl class="q-totals">
+          <div><dt>Hours behind one booking</dt><dd id="m-hours"></dd></div>
+          <div><dt>Costs of one booking, with overhead share</dt><dd id="m-costs"></dd></div>
+          <div class="grand"><dt>Price that pays your hourly rate</dt><dd id="m-price"></dd></div>
+          <div><dt>Profit before tax</dt><dd id="m-profit"></dd></div>
+          <div><dt>Move to tax savings</dt><dd id="m-taxSet"></dd></div>
+          <div class="grand"><dt>Net profit per booking</dt><dd id="m-net"></dd></div>
+          <div><dt>Real hourly rate, after tax</dt><dd id="m-effective"></dd></div>
+          <div><dt>Net profit a month at these bookings</dt><dd id="m-month"></dd></div>
+          <div><dt>Net profit at your current price</dt><dd id="m-currentNet"></dd></div>
+          <div><dt>Real hourly rate at your current price</dt><dd id="m-currentHourly"></dd></div>
+        </dl>
+        <p class="hint" id="m-inputs"></p>
+      </article>
+      <button type="button" id="print" class="screen primary">Print plan</button>
+      <button type="button" id="copy-text" class="screen">Copy summary</button>
+      <button type="button" id="copy-link" class="screen">Copy link to scenario</button>
+      <p id="copy-status" class="screen hint" role="status"></p>
+      <label id="summary-box" class="screen" hidden>Summary <textarea id="summary" rows="10" readonly></textarea></label>
+      <a class="back screen" href="#h-0">Back to editing</a>
+    </div>
+    </div>
+
+    <section class="screen after about">
+      <h2>How the figures are worked out</h2>
+      <p><strong>Costs</strong> are the booking's own costs plus a month's overhead divided by bookings. <strong>Price</strong> is your hourly pay times all the hours, plus costs, divided by one less the fee share, rounded up to a whole dollar.</p>
+      <p><strong>Profit before tax</strong> is the price less the fee and costs. The tax percentage comes off that profit. <strong>Real hourly rate</strong> is what is left divided by every hour.</p>
+      <p>Send it as a quote with the <a href="/freelancers/photography-and-event-package-quote-builder/" data-track="eventquote_tool_clicked" data-track-meta="package-price">package quote builder</a>, or read the <a href="/freelancers/photography-and-event-pricing-and-retainer-guide/" data-track="guide_click" data-track-meta="package-price">pricing and retainer guide</a>. See <a href="/freelancers/" data-track="hub_clicked" data-track-meta="package-price">all freelancer tools</a>.</p>
+    </section>
+    <aside class="screen interest after">
+      <h2>Tracking bookings all year?</h2>
+      <p>We sell spreadsheets on Gumroad. A freelancer workbook is not listed yet.</p>
+      <a href="https://kelvarion.gumroad.com/" data-track="gumroad_click" data-track-meta="package-price" target="_blank" rel="noopener">Visit our Gumroad store</a>
+    </aside>
+  </main>
+
+  <footer class="screen">
+    <p class="hint">We count visits and a few actions, never what you type. <a href="/privacy/">Privacy</a></p>
+  </footer>
+
+  <script src="calc.js"></script>
+  <script src="packageprice.js"></script>
+  <script src="profile.js"></script>
+  <script src="scenario.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

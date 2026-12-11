@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; connect-src https://c.kelvarionworks.com; style-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+  <title>Rental CapEx and maintenance reserve calculator | Kelvarion</title>
+  <meta name="description" content="Spread roof, heating, water heater, appliance, floor and paint replacements into a monthly reserve in dollars and share of rent. Free, no account.">
+  <link rel="icon" href="data:,">
+  <link rel="canonical" href="https://kelvarionworks.com/landlords/rental-capex-and-maintenance-reserve-calculator/">
+  <meta property="og:title" content="Rental CapEx and maintenance reserve calculator">
+  <meta property="og:description" content="Spread roof, heating, water heater, appliance, floor and paint replacements into a monthly reserve in dollars and share of rent. Free, no account.">
+  <meta property="og:image" content="https://kelvarionworks.com/assets/og.png">
+  <meta property="og:url" content="https://kelvarionworks.com/landlords/rental-capex-and-maintenance-reserve-calculator/">
+  <meta property="og:type" content="website">
+  <link rel="stylesheet" href="style.css">
+  <script defer src="/kw.js"></script>
+</head>
+<body>
+  <header class="screen">
+    <p class="crumb"><a href="/">Kelvarion</a> · <a href="/landlords/">Landlord tools</a></p>
+    <h1>Rental CapEx and maintenance reserve calculator</h1>
+    <p>For landlords who want a reserve built from their own property instead of a rule of thumb. Free, no account. What you type stays in this browser. Amounts are in US dollars.</p>
+    <p class="warn">A planning estimate. The example costs and lifespans are made up: use your own quotes and the age of your property's systems.</p>
+  </header>
+
+  <main>
+    <div class="editor screen">
+      <section aria-labelledby="h-0" class="accent">
+        <h2 id="h-0">Rent and routine upkeep</h2>
+        <p class="hint">The boxes start with made-up example figures. Replace them with yours.</p>
+        <div class="grid">
+          <label>Monthly rent ($) <input data-field="rent" inputmode="decimal"></label>
+          <label>Routine maintenance a year ($) <input data-field="routine" inputmode="decimal"></label>
+        </div>
+        <p class="hint">Routine maintenance is the small repairs that happen most years.</p>
+      </section>
+
+      <section aria-labelledby="h-1">
+        <h2 id="h-1">Big replacements: cost and years</h2>
+        <div class="grid">
+          <label>Roof: replacement cost ($) <input data-field="roofCost" inputmode="decimal"></label>
+          <label>Roof: years it lasts <input data-field="roofLife" inputmode="decimal"></label>
+          <label>Heating and cooling: replacement cost ($) <input data-field="hvacCost" inputmode="decimal"></label>
+          <label>Heating and cooling: years it lasts <input data-field="hvacLife" inputmode="decimal"></label>
+          <label>Water heater: replacement cost ($) <input data-field="waterCost" inputmode="decimal"></label>
+          <label>Water heater: years it lasts <input data-field="waterLife" inputmode="decimal"></label>
+          <label>Appliances: replacement cost ($) <input data-field="appliancesCost" inputmode="decimal"></label>
+          <label>Appliances: years it lasts <input data-field="appliancesLife" inputmode="decimal"></label>
+          <label>Flooring: replacement cost ($) <input data-field="floorCost" inputmode="decimal"></label>
+          <label>Flooring: years it lasts <input data-field="floorLife" inputmode="decimal"></label>
+          <label>Interior and exterior paint: replacement cost ($) <input data-field="paintCost" inputmode="decimal"></label>
+          <label>Interior and exterior paint: years it lasts <input data-field="paintLife" inputmode="decimal"></label>
+          <label>Other big item: replacement cost ($) <input data-field="extraCost" inputmode="decimal"></label>
+          <label>Other big item: years it lasts <input data-field="extraLife" inputmode="decimal"></label>
+        </div>
+        <p class="hint">For something already part worn, enter the years it has left. Leave a row blank if it does not apply.</p>
+        <div class="actions"><button type="button" id="blank">Start over</button></div>
+        <p id="status" class="hint" role="status"></p>
+      </section>
+
+      <a class="jump screen" href="#sheet"><span>Reserve a month</span> <strong id="jump-total"></strong> · See the sheet</a>
+    </div>
+
+    <div class="preview-col">
+    <div class="preview">
+      <article id="sheet" aria-label="Reserve plan">
+        <div class="q-head">
+          <div><strong>Reserve plan</strong><div id="m-biz"></div></div>
+          <div class="q-meta"><div id="m-date"></div></div>
+        </div>
+        <p id="m-problem"></p>
+        <dl class="q-totals">
+          <div><dt>Roof, a month</dt><dd id="m-roof"></dd></div>
+          <div><dt>Heating and cooling, a month</dt><dd id="m-hvac"></dd></div>
+          <div><dt>Water heater, a month</dt><dd id="m-water"></dd></div>
+          <div><dt>Appliances, a month</dt><dd id="m-appliances"></dd></div>
+          <div><dt>Flooring, a month</dt><dd id="m-floor"></dd></div>
+          <div><dt>Interior and exterior paint, a month</dt><dd id="m-paint"></dd></div>
+          <div><dt>Other big item, a month</dt><dd id="m-extra"></dd></div>
+          <div class="grand"><dt>CapEx reserve a month</dt><dd id="m-capex"></dd></div>
+          <div><dt>CapEx as a share of rent</dt><dd id="m-capexShare"></dd></div>
+          <div><dt>Routine maintenance a month</dt><dd id="m-routineMonth"></dd></div>
+          <div class="grand"><dt>Total to set aside a month</dt><dd id="m-total"></dd></div>
+          <div><dt>Total as a share of rent</dt><dd id="m-totalShare"></dd></div>
+          <div><dt>Total a year</dt><dd id="m-year"></dd></div>
+        </dl>
+        <p class="hint" id="m-inputs"></p>
+      </article>
+      <button type="button" id="print" class="screen primary">Print plan</button>
+      <button type="button" id="copy-text" class="screen">Copy summary</button>
+      <button type="button" id="copy-link" class="screen">Copy link to scenario</button>
+      <p id="copy-status" class="screen hint" role="status"></p>
+      <label id="summary-box" class="screen" hidden>Summary <textarea id="summary" rows="10" readonly></textarea></label>
+      <a class="back screen" href="#h-0">Back to editing</a>
+    </div>
+    </div>
+
+    <section class="screen after about">
+      <h2>How the figures are worked out</h2>
+      <p>Each item is its replacement cost divided by its years, then by 12. <strong>CapEx</strong> is the sum of the items; the total adds a twelfth of routine maintenance. Shares are of one month's rent.</p>
+      <p>This spreads costs evenly and ignores price rises and interest. If something is likely to fail soon, you need that cash sooner than the monthly figure builds it.</p>
+      <p>More for landlords: <a href="/landlords/rental-cash-flow-calculator/" data-track="rental_tool_clicked" data-track-meta="capex">put the reserve into a cash flow</a>, <a href="/landlords/property-management-fee-vs-self-manage-calculator/" data-track="selfmanage_tool_clicked" data-track-meta="capex">manager fee vs self-managing</a> and <a href="/landlords/" data-track="hub_clicked" data-track-meta="capex">all landlord tools</a>.</p>
+    </section>
+    <aside class="screen interest after">
+      <h2>Recording what you spend?</h2>
+      <p><a href="https://kelvarion.gumroad.com/l/qztqh" data-track="gumroad_click" data-track-meta="wb-landlord:capex" target="_blank" rel="noopener">Landlord Rent Roll, Cash Flow and Schedule E Spreadsheet (Excel) on Gumroad</a>: a $29 Excel workbook.</p>
+    </aside>
+  </main>
+
+  <footer class="screen">
+    <p class="hint">We count visits and a few actions, never what you type. <a href="/privacy/">Privacy</a></p>
+  </footer>
+
+  <script src="calc.js"></script>
+  <script src="capex.js"></script>
+  <script src="profile.js"></script>
+  <script src="scenario.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
