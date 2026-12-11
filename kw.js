@@ -54,3 +54,15 @@
 
   track('pageview');
 })();
+
+// Header menu: open the Products list in the mobile drawer, close it on outside click or Escape.
+(function () {
+  var d = document.querySelector('.nav .dd'), t = document.getElementById('nvt');
+  if (!d || !window.matchMedia) return;
+  var m = matchMedia('(max-width:860px)');
+  function sync() { d.open = m.matches; }
+  sync();
+  if (m.addEventListener) m.addEventListener('change', sync);
+  document.addEventListener('click', function (e) { if (!m.matches && d.open && !d.contains(e.target)) d.open = false; });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { if (!m.matches) d.open = false; if (t) t.checked = false; } });
+})();
