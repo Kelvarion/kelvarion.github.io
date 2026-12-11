@@ -4,8 +4,15 @@
 
   const MAX = 1e9; // cap for a single input, keeps totals inside safe integers
 
+  // "6,5" is six and a half, not sixty-five: one comma before one or two final digits is a
+  // decimal comma. Any other comma separates thousands.
+  function plain(value) {
+    const text = String(value ?? "").replace(/[$%\s]/g, "");
+    return /^-?(\d{1,3}(\.\d{3})+|\d*),\d{1,2}$/.test(text) ? text.replace(/\./g, "").replace(",", ".") : text.replace(/,/g, "");
+  }
+
   function num(value, max = MAX) {
-    const n = typeof value === "number" ? value : parseFloat(String(value ?? "").replace(/[$,%\s]/g, ""));
+    const n = typeof value === "number" ? value : parseFloat(plain(value));
     return Number.isFinite(n) && n > 0 ? Math.min(n, max) : 0;
   }
 
