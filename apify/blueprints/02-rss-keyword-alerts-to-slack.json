@@ -1,0 +1,219 @@
+{
+  "name": "RSS keyword alerts to Slack (Apify)",
+  "nodes": [
+    {
+      "id": "note",
+      "name": "Read me",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        0,
+        -340
+      ],
+      "parameters": {
+        "content": "## Keyword alerts from RSS / Atom / JSON feeds -> Slack\nActor: kelvarion/rss-atom-keyword-monitor\n$0.003 per feed checked + $0.01 per new match.\n\n**Setup (2 minutes)**\n1. Create a **Header Auth** credential: Name `Authorization`, Value `Bearer <your Apify API token>`.\n2. Select it on every node that calls api.apify.com.\n3. Open **Config** and set your Slack Incoming Webhook URL and your own inputs.\n4. Click **Execute workflow** once, then activate it.\n\nOnly unseen items are returned. The first run can return a large backlog.",
+        "width": 620,
+        "height": 300
+      }
+    },
+    {
+      "id": "schedule",
+      "name": "Every 6 hours",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "hours",
+              "hoursInterval": 6
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "manual",
+      "name": "Test manually",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        180
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "config",
+      "name": "Config",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        80
+      ],
+      "parameters": {
+        "jsCode": "return [{ json: {\n  slackWebhookUrl: 'https://hooks.slack.com/services/REPLACE/ME',\n  actorInput: {\n    feedUrls: [\n      'https://github.blog/feed/',\n      'https://blog.apify.com/rss/',\n    ],\n    includeKeywords: ['AI', 'security'],\n    excludeKeywords: [],\n    maxItemsPerFeed: 30,\n    stateStoreName: 'n8n-feed-alerts-seen',\n  },\n} }];"
+      }
+    },
+    {
+      "id": "run",
+      "name": "Check feeds",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        480,
+        80
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.apify.com/v2/acts/kelvarion~rss-atom-keyword-monitor/run-sync-get-dataset-items",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "maxTotalChargeUsd",
+              "value": "1.00"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.actorInput) }}",
+        "options": {
+          "timeout": 310000
+        }
+      }
+    },
+    {
+      "id": "format",
+      "name": "Build digest",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        720,
+        80
+      ],
+      "parameters": {
+        "jsCode": "const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');\nconst items = $input.all().map((i) => i.json).filter((r) => r.title);\nif (items.length === 0) return [];\n\nconst lines = items.slice(0, 20).map((r) => {\n  const title = r.url ? `<${r.url}|${esc(r.title).replace(/\\|/g, '-')}>` : esc(r.title);\n  return `- ${title} (${esc(r.feedTitle || r.feedUrl)}; matched: ${esc(r.matchedKeywords.join(', '))})`;\n});\nif (items.length > 20) lines.push(`...and ${items.length - 20} more in the Apify run dataset.`);\n\nreturn [{ json: { text: [`*${items.length} new feed match(es)*`, ...lines].join('\\n') } }];"
+      }
+    },
+    {
+      "id": "slack",
+      "name": "Post to Slack",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        960,
+        80
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Config').first().json.slackWebhookUrl }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ text: $json.text }) }}",
+        "options": {}
+      }
+    },
+    {
+      "id": "section1",
+      "name": "Section 1",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        200,
+        280
+      ],
+      "parameters": {
+        "content": "### 1. Configure and check\nEdit feeds and keywords in **Config**. Seen items are remembered in the Key-Value Store named by `stateStoreName`.",
+        "width": 440,
+        "height": 220,
+        "color": 7
+      }
+    },
+    {
+      "id": "section2",
+      "name": "Section 2",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        680,
+        280
+      ],
+      "parameters": {
+        "content": "### 2. Post a digest\nUp to 20 matches are listed. The rest stay in the Apify run dataset. No new matches means nothing is posted.",
+        "width": 440,
+        "height": 220,
+        "color": 7
+      }
+    }
+  ],
+  "connections": {
+    "Every 6 hours": {
+      "main": [
+        [
+          {
+            "node": "Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Test manually": {
+      "main": [
+        [
+          {
+            "node": "Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Config": {
+      "main": [
+        [
+          {
+            "node": "Check feeds",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check feeds": {
+      "main": [
+        [
+          {
+            "node": "Build digest",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build digest": {
+      "main": [
+        [
+          {
+            "node": "Post to Slack",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

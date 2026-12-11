@@ -1,0 +1,82 @@
+# Daily competitor pricing / changelog diff, posted to Slack.
+#
+# Actor:  https://apify.com/kelvarion/saas-pricing-changelog-monitor
+# Price:  $0.01 per page checked + $0.02 per page that changed (billed to your Apify account).
+#
+# Setup:
+#   1. Copy this file to .github/workflows/competitor-pricing-watch.yml
+#   2. Add repository secrets APIFY_TOKEN and SLACK_WEBHOOK_URL
+#   3. Edit WATCH_URLS below, then run it once from the Actions tab.
+#      The first run only saves a baseline and posts nothing.
+#
+# Snapshots live in a named Key-Value Store in your Apify account, so nothing
+# is committed to your repository.
+
+name: Competitor pricing watch
+
+on:
+  schedule:
+    - cron: '17 13 * * *' # 13:17 UTC every day
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: competitor-pricing-watch
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      WATCH_URLS: |
+        https://apify.com/pricing
+        https://crawlee.dev/docs/introduction
+      STATE_STORE: github-actions-pricing-watch
+    steps:
+      - name: Check pages
+        env:
+          APIFY_TOKEN: ${{ secrets.APIFY_TOKEN }}
+        run: |
+          set -euo pipefail
+          input=$(jq -n --arg urls "$WATCH_URLS" --arg store "$STATE_STORE" \
+            '{urls: ($urls | split("\n") | map(select(length > 0))), stateStoreName: $store, onlyEmitChanges: true}')
+
+          curl --fail-with-body -sS --max-time 310 \
+            -X POST "https://api.apify.com/v2/acts/kelvarion~saas-pricing-changelog-monitor/run-sync-get-dataset-items?maxTotalChargeUsd=0.50" \
+            -H "Authorization: Bearer $APIFY_TOKEN" \
+            -H "Content-Type: application/json" \
+            -d "$input" \
+            -o results.json || { cat results.json; echo; exit 1; }
+
+          jq '{changed: map(select(.changed)) | length, errors: map(select(.status == "error")) | length}' results.json
+
+      - name: Post changes to Slack
+        env:
+          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+        run: |
+          set -euo pipefail
+          jq -r '
+            def esc: gsub("&"; "&amp;") | gsub("<"; "&lt;") | gsub(">"; "&gt;");
+            .[]
+            | if .status == "error" then
+                ":warning: Could not check \(.url | esc): \(.error // "unknown error" | esc)"
+              elif .changed then
+                "*\(.title // .url | esc)*\n\(.url | esc)\n\(.changeSummary | esc)"
+                + (if (.addedPriceTokens | length) > 0 then "\nAdded: \(.addedPriceTokens[:10] | join(", ") | esc)" else "" end)
+                + (if (.removedPriceTokens | length) > 0 then "\nRemoved: \(.removedPriceTokens[:10] | join(", ") | esc)" else "" end)
+              else empty end
+            + "\n"
+          ' results.json > message.txt
+
+          if [ ! -s message.txt ]; then
+            echo "No changes since the last run."
+            exit 0
+          fi
+
+          jq -n --rawfile text message.txt '{text: $text[:35000]}' |
+            curl --fail-with-body -sS -X POST "$SLACK_WEBHOOK_URL" \
+              -H "Content-Type: application/json" -d @-
+
+      - name: Fail if a page could not be checked
+        run: jq -e 'map(select(.status == "error")) | length == 0' results.json > /dev/null

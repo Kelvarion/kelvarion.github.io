@@ -1,0 +1,265 @@
+{
+  "name": "Weekly domain health and AI-search audit to Slack (Apify)",
+  "nodes": [
+    {
+      "id": "note",
+      "name": "Read me",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        0,
+        -340
+      ],
+      "parameters": {
+        "content": "## Weekly domain audit -> Slack\nActors: kelvarion/website-health-contact-auditor\nand kelvarion/ai-search-readiness-auditor\nEach run: $0.005 start per Actor, then $0.008 (health) + $0.005 (AI search) per domain.\n\n**Setup (2 minutes)**\n1. Create a **Header Auth** credential: Name `Authorization`, Value `Bearer <your Apify API token>`.\n2. Select it on every node that calls api.apify.com.\n3. Open **Config** and set your Slack Incoming Webhook URL and your own inputs.\n4. Click **Execute workflow** once, then activate it.\n\nAdd up to about 50 domains. Split larger lists, because one synchronous call is limited to 300 seconds.",
+        "width": 620,
+        "height": 300
+      }
+    },
+    {
+      "id": "schedule",
+      "name": "Every Monday 07:00",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "weeks",
+              "triggerAtDay": [
+                1
+              ],
+              "triggerAtHour": 7
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "manual",
+      "name": "Test manually",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        180
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "config",
+      "name": "Config",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        80
+      ],
+      "parameters": {
+        "jsCode": "return [{ json: {\n  slackWebhookUrl: 'https://hooks.slack.com/services/REPLACE/ME',\n  domains: ['example.com', 'crawlee.dev', 'docs.apify.com'],\n  sslWarnDays: 30,\n} }];"
+      }
+    },
+    {
+      "id": "health",
+      "name": "Audit website health",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        480,
+        80
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.apify.com/v2/acts/kelvarion~website-health-contact-auditor/run-sync-get-dataset-items",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "maxTotalChargeUsd",
+              "value": "1.00"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ urls: $json.domains }) }}",
+        "options": {
+          "timeout": 310000
+        }
+      }
+    },
+    {
+      "id": "ai",
+      "name": "Audit AI-search readiness",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        720,
+        80
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.apify.com/v2/acts/kelvarion~ai-search-readiness-auditor/run-sync-get-dataset-items",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "maxTotalChargeUsd",
+              "value": "1.00"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ urls: $('Config').first().json.domains }) }}",
+        "options": {
+          "timeout": 310000
+        }
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "format",
+      "name": "Summarize",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        960,
+        80
+      ],
+      "parameters": {
+        "jsCode": "const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');\nconst { sslWarnDays } = $('Config').first().json;\nconst health = $('Audit website health').all().map((i) => i.json);\nconst ai = new Map($input.all().map((i) => [i.json.hostname, i.json]));\n\nconst lines = health\n  .slice()\n  .sort((a, b) => a.healthScore - b.healthScore)\n  .map((h) => {\n    const a = ai.get(h.hostname);\n    const days = h.ssl?.daysUntilExpiry;\n    const parts = [`*${esc(h.hostname)}* health ${h.healthGrade} (${h.healthScore})`];\n    if (a) parts.push(`AI search ${a.aiReadinessGrade} (${a.aiReadinessScore})`);\n    if (typeof days === 'number' && days <= sslWarnDays) parts.push(`:rotating_light: SSL expires in ${days} days`);\n    if (a?.robotsTxt?.blockedAiBots?.length) parts.push(`blocks ${esc(a.robotsTxt.blockedAiBots.join(', '))}`);\n    if (h.error) parts.push(`error: ${esc(h.error)}`);\n    const top = (h.issues || []).slice(0, 2).map((s) => `    - ${esc(s)}`);\n    return [parts.join(' | '), ...top].join('\\n');\n  });\n\nreturn [{ json: { text: ['*Weekly domain audit (worst health first)*', ...lines].join('\\n').slice(0, 35000) } }];"
+      }
+    },
+    {
+      "id": "slack",
+      "name": "Post to Slack",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1200,
+        80
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Config').first().json.slackWebhookUrl }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ text: $json.text }) }}",
+        "options": {}
+      }
+    },
+    {
+      "id": "section1",
+      "name": "Section 1",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        200,
+        280
+      ],
+      "parameters": {
+        "content": "### 1. Configure and audit\nList your domains in **Config**. Two Actors run one after the other.",
+        "width": 680,
+        "height": 220,
+        "color": 7
+      }
+    },
+    {
+      "id": "section2",
+      "name": "Section 2",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        920,
+        280
+      ],
+      "parameters": {
+        "content": "### 2. Summarize\nWorst health first, with SSL expiry warnings and blocked AI crawlers. Public data only.",
+        "width": 440,
+        "height": 220,
+        "color": 7
+      }
+    }
+  ],
+  "connections": {
+    "Every Monday 07:00": {
+      "main": [
+        [
+          {
+            "node": "Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Test manually": {
+      "main": [
+        [
+          {
+            "node": "Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Config": {
+      "main": [
+        [
+          {
+            "node": "Audit website health",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Audit website health": {
+      "main": [
+        [
+          {
+            "node": "Audit AI-search readiness",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Audit AI-search readiness": {
+      "main": [
+        [
+          {
+            "node": "Summarize",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Summarize": {
+      "main": [
+        [
+          {
+            "node": "Post to Slack",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

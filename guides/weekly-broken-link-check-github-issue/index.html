@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A weekly broken-link check that files its own GitHub issue</title>
+<meta name="description" content="Crawl your sitemap on a schedule, filter out the false positives, and open one GitHub issue when links really break.">
+<link rel="canonical" href="https://kelvarionworks.com/guides/weekly-broken-link-check-github-issue/">
+<meta property="og:title" content="A weekly broken-link check that files its own GitHub issue">
+<meta property="og:description" content="Crawl your sitemap on a schedule, filter out the false positives, and open one GitHub issue when links really break.">
+<meta property="og:image" content="https://kelvarionworks.com/assets/og/guide-weekly-broken-link-check-github-issue.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:url" content="https://kelvarionworks.com/guides/weekly-broken-link-check-github-issue/">
+<meta property="og:type" content="article">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="../../assets/site.css">
+<style>
+.codeblock{position:relative;margin:16px 0}
+pre{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:44px 14px 14px;overflow-x:auto;font-size:13.5px;line-height:1.5}
+pre code{padding:0;background:none;overflow-wrap:normal}
+.copy{position:absolute;top:8px;right:8px;background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:6px;padding:4px 12px;font:inherit;font-size:13px;cursor:pointer}
+</style>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"Article","headline":"A weekly broken-link check that files its own GitHub issue","datePublished":"2026-12-10","author":{"@type":"Organization","name":"Kelvarion"},"publisher":{"@type":"Organization","name":"Kelvarion"}}</script><script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Kelvarion","item":"https://kelvarionworks.com/"},{"@type":"ListItem","position":2,"name":"Guides","item":"https://kelvarionworks.com/guides/"},{"@type":"ListItem","position":3,"name":"A weekly broken-link check that files its own GitHub issue","item":"https://kelvarionworks.com/guides/weekly-broken-link-check-github-issue/"}]}</script>
+<script defer src="/kw.js"></script>
+</head>
+<body>
+<header class="top"><a class="home" href="../../">Kelvarion</a><a href="../../tools/">Tools</a><a href="../../guides/">Guides</a></header>
+<main class="article">
+<h1>A weekly broken-link check that files its own GitHub issue</h1>
+<p class="note">Published December 10, 2026</p>
+<p>Links break quietly. A docs page gets renamed, an external reference disappears, and the first person to notice is a visitor.</p>
+<p>A link checker is easy to run once. The hard part is running it every week without producing a report so noisy that everyone ignores it. This guide does that with a scheduled GitHub Actions workflow and one issue that gets a comment each time something is wrong.</p>
+<p><em>Disclosure: Kelvarion builds and sells the Actor used here. This article was drafted with AI assistance. The commands were run against the live Actor on December 10, 2026.</em></p>
+<h2>Try the crawl first</h2>
+<p>You need an <a href="https://apify.com" rel="noopener">Apify</a> account and API token.</p>
+<div class="codeblock"><button type="button" class="copy" data-copy="code-7" data-track="blueprint_copy" data-track-meta="weekly-broken-link-check-github-issue">Copy</button><pre id="code-7"><code>export APIFY_TOKEN=&quot;paste-your-token&quot;</code></pre></div>
+<div class="codeblock"><button type="button" class="copy" data-copy="code-8" data-track="blueprint_copy" data-track-meta="weekly-broken-link-check-github-issue">Copy</button><pre id="code-8"><code>curl -sS --fail-with-body -X POST \
+  &quot;https://api.apify.com/v2/acts/kelvarion~sitemap-broken-link-crawler/run-sync-get-dataset-items?maxTotalChargeUsd=0.50&quot; \
+  -H &quot;Authorization: Bearer $APIFY_TOKEN&quot; \
+  -H &quot;Content-Type: application/json&quot; \
+  -d '{&quot;startUrl&quot;: &quot;https://crawlee.dev&quot;, &quot;maxPages&quot;: 10, &quot;maxExternalLinksToCheck&quot;: 20}'</code></pre></div>
+<p>You get one row per page: status code, redirect chain, title and meta description, canonical URL, <code>noindex</code>, images without <code>alt</code>, and two lists, <code>brokenInternalLinks</code> and <code>brokenExternalLinks</code>.</p>
+<h2>Why raw results are noisy</h2>
+<p>A 10-page test crawl of crawlee.dev reported this among the broken external links:</p>
+<div class="codeblock"><button type="button" class="copy" data-copy="code-9" data-track="blueprint_copy" data-track-meta="weekly-broken-link-check-github-issue">Copy</button><pre id="code-9"><code>{ &quot;url&quot;: &quot;https://www.linkedin.com/in/ssarfaraz30/&quot;, &quot;status&quot;: 999, &quot;error&quot;: &quot;HTTP 999&quot; }</code></pre></div>
+<p><code>999</code> is not a real HTTP status. LinkedIn returns it to automated clients, and the profile may well be fine. Many sites do something similar with <code>403</code> or <code>429</code>. If your report includes those, it will list the same healthy links every week.</p>
+<p>So the workflow below applies a simple rule:</p>
+<div class="tablewrap"><table><thead><tr><th>Link type</th><th>Reported when</th></tr></thead><tbody><tr><td>Pages in the crawl</td><td>Status 400 or higher, or the request failed</td></tr><tr><td>Internal links</td><td>Any failure (it is your site, so you want to know)</td></tr><tr><td>External links</td><td>Only <code>404</code>, <code>410</code> or <code>5xx</code></td></tr></tbody></table></div>
+<p>The trade-off: an external link that now answers <code>403</code> for everyone, or a domain that no longer resolves, will not be reported. Loosen the filter if that matters more to you than a quiet report. The same test crawl, filtered this way, left one internal <code>404</code> and one external <code>404</code>, both worth fixing.</p>
+<h2>The workflow</h2>
+<p>Save this as <code>.github/workflows/sitemap-link-guard.yml</code>, add the secret <code>APIFY_TOKEN</code>, and add a repository variable <code>SITE_URL</code> with your site.</p>
+<details><summary>Show the file (102 lines)</summary><div class="codeblock"><button type="button" class="copy" data-copy="code-10" data-track="blueprint_copy" data-track-meta="weekly-broken-link-check-github-issue">Copy</button><pre id="code-10"><code># Weekly sitemap crawl. Opens (or comments on) one GitHub Issue when links break.
+#
+# Actor:  https://apify.com/kelvarion/sitemap-broken-link-crawler
+# Price:  $0.005 per run + $0.002 per page (100 pages = $0.205, billed to your Apify account).
+#
+# Setup:
+#   1. Copy this file to .github/workflows/sitemap-link-guard.yml
+#   2. Add the repository secret APIFY_TOKEN
+#   3. Set SITE_URL below (or add a repository variable named SITE_URL)
+#
+# External links are reported only for 404, 410 and 5xx responses. Many large
+# sites answer automated checks with 403, 429 or 999 although the page works,
+# so those are left out to keep the report quiet.
+
+name: Sitemap link guard
+
+on:
+  schedule:
+    - cron: '23 6 * * 1' # Mondays 06:23 UTC
+  workflow_dispatch:
+
+permissions:
+  issues: write
+
+concurrency:
+  group: sitemap-link-guard
+
+jobs:
+  guard:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      SITE_URL: ${{ vars.SITE_URL || 'https://example.com' }}
+      MAX_PAGES: 100
+    steps:
+      - name: Crawl site
+        env:
+          APIFY_TOKEN: ${{ secrets.APIFY_TOKEN }}
+        run: |
+          set -euo pipefail
+          input=$(jq -n --arg url &quot;$SITE_URL&quot; --argjson max &quot;$MAX_PAGES&quot; \
+            '{startUrl: $url, crawlMode: &quot;sitemap_and_links&quot;, maxPages: $max}')
+
+          curl --fail-with-body -sS --max-time 310 \
+            -X POST &quot;https://api.apify.com/v2/acts/kelvarion~sitemap-broken-link-crawler/run-sync-get-dataset-items?maxTotalChargeUsd=0.50&quot; \
+            -H &quot;Authorization: Bearer $APIFY_TOKEN&quot; \
+            -H &quot;Content-Type: application/json&quot; \
+            -d &quot;$input&quot; \
+            -o pages.json || { cat pages.json; echo; exit 1; }
+
+          jq -e 'length &gt; 0' pages.json &gt; /dev/null || { echo &quot;The crawl returned no pages.&quot;; exit 1; }
+
+      - name: Build report
+        run: |
+          set -euo pipefail
+          jq -r '
+            def lines(title; rows):
+              if (rows | length) &gt; 0 then
+                &quot;### \(title) (\(rows | length))&quot;, &quot;&quot;,
+                (rows[:50][] | &quot;- `\(.link)` (\(.why)), found on \(.page)&quot;), &quot;&quot;
+              else empty end;
+
+            ([.[] | select(.error != null or (.httpStatus // 0) &gt;= 400)
+               | {link: .url, why: (.error // &quot;HTTP \(.httpStatus)&quot;), page: &quot;the crawl list&quot;}]) as $pages
+            | ([.[] | .url as $p | .brokenInternalLinks[]
+               | {link: .url, why: (.error // &quot;HTTP \(.status)&quot;), page: $p}] | unique_by(.link)) as $internal
+            | ([.[] | .url as $p | .brokenExternalLinks[]
+               | select(.status != null and (.status == 404 or .status == 410 or (.status &gt;= 500 and .status &lt; 600)))
+               | {link: .url, why: &quot;HTTP \(.status)&quot;, page: $p}] | unique_by(.link)) as $external
+            | lines(&quot;Broken pages&quot;; $pages),
+              lines(&quot;Broken internal links&quot;; $internal),
+              lines(&quot;Broken external links&quot;; $external)
+          ' pages.json &gt; findings.md
+
+          jq -r '&quot;Pages audited: \(length)&quot;' pages.json
+
+      - name: Open or update the issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          if [ ! -s findings.md ]; then
+            echo &quot;No broken links found.&quot;
+            exit 0
+          fi
+
+          export TITLE=&quot;Broken links on $SITE_URL&quot;
+          {
+            echo &quot;Automated crawl of $SITE_URL on $(date -u +%F).&quot;
+            echo
+            head -c 60000 findings.md
+          } &gt; body.md
+
+          number=$(gh issue list --state open --limit 200 --json number,title \
+            --jq '[.[] | select(.title == env.TITLE)][0].number // empty')
+
+          if [ -n &quot;$number&quot; ]; then
+            gh issue comment &quot;$number&quot; --body-file body.md
+          else
+            gh issue create --title &quot;$TITLE&quot; --body-file body.md
+          fi</code></pre></div></details>
+<p>Run it once from the <strong>Actions</strong> tab. If it finds problems, an issue titled &quot;Broken links on ...&quot; appears. Next Monday it comments on that issue instead of opening another. Close the issue when you have fixed the links.</p>
+<h2>Limits worth knowing</h2>
+<ul><li>The call used here waits for the run to finish, and Apify closes that connection after 300 seconds. For large sites, start the run with the <a href="https://docs.apify.com/api/v2" rel="noopener">asynchronous API</a> and fetch the dataset afterwards.</li><li>The crawler does not run JavaScript, so links that exist only after client-side rendering are not seen.</li><li>GitHub can delay scheduled workflows, and it disables them in public repositories after 60 days without activity.</li><li>Crawl sites you own or have permission to audit. <code>robots.txt</code> is respected by default.</li></ul>
+<h2>What it costs</h2>
+<p>$0.005 per run plus $0.002 per page. A 100-page site checked weekly is $0.205 a run, or about $0.90 a month, billed to your Apify account. <code>maxTotalChargeUsd</code> in the URL caps what any single run can charge.</p>
+<ul><li><a href="https://apify.com/kelvarion/sitemap-broken-link-crawler?utm_source=guides&amp;utm_medium=tutorial&amp;utm_campaign=link_guard" data-track="apify_click" data-track-meta="sitemap-broken-link-crawler" rel="noopener">Sitemap, Canonical &amp; Broken-Link SEO Crawler</a></li><li><a href="/apify/?utm_source=guides&amp;utm_medium=tutorial&amp;utm_campaign=link_guard" rel="noopener">All Kelvarion Actors</a></li></ul>
+<p>All our workflow files are on the <a href="/apify/blueprints/">automation blueprints page</a>.</p>
+</main>
+<footer>Kelvarion · <a href="/privacy/">Privacy</a> · <a href="mailto:kelvariondev@gmail.com">kelvariondev@gmail.com</a></footer>
+<script>
+document.addEventListener('click', function (ev) {
+  var b = ev.target.closest && ev.target.closest('button[data-copy]');
+  if (!b) return;
+  var text = document.getElementById(b.getAttribute('data-copy')).textContent;
+  navigator.clipboard.writeText(text).then(function () { b.textContent = 'Copied'; }, function () { b.textContent = 'Select and copy'; });
+});
+</script>
+</body>
+</html>

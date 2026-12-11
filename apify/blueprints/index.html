@@ -1,0 +1,962 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Free n8n and GitHub Actions blueprints for monitoring</title>
+<meta name="description" content="Copy-paste n8n workflows and GitHub Actions files for pricing alerts, feed keywords, broken links and domain audits, using Kelvarion Actors on Apify.">
+<link rel="canonical" href="https://kelvarionworks.com/apify/blueprints/">
+<meta property="og:title" content="Free n8n and GitHub Actions blueprints for monitoring">
+<meta property="og:description" content="Copy-paste n8n workflows and GitHub Actions files for pricing alerts, feed keywords, broken links and domain audits, using Kelvarion Actors on Apify.">
+<meta property="og:image" content="https://kelvarionworks.com/assets/og/apify-blueprints.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:url" content="https://kelvarionworks.com/apify/blueprints/">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="../../assets/site.css">
+<style>
+.codeblock{position:relative;margin:16px 0}
+pre{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:44px 14px 14px;overflow-x:auto;font-size:13.5px;line-height:1.5}
+pre code{padding:0;background:none;overflow-wrap:normal}
+.copy{position:absolute;top:8px;right:8px;background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:6px;padding:4px 12px;font:inherit;font-size:13px;cursor:pointer}
+</style>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Kelvarion","item":"https://kelvarionworks.com/"},{"@type":"ListItem","position":2,"name":"Data tools","item":"https://kelvarionworks.com/apify/"},{"@type":"ListItem","position":3,"name":"Blueprints","item":"https://kelvarionworks.com/apify/blueprints/"}]}</script>
+<script defer src="/kw.js"></script>
+</head>
+<body>
+<header class="top"><a class="home" href="../../">Kelvarion</a><a href="../../tools/">Tools</a><a href="../../guides/">Guides</a></header>
+<main class="article">
+<h1>Automation blueprints</h1>
+<p class="lede">Five ready-made workflows that run our data tools on a schedule. The files are free; each run of a tool is billed per event to your own Apify account.</p>
+<div class="callout">Kelvarion builds and sells the Actors these files call. The files were written with AI assistance and tested against the live Actors on December 10, 2026.</div>
+<h2>Set up</h2>
+<p><strong>n8n:</strong> paste the file onto an empty canvas. Create a Header Auth credential named <code>Authorization</code> with the value <code>Bearer &lt;your Apify token&gt;</code>, select it on each node that calls <code>api.apify.com</code>, then edit the <strong>Config</strong> node.</p>
+<p><strong>GitHub Actions:</strong> copy the file into <code>.github/workflows/</code> in your repository and add the secrets it names.</p>
+<h2>n8n: competitor pricing changes to Slack</h2>
+<p>Runs daily and posts only the pages that changed.</p>
+<p class="note">Uses <a href="https://apify.com/kelvarion/saas-pricing-changelog-monitor?utm_source=blueprints&amp;utm_medium=site" data-track="apify_click" data-track-meta="saas-pricing-changelog-monitor" rel="noopener">Pricing &amp; Changelog Monitor</a>. 2 pages daily: about $0.60 a month, plus $0.02 per change.</p>
+<div class="cta"><a class="btn" href="01-competitor-pricing-diff-to-slack.json" download data-track="blueprint_download" data-track-meta="01-competitor-pricing-diff-to-slack.json">Download JSON</a></div>
+<details><summary>Show the file (219 lines)</summary><div class="codeblock"><button type="button" class="copy" data-copy="code-13" data-track="blueprint_copy" data-track-meta="01-competitor-pricing-diff-to-slack.json">Copy</button><pre id="code-13"><code>{
+  &quot;name&quot;: &quot;Competitor pricing diff to Slack (Apify)&quot;,
+  &quot;nodes&quot;: [
+    {
+      &quot;id&quot;: &quot;note&quot;,
+      &quot;name&quot;: &quot;Read me&quot;,
+      &quot;type&quot;: &quot;n8n-nodes-base.stickyNote&quot;,
+      &quot;typeVersion&quot;: 1,
+      &quot;position&quot;: [
+        0,
+        -340
+      ],
+      &quot;parameters&quot;: {
+        &quot;content&quot;: &quot;## Daily competitor pricing diff -&gt; Slack\nActor: kelvarion/saas-pricing-changelog-monitor\n$0.01 per page checked + $0.02 per page that changed.\n\n**Setup (2 minutes)**\n1. Create a **Header Auth** credential: Name `Authorization`, Value `Bearer &lt;your Apify API token&gt;`.\n2. Select it on every node that calls api.apify.com.\n3. Open **Config** and set your Slack Incoming Webhook URL and your own inputs.\n4. Click **Execute workflow** once, then activate it.\n\nThe first run only saves a baseline and posts nothing.&quot;,
+        &quot;width&quot;: 620,
+        &quot;height&quot;: 300
+      }
+    },
+    {
+      &quot;id&quot;: &quot;schedule&quot;,
+      &quot;name&quot;: &quot;Every day 08:00&quot;,
+      &quot;type&quot;: &quot;n8n-nodes-base.scheduleTrigger&quot;,
+      &quot;typeVersion&quot;: 1.2,
+      &quot;position&quot;: [
+        0,
+        0
+      ],
+      &quot;parameters&quot;: {
+        &quot;rule&quot;: {
+          &quot;interval&quot;: [
+            {
+              &quot;field&quot;: &quot;days&quot;,
+              &quot;triggerAtHour&quot;: 8
+            }
+          ]
+        }
+      }
+    },
+    {
+      &quot;id&quot;: &quot;manual&quot;,
+      &quot;name&quot;: &quot;Test manually&quot;,
+      &quot;type&quot;: &quot;n8n-nodes-base.manualTrigger&quot;,
+      &quot;typeVersion&quot;: 1,
+      &quot;position&quot;: [
+        0,
+        180
+      ],
+      &quot;parameters&quot;: {}
+    },
+    {
+      &quot;id&quot;: &quot;config&quot;,
+      &quot;name&quot;: &quot;Config&quot;,
+      &quot;type&quot;: &quot;n8n-nodes-base.code&quot;,
+      &quot;typeVersion&quot;: 2,
+      &quot;position&quot;: [
+        240,
+        80
+      ],
+      &quot;parameters&quot;: {
+        &quot;jsCode&quot;: &quot;return [{ json: {\n  slackWebhookUrl: 'https://hooks.slack.com/services/REPLACE/ME',\n  actorInput: {\n    urls: [\n      'https://apify.com/pricing',\n      'https://crawlee.dev/docs/introduction',\n    ],\n    stateStoreName: 'n8n-pricing-watch',\n    onlyEmitChanges: true,\n  },\n} }];&quot;
+      }
+    },
+    {
+      &quot;id&quot;: &quot;run&quot;,
+      &quot;name&quot;: &quot;Check pricing pages&quot;,
+      &quot;type&quot;: &quot;n8n-nodes-base.httpRequest&quot;,
+      &quot;typeVersion&quot;: 4.2,
+      &quot;position&quot;: [
+        480,
+        80
+      ],
+      &quot;parameters&quot;: {
+        &quot;method&quot;: &quot;POST&quot;,
+        &quot;url&quot;: &quot;https://api.apify.com/v2/acts/kelvarion~saas-pricing-changelog-monitor/run-sync-get-dataset-items&quot;,
+        &quot;authentication&quot;: &quot;genericCredentialType&quot;,
+        &quot;genericAuthType&quot;: &quot;httpHeaderAuth&quot;,
+        &quot;sendQuery&quot;: true,
+        &quot;queryParameters&quot;: {
+          &quot;parameters&quot;: [
+            {
+              &quot;name&quot;: &quot;maxTotalChargeUsd&quot;,
+              &quot;value&quot;: &quot;0.50&quot;
+            }
+          ]
+        },
+        &quot;sendBody&quot;: true,
+        &quot;specifyBody&quot;: &quot;json&quot;,
+        &quot;jsonBody&quot;: &quot;={{ JSON.stringify($json.actorInput) }}&quot;,
+        &quot;options&quot;: {
+          &quot;timeout&quot;: 310000
+        }
+      }
+    },
+    {
+      &quot;id&quot;: &quot;format&quot;,
+      &quot;name&quot;: &quot;Format changes&quot;,
+      &quot;type&quot;: &quot;n8n-nodes-base.code&quot;,
+      &quot;typeVersion&quot;: 2,
+      &quot;position&quot;: [
+        720,
+        80
+      ],
+      &quot;parameters&quot;: {
+        &quot;jsCode&quot;: &quot;const esc = (s) =&gt; String(s ?? '').replace(/&amp;/g, '&amp;amp;').replace(/&lt;/g, '&amp;lt;').replace(/&gt;/g, '&amp;gt;');\nconst rows = $input.all().map((i) =&gt; i.json).filter((r) =&gt; r.changed || r.status === 'error');\nif (rows.length === 0) return [];\n\nconst blocks = rows.map((r) =&gt; {\n  if (r.status === 'error') return `:warning: Could not check ${esc(r.url)}: ${esc(r.error)}`;\n  const lines = [`*${esc(r.title || r.url)}*`, esc(r.url), esc(r.changeSummary)];\n  if (r.addedPriceTokens.length) lines.push(`Added: ${esc(r.addedPriceTokens.slice(0, 10).join(', '))}`);\n  if (r.removedPriceTokens.length) lines.push(`Removed: ${esc(r.removedPriceTokens.slice(0, 10).join(', '))}`);\n  return lines.join('\\n');\n});\n\nreturn [{ json: { text: blocks.join('\\n\\n').slice(0, 35000) } }];&quot;
+      }
+    },
+    {
+      &quot;id&quot;: &quot;slack&quot;,
+      &quot;name&quot;: &quot;Post to Slack&quot;,
+      &quot;type&quot;: &quot;n8n-nodes-base.httpRequest&quot;,
+      &quot;typeVersion&quot;: 4.2,
+      &quot;position&quot;: [
+        960,
+        80
+      ],
+      &quot;parameters&quot;: {
+        &quot;method&quot;: &quot;POST&quot;,
+        &quot;url&quot;: &quot;={{ $('Config').first().json.slackWebhookUrl }}&quot;,
+        &quot;sendBody&quot;: true,
+        &quot;specifyBody&quot;: &quot;json&quot;,
+        &quot;jsonBody&quot;: &quot;={{ JSON.stringify({ text: $json.text }) }}&quot;,
+        &quot;options&quot;: {}
+      }
+    },
+    {
+      &quot;id&quot;: &quot;section1&quot;,
+      &quot;name&quot;: &quot;Section 1&quot;,
+      &quot;type&quot;: &quot;n8n-nodes-base.stickyNote&quot;,
+      &quot;typeVersion&quot;: 1,
+      &quot;position&quot;: [
+        200,
+        280
+      ],
+      &quot;parameters&quot;: {
+        &quot;content&quot;: &quot;### 1. Configure and check\nEdit **Config**. The HTTP node runs the Actor and waits for the result. `maxTotalChargeUsd` caps the charge per run.&quot;,
+        &quot;width&quot;: 440,
+        &quot;height&quot;: 220,
+        &quot;color&quot;: 7
+      }
+    },
+    {
+      &quot;id&quot;: &quot;section2&quot;,
+      &quot;name&quot;: &quot;Section 2&quot;,
+      &quot;type&quot;: &quot;n8n-nodes-base.stickyNote&quot;,
+      &quot;typeVersion&quot;: 1,
+      &quot;position&quot;: [
+        680,
+        280
+      ],
+      &quot;parameters&quot;: {
+        &quot;content&quot;: &quot;### 2. Report only changes\nNo changes means no items, so nothing is posted. Limits: pages that load prices with JavaScript are not seen, and a change is reported once.&quot;,
+        &quot;width&quot;: 440,
+        &quot;height&quot;: 220,
+        &quot;color&quot;: 7
+      }
+    }
+  ],
+  &quot;connections&quot;: {
+    &quot;Every day 08:00&quot;: {
+      &quot;main&quot;: [
+        [
+          {
+            &quot;node&quot;: &quot;Config&quot;,
+            &quot;type&quot;: &quot;main&quot;,
+            &quot;index&quot;: 0
+          }
+        ]
+      ]
+    },
+    &quot;Test manually&quot;: {
+      &quot;main&quot;: [
+        [
+          {
+            &quot;node&quot;: &quot;Config&quot;,
+            &quot;type&quot;: &quot;main&quot;,
+            &quot;index&quot;: 0
+          }
+        ]
+      ]
+    },
+    &quot;Config&quot;: {
+      &quot;main&quot;: [
+        [
+          {
+            &quot;node&quot;: &quot;Check pricing pages&quot;,
+            &quot;type&quot;: &quot;main&quot;,
+            &quot;index&quot;: 0
+          }
+        ]
+      ]
+    },
+    &quot;Check pricing pages&quot;: {
+      &quot;main&quot;: [
+        [
+          {
+            &quot;node&quot;: &quot;Format changes&quot;,
+            &quot;type&quot;: &quot;main&quot;,
+            &quot;index&quot;: 0
+          }
+        ]
+      ]
+    },
+    &quot;Format changes&quot;: {
+      &quot;main&quot;: [
+        [
+          {
+            &quot;node&quot;: &quot;Post to Slack&quot;,
+            &quot;type&quot;: &quot;main&quot;,
+            &quot;index&quot;: 0
+          }
+        ]
+      ]
+    }
+  },
+  &quot;pinData&quot;: {},
+  &quot;settings&quot;: {
+    &quot;executionOrder&quot;: &quot;v1&quot;
+  }
+}</code></pre></div></details>
+<h2>n8n: feed keyword alerts to Slack</h2>
+<p>Every 6 hours, posts new RSS, Atom or JSON Feed items that match your keywords.</p>
+<p class="note">Uses <a href="https://apify.com/kelvarion/rss-atom-keyword-monitor?utm_source=blueprints&amp;utm_medium=site" data-track="apify_click" data-track-meta="rss-atom-keyword-monitor" rel="noopener">Feed Keyword Monitor</a>. 2 feeds: about $0.72 a month, plus $0.01 per match.</p>
+<div class="cta"><a class="btn" href="02-rss-keyword-alerts-to-slack.json" download data-track="blueprint_download" data-track-meta="02-rss-keyword-alerts-to-slack.json">Download JSON</a></div>
+<details><summary>Show the file (219 lines)</summary><div class="codeblock"><button type="button" class="copy" data-copy="code-14" data-track="blueprint_copy" data-track-meta="02-rss-keyword-alerts-to-slack.json">Copy</button><pre id="code-14"><code>{
+  &quot;name&quot;: &quot;RSS keyword alerts to Slack (Apify)&quot;,
+  &quot;nodes&quot;: [
+    {
+      &quot;id&quot;: &quot;note&quot;,
+      &quot;name&quot;: &quot;Read me&quot;,
+      &quot;type&quot;: &quot;n8n-nodes-base.stickyNote&quot;,
+      &quot;typeVersion&quot;: 1,
+      &quot;position&quot;: [
+        0,
+        -340
+      ],
+      &quot;parameters&quot;: {
+        &quot;content&quot;: &quot;## Keyword alerts from RSS / Atom / JSON feeds -&gt; Slack\nActor: kelvarion/rss-atom-keyword-monitor\n$0.003 per feed checked + $0.01 per new match.\n\n**Setup (2 minutes)**\n1. Create a **Header Auth** credential: Name `Authorization`, Value `Bearer &lt;your Apify API token&gt;`.\n2. Select it on every node that calls api.apify.com.\n3. Open **Config** and set your Slack Incoming Webhook URL and your own inputs.\n4. Click **Execute workflow** once, then activate it.\n\nOnly unseen items are returned. The first run can return a large backlog.&quot;,
+        &quot;width&quot;: 620,
+        &quot;height&quot;: 300
+      }
+    },
+    {
+      &quot;id&quot;: &quot;schedule&quot;,
+      &quot;name&quot;: &quot;Every 6 hours&quot;,
+      &quot;type&quot;: &quot;n8n-nodes-base.scheduleTrigger&quot;,
+      &quot;typeVersion&quot;: 1.2,
+      &quot;position&quot;: [
+        0,
+        0
+      ],
+      &quot;parameters&quot;: {
+        &quot;rule&quot;: {
+          &quot;interval&quot;: [
+            {
+              &quot;field&quot;: &quot;hours&quot;,
+              &quot;hoursInterval&quot;: 6
+            }
+          ]
+        }
+      }
+    },
+    {
+      &quot;id&quot;: &quot;manual&quot;,
+      &quot;name&quot;: &quot;Test manually&quot;,
+      &quot;type&quot;: &quot;n8n-nodes-base.manualTrigger&quot;,
+      &quot;typeVersion&quot;: 1,
+      &quot;position&quot;: [
+        0,
+        180
+      ],
+      &quot;parameters&quot;: {}
+    },
+    {
+      &quot;id&quot;: &quot;config&quot;,
+      &quot;name&quot;: &quot;Config&quot;,
+      &quot;type&quot;: &quot;n8n-nodes-base.code&quot;,
+      &quot;typeVersion&quot;: 2,
+      &quot;position&quot;: [
+        240,
+        80
+      ],
+      &quot;parameters&quot;: {
+        &quot;jsCode&quot;: &quot;return [{ json: {\n  slackWebhookUrl: 'https://hooks.slack.com/services/REPLACE/ME',\n  actorInput: {\n    feedUrls: [\n      'https://github.blog/feed/',\n      'https://blog.apify.com/rss/',\n    ],\n    includeKeywords: ['AI', 'security'],\n    excludeKeywords: [],\n    maxItemsPerFeed: 30,\n    stateStoreName: 'n8n-feed-alerts-seen',\n  },\n} }];&quot;
+      }
+    },
+    {
+      &quot;id&quot;: &quot;run&quot;,
+      &quot;name&quot;: &quot;Check feeds&quot;,
+      &quot;type&quot;: &quot;n8n-nodes-base.httpRequest&quot;,
+      &quot;typeVersion&quot;: 4.2,
+      &quot;position&quot;: [
+        480,
+        80
+      ],
+      &quot;parameters&quot;: {
+        &quot;method&quot;: &quot;POST&quot;,
+        &quot;url&quot;: &quot;https://api.apify.com/v2/acts/kelvarion~rss-atom-keyword-monitor/run-sync-get-dataset-items&quot;,
+        &quot;authentication&quot;: &quot;genericCredentialType&quot;,
+        &quot;genericAuthType&quot;: &quot;httpHeaderAuth&quot;,
+        &quot;sendQuery&quot;: true,
+        &quot;queryParameters&quot;: {
+          &quot;parameters&quot;: [
+            {
+              &quot;name&quot;: &quot;maxTotalChargeUsd&quot;,
+              &quot;value&quot;: &quot;1.00&quot;
+            }
+          ]
+        },
+        &quot;sendBody&quot;: true,
+        &quot;specifyBody&quot;: &quot;json&quot;,
+        &quot;jsonBody&quot;: &quot;={{ JSON.stringify($json.actorInput) }}&quot;,
+        &quot;options&quot;: {
+          &quot;timeout&quot;: 310000
+        }
+      }
+    },
+    {
+      &quot;id&quot;: &quot;format&quot;,
+      &quot;name&quot;: &quot;Build digest&quot;,
+      &quot;type&quot;: &quot;n8n-nodes-base.code&quot;,
+      &quot;typeVersion&quot;: 2,
+      &quot;position&quot;: [
+        720,
+        80
+      ],
+      &quot;parameters&quot;: {
+        &quot;jsCode&quot;: &quot;const esc = (s) =&gt; String(s ?? '').replace(/&amp;/g, '&amp;amp;').replace(/&lt;/g, '&amp;lt;').replace(/&gt;/g, '&amp;gt;');\nconst items = $input.all().map((i) =&gt; i.json).filter((r) =&gt; r.title);\nif (items.length === 0) return [];\n\nconst lines = items.slice(0, 20).map((r) =&gt; {\n  const title = r.url ? `&lt;${r.url}|${esc(r.title).replace(/\\|/g, '-')}&gt;` : esc(r.title);\n  return `- ${title} (${esc(r.feedTitle || r.feedUrl)}; matched: ${esc(r.matchedKeywords.join(', '))})`;\n});\nif (items.length &gt; 20) lines.push(`...and ${items.length - 20} more in the Apify run dataset.`);\n\nreturn [{ json: { text: [`*${items.length} new feed match(es)*`, ...lines].join('\\n') } }];&quot;
+      }
+    },
+    {
+      &quot;id&quot;: &quot;slack&quot;,
+      &quot;name&quot;: &quot;Post to Slack&quot;,
+      &quot;type&quot;: &quot;n8n-nodes-base.httpRequest&quot;,
+      &quot;typeVersion&quot;: 4.2,
+      &quot;position&quot;: [
+        960,
+        80
+      ],
+      &quot;parameters&quot;: {
+        &quot;method&quot;: &quot;POST&quot;,
+        &quot;url&quot;: &quot;={{ $('Config').first().json.slackWebhookUrl }}&quot;,
+        &quot;sendBody&quot;: true,
+        &quot;specifyBody&quot;: &quot;json&quot;,
+        &quot;jsonBody&quot;: &quot;={{ JSON.stringify({ text: $json.text }) }}&quot;,
+        &quot;options&quot;: {}
+      }
+    },
+    {
+      &quot;id&quot;: &quot;section1&quot;,
+      &quot;name&quot;: &quot;Section 1&quot;,
+      &quot;type&quot;: &quot;n8n-nodes-base.stickyNote&quot;,
+      &quot;typeVersion&quot;: 1,
+      &quot;position&quot;: [
+        200,
+        280
+      ],
+      &quot;parameters&quot;: {
+        &quot;content&quot;: &quot;### 1. Configure and check\nEdit feeds and keywords in **Config**. Seen items are remembered in the Key-Value Store named by `stateStoreName`.&quot;,
+        &quot;width&quot;: 440,
+        &quot;height&quot;: 220,
+        &quot;color&quot;: 7
+      }
+    },
+    {
+      &quot;id&quot;: &quot;section2&quot;,
+      &quot;name&quot;: &quot;Section 2&quot;,
+      &quot;type&quot;: &quot;n8n-nodes-base.stickyNote&quot;,
+      &quot;typeVersion&quot;: 1,
+      &quot;position&quot;: [
+        680,
+        280
+      ],
+      &quot;parameters&quot;: {
+        &quot;content&quot;: &quot;### 2. Post a digest\nUp to 20 matches are listed. The rest stay in the Apify run dataset. No new matches means nothing is posted.&quot;,
+        &quot;width&quot;: 440,
+        &quot;height&quot;: 220,
+        &quot;color&quot;: 7
+      }
+    }
+  ],
+  &quot;connections&quot;: {
+    &quot;Every 6 hours&quot;: {
+      &quot;main&quot;: [
+        [
+          {
+            &quot;node&quot;: &quot;Config&quot;,
+            &quot;type&quot;: &quot;main&quot;,
+            &quot;index&quot;: 0
+          }
+        ]
+      ]
+    },
+    &quot;Test manually&quot;: {
+      &quot;main&quot;: [
+        [
+          {
+            &quot;node&quot;: &quot;Config&quot;,
+            &quot;type&quot;: &quot;main&quot;,
+            &quot;index&quot;: 0
+          }
+        ]
+      ]
+    },
+    &quot;Config&quot;: {
+      &quot;main&quot;: [
+        [
+          {
+            &quot;node&quot;: &quot;Check feeds&quot;,
+            &quot;type&quot;: &quot;main&quot;,
+            &quot;index&quot;: 0
+          }
+        ]
+      ]
+    },
+    &quot;Check feeds&quot;: {
+      &quot;main&quot;: [
+        [
+          {
+            &quot;node&quot;: &quot;Build digest&quot;,
+            &quot;type&quot;: &quot;main&quot;,
+            &quot;index&quot;: 0
+          }
+        ]
+      ]
+    },
+    &quot;Build digest&quot;: {
+      &quot;main&quot;: [
+        [
+          {
+            &quot;node&quot;: &quot;Post to Slack&quot;,
+            &quot;type&quot;: &quot;main&quot;,
+            &quot;index&quot;: 0
+          }
+        ]
+      ]
+    }
+  },
+  &quot;pinData&quot;: {},
+  &quot;settings&quot;: {
+    &quot;executionOrder&quot;: &quot;v1&quot;
+  }
+}</code></pre></div></details>
+<h2>n8n: weekly domain health and AI-search audit</h2>
+<p>Every Monday, one Slack summary with the weakest sites first, SSL expiry warnings and blocked AI crawlers.</p>
+<p class="note">Uses <a href="https://apify.com/kelvarion/website-health-contact-auditor?utm_source=blueprints&amp;utm_medium=site" data-track="apify_click" data-track-meta="website-health-contact-auditor" rel="noopener">Website Health Auditor</a> and <a href="https://apify.com/kelvarion/ai-search-readiness-auditor?utm_source=blueprints&amp;utm_medium=site" data-track="apify_click" data-track-meta="ai-search-readiness-auditor" rel="noopener">AI-Search Readiness Auditor</a>. 3 domains: about $0.05 a run.</p>
+<div class="cta"><a class="btn" href="03-weekly-domain-audit-to-slack.json" download data-track="blueprint_download" data-track-meta="03-weekly-domain-audit-to-slack.json">Download JSON</a></div>
+<details><summary>Show the file (265 lines)</summary><div class="codeblock"><button type="button" class="copy" data-copy="code-15" data-track="blueprint_copy" data-track-meta="03-weekly-domain-audit-to-slack.json">Copy</button><pre id="code-15"><code>{
+  &quot;name&quot;: &quot;Weekly domain health and AI-search audit to Slack (Apify)&quot;,
+  &quot;nodes&quot;: [
+    {
+      &quot;id&quot;: &quot;note&quot;,
+      &quot;name&quot;: &quot;Read me&quot;,
+      &quot;type&quot;: &quot;n8n-nodes-base.stickyNote&quot;,
+      &quot;typeVersion&quot;: 1,
+      &quot;position&quot;: [
+        0,
+        -340
+      ],
+      &quot;parameters&quot;: {
+        &quot;content&quot;: &quot;## Weekly domain audit -&gt; Slack\nActors: kelvarion/website-health-contact-auditor\nand kelvarion/ai-search-readiness-auditor\nEach run: $0.005 start per Actor, then $0.008 (health) + $0.005 (AI search) per domain.\n\n**Setup (2 minutes)**\n1. Create a **Header Auth** credential: Name `Authorization`, Value `Bearer &lt;your Apify API token&gt;`.\n2. Select it on every node that calls api.apify.com.\n3. Open **Config** and set your Slack Incoming Webhook URL and your own inputs.\n4. Click **Execute workflow** once, then activate it.\n\nAdd up to about 50 domains. Split larger lists, because one synchronous call is limited to 300 seconds.&quot;,
+        &quot;width&quot;: 620,
+        &quot;height&quot;: 300
+      }
+    },
+    {
+      &quot;id&quot;: &quot;schedule&quot;,
+      &quot;name&quot;: &quot;Every Monday 07:00&quot;,
+      &quot;type&quot;: &quot;n8n-nodes-base.scheduleTrigger&quot;,
+      &quot;typeVersion&quot;: 1.2,
+      &quot;position&quot;: [
+        0,
+        0
+      ],
+      &quot;parameters&quot;: {
+        &quot;rule&quot;: {
+          &quot;interval&quot;: [
+            {
+              &quot;field&quot;: &quot;weeks&quot;,
+              &quot;triggerAtDay&quot;: [
+                1
+              ],
+              &quot;triggerAtHour&quot;: 7
+            }
+          ]
+        }
+      }
+    },
+    {
+      &quot;id&quot;: &quot;manual&quot;,
+      &quot;name&quot;: &quot;Test manually&quot;,
+      &quot;type&quot;: &quot;n8n-nodes-base.manualTrigger&quot;,
+      &quot;typeVersion&quot;: 1,
+      &quot;position&quot;: [
+        0,
+        180
+      ],
+      &quot;parameters&quot;: {}
+    },
+    {
+      &quot;id&quot;: &quot;config&quot;,
+      &quot;name&quot;: &quot;Config&quot;,
+      &quot;type&quot;: &quot;n8n-nodes-base.code&quot;,
+      &quot;typeVersion&quot;: 2,
+      &quot;position&quot;: [
+        240,
+        80
+      ],
+      &quot;parameters&quot;: {
+        &quot;jsCode&quot;: &quot;return [{ json: {\n  slackWebhookUrl: 'https://hooks.slack.com/services/REPLACE/ME',\n  domains: ['example.com', 'crawlee.dev', 'docs.apify.com'],\n  sslWarnDays: 30,\n} }];&quot;
+      }
+    },
+    {
+      &quot;id&quot;: &quot;health&quot;,
+      &quot;name&quot;: &quot;Audit website health&quot;,
+      &quot;type&quot;: &quot;n8n-nodes-base.httpRequest&quot;,
+      &quot;typeVersion&quot;: 4.2,
+      &quot;position&quot;: [
+        480,
+        80
+      ],
+      &quot;parameters&quot;: {
+        &quot;method&quot;: &quot;POST&quot;,
+        &quot;url&quot;: &quot;https://api.apify.com/v2/acts/kelvarion~website-health-contact-auditor/run-sync-get-dataset-items&quot;,
+        &quot;authentication&quot;: &quot;genericCredentialType&quot;,
+        &quot;genericAuthType&quot;: &quot;httpHeaderAuth&quot;,
+        &quot;sendQuery&quot;: true,
+        &quot;queryParameters&quot;: {
+          &quot;parameters&quot;: [
+            {
+              &quot;name&quot;: &quot;maxTotalChargeUsd&quot;,
+              &quot;value&quot;: &quot;1.00&quot;
+            }
+          ]
+        },
+        &quot;sendBody&quot;: true,
+        &quot;specifyBody&quot;: &quot;json&quot;,
+        &quot;jsonBody&quot;: &quot;={{ JSON.stringify({ urls: $json.domains }) }}&quot;,
+        &quot;options&quot;: {
+          &quot;timeout&quot;: 310000
+        }
+      }
+    },
+    {
+      &quot;id&quot;: &quot;ai&quot;,
+      &quot;name&quot;: &quot;Audit AI-search readiness&quot;,
+      &quot;type&quot;: &quot;n8n-nodes-base.httpRequest&quot;,
+      &quot;typeVersion&quot;: 4.2,
+      &quot;position&quot;: [
+        720,
+        80
+      ],
+      &quot;parameters&quot;: {
+        &quot;method&quot;: &quot;POST&quot;,
+        &quot;url&quot;: &quot;https://api.apify.com/v2/acts/kelvarion~ai-search-readiness-auditor/run-sync-get-dataset-items&quot;,
+        &quot;authentication&quot;: &quot;genericCredentialType&quot;,
+        &quot;genericAuthType&quot;: &quot;httpHeaderAuth&quot;,
+        &quot;sendQuery&quot;: true,
+        &quot;queryParameters&quot;: {
+          &quot;parameters&quot;: [
+            {
+              &quot;name&quot;: &quot;maxTotalChargeUsd&quot;,
+              &quot;value&quot;: &quot;1.00&quot;
+            }
+          ]
+        },
+        &quot;sendBody&quot;: true,
+        &quot;specifyBody&quot;: &quot;json&quot;,
+        &quot;jsonBody&quot;: &quot;={{ JSON.stringify({ urls: $('Config').first().json.domains }) }}&quot;,
+        &quot;options&quot;: {
+          &quot;timeout&quot;: 310000
+        }
+      },
+      &quot;executeOnce&quot;: true
+    },
+    {
+      &quot;id&quot;: &quot;format&quot;,
+      &quot;name&quot;: &quot;Summarize&quot;,
+      &quot;type&quot;: &quot;n8n-nodes-base.code&quot;,
+      &quot;typeVersion&quot;: 2,
+      &quot;position&quot;: [
+        960,
+        80
+      ],
+      &quot;parameters&quot;: {
+        &quot;jsCode&quot;: &quot;const esc = (s) =&gt; String(s ?? '').replace(/&amp;/g, '&amp;amp;').replace(/&lt;/g, '&amp;lt;').replace(/&gt;/g, '&amp;gt;');\nconst { sslWarnDays } = $('Config').first().json;\nconst health = $('Audit website health').all().map((i) =&gt; i.json);\nconst ai = new Map($input.all().map((i) =&gt; [i.json.hostname, i.json]));\n\nconst lines = health\n  .slice()\n  .sort((a, b) =&gt; a.healthScore - b.healthScore)\n  .map((h) =&gt; {\n    const a = ai.get(h.hostname);\n    const days = h.ssl?.daysUntilExpiry;\n    const parts = [`*${esc(h.hostname)}* health ${h.healthGrade} (${h.healthScore})`];\n    if (a) parts.push(`AI search ${a.aiReadinessGrade} (${a.aiReadinessScore})`);\n    if (typeof days === 'number' &amp;&amp; days &lt;= sslWarnDays) parts.push(`:rotating_light: SSL expires in ${days} days`);\n    if (a?.robotsTxt?.blockedAiBots?.length) parts.push(`blocks ${esc(a.robotsTxt.blockedAiBots.join(', '))}`);\n    if (h.error) parts.push(`error: ${esc(h.error)}`);\n    const top = (h.issues || []).slice(0, 2).map((s) =&gt; `    - ${esc(s)}`);\n    return [parts.join(' | '), ...top].join('\\n');\n  });\n\nreturn [{ json: { text: ['*Weekly domain audit (worst health first)*', ...lines].join('\\n').slice(0, 35000) } }];&quot;
+      }
+    },
+    {
+      &quot;id&quot;: &quot;slack&quot;,
+      &quot;name&quot;: &quot;Post to Slack&quot;,
+      &quot;type&quot;: &quot;n8n-nodes-base.httpRequest&quot;,
+      &quot;typeVersion&quot;: 4.2,
+      &quot;position&quot;: [
+        1200,
+        80
+      ],
+      &quot;parameters&quot;: {
+        &quot;method&quot;: &quot;POST&quot;,
+        &quot;url&quot;: &quot;={{ $('Config').first().json.slackWebhookUrl }}&quot;,
+        &quot;sendBody&quot;: true,
+        &quot;specifyBody&quot;: &quot;json&quot;,
+        &quot;jsonBody&quot;: &quot;={{ JSON.stringify({ text: $json.text }) }}&quot;,
+        &quot;options&quot;: {}
+      }
+    },
+    {
+      &quot;id&quot;: &quot;section1&quot;,
+      &quot;name&quot;: &quot;Section 1&quot;,
+      &quot;type&quot;: &quot;n8n-nodes-base.stickyNote&quot;,
+      &quot;typeVersion&quot;: 1,
+      &quot;position&quot;: [
+        200,
+        280
+      ],
+      &quot;parameters&quot;: {
+        &quot;content&quot;: &quot;### 1. Configure and audit\nList your domains in **Config**. Two Actors run one after the other.&quot;,
+        &quot;width&quot;: 680,
+        &quot;height&quot;: 220,
+        &quot;color&quot;: 7
+      }
+    },
+    {
+      &quot;id&quot;: &quot;section2&quot;,
+      &quot;name&quot;: &quot;Section 2&quot;,
+      &quot;type&quot;: &quot;n8n-nodes-base.stickyNote&quot;,
+      &quot;typeVersion&quot;: 1,
+      &quot;position&quot;: [
+        920,
+        280
+      ],
+      &quot;parameters&quot;: {
+        &quot;content&quot;: &quot;### 2. Summarize\nWorst health first, with SSL expiry warnings and blocked AI crawlers. Public data only.&quot;,
+        &quot;width&quot;: 440,
+        &quot;height&quot;: 220,
+        &quot;color&quot;: 7
+      }
+    }
+  ],
+  &quot;connections&quot;: {
+    &quot;Every Monday 07:00&quot;: {
+      &quot;main&quot;: [
+        [
+          {
+            &quot;node&quot;: &quot;Config&quot;,
+            &quot;type&quot;: &quot;main&quot;,
+            &quot;index&quot;: 0
+          }
+        ]
+      ]
+    },
+    &quot;Test manually&quot;: {
+      &quot;main&quot;: [
+        [
+          {
+            &quot;node&quot;: &quot;Config&quot;,
+            &quot;type&quot;: &quot;main&quot;,
+            &quot;index&quot;: 0
+          }
+        ]
+      ]
+    },
+    &quot;Config&quot;: {
+      &quot;main&quot;: [
+        [
+          {
+            &quot;node&quot;: &quot;Audit website health&quot;,
+            &quot;type&quot;: &quot;main&quot;,
+            &quot;index&quot;: 0
+          }
+        ]
+      ]
+    },
+    &quot;Audit website health&quot;: {
+      &quot;main&quot;: [
+        [
+          {
+            &quot;node&quot;: &quot;Audit AI-search readiness&quot;,
+            &quot;type&quot;: &quot;main&quot;,
+            &quot;index&quot;: 0
+          }
+        ]
+      ]
+    },
+    &quot;Audit AI-search readiness&quot;: {
+      &quot;main&quot;: [
+        [
+          {
+            &quot;node&quot;: &quot;Summarize&quot;,
+            &quot;type&quot;: &quot;main&quot;,
+            &quot;index&quot;: 0
+          }
+        ]
+      ]
+    },
+    &quot;Summarize&quot;: {
+      &quot;main&quot;: [
+        [
+          {
+            &quot;node&quot;: &quot;Post to Slack&quot;,
+            &quot;type&quot;: &quot;main&quot;,
+            &quot;index&quot;: 0
+          }
+        ]
+      ]
+    }
+  },
+  &quot;pinData&quot;: {},
+  &quot;settings&quot;: {
+    &quot;executionOrder&quot;: &quot;v1&quot;
+  }
+}</code></pre></div></details>
+<h2>GitHub Actions: competitor pricing watch</h2>
+<p>Daily pricing diff to Slack. Needs the secrets APIFY_TOKEN and SLACK_WEBHOOK_URL.</p>
+<p class="note">Uses <a href="https://apify.com/kelvarion/saas-pricing-changelog-monitor?utm_source=blueprints&amp;utm_medium=site" data-track="apify_click" data-track-meta="saas-pricing-changelog-monitor" rel="noopener">Pricing &amp; Changelog Monitor</a>. 2 pages daily: about $0.60 a month, plus $0.02 per change.</p>
+<div class="cta"><a class="btn" href="competitor-pricing-watch.yml" download data-track="blueprint_download" data-track-meta="competitor-pricing-watch.yml">Download YAML</a></div>
+<details><summary>Show the file (82 lines)</summary><div class="codeblock"><button type="button" class="copy" data-copy="code-16" data-track="blueprint_copy" data-track-meta="competitor-pricing-watch.yml">Copy</button><pre id="code-16"><code># Daily competitor pricing / changelog diff, posted to Slack.
+#
+# Actor:  https://apify.com/kelvarion/saas-pricing-changelog-monitor
+# Price:  $0.01 per page checked + $0.02 per page that changed (billed to your Apify account).
+#
+# Setup:
+#   1. Copy this file to .github/workflows/competitor-pricing-watch.yml
+#   2. Add repository secrets APIFY_TOKEN and SLACK_WEBHOOK_URL
+#   3. Edit WATCH_URLS below, then run it once from the Actions tab.
+#      The first run only saves a baseline and posts nothing.
+#
+# Snapshots live in a named Key-Value Store in your Apify account, so nothing
+# is committed to your repository.
+
+name: Competitor pricing watch
+
+on:
+  schedule:
+    - cron: '17 13 * * *' # 13:17 UTC every day
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: competitor-pricing-watch
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      WATCH_URLS: |
+        https://apify.com/pricing
+        https://crawlee.dev/docs/introduction
+      STATE_STORE: github-actions-pricing-watch
+    steps:
+      - name: Check pages
+        env:
+          APIFY_TOKEN: ${{ secrets.APIFY_TOKEN }}
+        run: |
+          set -euo pipefail
+          input=$(jq -n --arg urls &quot;$WATCH_URLS&quot; --arg store &quot;$STATE_STORE&quot; \
+            '{urls: ($urls | split(&quot;\n&quot;) | map(select(length &gt; 0))), stateStoreName: $store, onlyEmitChanges: true}')
+
+          curl --fail-with-body -sS --max-time 310 \
+            -X POST &quot;https://api.apify.com/v2/acts/kelvarion~saas-pricing-changelog-monitor/run-sync-get-dataset-items?maxTotalChargeUsd=0.50&quot; \
+            -H &quot;Authorization: Bearer $APIFY_TOKEN&quot; \
+            -H &quot;Content-Type: application/json&quot; \
+            -d &quot;$input&quot; \
+            -o results.json || { cat results.json; echo; exit 1; }
+
+          jq '{changed: map(select(.changed)) | length, errors: map(select(.status == &quot;error&quot;)) | length}' results.json
+
+      - name: Post changes to Slack
+        env:
+          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+        run: |
+          set -euo pipefail
+          jq -r '
+            def esc: gsub(&quot;&amp;&quot;; &quot;&amp;amp;&quot;) | gsub(&quot;&lt;&quot;; &quot;&amp;lt;&quot;) | gsub(&quot;&gt;&quot;; &quot;&amp;gt;&quot;);
+            .[]
+            | if .status == &quot;error&quot; then
+                &quot;:warning: Could not check \(.url | esc): \(.error // &quot;unknown error&quot; | esc)&quot;
+              elif .changed then
+                &quot;*\(.title // .url | esc)*\n\(.url | esc)\n\(.changeSummary | esc)&quot;
+                + (if (.addedPriceTokens | length) &gt; 0 then &quot;\nAdded: \(.addedPriceTokens[:10] | join(&quot;, &quot;) | esc)&quot; else &quot;&quot; end)
+                + (if (.removedPriceTokens | length) &gt; 0 then &quot;\nRemoved: \(.removedPriceTokens[:10] | join(&quot;, &quot;) | esc)&quot; else &quot;&quot; end)
+              else empty end
+            + &quot;\n&quot;
+          ' results.json &gt; message.txt
+
+          if [ ! -s message.txt ]; then
+            echo &quot;No changes since the last run.&quot;
+            exit 0
+          fi
+
+          jq -n --rawfile text message.txt '{text: $text[:35000]}' |
+            curl --fail-with-body -sS -X POST &quot;$SLACK_WEBHOOK_URL&quot; \
+              -H &quot;Content-Type: application/json&quot; -d @-
+
+      - name: Fail if a page could not be checked
+        run: jq -e 'map(select(.status == &quot;error&quot;)) | length == 0' results.json &gt; /dev/null</code></pre></div></details>
+<h2>GitHub Actions: weekly broken-link guard</h2>
+<p>Crawls your sitemap and opens or updates one GitHub Issue when links break. Needs the secret APIFY_TOKEN and the variable SITE_URL.</p>
+<p class="note">Uses <a href="https://apify.com/kelvarion/sitemap-broken-link-crawler?utm_source=blueprints&amp;utm_medium=site" data-track="apify_click" data-track-meta="sitemap-broken-link-crawler" rel="noopener">Sitemap &amp; Broken-Link Crawler</a>. 100 pages weekly: about $0.90 a month.</p>
+<div class="cta"><a class="btn" href="sitemap-link-guard.yml" download data-track="blueprint_download" data-track-meta="sitemap-link-guard.yml">Download YAML</a></div>
+<details><summary>Show the file (102 lines)</summary><div class="codeblock"><button type="button" class="copy" data-copy="code-17" data-track="blueprint_copy" data-track-meta="sitemap-link-guard.yml">Copy</button><pre id="code-17"><code># Weekly sitemap crawl. Opens (or comments on) one GitHub Issue when links break.
+#
+# Actor:  https://apify.com/kelvarion/sitemap-broken-link-crawler
+# Price:  $0.005 per run + $0.002 per page (100 pages = $0.205, billed to your Apify account).
+#
+# Setup:
+#   1. Copy this file to .github/workflows/sitemap-link-guard.yml
+#   2. Add the repository secret APIFY_TOKEN
+#   3. Set SITE_URL below (or add a repository variable named SITE_URL)
+#
+# External links are reported only for 404, 410 and 5xx responses. Many large
+# sites answer automated checks with 403, 429 or 999 although the page works,
+# so those are left out to keep the report quiet.
+
+name: Sitemap link guard
+
+on:
+  schedule:
+    - cron: '23 6 * * 1' # Mondays 06:23 UTC
+  workflow_dispatch:
+
+permissions:
+  issues: write
+
+concurrency:
+  group: sitemap-link-guard
+
+jobs:
+  guard:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      SITE_URL: ${{ vars.SITE_URL || 'https://example.com' }}
+      MAX_PAGES: 100
+    steps:
+      - name: Crawl site
+        env:
+          APIFY_TOKEN: ${{ secrets.APIFY_TOKEN }}
+        run: |
+          set -euo pipefail
+          input=$(jq -n --arg url &quot;$SITE_URL&quot; --argjson max &quot;$MAX_PAGES&quot; \
+            '{startUrl: $url, crawlMode: &quot;sitemap_and_links&quot;, maxPages: $max}')
+
+          curl --fail-with-body -sS --max-time 310 \
+            -X POST &quot;https://api.apify.com/v2/acts/kelvarion~sitemap-broken-link-crawler/run-sync-get-dataset-items?maxTotalChargeUsd=0.50&quot; \
+            -H &quot;Authorization: Bearer $APIFY_TOKEN&quot; \
+            -H &quot;Content-Type: application/json&quot; \
+            -d &quot;$input&quot; \
+            -o pages.json || { cat pages.json; echo; exit 1; }
+
+          jq -e 'length &gt; 0' pages.json &gt; /dev/null || { echo &quot;The crawl returned no pages.&quot;; exit 1; }
+
+      - name: Build report
+        run: |
+          set -euo pipefail
+          jq -r '
+            def lines(title; rows):
+              if (rows | length) &gt; 0 then
+                &quot;### \(title) (\(rows | length))&quot;, &quot;&quot;,
+                (rows[:50][] | &quot;- `\(.link)` (\(.why)), found on \(.page)&quot;), &quot;&quot;
+              else empty end;
+
+            ([.[] | select(.error != null or (.httpStatus // 0) &gt;= 400)
+               | {link: .url, why: (.error // &quot;HTTP \(.httpStatus)&quot;), page: &quot;the crawl list&quot;}]) as $pages
+            | ([.[] | .url as $p | .brokenInternalLinks[]
+               | {link: .url, why: (.error // &quot;HTTP \(.status)&quot;), page: $p}] | unique_by(.link)) as $internal
+            | ([.[] | .url as $p | .brokenExternalLinks[]
+               | select(.status != null and (.status == 404 or .status == 410 or (.status &gt;= 500 and .status &lt; 600)))
+               | {link: .url, why: &quot;HTTP \(.status)&quot;, page: $p}] | unique_by(.link)) as $external
+            | lines(&quot;Broken pages&quot;; $pages),
+              lines(&quot;Broken internal links&quot;; $internal),
+              lines(&quot;Broken external links&quot;; $external)
+          ' pages.json &gt; findings.md
+
+          jq -r '&quot;Pages audited: \(length)&quot;' pages.json
+
+      - name: Open or update the issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          if [ ! -s findings.md ]; then
+            echo &quot;No broken links found.&quot;
+            exit 0
+          fi
+
+          export TITLE=&quot;Broken links on $SITE_URL&quot;
+          {
+            echo &quot;Automated crawl of $SITE_URL on $(date -u +%F).&quot;
+            echo
+            head -c 60000 findings.md
+          } &gt; body.md
+
+          number=$(gh issue list --state open --limit 200 --json number,title \
+            --jq '[.[] | select(.title == env.TITLE)][0].number // empty')
+
+          if [ -n &quot;$number&quot; ]; then
+            gh issue comment &quot;$number&quot; --body-file body.md
+          else
+            gh issue create --title &quot;$TITLE&quot; --body-file body.md
+          fi</code></pre></div></details>
+<h2>Good to know</h2>
+<ul>
+<li>Every call sends <code>maxTotalChargeUsd</code>, which caps what one run can charge. Raise it if you add many more pages, feeds or domains.</li>
+<li>The call used here is limited to 300 seconds. Split large lists.</li>
+<li>The pricing and feed monitors save state when they run. If posting to Slack fails afterwards, that change is not reported again; it stays in the run's dataset.</li>
+<li>The n8n files ran in n8n 1.123 and the GitHub Actions shell steps ran locally, both with Slack replaced by a test server. The files have not been run in a real Slack workspace or on GitHub's runners.</li>
+</ul>
+<p>Longer walkthroughs: <a href="/guides/competitor-pricing-change-alerts-slack/">Get a Slack alert when a competitor changes their pricing page</a> · <a href="/guides/weekly-broken-link-check-github-issue/">A weekly broken-link check that files its own GitHub issue</a> · <a href="/guides/audit-domains-ssl-ai-crawler-access/">Audit a list of domains for SSL expiry, SEO basics and AI crawler access</a></p>
+</main>
+<footer>Kelvarion · <a href="/privacy/">Privacy</a> · <a href="mailto:kelvariondev@gmail.com">kelvariondev@gmail.com</a></footer>
+<script>
+document.addEventListener('click', function (ev) {
+  var b = ev.target.closest && ev.target.closest('button[data-copy]');
+  if (!b) return;
+  var text = document.getElementById(b.getAttribute('data-copy')).textContent;
+  navigator.clipboard.writeText(text).then(function () { b.textContent = 'Copied'; }, function () { b.textContent = 'Select and copy'; });
+});
+</script>
+</body>
+</html>

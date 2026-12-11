@@ -1,0 +1,219 @@
+{
+  "name": "Competitor pricing diff to Slack (Apify)",
+  "nodes": [
+    {
+      "id": "note",
+      "name": "Read me",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        0,
+        -340
+      ],
+      "parameters": {
+        "content": "## Daily competitor pricing diff -> Slack\nActor: kelvarion/saas-pricing-changelog-monitor\n$0.01 per page checked + $0.02 per page that changed.\n\n**Setup (2 minutes)**\n1. Create a **Header Auth** credential: Name `Authorization`, Value `Bearer <your Apify API token>`.\n2. Select it on every node that calls api.apify.com.\n3. Open **Config** and set your Slack Incoming Webhook URL and your own inputs.\n4. Click **Execute workflow** once, then activate it.\n\nThe first run only saves a baseline and posts nothing.",
+        "width": 620,
+        "height": 300
+      }
+    },
+    {
+      "id": "schedule",
+      "name": "Every day 08:00",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "days",
+              "triggerAtHour": 8
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "manual",
+      "name": "Test manually",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        180
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "config",
+      "name": "Config",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        80
+      ],
+      "parameters": {
+        "jsCode": "return [{ json: {\n  slackWebhookUrl: 'https://hooks.slack.com/services/REPLACE/ME',\n  actorInput: {\n    urls: [\n      'https://apify.com/pricing',\n      'https://crawlee.dev/docs/introduction',\n    ],\n    stateStoreName: 'n8n-pricing-watch',\n    onlyEmitChanges: true,\n  },\n} }];"
+      }
+    },
+    {
+      "id": "run",
+      "name": "Check pricing pages",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        480,
+        80
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.apify.com/v2/acts/kelvarion~saas-pricing-changelog-monitor/run-sync-get-dataset-items",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "maxTotalChargeUsd",
+              "value": "0.50"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.actorInput) }}",
+        "options": {
+          "timeout": 310000
+        }
+      }
+    },
+    {
+      "id": "format",
+      "name": "Format changes",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        720,
+        80
+      ],
+      "parameters": {
+        "jsCode": "const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');\nconst rows = $input.all().map((i) => i.json).filter((r) => r.changed || r.status === 'error');\nif (rows.length === 0) return [];\n\nconst blocks = rows.map((r) => {\n  if (r.status === 'error') return `:warning: Could not check ${esc(r.url)}: ${esc(r.error)}`;\n  const lines = [`*${esc(r.title || r.url)}*`, esc(r.url), esc(r.changeSummary)];\n  if (r.addedPriceTokens.length) lines.push(`Added: ${esc(r.addedPriceTokens.slice(0, 10).join(', '))}`);\n  if (r.removedPriceTokens.length) lines.push(`Removed: ${esc(r.removedPriceTokens.slice(0, 10).join(', '))}`);\n  return lines.join('\\n');\n});\n\nreturn [{ json: { text: blocks.join('\\n\\n').slice(0, 35000) } }];"
+      }
+    },
+    {
+      "id": "slack",
+      "name": "Post to Slack",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        960,
+        80
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Config').first().json.slackWebhookUrl }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ text: $json.text }) }}",
+        "options": {}
+      }
+    },
+    {
+      "id": "section1",
+      "name": "Section 1",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        200,
+        280
+      ],
+      "parameters": {
+        "content": "### 1. Configure and check\nEdit **Config**. The HTTP node runs the Actor and waits for the result. `maxTotalChargeUsd` caps the charge per run.",
+        "width": 440,
+        "height": 220,
+        "color": 7
+      }
+    },
+    {
+      "id": "section2",
+      "name": "Section 2",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        680,
+        280
+      ],
+      "parameters": {
+        "content": "### 2. Report only changes\nNo changes means no items, so nothing is posted. Limits: pages that load prices with JavaScript are not seen, and a change is reported once.",
+        "width": 440,
+        "height": 220,
+        "color": 7
+      }
+    }
+  ],
+  "connections": {
+    "Every day 08:00": {
+      "main": [
+        [
+          {
+            "node": "Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Test manually": {
+      "main": [
+        [
+          {
+            "node": "Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Config": {
+      "main": [
+        [
+          {
+            "node": "Check pricing pages",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check pricing pages": {
+      "main": [
+        [
+          {
+            "node": "Format changes",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format changes": {
+      "main": [
+        [
+          {
+            "node": "Post to Slack",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1"
+  }
+}
