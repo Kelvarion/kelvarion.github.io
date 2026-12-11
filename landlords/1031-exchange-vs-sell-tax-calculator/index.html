@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; connect-src https://c.kelvarionworks.com; style-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+  <title>1031 exchange vs sell and pay tax calculator | Kelvarion</title>
+  <meta name="description" content="Compare the tax on selling a rental with a 1031 like-kind exchange: gain, depreciation recapture, taxable boot and tax deferred. Free, no account.">
+  <link rel="icon" href="data:,">
+  <link rel="canonical" href="https://kelvarionworks.com/landlords/1031-exchange-vs-sell-tax-calculator/">
+  <meta property="og:title" content="1031 exchange vs sell and pay tax calculator">
+  <meta property="og:description" content="Compare the tax on selling a rental with a 1031 like-kind exchange: gain, depreciation recapture, taxable boot and tax deferred. Free, no account.">
+  <meta property="og:image" content="https://kelvarionworks.com/assets/og.png">
+  <meta property="og:url" content="https://kelvarionworks.com/landlords/1031-exchange-vs-sell-tax-calculator/">
+  <meta property="og:type" content="website">
+  <link rel="stylesheet" href="style.css">
+  <script defer src="/kw.js"></script>
+</head>
+<body>
+  <header class="screen">
+    <p class="crumb"><a href="/">Kelvarion</a> · <a href="/landlords/">Landlord tools</a></p>
+    <h1>1031 exchange vs sell and pay tax calculator</h1>
+    <p>For landlords weighing a sale against an exchange into another rental or investment property. Free, no account. What you type stays in this browser. Amounts are in US dollars.</p>
+    <p class="warn">A rough planning estimate, not tax or legal advice. An exchange has strict rules and usually a qualified intermediary: talk to one and to your accountant before you list the property.</p>
+  </header>
+
+  <main>
+    <div class="editor screen">
+      <section aria-labelledby="h-0" class="accent">
+        <h2 id="h-0">The property you are selling</h2>
+        <p class="hint">The boxes start with made-up example figures. Replace them with yours.</p>
+        <div class="grid">
+          <label>Sale price ($) <input data-field="sale" inputmode="decimal"></label>
+          <label>Selling costs ($) <input data-field="sellCosts" inputmode="decimal"></label>
+          <label>Loan paid off at sale ($) <input data-field="loan" inputmode="decimal"></label>
+          <label>Adjusted basis today ($) <input data-field="basis" inputmode="decimal"></label>
+          <label>Depreciation taken so far ($) <input data-field="dep" inputmode="decimal"></label>
+        </div>
+        <p class="hint">Adjusted basis is what you paid, plus improvements, less depreciation. Your tax return or accountant has it.</p>
+      </section>
+
+      <section aria-labelledby="h-1">
+        <h2 id="h-1">The replacement property</h2>
+        <div class="grid">
+          <label>Replacement price ($) <input data-field="replace" inputmode="decimal"></label>
+          <label>New loan on it ($) <input data-field="newLoan" inputmode="decimal"></label>
+        </div>
+        <p class="hint">Leave both empty to see the sale alone.</p>
+      </section>
+
+      <section aria-labelledby="h-2">
+        <h2 id="h-2">Your tax rates</h2>
+        <div class="grid">
+          <label>Federal capital gains rate (%) <input data-field="gainPct" inputmode="decimal"></label>
+          <label>Federal rate on depreciation (%, 25 at most) <input data-field="recapPct" inputmode="decimal"></label>
+          <label>State rate (%) <input data-field="statePct" inputmode="decimal"></label>
+          <label>Net investment income tax (%) <input data-field="niitPct" inputmode="decimal"></label>
+        </div>
+        <p class="hint">These are your assumptions. See IRS <a href="https://www.irs.gov/taxtopics/tc409" target="_blank" rel="noopener">capital gains rates</a> and the 3.8% <a href="https://www.irs.gov/taxtopics/tc559" target="_blank" rel="noopener">net investment income tax</a>, which applies above income thresholds.</p>
+        <div class="actions"><button type="button" id="blank">Start over</button></div>
+        <p id="status" class="hint" role="status"></p>
+      </section>
+
+      <a class="jump screen" href="#sheet"><span>Tax deferred</span> <strong id="jump-total"></strong> · See the sheet</a>
+    </div>
+
+    <div class="preview-col">
+    <div class="preview">
+      <article id="sheet" aria-label="Sell or exchange">
+        <div class="q-head">
+          <div><strong>Sell or exchange</strong><div id="m-biz"></div></div>
+          <div class="q-meta"><div id="m-date"></div></div>
+        </div>
+        <p id="m-problem"></p>
+        <dl class="q-totals">
+          <div><dt>Gain on the sale</dt><dd id="m-gain"></dd></div>
+          <div><dt>Part of the gain from depreciation</dt><dd id="m-recapture"></dd></div>
+          <div class="grand"><dt>Tax if you sell</dt><dd id="m-sellTax"></dd></div>
+          <div><dt>Cash left after sale, loan and tax</dt><dd id="m-cashAfter"></dd></div>
+          <div><dt>Taxable boot in the exchange</dt><dd id="m-boot"></dd></div>
+          <div class="grand"><dt>Tax due now with an exchange</dt><dd id="m-nowTax"></dd></div>
+          <div class="grand"><dt>Tax deferred by exchanging</dt><dd id="m-deferred"></dd></div>
+          <div><dt>Cash you would need to add</dt><dd id="m-added"></dd></div>
+          <div><dt>Cash you would take out</dt><dd id="m-kept"></dd></div>
+          <div><dt>Basis carried into the replacement</dt><dd id="m-newBasis"></dd></div>
+        </dl>
+        <p class="hint" id="m-inputs"></p>
+      </article>
+      <button type="button" id="print" class="screen primary">Print plan</button>
+      <button type="button" id="copy-text" class="screen">Copy summary</button>
+      <button type="button" id="copy-link" class="screen">Copy link to scenario</button>
+      <p id="copy-status" class="screen hint" role="status"></p>
+      <label id="summary-box" class="screen" hidden>Summary <textarea id="summary" rows="10" readonly></textarea></label>
+      <a class="back screen" href="#h-0">Back to editing</a>
+    </div>
+    </div>
+
+    <section class="screen after about">
+      <h2>How the figures are worked out</h2>
+      <p><strong>Gain</strong> is the sale price less selling costs and adjusted basis. The part from depreciation is taxed at your depreciation rate, the rest at your capital gains rate, each plus the state and investment income rates.</p>
+      <p><strong>Boot</strong> is cash you take out, plus any drop in your loan that you do not make up with new cash. Gain up to the boot is taxed now, depreciation first. The rest is deferred, not forgiven: it lowers the basis of the replacement. Exchange fees, buying costs and state-specific rules are left out.</p>
+      <p><strong>Deadlines.</strong> In a deferred exchange the replacement must be identified within 45 days of the transfer, and received within 180 days or by your tax return's due date with extensions, whichever is earlier (<a href="https://www.irs.gov/instructions/i8824" target="_blank" rel="noopener">IRS Form 8824 instructions</a>). Only real property held for business or investment qualifies, not property held mainly for sale (<a href="https://www.irs.gov/businesses/small-businesses-self-employed/like-kind-exchanges-real-estate-tax-tips" target="_blank" rel="noopener">IRS like-kind exchanges</a>).</p>
+      <p>More for landlords: <a href="/landlords/sell-or-keep-rental-return-on-equity-calculator/" data-track="keep_tool_clicked" data-track-meta="1031">sell or keep the rental</a> and <a href="/landlords/" data-track="hub_clicked" data-track-meta="1031">all landlord tools</a>.</p>
+    </section>
+    <aside class="screen interest after">
+      <h2>Keeping depreciation and basis records?</h2>
+      <p><a href="https://kelvarion.gumroad.com/l/qztqh" data-track="gumroad_click" data-track-meta="wb-landlord:1031" target="_blank" rel="noopener">Landlord Rent Roll, Cash Flow and Schedule E Spreadsheet (Excel) on Gumroad</a>: a $29 Excel workbook.</p>
+    </aside>
+  </main>
+
+  <footer class="screen">
+    <p class="hint">We count visits and a few actions, never what you type. <a href="/privacy/">Privacy</a></p>
+  </footer>
+
+  <script src="calc.js"></script>
+  <script src="exchange.js"></script>
+  <script src="profile.js"></script>
+  <script src="scenario.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

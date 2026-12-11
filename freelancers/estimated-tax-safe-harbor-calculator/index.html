@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; connect-src https://c.kelvarionworks.com; style-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+  <title>2026 estimated tax safe harbor calculator | Kelvarion</title>
+  <meta name="description" content="Find the least to pay by January 15, 2027 to meet the federal estimated tax safe harbor, using 90% of 2026 or 100% or 110% of 2025 tax. Free.">
+  <link rel="icon" href="data:,">
+  <link rel="canonical" href="https://kelvarionworks.com/freelancers/estimated-tax-safe-harbor-calculator/">
+  <meta property="og:title" content="2026 estimated tax safe harbor calculator">
+  <meta property="og:description" content="Find the least to pay by January 15, 2027 to meet the federal estimated tax safe harbor, using 90% of 2026 or 100% or 110% of 2025 tax. Free.">
+  <meta property="og:image" content="https://kelvarionworks.com/assets/og.png">
+  <meta property="og:url" content="https://kelvarionworks.com/freelancers/estimated-tax-safe-harbor-calculator/">
+  <meta property="og:type" content="website">
+  <link rel="stylesheet" href="style.css">
+  <script defer src="/kw.js"></script>
+</head>
+<body>
+  <header class="screen">
+    <p class="crumb"><a href="/">Kelvarion</a> · <a href="/freelancers/">Freelancer tools</a></p>
+    <h1>2026 estimated tax safe harbor calculator</h1>
+    <p>For freelancers and small business owners paying their own federal tax: check what is still needed to meet the 2026 safe harbor. Free, no account. What you type stays in this browser. Amounts are in US dollars.</p>
+    <p class="warn">A rough federal estimate for tax year 2026, not tax advice. It does not cover state tax, farmers and fishers, or the annualized income method, and it does not work out a penalty.</p>
+  </header>
+
+  <main>
+    <div class="editor screen">
+      <section aria-labelledby="h-0" class="accent">
+        <h2 id="h-0">Your tax</h2>
+        <p class="hint">The boxes start with made-up example figures. Replace them with yours.</p>
+        <div class="grid">
+          <label>Total tax on your 2025 return ($) <input data-field="priorTax" inputmode="decimal"></label>
+          <label>2025 adjusted gross income ($) <input data-field="priorAgi" inputmode="decimal"></label>
+          <label>Expected total tax for 2026 ($) <input data-field="curTax" inputmode="decimal"></label>
+          <label>Filing status for 2026 <select data-field="mfs"><option value="">Single, joint or head of household</option><option value="1">Married filing separately</option></select></label>
+        </div>
+        <p class="hint">Leave the 2025 tax empty if you did not file a full-year 2025 return. To estimate 2026, use the <a href="/freelancers/quarterly-estimated-tax-and-set-aside-calculator/" data-track="setaside_tool_clicked" data-track-meta="safe-harbor">quarterly tax calculator</a>.</p>
+      </section>
+
+      <section aria-labelledby="h-1">
+        <h2 id="h-1">Paid so far for 2026</h2>
+        <div class="grid">
+          <label>Withholding for all of 2026, including any W-2 job ($) <input data-field="withheld" inputmode="decimal"></label>
+          <label>Estimated payments by April 15 ($) <input data-field="q1" inputmode="decimal"></label>
+          <label>Paid April 16 to June 15 ($) <input data-field="q2" inputmode="decimal"></label>
+          <label>Paid June 16 to September 15 ($) <input data-field="q3" inputmode="decimal"></label>
+          <label>Paid since September 16 ($) <input data-field="q4" inputmode="decimal"></label>
+        </div>
+        <p class="hint">Withholding counts as paid evenly through the year.</p>
+        <div class="actions"><button type="button" id="blank">Start over</button></div>
+        <p id="status" class="hint" role="status"></p>
+      </section>
+
+      <a class="jump screen" href="#sheet"><span>Pay by January 15</span> <strong id="jump-total"></strong> · See the sheet</a>
+    </div>
+
+    <div class="preview-col">
+    <div class="preview">
+      <article id="sheet" aria-label="Safe harbor check">
+        <div class="q-head">
+          <div><strong>Safe harbor check</strong><div id="m-biz"></div></div>
+          <div class="q-meta"><div id="m-date"></div></div>
+        </div>
+        <p id="m-problem"></p>
+        <dl class="q-totals">
+          <div><dt>90% of 2026 tax</dt><dd id="m-current"></dd></div>
+          <div><dt>2025 safe harbor</dt><dd id="m-prior"></dd></div>
+          <div class="grand"><dt>Required for the year</dt><dd id="m-required"></dd></div>
+          <div><dt>Each of four installments</dt><dd id="m-installment"></dd></div>
+          <div><dt>Short at April 15, 2026</dt><dd id="m-short1"></dd></div>
+          <div><dt>Short at June 15, 2026</dt><dd id="m-short2"></dd></div>
+          <div><dt>Short at September 15, 2026</dt><dd id="m-short3"></dd></div>
+          <div class="grand"><dt>Pay by January 15, 2027</dt><dd id="m-next"></dd></div>
+          <div><dt>Still due when you file</dt><dd id="m-balance"></dd></div>
+        </dl>
+        <p class="hint" id="m-inputs"></p>
+      </article>
+      <button type="button" id="print" class="screen primary">Print plan</button>
+      <button type="button" id="copy-text" class="screen">Copy summary</button>
+      <button type="button" id="copy-link" class="screen">Copy link to scenario</button>
+      <p id="copy-status" class="screen hint" role="status"></p>
+      <label id="summary-box" class="screen" hidden>Summary <textarea id="summary" rows="10" readonly></textarea></label>
+      <a class="back screen" href="#h-0">Back to editing</a>
+    </div>
+    </div>
+
+    <section class="screen after about">
+      <h2>How the figures are worked out</h2>
+      <p><strong>Required for the year</strong> is the smaller of 90% of your 2026 tax and 100% of your 2025 tax, or 110% if your 2025 adjusted gross income was over $150,000 ($75,000 if married filing separately). No estimated tax penalty generally applies if you will owe less than $1,000 after withholding. Source: <a href="https://www.irs.gov/publications/p505" target="_blank" rel="noopener">IRS Publication 505</a> and <a href="https://www.irs.gov/taxtopics/tc306" target="_blank" rel="noopener">Tax Topic 306</a>, read 2026-12-10.</p>
+      <p>Each installment is a quarter of the required amount. A shortfall on an earlier date can still carry a penalty even if you catch up now; paying sooner limits it. If your 2025 return showed no tax, you may not need to pay estimates at all: check Publication 505.</p>
+      <p>More for freelancers: <a href="/freelancers/quarterly-estimated-tax-and-invoice-set-aside-guide/" data-track="guide_click" data-track-meta="safe-harbor">set-aside guide</a> and <a href="/freelancers/" data-track="hub_clicked" data-track-meta="safe-harbor">all freelancer tools</a>.</p>
+    </section>
+    <aside class="screen interest after">
+      <h2>Setting tax aside all year?</h2>
+      <p>We sell spreadsheets on Gumroad. A freelancer workbook is not listed yet.</p>
+      <a href="https://kelvarion.gumroad.com/" data-track="gumroad_click" data-track-meta="safe-harbor" target="_blank" rel="noopener">Visit our Gumroad store</a>
+    </aside>
+  </main>
+
+  <footer class="screen">
+    <p class="hint">We count visits and a few actions, never what you type. <a href="/privacy/">Privacy</a></p>
+  </footer>
+
+  <script src="calc.js"></script>
+  <script src="harbor.js"></script>
+  <script src="profile.js"></script>
+  <script src="scenario.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
