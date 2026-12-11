@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; connect-src https://c.kelvarionworks.com; style-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+  <title>S corp vs sole proprietor tax calculator | Kelvarion</title>
+  <meta name="description" content="Compare 2026 self-employment tax as a sole proprietor with payroll tax on an S corporation salary, after your admin costs. Free, no account.">
+  <link rel="icon" href="data:,">
+  <link rel="canonical" href="https://kelvarionworks.com/freelancers/s-corp-vs-sole-proprietor-tax-calculator/">
+  <meta property="og:title" content="S corp vs sole proprietor tax calculator">
+  <meta property="og:description" content="Compare 2026 self-employment tax as a sole proprietor with payroll tax on an S corporation salary, after your admin costs. Free, no account.">
+  <meta property="og:image" content="https://kelvarionworks.com/assets/og.png">
+  <meta property="og:url" content="https://kelvarionworks.com/freelancers/s-corp-vs-sole-proprietor-tax-calculator/">
+  <meta property="og:type" content="website">
+  <link rel="stylesheet" href="style.css">
+  <script defer src="/kw.js"></script>
+</head>
+<body>
+  <header class="screen">
+    <p class="crumb"><a href="/">Kelvarion</a> · <a href="/freelancers/">Freelancer tools</a></p>
+    <h1>S corp vs sole proprietor tax calculator</h1>
+    <p>For freelancers and single-member businesses asking whether an S corporation election would save anything. Free, no account. What you type stays in this browser. Amounts are in US dollars.</p>
+    <p class="warn">A rough federal estimate for 2026, not tax or legal advice. It leaves out the qualified business income deduction, which can shrink or reverse the saving, and state taxes. Ask an accountant before electing.</p>
+  </header>
+
+  <main>
+    <div class="editor screen">
+      <section aria-labelledby="h-0" class="accent">
+        <h2 id="h-0">Your business</h2>
+        <p class="hint">The boxes start with made-up example figures. Replace them with yours.</p>
+        <div class="grid">
+          <label>Net business profit a year, before any salary to you ($) <input data-field="profit" inputmode="decimal"></label>
+          <label>Reasonable salary for your work ($) <input data-field="salary" inputmode="decimal"></label>
+          <label>Extra yearly cost of the S corp ($) <input data-field="admin" inputmode="decimal"></label>
+        </div>
+        <p class="hint">The IRS requires <a href="https://www.irs.gov/businesses/small-businesses-self-employed/s-corporation-compensation-and-medical-insurance-issues" target="_blank" rel="noopener">reasonable compensation</a> before distributions. Extra cost covers payroll service, the business tax return, state fees and unemployment taxes.</p>
+      </section>
+
+      <section aria-labelledby="h-1">
+        <h2 id="h-1">You</h2>
+        <div class="grid">
+          <label>W-2 wages from another job ($) <input data-field="wages" inputmode="decimal"></label>
+          <label>Your federal income tax rate on the next dollar (%) <input data-field="taxRate" inputmode="decimal"></label>
+        </div>
+        <p class="hint">The rate is used only for the small income tax difference between the two.</p>
+        <div class="actions"><button type="button" id="blank">Start over</button></div>
+        <p id="status" class="hint" role="status"></p>
+      </section>
+
+      <a class="jump screen" href="#sheet"><span>Estimated saving a year</span> <strong id="jump-total"></strong> · See the sheet</a>
+    </div>
+
+    <div class="preview-col">
+    <div class="preview">
+      <article id="sheet" aria-label="S corp comparison">
+        <div class="q-head">
+          <div><strong>S corp comparison</strong><div id="m-biz"></div></div>
+          <div class="q-meta"><div id="m-date"></div></div>
+        </div>
+        <p id="m-problem"></p>
+        <dl class="q-totals">
+          <div class="grand"><dt>Sole proprietor: self-employment tax</dt><dd id="m-seTax"></dd></div>
+          <div class="grand"><dt>S corp: payroll taxes on the salary</dt><dd id="m-payroll"></dd></div>
+          <div><dt>Of which the business pays</dt><dd id="m-employer"></dd></div>
+          <div><dt>Left to take as a distribution</dt><dd id="m-distribution"></dd></div>
+          <div><dt>Payroll tax difference</dt><dd id="m-taxSaved"></dd></div>
+          <div><dt>Less extra yearly cost</dt><dd id="m-admin"></dd></div>
+          <div><dt>Less added income tax</dt><dd id="m-incomeTax"></dd></div>
+          <div class="grand"><dt>Estimated S corp saving a year</dt><dd id="m-saving"></dd></div>
+        </dl>
+        <p class="hint" id="m-inputs"></p>
+      </article>
+      <button type="button" id="print" class="screen primary">Print plan</button>
+      <button type="button" id="copy-text" class="screen">Copy summary</button>
+      <button type="button" id="copy-link" class="screen">Copy link to scenario</button>
+      <p id="copy-status" class="screen hint" role="status"></p>
+      <label id="summary-box" class="screen" hidden>Summary <textarea id="summary" rows="10" readonly></textarea></label>
+      <a class="back screen" href="#h-0">Back to editing</a>
+    </div>
+    </div>
+
+    <section class="screen after about">
+      <h2>How the figures are worked out</h2>
+      <p><strong>Sole proprietor</strong>: 92.35% of profit is taxed at 12.4% Social Security up to the 2026 wage base of $184,500 (less other W-2 wages) and 2.9% Medicare; under $400 there is none. <strong>S corp</strong>: the same rates apply to the salary only, half paid by the business and half withheld from you. The 0.9% additional Medicare tax is applied above $200,000, the single filer threshold.</p>
+      <p><strong>Income tax difference</strong> is your rate times the change in taxable income: a sole proprietor deducts half of self-employment tax, an S corp deducts its share of payroll tax and its costs. A negative saving means the S corp costs more.</p>
+      <p>Sources: <a href="https://www.irs.gov/taxtopics/tc554" target="_blank" rel="noopener">IRS self-employment tax</a>, <a href="https://www.irs.gov/publications/p15" target="_blank" rel="noopener">Publication 15</a> and <a href="https://www.irs.gov/taxtopics/tc560" target="_blank" rel="noopener">additional Medicare tax</a>, read 2026-12-10.</p>
+      <p>More for freelancers: <a href="/freelancers/estimated-tax-safe-harbor-calculator/" data-track="harbor_tool_clicked" data-track-meta="s-corp">estimated tax safe harbor</a> and <a href="/freelancers/" data-track="hub_clicked" data-track-meta="s-corp">all freelancer tools</a>.</p>
+    </section>
+    <aside class="screen interest after">
+      <h2>Setting tax aside all year?</h2>
+      <p>We sell spreadsheets on Gumroad. A freelancer workbook is not listed yet.</p>
+      <a href="https://kelvarion.gumroad.com/" data-track="gumroad_click" data-track-meta="s-corp" target="_blank" rel="noopener">Visit our Gumroad store</a>
+    </aside>
+  </main>
+
+  <footer class="screen">
+    <p class="hint">We count visits and a few actions, never what you type. <a href="/privacy/">Privacy</a></p>
+  </footer>
+
+  <script src="calc.js"></script>
+  <script src="scorp.js"></script>
+  <script src="profile.js"></script>
+  <script src="scenario.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

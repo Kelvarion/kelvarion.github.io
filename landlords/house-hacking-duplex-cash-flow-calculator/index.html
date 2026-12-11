@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; connect-src https://c.kelvarionworks.com; style-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+  <title>House hacking duplex cash flow calculator | Kelvarion</title>
+  <meta name="description" content="See your net housing cost living in one unit of a duplex or small multifamily, the saving against renting, and cash flow after you move out. Free.">
+  <link rel="icon" href="data:,">
+  <link rel="canonical" href="https://kelvarionworks.com/landlords/house-hacking-duplex-cash-flow-calculator/">
+  <meta property="og:title" content="House hacking duplex cash flow calculator">
+  <meta property="og:description" content="See your net housing cost living in one unit of a duplex or small multifamily, the saving against renting, and cash flow after you move out. Free.">
+  <meta property="og:image" content="https://kelvarionworks.com/assets/og.png">
+  <meta property="og:url" content="https://kelvarionworks.com/landlords/house-hacking-duplex-cash-flow-calculator/">
+  <meta property="og:type" content="website">
+  <link rel="stylesheet" href="style.css">
+  <script defer src="/kw.js"></script>
+</head>
+<body>
+  <header class="screen">
+    <p class="crumb"><a href="/">Kelvarion</a> · <a href="/landlords/">Landlord tools</a></p>
+    <h1>House hacking duplex cash flow calculator</h1>
+    <p>For first-time owners thinking of living in one unit and renting the others. Free, no account. What you type stays in this browser. Amounts are in US dollars.</p>
+    <p class="warn">A planning estimate, not lending or tax advice. A lender sets the down payment, rate, mortgage insurance and how long you must live there.</p>
+  </header>
+
+  <main>
+    <div class="editor screen">
+      <section aria-labelledby="h-0" class="accent">
+        <h2 id="h-0">Buying</h2>
+        <p class="hint">The boxes start with made-up example figures. Replace them with yours.</p>
+        <div class="grid">
+          <label>Purchase price ($) <input data-field="price" inputmode="decimal"></label>
+          <label>Down payment (%) <input data-field="downPct" inputmode="decimal"></label>
+          <label>Interest rate (%) <input data-field="rate" inputmode="decimal"></label>
+          <label>Loan term (years) <input data-field="years" inputmode="decimal"></label>
+          <label>Closing costs and up-front repairs ($) <input data-field="closing" inputmode="decimal"></label>
+        </div>
+        <p class="hint">Use a lender's quote when you have one.</p>
+      </section>
+
+      <section aria-labelledby="h-1">
+        <h2 id="h-1">While you live there</h2>
+        <div class="grid">
+          <label>Rent from the other units a month ($) <input data-field="otherRent" inputmode="decimal"></label>
+          <label>Vacancy (%) <input data-field="vacancy" inputmode="decimal"></label>
+          <label>Property tax and insurance a year ($) <input data-field="taxIns" inputmode="decimal"></label>
+          <label>Mortgage insurance a month ($) <input data-field="pmi" inputmode="decimal"></label>
+          <label>Repair reserve (% of rent from units) <input data-field="reservePct" inputmode="decimal"></label>
+          <label>Utilities and fees you pay a month ($) <input data-field="utilities" inputmode="decimal"></label>
+        </div>
+        <p class="hint">Mortgage insurance is often charged on low down payments.</p>
+      </section>
+
+      <section aria-labelledby="h-2">
+        <h2 id="h-2">Compared with renting, and after</h2>
+        <div class="grid">
+          <label>Rent you would pay elsewhere ($) <input data-field="myRent" inputmode="decimal"></label>
+          <label>What your own unit would rent for ($) <input data-field="myUnit" inputmode="decimal"></label>
+        </div>
+        <p class="hint">The second box is used once you move out and rent every unit.</p>
+        <div class="actions"><button type="button" id="blank">Start over</button></div>
+        <p id="status" class="hint" role="status"></p>
+      </section>
+
+      <a class="jump screen" href="#sheet"><span>Your housing cost a month</span> <strong id="jump-total"></strong> · See the sheet</a>
+    </div>
+
+    <div class="preview-col">
+    <div class="preview">
+      <article id="sheet" aria-label="House hack">
+        <div class="q-head">
+          <div><strong>House hack</strong><div id="m-biz"></div></div>
+          <div class="q-meta"><div id="m-date"></div></div>
+        </div>
+        <p id="m-problem"></p>
+        <dl class="q-totals">
+          <div><dt>Loan payment a month</dt><dd id="m-payment"></dd></div>
+          <div><dt>All monthly costs while you live there</dt><dd id="m-cost"></dd></div>
+          <div><dt>Rent from the other units, after vacancy</dt><dd id="m-income"></dd></div>
+          <div class="grand"><dt>Your net housing cost a month</dt><dd id="m-net"></dd></div>
+          <div class="grand"><dt>Saved against renting, a month</dt><dd id="m-saving"></dd></div>
+          <div><dt>Saved against renting, a year</dt><dd id="m-year"></dd></div>
+          <div><dt>Cash needed to buy</dt><dd id="m-cash"></dd></div>
+          <div class="grand"><dt>Cash flow a month after you move out</dt><dd id="m-moveOut"></dd></div>
+          <div><dt>Cash-on-cash after you move out</dt><dd id="m-coc"></dd></div>
+        </dl>
+        <p class="hint" id="m-inputs"></p>
+      </article>
+      <button type="button" id="print" class="screen primary">Print plan</button>
+      <button type="button" id="copy-text" class="screen">Copy summary</button>
+      <button type="button" id="copy-link" class="screen">Copy link to scenario</button>
+      <p id="copy-status" class="screen hint" role="status"></p>
+      <label id="summary-box" class="screen" hidden>Summary <textarea id="summary" rows="10" readonly></textarea></label>
+      <a class="back screen" href="#h-0">Back to editing</a>
+    </div>
+    </div>
+
+    <section class="screen after about">
+      <h2>How the figures are worked out</h2>
+      <p><strong>Net housing cost</strong> is the loan payment, a twelfth of tax and insurance, mortgage insurance, utilities and the repair reserve, less rent from the other units after vacancy. A negative figure means the rent more than covers the costs.</p>
+      <p><strong>After you move out</strong> your unit's rent is added, with the same vacancy and reserve percentages. Income tax, appreciation, principal paid and management fees are left out.</p>
+      <p>More for landlords: <a href="/landlords/rental-cash-flow-calculator/" data-track="rental_tool_clicked" data-track-meta="house-hack">rental cash flow calculator</a>, <a href="/landlords/tenant-income-and-rent-to-income-calculator/" data-track="income_tool_clicked" data-track-meta="house-hack">tenant income calculator</a> and <a href="/landlords/" data-track="hub_clicked" data-track-meta="house-hack">all landlord tools</a>.</p>
+    </section>
+    <aside class="screen interest after">
+      <h2>Tracking the rented units?</h2>
+      <p><a href="https://kelvarion.gumroad.com/l/qztqh" data-track="gumroad_click" data-track-meta="wb-landlord:house-hack" target="_blank" rel="noopener">Landlord Rent Roll, Cash Flow and Schedule E Spreadsheet (Excel) on Gumroad</a>: a $29 Excel workbook.</p>
+    </aside>
+  </main>
+
+  <footer class="screen">
+    <p class="hint">We count visits and a few actions, never what you type. <a href="/privacy/">Privacy</a></p>
+  </footer>
+
+  <script src="calc.js"></script>
+  <script src="househack.js"></script>
+  <script src="profile.js"></script>
+  <script src="scenario.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
