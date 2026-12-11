@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fix Roblox UI Clipped on Phones: Safe Area and Thumb Reach</title>
+<meta name="description" content="Roblox UI under the notch, off screen or under the jump button? Fix ScreenInsets, fit windows with UIScale and find small buttons. Copy-paste Luau.">
+<meta name="theme-color" content="#07090c">
+<link rel="canonical" href="https://kelvarionworks.com/roblox/fix-roblox-ui-clipping-and-thumb-reach-on-phones/">
+<meta property="og:type" content="article">
+<meta property="og:title" content="Fix Roblox UI Clipped on Phones: Safe Area and Thumb Reach">
+<meta property="og:description" content="Roblox UI under the notch, off screen or under the jump button? Fix ScreenInsets, fit windows with UIScale and find small buttons. Copy-paste Luau.">
+<meta property="og:url" content="https://kelvarionworks.com/roblox/fix-roblox-ui-clipping-and-thumb-reach-on-phones/">
+<meta property="og:image" content="https://kelvarionworks.com/assets/og.png">
+<script defer src="/kw.js"></script>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#07090c;color:#e8edf3;font:16px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+a{color:#4fd2f5}
+.wrap{max-width:760px;margin:0 auto;padding:0 20px;overflow-wrap:break-word}
+header{border-bottom:1px solid #1c232d}
+header .wrap{display:flex;justify-content:space-between;align-items:center;min-height:56px}
+header a{text-decoration:none;font-weight:700}
+h1{font-size:clamp(1.7rem,5vw,2.5rem);line-height:1.18;margin:36px 0 12px}
+h2{font-size:1.45rem;line-height:1.25;margin:48px 0 12px;scroll-margin-top:12px}
+.lede{color:#a9b4c2}
+nav{display:flex;flex-wrap:wrap;gap:8px 20px}
+img{display:block;width:100%;height:auto;border-radius:10px;border:1px solid #1c232d}
+pre{background:#10151c;border:1px solid #1c232d;border-radius:10px;padding:14px;overflow-x:auto;font-size:.84rem;line-height:1.5}
+code{font-family:ui-monospace,Consolas,monospace;font-size:.92em}
+.table{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:.95rem}
+th,td{text-align:left;border-bottom:1px solid #1c232d;padding:8px 10px 8px 0}
+.limit{color:#8d99a8;font-size:.9rem}
+aside{background:#10151c;border:1px solid #1c232d;border-radius:14px;padding:4px 18px 18px;margin:20px 0}
+.buy{display:block;text-align:center;background:#4fd2f5;color:#04131b;font-weight:700;text-decoration:none;border-radius:10px;padding:12px}
+.check{list-style:none;padding:0}
+.check li{margin:10px 0}
+.check label{display:flex;gap:10px;align-items:flex-start}
+.check input{flex:none;width:18px;height:18px;margin-top:4px}
+footer{color:#8d99a8;font-size:.9rem;padding:40px 0}
+</style>
+</head>
+<body>
+<header><div class="wrap"><a href="/">Kelvarion</a><a href="/roblox/">Roblox tools</a></div></header>
+<main class="wrap">
+
+<h1>Fix Roblox UI clipped on phones: safe areas, thumb reach and tiny buttons</h1>
+<p class="lede">Your menu fits in Studio, but on a phone the close button sits under a notch, the shop runs off
+the screen or the action button is under the jump button. Work out which of these you have, then fix that one.</p>
+<nav><a href="#symptoms">Symptoms</a> <a href="#fit">Fit a window</a> <a href="#reach">Thumb reach</a> <a href="#audit">Find problems</a> <a href="#test">Test</a></nav>
+
+<h2 id="symptoms">1. Match the symptom</h2>
+<div class="table"><table>
+<tr><th>What you see</th><th>Likely cause</th><th>Fix</th></tr>
+<tr><td>UI under the notch or top bar</td><td><code>ScreenInsets</code> is <code>None</code> or <code>DeviceSafeInsets</code>, or <code>IgnoreGuiInset</code> is on</td><td>Use <code>CoreUISafeInsets</code> for buttons</td></tr>
+<tr><td>A window runs off a small phone</td><td>Its size is all Offset (pixels)</td><td>Use Scale, or shrink it with <code>UIScale</code></td></tr>
+<tr><td>A button does not respond near a corner</td><td>It is under the thumbstick or jump button</td><td>Move it out of those corners</td></tr>
+<tr><td>Players miss taps</td><td>The button is too small</td><td>Give it a larger hit area</td></tr>
+</table></div>
+<p>For sizes, outside guidance is a useful floor: Apple suggests a hit region of at least
+<a href="https://developer.apple.com/design/human-interface-guidelines/buttons">44 x 44 points</a> and Google's
+Android help suggests <a href="https://support.google.com/accessibility/android/answer/7101858">48 x 48 dp</a>.
+These are not Roblox rules.</p>
+
+<h2 id="fit">2. Shrink a fixed-size window to fit</h2>
+<p>If rebuilding a window with Scale is too much work, keep its layout and scale the whole thing down only when
+it does not fit (<a href="https://create.roblox.com/docs/ui/on-screen-containers">screen containers and insets</a>). Name the window
+<code>Panel</code>.</p>
+<pre><code>-- LocalScript inside a ScreenGui. Shrinks a fixed-size window until it fits the safe area.
+local screen = script.Parent
+local panel = screen:WaitForChild(&quot;Panel&quot;) -- your window, sized in Offset, AnchorPoint 0.5, 0.5
+
+local MARGIN = 12 -- space to keep on each side
+
+screen.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets
+panel.AnchorPoint = Vector2.new(0.5, 0.5)
+panel.Position = UDim2.fromScale(0.5, 0.5)
+
+local scale = panel:FindFirstChildOfClass(&quot;UIScale&quot;) or Instance.new(&quot;UIScale&quot;)
+scale.Parent = panel
+
+local function fit()
+    local room = screen.AbsoluteSize
+    local width, height = panel.Size.X.Offset, panel.Size.Y.Offset
+    if room.X &lt;= 0 or width &lt;= 0 or height &lt;= 0 then
+        return
+    end
+    -- never enlarge, only shrink
+    scale.Scale = math.min(1, (room.X - 2 * MARGIN) / width, (room.Y - 2 * MARGIN) / height)
+end
+
+screen:GetPropertyChangedSignal(&quot;AbsoluteSize&quot;):Connect(fit)
+fit()</code></pre>
+<p class="limit">We checked its sizing outside Studio with stand-in screen sizes. Scaling down also shrinks buttons and text. Check the smallest button at the smallest screen; if
+it drops below your minimum, give that window a phone layout instead.</p>
+
+<h2 id="reach">3. Keep actions reachable</h2>
+<p>Keep your buttons out of the bottom corners, where Roblox draws the thumbstick and jump button, and put the
+main action just beside the jump button. Our
+<a href="https://kelvarionworks.com/roblox/mobile-thumb-zone-hud-layout-guide/">mobile HUD layout guide</a> gives approximate zone sizes and a
+sample button, and the free
+<a href="https://kelvarionworks.com/roblox/downloads/roblox-mobile-thumb-zone-cheat-sheet.pdf" data-track="checklist_download">thumb-zone and safe-area cheat sheet (PDF)</a>
+fits them on one page.</p>
+<aside><p><strong>ThumbZone</strong> (Free). Our free Studio plugin that draws the thumbstick, jump and top-left button zones over your viewport while you build.</p><p class="limit">Sizes are close approximations of Roblox's default controls. It draws in Studio only.</p><a class="buy" href="https://create.roblox.com/store/asset/116591576391762" data-track="roblox_click" data-track-meta="thumbzone">ThumbZone on Creator Store: Free</a></aside>
+
+<h2 id="audit">4. Find small and off-screen buttons while playing</h2>
+<p>Menus that scripts create do not show up in StarterGui. Run this during a play test with the Device Simulator
+set to a small phone, open the menu, and read the Output window.</p>
+<pre><code>-- Temporary LocalScript in StarterPlayerScripts. Lists small or off-screen buttons while you play,
+-- including ones your scripts create. Delete it before you publish.
+local Players = game:GetService(&quot;Players&quot;)
+
+local MIN = 44 -- Apple&#x27;s touch guideline; Android suggests 48
+local playerGui = Players.LocalPlayer:WaitForChild(&quot;PlayerGui&quot;)
+
+local function shown(object)
+    while object and object ~= playerGui do
+        if object:IsA(&quot;GuiObject&quot;) and not object.Visible then
+            return false
+        end
+        if object:IsA(&quot;ScreenGui&quot;) and not object.Enabled then
+            return false
+        end
+        object = object.Parent
+    end
+    return true
+end
+
+local function audit()
+    local found = 0
+    for _, button in playerGui:GetDescendants() do
+        local layer = button:FindFirstAncestorOfClass(&quot;ScreenGui&quot;)
+        if layer and button:IsA(&quot;GuiButton&quot;) and shown(button) then
+            local size = button.AbsoluteSize
+            local at = button.AbsolutePosition - layer.AbsolutePosition
+            local room = layer.AbsoluteSize
+            if size.X &lt; MIN or size.Y &lt; MIN then
+                found += 1
+                warn(`SMALL {button:GetFullName()} {math.floor(size.X)}x{math.floor(size.Y)}`)
+            end
+            if at.X &lt; 0 or at.Y &lt; 0 or at.X + size.X &gt; room.X or at.Y + size.Y &gt; room.Y then
+                found += 1
+                warn(`OUTSIDE {button:GetFullName()}`)
+            end
+        end
+    end
+    print(`UI audit: {found} problems`)
+end
+
+task.wait(5) -- open the menu you want to check before this runs
+audit()</code></pre>
+<p class="limit">We checked its logic outside Studio with stand-in objects. It checks size and screen bounds only:
+not overlap with Roblox's controls, and a button scrolled out of a ScrollingFrame can be reported as outside.</p>
+
+<h2 id="test">5. Test</h2>
+<ul class="check">
+<li><label><input type="checkbox"><span>A small phone, a large phone and a tablet in the Device Simulator</span></label></li>
+<li><label><input type="checkbox"><span>Portrait too, if your experience allows it</span></label></li>
+<li><label><input type="checkbox"><span>Every menu opened, including ones made by scripts</span></label></li>
+<li><label><input type="checkbox"><span>One session on a real phone, using both thumbs</span></label></li>
+</ul>
+<aside><p><strong>ThumbSafe</strong> ($4.99). Checks your StarterGui at four phone and tablet sizes: buttons under 44 x 44, tiny text, pixel-only panels, UI under the Roblox controls or top bar, and UI off screen.</p><p class="limit">It does not see UI created at runtime or your own buttons overlapping each other, and skips position checks inside list and grid layouts.</p><a class="buy" href="https://create.roblox.com/store/asset/127236627274008" data-track="roblox_click" data-track-meta="thumbsafe">ThumbSafe on Creator Store: $4.99</a></aside>
+<p>Building in pixels? See the <a href="https://kelvarionworks.com/roblox/ui-scaling-offset-to-scale-guide/">Offset to Scale guide</a>.</p>
+
+</main>
+<footer><div class="wrap">We make the tools linked on this page. Prices checked December 2026; the Creator Store
+price applies. Kelvarion is not affiliated with Roblox Corporation or Apple. Google is not affiliated either. This guide was written with AI assistance. <a href="/privacy/">Privacy</a></div></footer>
+</body>
+</html>

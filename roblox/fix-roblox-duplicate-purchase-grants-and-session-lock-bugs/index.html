@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fix Roblox Duplicate Purchases and Session Lock Bugs</title>
+<meta name="description" content="Roblox ProcessReceipt paying twice, purchases vanishing or players stuck on a session lock? Match the symptom and use a Luau receipt handler.">
+<meta name="theme-color" content="#07090c">
+<link rel="canonical" href="https://kelvarionworks.com/roblox/fix-roblox-duplicate-purchase-grants-and-session-lock-bugs/">
+<meta property="og:type" content="article">
+<meta property="og:title" content="Fix Roblox Duplicate Purchases and Session Lock Bugs">
+<meta property="og:description" content="Roblox ProcessReceipt paying twice, purchases vanishing or players stuck on a session lock? Match the symptom and use a Luau receipt handler.">
+<meta property="og:url" content="https://kelvarionworks.com/roblox/fix-roblox-duplicate-purchase-grants-and-session-lock-bugs/">
+<meta property="og:image" content="https://kelvarionworks.com/assets/og.png">
+<script defer src="/kw.js"></script>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#07090c;color:#e8edf3;font:16px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+a{color:#4fd2f5}
+.wrap{max-width:760px;margin:0 auto;padding:0 20px;overflow-wrap:break-word}
+header{border-bottom:1px solid #1c232d}
+header .wrap{display:flex;justify-content:space-between;align-items:center;min-height:56px}
+header a{text-decoration:none;font-weight:700}
+h1{font-size:clamp(1.7rem,5vw,2.5rem);line-height:1.18;margin:36px 0 12px}
+h2{font-size:1.45rem;line-height:1.25;margin:48px 0 12px;scroll-margin-top:12px}
+.lede{color:#a9b4c2}
+nav{display:flex;flex-wrap:wrap;gap:8px 20px}
+img{display:block;width:100%;height:auto;border-radius:10px;border:1px solid #1c232d}
+pre{background:#10151c;border:1px solid #1c232d;border-radius:10px;padding:14px;overflow-x:auto;font-size:.84rem;line-height:1.5}
+code{font-family:ui-monospace,Consolas,monospace;font-size:.92em}
+.table{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:.95rem}
+th,td{text-align:left;border-bottom:1px solid #1c232d;padding:8px 10px 8px 0}
+.limit{color:#8d99a8;font-size:.9rem}
+aside{background:#10151c;border:1px solid #1c232d;border-radius:14px;padding:4px 18px 18px;margin:20px 0}
+.buy{display:block;text-align:center;background:#4fd2f5;color:#04131b;font-weight:700;text-decoration:none;border-radius:10px;padding:12px}
+.check{list-style:none;padding:0}
+.check li{margin:10px 0}
+.check label{display:flex;gap:10px;align-items:flex-start}
+.check input{flex:none;width:18px;height:18px;margin-top:4px}
+footer{color:#8d99a8;font-size:.9rem;padding:40px 0}
+</style>
+</head>
+<body>
+<header><div class="wrap"><a href="/">Kelvarion</a><a href="/roblox/">Roblox tools</a></div></header>
+<main class="wrap">
+
+<h1>Fix Roblox duplicate purchase grants and DataStore session-lock problems</h1>
+<p class="lede">Coins paid twice, coins that vanish after rejoining, or a player stuck at "data could not be
+loaded". Each has a different cause. Find your symptom, then use the receipt handler below, which grants through
+the same locked data your game saves.</p>
+<nav><a href="#symptoms">Symptoms</a> <a href="#handler">Receipt handler</a> <a href="#lock">Lock problems</a> <a href="#test">Test it</a></nav>
+
+<h2 id="symptoms">1. Match the symptom</h2>
+<div class="table"><table>
+<tr><th>What you see</th><th>Likely cause</th><th>Fix</th></tr>
+<tr><td>One purchase pays out twice</td><td>The <code>PurchaseId</code> is not saved with the reward</td><td>Record both in the same entry</td></tr>
+<tr><td>Coins appear, then disappear</td><td>The receipt writes the store directly and your auto-save overwrites it</td><td>Grant into the loaded data, then save that</td></tr>
+<tr><td>Paid, but never received</td><td><code>PurchaseGranted</code> returned before a save succeeded</td><td>Confirm only after the save</td></tr>
+<tr><td>Some products stop working</td><td>Two scripts set <code>ProcessReceipt</code>; the second replaces the first</td><td>One handler with a product table</td></tr>
+<tr><td>Progress rolls back after a server hop</td><td>The old server saved after the new one loaded</td><td>A session lock</td></tr>
+</table></div>
+<p>Roblox can send the same receipt again until your handler returns <code>PurchaseGranted</code>
+(<a href="https://create.roblox.com/docs/production/monetization/developer-products">developer products</a>).</p>
+
+<h2 id="handler">2. A receipt handler that uses your session-locked data</h2>
+<p>This pairs with the saving script in our
+<a href="https://kelvarionworks.com/roblox/how-to-build-safe-roblox-datastore-saving-with-retries-and-auto-save/">DataStore saving guide</a>.
+Paste it at the end of that script so it can use its <code>sessions</code> table and <code>save</code> function.
+Remove any other script that sets <code>ProcessReceipt</code>.</p>
+<pre><code>-- Paste at the END of the saving script. It uses that script&#x27;s `sessions` and `save`.
+local MarketplaceService = game:GetService(&quot;MarketplaceService&quot;)
+
+local KEEP = 100 -- purchase ids remembered per player
+
+-- one entry per developer product: change data, never yield
+local PRODUCTS = {
+    [0] = function(data, player) -- replace 0 with your product id
+        data.Coins += 100
+        player.leaderstats.Coins.Value = data.Coins
+    end,
+}
+
+MarketplaceService.ProcessReceipt = function(receipt)
+    local grant = PRODUCTS[receipt.ProductId]
+    local session = sessions[receipt.PlayerId]
+    -- no loaded, locked data on this server: do not confirm, Roblox asks again later
+    if not grant or not session or not session.data or session.leaving or session.lost then
+        return Enum.ProductPurchaseDecision.NotProcessedYet
+    end
+
+    local data = session.data
+    data.Receipts = data.Receipts or {}
+    if not table.find(data.Receipts, receipt.PurchaseId) then
+        grant(data, session.player)
+        table.insert(data.Receipts, receipt.PurchaseId)
+        if #data.Receipts &gt; KEEP then
+            table.remove(data.Receipts, 1)
+        end
+    end
+
+    -- save even when the id is already there: the earlier save may have failed
+    if not save(session, false) then
+        return Enum.ProductPurchaseDecision.NotProcessedYet
+    end
+    return Enum.ProductPurchaseDecision.PurchaseGranted
+end</code></pre>
+<p class="limit">We ran it, joined to that saving script, against a stand-in data store outside Studio: a repeat
+receipt, a failed save followed by a retry, a purchase before data loaded and a lock taken by another server. We
+have not run it against live purchases. It remembers 100 purchase ids per player.</p>
+<p>One thing to expect: if a save fails, the player already has the coins in memory. The next try, or the next
+auto-save, writes the coins and the id together, so they are not paid a second time. If the server stops before
+any save works, neither is stored and the purchase was never confirmed.</p>
+
+<h2 id="lock">3. Session-lock problems</h2>
+<div class="table"><table>
+<tr><th>Problem</th><th>Check</th></tr>
+<tr><td>Player cannot load after a server crash</td><td>The lock stays until it expires (10 minutes in our script). Decide how long you can accept.</td></tr>
+<tr><td>"Busy" on a quick server hop</td><td>The old server is still saving. Wait and retry rather than loading anyway.</td></tr>
+<tr><td>Locks never released on shutdown</td><td>Save every session inside <code>BindToClose</code> and keep that work short.</td></tr>
+<tr><td>A repaired value comes back</td><td>A server still held the old data. Edit while the player is out of the game.</td></tr>
+<tr><td>Players load with empty data</td><td>A failed load was treated as a new player. Never save what you could not load.</td></tr>
+</table></div>
+
+<h2 id="test">4. Test before you ship</h2>
+<ul class="check">
+<li><label><input type="checkbox"><span>A test purchase pays once, and rejoining shows the same total</span></label></li>
+<li><label><input type="checkbox"><span>Only one script sets ProcessReceipt</span></label></li>
+<li><label><input type="checkbox"><span>A forced save error returns NotProcessedYet</span></label></li>
+<li><label><input type="checkbox"><span>Moving between two published test servers keeps the newest data</span></label></li>
+</ul>
+<p>Printable: our free
+<a href="https://kelvarionworks.com/roblox/downloads/roblox-processreceipt-datastore-checklist.pdf" data-track="checklist_download">ProcessReceipt and DataStore safety checklist (PDF)</a>.</p>
+
+<aside><p><strong>MonetizeSafe & NetGuard</strong> ($24.99). Our Studio plugin that adds four readable server modules in one click: session-locked saves, a ProcessReceipt handler that records each purchase once and does not confirm it if the save fails, currency helpers, and per-player rate limits and argument checks for remotes.</p><p class="limit">You still connect your product ids and reward code, test purchases yourself, and move any existing player data yourself.</p><a class="buy" href="https://create.roblox.com/store/asset/125332396455898" data-track="roblox_click" data-track-meta="monetizesafe">MonetizeSafe & NetGuard on Creator Store: $24.99</a></aside>
+<aside><p><strong>DataGuard</strong> ($14.99). Our Studio plugin for reading and repairing DataStore entries after something has gone wrong: review each change before saving, and restore values it replaced.</p><p class="limit">It edits real data in a published place with API access on. A live server can still save over your edit. Standard data stores only.</p><a class="buy" href="https://create.roblox.com/store/asset/124545796854104" data-track="roblox_click" data-track-meta="dataguard">DataGuard on Creator Store: $14.99</a></aside>
+<p>More: the <a href="https://kelvarionworks.com/roblox/monetization-processreceipt-and-gamepass-guide/">ProcessReceipt and Game Pass guide</a>
+and the <a href="https://kelvarionworks.com/roblox/datastore-safe-editing-guide/">safe DataStore editing guide</a>.</p>
+<p>Free to use, no sign-in: our <a href="https://kelvarionworks.com/roblox/datastore-budget-calculator/">DataStore request budget calculator</a> and <a href="https://kelvarionworks.com/roblox/game-pass-price-list-calculator/">game pass and product price list calculator</a>.</p>
+</main>
+<footer><div class="wrap">We make the tools linked on this page. Prices checked December 2026; the Creator Store
+price applies. Kelvarion is not affiliated with Roblox Corporation or Apple. Google is not affiliated either. This guide was written with AI assistance. <a href="/privacy/">Privacy</a></div></footer>
+</body>
+</html>
