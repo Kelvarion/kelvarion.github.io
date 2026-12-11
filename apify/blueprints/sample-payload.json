@@ -1,0 +1,26 @@
+{
+  "text": "Page changed: Example Pricing &amp; Plans\nhttps://example.com/pricing\nPrice changed: $29 -&gt; $39. 1 line added, 1 line removed.\nAdded: $39\nRemoved: $29",
+  "event": "saas_page_changed",
+  "url": "https://example.com/pricing",
+  "finalUrl": "https://example.com/pricing",
+  "title": "Example Pricing & Plans",
+  "checkedAt": "2026-12-11T08:00:00.000Z",
+  "previousCapturedAt": "2026-12-04T08:00:00.000Z",
+  "previousHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "currentHash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "changeSummary": "Price changed: $29 -> $39. 1 line added, 1 line removed.",
+  "addedPriceTokens": [
+    "$39"
+  ],
+  "removedPriceTokens": [
+    "$29"
+  ],
+  "addedHeadings": [],
+  "removedHeadings": [],
+  "addedLines": [
+    "Pro plan $39 per month"
+  ],
+  "removedLines": [
+    "Pro plan $29 per month"
+  ]
+}

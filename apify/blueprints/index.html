@@ -3,11 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Free n8n and GitHub Actions blueprints for monitoring</title>
-<meta name="description" content="Copy-paste n8n workflows and GitHub Actions files for pricing alerts, feed keywords, broken links and domain audits, using Kelvarion Actors on Apify.">
+<title>Free n8n, GitHub Actions, Python and webhook blueprints for monitoring</title>
+<meta name="description" content="Copy-paste n8n workflows, GitHub Actions files, a Python CSV report and a Make/Zapier webhook recipe for pricing alerts, feed keywords, broken links and domain audits, using Kelvarion Actors on Apify.">
 <link rel="canonical" href="https://kelvarionworks.com/apify/blueprints/">
-<meta property="og:title" content="Free n8n and GitHub Actions blueprints for monitoring">
-<meta property="og:description" content="Copy-paste n8n workflows and GitHub Actions files for pricing alerts, feed keywords, broken links and domain audits, using Kelvarion Actors on Apify.">
+<meta property="og:title" content="Free n8n, GitHub Actions, Python and webhook blueprints for monitoring">
+<meta property="og:description" content="Copy-paste n8n workflows, GitHub Actions files, a Python CSV report and a Make/Zapier webhook recipe for pricing alerts, feed keywords, broken links and domain audits, using Kelvarion Actors on Apify.">
 <meta property="og:image" content="https://kelvarionworks.com/assets/og/apify-blueprints.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -28,17 +28,18 @@ pre code{padding:0;background:none;overflow-wrap:normal}
 <header class="nav"><nav class="wrap" aria-label="Main"><a class="logo" href="/"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#4fd2f5"/><path d="M9 7h4.4v7.6L19.8 7H25l-7.2 8.4L25.4 25h-5.3l-5.3-6.8-1.4 1.6V25H9z" fill="#04131b"/></svg>Kelvarion</a><input type="checkbox" id="nvt" class="nvt" aria-label="Open menu"><span class="burger" aria-hidden="true"><span></span></span><div class="navlinks"><details class="dd"><summary>Products</summary><div class="ddp"><a href="/trades/">Contractor spreadsheets<small>Estimating, quotes and job costing</small></a><a href="/landlords/">Landlord tools<small>Rent, repairs and rental math</small></a><a href="/freelancers/">Freelancer tools<small>Quotes, invoices and rates</small></a><a href="/sellers/">Seller tools<small>Fees, shipping and margins</small></a><a href="/#extensions">Browser extensions<small>Free to start, Pro when you need it</small></a><a href="/plugins/">WordPress and Shopify plugins<small>For contractor and shop sites</small></a><a href="/assets/">Game and dev assets<small>Free Lite packs and Godot tutorials</small></a><a href="/roblox/">Roblox Studio tools<small>Plugins, guides and our games</small></a><a href="/apify/">Apify data<small>Public-web Actors and blueprints</small></a><a href="/apps/">Android apps<small>Ledger apps, in testing</small></a><a href="/games/">Games<small>Seven free browser games</small></a><a href="/studio/">Web Studio<small>Websites for local businesses</small></a></div></details><a href="/studio/">Websites</a><a href="/compare/">Compare</a><a href="/guides/">Guides</a><a class="navcta" href="/tools/">Free tools &rarr;</a></div></nav></header>
 <main class="article">
 <h1>Automation blueprints</h1>
-<p class="lede">Five ready-made workflows that run our data tools on a schedule. The files are free; each run of a tool is billed per event to your own Apify account.</p>
+<p class="lede">Seven ready-made workflows and scripts that run our data tools on a schedule. The files are free; each run of a tool is billed per event to your own Apify account.</p>
 <div class="callout">Kelvarion builds and sells the Actors these files call. The files were written with AI assistance and tested against the live Actors on December 10, 2026.</div>
 <p><a href="/apify/apify-monitoring-blueprints-cheat-sheet.pdf" data-track="blueprint_download" data-track-meta="cheat-sheet.pdf">One-page printable cheat sheet (PDF)</a>: Actors, prices, workflows and a sample call.</p>
 <h2>Set up</h2>
 <p><strong>n8n:</strong> paste the file onto an empty canvas. Create a Header Auth credential named <code>Authorization</code> with the value <code>Bearer &lt;your Apify token&gt;</code>, select it on each node that calls <code>api.apify.com</code>, then edit the <strong>Config</strong> node.</p>
 <p><strong>GitHub Actions:</strong> copy the file into <code>.github/workflows/</code> in your repository and add the secrets it names.</p>
+<p><strong>Python and webhooks:</strong> run the file with Python 3.9 or newer. Set <code>APIFY_TOKEN</code> for the report script; the webhook script needs only your hook address.</p>
 <h2>n8n: competitor pricing changes to Slack</h2>
 <p>Runs daily and posts only the pages that changed.</p>
 <p class="note">Uses <a href="https://apify.com/kelvarion/saas-pricing-changelog-monitor?utm_source=blueprints&amp;utm_medium=site" data-track="apify_click" data-track-meta="saas-pricing-changelog-monitor" rel="noopener">Pricing &amp; Changelog Monitor</a>. 2 pages daily: about $0.60 a month, plus $0.02 per change.</p>
 <div class="cta"><a class="btn" href="01-competitor-pricing-diff-to-slack.json" download data-track="blueprint_download" data-track-meta="01-competitor-pricing-diff-to-slack.json">Download JSON</a></div>
-<details><summary>Show the file (219 lines)</summary><div class="codeblock"><button type="button" class="copy" data-copy="code-13" data-track="blueprint_copy" data-track-meta="01-competitor-pricing-diff-to-slack.json">Copy</button><pre id="code-13"><code>{
+<details><summary>Show the file (219 lines)</summary><div class="codeblock"><button type="button" class="copy" data-copy="code-25" data-track="blueprint_copy" data-track-meta="01-competitor-pricing-diff-to-slack.json">Copy</button><pre id="code-25"><code>{
   &quot;name&quot;: &quot;Competitor pricing diff to Slack (Apify)&quot;,
   &quot;nodes&quot;: [
     {
@@ -261,7 +262,7 @@ pre code{padding:0;background:none;overflow-wrap:normal}
 <p>Every 6 hours, posts new RSS, Atom or JSON Feed items that match your keywords.</p>
 <p class="note">Uses <a href="https://apify.com/kelvarion/rss-atom-keyword-monitor?utm_source=blueprints&amp;utm_medium=site" data-track="apify_click" data-track-meta="rss-atom-keyword-monitor" rel="noopener">Feed Keyword Monitor</a>. 2 feeds: about $0.72 a month, plus $0.01 per match.</p>
 <div class="cta"><a class="btn" href="02-rss-keyword-alerts-to-slack.json" download data-track="blueprint_download" data-track-meta="02-rss-keyword-alerts-to-slack.json">Download JSON</a></div>
-<details><summary>Show the file (219 lines)</summary><div class="codeblock"><button type="button" class="copy" data-copy="code-14" data-track="blueprint_copy" data-track-meta="02-rss-keyword-alerts-to-slack.json">Copy</button><pre id="code-14"><code>{
+<details><summary>Show the file (219 lines)</summary><div class="codeblock"><button type="button" class="copy" data-copy="code-26" data-track="blueprint_copy" data-track-meta="02-rss-keyword-alerts-to-slack.json">Copy</button><pre id="code-26"><code>{
   &quot;name&quot;: &quot;RSS keyword alerts to Slack (Apify)&quot;,
   &quot;nodes&quot;: [
     {
@@ -484,7 +485,7 @@ pre code{padding:0;background:none;overflow-wrap:normal}
 <p>Every Monday, one Slack summary with the weakest sites first, SSL expiry warnings and blocked AI crawlers.</p>
 <p class="note">Uses <a href="https://apify.com/kelvarion/website-health-contact-auditor?utm_source=blueprints&amp;utm_medium=site" data-track="apify_click" data-track-meta="website-health-contact-auditor" rel="noopener">Website Health Auditor</a> and <a href="https://apify.com/kelvarion/ai-search-readiness-auditor?utm_source=blueprints&amp;utm_medium=site" data-track="apify_click" data-track-meta="ai-search-readiness-auditor" rel="noopener">AI-Search Readiness Auditor</a>. 3 domains: about $0.05 a run.</p>
 <div class="cta"><a class="btn" href="03-weekly-domain-audit-to-slack.json" download data-track="blueprint_download" data-track-meta="03-weekly-domain-audit-to-slack.json">Download JSON</a></div>
-<details><summary>Show the file (265 lines)</summary><div class="codeblock"><button type="button" class="copy" data-copy="code-15" data-track="blueprint_copy" data-track-meta="03-weekly-domain-audit-to-slack.json">Copy</button><pre id="code-15"><code>{
+<details><summary>Show the file (265 lines)</summary><div class="codeblock"><button type="button" class="copy" data-copy="code-27" data-track="blueprint_copy" data-track-meta="03-weekly-domain-audit-to-slack.json">Copy</button><pre id="code-27"><code>{
   &quot;name&quot;: &quot;Weekly domain health and AI-search audit to Slack (Apify)&quot;,
   &quot;nodes&quot;: [
     {
@@ -753,7 +754,7 @@ pre code{padding:0;background:none;overflow-wrap:normal}
 <p>Daily pricing diff to Slack. Needs the secrets APIFY_TOKEN and SLACK_WEBHOOK_URL.</p>
 <p class="note">Uses <a href="https://apify.com/kelvarion/saas-pricing-changelog-monitor?utm_source=blueprints&amp;utm_medium=site" data-track="apify_click" data-track-meta="saas-pricing-changelog-monitor" rel="noopener">Pricing &amp; Changelog Monitor</a>. 2 pages daily: about $0.60 a month, plus $0.02 per change.</p>
 <div class="cta"><a class="btn" href="competitor-pricing-watch.yml" download data-track="blueprint_download" data-track-meta="competitor-pricing-watch.yml">Download YAML</a></div>
-<details><summary>Show the file (82 lines)</summary><div class="codeblock"><button type="button" class="copy" data-copy="code-16" data-track="blueprint_copy" data-track-meta="competitor-pricing-watch.yml">Copy</button><pre id="code-16"><code># Daily competitor pricing / changelog diff, posted to Slack.
+<details><summary>Show the file (82 lines)</summary><div class="codeblock"><button type="button" class="copy" data-copy="code-28" data-track="blueprint_copy" data-track-meta="competitor-pricing-watch.yml">Copy</button><pre id="code-28"><code># Daily competitor pricing / changelog diff, posted to Slack.
 #
 # Actor:  https://apify.com/kelvarion/saas-pricing-changelog-monitor
 # Price:  $0.01 per page checked + $0.02 per page that changed (billed to your Apify account).
@@ -839,7 +840,7 @@ jobs:
 <p>Crawls your sitemap and opens or updates one GitHub Issue when links break. Needs the secret APIFY_TOKEN and the variable SITE_URL.</p>
 <p class="note">Uses <a href="https://apify.com/kelvarion/sitemap-broken-link-crawler?utm_source=blueprints&amp;utm_medium=site" data-track="apify_click" data-track-meta="sitemap-broken-link-crawler" rel="noopener">Sitemap &amp; Broken-Link Crawler</a>. 100 pages weekly: about $0.90 a month.</p>
 <div class="cta"><a class="btn" href="sitemap-link-guard.yml" download data-track="blueprint_download" data-track-meta="sitemap-link-guard.yml">Download YAML</a></div>
-<details><summary>Show the file (102 lines)</summary><div class="codeblock"><button type="button" class="copy" data-copy="code-17" data-track="blueprint_copy" data-track-meta="sitemap-link-guard.yml">Copy</button><pre id="code-17"><code># Weekly sitemap crawl. Opens (or comments on) one GitHub Issue when links break.
+<details><summary>Show the file (102 lines)</summary><div class="codeblock"><button type="button" class="copy" data-copy="code-29" data-track="blueprint_copy" data-track-meta="sitemap-link-guard.yml">Copy</button><pre id="code-29"><code># Weekly sitemap crawl. Opens (or comments on) one GitHub Issue when links break.
 #
 # Actor:  https://apify.com/kelvarion/sitemap-broken-link-crawler
 # Price:  $0.005 per run + $0.002 per page (100 pages = $0.205, billed to your Apify account).
@@ -941,12 +942,215 @@ jobs:
           else
             gh issue create --title &quot;$TITLE&quot; --body-file body.md
           fi</code></pre></div></details>
+<h2>Python: weekly broken-link and pricing report as CSV</h2>
+<p>One script, no packages to install. It crawls your site and checks the pricing pages you list, then writes CSV files that open in Excel or import into Google Sheets (File, then Import). Run it weekly with cron or Task Scheduler. Needs Python 3.9 or newer and the environment variable APIFY_TOKEN. Usage: python weekly_site_report.py https://your-site.com https://rival.com/pricing. The first run only saves a baseline for each pricing page, so changes show from the second run.</p>
+<p class="note">Uses <a href="https://apify.com/kelvarion/sitemap-broken-link-crawler?utm_source=blueprints&amp;utm_medium=site" data-track="apify_click" data-track-meta="sitemap-broken-link-crawler" rel="noopener">Sitemap &amp; Broken-Link Crawler</a> and <a href="https://apify.com/kelvarion/saas-pricing-changelog-monitor?utm_source=blueprints&amp;utm_medium=site" data-track="apify_click" data-track-meta="saas-pricing-changelog-monitor" rel="noopener">Pricing &amp; Changelog Monitor</a>. 100 pages and 3 pricing pages: about $0.24 a run.</p>
+<div class="cta"><a class="btn" href="weekly_site_report.py" download data-track="blueprint_download" data-track-meta="weekly_site_report.py">Download Python</a></div>
+<details><summary>Show the file (143 lines)</summary><div class="codeblock"><button type="button" class="copy" data-copy="code-30" data-track="blueprint_copy" data-track-meta="weekly_site_report.py">Copy</button><pre id="code-30"><code>#!/usr/bin/env python3
+&quot;&quot;&quot;Weekly site report: broken links and pricing-page changes, as CSV files.
+
+Runs two Kelvarion Actors on Apify and writes plain CSV files you can open in
+Excel, or in Google Sheets with File &gt; Import (or from a Drive-synced folder).
+
+  Broken links:  https://apify.com/kelvarion/sitemap-broken-link-crawler
+                 $0.005 per run + $0.002 per page (100 pages = $0.205)
+  Pricing pages: https://apify.com/kelvarion/saas-pricing-changelog-monitor
+                 $0.01 per page checked + $0.02 per page that changed
+
+Costs are billed to your own Apify account. The runs are capped with
+maxTotalChargeUsd. Python 3.9 or newer, no packages to install.
+
+  export APIFY_TOKEN=...            # your Apify API token
+  python weekly_site_report.py https://example.com https://example.com/pricing https://example.org/pricing
+
+The first argument is the site to crawl. Every further argument is a pricing or
+changelog page to watch. The first run only saves a baseline for each page;
+changes appear from the second run on, so run it on a schedule (for example
+every Monday).
+
+Files written to ./reports (or REPORT_DIR):
+  broken-links-YYYY-MM-DD.csv   one row per broken link
+  pricing-checks-YYYY-MM-DD.csv one row per pricing page checked
+  pricing-history.csv           grows by one row per detected change; chart it in a sheet
+&quot;&quot;&quot;
+import csv
+import json
+import os
+import sys
+import urllib.error
+import urllib.request
+from datetime import date
+from pathlib import Path
+
+API = os.environ.get(&quot;APIFY_API_BASE&quot;, &quot;https://api.apify.com/v2&quot;)  # only changed for tests
+MAX_PAGES = int(os.environ.get(&quot;MAX_PAGES&quot;, &quot;100&quot;))
+
+
+def run_actor(name, actor_input, max_charge_usd):
+    &quot;&quot;&quot;Run an Actor and wait for it. The synchronous call is limited to 300 seconds.&quot;&quot;&quot;
+    token = os.environ.get(&quot;APIFY_TOKEN&quot;)
+    if not token:
+        sys.exit(&quot;Set APIFY_TOKEN first.&quot;)
+    url = f&quot;{API}/acts/kelvarion~{name}/run-sync-get-dataset-items?maxTotalChargeUsd={max_charge_usd}&quot;
+    request = urllib.request.Request(
+        url,
+        data=json.dumps(actor_input).encode(),
+        headers={&quot;Authorization&quot;: f&quot;Bearer {token}&quot;, &quot;Content-Type&quot;: &quot;application/json&quot;},
+        method=&quot;POST&quot;,
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=310) as response:
+            return json.load(response)
+    except urllib.error.HTTPError as err:
+        sys.exit(f&quot;{name}: HTTP {err.code} {err.read().decode(errors='replace')[:300]}&quot;)
+
+
+def broken_link_rows(pages):
+    rows = []
+    for page in pages:
+        if page.get(&quot;error&quot;) or (page.get(&quot;httpStatus&quot;) or 0) &gt;= 400:
+            rows.append([page[&quot;url&quot;], page[&quot;url&quot;], &quot;page&quot;, page.get(&quot;error&quot;) or f&quot;HTTP {page['httpStatus']}&quot;])
+        for link in page.get(&quot;brokenInternalLinks&quot;) or []:
+            rows.append([page[&quot;url&quot;], link[&quot;url&quot;], &quot;internal&quot;, link.get(&quot;error&quot;) or f&quot;HTTP {link.get('status')}&quot;])
+        for link in page.get(&quot;brokenExternalLinks&quot;) or []:
+            # Large sites often answer checkers with 403, 429 or 999 although the page works.
+            if link.get(&quot;status&quot;) in (404, 410) or 500 &lt;= (link.get(&quot;status&quot;) or 0) &lt; 600:
+                rows.append([page[&quot;url&quot;], link[&quot;url&quot;], &quot;external&quot;, f&quot;HTTP {link['status']}&quot;])
+    return rows
+
+
+def pricing_rows(results, today):
+    return [
+        [
+            today,
+            r[&quot;url&quot;],
+            r.get(&quot;title&quot;) or &quot;&quot;,
+            r[&quot;status&quot;],
+            r.get(&quot;changeSummary&quot;) or &quot;&quot;,
+            &quot;, &quot;.join(r.get(&quot;addedPriceTokens&quot;) or []),
+            &quot;, &quot;.join(r.get(&quot;removedPriceTokens&quot;) or []),
+            r.get(&quot;error&quot;) or &quot;&quot;,
+        ]
+        for r in results
+    ]
+
+
+def write_csv(path, header, rows, append=False):
+    new_file = not path.exists() or not append
+    # utf-8-sig adds a byte-order mark so Excel and Sheets read accents and symbols correctly.
+    with open(path, &quot;a&quot; if append else &quot;w&quot;, newline=&quot;&quot;, encoding=&quot;utf-8-sig&quot; if new_file else &quot;utf-8&quot;) as handle:
+        writer = csv.writer(handle)
+        if new_file:
+            writer.writerow(header)
+        writer.writerows(rows)
+
+
+def main(argv):
+    if not argv:
+        sys.exit(&quot;Usage: weekly_site_report.py SITE_URL [PRICING_PAGE_URL ...]&quot;)
+    if not os.environ.get(&quot;APIFY_TOKEN&quot;):
+        sys.exit(&quot;Set APIFY_TOKEN first.&quot;)
+    if hasattr(sys.stdout, &quot;reconfigure&quot;):
+        sys.stdout.reconfigure(errors=&quot;replace&quot;)  # old Windows consoles cannot print every symbol
+    site, pricing_urls = argv[0], argv[1:]
+    today = date.today().isoformat()
+    out = Path(os.environ.get(&quot;REPORT_DIR&quot;, &quot;reports&quot;))
+    out.mkdir(parents=True, exist_ok=True)
+
+    pages = run_actor(
+        &quot;sitemap-broken-link-crawler&quot;,
+        {&quot;startUrl&quot;: site, &quot;crawlMode&quot;: &quot;sitemap_and_links&quot;, &quot;maxPages&quot;: MAX_PAGES},
+        max_charge_usd=round(0.005 + 0.002 * MAX_PAGES + 0.05, 2),
+    )
+    if not pages:
+        sys.exit(&quot;The crawl returned no pages.&quot;)
+    links = broken_link_rows(pages)
+    write_csv(out / f&quot;broken-links-{today}.csv&quot;, [&quot;page&quot;, &quot;link&quot;, &quot;kind&quot;, &quot;problem&quot;], links)
+    print(f&quot;Crawled {len(pages)} pages, found {len(links)} broken links.&quot;)
+
+    if pricing_urls:
+        results = run_actor(
+            &quot;saas-pricing-changelog-monitor&quot;,
+            {&quot;urls&quot;: pricing_urls},
+            max_charge_usd=round(0.03 * len(pricing_urls) + 0.05, 2),
+        )
+        rows = pricing_rows(results, today)
+        header = [&quot;date&quot;, &quot;url&quot;, &quot;title&quot;, &quot;status&quot;, &quot;summary&quot;, &quot;added_prices&quot;, &quot;removed_prices&quot;, &quot;error&quot;]
+        write_csv(out / f&quot;pricing-checks-{today}.csv&quot;, header, rows)
+        changed = [row for row in rows if row[3] == &quot;changed&quot;]
+        write_csv(out / &quot;pricing-history.csv&quot;, header, changed, append=True)
+        errors = [row for row in rows if row[3] == &quot;error&quot;]
+        print(f&quot;Checked {len(rows)} pricing pages: {len(changed)} changed, {len(errors)} could not be checked.&quot;)
+        for row in changed:
+            print(f&quot;  {row[1]}: {row[4]}&quot;)
+
+    print(f&quot;Files are in {out.resolve()}&quot;)
+
+
+if __name__ == &quot;__main__&quot;:
+    main(sys.argv[1:])</code></pre></div></details>
+<h2>Make and Zapier: pricing-change alerts through a webhook</h2>
+<p>Create a Custom webhook in Make or a Catch Hook in Zapier and copy its address. Run this script once with that address, so the tool sees an example and offers the fields (title, url, changeSummary, addedPriceTokens and more). Then paste the same address into the webhookUrl input of the Actor and schedule the Actor. It posts only when a page changed; map the text field for a ready-made Slack message. This was tested against a local receiver and has not been run inside Make or Zapier.</p>
+<p class="note">Uses <a href="https://apify.com/kelvarion/saas-pricing-changelog-monitor?utm_source=blueprints&amp;utm_medium=site" data-track="apify_click" data-track-meta="saas-pricing-changelog-monitor" rel="noopener">Pricing &amp; Changelog Monitor</a>. $0.01 per page checked, plus $0.02 per change.</p>
+<div class="cta"><a class="btn" href="send_test_event.py" download data-track="blueprint_download" data-track-meta="send_test_event.py">Download Python</a> <a class="btn" href="sample-payload.json" download data-track="blueprint_download" data-track-meta="sample-payload.json">Download sample payload (JSON)</a></div>
+<details><summary>Show the file (52 lines)</summary><div class="codeblock"><button type="button" class="copy" data-copy="code-31" data-track="blueprint_copy" data-track-meta="send_test_event.py">Copy</button><pre id="code-31"><code>#!/usr/bin/env python3
+&quot;&quot;&quot;Send the sample &quot;pricing page changed&quot; event to your own Make or Zapier webhook.
+
+Make and Zapier need to see one real example before they can offer the fields
+(title, url, addedPriceTokens ...) in later steps. This sends exactly one POST
+with the sample file next to this script. Nothing else is contacted.
+
+  python send_test_event.py https://hook.eu1.make.com/your-hook-id
+  python send_test_event.py https://hooks.zapier.com/hooks/catch/123/abc
+
+Python 3.9 or newer, no packages to install. The address must be HTTPS
+(http://localhost is allowed for testing the script itself).
+&quot;&quot;&quot;
+import json
+import sys
+import urllib.error
+import urllib.request
+from pathlib import Path
+from urllib.parse import urlparse
+
+SAMPLE = Path(__file__).with_name(&quot;sample-payload.json&quot;)
+
+
+def send(url, payload=None):
+    parsed = urlparse(url)
+    local = parsed.scheme == &quot;http&quot; and parsed.hostname in (&quot;localhost&quot;, &quot;127.0.0.1&quot;)
+    if parsed.scheme != &quot;https&quot; and not local:
+        raise ValueError(&quot;The webhook address must start with https://&quot;)
+    body = json.dumps(payload or json.loads(SAMPLE.read_text(encoding=&quot;utf-8&quot;))).encode()
+    request = urllib.request.Request(
+        url, data=body, headers={&quot;Content-Type&quot;: &quot;application/json&quot;}, method=&quot;POST&quot;
+    )
+    with urllib.request.urlopen(request, timeout=20) as response:
+        return response.status, response.read().decode(errors=&quot;replace&quot;)[:200]
+
+
+def main(argv):
+    if len(argv) != 1:
+        sys.exit(&quot;Usage: send_test_event.py WEBHOOK_URL&quot;)
+    try:
+        status, text = send(argv[0])
+    except ValueError as err:
+        sys.exit(str(err))
+    except urllib.error.HTTPError as err:
+        sys.exit(f&quot;The webhook answered HTTP {err.code}. Check the address.&quot;)
+    except urllib.error.URLError as err:
+        sys.exit(f&quot;Could not reach the webhook: {err.reason}&quot;)
+    print(f&quot;Sent. The webhook answered HTTP {status}: {text}&quot;)
+
+
+if __name__ == &quot;__main__&quot;:
+    main(sys.argv[1:])</code></pre></div></details>
 <h2>Good to know</h2>
 <ul>
 <li>Every call sends <code>maxTotalChargeUsd</code>, which caps what one run can charge. Raise it if you add many more pages, feeds or domains.</li>
 <li>The call used here is limited to 300 seconds. Split large lists.</li>
 <li>The pricing and feed monitors save state when they run. If posting to Slack fails afterwards, that change is not reported again; it stays in the run's dataset.</li>
-<li>The n8n files ran in n8n 1.123 and the GitHub Actions shell steps ran locally, both with Slack replaced by a test server. The files have not been run in a real Slack workspace or on GitHub's runners.</li>
+<li>The n8n files ran in n8n 1.123 and the GitHub Actions shell steps ran locally, both with Slack replaced by a test server. The Python files ran against local stand-ins for Apify and for your webhook. None has been run in a real Slack workspace, on GitHub's runners or inside Make or Zapier.</li>
 </ul>
 <p>Longer walkthroughs: <a href="/guides/competitor-pricing-change-alerts-slack/">Get a Slack alert when a competitor changes their pricing page</a> · <a href="/guides/weekly-broken-link-check-github-issue/">A weekly broken-link check that files its own GitHub issue</a> · <a href="/guides/audit-domains-ssl-ai-crawler-access/">Audit a list of domains for SSL expiry, SEO basics and AI crawler access</a></p>
 </main>
