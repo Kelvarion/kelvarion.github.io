@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; connect-src https://c.kelvarionworks.com; style-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+  <title>Rent increase vs turnover cost calculator | Kelvarion</title>
+  <meta name="description" content="Weigh a rent increase against the cost of a vacancy: lost rent, make-ready and leasing fee, and the months to earn it back. Free, no account.">
+  <link rel="icon" href="data:,">
+  <link rel="canonical" href="https://kelvarionworks.com/landlords/rent-increase-vs-turnover-cost-calculator/">
+  <meta property="og:title" content="Rent increase vs turnover cost calculator">
+  <meta property="og:description" content="Weigh a rent increase against the cost of a vacancy: lost rent, make-ready and leasing fee, and the months to earn it back. Free, no account.">
+  <meta property="og:image" content="https://kelvarionworks.com/assets/og.png">
+  <meta property="og:url" content="https://kelvarionworks.com/landlords/rent-increase-vs-turnover-cost-calculator/">
+  <meta property="og:type" content="website">
+  <link rel="stylesheet" href="style.css">
+  <script defer src="/kw.js"></script>
+</head>
+<body>
+  <header class="screen">
+    <p class="crumb"><a href="/">Kelvarion</a> · <a href="/landlords/">Landlord tools</a></p>
+    <h1>Rent increase vs turnover cost calculator</h1>
+    <p>Before you send a renewal at a higher rent, see what one move-out would cost and how long the increase takes to pay for it. Free, no account. What you type stays in this browser. Amounts are in US dollars.</p>
+    <p class="warn">A planning estimate from your own figures. It does not check notice periods, rent control or lease terms, which differ by place.</p>
+  </header>
+
+  <main>
+    <div class="editor screen">
+      <section aria-labelledby="h-0" class="accent">
+        <h2 id="h-0">The increase</h2>
+        <p class="hint">The boxes start with made-up example figures. Replace them with yours.</p>
+        <div class="grid">
+          <label>Current monthly rent ($) <input data-field="rent" inputmode="decimal"></label>
+          <label>Increase ($ a month) <input data-field="increase" inputmode="decimal"></label>
+          <label>Or increase (%), used if the dollar box is empty <input data-field="increasePct" inputmode="decimal"></label>
+        </div>
+        <p class="hint">The new rent is the current rent plus the increase.</p>
+      </section>
+
+      <section aria-labelledby="h-1">
+        <h2 id="h-1">If the tenant leaves</h2>
+        <div class="grid">
+          <label>Weeks empty before the next tenant <input data-field="weeks" inputmode="decimal"></label>
+          <label>Make-ready: cleaning, paint, repairs ($) <input data-field="makeReady" inputmode="decimal"></label>
+          <label>Leasing fee, ads and screening ($) <input data-field="leasing" inputmode="decimal"></label>
+          <label>Your guess at the chance they leave (%) <input data-field="chance" inputmode="decimal"></label>
+        </div>
+        <p class="hint">The chance is your own judgment. Without it, the break-even chance below shows how sure you need to be.</p>
+        <div class="actions"><button type="button" id="blank">Start over</button></div>
+        <p id="status" class="hint" role="status"></p>
+      </section>
+
+      <a class="jump screen" href="#sheet"><span>Months to earn back a move-out</span> <strong id="jump-total"></strong> · See the sheet</a>
+    </div>
+
+    <div class="preview-col">
+    <div class="preview">
+      <article id="sheet" aria-label="Increase or turnover">
+        <div class="q-head">
+          <div><strong>Increase or turnover</strong><div id="m-biz"></div></div>
+          <div class="q-meta"><div id="m-date"></div></div>
+        </div>
+        <p id="m-problem"></p>
+        <dl class="q-totals">
+          <div><dt>New monthly rent</dt><dd id="m-newRent"></dd></div>
+          <div><dt>Extra rent in a year if they stay</dt><dd id="m-gain"></dd></div>
+          <div><dt>Rent lost while empty</dt><dd id="m-lost"></dd></div>
+          <div><dt>Cost of one move-out</dt><dd id="m-cost"></dd></div>
+          <div class="grand"><dt>Months of the increase to earn it back</dt><dd id="m-months"></dd></div>
+          <div><dt>First year if they leave, against no increase</dt><dd id="m-leaveYear"></dd></div>
+          <div class="grand"><dt>First year at your chance of leaving</dt><dd id="m-expected"></dd></div>
+          <div><dt>Chance of leaving where it breaks even</dt><dd id="m-evenChance"></dd></div>
+        </dl>
+        <p class="hint" id="m-inputs"></p>
+      </article>
+      <button type="button" id="print" class="screen primary">Print plan</button>
+      <button type="button" id="copy-text" class="screen">Copy summary</button>
+      <button type="button" id="copy-link" class="screen">Copy link to scenario</button>
+      <p id="copy-status" class="screen hint" role="status"></p>
+      <label id="summary-box" class="screen" hidden>Summary <textarea id="summary" rows="10" readonly></textarea></label>
+      <a class="back screen" href="#h-0">Back to editing</a>
+    </div>
+    </div>
+
+    <section class="screen after about">
+      <h2>How the figures are worked out</h2>
+      <p><strong>Cost of one move-out</strong> is the current rent for the weeks empty (52 weeks to 12 months), plus make-ready and leasing costs. <strong>Months to earn it back</strong> is that cost divided by the monthly increase.</p>
+      <p><strong>First year if they leave</strong> assumes the next tenant pays the new rent for the months left, and compares that with keeping this tenant at today's rent. <strong>At your chance</strong> weights staying and leaving by the percentage you enter. A tenant may also leave without any increase, which this does not model.</p>
+      <p>More for landlords: <a href="/landlords/rent-increase-notice-generator/" data-track="increase_tool_clicked" data-track-meta="rent-vs-turnover">write the increase notice</a>, <a href="/landlords/rental-cash-flow-calculator/" data-track="rental_tool_clicked" data-track-meta="rent-vs-turnover">rental cash flow calculator</a> and <a href="/landlords/" data-track="hub_clicked" data-track-meta="rent-vs-turnover">all landlord tools</a>.</p>
+    </section>
+    <aside class="screen interest after">
+      <h2>Keeping the rent roll and books?</h2>
+      <p><a href="https://kelvarion.gumroad.com/l/qztqh" data-track="gumroad_click" data-track-meta="wb-landlord:rent-vs-turnover" target="_blank" rel="noopener">Landlord Rent Roll, Cash Flow and Schedule E Spreadsheet (Excel) on Gumroad</a>: a $29 Excel workbook.</p>
+    </aside>
+  </main>
+
+  <footer class="screen">
+    <p class="hint">We count visits and a few actions, never what you type. <a href="/privacy/">Privacy</a></p>
+  </footer>
+
+  <script src="calc.js"></script>
+  <script src="turnover.js"></script>
+  <script src="profile.js"></script>
+  <script src="scenario.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
