@@ -76,7 +76,7 @@ if (problems.length) process.exitCode = 1;</code></pre></div>
 <p>On GitHub Actions, use a <code>schedule</code> trigger and store the webhook as a repository secret. Either way, remember that a monitor on the same machine as the website goes down with it, and a scheduled job that stops running sends no alert at all. Check now and then that it still runs.</p>
 <p>Pick a warning threshold well inside your renewal window. If certificates last 90 days and renew with 30 days left, a 21-day warning means renewal has already failed several days running.</p>
 <h2>Without hosting the script</h2>
-<p>We also build an Apify Actor for this, <code>kelvarion/ssl-certificate-expiry-monitor</code>, due on the Apify Store on December 11, 2026. It takes a list of hosts, reports expiry date, issuer, chain trust, covered names and TLS version, and posts to a Slack incoming webhook when a host needs attention. Put it on an Apify schedule to run it daily.</p>
+<p>We also build an Apify Actor for this, <a href="https://apify.com/kelvarion/ssl-certificate-expiry-monitor" data-track="apify_click" data-track-meta="ssl-certificate-expiry-monitor" rel="noopener"><code>kelvarion/ssl-certificate-expiry-monitor</code></a>, now on the Apify Store. It takes a list of hosts, reports expiry date, issuer, chain trust, covered names and TLS version, and posts to a Slack incoming webhook when a host needs attention. Put it on an Apify schedule to run it daily.</p>
 <div class="codeblock"><button type="button" class="copy" data-copy="code-20" data-track="blueprint_copy" data-track-meta="monitor-ssl-certificate-expiry-automatically">Copy</button><pre id="code-20"><code>{
     &quot;hosts&quot;: [&quot;example.com&quot;, &quot;github.com:443&quot;],
     &quot;warnDaysThreshold&quot;: 21,
