@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Accessibility Statement Generator, Free, No Account</title>
+<meta name="description" content="Write an honest website accessibility statement: target standard, current status, known problems and how to reach you. Copy as text or HTML. Runs in your browser.">
+<link rel="canonical" href="https://kelvarionworks.com/tools/accessibility-statement-generator/">
+<meta property="og:title" content="Accessibility statement generator">
+<meta property="og:description" content="Write an honest website accessibility statement and copy it as text or HTML.">
+<meta property="og:image" content="https://kelvarionworks.com/assets/og.png">
+<meta property="og:url" content="https://kelvarionworks.com/tools/accessibility-statement-generator/">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../../client-audit/img/icon.png">
+<link rel="stylesheet" href="../../assets/site.css">
+<link rel="stylesheet" href="../../assets/tools.css">
+<style>
+#out{box-sizing:border-box;width:100%;font-family:ui-monospace,Consolas,monospace;font-size:13px}
+.grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(220px,1fr))}
+</style>
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"WebApplication","name":"Accessibility statement generator","url":"https://kelvarionworks.com/tools/accessibility-statement-generator/","applicationCategory":"DeveloperApplication","operatingSystem":"Any","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"}}
+</script>
+<script defer src="/kw.js"></script></head>
+<body>
+<header class="top"><a class="home" href="../../">Kelvarion</a><a href="../../#extensions">Extensions</a><a href="../../tools/">Tools</a><a href="../../guides/">Guides</a></header>
+<main>
+<p class="note crumbs"><a href="../">Free tools</a> / Accessibility statement generator</p>
+<h1>Accessibility statement generator</h1>
+<p class="lede">Say what you aim for, where the site stands today, what does not work yet and how people can reach you.</p>
+<p class="note">Runs entirely in your browser. Nothing you type is uploaded. This is a writing aid, not legal advice, and publishing a statement does not make a site accessible or compliant.</p>
+
+<section class="tool" aria-labelledby="in-h">
+<h2 id="in-h">About the site</h2>
+<div class="grid">
+<label class="f">Organisation name<input id="org" autocomplete="organization"></label>
+<label class="f">Website<input id="url" autocomplete="off" placeholder="https://example.com"></label>
+<label class="f">Contact email<input id="email" type="email" autocomplete="off"></label>
+<label class="f">Contact phone (optional)<input id="phone" autocomplete="off"></label>
+<label class="f">Target standard<select id="standard"><option>WCAG 2.2 level AA</option><option>WCAG 2.1 level AA</option></select></label>
+<label class="f">Current status<select id="status"><option value="unknown">Not yet assessed</option><option value="partial">Partially conforms</option><option value="full">Fully conforms</option></select></label>
+<label class="f">How it was checked<select id="method"><option value="">Leave out</option><option value="self">Our own review</option><option value="external">An outside assessment</option><option value="auto">Automated checks only</option></select></label>
+<label class="f">Date checked<input id="date" type="date"></label>
+<label class="f">We reply within (working days)<input id="days" type="number" min="1" inputmode="numeric"></label>
+</div>
+<p><label class="f">Known problems, one per line<textarea id="issues" rows="4" placeholder="Some older PDF files cannot be read by screen readers."></textarea></label></p>
+<p class="note" id="warn" role="alert"></p>
+</section>
+
+<section class="tool" aria-labelledby="o-h">
+<h2 id="o-h">Your statement</h2>
+<label class="f">Format<select id="format"><option value="text">Plain text</option><option value="html">HTML</option></select></label>
+<textarea id="out" rows="18" readonly aria-labelledby="o-h"></textarea>
+<div class="btnrow"><button type="button" class="btn small" id="copy">Copy</button></div>
+<p id="msg" role="status"></p>
+</section>
+
+<h2>Before you publish</h2>
+<ul>
+<li>Claim full conformance only if the whole site was checked against every criterion at that level. Automated checks alone cannot show that.</li>
+<li>Some organisations must use a set wording or include extra details, for example public sector bodies in the UK and EU. Check the rules that apply to you.</li>
+<li>Test the contact route. A statement with an inbox nobody reads helps no one.</li>
+</ul>
+
+<h2>Find problems to list</h2>
+<p>Run through the <a href="../color-contrast-and-wcag-accessibility-checker/">colour contrast checker</a> and the <a href="../heading-structure-checker/">heading structure checker</a>, then try the site with only a keyboard. <a href="../../client-audit/">Client Audit</a> is our browser extension that checks a page for common SEO and accessibility problems and makes a report; it does not certify conformance.</p>
+</main>
+<script>
+(function(){
+var IDS=["org","url","email","phone","standard","status","method","date","days","issues","format"];
+function $(id){return document.getElementById(id)}
+function one(v){return String(v||"").replace(/\s+/g," ").trim()}
+function esc(v){return v.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;")}
+function blocks(d){
+  var org=one(d.org)||"[Organisation name]",url=one(d.url),b=[["h","Accessibility statement"]];
+  b.push(["p",org+" wants as many people as possible to be able to use "+(url||"this website")+". We aim to meet "+d.standard+" of the Web Content Accessibility Guidelines."]);
+  b.push(["h2","Current status"]);
+  b.push(["p",d.status==="full"?"The website fully conforms to "+d.standard+".":d.status==="partial"?"The website partially conforms to "+d.standard+": some parts do not yet meet it.":"We have not yet assessed the website against "+d.standard+"."]);
+  var how={self:"This is based on our own review",external:"This is based on an assessment by an outside party",auto:"This is based on automated checks only, which cannot find every problem"}[d.method];
+  var when=/^\d{4}-\d{2}-\d{2}$/.test(d.date)?d.date:"";
+  if(d.status!=="unknown"&&how)b.push(["p",how+(when?", last carried out on "+when:"")+"."]);
+  var issues=String(d.issues||"").split(/\r?\n/).map(one).filter(Boolean);
+  if(issues.length){b.push(["h2","Known problems"]);b.push(["ul",issues])}
+  b.push(["h2","Contact us"]);
+  var reach=[];if(one(d.email))reach.push("email "+one(d.email));if(one(d.phone))reach.push("phone "+one(d.phone));
+  var n=parseInt(d.days,10);
+  b.push(["p","If you have trouble using any part of the website, or need information in another form, please "+(reach.join(" or ")||"[add a contact email]")+"."+(n>0?" We aim to reply within "+n+" working day"+(n===1?"":"s")+".":"")]);
+  return b;
+}
+function render(d){
+  var b=blocks(d);
+  if(d.format==="html")return b.map(function(x){
+    if(x[0]==="ul")return "<ul>\n"+x[1].map(function(i){return "  <li>"+esc(i)+"</li>"}).join("\n")+"\n</ul>";
+    var t=x[0]==="h"?"h1":x[0];return "<"+t+">"+esc(x[1])+"</"+t+">";
+  }).join("\n");
+  return b.map(function(x){return x[0]==="ul"?x[1].map(function(i){return "- "+i}).join("\n"):x[1]}).join("\n\n");
+}
+function update(){
+  var d={};IDS.forEach(function(k){d[k]=$(k).value});
+  $("out").value=render(d);$("msg").textContent="";
+  $("warn").textContent=d.status==="full"&&(d.method!=="self"&&d.method!=="external"||String(d.issues).trim())?"Full conformance needs a complete manual review and no known problems. Consider \"Partially conforms\".":"";
+}
+IDS.forEach(function(id){$(id).addEventListener("input",update);$(id).addEventListener("change",update)});
+$("copy").addEventListener("click",function(){
+  var el=$("out");
+  var done=function(){$("msg").textContent="Copied."};
+  var manual=function(){el.focus();el.select();$("msg").textContent="Copy was blocked. The text is selected, so press Ctrl+C or Command+C."};
+  if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(el.value).then(done,manual);else manual();
+});
+update();
+})();
+</script>
+</body>
+</html>
