@@ -17,12 +17,15 @@
 {"@context":"https://schema.org","@type":"CollectionPage","name":"Free browser tools","url":"https://kelvarionworks.com/tools/","description":"Free browser-only tools: a trade R-multiple and expectancy calculator, SERP snippet preview, showing itinerary builder, freelance rate and invoice calculator, CSV expense totals, YouTube chapter generator, APA and MLA citation formatter and a product page checklist.","hasPart":[{"@type":"WebApplication","name":"JWT decoder and expiry inspector","url":"https://kelvarionworks.com/tools/jwt-decoder-and-inspector/"},{"@type":"WebApplication","name":"Regex tester, capture group inspector and replace preview","url":"https://kelvarionworks.com/tools/regex-tester-and-debugger/"},{"@type":"WebApplication","name":"Cron expression builder and next-run simulator","url":"https://kelvarionworks.com/tools/cron-expression-builder/"},{"@type":"WebApplication","name":"JSON formatter, validator and diff checker","url":"https://kelvarionworks.com/tools/json-formatter-and-diff-checker/"},{"@type":"WebApplication","name":"SPF and DMARC record generator","url":"https://kelvarionworks.com/tools/spf-and-dmarc-record-generator/"},{"@type":"WebApplication","name":"Canonical and meta robots conflict checker","url":"https://kelvarionworks.com/tools/canonical-and-meta-robots-checker/"},{"@type":"WebApplication","name":"llms.txt generator and format checker","url":"https://kelvarionworks.com/tools/llms-txt-generator/"},{"@type":"WebApplication","name":"HTTP security headers generator","url":"https://kelvarionworks.com/tools/security-headers-generator/"},{"@type":"WebApplication","name":"Hreflang tag generator and validator","url":"https://kelvarionworks.com/tools/hreflang-tag-generator/"},{"@type":"WebApplication","name":"XML sitemap validator and URL extractor","url":"https://kelvarionworks.com/tools/sitemap-xml-validator/"},{"@type":"WebApplication","name":"301 redirect rule generator","url":"https://kelvarionworks.com/tools/redirect-rule-generator/"},{"@type":"WebApplication","name":"UTM link builder and bulk exporter","url":"https://kelvarionworks.com/tools/utm-link-builder-and-campaign-cleaner/"},{"@type":"WebApplication","name":"Heading structure checker","url":"https://kelvarionworks.com/tools/heading-structure-checker/"},{"@type":"WebApplication","name":"JSON-LD schema checker and generator","url":"https://kelvarionworks.com/tools/schema-markup-checker/"},{"@type":"WebApplication","name":"Robots.txt and AI crawler tester","url":"https://kelvarionworks.com/tools/robots-txt-checker/"},{"@type":"WebApplication","name":"Open Graph and social card preview","url":"https://kelvarionworks.com/tools/open-graph-preview/"},{"@type":"WebApplication","name":"Meta tag checker","url":"https://kelvarionworks.com/tools/meta-tag-checker/"},{"@type":"WebApplication","name":"WCAG color contrast checker","url":"https://kelvarionworks.com/tools/color-contrast-checker/"},{"@type":"WebApplication","name":"Trade R-multiple, expectancy and position size calculator","url":"https://kelvarionworks.com/tools/trade-expectancy-calculator/"},{"@type":"WebApplication","name":"SERP snippet preview and title length checker","url":"https://kelvarionworks.com/tools/serp-snippet-preview/"},{"@type":"WebApplication","name":"Showing itinerary builder","url":"https://kelvarionworks.com/tools/showing-itinerary-builder/"},{"@type":"WebApplication","name":"Freelance rate, project fee and invoice calculator","url":"https://kelvarionworks.com/tools/freelance-rate-invoice-calculator/"},{"@type":"WebApplication","name":"CSV expense category totals","url":"https://kelvarionworks.com/tools/csv-expense-category-totals/"},{"@type":"WebApplication","name":"YouTube chapters generator and checker","url":"https://kelvarionworks.com/tools/youtube-chapters-generator/"},{"@type":"WebApplication","name":"APA and MLA citation formatter","url":"https://kelvarionworks.com/tools/citation-generator-apa-mla/"},{"@type":"WebApplication","name":"Product page launch checklist","url":"https://kelvarionworks.com/tools/product-page-launch-checklist/"}]}
 </script>
 <style>.jumps{line-height:2}.toolgrid{margin-top:12px}.toolgrid .card h3{font-size:19px;margin:0 0 6px}.toolgrid .card h3 a{color:var(--strong);text-decoration:none}.toolgrid .card h3 a:hover{text-decoration:underline}h2[id]{scroll-margin-top:16px}</style>
-<script defer src="/kw.js"></script></head>
+<script defer src="/kw.js"></script><style>.find label{display:block;font-weight:600;margin:0 0 4px}.find input{box-sizing:border-box;width:100%;max-width:420px;font:16px/1.3 system-ui,sans-serif;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--text)}.find[hidden],.card[hidden],h2[hidden],.jumps[hidden]{display:none}</style>
+</head>
 <body>
 <header class="top"><a class="home" href="../">Kelvarion</a><a href="../#extensions">Extensions</a><a href="../tools/">Tools</a><a href="../guides/">Guides</a></header>
 <main>
 <h1>Free tools</h1>
 <p class="lede">Small calculators, generators and checklists that run in your browser. Nothing you type is uploaded, there is no account, and each page works offline once it has loaded.</p>
+<p class="find" hidden><label for="find">Find a tool</label><input id="find" type="search" autocomplete="off" placeholder="robots, invoice, contrast"></p>
+<p id="found" class="note" role="status"></p>
 <p class="jumps"><strong>Jump to:</strong> <a href="#seo">Technical SEO and crawlers</a> · <a href="#security">Security and email DNS</a> · <a href="#developer">Developer and data</a> · <a href="#marketing">Marketing and accessibility</a> · <a href="#business">Business, money and writing</a></p>
 <h2 id="seo">Technical SEO and crawlers</h2>
 <div class="toolgrid">
@@ -94,5 +97,19 @@
 </main>
 <p class="note" style="text-align:center">Need to check many sites at once? See our <a href="../apify/">pay-per-use data tools on Apify Store</a>.</p>
 <footer>Made by Kelvarion · Support: <a href="mailto:kelvariondev@gmail.com">kelvariondev@gmail.com</a></footer>
+<script>
+(function(){
+var box=document.getElementById("find"),status=document.getElementById("found"),jumps=document.querySelector(".jumps");
+var cards=[].slice.call(document.querySelectorAll("main .card")),heads=[].slice.call(document.querySelectorAll("main h2[id]"));
+function apply(){
+  var words=box.value.toLowerCase().split(/\s+/).filter(Boolean),n=0;
+  cards.forEach(function(c){var t=c.textContent.toLowerCase(),hit=words.every(function(w){return t.indexOf(w)>-1});c.hidden=!hit;if(hit)n++});
+  heads.forEach(function(h){var el=h.nextElementSibling,any=false;while(el&&el.tagName!=="H2"){if(el.querySelector&&((el.matches(".card")&&!el.hidden)||el.querySelector(".card:not([hidden])")))any=true;el=el.nextElementSibling}h.hidden=!any});
+  jumps.hidden=words.length>0;
+  status.textContent=words.length?(n?n+(n===1?" tool":" tools")+" found":"No tool matches. Try one word."):"";
+}
+box.parentNode.hidden=false;box.addEventListener("input",apply);apply();
+})();
+</script>
 </body>
 </html>
