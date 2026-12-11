@@ -52,7 +52,7 @@
 
   // Copies the link, using the page's own copy box.
   async function share(values, fields) {
-    await root.KelvarionProfile.copy(link(values, fields));
+    await root.KelvarionProfile.copy(link(values, fields), { plain: true });
     const status = document.getElementById("copy-status");
     if (status.textContent.startsWith("Copied")) status.textContent = "Link copied. It holds the figures, not names. Anyone who gets it can see them.";
   }

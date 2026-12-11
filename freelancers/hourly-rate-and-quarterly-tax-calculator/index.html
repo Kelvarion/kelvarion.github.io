@@ -17,7 +17,7 @@
   <script defer src="/kw.js"></script>
 <script type="application/ld+json" data-ld="page">{"@context":"https://schema.org","@graph":[{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Kelvarion","item":"https://kelvarionworks.com/"},{"@type":"ListItem","position":2,"name":"Freelancer tools","item":"https://kelvarionworks.com/freelancers/"},{"@type":"ListItem","position":3,"name":"Freelance hourly rate and quarterly tax calculator","item":"https://kelvarionworks.com/freelancers/hourly-rate-and-quarterly-tax-calculator/"}]},{"@type":"SoftwareApplication","name":"Freelance hourly rate and quarterly tax calculator","url":"https://kelvarionworks.com/freelancers/hourly-rate-and-quarterly-tax-calculator/","description":"Find the hourly and day rate you need, what to set aside for tax each quarter, and what a fixed-fee project really paid per hour. Free, no account.","applicationCategory":"BusinessApplication","operatingSystem":"Any (web browser)","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"publisher":{"@type":"Organization","name":"Kelvarion"}}]}</script>
 </head>
-<body>
+<body data-attribution>
   <header class="screen">
     <p class="crumb"><a href="/">Kelvarion</a> · <a href="/freelancers/">Freelancer tools</a></p>
     <h1>Freelance hourly rate and quarterly tax calculator</h1>
@@ -92,6 +92,7 @@
       </article>
       <button type="button" id="print" class="screen primary">Print or save summary</button>
       <button type="button" id="copy-text" class="screen">Copy text summary</button>
+      <button type="button" id="copy-link" class="screen">Copy link to scenario</button>
       <p id="copy-status" class="screen hint" role="status"></p>
       <label id="summary-box" class="screen" hidden>Summary <textarea id="summary" rows="10" readonly></textarea></label>
     </div>
@@ -110,6 +111,7 @@
       <p><a href="/freelancers/project-proposal-and-scope-builder/" data-track="proposal_tool_clicked" data-track-meta="freelance-rate">Free proposal and scope of work builder</a></p>
     </section>
     <p class="screen hint after">Pricing a fixed fee? Check the <a href="/freelancers/project-profitability-and-margin-calculator/" data-track="margin_tool_clicked" data-track-meta="rate">project margin</a>. Selling hours on retainer? Try the <a href="/freelancers/retainer-and-hours-tracker/" data-track="retainer_tool_clicked" data-track-meta="rate">retainer and hours tracker</a>.</p>
+    <p class="print-only print-ref">Calculated with kelvarionworks.com. Related spreadsheet workbooks (.xlsx) are available: code FOUNDING50 takes 50% off while the first 10 sales across our paid spreadsheets last.</p>
   </main>
 
   <footer class="screen">
@@ -119,6 +121,7 @@
   <script src="calc.js"></script>
   <script src="freelance.js"></script>
   <script src="profile.js"></script>
+  <script src="scenario.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

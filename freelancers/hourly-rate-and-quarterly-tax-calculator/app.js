@@ -4,6 +4,7 @@
   const { target, project } = window.FreelanceMath;
   // Only the copy-to-clipboard helper is used from the shared file.
   const { copy, clearCopy } = window.KelvarionProfile;
+  const scenario = window.KelvarionScenario;
   const KEY = "kelvarion.freelance.v1";
   const MAX_TEXT = 40;
 
@@ -29,9 +30,14 @@
     return out;
   }
 
-  let state = load();
+  // A shared link is shown without ever writing over the visitor's own work. A field it leaves out stays empty.
+  const SHARED = { takeHome: 1e9, expenses: 1e9, hoursWeek: 168, vacationWeeks: 52, dayHours: 24, federalPct: 100, statePct: 100, sePct: 100, price: 1e9, costs: 1e9, projectHours: 1e5 };
+  const shared = scenario.decode(location.hash, SHARED);
+  const fromLink = !!shared;
+  let state = shared ? { ...Object.fromEntries(Object.keys(SHARED).map((k) => [k, ""])), ...shared } : load();
 
   function save() {
+    if (fromLink) return;
     try {
       localStorage.setItem(KEY, JSON.stringify(state));
     } catch {
@@ -95,6 +101,7 @@
   }
 
   $("clear").addEventListener("click", () => {
+    if (fromLink) return scenario.leave();
     if (!confirm("Clear these numbers? Save the summary first if you need it.")) return;
     state = defaults();
     printed = false;
@@ -131,5 +138,11 @@
     track("copy_summary");
   });
 
+  $("copy-link").addEventListener("click", async () => {
+    await scenario.share(state, SHARED);
+    track("scenario_link_copied");
+  });
+
   render();
+  if (fromLink) $("status").textContent = "Opened from a shared link. Your own figures in this browser are kept as they were.";
 })();

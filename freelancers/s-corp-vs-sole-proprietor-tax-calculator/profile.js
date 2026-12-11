@@ -148,7 +148,10 @@
 
   // Shows a ready-to-send message and puts it on the clipboard. The visible box is
   // there to read before sending, and to copy by hand where the clipboard is blocked.
-  async function copy(text) {
+  async function copy(text, options = {}) {
+    // Pages that analyse the contractor's own numbers (data-attribution on <body>) say where a pasted summary came from.
+    // Documents and messages for a customer never carry it.
+    if (!options.plain && document.body.hasAttribute("data-attribution") && !/kelvarionworks\.com/.test(text)) text = text.replace(/\s+$/, "") + "\nCalculated at kelvarionworks.com" + location.pathname;
     const box = document.getElementById("summary");
     const status = document.getElementById("copy-status");
     box.value = text;
