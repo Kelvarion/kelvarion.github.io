@@ -86,9 +86,16 @@
       <button type="button" id="print" class="screen primary">Print plan</button>
       <button type="button" id="copy-text" class="screen">Copy summary</button>
       <button type="button" id="copy-link" class="screen">Copy link to scenario</button>
+      <button type="button" id="export-csv" class="screen">Export Summary CSV</button>
       <p id="copy-status" class="screen hint" role="status"></p>
       <label id="summary-box" class="screen" hidden>Summary <textarea id="summary" rows="10" readonly></textarea></label>
       <a class="back screen" href="#h-0">Back to editing</a>
+    <aside class="screen interest">
+      <h2>Costing jobs all year?</h2>
+      <p>We sell spreadsheets on Gumroad. A contractor workbook is not listed yet.</p>
+      <a href="https://kelvarion.gumroad.com/" data-track="gumroad_click" data-track-meta="job-costing" target="_blank" rel="noopener">Visit our Gumroad store</a>
+      <p>Our estimating workbooks for handyman, lawn care, electrical, plumbing and HVAC jobs are listed now: <a href="https://kelvarion.gumroad.com/l/jugsi" data-track="gumroad_click" data-track-meta="job-costing" target="_blank" rel="noopener">5-trade estimating bundle on Gumroad</a>.</p>
+    </aside>
     </div>
     </div>
 
@@ -98,12 +105,6 @@
       <p>A negative "over estimate" line came in under. A negative "profit lost" means the job did better than estimated. The price for your margin is actual cost divided by one less the margin, rounded up to a whole dollar.</p>
       <p>Bill changes as they happen with a <a href="/trades/change-order/" data-track="changeorder_tool_clicked" data-track-meta="job-costing">change order</a>, read the <a href="/guides/contractor-truck-roll-and-job-costing-checklist/" data-track="guide_click" data-track-meta="job-costing">job costing checklist</a>, or see <a href="/trades/" data-track="hub_clicked" data-track-meta="job-costing">all contractor tools</a>.</p>
     </section>
-    <aside class="screen interest after">
-      <h2>Costing jobs all year?</h2>
-      <p>We sell spreadsheets on Gumroad. A contractor workbook is not listed yet.</p>
-      <a href="https://kelvarion.gumroad.com/" data-track="gumroad_click" data-track-meta="job-costing" target="_blank" rel="noopener">Visit our Gumroad store</a>
-      <p>Our estimating workbooks for handyman, lawn care, electrical, plumbing and HVAC jobs are listed now: <a href="https://kelvarion.gumroad.com/l/jugsi" data-track="gumroad_click" data-track-meta="job-costing" target="_blank" rel="noopener">5-trade estimating bundle on Gumroad</a>.</p>
-    </aside>
   </main>
 
   <footer class="screen">
@@ -115,5 +116,6 @@
   <script src="profile.js"></script>
   <script src="scenario.js"></script>
   <script src="app.js"></script>
+  <script src="csv.js"></script>
 </body>
 </html>

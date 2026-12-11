@@ -92,9 +92,15 @@
       <button type="button" id="print" class="screen primary">Print plan</button>
       <button type="button" id="copy-text" class="screen">Copy summary</button>
       <button type="button" id="copy-link" class="screen">Copy link to scenario</button>
+      <button type="button" id="export-csv" class="screen">Export Summary CSV</button>
       <p id="copy-status" class="screen hint" role="status"></p>
       <label id="summary-box" class="screen" hidden>Summary <textarea id="summary" rows="10" readonly></textarea></label>
       <a class="back screen" href="#h-0">Back to editing</a>
+    <aside class="screen interest">
+      <h2>Tracking bookings all year?</h2>
+      <p>We sell spreadsheets on Gumroad. A freelancer workbook is not listed yet.</p>
+      <a href="https://kelvarion.gumroad.com/" data-track="gumroad_click" data-track-meta="package-price" target="_blank" rel="noopener">Visit our Gumroad store</a>
+    </aside>
     </div>
     </div>
 
@@ -104,11 +110,6 @@
       <p><strong>Profit before tax</strong> is the price less the fee and costs. The tax percentage comes off that profit. <strong>Real hourly rate</strong> is what is left divided by every hour.</p>
       <p>Send it as a quote with the <a href="/freelancers/photography-and-event-package-quote-builder/" data-track="eventquote_tool_clicked" data-track-meta="package-price">package quote builder</a>, or read the <a href="/freelancers/photography-and-event-pricing-and-retainer-guide/" data-track="guide_click" data-track-meta="package-price">pricing and retainer guide</a>. See <a href="/freelancers/" data-track="hub_clicked" data-track-meta="package-price">all freelancer tools</a>.</p>
     </section>
-    <aside class="screen interest after">
-      <h2>Tracking bookings all year?</h2>
-      <p>We sell spreadsheets on Gumroad. A freelancer workbook is not listed yet.</p>
-      <a href="https://kelvarion.gumroad.com/" data-track="gumroad_click" data-track-meta="package-price" target="_blank" rel="noopener">Visit our Gumroad store</a>
-    </aside>
   </main>
 
   <footer class="screen">
@@ -120,5 +121,6 @@
   <script src="profile.js"></script>
   <script src="scenario.js"></script>
   <script src="app.js"></script>
+  <script src="csv.js"></script>
 </body>
 </html>
