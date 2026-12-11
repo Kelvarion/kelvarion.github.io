@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bulk domain expiry checks with RDAP, the successor to WHOIS</title>
+<meta name="description" content="Check expiry dates and registrars for a list of domains with RDAP: find the right server, read the answer, and alert before a domain lapses.">
+<link rel="canonical" href="https://kelvarionworks.com/guides/bulk-domain-expiry-and-whois-rdap-monitoring/">
+<meta property="og:title" content="Bulk domain expiry checks with RDAP, the successor to WHOIS">
+<meta property="og:description" content="Check expiry dates and registrars for a list of domains with RDAP: find the right server, read the answer, and alert before a domain lapses.">
+<meta property="og:image" content="https://kelvarionworks.com/assets/og/guide-bulk-domain-expiry-and-whois-rdap-monitoring.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:url" content="https://kelvarionworks.com/guides/bulk-domain-expiry-and-whois-rdap-monitoring/">
+<meta property="og:type" content="article">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="../../assets/site.css">
+<style>
+.codeblock{position:relative;margin:16px 0}
+pre{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:44px 14px 14px;overflow-x:auto;font-size:13.5px;line-height:1.5}
+pre code{padding:0;background:none;overflow-wrap:normal}
+.copy{position:absolute;top:8px;right:8px;background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:6px;padding:4px 12px;font:inherit;font-size:13px;cursor:pointer}
+</style>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"Article","headline":"Bulk domain expiry checks with RDAP, the successor to WHOIS","datePublished":"2026-12-11","author":{"@type":"Organization","name":"Kelvarion"},"publisher":{"@type":"Organization","name":"Kelvarion"}}</script><script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Kelvarion","item":"https://kelvarionworks.com/"},{"@type":"ListItem","position":2,"name":"Guides","item":"https://kelvarionworks.com/guides/"},{"@type":"ListItem","position":3,"name":"Bulk domain expiry checks with RDAP, the successor to WHOIS","item":"https://kelvarionworks.com/guides/bulk-domain-expiry-and-whois-rdap-monitoring/"}]}</script>
+<script defer src="/kw.js"></script>
+</head>
+<body>
+<header class="top"><a class="home" href="../../">Kelvarion</a><a href="../../tools/">Tools</a><a href="../../guides/">Guides</a></header>
+<main class="article">
+<h1>Bulk domain expiry checks with RDAP, the successor to WHOIS</h1>
+<p class="note">Published December 11, 2026</p>
+<p>A lapsed domain takes the website and the email with it. If you look after many, check their expiry dates yourself instead of relying on reminder emails reaching the right inbox.</p>
+<p>Old scripts parsed WHOIS text, which differs from registry to registry. RDAP returns JSON. For generic endings such as <code>.com</code> and <code>.org</code>, ICANN made RDAP <a href="https://www.icann.org/en/announcements/details/icann-update-launching-rdap-sunsetting-whois-27-01-2025-en" rel="noopener">the definitive source of registration data on January 28, 2025</a>, in place of WHOIS.</p>
+<h2>Look up one domain</h2>
+<p>IANA publishes <a href="https://data.iana.org/rdap/dns.json" rel="noopener">a list of RDAP servers by domain ending</a>. The <a href="https://about.rdap.org/" rel="noopener">rdap.org</a> service reads it for you and redirects to the right one:</p>
+<div class="codeblock"><button type="button" class="copy" data-copy="code-23" data-track="blueprint_copy" data-track-meta="bulk-domain-expiry-and-whois-rdap-monitoring">Copy</button><pre id="code-23"><code>curl -sL https://rdap.org/domain/example.com</code></pre></div>
+<p>In the answer, <code>events</code> holds dates (look for <code>expiration</code>), <code>status</code> holds locks and holds, and the entity with the <code>registrar</code> role names the registrar.</p>
+<p>Country endings are the catch. When we checked on December 11, 2026, IANA's list included <code>.uk</code>, <code>.nl</code> and <code>.ai</code> but not <code>.de</code>, <code>.io</code>, <code>.co</code>, <code>.me</code> or <code>.eu</code>. For those, check at your registrar or the registry's own site.</p>
+<h2>Check a list and alert</h2>
+<p>This script needs Node.js 18 or newer and no packages. It looks up each domain at its registry, one at a time. Save it as <code>domains.mjs</code>:</p>
+<div class="codeblock"><button type="button" class="copy" data-copy="code-24" data-track="blueprint_copy" data-track-meta="bulk-domain-expiry-and-whois-rdap-monitoring">Copy</button><pre id="code-24"><code>const domains = process.argv.length &gt; 2 ? process.argv.slice(2) : ['example.com', 'iana.org', 'example.de'];
+const warnDays = Number(process.env.WARN_DAYS ?? 45);
+const list = await (await fetch('https://data.iana.org/rdap/dns.json')).json();
+
+async function check(domain) {
+    const ending = domain.split('.').pop().toLowerCase();
+    const base = list.services.find(([endings]) =&gt; endings.includes(ending))?.[1][0];
+    if (!base) return { domain, note: `no RDAP server listed for .${ending}` };
+    const res = await fetch(`${base.replace(/\/?$/, '/')}domain/${domain}`, {
+        headers: { Accept: 'application/rdap+json' },
+        signal: AbortSignal.timeout(15000),
+    });
+    if (!res.ok) return { domain, note: `lookup failed: HTTP ${res.status}` };
+    const date = (await res.json()).events?.find((e) =&gt; e.eventAction === 'expiration')?.eventDate;
+    if (!date) return { domain, note: 'no expiry date published' };
+    return { domain, days: Math.floor((new Date(date) - Date.now()) / 86400000), date: date.slice(0, 10) };
+}
+
+const alerts = [];
+for (const domain of domains) {
+    const r = await check(domain).catch((err) =&gt; ({ domain, note: err.message }));
+    const line = r.note ? `${domain}: ${r.note}` : `${domain}: ${r.days} days left (${r.date})`;
+    console.log(line);
+    // A domain we could not check is reported too, not silently passed.
+    if (r.note || r.days &lt;= warnDays) alerts.push(line);
+    await new Promise((resolve) =&gt; setTimeout(resolve, 1000));
+}
+
+if (alerts.length &amp;&amp; process.env.SLACK_WEBHOOK_URL) {
+    const res = await fetch(process.env.SLACK_WEBHOOK_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text: ['Domains to check:', ...alerts].join('\n') }),
+    });
+    if (!res.ok) throw new Error(`Slack returned HTTP ${res.status}`);
+}</code></pre></div>
+<p>Pass registered domains, such as <code>example.com</code>, not <code>www.example.com</code>. Run it daily with cron or a GitHub Actions <code>schedule</code> trigger.</p>
+<h2>Read the date with care</h2>
+<ul><li>The date is the registry's. Your registrar may charge your card earlier, or treat a missed payment differently.</li><li>A date in the past does not always mean the name is lost. Many endings have a grace period, and the rules differ.</li><li>Turn on auto-renew and keep the payment card current. Monitoring is the backup, not the plan.</li><li>Keep your request rate low. rdap.org, for example, allows 10 requests in 10 seconds.</li></ul>
+<h2>Without hosting the script</h2>
+<p>We also build an Apify Actor for this, <code>kelvarion/domain-rdap-expiry-checker</code>, which is not on the Apify Store yet. It takes a list of domains and returns registrar, registration and expiry dates, days left, nameservers, DNSSEC and status flags as one row per domain, with an <code>isExpiringSoon</code> flag.</p>
+<p>It costs $0.003 per domain, including domains whose lookup fails, such as endings with no RDAP server. It does not send alerts itself: filter the results in n8n, Make or your own code. Our other data tools are on the <a href="/apify/">data tools page</a>.</p>
+<p><em>Disclosure: Kelvarion builds and sells the Actor described here. This guide was drafted with AI assistance. The command and script were run on December 11, 2026, with a test server in place of Slack.</em></p>
+</main>
+<footer>Kelvarion · <a href="/privacy/">Privacy</a> · <a href="mailto:kelvariondev@gmail.com">kelvariondev@gmail.com</a></footer>
+<script>
+document.addEventListener('click', function (ev) {
+  var b = ev.target.closest && ev.target.closest('button[data-copy]');
+  if (!b) return;
+  var text = document.getElementById(b.getAttribute('data-copy')).textContent;
+  navigator.clipboard.writeText(text).then(function () { b.textContent = 'Copied'; }, function () { b.textContent = 'Select and copy'; });
+});
+</script>
+</body>
+</html>
