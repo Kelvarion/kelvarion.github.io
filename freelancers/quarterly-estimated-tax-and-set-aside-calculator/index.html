@@ -17,7 +17,7 @@
   <script defer src="/kw.js"></script>
 <script type="application/ld+json" data-ld="page">{"@context":"https://schema.org","@graph":[{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Kelvarion","item":"https://kelvarionworks.com/"},{"@type":"ListItem","position":2,"name":"Freelancer tools","item":"https://kelvarionworks.com/freelancers/"},{"@type":"ListItem","position":3,"name":"2026 freelance quarterly estimated tax calculator","item":"https://kelvarionworks.com/freelancers/quarterly-estimated-tax-and-set-aside-calculator/"}]},{"@type":"SoftwareApplication","name":"2026 freelance quarterly estimated tax calculator","url":"https://kelvarionworks.com/freelancers/quarterly-estimated-tax-and-set-aside-calculator/","description":"Estimate 2026 self-employment and income tax, what to set aside from each paid invoice and your 1040-ES quarterly payments. Free, nothing saved.","applicationCategory":"BusinessApplication","operatingSystem":"Any (web browser)","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"publisher":{"@type":"Organization","name":"Kelvarion"}}]}</script>
 </head>
-<body>
+<body data-attribution>
   <header class="screen">
     <p class="crumb"><a href="/">Kelvarion</a> · <a href="/freelancers/">Freelancer tools</a></p>
     <h1>Freelancer quarterly tax and set-aside calculator (2026)</h1>
@@ -88,6 +88,7 @@
       </article>
       <button type="button" id="print" class="screen primary">Print or save PDF</button>
       <button type="button" id="copy-text" class="screen">Copy summary</button>
+      <button type="button" id="copy-link" class="screen">Copy link to scenario</button>
       <p id="copy-status" class="screen hint" role="status"></p>
       <label id="summary-box" class="screen" hidden>Summary <textarea id="summary" rows="10" readonly></textarea></label>
       <a class="back screen" href="#h-work">Back to editing</a>
@@ -129,6 +130,7 @@
       <h2>Prefer spreadsheets?</h2>
       <p><a href="https://kelvarion.gumroad.com/l/ieabqf" data-track="gumroad_click" data-track-meta="wb-freelancer:set-aside" target="_blank" rel="noopener">Freelancer Retainer, Project Profit and Quarterly Tax Spreadsheet (Excel) on Gumroad</a>: a $29 Excel workbook.</p>
     </aside>
+    <p class="print-only print-ref">Calculated with kelvarionworks.com. Related spreadsheet workbooks (.xlsx) are available: code FOUNDING50 takes 50% off while the first 10 sales across our paid spreadsheets last.</p>
   </main>
 
   <footer class="screen">
@@ -138,6 +140,7 @@
   <script src="calc.js"></script>
   <script src="setaside.js"></script>
   <script src="profile.js"></script>
+  <script src="scenario.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

@@ -15,6 +15,12 @@
   let used = false;
   let printed = false;
 
+  // A shared link fills in the figures; this page keeps no saved draft, so nothing of the visitor's is replaced.
+  const scenario = window.KelvarionScenario;
+  const SHARED = { gross: 1e9, expenses: 1e9, status: [...document.querySelector('[data-field="status"]').options].map((o) => o.value), wages: 1e9, spouse: 1e9, statePct: 100, paid: 1e9 };
+  const sharedFigures = scenario.decode(location.hash, SHARED);
+  if (sharedFigures) for (const [key, value] of Object.entries(sharedFigures)) document.querySelector(`[data-field="${key}"]`).value = value;
+
   const values = () => Object.fromEntries(fields.map((f) => [f.dataset.field, f.value]));
   const result = () => estimate(values(), today());
 
@@ -78,6 +84,10 @@
     // The shared message is written for a customer.
     if ($("copy-status").textContent.startsWith("Copied")) $("copy-status").textContent = "Copied.";
     track("copy_summary");
+  });
+  $("copy-link").addEventListener("click", async () => {
+    await scenario.share(values(), SHARED);
+    track("scenario_link_copied");
   });
   $("print").addEventListener("click", () => (result() ? window.print() : refuse()));
   // Fires for the print button and for the browser's own print command.
