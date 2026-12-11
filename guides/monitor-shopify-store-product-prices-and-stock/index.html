@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How to monitor Shopify store prices and stock</title>
+<meta name="description" content="Read a Shopify store's public product feed, save a snapshot, and get told about price drops and restocks, with a short Node.js script or an Apify Actor.">
+<link rel="canonical" href="https://kelvarionworks.com/guides/monitor-shopify-store-product-prices-and-stock/">
+<meta property="og:title" content="How to monitor Shopify store prices and stock">
+<meta property="og:description" content="Read a Shopify store's public product feed, save a snapshot, and get told about price drops and restocks, with a short Node.js script or an Apify Actor.">
+<meta property="og:image" content="https://kelvarionworks.com/assets/og/guide-monitor-shopify-store-product-prices-and-stock.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:url" content="https://kelvarionworks.com/guides/monitor-shopify-store-product-prices-and-stock/">
+<meta property="og:type" content="article">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="../../assets/site.css">
+<style>
+.codeblock{position:relative;margin:16px 0}
+pre{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:44px 14px 14px;overflow-x:auto;font-size:13.5px;line-height:1.5}
+pre code{padding:0;background:none;overflow-wrap:normal}
+.copy{position:absolute;top:8px;right:8px;background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:6px;padding:4px 12px;font:inherit;font-size:13px;cursor:pointer}
+</style>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"Article","headline":"How to monitor Shopify store prices and stock","datePublished":"2026-12-11","author":{"@type":"Organization","name":"Kelvarion"},"publisher":{"@type":"Organization","name":"Kelvarion"}}</script><script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Kelvarion","item":"https://kelvarionworks.com/"},{"@type":"ListItem","position":2,"name":"Guides","item":"https://kelvarionworks.com/guides/"},{"@type":"ListItem","position":3,"name":"How to monitor Shopify store prices and stock","item":"https://kelvarionworks.com/guides/monitor-shopify-store-product-prices-and-stock/"}]}</script>
+<script defer src="/kw.js"></script>
+</head>
+<body>
+<header class="top"><a class="home" href="../../">Kelvarion</a><a href="../../tools/">Tools</a><a href="../../guides/">Guides</a></header>
+<main class="article">
+<h1>How to monitor Shopify store prices and stock</h1>
+<p class="note">Published December 11, 2026</p>
+<p>Many Shopify stores publish their catalog as JSON at <code>/products.json</code>. Reading it on a schedule and comparing it with the last copy tells you what changed: prices, restocks, sell-outs and new products. No browser or HTML scraping is needed.</p>
+<h2>Know what you are relying on</h2>
+<p>Shopify's <a href="https://shopify.dev/docs/api/ajax/reference/product" rel="noopener">Ajax API documentation</a> covers the single-product endpoint, <code>/products/{handle}.js</code>. It does not mention the catalog list at <code>/products.json</code>. Treat the list as undocumented: a store can turn it off, and it can change without notice.</p>
+<p>Be a polite visitor. Read the store's terms, check a few times a day at most, send a user agent that says who you are, and stop if the store answers with <code>403</code> or <code>429</code>.</p>
+<h2>Look at a store's feed</h2>
+<p>Open this in your browser, with the store's own address:</p>
+<div class="codeblock"><button type="button" class="copy" data-copy="code-21" data-track="blueprint_copy" data-track-meta="monitor-shopify-store-product-prices-and-stock">Copy</button><pre id="code-21"><code>https://www.allbirds.com/products.json?limit=2</code></pre></div>
+<p>Each product has a <code>variants</code> list, and each variant has <code>price</code>, <code>compare_at_price</code> and <code>available</code>. A page holds up to 250 products; add <code>&amp;page=2</code> for the next. When we tested on December 11, 2026, repeated requests drew a <code>429</code> (too many requests) from some stores. If that happens, wait and check less often.</p>
+<h2>Watch for price drops and restocks</h2>
+<p>This script needs Node.js 18 or newer and no packages. The first run saves a snapshot. Later runs compare each variant with it. Save it as <code>shop-watch.mjs</code>:</p>
+<details><summary>Show the file (42 lines)</summary><div class="codeblock"><button type="button" class="copy" data-copy="code-22" data-track="blueprint_copy" data-track-meta="monitor-shopify-store-product-prices-and-stock">Copy</button><pre id="code-22"><code>import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+
+const store = new URL(process.argv[2] ?? 'https://www.allbirds.com').origin;
+const file = `snapshot-${new URL(store).hostname}.json`;
+const now = {};
+
+for (let page = 1; page &lt;= 4; page += 1) {
+    const res = await fetch(`${store}/products.json?limit=250&amp;page=${page}`, {
+        headers: { 'User-Agent': 'price-watch (you@example.com)' },
+    });
+    if (!res.ok) throw new Error(`${store}: HTTP ${res.status}`);
+    const { products } = await res.json();
+    for (const p of products) {
+        for (const v of p.variants) {
+            now[v.id] = { name: `${p.title} (${v.title})`, price: Number(v.price), available: v.available };
+        }
+    }
+    if (products.length &lt; 250) break;
+    await new Promise((resolve) =&gt; setTimeout(resolve, 1000));
+}
+
+const before = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : null;
+const changes = [];
+for (const [id, item] of Object.entries(now)) {
+    const old = before?.[id];
+    if (!old) continue;
+    if (item.price &lt; old.price) changes.push(`Price drop: ${item.name} ${old.price} -&gt; ${item.price}`);
+    if (item.available &amp;&amp; !old.available) changes.push(`Back in stock: ${item.name}`);
+}
+
+console.log(before ? changes.join('\n') || 'No price drops or restocks.' : `Saved ${Object.keys(now).length} variants.`);
+
+if (changes.length &amp;&amp; process.env.SLACK_WEBHOOK_URL) {
+    const res = await fetch(process.env.SLACK_WEBHOOK_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text: [`${store}:`, ...changes.slice(0, 30)].join('\n') }),
+    });
+    if (!res.ok) throw new Error(`Slack returned HTTP ${res.status}`);
+}
+// Saved last, so a failed alert is found again on the next run.
+writeFileSync(file, JSON.stringify(now));</code></pre></div></details>
+<p>Run it with <code>node shop-watch.mjs https://store.example</code>, then schedule that with cron or a GitHub Actions <code>schedule</code> trigger. Keep the snapshot file between runs.</p>
+<p>Limits to know:</p>
+<ul><li>It reads at most 1,000 products (four pages).</li><li>Prices have no currency code, and a store may show other prices to visitors in other countries.</li><li><code>available</code> says whether a variant can be bought, not how many units are left.</li></ul>
+<h2>Without hosting the script</h2>
+<p>We also build an Apify Actor for this, <code>kelvarion/shopify-catalog-price-monitor</code>, which is not on the Apify Store yet. It takes a list of stores and reports new products, price drops and rises, restocks and sell-outs between runs, with an optional webhook.</p>
+<p>It compares each product's lowest variant price and whether any variant is in stock, so a change to one size only can be missed. That is where the script above is more detailed. Its webhook sends JSON without a Slack <code>text</code> field, so route it through n8n, Make or Zapier to reach Slack. It does not report removed products.</p>
+<p>It costs $0.005 per store checked plus $0.01 for each store where something changed, billed to your Apify account. Our other data tools are on the <a href="/apify/">data tools page</a>.</p>
+<p><em>Disclosure: Kelvarion builds and sells the Actor described here. This guide was drafted with AI assistance. The script was run on December 11, 2026, with a test server in place of Slack. Kelvarion is not affiliated with Shopify or any store named.</em></p>
+</main>
+<footer>Kelvarion · <a href="/privacy/">Privacy</a> · <a href="mailto:kelvariondev@gmail.com">kelvariondev@gmail.com</a></footer>
+<script>
+document.addEventListener('click', function (ev) {
+  var b = ev.target.closest && ev.target.closest('button[data-copy]');
+  if (!b) return;
+  var text = document.getElementById(b.getAttribute('data-copy')).textContent;
+  navigator.clipboard.writeText(text).then(function () { b.textContent = 'Copied'; }, function () { b.textContent = 'Select and copy'; });
+});
+</script>
+</body>
+</html>
