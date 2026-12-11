@@ -4,11 +4,18 @@
   "use strict";
   const MAX_LINK = 2000;
 
+  // "6,5" is six and a half, not sixty-five: one comma before one or two final digits is a
+  // decimal comma. Any other comma separates thousands.
+  function plain(value) {
+    const text = String(value ?? "").replace(/[$%\s]/g, "");
+    return /^-?(\d{1,3}(\.\d{3})+|\d*),\d{1,2}$/.test(text) ? text.replace(/\./g, "").replace(",", ".") : text.replace(/,/g, "");
+  }
+
   // A rule is the largest number a field takes, or the list of values a choice allows.
   function clean(value, rule) {
     if (typeof value !== "string") return null;
     if (Array.isArray(rule)) return rule.includes(value) ? value : null;
-    const text = value.replace(/[$,%\s]/g, "");
+    const text = plain(value);
     if (text === "") return "";
     if (text.length > 15 || !/^(\d+(\.\d*)?|\.\d+)$/.test(text)) return null;
     return Number(text) > rule ? String(rule) : text;

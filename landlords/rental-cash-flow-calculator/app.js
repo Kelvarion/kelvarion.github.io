@@ -57,7 +57,7 @@
   ].filter(([label, cents]) => cents || label === "Rent");
   const rule = (r) => `${r.onePercent ? "Meets it" : "Below it"} (rent is ${r.rentToPrice.toFixed(2)}% of price)`;
   const termsText = (r) => `Price ${format(toCents(state.price))}. ` +
-    (r.loan ? `Loan ${format(r.loan)} at ${state.rate.trim()}% for ${state.years.trim()} years` : "No loan");
+    (r.loan ? `Loan ${format(r.loan)} at ${window.QuoteCalc.num(state.rate, 100)}% for ${window.QuoteCalc.num(state.years, 100)} years` : "No loan");
 
   function draw() {
     clearCopy();
