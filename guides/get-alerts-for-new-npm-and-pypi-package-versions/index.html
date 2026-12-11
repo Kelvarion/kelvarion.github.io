@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How to get alerts when npm and PyPI packages publish a new version</title>
+<meta name="description" content="Watch a list of npm and PyPI packages for new versions and deprecations with a short Node.js script and the public registry APIs. No packages to install.">
+<link rel="canonical" href="https://kelvarionworks.com/guides/get-alerts-for-new-npm-and-pypi-package-versions/">
+<meta property="og:title" content="How to get alerts when npm and PyPI packages publish a new version">
+<meta property="og:description" content="Watch a list of npm and PyPI packages for new versions and deprecations with a short Node.js script and the public registry APIs. No packages to install.">
+<meta property="og:image" content="https://kelvarionworks.com/assets/og/guide-get-alerts-for-new-npm-and-pypi-package-versions.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:url" content="https://kelvarionworks.com/guides/get-alerts-for-new-npm-and-pypi-package-versions/">
+<meta property="og:type" content="article">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="../../assets/site.css">
+<style>
+.codeblock{position:relative;margin:16px 0}
+pre{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:44px 14px 14px;overflow-x:auto;font-size:13.5px;line-height:1.5}
+pre code{padding:0;background:none;overflow-wrap:normal}
+.copy{position:absolute;top:8px;right:8px;background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:6px;padding:4px 12px;font:inherit;font-size:13px;cursor:pointer}
+</style>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"Article","headline":"How to get alerts when npm and PyPI packages publish a new version","datePublished":"2026-12-11","author":{"@type":"Organization","name":"Kelvarion"},"publisher":{"@type":"Organization","name":"Kelvarion"}}</script><script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Kelvarion","item":"https://kelvarionworks.com/"},{"@type":"ListItem","position":2,"name":"Guides","item":"https://kelvarionworks.com/guides/"},{"@type":"ListItem","position":3,"name":"How to get alerts when npm and PyPI packages publish a new version","item":"https://kelvarionworks.com/guides/get-alerts-for-new-npm-and-pypi-package-versions/"}]}</script>
+<script defer src="/kw.js"></script>
+</head>
+<body>
+<header class="nav"><nav class="wrap" aria-label="Main"><a class="logo" href="/"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#4fd2f5"/><path d="M9 7h4.4v7.6L19.8 7H25l-7.2 8.4L25.4 25h-5.3l-5.3-6.8-1.4 1.6V25H9z" fill="#04131b"/></svg>Kelvarion</a><input type="checkbox" id="nvt" class="nvt" aria-label="Open menu"><span class="burger" aria-hidden="true"><span></span></span><div class="navlinks"><details class="dd"><summary>Products</summary><div class="ddp"><a href="/trades/">Contractor spreadsheets<small>Estimating, quotes and job costing</small></a><a href="/landlords/">Landlord tools<small>Rent, repairs and rental math</small></a><a href="/freelancers/">Freelancer tools<small>Quotes, invoices and rates</small></a><a href="/sellers/">Seller tools<small>Fees, shipping and margins</small></a><a href="/#extensions">Browser extensions<small>Free to start, Pro when you need it</small></a><a href="/plugins/">WordPress and Shopify plugins<small>For contractor and shop sites</small></a><a href="/assets/">Game and dev assets<small>Free Lite packs and Godot tutorials</small></a><a href="/roblox/">Roblox Studio tools<small>Plugins, guides and our games</small></a><a href="/apify/">Apify data<small>Public-web Actors and blueprints</small></a><a href="/apps/">Android apps<small>Ledger apps, in testing</small></a><a href="/games/">Games<small>Seven free browser games</small></a><a href="/studio/">Web Studio<small>Websites for local businesses</small></a></div></details><a href="/studio/">Websites</a><a href="/compare/">Compare</a><a href="/guides/">Guides</a><a class="navcta" href="/tools/">Free tools &rarr;</a></div></nav></header>
+<main class="article">
+<h1>How to get alerts when npm and PyPI packages publish a new version</h1>
+<p class="note">Published December 11, 2026</p>
+<p>Your project depends on packages you do not control. A new version can carry a security fix, a breaking change, or a deprecation notice. Dependabot and Renovate cover the packages in one repository. This guide covers a different job: one list of packages, from either registry, checked on a schedule, with a record of what you have already seen.</p>
+<h2>Check one package by hand</h2>
+<p>Both registries return JSON without a login. For npm, the <code>/latest</code> address returns the newest version only:</p>
+<div class="codeblock"><button type="button" class="copy" data-copy="code-59" data-track="blueprint_copy" data-track-meta="get-alerts-for-new-npm-and-pypi-package-versions">Copy</button><pre id="code-59"><code>curl -s https://registry.npmjs.org/zod/latest | grep -o '&quot;version&quot;:&quot;[^&quot;]*&quot;'</code></pre></div>
+<p>For a scoped package, write the slash as <code>%2F</code>, for example <code>https://registry.npmjs.org/@types%2Fnode/latest</code>. For PyPI, the JSON address returns the latest version under <code>info</code>:</p>
+<div class="codeblock"><button type="button" class="copy" data-copy="code-60" data-track="blueprint_copy" data-track-meta="get-alerts-for-new-npm-and-pypi-package-versions">Copy</button><pre id="code-60"><code>curl -s https://pypi.org/pypi/requests/json | grep -o '&quot;version&quot;: *&quot;[^&quot;]*&quot;' | head -n 1</code></pre></div>
+<p>Documentation: the <a href="https://github.com/npm/registry/blob/main/docs/REGISTRY-API.md" rel="noopener">npm registry API</a> and the <a href="https://docs.pypi.org/api/json/" rel="noopener">PyPI JSON API</a>.</p>
+<h2>Check a list of packages</h2>
+<p>This script needs Node.js 18 or newer and no packages. It asks the right registry for the latest version of each package (one request each) and saves what it saw in <code>package-state.json</code>. <strong>The first run only saves a baseline.</strong> From the second run on, it prints <code>NEW</code> for any package whose latest version changed. It also prints <code>DEPRECATED</code> when npm marks the latest version as deprecated or PyPI marks it as yanked.</p>
+<details><summary>Show the file (83 lines)</summary><div class="codeblock"><button type="button" class="copy" data-copy="code-61" data-track="blueprint_copy" data-track-meta="get-alerts-for-new-npm-and-pypi-package-versions">Copy</button><pre id="code-61"><code>import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { pathToFileURL } from 'node:url';
+
+const STATE_FILE = 'package-state.json';
+
+/** &quot;npm:zod&quot;, &quot;pypi:requests&quot;, or a bare name (npm). Returns null for anything that is not a package name. */
+export function parsePackage(input) {
+    const raw = String(input).trim();
+    const m = raw.match(/^(?:(npm|pypi):)?(.+)$/i);
+    if (!m) return null;
+    const registry = (m[1] ?? 'npm').toLowerCase();
+    const name = m[2];
+    const ok = registry === 'npm' ? /^(?:@[a-z0-9~][a-z0-9._~-]*\/)?[a-z0-9~][a-z0-9._~-]*$/.test(name) : /^[A-Za-z0-9](?:[A-Za-z0-9._-]*[A-Za-z0-9])?$/.test(name);
+    return ok ? { registry, name, key: `${registry}:${registry === 'pypi' ? name.toLowerCase().replace(/[-_.]+/g, '-') : name}` } : null;
+}
+
+/** Asks the registry for the latest version of one package (one request). */
+export async function latestVersion(pkg, { doFetch = fetch } = {}) {
+    const url = pkg.registry === 'npm' ? `https://registry.npmjs.org/${pkg.name.replace('/', '%2F')}/latest` : `https://pypi.org/pypi/${encodeURIComponent(pkg.name)}/json`;
+    const res = await doFetch(url, { headers: { accept: 'application/json', 'user-agent': 'package-check/1.0' }, signal: AbortSignal.timeout(15000) });
+    if (res.status === 404) return { error: 'Package not found. Check the spelling and the registry.' };
+    if (!res.ok) return { error: `${pkg.registry} answered HTTP ${res.status}` };
+    const j = await res.json();
+    if (pkg.registry === 'npm') return { version: j.version, deprecated: j.deprecated ? String(j.deprecated) : null };
+    return { version: j.info?.version, deprecated: j.info?.yanked ? `yanked: ${j.info.yanked_reason ?? 'no reason given'}` : null };
+}
+
+/** The first time a package is seen is a baseline, not an alert. */
+export function compare(state, key, version) {
+    const seen = state[key];
+    if (seen === undefined) return { status: 'baseline' };
+    return { status: seen === version ? 'unchanged' : 'new', previous: seen };
+}
+
+export async function run(inputs, { statePath = STATE_FILE, doFetch = fetch } = {}) {
+    const state = existsSync(statePath) ? JSON.parse(readFileSync(statePath, 'utf8')) : {};
+    const next = { ...state };
+    const rows = [];
+    for (const input of inputs) {
+        const pkg = parsePackage(input);
+        if (!pkg) {
+            rows.push({ input, status: 'error', error: 'Not a package name (use npm:name or pypi:name)' });
+            continue;
+        }
+        let result;
+        try {
+            result = await latestVersion(pkg, { doFetch });
+        } catch (err) {
+            result = { error: err instanceof Error ? err.message : String(err) };
+        }
+        if (result.error || !result.version) {
+            rows.push({ input, key: pkg.key, status: 'error', error: result.error ?? 'No version in the answer' });
+            continue;
+        }
+        rows.push({ input, key: pkg.key, ...result, ...compare(state, pkg.key, result.version) });
+        next[pkg.key] = result.version; // saved only after a successful check
+    }
+    writeFileSync(statePath, `${JSON.stringify(next, null, 2)}\n`);
+    return rows;
+}
+
+function print(rows) {
+    for (const r of rows) {
+        const flag = r.deprecated ? `  DEPRECATED: ${r.deprecated}` : '';
+        if (r.status === 'error') console.log(`ERROR      ${r.key ?? r.input}  ${r.error}`);
+        else if (r.status === 'new') console.log(`NEW        ${r.key}  ${r.previous} -&gt; ${r.version}${flag}`);
+        else if (r.status === 'baseline') console.log(`BASELINE   ${r.key}  ${r.version}  (saved; alerts start next run)${flag}`);
+        else console.log(`unchanged  ${r.key}  ${r.version}${flag}`);
+    }
+}
+
+if (process.argv[1] &amp;&amp; import.meta.url === pathToFileURL(process.argv[1]).href) {
+    const args = process.argv.slice(2);
+    const failOnNew = args.includes('--fail-on-new');
+    const inputs = args.filter((a) =&gt; a !== '--fail-on-new');
+    if (inputs.length === 0) {
+        console.error('Usage: node check-package-versions.mjs npm:zod pypi:requests [--fail-on-new]');
+        process.exit(2);
+    }
+    const rows = await run(inputs);
+    print(rows);
+    process.exit(rows.some((r) =&gt; r.status === 'error') || (failOnNew &amp;&amp; rows.some((r) =&gt; r.status === 'new')) ? 1 : 0);
+}</code></pre></div></details>
+<p>Save it as <code>check-package-versions.mjs</code>. Name packages as <code>npm:name</code> or <code>pypi:name</code>. A name with no prefix is read as npm.</p>
+<div class="codeblock"><button type="button" class="copy" data-copy="code-62" data-track="blueprint_copy" data-track-meta="get-alerts-for-new-npm-and-pypi-package-versions">Copy</button><pre id="code-62"><code>node check-package-versions.mjs npm:apify npm:zod pypi:requests npm:request</code></pre></div>
+<h2>What it printed</h2>
+<p>We ran it on December 11, 2026 against the live registries. The first run saves the baseline:</p>
+<div class="codeblock"><button type="button" class="copy" data-copy="code-63" data-track="blueprint_copy" data-track-meta="get-alerts-for-new-npm-and-pypi-package-versions">Copy</button><pre id="code-63"><code>BASELINE   npm:apify  4.0.0  (saved; alerts start next run)
+BASELINE   npm:zod  4.6.7  (saved; alerts start next run)
+BASELINE   pypi:requests  2.34.2  (saved; alerts start next run)
+BASELINE   npm:request  2.88.2  (saved; alerts start next run)  DEPRECATED: request has been deprecated, see https://github.com/request/request/issues/3142
+ERROR      npm:nope-not-real-pkg-zzq9  Package not found. Check the spelling and the registry.</code></pre></div>
+<p>To show what a new version looks like, we then edited <code>package-state.json</code> by hand and set the saved version of <code>npm:zod</code> back to <code>3.0.0</code>, as if we had last checked long ago. The next run:</p>
+<div class="codeblock"><button type="button" class="copy" data-copy="code-64" data-track="blueprint_copy" data-track-meta="get-alerts-for-new-npm-and-pypi-package-versions">Copy</button><pre id="code-64"><code>unchanged  npm:apify  4.0.0
+NEW        npm:zod  3.0.0 -&gt; 4.6.7
+unchanged  pypi:requests  2.34.2
+unchanged  npm:request  2.88.2  DEPRECATED: request has been deprecated, see https://github.com/request/request/issues/3142
+ERROR      npm:nope-not-real-pkg-zzq9  Package not found. Check the spelling and the registry.</code></pre></div>
+<p>The exit code was <code>1</code> both times because of the misspelled package. It is <code>0</code> when every check succeeds. Add <code>--fail-on-new</code> to make a new version exit with <code>1</code> as well, which is useful in a scheduled job that should turn red.</p>
+<h2>How it behaves</h2>
+<ul><li><strong>A failed check never overwrites the saved version.</strong> If a registry is down, the next run still compares against the last version that was seen, so an update is not lost.</li><li><strong>&quot;Latest&quot; is what the registry reports as latest.</strong> For npm that is the <code>latest</code> tag, which is usually but not always the highest number. A package can publish a pre-release under another tag without this script noticing.</li><li><strong>If two versions appear between runs, you see only the newest.</strong> The script prints the previous one so you can tell.</li><li><strong>PyPI names are normalised.</strong> <code>Flask_Login</code> and <code>flask-login</code> are the same package and share one saved entry.</li><li><strong>It uses one request per package.</strong> The registries do not publish a fixed limit for light use, but check a few hundred packages an hour at most.</li></ul>
+<h2>Make it a monitor</h2>
+<p>Run it on a schedule. On Linux or macOS, this cron line (an example, not tested here) checks once an hour and appends to a log:</p>
+<div class="codeblock"><button type="button" class="copy" data-copy="code-65" data-track="blueprint_copy" data-track-meta="get-alerts-for-new-npm-and-pypi-package-versions">Copy</button><pre id="code-65"><code>0 * * * * cd /home/you/checks &amp;&amp; node check-package-versions.mjs npm:apify pypi:requests &gt;&gt; versions.log 2&gt;&amp;1</code></pre></div>
+<p>On Windows use Task Scheduler. In GitHub Actions use a <code>schedule:</code> trigger and keep <code>package-state.json</code> in a cache or a committed file.</p>
+<h2>Limits of this script</h2>
+<ul><li><strong>It does not read your lockfile.</strong> It compares only with what the script last saw, not with the version your project uses.</li><li><strong>It does not read changelogs.</strong> Read the release notes before you upgrade.</li><li><strong>It does not report download counts.</strong> npm publishes them on a separate API and PyPI's JSON API does not include them.</li><li><strong>It sends no messages.</strong> It prints and sets an exit code. Sending an email or a Slack message is up to you.</li><li><strong>Public packages only.</strong> Private registries need credentials, and this guide does not cover them.</li></ul>
+<h2>Without running it yourself</h2>
+<p>We also build an Apify Actor for this, <code>kelvarion/npm-pypi-package-monitor</code>, due on the Apify Store on December 12, 2026. It takes a list of packages (<code>npm:name</code>, <code>pypi:name</code> or a package page address) and returns one row per package: the latest version and the previous one, whether a new version was detected, the publish date, the license, deprecation notices, and monthly downloads for npm packages. It can also post to a webhook when something new appears.</p>
+<div class="codeblock"><button type="button" class="copy" data-copy="code-66" data-track="blueprint_copy" data-track-meta="get-alerts-for-new-npm-and-pypi-package-versions">Copy</button><pre id="code-66"><code>{
+    &quot;packages&quot;: [&quot;npm:apify&quot;, &quot;pypi:requests&quot;, &quot;https://www.npmjs.com/package/zod&quot;],
+    &quot;stateStoreName&quot;: &quot;npm-pypi-package-monitor-state&quot;
+}</code></pre></div>
+<p>It costs $0.003 per package checked, plus $0.01 for each new version found. Put it on an Apify schedule so you do not run your own cron. Our other data tools are on the <a href="/apify/">data tools page</a>.</p>
+<p><em>Disclosure: Kelvarion builds and sells the Actor described here. This guide was drafted with AI assistance. The script was run on December 11, 2026 against the live npm and PyPI registries for the packages shown, and its logic was tested against fake registries covering the cases above (baseline, unchanged, new version, failed checks that keep the saved version, deprecation, yanked releases, not found, bad input, scoped names).</em></p>
+</main>
+<footer><div class="fcols"><div><p>Products</p><a href="/trades/">Contractor spreadsheets</a><a href="/landlords/">Landlord tools</a><a href="/freelancers/">Freelancer tools</a><a href="/sellers/">Seller tools</a><a href="/#extensions">Browser extensions</a><a href="/plugins/">WordPress and Shopify plugins</a></div><div><p>Build and play</p><a href="/assets/">Game and dev assets</a><a href="/roblox/">Roblox Studio tools</a><a href="/apify/">Apify data</a><a href="/apps/">Android apps</a><a href="/games/">Games</a><a href="/studio/">Web Studio</a></div><div><p>Learn</p><a href="/tools/">Free tools</a><a href="/guides/">Guides</a><a href="/compare/">Comparisons</a><a href="/samples/">Worked examples</a><a href="/roblox/pre-launch-checklist/">Pre-launch checklist</a></div><div><p>Company</p><a href="/privacy/">Website privacy</a><a href="mailto:kelvariondev@gmail.com">kelvariondev@gmail.com</a></div></div>Kelvarion · <a href="/privacy/">Privacy</a> · <a href="mailto:kelvariondev@gmail.com">kelvariondev@gmail.com</a></footer>
+<script>
+document.addEventListener('click', function (ev) {
+  var b = ev.target.closest && ev.target.closest('button[data-copy]');
+  if (!b) return;
+  var text = document.getElementById(b.getAttribute('data-copy')).textContent;
+  navigator.clipboard.writeText(text).then(function () { b.textContent = 'Copied'; }, function () { b.textContent = 'Select and copy'; });
+});
+</script>
+</body>
+</html>
