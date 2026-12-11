@@ -223,12 +223,12 @@
     $("q-terms").textContent = state.terms;
   }
 
-  // The Gumroad pack for each trade. Lawn work is covered by the bundle.
+  // The $29 Gumroad sheet for each trade.
   const PACKS = {
     Handyman: ["lacmdi", "handyman and remodeling suite"], Painting: ["gkhbuu", "painting spreadsheet suite"],
     Plumbing: ["kwfpl", "plumbing spreadsheet suite"], Electrical: ["idiqp", "electrical spreadsheet suite"],
     HVAC: ["wmimvt", "HVAC spreadsheet suite"], Roofing: ["cggly", "roofing spreadsheet suite"],
-    "Lawn and landscaping": ["jugsi", "5-trade estimating bundle"],
+    // Lawn work has no sheet of its own; the bundle link above covers it.
   };
 
   function drawPack() {
