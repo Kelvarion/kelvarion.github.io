@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How to convert web pages to clean Markdown for LLMs and RAG</title>
+<meta name="description" content="Turn public web pages into clean Markdown files with token estimates, using a short Node.js script and no packages. Includes the limits and when a hosted converter is worth it.">
+<link rel="canonical" href="https://kelvarionworks.com/guides/convert-web-pages-to-markdown-for-llms-and-rag/">
+<meta property="og:title" content="How to convert web pages to clean Markdown for LLMs and RAG">
+<meta property="og:description" content="Turn public web pages into clean Markdown files with token estimates, using a short Node.js script and no packages. Includes the limits and when a hosted converter is worth it.">
+<meta property="og:image" content="https://kelvarionworks.com/assets/og/guide-convert-web-pages-to-markdown-for-llms-and-rag.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:url" content="https://kelvarionworks.com/guides/convert-web-pages-to-markdown-for-llms-and-rag/">
+<meta property="og:type" content="article">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="../../assets/site.css">
+<style>
+.codeblock{position:relative;margin:16px 0}
+pre{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:44px 14px 14px;overflow-x:auto;font-size:13.5px;line-height:1.5}
+pre code{padding:0;background:none;overflow-wrap:normal}
+.copy{position:absolute;top:8px;right:8px;background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:6px;padding:4px 12px;font:inherit;font-size:13px;cursor:pointer}
+</style>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"Article","headline":"How to convert web pages to clean Markdown for LLMs and RAG","datePublished":"2026-12-11","author":{"@type":"Organization","name":"Kelvarion"},"publisher":{"@type":"Organization","name":"Kelvarion"}}</script><script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Kelvarion","item":"https://kelvarionworks.com/"},{"@type":"ListItem","position":2,"name":"Guides","item":"https://kelvarionworks.com/guides/"},{"@type":"ListItem","position":3,"name":"How to convert web pages to clean Markdown for LLMs and RAG","item":"https://kelvarionworks.com/guides/convert-web-pages-to-markdown-for-llms-and-rag/"}]}</script>
+<script defer src="/kw.js"></script>
+</head>
+<body>
+<header class="nav"><nav class="wrap" aria-label="Main"><a class="logo" href="/"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#4fd2f5"/><path d="M9 7h4.4v7.6L19.8 7H25l-7.2 8.4L25.4 25h-5.3l-5.3-6.8-1.4 1.6V25H9z" fill="#04131b"/></svg>Kelvarion</a><input type="checkbox" id="nvt" class="nvt" aria-label="Open menu"><span class="burger" aria-hidden="true"><span></span></span><div class="navlinks"><details class="dd"><summary>Products</summary><div class="ddp"><a href="/trades/">Contractor spreadsheets<small>Estimating, quotes and job costing</small></a><a href="/landlords/">Landlord tools<small>Rent, repairs and rental math</small></a><a href="/freelancers/">Freelancer tools<small>Quotes, invoices and rates</small></a><a href="/sellers/">Seller tools<small>Fees, shipping and margins</small></a><a href="/#extensions">Browser extensions<small>Free to start, Pro when you need it</small></a><a href="/plugins/">WordPress and Shopify plugins<small>For contractor and shop sites</small></a><a href="/assets/">Game and dev assets<small>Free Lite packs and Godot tutorials</small></a><a href="/roblox/">Roblox Studio tools<small>Plugins, guides and our games</small></a><a href="/apify/">Apify data<small>Public-web Actors and blueprints</small></a><a href="/apps/">Android apps<small>Ledger apps, in testing</small></a><a href="/games/">Games<small>Seven free browser games</small></a><a href="/studio/">Web Studio<small>Websites for local businesses</small></a></div></details><a href="/studio/">Websites</a><a href="/compare/">Compare</a><a href="/guides/">Guides</a><a class="navcta" href="/tools/">Free tools &rarr;</a></div></nav></header>
+<main class="article">
+<h1>How to convert web pages to clean Markdown for LLMs and RAG</h1>
+<p class="note">Published December 11, 2026</p>
+<p>If you feed web pages to a language model or a vector database, raw HTML is a poor input. Menus, cookie banners, scripts and footers cost tokens and add noise. Markdown keeps what matters (headings, paragraphs, lists, links, code) in a fraction of the space. This guide shows a short script that converts a list of public pages to Markdown files, estimates how many tokens each one will use, and says plainly where it falls short.</p>
+<h2>Start by looking at what you are removing</h2>
+<p>A page is more than its article. We measured three real pages on December 11, 2026 (the HTML the server sent, and the size of the Markdown file the script below made from it):</p>
+<div class="tablewrap"><table><thead><tr><th>Page</th><th>HTML</th><th>Markdown</th></tr></thead><tbody><tr><td>example.com</td><td>577 bytes</td><td>205 characters</td></tr><tr><td>Crawlee introduction (a documentation page)</td><td>31,233 bytes</td><td>2,385 characters</td></tr><tr><td>Node.js &quot;About&quot; page</td><td>304,535 bytes</td><td>5,191 characters</td></tr></tbody></table></div>
+<p>The Markdown files include a title and a source line. The gap is large on real pages because the HTML carries navigation, version pickers, tracking code and styling that you do not want in a prompt.</p>
+<h2>The script</h2>
+<p>It needs Node.js 18 or newer and no packages. For each address it downloads the page, keeps the content of <code>&lt;main&gt;</code> (or <code>&lt;article&gt;</code>, then <code>&lt;body&gt;</code>), removes navigation, headers, footers, forms, scripts and styles, converts headings, paragraphs, lists, links, bold, italic and code blocks to Markdown, and saves one <code>.md</code> file per page with the source address at the top. It prints the word count and a rough token estimate (characters divided by four, a rule of thumb and not a real tokenizer).</p>
+<details><summary>Show the file (117 lines)</summary><div class="codeblock"><button type="button" class="copy" data-copy="code-67" data-track="blueprint_copy" data-track-meta="convert-web-pages-to-markdown-for-llms-and-rag">Copy</button><pre id="code-67"><code>// Fetches public web pages and saves each one as a clean Markdown file (no packages, Node.js 18+).
+//   node pages-to-markdown.mjs https://example.com https://nodejs.org/en/about
+//   node pages-to-markdown.mjs --out notes --selector article https://example.com/post
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
+
+const DROP = ['script', 'style', 'noscript', 'template', 'svg', 'nav', 'header', 'footer', 'aside', 'form', 'iframe', 'button'];
+const decode = (s) =&gt;
+    s
+        .replace(/&amp;nbsp;/g, ' ')
+        .replace(/&amp;lt;/g, '&lt;')
+        .replace(/&amp;gt;/g, '&gt;')
+        .replace(/&amp;quot;/g, '&quot;')
+        .replace(/&amp;#(\d+);/g, (_, n) =&gt; String.fromCodePoint(Number(n)))
+        .replace(/&amp;#x([0-9a-f]+);/gi, (_, n) =&gt; String.fromCodePoint(parseInt(n, 16)))
+        .replace(/&amp;apos;|&amp;#39;/g, &quot;'&quot;)
+        .replace(/&amp;amp;/g, '&amp;');
+const strip = (s) =&gt; s.replace(/&lt;[^&gt;]+&gt;/g, '');
+
+/** Returns the inner HTML of the first &lt;tag ...&gt;...&lt;/tag&gt;, or null. Not nested-aware: fine for &lt;main&gt;, &lt;article&gt;, &lt;body&gt;. */
+function inner(html, tag) {
+    const m = html.match(new RegExp(`&lt;${tag}\\b[^&gt;]*&gt;([\\s\\S]*?)&lt;/${tag}&gt;`, 'i'));
+    return m ? m[1] : null;
+}
+
+/** Turns an HTML page into { title, markdown }. A small converter, not a full HTML parser. */
+export function htmlToMarkdown(html, { baseUrl = 'https://example.invalid/', selector = null } = {}) {
+    const title = decode(strip(inner(html, 'title') ?? '')).replace(/\s+/g, ' ').trim();
+    let body = html.replace(/&lt;!--[\s\S]*?--&gt;/g, '');
+    const pick = selector &amp;&amp; /^[a-z][a-z0-9]*$/i.test(selector) ? selector : null;
+    body = (pick &amp;&amp; inner(body, pick)) || inner(body, 'main') || inner(body, 'article') || inner(body, 'body') || body;
+    const blocks = []; // code blocks are set aside so tags written inside code (such as &lt;div&gt;) survive
+    body = body.replace(/&lt;pre\b[^&gt;]*&gt;([\s\S]*?)&lt;\/pre&gt;/gi, (_, code) =&gt; {
+        blocks.push(decode(strip(code)).replace(/\n+$/, ''));
+        return `\n\n\u0000${blocks.length - 1}\u0000\n\n`;
+    });
+    for (const tag of DROP) body = body.replace(new RegExp(`&lt;${tag}\\b[^&gt;]*&gt;[\\s\\S]*?&lt;/${tag}&gt;`, 'gi'), '');
+    const abs = (href) =&gt; {
+        try {
+            return new URL(decode(href), baseUrl).href;
+        } catch {
+            return null;
+        }
+    };
+    let md = body
+        .replace(/&lt;h([1-6])\b[^&gt;]*&gt;([\s\S]*?)&lt;\/h\1&gt;/gi, (_, n, t) =&gt; `\n\n${'#'.repeat(Number(n))} ${strip(t).replace(/\s+/g, ' ').trim()}\n\n`)
+        .replace(/&lt;a\b[^&gt;]*?href=[&quot;']([^&quot;']*)[&quot;'][^&gt;]*&gt;([\s\S]*?)&lt;\/a&gt;/gi, (_, href, t) =&gt; {
+            const text = strip(t).replace(/\s+/g, ' ').trim();
+            const url = abs(href);
+            return text &amp;&amp; url &amp;&amp; /^https?:/.test(url) ? `[${text}](${url})` : text;
+        })
+        .replace(/&lt;(strong|b)\b[^&gt;]*&gt;([\s\S]*?)&lt;\/\1&gt;/gi, '**$2**')
+        .replace(/&lt;(em|i)\b[^&gt;]*&gt;([\s\S]*?)&lt;\/\1&gt;/gi, '*$2*')
+        .replace(/&lt;code\b[^&gt;]*&gt;([\s\S]*?)&lt;\/code&gt;/gi, '`$1`')
+        .replace(/&lt;li\b[^&gt;]*&gt;([\s\S]*?)&lt;\/li&gt;/gi, (_, t) =&gt; `\n- ${t.replace(/\s+/g, ' ').trim()}`)
+        .replace(/&lt;blockquote\b[^&gt;]*&gt;([\s\S]*?)&lt;\/blockquote&gt;/gi, (_, t) =&gt; `\n\n&gt; ${strip(t).replace(/\s+/g, ' ').trim()}\n\n`)
+        .replace(/&lt;br\s*\/?&gt;/gi, '\n')
+        .replace(/&lt;hr\s*\/?&gt;/gi, '\n\n---\n\n')
+        .replace(/&lt;\/(p|div|section|ul|ol|table|tr)&gt;/gi, '\n\n');
+    md = decode(strip(md))
+        .replace(/[ \t]+\n/g, '\n')
+        .replace(/\n{3,}/g, '\n\n')
+        .trim();
+    md = md.replace(/\u0000(\d+)\u0000/g, (_, i) =&gt; '`\n' + blocks[Number(i)] + '\n`');
+    return { title, markdown: md };
+}
+
+export const estimateTokens = (text) =&gt; Math.ceil(text.length / 4); // a rough rule of thumb, not a real tokenizer
+
+export const fileNameFor = (url) =&gt;
+    `${new URL(url).host}${new URL(url).pathname}`.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 80) + '.md';
+
+export async function convertPage(url, { doFetch = fetch, selector = null } = {}) {
+    let res;
+    try {
+        res = await doFetch(url, { headers: { 'user-agent': 'pages-to-markdown/1.0', accept: 'text/html' }, redirect: 'follow', signal: AbortSignal.timeout(15000) });
+    } catch (err) {
+        return { url, error: err instanceof Error ? err.message : String(err) };
+    }
+    if (!res.ok) return { url, error: `HTTP ${res.status}` };
+    const type = res.headers.get('content-type') ?? '';
+    if (!/html/i.test(type)) return { url, error: `Not an HTML page (${type || 'no content type'})` };
+    const { title, markdown } = htmlToMarkdown(await res.text(), { baseUrl: res.url || url, selector });
+    if (!markdown) return { url, error: 'No text found (the page may need JavaScript to show its content)' };
+    return { url, finalUrl: res.url || url, title, markdown, words: markdown.split(/\s+/).length, estimatedTokens: estimateTokens(markdown) };
+}
+
+if (process.argv[1] &amp;&amp; import.meta.url === pathToFileURL(process.argv[1]).href) {
+    const args = process.argv.slice(2);
+    let out = 'markdown';
+    let selector = null;
+    const urls = [];
+    for (let i = 0; i &lt; args.length; i++) {
+        if (args[i] === '--out') out = args[++i];
+        else if (args[i] === '--selector') selector = args[++i];
+        else urls.push(args[i]);
+    }
+    if (urls.length === 0 || urls.some((u) =&gt; !/^https?:\/\//i.test(u))) {
+        console.error('Usage: node pages-to-markdown.mjs [--out folder] [--selector main|article|body] https://page1 https://page2');
+        process.exit(2);
+    }
+    mkdirSync(out, { recursive: true });
+    let failed = 0;
+    for (const url of urls) {
+        const r = await convertPage(url, { selector });
+        if (r.error) {
+            failed++;
+            console.log(`ERROR  ${url}  ${r.error}`);
+            continue;
+        }
+        const file = join(out, fileNameFor(r.finalUrl));
+        writeFileSync(file, `# ${r.title || r.finalUrl}\n\nSource: ${r.finalUrl}\n\n${r.markdown}\n`);
+        console.log(`OK     ${url}  ${r.words} words, about ${r.estimatedTokens} tokens -&gt; ${file}`);
+    }
+    process.exit(failed ? 1 : 0);
+}</code></pre></div></details>
+<p>Save it as <code>pages-to-markdown.mjs</code>. Pass any number of addresses. <code>--out</code> sets the folder (default <code>markdown</code>). <code>--selector</code> takes a plain tag name such as <code>article</code> when a page has more than one content area.</p>
+<div class="codeblock"><button type="button" class="copy" data-copy="code-68" data-track="blueprint_copy" data-track-meta="convert-web-pages-to-markdown-for-llms-and-rag">Copy</button><pre id="code-68"><code>node pages-to-markdown.mjs https://example.com https://crawlee.dev/docs/introduction https://nodejs.org/en/about https://example.com/missing-zzq</code></pre></div>
+<h2>What it printed</h2>
+<p>We ran it on December 11, 2026 against the live pages:</p>
+<div class="codeblock"><button type="button" class="copy" data-copy="code-69" data-track="blueprint_copy" data-track-meta="convert-web-pages-to-markdown-for-llms-and-rag">Copy</button><pre id="code-69"><code>OK     https://example.com  25 words, about 39 tokens -&gt; markdown\example-com.md
+OK     https://crawlee.dev/docs/introduction  334 words, about 560 tokens -&gt; markdown\crawlee-dev-js-docs-introduction.md
+OK     https://nodejs.org/en/about  641 words, about 1280 tokens -&gt; markdown\nodejs-org-en-about.md
+ERROR  https://example.com/missing-zzq  HTTP 404</code></pre></div>
+<p>The exit code is <code>1</code> when any page failed and <code>0</code> when all worked. Here is the start of the file it wrote for the Node.js page (the sample code below it, <code>const { createServer } = require('node:http');</code>, kept its identifiers, which a naive tag stripper loses on pages whose code is syntax-highlighted with buttons):</p>
+<div class="codeblock"><button type="button" class="copy" data-copy="code-70" data-track="blueprint_copy" data-track-meta="convert-web-pages-to-markdown-for-llms-and-rag">Copy</button><pre id="code-70"><code># Node.js — About Node.js®
+
+Source: https://nodejs.org/en/about
+
+# About Node.js®
+
+As an asynchronous event-driven JavaScript runtime, Node.js is designed to build
+scalable network applications. [...]</code></pre></div>
+<h2>Use it for retrieval (RAG)</h2>
+<p>Markdown headings give you natural places to split a page into chunks. A simple rule that works well: split on <code>## </code> headings, keep the page title and source address with every chunk, and cut any chunk that is longer than your embedding model accepts. The token estimate tells you which pages are too long for one prompt before you pay to find out.</p>
+<h2>How it behaves</h2>
+<ul><li><strong>Errors are reported, not hidden.</strong> A 404, a page that is not HTML, a network failure, or a page with no text prints an <code>ERROR</code> line and the script continues with the next address.</li><li><strong>Links become absolute.</strong> A link written as <code>/docs</code> is saved with the full address. Links that are not web links (<code>javascript:</code>, <code>mailto:</code>) keep only their text.</li><li><strong>Each request has a 15 second timeout</strong> and sends a plain user agent that names the script.</li><li><strong>One page at a time.</strong> For a few dozen pages that is fine. For thousands you want concurrency, retries and a place to keep the results.</li></ul>
+<h2>Limits of this script</h2>
+<ul><li><strong>No JavaScript.</strong> It reads the HTML the server sends. A page that builds its content in the browser (many single-page apps) may return nothing; the script says <code>No text found</code> instead of saving an empty file.</li><li><strong>It is a small converter, not a full HTML parser.</strong> Tables are flattened to their text, images are dropped, and deeply nested or unusual markup can give odd output. Check a few pages from each site before you trust a whole crawl.</li><li><strong>It does not respect login, paywalls or bot checks, and it does not try to.</strong> Use it only on public pages you are allowed to read, and check the site's <code>robots.txt</code> and terms. Be gentle: one request at a time is the default for a reason.</li><li><strong>The token count is an estimate.</strong> Real tokenizers differ by model, and non-English text and code usually use more tokens per character.</li></ul>
+<h2>Without running it yourself</h2>
+<p>We also build an Apify Actor for this, <code>kelvarion/webpage-to-markdown-extractor</code>, due on the Apify Store on December 12, 2026. It uses the same plain-HTTP approach with no browser. It takes a list of addresses and returns one row per page with the Markdown, the final and canonical address, the title, description, author and publish date when the page declares them, the word, character and estimated token counts, and the list of links. It runs pages in parallel (up to 20 at a time), and a <code>contentSelector</code> option takes any CSS selector for the area to keep.</p>
+<div class="codeblock"><button type="button" class="copy" data-copy="code-71" data-track="blueprint_copy" data-track-meta="convert-web-pages-to-markdown-for-llms-and-rag">Copy</button><pre id="code-71"><code>{
+    &quot;urls&quot;: [&quot;https://crawlee.dev/docs/introduction&quot;, &quot;https://example.com&quot;],
+    &quot;includeLinks&quot;: true
+}</code></pre></div>
+<p>It costs $0.002 per page converted, with no separate run-start fee: 100 pages cost $0.20. Like the script, it does not run JavaScript, so single-page apps that render in the browser can come back empty. Our other data tools are on the <a href="/apify/">data tools page</a>.</p>
+<p><em>Disclosure: Kelvarion builds and sells the Actor described here. This guide was drafted with AI assistance. The script was run on December 11, 2026 against the live pages shown, and its logic was tested against fake pages covering the cases above (headings, lists, links, main and article selection, removed navigation, code blocks with tags and highlighter buttons, relative and unusable links, token estimate, file names, 404, non-HTML, empty pages and network errors).</em></p>
+</main>
+<footer><div class="fcols"><div><p>Products</p><a href="/trades/">Contractor spreadsheets</a><a href="/landlords/">Landlord tools</a><a href="/freelancers/">Freelancer tools</a><a href="/sellers/">Seller tools</a><a href="/#extensions">Browser extensions</a><a href="/plugins/">WordPress and Shopify plugins</a></div><div><p>Build and play</p><a href="/assets/">Game and dev assets</a><a href="/roblox/">Roblox Studio tools</a><a href="/apify/">Apify data</a><a href="/apps/">Android apps</a><a href="/games/">Games</a><a href="/studio/">Web Studio</a></div><div><p>Learn</p><a href="/tools/">Free tools</a><a href="/guides/">Guides</a><a href="/compare/">Comparisons</a><a href="/samples/">Worked examples</a><a href="/roblox/pre-launch-checklist/">Pre-launch checklist</a></div><div><p>Company</p><a href="/privacy/">Website privacy</a><a href="mailto:kelvariondev@gmail.com">kelvariondev@gmail.com</a></div></div>Kelvarion · <a href="/privacy/">Privacy</a> · <a href="mailto:kelvariondev@gmail.com">kelvariondev@gmail.com</a></footer>
+<script>
+document.addEventListener('click', function (ev) {
+  var b = ev.target.closest && ev.target.closest('button[data-copy]');
+  if (!b) return;
+  var text = document.getElementById(b.getAttribute('data-copy')).textContent;
+  navigator.clipboard.writeText(text).then(function () { b.textContent = 'Copied'; }, function () { b.textContent = 'Select and copy'; });
+});
+</script>
+</body>
+</html>
