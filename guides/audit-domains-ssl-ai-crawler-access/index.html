@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Audit a list of domains for SSL expiry, SEO basics and AI crawler access</title>
+<meta name="description" content="A short Node.js script, no dependencies, that checks many websites at once and prints the ones that need attention first.">
+<link rel="canonical" href="https://kelvarionworks.com/guides/audit-domains-ssl-ai-crawler-access/">
+<meta property="og:title" content="Audit a list of domains for SSL expiry, SEO basics and AI crawler access">
+<meta property="og:description" content="A short Node.js script, no dependencies, that checks many websites at once and prints the ones that need attention first.">
+<meta property="og:image" content="https://kelvarionworks.com/assets/og/guide-audit-domains-ssl-ai-crawler-access.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:url" content="https://kelvarionworks.com/guides/audit-domains-ssl-ai-crawler-access/">
+<meta property="og:type" content="article">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="../../assets/site.css">
+<style>
+.codeblock{position:relative;margin:16px 0}
+pre{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:44px 14px 14px;overflow-x:auto;font-size:13.5px;line-height:1.5}
+pre code{padding:0;background:none;overflow-wrap:normal}
+.copy{position:absolute;top:8px;right:8px;background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:6px;padding:4px 12px;font:inherit;font-size:13px;cursor:pointer}
+</style>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"Article","headline":"Audit a list of domains for SSL expiry, SEO basics and AI crawler access","datePublished":"2026-12-10","author":{"@type":"Organization","name":"Kelvarion"},"publisher":{"@type":"Organization","name":"Kelvarion"}}</script><script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Kelvarion","item":"https://kelvarionworks.com/"},{"@type":"ListItem","position":2,"name":"Guides","item":"https://kelvarionworks.com/guides/"},{"@type":"ListItem","position":3,"name":"Audit a list of domains for SSL expiry, SEO basics and AI crawler access","item":"https://kelvarionworks.com/guides/audit-domains-ssl-ai-crawler-access/"}]}</script>
+<script defer src="/kw.js"></script>
+</head>
+<body>
+<header class="top"><a class="home" href="../../">Kelvarion</a><a href="../../tools/">Tools</a><a href="../../guides/">Guides</a></header>
+<main class="article">
+<h1>Audit a list of domains for SSL expiry, SEO basics and AI crawler access</h1>
+<p class="note">Published December 10, 2026</p>
+<p>If you look after more than a handful of websites, two questions keep coming up. Is anything about to break? And can AI search tools read these sites at all?</p>
+<p>Both can be answered from public data: the TLS certificate, the homepage, <code>robots.txt</code> and <code>llms.txt</code>. This script asks two Apify Actors for those checks and prints one table.</p>
+<p><em>Disclosure: Kelvarion builds and sells the Actors used here. This article was drafted with AI assistance. The script was run against the live Actors on December 10, 2026.</em></p>
+<h2>The script</h2>
+<p>You need Node.js 18 or newer, an <a href="https://apify.com" rel="noopener">Apify</a> account and an API token. Save this as <code>audit.mjs</code>:</p>
+<details><summary>Show the file (44 lines)</summary><div class="codeblock"><button type="button" class="copy" data-copy="code-11" data-track="blueprint_copy" data-track-meta="audit-domains-ssl-ai-crawler-access">Copy</button><pre id="code-11"><code>const token = process.env.APIFY_TOKEN;
+if (!token) throw new Error('Set APIFY_TOKEN first.');
+
+const domains = process.argv.length &gt; 2 ? process.argv.slice(2) : ['example.com', 'crawlee.dev', 'docs.apify.com'];
+
+async function runActor(name, input) {
+    const url = `https://api.apify.com/v2/acts/kelvarion~${name}/run-sync-get-dataset-items?maxTotalChargeUsd=1.00`;
+    const res = await fetch(url, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify(input),
+    });
+    if (!res.ok) throw new Error(`${name}: HTTP ${res.status} ${await res.text()}`);
+    return res.json();
+}
+
+const [health, ai] = await Promise.all([
+    runActor('website-health-contact-auditor', { urls: domains }),
+    runActor('ai-search-readiness-auditor', { urls: domains }),
+]);
+
+const aiByHost = new Map(ai.map((row) =&gt; [row.hostname, row]));
+
+console.table(
+    health
+        .sort((a, b) =&gt; a.healthScore - b.healthScore)
+        .map((h) =&gt; {
+            const a = aiByHost.get(h.hostname);
+            return {
+                site: h.hostname,
+                health: `${h.healthGrade} (${h.healthScore})`,
+                sslDays: h.ssl.daysUntilExpiry,
+                headers: h.securityHeaders?.grade ?? '-',
+                aiSearch: a ? `${a.aiReadinessGrade} (${a.aiReadinessScore})` : '-',
+                llmsTxt: a?.llmsTxt.found ?? '-',
+                blockedBots: a?.robotsTxt.blockedAiBots.join(', ') || 'none',
+            };
+        }),
+);
+
+for (const h of health.filter((row) =&gt; row.issueCount &gt; 0)) {
+    console.log(`\n${h.hostname}`);
+    for (const issue of h.issues) console.log(`  - ${issue}`);
+}</code></pre></div></details>
+<div class="codeblock"><button type="button" class="copy" data-copy="code-12" data-track="blueprint_copy" data-track-meta="audit-domains-ssl-ai-crawler-access">Copy</button><pre id="code-12"><code>export APIFY_TOKEN=&quot;paste-your-token&quot;
+node audit.mjs yoursite.com client-one.com client-two.com</code></pre></div>
+<h2>Reading the results</h2>
+<p>With the three default domains, the run on December 10, 2026 looked like this (shortened):</p>
+<div class="tablewrap"><table><thead><tr><th>site</th><th>health</th><th>sslDays</th><th>headers</th><th>aiSearch</th></tr></thead><tbody><tr><td>example.com</td><td>C (64)</td><td>73</td><td>F</td><td>F (25)</td></tr><tr><td>docs.apify.com</td><td>A (90)</td><td>190</td><td>D</td><td>B (80)</td></tr><tr><td>crawlee.dev</td><td>A (100)</td><td>129</td><td>D</td><td>A (85)</td></tr></tbody></table></div>
+<p>Three things are worth understanding before you send this to anyone.</p>
+<p><strong>The health grade and the headers grade are separate.</strong> <code>docs.apify.com</code> and <code>crawlee.dev</code> score A for health and D for security headers. Look at both columns.</p>
+<p><strong>&quot;Not blocked&quot; is the default.</strong> <code>blockedAiBots</code> lists crawlers that <code>robots.txt</code> shuts out of the whole site. A bot without its own rules follows the <code>*</code> group. If there is no rule there either, the full record shows <code>not_specified</code>, which means nothing stops it. Partial rules show as <code>partial</code>, so check <code>botAccess</code> if you care about particular paths.</p>
+<p><strong><code>llms.txt</code> is a proposal, not a guarantee.</strong> Publishing one is cheap, and some tools read it, but nothing promises that an AI product will use it or cite you. Treat the AI-search score as a checklist of crawlability basics, not as a ranking.</p>
+<h2>Run it every week</h2>
+<p>Put the same two calls in a scheduled job and alert only on what needs action, for example <code>sslDays</code> under 30 or a bot that is suddenly blocked after a deploy. In n8n, that is a Schedule trigger, two HTTP Request nodes, a Code node and a Slack message.</p>
+<p>For the contact fields in the health audit (public emails, phones, social links), follow the privacy and outreach laws that apply to you before using them.</p>
+<h2>What it costs</h2>
+<div class="tablewrap"><table><thead><tr><th>Actor</th><th>Per run</th><th>Per domain</th></tr></thead><tbody><tr><td>Website health auditor</td><td>$0.005</td><td>$0.008</td></tr><tr><td>AI-search readiness auditor</td><td>$0.005</td><td>$0.005</td></tr></tbody></table></div>
+<p>Three domains cost about $0.05 for both audits. One hundred domains cost $1.31. For long lists, split them into batches of about 50, because the call used here is limited to 300 seconds.</p>
+<ul><li><a href="https://apify.com/kelvarion/website-health-contact-auditor?utm_source=guides&amp;utm_medium=tutorial&amp;utm_campaign=domain_audit" data-track="apify_click" data-track-meta="website-health-contact-auditor" rel="noopener">Website Health, SSL, SEO &amp; Contact Auditor</a></li><li><a href="https://apify.com/kelvarion/ai-search-readiness-auditor?utm_source=guides&amp;utm_medium=tutorial&amp;utm_campaign=domain_audit" data-track="apify_click" data-track-meta="ai-search-readiness-auditor" rel="noopener">robots.txt, llms.txt &amp; AI-Search Readiness Auditor</a></li><li><a href="/apify/?utm_source=guides&amp;utm_medium=tutorial&amp;utm_campaign=domain_audit" rel="noopener">All Kelvarion Actors</a></li></ul>
+<p>All our workflow files are on the <a href="/apify/blueprints/">automation blueprints page</a>.</p>
+</main>
+<footer>Kelvarion · <a href="/privacy/">Privacy</a> · <a href="mailto:kelvariondev@gmail.com">kelvariondev@gmail.com</a></footer>
+<script>
+document.addEventListener('click', function (ev) {
+  var b = ev.target.closest && ev.target.closest('button[data-copy]');
+  if (!b) return;
+  var text = document.getElementById(b.getAttribute('data-copy')).textContent;
+  navigator.clipboard.writeText(text).then(function () { b.textContent = 'Copied'; }, function () { b.textContent = 'Select and copy'; });
+});
+</script>
+</body>
+</html>

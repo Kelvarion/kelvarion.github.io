@@ -1,0 +1,398 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Get a Slack alert when a competitor changes their pricing page</title>
+<meta name="description" content="Diff public pricing pages and blog feeds on a schedule with one API call, then route the changes to Slack with n8n or GitHub Actions.">
+<link rel="canonical" href="https://kelvarionworks.com/guides/competitor-pricing-change-alerts-slack/">
+<meta property="og:title" content="Get a Slack alert when a competitor changes their pricing page">
+<meta property="og:description" content="Diff public pricing pages and blog feeds on a schedule with one API call, then route the changes to Slack with n8n or GitHub Actions.">
+<meta property="og:image" content="https://kelvarionworks.com/assets/og/guide-competitor-pricing-change-alerts-slack.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:url" content="https://kelvarionworks.com/guides/competitor-pricing-change-alerts-slack/">
+<meta property="og:type" content="article">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="../../assets/site.css">
+<style>
+.codeblock{position:relative;margin:16px 0}
+pre{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:44px 14px 14px;overflow-x:auto;font-size:13.5px;line-height:1.5}
+pre code{padding:0;background:none;overflow-wrap:normal}
+.copy{position:absolute;top:8px;right:8px;background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:6px;padding:4px 12px;font:inherit;font-size:13px;cursor:pointer}
+</style>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"Article","headline":"Get a Slack alert when a competitor changes their pricing page","datePublished":"2026-12-10","author":{"@type":"Organization","name":"Kelvarion"},"publisher":{"@type":"Organization","name":"Kelvarion"}}</script><script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Kelvarion","item":"https://kelvarionworks.com/"},{"@type":"ListItem","position":2,"name":"Guides","item":"https://kelvarionworks.com/guides/"},{"@type":"ListItem","position":3,"name":"Get a Slack alert when a competitor changes their pricing page","item":"https://kelvarionworks.com/guides/competitor-pricing-change-alerts-slack/"}]}</script>
+<script defer src="/kw.js"></script>
+</head>
+<body>
+<header class="top"><a class="home" href="../../">Kelvarion</a><a href="../../tools/">Tools</a><a href="../../guides/">Guides</a></header>
+<main class="article">
+<h1>Get a Slack alert when a competitor changes their pricing page</h1>
+<p class="note">Published December 10, 2026</p>
+<p>Checking competitor pricing pages by hand works for a week. After that nobody does it, and you hear about the new price from a prospect.</p>
+<p>This guide sets up the check as a scheduled job. It uses two Actors on Apify Store: one diffs web pages, the other watches blog and changelog feeds.</p>
+<p><em>Disclosure: Kelvarion builds and sells the Actors used here. This article was drafted with AI assistance. The commands were run against the live Actors on December 10, 2026.</em></p>
+<h2>What you need</h2>
+<ul><li>An <a href="https://apify.com" rel="noopener">Apify</a> account and API token (Console, then <strong>Settings</strong>, then <strong>API &amp; Integrations</strong>)</li><li>A Slack <a href="https://api.slack.com/messaging/webhooks" rel="noopener">Incoming Webhook</a> URL</li></ul>
+<div class="codeblock"><button type="button" class="copy" data-copy="code-1" data-track="blueprint_copy" data-track-meta="competitor-pricing-change-alerts-slack">Copy</button><pre id="code-1"><code>export APIFY_TOKEN=&quot;paste-your-token&quot;</code></pre></div>
+<h2>Step 1: Save a baseline</h2>
+<div class="codeblock"><button type="button" class="copy" data-copy="code-2" data-track="blueprint_copy" data-track-meta="competitor-pricing-change-alerts-slack">Copy</button><pre id="code-2"><code>curl -sS --fail-with-body -X POST \
+  &quot;https://api.apify.com/v2/acts/kelvarion~saas-pricing-changelog-monitor/run-sync-get-dataset-items?maxTotalChargeUsd=0.50&quot; \
+  -H &quot;Authorization: Bearer $APIFY_TOKEN&quot; \
+  -H &quot;Content-Type: application/json&quot; \
+  -d '{
+    &quot;urls&quot;: [&quot;https://apify.com/pricing&quot;, &quot;https://crawlee.dev/docs/introduction&quot;],
+    &quot;stateStoreName&quot;: &quot;tutorial-pricing-watch&quot;
+  }'</code></pre></div>
+<p>The first call returns one row per page with <code>&quot;status&quot;: &quot;baseline_created&quot;</code>. The snapshot is stored in a Key-Value Store with the name you chose, in your own Apify account.</p>
+<p>Run the same command again and each row says <code>&quot;status&quot;: &quot;unchanged&quot;</code>, or <code>&quot;changed&quot;</code> with the details:</p>
+<div class="tablewrap"><table><thead><tr><th>Field</th><th>What it holds</th></tr></thead><tbody><tr><td><code>changeSummary</code></td><td>One sentence describing the difference</td></tr><tr><td><code>addedPriceTokens</code> / <code>removedPriceTokens</code></td><td>Prices and plan names that appeared or disappeared</td></tr><tr><td><code>addedHeadings</code> / <code>removedHeadings</code></td><td>New or removed <code>h1</code> to <code>h3</code> headings</td></tr><tr><td><code>addedLines</code> / <code>removedLines</code></td><td>Changed text, up to 50 lines each</td></tr></tbody></table></div>
+<p>Check <code>priceTokens</code> in your baseline. The Actor reads the HTML the server sends and does not run JavaScript, so prices that a page loads in the browser will not appear. If the list is empty or incomplete, that page is not a good fit.</p>
+<h2>Step 2: Send changes to Slack</h2>
+<p>The shortest route is the Actor's own <code>webhookUrl</code> input. Paste your Slack Incoming Webhook URL there, and each changed page is posted with a ready-made <code>text</code> summary:</p>
+<div class="codeblock"><button type="button" class="copy" data-copy="code-3" data-track="blueprint_copy" data-track-meta="competitor-pricing-change-alerts-slack">Copy</button><pre id="code-3"><code>curl -sS --fail-with-body -X POST   &quot;https://api.apify.com/v2/acts/kelvarion~saas-pricing-changelog-monitor/run-sync-get-dataset-items?maxTotalChargeUsd=0.50&quot;   -H &quot;Authorization: Bearer $APIFY_TOKEN&quot;   -H &quot;Content-Type: application/json&quot;   -d '{
+    &quot;urls&quot;: [&quot;https://apify.com/pricing&quot;],
+    &quot;stateStoreName&quot;: &quot;tutorial-pricing-watch&quot;,
+    &quot;webhookUrl&quot;: &quot;https://hooks.slack.com/services/YOUR/WEBHOOK/URL&quot;
+  }'</code></pre></div>
+<p>Run it on a schedule with <a href="https://docs.apify.com/platform/schedules" rel="noopener">Apify's scheduler</a> and you are done. The webhook fires only when a page changes, not when a check fails.</p>
+<p>Use one of the two options below if you want your own message format, or an alert when a page cannot be checked.</p>
+<h3>Option A: n8n</h3>
+<ol><li>Copy the JSON below and paste it onto an empty n8n canvas.</li><li>Create a <strong>Header Auth</strong> credential with name <code>Authorization</code> and value <code>Bearer &lt;your token&gt;</code>. Select it on <strong>Check pricing pages</strong>.</li><li>Open <strong>Config</strong>, then set your Slack webhook URL and your pages.</li><li>Execute once, then activate.</li></ol>
+<details><summary>Show the file (219 lines)</summary><div class="codeblock"><button type="button" class="copy" data-copy="code-4" data-track="blueprint_copy" data-track-meta="competitor-pricing-change-alerts-slack">Copy</button><pre id="code-4"><code>{
+  &quot;name&quot;: &quot;Competitor pricing diff to Slack (Apify)&quot;,
+  &quot;nodes&quot;: [
+    {
+      &quot;id&quot;: &quot;note&quot;,
+      &quot;name&quot;: &quot;Read me&quot;,
+      &quot;type&quot;: &quot;n8n-nodes-base.stickyNote&quot;,
+      &quot;typeVersion&quot;: 1,
+      &quot;position&quot;: [
+        0,
+        -340
+      ],
+      &quot;parameters&quot;: {
+        &quot;content&quot;: &quot;## Daily competitor pricing diff -&gt; Slack\nActor: kelvarion/saas-pricing-changelog-monitor\n$0.01 per page checked + $0.02 per page that changed.\n\n**Setup (2 minutes)**\n1. Create a **Header Auth** credential: Name `Authorization`, Value `Bearer &lt;your Apify API token&gt;`.\n2. Select it on every node that calls api.apify.com.\n3. Open **Config** and set your Slack Incoming Webhook URL and your own inputs.\n4. Click **Execute workflow** once, then activate it.\n\nThe first run only saves a baseline and posts nothing.&quot;,
+        &quot;width&quot;: 620,
+        &quot;height&quot;: 300
+      }
+    },
+    {
+      &quot;id&quot;: &quot;schedule&quot;,
+      &quot;name&quot;: &quot;Every day 08:00&quot;,
+      &quot;type&quot;: &quot;n8n-nodes-base.scheduleTrigger&quot;,
+      &quot;typeVersion&quot;: 1.2,
+      &quot;position&quot;: [
+        0,
+        0
+      ],
+      &quot;parameters&quot;: {
+        &quot;rule&quot;: {
+          &quot;interval&quot;: [
+            {
+              &quot;field&quot;: &quot;days&quot;,
+              &quot;triggerAtHour&quot;: 8
+            }
+          ]
+        }
+      }
+    },
+    {
+      &quot;id&quot;: &quot;manual&quot;,
+      &quot;name&quot;: &quot;Test manually&quot;,
+      &quot;type&quot;: &quot;n8n-nodes-base.manualTrigger&quot;,
+      &quot;typeVersion&quot;: 1,
+      &quot;position&quot;: [
+        0,
+        180
+      ],
+      &quot;parameters&quot;: {}
+    },
+    {
+      &quot;id&quot;: &quot;config&quot;,
+      &quot;name&quot;: &quot;Config&quot;,
+      &quot;type&quot;: &quot;n8n-nodes-base.code&quot;,
+      &quot;typeVersion&quot;: 2,
+      &quot;position&quot;: [
+        240,
+        80
+      ],
+      &quot;parameters&quot;: {
+        &quot;jsCode&quot;: &quot;return [{ json: {\n  slackWebhookUrl: 'https://hooks.slack.com/services/REPLACE/ME',\n  actorInput: {\n    urls: [\n      'https://apify.com/pricing',\n      'https://crawlee.dev/docs/introduction',\n    ],\n    stateStoreName: 'n8n-pricing-watch',\n    onlyEmitChanges: true,\n  },\n} }];&quot;
+      }
+    },
+    {
+      &quot;id&quot;: &quot;run&quot;,
+      &quot;name&quot;: &quot;Check pricing pages&quot;,
+      &quot;type&quot;: &quot;n8n-nodes-base.httpRequest&quot;,
+      &quot;typeVersion&quot;: 4.2,
+      &quot;position&quot;: [
+        480,
+        80
+      ],
+      &quot;parameters&quot;: {
+        &quot;method&quot;: &quot;POST&quot;,
+        &quot;url&quot;: &quot;https://api.apify.com/v2/acts/kelvarion~saas-pricing-changelog-monitor/run-sync-get-dataset-items&quot;,
+        &quot;authentication&quot;: &quot;genericCredentialType&quot;,
+        &quot;genericAuthType&quot;: &quot;httpHeaderAuth&quot;,
+        &quot;sendQuery&quot;: true,
+        &quot;queryParameters&quot;: {
+          &quot;parameters&quot;: [
+            {
+              &quot;name&quot;: &quot;maxTotalChargeUsd&quot;,
+              &quot;value&quot;: &quot;0.50&quot;
+            }
+          ]
+        },
+        &quot;sendBody&quot;: true,
+        &quot;specifyBody&quot;: &quot;json&quot;,
+        &quot;jsonBody&quot;: &quot;={{ JSON.stringify($json.actorInput) }}&quot;,
+        &quot;options&quot;: {
+          &quot;timeout&quot;: 310000
+        }
+      }
+    },
+    {
+      &quot;id&quot;: &quot;format&quot;,
+      &quot;name&quot;: &quot;Format changes&quot;,
+      &quot;type&quot;: &quot;n8n-nodes-base.code&quot;,
+      &quot;typeVersion&quot;: 2,
+      &quot;position&quot;: [
+        720,
+        80
+      ],
+      &quot;parameters&quot;: {
+        &quot;jsCode&quot;: &quot;const esc = (s) =&gt; String(s ?? '').replace(/&amp;/g, '&amp;amp;').replace(/&lt;/g, '&amp;lt;').replace(/&gt;/g, '&amp;gt;');\nconst rows = $input.all().map((i) =&gt; i.json).filter((r) =&gt; r.changed || r.status === 'error');\nif (rows.length === 0) return [];\n\nconst blocks = rows.map((r) =&gt; {\n  if (r.status === 'error') return `:warning: Could not check ${esc(r.url)}: ${esc(r.error)}`;\n  const lines = [`*${esc(r.title || r.url)}*`, esc(r.url), esc(r.changeSummary)];\n  if (r.addedPriceTokens.length) lines.push(`Added: ${esc(r.addedPriceTokens.slice(0, 10).join(', '))}`);\n  if (r.removedPriceTokens.length) lines.push(`Removed: ${esc(r.removedPriceTokens.slice(0, 10).join(', '))}`);\n  return lines.join('\\n');\n});\n\nreturn [{ json: { text: blocks.join('\\n\\n').slice(0, 35000) } }];&quot;
+      }
+    },
+    {
+      &quot;id&quot;: &quot;slack&quot;,
+      &quot;name&quot;: &quot;Post to Slack&quot;,
+      &quot;type&quot;: &quot;n8n-nodes-base.httpRequest&quot;,
+      &quot;typeVersion&quot;: 4.2,
+      &quot;position&quot;: [
+        960,
+        80
+      ],
+      &quot;parameters&quot;: {
+        &quot;method&quot;: &quot;POST&quot;,
+        &quot;url&quot;: &quot;={{ $('Config').first().json.slackWebhookUrl }}&quot;,
+        &quot;sendBody&quot;: true,
+        &quot;specifyBody&quot;: &quot;json&quot;,
+        &quot;jsonBody&quot;: &quot;={{ JSON.stringify({ text: $json.text }) }}&quot;,
+        &quot;options&quot;: {}
+      }
+    },
+    {
+      &quot;id&quot;: &quot;section1&quot;,
+      &quot;name&quot;: &quot;Section 1&quot;,
+      &quot;type&quot;: &quot;n8n-nodes-base.stickyNote&quot;,
+      &quot;typeVersion&quot;: 1,
+      &quot;position&quot;: [
+        200,
+        280
+      ],
+      &quot;parameters&quot;: {
+        &quot;content&quot;: &quot;### 1. Configure and check\nEdit **Config**. The HTTP node runs the Actor and waits for the result. `maxTotalChargeUsd` caps the charge per run.&quot;,
+        &quot;width&quot;: 440,
+        &quot;height&quot;: 220,
+        &quot;color&quot;: 7
+      }
+    },
+    {
+      &quot;id&quot;: &quot;section2&quot;,
+      &quot;name&quot;: &quot;Section 2&quot;,
+      &quot;type&quot;: &quot;n8n-nodes-base.stickyNote&quot;,
+      &quot;typeVersion&quot;: 1,
+      &quot;position&quot;: [
+        680,
+        280
+      ],
+      &quot;parameters&quot;: {
+        &quot;content&quot;: &quot;### 2. Report only changes\nNo changes means no items, so nothing is posted. Limits: pages that load prices with JavaScript are not seen, and a change is reported once.&quot;,
+        &quot;width&quot;: 440,
+        &quot;height&quot;: 220,
+        &quot;color&quot;: 7
+      }
+    }
+  ],
+  &quot;connections&quot;: {
+    &quot;Every day 08:00&quot;: {
+      &quot;main&quot;: [
+        [
+          {
+            &quot;node&quot;: &quot;Config&quot;,
+            &quot;type&quot;: &quot;main&quot;,
+            &quot;index&quot;: 0
+          }
+        ]
+      ]
+    },
+    &quot;Test manually&quot;: {
+      &quot;main&quot;: [
+        [
+          {
+            &quot;node&quot;: &quot;Config&quot;,
+            &quot;type&quot;: &quot;main&quot;,
+            &quot;index&quot;: 0
+          }
+        ]
+      ]
+    },
+    &quot;Config&quot;: {
+      &quot;main&quot;: [
+        [
+          {
+            &quot;node&quot;: &quot;Check pricing pages&quot;,
+            &quot;type&quot;: &quot;main&quot;,
+            &quot;index&quot;: 0
+          }
+        ]
+      ]
+    },
+    &quot;Check pricing pages&quot;: {
+      &quot;main&quot;: [
+        [
+          {
+            &quot;node&quot;: &quot;Format changes&quot;,
+            &quot;type&quot;: &quot;main&quot;,
+            &quot;index&quot;: 0
+          }
+        ]
+      ]
+    },
+    &quot;Format changes&quot;: {
+      &quot;main&quot;: [
+        [
+          {
+            &quot;node&quot;: &quot;Post to Slack&quot;,
+            &quot;type&quot;: &quot;main&quot;,
+            &quot;index&quot;: 0
+          }
+        ]
+      ]
+    }
+  },
+  &quot;pinData&quot;: {},
+  &quot;settings&quot;: {
+    &quot;executionOrder&quot;: &quot;v1&quot;
+  }
+}</code></pre></div></details>
+<p>With <code>onlyEmitChanges: true</code>, a quiet day returns an empty list, the workflow stops after the API call, and Slack hears nothing.</p>
+<h3>Option B: GitHub Actions</h3>
+<p>If you would rather not run n8n, a scheduled workflow does the same job. Save this as <code>.github/workflows/competitor-pricing-watch.yml</code> and add the secrets <code>APIFY_TOKEN</code> and <code>SLACK_WEBHOOK_URL</code>.</p>
+<details><summary>Show the file (82 lines)</summary><div class="codeblock"><button type="button" class="copy" data-copy="code-5" data-track="blueprint_copy" data-track-meta="competitor-pricing-change-alerts-slack">Copy</button><pre id="code-5"><code># Daily competitor pricing / changelog diff, posted to Slack.
+#
+# Actor:  https://apify.com/kelvarion/saas-pricing-changelog-monitor
+# Price:  $0.01 per page checked + $0.02 per page that changed (billed to your Apify account).
+#
+# Setup:
+#   1. Copy this file to .github/workflows/competitor-pricing-watch.yml
+#   2. Add repository secrets APIFY_TOKEN and SLACK_WEBHOOK_URL
+#   3. Edit WATCH_URLS below, then run it once from the Actions tab.
+#      The first run only saves a baseline and posts nothing.
+#
+# Snapshots live in a named Key-Value Store in your Apify account, so nothing
+# is committed to your repository.
+
+name: Competitor pricing watch
+
+on:
+  schedule:
+    - cron: '17 13 * * *' # 13:17 UTC every day
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: competitor-pricing-watch
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      WATCH_URLS: |
+        https://apify.com/pricing
+        https://crawlee.dev/docs/introduction
+      STATE_STORE: github-actions-pricing-watch
+    steps:
+      - name: Check pages
+        env:
+          APIFY_TOKEN: ${{ secrets.APIFY_TOKEN }}
+        run: |
+          set -euo pipefail
+          input=$(jq -n --arg urls &quot;$WATCH_URLS&quot; --arg store &quot;$STATE_STORE&quot; \
+            '{urls: ($urls | split(&quot;\n&quot;) | map(select(length &gt; 0))), stateStoreName: $store, onlyEmitChanges: true}')
+
+          curl --fail-with-body -sS --max-time 310 \
+            -X POST &quot;https://api.apify.com/v2/acts/kelvarion~saas-pricing-changelog-monitor/run-sync-get-dataset-items?maxTotalChargeUsd=0.50&quot; \
+            -H &quot;Authorization: Bearer $APIFY_TOKEN&quot; \
+            -H &quot;Content-Type: application/json&quot; \
+            -d &quot;$input&quot; \
+            -o results.json || { cat results.json; echo; exit 1; }
+
+          jq '{changed: map(select(.changed)) | length, errors: map(select(.status == &quot;error&quot;)) | length}' results.json
+
+      - name: Post changes to Slack
+        env:
+          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+        run: |
+          set -euo pipefail
+          jq -r '
+            def esc: gsub(&quot;&amp;&quot;; &quot;&amp;amp;&quot;) | gsub(&quot;&lt;&quot;; &quot;&amp;lt;&quot;) | gsub(&quot;&gt;&quot;; &quot;&amp;gt;&quot;);
+            .[]
+            | if .status == &quot;error&quot; then
+                &quot;:warning: Could not check \(.url | esc): \(.error // &quot;unknown error&quot; | esc)&quot;
+              elif .changed then
+                &quot;*\(.title // .url | esc)*\n\(.url | esc)\n\(.changeSummary | esc)&quot;
+                + (if (.addedPriceTokens | length) &gt; 0 then &quot;\nAdded: \(.addedPriceTokens[:10] | join(&quot;, &quot;) | esc)&quot; else &quot;&quot; end)
+                + (if (.removedPriceTokens | length) &gt; 0 then &quot;\nRemoved: \(.removedPriceTokens[:10] | join(&quot;, &quot;) | esc)&quot; else &quot;&quot; end)
+              else empty end
+            + &quot;\n&quot;
+          ' results.json &gt; message.txt
+
+          if [ ! -s message.txt ]; then
+            echo &quot;No changes since the last run.&quot;
+            exit 0
+          fi
+
+          jq -n --rawfile text message.txt '{text: $text[:35000]}' |
+            curl --fail-with-body -sS -X POST &quot;$SLACK_WEBHOOK_URL&quot; \
+              -H &quot;Content-Type: application/json&quot; -d @-
+
+      - name: Fail if a page could not be checked
+        run: jq -e 'map(select(.status == &quot;error&quot;)) | length == 0' results.json &gt; /dev/null</code></pre></div></details>
+<h2>Step 3: Watch their announcements too</h2>
+<p>Price changes often come with a blog post. This call returns only feed entries you have not seen before that match your keywords:</p>
+<div class="codeblock"><button type="button" class="copy" data-copy="code-6" data-track="blueprint_copy" data-track-meta="competitor-pricing-change-alerts-slack">Copy</button><pre id="code-6"><code>curl -sS --fail-with-body -X POST \
+  &quot;https://api.apify.com/v2/acts/kelvarion~rss-atom-keyword-monitor/run-sync-get-dataset-items?maxTotalChargeUsd=1.00&quot; \
+  -H &quot;Authorization: Bearer $APIFY_TOKEN&quot; \
+  -H &quot;Content-Type: application/json&quot; \
+  -d '{
+    &quot;feedUrls&quot;: [&quot;https://github.blog/feed/&quot;, &quot;https://blog.apify.com/rss/&quot;],
+    &quot;includeKeywords&quot;: [&quot;pricing&quot;, &quot;AI&quot;],
+    &quot;stateStoreName&quot;: &quot;tutorial-feed-watch&quot;
+  }'</code></pre></div>
+<p>This Actor takes a <code>webhookUrl</code> too, and posts one digest that Slack accepts.</p>
+<p>The first run treats every item in the feed as new, so expect a backlog. Later runs return <code>[]</code> until something new is published.</p>
+<h2>Two things that will catch you out</h2>
+<ul><li><strong>Changing <code>contentSelector</code> looks like a page change.</strong> Snapshots are keyed by URL. If you add or edit a selector later, the next run compares different slices of the page and reports a change. This is also a handy way to test your alert on demand.</li><li><strong>A change is reported once.</strong> The new snapshot is saved when the change is detected. If your Slack step fails after that, the next run says <code>unchanged</code>. The details are still in the dataset of the run that found it.</li></ul>
+<h2>What it costs</h2>
+<div class="tablewrap"><table><thead><tr><th>Event</th><th>Price</th></tr></thead><tbody><tr><td>Page checked</td><td>$0.01</td></tr><tr><td>Page changed</td><td>$0.02</td></tr><tr><td>Feed checked</td><td>$0.003</td></tr><tr><td>New feed match</td><td>$0.01</td></tr></tbody></table></div>
+<p>Two pages checked daily come to about $0.60 a month, plus $0.02 for each change. Two feeds checked every six hours come to about $0.72 a month, plus $0.01 for each match.</p>
+<ul><li><a href="https://apify.com/kelvarion/saas-pricing-changelog-monitor?utm_source=guides&amp;utm_medium=tutorial&amp;utm_campaign=pricing_alerts" data-track="apify_click" data-track-meta="saas-pricing-changelog-monitor" rel="noopener">SaaS Pricing &amp; Changelog Page Diff Monitor</a></li><li><a href="https://apify.com/kelvarion/rss-atom-keyword-monitor?utm_source=guides&amp;utm_medium=tutorial&amp;utm_campaign=pricing_alerts" data-track="apify_click" data-track-meta="rss-atom-keyword-monitor" rel="noopener">Multi-Feed RSS, Atom &amp; JSON Feed Keyword Monitor</a></li><li><a href="/apify/?utm_source=guides&amp;utm_medium=tutorial&amp;utm_campaign=pricing_alerts" rel="noopener">All Kelvarion Actors</a></li></ul>
+<p>Only monitor public pages, and respect each site's terms.</p>
+<p>All our workflow files are on the <a href="/apify/blueprints/">automation blueprints page</a>.</p>
+</main>
+<footer>Kelvarion · <a href="/privacy/">Privacy</a> · <a href="mailto:kelvariondev@gmail.com">kelvariondev@gmail.com</a></footer>
+<script>
+document.addEventListener('click', function (ev) {
+  var b = ev.target.closest && ev.target.closest('button[data-copy]');
+  if (!b) return;
+  var text = document.getElementById(b.getAttribute('data-copy')).textContent;
+  navigator.clipboard.writeText(text).then(function () { b.textContent = 'Copied'; }, function () { b.textContent = 'Select and copy'; });
+});
+</script>
+</body>
+</html>
