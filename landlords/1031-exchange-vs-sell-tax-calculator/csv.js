@@ -23,22 +23,40 @@
   const button = document.getElementById("export-csv");
   const text = (e) => e?.textContent.replace(/\s+/g, " ").trim() ?? "";
 
+  // One row per element in page order, with the section heading above its rows, so that
+  // two boxes with the same label can be told apart.
+  function walk(elements, row) {
+    const out = [];
+    let heading = "";
+    for (const e of elements) {
+      if (/^H[23]$/.test(e.tagName)) {
+        heading = text(e.firstChild);
+        continue;
+      }
+      const found = row(e);
+      if (!found) continue;
+      if (heading) out.push([], [heading]);
+      else if (e.rowIndex === 0) out.push([]);
+      heading = "";
+      out.push(found);
+    }
+    return out;
+  }
+
+  const shown = (f) => f.tagName === "SELECT" ? text(f.selectedOptions[0]) : f.type === "checkbox" ? (f.checked ? "Yes" : "No") : f.value.trim();
+  const input = (f) => !f.closest("[hidden]") && shown(f) ? [text(f.closest("label")?.firstChild) || f.dataset.field, shown(f)] : null;
+  const result = (e) => !e.checkVisibility() ? null : e.tagName === "TR" ? [...e.cells].map(text) : [text(e.querySelector("dt")), text(e.querySelector("dd"))];
+
   // The figures on screen, or null while the page has nothing to show.
   function rows() {
     const sheet = document.getElementById("sheet");
-    const results = [...sheet.querySelectorAll("dl > div")].filter((d) => d.checkVisibility())
-      .map((d) => [text(d.querySelector("dt")), text(d.querySelector("dd"))]);
-    if (text(sheet.querySelector('[id$="-problem"]')) || !results.some(([, v]) => v && v !== "—")) return null;
-    const shown = (f) => f.tagName === "SELECT" ? text(f.selectedOptions[0]) : f.type === "checkbox" ? (f.checked ? "Yes" : "No") : f.value.trim();
-    const inputs = [...document.querySelectorAll(".editor [data-field]")]
-      .map((f) => [text(f.closest("label")?.firstChild) || f.dataset.field, shown(f)]).filter(([, v]) => v);
-    const tables = [...sheet.querySelectorAll("table")].filter((t) => t.checkVisibility()).flatMap((t) => [[], ...[...t.rows].map((r) => [...r.cells].map(text))]);
+    const ready = [...sheet.querySelectorAll("dl > div")].some((d) => d.checkVisibility() && !["", "—"].includes(text(d.querySelector("dd"))));
+    if (text(sheet.querySelector('[id$="-problem"]')) || !ready) return null;
     return [
       [text(document.querySelector("h1"))],
       ["Exported from", location.origin + location.pathname],
-      [], ["Your figures"], ...inputs,
-      [], ["Results"], ...results,
-      ...tables,
+      [], ["Your figures"], ...walk(document.querySelectorAll(".editor h2, .editor h3, .editor [data-field]"), input),
+      [], ["Results"], ...walk(sheet.querySelectorAll("h2, h3, dl > div, tr"), result),
       [], ["Planning figures only, not financial or tax advice."],
     ];
   }
