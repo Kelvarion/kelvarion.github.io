@@ -4,13 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Game dev asset packs: UI kit, Godot 4 code kits and UI sounds</title>
-<meta name="description" content="Eight Kelvarion packs for indie games: a UI and HUD kit, six Godot 4 code kits (saves and inventory; dialogue and quests; combat and enemy AI; procedural dungeons; inventory, equipment and crafting; day-night, seasons and weather) and 216 menu sounds. Free Lite downloads on itch.io.">
+<meta name="description" content="Nine Kelvarion packs for indie games: a UI and HUD kit, seven Godot 4 code kits (saves and inventory; dialogue and quests; combat and enemy AI; procedural dungeons; inventory, equipment and crafting; day-night, seasons and weather; shop, wallet and economy) and 216 menu sounds. Free Lite downloads on itch.io.">
 <meta name="theme-color" content="#07090c">
 <link rel="canonical" href="https://kelvarionworks.com/assets/">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Kelvarion">
 <meta property="og:title" content="Game dev asset packs: UI kit, Godot 4 code kits and UI sounds">
-<meta property="og:description" content="Eight Kelvarion packs for indie games: a UI and HUD kit, six Godot 4 code kits (saves and inventory; dialogue and quests; combat and enemy AI; procedural dungeons; inventory, equipment and crafting; day-night, seasons and weather) and 216 menu sounds. Free Lite downloads on itch.io.">
+<meta property="og:description" content="Nine Kelvarion packs for indie games: a UI and HUD kit, seven Godot 4 code kits (saves and inventory; dialogue and quests; combat and enemy AI; procedural dungeons; inventory, equipment and crafting; day-night, seasons and weather; shop, wallet and economy) and 216 menu sounds. Free Lite downloads on itch.io.">
 <meta property="og:url" content="https://kelvarionworks.com/assets/">
 <meta property="og:image" content="https://kelvarionworks.com/assets/og/game-dev-assets.png">
 <meta property="og:image:width" content="1200">
@@ -38,7 +38,7 @@ audio{width:100%}
 <h1>Game dev asset packs</h1>
 <p class="lede">Practical building blocks for indie games: interface art, core systems code and menu sounds. The full packs are not on sale yet; each has a free Lite download on itch.io.</p>
 <div class="callout">How these are made: original code, written with AI assistance, generates the art and sounds. No third-party art, recordings or AI image or audio generators are used.</div>
-<nav class="cta" aria-label="Packs"><a class="btn ghost" href="#ui-hud-kit">UI &amp; HUD kit</a><a class="btn ghost" href="#godot-core-systems">Core systems</a><a class="btn ghost" href="#godot-dialogue-quest">Dialogue &amp; quests</a><a class="btn ghost" href="#godot-combat-ai">Combat &amp; AI</a><a class="btn ghost" href="#godot-dungeon-gen">Dungeon generator</a><a class="btn ghost" href="#godot-inventory-crafting">Inventory &amp; crafting</a><a class="btn ghost" href="#godot-day-night-weather">Day-night &amp; weather</a><a class="btn ghost" href="#ui-sfx">UI sounds</a><a class="btn ghost" href="#tutorials">Tutorials</a></nav>
+<nav class="cta" aria-label="Packs"><a class="btn ghost" href="#ui-hud-kit">UI &amp; HUD kit</a><a class="btn ghost" href="#godot-core-systems">Core systems</a><a class="btn ghost" href="#godot-dialogue-quest">Dialogue &amp; quests</a><a class="btn ghost" href="#godot-combat-ai">Combat &amp; AI</a><a class="btn ghost" href="#godot-dungeon-gen">Dungeon generator</a><a class="btn ghost" href="#godot-inventory-crafting">Inventory &amp; crafting</a><a class="btn ghost" href="#godot-day-night-weather">Day-night &amp; weather</a><a class="btn ghost" href="#godot-shop-economy">Shop &amp; economy</a><a class="btn ghost" href="#ui-sfx">UI sounds</a><a class="btn ghost" href="#tutorials">Tutorials</a></nav>
 <section class="pack" id="ui-hud-kit">
 <h2>Clean UI &amp; HUD Kit</h2>
 <p class="status"><span class="price">$12</span> <span class="soon">Full pack launching soon on Gumroad</span></p>
@@ -109,6 +109,16 @@ audio{width:100%}
 <ul><li>KlvGameClock: hours, days, four seasons and years; signals fire once per boundary even when you jump ahead; the clock saves as one number</li><li>KlvDayNightCycle and KlvNightLight: dawn, dusk and night tint, with lamps that glow when it gets dark</li><li>KlvWeatherSystem: season-weighted clear, cloudy, rain, storm, snow and fog; forecast() reads ahead; force() overrides for a while</li><li>KlvSchedule: run code at an hour every day or on a date every year</li><li>A playable village demo; 21 headless tests you can run yourself; tested on Godot 4.3, 4.7.2 and 4.8 (Windows)</li><li>Free Lite on itch.io (MIT): the game clock and calendar</li></ul>
 <div class="shots"><a href="store/time-times.webp"><img src="store/time-times.webp" alt="The same village at dawn, noon, dusk and night with lamps that light up" width="1280" height="960" loading="lazy"></a><a href="store/time-weather.webp"><img src="store/time-weather.webp" alt="Rain, storm, snow and fog drawn by code, with the forecast and force controls" width="1280" height="960" loading="lazy"></a><a href="store/time-code.webp"><img src="store/time-code.webp" alt="GDScript that builds a clock, lighting, weather, lamps and a scheduler, and saves with Core Systems" width="1280" height="960" loading="lazy"></a></div>
 <p class="note">2D only. One global weather state (no regions), seasons rather than months, and effects are drawn by code with no textures or shaders. Web, mobile, console and C# projects have not been tested.</p>
+</section>
+<section class="pack" id="godot-shop-economy">
+<h2>Godot 4 Shop, Wallet &amp; Economy Kit</h2>
+<p class="status"><span class="price">$19</span> <span class="soon">Full pack launching soon on Gumroad</span></p>
+<p class="cta"><a class="btn" href="https://kelvarion.itch.io/godot-wallet-currency">Download Free Lite on itch.io</a></p>
+<p>A wallet for any number of currencies, a shop with limited stock whose prices follow the shelf, a buy and sell screen made of plain Controls and daily restocking, in typed GDScript. It works with any inventory that has count_of, add_item and remove_item, so it sells into the <a href="#godot-inventory-crafting">Godot 4 Inventory, Equipment &amp; Crafting Kit</a> and the <a href="#godot-core-systems">Godot 4 Core Systems</a> grid, and it can restock from the <a href="#godot-day-night-weather">Day-Night, Seasons &amp; Weather Kit</a> clock (all sold separately; none is required).</p>
+<figure><img src="store/shop-banner.webp" alt="Godot 4 Shop, Wallet and Economy Kit banner" width="1280" height="720" loading="lazy"></figure>
+<ul><li>KlvWallet: many currencies, never negative, optional cap, all-or-nothing payments, JSON-safe save</li><li>KlvShop: buy and sell either complete or change nothing, with a reason for every refusal</li><li>Scarce goods cost more and a shop holding a pile pays less; quote_buy() is the exact total; festival and bulk discounts</li><li>KlvShopPanel: buy and sell lists with amounts, from ordinary Controls you can restyle</li><li>A playable village-store demo; 26 headless tests you can run yourself; tested on Godot 4.3, 4.7.2 and 4.8 (Windows)</li><li>Free Lite on itch.io (MIT): the wallet</li></ul>
+<div class="shots"><a href="store/shop-screens.webp"><img src="store/shop-screens.webp" alt="The demo store: browse, buy, sell, then a new day with restocked shelves and a festival discount" width="1280" height="960" loading="lazy"></a><a href="store/shop-prices.webp"><img src="store/shop-prices.webp" alt="Charts of what the shop asks and pays as the shelf fills and empties, read from KlvShop" width="1280" height="960" loading="lazy"></a><a href="store/shop-code.webp"><img src="store/shop-code.webp" alt="GDScript that builds a wallet, a shop, a purchase, a sale, a restock and a shop screen" width="1280" height="960" loading="lazy"></a></div>
+<p class="note">One wallet per owner and one price list per shop. No haggling, reputation or shop-owner money, and prices follow the shelf rather than time. The panel is a plain list screen with no drag and drop. Web, mobile, console and C# projects have not been tested.</p>
 </section>
 <section class="pack" id="ui-sfx">
 <h2>UI &amp; Menu SFX Library</h2>
