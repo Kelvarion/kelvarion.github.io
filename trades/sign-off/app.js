@@ -66,6 +66,32 @@
   profile.seed();
   let state = profile.apply(load());
 
+  // A quote can hand its job over in sessionStorage. Read once, then removed; anything odd is ignored.
+  function takeHandoff() {
+    try {
+      const raw = sessionStorage.getItem("kelvarion.handoff.v1");
+      sessionStorage.removeItem("kelvarion.handoff.v1");
+      const data = JSON.parse(raw);
+      const keys = ["title", "client", "address", "number", "total", "deposit"];
+      if (!data || data.v !== 1 || data.to !== "sign-off" || keys.some((k) => typeof data[k] !== "string" || data[k].length > 300)) return null;
+      return data;
+    } catch {
+      return null;
+    }
+  }
+
+  let handoffNote = "";
+  const handed = takeHandoff();
+  if (handed) {
+    const untouched = !state.total && !state.paid && !state.client && !state.description && state.lines.every((l) => !l.desc && !l.note);
+    if (untouched) {
+      Object.assign(state, { total: handed.total, client: handed.client, address: handed.address, contract: handed.number, description: handed.title });
+      handoffNote = "Filled in from your quote. Enter what has already been paid, then list what you walked through.";
+    } else {
+      handoffNote = "Your saved sign-off is still here, so nothing from the quote was filled in. Start another sign-off to use it.";
+    }
+  }
+
   function save() {
     try {
       localStorage.setItem(KEY, JSON.stringify(state));
@@ -224,4 +250,5 @@
     render(false);
   });
   render();
+  if (handoffNote) $("status").textContent = handoffNote;
 })();
