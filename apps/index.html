@@ -54,6 +54,10 @@ article li{margin:4px 0}
 .also{margin-top:36px}
 .also p{margin:6px 0 0}
 footer{margin-top:32px;color:var(--mute);font-size:.9rem}
+.strip{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:10px 0}
+.mini{display:block;padding:12px;border:1px solid var(--line,#ddd);border-radius:12px;text-decoration:none;color:inherit}
+.mini strong{display:block}.mini span{font-size:.9rem;color:var(--mute)}
+.quick .note{font-size:.9rem;color:var(--mute)}
 </style>
 <script defer src="/kw.js"></script>
 </head>
@@ -61,9 +65,21 @@ footer{margin-top:32px;color:var(--mute);font-size:.9rem}
 <main>
 <nav aria-label="Breadcrumb"><a href="https://kelvarionworks.com/">Kelvarion Works</a> / Android apps</nav>
 <h1>Record keeping apps that stay on your phone</h1>
-<p class="intro">Small, focused Android apps for homes, trades, landlords and sellers. No account to create. All of them are still in testing, so you can try them before launch.</p>
+<p class="intro">Small, focused Android apps for homes, trades, landlords and sellers, all still in testing so you can try them before launch.</p>
 <ul class="hooks"><li>Offline first</li><li>Records stored on your device</li><li>One-time unlock planned, no monthly subscription</li></ul>
-<p><a class="btn inline" href="#testing-now">See the apps you can test now</a></p>
+<p><a class="btn inline" href="#testing-now">See all apps and details</a></p>
+<section class="quick" aria-label="Try an app now">
+<h2>Try one now. It takes about two minutes.</h2>
+<p><a class="btn inline" href="https://groups.google.com/g/testers-community" rel="noopener" data-track="hub_clicked" data-track-meta="apps-strip-join">1. Join the tester group</a></p>
+<p>2. Then tap an app:</p>
+<div class="strip">
+<a class="mini" href="https://play.google.com/apps/testing/com.enngames.homeledger" rel="noopener" data-track="hub_clicked" data-track-meta="apps-strip-homeledger"><strong>HomeLedger</strong><span>Home inventory with receipts and warranties</span></a>
+<a class="mini" href="https://play.google.com/apps/testing/com.enngames.fieldbill" rel="noopener" data-track="hub_clicked" data-track-meta="apps-strip-quoteyard"><strong>Quoteyard</strong><span>Estimates and invoices as PDFs</span></a>
+<a class="mini" href="https://play.google.com/apps/testing/com.enngames.clockledger" rel="noopener" data-track="hub_clicked" data-track-meta="apps-strip-clockledger"><strong>ClockLedger</strong><span>Job timer with pay worked out</span></a>
+<a class="mini" href="https://play.google.com/apps/testing/com.enngames.rentledger" rel="noopener" data-track="hub_clicked" data-track-meta="apps-strip-rentledger"><strong>RentLedger</strong><span>Rent roll and Schedule E expenses</span></a>
+</div>
+<p class="note">Free, works offline, no account, no subscription. A one-time Pro unlock is planned, not on sale yet. Please stay opted in for 14 days.</p>
+</section>
 <section class="steps" id="join">
 <h2>Join the Android closed test in 2 steps</h2>
 <ol>
