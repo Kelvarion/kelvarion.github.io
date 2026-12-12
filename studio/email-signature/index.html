@@ -110,7 +110,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
   <h1>Contractor email signature builder</h1>
   <p class="sub">Add your business details and get a clean email signature to paste into Gmail, Outlook or Apple Mail: a rich version, plain text, and HTML. No pictures, so nothing loads from outside. It runs in your browser and nothing is sent anywhere.</p>
 </div></div>
-<!--kit--><nav class="kit" aria-label="Free Contractor Marketing Kit"><div class="wrap"><strong>Free Contractor Marketing Kit</strong><ol><li><a href="/studio/gbp-bio-builder/">1. Profile text</a></li><li><a href="/studio/review-card/">2. Review card</a></li><li><a href="/studio/door-hanger/">3. Door hanger</a></li><li><a href="/studio/yard-sign/">4. Jobsite sign</a></li><li><span class="cur" aria-current="step">5. Email signature</span></li><li><a href="/studio/business-card/">6. Business cards</a></li><li><a class="est" href="/studio/estimate/" data-track="studio_estimate_open" data-track-meta="kit-email-signature">Need a website? $0 upfront</a></li></ol><p class="kitnote" id="kitnote" hidden>Your details carry to the other tools in this tab only. <button type="button" id="kitforget">Forget them</button></p></div></nav><!--endkit-->
+<!--kit--><nav class="kit" aria-label="Free Contractor Marketing Kit"><div class="wrap"><strong>Free Contractor Marketing Kit</strong><ol><li><a href="/studio/gbp-bio-builder/">1. Profile text</a></li><li><a href="/studio/review-card/">2. Review card</a></li><li><a href="/studio/door-hanger/">3. Door hanger</a></li><li><a href="/studio/yard-sign/">4. Jobsite sign</a></li><li><span class="cur" aria-current="step">5. Email signature</span></li><li><a href="/studio/business-card/">6. Business cards</a></li><li><a class="est" href="/studio/estimate/" data-track="studio_estimate_open" data-track-meta="kit-email-signature">Need a website? $0 upfront</a></li></ol><p class="kitnote" id="kitnote" hidden>Your details carry to the other tools in this tab only. <button type="button" id="kitforget" data-track="studio_tool_used" data-track-meta="email-signature-forget">Forget them</button></p></div></nav><!--endkit-->
 <section><div class="wrap">
   <noscript><p class="panel">This tool needs JavaScript to build the signature.</p></noscript>
   <div class="tool">
@@ -193,7 +193,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
     var h = document.createElement("h2"); h.textContent = title; w.appendChild(h);
     var t = document.createElement("textarea"); t.id = id; t.readOnly = true; t.textContent = value; t.value = value; t.setAttribute("aria-label", title); w.appendChild(t);
     var m = document.createElement("div"); m.className = "meta";
-    var b = document.createElement("button"); b.type = "button"; b.className = "copy"; b.textContent = "Copy";
+    var b = document.createElement("button"); b.type = "button"; b.className = "copy"; b.textContent = "Copy"; b.setAttribute("data-track", "studio_tool_used"); b.setAttribute("data-track-meta", "email-signature-copy-text");
     var k = document.createElement("span"); k.className = "copied"; k.setAttribute("role", "status");
     function done() { k.textContent = "Copied."; setTimeout(function () { k.textContent = ""; }, 2500); }
     function fallback() { t.focus(); t.select(); try { document.execCommand("copy"); done(); } catch (e) { k.textContent = "Press Ctrl+C to copy."; } }
@@ -207,7 +207,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
     var h = document.createElement("h2"); h.textContent = "Signature preview"; w.appendChild(h);
     var p = document.createElement("div"); p.id = "preview"; p.innerHTML = o.html; w.appendChild(p);
     var m = document.createElement("div"); m.className = "meta";
-    var b = document.createElement("button"); b.type = "button"; b.className = "copy"; b.id = "copyrich"; b.textContent = "Copy rich signature";
+    var b = document.createElement("button"); b.type = "button"; b.className = "copy"; b.id = "copyrich"; b.textContent = "Copy rich signature"; b.setAttribute("data-track", "studio_tool_used"); b.setAttribute("data-track-meta", "email-signature-copy-rich");
     var k = document.createElement("span"); k.className = "copied"; k.setAttribute("role", "status");
     function done() { k.textContent = "Copied. Paste it into your email signature box."; setTimeout(function () { k.textContent = ""; }, 3500); }
     function fallback() {
