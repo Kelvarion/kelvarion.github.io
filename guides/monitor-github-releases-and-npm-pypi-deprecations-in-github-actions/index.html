@@ -1,0 +1,290 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How to monitor upstream GitHub releases and npm or PyPI deprecations in GitHub Actions</title>
+<meta name="description" content="A free zero-dependency Node.js script and a scheduled GitHub Actions workflow that tell you when a GitHub repository, npm package or PyPI package ships a new version or is deprecated. Tested offline and run against live registries.">
+<link rel="canonical" href="https://kelvarionworks.com/guides/monitor-github-releases-and-npm-pypi-deprecations-in-github-actions/">
+<meta property="og:title" content="How to monitor upstream GitHub releases and npm or PyPI deprecations in GitHub Actions">
+<meta property="og:description" content="A free zero-dependency Node.js script and a scheduled GitHub Actions workflow that tell you when a GitHub repository, npm package or PyPI package ships a new version or is deprecated. Tested offline and run against live registries.">
+<meta property="og:image" content="https://kelvarionworks.com/assets/og/guide-monitor-github-releases-and-npm-pypi-deprecations-in-github-actions.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:url" content="https://kelvarionworks.com/guides/monitor-github-releases-and-npm-pypi-deprecations-in-github-actions/">
+<meta property="og:type" content="article">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="../../assets/site.css">
+<style>
+.codeblock{position:relative;margin:16px 0}
+pre{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:44px 14px 14px;overflow-x:auto;font-size:13.5px;line-height:1.5}
+pre code{padding:0;background:none;overflow-wrap:normal}
+.copy{position:absolute;top:8px;right:8px;background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:6px;padding:4px 12px;font:inherit;font-size:13px;cursor:pointer}
+</style>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"Article","headline":"How to monitor upstream GitHub releases and npm or PyPI deprecations in GitHub Actions","datePublished":"2026-12-12","author":{"@type":"Organization","name":"Kelvarion"},"publisher":{"@type":"Organization","name":"Kelvarion"}}</script><script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Kelvarion","item":"https://kelvarionworks.com/"},{"@type":"ListItem","position":2,"name":"Guides","item":"https://kelvarionworks.com/guides/"},{"@type":"ListItem","position":3,"name":"How to monitor upstream GitHub releases and npm or PyPI deprecations in GitHub Actions","item":"https://kelvarionworks.com/guides/monitor-github-releases-and-npm-pypi-deprecations-in-github-actions/"}]}</script>
+<script defer src="/kw.js"></script>
+</head>
+<body>
+<header class="nav"><nav class="wrap" aria-label="Main"><a class="logo" href="/"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#4fd2f5"/><path d="M9 7h4.4v7.6L19.8 7H25l-7.2 8.4L25.4 25h-5.3l-5.3-6.8-1.4 1.6V25H9z" fill="#04131b"/></svg>Kelvarion</a><input type="checkbox" id="nvt" class="nvt" aria-label="Open menu"><span class="burger" aria-hidden="true"><span></span></span><div class="navlinks"><details class="dd"><summary>Products</summary><div class="ddp"><a href="/trades/">Contractor spreadsheets<small>Estimating, quotes and job costing</small></a><a href="/landlords/">Landlord tools<small>Rent, repairs and rental math</small></a><a href="/freelancers/">Freelancer tools<small>Quotes, invoices and rates</small></a><a href="/sellers/">Seller tools<small>Fees, shipping and margins</small></a><a href="/#extensions">Browser extensions<small>Free to start, Pro when you need it</small></a><a href="/plugins/">WordPress and Shopify plugins<small>For contractor and shop sites</small></a><a href="/assets/">Game and dev assets<small>Free Lite packs and Godot tutorials</small></a><a href="/roblox/">Roblox Studio tools<small>Plugins, guides and our games</small></a><a href="/apify/">Apify data<small>Public-web Actors and blueprints</small></a><a href="/apps/">Android apps<small>Ledger apps, in testing</small></a><a href="/games/">Games<small>Seven free browser games</small></a><a href="/studio/">Web Studio<small>Websites for local businesses</small></a></div></details><a href="/studio/">Websites</a><a href="/compare/">Compare</a><a href="/guides/">Guides</a><a class="navcta" href="/tools/">Free tools &rarr;</a></div></nav></header>
+<main class="article">
+<h1>How to monitor upstream GitHub releases and npm or PyPI deprecations in GitHub Actions</h1>
+<p class="note">Published December 12, 2026</p>
+<p>A dependency ships a breaking release, or a package you rely on is marked deprecated, and you find out from a failing build. This guide gives you one script (no packages, Node.js 18 or newer) and a scheduled GitHub Actions workflow that watch three lists in one file: GitHub repositories, npm packages and PyPI packages. It tells you what changed since the last run, flags deprecated or yanked packages, turns the job red when there is something to look at, and writes a table to the run summary.</p>
+<h2>What the script checks</h2>
+<p>Put your lists in <code>packages.json</code>. For each item it asks the official source for the latest version:</p>
+<ul><li><strong>GitHub repositories:</strong> the latest published release from the GitHub REST API (<code>releases/latest</code>). It skips drafts and prereleases, because the API does.</li><li><strong>npm packages:</strong> the registry's latest version, plus the <code>deprecated</code> message if the maintainer set one.</li><li><strong>PyPI packages:</strong> the latest version from the JSON API, plus a note when it is yanked.</li></ul>
+<p>The first time it sees an item it saves a baseline and does not alert, so a new list does not flood you. From then on it prints <code>NEW</code> when the version text changed. A failed check never overwrites the saved version, so a registry outage cannot hide a release. A deprecation is flagged the first time it is seen and when the version changes, not every day for ever.</p>
+<details><summary>Show the file (171 lines)</summary><div class="codeblock"><button type="button" class="copy" data-copy="code-80" data-track="blueprint_copy" data-track-meta="monitor-github-releases-and-npm-pypi-deprecations-in-github-actions">Copy</button><pre id="code-80"><code>// Watches GitHub repositories, npm packages and PyPI packages for new releases and deprecations.
+// No packages, Node.js 18+. The first time something is seen it is saved as a baseline, not an alert.
+//   node release-watch.mjs packages.json
+//   node release-watch.mjs packages.json --fail-on-new
+// packages.json: { &quot;github&quot;: [&quot;apify/crawlee&quot;], &quot;npm&quot;: [&quot;zod&quot;], &quot;pypi&quot;: [&quot;requests&quot;] }
+// Optional: GITHUB_TOKEN (raises GitHub's limit from 60 to 5,000 requests an hour), SLACK_WEBHOOK_URL (posts only
+// when something is new, deprecated or broken), GITHUB_STEP_SUMMARY (written by GitHub Actions), STATE_FILE.
+import { appendFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { pathToFileURL } from 'node:url';
+
+const STATE_FILE = process.env.STATE_FILE || 'release-state.json';
+const TIMEOUT_MS = 15000;
+
+/** Accepts &quot;owner/repo&quot; or a github.com address. Returns &quot;owner/repo&quot; or null. */
+export function parseRepo(input) {
+    const m = String(input).trim().replace(/\.git$/, '').match(/^(?:https?:\/\/(?:www\.)?github\.com\/)?([A-Za-z0-9](?:[A-Za-z0-9-]{0,38}))\/([A-Za-z0-9._-]{1,100})\/?$/);
+    return m ? `${m[1]}/${m[2]}` : null;
+}
+
+/** Accepts a package name for the given registry. Returns the clean name or null. */
+export function parsePackage(registry, input) {
+    const name = String(input).trim();
+    const ok = registry === 'npm'
+        ? /^(?:@[a-z0-9~][a-z0-9._~-]*\/)?[a-z0-9~][a-z0-9._~-]*$/.test(name)
+        : /^[A-Za-z0-9](?:[A-Za-z0-9._-]*[A-Za-z0-9])?$/.test(name);
+    return ok ? name : null;
+}
+
+/** Reads and checks the packages.json shape. Throws a readable message. */
+export function parseConfig(text) {
+    let j;
+    try {
+        j = JSON.parse(text);
+    } catch {
+        throw new Error('packages.json is not valid JSON');
+    }
+    if (!j || typeof j !== 'object' || Array.isArray(j)) throw new Error('packages.json must be an object like {&quot;github&quot;: [], &quot;npm&quot;: [], &quot;pypi&quot;: []}');
+    const out = {};
+    for (const key of ['github', 'npm', 'pypi']) {
+        const list = j[key] ?? [];
+        if (!Array.isArray(list) || list.some((v) =&gt; typeof v !== 'string')) throw new Error(`&quot;${key}&quot; must be a list of strings`);
+        out[key] = list;
+    }
+    return out;
+}
+
+/** One request: the latest published GitHub release of a repository. */
+export async function latestGithub(repo, { doFetch = fetch, token } = {}) {
+    const headers = { accept: 'application/vnd.github+json', 'user-agent': 'release-watch/1.0', 'x-github-api-version': '2022-11-28' };
+    if (token) headers.authorization = `Bearer ${token}`;
+    const res = await doFetch(`https://api.github.com/repos/${repo}/releases/latest`, { headers, signal: AbortSignal.timeout(TIMEOUT_MS) });
+    const left = res.headers.get('x-ratelimit-remaining');
+    if (res.status === 404) return { note: 'No published release (or no such repository). Some projects only use tags.', rateLeft: left };
+    if (res.status === 403 || res.status === 429) {
+        return { error: left === '0' ? 'GitHub rate limit reached. Set GITHUB_TOKEN to raise it.' : `GitHub refused the request (HTTP ${res.status})`, rateLeft: left };
+    }
+    if (!res.ok) return { error: `GitHub answered HTTP ${res.status}`, rateLeft: left };
+    const j = await res.json();
+    return { version: j.tag_name, url: j.html_url, date: j.published_at?.slice(0, 10), rateLeft: left };
+}
+
+/** One request: the latest version of an npm or PyPI package, plus a deprecation flag. */
+export async function latestPackage(registry, name, { doFetch = fetch } = {}) {
+    const url = registry === 'npm' ? `https://registry.npmjs.org/${name.replace('/', '%2F')}/latest` : `https://pypi.org/pypi/${encodeURIComponent(name)}/json`;
+    const res = await doFetch(url, { headers: { accept: 'application/json', 'user-agent': 'release-watch/1.0' }, signal: AbortSignal.timeout(TIMEOUT_MS) });
+    if (res.status === 404) return { error: 'Package not found. Check the spelling and the registry.' };
+    if (!res.ok) return { error: `${registry} answered HTTP ${res.status}` };
+    const j = await res.json();
+    if (registry === 'npm') return { version: j.version, deprecated: j.deprecated ? String(j.deprecated) : null, url: `https://www.npmjs.com/package/${name}` };
+    return { version: j.info?.version, deprecated: j.info?.yanked ? `yanked: ${j.info.yanked_reason ?? 'no reason given'}` : null, url: `https://pypi.org/project/${name}/` };
+}
+
+/** First sighting is a baseline, not an alert. */
+export function compare(state, key, version) {
+    const seen = state[key];
+    if (seen === undefined) return { status: 'baseline' };
+    return { status: seen === version ? 'unchanged' : 'new', previous: seen };
+}
+
+/** Checks everything in the config. Only a successful check updates the saved state. */
+export async function run(config, { statePath = STATE_FILE, doFetch = fetch, token } = {}) {
+    const state = existsSync(statePath) ? JSON.parse(readFileSync(statePath, 'utf8')) : {};
+    const next = { ...state };
+    const rows = [];
+    const record = (key, source, name, result) =&gt; {
+        if (result.error) return rows.push({ key, source, name, status: 'error', error: result.error });
+        if (!result.version) return rows.push({ key, source, name, status: result.note ? 'none' : 'error', note: result.note, error: result.note ? undefined : 'No version in the answer' });
+        rows.push({ key, source, name, ...result, ...compare(state, key, result.version) });
+        next[key] = result.version;
+    };
+    for (const input of config.github) {
+        const repo = parseRepo(input);
+        if (!repo) { rows.push({ key: `github:${input}`, source: 'github', name: input, status: 'error', error: 'Not a repository (use owner/repo)' }); continue; }
+        let result;
+        try { result = await latestGithub(repo, { doFetch, token }); } catch (err) { result = { error: err instanceof Error ? err.message : String(err) }; }
+        record(`github:${repo}`, 'github', repo, result);
+    }
+    for (const registry of ['npm', 'pypi']) {
+        for (const input of config[registry]) {
+            const name = parsePackage(registry, input);
+            const key = `${registry}:${name ? (registry === 'pypi' ? name.toLowerCase().replace(/[-_.]+/g, '-') : name) : input}`;
+            if (!name) { rows.push({ key, source: registry, name: input, status: 'error', error: `Not a ${registry} package name` }); continue; }
+            let result;
+            try { result = await latestPackage(registry, name, { doFetch }); } catch (err) { result = { error: err instanceof Error ? err.message : String(err) }; }
+            record(key, registry, name, result);
+        }
+    }
+    writeFileSync(statePath, `${JSON.stringify(next, null, 2)}\n`);
+    return rows;
+}
+
+// A deprecation is flagged on the first sighting and when the version changes, not every day for ever.
+export const needsAttention = (r) =&gt; r.status === 'new' || r.status === 'error' || (Boolean(r.deprecated) &amp;&amp; r.status === 'baseline');
+
+export function toText(rows) {
+    const lines = rows.map((r) =&gt; {
+        const flag = r.deprecated ? `  DEPRECATED: ${r.deprecated}` : '';
+        if (r.status === 'error') return `ERROR      ${r.key}  ${r.error}`;
+        if (r.status === 'none') return `NO RELEASE ${r.key}  ${r.note}`;
+        if (r.status === 'new') return `NEW        ${r.key}  ${r.previous} -&gt; ${r.version}${r.date ? `  (${r.date})` : ''}${flag}  ${r.url ?? ''}`.trimEnd();
+        if (r.status === 'baseline') return `BASELINE   ${r.key}  ${r.version}  (saved; alerts start next run)${flag}`;
+        return `unchanged  ${r.key}  ${r.version}${flag}`;
+    });
+    const left = rows.map((r) =&gt; r.rateLeft).filter((v) =&gt; v !== null &amp;&amp; v !== undefined).pop();
+    if (left !== undefined) lines.push(`GitHub requests left this hour: ${left}`);
+    return lines.join('\n');
+}
+
+export function toMarkdown(rows) {
+    const esc = (s) =&gt; String(s ?? '').replace(/\|/g, '\\|').replace(/\r?\n/g, ' ');
+    const out = ['| Status | Item | Version | Note |', '| --- | --- | --- | --- |'];
+    for (const r of rows) {
+        const version = r.status === 'new' ? `${r.previous} → ${r.version}` : (r.version ?? '');
+        const note = r.error ?? (r.deprecated ? `DEPRECATED: ${r.deprecated}` : (r.note ?? (r.status === 'new' ? (r.url ?? '') : '')));
+        out.push(`| ${r.status.toUpperCase()} | ${esc(r.key)} | ${esc(version)} | ${esc(note)} |`);
+    }
+    return out.join('\n');
+}
+
+async function slack(rows, url, doFetch = fetch) {
+    const bad = rows.filter(needsAttention);
+    if (!url || bad.length === 0) return;
+    const text = `release-watch: ${bad.length} item(s) need attention\n${toText(bad)}`;
+    await doFetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text }), signal: AbortSignal.timeout(TIMEOUT_MS) });
+}
+
+if (process.argv[1] &amp;&amp; import.meta.url === pathToFileURL(process.argv[1]).href) {
+    const args = process.argv.slice(2);
+    const failOnNew = args.includes('--fail-on-new');
+    const file = args.find((a) =&gt; !a.startsWith('--'));
+    if (!file) {
+        console.error('Usage: node release-watch.mjs packages.json [--fail-on-new]');
+        process.exit(2);
+    }
+    let config;
+    try {
+        config = parseConfig(readFileSync(file, 'utf8'));
+    } catch (err) {
+        console.error(err instanceof Error ? err.message : String(err));
+        process.exit(2);
+    }
+    const rows = await run(config, { token: process.env.GITHUB_TOKEN });
+    console.log(toText(rows));
+    if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, `## release-watch\n\n${toMarkdown(rows)}\n`);
+    try {
+        await slack(rows, process.env.SLACK_WEBHOOK_URL);
+    } catch (err) {
+        console.error(`Slack post failed: ${err instanceof Error ? err.message : String(err)}`);
+    }
+    process.exit(rows.some((r) =&gt; r.status === 'error') || (failOnNew &amp;&amp; rows.some((r) =&gt; needsAttention(r))) ? 1 : 0);
+}</code></pre></div></details>
+<p>Save it as <code>scripts/release-watch.mjs</code>. Optional settings: <code>GITHUB_TOKEN</code> raises GitHub's limit from 60 to 5,000 requests an hour (one request per repository), <code>SLACK_WEBHOOK_URL</code> posts only when something needs attention, and <code>STATE_FILE</code> changes where the saved versions live.</p>
+<h2>The list</h2>
+<div class="codeblock"><button type="button" class="copy" data-copy="code-81" data-track="blueprint_copy" data-track-meta="monitor-github-releases-and-npm-pypi-deprecations-in-github-actions">Copy</button><pre id="code-81"><code>{
+  &quot;github&quot;: [&quot;apify/crawlee&quot;, &quot;vercel/next.js&quot;],
+  &quot;npm&quot;: [&quot;zod&quot;, &quot;request&quot;],
+  &quot;pypi&quot;: [&quot;requests&quot;]
+}</code></pre></div>
+<p>Save it as <code>packages.json</code>. GitHub entries can be <code>owner/repo</code> or a github.com address. PyPI names are normalised, so <code>Foo_Bar</code> and <code>foo-bar</code> count as one package.</p>
+<h2>Try it before you automate it</h2>
+<div class="codeblock"><button type="button" class="copy" data-copy="code-82" data-track="blueprint_copy" data-track-meta="monitor-github-releases-and-npm-pypi-deprecations-in-github-actions">Copy</button><pre id="code-82"><code>node scripts/release-watch.mjs packages.json --fail-on-new</code></pre></div>
+<p>We ran it on December 12, 2026. The first run, against the live GitHub, npm and PyPI APIs, saves the baseline:</p>
+<div class="codeblock"><button type="button" class="copy" data-copy="code-83" data-track="blueprint_copy" data-track-meta="monitor-github-releases-and-npm-pypi-deprecations-in-github-actions">Copy</button><pre id="code-83"><code>BASELINE   github:apify/crawlee  v4.0.0  (saved; alerts start next run)
+BASELINE   github:vercel/next.js  v16.5.1  (saved; alerts start next run)
+BASELINE   npm:zod  4.6.7  (saved; alerts start next run)
+BASELINE   npm:request  2.88.2  (saved; alerts start next run)  DEPRECATED: request has been deprecated, see https://github.com/request/request/issues/3142
+BASELINE   pypi:requests  2.34.2  (saved; alerts start next run)
+GitHub requests left this hour: 56</code></pre></div>
+<p>It exited with code 1 even though nothing is new, because <code>--fail-on-new</code> also fails on a deprecation it sees for the first time, and the old <code>request</code> package really is deprecated on npm. That is the point of the flag. Drop the flag if you only want an exit code for errors.</p>
+<p>To show what a new release looks like, we then edited <code>release-state.json</code> to older versions of <code>vercel/next.js</code> and <code>zod</code> and ran it again. The state was edited by hand; the latest versions and dates are what GitHub and npm returned:</p>
+<div class="codeblock"><button type="button" class="copy" data-copy="code-84" data-track="blueprint_copy" data-track-meta="monitor-github-releases-and-npm-pypi-deprecations-in-github-actions">Copy</button><pre id="code-84"><code>unchanged  github:apify/crawlee  v4.0.0
+NEW        github:vercel/next.js  v15.0.0 -&gt; v16.5.1  (2026-12-10)  https://github.com/vercel/next.js/releases/tag/v16.5.1
+NEW        npm:zod  3.25.0 -&gt; 4.6.7  https://www.npmjs.com/package/zod
+unchanged  npm:request  2.88.2  DEPRECATED: request has been deprecated, see https://github.com/request/request/issues/3142
+unchanged  pypi:requests  2.34.2
+GitHub requests left this hour: 54</code></pre></div>
+<p>A third run with nothing edited printed only <code>unchanged</code> lines and exited 0.</p>
+<h2>The workflow</h2>
+<p>A GitHub runner starts empty each time, so the saved versions have to be kept between runs. This workflow restores <code>release-state.json</code> from the Actions cache before the script and saves it again afterwards, even when the script fails (which is exactly when there is something new). Save it as <code>.github/workflows/release-watch.yml</code>. Add the repository secret <code>SLACK_WEBHOOK_URL</code> if you want Slack messages (leave it out and the step is skipped).</p>
+<div class="codeblock"><button type="button" class="copy" data-copy="code-85" data-track="blueprint_copy" data-track-meta="monitor-github-releases-and-npm-pypi-deprecations-in-github-actions">Copy</button><pre id="code-85"><code>name: Release watch
+
+on:
+  schedule:
+    - cron: '17 6 * * *' # every day, 06:17 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      # The script remembers the last version it saw in release-state.json. A runner starts empty,
+      # so restore the file before the run and save it again after, even when the run fails.
+      - uses: actions/cache/restore@v4
+        with:
+          path: release-state.json
+          key: release-state-${{ github.run_id }}
+          restore-keys: release-state-
+      - name: Check for new releases
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # Optional: an incoming-webhook URL. Without it the Slack step is skipped.
+          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+        run: node release-watch.mjs packages.json --fail-on-new
+      - uses: actions/cache/save@v4
+        if: always()
+        with:
+          path: release-state.json
+          key: release-state-${{ github.run_id }}</code></pre></div>
+<p>Each run saves a new cache entry named after the run, and the next run restores the most recent one. The table appears on the run's summary page, the job turns red when something is new, deprecated or broken, and GitHub emails the people watching the repository.</p>
+<h2>Limits to know about</h2>
+<ul><li>GitHub: only the latest <strong>published release</strong> is read. A project that only pushes tags answers &quot;no release&quot;, and the script says so instead of failing.</li><li>npm and PyPI: it compares the registry's &quot;latest&quot; version text and does not understand semver, so it cannot tell you whether a change is major or minor.</li><li>Public repositories and packages only. Private registries are not supported.</li><li>A cache entry that nothing has read for 7 days can be removed by GitHub. The next run then starts with a baseline again, so you lose one run of alerts, not a false alarm.</li><li>GitHub turns off scheduled workflows in a repository that has had no activity for 60 days.</li><li>A package you list at its exact name is checked; transitive dependencies are not. For those, use a tool that reads your lock file.</li></ul>
+<h2>If you would rather not maintain the script</h2>
+<p>We also build two Apify Actors for the same jobs. <a href="https://apify.com/kelvarion/github-repo-release-monitor?utm_source=guide" data-track="apify_click" data-track-meta="github-repo-release-monitor" rel="noopener"><code>kelvarion/github-repo-release-monitor</code></a> checks GitHub repositories and costs $0.004 per repository plus $0.01 per new release found (50 repositories with nothing new cost $0.20). <a href="https://apify.com/kelvarion/npm-pypi-package-monitor?utm_source=guide" data-track="apify_click" data-track-meta="npm-pypi-package-monitor" rel="noopener"><code>kelvarion/npm-pypi-package-monitor</code></a> checks npm and PyPI packages and costs $0.003 per package plus $0.01 per new version found (100 packages with nothing new cost $0.30). Neither has a separate run-start fee, and both are billed to your Apify account. They keep the saved versions for you and return structured JSON you can send to another system. For a few dozen items in a repository you control, the free script above is enough. Separate single-purpose versions of the scripts are in our guides on <a href="/guides/get-notified-of-new-github-releases-for-a-list-of-repositories/">GitHub releases</a> and <a href="/guides/get-alerts-for-new-npm-and-pypi-package-versions/">npm and PyPI versions</a>. Our other data tools are on the <a href="/apify/">data tools page</a>.</p>
+<p><em>Disclosure: Kelvarion builds and sells the Actors named at the end. This guide was drafted with AI assistance. The script was run on December 12, 2026 against the live GitHub, npm and PyPI APIs with the items shown, and its logic was tested offline with fake GitHub, npm and PyPI answers (first run baseline, unchanged and new versions, a failed check not overwriting the saved version, repositories without a release, rate limits, deprecated and yanked flags, PyPI name normalisation, and the table and Slack texts).</em></p>
+</main>
+<footer><div class="fcols"><div><p>Products</p><a href="/trades/">Contractor spreadsheets</a><a href="/landlords/">Landlord tools</a><a href="/freelancers/">Freelancer tools</a><a href="/sellers/">Seller tools</a><a href="/#extensions">Browser extensions</a><a href="/plugins/">WordPress and Shopify plugins</a></div><div><p>Build and play</p><a href="/assets/">Game and dev assets</a><a href="/roblox/">Roblox Studio tools</a><a href="/apify/">Apify data</a><a href="/apps/">Android apps</a><a href="/games/">Games</a><a href="/studio/">Web Studio</a></div><div><p>Learn</p><a href="/tools/">Free tools</a><a href="/guides/">Guides</a><a href="/compare/">Comparisons</a><a href="/samples/">Worked examples</a><a href="/roblox/pre-launch-checklist/">Pre-launch checklist</a></div><div><p>Company</p><a href="/privacy/">Website privacy</a><a href="mailto:kelvariondev@gmail.com">kelvariondev@gmail.com</a></div></div>Kelvarion · <a href="/privacy/">Privacy</a> · <a href="mailto:kelvariondev@gmail.com">kelvariondev@gmail.com</a></footer>
+<script>
+document.addEventListener('click', function (ev) {
+  var b = ev.target.closest && ev.target.closest('button[data-copy]');
+  if (!b) return;
+  var text = document.getElementById(b.getAttribute('data-copy')).textContent;
+  navigator.clipboard.writeText(text).then(function () { b.textContent = 'Copied'; }, function () { b.textContent = 'Select and copy'; });
+});
+</script>
+</body>
+</html>
