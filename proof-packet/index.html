@@ -34,6 +34,7 @@
 <a class="btn ghost" data-browser="edge" data-track="store_click" data-track-meta="edge" href="https://microsoftedge.microsoft.com/addons/detail/gbkjgecnmacfdehiamhpcfofpfiggmcd">Add to Microsoft Edge</a>
 <a class="btn ghost" data-browser="firefox" data-track="store_click" data-track-meta="firefox" href="https://addons.mozilla.org/en-US/firefox/addon/proof-packet/">Add to Firefox</a>
 <a class="btn ghost" data-track="sample_pdf_click" data-track-meta="top" href="sample-proof-packet.pdf" target="_blank" rel="noopener">See a sample PDF packet</a>
+<span class="note" style="align-self:center">(made with Pro; free exports have manual black-outs and a Proof Packet footer)</span>
 </div>
 <p class="phone-only">On your phone? Proof Packet runs in desktop Chrome, Edge and Firefox. <a data-track="send_to_self_click" href="mailto:?subject=Proof%20Packet%20for%20my%20computer&amp;body=https%3A%2F%2Fkelvarionworks.com%2Fproof-packet%2F">Email yourself the link</a>.</p>
 <p class="note"><strong>Why do store labels list email and payment info?</strong> That is Pro billing only. Page captures, screenshots and PDFs stay in your browser and are never uploaded to us. ExtensionPay and Stripe handle your email and payment details only if you start a Pro trial, buy Pro or sign in.</p>
@@ -114,6 +115,18 @@
 <p>Need the paperwork around the work? <a href="https://www.etsy.com/listing/4635486793" rel="noopener">Freelance Proposal &amp; Client Audit Template</a> on Etsy: editable Word documents for a scope of work, change order and sign-off, plus a margin calculator. It is a separate product from this extension.</p>
 <p>Compare: <a href="proof-packet-vs-loom-and-scribe/">Proof Packet vs Loom and Scribe</a></p>
 </main>
+<script>
+(function () {
+  try {
+    var q = new URLSearchParams(location.search);
+    if (q.get('utm_source') !== 'producthunt') return;
+    var a = document.querySelector('a[data-track="send_to_self_click"]');
+    if (!a) return;
+    var link = 'https://kelvarionworks.com/proof-packet/?utm_source=producthunt';
+    a.setAttribute('href', 'mailto:?subject=Proof%20Packet%20for%20my%20computer&body=' + encodeURIComponent(link));
+  } catch (e) {}
+})();
+</script>
 <script>
 (function () {
   var ua = navigator.userAgent;
