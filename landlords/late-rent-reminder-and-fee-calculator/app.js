@@ -138,6 +138,32 @@
     save();
   });
 
+  function summary(c) {
+    return [
+      "Late rent balance, as of " + today(),
+      state.biz && "From: " + state.biz,
+      state.tenant && "Tenant: " + state.tenant,
+      state.address && "Property: " + state.address,
+      state.period && "Period: " + state.period,
+      c.days ? `${c.days} day${c.days === 1 ? "" : "s"} past due` : "Not past due",
+      "Rent due: " + format(c.rent),
+      "Paid so far: " + format(c.paid),
+      "Unpaid balance: " + format(c.balance),
+      "Late fee: " + format(c.fee),
+      "Total due now: " + format(c.total),
+    ].filter(Boolean).join("\n");
+  }
+
+  $("copy-text").addEventListener("click", async () => {
+    const c = figures();
+    // The copy message and fallback box sit under the button that was used.
+    $("copy-text").after($("copy-area"));
+    if (!(c.rent > 0)) return profile.clearCopy("Enter the rent due first.");
+    await profile.copy(summary(c), { plain: true });
+    if ($("copy-status").textContent.startsWith("Copied")) $("copy-status").textContent = "Copied. Paste it into a text to your tenant.";
+    track("copy_summary");
+  });
+
   const printable = () => figures().rent > 0;
   $("print").addEventListener("click", () => {
     if (!printable()) {

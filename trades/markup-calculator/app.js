@@ -38,6 +38,7 @@
   if (shared) for (const [key, value] of Object.entries(shared)) box(key).value = value;
 
   // Count each calculator once per visit, the first time somebody changes it.
+  let toolUsed = false;
   function watch(box, name, draw) {
     let used = false;
     $(box).addEventListener("input", () => {
@@ -45,6 +46,10 @@
       if (used) return;
       used = true;
       window.kwTrack?.(name);
+      if (!toolUsed) {
+        toolUsed = true;
+        window.kwTrack?.("tool_used", "markup");
+      }
     });
     draw();
   }

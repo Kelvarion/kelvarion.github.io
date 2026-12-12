@@ -143,7 +143,10 @@
         else return full();
         drawLines();
         update();
-        started || track("receipt_started");
+        if (!started) {
+          track("receipt_started");
+          window.kwTrack?.("tool_used", "payment-receipt");
+        }
         started = true;
         $("lines").querySelectorAll("[data-k='amount']")[empty >= 0 ? empty : state.lines.length - 1]?.focus();
       });
@@ -233,6 +236,7 @@
     if (started) return;
     started = true;
     track("receipt_started");
+    window.kwTrack?.("tool_used", "payment-receipt");
   });
   $("print").addEventListener("click", () => window.print());
   window.addEventListener("beforeprint", () => {

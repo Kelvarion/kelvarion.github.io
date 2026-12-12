@@ -143,7 +143,10 @@
         else return full();
         drawLines();
         update();
-        started || track("signoff_started");
+        if (!started) {
+          track("signoff_started");
+          window.kwTrack?.("tool_used", "sign-off");
+        }
         started = true;
       });
       return b;
@@ -237,6 +240,7 @@
     if (started) return;
     started = true;
     track("signoff_started");
+    window.kwTrack?.("tool_used", "sign-off");
   });
   $("print").addEventListener("click", () => window.print());
   window.addEventListener("beforeprint", () => {

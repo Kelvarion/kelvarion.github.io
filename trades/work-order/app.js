@@ -207,6 +207,7 @@
     if (started) return;
     started = true;
     track("work_order_started");
+    window.kwTrack?.("tool_used", "work-order");
   });
 
   const written = () => !!(state.description.trim() || parts().length);

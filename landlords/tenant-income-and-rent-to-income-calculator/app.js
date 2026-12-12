@@ -55,6 +55,8 @@
     }));
     $("jump-total").textContent = $("e-ratio").textContent;
     $("print-status").textContent = "";
+    $("copy-status").textContent = "";
+    $("summary-box").hidden = true;
   }
 
   function changed() {
@@ -127,6 +129,38 @@
   });
 
   const ready = () => !!screen(values())?.income;
+
+  // Applicant names and debts stay out of the copied text: it holds only the rent and the totals.
+  $("copy-text").addEventListener("click", async () => {
+    const box = $("summary");
+    if (!ready()) {
+      $("summary-box").hidden = true;
+      $("copy-status").textContent = "Enter the rent and an applicant's pay first.";
+      return;
+    }
+    const text = [
+      "Rent-to-income screen, " + $("e-date").textContent,
+      $("e-problem").textContent,
+      "Combined stated monthly income: " + $("e-income").textContent,
+      "Housing cost counted: " + $("e-housing").textContent,
+      "Income required at " + $("e-multiple").textContent + ": " + $("e-required").textContent,
+      "Income to housing cost: " + $("e-ratio").textContent,
+      $("e-cushionLabel").textContent + ": " + $("e-cushion").textContent,
+      "Highest rent at this standard: " + $("e-maxRent").textContent,
+      "Stated income, not verified.",
+    ].join("\n");
+    box.value = text;
+    $("summary-box").hidden = false;
+    try {
+      await navigator.clipboard.writeText(text);
+      $("copy-status").textContent = "Copied. The text holds no names.";
+    } catch {
+      box.focus();
+      box.select();
+      $("copy-status").textContent = "Your browser blocked copying. Copy the text from the box below.";
+    }
+    track("copy_summary");
+  });
   $("print").addEventListener("click", () => {
     if (!ready()) {
       $("print-status").textContent = "Enter the rent and an applicant's pay first.";
