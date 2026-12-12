@@ -23,6 +23,13 @@
     }
     source = source.toLowerCase().replace(/[^a-z0-9._-]/g, '').slice(0, 60);
   } catch (e) {}
+  // Keep the visit's source for later pages in the same tab (cleared when the tab closes; never stored when counting is off).
+  try {
+    if (!off) {
+      if (source) sessionStorage.setItem('kw_src', source);
+      else source = (sessionStorage.getItem('kw_src') || '').slice(0, 60);
+    }
+  } catch (e) {}
 
   function track(name, meta) {
     if (off || !nav.sendBeacon) return;
