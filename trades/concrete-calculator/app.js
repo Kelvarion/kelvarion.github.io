@@ -130,6 +130,7 @@
       if (started) return;
       started = true;
       track("concrete_calculator_used");
+      window.kwTrack?.("tool_used", "concrete");
     });
   }
 

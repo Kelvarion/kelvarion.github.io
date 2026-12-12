@@ -82,6 +82,7 @@
     if (used) return;
     used = true;
     window.kwTrack?.("hire_calculator_used");
+    window.kwTrack?.("tool_used", "hire-cost");
   });
 
   $("copy-text").addEventListener("click", async () => {

@@ -109,6 +109,31 @@
     $("reminders").appendChild(card);
   }
 
+  function summary(c) {
+    return [
+      "Late invoice balance, as of " + today(),
+      state.biz && "From: " + state.biz,
+      state.number && "Invoice: " + state.number,
+      state.client && "Client: " + state.client,
+      c.days ? `${c.days} day${c.days === 1 ? "" : "s"} overdue` : "Not overdue",
+      "Invoice amount: " + format(c.amount),
+      c.paid && "Paid so far: " + format(c.paid),
+      "Late fee: " + format(c.fee),
+      "Total due now: " + format(c.total),
+      formula(state, c, format),
+    ].filter(Boolean).join("\n");
+  }
+
+  $("copy-text").addEventListener("click", async () => {
+    const c = charge(state, today());
+    // The copy message and fallback box sit under the button that was used.
+    $("copy-text").after($("copy-area"));
+    if (!(c.days > 0 && c.total > 0)) return profile.clearCopy("Enter the amount and a past due date first.");
+    await profile.copy(summary(c), { plain: true });
+    if ($("copy-status").textContent.startsWith("Copied")) $("copy-status").textContent = "Copied. Paste it into your email or text to your client.";
+    track("copy_summary");
+  });
+
   for (const f of fields) {
     f.addEventListener("input", () => {
       const name = f.dataset.field;
