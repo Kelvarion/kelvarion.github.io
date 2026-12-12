@@ -218,6 +218,7 @@
     if (started) return;
     started = true;
     track("change_order_started");
+    window.kwTrack?.("tool_used", "change-order");
   });
   $("print").addEventListener("click", () => window.print());
 
