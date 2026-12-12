@@ -1,0 +1,239 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How to audit robots.txt and llms.txt for AI search crawlers in CI</title>
+<meta name="description" content="A free zero-dependency Node.js script and a GitHub Actions workflow that fail the job when an AI search crawler is blocked or llms.txt is really an HTML page. Tested offline and run against live sites.">
+<link rel="canonical" href="https://kelvarionworks.com/guides/audit-robots-txt-and-llms-txt-for-ai-search-crawlers-in-ci/">
+<meta property="og:title" content="How to audit robots.txt and llms.txt for AI search crawlers in CI">
+<meta property="og:description" content="A free zero-dependency Node.js script and a GitHub Actions workflow that fail the job when an AI search crawler is blocked or llms.txt is really an HTML page. Tested offline and run against live sites.">
+<meta property="og:image" content="https://kelvarionworks.com/assets/og/guide-audit-robots-txt-and-llms-txt-for-ai-search-crawlers-in-ci.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:url" content="https://kelvarionworks.com/guides/audit-robots-txt-and-llms-txt-for-ai-search-crawlers-in-ci/">
+<meta property="og:type" content="article">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="../../assets/site.css">
+<style>
+.codeblock{position:relative;margin:16px 0}
+pre{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:44px 14px 14px;overflow-x:auto;font-size:13.5px;line-height:1.5}
+pre code{padding:0;background:none;overflow-wrap:normal}
+.copy{position:absolute;top:8px;right:8px;background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:6px;padding:4px 12px;font:inherit;font-size:13px;cursor:pointer}
+</style>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"Article","headline":"How to audit robots.txt and llms.txt for AI search crawlers in CI","datePublished":"2026-12-12","author":{"@type":"Organization","name":"Kelvarion"},"publisher":{"@type":"Organization","name":"Kelvarion"}}</script><script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Kelvarion","item":"https://kelvarionworks.com/"},{"@type":"ListItem","position":2,"name":"Guides","item":"https://kelvarionworks.com/guides/"},{"@type":"ListItem","position":3,"name":"How to audit robots.txt and llms.txt for AI search crawlers in CI","item":"https://kelvarionworks.com/guides/audit-robots-txt-and-llms-txt-for-ai-search-crawlers-in-ci/"}]}</script>
+<script defer src="/kw.js"></script>
+</head>
+<body>
+<header class="nav"><nav class="wrap" aria-label="Main"><a class="logo" href="/"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#4fd2f5"/><path d="M9 7h4.4v7.6L19.8 7H25l-7.2 8.4L25.4 25h-5.3l-5.3-6.8-1.4 1.6V25H9z" fill="#04131b"/></svg>Kelvarion</a><input type="checkbox" id="nvt" class="nvt" aria-label="Open menu"><span class="burger" aria-hidden="true"><span></span></span><div class="navlinks"><details class="dd"><summary>Products</summary><div class="ddp"><a href="/trades/">Contractor spreadsheets<small>Estimating, quotes and job costing</small></a><a href="/landlords/">Landlord tools<small>Rent, repairs and rental math</small></a><a href="/freelancers/">Freelancer tools<small>Quotes, invoices and rates</small></a><a href="/sellers/">Seller tools<small>Fees, shipping and margins</small></a><a href="/#extensions">Browser extensions<small>Free to start, Pro when you need it</small></a><a href="/plugins/">WordPress and Shopify plugins<small>For contractor and shop sites</small></a><a href="/assets/">Game and dev assets<small>Free Lite packs and Godot tutorials</small></a><a href="/roblox/">Roblox Studio tools<small>Plugins, guides and our games</small></a><a href="/apify/">Apify data<small>Public-web Actors and blueprints</small></a><a href="/apps/">Android apps<small>Ledger apps, in testing</small></a><a href="/games/">Games<small>Seven free browser games</small></a><a href="/studio/">Web Studio<small>Websites for local businesses</small></a></div></details><a href="/studio/">Websites</a><a href="/compare/">Compare</a><a href="/guides/">Guides</a><a class="navcta" href="/tools/">Free tools &rarr;</a></div></nav></header>
+<main class="article">
+<h1>How to audit robots.txt and llms.txt for AI search crawlers in CI</h1>
+<p class="note">Published December 12, 2026</p>
+<p>Two small files decide whether AI search tools can read your site: <code>robots.txt</code> (which crawlers may fetch pages) and <code>llms.txt</code> (a plain-text map of the site for language models). Both break silently. A CDN rule or a copied template blocks a crawler you wanted, and a single-page-app router answers <code>/llms.txt</code> with its home page and a 200 status, so every checker that only looks at the status code reports success. This guide gives you a script and a scheduled GitHub Actions workflow that check both for a list of sites, fail the job when something is wrong, and say exactly what.</p>
+<h2>What the script checks</h2>
+<p>For each site it downloads <code>/robots.txt</code> and <code>/llms.txt</code> over HTTPS (no packages, Node.js 18 or newer) and reports:</p>
+<ul><li><strong>Problem: an AI search crawler is blocked.</strong> These are the crawlers that fetch pages to answer a user's question: <code>OAI-SearchBot</code>, <code>ChatGPT-User</code>, <code>PerplexityBot</code>, <code>Claude-SearchBot</code> and <code>Claude-User</code>. The rules are read the way RFC 9309 says: the group that names the crawler wins over <code>*</code>, the longest matching rule wins, and <code>Allow</code> wins a tie.</li><li><strong>Note: an AI training crawler is blocked.</strong> <code>GPTBot</code>, <code>ClaudeBot</code>, <code>Google-Extended</code>, <code>CCBot</code> and <code>Applebot-Extended</code> collect data for model training. Blocking them is a legitimate choice, so it is printed but does not fail the job.</li><li><strong>Problem: <code>robots.txt</code> answers 5xx or cannot be reached.</strong> Crawlers may treat the whole site as off limits. A 404 is fine: it means everything is allowed.</li><li><strong>Problem: <code>llms.txt</code> is an HTML page with status 200.</strong> This is the soft-404 trap. The script looks at the content type and at the first characters of the body.</li><li><strong>Note (or problem with <code>--require-llms</code>): <code>llms.txt</code> is missing.</strong> <code>llms.txt</code> is a proposal, not a ratified standard, so a missing file is a note unless you say you require it.</li></ul>
+<details><summary>Show the file (145 lines)</summary><div class="codeblock"><button type="button" class="copy" data-copy="code-76" data-track="blueprint_copy" data-track-meta="audit-robots-txt-and-llms-txt-for-ai-search-crawlers-in-ci">Copy</button><pre id="code-76"><code>// Checks a list of sites for the two files AI search tools read: robots.txt (is each AI crawler allowed?) and llms.txt (does it exist and is it really text?).
+// No packages, Node.js 18+. Exits 1 when a site has a problem, so a CI job fails.
+//   node ai-crawler-watch.mjs sites.txt
+//   node ai-crawler-watch.mjs sites.txt --require-llms
+// Optional: SLACK_WEBHOOK_URL (posts only when there is a problem); GITHUB_STEP_SUMMARY (written by GitHub Actions).
+import { appendFileSync, readFileSync } from 'node:fs';
+import { pathToFileURL } from 'node:url';
+
+// Search and citation crawlers fetch pages to answer a user's question. Blocking them is a problem for most sites.
+export const SEARCH_BOTS = ['OAI-SearchBot', 'ChatGPT-User', 'PerplexityBot', 'Claude-SearchBot', 'Claude-User'];
+// Training crawlers collect data for models. Blocking them is a choice, so it is only a note.
+export const TRAINING_BOTS = ['GPTBot', 'ClaudeBot', 'Google-Extended', 'CCBot', 'Applebot-Extended'];
+
+export function parseSites(text) {
+    const out = [];
+    for (const line of text.split(/\r?\n/)) {
+        const bare = line.replace(/#.*$/, '').trim();
+        if (!bare) continue;
+        const host = bare.replace(/^[a-z]+:\/\//i, '').split(/[/?#]/)[0].toLowerCase();
+        if (/^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+(:\d+)?$/.test(host) &amp;&amp; !out.includes(host)) out.push(host);
+    }
+    return out;
+}
+
+// Reads robots.txt into groups: { agents: [lowercase names], rules: [{ allow, path }] }.
+export function parseRobots(text) {
+    const groups = [];
+    let current = null;
+    let lastWasAgent = false;
+    for (const raw of text.split(/\r?\n/)) {
+        const line = raw.replace(/#.*$/, '').trim();
+        const m = line.match(/^([A-Za-z-]+)\s*:\s*(.*)$/);
+        if (!m) continue;
+        const key = m[1].toLowerCase();
+        const value = m[2].trim();
+        if (key === 'user-agent') {
+            if (!current || !lastWasAgent) {
+                current = { agents: [], rules: [] };
+                groups.push(current);
+            }
+            current.agents.push(value.toLowerCase());
+            lastWasAgent = true;
+        } else if ((key === 'allow' || key === 'disallow') &amp;&amp; current) {
+            if (value !== '') current.rules.push({ allow: key === 'allow', path: value });
+            lastWasAgent = false;
+        } else {
+            lastWasAgent = false;
+        }
+    }
+    return groups;
+}
+
+const toRegExp = (path) =&gt; new RegExp('^' + path.replace(/[.+?^${}()|[\]\\]/g, '\\$&amp;').replace(/\*/g, '.*').replace(/\\\$$/, '$'));
+
+// RFC 9309: use the group naming the crawler (else &quot;*&quot;), the longest matching rule wins, and Allow wins a tie.
+export function isAllowed(groups, bot, path = '/') {
+    const name = bot.toLowerCase();
+    const group = groups.find((g) =&gt; g.agents.includes(name)) ?? groups.find((g) =&gt; g.agents.includes('*'));
+    if (!group) return true;
+    let best = null;
+    for (const rule of group.rules) {
+        if (!toRegExp(rule.path).test(path)) continue;
+        if (!best || rule.path.length &gt; best.path.length || (rule.path.length === best.path.length &amp;&amp; rule.allow)) best = rule;
+    }
+    return best ? best.allow : true;
+}
+
+// Returns { problems, notes, blocked } for one site, given the two fetched files.
+export function judgeSite({ robots, llms }, { requireLlms = false } = {}) {
+    const problems = [];
+    const notes = [];
+    let blocked = [];
+    if (robots.error) problems.push(`robots.txt unreachable (${robots.error})`);
+    else if (robots.status &gt;= 500) problems.push(`robots.txt returned ${robots.status}, so crawlers may treat the whole site as off limits`);
+    else if (robots.status &gt;= 400) notes.push(`no robots.txt (${robots.status}); every crawler is allowed`);
+    else {
+        const groups = parseRobots(robots.body);
+        const searchBlocked = SEARCH_BOTS.filter((b) =&gt; !isAllowed(groups, b));
+        const trainBlocked = TRAINING_BOTS.filter((b) =&gt; !isAllowed(groups, b));
+        blocked = [...searchBlocked, ...trainBlocked];
+        if (searchBlocked.length) problems.push(`AI search crawlers blocked: ${searchBlocked.join(', ')}`);
+        if (trainBlocked.length) notes.push(`AI training crawlers blocked (a choice): ${trainBlocked.join(', ')}`);
+    }
+    if (llms.error) notes.push(`llms.txt unreachable (${llms.error})`);
+    else if (llms.status === 200 &amp;&amp; (/text\/html/i.test(llms.type) || /^\s*&lt;(!doctype\s+html|html[\s&gt;])/i.test(llms.body))) {
+        problems.push('llms.txt returns an HTML page with status 200 (a soft 404 from a catch-all route)');
+    } else if (llms.status === 200) {
+        if (!/^\s*#\s+\S/.test(llms.body)) notes.push('llms.txt does not start with a &quot;# Title&quot; line');
+    } else if (requireLlms) problems.push(`llms.txt missing (${llms.status})`);
+    else notes.push(`no llms.txt (${llms.status})`);
+    return { problems, notes, blocked };
+}
+
+async function grab(url, fetchImpl, timeoutMs) {
+    try {
+        const res = await fetchImpl(url, { redirect: 'follow', signal: AbortSignal.timeout(timeoutMs), headers: { 'user-agent': 'ai-crawler-watch/1.0 (+https://kelvarionworks.com)' } });
+        const body = (await res.text()).slice(0, 200000);
+        return { status: res.status, type: res.headers.get('content-type') ?? '', body };
+    } catch (err) {
+        return { error: err.name === 'TimeoutError' ? 'timeout' : (err.cause?.code ?? err.message) };
+    }
+}
+
+export async function watchSite(host, { fetchImpl = fetch, requireLlms = false, timeoutMs = 15000 } = {}) {
+    const [robots, llms] = await Promise.all([grab(`https://${host}/robots.txt`, fetchImpl, timeoutMs), grab(`https://${host}/llms.txt`, fetchImpl, timeoutMs)]);
+    return { host, ...judgeSite({ robots, llms }, { requireLlms }) };
+}
+
+export function summaryMarkdown(results, today = new Date().toISOString().slice(0, 10)) {
+    const bad = results.filter((r) =&gt; r.problems.length);
+    const lines = [`## AI crawler watch, ${today}`, '', `${results.length} site(s) checked, ${bad.length} with problems.`, '', '| Site | Result |', '| --- | --- |'];
+    for (const r of results) lines.push(`| ${r.host} | ${r.problems.length ? r.problems.join('; ') : 'ok'} |`);
+    return lines.join('\n') + '\n';
+}
+
+export function slackPayload(results) {
+    const bad = results.filter((r) =&gt; r.problems.length);
+    return { text: [`AI crawler watch: ${bad.length} of ${results.length} site(s) need attention`, ...bad.map((r) =&gt; `- ${r.host}: ${r.problems.join('; ')}`)].join('\n') };
+}
+
+async function main(argv) {
+    const file = argv.find((a) =&gt; !a.startsWith('--'));
+    if (!file) {
+        console.error('Usage: node ai-crawler-watch.mjs sites.txt [--require-llms]');
+        return 2;
+    }
+    const requireLlms = argv.includes('--require-llms');
+    const sites = parseSites(readFileSync(file, 'utf8'));
+    const results = [];
+    for (let i = 0; i &lt; sites.length; i += 5) {
+        results.push(...(await Promise.all(sites.slice(i, i + 5).map((s) =&gt; watchSite(s, { requireLlms })))));
+    }
+    const md = summaryMarkdown(results);
+    console.log(md);
+    for (const r of results) for (const n of r.notes) console.log(`note: ${r.host}: ${n}`);
+    if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, md);
+    const bad = results.filter((r) =&gt; r.problems.length);
+    if (bad.length &amp;&amp; process.env.SLACK_WEBHOOK_URL) {
+        const res = await fetch(process.env.SLACK_WEBHOOK_URL, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(slackPayload(results)), signal: AbortSignal.timeout(15000) });
+        if (!res.ok) console.error(`Slack webhook returned ${res.status}`);
+    }
+    return bad.length ? 1 : 0;
+}
+
+if (process.argv[1] &amp;&amp; import.meta.url === pathToFileURL(process.argv[1]).href) process.exitCode = await main(process.argv.slice(2));</code></pre></div></details>
+<p>Save it as <code>scripts/ai-crawler-watch.mjs</code> and list your sites in <code>sites.txt</code>, one per line (comments with <code>#</code> and pasted URLs are fine).</p>
+<h2>Try it before you automate it</h2>
+<div class="codeblock"><button type="button" class="copy" data-copy="code-77" data-track="blueprint_copy" data-track-meta="audit-robots-txt-and-llms-txt-for-ai-search-crawlers-in-ci">Copy</button><pre id="code-77"><code>node scripts/ai-crawler-watch.mjs sites.txt</code></pre></div>
+<p>We ran it on December 12, 2026 against four public sites. The exit code was 1 because one site blocks the AI search crawlers:</p>
+<div class="codeblock"><button type="button" class="copy" data-copy="code-78" data-track="blueprint_copy" data-track-meta="audit-robots-txt-and-llms-txt-for-ai-search-crawlers-in-ci">Copy</button><pre id="code-78"><code>| Site | Result |
+| --- | --- |
+| example.com | ok |
+| nytimes.com | AI search crawlers blocked: OAI-SearchBot, ChatGPT-User, PerplexityBot, Claude-SearchBot, Claude-User |
+| stripe.com | ok |
+| github.com | ok |
+
+note: example.com: no robots.txt (404); every crawler is allowed
+note: example.com: no llms.txt (404)
+note: nytimes.com: AI training crawlers blocked (a choice): GPTBot, ClaudeBot, Google-Extended, CCBot, Applebot-Extended
+note: nytimes.com: no llms.txt (404)</code></pre></div>
+<p>We checked the two surprising lines by hand with <code>curl</code>: the <code>nytimes.com</code> robots.txt does contain <code>Disallow: /</code> for <code>ClaudeBot</code>, <code>Claude-SearchBot</code>, <code>Claude-User</code> and <code>GPTBot</code>, and <code>stripe.com/llms.txt</code> and <code>github.com/llms.txt</code> both answer 200 with a text content type. Whether a block is a mistake or a policy is your call; for a publisher it is often a policy, which is why the script lets you decide by sorting crawlers into &quot;problem&quot; and &quot;note&quot;.</p>
+<h2>The workflow</h2>
+<p>Save this as <code>.github/workflows/ai-crawler-watch.yml</code>. Add the repository secret <code>SLACK_WEBHOOK_URL</code> if you want Slack messages (leave it out and the step is skipped).</p>
+<div class="codeblock"><button type="button" class="copy" data-copy="code-79" data-track="blueprint_copy" data-track-meta="audit-robots-txt-and-llms-txt-for-ai-search-crawlers-in-ci">Copy</button><pre id="code-79"><code>name: AI crawler watch
+
+on:
+  schedule:
+    - cron: '41 6 * * 1' # Mondays, 06:41 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check robots.txt and llms.txt
+        env:
+          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+        run: node scripts/ai-crawler-watch.mjs sites.txt --require-llms</code></pre></div>
+<p>The table appears on the run's summary page, the job turns red when anything needs attention, and GitHub emails the people watching the repository. Drop <code>--require-llms</code> if you do not publish an <code>llms.txt</code>.</p>
+<h2>Limits to know about</h2>
+<ul><li>It checks the rules for the path <code>/</code> only. A crawler allowed on the home page may still be blocked from <code>/docs/</code>.</li><li>It reads what <code>robots.txt</code> says, not what your server does. A firewall or bot-protection rule can block a crawler that <code>robots.txt</code> allows, and this script cannot see that.</li><li>Crawler names change. Edit the two lists at the top of the script when a vendor adds or renames one, and check the vendor's own documentation.</li><li>It does not run JavaScript, so it sees the file your server returns, which is the right thing to test here.</li><li>It remembers nothing: a site with a problem fails the job every week until you fix it. GitHub also turns off scheduled workflows in a repository that has had no activity for 60 days.</li></ul>
+<h2>If you would rather not maintain the script</h2>
+<p>We also build an Apify Actor for the same job, <a href="https://apify.com/kelvarion/ai-search-readiness-auditor?utm_source=guide" data-track="apify_click" data-track-meta="ai-search-readiness-auditor" rel="noopener"><code>kelvarion/ai-search-readiness-auditor</code></a>. For each domain it returns an allowed or disallowed status for the AI crawlers, the <code>llms.txt</code> and <code>llms-full.txt</code> checks (HTML soft-404 pages are rejected), the sitemaps, and homepage structured data and Open Graph tags, as one row per domain. It costs $0.005 per run start plus $0.005 per domain, so 100 domains in one run cost $0.505, billed to your Apify account. For a short list of sites you own, the free script above is enough. Our other data tools are on the <a href="/apify/">data tools page</a>.</p>
+<p><em>Disclosure: Kelvarion builds and sells the Actor named at the end. This guide was drafted with AI assistance. The script was run on December 12, 2026 against the sites shown, and its logic was tested offline with fake robots.txt and llms.txt answers (named and wildcard groups, longest-match and tie rules, wildcards and the end anchor, blocked search and training crawlers, missing, 5xx and unreachable robots.txt, HTML soft-404 llms.txt, a missing title line, and the table and Slack texts).</em></p>
+</main>
+<footer><div class="fcols"><div><p>Products</p><a href="/trades/">Contractor spreadsheets</a><a href="/landlords/">Landlord tools</a><a href="/freelancers/">Freelancer tools</a><a href="/sellers/">Seller tools</a><a href="/#extensions">Browser extensions</a><a href="/plugins/">WordPress and Shopify plugins</a></div><div><p>Build and play</p><a href="/assets/">Game and dev assets</a><a href="/roblox/">Roblox Studio tools</a><a href="/apify/">Apify data</a><a href="/apps/">Android apps</a><a href="/games/">Games</a><a href="/studio/">Web Studio</a></div><div><p>Learn</p><a href="/tools/">Free tools</a><a href="/guides/">Guides</a><a href="/compare/">Comparisons</a><a href="/samples/">Worked examples</a><a href="/roblox/pre-launch-checklist/">Pre-launch checklist</a></div><div><p>Company</p><a href="/privacy/">Website privacy</a><a href="mailto:kelvariondev@gmail.com">kelvariondev@gmail.com</a></div></div>Kelvarion · <a href="/privacy/">Privacy</a> · <a href="mailto:kelvariondev@gmail.com">kelvariondev@gmail.com</a></footer>
+<script>
+document.addEventListener('click', function (ev) {
+  var b = ev.target.closest && ev.target.closest('button[data-copy]');
+  if (!b) return;
+  var text = document.getElementById(b.getAttribute('data-copy')).textContent;
+  navigator.clipboard.writeText(text).then(function () { b.textContent = 'Copied'; }, function () { b.textContent = 'Select and copy'; });
+});
+</script>
+</body>
+</html>
