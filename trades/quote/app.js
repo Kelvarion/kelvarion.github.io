@@ -219,6 +219,7 @@
     $("got-deposit").textContent = `I received the ${format(t.deposit)} deposit`;
     $("q-paynote").textContent = state.payNote;
     $("etsy").dataset.trackMeta = state.trade;
+    drawEtsy();
     drawPack();
     $("q-terms").textContent = state.terms;
   }
@@ -230,6 +231,19 @@
     HVAC: ["wmimvt", "HVAC spreadsheet suite"], Roofing: ["cggly", "roofing spreadsheet suite"],
     // Lawn work has no sheet of its own; the bundle link above covers it.
   };
+
+  // The Etsy listing for each trade, so the button lands on the suite and not the shop home.
+  const ETSY = {
+    Handyman: "4635063787", Painting: "4636355565", Plumbing: "4635850328", Electrical: "4635064807",
+    HVAC: "4635851344", Roofing: "4636371400", "Lawn and landscaping": "4635064131",
+  };
+
+  function drawEtsy() {
+    const id = ETSY[state.trade];
+    if (!id) return;
+    $("etsy").href = `https://www.etsy.com/listing/${id}?utm_source=site`;
+    $("etsy").textContent = `See the ${state.trade.toLowerCase()} suite on Etsy`;
+  }
 
   function drawPack() {
     const pack = PACKS[state.trade];
