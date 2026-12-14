@@ -198,6 +198,8 @@
     $("q-sample").hidden = !hasExample;
     $("quick").hidden = !hasExample || state.docType === "invoice";
     $("quick-total").textContent = format(t.total);
+    $("save-prices").hidden = !hasOwnLines();
+    $("save-prices").textContent = `Save these lines as my ${state.trade} prices`;
     const s = settle(t.total, state.paid);
     $("q-deposit-label").textContent = invoice ? "Deposit paid" : "Deposit to schedule";
     $("q-deposit").textContent = format(invoice ? s.paid : t.deposit);
@@ -232,7 +234,7 @@
     Handyman: ["lacmdi", "handyman and remodeling suite"], Painting: ["gkhbuu", "painting spreadsheet suite"],
     Plumbing: ["kwfpl", "plumbing spreadsheet suite"], Electrical: ["idiqp", "electrical spreadsheet suite"],
     HVAC: ["wmimvt", "HVAC spreadsheet suite"], Roofing: ["cggly", "roofing spreadsheet suite"],
-    // Lawn work has no sheet of its own; the bundle link above covers it.
+    "Lawn and landscaping": ["hdnyq", "lawn care and landscaping spreadsheet suite"],
   };
 
   function drawPack() {
@@ -304,12 +306,70 @@
   }
 
   $("trade").replaceChildren(...Object.keys(TRADES).map((name) => el("option", name)));
-  $("starters").replaceChildren(...Object.keys(EXAMPLES).map((name) => {
-    const b = el("button", name);
-    b.type = "button";
-    b.addEventListener("click", () => loadExample(name));
-    return b;
-  }));
+  // The contractor's own saved prices, one list per trade, kept on this device only.
+  const PRICES_KEY = "kelvarion.prices.v1";
+  const MAX_PRICE_LINES = 40;
+  function readPrices() {
+    try {
+      const raw = JSON.parse(localStorage.getItem(PRICES_KEY) || "{}");
+      const out = {};
+      for (const trade of Object.keys(EXAMPLES)) {
+        const lines = raw?.[trade];
+        const ok = Array.isArray(lines) && lines.length && lines.length <= MAX_PRICE_LINES ? clean({ lines }) : null;
+        if (ok) out[trade] = ok.lines.map(({ desc, qty, unit, unitCost, passThrough }) => ({ desc, qty, unit, unitCost, passThrough: !!passThrough, example: false }));
+      }
+      return out;
+    } catch {
+      return {};
+    }
+  }
+  function savePrices() {
+    const lines = state.lines.filter((l) => !l.example && (l.desc || l.unitCost)).slice(0, MAX_PRICE_LINES);
+    if (!lines.length) return;
+    const all = readPrices();
+    all[state.trade] = lines.map(({ desc, qty, unit, unitCost, passThrough }) => ({ desc, qty, unit, unitCost, passThrough: !!passThrough }));
+    try {
+      localStorage.setItem(PRICES_KEY, JSON.stringify(all));
+      $("prices-note").textContent = `Saved ${lines.length} line${lines.length === 1 ? "" : "s"} as your ${state.trade} prices, on this device only. They now show beside the ${state.trade} example at the top.`;
+      track("my_prices_saved");
+    } catch {
+      $("prices-note").textContent = "This browser could not save them.";
+    }
+    $("prices-note").hidden = false;
+    drawStarters();
+  }
+  function loadPrices(trade) {
+    const lines = readPrices()[trade];
+    if (!lines) return;
+    if (hasOwnLines() && !confirm("Replace the line items on this quote with your saved prices?")) return;
+    state.trade = trade;
+    state.lines = lines.map((l) => ({ ...l }));
+    if (Object.values(EXAMPLES).some(([s]) => s === state.scope)) state.scope = "";
+    started = generated = invoiced = false;
+    render();
+    $("prices-note").textContent = `Your saved ${trade} prices are in the lines below.`;
+    $("prices-note").hidden = false;
+    track("my_prices_loaded");
+  }
+  function drawStarters() {
+    const mine = readPrices();
+    const buttons = Object.keys(EXAMPLES).map((name) => {
+      const b = el("button", name);
+      b.type = "button";
+      b.addEventListener("click", () => loadExample(name));
+      return b;
+    });
+    for (const name of Object.keys(mine)) {
+      const b = el("button", `My ${name} prices`);
+      b.type = "button";
+      b.className = "mine";
+      b.addEventListener("click", () => loadPrices(name));
+      buttons.push(b);
+    }
+    $("starters").replaceChildren(...buttons);
+  }
+  drawStarters();
+  $("save-prices").addEventListener("click", savePrices);
   for (const f of fields) {
     f.addEventListener("input", () => {
       state[f.dataset.field] = f.value;
@@ -517,15 +577,40 @@
       open.setAttribute("aria-label", "Open " + title(data));
       remove.setAttribute("aria-label", "Delete " + title(data));
       open.addEventListener("click", () => openSaved(i));
+      const copy = el("button", "Use as new quote");
+      copy.type = "button";
+      copy.setAttribute("aria-label", "Use " + title(data) + " as a new quote");
+      copy.addEventListener("click", () => copyAsNew(i));
       remove.addEventListener("click", () => {
         if (!confirm(`Delete the saved ${title(data)}?`)) return;
         const list = readHistory();
         list.splice(i, 1);
         writeHistory(list, "Deleted.");
       });
-      item.append(el("span", title(data)), open, remove);
+      item.append(el("span", title(data)), open, copy, remove);
       return item;
     }));
+  }
+
+  // Same kind of job for the next customer: keep the lines, scope, markup and terms; clear the customer and payment link; next number.
+  function copyAsNew(i) {
+    const list = readHistory();
+    const entry = list[i];
+    if (!entry) return;
+    const unsaved = hasOwnLines() && !list.some((e) => content(e.data) === content(state));
+    if (unsaved && !confirm("Start a new quote from the saved one? What is on screen now has not been saved.")) return;
+    const fresh = defaults();
+    state = profile.apply(JSON.parse(JSON.stringify(entry.data)));
+    for (const f of JOB_FIELDS) state[f] = fresh[f];
+    state.scope = entry.data.scope;
+    state.docType = "quote";
+    state.lines = entry.data.lines.map((l) => ({ ...l, example: false }));
+    const used = list.map((e) => parseInt(e.data.number, 10)).filter(Number.isFinite);
+    state.number = used.length ? String(Math.max(...used) + 1) : "";
+    started = generated = invoiced = false;
+    render();
+    $("status").textContent = `Started a new quote from ${title(entry.data)}. The customer and payment link are cleared.`;
+    track("quote_copied");
   }
 
   function openSaved(i) {
@@ -572,13 +657,36 @@
     started = true;
     track("quote_started");
   });
+  // The name "Save as PDF" suggests is the page title: make it the quote number and customer, restore it afterwards.
+  const pageTitle = document.title;
+  const safeName = (s) => String(s || "").replace(/[\\/:*?"<>|\u0000-\u001f]/g, " ").replace(/\s+/g, " ").trim();
+  const pdfName = () => [state.docType === "invoice" ? "Invoice" : "Quote", safeName(state.number), safeName(state.client)].filter(Boolean).join(" ").slice(0, 80);
+  window.addEventListener("afterprint", () => { document.title = pageTitle; });
+  // One plain sentence, on screen only, once a quote has been made: what the paid file adds for this trade.
+  function showNext() {
+    const pack = PACKS[state.trade];
+    const [code, name, price] = pack ? [pack[0], pack[1], "$14.50"] : ["jugsi", "5-trade spreadsheet bundle", "$39.50"];
+    for (const p of document.querySelectorAll(".pdf-next")) {
+      p.replaceChildren();
+      const a = el("a", name);
+      a.href = `https://kelvarion.gumroad.com/l/${code}/FOUNDING50?utm_source=trades_tool&utm_campaign=pdf_next`;
+      a.target = "_blank";
+      a.rel = "noopener";
+      a.dataset.track = "gumroad_click";
+      a.dataset.trackMeta = "pdf-next";
+      p.append(el("strong", "For the next job: "), "the ", a, ` has a job estimator, a customer quote, job costing against actual costs, change orders and a customer invoice in one .xlsx file, ${price} with code FOUNDING50 while the first 10 sales last.`);
+      p.hidden = false;
+    }
+  }
   // Fires for the print button and for the browser's own print command.
   window.addEventListener("beforeprint", () => {
+    document.title = pdfName();
     // An untouched sample is not a quote anybody wrote, so it does not count.
     const own = state.lines.some((l) => !l.example && priceLine(l, 0).cost);
     const fromExample = quickPrinted && state.lines.some((l) => l.example);
     quickPrinted = false;
     if ((!own && !fromExample) || !totals(state.lines, state.markup, state.depositPct).total) return;
+    if (state.docType !== "invoice") showNext();
     // The short path prints the example job: counted as a generated quote, and also as its own event so reports can tell it from a priced quote.
     if (fromExample && !generated && state.docType !== "invoice") track("quote_generated_example_prices");
     // Invoices are counted apart, so they do not inflate the number of quotes.
