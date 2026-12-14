@@ -139,3 +139,7 @@ dd { white-space: nowrap; }
 
 /* tapfix */
 @media (max-width:760px),(pointer:coarse){input:not([type=checkbox]):not([type=radio]):not([type=hidden]),select,textarea,button{min-height:44px}}
+.vid { border: 1px solid var(--line); border-radius: 8px; padding: 12px; margin: 16px 0; background: var(--bg); }
+.vid-play { display: block; width: 100%; min-height: 48px; background: var(--brand); color: #fff; }
+.vid-note { margin: 8px 0 0; font-size: .875rem; color: var(--mute); }
+.vid-frame { width: 100%; aspect-ratio: 16 / 9; border: 0; border-radius: 6px; }
