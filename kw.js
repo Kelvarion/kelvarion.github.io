@@ -12,6 +12,8 @@
     off = off || localStorage.getItem('kw_off') === '1';
   } catch (e) {}
   off = off || nav.doNotTrack === '1' || nav.globalPrivacyControl === true;
+  // Our own T3 Code preview tabs are not visitors: send nothing.
+  off = off || /T3Code/i.test(nav.userAgent || '');
 
   var source = '';
   try {
