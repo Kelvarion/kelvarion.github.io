@@ -36,3 +36,4 @@ pre.out{background:var(--bg);border:1px solid var(--line);border-radius:8px;padd
 .row-actions{display:flex;gap:6px;flex-wrap:wrap}
 .row-actions button{padding:4px 10px;border-radius:6px;border:1px solid var(--line);background:var(--bg);color:var(--text);cursor:pointer;font-size:14px}
 [hidden]{display:none!important}
+@media (max-width:760px),(pointer:coarse){.ddp a{padding:13px 12px}footer a{display:inline-block;padding:12px 8px}.btn{min-height:44px}input:not([type=checkbox]):not([type=radio]):not([type=hidden]),select,textarea{min-height:44px}}
