@@ -60,6 +60,35 @@
 <p>Yes. Our free quote builder runs in your browser and needs no account. Build the quote, press Print or save as PDF, and choose Save as PDF in your browser's print window. What you type stays in this browser. The page counts button presses, never what you typed.</p>
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"FAQPage","mainEntity":[{"@type":"Question","name":"What's a good spreadsheet or template for estimating interior paint jobs and giving the customer a quote?","acceptedAnswer":{"@type":"Answer","text":"A good one measures each room (walls, ceiling, trim, doors and coats), uses your own rates instead of someone else's prices, and gives the customer a copy that shows prices but not your costs or markup. Our free painting quote builder does that in your browser, with nothing to download. If you would rather work in a spreadsheet file, our painting spreadsheet suite is an .xlsx workbook with an estimator, a customer quote, job costing and an invoice."}},{"@type":"Question","name":"Is there a free tool to make a contractor quote as a PDF without creating an account?","acceptedAnswer":{"@type":"Answer","text":"Yes. Our free quote builder runs in your browser and needs no account. Build the quote, press Print or save as PDF, and choose Save as PDF in your browser's print window. What you type stays in this browser. The page counts button presses, never what you typed."}}]}</script>
 
+<h2>One chat answer next to our painting file, tested 14 December 2026</h2>
+<p>On 14 December 2026 we asked a general-purpose AI assistant for an estimate sheet a painter could use to price interior paint jobs and give the customer a quote. It was one request and one reply, with no follow-up and no corrections, and we kept the file it made. We then entered the same job in that file and in our <a href="https://kelvarion.gumroad.com/l/gkhbuu/FOUNDING50" data-track="gumroad_click" data-track-meta="painting-estimate-template-and-labor-rates" rel="noopener">painting spreadsheet suite</a> (the version on sale that morning, before the fixes listed below) and compared both with figures worked out before either file was opened. A second AI assistant that did not build our file did the grading, recalculating both in LibreOffice. The same job was entered again on 14 December in the current version, 1.2.0, and every figure in the table matches. We did not measure how either file looks in Excel or Google Sheets, or printed to PDF.</p>
+<p>The job: three rooms (12 x 12, 10 x 12 and 10 x 10 feet), 8-foot ceilings, walls only, two coats at 350 square feet a gallon, paint at $45 a gallon, rounded up to whole gallons. Labor of 16 hours at a $30 cost and $45 billed. Materials marked up 25%. Customer tax of 8% on the billed materials only, and a 30% deposit on the total. Actual use: 4 gallons and 18 hours at the same costs.</p>
+<table>
+<tr><th>Measure</th><th>Worked out in advance</th><th>Free file</th><th>Our file</th></tr>
+<tr><td>Price before tax</td><td>$1,113.75</td><td>$1,113.75</td><td>$1,113.75</td></tr>
+<tr><td>Tax</td><td>$31.50</td><td>$89.10</td><td>$31.50</td></tr>
+<tr><td>Total</td><td>$1,145.25</td><td>$1,202.85</td><td>$1,145.25</td></tr>
+<tr><td>Deposit</td><td>$343.58</td><td>no field</td><td>$343.58</td></tr>
+<tr><td>Estimated cost</td><td>$795.00</td><td>no field</td><td>$795.00</td></tr>
+<tr><td>Profit and margin</td><td>$318.75, 28.62%</td><td>no field</td><td>$318.75, 28.62%</td></tr>
+<tr><td>Actual cost and profit</td><td>$720.00 and $393.75</td><td>no field</td><td>$720.00 and $393.75</td></tr>
+</table>
+<h3>Where the free file matched ours</h3>
+<ul>
+<li>Both reached $1,113.75 before tax from the same quantities and selling rates, typed in by hand for this case. In the versions tested, neither worked out area, coats or gallons from the room sizes.</li>
+<li>The free file is one printable sheet of selling prices with no cost fields, so what you print shows prices only. It also takes any sale line you type without first creating a catalog entry.</li>
+<li>Its reply said to check how tax applies to your job before using the tax rate.</li>
+</ul>
+<h3>Where the files differed</h3>
+<ul>
+<li>The free file applies one tax rate to every line, labor included, so its tax was $89.10 where the job calls for $31.50 and its total was $57.60 higher. Our file taxed the billed materials only, as the job states.</li>
+<li>Our file also keeps your costs and markup, and showed the estimated cost, the profit and margin and the 30% deposit. The free file has no field for any of them.</li>
+<li>Ours prints a quote for the customer from a separate sheet that carries no costs, with a payment schedule, and an invoice. Its job-costing sheet compared the actual 4 gallons and 18 hours with the estimate: materials $135 under and labor $60 over.</li>
+<li>Since the test, version 1.2.0 of our file added a room take-off tab that works out wall and ceiling area, trim, gallons and hours from the room sizes. This test did not use it.</li>
+<li>It holds a price book of 85 starter entries, marked as examples, with 20 slots for your own, and a change-order log whose approved changes add to the invoice. This job had no change orders, so we did not run that part.</li>
+</ul>
+<p>The same test found three faults in our file: job profit left out approved change orders, the sales-tax switch label did not say that it also taxes subcontractor lines, and the blank invoice dates started in January 2026. All three are fixed in version 1.2.0, the one on sale now, and listed in its change log. This is one job, one reply and one day: another assistant, another request or another day can give a different file.</p>
+
 <h2>Build the quote</h2>
 <p>The free <a href="/trades/quote/?trade=painting&amp;utm_source=guide" data-track="quote_tool_clicked" data-track-meta="painting-estimate-template-and-labor-rates">quote builder opens with this painting example</a>. The customer copy shows prices, not your costs or markup. Some places cap deposits on home work, so check yours before setting one.</p>
 <p>Prefer a spreadsheet? Our <a href="https://kelvarion.gumroad.com/l/gkhbuu/FOUNDING50" data-track="gumroad_click" data-track-meta="painting-estimate-template-and-labor-rates" rel="noopener">painting estimate, quote and invoice spreadsheet on Gumroad</a> (Excel and Google Sheets) is half price for the first 10 sales across our paid spreadsheets. Cell locking is Excel only.</p>
