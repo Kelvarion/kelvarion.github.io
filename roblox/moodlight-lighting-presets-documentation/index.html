@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MoodLight Lighting Presets documentation: install, apply a preset, fade between moods</title>
+<meta name="description" content="How to install the six MoodLight lighting presets for Roblox, apply one with a line of code, fade between them, and add your own.">
+<meta name="theme-color" content="#07090c">
+<link rel="canonical" href="https://kelvarionworks.com/roblox/moodlight-lighting-presets-documentation/">
+<meta property="og:type" content="article">
+<meta property="og:title" content="MoodLight Lighting Presets documentation: install, apply a preset, fade between moods">
+<meta property="og:description" content="How to install the six MoodLight lighting presets for Roblox, apply one with a line of code, fade between them, and add your own.">
+<meta property="og:url" content="https://kelvarionworks.com/roblox/moodlight-lighting-presets-documentation/">
+<meta property="og:image" content="https://kelvarionworks.com/assets/og.png">
+<script defer src="/kw.js"></script>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#07090c;color:#e8edf3;font:16px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+a{color:#4fd2f5}
+.wrap{max-width:760px;margin:0 auto;padding:0 20px;overflow-wrap:break-word}
+header{border-bottom:1px solid #1c232d}
+header .wrap{display:flex;justify-content:space-between;align-items:center;min-height:56px}
+header a{text-decoration:none;font-weight:700}
+h1{font-size:clamp(1.7rem,5vw,2.5rem);line-height:1.18;margin:36px 0 12px}
+h2{font-size:1.45rem;line-height:1.25;margin:48px 0 12px;scroll-margin-top:12px}
+.lede{color:#a9b4c2}
+nav{display:flex;flex-wrap:wrap;gap:8px 20px}
+img{display:block;width:100%;height:auto;border-radius:10px;border:1px solid #1c232d}
+pre{background:#10151c;border:1px solid #1c232d;border-radius:10px;padding:14px;overflow-x:auto;font-size:.84rem;line-height:1.5}
+code{font-family:ui-monospace,Consolas,monospace;font-size:.92em}
+.table{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:.95rem}
+th,td{text-align:left;border-bottom:1px solid #1c232d;padding:8px 10px 8px 0}
+.limit{color:#8d99a8;font-size:.9rem}
+aside{background:#10151c;border:1px solid #1c232d;border-radius:14px;padding:4px 18px 18px;margin:20px 0}
+.buy{display:block;text-align:center;background:#4fd2f5;color:#04131b;font-weight:700;text-decoration:none;border-radius:10px;padding:12px}
+.check{list-style:none;padding:0}
+.check li{margin:10px 0}
+.check label{display:flex;gap:10px;align-items:flex-start}
+.check input{flex:none;width:18px;height:18px;margin-top:4px}
+footer{color:#8d99a8;font-size:.9rem;padding:40px 0}
+</style>
+</head>
+<body>
+<header><div class="wrap"><a href="/">Kelvarion</a><a href="/roblox/">Roblox tools</a></div></header>
+<main class="wrap">
+
+<h1>MoodLight Lighting Presets documentation</h1>
+<p class="lede">MoodLight Lighting Presets is a small ModuleScript with six lighting moods and two calls: apply one instantly, or fade to it. This page covers install, a first working result and how to add your own preset.</p>
+<nav><a href="#install">Install</a> <a href="#first">First working result</a> <a href="#api">What a preset sets</a> <a href="#settings">Add your own preset</a> <a href="#limits">What it does not do</a></nav>
+<aside><p><strong>MoodLight Lighting Presets</strong>, $2.99 one-time on the Creator Store. Plain readable Luau, no obfuscation.</p>
+<a class="buy" href="https://create.roblox.com/store/asset/117287430036685" data-track="roblox_click" data-track-meta="doc-moodlight-lighting-presets-documentation">MoodLight Lighting Presets on the Creator Store</a></aside>
+
+<h2 id="install">1. Install</h2>
+<ol>
+<li>Open the <a href="https://create.roblox.com/store/asset/117287430036685">listing</a> and add it to your inventory.</li>
+<li>Insert it from Toolbox, Inventory, Models. You get a model <code>MoodLightPresets</code> with a <code>MoodLight</code> ModuleScript and a <code>Presets</code> ModuleScript inside it.</li>
+<li>Move it to <code>ReplicatedStorage</code> if you will apply moods from client scripts, or <code>ServerScriptService</code> for server-only use. Lighting changed on the server replicates to everyone.</li>
+</ol>
+
+<h2 id="first">2. First working result</h2>
+<pre><code>local MoodLight = require(game.ServerScriptService.MoodLightPresets.MoodLight)
+
+MoodLight.Apply("DeepHorrorFog")          -- instant, returns true
+task.wait(5)
+MoodLight.TransitionTo("CozyGoldenHour", 2.5) -- fade over 2.5 seconds</code></pre>
+<p>The six presets are <code>CyberDusk</code>, <code>CozyGoldenHour</code>, <code>DeepHorrorFog</code>, <code>NeonArcade</code>, <code>ArcticDawn</code> and <code>EmeraldRuins</code>. An unknown name returns <code>false</code> from <code>Apply</code> and <code>nil</code> from <code>TransitionTo</code>; nothing changes.</p>
+
+<h2 id="api">3. What a preset sets</h2>
+<p>Each preset sets seven Lighting properties: <code>Ambient</code>, <code>OutdoorAmbient</code>, <code>Brightness</code>, <code>ClockTime</code>, <code>FogColor</code>, <code>FogStart</code> and <code>FogEnd</code>. <code>TransitionTo(name, seconds?)</code> tweens them with TweenService (Sine, InOut, 2.5 seconds by default) and returns the Tween so you can wait on <code>Completed</code>.</p>
+<p><strong>Atmosphere note.</strong> Roblox hides the older fog properties while Lighting holds an <code>Atmosphere</code>. Both calls therefore set an existing Atmosphere's <code>Parent</code> to nil, so the fog in the preset shows. If you want an Atmosphere in your place, re-parent it yourself afterwards. See the <a href="/roblox/lighting-and-atmosphere-presets-guide/">lighting and atmosphere guide</a> for the Atmosphere route.</p>
+
+<h2 id="settings">4. Add your own preset</h2>
+<p>Open the <code>Presets</code> ModuleScript and copy a block. Colours are <code>{ r, g, b }</code> tables of 0 to 255.</p>
+<pre><code>MyDusk = {
+    Name = "MyDusk",
+    AmbientRGB = { 40, 36, 60 },
+    OutdoorAmbientRGB = { 70, 60, 90 },
+    Brightness = 1.8,
+    ClockTime = 18.5,
+    FogColorRGB = { 50, 40, 70 },
+    FogStart = 60,
+    FogEnd = 400,
+},</code></pre>
+<p>Then <code>MoodLight.Apply("MyDusk")</code>. Lighting values are not saved per player: set the mood when the round or area changes.</p>
+
+<h2 id="limits">5. What it does not do</h2>
+<p>It does not touch post-processing effects (Bloom, ColorCorrection), the sky or the lighting style, and it does not change performance. For the full set of properties see the <a href="/roblox/lighting-and-atmosphere-presets-guide/">lighting guide</a>. A fuller preset tool that works inside Studio is <a href="https://create.roblox.com/store/asset/82941021364300">MoodLight Studio</a>.</p>
+
+<footer>Kelvarion Works. Made with AI-assisted tools. Roblox is a trademark of Roblox Corporation; this page is not affiliated with Roblox.</footer>
+</main>
+</body>
+</html>

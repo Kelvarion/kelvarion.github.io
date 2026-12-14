@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>QuestPulse daily quest module documentation: install, first quest, settings</title>
+<meta name="description" content="How to install QuestPulse, create a per-player daily quest state, add progress and claim a reward once per UTC day in Roblox.">
+<meta name="theme-color" content="#07090c">
+<link rel="canonical" href="https://kelvarionworks.com/roblox/questpulse-daily-quest-documentation/">
+<meta property="og:type" content="article">
+<meta property="og:title" content="QuestPulse daily quest module documentation: install, first quest, settings">
+<meta property="og:description" content="How to install QuestPulse, create a per-player daily quest state, add progress and claim a reward once per UTC day in Roblox.">
+<meta property="og:url" content="https://kelvarionworks.com/roblox/questpulse-daily-quest-documentation/">
+<meta property="og:image" content="https://kelvarionworks.com/assets/og.png">
+<script defer src="/kw.js"></script>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#07090c;color:#e8edf3;font:16px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+a{color:#4fd2f5}
+.wrap{max-width:760px;margin:0 auto;padding:0 20px;overflow-wrap:break-word}
+header{border-bottom:1px solid #1c232d}
+header .wrap{display:flex;justify-content:space-between;align-items:center;min-height:56px}
+header a{text-decoration:none;font-weight:700}
+h1{font-size:clamp(1.7rem,5vw,2.5rem);line-height:1.18;margin:36px 0 12px}
+h2{font-size:1.45rem;line-height:1.25;margin:48px 0 12px;scroll-margin-top:12px}
+.lede{color:#a9b4c2}
+nav{display:flex;flex-wrap:wrap;gap:8px 20px}
+img{display:block;width:100%;height:auto;border-radius:10px;border:1px solid #1c232d}
+pre{background:#10151c;border:1px solid #1c232d;border-radius:10px;padding:14px;overflow-x:auto;font-size:.84rem;line-height:1.5}
+code{font-family:ui-monospace,Consolas,monospace;font-size:.92em}
+.table{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:.95rem}
+th,td{text-align:left;border-bottom:1px solid #1c232d;padding:8px 10px 8px 0}
+.limit{color:#8d99a8;font-size:.9rem}
+aside{background:#10151c;border:1px solid #1c232d;border-radius:14px;padding:4px 18px 18px;margin:20px 0}
+.buy{display:block;text-align:center;background:#4fd2f5;color:#04131b;font-weight:700;text-decoration:none;border-radius:10px;padding:12px}
+.check{list-style:none;padding:0}
+.check li{margin:10px 0}
+.check label{display:flex;gap:10px;align-items:flex-start}
+.check input{flex:none;width:18px;height:18px;margin-top:4px}
+footer{color:#8d99a8;font-size:.9rem;padding:40px 0}
+</style>
+</head>
+<body>
+<header><div class="wrap"><a href="/">Kelvarion</a><a href="/roblox/">Roblox tools</a></div></header>
+<main class="wrap">
+
+<h1>QuestPulse documentation</h1>
+<p class="lede">QuestPulse is one ModuleScript that keeps daily quest state for a player: progress that stops at the goal, one claim per quest per UTC day, and a reset when the UTC day changes. You supply the quest list, the saving and the UI. This page covers install, a first working quest and the rules.</p>
+<nav><a href="#install">Install</a> <a href="#first">First working result</a> <a href="#api">Functions</a> <a href="#settings">Quest settings</a> <a href="#limits">What it does not do</a></nav>
+<aside><p><strong>QuestPulse</strong>, $2.99 one-time on the Creator Store. Plain readable Luau, no obfuscation.</p>
+<a class="buy" href="https://create.roblox.com/store/asset/107187550061195" data-track="roblox_click" data-track-meta="doc-questpulse-daily-quest-documentation">QuestPulse on the Creator Store</a></aside>
+
+<h2 id="install">1. Install</h2>
+<ol>
+<li>Open the <a href="https://create.roblox.com/store/asset/107187550061195">QuestPulse listing</a> and add it to your inventory.</li>
+<li>Insert it from Toolbox, Inventory, Models. You get a model <code>QuestPulseKit</code> holding one ModuleScript named <code>QuestPulse</code>.</li>
+<li>Move it to <code>ServerScriptService</code> (or <code>ServerStorage</code>) and require it from a server Script. Keep reward payout on the server.</li>
+</ol>
+
+<h2 id="first">2. First working result</h2>
+<p>Put this in a Script in <code>ServerScriptService</code> next to the module. It runs a quest through progress, an early claim and a real claim, and prints each result.</p>
+<pre><code>local QuestPulse = require(script.Parent.QuestPulseKit.QuestPulse)
+
+local quest = { Id = "collect_coins", Title = "Collect 5 coins", Goal = 5, RewardAmount = 50 }
+local state = QuestPulse.CreateState()
+
+print(QuestPulse.ClaimReward(state, quest))     --> false  0  Goal not reached
+print(QuestPulse.AddProgress(state, quest, 3))  --> 3
+print(QuestPulse.AddProgress(state, quest, 9))  --> 5 (stops at the goal)
+print(QuestPulse.CanClaim(state, quest))        --> true
+print(QuestPulse.ClaimReward(state, quest))     --> true  50  nil
+print(QuestPulse.ClaimReward(state, quest))     --> false  0  Already claimed</code></pre>
+<p>In a real game, keep one state per player (for example in a table keyed by <code>UserId</code>), call <code>AddProgress</code> when the player does the thing, and grant <code>RewardAmount</code> yourself when <code>ClaimReward</code> returns true.</p>
+
+<h2 id="api">3. Functions</h2>
+<div class="table"><table>
+<tr><th>Function</th><th>What it does</th></tr>
+<tr><td><code>CreateState(utc?)</code></td><td>A new state for the given UTC time (default now).</td></tr>
+<tr><td><code>GetUtcDayKey(utc?)</code></td><td>The day key string a state is stamped with.</td></tr>
+<tr><td><code>RefreshDailyIfNeeded(state, utc?)</code></td><td>Clears progress and claims if the UTC day changed; returns whether it did.</td></tr>
+<tr><td><code>AddProgress(state, def, delta, utc?)</code></td><td>Adds whole steps, never above <code>Goal</code>; returns the new progress. NaN, zero, negative and non-number deltas are ignored.</td></tr>
+<tr><td><code>CanClaim(state, def, utc?)</code></td><td>True when the goal is reached and the reward is unclaimed today.</td></tr>
+<tr><td><code>ClaimReward(state, def, utc?)</code></td><td>Returns <code>ok, amount, reason</code>. Reasons: <code>Goal not reached</code>, <code>Already claimed</code>, or an invalid quest.</td></tr>
+</table></div>
+<p><code>AddProgress</code>, <code>CanClaim</code> and <code>ClaimReward</code> move a stale state to today first, so a state loaded from yesterday is reset without extra code.</p>
+
+<h2 id="settings">4. Quest settings</h2>
+<p>A quest is a plain table: <code>Id</code> (string), <code>Title</code> (string), <code>Goal</code> and <code>RewardAmount</code>. Both numbers must be finite and above 0; a quest that fails this is refused. The optional last argument of every function is a UTC timestamp in seconds, which lets you test tomorrow without waiting:</p>
+<pre><code>local tomorrow = os.time() + 24 * 60 * 60
+print(QuestPulse.CanClaim(state, quest, tomorrow)) --> false (new day, progress cleared)</code></pre>
+
+<h2 id="limits">5. What it does not do</h2>
+<p>No quest list or picker, no achievements or streaks, no UI, no DataStore saving and no reward code. The state is a table of progress and claims, so save it with your own data layer (the <a href="/roblox/how-to-build-safe-roblox-datastore-saving-with-retries-and-auto-save/">safe DataStore saving guide</a> shows one way).</p>
+
+<footer>Kelvarion Works. Made with AI-assisted tools. Roblox is a trademark of Roblox Corporation; this page is not affiliated with Roblox.</footer>
+</main>
+</body>
+</html>
