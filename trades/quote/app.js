@@ -193,7 +193,11 @@
     }));
 
     $("q-total").textContent = $("jump-total").textContent = format(t.total);
-    $("example-note").hidden = !state.lines.some((l) => l.example);
+    const hasExample = state.lines.some((l) => l.example);
+    $("example-note").hidden = !hasExample;
+    $("q-sample").hidden = !hasExample;
+    $("quick").hidden = !hasExample || state.docType === "invoice";
+    $("quick-total").textContent = format(t.total);
     const s = settle(t.total, state.paid);
     $("q-deposit-label").textContent = invoice ? "Deposit paid" : "Deposit to schedule";
     $("q-deposit").textContent = format(invoice ? s.paid : t.deposit);
@@ -246,10 +250,11 @@
     fillExample(trade);
     track("template_loaded");
     // On a phone the lines sit several screens below the chips, so a tap looked like nothing happened.
-    const heading = $("h-lines");
-    if (heading && heading.getBoundingClientRect().top > window.innerHeight * 0.5) {
+    // The "get it as a PDF" card sits right under the chips: bring it into view.
+    const card = $("quick");
+    if (card && !card.hidden && card.getBoundingClientRect().bottom > window.innerHeight) {
       const calm = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-      heading.scrollIntoView({ block: "start", behavior: calm ? "auto" : "smooth" });
+      card.scrollIntoView({ block: "center", behavior: calm ? "auto" : "smooth" });
     }
   }
 
@@ -322,6 +327,28 @@
   });
 
   $("print").addEventListener("click", () => window.print());
+
+  // Last step of the short path: example job, then the PDF. The business name is asked only here.
+  let quickPrinted = false;
+  $("quick-biz").addEventListener("focus", () => {
+    if (!$("quick-biz").value && state.biz) $("quick-biz").value = state.biz;
+  });
+  $("quick-print").addEventListener("click", () => {
+    const name = $("quick-biz").value.trim();
+    if (name) {
+      state.biz = name;
+      profile.set("biz", name);
+      for (const f of fields) if (f.dataset.field === "biz") f.value = name;
+      update();
+    }
+    // Asking for the PDF is the first thing the visitor does beyond tapping an example.
+    if (!started) {
+      started = true;
+      track("quote_started");
+    }
+    quickPrinted = true;
+    window.print();
+  });
 
   $("backup").addEventListener("click", () => {
     const a = document.createElement("a");
@@ -549,7 +576,11 @@
   window.addEventListener("beforeprint", () => {
     // An untouched sample is not a quote anybody wrote, so it does not count.
     const own = state.lines.some((l) => !l.example && priceLine(l, 0).cost);
-    if (!own || !totals(state.lines, state.markup, state.depositPct).total) return;
+    const fromExample = quickPrinted && state.lines.some((l) => l.example);
+    quickPrinted = false;
+    if ((!own && !fromExample) || !totals(state.lines, state.markup, state.depositPct).total) return;
+    // The short path prints the example job: counted as a generated quote, and also as its own event so reports can tell it from a priced quote.
+    if (fromExample && !generated && state.docType !== "invoice") track("quote_generated_example_prices");
     // Invoices are counted apart, so they do not inflate the number of quotes.
     if (state.docType === "invoice") {
       if (!invoiced) track("invoice_generated");
