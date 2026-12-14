@@ -136,3 +136,6 @@ dd { white-space: nowrap; }
   .compact-print p, .compact-print dl { margin-top: 2px; margin-bottom: 4px; }
   .compact-print th, .compact-print td { padding-top: 2px; padding-bottom: 2px; }
 }
+
+/* tapfix */
+@media (max-width:760px),(pointer:coarse){input:not([type=checkbox]):not([type=radio]):not([type=hidden]),select,textarea,button{min-height:44px}}
