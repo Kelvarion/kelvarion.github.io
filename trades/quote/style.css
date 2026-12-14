@@ -40,6 +40,9 @@ thead th { white-space: nowrap; }
 .quick { margin-top: 12px; padding: 12px; border: 2px solid var(--brand); border-radius: 8px; background: #eef7fa; scroll-margin-top: 12px; }
 .quick-title { margin: 0 0 8px; }
 .quick .primary { margin: 10px 0 6px; }
+.chips button.mine { background: #eef7fa; border-color: var(--brand); }
+.pdf-next { margin: 10px 0; padding: 10px; border: 1px solid var(--brand); border-radius: 8px; background: #eef7fa; font-size: .9375rem; }
+#save-prices { margin-top: 8px; }
 .q-sample { margin: 8px 0; font-size: .875rem; font-style: italic; color: var(--mute); }
 .logo { display: block; max-width: 180px; max-height: 80px; margin-bottom: 8px; }
 .logo-row { align-items: end; }
