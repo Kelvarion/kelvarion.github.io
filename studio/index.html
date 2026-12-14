@@ -316,6 +316,38 @@ footer{background:var(--ink);color:#cdd2da;padding:32px 0;font-size:.92rem}
   </div>
 </section>
 
+<section class="tight" id="browser-section">
+  <div class="wrap">
+    <h2 id="browser-check">What a browser shows on trade business websites</h2>
+    <p>On 2026-12-14 we opened the home page of 60 trade business websites in a real browser, the way a customer's phone would. The 60 were sites that a first automated scan had flagged for a certificate problem. These sites are part of a list of 158 small trade business websites (plumbing, electrical, HVAC, roofing and similar) that Kelvarion Web Studio assembled in early December 2026. It is this list, not a random sample of all trade businesses.</p>
+    <table style="border-collapse:collapse;margin:14px 0;max-width:640px;width:100%"><thead><tr><th style="text-align:left;padding:6px 10px;border-bottom:1px solid #4a5568">What the browser showed when it opened https://</th><th style="padding:6px 10px;border-bottom:1px solid #4a5568">Sites</th><th style="padding:6px 10px;border-bottom:1px solid #4a5568">Share of the 60</th></tr></thead><tbody>
+    <tr><td style="padding:6px 10px">A full-page certificate warning before the site</td><td style="padding:6px 10px;text-align:center">60</td><td style="padding:6px 10px;text-align:center">100%</td></tr>
+    <tr><td style="padding:6px 10px">The site opened normally over https://</td><td style="padding:6px 10px;text-align:center">0</td><td style="padding:6px 10px;text-align:center">0%</td></tr></tbody></table>
+    <ul>
+      <li>60 of the list's 158 sites (38.0%) showed that warning. The other 98 were not opened in a browser for this check, so this page says nothing about them.</li>
+      <li>Of the 60, the browser named the first problem as: name mismatch 38, certificate not trusted 17, expired 5 (a browser reports the first error it finds).</li>
+      <li>All 60 also opened over plain http://, where a browser labels the site "Not secure". None sent the visitor on to a working https:// page.</li>
+      <li>No business is named and none was contacted.</li>
+    </ul>
+    <p>A full-page warning is the first thing a customer sees, and many leave there. A site that shows it can still be reached, but a phone call from a worried customer may never happen.</p>
+    <h3>10 second self-check</h3>
+    <p>Open your own website on your phone, on cell data rather than wifi:</p>
+    <ol>
+      <li>Does your site open straight away, with no warning page?</li>
+      <li>Does the address bar say "Not secure" or show a padlock with a line through it?</li>
+      <li>Tap your phone number. Does it start a call, or do you have to copy it?</li>
+      <li>Send yourself a message through your contact form. Did it arrive?</li>
+    </ol>
+    <p>If the first answer is "no", the fix is usually one setting at the company that hosts the site (turn on or renew the SSL certificate). Our plain-English guide: <a href="/studio/why-your-contractor-website-shows-not-secure/">why your contractor website shows "Not secure"</a>.</p>
+    <h3>Want us to look at your site?</h3>
+    <p>Send your website address. We open it in a browser, tell you what we see (certificate warning, "Not secure", tap-to-call, contact form), and tell you how to fix each one yourself. There is no charge and no obligation, and you are not asked to buy anything. We reply by email, usually within one business day.</p>
+    <p><a class="btn" data-track="studio_check_click" href="mailto:kelvariondev@gmail.com?subject=Free%20website%20check&amp;body=Website%20address%3A%0D%0ABusiness%20name%3A%0D%0ATrade%20and%20town%3A%0D%0AThe%20best%20way%20to%20reach%20me%20(email%20or%20phone)%3A%0D%0A">Request a free website check</a></p>
+    <p><a data-track="studio_check_form_click" href="https://docs.google.com/forms/d/e/1FAIpQLSfliLvF3uggJAtWkeY_n7QQCnHx0vMT-eTXCOyw1Dl70qWdlQ/viewform" target="_blank" rel="noopener">No mail app? Use the request form</a></p>
+    <p style="font-size:.85rem;opacity:.8">Built with AI assistance: we use AI tools to help draft and build our pages and the sites we make. You see and approve the finished site before you pay anything.</p>
+    <p style="font-size:.85rem;opacity:.8">Method: headless Chromium, certificate errors not ignored, home page loaded at https:// and at http://, 2026-12-14. Sample: the 60 sites an automated scan flagged for a certificate problem, all 60 re-checked in the browser, taken from a list of 158 trade business websites assembled in early December 2026. This is not a random sample and it does not describe all trade businesses.</p>
+  </div>
+</section>
+
 <section class="tight" id="guides">
   <div class="wrap">
     <h2>Guides and free checks</h2>
