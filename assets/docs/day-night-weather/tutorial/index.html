@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Godot 4 game clock: days, seasons, a shop that opens at eight and lamps at dusk</title>
+<meta name="description" content="Most games with a day need a clock that is not the computer&#x27;s clock: one game day lasts two real minutes, the shop opens at 08:00, lamps come on at 18:00,">
+<link rel="canonical" href="https://kelvarionworks.com/assets/docs/day-night-weather/tutorial/">
+<meta property="og:title" content="Godot 4 game clock: days, seasons, a shop that opens at eight and lamps at dusk">
+<meta property="og:description" content="Most games with a day need a clock that is not the computer&#x27;s clock: one game day lasts two real minutes, the shop opens at 08:00, lamps come on at 18:00,">
+
+<meta property="og:type" content="article">
+<link rel="stylesheet" href="/assets/site.css">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"Article","headline":"Godot 4 game clock: days, seasons, a shop that opens at eight and lamps at dusk","datePublished":"2026-12-14","author":{"@type":"Organization","name":"Kelvarion"},"publisher":{"@type":"Organization","name":"Kelvarion"}}
+</script>
+<script defer src="/kw.js"></script></head>
+<body>
+<header class="nav"><nav class="wrap" aria-label="Main"><a class="logo" href="/"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#4fd2f5"/><path d="M9 7h4.4v7.6L19.8 7H25l-7.2 8.4L25.4 25h-5.3l-5.3-6.8-1.4 1.6V25H9z" fill="#04131b"/></svg>Kelvarion</a><input type="checkbox" id="nvt" class="nvt" aria-label="Open menu"><span class="burger" aria-hidden="true"><span></span></span><div class="navlinks"><details class="dd"><summary>Products</summary><div class="ddp"><a href="/trades/">Contractor spreadsheets<small>Estimating, quotes and job costing</small></a><a href="/landlords/">Landlord tools<small>Rent, repairs and rental math</small></a><a href="/freelancers/">Freelancer tools<small>Quotes, invoices and rates</small></a><a href="/sellers/">Seller tools<small>Fees, shipping and margins</small></a><a href="/#extensions">Browser extensions<small>Free to start, Pro when you need it</small></a><a href="/plugins/">WordPress and Shopify plugins<small>For contractor and shop sites</small></a><a href="/assets/">Game and dev assets<small>Free Lite packs and Godot tutorials</small></a><a href="/roblox/">Roblox Studio tools<small>Plugins, guides and our games</small></a><a href="/apify/">Apify data<small>Public-web Actors and blueprints</small></a><a href="/apps/">Android apps<small>Ledger apps, in testing</small></a><a href="/games/">Games<small>Seven free browser games</small></a><a href="/studio/">Web Studio<small>Websites for local businesses</small></a></div></details><a href="/studio/">Websites</a><a href="/compare/">Compare</a><a href="/guides/">Guides</a><a class="navcta" href="/tools/">Free tools &rarr;</a></div></nav></header>
+<main class="article">
+<h1>Godot 4 game clock: days, seasons, a shop that opens at eight and lamps at dusk</h1>
+<p class="note">Published December 14, 2026. Part of the documentation for the <a href="/assets/docs/day-night-weather/">KELVARION DAY-NIGHT, SEASONS &amp; WEATHER KIT for Godot 4</a>.</p>
+<p>Most games with a day need a clock that is not the computer's clock: one game day lasts two real minutes, the shop opens at 08:00, lamps come on at 18:00, a season changes every week, and the whole thing saves as one number. This tutorial builds that with the free Lite sample of the Kelvarion Day-Night, Seasons &amp; Weather kit.</p>
+<p><strong>What you need:</strong> Godot 4.3 or newer (the steps below were run on Godot 4.3), the free Lite sample of the kit (download it from <a href="https://kelvarion.itch.io/godot-game-clock-calendar" rel="noopener">the kit page</a>), about ten minutes.</p>
+<p><strong>What the Lite sample does, and where the full kit goes further.</strong> The free Lite sample is <code>KlvGameClock</code>: the clock and calendar with all its signals and a small demo, under the MIT license. The full kit adds day and night lighting with seasonal sunrise and sunset, seeded weather (rain, storms, snow and fog) with code-drawn effects, lamps that light up at dusk, a calendar scheduler, a playable demo and the test suite. Here the lamps are a signal you handle yourself; in the full kit <code>KlvNightLight</code> does it.</p>
+<h2>Step 1: Make the project and add the addon</h2>
+<p>Create an empty Godot 4 project and copy the Lite sample's <code>addons/kelvarion_time/</code> folder into it. Let the editor finish importing so <code>KlvGameClock</code> is known.</p>
+<h2>Step 2: A world script with a clock, two events and a label</h2>
+<p><code>KlvGameClock</code> is a node: add it, tell it how long a day lasts, set a start time. It fires <code>hour_changed</code> once for every hour that passes (also when time jumps with <code>advance()</code>), <code>day_changed</code>, <code>season_changed</code> and <code>year_changed</code> in order. <code>clock.to_dict()</code> is the whole save: one number plus settings.</p>
+<p><code>world.gd</code></p>
+<pre><code>extends Node
+
+signal shop_opened
+signal lamps_lit
+
+var clock: KlvGameClock
+var label: Label
+var days_passed := 0
+
+
+func _ready() -&gt; void:
+	clock = KlvGameClock.new()
+	clock.day_length_seconds = 120.0   # one game day = two real minutes
+	add_child(clock)
+	clock.set_time(0, 6.5)             # day 0, 06:30
+	clock.hour_changed.connect(_on_hour_changed)
+	clock.day_changed.connect(func(_day: int) -&gt; void: days_passed += 1)
+	label = Label.new()
+	add_child(label)
+	_show()
+
+
+func _process(_delta: float) -&gt; void:
+	_show()
+
+
+func _show() -&gt; void:
+	label.text = "%s  %s  (%s)" % [clock.date_text(), clock.clock_text(), clock.period()]
+
+
+func _on_hour_changed(hour: int) -&gt; void:
+	if hour == 8:
+		shop_opened.emit()
+	elif hour == 18:
+		lamps_lit.emit()
+
+
+func save_text() -&gt; String:
+	return JSON.stringify(clock.to_dict())
+
+
+func load_text(text: String) -&gt; void:
+	clock.apply_dict(JSON.parse_string(text))</code></pre>
+<h2>Step 3: Use it</h2>
+<p>Make a scene with a <code>Node2D</code> root, attach <code>world.gd</code> to it (or add it as a child of any node), and press F5: the label counts through the game day. Connect <code>shop_opened</code> and <code>lamps_lit</code> to your own code. <code>clock.time_scale</code> speeds time up or stops it; <code>clock.advance(30.0)</code> jumps 30 hours and fires every signal on the way.</p>
+<h2>Step 4: Check that it works</h2>
+<p>To check it without a window, this script adds the world, jumps time forward and counts what fired. Run <code>godot --headless --path . --import</code> once, then <code>godot --headless --path . -s res://tutorial_test.gd</code>.</p>
+<p><code>tutorial_test.gd</code></p>
+<pre><code>extends SceneTree
+
+
+func _init() -&gt; void:
+	var world := Node.new()
+	world.set_script(load("res://world.gd"))
+	root.add_child(world)
+	await process_frame
+	var seen := {"shop": 0, "lamps": 0}
+	world.shop_opened.connect(func() -&gt; void: seen["shop"] += 1)
+	world.lamps_lit.connect(func() -&gt; void: seen["lamps"] += 1)
+	print("start: ", world.label.text)
+	var ok: bool = world.clock.clock_text() == "06:30"
+
+	world.clock.advance(2.0)
+	print("after 2 hours: ", world.clock.clock_text(), ", shop opened ", seen["shop"], " time(s)")
+	ok = ok and seen["shop"] == 1 and seen["lamps"] == 0
+
+	world.clock.advance(10.0)
+	print("at ", world.clock.clock_text(), ": lamps lit ", seen["lamps"], " time(s)")
+	ok = ok and seen["lamps"] == 1
+
+	world.clock.advance(24.0 * 7.0)
+	print("a week later: ", world.clock.date_text(), ", days passed ", world.days_passed)
+	ok = ok and world.days_passed &gt;= 7 and world.clock.season_name() != "Spring"
+
+	var saved: String = world.save_text()
+	world.clock.advance(100.0)
+	world.load_text(saved)
+	print("saved text: ", saved)
+	print("after loading it back: ", world.clock.date_text(), " ", world.clock.clock_text())
+	ok = ok and JSON.stringify(world.clock.to_dict()) == saved
+	print("TUTORIAL PASS" if ok else "TUTORIAL FAIL")
+	quit(0 if ok else 1)</code></pre>
+<p>Output when we ran it on Godot 4.3 (headless, fresh project):</p>
+<pre><code>start: Spring 1, Year 1  06:30  (dawn)
+after 2 hours: 08:30, shop opened 1 time(s)
+at 18:30: lamps lit 1 time(s)
+a week later: Summer 1, Year 1, days passed 7
+saved text: {"day_length_seconds":120,"days_per_season":7,"time_scale":1,"total_hours":186.5,"version":1}
+after loading it back: Summer 1, Year 1 18:30
+TUTORIAL PASS</code></pre>
+<h2>Where to go next</h2>
+<p>The free Lite sample is on the <a href="https://kelvarion.itch.io/godot-game-clock-calendar" rel="noopener">kit page</a>. The full kit adds day and night lighting with seasonal sunrise and sunset, seeded weather (rain, storms, snow and fog) with code-drawn effects, lamps that light up at dusk, a calendar scheduler, a playable demo and the test suite. Here the lamps are a signal you handle yourself; in the full kit <code>KlvNightLight</code> does it.</p>
+<p><strong>About how this was made.</strong> This kit was written with AI-assisted engineering tools and is verified by the included automated tests. The demo scenery is drawn by original code.</p>
+<p>*Tested 2026-12-14 with the Lite sample as shipped in the kit's build folder; every code block above is the exact text that was run.*</p>
+<p><a href="https://kelvarion.itch.io/godot-game-clock-calendar" rel="noopener" data-track="itch_click" data-track-meta="tutorial-day-night-weather">Free Lite and full kit on the itch page</a> &middot; <a href="/assets/docs/day-night-weather/">Kit documentation</a> &middot; <a href="/assets/">All kits</a></p>
+<p class="note">Made with AI tools: AI wrote this tutorial.</p>
+</main>
+<footer><div class="fcols"><div><p>Products</p><a href="/trades/">Contractor spreadsheets</a><a href="/landlords/">Landlord tools</a><a href="/freelancers/">Freelancer tools</a><a href="/sellers/">Seller tools</a><a href="/#extensions">Browser extensions</a><a href="/plugins/">WordPress and Shopify plugins</a></div><div><p>Build and play</p><a href="/assets/">Game and dev assets</a><a href="/roblox/">Roblox Studio tools</a><a href="/apify/">Apify data</a><a href="/apps/">Android apps</a><a href="/games/">Games</a><a href="/studio/">Web Studio</a></div><div><p>Learn</p><a href="/tools/">Free tools</a><a href="/guides/">Guides</a><a href="/compare/">Comparisons</a><a href="/samples/">Worked examples</a><a href="/roblox/pre-launch-checklist/">Pre-launch checklist</a></div><div><p>Company</p><a href="/about/">About</a><a href="/privacy/">Website privacy</a><a href="mailto:kelvariondev@gmail.com">kelvariondev@gmail.com</a></div></div>Kelvarion · <a href="/assets/">More Godot kits</a> · <a href="mailto:kelvariondev@gmail.com">kelvariondev@gmail.com</a></footer>
+</body>
+</html>

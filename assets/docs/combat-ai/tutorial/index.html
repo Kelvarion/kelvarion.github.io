@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Godot 4 hitbox and hurtbox: a sword swing that damages a dummy once, and never an ally</title>
+<meta name="description" content="Melee combat in Godot 4 usually starts with an Area2D that overlaps another Area2D, and then three bugs: the hit lands on every physics frame, allies hurt">
+<link rel="canonical" href="https://kelvarionworks.com/assets/docs/combat-ai/tutorial/">
+<meta property="og:title" content="Godot 4 hitbox and hurtbox: a sword swing that damages a dummy once, and never an ally">
+<meta property="og:description" content="Melee combat in Godot 4 usually starts with an Area2D that overlaps another Area2D, and then three bugs: the hit lands on every physics frame, allies hurt">
+
+<meta property="og:type" content="article">
+<link rel="stylesheet" href="/assets/site.css">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"Article","headline":"Godot 4 hitbox and hurtbox: a sword swing that damages a dummy once, and never an ally","datePublished":"2026-12-14","author":{"@type":"Organization","name":"Kelvarion"},"publisher":{"@type":"Organization","name":"Kelvarion"}}
+</script>
+<script defer src="/kw.js"></script></head>
+<body>
+<header class="nav"><nav class="wrap" aria-label="Main"><a class="logo" href="/"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#4fd2f5"/><path d="M9 7h4.4v7.6L19.8 7H25l-7.2 8.4L25.4 25h-5.3l-5.3-6.8-1.4 1.6V25H9z" fill="#04131b"/></svg>Kelvarion</a><input type="checkbox" id="nvt" class="nvt" aria-label="Open menu"><span class="burger" aria-hidden="true"><span></span></span><div class="navlinks"><details class="dd"><summary>Products</summary><div class="ddp"><a href="/trades/">Contractor spreadsheets<small>Estimating, quotes and job costing</small></a><a href="/landlords/">Landlord tools<small>Rent, repairs and rental math</small></a><a href="/freelancers/">Freelancer tools<small>Quotes, invoices and rates</small></a><a href="/sellers/">Seller tools<small>Fees, shipping and margins</small></a><a href="/#extensions">Browser extensions<small>Free to start, Pro when you need it</small></a><a href="/plugins/">WordPress and Shopify plugins<small>For contractor and shop sites</small></a><a href="/assets/">Game and dev assets<small>Free Lite packs and Godot tutorials</small></a><a href="/roblox/">Roblox Studio tools<small>Plugins, guides and our games</small></a><a href="/apify/">Apify data<small>Public-web Actors and blueprints</small></a><a href="/apps/">Android apps<small>Ledger apps, in testing</small></a><a href="/games/">Games<small>Seven free browser games</small></a><a href="/studio/">Web Studio<small>Websites for local businesses</small></a></div></details><a href="/studio/">Websites</a><a href="/compare/">Compare</a><a href="/guides/">Guides</a><a class="navcta" href="/tools/">Free tools &rarr;</a></div></nav></header>
+<main class="article">
+<h1>Godot 4 hitbox and hurtbox: a sword swing that damages a dummy once, and never an ally</h1>
+<p class="note">Published December 14, 2026. Part of the documentation for the <a href="/assets/docs/combat-ai/">KELVARION TOP-DOWN COMBAT, HITBOX &amp; ENEMY AI KIT for Godot 4</a>.</p>
+<p>Melee combat in Godot 4 usually starts with an Area2D that overlaps another Area2D, and then three bugs: the hit lands on every physics frame, allies hurt each other, and nobody knows which way to push the target. This tutorial builds a swing that hits each target once, respects teams and carries knockback, with the free Lite sample of the Kelvarion Hitbox &amp; Hurtbox kit.</p>
+<p><strong>What you need:</strong> Godot 4.3 or newer (the steps below were run on Godot 4.3), the free Lite sample of the kit (download it from <a href="https://kelvarion.itch.io/godot-hitbox-hurtbox" rel="noopener">the kit page</a>), about ten minutes.</p>
+<p><strong>What the Lite sample does, and where the full kit goes further.</strong> The free Lite sample is the complete hitbox and hurtbox (<code>KlvHitbox2D</code>, <code>KlvHurtbox2D</code>, <code>KlvHitInfo</code>) with a small demo, under the MIT license. The full kit adds <code>KlvHealthComponent</code> (invincibility frames, damage numbers, knockback resistance, save-ready), <code>KlvEnemyBrain</code> (patrol, chase, attack, retreat), a playable arena demo and the test suite. Here the dummy keeps its own <code>hp</code>; in the full kit the health component does that and the hurtbox hands it the hit.</p>
+<h2>Step 1: Make the project and add the addon</h2>
+<p>Create an empty Godot 4 project and copy the Lite sample's <code>addons/kelvarion_combat/</code> folder into it. Let the editor finish importing so the <code>Klv</code> classes are known.</p>
+<h2>Step 2: The dummy that can be hurt</h2>
+<p>A <code>KlvHurtbox2D</code> is an <code>Area2D</code> that can be hit; it needs a collision shape and a team. When a hitbox of another team touches it, it emits <code>hurt</code> with a <code>KlvHitInfo</code> (damage, knockback direction and force, the attacker, whether it was a critical).</p>
+<p><code>dummy.gd</code></p>
+<pre><code>extends Node2D
+
+signal died
+
+@export var team: StringName = &amp;"enemy"
+
+var hp := 30.0
+var last_knockback := Vector2.ZERO
+
+
+func _ready() -&gt; void:
+	var box := KlvHurtbox2D.new()
+	box.team = team
+	var shape := CollisionShape2D.new()
+	var circle := CircleShape2D.new()
+	circle.radius = 24.0
+	shape.shape = circle
+	box.add_child(shape)
+	box.hurt.connect(_on_hurt)
+	add_child(box)
+
+
+func _on_hurt(info: KlvHitInfo) -&gt; void:
+	hp -= info.damage
+	last_knockback = info.knockback
+	if hp &lt;= 0.0:
+		died.emit()</code></pre>
+<h2>Step 3: The hero with a swing</h2>
+<p>A <code>KlvHitbox2D</code> is the other half: an <code>Area2D</code> that is off until you call <code>swing(seconds)</code>. During a swing it hits every hurtbox it overlaps exactly once. Put it in front of the hero, then swing. <code>team</code> decides who it may hurt (same team: nobody, unless <code>friendly_fire</code> is on).</p>
+<p><code>hero.gd</code></p>
+<pre><code>extends Node2D
+
+var facing := Vector2.RIGHT
+var hitbox: KlvHitbox2D
+
+
+func _ready() -&gt; void:
+	hitbox = KlvHitbox2D.new()
+	hitbox.team = &amp;"player"
+	hitbox.damage = 10.0
+	var shape := CollisionShape2D.new()
+	var circle := CircleShape2D.new()
+	circle.radius = 20.0
+	shape.shape = circle
+	hitbox.add_child(shape)
+	add_child(hitbox)
+
+
+func attack() -&gt; void:
+	hitbox.position = facing * 34.0
+	hitbox.reset_hits()
+	hitbox.swing(0.14)</code></pre>
+<h2>Step 4: Put them in a scene</h2>
+<p>Add a <code>Node2D</code> root with a hero and a dummy 40 pixels apart, bind a key to <code>hero.attack()</code>, and watch the dummy's <code>hp</code>. The check below does the same in code.</p>
+<h2>Step 5: Check that it works</h2>
+<p>To check it without a window: one hero, an enemy dummy in front and an ally dummy (team "player") beside it. Run <code>godot --headless --path . --import</code> once, then <code>godot --headless --path . -s res://tutorial_test.gd</code>.</p>
+<p><code>tutorial_test.gd</code></p>
+<pre><code>extends SceneTree
+
+
+func _init() -&gt; void:
+	var hero := Node2D.new()
+	hero.set_script(load("res://hero.gd"))
+	root.add_child(hero)
+	var enemy := Node2D.new()
+	enemy.set_script(load("res://dummy.gd"))
+	enemy.position = Vector2(40, 0)
+	root.add_child(enemy)
+	var ally := Node2D.new()
+	ally.set_script(load("res://dummy.gd"))
+	ally.team = &amp;"player"
+	ally.position = Vector2(40, 0)
+	root.add_child(ally)
+	for i in 3:
+		await physics_frame
+
+	hero.attack()
+	for i in 12:
+		await physics_frame
+	print("one swing, 12 frames overlapping: enemy hp ", enemy.hp, " (took one hit of 10), ally hp ", ally.hp)
+	print("knockback points away from the hero: ", enemy.last_knockback.x &gt; 0.0)
+	var ok: bool = is_equal_approx(enemy.hp, 20.0) and is_equal_approx(ally.hp, 30.0) and enemy.last_knockback.x &gt; 0.0
+
+	for i in 12:
+		await physics_frame
+	hero.attack()
+	for i in 12:
+		await physics_frame
+	print("second swing: enemy hp ", enemy.hp)
+	ok = ok and is_equal_approx(enemy.hp, 10.0)
+	print("TUTORIAL PASS" if ok else "TUTORIAL FAIL")
+	quit(0 if ok else 1)</code></pre>
+<p>Output when we ran it on Godot 4.3 (headless, fresh project):</p>
+<pre><code>one swing, 12 frames overlapping: enemy hp 20 (took one hit of 10), ally hp 30
+knockback points away from the hero: true
+second swing: enemy hp 10
+TUTORIAL PASS</code></pre>
+<h2>Where to go next</h2>
+<p>The free Lite sample is on the <a href="https://kelvarion.itch.io/godot-hitbox-hurtbox" rel="noopener">kit page</a>. The full kit adds <code>KlvHealthComponent</code> (invincibility frames, damage numbers, knockback resistance, save-ready), <code>KlvEnemyBrain</code> (patrol, chase, attack, retreat), a playable arena demo and the test suite. Here the dummy keeps its own <code>hp</code>; in the full kit the health component does that and the hurtbox hands it the hit.</p>
+<p><strong>About how this was made.</strong> This kit was written with AI-assisted engineering tools and is verified by the included automated tests. Demo scenery and characters are drawn by original code.</p>
+<p>*Tested 2026-12-14 with the Lite sample as shipped in the kit's build folder; every code block above is the exact text that was run.*</p>
+<p><a href="https://kelvarion.itch.io/godot-hitbox-hurtbox" rel="noopener" data-track="itch_click" data-track-meta="tutorial-combat-ai">Free Lite and full kit on the itch page</a> &middot; <a href="/assets/docs/combat-ai/">Kit documentation</a> &middot; <a href="/assets/">All kits</a></p>
+<p class="note">Made with AI tools: AI wrote this tutorial.</p>
+</main>
+<footer><div class="fcols"><div><p>Products</p><a href="/trades/">Contractor spreadsheets</a><a href="/landlords/">Landlord tools</a><a href="/freelancers/">Freelancer tools</a><a href="/sellers/">Seller tools</a><a href="/#extensions">Browser extensions</a><a href="/plugins/">WordPress and Shopify plugins</a></div><div><p>Build and play</p><a href="/assets/">Game and dev assets</a><a href="/roblox/">Roblox Studio tools</a><a href="/apify/">Apify data</a><a href="/apps/">Android apps</a><a href="/games/">Games</a><a href="/studio/">Web Studio</a></div><div><p>Learn</p><a href="/tools/">Free tools</a><a href="/guides/">Guides</a><a href="/compare/">Comparisons</a><a href="/samples/">Worked examples</a><a href="/roblox/pre-launch-checklist/">Pre-launch checklist</a></div><div><p>Company</p><a href="/about/">About</a><a href="/privacy/">Website privacy</a><a href="mailto:kelvariondev@gmail.com">kelvariondev@gmail.com</a></div></div>Kelvarion · <a href="/assets/">More Godot kits</a> · <a href="mailto:kelvariondev@gmail.com">kelvariondev@gmail.com</a></footer>
+</body>
+</html>
