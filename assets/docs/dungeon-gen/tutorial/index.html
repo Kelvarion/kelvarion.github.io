@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Godot 4 random dungeon: rooms and corridors from a seed, drawn in ten lines</title>
+<meta name="description" content="A random dungeon is easy to start and hard to trust: rooms overlap, parts are unreachable, and a bug report is useless because nobody can make the same">
+<link rel="canonical" href="https://kelvarionworks.com/assets/docs/dungeon-gen/tutorial/">
+<meta property="og:title" content="Godot 4 random dungeon: rooms and corridors from a seed, drawn in ten lines">
+<meta property="og:description" content="A random dungeon is easy to start and hard to trust: rooms overlap, parts are unreachable, and a bug report is useless because nobody can make the same">
+
+<meta property="og:type" content="article">
+<link rel="stylesheet" href="/assets/site.css">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"Article","headline":"Godot 4 random dungeon: rooms and corridors from a seed, drawn in ten lines","datePublished":"2026-12-14","author":{"@type":"Organization","name":"Kelvarion"},"publisher":{"@type":"Organization","name":"Kelvarion"}}
+</script>
+<script defer src="/kw.js"></script></head>
+<body>
+<header class="nav"><nav class="wrap" aria-label="Main"><a class="logo" href="/"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#4fd2f5"/><path d="M9 7h4.4v7.6L19.8 7H25l-7.2 8.4L25.4 25h-5.3l-5.3-6.8-1.4 1.6V25H9z" fill="#04131b"/></svg>Kelvarion</a><input type="checkbox" id="nvt" class="nvt" aria-label="Open menu"><span class="burger" aria-hidden="true"><span></span></span><div class="navlinks"><details class="dd"><summary>Products</summary><div class="ddp"><a href="/trades/">Contractor spreadsheets<small>Estimating, quotes and job costing</small></a><a href="/landlords/">Landlord tools<small>Rent, repairs and rental math</small></a><a href="/freelancers/">Freelancer tools<small>Quotes, invoices and rates</small></a><a href="/sellers/">Seller tools<small>Fees, shipping and margins</small></a><a href="/#extensions">Browser extensions<small>Free to start, Pro when you need it</small></a><a href="/plugins/">WordPress and Shopify plugins<small>For contractor and shop sites</small></a><a href="/assets/">Game and dev assets<small>Free Lite packs and Godot tutorials</small></a><a href="/roblox/">Roblox Studio tools<small>Plugins, guides and our games</small></a><a href="/apify/">Apify data<small>Public-web Actors and blueprints</small></a><a href="/apps/">Android apps<small>Ledger apps, in testing</small></a><a href="/games/">Games<small>Seven free browser games</small></a><a href="/studio/">Web Studio<small>Websites for local businesses</small></a></div></details><a href="/studio/">Websites</a><a href="/compare/">Compare</a><a href="/guides/">Guides</a><a class="navcta" href="/tools/">Free tools &rarr;</a></div></nav></header>
+<main class="article">
+<h1>Godot 4 random dungeon: rooms and corridors from a seed, drawn in ten lines</h1>
+<p class="note">Published December 14, 2026. Part of the documentation for the <a href="/assets/docs/dungeon-gen/">KELVARION 2D PROCEDURAL DUNGEON &amp; ROOM GENERATOR KIT for Godot 4</a>.</p>
+<p>A random dungeon is easy to start and hard to trust: rooms overlap, parts are unreachable, and a bug report is useless because nobody can make the same dungeon again. A seeded generator fixes both: the same number always gives the same dungeon, and every room is connected. This tutorial draws one with the free Lite sample of the Kelvarion 2D Procedural Dungeon &amp; Room Generator kit.</p>
+<p><strong>What you need:</strong> Godot 4.3 or newer (the steps below were run on Godot 4.3), the free Lite sample of the kit (download it from <a href="https://kelvarion.itch.io/godot-grid-room-generator" rel="noopener">the kit page</a>), about ten minutes.</p>
+<p><strong>What the Lite sample does, and where the full kit goes further.</strong> The free Lite sample is <code>KlvGridRoomGenerator</code> (with <code>KlvSeededRandom</code>): rooms placed where they fit and joined in a row, with a small demo, under the MIT license. The full kit adds <code>KlvDungeonGenerator</code> (binary space partitioning with loops, wide corridors and a boss room), spawn markers for the hero, enemies, loot and exit, a ready <code>TileMapLayer</code> with wall collision, fog of war, a save that is just the seed, a playable demo and the test suite. Here the dungeon is drawn with rectangles; the full kit gives you the tile map and the spawn points.</p>
+<h2>Step 1: Make the project and add the addon</h2>
+<p>Create an empty Godot 4 project and copy the Lite sample's <code>addons/kelvarion_dungeon/</code> folder into it. Let the editor finish importing so <code>KlvGridRoomGenerator</code> is known.</p>
+<h2>Step 2: A node that generates and draws</h2>
+<p><code>generate(seed)</code> fills <code>cells</code> (one byte per cell: 0 wall, 1 floor) and <code>rooms</code> (an array of <code>Rect2i</code>). The same seed always gives the same dungeon on every tested Godot version. <code>is_fully_connected()</code> checks that every floor cell can be reached from every other. Press Enter (<code>ui_accept</code>) for the next seed.</p>
+<p><code>dungeon_view.gd</code></p>
+<pre><code>extends Node2D
+
+const TILE := 12
+
+var generator := KlvGridRoomGenerator.new()
+var current_seed := 1234
+
+
+func _ready() -&gt; void:
+	generator.room_count = 12
+	build(current_seed)
+
+
+func build(new_seed: int) -&gt; void:
+	current_seed = new_seed
+	generator.generate(new_seed)
+	queue_redraw()
+
+
+func _unhandled_input(event: InputEvent) -&gt; void:
+	if event.is_action_pressed("ui_accept"):
+		build(current_seed + 1)
+
+
+func _draw() -&gt; void:
+	for y in generator.height:
+		for x in generator.width:
+			if generator.is_floor(Vector2i(x, y)):
+				draw_rect(Rect2(x * TILE, y * TILE, TILE, TILE), Color("#5b6fa8"))
+	for room in generator.rooms:
+		draw_rect(Rect2(room.position * TILE, room.size * TILE), Color("#8fa4e6"), false, 2.0)</code></pre>
+<h2>Step 3: Use it</h2>
+<p>Make a scene whose root is a <code>Node2D</code> with <code>dungeon_view.gd</code>, press F5 and press Enter a few times. The window is 48 by 30 cells (<code>generator.width</code>, <code>generator.height</code>); <code>min_room_size</code>, <code>max_room_size</code> and <code>room_count</code> change the look.</p>
+<h2>Step 4: Check that it works</h2>
+<p>To check it without a window, this script builds the node, reads the generator and presses the key. Run <code>godot --headless --path . --import</code> once, then <code>godot --headless --path . -s res://tutorial_test.gd</code>.</p>
+<p><code>tutorial_test.gd</code></p>
+<pre><code>extends SceneTree
+
+
+func _init() -&gt; void:
+	var view := Node2D.new()
+	view.set_script(load("res://dungeon_view.gd"))
+	root.add_child(view)
+	await process_frame
+	var generator: KlvGridRoomGenerator = view.generator
+	print("seed ", view.current_seed, ": rooms ", generator.rooms.size(), ", floor cells ", generator.floor_count(), ", connected ", generator.is_fully_connected())
+	var ok: bool = generator.rooms.size() &gt; 3 and generator.is_fully_connected()
+	var first := generator.to_text()
+	print(first.substr(0, 220), "...")
+
+	view.build(1234)
+	print("same seed again gives the same dungeon: ", generator.to_text() == first)
+	ok = ok and generator.to_text() == first
+
+	var press := InputEventAction.new()
+	press.action = "ui_accept"
+	press.pressed = true
+	Input.parse_input_event(press)
+	await process_frame
+	await process_frame
+	print("Enter pressed: seed is now ", view.current_seed, ", a different dungeon: ", generator.to_text() != first)
+	ok = ok and view.current_seed == 1235 and generator.to_text() != first
+	print("TUTORIAL PASS" if ok else "TUTORIAL FAIL")
+	quit(0 if ok else 1)</code></pre>
+<p>Output when we ran it on Godot 4.3 (headless, fresh project):</p>
+<pre><code>seed 1234: rooms 12, floor cells 431, connected true
+################################################
+########################################.....###
+########################################.....###
+########################################.....###
+########################...
+same seed again gives the same dungeon: true
+Enter pressed: seed is now 1235, a different dungeon: true
+TUTORIAL PASS</code></pre>
+<h2>Where to go next</h2>
+<p>The free Lite sample is on the <a href="https://kelvarion.itch.io/godot-grid-room-generator" rel="noopener">kit page</a>. The full kit adds <code>KlvDungeonGenerator</code> (binary space partitioning with loops, wide corridors and a boss room), spawn markers for the hero, enemies, loot and exit, a ready <code>TileMapLayer</code> with wall collision, fog of war, a save that is just the seed, a playable demo and the test suite. Here the dungeon is drawn with rectangles; the full kit gives you the tile map and the spawn points.</p>
+<p><strong>About how this was made.</strong> This kit was written with AI-assisted engineering tools and is verified by the included automated tests. Demo scenery and characters are drawn by original code.</p>
+<p>*Tested 2026-12-14 with the Lite sample as shipped in the kit's build folder; every code block above is the exact text that was run.*</p>
+<p><a href="https://kelvarion.itch.io/godot-grid-room-generator" rel="noopener" data-track="itch_click" data-track-meta="tutorial-dungeon-gen">Free Lite and full kit on the itch page</a> &middot; <a href="/assets/docs/dungeon-gen/">Kit documentation</a> &middot; <a href="/assets/">All kits</a></p>
+<p class="note">Made with AI tools: AI wrote this tutorial.</p>
+</main>
+<footer><div class="fcols"><div><p>Products</p><a href="/trades/">Contractor spreadsheets</a><a href="/landlords/">Landlord tools</a><a href="/freelancers/">Freelancer tools</a><a href="/sellers/">Seller tools</a><a href="/#extensions">Browser extensions</a><a href="/plugins/">WordPress and Shopify plugins</a></div><div><p>Build and play</p><a href="/assets/">Game and dev assets</a><a href="/roblox/">Roblox Studio tools</a><a href="/apify/">Apify data</a><a href="/apps/">Android apps</a><a href="/games/">Games</a><a href="/studio/">Web Studio</a></div><div><p>Learn</p><a href="/tools/">Free tools</a><a href="/guides/">Guides</a><a href="/compare/">Comparisons</a><a href="/samples/">Worked examples</a><a href="/roblox/pre-launch-checklist/">Pre-launch checklist</a></div><div><p>Company</p><a href="/about/">About</a><a href="/privacy/">Website privacy</a><a href="mailto:kelvariondev@gmail.com">kelvariondev@gmail.com</a></div></div>Kelvarion · <a href="/assets/">More Godot kits</a> · <a href="mailto:kelvariondev@gmail.com">kelvariondev@gmail.com</a></footer>
+</body>
+</html>
