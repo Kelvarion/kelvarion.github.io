@@ -1,0 +1,74 @@
+{
+	"$schema": "https://playground.wordpress.net/blueprint-schema.json",
+	"landingPage": "/",
+	"meta": {
+		"title": "Local trades website kit: three free plugins (Lite)",
+		"author": "Kelvarion Works",
+		"description": "WordPress with LocalPro Schema & Callbar Lite, Contractor Quote Block Lite and Before/After Proof Block Lite active together, each set up for a made-up contractor.",
+		"categories": [
+			"plugin-demo"
+		]
+	},
+	"preferredVersions": {
+		"php": "8.2",
+		"wp": "latest"
+	},
+	"features": {
+		"networking": true
+	},
+	"siteOptions": {
+		"blogname": "Kelvarion plugin demo"
+	},
+	"login": true,
+	"steps": [
+		{
+			"step": "installPlugin",
+			"pluginData": {
+				"resource": "url",
+				"url": "https://kelvarionworks.com/downloads/kelvarion-localpro-schema-callbar-lite-v1.0.0.zip"
+			},
+			"options": {
+				"activate": true,
+				"humanReadableName": "LocalPro Schema & Callbar Lite"
+			}
+		},
+		{
+			"step": "runPHP",
+			"code": "<?php\nrequire_once '/wordpress/wp-load.php';\nwp_set_current_user( 1 );\n\n$mu = WPMU_PLUGIN_DIR;\nif ( ! is_dir( $mu ) ) { mkdir( $mu, 0777, true ); }\nfile_put_contents( $mu . '/kelvarion-demo-schema.php', <<<'MU'\n<?php\n/* Demo helper for the Playground preview only: shows the JSON-LD the plugin prints. */\nadd_shortcode( 'kelvarion_demo_schema', function () {\n\tif ( ! class_exists( 'KLSLite_Front' ) ) { return ''; }\n\t$data = KLSLite_Front::schema( KLSLite_Settings::get() );\n\treturn '<pre style=\"white-space:pre-wrap;overflow-wrap:anywhere;background:#0f172a;color:#e2e8f0;padding:16px;border-radius:8px;font-size:13px;line-height:1.5\" id=\"kelvarion-demo-jsonld\">' . esc_html( wp_json_encode( $data, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES ) ) . '</pre>';\n} );\nMU\n);\nupdate_option( 'klslite_settings', KLSLite_Settings::sanitize( array(\n\t'enable_schema' => '1', 'trade_type' => 'Plumber', 'business_name' => 'Cedar Creek Plumbing',\n\t'phone' => '+1 (512) 555-0142', 'email' => 'office@cedarcreek.example', 'price_range' => '$$',\n\t'street_address' => '18 Mill Road', 'address_locality' => 'Austin', 'address_region' => 'TX',\n\t'postal_code' => '78701', 'address_country' => 'US', 'enable_callbar' => '1', 'call_label' => 'Call Cedar Creek now',\n) ) );\n$content = <<<'KELV'\n<!-- wp:paragraph -->\n<p>This page belongs to Cedar Creek Plumbing, a made-up business. LocalPro Schema and Callbar Lite is active and already set up with its details under Settings, LocalPro Lite (<a href=\"/wp-admin/options-general.php?page=kelvarion-localpro-schema-callbar-lite\">open the settings screen</a>).</p>\n<!-- /wp:paragraph -->\n\n<!-- wp:heading {\"level\":3} -->\n<h3 class=\"wp-block-heading\">1. The structured data in the page head</h3>\n<!-- /wp:heading -->\n\n<!-- wp:paragraph -->\n<p>The plugin prints one LocalBusiness JSON-LD tag in the head of every page. This is exactly what it produced for this page (the box below is a demo-only helper, it is not part of the plugin):</p>\n<!-- /wp:paragraph -->\n\n<!-- wp:shortcode -->\n[kelvarion_demo_schema]\n<!-- /wp:shortcode -->\n\n<!-- wp:heading {\"level\":3} -->\n<h3 class=\"wp-block-heading\">2. The tap-to-call bar</h3>\n<!-- /wp:heading -->\n\n<!-- wp:paragraph -->\n<p>On phones and narrow windows (768 px wide or less) a green call bar sticks to the bottom of the screen and dials +1 (512) 555-0142. Make this preview window narrow, or open it on a phone, to see it. On wider screens it stays hidden on purpose.</p>\n<!-- /wp:paragraph -->\n\n<!-- wp:paragraph {\"fontSize\":\"small\"} -->\n<p class=\"has-small-font-size\"><strong>Demo with sample data. Free plugin by Kelvarion Works. AI-assisted.</strong></p>\n<!-- /wp:paragraph -->\nKELV;\n$id = wp_insert_post( array(\n\t'post_type'    => 'page',\n\t'post_status'  => 'publish',\n\t'post_title'   => 'Schema and call bar',\n\t'post_name'    => 'schema-and-call-bar',\n\t'post_content' => wp_slash( $content ),\n) );\n"
+		},
+		{
+			"step": "installPlugin",
+			"pluginData": {
+				"resource": "url",
+				"url": "https://kelvarionworks.com/downloads/kelvarion-contractor-quote-block-lite-v1.0.1.zip"
+			},
+			"options": {
+				"activate": true,
+				"humanReadableName": "Contractor Quote Block Lite"
+			}
+		},
+		{
+			"step": "runPHP",
+			"code": "<?php\nrequire_once '/wordpress/wp-load.php';\nwp_set_current_user( 1 );\n\n$in = KQBLite_Settings::defaults();\n$in['phone'] = '(512) 555-0147';\n$in['trades']['roofing']['live'] = 1;\n$in['trades']['roofing']['min_fee'] = 450;\n$in['trades']['roofing']['services'] = array(\n\tarray( 'label' => 'Shingle roof replacement', 'unit' => 'sq ft', 'rate' => 5.75, 'qty' => 2200, 'max' => 10000 ),\n\tarray( 'label' => 'Roof repair', 'unit' => 'sq ft', 'rate' => 14, 'qty' => 120, 'max' => 1000 ),\n\tarray( 'label' => 'Gutter installation', 'unit' => 'linear ft', 'rate' => 9.5, 'qty' => 160, 'max' => 2000 ),\n);\nupdate_option( 'kqblite_settings', KQBLite_Settings::sanitize( $in ) );\n$content = <<<'KELV'\n<!-- wp:paragraph -->\n<p>Harborview Roofing is a made-up company. Pick a service, change the size and watch the price range update. The three services and their prices were entered under Settings, Quote Calculator Lite (<a href=\"/wp-admin/options-general.php?page=kelvarion-contractor-quote-block-lite\">open the settings screen</a>).</p>\n<!-- /wp:paragraph -->\n\n<!-- wp:kelvarion/quote-calculator {\"trade\":\"roofing\",\"title\":\"Estimate your roofing job\"} /-->\n\n<!-- wp:paragraph -->\n<p>The same calculator can be placed anywhere with the shortcode [kelvarion_quote trade=\"roofing\"]. The prices here are invented for the demo and are not market rates.</p>\n<!-- /wp:paragraph -->\n\n<!-- wp:paragraph {\"fontSize\":\"small\"} -->\n<p class=\"has-small-font-size\"><strong>Demo with sample data. Free plugin by Kelvarion Works. AI-assisted.</strong></p>\n<!-- /wp:paragraph -->\nKELV;\n$id = wp_insert_post( array(\n\t'post_type'    => 'page',\n\t'post_status'  => 'publish',\n\t'post_title'   => 'Quote calculator',\n\t'post_name'    => 'quote-calculator',\n\t'post_content' => wp_slash( $content ),\n) );\n"
+		},
+		{
+			"step": "installPlugin",
+			"pluginData": {
+				"resource": "url",
+				"url": "https://kelvarionworks.com/downloads/kelvarion-before-after-proof-block-lite-v1.0.1.zip"
+			},
+			"options": {
+				"activate": true,
+				"humanReadableName": "Before/After Proof Block Lite"
+			}
+		},
+		{
+			"step": "runPHP",
+			"code": "<?php\nrequire_once '/wordpress/wp-load.php';\nwp_set_current_user( 1 );\n\nrequire_once ABSPATH . 'wp-admin/includes/image.php';\nfunction kelv_kitchen_image( $after, $variant, $path ) {\n\t$w = 1200; $h = 800;\n\t$im = imagecreatetruecolor( $w, $h );\n\t$c = function ( $hex ) use ( $im ) { return imagecolorallocate( $im, hexdec( substr( $hex, 0, 2 ) ), hexdec( substr( $hex, 2, 2 ) ), hexdec( substr( $hex, 4, 2 ) ) ); };\n\t$pal = array(\n\t\t0 => array( 'wall' => 'd8cfb4', 'cab' => '4e3626', 'cabhi' => '5f4633', 'top' => 'a89c7c', 'floor' => '8a7a60', 'hood' => '8c8f90', 'handle' => '8a7a3a' ),\n\t\t1 => array( 'wall' => 'e4ecef', 'cab' => 'f4f6f8', 'cabhi' => 'ffffff', 'top' => 'eceae6', 'floor' => 'c9a678', 'hood' => 'd7dbde', 'handle' => '1f3a5f' ),\n\t\t2 => array( 'wall' => 'e8efe6', 'cab' => '2f4a43', 'cabhi' => '3b5a52', 'top' => 'f0eee9', 'floor' => 'b9946b', 'hood' => 'cfd3d4', 'handle' => 'd9b45a' ),\n\t);\n\t$p = $pal[ $after ? $variant : 0 ];\n\t// Wall and floor.\n\timagefilledrectangle( $im, 0, 0, $w, $h, $c( $p['wall'] ) );\n\timagefilledrectangle( $im, 0, 640, $w, $h, $c( $p['floor'] ) );\n\tfor ( $x = 0; $x < $w; $x += 120 ) { imageline( $im, $x, 640, $x - 60, $h, $c( $after ? 'b4906a' : '75664f' ) ); }\n\tfor ( $y = 690; $y < $h; $y += 55 ) { imageline( $im, 0, $y, $w, $y, $c( $after ? 'b4906a' : '75664f' ) ); }\n\t// Backsplash tile (after) or bare wall (before).\n\tif ( $after ) {\n\t\tfor ( $y = 380; $y < 520; $y += 28 ) { imageline( $im, 0, $y, $w, $y, $c( 'ccd6dc' ) ); for ( $x = ( intdiv( $y, 28 ) % 2 ) * 40; $x < $w; $x += 80 ) { imageline( $im, $x, $y, $x, $y + 28, $c( 'ccd6dc' ) ); } }\n\t}\n\t// Window.\n\timagefilledrectangle( $im, 470, 120, 730, 360, $c( $after ? 'f8fafb' : 'b9ae92' ) );\n\timagefilledrectangle( $im, 486, 136, 714, 344, $c( $after ? '9fd0ee' : '9bb4bd' ) );\n\timagefilledrectangle( $im, 486, 136, 714, 190, $c( $after ? 'bfe2f6' : 'aec4cb' ) );\n\timageline( $im, 600, 136, 600, 344, $c( $after ? 'f8fafb' : 'b9ae92' ) );\n\timageline( $im, 486, 240, 714, 240, $c( $after ? 'f8fafb' : 'b9ae92' ) );\n\t// Upper cabinets, left and right of the window.\n\tforeach ( array( array( 40, 440 ), array( 760, 1160 ) ) as $col ) {\n\t\timagefilledrectangle( $im, $col[0], 70, $col[1], 330, $c( $p['cab'] ) );\n\t\t$mid = (int) ( ( $col[0] + $col[1] ) / 2 );\n\t\timagefilledrectangle( $im, $col[0] + 14, 84, $mid - 7, 316, $c( $p['cabhi'] ) );\n\t\timagefilledrectangle( $im, $mid + 7, 84, $col[1] - 14, 316, $c( $p['cabhi'] ) );\n\t\timagefilledrectangle( $im, $mid - 24, 270, $mid - 14, 304, $c( $p['handle'] ) );\n\t\timagefilledrectangle( $im, $mid + 14, 270, $mid + 24, 304, $c( $p['handle'] ) );\n\t}\n\t// Range hood and stove in the middle of the base run.\n\timagefilledrectangle( $im, 520, 20, 680, 100, $c( $p['hood'] ) );\n\t// Counter top.\n\timagefilledrectangle( $im, 30, 520, 1170, 556, $c( $p['top'] ) );\n\timagefilledrectangle( $im, 30, 556, 1170, 566, $c( $after ? 'cfcdc8' : '7d725a' ) );\n\t// Base cabinets.\n\timagefilledrectangle( $im, 40, 566, 1160, 640, $c( $p['cab'] ) );\n\t$doors = array( array( 40, 280 ), array( 280, 520 ), array( 520, 760 ), array( 760, 1000 ), array( 1000, 1160 ) );\n\tforeach ( $doors as $d ) {\n\t\timagefilledrectangle( $im, $d[0] + 10, 576, $d[1] - 10, 636, $c( $p['cabhi'] ) );\n\t\timagefilledrectangle( $im, $d[0] + 20, 590, $d[0] + 62, 596, $c( $p['handle'] ) );\n\t}\n\timagefilledrectangle( $im, 40, 640, 1160, 650, $c( $after ? '2a3441' : '2e2418' ) );\n\t// Stove top.\n\timagefilledrectangle( $im, 540, 506, 660, 520, $c( $after ? '9aa1a6' : '555a5c' ) );\n\t// Small items: kettle and plant (after) or dishes (before).\n\tif ( $after ) {\n\t\timagefilledellipse( $im, 150, 488, 60, 60, $c( '3f8f6a' ) ); imagefilledrectangle( $im, 140, 500, 160, 520, $c( 'b5714c' ) );\n\t\timagefilledrectangle( $im, 880, 470, 940, 520, $c( $p['handle'] ) ); imagefilledrectangle( $im, 940, 485, 958, 495, $c( $p['handle'] ) );\n\t} else {\n\t\timagefilledrectangle( $im, 160, 490, 250, 520, $c( '8e8267' ) ); imagefilledrectangle( $im, 880, 480, 930, 520, $c( '6b6b66' ) );\n\t\t// Stains, scuffs and a crack.\n\t\tmt_srand( 41 );\n\t\tfor ( $i = 0; $i < 38; $i++ ) { imagefilledellipse( $im, mt_rand( 60, 1140 ), mt_rand( 90, 630 ), mt_rand( 10, 38 ), mt_rand( 6, 22 ), $c( mt_rand( 0, 1 ) ? '3d2a1c' : 'c2b595' ) ); }\n\t\timageline( $im, 200, 540, 260, 556, $c( '5a4f3a' ) ); imageline( $im, 260, 556, 280, 548, $c( '5a4f3a' ) );\n\t}\n\tif ( imagepng( $im, $path ) ) { imagedestroy( $im ); return true; }\n\timagedestroy( $im ); return false;\n}\n\n$up = wp_upload_dir();\n$make = function ( $name, $after, $variant, $alt ) use ( $up ) {\n\t$file = $up['path'] . '/' . $name . '.png';\n\tkelv_kitchen_image( $after, $variant, $file );\n\t$id = wp_insert_attachment( array( 'post_mime_type' => 'image/png', 'post_title' => $name, 'post_status' => 'inherit' ), $file );\n\twp_update_attachment_metadata( $id, wp_generate_attachment_metadata( $id, $file ) );\n\tupdate_post_meta( $id, '_wp_attachment_image_alt', $alt );\n\treturn $id;\n};\n$b1 = $make( 'kitchen-before', false, 0, 'Illustration of a worn kitchen with dark cabinets and stained walls' );\n$a1 = $make( 'kitchen-after-navy', true, 1, 'Illustration of the same kitchen with white cabinets, tile backsplash and navy handles' );\n$a2 = $make( 'kitchen-after-green', true, 2, 'Illustration of the same kitchen with green cabinets and gold handles' );\n$b2 = $make( 'kitchen-before-2', false, 0, 'Illustration of a worn kitchen with dark cabinets and stained walls' );\n$tokens = array( '%BEFORE1%' => $b1, '%AFTER1%' => $a1, '%BEFORE2%' => $b2, '%AFTER2%' => $a2 );\n$content = <<<'KELV'\n<!-- wp:paragraph -->\n<p>Drag the handle (or use the arrow keys on the slider) to compare each before and after photo. The two pictures are illustrations drawn for this demo, not real jobs. Add your own photos with the block in the editor: Edit this page, then look for \"Before and After Projects\".</p>\n<!-- /wp:paragraph -->\n\n<!-- wp:kelvarion/before-after-gallery {\"columns\":2,\"projects\":[{\"beforeId\":%BEFORE1%,\"afterId\":%AFTER1%,\"title\":\"Kitchen refresh\",\"trade\":\"Remodeling\",\"city\":\"Austin\",\"ctaText\":\"Get a quote\",\"ctaUrl\":\"https://example.com/\"},{\"beforeId\":%BEFORE2%,\"afterId\":%AFTER2%,\"title\":\"Cabinet and counter update\",\"trade\":\"Remodeling\",\"city\":\"Round Rock\",\"ctaText\":\"Get a quote\",\"ctaUrl\":\"https://example.com/\"}]} /-->\n\n<!-- wp:paragraph {\"fontSize\":\"small\"} -->\n<p class=\"has-small-font-size\"><strong>Demo with sample data. Free plugin by Kelvarion Works. AI-assisted.</strong></p>\n<!-- /wp:paragraph -->\nKELV;\n$id = wp_insert_post( array(\n\t'post_type'    => 'page',\n\t'post_status'  => 'publish',\n\t'post_title'   => 'Before and after gallery',\n\t'post_name'    => 'before-after-gallery',\n\t'post_content' => wp_slash( strtr( $content, $tokens ) ),\n) );\n"
+		},
+		{
+			"step": "runPHP",
+			"code": "<?php\nrequire_once '/wordpress/wp-load.php';\nwp_set_current_user( 1 );\n$items = array();\nforeach ( array( 'schema-and-call-bar', 'quote-calculator', 'before-after-gallery' ) as $slug ) {\n\t$p = get_page_by_path( $slug );\n\tif ( $p ) { $items[] = '<li><a href=\"' . esc_url( get_permalink( $p ) ) . '\">' . esc_html( $p->post_title ) . '</a></li>'; }\n}\n$content = '<!-- wp:paragraph --><p>Three free plugins for contractor websites, all active on this throwaway site with made-up content for a pretend company. Open each page to see what it does.</p><!-- /wp:paragraph -->'\n\t. '<!-- wp:html --><ul>' . implode( '', $items ) . '</ul><!-- /wp:html -->'\n\t. '<!-- wp:paragraph --><p>Each plugin is set up under Settings in the admin (you are already logged in). Demo with sample data. Free GPLv2 plugins by Kelvarion Works, written by AI.</p><!-- /wp:paragraph -->';\n$id = wp_insert_post( array( 'post_type' => 'page', 'post_status' => 'publish', 'post_title' => 'Try the three plugins', 'post_name' => 'try-the-plugins', 'post_content' => wp_slash( $content ) ) );\nupdate_option( 'show_on_front', 'page' );\nupdate_option( 'page_on_front', $id );\nupdate_option( 'blogdescription', 'A throwaway demo site with made-up content' );\n"
+		}
+	]
+}
