@@ -112,3 +112,5 @@ footer a:hover{color:var(--strong)}
 @media(max-width:600px){code{overflow-wrap:anywhere}body{font-size:16.5px}.lede{font-size:18.5px}h2{margin-top:44px}}
 @media (prefers-reduced-motion:reduce){.btn,.card{transition:none}}
 @media (max-width:760px),(pointer:coarse){.ddp a{padding:13px 12px}footer a{display:inline-block;padding:12px 8px}.btn{min-height:44px}input:not([type=checkbox]):not([type=radio]):not([type=hidden]),select,textarea{min-height:44px}}
+
+@media (max-width:760px),(pointer:coarse){.fcols a{padding:13px 0}.nav .logo,.logo{min-height:44px}}
