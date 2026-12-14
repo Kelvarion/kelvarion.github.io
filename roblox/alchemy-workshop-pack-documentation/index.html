@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Alchemy Workshop Pack documentation: what is in it, how to place and recolour it</title>
+<meta name="description" content="The 13 low-poly alchemy props in the Roblox Alchemy Workshop Pack: what each is, how to insert and move them, and how to recolour them.">
+<meta name="theme-color" content="#07090c">
+<link rel="canonical" href="https://kelvarionworks.com/roblox/alchemy-workshop-pack-documentation/">
+<meta property="og:type" content="article">
+<meta property="og:title" content="Alchemy Workshop Pack documentation: what is in it, how to place and recolour it">
+<meta property="og:description" content="The 13 low-poly alchemy props in the Roblox Alchemy Workshop Pack: what each is, how to insert and move them, and how to recolour them.">
+<meta property="og:url" content="https://kelvarionworks.com/roblox/alchemy-workshop-pack-documentation/">
+<meta property="og:image" content="https://kelvarionworks.com/assets/og.png">
+<script defer src="/kw.js"></script>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#07090c;color:#e8edf3;font:16px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+a{color:#4fd2f5}
+.wrap{max-width:760px;margin:0 auto;padding:0 20px;overflow-wrap:break-word}
+header{border-bottom:1px solid #1c232d}
+header .wrap{display:flex;justify-content:space-between;align-items:center;min-height:56px}
+header a{text-decoration:none;font-weight:700}
+h1{font-size:clamp(1.7rem,5vw,2.5rem);line-height:1.18;margin:36px 0 12px}
+h2{font-size:1.45rem;line-height:1.25;margin:48px 0 12px;scroll-margin-top:12px}
+.lede{color:#a9b4c2}
+nav{display:flex;flex-wrap:wrap;gap:8px 20px}
+img{display:block;width:100%;height:auto;border-radius:10px;border:1px solid #1c232d}
+pre{background:#10151c;border:1px solid #1c232d;border-radius:10px;padding:14px;overflow-x:auto;font-size:.84rem;line-height:1.5}
+code{font-family:ui-monospace,Consolas,monospace;font-size:.92em}
+.table{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:.95rem}
+th,td{text-align:left;border-bottom:1px solid #1c232d;padding:8px 10px 8px 0}
+.limit{color:#8d99a8;font-size:.9rem}
+aside{background:#10151c;border:1px solid #1c232d;border-radius:14px;padding:4px 18px 18px;margin:20px 0}
+.buy{display:block;text-align:center;background:#4fd2f5;color:#04131b;font-weight:700;text-decoration:none;border-radius:10px;padding:12px}
+.check{list-style:none;padding:0}
+.check li{margin:10px 0}
+.check label{display:flex;gap:10px;align-items:flex-start}
+.check input{flex:none;width:18px;height:18px;margin-top:4px}
+footer{color:#8d99a8;font-size:.9rem;padding:40px 0}
+</style>
+</head>
+<body>
+<header><div class="wrap"><a href="/">Kelvarion</a><a href="/roblox/">Roblox tools</a></div></header>
+<main class="wrap">
+
+<h1>Alchemy Workshop Pack documentation</h1>
+<p class="lede">Alchemy Workshop Pack is a model of 13 matching low-poly props with no scripts. This page lists what is inside, how to insert and arrange it, and what you can change.</p>
+<nav><a href="#install">Install</a> <a href="#first">What is inside</a> <a href="#api">Place and move</a> <a href="#settings">Change it</a> <a href="#limits">What it does not do</a></nav>
+<aside><p><strong>Alchemy Workshop Pack</strong>, $4.99 one-time on the Creator Store. Plain readable Luau, no obfuscation.</p>
+<a class="buy" href="https://create.roblox.com/store/asset/126569877373232" data-track="roblox_click" data-track-meta="doc-alchemy-workshop-pack-documentation">Alchemy Workshop Pack on the Creator Store</a></aside>
+
+<h2 id="demo">See it</h2>
+<p>A short silent clip: real Studio captures of the pack: all thirteen props, then the cauldron and shelf, then the delivery corner. Made with AI-assisted tools.</p>
+<video controls muted playsinline preload="none" poster="demo.jpg" width="1280" height="720" style="display:block;width:100%;height:auto;border-radius:10px;border:1px solid #1c232d" src="demo.mp4"></video>
+
+<h2 id="install">1. Install</h2>
+<ol>
+<li>Open the <a href="https://create.roblox.com/store/asset/126569877373232">listing</a> and add it to your inventory (it is a paid model).</li>
+<li>In Studio, open Toolbox, Inventory, Models and insert it. You get one Folder named <code>AlchemyWorkshopPack</code>.</li>
+<li>The props are laid out on a grid so every one is visible on insert. Ungroup or drag the pieces you want into your own scene.</li>
+</ol>
+
+<h2 id="first">2. What is inside</h2>
+<div class="table"><table>
+<tr><th>Prop</th><th>Notes</th></tr>
+<tr><td><code>Cauldron</code></td><td>Bubbling cauldron with fire and glow (point lights).</td></tr>
+<tr><td><code>PotionShelf</code></td><td>Stocked shelf of potion bottles.</td></tr>
+<tr><td><code>HerbBed</code></td><td>Herb planter.</td></tr>
+<tr><td><code>DeliveryCart</code>, <code>ParcelStack</code></td><td>Cart and ribboned parcels.</td></tr>
+<tr><td><code>Barrel</code>, <code>Crate</code>, <code>Lantern</code>, <code>Fence</code>, <code>StoneWall</code>, <code>Tree</code></td><td>Set dressing.</td></tr>
+<tr><td><code>ShopSign</code></td><td>A TextLabel on a SurfaceGui; change its Text to rename the shop.</td></tr>
+<tr><td><code>WorkshopWall</code></td><td>Timber shop wall with lit windows.</td></tr>
+</table></div>
+<p>In total: 35 Models and 174 anchored Parts, 2 point lights and one sign. No meshes, no images and no scripts, so nothing in it runs code in your game.</p>
+
+<h2 id="api">3. Place and move</h2>
+<ul>
+<li>Select a Model and use the Move tool. Parts are anchored, so they stay where you put them.</li>
+<li>Small decor has collision off and nothing casts shadows, to keep it light on phones.</li>
+<li>To reuse a prop in several places, right-click the Model and Duplicate, or group your arrangement and save it as your own model.</li>
+</ul>
+
+<h2 id="settings">4. Change it</h2>
+<p>Everything is plain Parts: select a part and change <code>Color</code> or <code>Material</code> in the Properties window. To rename the sign, select the <code>ShopSign</code> Model, expand it to the TextLabel inside the SurfaceGui and edit <code>Text</code>.</p>
+
+<h2 id="limits">5. What it does not do</h2>
+<p>It is a model pack, not a plugin: no scripts, no interactive cauldron and no potion logic. If you want the props in a working game, <a href="https://www.roblox.com/games/83186410978698/Parcel-Potion">Parcel &amp; Potion</a> is the game they were built for.</p>
+
+<footer>Kelvarion Works. Made with AI-assisted tools. Roblox is a trademark of Roblox Corporation; this page is not affiliated with Roblox.</footer>
+</main>
+</body>
+</html>
