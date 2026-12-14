@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CleanHUD UI Kit documentation: install, first HUD, settings</title>
+<meta name="description" content="How to install CleanHUD from the Creator Store, build a stat pill, action buttons, toast and drawer in a LocalScript, and change the theme.">
+<meta name="theme-color" content="#07090c">
+<link rel="canonical" href="https://kelvarionworks.com/roblox/cleanhud-ui-kit-documentation/">
+<meta property="og:type" content="article">
+<meta property="og:title" content="CleanHUD UI Kit documentation: install, first HUD, settings">
+<meta property="og:description" content="How to install CleanHUD from the Creator Store, build a stat pill, action buttons, toast and drawer in a LocalScript, and change the theme.">
+<meta property="og:url" content="https://kelvarionworks.com/roblox/cleanhud-ui-kit-documentation/">
+<meta property="og:image" content="https://kelvarionworks.com/assets/og.png">
+<script defer src="/kw.js"></script>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#07090c;color:#e8edf3;font:16px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+a{color:#4fd2f5}
+.wrap{max-width:760px;margin:0 auto;padding:0 20px;overflow-wrap:break-word}
+header{border-bottom:1px solid #1c232d}
+header .wrap{display:flex;justify-content:space-between;align-items:center;min-height:56px}
+header a{text-decoration:none;font-weight:700}
+h1{font-size:clamp(1.7rem,5vw,2.5rem);line-height:1.18;margin:36px 0 12px}
+h2{font-size:1.45rem;line-height:1.25;margin:48px 0 12px;scroll-margin-top:12px}
+.lede{color:#a9b4c2}
+nav{display:flex;flex-wrap:wrap;gap:8px 20px}
+img{display:block;width:100%;height:auto;border-radius:10px;border:1px solid #1c232d}
+pre{background:#10151c;border:1px solid #1c232d;border-radius:10px;padding:14px;overflow-x:auto;font-size:.84rem;line-height:1.5}
+code{font-family:ui-monospace,Consolas,monospace;font-size:.92em}
+.table{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:.95rem}
+th,td{text-align:left;border-bottom:1px solid #1c232d;padding:8px 10px 8px 0}
+.limit{color:#8d99a8;font-size:.9rem}
+aside{background:#10151c;border:1px solid #1c232d;border-radius:14px;padding:4px 18px 18px;margin:20px 0}
+.buy{display:block;text-align:center;background:#4fd2f5;color:#04131b;font-weight:700;text-decoration:none;border-radius:10px;padding:12px}
+.check{list-style:none;padding:0}
+.check li{margin:10px 0}
+.check label{display:flex;gap:10px;align-items:flex-start}
+.check input{flex:none;width:18px;height:18px;margin-top:4px}
+footer{color:#8d99a8;font-size:.9rem;padding:40px 0}
+</style>
+</head>
+<body>
+<header><div class="wrap"><a href="/">Kelvarion</a><a href="/roblox/">Roblox tools</a></div></header>
+<main class="wrap">
+
+<h1>CleanHUD documentation</h1>
+<p class="lede">CleanHUD is a small Luau module for a phone-friendly HUD: a stat pill, stacked action buttons, a toast and a modal drawer. This page covers installing it, getting a first HUD on screen and the settings you can change.</p>
+<nav><a href="#install">Install</a> <a href="#first">First working result</a> <a href="#api">What each function takes</a> <a href="#settings">Settings you can change</a> <a href="#limits">What it does not do</a></nav>
+<aside><p><strong>CleanHUD</strong>, $3.99 one-time on the Creator Store. Plain readable Luau, no obfuscation.</p>
+<a class="buy" href="https://create.roblox.com/store/asset/110282554097619" data-track="roblox_click" data-track-meta="doc-cleanhud-ui-kit-documentation">CleanHUD on the Creator Store</a></aside>
+
+<h2 id="install">1. Install</h2>
+<ol>
+<li>Open the <a href="https://create.roblox.com/store/asset/110282554097619">CleanHUD listing</a> and add it to your inventory (it is a paid model).</li>
+<li>In Studio, open the Toolbox, Inventory, Models, and insert it. You get a model named <code>CleanHUDKit</code> with a <code>CleanHUD</code> ModuleScript (a <code>Theme</code> ModuleScript is inside it) and an <code>Examples</code> folder holding <code>QuickStartHUD</code>.</li>
+<li>Move <code>CleanHUDKit</code> into <code>ReplicatedStorage</code> so client scripts can require it.</li>
+</ol>
+
+<h2 id="first">2. First working result</h2>
+<p>Create a LocalScript in <code>StarterPlayerScripts</code> and paste this. Press Play. You should see a stat pill, two buttons on the right and a drawer you can open.</p>
+<pre><code>local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Players = game:GetService("Players")
+local CleanHUD = require(ReplicatedStorage:WaitForChild("CleanHUDKit"):WaitForChild("CleanHUD"))
+
+local root = CleanHUD.CreateRoot(Players.LocalPlayer:WaitForChild("PlayerGui"), "MyHUD")
+local stat = CleanHUD.CreateStatPill(root, "Credits", "1,250")
+local showToast = CleanHUD.CreateToastSystem(root)
+local menu = CleanHUD.CreateModalDrawer(root, "Menu")
+
+CleanHUD.CreateActionButton(root, "MENU", 1, function()
+    menu.Toggle()
+end)
+CleanHUD.CreateActionButton(root, "PING", 2, function()
+    stat.SetValue("1,275")
+    showToast("Collected +25 Credits!")
+end, CleanHUD.Theme.Default.AccentSuccess)</code></pre>
+<p>The same code ships as <code>Examples/QuickStartHUD</code>: <code>require</code> it from a LocalScript and call <code>MountDemo()</code>.</p>
+
+<h2 id="api">3. What each function takes</h2>
+<div class="table"><table>
+<tr><th>Function</th><th>Arguments</th><th>Returns</th></tr>
+<tr><td><code>CreateRoot</code></td><td>PlayerGui, optional name</td><td>a ScreenGui (<code>ResetOnSpawn</code> off)</td></tr>
+<tr><td><code>CreateStatPill</code></td><td>parent, title, starting value, optional palette</td><td><code>{ Frame, SetValue }</code></td></tr>
+<tr><td><code>CreateActionButton</code></td><td>parent, label, stack index, click function, optional colour</td><td>a TextButton</td></tr>
+<tr><td><code>CreateToastSystem</code></td><td>parent</td><td>a function <code>(message, optional seconds)</code>; the default is 3 seconds</td></tr>
+<tr><td><code>CreateModalDrawer</code></td><td>parent, title</td><td><code>{ Frame, List, Toggle, SetOpen }</code></td></tr>
+<tr><td><code>IsTouchDevice</code></td><td>none</td><td>true or false</td></tr>
+</table></div>
+<p>Layout follows the device: on a touch screen the stat pill sits top left and the action buttons stack higher up the right edge, away from the thumbs; with a keyboard connected the pill moves bottom left. The drawer is 320 by 280 on touch and 380 by 420 otherwise. The module has no images, no purchase code, no web requests and no require by asset id.</p>
+
+<h2 id="settings">4. Settings you can change</h2>
+<p><code>CleanHUD.Theme.Default</code> is one table of colours and a corner radius. Change a value before you create your UI and everything built afterwards uses it.</p>
+<div class="table"><table>
+<tr><th>Key</th><th>Default</th></tr>
+<tr><td><code>Background</code></td><td>RGB 15, 23, 42</td></tr>
+<tr><td><code>Surface</code></td><td>RGB 30, 41, 59</td></tr>
+<tr><td><code>SurfaceElevated</code></td><td>RGB 51, 65, 85</td></tr>
+<tr><td><code>TextPrimary</code> / <code>TextMuted</code></td><td>RGB 248, 250, 252 / RGB 148, 163, 184</td></tr>
+<tr><td><code>AccentPrimary</code></td><td>RGB 14, 165, 233</td></tr>
+<tr><td><code>AccentSuccess</code></td><td>RGB 16, 185, 129</td></tr>
+<tr><td><code>AccentWarning</code></td><td>RGB 245, 158, 11</td></tr>
+<tr><td><code>AccentDanger</code></td><td>RGB 239, 68, 68</td></tr>
+<tr><td><code>CornerRadius</code></td><td>10</td></tr>
+</table></div>
+<pre><code>CleanHUD.Theme.Default.AccentPrimary = Color3.fromRGB(236, 72, 153)
+CleanHUD.Theme.Default.CornerRadius = 14</code></pre>
+<p>Pass your own colour as the last argument of <code>CreateActionButton</code> for a single button.</p>
+
+<h2 id="limits">5. What it does not do</h2>
+<p>It does not save anything, show images, sell anything or talk to the server. Your game decides what the numbers mean and when to call <code>SetValue</code>.</p>
+
+<footer>Kelvarion Works. Made with AI-assisted tools. Roblox is a trademark of Roblox Corporation; this page is not affiliated with Roblox.</footer>
+</main>
+</body>
+</html>
