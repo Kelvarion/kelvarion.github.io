@@ -106,5 +106,19 @@ article td:last-child, article th, article dd { overflow-wrap: normal; }
 .q-meta { max-width: 55%; overflow-wrap: anywhere; }
 @media (max-width:760px),(pointer:coarse){.ddp a{padding:13px 12px}footer a{display:inline-block;padding:12px 8px}.btn{min-height:44px}input:not([type=checkbox]):not([type=radio]):not([type=hidden]),select,textarea{min-height:44px}}
 
+/* Painting room sheet */
+.grid3 { display: grid; gap: 8px; grid-template-columns: repeat(3, minmax(0, 1fr)); margin-bottom: 8px; }
+.room { margin: 0 0 12px; padding: 12px; border: 1px solid var(--line); border-radius: 8px; }
+.room legend { font-weight: 600; padding: 0 6px; }
+#rooms > summary, details.inner > summary { cursor: pointer; font-weight: 600; padding: 6px 0; }
+#rooms > summary { font-size: 1.05rem; }
+details.inner { margin: 8px 0; }
+h3.sub { margin: 16px 0 6px; font-size: .95rem; }
+.room-out-row { display: flex; justify-content: space-between; gap: 12px; padding: 4px 0; border-bottom: 1px solid var(--line); font-size: .9375rem; }
+.room-out-row span:last-child { text-align: right; font-variant-numeric: tabular-nums; }
+.room-out-row.total { font-weight: 700; }
+#rooms-to-quote { margin: 8px 0; }
+@media (max-width: 420px) { .grid3 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
 /* tapfix */
 @media (max-width:760px),(pointer:coarse){input:not([type=checkbox]):not([type=radio]):not([type=hidden]),select,textarea,button{min-height:44px}}

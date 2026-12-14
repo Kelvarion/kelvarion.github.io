@@ -74,6 +74,8 @@
   let started = false;
   let generated = false;
   let invoiced = false;
+  let roomUsed = false;
+  let roomCounted = false;
 
   const $ = (id) => document.getElementById(id);
   const el = (tag, text) => Object.assign(document.createElement(tag), { textContent: text });
@@ -288,6 +290,7 @@
     profile.clearCopy();
     drawForgot();
     drawQuote();
+    drawRoomsCard();
   }
 
   function update() {
@@ -345,7 +348,7 @@
     state.trade = trade;
     state.lines = lines.map((l) => ({ ...l }));
     if (Object.values(EXAMPLES).some(([s]) => s === state.scope)) state.scope = "";
-    started = generated = invoiced = false;
+    started = generated = invoiced = roomUsed = roomCounted = false;
     render();
     $("prices-note").textContent = `Your saved ${trade} prices are in the lines below.`;
     $("prices-note").hidden = false;
@@ -447,7 +450,7 @@
     const used = readHistory().map((e) => parseInt(e.data.number, 10)).filter(Number.isFinite);
     state.number = Number.isFinite(n) ? String(Math.max(n, ...used) + 1) : "";
     state.lines = fresh.lines;
-    started = generated = invoiced = false;
+    started = generated = invoiced = roomUsed = roomCounted = false;
     render();
   });
 
@@ -607,7 +610,7 @@
     state.lines = entry.data.lines.map((l) => ({ ...l, example: false }));
     const used = list.map((e) => parseInt(e.data.number, 10)).filter(Number.isFinite);
     state.number = used.length ? String(Math.max(...used) + 1) : "";
-    started = generated = invoiced = false;
+    started = generated = invoiced = roomUsed = roomCounted = false;
     render();
     $("status").textContent = `Started a new quote from ${title(entry.data)}. The customer and payment link are cleared.`;
     track("quote_copied");
@@ -620,7 +623,7 @@
     const unsaved = hasOwnLines() && !list.some((e) => content(e.data) === content(state));
     if (unsaved && !confirm("Open the saved job? What is on screen now has not been saved.")) return;
     state = profile.apply(entry.data);
-    started = generated = invoiced = false;
+    started = generated = invoiced = roomUsed = roomCounted = false;
     render();
     $("status").textContent = `Opened ${title(state)}.`;
   }
@@ -696,9 +699,206 @@
     } else {
       if (!generated) track("quote_generated");
       generated = true;
+      if (roomUsed && !roomCounted) track("quote_generated_room_sheet");
+      if (roomUsed) roomCounted = true;
     }
   });
   $("q-pay").addEventListener("click", () => track(state.docType === "invoice" ? "balance_link_clicked" : "deposit_link_clicked"));
+
+  // ---- Painting room sheet (W36-B2B-S4, experiment 56). Measurements and rates stay in this browser. ----
+  const ROOMS_KEY = "kelvarion.rooms.v1";
+  const MAX_ROOMS = 30;
+  const Room = window.RoomTakeoff;
+  const ROOM_TEXT = ["name", "length", "width", "height", "doors", "windows", "doorArea", "windowArea", "doorWidth", "wallCoats", "ceilingCoats", "trimOverride", "doorsToPaint", "wallPrimer", "ceilingPrimer"];
+  const RATE_KEYS = ["wall", "ceiling", "trim", "door"];
+
+  function loadRooms() {
+    const fresh = () => ({ rooms: [Room.blankRoom()], rates: { wall: "", ceiling: "", trim: "", door: "" }, settings: { ...Room.DEFAULTS } });
+    try {
+      const raw = JSON.parse(localStorage.getItem(ROOMS_KEY) || "null");
+      if (!raw || !Array.isArray(raw.rooms) || raw.rooms.length > MAX_ROOMS) return fresh();
+      const text = (v, max) => (typeof v === "string" && v.length <= max ? v : null);
+      const out = fresh();
+      out.rooms = raw.rooms.map((r) => {
+        const room = Room.blankRoom();
+        for (const k of ROOM_TEXT) if (r && text(r[k], k === "name" ? 60 : 20) !== null) room[k] = r[k];
+        room.ceilingOn = !!(r && r.ceilingOn === true);
+        return room;
+      });
+      for (const k of RATE_KEYS) if (raw.rates && text(raw.rates[k], 20) !== null) out.rates[k] = raw.rates[k];
+      for (const k of Object.keys(Room.DEFAULTS)) if (raw.settings && text(raw.settings[k], 20) !== null) out.settings[k] = raw.settings[k];
+      return out;
+    } catch {
+      return fresh();
+    }
+  }
+  const sheet = loadRooms();
+  function saveRooms() {
+    try {
+      localStorage.setItem(ROOMS_KEY, JSON.stringify(sheet));
+    } catch { /* storage is off: the sheet still works for this visit */ }
+  }
+
+  const ROOM_LABEL = { length: "Length", width: "Width", height: "Height" };
+  const touched = (r) => ["length", "width", "height"].some((k) => String(r[k]).trim() !== "");
+  const money = (cents) => format(cents);
+  const sqft = (v) => Room.exact(v);
+  const gal = (v) => Room.fixed(v, 2);
+
+  function drawRoomForms() {
+    $("room-list").replaceChildren(...sheet.rooms.map((r, i) => {
+      const box = $("room-tpl").content.firstElementChild.cloneNode(true);
+      box.querySelector(".room-n").textContent = String(i + 1);
+      for (const input of box.querySelectorAll("[data-r]")) {
+        const k = input.dataset.r;
+        if (k === "ceilingOn") input.checked = r.ceilingOn;
+        else {
+          input.value = r[k];
+          input.maxLength = k === "name" ? 60 : 20;
+        }
+        input.addEventListener("input", () => {
+          r[k] = k === "ceilingOn" ? input.checked : input.value;
+          saveRooms();
+          drawRoomOut();
+        });
+      }
+      box.querySelector(".remove-room").addEventListener("click", () => {
+        sheet.rooms.splice(i, 1);
+        saveRooms();
+        drawRoomForms();
+        drawRoomOut();
+        $("add-room").focus();
+      });
+      return box;
+    }));
+    for (const input of document.querySelectorAll("[data-rate]")) {
+      input.value = sheet.rates[input.dataset.rate];
+      input.maxLength = 20;
+    }
+    for (const input of document.querySelectorAll("[data-s]")) {
+      input.value = sheet.settings[input.dataset.s];
+      input.maxLength = 20;
+    }
+  }
+
+  let roomPlan = { lines: [], skipped: [] };
+  function drawRoomOut() {
+    const active = sheet.rooms.map((r, i) => ({ r, i })).filter(({ r }) => touched(r));
+    const rooms = active.map(({ r }) => r);
+    const boxes = [...$("room-list").children];
+    const j = Room.job(rooms, sheet.settings);
+    let settingError = "";
+    for (const { i } of active) boxes[i].querySelector(".room-error").hidden = true;
+    for (const [n, { r, i }] of active.entries()) {
+      const errs = Object.entries(j.results[n].errors);
+      const own = errs.filter(([k]) => !k.startsWith("s.")).map(([, m]) => m);
+      const set = errs.filter(([k]) => k.startsWith("s.")).map(([, m]) => m);
+      if (set.length && !settingError) settingError = set.join(". ") + ".";
+      const p = boxes[i].querySelector(".room-error");
+      p.hidden = !own.length;
+      p.textContent = own.join(". ") + ".";
+    }
+    for (const [i, r] of sheet.rooms.entries()) if (!touched(r)) boxes[i].querySelector(".room-error").hidden = true;
+    $("s-error").hidden = !settingError;
+    $("s-error").textContent = settingError;
+    const badRate = RATE_KEYS.some((k) => String(sheet.rates[k]).trim() && !Room.rateOk(sheet.rates[k]));
+    $("rate-error").hidden = !badRate;
+
+    const out = $("room-out");
+    roomPlan = { lines: [], skipped: [] };
+    const rows = [];
+    const row = (label, value, cls) => {
+      const d = document.createElement("div");
+      d.className = "room-out-row" + (cls ? " " + cls : "");
+      d.append(el("span", label), el("span", value));
+      rows.push(d);
+    };
+    if (!active.length) {
+      rows.push(el("p", "Enter a length, width and height to see the take-off."));
+      rows[0].className = "hint";
+    } else if (!j.total) {
+      rows.push(el("p", "Fix the marked rooms and settings to see the totals."));
+      rows[0].className = "hint";
+    } else {
+      const t = j.total;
+      j.results.forEach((x, n) => {
+        const o = x.out;
+        const who = (rooms[n].name || "").trim() || `Room ${active[n].i + 1}`;
+        row(who, `walls ${sqft(o.net)} sq ft${o.ceilingArea.n ? `, ceiling ${sqft(o.ceilingArea)} sq ft` : ""}, trim ${sqft(o.trim)} ft${o.doors.n ? `, ${o.doors.n} door${o.doors.n === 1n ? "" : "s"}` : ""}`);
+      });
+      row("Wall paint to buy", `${t.buyGallons.wall} gal (${gal(t.rawGallons.wall)} gal needed)`, "total");
+      if (t.rawGallons.ceiling.n) row("Ceiling paint to buy", `${t.buyGallons.ceiling} gal (${gal(t.rawGallons.ceiling)} gal needed)`, "total");
+      if (t.rawGallons.primer.n) row("Primer to buy", `${t.buyGallons.primer} gal (${gal(t.rawGallons.primer)} gal needed)`, "total");
+      for (const [k, label] of [["wall", "Wall hours"], ["ceiling", "Ceiling hours"], ["trim", "Trim hours"], ["door", "Door hours"], ["wallPrimer", "Wall primer hours"], ["ceilingPrimer", "Ceiling primer hours"]]) {
+        if (t.hours[k].n) row(label, Room.hours(t.hours[k]));
+      }
+      row("Total hours, one painter", Room.hours(t.hours.total), "total");
+      roomPlan = Room.lines(rooms, j.results, sheet.rates);
+      if (roomPlan.lines.length) {
+        for (const l of roomPlan.lines) row(l.desc, `${l.qty} ${l.unit} × $${Room.fixed(Room.dec(l.unitCost), 2)} = ${money(l.cents)}`);
+        row("Rooms subtotal, no markup", money(roomPlan.subtotalCents), "total");
+      }
+      if (roomPlan.skipped.length) {
+        const names = { wall: "walls", ceiling: "the ceiling", trim: "trim", door: "doors" };
+        const p = el("p", `No rate entered for ${roomPlan.skipped.map((k) => names[k]).join(", ")}, so those lines are left off.`);
+        p.className = "hint";
+        rows.push(p);
+      }
+    }
+    out.replaceChildren(...rows);
+    $("rooms-to-quote").disabled = !roomPlan.lines.length;
+  }
+
+  function addRoomLines() {
+    const incoming = roomPlan.lines;
+    if (!incoming.length) return;
+    const own = state.lines.filter((l) => !l.example && (l.desc || l.unitCost));
+    const seen = new Set(own.map((l) => l.desc));
+    if (incoming.some((l) => seen.has(l.desc)) && !confirm("Some of these lines are already on the quote. Add them again?")) return;
+    if (own.length + incoming.length > MAX_LINES) {
+      $("rooms-note").textContent = `A quote holds ${MAX_LINES} lines. Remove some first.`;
+      $("rooms-note").hidden = false;
+      return;
+    }
+    if (Object.values(EXAMPLES).some(([s]) => s === state.scope)) state.scope = "";
+    state.trade = "Painting";
+    state.lines = [...own, ...incoming.map(({ cents, ...l }) => l)];
+    roomUsed = true;
+    render();
+    $("rooms-note").textContent = `Added ${incoming.length} line${incoming.length === 1 ? "" : "s"} to the quote, at cost with no markup on them. They are in the line items below.`;
+    $("rooms-note").hidden = false;
+    track("room_lines_added");
+  }
+
+  function drawRoomsCard() {
+    $("rooms-card").hidden = state.trade !== "Painting";
+  }
+
+  $("add-room").addEventListener("click", () => {
+    if (sheet.rooms.length >= MAX_ROOMS) return;
+    sheet.rooms.push(Room.blankRoom());
+    saveRooms();
+    drawRoomForms();
+    drawRoomOut();
+    $("room-list").lastElementChild.querySelector("input").focus();
+  });
+  for (const input of document.querySelectorAll("[data-rate]")) {
+    input.addEventListener("input", () => {
+      sheet.rates[input.dataset.rate] = input.value;
+      saveRooms();
+      drawRoomOut();
+    });
+  }
+  for (const input of document.querySelectorAll("[data-s]")) {
+    input.addEventListener("input", () => {
+      sheet.settings[input.dataset.s] = input.value;
+      saveRooms();
+      drawRoomOut();
+    });
+  }
+  $("rooms-to-quote").addEventListener("click", addRoomLines);
+  drawRoomForms();
+  drawRoomOut();
 
   profile.connect(() => {
     profile.apply(state);

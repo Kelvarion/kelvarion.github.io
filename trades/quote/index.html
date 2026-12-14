@@ -44,6 +44,43 @@
         <p class="hint">One tap fills in a sample job. The prices are made up: put in your own.</p>
       </section>
 
+      <section aria-labelledby="h-rooms" id="rooms-card" hidden>
+        <details id="rooms">
+          <summary id="h-rooms">Painting room sheet: measure rooms, price walls, ceiling, trim and doors</summary>
+          <p class="hint">Measure each room, type your own rate for each surface, and the lines go onto the quote. Everything stays in this browser.</p>
+          <div id="room-list"></div>
+          <button type="button" id="add-room">Add a room</button>
+          <h3 class="sub">Your rates</h3>
+          <p class="hint">Each rate covers the coats you entered for that surface. There are no starting prices: type yours, in dollars and cents.</p>
+          <div class="grid">
+            <label>Walls, $ per sq ft <input data-rate="wall" inputmode="decimal"></label>
+            <label>Ceiling, $ per sq ft <input data-rate="ceiling" inputmode="decimal"></label>
+            <label>Trim, $ per linear ft <input data-rate="trim" inputmode="decimal"></label>
+            <label>Doors, $ each <input data-rate="door" inputmode="decimal"></label>
+          </div>
+          <p id="rate-error" class="error" role="alert" hidden>A rate is dollars and cents, such as 2.50. Anything else is left off the quote.</p>
+          <h3 class="sub">What it comes to</h3>
+          <div id="room-out" aria-live="polite"></div>
+          <button type="button" id="rooms-to-quote" class="primary">Add these lines to the quote</button>
+          <p id="rooms-note" class="hint" role="status" hidden></p>
+          <details class="inner">
+            <summary>Coverage and work rates</summary>
+            <p class="hint">Starting values for a model, not industry standards. They come from two paint makers' data sheets (Benjamin Moore, 400 square feet a gallon) and two painting-trade guides (Dalton Mills and Kyle Painting Pros, for hours). Change them to your own.</p>
+            <div class="grid">
+              <label>Wall paint, sq ft per gallon <input data-s="wallCoverage" inputmode="decimal"></label>
+              <label>Ceiling paint, sq ft per gallon <input data-s="ceilingCoverage" inputmode="decimal"></label>
+              <label>Primer, sq ft per gallon <input data-s="primerCoverage" inputmode="decimal"></label>
+              <label>Walls, sq ft per hour <input data-s="wallRate" inputmode="decimal"></label>
+              <label>Ceiling, sq ft per hour <input data-s="ceilingRate" inputmode="decimal"></label>
+              <label>Trim, linear ft per hour <input data-s="trimRate" inputmode="decimal"></label>
+              <label>Hours per door (both sides and edges) <input data-s="doorHours" inputmode="decimal"></label>
+            </div>
+            <p id="s-error" class="error" role="alert" hidden></p>
+            <p class="hint">Hours are for one painter and one coat. Primer hours use the finish rate for that surface. The sheet leaves out prep, protection, cleanup, drying time, waste, vaulted ceilings, stairwells and exterior work.</p>
+          </details>
+        </details>
+      </section>
+
       <section aria-labelledby="h-lines">
         <h2 id="h-lines">Line items <small>your cost, before markup</small></h2>
         <div id="lines"></div>
@@ -221,6 +258,40 @@
     <p class="hint">We count visits and a few actions, never what you type. <a href="/privacy/">Privacy</a></p>
   </footer>
 
+  <template id="room-tpl">
+    <fieldset class="room">
+      <legend>Room <span class="room-n"></span></legend>
+      <label>Room name (optional) <input data-r="name" maxlength="60"></label>
+      <div class="grid3">
+        <label>Length, ft <input data-r="length" inputmode="decimal"></label>
+        <label>Width, ft <input data-r="width" inputmode="decimal"></label>
+        <label>Height, ft <input data-r="height" inputmode="decimal"></label>
+      </div>
+      <div class="grid3">
+        <label>Doors in room <input data-r="doors" inputmode="numeric"></label>
+        <label>Windows in room <input data-r="windows" inputmode="numeric"></label>
+        <label>Wall coats <input data-r="wallCoats" inputmode="numeric"></label>
+      </div>
+      <div class="grid3">
+        <label class="check"><input type="checkbox" data-r="ceilingOn"> Paint the ceiling</label>
+        <label>Ceiling coats <input data-r="ceilingCoats" inputmode="numeric"></label>
+        <label>Doors to paint <input data-r="doorsToPaint" inputmode="numeric"></label>
+      </div>
+      <details class="inner">
+        <summary>Trim, primer and allowances</summary>
+        <div class="grid3">
+          <label>Trim, ft (blank: calculated) <input data-r="trimOverride" inputmode="decimal"></label>
+          <label>Wall primer coats <input data-r="wallPrimer" inputmode="numeric"></label>
+          <label>Ceiling primer coats <input data-r="ceilingPrimer" inputmode="numeric"></label>
+          <label>Area per door, sq ft <input data-r="doorArea" inputmode="decimal"></label>
+          <label>Area per window, sq ft <input data-r="windowArea" inputmode="decimal"></label>
+          <label>Width per door, ft <input data-r="doorWidth" inputmode="decimal"></label>
+        </div>
+      </details>
+      <p class="error room-error" role="alert" hidden></p>
+      <button type="button" class="remove-room">Remove room</button>
+    </fieldset>
+  </template>
   <template id="line-row">
     <div class="line">
       <label class="desc">Item <input data-k="desc"></label>
@@ -233,6 +304,7 @@
   </template>
 
   <script src="calc.js"></script>
+  <script src="room.js"></script>
   <script src="profile.js"></script>
   <script src="app.js"></script>
 </body>
