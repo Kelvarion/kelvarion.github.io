@@ -1,0 +1,235 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KELVARION DIALOGUE, QUEST &amp; STATE MACHINE KIT for Godot 4 documentation</title>
+<meta name="description" content="Documentation for the KELVARION DIALOGUE, QUEST &amp; STATE MACHINE KIT for Godot 4 (Godot 4): the README that ships with the kit, setup steps and what each script does.">
+<link rel="canonical" href="https://kelvarionworks.com/assets/docs/dialogue-quest/">
+<meta property="og:title" content="KELVARION DIALOGUE, QUEST &amp; STATE MACHINE KIT for Godot 4 documentation">
+<meta property="og:description" content="Documentation for the KELVARION DIALOGUE, QUEST &amp; STATE MACHINE KIT for Godot 4 (Godot 4): the README that ships with the kit, setup steps and what each script does.">
+
+<meta property="og:type" content="article">
+<link rel="stylesheet" href="../../assets/site.css">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"Article","headline":"KELVARION DIALOGUE, QUEST &amp; STATE MACHINE KIT for Godot 4 documentation","datePublished":"2026-12-14","author":{"@type":"Organization","name":"Kelvarion"},"publisher":{"@type":"Organization","name":"Kelvarion"}}
+</script>
+<script defer src="/kw.js"></script></head>
+<body>
+<header class="nav"><nav class="wrap" aria-label="Main"><a class="logo" href="/"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#4fd2f5"/><path d="M9 7h4.4v7.6L19.8 7H25l-7.2 8.4L25.4 25h-5.3l-5.3-6.8-1.4 1.6V25H9z" fill="#04131b"/></svg>Kelvarion</a><input type="checkbox" id="nvt" class="nvt" aria-label="Open menu"><span class="burger" aria-hidden="true"><span></span></span><div class="navlinks"><details class="dd"><summary>Products</summary><div class="ddp"><a href="/trades/">Contractor spreadsheets<small>Estimating, quotes and job costing</small></a><a href="/landlords/">Landlord tools<small>Rent, repairs and rental math</small></a><a href="/freelancers/">Freelancer tools<small>Quotes, invoices and rates</small></a><a href="/sellers/">Seller tools<small>Fees, shipping and margins</small></a><a href="/#extensions">Browser extensions<small>Free to start, Pro when you need it</small></a><a href="/plugins/">WordPress and Shopify plugins<small>For contractor and shop sites</small></a><a href="/assets/">Game and dev assets<small>Free Lite packs and Godot tutorials</small></a><a href="/roblox/">Roblox Studio tools<small>Plugins, guides and our games</small></a><a href="/apify/">Apify data<small>Public-web Actors and blueprints</small></a><a href="/apps/">Android apps<small>Ledger apps, in testing</small></a><a href="/games/">Games<small>Seven free browser games</small></a><a href="/studio/">Web Studio<small>Websites for local businesses</small></a></div></details><a href="/studio/">Websites</a><a href="/compare/">Compare</a><a href="/guides/">Guides</a><a class="navcta" href="/tools/">Free tools &rarr;</a></div></nav></header>
+<main class="article">
+<h1>KELVARION DIALOGUE, QUEST &amp; STATE MACHINE KIT for Godot 4 documentation</h1>
+<p class="note">Published December 14, 2026. This is the README file that ships with the kit, unedited.</p>
+<p><a class="btn" href="https://kelvarion.itch.io/godot-state-machine" rel="noopener" data-track="itch_click" data-track-meta="docs-dialogue-quest">Free Lite and full kit on the itch page</a></p>
+<pre style="white-space:pre-wrap">========================================================================
+KELVARION DIALOGUE, QUEST &amp; STATE MACHINE KIT for Godot 4
+========================================================================
+
+Three small systems in pure GDScript. No plugin to enable, no autoloads,
+no dependencies. Tested on Godot 4.3, 4.7.2 and 4.8 (standard build,
+Windows).
+
+  addons/kelvarion_quest/state_machine/   KlvStateMachine, KlvState
+  addons/kelvarion_quest/dialogue/        KlvDialogue, KlvDialogueRunner,
+                                          KlvDialogueBox
+  addons/kelvarion_quest/quest/           KlvQuestTracker
+
+Each folder works on its own. Copy one, or all three.
+
+
+TRY THE DEMO
+------------
+Open project.godot and press F5. Talk to Mira, catch fireflies, light the
+posts. Move with WASD or arrows, dash with Shift or Space, interact with E.
+Pick a choice with the mouse, or with the arrows and Enter.
+Gamepad: stick to move, X to interact, right shoulder to dash, A to
+continue a conversation.
+
+demo/fsm_demo.tscn shows the state machine on its own.
+
+
+ADD IT TO YOUR GAME
+-------------------
+Copy addons/kelvarion_quest/ into your project. The classes (all prefixed
+Klv) then appear in the "Add Node" dialog. If Godot reports an unknown Klv
+class, let the editor finish importing, or reopen the project once.
+
+
+1. STATE MACHINE
+----------------
+Scene tree:
+
+    Player
+        StateMachine      (KlvStateMachine)
+            Idle          (a script that extends KlvState)
+            Walk
+            Dash
+
+A state:
+
+    extends KlvState
+
+    func physics_update(_delta: float) -&gt; void:
+        if Input.is_action_pressed("ui_right"):
+            transition_to(&amp;"Walk", {"speed": 200})
+
+Override: enter(message), exit(), update(delta), physics_update(delta),
+handle_input(event), can_enter(previous), can_exit(next).
+In a state, "actor" is the node being driven (the machine's parent unless
+you set the actor property).
+
+On the machine: transition_to(name, message) -&gt; bool, revert(), current,
+current_name(), history, time_in_state, signal state_changed(previous, next).
+The initial state is the first child unless you set initial_state.
+A transition requested from inside enter() or exit() runs straight after
+the current one.
+
+
+2. DIALOGUE
+-----------
+    var runner := KlvDialogueRunner.new()
+    var box := KlvDialogueBox.new()
+    add_child(runner)
+    $UI.add_child(box)          # place and style it like any Control
+    box.bind(runner)
+    runner.start(KlvDialogue.from_json("res://talk.json"))
+
+The file:
+
+    {
+      "start": "hello",
+      "characters": {"mira": {"name": "Mira", "color": "#ffb45c",
+                              "portrait": "res://mira.png"}},
+      "variables": {"gold": 10},
+      "nodes": {
+        "hello": {"speaker": "mira", "text": "You have {gold} gold.",
+                  "choices": [
+          {"text": "Buy bread", "if": "gold &gt;= 5",
+           "set": ["gold -= 5"], "next": "thanks"},
+          {"text": "Leave"}
+        ]},
+        "thanks": {"speaker": "mira", "text": "Enjoy!", "event": "bought"}
+      }
+    }
+
+Node keys: speaker, text, next, choices, set, event, if, else.
+Choice keys: text, next, if, set, event, show_disabled.
+A node with "if" is skipped to "else" (or "next") when the condition is
+false. A node without "text" is passed through, which is useful for
+branching. An empty "next" ends the conversation. If every choice on a line
+is unavailable, the line behaves as if it had none.
+
+Declare every variable under "variables". "set" understands  =  +=  -=  *=
+and conditions are Godot expressions:  gold &gt;= 5 and not met
+
+KlvDialogue is also a Resource, so you can fill the same fields in a .tres.
+Call dialogue.validate() while developing: it lists broken links, unknown
+speakers and bad conditions.
+
+Signals on the runner: started, line_shown, event_emitted,
+variable_changed, ended. The runner has no UI of its own, so you can draw
+your own from line_shown and call advance() or choose(index).
+
+KlvDialogueBox: characters_per_second, reduced_motion (shows each line at
+once), press() to finish or advance from your own input. Text supports
+BBCode, so escape "[" in anything a player typed.
+
+
+3. QUESTS
+---------
+    var quests := KlvQuestTracker.new()
+    add_child(quests)
+    quests.register_reward("gold", func(amount: int, _id: String) -&gt; void:
+        gold += amount)
+    quests.load_json("res://quests.json")
+    quests.start("lanterns")
+    quests.progress("firefly")
+
+The file:
+
+    {"quests": [{
+      "id": "lanterns",
+      "title": "Lights for the Lanterns",
+      "requires": [],
+      "auto_start": false,
+      "steps": [
+        {"id": "gather", "text": "Catch fireflies",
+         "objectives": [{"id": "firefly", "text": "Caught", "goal": 3}]},
+        {"id": "deliver", "text": "Return to Mira",
+         "objectives": [{"id": "talk_mira"}]}
+      ],
+      "rewards": {"gold": 50}
+    }]}
+
+Steps run in order; all objectives in a step must be met. progress() counts
+for every active quest whose current step wants that objective, so one
+enemy death can feed several quests. Pass a quest id to limit it.
+
+States: LOCKED, AVAILABLE, ACTIVE, COMPLETED, FAILED.
+Also: set_progress, fail, abandon, start (again after failing),
+state_of, is_completed, current_step, quests_in_state, validate().
+Signals: quest_available, quest_started, objective_progressed,
+step_completed, reward_granted, quest_completed, quest_failed, changed.
+
+A reward is handed out once, when its quest completes. Loading a save does
+not repeat it. Register handlers before play starts; reward_granted is
+emitted too if you prefer signals.
+
+
+SAVING
+------
+runner.to_dict() and quests.to_dict() are plain, JSON-safe Dictionaries.
+
+    var data := {"talk": runner.to_dict(), "quests": quests.to_dict()}
+
+    # later, after quests.load_json(...)
+    runner.from_dict(data["talk"])      # wallet and flags first
+    quests.from_dict(data["quests"])
+
+With Kelvarion Core Systems (sold separately) SaveManager handles the file:
+
+    SaveManager.save_slot("slot_1", data)
+    var loaded := SaveManager.load_slot("slot_1")
+    if loaded.ok:
+        runner.from_dict(loaded.data["talk"])
+        quests.from_dict(loaded.data["quests"])
+
+The state machine is not saved. Store current_name() yourself and
+transition_to() it after loading if your game needs that.
+
+Quest ids that your build no longer defines are kept in the save rather
+than deleted. Progress is matched by step and objective id, so you can
+reorder or insert steps in an update (a step inserted before the one the
+player is on counts as passed). Do not rename ids you have shipped.
+
+
+TESTS
+-----
+    godot --headless --path . --import
+    godot --headless --path . res://tests/run_tests.tscn
+
+Delete tests/ and demo/ when you no longer need them.
+
+
+LIMITS, SO YOU KNOW
+-------------------
+- No visual graph editor. You write JSON (or fill a Resource) by hand.
+- No translation system. To localise, load a different JSON per language or
+  pass keys through tr() in your own UI.
+- Conditions run through Godot's Expression class. Treat dialogue files as
+  part of your code: do not load files from strangers.
+- The state machine is flat. It has no nested or parallel states; use two
+  machines side by side for that.
+- KlvDialogueBox is a working starting point. Restyle it with a Theme or
+  replace it.
+- Tested on Windows desktop builds of Godot, standard (not .NET).
+
+License: royalty-free commercial use, see LICENSE.txt.
+Built with AI-assisted engineering tools and checked by automated tests.
+</pre>
+<p><a href="https://kelvarion.itch.io/godot-state-machine" rel="noopener" data-track="itch_click" data-track-meta="docs-dialogue-quest-foot">Free Lite and full kit on the itch page</a> &middot; <a href="/assets/">All Godot kits</a></p>
+<p class="note">Built with AI assistance: we use AI tools to help draft and build our pages, tools and files.</p>
+</main>
+<footer><div class="fcols"><div><p>Products</p><a href="/trades/">Contractor spreadsheets</a><a href="/landlords/">Landlord tools</a><a href="/freelancers/">Freelancer tools</a><a href="/sellers/">Seller tools</a><a href="/#extensions">Browser extensions</a><a href="/plugins/">WordPress and Shopify plugins</a></div><div><p>Build and play</p><a href="/assets/">Game and dev assets</a><a href="/roblox/">Roblox Studio tools</a><a href="/apify/">Apify data</a><a href="/apps/">Android apps</a><a href="/games/">Games</a><a href="/studio/">Web Studio</a></div><div><p>Learn</p><a href="/tools/">Free tools</a><a href="/guides/">Guides</a><a href="/compare/">Comparisons</a><a href="/samples/">Worked examples</a><a href="/roblox/pre-launch-checklist/">Pre-launch checklist</a></div><div><p>Company</p><a href="/about/">About</a><a href="/privacy/">Website privacy</a><a href="mailto:kelvariondev@gmail.com">kelvariondev@gmail.com</a></div></div>Kelvarion · <a href="../">More guides</a> · <a href="mailto:kelvariondev@gmail.com">kelvariondev@gmail.com</a></footer>
+</body>
+</html>

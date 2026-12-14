@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KELVARION TOP-DOWN COMBAT, HITBOX &amp; ENEMY AI KIT for Godot 4 documentation</title>
+<meta name="description" content="Documentation for the KELVARION TOP-DOWN COMBAT, HITBOX &amp; ENEMY AI KIT for Godot 4 (Godot 4): the README that ships with the kit, setup steps and what each script does.">
+<link rel="canonical" href="https://kelvarionworks.com/assets/docs/combat-ai/">
+<meta property="og:title" content="KELVARION TOP-DOWN COMBAT, HITBOX &amp; ENEMY AI KIT for Godot 4 documentation">
+<meta property="og:description" content="Documentation for the KELVARION TOP-DOWN COMBAT, HITBOX &amp; ENEMY AI KIT for Godot 4 (Godot 4): the README that ships with the kit, setup steps and what each script does.">
+
+<meta property="og:type" content="article">
+<link rel="stylesheet" href="../../assets/site.css">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"Article","headline":"KELVARION TOP-DOWN COMBAT, HITBOX &amp; ENEMY AI KIT for Godot 4 documentation","datePublished":"2026-12-14","author":{"@type":"Organization","name":"Kelvarion"},"publisher":{"@type":"Organization","name":"Kelvarion"}}
+</script>
+<script defer src="/kw.js"></script></head>
+<body>
+<header class="nav"><nav class="wrap" aria-label="Main"><a class="logo" href="/"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#4fd2f5"/><path d="M9 7h4.4v7.6L19.8 7H25l-7.2 8.4L25.4 25h-5.3l-5.3-6.8-1.4 1.6V25H9z" fill="#04131b"/></svg>Kelvarion</a><input type="checkbox" id="nvt" class="nvt" aria-label="Open menu"><span class="burger" aria-hidden="true"><span></span></span><div class="navlinks"><details class="dd"><summary>Products</summary><div class="ddp"><a href="/trades/">Contractor spreadsheets<small>Estimating, quotes and job costing</small></a><a href="/landlords/">Landlord tools<small>Rent, repairs and rental math</small></a><a href="/freelancers/">Freelancer tools<small>Quotes, invoices and rates</small></a><a href="/sellers/">Seller tools<small>Fees, shipping and margins</small></a><a href="/#extensions">Browser extensions<small>Free to start, Pro when you need it</small></a><a href="/plugins/">WordPress and Shopify plugins<small>For contractor and shop sites</small></a><a href="/assets/">Game and dev assets<small>Free Lite packs and Godot tutorials</small></a><a href="/roblox/">Roblox Studio tools<small>Plugins, guides and our games</small></a><a href="/apify/">Apify data<small>Public-web Actors and blueprints</small></a><a href="/apps/">Android apps<small>Ledger apps, in testing</small></a><a href="/games/">Games<small>Seven free browser games</small></a><a href="/studio/">Web Studio<small>Websites for local businesses</small></a></div></details><a href="/studio/">Websites</a><a href="/compare/">Compare</a><a href="/guides/">Guides</a><a class="navcta" href="/tools/">Free tools &rarr;</a></div></nav></header>
+<main class="article">
+<h1>KELVARION TOP-DOWN COMBAT, HITBOX &amp; ENEMY AI KIT for Godot 4 documentation</h1>
+<p class="note">Published December 14, 2026. This is the README file that ships with the kit, unedited.</p>
+<p><a class="btn" href="https://kelvarion.itch.io/godot-hitbox-hurtbox" rel="noopener" data-track="itch_click" data-track-meta="docs-combat-ai">Free Lite and full kit on the itch page</a></p>
+<pre style="white-space:pre-wrap">========================================================================
+KELVARION TOP-DOWN COMBAT, HITBOX &amp; ENEMY AI KIT for Godot 4
+========================================================================
+
+Hit detection, health and enemy behaviour for 2D action games, in pure
+GDScript. No plugin to enable, no autoloads, no dependencies. Tested on
+Godot 4.3, 4.7.2 and 4.8 (standard build, Windows).
+
+  addons/kelvarion_combat/hitbox_hurtbox/   KlvHitbox2D, KlvHurtbox2D, KlvHitInfo
+  addons/kelvarion_combat/health/           KlvHealthComponent, KlvDamageNumber
+  addons/kelvarion_combat/ai/               KlvEnemyBrain
+
+Dependencies: health needs hitbox_hurtbox. ai needs both. hitbox_hurtbox
+works on its own. Copy all three folders if unsure.
+
+
+TRY THE DEMO
+------------
+Open project.godot and press F5. Fight waves of slimes and brutes.
+Move with WASD or arrows. Attack with Space, J or a mouse click (the click
+also aims). Gamepad: stick to move, X to attack. R restarts.
+
+
+ADD IT TO YOUR GAME
+-------------------
+Copy addons/kelvarion_combat/ into your project. The classes (all prefixed
+Klv) then appear in the "Add Node" dialog. If Godot reports an unknown Klv
+class, let the editor finish importing, or reopen the project once.
+
+
+1. HITBOX AND HURTBOX
+---------------------
+A hitbox deals damage. A hurtbox takes it. Both are Area2D nodes: give each
+a CollisionShape2D.
+
+    Player (CharacterBody2D)
+        Hurtbox     (KlvHurtbox2D, team "player")
+        Hitbox      (KlvHitbox2D,  team "player", damage 10)
+        Health      (KlvHealthComponent)
+
+Connect them and swing:
+
+    $Hurtbox.health = $Health
+    $Hitbox.position = facing * 34.0
+    $Hitbox.swing(0.14)               # active for 0.14 s, then off
+
+A hitbox strikes each hurtbox once per activation. Hurtboxes on the same
+team are ignored, unless friendly_fire is on. It also catches a hurtbox that
+was already inside when it switched on.
+
+KlvHitbox2D: damage, knockback_force, team, friendly_fire, critical_chance,
+critical_multiplier, rehit_interval (for spikes and fire: forget victims
+this often so they are hit again), active, swing(seconds), reset_hits(),
+signal hit(hurtbox, info).
+KlvHurtbox2D: team, enabled (switch off while rolling), health, signal
+hurt(info). Leave health empty to handle the hit yourself.
+KlvHitInfo: damage, knockback (already pointing away), team, critical,
+source, position.
+
+The health slot of a hurtbox accepts any node that has
+apply_hit(info) -&gt; bool, so you can use your own health code instead.
+
+
+2. HEALTH
+---------
+    $Health.died.connect(queue_free)
+    $Health.knocked_back.connect(func(push: Vector2) -&gt; void: velocity += push)
+
+KlvHealthComponent: max_health, invincibility_time (i-frames after a hit
+that does not kill), knockback_resistance (0 to 1), damage_multiplier
+(armour or weak spot), show_damage_numbers, health, fraction().
+Methods: apply_hit(info), damage(amount) (skips i-frames), heal(amount),
+kill(), revive(portion), set_max_health(value, refill), is_alive(),
+is_invincible(), to_dict(), from_dict(data).
+Signals: damaged, healed, health_changed, knocked_back, invincibility_changed,
+died.
+
+Damage numbers are small Node2D nodes that float up and free themselves.
+Use them on their own:
+
+    KlvDamageNumber.spawn(self, global_position, "12", Color.WHITE)
+
+Draw a flicker while is_invincible() is true. Knockback is a push you add
+to your own velocity and let fade: the kit does not move your body.
+
+
+3. ENEMY AI
+-----------
+KlvEnemyBrain chooses between PATROL, CHASE, ATTACK and RETREAT. It never
+moves anything itself: you read its velocity and move your body, and you
+switch a hitbox on when it says strike.
+
+    Enemy (CharacterBody2D)
+        Hurtbox, Hitbox, Health
+        Brain       (KlvEnemyBrain)
+
+    extends CharacterBody2D
+
+    @onready var brain: KlvEnemyBrain = $Brain
+    @onready var health: KlvHealthComponent = $Health
+
+
+    func _ready() -&gt; void:
+        $Hurtbox.health = health
+        brain.actor = self
+        brain.health = health
+        brain.target = get_tree().get_first_node_in_group("player")
+        brain.strike.connect(func(direction: Vector2) -&gt; void:
+            $Hitbox.position = direction * 30.0
+            $Hitbox.swing(0.12))
+        health.knocked_back.connect(func(push: Vector2) -&gt; void: velocity += push)
+        health.died.connect(queue_free)
+
+
+    func _physics_process(_delta: float) -&gt; void:
+        velocity = brain.velocity
+        move_and_slide()
+
+The brain patrols between patrol_points (empty means back and forth around
+its start), chases when the target comes within sight_range and gives up
+beyond lose_range. Inside attack_range it winds up for attack_windup
+seconds (attack_started: play a telegraph, windup_progress() goes 0 to 1),
+then strike fires once, then it recovers and waits attack_cooldown. When
+health falls to retreat_below (a fraction) it backs off once for
+retreat_time. Set retreat_below to 0 for enemies that fight to the end.
+
+Make a new kind of enemy by changing numbers: the demo's slime and brute
+are one scene with different values (see KINDS in demo/enemy.gd). For a
+ranged enemy, spawn a projectile from the strike signal instead of
+swinging a hitbox.
+
+KlvEnemyBrain: actor, target, health, patrol_points, patrol_radius,
+patrol_wait, patrol_speed, chase_speed, retreat_speed, sight_range,
+lose_range, attack_range, attack_windup, attack_recovery, attack_cooldown,
+retreat_below, retreat_time, state, velocity, facing.
+Signals: state_changed, attack_started, strike, attack_finished.
+
+
+SAVING AND PAIRING
+------------------
+health.to_dict() is plain data:
+
+    SaveManager.save_slot("slot_1", {"hero": $Health.to_dict()})
+    var loaded := SaveManager.load_slot("slot_1")
+    if loaded.ok:
+        $Health.from_dict(loaded.data["hero"])
+
+That is SaveManager from Kelvarion Core Systems (sold separately). With the
+Kelvarion Dialogue, Quest &amp; State Machine Kit (sold separately), count
+kills with one line:
+
+    enemy_health.died.connect(func(_info: KlvHitInfo) -&gt; void: quests.progress("slime"))
+
+and let a KlvStateMachine drive your player (Idle, Walk, Attack) while the
+hitbox does the damage. Core Systems' JuiceManager adds screen shake and
+hitstop: call JuiceManager.hitstop(0.06) from a hitbox's hit signal.
+This kit does not need either of them.
+
+
+TESTS
+-----
+    godot --headless --path . --import
+    godot --headless --path . res://tests/run_tests.tscn
+
+Delete tests/ and demo/ when you no longer need them.
+
+
+LIMITS, SO YOU KNOW
+-------------------
+- 2D, top-down or side view. There is no 3D version.
+- No pathfinding: enemies walk straight at the target and slide along
+  walls. Add NavigationAgent2D yourself and feed the brain's velocity.
+- No animation or sound: the kit gives you signals to hook them to.
+- Melee only. Ranged attacks are yours to build from the strike signal.
+- The brain is a fixed four-state design. For anything bigger, use a state
+  machine and keep the hitbox, hurtbox and health nodes.
+- Hits are checked once per physics frame; very fast bullets need a
+  RayCast2D of their own.
+- The demo art is a clean starting point, not finished game art.
+- Tested on Windows desktop builds of Godot, standard (not .NET).
+
+License: royalty-free commercial use, see LICENSE.txt.
+Built with AI-assisted engineering tools and checked by automated tests.
+</pre>
+<p><a href="https://kelvarion.itch.io/godot-hitbox-hurtbox" rel="noopener" data-track="itch_click" data-track-meta="docs-combat-ai-foot">Free Lite and full kit on the itch page</a> &middot; <a href="/assets/">All Godot kits</a></p>
+<p class="note">Built with AI assistance: we use AI tools to help draft and build our pages, tools and files.</p>
+</main>
+<footer><div class="fcols"><div><p>Products</p><a href="/trades/">Contractor spreadsheets</a><a href="/landlords/">Landlord tools</a><a href="/freelancers/">Freelancer tools</a><a href="/sellers/">Seller tools</a><a href="/#extensions">Browser extensions</a><a href="/plugins/">WordPress and Shopify plugins</a></div><div><p>Build and play</p><a href="/assets/">Game and dev assets</a><a href="/roblox/">Roblox Studio tools</a><a href="/apify/">Apify data</a><a href="/apps/">Android apps</a><a href="/games/">Games</a><a href="/studio/">Web Studio</a></div><div><p>Learn</p><a href="/tools/">Free tools</a><a href="/guides/">Guides</a><a href="/compare/">Comparisons</a><a href="/samples/">Worked examples</a><a href="/roblox/pre-launch-checklist/">Pre-launch checklist</a></div><div><p>Company</p><a href="/about/">About</a><a href="/privacy/">Website privacy</a><a href="mailto:kelvariondev@gmail.com">kelvariondev@gmail.com</a></div></div>Kelvarion · <a href="../">More guides</a> · <a href="mailto:kelvariondev@gmail.com">kelvariondev@gmail.com</a></footer>
+</body>
+</html>

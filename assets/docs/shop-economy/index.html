@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KELVARION SHOP, WALLET &amp; ECONOMY KIT for Godot 4 documentation</title>
+<meta name="description" content="Documentation for the KELVARION SHOP, WALLET &amp; ECONOMY KIT for Godot 4 (Godot 4): the README that ships with the kit, setup steps and what each script does.">
+<link rel="canonical" href="https://kelvarionworks.com/assets/docs/shop-economy/">
+<meta property="og:title" content="KELVARION SHOP, WALLET &amp; ECONOMY KIT for Godot 4 documentation">
+<meta property="og:description" content="Documentation for the KELVARION SHOP, WALLET &amp; ECONOMY KIT for Godot 4 (Godot 4): the README that ships with the kit, setup steps and what each script does.">
+
+<meta property="og:type" content="article">
+<link rel="stylesheet" href="../../assets/site.css">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"Article","headline":"KELVARION SHOP, WALLET &amp; ECONOMY KIT for Godot 4 documentation","datePublished":"2026-12-14","author":{"@type":"Organization","name":"Kelvarion"},"publisher":{"@type":"Organization","name":"Kelvarion"}}
+</script>
+<script defer src="/kw.js"></script></head>
+<body>
+<header class="nav"><nav class="wrap" aria-label="Main"><a class="logo" href="/"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#4fd2f5"/><path d="M9 7h4.4v7.6L19.8 7H25l-7.2 8.4L25.4 25h-5.3l-5.3-6.8-1.4 1.6V25H9z" fill="#04131b"/></svg>Kelvarion</a><input type="checkbox" id="nvt" class="nvt" aria-label="Open menu"><span class="burger" aria-hidden="true"><span></span></span><div class="navlinks"><details class="dd"><summary>Products</summary><div class="ddp"><a href="/trades/">Contractor spreadsheets<small>Estimating, quotes and job costing</small></a><a href="/landlords/">Landlord tools<small>Rent, repairs and rental math</small></a><a href="/freelancers/">Freelancer tools<small>Quotes, invoices and rates</small></a><a href="/sellers/">Seller tools<small>Fees, shipping and margins</small></a><a href="/#extensions">Browser extensions<small>Free to start, Pro when you need it</small></a><a href="/plugins/">WordPress and Shopify plugins<small>For contractor and shop sites</small></a><a href="/assets/">Game and dev assets<small>Free Lite packs and Godot tutorials</small></a><a href="/roblox/">Roblox Studio tools<small>Plugins, guides and our games</small></a><a href="/apify/">Apify data<small>Public-web Actors and blueprints</small></a><a href="/apps/">Android apps<small>Ledger apps, in testing</small></a><a href="/games/">Games<small>Seven free browser games</small></a><a href="/studio/">Web Studio<small>Websites for local businesses</small></a></div></details><a href="/studio/">Websites</a><a href="/compare/">Compare</a><a href="/guides/">Guides</a><a class="navcta" href="/tools/">Free tools &rarr;</a></div></nav></header>
+<main class="article">
+<h1>KELVARION SHOP, WALLET &amp; ECONOMY KIT for Godot 4 documentation</h1>
+<p class="note">Published December 14, 2026. This is the README file that ships with the kit, unedited.</p>
+<p><a class="btn" href="https://kelvarion.itch.io/godot-wallet-currency" rel="noopener" data-track="itch_click" data-track-meta="docs-shop-economy">Free Lite and full kit on the itch page</a></p>
+<pre style="white-space:pre-wrap">========================================================================
+KELVARION SHOP, WALLET &amp; ECONOMY KIT for Godot 4
+========================================================================
+
+A wallet for any number of currencies, a shop that buys and sells for it
+(stock, scarcity pricing, a pile-of-goods penalty, bulk and festival
+discounts, daily restocking) and a buy and sell screen made of ordinary
+Controls. Pure typed GDScript: no plugin to enable, no autoloads, no
+dependencies. Tested on Godot 4.3, 4.7.2 and 4.8 (standard build, Windows).
+
+  addons/kelvarion_shop/core/      KlvWallet, KlvPricing, KlvShopBag
+  addons/kelvarion_shop/shop/      KlvShop
+  addons/kelvarion_shop/ui/        KlvShopPanel
+  addons/kelvarion_shop/content/   KlvSampleGoods (a ready-made village store)
+
+Dependencies: KlvShop needs KlvWallet and KlvPricing, and KlvShopPanel needs
+KlvShop, so copy the whole addon.
+
+
+TRY THE DEMO
+------------
+Open project.godot and press F5. Click a row and press Buy or Sell (or B and
+S). 1, 5 and 0 choose an amount of 1, 5 or 10. N starts a new day and
+restocks the shelves; F turns a 20% festival discount on and off.
+
+
+ADD IT TO YOUR GAME
+-------------------
+Copy addons/kelvarion_shop/ into your project. The classes (all prefixed
+Klv) then appear in the "Add Node" dialog. If Godot reports an unknown Klv
+class, let the editor finish importing, or reopen the project once.
+
+
+1. THE WALLET
+-------------
+    var wallet := KlvWallet.new()
+    wallet.add(250)  # gold by default
+    wallet.add(3, "gems")
+    print(wallet.spend(40), " ", wallet.balance())  # true 210
+    print(wallet.spend_all({"gold": 500, "gems": 1}))  # false, no change
+
+Balances are whole numbers and never go below zero. A spend that cannot be
+afforded returns false and changes nothing; spend_all() pays several
+currencies together or none. max_balance caps a currency (0 = no cap) and
+add() returns how much really fitted. Signals: changed(currency, balance)
+and spent(currency, amount).
+
+
+2. A SHOP
+---------
+    var shop := KlvShop.new()
+    shop.set_price("potion", 20, "Healing Potion")  # base price = its worth
+    shop.add_stock("potion", 10, 3)  # 10 on shelf, +3 a day
+    var bag := KlvShopBag.new()  # or your own inventory
+    var result := shop.buy("potion", 2, wallet, bag)
+    print(result["ok"], " ", result["total"])  # true 51 (thin shelf, dearer)
+
+set_price() gives an item its base price, what it is worth. The shop asks
+base x buy_markup (1.25) and pays base x sell_ratio (0.5). add_stock(id,
+count, per_day, top) puts goods on the shelf: per_day more arrive on every
+restock(), never above the top (the first count unless you give one).
+buy() and sell() return a Dictionary: ok, reason, item_id, amount and total.
+The reasons are KlvShop.OK, BAD_AMOUNT, UNKNOWN_ITEM, OUT_OF_STOCK,
+CANNOT_AFFORD, NO_SPACE, NOT_ENOUGH_ITEMS and WONT_BUY, and a refused trade
+changes nothing: not the wallet, not the shelf, not the container.
+
+The container can be any object with count_of(id), add_item(id, amount) -&gt;
+leftover and remove_item(id, amount) -&gt; removed. That includes KlvInventory
+from the Inventory &amp; Crafting kit and GridInventory from Core Systems.
+KlvShopBag is a small one for prototypes. Prices can come from a registry:
+shop.use_registry(registry) reads ids(), get_item(id).value, display_name and
+color (the Inventory &amp; Crafting KlvItemRegistry has them all).
+
+PRICES. The next unit costs more as the shelf thins: stock_factor() is 1.0 at
+the usual stock, 1.5 on an empty shelf and 0.5 on a double shelf (elasticity
+0.5; 0 turns it off). A big order is priced one unit at a time and buying 10 or
+more at once takes bulk_per_step off per bulk_step. A shop that already holds a
+lot pays less for more: glut_factor(). quote_buy() and quote_sell() return the
+exact total a trade would use, so a screen never shows a different number.
+
+
+3. SELLING BACK
+---------------
+    shop.set_price("ore", 10)
+    bag.add_item("ore", 3)
+    var sold := shop.sell("ore", 3, wallet, bag)  # half price, less in a pile
+    print(sold["ok"], " ", sold["total"])  # true 12
+
+
+4. DAYS AND FESTIVALS
+---------------------
+    shop.discount = 0.2  # festival: 20% off everything
+    shop.restock(1)  # a new day on the shelves
+    # shop.bind_clock(clock)  # or restock on every day_changed
+
+restock(days) tops up every shelf. bind_clock(clock) calls restock(1) for
+every day_changed signal of any object that has one, such as KlvGameClock from
+the Day-Night &amp; Weather kit. Keep your own reference to the shop: the clock
+does not keep it alive. discount is a number from 0 to 0.9, so a festival, a
+reputation level or a coupon is one assignment.
+
+
+5. THE SHOP SCREEN
+------------------
+    var panel := KlvShopPanel.new()
+    panel.position = Vector2(40, 40)
+    panel.size = Vector2(700, 500)
+    add_child(panel)
+    panel.setup(shop, wallet, bag)  # lists, amounts, buy and sell
+    panel.transaction.connect(func(r: Dictionary, _b: bool): print(r["reason"]))
+
+The panel is plain Controls (two item lists, amount buttons, Buy and Sell, a
+wallet line and a message). Drive it from code with select_buy(), select_sell(),
+set_quantity(), buy_selected() and sell_selected(), restyle the Controls it
+makes, or ignore it and call the shop from your own UI.
+
+
+6. SAVING
+---------
+    var data := {"wallet": wallet.to_dict(), "shop": shop.to_dict(), "bag": bag.to_dict()}
+    SaveManager.save_slot("run", data)
+    var loaded := SaveManager.load_slot("run")
+    if loaded.ok:
+        wallet.apply_dict(loaded.data["wallet"])
+        shop.apply_dict(loaded.data["shop"])
+        bag.apply_dict(loaded.data["bag"])
+
+Wallet, shelves and bag save as plain JSON-safe Dictionaries. Prices are
+configuration, so they are not saved. apply_dict() skips anything it does not
+recognize, so removing an item from your game cannot break an old save.
+
+
+LIMITS
+------
+One wallet per owner and one price list per shop. No haggling, reputation or
+shop owner money. Prices follow the shelf, not time or a wider market. The
+panel is a plain list screen: no drag and drop and no icons beyond a colored
+dot (give your own art to the Controls). Items are ids and counts, so there is
+no durability or stats. 2D-friendly Controls only. Web, mobile, console and C#
+projects have not been tested.
+
+
+HOW IT WAS MADE
+---------------
+Written with AI-assisted engineering tools and checked by an automated suite
+of 26 headless tests. Run it yourself:
+godot --headless --path . --import, then
+godot --headless --path . res://tests/run_tests.tscn
+
+
+LICENSE
+-------
+See LICENSE.txt: royalty-free for unlimited commercial games; you may not
+resell or republish the kit itself.
+</pre>
+<p><a href="https://kelvarion.itch.io/godot-wallet-currency" rel="noopener" data-track="itch_click" data-track-meta="docs-shop-economy-foot">Free Lite and full kit on the itch page</a> &middot; <a href="/assets/">All Godot kits</a></p>
+<p class="note">Built with AI assistance: we use AI tools to help draft and build our pages, tools and files.</p>
+</main>
+<footer><div class="fcols"><div><p>Products</p><a href="/trades/">Contractor spreadsheets</a><a href="/landlords/">Landlord tools</a><a href="/freelancers/">Freelancer tools</a><a href="/sellers/">Seller tools</a><a href="/#extensions">Browser extensions</a><a href="/plugins/">WordPress and Shopify plugins</a></div><div><p>Build and play</p><a href="/assets/">Game and dev assets</a><a href="/roblox/">Roblox Studio tools</a><a href="/apify/">Apify data</a><a href="/apps/">Android apps</a><a href="/games/">Games</a><a href="/studio/">Web Studio</a></div><div><p>Learn</p><a href="/tools/">Free tools</a><a href="/guides/">Guides</a><a href="/compare/">Comparisons</a><a href="/samples/">Worked examples</a><a href="/roblox/pre-launch-checklist/">Pre-launch checklist</a></div><div><p>Company</p><a href="/about/">About</a><a href="/privacy/">Website privacy</a><a href="mailto:kelvariondev@gmail.com">kelvariondev@gmail.com</a></div></div>Kelvarion · <a href="../">More guides</a> · <a href="mailto:kelvariondev@gmail.com">kelvariondev@gmail.com</a></footer>
+</body>
+</html>

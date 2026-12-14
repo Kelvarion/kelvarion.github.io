@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KELVARION DAY-NIGHT, SEASONS &amp; WEATHER KIT for Godot 4 documentation</title>
+<meta name="description" content="Documentation for the KELVARION DAY-NIGHT, SEASONS &amp; WEATHER KIT for Godot 4 (Godot 4): the README that ships with the kit, setup steps and what each script does.">
+<link rel="canonical" href="https://kelvarionworks.com/assets/docs/day-night-weather/">
+<meta property="og:title" content="KELVARION DAY-NIGHT, SEASONS &amp; WEATHER KIT for Godot 4 documentation">
+<meta property="og:description" content="Documentation for the KELVARION DAY-NIGHT, SEASONS &amp; WEATHER KIT for Godot 4 (Godot 4): the README that ships with the kit, setup steps and what each script does.">
+
+<meta property="og:type" content="article">
+<link rel="stylesheet" href="../../assets/site.css">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"Article","headline":"KELVARION DAY-NIGHT, SEASONS &amp; WEATHER KIT for Godot 4 documentation","datePublished":"2026-12-14","author":{"@type":"Organization","name":"Kelvarion"},"publisher":{"@type":"Organization","name":"Kelvarion"}}
+</script>
+<script defer src="/kw.js"></script></head>
+<body>
+<header class="nav"><nav class="wrap" aria-label="Main"><a class="logo" href="/"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#4fd2f5"/><path d="M9 7h4.4v7.6L19.8 7H25l-7.2 8.4L25.4 25h-5.3l-5.3-6.8-1.4 1.6V25H9z" fill="#04131b"/></svg>Kelvarion</a><input type="checkbox" id="nvt" class="nvt" aria-label="Open menu"><span class="burger" aria-hidden="true"><span></span></span><div class="navlinks"><details class="dd"><summary>Products</summary><div class="ddp"><a href="/trades/">Contractor spreadsheets<small>Estimating, quotes and job costing</small></a><a href="/landlords/">Landlord tools<small>Rent, repairs and rental math</small></a><a href="/freelancers/">Freelancer tools<small>Quotes, invoices and rates</small></a><a href="/sellers/">Seller tools<small>Fees, shipping and margins</small></a><a href="/#extensions">Browser extensions<small>Free to start, Pro when you need it</small></a><a href="/plugins/">WordPress and Shopify plugins<small>For contractor and shop sites</small></a><a href="/assets/">Game and dev assets<small>Free Lite packs and Godot tutorials</small></a><a href="/roblox/">Roblox Studio tools<small>Plugins, guides and our games</small></a><a href="/apify/">Apify data<small>Public-web Actors and blueprints</small></a><a href="/apps/">Android apps<small>Ledger apps, in testing</small></a><a href="/games/">Games<small>Seven free browser games</small></a><a href="/studio/">Web Studio<small>Websites for local businesses</small></a></div></details><a href="/studio/">Websites</a><a href="/compare/">Compare</a><a href="/guides/">Guides</a><a class="navcta" href="/tools/">Free tools &rarr;</a></div></nav></header>
+<main class="article">
+<h1>KELVARION DAY-NIGHT, SEASONS &amp; WEATHER KIT for Godot 4 documentation</h1>
+<p class="note">Published December 14, 2026. This is the README file that ships with the kit, unedited.</p>
+<p><a class="btn" href="https://kelvarion.itch.io/godot-game-clock-calendar" rel="noopener" data-track="itch_click" data-track-meta="docs-day-night-weather">Free Lite and full kit on the itch page</a></p>
+<pre style="white-space:pre-wrap">========================================================================
+KELVARION DAY-NIGHT, SEASONS &amp; WEATHER KIT for Godot 4
+========================================================================
+
+A game clock with a calendar (hours, days, four seasons, years), smooth day
+and night lighting for 2D scenes, seeded weather that follows the season
+(clear, cloudy, rain, storm, snow, fog) with code-drawn rain, snow and fog,
+lamps that switch on at dusk, and a scheduler for "every day at 08:00".
+Pure typed GDScript: no plugin to enable, no autoloads, no dependencies.
+Tested on Godot 4.3, 4.7.2 and 4.8 (standard build, Windows).
+
+  addons/kelvarion_time/core/       KlvGameClock
+  addons/kelvarion_time/lighting/   KlvDayNightCycle, KlvNightLight
+  addons/kelvarion_time/weather/    KlvWeatherSystem, KlvWeatherFx
+  addons/kelvarion_time/events/     KlvSchedule
+
+Dependencies: everything needs core/ (KlvGameClock). KlvDayNightCycle refers
+to KlvWeatherSystem and KlvNightLight to KlvDayNightCycle, so copy the whole
+addon.
+
+
+TRY THE DEMO
+------------
+Open project.godot and press F5. Use the buttons, or the keys: 1 to 4 jump
+to dawn, noon, dusk and midnight, S for the next season, R T N F C force
+rain, storm, snow, fog or clear, A returns to the scheduled weather, Space
+pauses. The speed buttons run a day in 2 minutes, 6 seconds or 1 second.
+
+
+ADD IT TO YOUR GAME
+-------------------
+Copy addons/kelvarion_time/ into your project. The classes (all prefixed
+Klv) then appear in the "Add Node" dialog. If Godot reports an unknown Klv
+class, let the editor finish importing, or reopen the project once.
+
+
+1. THE CLOCK
+------------
+    var clock := KlvGameClock.new()
+    clock.day_length_seconds = 120.0      # one game day = two real minutes
+    add_child(clock)
+    clock.set_time(0, 6.5)                # day 0, 06:30
+    clock.hour_changed.connect(func(hour: int): print(hour))
+    print(clock.date_text(), clock.clock_text())   # Spring 1, Year 1 06:30
+
+All time is one number, total_hours, so a save is a single value. Read it
+with day(), hour(), minute(), hour_float(), season(), day_of_season(),
+year(), weekday(), period(), clock_text() and date_text(). Seasons last
+days_per_season days (7 by default), four seasons make a year.
+
+Signals: hour_changed, day_changed, season_changed, year_changed (all fire
+once per boundary crossed, so advance(72.0) announces every hour and day in
+order) and time_jumped (after set_time and apply_dict). advance() never goes
+backwards. While a signal is being emitted, clock.boundary_hours says which
+boundary it is. time_scale speeds time up or stops it, and auto_tick = false
+lets you call tick(delta) yourself.
+
+
+2. DAY, NIGHT AND WEATHER
+-------------------------
+    var weather := KlvWeatherSystem.new()
+    weather.clock = clock
+    weather.weather_seed = 2024           # the whole weather is this number
+    add_child(weather)
+    var cycle := KlvDayNightCycle.new()
+    cycle.clock = clock
+    cycle.weather = weather               # storms darken the scene
+    add_child(cycle)                      # adds a CanvasModulate for you
+
+KlvDayNightCycle tints the scene by adding a CanvasModulate: blue at night,
+orange at sunrise and sunset, near white by day, cooler in winter. Sunrise and
+sunset move with the season (summer 05:00 to 21:00, winter 07:30 to 16:30).
+Everything in the same CanvasLayer is tinted, so put your HUD and the weather
+effect in a separate CanvasLayer. night_floor keeps nights playable.
+
+The static helpers (sun_height, daylight, darkness, ambient) are plain
+functions of the hour and season, so you can use them without a node.
+
+KlvWeatherSystem cuts time into 6-hour slots. The weather of a slot depends
+only on the seed, the slot number and that slot's season, so forecast(n)
+looks ahead, nothing needs saving except the seed, and the same seed gives
+the same weather on every tested Godot version. Winter has snow and no rain,
+summer is mostly clear with the odd storm. force(state, hours) overrides it
+for a while; clear_forced() hands back. light_multiplier() says how much light
+the weather leaves, and the cycle uses it.
+
+
+3. LAMPS AND EFFECTS
+--------------------
+    var lamp := KlvNightLight.new()
+    lamp.cycle = cycle
+    lamp.position = Vector2(120, 80)
+    add_child(lamp)                       # glows when it gets dark
+    var fx := KlvWeatherFx.new()
+    fx.weather = weather
+    layer.add_child(fx)                   # rain, snow and fog, drawn by code
+
+KlvNightLight is a PointLight2D with a soft round texture made by code. Its
+energy follows the darkness: off in daylight, full at night, with a little
+flicker. KlvWeatherFx draws rain, storms with lightning, snow and fog from
+the weather; it needs no textures or particles. Put it in a CanvasLayer with
+a higher layer number than the world.
+
+
+4. EVENTS ON THE CALENDAR
+-------------------------
+    var schedule := KlvSchedule.new()
+    schedule.clock = clock
+    add_child(schedule)
+    schedule.every_day_at(8, func(day: int): print("Shop opens"))
+    var harvest := func(year: int): print("Harvest, year ", year)
+    schedule.on_date(KlvGameClock.Season.AUTUMN, 3, harvest)   # every Autumn 3
+    weather.force(KlvWeatherSystem.State.STORM, 3.0)   # 3 game hours
+    var next_six := weather.forecast(2)
+
+every_day_at(hour, callable) calls your function each day at that hour with
+the day number. on_date(season, day_of_season, callable) calls it once a
+year at midnight with the year. Entries are code, not data: set them up
+again when the game starts. set_time() fires nothing, so loading a game does
+not replay old events.
+
+
+5. SAVING
+---------
+clock.to_dict() and weather.to_dict() are plain JSON-safe Dictionaries. With
+the SaveManager from our Core Systems kit:
+
+    var data := {"clock": clock.to_dict(), "weather": weather.to_dict()}
+    SaveManager.save_slot("run", data)
+    var loaded := SaveManager.load_slot("run")
+    if loaded.ok:
+        clock.apply_dict(loaded.data["clock"])
+        weather.apply_dict(loaded.data["weather"])
+
+apply_dict() accepts partial or odd data and clamps it.
+
+
+LIMITS, SO YOU KNOW
+-------------------
+- 2D only: it tints a CanvasModulate and drives PointLight2D lamps. There is
+  no 3D sun, no sky shader and no volumetric clouds.
+- The weather is global. There are no regions, wind or temperature.
+- Weather changes at slot borders (every 6 hours by default) with a fade
+  through a short lull, not a continuous simulation.
+- The calendar has four equal seasons and 24-hour days. No months, moons or
+  leap years. Weekdays repeat every 7 days.
+- period() uses fixed hours; for the sun use KlvDayNightCycle.sun_height().
+- Rain and snow are drawn effects. They do not wet your sprites, make
+  puddles or stop your game's physics.
+- The demo village is drawn by code. Bring your own art.
+- Tested on Windows desktop builds of Godot, standard (not .NET).
+
+License: royalty-free commercial use, see LICENSE.txt.
+Built with AI-assisted engineering tools and checked by automated tests.
+</pre>
+<p><a href="https://kelvarion.itch.io/godot-game-clock-calendar" rel="noopener" data-track="itch_click" data-track-meta="docs-day-night-weather-foot">Free Lite and full kit on the itch page</a> &middot; <a href="/assets/">All Godot kits</a></p>
+<p class="note">Built with AI assistance: we use AI tools to help draft and build our pages, tools and files.</p>
+</main>
+<footer><div class="fcols"><div><p>Products</p><a href="/trades/">Contractor spreadsheets</a><a href="/landlords/">Landlord tools</a><a href="/freelancers/">Freelancer tools</a><a href="/sellers/">Seller tools</a><a href="/#extensions">Browser extensions</a><a href="/plugins/">WordPress and Shopify plugins</a></div><div><p>Build and play</p><a href="/assets/">Game and dev assets</a><a href="/roblox/">Roblox Studio tools</a><a href="/apify/">Apify data</a><a href="/apps/">Android apps</a><a href="/games/">Games</a><a href="/studio/">Web Studio</a></div><div><p>Learn</p><a href="/tools/">Free tools</a><a href="/guides/">Guides</a><a href="/compare/">Comparisons</a><a href="/samples/">Worked examples</a><a href="/roblox/pre-launch-checklist/">Pre-launch checklist</a></div><div><p>Company</p><a href="/about/">About</a><a href="/privacy/">Website privacy</a><a href="mailto:kelvariondev@gmail.com">kelvariondev@gmail.com</a></div></div>Kelvarion · <a href="../">More guides</a> · <a href="mailto:kelvariondev@gmail.com">kelvariondev@gmail.com</a></footer>
+</body>
+</html>
