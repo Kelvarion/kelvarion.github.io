@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SectorForge documentation: install, generate a sector, seed and room size</title>
+<meta name="description" content="How to install SectorForge in Roblox Studio, generate a room-and-corridor layout from a seed, set room count and size, and undo with Ctrl+Z.">
+<meta name="theme-color" content="#07090c">
+<link rel="canonical" href="https://kelvarionworks.com/roblox/sectorforge-room-generator-documentation/">
+<meta property="og:type" content="article">
+<meta property="og:title" content="SectorForge documentation: install, generate a sector, seed and room size">
+<meta property="og:description" content="How to install SectorForge in Roblox Studio, generate a room-and-corridor layout from a seed, set room count and size, and undo with Ctrl+Z.">
+<meta property="og:url" content="https://kelvarionworks.com/roblox/sectorforge-room-generator-documentation/">
+<meta property="og:image" content="https://kelvarionworks.com/assets/og.png">
+<script defer src="/kw.js"></script>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#07090c;color:#e8edf3;font:16px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+a{color:#4fd2f5}
+.wrap{max-width:760px;margin:0 auto;padding:0 20px;overflow-wrap:break-word}
+header{border-bottom:1px solid #1c232d}
+header .wrap{display:flex;justify-content:space-between;align-items:center;min-height:56px}
+header a{text-decoration:none;font-weight:700}
+h1{font-size:clamp(1.7rem,5vw,2.5rem);line-height:1.18;margin:36px 0 12px}
+h2{font-size:1.45rem;line-height:1.25;margin:48px 0 12px;scroll-margin-top:12px}
+.lede{color:#a9b4c2}
+nav{display:flex;flex-wrap:wrap;gap:8px 20px}
+img{display:block;width:100%;height:auto;border-radius:10px;border:1px solid #1c232d}
+pre{background:#10151c;border:1px solid #1c232d;border-radius:10px;padding:14px;overflow-x:auto;font-size:.84rem;line-height:1.5}
+code{font-family:ui-monospace,Consolas,monospace;font-size:.92em}
+.table{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:.95rem}
+th,td{text-align:left;border-bottom:1px solid #1c232d;padding:8px 10px 8px 0}
+.limit{color:#8d99a8;font-size:.9rem}
+aside{background:#10151c;border:1px solid #1c232d;border-radius:14px;padding:4px 18px 18px;margin:20px 0}
+.buy{display:block;text-align:center;background:#4fd2f5;color:#04131b;font-weight:700;text-decoration:none;border-radius:10px;padding:12px}
+.check{list-style:none;padding:0}
+.check li{margin:10px 0}
+.check label{display:flex;gap:10px;align-items:flex-start}
+.check input{flex:none;width:18px;height:18px;margin-top:4px}
+footer{color:#8d99a8;font-size:.9rem;padding:40px 0}
+</style>
+</head>
+<body>
+<header><div class="wrap"><a href="/">Kelvarion</a><a href="/roblox/">Roblox tools</a></div></header>
+<main class="wrap">
+
+<h1>SectorForge Builder documentation</h1>
+<p class="lede">SectorForge is a Studio plugin that blocks out a playable map in one click: walled rooms joined by corridors with open doorways, from an Entry to an Extraction. This page covers install, a first sector, the settings and the optional LobbyQueue module.</p>
+<nav><a href="#install">Install</a> <a href="#first">First working result</a> <a href="#api">What it builds</a> <a href="#settings">Settings</a> <a href="#limits">LobbyQueue and limits</a></nav>
+<aside><p><strong>SectorForge Builder</strong>, $19.99 one-time on the Creator Store. Plain readable Luau, no obfuscation.</p>
+<a class="buy" href="https://create.roblox.com/store/asset/106720608176919" data-track="roblox_click" data-track-meta="doc-sectorforge-room-generator-documentation">SectorForge Builder on the Creator Store</a></aside>
+
+<h2 id="demo">See it</h2>
+<p>A short silent clip: a sector generated from a seed in a demo place. Made with AI-assisted tools.</p>
+<video controls muted playsinline preload="none" poster="demo.jpg" width="360" height="640" style="display:block;width:100%;max-width:360px;height:auto;border-radius:10px;border:1px solid #1c232d" src="demo.mp4"></video>
+
+<h2 id="install">1. Install</h2>
+<ol>
+<li>Open the <a href="https://create.roblox.com/store/asset/106720608176919">listing</a> and add it to your inventory.</li>
+<li>In Studio, install it from Toolbox, Inventory, Plugins. A <strong>SectorForge</strong> toolbar with one button appears in the Plugins tab.</li>
+<li>Click the button to open the panel; it docks on the right.</li>
+</ol>
+
+<h2 id="first">2. First working result</h2>
+<p>Leave the defaults (seed 4242, 5 rooms, room size 32) and click <strong>Generate Sector in Workspace</strong>. A model named <code>SectorForge_Seed_4242</code> appears in Workspace. Press Ctrl+Z and it is removed. The status line reads <em>Generates Entry + Spine + Vault + Relay + Extraction (Ctrl+Z supported)</em>.</p>
+
+<h2 id="api">3. What it builds</h2>
+<ul>
+<li>A main path of 3 to 8 rooms from Entry to Extraction.</li>
+<li>A Vault and a Relay side room.</li>
+<li>Walls, doorways, corridors and neon corner beacons.</li>
+</ul>
+<p>Everything is plain anchored Parts grouped by room, with shadows off. No scripts are added to the map.</p>
+
+<h2 id="settings">4. Settings</h2>
+<div class="table"><table>
+<tr><th>Box</th><th>Range</th><th>Effect</th></tr>
+<tr><td>Seed</td><td>any number</td><td>The same number always gives the same layout. <strong>Randomize Seed &amp; Generate</strong> picks a new one.</td></tr>
+<tr><td>Spine rooms</td><td>3 to 8</td><td>Rooms on the main path.</td></tr>
+<tr><td>Room size</td><td>20 to 64 studs</td><td>Size of each room.</td></tr>
+</table></div>
+<p>Try seed 4242, then another seed, then room size 40, to see how the same tool changes the layout.</p>
+
+<h2 id="limits">5. LobbyQueue and limits</h2>
+<p><strong>+ Install LobbyQueue Runtime</strong> adds a ModuleScript named <code>SectorForgeLobbyQueue</code> to ReplicatedStorage. It counts down and launches a squad from a start pad: <code>LobbyQueue.new({ MinPlayers, MaxPlayers, CountdownSeconds })</code> (defaults 1, 4 and 5 seconds), and <code>Tick(dt, playersOnPad)</code> returns a phase of Idle, Countdown or Launched. Your own scripts supply the player list. The generator itself adds no gameplay. For prefabs to dress the rooms see <a href="/roblox/prefabforge-3d-documentation/">PrefabForge</a>.</p>
+
+<footer>Kelvarion Works. Made with AI-assisted tools. Roblox is a trademark of Roblox Corporation; this page is not affiliated with Roblox.</footer>
+</main>
+</body>
+</html>

@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PrefabForge 3D documentation: install, spawn a prefab, what the 16 are</title>
+<meta name="description" content="How to install PrefabForge 3D in Roblox Studio, open its panel, spawn sci-fi and medieval prefabs in front of the camera and undo with Ctrl+Z.">
+<meta name="theme-color" content="#07090c">
+<link rel="canonical" href="https://kelvarionworks.com/roblox/prefabforge-3d-documentation/">
+<meta property="og:type" content="article">
+<meta property="og:title" content="PrefabForge 3D documentation: install, spawn a prefab, what the 16 are">
+<meta property="og:description" content="How to install PrefabForge 3D in Roblox Studio, open its panel, spawn sci-fi and medieval prefabs in front of the camera and undo with Ctrl+Z.">
+<meta property="og:url" content="https://kelvarionworks.com/roblox/prefabforge-3d-documentation/">
+<meta property="og:image" content="https://kelvarionworks.com/assets/og.png">
+<script defer src="/kw.js"></script>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#07090c;color:#e8edf3;font:16px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+a{color:#4fd2f5}
+.wrap{max-width:760px;margin:0 auto;padding:0 20px;overflow-wrap:break-word}
+header{border-bottom:1px solid #1c232d}
+header .wrap{display:flex;justify-content:space-between;align-items:center;min-height:56px}
+header a{text-decoration:none;font-weight:700}
+h1{font-size:clamp(1.7rem,5vw,2.5rem);line-height:1.18;margin:36px 0 12px}
+h2{font-size:1.45rem;line-height:1.25;margin:48px 0 12px;scroll-margin-top:12px}
+.lede{color:#a9b4c2}
+nav{display:flex;flex-wrap:wrap;gap:8px 20px}
+img{display:block;width:100%;height:auto;border-radius:10px;border:1px solid #1c232d}
+pre{background:#10151c;border:1px solid #1c232d;border-radius:10px;padding:14px;overflow-x:auto;font-size:.84rem;line-height:1.5}
+code{font-family:ui-monospace,Consolas,monospace;font-size:.92em}
+.table{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:.95rem}
+th,td{text-align:left;border-bottom:1px solid #1c232d;padding:8px 10px 8px 0}
+.limit{color:#8d99a8;font-size:.9rem}
+aside{background:#10151c;border:1px solid #1c232d;border-radius:14px;padding:4px 18px 18px;margin:20px 0}
+.buy{display:block;text-align:center;background:#4fd2f5;color:#04131b;font-weight:700;text-decoration:none;border-radius:10px;padding:12px}
+.check{list-style:none;padding:0}
+.check li{margin:10px 0}
+.check label{display:flex;gap:10px;align-items:flex-start}
+.check input{flex:none;width:18px;height:18px;margin-top:4px}
+footer{color:#8d99a8;font-size:.9rem;padding:40px 0}
+</style>
+</head>
+<body>
+<header><div class="wrap"><a href="/">Kelvarion</a><a href="/roblox/">Roblox tools</a></div></header>
+<main class="wrap">
+
+<h1>PrefabForge 3D documentation</h1>
+<p class="lede">PrefabForge 3D is a Studio plugin with 16 low-poly prefabs for blocking out sci-fi outposts and medieval villages. This page covers install, a first spawned prefab, the list and what you can change.</p>
+<nav><a href="#install">Install</a> <a href="#first">First working result</a> <a href="#api">The 16 prefabs</a> <a href="#settings">Change a prefab</a> <a href="#limits">What it does not do</a></nav>
+<aside><p><strong>PrefabForge 3D</strong>, $14.99 one-time on the Creator Store. Plain readable Luau, no obfuscation.</p>
+<a class="buy" href="https://create.roblox.com/store/asset/74642668657137" data-track="roblox_click" data-track-meta="doc-prefabforge-3d-documentation">PrefabForge 3D on the Creator Store</a></aside>
+
+<h2 id="demo">See it</h2>
+<p>A short silent clip: the prefabs spawning in a demo place, one click each. Made with AI-assisted tools.</p>
+<video controls muted playsinline preload="none" poster="demo.jpg" width="360" height="640" style="display:block;width:100%;max-width:360px;height:auto;border-radius:10px;border:1px solid #1c232d" src="demo.mp4"></video>
+
+<h2 id="install">1. Install</h2>
+<ol>
+<li>Open the <a href="https://create.roblox.com/store/asset/74642668657137">listing</a> and add it to your inventory.</li>
+<li>In Studio, open Toolbox, Inventory, Plugins (or the Plugins tab) and install it. A <strong>PrefabForge</strong> toolbar with one button appears in the Plugins tab.</li>
+<li>Click the button to open the panel; it docks on the right.</li>
+</ol>
+
+<h2 id="first">2. First working result</h2>
+<ol>
+<li>Click the <strong>Sci-Fi (8)</strong> or <strong>Medieval (8)</strong> tab.</li>
+<li>Click a <strong>+ Spawn</strong> button, for example <em>+ Spawn</em> the stone well.</li>
+<li>The prefab appears in front of your Studio camera. Press Ctrl+Z to remove it again.</li>
+</ol>
+
+<h2 id="api">3. The 16 prefabs</h2>
+<p><strong>Sci-Fi (8):</strong> corridor section, airlock frame, deploy pad with gantry, control console, two cargo crates, beacon pillar, hazard barrier.</p>
+<p><strong>Medieval (8):</strong> stone well, market stall, tavern table and benches, lantern post, barrel, oak crate, stone archway, campfire.</p>
+
+<h2 id="settings">4. Change a prefab</h2>
+<p>Each prefab is a Model of plain anchored Parts: no meshes, no images and no scripts, with shadows off to stay light on phones. After you spawn one, select it and recolour, resize or rearrange the parts like any other model.</p>
+
+<h2 id="limits">5. What it does not do</h2>
+<p>It adds no scripts or gameplay, and it does not generate layouts. For a whole blocked-out map, see <a href="/roblox/sectorforge-room-generator-documentation/">SectorForge</a>.</p>
+
+<footer>Kelvarion Works. Made with AI-assisted tools. Roblox is a trademark of Roblox Corporation; this page is not affiliated with Roblox.</footer>
+</main>
+</body>
+</html>
