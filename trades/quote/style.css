@@ -37,6 +37,10 @@ dd { margin: 0; font-variant-numeric: tabular-nums; }
 .q-meta { text-align: right; flex-shrink: 0; overflow-wrap: normal; }
 thead th { white-space: nowrap; }
 .pre { white-space: pre-wrap; }
+.quick { margin-top: 12px; padding: 12px; border: 2px solid var(--brand); border-radius: 8px; background: #eef7fa; scroll-margin-top: 12px; }
+.quick-title { margin: 0 0 8px; }
+.quick .primary { margin: 10px 0 6px; }
+.q-sample { margin: 8px 0; font-size: .875rem; font-style: italic; color: var(--mute); }
 .logo { display: block; max-width: 180px; max-height: 80px; margin-bottom: 8px; }
 .logo-row { align-items: end; }
 .history { list-style: none; margin: 12px 0 0; padding: 0; }

@@ -31,6 +31,14 @@
       <section aria-labelledby="h-start" class="accent">
         <h2 id="h-start">Start from an example job</h2>
         <div id="starters" class="chips"></div>
+        <div id="quick" class="quick" hidden>
+          <p class="quick-title"><strong id="quick-total"></strong> example quote built. The prices are made up.</p>
+          <label>Your business name, printed at the top (optional)
+            <input id="quick-biz" autocomplete="organization" maxlength="120">
+          </label>
+          <button type="button" id="quick-print" class="primary">Get this quote as a PDF</button>
+          <p class="hint">Change the prices in the lines below first if you plan to send it.</p>
+        </div>
         <p id="preset-note" class="warn" role="status" hidden></p>
         <p class="hint">One tap fills in a sample job. The prices are made up: put in your own.</p>
       </section>
@@ -118,6 +126,7 @@
           <div><img class="logo" alt="Business logo" hidden><strong id="q-biz"></strong><div id="q-contact"></div><div id="q-license"></div></div>
           <div class="q-meta"><strong id="q-title">Quote</strong><div id="q-number"></div><div id="q-valid"></div></div>
         </div>
+        <p id="q-sample" class="q-sample" hidden>Sample prices. Replace them before you send this quote.</p>
         <p id="q-for"></p>
         <p id="q-scope" class="pre"></p>
         <table>
