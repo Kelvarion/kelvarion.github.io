@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KELVARION INVENTORY, EQUIPMENT &amp; CRAFTING KIT for Godot 4 documentation</title>
+<meta name="description" content="Documentation for the KELVARION INVENTORY, EQUIPMENT &amp; CRAFTING KIT for Godot 4 (Godot 4): the README that ships with the kit, setup steps and what each script does.">
+<link rel="canonical" href="https://kelvarionworks.com/assets/docs/inventory-crafting/">
+<meta property="og:title" content="KELVARION INVENTORY, EQUIPMENT &amp; CRAFTING KIT for Godot 4 documentation">
+<meta property="og:description" content="Documentation for the KELVARION INVENTORY, EQUIPMENT &amp; CRAFTING KIT for Godot 4 (Godot 4): the README that ships with the kit, setup steps and what each script does.">
+
+<meta property="og:type" content="article">
+<link rel="stylesheet" href="../../assets/site.css">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"Article","headline":"KELVARION INVENTORY, EQUIPMENT &amp; CRAFTING KIT for Godot 4 documentation","datePublished":"2026-12-14","author":{"@type":"Organization","name":"Kelvarion"},"publisher":{"@type":"Organization","name":"Kelvarion"}}
+</script>
+<script defer src="/kw.js"></script></head>
+<body>
+<header class="nav"><nav class="wrap" aria-label="Main"><a class="logo" href="/"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#4fd2f5"/><path d="M9 7h4.4v7.6L19.8 7H25l-7.2 8.4L25.4 25h-5.3l-5.3-6.8-1.4 1.6V25H9z" fill="#04131b"/></svg>Kelvarion</a><input type="checkbox" id="nvt" class="nvt" aria-label="Open menu"><span class="burger" aria-hidden="true"><span></span></span><div class="navlinks"><details class="dd"><summary>Products</summary><div class="ddp"><a href="/trades/">Contractor spreadsheets<small>Estimating, quotes and job costing</small></a><a href="/landlords/">Landlord tools<small>Rent, repairs and rental math</small></a><a href="/freelancers/">Freelancer tools<small>Quotes, invoices and rates</small></a><a href="/sellers/">Seller tools<small>Fees, shipping and margins</small></a><a href="/#extensions">Browser extensions<small>Free to start, Pro when you need it</small></a><a href="/plugins/">WordPress and Shopify plugins<small>For contractor and shop sites</small></a><a href="/assets/">Game and dev assets<small>Free Lite packs and Godot tutorials</small></a><a href="/roblox/">Roblox Studio tools<small>Plugins, guides and our games</small></a><a href="/apify/">Apify data<small>Public-web Actors and blueprints</small></a><a href="/apps/">Android apps<small>Ledger apps, in testing</small></a><a href="/games/">Games<small>Seven free browser games</small></a><a href="/studio/">Web Studio<small>Websites for local businesses</small></a></div></details><a href="/studio/">Websites</a><a href="/compare/">Compare</a><a href="/guides/">Guides</a><a class="navcta" href="/tools/">Free tools &rarr;</a></div></nav></header>
+<main class="article">
+<h1>KELVARION INVENTORY, EQUIPMENT &amp; CRAFTING KIT for Godot 4 documentation</h1>
+<p class="note">Published December 14, 2026. This is the README file that ships with the kit, unedited.</p>
+<p><a class="btn" href="https://kelvarion.itch.io/godot-stacking-inventory" rel="noopener" data-track="itch_click" data-track-meta="docs-inventory-crafting">Free Lite and full kit on the itch page</a></p>
+<pre style="white-space:pre-wrap">========================================================================
+KELVARION INVENTORY, EQUIPMENT &amp; CRAFTING KIT for Godot 4
+========================================================================
+
+A slot-based inventory with stacking and weight, equipment slots with stat
+bonuses, recipe crafting with batches and unlockable recipes, weighted loot
+tables that drop on any `died` signal, and a clean click-to-move inventory
+panel. Pure typed GDScript: no plugin to enable, no autoloads, no
+dependencies. Tested on Godot 4.3, 4.7.2 and 4.8 (standard build, Windows).
+
+  addons/kelvarion_items/core/       KlvItem, KlvItemRegistry, KlvInventory, KlvEquipment
+  addons/kelvarion_items/crafting/   KlvRecipe, KlvCraftingSystem
+  addons/kelvarion_items/loot/       KlvLootTable, KlvLootDropper, KlvLootPickup
+  addons/kelvarion_items/ui/         KlvInventoryPanel
+  addons/kelvarion_items/content/    KlvStarterContent (sample items, recipes, loot)
+
+Dependencies: core/ is needed by everything. The other folders are optional.
+Delete content/ when you have your own items; nothing else needs it.
+
+
+TRY THE DEMO
+------------
+Open project.godot and press F5. Click a slot, then another, to move or
+swap. Right-click or double-click an item to equip or use it. Shift-click a
+stack to split it. "Slay a slime" rolls a loot table, "Unlock forge recipes"
+opens the locked recipes, and Save / Load keep one JSON string in memory.
+
+
+ADD IT TO YOUR GAME
+-------------------
+Copy addons/kelvarion_items/ into your project. The classes (all prefixed
+Klv) then appear in the "Add Node" dialog. If Godot reports an unknown Klv
+class, let the editor finish importing, or reopen the project once.
+
+
+1. ITEMS AND THE BAG
+--------------------
+    var registry := KlvStarterContent.registry()
+    var bag := KlvInventory.new(registry, 24, 60.0)   # 24 slots, 60 kg
+    var leftover := bag.add_item("iron_ore", 30)     # what did not fit
+    bag.remove_item("iron_ore", 4)                   # how many were taken
+
+Describe your own items with KlvItem.make(id, name, category, max_stack,
+weight) and register them in a KlvItemRegistry. An item that can be worn
+sets equip_slot (for example "weapon") and modifiers (for example
+{"attack": 6.0}). The id is what goes in save files: never rename it after
+you ship.
+
+KlvInventory methods: add_item (returns the leftover), remove_item (returns
+how many were taken), count_of, has_item, space_for, total_weight,
+free_slots, move_slot (merges or swaps; with an amount it splits), split_slot,
+sort_items, take_slot, clear. max_weight of 0 means no weight limit.
+Signals: changed, item_added, item_removed, add_failed.
+
+
+2. CRAFTING
+-----------
+    var crafting := KlvStarterContent.crafting(registry)
+    bag.add_item("wood", 6)
+    crafting.craft(bag, "iron_ingot", 5)      # all or nothing
+    crafting.unlock("iron_sword")             # starts locked
+    crafting.craft_as_many(bag, "iron_ingot")
+
+A recipe is ingredients in, products out: KlvRecipe.make("ingot",
+{"iron_ore": 2, "wood": 1}, {"iron_ingot": 1}). A craft is all or nothing.
+If the products do not fit, the ingredients are put back and the container
+is exactly as it was. craft() returns a Dictionary with "ok", "crafted" and
+"reason". max_craftable() says how many times the ingredients cover a
+recipe; it does not look at free space, craft() does.
+
+
+3. EQUIPMENT
+------------
+    var gear := KlvEquipment.new(registry)
+    bag.add_item("wooden_club", 1)
+    gear.equip(bag, "wooden_club")        # takes one from the bag
+    print(gear.stats({"attack": 5.0}))    # base stats plus gear
+
+The default slots are weapon, head, body and trinket; pass your own
+PackedStringArray to KlvEquipment.new() for others. equip() takes one item
+from the container. If the slot is taken, the old item goes back into the
+container, and if there is no room for it nothing changes. unequip(),
+stat_total() and stats() complete the set.
+
+
+4. LOOT
+-------
+    var dropper := KlvLootDropper.new()
+    dropper.registry = registry
+    dropper.table = KlvStarterContent.slime_loot()
+    dropper.container = bag      # or leave empty to spawn pickups
+    add_child(dropper)
+    dropper.watch(slime.get_node("Health"))   # its died signal
+
+KlvLootTable.add(id, weight, min, max) builds a table; nothing_weight is the
+chance of an empty roll and rolls is how many times it is rolled. roll_seeded
+gives the same drops for the same seed. With a container set, drops go
+straight in and only the overflow is spawned as a KlvLootPickup on the
+ground. KlvLootDropper.watch() works with any object that has a signal named
+`died` (the Kelvarion combat kit's KlvHealthComponent has one).
+
+
+5. THE PANEL
+------------
+    var panel := KlvInventoryPanel.new()
+    panel.columns = 6
+    panel.bind(bag)
+    add_child(panel)
+
+The panel redraws when the bag changes. It reports slot_selected and
+slot_activated (right-click or double-click); what "use" means is up to
+your game. filter_category dims other categories.
+
+
+6. SAVING
+---------
+to_dict() on the bag, the equipment and the crafting system gives plain
+JSON-safe Dictionaries. With the SaveManager from our Core Systems kit:
+
+    var data := {"bag": bag.to_dict(), "gear": gear.to_dict()}
+    data["crafting"] = crafting.to_dict()
+    SaveManager.save_slot("run", data)
+    var loaded := SaveManager.load_slot("run")
+    if loaded.ok:
+        bag.apply_dict(loaded.data["bag"])
+        gear.apply_dict(loaded.data["gear"])
+        crafting.apply_dict(loaded.data["crafting"])
+
+apply_dict() loads into the existing object, so the panel keeps working.
+Entries whose item id no longer exists are skipped, and apply_dict() returns
+how many, so a game update never crashes an old save.
+
+
+7. WITH CORE SYSTEMS' GridInventory
+-----------------------------------
+The Core Systems kit has its own grid inventory with drag and drop. Crafting,
+equipment and loot only call count_of, has_item, add_item and remove_item,
+so they run on a GridInventory too:
+
+    var grid := GridInventory.new(database, 6, 4, 40.0)
+    grid.add_item(&amp;"wood", 6)
+    crafting.craft(grid, "wooden_club")    # same four methods
+
+Use one bag type or the other for a given inventory, not both at once.
+Item ids must exist in the GridInventory's ItemDatabase.
+
+
+LIMITS, SO YOU KNOW
+-------------------
+- No drag and drop between two panels. The panel moves items inside one bag
+  by click. For drag and drop use the Core Systems kit's grid view.
+- Pickups are simple: a bobbing square that is collected by walking close.
+  There is no physics and no magnet effect.
+- No crafting time, stations, queues or recipe discovery by experiment.
+- Item icons are colours and two letters. Bring your own art if you have it.
+- Items are ids and counts. There is no durability, no random stats and no
+  per-item data; two swords are the same sword.
+- The starter content is sample data, not a balanced game.
+- Tested on Windows desktop builds of Godot, standard (not .NET).
+
+License: royalty-free commercial use, see LICENSE.txt.
+Built with AI-assisted engineering tools and checked by automated tests.
+</pre>
+<p><a href="https://kelvarion.itch.io/godot-stacking-inventory" rel="noopener" data-track="itch_click" data-track-meta="docs-inventory-crafting-foot">Free Lite and full kit on the itch page</a> &middot; <a href="/assets/">All Godot kits</a></p>
+<p class="note">Built with AI assistance: we use AI tools to help draft and build our pages, tools and files.</p>
+</main>
+<footer><div class="fcols"><div><p>Products</p><a href="/trades/">Contractor spreadsheets</a><a href="/landlords/">Landlord tools</a><a href="/freelancers/">Freelancer tools</a><a href="/sellers/">Seller tools</a><a href="/#extensions">Browser extensions</a><a href="/plugins/">WordPress and Shopify plugins</a></div><div><p>Build and play</p><a href="/assets/">Game and dev assets</a><a href="/roblox/">Roblox Studio tools</a><a href="/apify/">Apify data</a><a href="/apps/">Android apps</a><a href="/games/">Games</a><a href="/studio/">Web Studio</a></div><div><p>Learn</p><a href="/tools/">Free tools</a><a href="/guides/">Guides</a><a href="/compare/">Comparisons</a><a href="/samples/">Worked examples</a><a href="/roblox/pre-launch-checklist/">Pre-launch checklist</a></div><div><p>Company</p><a href="/about/">About</a><a href="/privacy/">Website privacy</a><a href="mailto:kelvariondev@gmail.com">kelvariondev@gmail.com</a></div></div>Kelvarion · <a href="../">More guides</a> · <a href="mailto:kelvariondev@gmail.com">kelvariondev@gmail.com</a></footer>
+</body>
+</html>

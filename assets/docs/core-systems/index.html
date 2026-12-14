@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KELVARION CORE SYSTEMS FOR GODOT 4 documentation</title>
+<meta name="description" content="Documentation for the KELVARION CORE SYSTEMS FOR GODOT 4 (Godot 4): the README that ships with the kit, setup steps and what each script does.">
+<link rel="canonical" href="https://kelvarionworks.com/assets/docs/core-systems/">
+<meta property="og:title" content="KELVARION CORE SYSTEMS FOR GODOT 4 documentation">
+<meta property="og:description" content="Documentation for the KELVARION CORE SYSTEMS FOR GODOT 4 (Godot 4): the README that ships with the kit, setup steps and what each script does.">
+
+<meta property="og:type" content="article">
+<link rel="stylesheet" href="../../assets/site.css">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"Article","headline":"KELVARION CORE SYSTEMS FOR GODOT 4 documentation","datePublished":"2026-12-14","author":{"@type":"Organization","name":"Kelvarion"},"publisher":{"@type":"Organization","name":"Kelvarion"}}
+</script>
+<script defer src="/kw.js"></script></head>
+<body>
+<header class="nav"><nav class="wrap" aria-label="Main"><a class="logo" href="/"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#4fd2f5"/><path d="M9 7h4.4v7.6L19.8 7H25l-7.2 8.4L25.4 25h-5.3l-5.3-6.8-1.4 1.6V25H9z" fill="#04131b"/></svg>Kelvarion</a><input type="checkbox" id="nvt" class="nvt" aria-label="Open menu"><span class="burger" aria-hidden="true"><span></span></span><div class="navlinks"><details class="dd"><summary>Products</summary><div class="ddp"><a href="/trades/">Contractor spreadsheets<small>Estimating, quotes and job costing</small></a><a href="/landlords/">Landlord tools<small>Rent, repairs and rental math</small></a><a href="/freelancers/">Freelancer tools<small>Quotes, invoices and rates</small></a><a href="/sellers/">Seller tools<small>Fees, shipping and margins</small></a><a href="/#extensions">Browser extensions<small>Free to start, Pro when you need it</small></a><a href="/plugins/">WordPress and Shopify plugins<small>For contractor and shop sites</small></a><a href="/assets/">Game and dev assets<small>Free Lite packs and Godot tutorials</small></a><a href="/roblox/">Roblox Studio tools<small>Plugins, guides and our games</small></a><a href="/apify/">Apify data<small>Public-web Actors and blueprints</small></a><a href="/apps/">Android apps<small>Ledger apps, in testing</small></a><a href="/games/">Games<small>Seven free browser games</small></a><a href="/studio/">Web Studio<small>Websites for local businesses</small></a></div></details><a href="/studio/">Websites</a><a href="/compare/">Compare</a><a href="/guides/">Guides</a><a class="navcta" href="/tools/">Free tools &rarr;</a></div></nav></header>
+<main class="article">
+<h1>KELVARION CORE SYSTEMS FOR GODOT 4 documentation</h1>
+<p class="note">Published December 14, 2026. This is the README file that ships with the kit, unedited.</p>
+<p><a class="btn" href="https://kelvarion.itch.io/godot-audiopool" rel="noopener" data-track="itch_click" data-track-meta="docs-core-systems">Free Lite and full kit on the itch page</a></p>
+<pre style="white-space:pre-wrap">========================================================================
+KELVARION CORE SYSTEMS FOR GODOT 4  (v1.0)
+SaveManager  |  GridInventory  |  JuiceManager  |  AudioPool
+========================================================================
+
+Pure GDScript. No plugins to download, no C#, no GDExtension.
+Tested on Godot 4.3, 4.7.2 and 4.8 (standard build, Windows).
+
+
+1. TRY THE DEMO
+------------------------------------------------------------------------
+  Open this folder's project.godot in Godot and press F5.
+  Four tabs, one per system. Each demo scene also runs by itself (F6).
+
+
+2. ADD IT TO YOUR GAME
+------------------------------------------------------------------------
+  a) Copy addons/kelvarion_core/ into your project's addons/ folder.
+  b) Project &gt; Project Settings &gt; Plugins: enable "Kelvarion Core Systems".
+     This registers the SaveManager, JuiceManager and AudioPool autoloads.
+  c) GridInventory is a normal class; there is nothing to register.
+
+  Only want one system? Copy just that folder (plus plugin.cfg and
+  plugin.gd). The four folders do not depend on each other.
+
+  Name clashes: the classes are GridInventory, ItemDef, ItemDatabase,
+  InventoryGridView and InventorySlotView. If your project already uses one
+  of these names, rename ours with your editor's find-and-replace.
+
+
+3. SaveManager
+------------------------------------------------------------------------
+  SaveManager.schema_version = 2
+  SaveManager.register_migration(1, func(d):
+      d["gold"] = d.get("coins", 0)
+      return d)
+
+  var written := SaveManager.save_slot("slot_1", {"gold": 120})
+  var loaded := SaveManager.load_slot("slot_1")
+  if loaded.ok:
+      gold = loaded.data["gold"]
+  else:
+      print(loaded.message)          # see loaded.code for the reason
+
+  var code := SaveManager.export_backup_code(my_data)   # "KLV1-....."
+  var result := SaveManager.import_backup_code(code)    # writes nothing
+
+  Methods : save_slot(slot, data, force), load_slot, delete_slot, has_slot,
+            list_slots, peek_slot, export_backup_code, import_backup_code,
+            register_migration
+  Signals : slot_saved, slot_loaded, slot_recovered, operation_failed
+  Codes   : OK, NOT_FOUND, CORRUPT, NEWER_VERSION, MIGRATION_MISSING,
+            MIGRATION_FAILED, UNSUPPORTED_DATA, WRITE_FAILED,
+            INVALID_SLOT, BAD_CODE
+
+  How a save is written: temp file, read back and verify, copy the previous
+  good save to .bak, rename the temp file over the old one. If the main file
+  is damaged or missing, load_slot() tries .tmp, then .bak.
+
+  Good to know:
+    * Values: null, bool, int, float, String, StringName, Vector2/2i,
+      Vector3/3i, Color, Array, Dictionary (String or int keys). Convert
+      packed arrays with Array() first. Resources and Nodes are refused.
+    * Ints stay ints (full 64-bit). Plain JSON in Godot would return floats.
+    * Floats keep about 15 significant digits; the last bit may differ.
+    * Typed arrays load as untyped: use  my_typed_array.assign(data["x"]).
+    * The checksum catches damage and typos. It is NOT encryption or
+      anti-cheat; a determined player can edit and re-sign a save.
+    * Web export: user:// is browser storage and players can clear it, so
+      offer the backup code.
+    * Limit: 8 MB per save.
+
+
+4. GridInventory
+------------------------------------------------------------------------
+  Make items: FileSystem &gt; New Resource &gt; ItemDef (one .tres per item),
+  then an ItemDatabase resource listing them. See demo/items/.
+
+  var bag := GridInventory.new(database, 6, 4, 40.0)   # cols, rows, max kg
+  var leftover := bag.add_item(&amp;"potion", 12)
+  bag.remove_item(&amp;"potion", 2)
+  bag.move(0, 5)                  # move, merge or swap
+  bag.move(5, 6, 3)               # split 3 off
+  bag.move(0, 0, -1, chest)       # into another inventory
+  bag.sort_items()
+  var data := bag.to_dict()       # or bag.to_json()
+  bag.from_dict(data)             # report: {ok, unknown, overflow}
+
+  UI: add an InventoryGridView node and call  view.bind(bag).
+      view.category_filter = &amp;"weapon"  dims everything else.
+  Mouse: drag = stack, Shift+drag = half, Ctrl+drag = one, right click =
+  split. Keyboard/gamepad: ui_accept or the A button picks up, then places
+  (give one slot focus first: view.get_slot_view(0).grab_focus()).
+  Signals: changed, slot_changed, item_added, item_removed, add_failed
+
+  Items your game no longer knows (renamed or removed) are not deleted:
+  they are carried inside the save and come back when the id returns.
+  Loading never destroys items, even if a patch lowered the weight limit.
+
+
+5. JuiceManager
+------------------------------------------------------------------------
+  JuiceManager.add_trauma(0.4)         # shake the current 2D or 3D camera
+  JuiceManager.hitstop(0.08)           # real-time freeze, then restore
+  JuiceManager.squash(node)            # Control, Node2D or Node3D
+  JuiceManager.attach_button(button)   # hover and press motion
+  JuiceManager.shake_intensity = 0.5   # options-menu slider
+  JuiceManager.reduced_motion = true   # no shake, hitstop or squash
+
+  The shake is added on top of your camera's offset and removed afterwards.
+  For 2D roll, turn OFF Camera2D "Ignore Rotation".
+  Hitstop uses Engine.time_scale, so it affects the whole game; it restores
+  the value you had before (slow-motion survives).
+  reduced_motion is read from the operating system at startup on Godot 4.5+.
+  On 4.3 and 4.4, set it from your options menu.
+  NO SHAKE ON YOUR PC? Check Windows Settings &gt; Accessibility &gt; Visual
+  effects &gt; Animation effects. When that is off, motion starts off (a line in
+  the Output panel says so); set JuiceManager.reduced_motion = false.
+
+
+6. AudioPool
+------------------------------------------------------------------------
+  AudioPool.play(stream, volume_db, pitch, pitch_variance, priority)
+  AudioPool.play_at(stream, global_position)        # 2D positional
+  AudioPool.set_bus_volume(&amp;"Music", 0.6)           # 0..1, remembered
+  AudioPool.set_bus_muted(&amp;"SFX", true)
+  AudioPool.stop_all()
+
+  Creates "SFX" and "Music" buses if your project has none, and puts a hard
+  limiter on SFX so stacked effects do not clip that bus. (Your Master bus
+  can still clip if music and effects are both very loud.)
+  max_per_stream (4) and min_retrigger_msec (30) can be changed any time.
+  The pool size is fixed at startup: edit voice_count (16) in audio_pool.gd.
+
+
+7. RUN THE TESTS
+------------------------------------------------------------------------
+  godot --headless --path . --import              (first time only)
+  godot --headless --path . res://tests/run_tests.tscn
+
+  Prints PASS/FAIL per test and exits non-zero on failure. It writes only to
+  throwaway folders in user://.
+
+
+LICENSE AND CREDITS
+------------------------------------------------------------------------
+  Royalty-free commercial license: see LICENSE.txt.
+  Built by Kelvarion with AI-assisted engineering tools and verified by the
+  included automated tests. Demo sounds and icons are original and generated
+  from code.
+  https://kelvarion.itch.io/
+</pre>
+<p><a href="https://kelvarion.itch.io/godot-audiopool" rel="noopener" data-track="itch_click" data-track-meta="docs-core-systems-foot">Free Lite and full kit on the itch page</a> &middot; <a href="/assets/">All Godot kits</a></p>
+<p class="note">Built with AI assistance: we use AI tools to help draft and build our pages, tools and files.</p>
+</main>
+<footer><div class="fcols"><div><p>Products</p><a href="/trades/">Contractor spreadsheets</a><a href="/landlords/">Landlord tools</a><a href="/freelancers/">Freelancer tools</a><a href="/sellers/">Seller tools</a><a href="/#extensions">Browser extensions</a><a href="/plugins/">WordPress and Shopify plugins</a></div><div><p>Build and play</p><a href="/assets/">Game and dev assets</a><a href="/roblox/">Roblox Studio tools</a><a href="/apify/">Apify data</a><a href="/apps/">Android apps</a><a href="/games/">Games</a><a href="/studio/">Web Studio</a></div><div><p>Learn</p><a href="/tools/">Free tools</a><a href="/guides/">Guides</a><a href="/compare/">Comparisons</a><a href="/samples/">Worked examples</a><a href="/roblox/pre-launch-checklist/">Pre-launch checklist</a></div><div><p>Company</p><a href="/about/">About</a><a href="/privacy/">Website privacy</a><a href="mailto:kelvariondev@gmail.com">kelvariondev@gmail.com</a></div></div>Kelvarion · <a href="../">More guides</a> · <a href="mailto:kelvariondev@gmail.com">kelvariondev@gmail.com</a></footer>
+</body>
+</html>
