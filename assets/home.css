@@ -158,3 +158,4 @@ footer a{color:var(--muted)}
 .fcols a:hover{color:var(--strong);text-decoration:underline}
 @media (max-width:700px){.fcols{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (prefers-reduced-motion:reduce){.burger::before,.burger::after,.burger span,.dd>summary::after{transition:none}}
+@media (max-width:760px),(pointer:coarse){.ddp a{padding:13px 12px}footer a{display:inline-block;padding:12px 8px}.btn{min-height:44px}input:not([type=checkbox]):not([type=radio]):not([type=hidden]),select,textarea{min-height:44px}}

@@ -22,3 +22,4 @@ table.cmp td{border:0;border-bottom:1px solid var(--line)}
 table.cmp td:last-child{border-bottom:0}
 table.cmp td::before{content:attr(data-label);display:block;font-size:12px;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);margin-bottom:2px}
 }
+@media (max-width:760px),(pointer:coarse){.ddp a{padding:13px 12px}footer a{display:inline-block;padding:12px 8px}.btn{min-height:44px}input:not([type=checkbox]):not([type=radio]):not([type=hidden]),select,textarea{min-height:44px}}
