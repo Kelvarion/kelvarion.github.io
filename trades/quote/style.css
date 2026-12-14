@@ -98,3 +98,6 @@ article td:last-child, article th, article dd { overflow-wrap: normal; }
 .q-head > div:first-child { min-width: 0; }
 .q-meta { max-width: 55%; overflow-wrap: anywhere; }
 @media (max-width:760px),(pointer:coarse){.ddp a{padding:13px 12px}footer a{display:inline-block;padding:12px 8px}.btn{min-height:44px}input:not([type=checkbox]):not([type=radio]):not([type=hidden]),select,textarea{min-height:44px}}
+
+/* tapfix */
+@media (max-width:760px),(pointer:coarse){input:not([type=checkbox]):not([type=radio]):not([type=hidden]),select,textarea,button{min-height:44px}}
