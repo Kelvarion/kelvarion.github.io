@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PulseAudit documentation: install, run a scan, read the score, use Auto-Fix</title>
+<meta name="description" content="How to install PulseAudit in Roblox Studio, scan a place for mobile performance and remote-handler gaps, read the 0 to 100 Mobile Readiness Score and undo an Auto-Fix.">
+<meta name="theme-color" content="#07090c">
+<link rel="canonical" href="https://kelvarionworks.com/roblox/pulseaudit-documentation/">
+<meta property="og:type" content="article">
+<meta property="og:title" content="PulseAudit documentation: install, run a scan, read the score, use Auto-Fix">
+<meta property="og:description" content="How to install PulseAudit in Roblox Studio, scan a place for mobile performance and remote-handler gaps, read the 0 to 100 Mobile Readiness Score and undo an Auto-Fix.">
+<meta property="og:url" content="https://kelvarionworks.com/roblox/pulseaudit-documentation/">
+<meta property="og:image" content="https://kelvarionworks.com/assets/og.png">
+<script defer src="/kw.js"></script>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#07090c;color:#e8edf3;font:16px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+a{color:#4fd2f5}
+.wrap{max-width:760px;margin:0 auto;padding:0 20px;overflow-wrap:break-word}
+header{border-bottom:1px solid #1c232d}
+header .wrap{display:flex;justify-content:space-between;align-items:center;min-height:56px}
+header a{text-decoration:none;font-weight:700}
+h1{font-size:clamp(1.7rem,5vw,2.5rem);line-height:1.18;margin:36px 0 12px}
+h2{font-size:1.45rem;line-height:1.25;margin:48px 0 12px;scroll-margin-top:12px}
+.lede{color:#a9b4c2}
+nav{display:flex;flex-wrap:wrap;gap:8px 20px}
+img{display:block;width:100%;height:auto;border-radius:10px;border:1px solid #1c232d}
+pre{background:#10151c;border:1px solid #1c232d;border-radius:10px;padding:14px;overflow-x:auto;font-size:.84rem;line-height:1.5}
+code{font-family:ui-monospace,Consolas,monospace;font-size:.92em}
+.table{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:.95rem}
+th,td{text-align:left;border-bottom:1px solid #1c232d;padding:8px 10px 8px 0}
+.limit{color:#8d99a8;font-size:.9rem}
+aside{background:#10151c;border:1px solid #1c232d;border-radius:14px;padding:4px 18px 18px;margin:20px 0}
+.buy{display:block;text-align:center;background:#4fd2f5;color:#04131b;font-weight:700;text-decoration:none;border-radius:10px;padding:12px}
+.check{list-style:none;padding:0}
+.check li{margin:10px 0}
+.check label{display:flex;gap:10px;align-items:flex-start}
+.check input{flex:none;width:18px;height:18px;margin-top:4px}
+footer{color:#8d99a8;font-size:.9rem;padding:40px 0}
+</style>
+</head>
+<body>
+<header><div class="wrap"><a href="/">Kelvarion</a><a href="/roblox/">Roblox tools</a></div></header>
+<main class="wrap">
+
+<h1>PulseAudit documentation</h1>
+<p class="lede">PulseAudit is a Studio plugin that scans your place and gives a 0 to 100 Mobile Readiness Score, with a list of findings you can select in the Explorer. This page covers install, a first scan, what each check looks at, the Auto-Fixes and what the scan cannot see.</p>
+<nav><a href="#install">Install</a> <a href="#first">First working result</a> <a href="#api">What it checks</a> <a href="#settings">Auto-Fix and undo</a> <a href="#limits">What the scan cannot see</a></nav>
+<aside><p><strong>PulseAudit</strong>, $14.99 one-time on the Creator Store. Plain readable Luau, no obfuscation.</p>
+<a class="buy" href="https://create.roblox.com/store/asset/113703683973641" data-track="roblox_click" data-track-meta="doc-pulseaudit-documentation">PulseAudit on the Creator Store</a></aside>
+
+<h2 id="demo">See it</h2>
+<p>A short silent clip: an audit of a deliberately flawed demo place: unanchored parts, shadow casters, remote handlers. Made with AI-assisted tools.</p>
+<video controls muted playsinline preload="none" poster="demo.jpg" width="360" height="640" style="display:block;width:100%;max-width:360px;height:auto;border-radius:10px;border:1px solid #1c232d" src="demo.mp4"></video>
+
+<h2 id="install">1. Install</h2>
+<ol>
+<li>Open the <a href="https://create.roblox.com/store/asset/113703683973641">listing</a> and add it to your inventory.</li>
+<li>In Studio, install it from Toolbox, Inventory, Plugins. A <strong>PulseAudit</strong> toolbar with one button appears in the Plugins tab.</li>
+<li>Click the button to open the panel. It adds no scripts to your game: it only reads the place from inside Studio.</li>
+</ol>
+
+<h2 id="first">2. First working result</h2>
+<ol>
+<li>Open the place you want to check.</li>
+<li>Click <strong>Scan Place</strong>. The panel shows <em>Score: n/100</em>, a grade and a card for each finding. A clean place reads <em>Clean audit! Ready for mobile testing.</em></li>
+<li>On a card, click <strong>Select (n)</strong> to select the affected objects in the Explorer.</li>
+<li>Click <strong>Log Report</strong> to write the report to the Output window.</li>
+</ol>
+
+<h2 id="api">3. What it checks</h2>
+<div class="table"><table>
+<tr><th>Check</th><th>Severity</th><th>What it flags</th></tr>
+<tr><td><code>UNANCHORED_PARTS</code></td><td>Warning, Critical at 15 or more</td><td>Stray unanchored parts that keep physics busy.</td></tr>
+<tr><td><code>TINY_CAST_SHADOW</code></td><td>Warning</td><td>Parts of 4 studs or less that cast shadows. Auto-Fix.</td></tr>
+<tr><td><code>DECOR_CAN_TOUCH</code></td><td>Info</td><td>Anchored decor with <code>CanTouch</code> on. Auto-Fix.</td></tr>
+<tr><td><code>HIGH_UNION_COUNT</code></td><td>Warning</td><td>Heavy use of <code>UnionOperation</code>.</td></tr>
+<tr><td><code>EXCESSIVE_SHADOW_LIGHTS</code></td><td>Warning</td><td>More than 4 shadow-casting point or spot lights. Auto-Fix.</td></tr>
+<tr><td><code>STREAMING_DISABLED</code></td><td>Critical</td><td>A place of 400 parts or more with <code>Workspace.StreamingEnabled</code> off.</td></tr>
+<tr><td><code>LEGACY_WAIT_LOOP</code></td><td>Info</td><td>Scripts that use the legacy <code>wait()</code>.</td></tr>
+<tr><td><code>SUSPICIOUS_BACKDOOR_PATTERN</code></td><td>Critical</td><td>Numeric <code>require()</code>, <code>loadstring()</code> and <code>getfenv()</code> in your scripts, so you can review them.</td></tr>
+<tr><td><code>REMOTE_NO_VALIDATION</code></td><td>Critical</td><td>An inline <code>OnServerEvent</code> or <code>OnServerInvoke</code> handler that takes client arguments and never checks them.</td></tr>
+<tr><td><code>REMOTE_NO_RATE_LIMIT</code></td><td>Warning</td><td>The same kind of handler with no cooldown, timestamp, debounce or limiter call.</td></tr>
+</table></div>
+<p>The score is 100 minus a penalty for each finding, never below 0. Grades: A at 90 or more, B at 80, C at 65, D at 50, F below that.</p>
+
+<h2 id="settings">4. Auto-Fix and undo</h2>
+<p>Three findings have an <strong>Auto-Fix</strong> button (<code>TINY_CAST_SHADOW</code>, <code>DECOR_CAN_TOUCH</code>, <code>EXCESSIVE_SHADOW_LIGHTS</code>). Each fix is one undo step in Studio's history, so Ctrl+Z reverts it. The panel rescans after a fix, so you see the new score.</p>
+
+<h2 id="limits">5. What the scan cannot see</h2>
+<p>PulseAudit is a static scan. It does not measure frame time and does not run your game. The remote check reads the source text of inline handlers: it does not follow a handler connected by a named function or a check done in a helper module, and it counts a check as present without judging whether it is enough. Read a clean result as "no obvious gaps", not as a security guarantee. The backdoor patterns are things to review, not proof of a problem: a script that legitimately uses <code>loadstring</code> will be listed too.</p>
+<p>For fixes to the findings, see the <a href="/roblox/performance-and-lag-checklist/">performance and lag checklist</a> and the <a href="/roblox/how-to-build-server-side-cooldowns-and-remoteevent-rate-limiting-in-roblox/">RemoteEvent rate limiting guide</a>.</p>
+
+<footer>Kelvarion Works. Made with AI-assisted tools. Roblox is a trademark of Roblox Corporation; this page is not affiliated with Roblox.</footer>
+</main>
+</body>
+</html>
