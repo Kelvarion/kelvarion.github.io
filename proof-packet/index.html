@@ -114,6 +114,8 @@
 <a class="btn ghost" data-browser="firefox" data-track="store_click" data-track-meta="firefox-bottom" href="https://addons.mozilla.org/en-US/firefox/addon/proof-packet/">Add to Firefox</a>
 </div>
 <p><a href="/guides/bug-report-with-numbered-screenshots-pdf/">See two worked examples with finished PDFs: a bug report and a client how-to &rarr;</a></p>
+<h2 id="measured">Measured: nothing leaves your computer</h2>
+<p>On 14 December 2026 we ran an automated test on Proof Packet 0.1.7 in a throwaway browser profile with the network layer logged, and DNS switched off for everything except the test page on this computer. It captured two steps, opened the editor and exported a PDF. Outbound requests recorded: <strong>0</strong>. As a check that the test can see them, it also made one deliberate request to a made-up address, and that request was recorded. This covers the free flow without signing in. Buying Pro and checking a Pro licence use ExtensionPay, and the test did not cover that.</p>
 <h2>Related guide</h2>
 <p><a href="scribehow-alternatives-free-step-by-step-guide-with-screenshots-template/">ScribeHow alternatives that are free: a step by step guide with screenshots template</a></p>
 <p><a href="../guides/send-screenshots-to-clients-safely/">How to send screenshots to clients without leaking private information</a></p>
