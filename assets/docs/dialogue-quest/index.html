@@ -84,6 +84,15 @@ The initial state is the first child unless you set initial_state.
 A transition requested from inside enter() or exit() runs straight after
 the current one.
 
+When you build the machine in code, add its state nodes to the machine
+BEFORE you add the machine to the scene tree: the machine picks its first
+state when it enters the tree, so states added afterwards leave
+current_name() empty until you call transition_to(). In a .tscn the children
+already exist and nothing needs doing. If you must add states later:
+
+    machine.add_child(state_node)
+    machine.transition_to(&amp;"Idle")      # pick the first state yourself
+
 
 2. DIALOGUE
 -----------
@@ -125,6 +134,12 @@ and conditions are Godot expressions:  gold &gt;= 5 and not met
 KlvDialogue is also a Resource, so you can fill the same fields in a .tres.
 Call dialogue.validate() while developing: it lists broken links, unknown
 speakers and bad conditions.
+
+"portrait" is the path of an image you supply. The sample's "res://mira.png"
+is a placeholder and is not in this kit. A path that does not exist is not
+an error: that line simply has no portrait (portrait is null in the line
+dictionary) and nothing is printed, validate() does not list it. If a
+portrait does not show, check the path first.
 
 Signals on the runner: started, line_shown, event_emitted,
 variable_changed, ended. The runner has no UI of its own, so you can draw
@@ -178,21 +193,26 @@ emitted too if you prefer signals.
 
 SAVING
 ------
-runner.to_dict() and quests.to_dict() are plain, JSON-safe Dictionaries.
+to_dict() on each object gives a plain, JSON-safe Dictionary, so a save is
+one JSON file. This works with this kit alone, nothing else needed:
 
     var data := {"talk": runner.to_dict(), "quests": quests.to_dict()}
+    var file := FileAccess.open("user://story_save.json", FileAccess.WRITE)
+    file.store_string(JSON.stringify(data))
+    file.close()
 
     # later, after quests.load_json(...)
-    runner.from_dict(data["talk"])      # wallet and flags first
-    quests.from_dict(data["quests"])
+    var loaded: Variant = JSON.parse_string(FileAccess.get_file_as_string("user://story_save.json"))
+    if loaded is Dictionary:
+        runner.from_dict(loaded["talk"])      # wallet and flags first
+        quests.from_dict(loaded["quests"])
 
-With Kelvarion Core Systems (sold separately) SaveManager handles the file:
+from_dict() loads into the existing object and skips anything it does not
+recognize, so an old save cannot crash a newer build.
 
-    SaveManager.save_slot("slot_1", data)
-    var loaded := SaveManager.load_slot("slot_1")
-    if loaded.ok:
-        runner.from_dict(loaded.data["talk"])
-        quests.from_dict(loaded.data["quests"])
+Optional: if you also own the Kelvarion Core Systems kit, its SaveManager
+does the file work for you (save_slot, load_slot, backups); pass the same
+Dictionary to SaveManager.save_slot("run", data).
 
 The state machine is not saved. Store current_name() yourself and
 transition_to() it after loading if your game needs that.
@@ -225,8 +245,7 @@ LIMITS, SO YOU KNOW
 - Tested on Windows desktop builds of Godot, standard (not .NET).
 
 License: royalty-free commercial use, see LICENSE.txt.
-Built with AI-assisted engineering tools and checked by automated tests.
-</pre>
+Built with AI-assisted engineering tools and checked by automated tests.</pre>
 <p><a href="https://kelvarion.itch.io/godot-state-machine" rel="noopener" data-track="itch_click" data-track-meta="docs-dialogue-quest-foot">Free Lite and full kit on the itch page</a> &middot; <a href="/assets/">All Godot kits</a></p>
 <p class="note">Built with AI assistance: we use AI tools to help draft and build our pages, tools and files.</p>
 </main>

@@ -145,15 +145,26 @@ not replay old events.
 
 5. SAVING
 ---------
-clock.to_dict() and weather.to_dict() are plain JSON-safe Dictionaries. With
-the SaveManager from our Core Systems kit:
+to_dict() on each object gives a plain, JSON-safe Dictionary, so a save is
+one JSON file. This works with this kit alone, nothing else needed:
 
     var data := {"clock": clock.to_dict(), "weather": weather.to_dict()}
-    SaveManager.save_slot("run", data)
-    var loaded := SaveManager.load_slot("run")
-    if loaded.ok:
-        clock.apply_dict(loaded.data["clock"])
-        weather.apply_dict(loaded.data["weather"])
+    var file := FileAccess.open("user://time_save.json", FileAccess.WRITE)
+    file.store_string(JSON.stringify(data))
+    file.close()
+
+    # later
+    var loaded: Variant = JSON.parse_string(FileAccess.get_file_as_string("user://time_save.json"))
+    if loaded is Dictionary:
+        clock.apply_dict(loaded["clock"])
+        weather.apply_dict(loaded["weather"])
+
+apply_dict() loads into the existing object and skips anything it does not
+recognize, so an old save cannot crash a newer build.
+
+Optional: if you also own the Kelvarion Core Systems kit, its SaveManager
+does the file work for you (save_slot, load_slot, backups); pass the same
+Dictionary to SaveManager.save_slot("run", data).
 
 apply_dict() accepts partial or odd data and clamps it.
 
@@ -174,8 +185,7 @@ LIMITS, SO YOU KNOW
 - Tested on Windows desktop builds of Godot, standard (not .NET).
 
 License: royalty-free commercial use, see LICENSE.txt.
-Built with AI-assisted engineering tools and checked by automated tests.
-</pre>
+Built with AI-assisted engineering tools and checked by automated tests.</pre>
 <p><a href="https://kelvarion.itch.io/godot-game-clock-calendar" rel="noopener" data-track="itch_click" data-track-meta="docs-day-night-weather-foot">Free Lite and full kit on the itch page</a> &middot; <a href="/assets/">All Godot kits</a></p>
 <p class="note">Built with AI assistance: we use AI tools to help draft and build our pages, tools and files.</p>
 </main>

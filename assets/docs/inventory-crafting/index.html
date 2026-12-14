@@ -137,21 +137,32 @@ your game. filter_category dims other categories.
 
 6. SAVING
 ---------
-to_dict() on the bag, the equipment and the crafting system gives plain
-JSON-safe Dictionaries. With the SaveManager from our Core Systems kit:
+to_dict() on each object gives a plain, JSON-safe Dictionary, so a save is
+one JSON file. This works with this kit alone, nothing else needed:
 
     var data := {"bag": bag.to_dict(), "gear": gear.to_dict()}
     data["crafting"] = crafting.to_dict()
-    SaveManager.save_slot("run", data)
-    var loaded := SaveManager.load_slot("run")
-    if loaded.ok:
-        bag.apply_dict(loaded.data["bag"])
-        gear.apply_dict(loaded.data["gear"])
-        crafting.apply_dict(loaded.data["crafting"])
+    var file := FileAccess.open("user://items_save.json", FileAccess.WRITE)
+    file.store_string(JSON.stringify(data))
+    file.close()
 
-apply_dict() loads into the existing object, so the panel keeps working.
+    # later
+    var loaded: Variant = JSON.parse_string(FileAccess.get_file_as_string("user://items_save.json"))
+    if loaded is Dictionary:
+        bag.apply_dict(loaded["bag"])
+        gear.apply_dict(loaded["gear"])
+        crafting.apply_dict(loaded["crafting"])
+
+apply_dict() loads into the existing object and skips anything it does not
+recognize, so an old save cannot crash a newer build.
+
+Optional: if you also own the Kelvarion Core Systems kit, its SaveManager
+does the file work for you (save_slot, load_slot, backups); pass the same
+Dictionary to SaveManager.save_slot("run", data).
+
 Entries whose item id no longer exists are skipped, and apply_dict() returns
-how many, so a game update never crashes an old save.
+how many, so a game update never crashes an old save. The panel keeps
+working after apply_dict().
 
 
 7. WITH CORE SYSTEMS' GridInventory
@@ -182,8 +193,7 @@ LIMITS, SO YOU KNOW
 - Tested on Windows desktop builds of Godot, standard (not .NET).
 
 License: royalty-free commercial use, see LICENSE.txt.
-Built with AI-assisted engineering tools and checked by automated tests.
-</pre>
+Built with AI-assisted engineering tools and checked by automated tests.</pre>
 <p><a href="https://kelvarion.itch.io/godot-stacking-inventory" rel="noopener" data-track="itch_click" data-track-meta="docs-inventory-crafting-foot">Free Lite and full kit on the itch page</a> &middot; <a href="/assets/">All Godot kits</a></p>
 <p class="note">Built with AI assistance: we use AI tools to help draft and build our pages, tools and files.</p>
 </main>
