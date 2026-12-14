@@ -167,3 +167,5 @@ footer a{color:var(--muted)}
 main:focus{outline:none}
 .actions a,.card .meta a{display:inline-block;padding:11px 4px;min-height:44px;box-sizing:border-box}
 .card .meta a{min-width:44px;text-align:center}
+.body h3 a{display:inline-block;padding:3px 0}
+.fine a{display:inline-block;padding:4px 0}
