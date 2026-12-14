@@ -140,17 +140,29 @@ makes, or ignore it and call the shop from your own UI.
 
 6. SAVING
 ---------
-    var data := {"wallet": wallet.to_dict(), "shop": shop.to_dict(), "bag": bag.to_dict()}
-    SaveManager.save_slot("run", data)
-    var loaded := SaveManager.load_slot("run")
-    if loaded.ok:
-        wallet.apply_dict(loaded.data["wallet"])
-        shop.apply_dict(loaded.data["shop"])
-        bag.apply_dict(loaded.data["bag"])
+to_dict() on each object gives a plain, JSON-safe Dictionary, so a save is
+one JSON file. This works with this kit alone, nothing else needed:
 
-Wallet, shelves and bag save as plain JSON-safe Dictionaries. Prices are
-configuration, so they are not saved. apply_dict() skips anything it does not
-recognize, so removing an item from your game cannot break an old save.
+    var data := {"wallet": wallet.to_dict(), "shop": shop.to_dict(), "bag": bag.to_dict()}
+    var file := FileAccess.open("user://shop_save.json", FileAccess.WRITE)
+    file.store_string(JSON.stringify(data))
+    file.close()
+
+    # later
+    var loaded: Variant = JSON.parse_string(FileAccess.get_file_as_string("user://shop_save.json"))
+    if loaded is Dictionary:
+        wallet.apply_dict(loaded["wallet"])
+        shop.apply_dict(loaded["shop"])
+        bag.apply_dict(loaded["bag"])
+
+apply_dict() loads into the existing object and skips anything it does not
+recognize, so an old save cannot crash a newer build.
+
+Optional: if you also own the Kelvarion Core Systems kit, its SaveManager
+does the file work for you (save_slot, load_slot, backups); pass the same
+Dictionary to SaveManager.save_slot("run", data).
+
+Prices are configuration, so they are not saved.
 
 
 LIMITS
@@ -174,8 +186,7 @@ godot --headless --path . res://tests/run_tests.tscn
 LICENSE
 -------
 See LICENSE.txt: royalty-free for unlimited commercial games; you may not
-resell or republish the kit itself.
-</pre>
+resell or republish the kit itself.</pre>
 <p><a href="https://kelvarion.itch.io/godot-wallet-currency" rel="noopener" data-track="itch_click" data-track-meta="docs-shop-economy-foot">Free Lite and full kit on the itch page</a> &middot; <a href="/assets/">All Godot kits</a></p>
 <p class="note">Built with AI assistance: we use AI tools to help draft and build our pages, tools and files.</p>
 </main>
