@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Godot 4 tutorial: state machine, dialogue and a simple quest</title>
-<meta name="description" content="Build a node-based state machine in Godot 4, freeze the player in a Talk state while dialogue runs, and track a quest that pays its reward once.">
+<title>Godot 4 dialogue system tutorial, with a quest</title>
+<meta name="description" content="A Godot 4 tutorial for a state machine, branching dialogue, and a simple quest in GDScript. The paid kit that includes the full systems is $15.">
 <meta name="theme-color" content="#07090c">
 <link rel="canonical" href="https://kelvarionworks.com/assets/godot-4-dialogue-quest-state-machine-tutorial/">
 <meta property="og:type" content="article">
@@ -30,8 +30,9 @@ main h2{margin-top:36px}
 <header class="nav"><nav class="wrap" aria-label="Main"><a class="logo" href="/"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#4fd2f5"/><path d="M9 7h4.4v7.6L19.8 7H25l-7.2 8.4L25.4 25h-5.3l-5.3-6.8-1.4 1.6V25H9z" fill="#04131b"/></svg>Kelvarion</a><input type="checkbox" id="nvt" class="nvt" aria-label="Open menu"><span class="burger" aria-hidden="true"><span></span></span><div class="navlinks"><details class="dd"><summary>Products</summary><div class="ddp"><a href="/trades/">Contractor spreadsheets<small>Estimating, quotes and job costing</small></a><a href="/landlords/">Landlord tools<small>Rent, repairs and rental math</small></a><a href="/freelancers/">Freelancer tools<small>Quotes, invoices and rates</small></a><a href="/sellers/">Seller tools<small>Fees, shipping and margins</small></a><a href="/#extensions">Browser extensions<small>Free to start, Pro when you need it</small></a><a href="/plugins/">WordPress and Shopify plugins<small>For contractor and shop sites</small></a><a href="/assets/">Game and dev assets<small>Free Lite packs and Godot tutorials</small></a><a href="/roblox/">Roblox Studio tools<small>Plugins, guides and our games</small></a><a href="/apify/">Apify data<small>Public-web Actors and blueprints</small></a><a href="/apps/">Android apps<small>Ledger apps, in testing</small></a><a href="/games/">Games<small>Seven free browser games</small></a><a href="/studio/">Web Studio<small>Websites for local businesses</small></a></div></details><a href="/studio/">Websites</a><a href="/compare/">Compare</a><a href="/guides/">Guides</a><a class="navcta" href="/tools/">Free tools &rarr;</a></div></nav></header>
 <main>
 <p><a href="../">Game dev assets</a></p>
-<h1>Godot 4 state machine, dialogue and a quest</h1>
+<h1>Godot 4 dialogue system tutorial, with a quest</h1>
 <p class="lede">A player that walks, dashes and talks soon collects flags such as <code>is_dashing</code> and <code>in_dialogue</code>, and every new one has to be checked against the others. A state machine keeps one behaviour active at a time.</p>
+<p>The full dialogue, quest, and state machine kit is <a href="/assets/#godot-dialogue-quest">$15 on the asset page</a>. This tutorial stands on its own.</p>
 <h2>1. A minimal state machine</h2>
 <p>Each state is a child node with its own script. The base class says what a state can do:</p>
 <p class="note">mini_state.gd</p>
