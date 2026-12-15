@@ -61,7 +61,17 @@
   document.addEventListener('click', onClick, true);
   document.addEventListener('auxclick', function (ev) { if (ev.button === 1) onClick(ev); }, true);
 
-  track('pageview');
+  // Campaign tags (utm_campaign, utm_medium, utm_content) ride on the landing pageview only, as one short label. Nothing else from the address is sent.
+  var label = '';
+  try {
+    var qs = new URLSearchParams(location.search);
+    var camp = qs.get('utm_campaign');
+    if (camp) {
+      var cl = function (v) { return (v || '').toLowerCase().replace(/[^a-z0-9._-]/g, '').slice(0, 24); };
+      label = 'c:' + cl(camp) + ' m:' + cl(qs.get('utm_medium')) + ' u:' + cl(qs.get('utm_content'));
+    }
+  } catch (e) {}
+  track('pageview', label);
 })();
 
 // Header menu: open the Products list in the mobile drawer, close it on outside click or Escape.
