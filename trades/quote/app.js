@@ -226,7 +226,6 @@
     $("got-deposit").hidden = !t.deposit || s.paid > 0;
     $("got-deposit").textContent = `I received the ${format(t.deposit)} deposit`;
     $("q-paynote").textContent = state.payNote;
-    $("etsy").dataset.trackMeta = state.trade;
     drawPack();
     $("q-terms").textContent = state.terms;
   }
