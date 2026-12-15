@@ -231,14 +231,6 @@
     $("q-terms").textContent = state.terms;
   }
 
-  // The $29 Gumroad sheet for each trade.
-  const PACKS = {
-    Handyman: ["lacmdi", "handyman and remodeling suite"], Painting: ["gkhbuu", "painting spreadsheet suite"],
-    Plumbing: ["kwfpl", "plumbing spreadsheet suite"], Electrical: ["idiqp", "electrical spreadsheet suite"],
-    HVAC: ["wmimvt", "HVAC spreadsheet suite"], Roofing: ["cggly", "roofing spreadsheet suite"],
-    "Lawn and landscaping": ["hdnyq", "lawn care and landscaping spreadsheet suite"],
-  };
-
   // The priced example for each trade (guides built from the same trade files).
   const WORKED = {
     Handyman: "how-to-price-a-handyman-day-five-small-jobs", Painting: "how-much-to-charge-for-painting-a-room",
@@ -250,11 +242,11 @@
   // One offer for the trade on the quote: that trade's suite, its priced example, and the bundles as a smaller line.
   // Every trade in the list has a suite and an example.
   function drawPack() {
-    const pack = PACKS[state.trade];
-    $("pack").href = `https://kelvarion.gumroad.com/l/${pack[0]}/FOUNDING50`;
-    $("pack").textContent = pack[1];
-    $("worked").href = `/guides/${WORKED[state.trade]}/?utm_source=trades_tool`;
-    $("worked").dataset.trackMeta = state.trade;
+    // The trade suites are suspended (Strategic Command ruling 38, 2026-12-15): no purchase link is drawn.
+    const worked = $("worked");
+    if (!worked) return;
+    worked.href = `/guides/${WORKED[state.trade]}/?utm_source=trades_tool`;
+    worked.dataset.trackMeta = state.trade;
   }
 
   const hasOwnLines = () => state.lines.some((l) => !l.example && (l.desc || l.unitCost));
@@ -677,19 +669,7 @@
   window.addEventListener("afterprint", () => { document.title = pageTitle; });
   // One plain sentence, on screen only, once a quote has been made: what the paid file adds for this trade.
   function showNext() {
-    const pack = PACKS[state.trade];
-    const [code, name, price] = pack ? [pack[0], pack[1], "$14.50"] : ["jugsi", "5-trade spreadsheet bundle", "$39.50"];
-    for (const p of document.querySelectorAll(".pdf-next")) {
-      p.replaceChildren();
-      const a = el("a", name);
-      a.href = `https://kelvarion.gumroad.com/l/${code}/FOUNDING50?utm_source=trades_tool&utm_campaign=pdf_next`;
-      a.target = "_blank";
-      a.rel = "noopener";
-      a.dataset.track = "gumroad_click";
-      a.dataset.trackMeta = "pdf-next";
-      p.append(el("strong", "For the next job: "), "the ", a, ` has a job estimator, a customer quote, job costing against actual costs, change orders and a customer invoice in one .xlsx file, ${price} with code FOUNDING50 while the first 10 sales last.`);
-      p.hidden = false;
-    }
+    // The trade suites are suspended (ruling 38, 2026-12-15): no "next job" sentence is shown.
   }
   // Fires for the print button and for the browser's own print command.
   window.addEventListener("beforeprint", () => {
