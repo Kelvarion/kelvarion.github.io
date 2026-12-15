@@ -85,3 +85,35 @@
   document.addEventListener('click', function (e) { if (!m.matches && d.open && !d.contains(e.target)) d.open = false; });
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { if (!m.matches) d.open = false; if (t) t.checked = false; } });
 })();
+
+// Request source tag: a visitor who arrives with utm_source (and utm_campaign) keeps that short tag for the tab, and it
+// travels with the request they send: as a visible last line in prefilled mail, and in the free-text answer of the
+// on-page request form. Never stored or added when Do Not Track / Global Privacy Control is on.
+(function () {
+  var nav = navigator, ref = '';
+  if (nav.doNotTrack === '1' || nav.globalPrivacyControl === true) return;
+  try {
+    var q = new URLSearchParams(location.search);
+    var c = function (v) { return (v || '').toLowerCase().replace(/[^a-z0-9._-]/g, '').slice(0, 24); };
+    var s = c(q.get('utm_source')), g = c(q.get('utm_campaign'));
+    if (s) { ref = s + (g ? '/' + g : ''); sessionStorage.setItem('kw_ref', ref); }
+    else ref = (sessionStorage.getItem('kw_ref') || '').slice(0, 50);
+  } catch (e) {}
+  if (!ref) return;
+  var line = 'Link tag (you can delete this line): ' + ref;
+  document.querySelectorAll('a[href^="mailto:"]').forEach(function (a) {
+    var h = a.getAttribute('href');
+    if (h.indexOf('body=') < 0 || h.indexOf('Link%20tag') >= 0) return;
+    a.setAttribute('href', h + '%0A%0A' + encodeURIComponent(line));
+  });
+  document.querySelectorAll('form.kwf').forEach(function (f) {
+    var t = f.querySelector('textarea'), n = f.querySelector('.kwf-n');
+    if (n) n.textContent += ' We also save the short tag of the link you came from (' + ref + ').';
+    f.addEventListener('submit', function () {
+      if (!t) return;
+      var before = t.value;
+      t.value = (before ? before + '\n\n' : '') + '[link tag: ' + ref + ']';
+      setTimeout(function () { t.value = before; }, 0);
+    });
+  });
+})();
