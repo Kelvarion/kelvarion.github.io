@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Name Mismatch, Not Trusted, Expired: What Each Certificate Error Means</title>
+<meta name="description" content="Three certificate errors a browser showed on 60 trade business websites, what each one means in plain words, and what to ask your web company to fix.">
+<link rel="canonical" href="https://kelvarionworks.com/studio/certificate-errors-on-trade-websites-name-mismatch-expired-not-trusted/">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%2314181f'/%3E%3Cpath d='M10 7v18M23 7l-11 9 11 9' stroke='%23ffb020' stroke-width='4' fill='none'/%3E%3C/svg%3E">
+<meta property="og:title" content="Name Mismatch, Not Trusted, Expired: What Each Certificate Error Means">
+<meta property="og:description" content="Three certificate errors a browser showed on 60 trade business websites, what each one means in plain words, and what to ask your web company to fix.">
+<meta property="og:url" content="https://kelvarionworks.com/studio/certificate-errors-on-trade-websites-name-mismatch-expired-not-trusted/">
+<meta property="og:type" content="website">
+<style>
+:root{--ink:#14181f;--paper:#f6f3ec;--card:#fff;--muted:#4c5462;--line:#ddd7ca;--amber:#ffb020}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{background:var(--paper);color:var(--ink);font:17px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+a{color:inherit}
+.wrap{max-width:1080px;margin:0 auto;padding:0 20px}
+header{background:var(--ink);color:#fff}
+header .wrap{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:64px}
+.brand{font-weight:800;line-height:1.25}
+.btn{display:inline-block;background:var(--amber);color:var(--ink);font-weight:800;text-decoration:none;padding:13px 22px;border-radius:6px;line-height:1.3}
+.btn.small{padding:11px 14px;font-size:.92rem;white-space:nowrap}
+.btn.ghost{background:transparent;border:2px solid currentColor;color:#fff;padding:11px 20px}
+.btn:focus-visible,a:focus-visible{outline:3px solid #2563eb;outline-offset:2px}
+.hero{background:var(--ink);color:#fff;padding:48px 0 60px;border-bottom:6px solid var(--amber)}
+.kicker{color:var(--amber);font-weight:700;font-size:.82rem;text-transform:uppercase;letter-spacing:.1em;margin-bottom:14px}
+h1{font-size:clamp(1.75rem,4.6vw,3rem);line-height:1.18;letter-spacing:-.015em;max-width:21em}
+.hero p.sub{color:#cdd2da;max-width:36em;margin:20px 0 28px}
+.actions{display:flex;flex-wrap:wrap;gap:12px}
+section{padding:56px 0}
+h2{font-size:clamp(1.5rem,3vw,2rem);line-height:1.2;letter-spacing:-.01em;margin-bottom:10px}
+.lead{color:var(--muted);max-width:40em;margin-bottom:28px}
+.grid{display:grid;gap:20px;grid-template-columns:repeat(auto-fit,minmax(270px,1fr))}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:22px}
+.sample{text-decoration:none;display:block;padding:0;overflow:hidden}
+.sample img{display:block;width:100%;height:380px;object-fit:cover;object-position:top;border-bottom:1px solid var(--line)}
+.sample div{padding:16px 20px}
+.sample strong{display:block}
+.sample span{color:var(--muted);font-size:.92rem}
+#samples .grid{grid-template-columns:repeat(auto-fit,minmax(230px,1fr))}
+.steps{list-style:none;padding:0;counter-reset:s}
+.steps li{margin:0;counter-increment:s}
+.steps h3::before{content:counter(s);display:inline-block;width:28px;height:28px;border-radius:50%;background:var(--amber);text-align:center;line-height:28px;margin-right:10px}
+.price{font-size:2.4rem;font-weight:900;line-height:1.1;margin-bottom:6px}
+.price small{font-size:1rem;font-weight:600;color:var(--muted)}
+ul,ol{padding-left:20px}
+li{margin-bottom:8px}
+h3{font-size:1.08rem;margin-bottom:8px}
+.alt{background:#fff;border-block:1px solid var(--line)}
+.alt .card{background:var(--paper)}
+table{border-collapse:collapse;width:100%;max-width:720px;background:var(--card);font-size:.95rem}
+th,td{border:1px solid var(--line);padding:9px 8px;text-align:center}
+th:first-child,td:first-child{text-align:left}
+.note{color:var(--muted);font-size:.88rem;margin-top:12px;max-width:52em}
+footer{background:var(--ink);color:#cdd2da;padding:32px 0;font-size:.92rem}
+@media (max-width:420px){table{font-size:.8rem}th,td{padding:7px 4px}.brand{font-size:.92rem}}
+.sample img{height:420px}
+.narrow{max-width:760px}
+.narrow h2{margin:36px 0 10px}.narrow p,.narrow ul{margin-bottom:14px}.limits{border-top:6px solid var(--amber)}
+code{background:#fff;border:1px solid var(--line);border-radius:4px;padding:0 4px;font-size:.92em;overflow-wrap:anywhere}.narrow h3{margin-top:18px}.narrow ol{margin-bottom:14px}
+/*kw-order*/.kw-o{background:#fff3d1;border-bottom:3px solid #ffb020;color:#14181f;font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}.kw-o-in{max-width:1080px;margin:0 auto;padding:12px 20px;display:flex;flex-wrap:wrap;align-items:center;gap:10px 22px}.kw-o-t{flex:1 1 320px;min-width:0;margin:0}.kw-o-t strong{display:block;font-size:1.05rem}.kw-o-t span{font-size:.95rem;color:#3d4452}.kw-o-a{display:flex;flex-wrap:wrap;align-items:center;gap:8px 18px}.kw-o-b{display:inline-block;background:#ffb020;color:#14181f;font-weight:800;font-size:1.05rem;text-decoration:none;padding:13px 26px;min-height:48px;border-radius:6px;border:2px solid #14181f;line-height:1.3;text-align:center}.kw-o-s{color:#14181f;font-size:.95rem;font-weight:600;display:inline-flex;align-items:center;min-height:44px}.kw-o a:focus-visible{outline:3px solid #2563eb;outline-offset:2px}@media(max-width:620px){.kw-o-in{padding:10px 16px}.kw-o-a{width:100%}.kw-o-b{width:100%}.kw-o-t span{display:none}}/*endkw-order*/
+</style>
+<script defer src="/kw.js"></script>
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Kelvarion Works","item":"https://kelvarionworks.com/"},{"@type":"ListItem","position":2,"name":"Web Studio","item":"https://kelvarionworks.com/studio/"},{"@type":"ListItem","position":3,"name":"Name mismatch, not trusted, expired: what each certificate error means","item":"https://kelvarionworks.com/studio/certificate-errors-on-trade-websites-name-mismatch-expired-not-trusted/"}]}]}</script>
+</head>
+<body>
+<header><div class="wrap"><a class="brand" href="/studio/" style="text-decoration:none">Kelvarion Web Studio</a><a class="btn small" href="mailto:hello@kelvarionworks.com?subject=Certificate%20warning%20on%20my%20website" data-track="studio_email_click" data-track-meta="certificate-errors-article">Email us</a></div></header>
+<!--kw-order--><aside class="kw-o" aria-label="Order your site"><div class="kw-o-in"><p class="kw-o-t"><strong>See your finished preview first. $299 when you approve it.</strong><span>$299 one-time for a one-page mobile site, $0/mo hosting, 30-day full refund. Our target: live 24-48 hours after you approve, pay, send your details and make the two domain changes.</span></p><div class="kw-o-a"><a class="kw-o-b" data-track="studio_order_click" data-track-meta="bar" href="mailto:hello@kelvarionworks.com?subject=Order%3A%20%24299%20website&amp;body=I%20want%20the%20%24299%20one-page%20website.%20I%20understand%20I%20pay%20only%20after%20I%20approve%20it.%0A%0ABusiness%20name%3A%0ATrade%20%28plumbing%2C%20roofing%2C%20lawn%20care...%29%3A%0ATown%3A%0APhone%20number%3A%0ACurrent%20website%20%28if%20any%29%3A%0A">Order your site</a><a class="kw-o-s" data-track="studio_order_form_click" data-track-meta="bar" href="/studio/order/#request">No mail app? 30-second request form</a><a class="kw-o-s" href="/studio/order/">What you get and how ordering works</a></div></div></aside><!--/kw-order-->
+<main>
+<div class="hero"><div class="wrap">
+  <p class="kicker">A plain-English guide for contractors</p>
+  <h1>Name mismatch, not trusted, expired: what each certificate error means</h1>
+  <p class="sub">A browser named one of these three errors on each of 60 trade business websites we opened. What each means and who can fix it.</p>
+</div></div>
+<section><div class="wrap narrow">
+<h2>The three errors in the check</h2><p>When a browser opens a site over https:// it checks the site&rsquo;s certificate. If something is wrong it shows a full-page warning and names the first problem it found. On 2026-12-14 that first problem was, across 60 trade business websites: <strong>name mismatch on 38</strong>, <strong>certificate not trusted on 17</strong> and <strong>expired on 5</strong>.</p><h3>Name mismatch</h3><p>The certificate was issued for a different address than the one the visitor typed. A common version: it covers <code>www.yourbusiness.com</code> but not <code>yourbusiness.com</code>, or the reverse. Another: the host&rsquo;s own certificate is shown instead of yours.</p><h3>Certificate not trusted</h3><p>The browser does not recognise who issued the certificate. A certificate a server signed for itself (&ldquo;self-signed&rdquo;) is one reason, and an incomplete setup is another.</p><h3>Expired</h3><p>The certificate&rsquo;s end date has passed. Certificates are renewed on a schedule, and expiry is often a renewal that nobody noticed.</p><h2>The label is only the first error</h2><p>We also read each certificate&rsquo;s own dates and name. Of the 60, <strong>27 had a certificate whose end date had already passed</strong>, but the browser named &ldquo;expired&rdquo; first on only 5: for the others it stopped at a wrong name or an untrusted issuer. At least 38 had a certificate issued for a different name, and 17 were self-signed (16 of those were also expired). So an error labelled &ldquo;name mismatch&rdquo; can hide an expired certificate, and fixing only the first problem can leave the warning in place.</p><h2>Who fixes it</h2><p>Usually the company that hosts the site, not you. Ask them to: issue a current certificate for both the <code>www</code> and the plain address; install it completely; send http:// visitors on to https://; and renew it automatically. Many hosts include a free certificate.</p><h2>What this check does not show</h2><p>The 60 sites are a selection (an automated scan had flagged them), not a random sample of trade businesses, so this guide gives no rate for trade websites in general. We did not measure lost calls.</p><p class="note">Method: headless Chromium (a browser with no window), certificate errors not ignored, the home page loaded at https:// and then at http://, on 2026-12-14. Sample: 60 sites that an automated scan had flagged for a certificate problem, all 60 re-checked in the browser, taken from a list of 158 trade business websites that Kelvarion Web Studio assembled in early December 2026. It is not a random sample of trade businesses and says nothing about trade websites in general. The other 98 were not opened in a browser for this check. No business is named and none was contacted.</p><h2>If you want us to look at your site</h2><p>Send your website address. We open it in a browser, tell you what we see, and tell you how to fix each thing yourself. There is no charge and no obligation. We reply by email.</p><div class="actions"><a class="btn" href="mailto:hello@kelvarionworks.com?subject=Free%20website%20check&amp;body=Business%20name%3A%0ATown%3A%0AMy%20website%20address%3A%0A" data-track="studio_email_click" data-track-meta="{meta}">Request a free website check</a><a class="btn" href="/studio/website-check/">Take the 10-point website self-audit</a><a class="btn" href="/studio/">See demo sites and pricing</a></div><p class="note">If you would rather have a new one-page site: $0 upfront, $299 only after you approve the finished site, $0 a month for hosting, and a 30-day full refund.</p>
+</div></section>
+</main>
+<footer><div class="wrap"><p><strong>Kelvarion Web Studio</strong> &middot; <a href="mailto:hello@kelvarionworks.com">hello@kelvarionworks.com</a> &middot; <a href="/privacy/">Privacy</a></p><p style="margin-top:8px">Made with AI tools. AI wrote this page.</p></div></footer>
+</body>
+</html>
