@@ -239,12 +239,22 @@
     "Lawn and landscaping": ["hdnyq", "lawn care and landscaping spreadsheet suite"],
   };
 
+  // The priced example for each trade (guides built from the same trade files).
+  const WORKED = {
+    Handyman: "how-to-price-a-handyman-day-five-small-jobs", Painting: "how-much-to-charge-for-painting-a-room",
+    Plumbing: "how-to-price-plumbing-jobs-water-heater-example", Electrical: "how-to-price-electrical-jobs-panel-upgrade-example",
+    HVAC: "how-to-price-an-hvac-changeout-heat-pump-example", Roofing: "how-to-price-a-roofing-job-per-square",
+    "Lawn and landscaping": "how-to-price-a-monthly-lawn-care-contract-example",
+  };
+
+  // One offer for the trade on the quote: that trade's suite, its priced example, and the bundles as a smaller line.
+  // Every trade in the list has a suite and an example.
   function drawPack() {
     const pack = PACKS[state.trade];
-    $("pack-row").hidden = !pack;
-    if (!pack) return;
     $("pack").href = `https://kelvarion.gumroad.com/l/${pack[0]}/FOUNDING50`;
     $("pack").textContent = pack[1];
+    $("worked").href = `/guides/${WORKED[state.trade]}/?utm_source=trades_tool`;
+    $("worked").dataset.trackMeta = state.trade;
   }
 
   const hasOwnLines = () => state.lines.some((l) => !l.example && (l.desc || l.unitCost));
