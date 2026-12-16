@@ -120,5 +120,16 @@ h3.sub { margin: 16px 0 6px; font-size: .95rem; }
 #rooms-to-quote { margin: 8px 0; }
 @media (max-width: 420px) { .grid3 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 
+/* Printed footer (Ruling 104, experiment 2): on paper only, never any figure, and the contractor can switch it off. */
+.q-foot { display: none; }
+.foot-switch { margin: 8px 0; font-size: .875rem; }
+@media print { .q-foot { display: block; margin-top: 18px; padding-top: 6px; border-top: 1px solid #999; font-size: 9pt; color: #444; } .q-foot a { color: inherit; } }
+/* After the PDF and the 48-hour adaptation block: plain, screen only. */
+.nextstep, .intake { margin: 12px 0 16px; padding: 12px 16px; border: 1px solid var(--line); border-radius: 8px; background: #fff; font-size: .9375rem; }
+.nextstep h2, .intake h2 { margin: 0 0 6px; font-size: 1rem; }
+.nextstep p, .intake p { margin: 6px 0; }
+.nextstep a, .intake a { color: var(--brand); }
+.intake { grid-column: 1 / -1; margin: 0; }
+
 /* tapfix */
 @media (max-width:760px),(pointer:coarse){input:not([type=checkbox]):not([type=radio]):not([type=hidden]),select,textarea,button{min-height:44px}}
