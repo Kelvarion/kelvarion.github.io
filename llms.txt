@@ -1,6 +1,6 @@
 # Kelvarion
 
-> Free-and-paid browser extensions (mostly Microsoft Edge, some also on Chrome and Firefox) for freelancers, agents, researchers, creators, sellers and traders. Each extension works locally in the browser with a free tier and an optional paid Pro plan.
+> Free browser tools and calculators for contractors, landlords and freelancers; a $299 one-page website service for home trades (Kelvarion Web Studio); and browser extensions (Microsoft Edge, Chrome, Firefox) for client work, each with a free tier and an optional paid Pro plan. Everything runs locally in the browser.
 
 ## Extensions
 
@@ -88,6 +88,7 @@
 - [Free contractor change order form](https://kelvarionworks.com/trades/change-order/): added work, credits, new contract total and signature lines; print or save as PDF. No account.
 - [Contractor markup and hourly rate calculator](https://kelvarionworks.com/trades/markup-calculator/): markup to margin, and an hourly rate that covers wages, labor burden, overhead and profit.
 - [Free job completion sign-off form](https://kelvarionworks.com/trades/sign-off/): walkthrough list, balance due, your own payment link and signature lines; print or save as PDF. No account.
+- [Kelvarion Web Studio: a $299 one-page website for a trade business](https://kelvarionworks.com/studio/): pay $0 until you approve the preview, then $299 once; hosting is $0 a month; 30-day refund.
 - [Free contractor quote builder](https://kelvarionworks.com/trades/quote/): build a client quote in the browser, with a forgotten-cost checklist, private markup and your own deposit link. No account.
 - [Estimating and job costing spreadsheets](https://kelvarionworks.com/trades/): spreadsheet suites for residential trades, plus a free markup vs. margin calculator.
 
