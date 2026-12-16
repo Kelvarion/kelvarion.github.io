@@ -238,10 +238,22 @@
     "Lawn and landscaping": "how-to-price-a-monthly-lawn-care-contract-example",
   };
 
-  // One offer for the trade on the quote: that trade's suite, its priced example, and the bundles as a smaller line.
-  // Every trade in the list has a suite and an example.
+  // The single-trade $29 suites (listing titles read on Gumroad 2026-12-16). Only these seven: the bundles stay off the page.
+  // Wording: ".xlsx spreadsheet workbook", never "Excel" (only workbooks #1 and #2 have passed Microsoft Excel).
+  const SUITES = {
+    "Handyman": ["lacmdi", "handyman and remodeling estimate, quote and job costing"],
+    "Painting": ["gkhbuu", "painting estimate, quote and invoice"],
+    "Plumbing": ["kwfpl", "plumbing estimate, quote and invoice"],
+    "Electrical": ["idiqp", "electrical estimate, quote and invoice"],
+    "HVAC": ["wmimvt", "HVAC estimate, quote and invoice"],
+    "Roofing": ["cggly", "roofing estimate, quote and invoice"],
+    "Lawn and landscaping": ["hdnyq", "lawn care estimate, quote and invoice"],
+  };
+  // A trade counts as chosen once a sample or the trade box was used, or when it is not the default Handyman.
+  let tradePicked = false;
+
+  // The priced example for each trade, kept for a worked-example link if the page shows one.
   function drawPack() {
-    // The trade suites are suspended (Strategic Command ruling 38, 2026-12-15): no purchase link is drawn.
     const worked = $("worked");
     if (!worked) return;
     worked.href = `/guides/${WORKED[state.trade]}/?utm_source=trades_tool`;
@@ -267,6 +279,7 @@
     const [scope, lines] = EXAMPLES[trade];
     if (!state.scope || Object.values(EXAMPLES).some(([s]) => s === state.scope)) state.scope = scope;
     state.trade = trade;
+    tradePicked = true;
     state.lines = lines.map(([desc, qty, unit, unitCost, passThrough = false]) => ({ desc, qty, unit, unitCost, passThrough, example: true }));
     render();
   }
@@ -347,6 +360,7 @@
     if (!lines) return;
     if (hasOwnLines() && !confirm("Replace the line items on this quote with your saved prices?")) return;
     state.trade = trade;
+    tradePicked = true;
     state.lines = lines.map((l) => ({ ...l }));
     if (Object.values(EXAMPLES).some(([s]) => s === state.scope)) state.scope = "";
     started = generated = invoiced = roomUsed = roomCounted = false;
@@ -377,10 +391,23 @@
   for (const f of fields) {
     f.addEventListener("input", () => {
       state[f.dataset.field] = f.value;
+      if (f.dataset.field === "trade") tradePicked = true;
       profile.set(f.dataset.field, f.value);
       update();
     });
   }
+
+  // Printed footer switch (Ruling 104, experiment 2). On by default, kept in this browser, and it only changes the printed copy.
+  const FOOT_KEY = "kelvarion.quote.footer.v1";
+  const footOn = $("foot-on");
+  const drawFoot = () => { $("q-foot").hidden = !footOn.checked; };
+  try { if (localStorage.getItem(FOOT_KEY) === "off") footOn.checked = false; } catch (e) {}
+  drawFoot();
+  footOn.addEventListener("change", () => {
+    try { localStorage.setItem(FOOT_KEY, footOn.checked ? "on" : "off"); } catch (e) {}
+    drawFoot();
+    track(footOn.checked ? "pdf_footer_on" : "pdf_footer_off");
+  });
 
   $("add-line").addEventListener("click", () => {
     if (state.lines.length >= MAX_LINES) return full();
@@ -666,9 +693,21 @@
   const safeName = (s) => String(s || "").replace(/[\\/:*?"<>|\u0000-\u001f]/g, " ").replace(/\s+/g, " ").trim();
   const pdfName = () => [state.docType === "invoice" ? "Invoice" : "Quote", safeName(state.number), safeName(state.client)].filter(Boolean).join(" ").slice(0, 80);
   window.addEventListener("afterprint", () => { document.title = pageTitle; });
-  // One plain sentence, on screen only, once a quote has been made: what the paid file adds for this trade.
+  // On screen only, once a quote has been made (Ruling 104, experiment 2): the matching $29 suite for the chosen trade,
+  // and the $299 Web Studio site. Clicks are counted by the data-track labels in index.html (gumroad_click, studio_clicked).
+  // Never part of the printed copy: the box is a .screen element.
   function showNext() {
-    // The trade suites are suspended (ruling 38, 2026-12-15): no "next job" sentence is shown.
+    const suite = SUITES[state.trade];
+    const show = !!suite && (tradePicked || state.trade !== "Handyman");
+    $("next-suite").hidden = !show;
+    if (show) {
+      $("next-trade").textContent = state.trade === "Lawn and landscaping" ? "lawn care" : state.trade;
+      const link = $("next-suite-link");
+      link.href = `https://kelvarion.gumroad.com/l/${suite[0]}?utm_source=trades_tool&utm_campaign=quote_pdf`;
+      link.textContent = `$29 ${suite[1]} .xlsx spreadsheet workbook`;
+      link.dataset.trackMeta = `quote-cta:${state.trade}`.slice(0, 80);
+    }
+    $("next-step").hidden = false;
   }
   // Fires for the print button and for the browser's own print command.
   window.addEventListener("beforeprint", () => {
