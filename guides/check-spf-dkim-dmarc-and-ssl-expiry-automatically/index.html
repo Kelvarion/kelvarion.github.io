@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Check SPF, DKIM and DMARC and SSL expiry automatically (weekly alerts)</title>
+<meta name="description" content="How to check SPF, DKIM and DMARC by hand, how to monitor SSL certificate expiry with alerts, and how to run both every week for a list of domains with a free n8n workflow.">
+<link rel="canonical" href="https://kelvarionworks.com/guides/check-spf-dkim-dmarc-and-ssl-expiry-automatically/">
+<meta property="og:title" content="Check SPF, DKIM and DMARC and SSL expiry automatically (weekly alerts)">
+<meta property="og:description" content="How to check SPF, DKIM and DMARC by hand, how to monitor SSL certificate expiry with alerts, and how to run both every week for a list of domains with a free n8n workflow.">
+<meta property="og:url" content="https://kelvarionworks.com/guides/check-spf-dkim-dmarc-and-ssl-expiry-automatically/">
+<meta property="og:type" content="article">
+<meta name="twitter:card" content="summary">
+<link rel="stylesheet" href="../../assets/site.css">
+<style>
+.codeblock{position:relative;margin:16px 0}
+pre{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:44px 14px 14px;overflow-x:auto;font-size:13.5px;line-height:1.5}
+pre code{padding:0;background:none;overflow-wrap:normal}
+.copy{position:absolute;top:8px;right:8px;background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:6px;padding:4px 12px;font:inherit;font-size:13px;cursor:pointer}
+table.t{width:100%;border-collapse:collapse;margin:14px 0;font-size:14.5px;display:block;overflow-x:auto}
+table.t th,table.t td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
+table.t th{background:var(--panel)}
+</style>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"Article","headline":"Check SPF, DKIM and DMARC and SSL expiry automatically (weekly alerts)","datePublished":"2026-12-18","author":{"@type":"Organization","name":"Kelvarion"},"publisher":{"@type":"Organization","name":"Kelvarion"}}</script><script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Kelvarion","item":"https://kelvarionworks.com/"},{"@type":"ListItem","position":2,"name":"Guides","item":"https://kelvarionworks.com/guides/"},{"@type":"ListItem","position":3,"name":"Check SPF, DKIM and DMARC and SSL expiry automatically (weekly alerts)","item":"https://kelvarionworks.com/guides/check-spf-dkim-dmarc-and-ssl-expiry-automatically/"}]}</script>
+<script defer src="/kw.js"></script>
+<link rel="stylesheet" href="/assets/kwbar.css" id="kwbar-css"></head>
+<body><div class="kwbar" role="region" aria-label="Current offers"><a href="https://itch.io/s/235184?utm_source=site&amp;utm_campaign=winter_sale_70&amp;utm_content=offerbar" data-track="itch_click" data-track-meta="offerbar" target="_blank" rel="noopener">70% off Godot 4 winter sale (ends Jan 5)</a><a href="/landlords/" data-track="offerbar_click" data-track-meta="landlords">$29 2026 Landlord &amp; Tax Bundle (3 Excel workbooks, save $16) + free $0+ Lites</a><a href="/aeo/" data-track="offerbar_click" data-track-meta="aeo">$80 Lovable/Bolt bug fix &middot; $49 HTTPS fix</a></div>
+<header class="nav"><nav class="wrap" aria-label="Main"><a class="logo" href="/"><svg viewBox="0 0 1024 1024" aria-hidden="true"><defs><radialGradient id="kwbg" cx="35%" cy="28%" r="78%"><stop offset="0%" stop-color="#142437"/><stop offset="55%" stop-color="#0B121D"/><stop offset="100%" stop-color="#070B12"/></radialGradient><linearGradient id="kwac" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#5EEAD4"/><stop offset="52%" stop-color="#2DD4BF"/><stop offset="100%" stop-color="#0EA5E9"/></linearGradient><linearGradient id="kwst" x1="0%" y1="0%" x2="0%" y2="100%"><stop offset="0%" stop-color="#FFFFFF"/><stop offset="100%" stop-color="#DCE7F3"/></linearGradient></defs><rect width="1024" height="1024" rx="120" fill="url(#kwbg)"/><polygon points="296,248 408,248 408,776 296,776" fill="url(#kwst)"/><polygon points="654,248 776,248 570,504 448,504" fill="url(#kwac)"/><polygon points="448,520 570,520 776,776 654,776" fill="url(#kwst)"/></svg>Kelvarion<span>Works</span></a><input type="checkbox" id="nvt" class="nvt" aria-label="Open menu"><span class="burger" aria-hidden="true"><span></span></span><div class="navlinks"><a href="/trades/">Trades &amp; Contractors</a><a href="/extensions/">Extensions</a><a href="/landlords/">Tax Workbooks</a><a href="/studio/">Web Studio</a><a href="/assets/">Game Assets</a><a href="/about/">About</a></div></nav></header>
+<main class="article">
+<h1>Check SPF, DKIM and DMARC and SSL expiry automatically</h1>
+<p class="note">Published December 18, 2026</p>
+<p>Two quiet failures hurt a small business site more than most bugs. Mail from your domain starts landing in spam because an SPF, DKIM or DMARC record is wrong. Or the SSL certificate expires and every visitor sees a full-page browser warning. Neither one sends you an error. You hear about it from a customer.</p>
+<p>This guide shows how to check both by hand in two minutes, what to look for, and how to run the same checks every week for a whole list of domains, with an alert only when something is wrong.</p>
+
+<h2>Check SPF, DKIM and DMARC by hand</h2>
+<p>You need three DNS lookups. <code>dig</code> works on macOS and Linux. On Windows use <code>nslookup -type=TXT</code> with the same names.</p>
+<div class="codeblock"><button type="button" class="copy" data-copy="code-1" data-track="blueprint_copy" data-track-meta="check-spf-dkim-dmarc-and-ssl-expiry-automatically">Copy</button><pre id="code-1"><code>dig +short TXT example.com
+dig +short TXT _dmarc.example.com
+dig +short TXT google._domainkey.example.com</code></pre></div>
+<p>The first command lists the domain's TXT records. The SPF record is the one that starts with <code>v=spf1</code>. The second shows the DMARC record. The third shows a DKIM public key for the selector <code>google</code>. A selector is a name your mail provider picks (<code>google</code>, <code>selector1</code>, <code>s1</code> and so on). You find yours in the provider's setup page, or in the <code>s=</code> part of the <code>DKIM-Signature</code> header of a message you received.</p>
+<h2>What a good result looks like</h2>
+<table class="t"><thead><tr><th>Record</th><th>Fine</th><th>Fix it</th></tr></thead><tbody>
+<tr><td>SPF</td><td>One record, ends in <code>-all</code> (or <code>~all</code> while you are still testing), 10 DNS lookups or fewer</td><td>No record. Two <code>v=spf1</code> records (receivers treat that as an error). Ends in <code>+all</code>, which allows anyone to send as you. Over 10 lookups (SPF stops working past that limit)</td></tr>
+<tr><td>DKIM</td><td>A public key exists for the selector your provider signs with</td><td>No key at that selector, so signatures cannot be checked</td></tr>
+<tr><td>DMARC</td><td><code>p=quarantine</code> or <code>p=reject</code>, plus a <code>rua=</code> address for reports</td><td>No record. <code>p=none</code> only watches and enforces nothing. No <code>rua=</code>, so you never see the reports</td></tr>
+</tbody></table>
+<p>This matters most if you send in volume. <a href="https://support.google.com/a/answer/81126" rel="noopener">Google's sender guidelines</a> say that senders of 5,000 or more messages a day to Gmail accounts must set up SPF, DKIM and DMARC.</p>
+<p>For a script that checks a whole list from the command line, see <a href="../check-spf-dkim-dmarc-for-a-list-of-domains/">How to check SPF, DKIM and DMARC for a list of domains</a>.</p>
+
+<h2>SSL certificate expiry monitoring, by hand</h2>
+<p>One command prints the date a certificate stops being valid:</p>
+<div class="codeblock"><button type="button" class="copy" data-copy="code-2" data-track="blueprint_copy" data-track-meta="check-spf-dkim-dmarc-and-ssl-expiry-automatically">Copy</button><pre id="code-2"><code>echo | openssl s_client -connect example.com:443 -servername example.com 2&gt;/dev/null | openssl x509 -noout -enddate</code></pre></div>
+<p>The output is a line such as <code>notAfter=Mar 14 12:00:00 2027 GMT</code>. An expired certificate has no grace period. Browsers show the warning the minute that date passes.</p>
+<p>Why this needs an alert and not a calendar note: Let's Encrypt <a href="https://letsencrypt.org/2025/01/22/ending-expiration-emails/" rel="noopener">stopped sending expiration notification emails on June 4, 2025</a>. If your certificate renews through an automated job and that job quietly breaks, nobody tells you. A good alert fires twice: a warning about 30 days out, and a louder one at about 7 days.</p>
+<p>For the full walk-through with a script and a Slack message, see <a href="../monitor-ssl-certificate-expiry-automatically/">How to monitor SSL certificate expiry automatically</a>.</p>
+
+<h2>Run both checks every week, for a list of domains</h2>
+<p>By hand is fine for one domain. For ten client sites you want it scheduled, and you want silence when everything is healthy. There are two free n8n workflows for this (MIT licensed). Each runs on a weekly schedule, calls an Apify Actor we build, sorts every result into urgent, warning or healthy, and posts to Slack or Discord only when something is wrong.</p>
+<table class="t"><thead><tr><th>Check</th><th>Free n8n workflow</th><th>Apify Actor it calls</th><th>Price on Dec 18, 2026</th></tr></thead><tbody>
+<tr><td>SPF, DKIM, DMARC, MX</td><td><a href="https://gist.github.com/Kelvarion/b89942a7cd298f7b63d01c0d6f602758" data-track="gist_click" data-track-meta="check-spf-dkim-dmarc-and-ssl-expiry-automatically" rel="noopener">email deliverability workflow</a></td><td><a href="https://apify.com/kelvarion/email-deliverability-auditor?utm_source=guide&amp;utm_medium=seo&amp;utm_campaign=auth12_spf_ssl" data-track="apify_click" data-track-meta="email-deliverability-auditor" rel="noopener"><code>kelvarion/email-deliverability-auditor</code></a> (build 1.0.17)</td><td>$0.004 per domain</td></tr>
+<tr><td>SSL certificate expiry</td><td><a href="https://gist.github.com/Kelvarion/855e08c01a540366076e54ba2c47620a" data-track="gist_click" data-track-meta="check-spf-dkim-dmarc-and-ssl-expiry-automatically" rel="noopener">SSL expiry workflow</a></td><td><a href="https://apify.com/kelvarion/ssl-certificate-expiry-monitor?utm_source=guide&amp;utm_medium=seo&amp;utm_campaign=auth12_spf_ssl" data-track="apify_click" data-track-meta="ssl-certificate-expiry-monitor" rel="noopener"><code>kelvarion/ssl-certificate-expiry-monitor</code></a></td><td>$0.003 per host, plus $0.01 per host that raises an alert</td></tr>
+</tbody></table>
+<p>The setup is the same for both: download the <code>.json</code> from the gist, choose <strong>Import from file</strong> in n8n, add your Apify token as a Header Auth credential, enter your list and a webhook URL in the Settings node, run it once by hand, then activate it. A third workflow in the same set checks robots.txt and AI crawler access (<a href="https://gist.github.com/Kelvarion/1b7bb4211a98c92f413db7fb61a5e510" data-track="gist_click" data-track-meta="check-spf-dkim-dmarc-and-ssl-expiry-automatically" rel="noopener">gist</a>, not needed for this page). The full steps and the exact alert text are in <a href="../n8n-free-ssl-expiry-email-deliverability-alerts/">Free n8n workflows: SSL expiry, SPF and DMARC, robots.txt and AI crawler alerts</a>.</p>
+<p>You do not need n8n. The Actors take a plain list and return one row per domain or host, so you can call them from a script, a cron job or Apify's own scheduler. The request bodies are:</p>
+<div class="codeblock"><button type="button" class="copy" data-copy="code-3" data-track="blueprint_copy" data-track-meta="check-spf-dkim-dmarc-and-ssl-expiry-automatically">Copy</button><pre id="code-3"><code>// email-deliverability-auditor
+{ "domains": ["example.com", "github.com", "apify.com"] }
+
+// ssl-certificate-expiry-monitor
+{ "hosts": ["example.com", "github.com", "apify.com"], "warnDaysThreshold": 30 }</code></pre></div>
+
+<h2>What a catch looks like</h2>
+<p>These rows came from a real run of the email Actor on December 18, 2026, and are saved in our test fixtures:</p>
+<table class="t"><thead><tr><th>Domain</th><th>Grade</th><th>SPF</th><th>DMARC</th><th>What it flagged</th></tr></thead><tbody>
+<tr><td>apify.com</td><td>A (100)</td><td><code>-all</code></td><td>reject</td><td>nothing</td></tr>
+<tr><td>github.com</td><td>A (92)</td><td><code>~all</code></td><td>quarantine</td><td>SPF uses softfail instead of hardfail, and DMARC could move from quarantine to reject</td></tr>
+<tr><td>example.com</td><td>C (55)</td><td><code>-all</code></td><td>reject</td><td>no MX records, no <code>rua=</code> reporting address, no DKIM key on the common selectors</td></tr>
+</tbody></table>
+<p>The weekly alert line for the last row reads: <code>- example.com (grade C): no MX records; grade C</code>. A domain that does not exist at all comes back as an error row and is not charged (from build 1.0.17).</p>
+<p>The SSL workflow's alert lines, from a run on December 15, 2026 against the public test host <code>expired.badssl.com</code>, look like this: <code>- expired.badssl.com: EXPIRED 4265 day(s) ago</code>. A host that is still valid but inside your warning window produces a warning digest instead.</p>
+
+<h2>What it costs</h2>
+<p>The workflows are free. Each Actor run is billed by Apify per check, at the prices in the table above (read from the Store on December 18, 2026; check the Actor page for the current numbers). Examples: 50 domains weekly is $0.20 a run, about $0.87 a month. 50 hosts weekly with nothing wrong is $0.15 a run.</p>
+
+<h2>Limits</h2>
+<ul>
+<li><strong>It reports state, not change.</strong> Each run says how things are this week. It does not compare with last week.</li>
+<li><strong>DKIM selectors are guessed.</strong> The email check tries eight common names (google, selector1, selector2, default, k1, s1, s2, resend) and any custom ones you add. A selector it does not know shows as not found.</li>
+<li><strong>It reads public DNS only.</strong> It sends no test email and does not check blocklists, so it cannot tell you a message landed in spam.</li>
+<li><strong>SSL checks port 443 only.</strong></li>
+<li><strong>Keep lists to a few dozen entries per run</strong> when you use the n8n workflows, because they call the Actor synchronously and the call times out at about 5 minutes.</li>
+<li><strong>Testing status.</strong> The email Actor's test suite passes (20 of 20 tests on December 18, 2026, run by us). We did not run the SSL Actor's tests for this page. The SSL workflow was imported and run in n8n 2.50.9 on December 15, 2026. The email workflow's classify code was run against saved live output and edge cases, and has not been imported into a running n8n yet.</li>
+</ul>
+
+<h2>If the certificate has already expired</h2>
+<p>Renew it first: in most hosting panels that is one button, or a re-run of your ACME client. If the site still shows "Not secure", does not redirect to HTTPS, or breaks on a phone, we fix one such problem on one existing site for $49 by email, with the scope and price in writing first. Details on the <a href="../../aeo/">fixed-price fixes page</a>. This is a paid service from the publisher of this guide.</p>
+
+<p><em>Disclosure: Kelvarion builds and sells the two Apify Actors described here and wrote the workflows and this page. Made with AI tools. Claude wrote the workflows, their notes and this page; Kelvarion tested them as described above.</em></p>
+</main>
+<footer><div class="fcols"><div><p>Products</p><a href="/proof-packet/">Proof Packet</a><a href="/client-audit/">Client Audit</a><a href="/extensions/">All 15 extensions</a><a href="/studio/">Web Studio</a><a href="/trades/quote/">Free trade quote builder</a><a href="/landlords/">2026 Schedule E workbook</a></div><div><p>Directories</p><a href="/assets/">Game and dev assets</a><a href="/apify/">Apify data</a><a href="/roblox/">Roblox Studio tools</a><a href="/games/">Free browser games</a><a href="/plugins/">WordPress and Shopify plugins</a><a href="/apps/">Android apps (in testing)</a></div><div><p>Tools and guides</p><a href="/tools/">Free tools</a><a href="/trades/">Contractor calculators</a><a href="/freelancers/">Freelancer tax tools</a><a href="/sellers/">Seller margin tools</a><a href="/guides/">Guides</a><a href="/compare/">Comparisons</a></div><div><p>Company</p><a href="/about/">About</a><a href="/privacy/">Website privacy</a><a href="https://www.linkedin.com/company/147137014/">LinkedIn</a><a href="mailto:hello@kelvarionworks.com">hello@kelvarionworks.com</a></div></div>Kelvarion · <a href="/privacy/">Privacy</a> · <a href="mailto:kelvariondev@gmail.com">kelvariondev@gmail.com</a></footer>
+<script>
+document.addEventListener('click', function (ev) {
+  var b = ev.target.closest && ev.target.closest('button[data-copy]');
+  if (!b) return;
+  var text = document.getElementById(b.getAttribute('data-copy')).textContent;
+  navigator.clipboard.writeText(text).then(function () { b.textContent = 'Copied'; }, function () { b.textContent = 'Select and copy'; });
+});
+</script>
+</body>
+</html>
