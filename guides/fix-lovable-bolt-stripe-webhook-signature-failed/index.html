@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stripe webhook signature failed in Lovable, Bolt or Cursor</title>
+<meta name="description" content="Check the signing secret, Stripe-Signature header and original request bytes in that order. Use a sandbox event for every retry.">
+<link rel="canonical" href="https://kelvarionworks.com/guides/fix-lovable-bolt-stripe-webhook-signature-failed/">
+<meta property="og:title" content="Stripe webhook signature failed in Lovable, Bolt or Cursor">
+<meta property="og:description" content="Check the signing secret, Stripe-Signature header and original request bytes in that order. Use a sandbox event for every retry.">
+<meta property="og:image" content="https://kelvarionworks.com/assets/og.png">
+<meta property="og:url" content="https://kelvarionworks.com/guides/fix-lovable-bolt-stripe-webhook-signature-failed/">
+<meta property="og:type" content="article">
+<link rel="stylesheet" href="../../assets/site.css">
+<script type="application/ld+json">
+{"@context": "https://schema.org", "@type": "Article", "headline": "Stripe webhook signature failed in Lovable, Bolt or Cursor", "datePublished": "2026-12-18", "author": {"@type": "Organization", "name": "Kelvarion"}, "publisher": {"@type": "Organization", "name": "Kelvarion"}}
+</script>
+<script defer src="/kw.js"></script></head>
+<body>
+<header class="nav"><nav class="wrap" aria-label="Main"><a class="logo" href="/"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="3" fill="#1B4D7E"/><path d="M9 7h4.4v7.6L19.8 7H25l-7.2 8.4L25.4 25h-5.3l-5.3-6.8-1.4 1.6V25H9z" fill="#F7F5F0"/></svg>Kelvarion<span>Works</span></a><input type="checkbox" id="nvt" class="nvt" aria-label="Open menu"><span class="burger" aria-hidden="true"><span></span></span><div class="navlinks"><a href="/trades/">Trades &amp; Contractors</a><a href="/extensions/">Extensions</a><a href="/landlords/">Tax Workbooks</a><a href="/studio/">Web Studio</a><a href="/assets/">Game Assets</a><a href="/about/">About</a></div></nav></header>
+<main class="article">
+<h1>Stripe webhook signature failed in Lovable, Bolt or Cursor</h1>
+<p class="note">Published December 18, 2026</p>
+<p class="lede">Check the signing secret, Stripe-Signature header and original request bytes in that order. Use a sandbox event for every retry.</p>
+
+<h2>Match the delivery to its receiver</h2><ol>
+<li>Open the failed delivery in Stripe. Compare host and path with the deployed POST handler. A redirect or 404 means the event may never reach the verifier. Point the destination directly at the handler.</li>
+<li>Use the endpoint signing secret beginning with <code>whsec_</code> for that destination and mode. Live and test secrets differ. Local forwarding uses the secret printed by <code>stripe listen</code>. Check for copied quotes or spaces and restart the server after changing its environment.</li>
+<li>Record only the presence of the signature header and body length. If the header disappears behind a proxy, check its forwarding rules. Never print the secret or customer payload.</li></ol>
+<h2>Express: register this before the JSON parser</h2>
+<p>Assume an initialized server-side Stripe SDK client and a configured secret. These diagnostic handlers verify only. Use them on a disposable test endpoint.</p>
+<pre style="overflow:auto"><code>app.post('/webhook', express.raw({type:'application/json'}), (req,res) =&gt; {
+  const sig = req.get('stripe-signature');
+  if (!sig) return res.sendStatus(400);
+  try {
+    stripe.webhooks.constructEvent(req.body, sig, process.env.STRIPE_WEBHOOK_SECRET);
+  } catch {
+    return res.sendStatus(400);
+  }
+  return res.sendStatus(200);
+});
+app.use(express.json());</code></pre>
+<h2>Next.js App Router: read the stream once</h2>
+<pre style="overflow:auto"><code>export async function POST(request) {
+  const sig = request.headers.get('stripe-signature');
+  if (!sig) return new Response(null, {status:400});
+  const raw = await request.text();
+  try {
+    stripe.webhooks.constructEvent(raw, sig, process.env.STRIPE_WEBHOOK_SECRET);
+  } catch {
+    return new Response(null, {status:400});
+  }
+  return new Response(null, {status:200});
+}</code></pre>
+<p>Parsing JSON and serializing it again can change whitespace. If local verification passes but deployment fails, inspect upstream middleware for body transformations. For timestamp errors check the server clock and resend from Stripe with a fresh signature.</p>
+<h2>Test both outcomes</h2><p>Resend a sandbox event and expect 200. Send unsigned JSON and expect 400. Before using a real endpoint, durably queue verified events before acknowledging them and deduplicate by event ID. Replay the same event and check that it produces one business action. See <a href="https://docs.stripe.com/webhooks/signature">Stripe signature troubleshooting</a>.</p><aside class="card"><h2>Need help reproducing the failure?</h2><p>Send the failing step, expected result and a redacted error. One bug costs $75 (2 days), up to three bugs $175 (4 days), or a stabilization sprint $350 (6 days). Zero calls. We work on a copy. Stripe test mode only. No HIPAA, health data, live banking or root keys. Store decisions remain with the reviewer.</p><a class="btn" href="https://kelvarionworks.com/aeo/" data-track="aeo_offer_click" data-track-meta="appfix">Fix Broken AI-Built Apps</a></aside>
+</main>
+<footer><div class="fcols"><div><p>Products</p><a href="/proof-packet/">Proof Packet</a><a href="/client-audit/">Client Audit</a><a href="/extensions/">All 15 extensions</a><a href="/studio/">Web Studio</a><a href="/trades/quote/">Free trade quote builder</a><a href="/landlords/">2026 Schedule E workbook</a></div><div><p>Directories</p><a href="/assets/">Game and dev assets</a><a href="/apify/">Apify data</a><a href="/roblox/">Roblox Studio tools</a><a href="/games/">Free browser games</a><a href="/plugins/">WordPress and Shopify plugins</a><a href="/apps/">Android apps (in testing)</a></div><div><p>Tools and guides</p><a href="/tools/">Free tools</a><a href="/trades/">Contractor calculators</a><a href="/freelancers/">Freelancer tax tools</a><a href="/sellers/">Seller margin tools</a><a href="/guides/">Guides</a><a href="/compare/">Comparisons</a></div><div><p>Company</p><a href="/about/">About</a><a href="/privacy/">Website privacy</a><a href="https://www.linkedin.com/company/147137014/">LinkedIn</a><a href="mailto:hello@kelvarionworks.com">hello@kelvarionworks.com</a></div></div>Kelvarion · <a href="../">More guides</a> · <a href="mailto:hello@kelvarionworks.com">hello@kelvarionworks.com</a></footer>
+</body>
+</html>
