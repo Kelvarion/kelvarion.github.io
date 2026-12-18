@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <defs>
+    <radialGradient id="bgGrad" cx="35%" cy="28%" r="78%">
+      <stop offset="0%" stop-color="#142437"/>
+      <stop offset="55%" stop-color="#0B121D"/>
+      <stop offset="100%" stop-color="#070B12"/>
+    </radialGradient>
+    <linearGradient id="accentGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#5EEAD4"/>
+      <stop offset="52%" stop-color="#2DD4BF"/>
+      <stop offset="100%" stop-color="#0EA5E9"/>
+    </linearGradient>
+    <linearGradient id="stemGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="100%" stop-color="#DCE7F3"/>
+    </linearGradient>
+  </defs>
+  <rect width="1024" height="1024" fill="url(#bgGrad)"/>
+  <polygon points="296,248 408,248 408,776 296,776" fill="url(#stemGrad)"/>
+  <polygon points="654,248 776,248 570,504 448,504" fill="url(#accentGrad)"/>
+  <polygon points="448,520 570,520 776,776 654,776" fill="url(#stemGrad)"/>
+</svg>
