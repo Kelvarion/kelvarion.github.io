@@ -48,14 +48,25 @@
     'www.etsy.com': ['etsy_click', ''],
     'kelvarion.etsy.com': ['etsy_click', ''],
     'create.roblox.com': ['roblox_click', ''],
+    'www.roblox.com': ['roblox_click', ''],
+    'roblox.com': ['roblox_click', ''],
+    'payhip.com': ['payhip_click', ''],
+    'ko-fi.com': ['kofi_click', ''],
+    'www.ko-fi.com': ['kofi_click', ''],
+    'discord.gg': ['discord_click', ''],
+    'discord.com': ['discord_click', ''],
+    'www.discord.com': ['discord_click', ''],
   };
   function onClick(ev) {
     if (!ev.target || !ev.target.closest) return;
     var marked = ev.target.closest('[data-track]');
     if (marked) return track(marked.getAttribute('data-track'), marked.getAttribute('data-track-meta'));
     var a = ev.target.closest('a[href]');
-    if (!a || !a.hostname) return;
-    var hit = outbound[a.hostname] || (/(^|\.)gumroad\.com$/.test(a.hostname) ? ['gumroad_click', ''] : null);
+    if (!a) return;
+    // mailto: links have no hostname; count them here (links with their own data-track are counted above).
+    if (a.protocol === 'mailto:') return track('mailto_click', '');
+    if (!a.hostname) return;
+    var hit = outbound[a.hostname] || (/(^|\.)gumroad\.com$/.test(a.hostname) ? ['gumroad_click', ''] : /(^|\.)itch\.io$/.test(a.hostname) ? ['itch_click', ''] : null);
     if (hit) track(hit[0], hit[1]);
   }
   document.addEventListener('click', onClick, true);
