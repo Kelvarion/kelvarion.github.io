@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Safe Roblox DataStore Editing: Stale Saves, Versions</title>
-<meta name="description" content="Edit a player's Roblox DataStore entry without overwriting a newer save: an UpdateAsync version check, restoring old versions, the backup limit.">
+<title>Edit Roblox DataStore Data Safely: Stale Saves, Versions</title>
+<meta name="description" content="How to edit a Roblox player's DataStore data safely: check the version with UpdateAsync, restore old versions and know the backup limit. Or use DataGuard, $9.99.">
 <meta name="theme-color" content="#07090c">
 <link rel="canonical" href="https://kelvarionworks.com/roblox/datastore-safe-editing-guide/">
 <meta property="og:type" content="article">
-<meta property="og:title" content="Safe Roblox DataStore Editing: Stale Saves, Versions">
-<meta property="og:description" content="Edit a player's Roblox DataStore entry without overwriting a newer save: an UpdateAsync version check, restoring old versions, the backup limit.">
+<meta property="og:title" content="Edit Roblox DataStore Data Safely: Stale Saves, Versions">
+<meta property="og:description" content="How to edit a Roblox player's DataStore data safely: check the version with UpdateAsync, restore old versions and know the backup limit. Or use DataGuard, $9.99.">
 <meta property="og:url" content="https://kelvarionworks.com/roblox/datastore-safe-editing-guide/">
 <meta property="og:image" content="https://kelvarionworks.com/assets/og.png">
 <script defer src="/kw.js"></script>
@@ -45,10 +45,8 @@ footer{color:#8d99a8;font-size:.9rem;padding:40px 0}
 <header><div class="wrap"><a href="/">Kelvarion</a><a href="/roblox/">Roblox tools</a></div></header>
 <main class="wrap">
 
-<h1>Safe DataStore editing in Roblox: stale saves, version history and restores</h1>
-<p class="lede">Fixing one player's data looks easy: read the entry, change a number, write it back. It goes
-wrong when something else saved in between. Here is how to edit without throwing away newer progress, and what
-version history can and cannot get back.</p>
+<h1>How to edit Roblox DataStore data safely: stale saves, versions and restores</h1>
+To edit one player's Roblox DataStore entry safely, do not read, change and write blindly: something else may have saved in between. Use an UpdateAsync version check so newer progress is not thrown away, and know what version history can and cannot get back.</p>
 <nav><a href="#setup">Before you start</a> <a href="#stale">Stale saves</a> <a href="#versions">Version history</a> <a href="#checklist">Checklist</a></nav>
 
 <h2 id="demo">See it work: DataGuard</h2>
