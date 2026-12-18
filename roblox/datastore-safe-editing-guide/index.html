@@ -106,6 +106,7 @@ over your edit later, for example when the player leaves. Edit while the player 
 again afterwards. Session locking in your own save code reduces this risk.</p>
 <p>A failed write call also does not always mean nothing was written. After an error, read the entry again
 before you retry.</p>
+<p>If your edit or save script fails with a throttled queue or error 502, see the <a href="https://kelvarionworks.com/roblox/roblox-datastore-queue-throttling-error-502-fix/">DataStore throttling and error 502 fix</a>; if a purchase was granted twice or never arrived, see the <a href="https://kelvarionworks.com/roblox/roblox-processreceipt-not-firing-or-double-grant-fix/">ProcessReceipt not firing or double grant fix</a>.</p>
 
 <h2 id="versions">3. Version history keeps one backup per key per hour</h2>
 <p>Roblox creates a versioned backup using the <strong>first write to each key in each UTC hour</strong>. Later
