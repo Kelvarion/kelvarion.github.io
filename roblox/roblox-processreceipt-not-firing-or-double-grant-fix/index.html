@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Roblox ProcessReceipt Not Firing or Granting Twice: Fix</title>
+<meta name="description" content="ProcessReceipt never runs, never grants or pays twice? Match the symptom and use a Luau idempotency ledger that records each purchase id.">
+<meta name="theme-color" content="#07090c">
+<link rel="canonical" href="https://kelvarionworks.com/roblox/roblox-processreceipt-not-firing-or-double-grant-fix/">
+<meta property="og:type" content="article">
+<meta property="og:title" content="Roblox ProcessReceipt Not Firing or Granting Twice: Fix">
+<meta property="og:description" content="ProcessReceipt never runs, never grants or pays twice? Match the symptom and use a Luau idempotency ledger that records each purchase id.">
+<meta property="og:url" content="https://kelvarionworks.com/roblox/roblox-processreceipt-not-firing-or-double-grant-fix/">
+<meta property="og:image" content="https://kelvarionworks.com/assets/og.png">
+<script defer src="/kw.js"></script>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#07090c;color:#e8edf3;font:16px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+a{color:#4fd2f5}
+.wrap{max-width:760px;margin:0 auto;padding:0 20px;overflow-wrap:break-word}
+header{border-bottom:1px solid #1c232d}
+header .wrap{display:flex;justify-content:space-between;align-items:center;min-height:56px}
+header a{text-decoration:none;font-weight:700}
+h1{font-size:clamp(1.7rem,5vw,2.5rem);line-height:1.18;margin:36px 0 12px}
+h2{font-size:1.45rem;line-height:1.25;margin:48px 0 12px;scroll-margin-top:12px}
+.lede{color:#a9b4c2}
+nav{display:flex;flex-wrap:wrap;gap:8px 20px}
+img{display:block;width:100%;height:auto;border-radius:10px;border:1px solid #1c232d}
+pre{background:#10151c;border:1px solid #1c232d;border-radius:10px;padding:14px;overflow-x:auto;font-size:.84rem;line-height:1.5}
+code{font-family:ui-monospace,Consolas,monospace;font-size:.92em}
+.table{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:.95rem}
+th,td{text-align:left;border-bottom:1px solid #1c232d;padding:8px 10px 8px 0}
+.limit{color:#8d99a8;font-size:.9rem}
+aside{background:#10151c;border:1px solid #1c232d;border-radius:14px;padding:4px 18px 18px;margin:20px 0}
+.buy{display:block;text-align:center;background:#4fd2f5;color:#04131b;font-weight:700;text-decoration:none;border-radius:10px;padding:12px}
+.check{list-style:none;padding:0}
+.check li{margin:10px 0}
+.check label{display:flex;gap:10px;align-items:flex-start}
+.check input{flex:none;width:18px;height:18px;margin-top:4px}
+footer{color:#8d99a8;font-size:.9rem;padding:40px 0}
+</style>
+<link rel="stylesheet" href="/assets/kwbar.css" id="kwbar-css"></head>
+<body><div class="kwbar" role="region" aria-label="Current offers"><a href="https://itch.io/s/235184?utm_source=site&amp;utm_campaign=winter_sale_70&amp;utm_content=offerbar" data-track="itch_click" data-track-meta="offerbar" target="_blank" rel="noopener">70% off Godot 4 winter sale (ends Jan 5)</a><a href="/landlords/" data-track="offerbar_click" data-track-meta="landlords">$29 2026 Landlord &amp; Tax Bundle (3 Excel workbooks, save $16) + free $0+ Lites</a><a href="/aeo/" data-track="offerbar_click" data-track-meta="aeo">$80 Lovable/Bolt bug fix &middot; $49 HTTPS fix</a></div>
+<header><div class="wrap"><a href="/">Kelvarion</a><a href="/roblox/">Roblox tools</a></div></header>
+<main class="wrap">
+
+<h1>Roblox ProcessReceipt not firing or granting twice: causes and an idempotency fix</h1>
+<p class="lede">A developer product that is paid for but never granted, or granted twice. Most of the time the
+cause is one of a short list, and Roblox's own documentation covers every item on it. Find yours below, then use
+the ledger handler at the end, which records each purchase id with the reward so a repeat cannot pay twice.</p>
+<nav><a href="#symptoms">Symptoms</a> <a href="#rules">What Roblox guarantees</a> <a href="#ledger">Idempotency ledger</a> <a href="#find">Find the cause</a> <a href="#test">Test it</a></nav>
+
+<h2 id="symptoms">1. Match the symptom</h2>
+<div class="table"><table>
+<tr><th>What you see</th><th>Likely cause</th><th>Fix</th></tr>
+<tr><td>The callback never runs</td><td>It is set in a LocalScript, or the product is a game pass. Game passes do not use ProcessReceipt</td><td>Set it in a server Script, for example in ServerScriptService</td></tr>
+<tr><td>It runs once and no more for a player</td><td>You returned <code>NotProcessedYet</code>. There is no timer: it runs again only after another developer product purchase or when the player rejoins</td><td>Return it only when you cannot grant yet, and expect the retry on rejoin</td></tr>
+<tr><td>One product works, others do nothing</td><td>Two scripts set <code>ProcessReceipt</code> and the second replaced the first</td><td>Set it once, in one script, with a table of every product</td></tr>
+<tr><td>Purchases are never recorded as resolved</td><td>No callback is set, so receipts are acknowledged automatically and cannot be recovered</td><td>Set the callback before players can buy</td></tr>
+<tr><td>Coins arrive twice</td><td>The same purchase can run on two servers at once if the player joins another server before the first returns. Or <code>PurchaseGranted</code> was returned before a save</td><td>Store the <code>PurchaseId</code> with the reward, save, then confirm</td></tr>
+<tr><td>Items granted but the receipt returns again</td><td>Roblox may fail to record a result even after <code>PurchaseGranted</code>, which leaves the purchase unresolved</td><td>The same ledger: the repeat finds the id and grants nothing</td></tr>
+<tr><td>Product vanished from the Store tab</td><td>Roblox hides Listed products it detects a ProcessReceipt problem with</td><td>Open the report in Creator Hub under Monetization, then Shop, and fix the product it names</td></tr>
+</table></div>
+<p>Do not grant from <code>PromptProductPurchaseFinished</code>. Roblox says that event firing does not mean the
+purchase succeeded, and that you must use <code>ProcessReceipt</code>
+(<a href="https://create.roblox.com/docs/production/monetization/developer-products">developer products</a>).</p>
+
+<h2 id="rules">2. What Roblox says the callback does</h2>
+<p>From the <a href="https://create.roblox.com/docs/reference/engine/classes/MarketplaceService#ProcessReceipt">ProcessReceipt reference</a>:</p>
+<ul>
+<li>It is called for every unresolved purchase when a purchase completes, when the purchase prompt appears, and when
+the player joins the server. The player has to be on the server for it to run.</li>
+<li>A purchase is resolved only when the callback returns <code>PurchaseGranted</code> and Roblox records that.</li>
+<li>If a player has several purchases waiting, the order they are called in is not fixed.</li>
+<li>Set it one time, in a single server Script, and handle every product in it.</li>
+<li>It can yield as long as the server runs, and the answer is still accepted when it returns.</li>
+</ul>
+<p>Two of these decide the design. The same receipt can arrive twice, and a grant can happen before the
+answer is recorded. So the handler must be safe to run again for the same <code>PurchaseId</code>.</p>
+
+<h2 id="ledger">3. An idempotency ledger in the saved data</h2>
+<p>The ledger is a list of recent <code>PurchaseId</code> values stored inside the same data you already save. The
+reward and its id change together and are written together, so there is no gap for a repeat to slip through.</p>
+<pre><code>-- ServerScriptService &gt; Script. The only script in the game that sets ProcessReceipt.
+local MarketplaceService = game:GetService(&quot;MarketplaceService&quot;)
+
+local KEEP = 100 -- purchase ids remembered per player
+
+-- your own data layer: the loaded, locked data per UserId, and a save that returns true only on success
+local sessions = {} -- [userId] = { data = {...}, lost = false }
+local function save(session)
+    return true -- replace with your real save, for example UpdateAsync with retries
+end
+
+-- one function per developer product id: change the data, never yield
+local grants = {
+    [0] = function(data) -- replace 0 with your product id
+        data.Coins = (data.Coins or 0) + 100
+    end,
+}
+
+MarketplaceService.ProcessReceipt = function(receipt)
+    local grant = grants[receipt.ProductId]
+    local session = sessions[receipt.PlayerId]
+    -- unknown product, or no loaded data here yet: do not confirm, Roblox asks again
+    if not grant or not session or not session.data or session.lost then
+        return Enum.ProductPurchaseDecision.NotProcessedYet
+    end
+
+    local data = session.data
+    data.Receipts = data.Receipts or {}
+    if not table.find(data.Receipts, receipt.PurchaseId) then
+        grant(data)
+        table.insert(data.Receipts, receipt.PurchaseId) -- the id goes into the same data you save
+        if #data.Receipts &gt; KEEP then
+            table.remove(data.Receipts, 1)
+        end
+    end
+
+    -- save even when the id was already there, because the earlier save may have failed
+    if not save(session) then
+        return Enum.ProductPurchaseDecision.NotProcessedYet
+    end
+    return Enum.ProductPurchaseDecision.PurchaseGranted
+end</code></pre>
+<p class="limit">We ran it against a stand-in data layer outside Studio: a repeat of the same receipt, a failed
+save followed by a retry, an unknown product, a player with no loaded data, a lost lock, and the 100 id limit. We
+have not run it against live purchases. It does not load, lock or save data: you supply a data layer that gives
+it loaded, locked data and a save that reports success. If two servers can hold the same player at once, you
+also need a session lock, covered in our
+<a href="https://kelvarionworks.com/roblox/fix-roblox-duplicate-purchase-grants-and-session-lock-bugs/">duplicate purchase and session lock guide</a>.</p>
+
+<h2 id="find">4. Find which case you have</h2>
+<ol>
+<li>Put <code>print("receipt", receipt.PurchaseId, receipt.ProductId)</code> on the first line of the handler and make a
+test purchase. No output means your callback did not run: check for a LocalScript, a second assignment, or a game
+pass.</li>
+<li>Output but no reward: look at what you return. <code>NotProcessedYet</code> means Roblox will ask again on a
+later purchase or rejoin, so rejoin and watch the print.</li>
+<li>Reward twice: print the id on every call. The same id twice is a repeat, and the ledger stops it. Two different ids
+are two real purchases.</li>
+</ol>
+
+<h2 id="test">5. Test before you ship</h2>
+<ul class="check">
+<li><label><input type="checkbox"><span>A test purchase grants once, and rejoining shows the same total</span></label></li>
+<li><label><input type="checkbox"><span>Only one script sets ProcessReceipt, and it is a server Script</span></label></li>
+<li><label><input type="checkbox"><span>Force a failed save: the handler returns NotProcessedYet and the later retry does not pay twice</span></label></li>
+<li><label><input type="checkbox"><span>Buy two different products quickly: both are granted</span></label></li>
+</ul>
+<p>Once it grants correctly, work out what to charge with the free
+<a href="https://kelvarionworks.com/roblox/game-pass-price-list-calculator/">game pass and product price calculator</a>, which shows the Robux
+you receive after Roblox's cut. It is a pricing tool and has nothing to do with this bug.</p>
+
+<aside><p><strong>MonetizeSafe & NetGuard</strong> ($24.99). Our Studio plugin that adds four readable server modules in one click: session-locked saves, a ProcessReceipt handler that records each purchase once and does not confirm it if the save fails, currency helpers, and per-player rate limits and argument checks for remotes.</p><p class="limit">You still connect your product ids and reward code, test purchases yourself, and move any existing player data yourself. It does not fix a handler that never runs because of a LocalScript or a second assignment.</p><a class="buy" href="https://create.roblox.com/store/asset/125332396455898" data-track="roblox_click" data-track-meta="monetizesafe">MonetizeSafe & NetGuard on Creator Store: $24.99</a></aside>
+<p>More: the <a href="https://kelvarionworks.com/roblox/monetization-processreceipt-and-gamepass-guide/">ProcessReceipt and Game Pass guide</a>
+and the <a href="https://kelvarionworks.com/roblox/datastore-safe-editing-guide/">safe DataStore editing guide</a>.</p>
+<p>Free, no sign-in: <a href="https://kelvarionworks.com/roblox/datastore-budget-calculator/">DataStore request budget calculator</a> &middot; <a href="https://kelvarionworks.com/roblox/devex-payout-calculator/">DevEx payout calculator</a> &middot; <a href="https://kelvarionworks.com/roblox/game-pass-price-list-calculator/">game pass and product price list calculator</a> &middot; <a href="https://kelvarionworks.com/roblox/texture-memory-estimator/">texture memory estimator</a> &middot; <a href="https://kelvarionworks.com/roblox/remote-bandwidth-estimator/">RemoteEvent traffic estimator</a> &middot; <a href="https://kelvarionworks.com/roblox/downloads/roblox-processreceipt-datastore-checklist.pdf" data-track="checklist_download" data-track-meta="processreceipt">ProcessReceipt and DataStore checklist (PDF)</a> &middot; <a href="https://kelvarionworks.com/roblox/downloads/roblox-mobile-thumb-zone-cheat-sheet.pdf" data-track="checklist_download" data-track-meta="thumbzone">thumb-zone and safe-area cheat sheet (PDF)</a>.</p>
+<p>Free code on GitHub: <a href="https://github.com/Kelvarion/roblox-receipt-idempotency-example" data-track="roblox_click" data-track-meta="github-source">tested ProcessReceipt example (MIT)</a>.</p>
+</main>
+<footer><div class="wrap">We make the tools linked on this page. Prices checked December 2026; the Creator Store
+price applies. Kelvarion is not affiliated with Roblox Corporation or Apple. Made with AI tools. <a href="/privacy/">Privacy</a></div></footer>
+</body>
+</html>

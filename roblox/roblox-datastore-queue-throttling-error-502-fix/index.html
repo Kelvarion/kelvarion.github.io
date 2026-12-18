@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Roblox DataStore Throttling and Error 502: Retry Fix</title>
+<meta name="description" content="DataStore requests throttled, dropped or failing with error 502? Read the code, check your budget and use a Luau retry wrapper with backoff and jitter.">
+<meta name="theme-color" content="#07090c">
+<link rel="canonical" href="https://kelvarionworks.com/roblox/roblox-datastore-queue-throttling-error-502-fix/">
+<meta property="og:type" content="article">
+<meta property="og:title" content="Roblox DataStore Throttling and Error 502: Retry Fix">
+<meta property="og:description" content="DataStore requests throttled, dropped or failing with error 502? Read the code, check your budget and use a Luau retry wrapper with backoff and jitter.">
+<meta property="og:url" content="https://kelvarionworks.com/roblox/roblox-datastore-queue-throttling-error-502-fix/">
+<meta property="og:image" content="https://kelvarionworks.com/assets/og.png">
+<script defer src="/kw.js"></script>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#07090c;color:#e8edf3;font:16px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+a{color:#4fd2f5}
+.wrap{max-width:760px;margin:0 auto;padding:0 20px;overflow-wrap:break-word}
+header{border-bottom:1px solid #1c232d}
+header .wrap{display:flex;justify-content:space-between;align-items:center;min-height:56px}
+header a{text-decoration:none;font-weight:700}
+h1{font-size:clamp(1.7rem,5vw,2.5rem);line-height:1.18;margin:36px 0 12px}
+h2{font-size:1.45rem;line-height:1.25;margin:48px 0 12px;scroll-margin-top:12px}
+.lede{color:#a9b4c2}
+nav{display:flex;flex-wrap:wrap;gap:8px 20px}
+img{display:block;width:100%;height:auto;border-radius:10px;border:1px solid #1c232d}
+pre{background:#10151c;border:1px solid #1c232d;border-radius:10px;padding:14px;overflow-x:auto;font-size:.84rem;line-height:1.5}
+code{font-family:ui-monospace,Consolas,monospace;font-size:.92em}
+.table{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:.95rem}
+th,td{text-align:left;border-bottom:1px solid #1c232d;padding:8px 10px 8px 0}
+.limit{color:#8d99a8;font-size:.9rem}
+aside{background:#10151c;border:1px solid #1c232d;border-radius:14px;padding:4px 18px 18px;margin:20px 0}
+.buy{display:block;text-align:center;background:#4fd2f5;color:#04131b;font-weight:700;text-decoration:none;border-radius:10px;padding:12px}
+.check{list-style:none;padding:0}
+.check li{margin:10px 0}
+.check label{display:flex;gap:10px;align-items:flex-start}
+.check input{flex:none;width:18px;height:18px;margin-top:4px}
+footer{color:#8d99a8;font-size:.9rem;padding:40px 0}
+</style>
+<link rel="stylesheet" href="/assets/kwbar.css" id="kwbar-css"></head>
+<body><div class="kwbar" role="region" aria-label="Current offers"><a href="https://itch.io/s/235184?utm_source=site&amp;utm_campaign=winter_sale_70&amp;utm_content=offerbar" data-track="itch_click" data-track-meta="offerbar" target="_blank" rel="noopener">70% off Godot 4 winter sale (ends Jan 5)</a><a href="/landlords/" data-track="offerbar_click" data-track-meta="landlords">$29 2026 Landlord &amp; Tax Bundle (3 Excel workbooks, save $16) + free $0+ Lites</a><a href="/aeo/" data-track="offerbar_click" data-track-meta="aeo">$80 Lovable/Bolt bug fix &middot; $49 HTTPS fix</a></div>
+<header><div class="wrap"><a href="/">Kelvarion</a><a href="/roblox/">Roblox tools</a></div></header>
+<main class="wrap">
+
+<h1>Roblox DataStore throttling and error 502: retry, backoff and budget fix</h1>
+<p class="lede">Saves that fail with "request was throttled but queue was full", or with error 502 and no clear
+reason. The two look alike in the output window but need different fixes. Read your code first, then use the
+retry wrapper below, which backs off, adds jitter and checks your request budget before it sends anything.</p>
+<nav><a href="#codes">Read the code</a> <a href="#budget">Why the queue fills</a> <a href="#retry">Retry wrapper</a> <a href="#limits">What retries cannot fix</a> <a href="#test">Test it</a></nav>
+
+<h2 id="codes">1. Read the error code first</h2>
+<p>Roblox puts the code at the start of the message, for example <code>304: UpdateAsync request dropped.
+Request was throttled but queue was full.</code> Roblox lists every code on its
+<a href="https://create.roblox.com/docs/cloud-services/data-stores/error-codes-and-limits">data store error codes and limits</a> page.</p>
+<div class="table"><table>
+<tr><th>Code</th><th>What Roblox says</th><th>Retry?</th></tr>
+<tr><td>301 to 306</td><td>The request was throttled and its queue (30 requests each) was full, so it was dropped</td><td>Yes, after a wait, and send fewer requests</td></tr>
+<tr><td>502</td><td>API Services rejected the request with an error on Roblox's side. Roblox says to try again later</td><td>Yes, with backoff. 502 is not a throttle by itself</td></tr>
+<tr><td>501, 503 to 505</td><td>Roblox could not read the response or the key. Roblox says to try again later</td><td>Yes, a few times, then report it</td></tr>
+<tr><td>101 to 107</td><td>Your request is invalid: empty key, key over 50 characters, a value that cannot be stored, value too large</td><td>No, it fails the same way again</td></tr>
+<tr><td>403</td><td>Studio has no API access, so it cannot write to the store</td><td>No, turn on Studio Access to API Services in your experience settings</td></tr>
+<tr><td>401, 402</td><td>The server is shutting down</td><td>No</td></tr>
+</table></div>
+
+<h2 id="budget">2. Why the queue fills</h2>
+<p>Each server has a request budget per minute for each request type. For standard data stores Roblox's default
+is <strong>60 + 40 x players</strong> reads per minute and the same for writes, and
+<code>UpdateAsync</code> spends from both. When requests arrive faster than that, they wait in a queue, and a
+queue holds 30. Past 30, the request is dropped with a 301 to 306 code.</p>
+<p>Worked example for a 20 player server: the budget is 60 + 40 x 20 = 860 writes a minute. If every player is
+saved with <code>UpdateAsync</code> on a timer:</p>
+<div class="table"><table>
+<tr><th>Save every</th><th>Requests per minute (20 players)</th><th>Against 860</th></tr>
+<tr><td>1 second</td><td>1,200</td><td>Over: the queue fills</td></tr>
+<tr><td>5 seconds</td><td>240</td><td>Fits, but leaves little for joins, leaves and purchases</td></tr>
+<tr><td>30 seconds</td><td>40</td><td>Fits easily</td></tr>
+<tr><td>180 seconds</td><td>7</td><td>Roblox's own player data sample saves every 180 seconds</td></tr>
+</table></div>
+<p>Retrying does not fix the first row: it only adds more requests to a queue that is already full. Cut the rate
+first. Try your own numbers in the free
+<a href="https://kelvarionworks.com/roblox/datastore-budget-calculator/">DataStore limits calculator</a>.</p>
+
+<h2 id="retry">3. A retry wrapper with backoff, jitter and a budget check</h2>
+<p>This follows Roblox's own advice: wrap each request in <code>pcall</code>, retry only errors that can
+succeed later, double the wait each try, add random jitter so servers do not retry together, and cap both the wait and
+the number of tries. It also asks <code>GetRequestBudgetForRequestType</code> before each try, so it does not spend
+a request the server cannot cover.</p>
+<pre><code>-- ServerScriptService &gt; Script. Reads and writes player data with retries, backoff and a budget check.
+local DataStoreService = game:GetService(&quot;DataStoreService&quot;)
+local store = DataStoreService:GetDataStore(&quot;PlayerData&quot;)
+
+local MAX_TRIES = 5
+local BASE_DELAY = 1 -- seconds before the second try; doubles each try
+local MAX_DELAY = 20
+local MAX_BUDGET_WAIT = 10 -- seconds to wait for budget before giving up
+
+local READ = { Enum.DataStoreRequestType.StandardRead }
+local READ_AND_WRITE = { Enum.DataStoreRequestType.StandardRead, Enum.DataStoreRequestType.StandardWrite }
+
+-- Worth trying again: 301-306 (queue full, request dropped) and 501-505 (Roblox says try again later,
+-- 502 included). Anything else, such as 1xx, 403 or 509, fails the same way every time.
+local function retryable(message)
+    local code = tonumber(string.match(tostring(message), &quot;^(%d+)&quot;))
+    if code == nil then
+        return true -- no code, for example a network error
+    end
+    return (code &gt;= 301 and code &lt;= 306) or (code &gt;= 501 and code &lt;= 505)
+end
+
+local function waitForBudget(requestTypes)
+    local waited = 0
+    while true do
+        local ready = true
+        for _, requestType in requestTypes do
+            if DataStoreService:GetRequestBudgetForRequestType(requestType) &lt; 1 then
+                ready = false
+            end
+        end
+        if ready then
+            return true
+        end
+        if waited &gt;= MAX_BUDGET_WAIT then
+            return false
+        end
+        task.wait(1)
+        waited += 1
+    end
+end
+
+local function withRetry(requestTypes, action)
+    local lastError = &quot;no attempt was made&quot;
+    for attempt = 1, MAX_TRIES do
+        if not waitForBudget(requestTypes) then
+            return false, &quot;out of request budget&quot;
+        end
+        local ok, result = pcall(action)
+        if ok then
+            return true, result
+        end
+        lastError = tostring(result)
+        if attempt == MAX_TRIES or not retryable(lastError) then
+            break
+        end
+        -- wait at least half the doubled delay, plus a random part so servers do not retry together
+        local delay = math.min(MAX_DELAY, BASE_DELAY * 2 ^ (attempt - 1))
+        task.wait(delay / 2 + math.random() * delay / 2)
+    end
+    return false, lastError
+end
+
+local function load(userId)
+    return withRetry(READ, function()
+        return store:GetAsync(&quot;Player_&quot; .. userId)
+    end)
+end
+
+-- The transform may run more than once, so it only returns the value and changes nothing else.
+local function save(userId, data)
+    return withRetry(READ_AND_WRITE, function()
+        return store:UpdateAsync(&quot;Player_&quot; .. userId, function()
+            return data
+        end)
+    end)
+end
+
+return { load = load, save = save }</code></pre>
+<p class="limit">We ran it against a stand-in data store outside Studio: a queue-full error retried twice and then
+passing, 502 retried, an invalid request (104), a Studio access error (403) and a blocked operation (509) not
+retried, five failures giving up with the last error, no budget giving up without sending anything, and a write
+that needs both budgets. We have not run it against live Roblox data stores. Check the enum names in the
+<a href="https://create.roblox.com/docs/reference/engine/enums/DataStoreRequestType">DataStoreRequestType</a> reference if your Studio
+version differs.</p>
+
+<h2 id="limits">4. What retries cannot fix</h2>
+<ul>
+<li><strong>Too many requests.</strong> Keep a copy of each player's data in memory and save on a timer
+(minutes, not seconds), when the player leaves, at shutdown, and after a purchase.</li>
+<li><strong>Unknown outcomes.</strong> A failed call means no success reply arrived, not that nothing was written.
+Use <code>UpdateAsync</code> and make the transform safe to run twice, as the one above is.</li>
+<li><strong>Two saves in flight for one key.</strong> An older request that retries after a newer one succeeds can
+overwrite newer data. Keep one save at a time per player.</li>
+<li><strong>Shutdown.</strong> Roblox waits 30 seconds for <code>BindToClose</code> work, and this wrapper can wait up to
+15 seconds for one save. Lower <code>MAX_TRIES</code> in the shutdown path, and remember the players share one budget.</li>
+<li><strong>A load that failed.</strong> Never save a new empty record because a load failed. Stop and tell the player.</li>
+</ul>
+
+<h2 id="test">5. Test before you ship</h2>
+<ul class="check">
+<li><label><input type="checkbox"><span>Make the store function raise a 301 error twice and confirm the third try succeeds</span></label></li>
+<li><label><input type="checkbox"><span>Raise a 104 error and confirm there is exactly one try</span></label></li>
+<li><label><input type="checkbox"><span>With 20 test players, count requests per minute against 60 + 40 x players</span></label></li>
+<li><label><input type="checkbox"><span>Leave a test server and confirm every player saved inside the 30 seconds</span></label></li>
+</ul>
+
+<aside><p><strong>DataGuard</strong> ($9.99). Our Studio plugin for reading and repairing DataStore entries after something has gone wrong: load one entry, review each change before saving, and restore values it replaced. Useful when a dropped save left one player with old data.</p><p class="limit">DataGuard does not stop throttling or retry anything. It edits real data in a published place with API access on, and a live server can still save over your edit. Standard data stores only.</p><a class="buy" href="https://create.roblox.com/store/asset/124545796854104" data-track="roblox_click" data-track-meta="dataguard">DataGuard on Creator Store: $9.99</a></aside>
+<p>More: the <a href="https://kelvarionworks.com/roblox/how-to-build-safe-roblox-datastore-saving-with-retries-and-auto-save/">DataStore saving guide</a>,
+the <a href="https://kelvarionworks.com/roblox/datastore-safe-editing-guide/">safe DataStore editing guide</a> and the
+<a href="https://kelvarionworks.com/roblox/fix-roblox-duplicate-purchase-grants-and-session-lock-bugs/">duplicate purchase and session lock guide</a>.</p>
+<p>Free, no sign-in: <a href="https://kelvarionworks.com/roblox/datastore-budget-calculator/">DataStore request budget calculator</a> &middot; <a href="https://kelvarionworks.com/roblox/devex-payout-calculator/">DevEx payout calculator</a> &middot; <a href="https://kelvarionworks.com/roblox/game-pass-price-list-calculator/">game pass and product price list calculator</a> &middot; <a href="https://kelvarionworks.com/roblox/texture-memory-estimator/">texture memory estimator</a> &middot; <a href="https://kelvarionworks.com/roblox/remote-bandwidth-estimator/">RemoteEvent traffic estimator</a> &middot; <a href="https://kelvarionworks.com/roblox/downloads/roblox-processreceipt-datastore-checklist.pdf" data-track="checklist_download" data-track-meta="processreceipt">ProcessReceipt and DataStore checklist (PDF)</a> &middot; <a href="https://kelvarionworks.com/roblox/downloads/roblox-mobile-thumb-zone-cheat-sheet.pdf" data-track="checklist_download" data-track-meta="thumbzone">thumb-zone and safe-area cheat sheet (PDF)</a>.</p>
+<p>Free code on GitHub: <a href="https://github.com/Kelvarion/roblox-datastore-retry-budget-example" data-track="roblox_click" data-track-meta="github-source">tested DataStore retry and budget example (MIT)</a>.</p>
+</main>
+<footer><div class="wrap">We make the tools linked on this page. Prices checked December 2026; the Creator Store
+price applies. Kelvarion is not affiliated with Roblox Corporation or Apple. Made with AI tools. <a href="/privacy/">Privacy</a></div></footer>
+</body>
+</html>
