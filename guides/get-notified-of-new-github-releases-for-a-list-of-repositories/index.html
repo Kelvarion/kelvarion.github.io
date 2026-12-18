@@ -3,11 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Get Notified of New GitHub Releases for Many Repos</title>
-<meta name="description" content="Know when the projects you depend on publish a release: a short Node.js script, the GitHub API and curl, rate limits and what counts as a release.">
+<title>Get Notified of New GitHub Releases for a List of Repos</title>
+<meta name="description" content="Get notified of new GitHub releases for a list of repositories: a short Node.js script on the GitHub API, a curl check, rate limits and what counts as a release.">
 <link rel="canonical" href="https://kelvarionworks.com/guides/get-notified-of-new-github-releases-for-a-list-of-repositories/">
-<meta property="og:title" content="Get Notified of New GitHub Releases for Many Repos">
-<meta property="og:description" content="Know when the projects you depend on publish a release: a short Node.js script, the GitHub API and curl, rate limits and what counts as a release.">
+<meta property="og:title" content="Get Notified of New GitHub Releases for a List of Repos">
+<meta property="og:description" content="Get notified of new GitHub releases for a list of repositories: a short Node.js script on the GitHub API, a curl check, rate limits and what counts as a release.">
 <meta property="og:image" content="https://kelvarionworks.com/assets/og/guide-get-notified-of-new-github-releases-for-a-list-of-repositories.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -29,7 +29,7 @@ pre code{padding:0;background:none;overflow-wrap:normal}
 <main class="article">
 <h1>How to get notified of new GitHub releases for a list of repositories</h1>
 <p class="note">Published December 11, 2026</p>
-<p>When a library you depend on ships a new version, you want to know: for a security fix, a breaking change, or just to plan an upgrade. GitHub can tell you in several ways. This guide covers the one that scales to a list of repositories: the GitHub API.</p>
+<p>To get notified of new GitHub releases for a list of repositories, use the GitHub API: ask each repository for its latest release and compare it with the one you saw last time. This guide gives a short Node.js script, a curl check, the rate limits and what GitHub counts as a release. When a library you depend on ships a new version, you want to know: for a security fix, a breaking change, or just to plan an upgrade.</p>
 <h2>Three ways, from simplest</h2>
 <ul><li><strong>GitHub's own watch button.</strong> On a repository page choose <strong>Watch</strong>, then <strong>Custom</strong>, then <strong>Releases</strong>. GitHub emails you. This is the easiest option for a few projects.</li><li><strong>A feed.</strong> Every repository has a releases feed at <code>https://github.com/&lt;owner&gt;/&lt;repo&gt;/releases.atom</code>, for example <a href="https://github.com/apify/crawlee/releases.atom" rel="noopener">apify/crawlee</a>. Add it to any feed reader.</li><li><strong>The API, from a script.</strong> Best when you want one list for many repositories, a record of what you have seen, and an exit code for a scheduled job. That is the script below.</li></ul>
 <h2>Check one repository by hand</h2>
