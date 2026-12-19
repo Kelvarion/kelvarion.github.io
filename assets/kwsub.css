@@ -7,3 +7,4 @@
 .kwsub button:focus-visible,.kwsub input:focus-visible{outline:3px solid #2563eb;outline-offset:2px}
 .kwsub .kwsub-n{font-size:.85rem;margin:10px 0 0}
 .kwsub-l{position:absolute;left:-9999px}
+@media (max-width:820px){.kwsub{margin-left:16px;margin-right:16px}}
