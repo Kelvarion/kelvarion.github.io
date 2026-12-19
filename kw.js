@@ -53,6 +53,9 @@
     'payhip.com': ['payhip_click', ''],
     'ko-fi.com': ['kofi_click', ''],
     'www.ko-fi.com': ['kofi_click', ''],
+    'buy.stripe.com': ['stripe_click', ''],
+    'www.fiverr.com': ['fiverr_click', ''],
+    'fiverr.com': ['fiverr_click', ''],
     'discord.gg': ['discord_click', ''],
     'discord.com': ['discord_click', ''],
     'www.discord.com': ['discord_click', ''],
@@ -69,6 +72,7 @@
     var hit = outbound[a.hostname] || (/(^|\.)gumroad\.com$/.test(a.hostname) ? ['gumroad_click', ''] : /(^|\.)itch\.io$/.test(a.hostname) ? ['itch_click', ''] : null);
     if (hit) track(hit[0], hit[1]);
   }
+  document.addEventListener('submit', function (ev) { var f = ev.target; if (f && f.classList && f.classList.contains('kwf')) track('form_submit', f.getAttribute('data-track-meta') || location.pathname); }, true);
   document.addEventListener('click', onClick, true);
   document.addEventListener('auxclick', function (ev) { if (ev.button === 1) onClick(ev); }, true);
 
