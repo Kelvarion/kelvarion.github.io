@@ -3,7 +3,7 @@
 (function () {
   var endpoint = 'https://c.kelvarionworks.com/e';
   var nav = navigator;
-  var off = location.hostname !== 'kelvarionworks.com';
+  var off = location.hostname !== 'kelvarionworks.com' && location.hostname !== 'kelvarion-previews.pages.dev';
   try {
     var q = new URLSearchParams(location.search);
     // The owner can stop counting their own visits with ?kw=off (and undo it with ?kw=on).
