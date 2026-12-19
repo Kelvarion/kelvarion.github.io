@@ -31,7 +31,7 @@ pre code{padding:0;background:none;overflow-wrap:normal}
 <p class="note">Published December 10, 2026</p>
 <p>If you look after more than a handful of websites, two questions keep coming up. Is anything about to break? And can AI search tools read these sites at all?</p>
 <p>Both can be answered from public data: the TLS certificate, the homepage, <code>robots.txt</code> and <code>llms.txt</code>. This script asks two Apify Actors for those checks and prints one table.</p>
-<p><em>Disclosure: Kelvarion builds and sells the Actors used here. This article was drafted with AI assistance. The script was run against the live Actors on December 10, 2026.</em></p>
+<p><em>Disclosure: Kelvarion builds and sells the Actors used here. The script was run against the live Actors on December 10, 2026.</em></p>
 <h2>The script</h2>
 <p>You need Node.js 18 or newer, an <a href="https://apify.com" rel="noopener">Apify</a> account and an API token. Save this as <code>audit.mjs</code>:</p>
 <details><summary>Show the file (44 lines)</summary><div class="codeblock"><button type="button" class="copy" data-copy="code-11" data-track="blueprint_copy" data-track-meta="audit-domains-ssl-ai-crawler-access">Copy</button><pre id="code-11"><code>const token = process.env.APIFY_TOKEN;

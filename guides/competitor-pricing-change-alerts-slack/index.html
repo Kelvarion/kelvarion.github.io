@@ -31,7 +31,7 @@ pre code{padding:0;background:none;overflow-wrap:normal}
 <p class="note">Published December 10, 2026</p>
 <p>Checking competitor pricing pages by hand works for a week. After that nobody does it, and you hear about the new price from a prospect.</p>
 <p>This guide sets up the check as a scheduled job. It uses two Actors on Apify Store: one diffs web pages, the other watches blog and changelog feeds.</p>
-<p><em>Disclosure: Kelvarion builds and sells the Actors used here. This article was drafted with AI assistance. The commands were run against the live Actors on December 10, 2026.</em></p>
+<p><em>Disclosure: Kelvarion builds and sells the Actors used here. The commands were run against the live Actors on December 10, 2026.</em></p>
 <h2>What you need</h2>
 <ul><li>An <a href="https://apify.com" rel="noopener">Apify</a> account and API token (Console, then <strong>Settings</strong>, then <strong>API &amp; Integrations</strong>)</li><li>A Slack <a href="https://api.slack.com/messaging/webhooks" rel="noopener">Incoming Webhook</a> URL</li></ul>
 <div class="codeblock"><button type="button" class="copy" data-copy="code-1" data-track="blueprint_copy" data-track-meta="competitor-pricing-change-alerts-slack">Copy</button><pre id="code-1"><code>export APIFY_TOKEN=&quot;paste-your-token&quot;</code></pre></div>
