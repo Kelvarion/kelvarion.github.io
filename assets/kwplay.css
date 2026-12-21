@@ -1,0 +1,6 @@
+.kwplay{margin:14px 0;padding:10px 14px;border:1px solid rgba(128,128,128,.45);border-radius:8px;font-size:15px;line-height:1.4}
+.kwplay[hidden]{display:none}
+.kwplay p{margin:0 0 4px}
+.kwplay-h{font-weight:700}
+.kwplay a{font-weight:700;text-decoration:underline}
+@media print{.kwplay{display:none}}

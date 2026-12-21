@@ -1,0 +1,29 @@
+// Google Play callout slots (Ruling 214). A slot is <div class="kwplay" data-kwplay="quoteyard" hidden></div>.
+// Nothing shows until the app has a public Play URL below. To go live, set the two url values and ship.
+// Clicks are counted by /kw.js through data-track (play_store_click, with the app key as the label).
+(function () {
+  var PLAY = {
+    quoteyard: { name: 'Quoteyard', pkg: 'com.enngames.fieldbill', url: '' },
+    homeledger: { name: 'HomeLedger', pkg: 'com.enngames.homeledger', url: '' }
+  };
+  var slots = document.querySelectorAll('[data-kwplay]');
+  for (var i = 0; i < slots.length; i++) {
+    var key = slots[i].getAttribute('data-kwplay');
+    var app = PLAY[key];
+    if (!app || !/^https:\/\/play\.google\.com\/store\/apps\/details\?id=[A-Za-z0-9_.]+$/.test(app.url)) continue;
+    var p = document.createElement('p');
+    p.className = 'kwplay-h';
+    p.textContent = 'Use offline on Android. Pay once, no monthly subscription.';
+    var q = document.createElement('p');
+    var a = document.createElement('a');
+    a.href = app.url;
+    a.rel = 'noopener';
+    a.setAttribute('data-track', 'play_store_click');
+    a.setAttribute('data-track-meta', key);
+    a.textContent = 'Get ' + app.name + ' on Google Play';
+    q.appendChild(a);
+    slots[i].appendChild(p);
+    slots[i].appendChild(q);
+    slots[i].hidden = false;
+  }
+})();
