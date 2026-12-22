@@ -1,0 +1,1043 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Cancel The Subscription</title>
+<meta name="description" content="A small, dry web toy. You pay $4.99 a month for CloudFluff Basic. Cancelling should take one click. It takes fourteen stages.">
+<meta name="theme-color" content="#fbf8f1">
+<style>
+/* Crisp daylight editorial. Paper, ink, one blue, one green. No emoji, no gradients on type. */
+:root {
+  --paper: #fbf8f1; --paper-2: #f2ede1; --card: #ffffff; --ink: #16130f; --ink-2: #4b463d; --ink-3: #6f695d; --rule: #ddd6c6;
+  --blue: #2f6bff; --blue-d: #1d4fd6; --green: #1f7a4d; --red: #b3321f; --amber: #b86e00;
+  --serif: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+  --sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --sab: env(safe-area-inset-bottom, 0px); --sat: env(safe-area-inset-top, 0px);
+}
+* { box-sizing: border-box; margin: 0; -webkit-tap-highlight-color: transparent; }
+html, body { height: 100%; background: var(--paper); color: var(--ink); font-family: var(--sans); font-size: 16px; line-height: 1.4; overscroll-behavior: none; }
+body { user-select: none; -webkit-user-select: none; }
+button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; touch-action: manipulation; }
+#app { height: 100dvh; max-width: 520px; margin: 0 auto; display: flex; flex-direction: column; padding-top: var(--sat); }
+@media (min-width: 700px) { #app { border-left: 1px solid var(--rule); border-right: 1px solid var(--rule); background: var(--paper); } html { background: #efe9da; } }
+
+#top { display: flex; align-items: center; justify-content: space-between; padding: 10px 16px; border-bottom: 1px solid var(--rule); }
+.brand { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.logo { width: 34px; height: 24px; flex: none; }
+.word { font-weight: 800; letter-spacing: -.01em; font-size: 17px; }
+.plan { font-size: 13px; color: var(--ink-3); border: 1px solid var(--rule); border-radius: 999px; padding: 2px 9px; white-space: nowrap; }
+.text-btn { white-space: nowrap; min-height: 40px; padding: 0 10px; font-size: 14px; font-weight: 600; color: var(--blue-d); border-radius: 8px; text-decoration: underline; text-underline-offset: 3px; }
+.text-btn:active { background: #2f6bff14; }
+
+#stage { flex: 1; overflow-y: auto; padding: 18px 16px 12px; outline: none; -webkit-overflow-scrolling: touch; }
+.kicker { font-size: 12px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--ink-3); }
+h1, h2 { font-family: var(--serif); font-weight: 700; letter-spacing: -.01em; line-height: 1.08; }
+h1 { font-size: 36px; margin: 8px 0 10px; }
+h2 { font-size: 27px; margin: 4px 0 6px; }
+.goal { font-size: 15px; color: var(--ink-2); margin-bottom: 14px; }
+.lede { font-family: var(--serif); font-size: 19px; color: var(--ink-2); margin-bottom: 18px; }
+.card { background: var(--card); border: 1px solid var(--rule); border-radius: 14px; padding: 14px; box-shadow: 0 1px 0 #00000008, 0 8px 24px -16px #00000040; }
+.rule { height: 1px; background: var(--rule); margin: 14px 0; }
+.small { font-size: 13px; color: var(--ink-3); }
+
+.btn { min-height: 48px; padding: 12px 18px; border-radius: 12px; font-weight: 700; font-size: 16px; text-align: center; background: var(--blue); color: #fff; box-shadow: 0 2px 0 var(--blue-d); transition: transform .1s, box-shadow .1s, background .1s; display: block; width: 100%; }
+.btn:active { transform: translateY(2px); box-shadow: 0 0 0 var(--blue-d); background: var(--blue-d); }
+.btn.alt { background: var(--card); color: var(--ink); border: 1.500px solid var(--ink); box-shadow: 0 2px 0 var(--ink); }
+.btn.alt:active { background: var(--paper-2); box-shadow: 0 0 0 var(--ink); }
+.btn.ink { background: var(--ink); color: #fff; box-shadow: 0 2px 0 #000; }
+.stack { display: grid; gap: 10px; margin-top: 14px; }
+.track:focus-visible, .holdbtn:focus-visible, .shy:focus-visible, .stamp:focus-visible, .chip:focus-visible, .popup .x:focus-visible, .popup .go:focus-visible, .footlinks button:focus-visible, .tiny:focus-visible, .btn:focus-visible, .text-btn:focus-visible, .chk:focus-visible, .opt:focus-visible, .tile:focus-visible, .sw:focus-visible, .key:focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
+
+#msg { min-height: 40px; padding: 8px 16px; font-size: 14px; color: var(--ink-2); border-top: 1px solid var(--rule); background: var(--paper-2); display: flex; align-items: center; }
+#msg.bad { color: var(--red); }
+#msg.good { color: var(--green); }
+#foot { display: flex; align-items: center; justify-content: space-between; padding: 6px 12px calc(6px + var(--sab)); border-top: 1px solid var(--rule); min-height: 52px; }
+#dots { display: flex; gap: 5px; flex-wrap: wrap; max-width: 330px; }
+#dots i { width: 9px; height: 9px; border-radius: 50%; background: var(--rule); }
+#dots i.on { background: var(--green); }
+#dots i.cur { background: var(--blue); box-shadow: 0 0 0 3px #2f6bff30; }
+
+.shake { animation: shake .32s; }
+@keyframes shake { 20% { transform: translateX(-7px); } 40% { transform: translateX(6px); } 60% { transform: translateX(-4px); } 80% { transform: translateX(3px); } }
+@media (prefers-reduced-motion: reduce) { .shake { animation: none; } * { transition: none !important; } }
+
+/* stage 1: the account page */
+.plancard { text-align: center; }
+.plancard .price { font-family: var(--serif); font-size: 40px; font-weight: 700; }
+.plancard .price small { font-size: 16px; font-family: var(--sans); color: var(--ink-3); font-weight: 500; }
+.banner { margin-top: 12px; padding: 10px 12px; border-radius: 10px; background: #fff4d6; border: 1px solid #ecd48a; font-size: 14px; }
+.footlinks { margin-top: 18px; display: flex; flex-wrap: wrap; gap: 0 4px; justify-content: center; }
+.footlinks button { min-height: 40px; padding: 0 9px; font-size: 12px; color: #6f695d; }
+.footlinks button:active { background: var(--paper-2); }
+
+/* stage 2: checks */
+.chk { display: flex; gap: 12px; align-items: flex-start; width: 100%; text-align: left; padding: 11px 6px; min-height: 48px; border-bottom: 1px solid var(--rule); }
+.chk:last-of-type { border-bottom: 0; }
+.chk .box { flex: none; width: 24px; height: 24px; border: 2px solid var(--ink); border-radius: 6px; display: grid; place-items: center; background: #fff; margin-top: 1px; }
+.chk[aria-checked="true"] .box { background: var(--ink); }
+.chk[aria-checked="true"] .box:after { content: ""; width: 11px; height: 6px; border-left: 2.500px solid #fff; border-bottom: 2.500px solid #fff; transform: rotate(-45deg) translate(1px, -1px); }
+
+/* stage 3, 13, 14 arenas */
+.arena { position: relative; border: 1.500px dashed var(--rule); border-radius: 14px; background: var(--paper-2); overflow: hidden; touch-action: none; }
+.shy { position: absolute; min-height: 48px; padding: 0 16px; border-radius: 12px; background: var(--ink); color: #fff; font-weight: 700; box-shadow: 0 2px 0 #000; transition: left .12s ease-out, top .12s ease-out; white-space: nowrap; }
+
+/* stage 4: slider */
+.track { position: relative; height: 56px; border-radius: 28px; background: var(--paper-2); border: 1.500px solid var(--ink); touch-action: none; margin: 18px 0 8px; }
+.track .fill { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 28px; background: #2f6bff22; }
+.knob { position: absolute; top: 50%; width: 48px; height: 48px; margin: -24px 0 0 -24px; border-radius: 50%; background: var(--blue); box-shadow: 0 2px 0 var(--blue-d), 0 0 0 4px #fff; touch-action: none; }
+.scale { display: flex; justify-content: space-between; font-size: 13px; color: var(--ink-3); }
+.meter { height: 10px; border-radius: 5px; background: var(--paper-2); border: 1px solid var(--rule); overflow: hidden; margin-top: 10px; }
+.meter b { display: block; height: 100%; width: 0; background: var(--green); }
+
+/* stage 5: terms */
+.terms { height: 210px; overflow-y: scroll; border: 1.500px solid var(--ink); border-radius: 12px; padding: 12px; background: #fff; font-size: 13px; color: var(--ink-2); -webkit-overflow-scrolling: touch; user-select: text; }
+.terms h3 { font-family: var(--serif); font-size: 15px; color: var(--ink); margin: 10px 0 4px; }
+.terms p { margin-bottom: 8px; }
+
+/* stage 6: reason */
+textarea { width: 100%; min-height: 96px; resize: none; border: 1.500px solid var(--ink); border-radius: 12px; padding: 10px 12px; font: inherit; font-size: 16px; color: var(--ink); background: #fff; user-select: text; -webkit-user-select: text; }
+.rules { list-style: none; padding: 0; margin: 10px 0 0; display: grid; gap: 4px; }
+.rules li { display: flex; gap: 8px; align-items: center; font-size: 14px; min-height: 24px; }
+.rules .mark { flex: none; width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--rule); display: grid; place-items: center; font-size: 11px; font-weight: 800; color: #fff; }
+.rules li.ok .mark { background: var(--green); border-color: var(--green); }
+.rules li.ok { color: var(--ink-3); }
+
+/* stage 7: offers */
+.opt { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; min-height: 48px; padding: 10px 12px; border: 1.500px solid var(--rule); border-radius: 12px; background: #fff; margin-bottom: 8px; }
+.opt .dot { flex: none; width: 20px; height: 20px; border-radius: 50%; border: 2px solid var(--ink); }
+.opt[aria-checked="true"] { border-color: var(--ink); }
+.opt[aria-checked="true"] .dot { background: radial-gradient(circle, var(--ink) 0 45%, #fff 50%); }
+.offer { text-align: center; padding: 6px 2px; }
+.offer .big { font-family: var(--serif); font-size: 34px; font-weight: 700; line-height: 1.05; margin: 6px 0; }
+.offer .tiny + .btn { margin-top: 8px; }
+.offer .tiny { margin-top: 8px; min-height: 44px; font-size: 13px; color: var(--ink-3); text-decoration: underline; text-underline-offset: 3px; width: 100%; }
+
+/* stage 8: chat */
+.chat { height: 190px; overflow-y: auto; border: 1.500px solid var(--rule); border-radius: 12px; background: #fff; padding: 10px; display: flex; flex-direction: column; gap: 8px; }
+.bub { max-width: 82%; padding: 8px 11px; border-radius: 14px; font-size: 14px; line-height: 1.3; }
+.bub.bot { background: var(--paper-2); align-self: flex-start; border-bottom-left-radius: 4px; }
+.bub.me { background: var(--blue); color: #fff; align-self: flex-end; border-bottom-right-radius: 4px; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; }
+.chip { min-height: 40px; padding: 0 14px; border-radius: 999px; border: 1.500px solid var(--ink); background: #fff; font-size: 14px; font-weight: 600; }
+.chip:active { background: var(--paper-2); }
+.sendrow { display: flex; gap: 8px; }
+.sendrow input { flex: 1; min-width: 0; min-height: 48px; border: 1.500px solid var(--ink); border-radius: 12px; padding: 0 12px; font: inherit; font-size: 16px; user-select: text; -webkit-user-select: text; }
+.sendrow .btn { width: auto; min-width: 84px; }
+
+/* stage 9: wheel */
+.wheelwrap { position: relative; width: 264px; height: 276px; margin: 6px auto 8px; }
+.wheelwrap canvas { position: absolute; left: 0; top: 14px; width: 264px; height: 264px; }
+.pointer { position: absolute; left: 50%; top: 0; margin-left: -12px; width: 0; height: 0; border-left: 12px solid transparent; border-right: 12px solid transparent; border-top: 22px solid var(--ink); z-index: 2; }
+
+/* stage 10: switches */
+.sw { display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 52px; padding: 8px 6px; border-bottom: 1px solid var(--rule); text-align: left; }
+.sw .lab { font-weight: 600; }
+.sw .pill { flex: none; width: 52px; height: 30px; border-radius: 15px; background: var(--rule); position: relative; transition: background .15s; }
+.sw .pill:after { content: ""; position: absolute; top: 3px; left: 3px; width: 24px; height: 24px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px #0004; transition: transform .15s; }
+.sw[aria-checked="true"] .pill { background: var(--green); }
+.sw[aria-checked="true"] .pill:after { transform: translateX(22px); }
+.sw.pick { background: #2f6bff12; border-radius: 10px; }
+
+/* stage 11: tiles */
+.tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; max-width: 300px; margin: 0 auto; }
+.tile { aspect-ratio: 1; border-radius: 10px; border: 2px solid var(--rule); background: #fff; display: grid; place-items: center; position: relative; }
+.tile svg { width: 56%; height: 56%; }
+.tile[aria-pressed="true"] { border-color: var(--blue); background: #2f6bff12; }
+.tile[aria-pressed="true"]:after { content: ""; position: absolute; top: 6px; right: 6px; width: 18px; height: 18px; border-radius: 50%; background: var(--blue); }
+
+/* stage 12: code */
+.codebox { height: 56px; border-radius: 12px; border: 1.500px dashed var(--ink-3); display: grid; place-items: center; font-family: var(--serif); font-size: 30px; letter-spacing: .3em; margin: 8px 0; background: #fff; }
+.codebox.show { border-style: solid; border-color: var(--ink); background: #fff4d6; }
+.entry { height: 54px; border-radius: 12px; border: 1.500px solid var(--ink); display: grid; place-items: center; font-size: 28px; font-weight: 700; letter-spacing: .4em; margin: 8px 0; background: #fff; }
+.keys { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.key { min-height: 46px; border-radius: 10px; background: var(--paper-2); border: 1px solid var(--rule); font-size: 20px; font-weight: 700; }
+.key:active { background: var(--rule); }
+
+/* stage 13: hold */
+.holdwrap { position: relative; height: 300px; }
+.holdbtn { position: absolute; left: 50%; top: 50%; width: 150px; height: 150px; margin: -75px 0 0 -75px; border-radius: 50%; background: var(--ink); color: #fff; font-weight: 700; font-size: 17px; touch-action: none; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.2; }
+.ring { position: absolute; left: 50%; top: 50%; width: 176px; height: 176px; margin: -88px 0 0 -88px; transform: rotate(-90deg); pointer-events: none; }
+.popup { position: absolute; z-index: 3; width: 78%; left: 11%; padding: 12px 12px 12px; border-radius: 12px; background: #fff; border: 2px solid var(--ink); box-shadow: 0 6px 0 #00000030; text-align: center; font-size: 14px; }
+.popup b { display: block; font-family: var(--serif); font-size: 18px; margin-bottom: 2px; }
+.popup .x { position: absolute; right: 2px; top: 2px; width: 44px; height: 44px; font-size: 22px; font-weight: 700; }
+.popup .go { margin-top: 8px; min-height: 40px; padding: 0 14px; border-radius: 8px; background: var(--amber); color: #fff; font-weight: 700; }
+
+/* stage 14: stamps */
+.stampfield { height: 300px; }
+.stamp { position: absolute; min-width: 88px; min-height: 52px; padding: 0 12px; border: 3px solid currentColor; border-radius: 6px; font-weight: 800; letter-spacing: .1em; font-size: 15px; background: #fff; display: grid; place-items: center; transform: rotate(-6deg); touch-action: manipulation; }
+.stamp.go { color: var(--red); }
+.stamp.keep { color: var(--green); }
+.pips { display: flex; gap: 8px; margin: 6px 0 10px; align-items: center; font-size: 14px; color: var(--ink-2); }
+.pips i { width: 16px; height: 16px; border-radius: 50%; border: 2px solid var(--ink); }
+.pips i.on { background: var(--red); border-color: var(--red); }
+
+/* cleared + final */
+.stats { display: flex; gap: 10px; margin: 12px 0; }
+.stats div { flex: 1; border: 1px solid var(--rule); border-radius: 10px; padding: 8px 10px; background: #fff; }
+.stats b { display: block; font-family: var(--serif); font-size: 24px; }
+.stats span { font-size: 12px; color: var(--ink-3); text-transform: uppercase; letter-spacing: .08em; }
+@media (max-width: 400px) { pre.receipt { letter-spacing: -.012em; padding: 10px 9px; } .plan { font-size: 12px; padding: 2px 7px; } .word { font-size: 16px; } .logo { width: 28px; } }
+@media (max-width: 350px) { .plan { display: none; } }
+pre.receipt { font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace; font-size: 12px; line-height: 1.45; white-space: pre-wrap; word-break: break-word; background: #fff; border: 1.500px solid var(--ink); border-radius: 10px; padding: 12px; user-select: text; -webkit-user-select: text; }
+.credits { font-size: 14px; color: var(--ink-2); }
+.credits li { margin: 0 0 8px 18px; }
+
+/* short phones (360x640 and friends): tighter, so the primary action stays in reach without scrolling where it can */
+@media (max-height: 700px) {
+  #top { padding: 6px 14px; }
+  #stage { padding: 10px 14px 8px; }
+  h1 { font-size: 30px; margin: 4px 0 6px; } h2 { font-size: 22px; margin: 2px 0 4px; }
+  .goal { font-size: 14px; margin-bottom: 8px; } .lede { font-size: 17px; margin-bottom: 12px; }
+  .card { padding: 10px; } .stack { margin-top: 10px; gap: 8px; }
+  .btn { min-height: 44px; padding: 9px 16px; }
+  .plancard .price { font-size: 32px; } .banner { margin-top: 8px; padding: 8px 10px; font-size: 13px; }
+  .footlinks { margin-top: 8px; }
+  .chk { padding: 7px 4px; min-height: 44px; } .opt { min-height: 44px; margin-bottom: 6px; }
+  .tiles { max-width: 220px; gap: 6px; } .key { min-height: 38px; font-size: 18px; } .keys { gap: 6px; }
+  .codebox { height: 46px; font-size: 26px; margin: 6px 0; } .entry { height: 44px; font-size: 24px; margin: 6px 0; }
+  .wheelwrap { transform: scale(.78); transform-origin: top center; margin: 0 auto -50px; }
+  .holdwrap { height: 250px; } .stampfield { height: 230px; }
+  .terms { height: 170px; } .chat { height: 140px; }
+  #msg { min-height: 36px; padding: 5px 14px; font-size: 13px; } #foot { min-height: 46px; padding-top: 2px; padding-bottom: calc(2px + var(--sab)); }
+  pre.receipt { font-size: 12px; padding: 8px; } .stats { margin: 8px 0; }
+}
+
+</style>
+</head>
+<body>
+<div id="app">
+  <header id="top">
+    <div class="brand">
+      <svg class="logo" viewBox="0 0 40 28" aria-hidden="true"><path d="M11 25a8 8 0 0 1-.6-16A10 10 0 0 1 29.600 7.500 8.500 8.500 0 0 1 30 25Z" fill="#2f6bff"/><path d="M13 21c2-3 5-3 7-1s5 2 8-1" fill="none" stroke="#fff" stroke-width="2.200" stroke-linecap="round" opacity=".85"/></svg>
+      <span class="word">CloudFluff</span><span class="plan">Basic &middot; $4.99/mo</span>
+    </div>
+    <button class="text-btn" id="btnSound" type="button" aria-pressed="true">Sound: on</button>
+  </header>
+
+  <main id="stage" tabindex="-1"></main>
+
+  <p id="msg" role="status"></p>
+
+  <footer id="foot">
+    <div id="dots" aria-hidden="true"></div>
+    <button class="text-btn" id="btnHint" type="button" hidden>Hint</button>
+  </footer>
+</div>
+<script>
+/* Pure rules for Cancel The Subscription. No DOM here: the same file runs in the browser and in the Node tests. */
+(function (root) {
+  'use strict';
+
+  /* ---- stage 2: double negatives. `agree` is what a person who wants to cancel would tick. ---- */
+  var NEGATIVES = [
+    { id: 'n1', text: 'I do not wish to remain subscribed.', agree: true },
+    { id: 'n2', text: 'I would not be unhappy to keep paying.', agree: false },
+    { id: 'n3', text: 'I am not unwilling to leave.', agree: true },
+    { id: 'n4', text: 'Please do not fail to stop my billing.', agree: true },
+    { id: 'n5', text: 'It is untrue that I never want to stay.', agree: false }
+  ];
+  function checkNegatives(ticked) {
+    var wrong = 0; NEGATIVES.forEach(function (n) { if (!!ticked[n.id] !== n.agree) wrong++; });
+    return { wrong: wrong, ok: wrong === 0 };
+  }
+
+  /* ---- stage 6: the reason box ---- */
+  var REASON_RULES = [
+    { id: 'len', label: 'At least 30 characters', test: function (t) { return t.length >= 30; } },
+    { id: 'sorry', label: 'Includes the word "sorry"', test: function (t) { return /\bsorry\b/i.test(t); } },
+    { id: 'digits', label: 'No digits (numbers upset the form)', test: function (t) { return !/\d/.test(t); } },
+    { id: 'cancel', label: 'Does not contain the word "cancel"', test: function (t) { return !/cancel/i.test(t); } },
+    { id: 'stop', label: 'Ends with a full stop', test: function (t) { return /\.\s*$/.test(t); } }
+  ];
+  function checkReason(text) {
+    var t = String(text || ''), rules = REASON_RULES.map(function (r) { return { id: r.id, label: r.label, ok: !!r.test(t) }; });
+    return { rules: rules, ok: rules.every(function (r) { return r.ok; }), unmet: rules.filter(function (r) { return !r.ok; }).length };
+  }
+  var AUTO_REASON = 'I am sorry, but I simply do not use this anymore.';
+
+  /* ---- stage 10: keep-alive switches, a lights-out line. Pressing i flips i-1, i and i+1. Goal: all off. ---- */
+  var SWITCH_COUNT = 5;
+  function pressSwitch(state, i) {
+    var s = state.slice(); for (var k = i - 1; k <= i + 1; k++) if (k >= 0 && k < s.length) s[k] = !s[k]; return s;
+  }
+  function switchesSolved(state) { return state.every(function (v) { return !v; }); }
+  /* A start state made by pressing from "all off", so it is always solvable. Same seed, same board. */
+  function switchStart(seed) {
+    var s = []; for (var i = 0; i < SWITCH_COUNT; i++) s.push(false);
+    var presses = [[1, 3], [0, 2, 4], [1, 2], [0, 3], [2, 4]][(seed >>> 0) % 5];
+    presses.forEach(function (p) { s = pressSwitch(s, p); });
+    if (switchesSolved(s)) s = pressSwitch(s, 2);
+    return s;
+  }
+  /* Solve by search (BFS over 2^n states); returns the shortest press list, or null. */
+  function solveSwitches(state) {
+    var key = function (s) { return s.map(function (v) { return v ? 1 : 0; }).join(''); };
+    var seen = {}, q = [{ s: state, p: [] }]; seen[key(state)] = 1;
+    while (q.length) {
+      var cur = q.shift(); if (switchesSolved(cur.s)) return cur.p;
+      for (var i = 0; i < cur.s.length; i++) { var n = pressSwitch(cur.s, i), k = key(n); if (!seen[k]) { seen[k] = 1; q.push({ s: n, p: cur.p.concat(i) }); } }
+    }
+    return null;
+  }
+
+  /* ---- stage 9: the wheel. Angles in degrees, clockwise from the pointer at the top. ---- */
+  var WHEEL = [
+    { label: 'Stay', w: 70 }, { label: 'Stay and a hat', w: 60 }, { label: 'Free month', w: 70 }, { label: 'Stay', w: 60 },
+    { label: 'Cancel', w: 14, win: true },
+    { label: 'Half price', w: 66 }, { label: 'Stay', w: 20 }
+  ];
+  function wheelLayout() {
+    var total = WHEEL.reduce(function (a, s) { return a + s.w; }, 0), at = 0;
+    return WHEEL.map(function (s) { var span = s.w * 360 / total, o = { label: s.label, win: !!s.win, from: at, to: at + span }; at += span; return o; });
+  }
+  /* which slice sits under the pointer when the wheel is turned by `rot` degrees */
+  function wheelSliceAt(rot) {
+    var a = (((-rot) % 360) + 360) % 360, lay = wheelLayout();
+    for (var i = 0; i < lay.length; i++) if (a >= lay[i].from && a < lay[i].to) return lay[i];
+    return lay[lay.length - 1];
+  }
+  function wheelWinCentre() { var w = wheelLayout().filter(function (s) { return s.win; })[0]; return (w.from + w.to) / 2; }
+
+  /* ---- stage 11: tiles. 9 tiles, 3 to 4 of them are "recurring charges". ---- */
+  var TILE_KINDS = [
+    { k: 'calendar-loop', yes: true, name: 'calendar with a loop arrow' },
+    { k: 'card-loop', yes: true, name: 'bank card with a loop arrow' },
+    { k: 'receipt-loop', yes: true, name: 'receipt with a loop arrow' },
+    { k: 'cloud-loop', yes: true, name: 'cloud with a loop arrow' },
+    { k: 'coin', yes: false, name: 'single coin' },
+    { k: 'umbrella', yes: false, name: 'umbrella' },
+    { k: 'cat', yes: false, name: 'cat' },
+    { k: 'mug', yes: false, name: 'mug' },
+    { k: 'key', yes: false, name: 'key' },
+    { k: 'plant', yes: false, name: 'plant' }
+  ];
+  function rng(seed) { var s = (seed >>> 0) || 1; return function () { s ^= s << 13; s >>>= 0; s ^= s >>> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; }; }
+  function shuffle(a, r) { a = a.slice(); for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(r() * (i + 1)), t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
+  function tileSet(seed) {
+    var r = rng(seed), yes = shuffle(TILE_KINDS.filter(function (t) { return t.yes; }), r).slice(0, 3 + (r() < 0.5 ? 1 : 0)),
+      no = shuffle(TILE_KINDS.filter(function (t) { return !t.yes; }), r).slice(0, 9 - yes.length);
+    var tiles = shuffle(yes.concat(no), r);
+    return { tiles: tiles, answer: tiles.map(function (t, i) { return t.yes ? i : -1; }).filter(function (i) { return i >= 0; }) };
+  }
+  function checkTiles(set, picked) {
+    var want = set.answer.slice().sort().join(','), got = picked.slice().sort(function (a, b) { return a - b; }).join(',');
+    var missed = set.answer.filter(function (i) { return picked.indexOf(i) < 0; }).length, extra = picked.filter(function (i) { return set.answer.indexOf(i) < 0; }).length;
+    return { ok: want === got, missed: missed, extra: extra };
+  }
+
+  /* ---- stage 8: the chat. Only the command itself counts: "Do not cancel" is not a cancel. ---- */
+  function isCancelCommand(t) {
+    return /^\s*(please\s+)?cancel(\s+(it|please|my\s+(plan|subscription|membership)))?\s*[.!]*\s*$/i.test(String(t || ''));
+  }
+
+  /* ---- stage 9: each miss slows the wheel, down to a floor ---- */
+  var WHEEL_START = 190, WHEEL_FLOOR = 34;
+  function nextWheelSpeed(speed) { return Math.max(WHEEL_FLOOR, speed * 0.64); }
+
+  /* ---- stage 14: the stamps. The third CANCEL hit wins at once; nothing after that can undo it. ---- */
+  function stampStep(st, action, need) {
+    need = need || 3; if (st.won) return st;
+    if (action === 'go') { var n = st.hits + 1; return { hits: n, won: n >= need }; }
+    return { hits: Math.max(0, st.hits - 1), won: false };
+  }
+
+  /* ---- stage 12: the code ---- */
+  function makeCode(seed) { var r = rng(seed * 7919 + 13), s = ''; for (var i = 0; i < 4; i++) s += Math.floor(r() * 10); return s; }
+
+  /* ---- stage 13: hold to confirm. Progress in seconds held; decays slowly when released. ---- */
+  var HOLD_NEED = 3.0;
+  function holdStep(progress, dt, holding) { return Math.max(0, Math.min(HOLD_NEED, progress + (holding ? dt : -dt * 0.5))); }
+
+  /* ---- the receipt ---- */
+  var URL_SHARE = 'kelvarionworks.com/play/cancel-the-subscription/';
+  function fmtTime(sec) { sec = Math.max(0, Math.round(sec)); var m = Math.floor(sec / 60), s = sec % 60; return m + ':' + (s < 10 ? '0' : '') + s; }
+  function verdict(st) {
+    if (st.hints >= 5) return 'Free at last, with supervision.';
+    if (st.misses === 0) return 'Cancelled without a single wrong tap.';
+    if (st.misses < 12) return 'Cancelled. They barely felt it.';
+    if (st.misses < 35) return 'Cancelled. The retention team took notes.';
+    return 'Cancelled. Legal has been informed.';
+  }
+  function receipt(st, total) {
+    total = total || 14; var done = Math.max(0, Math.min(total, st.cleared)), bar = '';
+    for (var i = 0; i < total; i++) bar += i < done ? '█' : '░';
+    return ['Cancel The Subscription', 'CloudFluff Basic, $4.99/mo', '', 'Stages  ' + bar + ' ' + done + '/' + total,
+      'Time    ' + fmtTime(st.seconds), 'Wrong taps  ' + st.misses, 'Hints  ' + st.hints, '', verdict(st), '', URL_SHARE].join('\n');
+  }
+
+  var API = { NEGATIVES: NEGATIVES, checkNegatives: checkNegatives, REASON_RULES: REASON_RULES, checkReason: checkReason, AUTO_REASON: AUTO_REASON,
+    SWITCH_COUNT: SWITCH_COUNT, pressSwitch: pressSwitch, switchesSolved: switchesSolved, switchStart: switchStart, solveSwitches: solveSwitches,
+    WHEEL: WHEEL, wheelLayout: wheelLayout, wheelSliceAt: wheelSliceAt, wheelWinCentre: wheelWinCentre,
+    TILE_KINDS: TILE_KINDS, rng: rng, shuffle: shuffle, tileSet: tileSet, checkTiles: checkTiles, makeCode: makeCode,
+    isCancelCommand: isCancelCommand, WHEEL_START: WHEEL_START, WHEEL_FLOOR: WHEEL_FLOOR, nextWheelSpeed: nextWheelSpeed, stampStep: stampStep,
+    HOLD_NEED: HOLD_NEED, holdStep: holdStep, URL_SHARE: URL_SHARE, fmtTime: fmtTime, verdict: verdict, receipt: receipt };
+  if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.CTSLogic = API;
+})(typeof window !== 'undefined' ? window : globalThis);
+
+</script>
+<script>
+/* Playback of RECORDED, bundled audio only (CC0 files in audio/). No synthesis, no music loop: the toy is quiet by design. */
+(function () {
+  'use strict';
+  var NAMES = ['tap', 'blocked', 'clear', 'win', 'boost', 'slot', 'back', 'clink', 'plate'];
+  var VOL = { tap: 0.6, blocked: 0.7, clear: 0.7, win: 0.8, boost: 0.7, slot: 0.7, back: 0.6, clink: 0.6, plate: 0.8 };
+  var ctx = null, bufs = {}, ext = 'ogg', sfxGain = null, loading = false, on = true;
+
+  function pickExt() {
+    try { var a = document.createElement('audio'); if (a.canPlayType && a.canPlayType('audio/ogg; codecs="vorbis"')) return 'ogg'; } catch (e) {}
+    return 'mp3';
+  }
+  function fetchBuf(url) {
+    return new Promise(function (res, rej) {
+      var x = new XMLHttpRequest(); x.open('GET', url, true); x.responseType = 'arraybuffer';
+      x.onload = function () { (x.status === 200 || x.status === 0) && x.response ? res(x.response) : rej(new Error('audio ' + x.status)); };
+      x.onerror = function () { rej(new Error('audio network')); }; x.send();
+    });
+  }
+  function decode(ab) { return new Promise(function (res, rej) { var p = ctx.decodeAudioData(ab, res, rej); if (p && p.then) p.then(res, rej); }); }
+  function load(name) { return fetchBuf('audio/' + name + '.' + ext).then(decode).then(function (b) { bufs[name] = b; }).catch(function () { /* a missing sound never stops the toy */ }); }
+  function apply() { if (sfxGain) sfxGain.gain.value = on ? 1 : 0; }
+  var Sound = {
+    loaded: function () { return Object.keys(bufs).length; },
+    isOn: function () { return on; },
+    /* Must run inside a user gesture. Safe to call many times. */
+    unlock: function () {
+      if (!ctx && !loading) {
+        var AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+        loading = true; ctx = new AC(); ext = pickExt(); sfxGain = ctx.createGain(); sfxGain.connect(ctx.destination); apply();
+        Promise.all(NAMES.map(load));
+      }
+      if (ctx && ctx.state === 'suspended' && on) { try { ctx.resume(); } catch (e) {} }
+    },
+    play: function (name, rate) {
+      if (!ctx || !on || !bufs[name]) return;
+      var s = ctx.createBufferSource(), g = ctx.createGain();
+      s.buffer = bufs[name]; if (rate) s.playbackRate.value = rate; g.gain.value = VOL[name] || 0.7;
+      s.connect(g); g.connect(sfxGain); s.start(0);
+    },
+    set: function (v) { on = !!v; apply(); try { if (ctx) { if (!on && ctx.state === 'running') ctx.suspend(); else if (on && ctx.state === 'suspended') ctx.resume(); } } catch (e) {} }
+  };
+  window.CTSSound = Sound;
+})();
+
+</script>
+<script>
+/* Cancel The Subscription. Plain classic script. All rules that can be tested live in logic.js. */
+(function () {
+  'use strict';
+  var L = window.CTSLogic, Sound = window.CTSSound;
+  var QA = /[?&]qa=1/.test(location.search);
+  var seedParam = (location.search.match(/[?&]seed=(\d+)/) || [])[1];
+  var TOTAL = 14;
+
+  /* ---------------------------------------------------------------- tiny DOM helpers */
+  function $(id) { return document.getElementById(id); }
+  function h(tag, attrs) {
+    var e = document.createElement(tag), i, a, k;
+    attrs = attrs || {};
+    for (k in attrs) {
+      a = attrs[k];
+      if (k === 'class') e.className = a; else if (k === 'html') e.innerHTML = a; else if (k === 'text') e.textContent = a;
+      else if (k.slice(0, 2) === 'on') e.addEventListener(k.slice(2), a); else if (a !== false && a != null) e.setAttribute(k, a === true ? '' : a);
+    }
+    for (i = 2; i < arguments.length; i++) { a = arguments[i]; if (a == null) continue; e.appendChild(typeof a === 'string' ? document.createTextNode(a) : a); }
+    return e;
+  }
+  function clear(n) { while (n.firstChild) n.removeChild(n.firstChild); }
+  function lp(f) { return Math.round(f * 100) / 100; }
+
+  /* ---------------------------------------------------------------- state */
+  var S = { view: 'intro', i: 0, misses: 0, hints: 0, cleared: 0, t0: 0, seconds: 0, stageMisses: 0, stageHints: 0, stageT0: 0, stageHintShown: false,
+    seed: seedParam ? +seedParam : (Date.now() ^ (Math.random() * 1e9)) >>> 0, cleanups: [], qa: {}, rngN: 0 };
+  function newRng() { S.rngN++; return L.rng(S.seed + S.rngN * 101); }
+
+  var msgEl, stageEl, hintBtn;
+  function say(text, kind) { msgEl.textContent = text || ''; msgEl.className = kind || ''; }
+  function shake(el) { if (!el) return; el.classList.remove('shake'); void el.offsetWidth; el.classList.add('shake'); }
+  function sfx(n, r) { Sound.play(n, r); }
+  function runCleanups() { var c = S.cleanups; S.cleanups = []; c.forEach(function (f) { try { f(); } catch (e) {} }); S.qa = {}; }
+
+  function drawDots() {
+    var d = $('dots'); clear(d);
+    for (var i = 0; i < TOTAL; i++) d.appendChild(h('i', { class: i < S.cleared ? 'on' : (S.view === 'stage' && i === S.i ? 'cur' : '') }));
+  }
+  function setView(v) { S.view = v; hintBtn.hidden = v !== 'stage'; drawDots(); stageEl.scrollTop = 0; }
+
+  /* ---------------------------------------------------------------- the API every stage gets */
+  function api(box) {
+    var A = {
+      box: box, rng: newRng(),
+      say: say,
+      miss: function (text, el) { S.misses++; S.stageMisses++; sfx('blocked'); say(text, 'bad'); shake(el || box); },
+      done: function () { if (S.view !== 'stage') return; runCleanups(); S.cleared++; sfx('win'); showCleared(); },
+      later: function (fn, ms) { var t = setTimeout(fn, ms); S.cleanups.push(function () { clearTimeout(t); }); return t; },
+      every: function (fn, ms) { var t = setInterval(fn, ms); S.cleanups.push(function () { clearInterval(t); }); return t; },
+      frame: function (fn) { var on = true, last = performance.now(); function loop(now) { if (!on) return; var dt = Math.min(0.1, (now - last) / 1000); last = now; fn(dt, now); requestAnimationFrame(loop); } requestAnimationFrame(loop); S.cleanups.push(function () { on = false; }); }
+    };
+    return A;
+  }
+
+  /* ---------------------------------------------------------------- the 14 stages */
+  var STAGES = [];
+  function stage(def) { STAGES.push(def); }
+
+  /* 1 ------------------------------------------------------------ find the door */
+  stage({
+    id: 'door', title: 'Find the door', goal: 'Somewhere on this page there is a way to end your membership.',
+    hint: 'Look at the very bottom. The small, pale links. The right one says "End membership".',
+    quip: 'It was 12 pixels tall and the colour of a sigh.',
+    mount: function (box, A) {
+      var fake = function (txt) { return function () { A.miss(txt); }; };
+      box.appendChild(h('div', { class: 'card plancard' },
+        h('div', { class: 'kicker', text: 'Your plan' }),
+        h('div', { class: 'price' }, '$4.99', h('small', { text: ' / month' })),
+        h('div', { class: 'small', text: 'CloudFluff Basic. Renews on the 1st, forever.' }),
+        h('div', { class: 'stack' },
+          h('button', { class: 'btn', type: 'button', onclick: fake('"Keep my plan" is a lovely button. It is not the one.'), text: 'Keep my plan' }),
+          h('button', { class: 'btn ink', type: 'button', onclick: fake('Plus costs more. That is the opposite direction.'), text: 'Upgrade to Plus (most popular)' })),
+        h('div', { class: 'banner', text: 'Members who stay for 12 months get a lanyard.' })));
+      var links = h('div', { class: 'footlinks' });
+      [['Terms', 'Terms are a different stage. Patience.'], ['Privacy', 'Private, like the cancel button.'], ['Careers', 'They are hiring. Not the point.'], ['Manage billing', 'That only shows invoices. Close, though.'], ['Press', 'Nobody has pressed anything here.']].forEach(function (l) {
+        links.appendChild(h('button', { type: 'button', onclick: fake(l[1]), text: l[0] }));
+      });
+      links.appendChild(h('button', { type: 'button', id: 'endMembership', onclick: function () { A.done(); }, text: 'End membership' }));
+      box.appendChild(links);
+      S.qa = { target: 'endMembership' };
+    }
+  });
+
+  /* 2 ------------------------------------------------------------ double negatives */
+  stage({
+    id: 'negatives', title: 'Mind the negatives', goal: 'Tick every statement that is true of someone who wants to cancel.',
+    hint: 'Strip the negatives. "Not unwilling to leave" means willing to leave. Tick the ones that say you want out.',
+    quip: 'Two negatives make a positive. Three make a legal department.',
+    mount: function (box, A) {
+      var ticked = {}, card = h('div', { class: 'card' });
+      L.NEGATIVES.forEach(function (n) {
+        var b = h('button', { class: 'chk', type: 'button', role: 'checkbox', 'aria-checked': 'false', 'data-id': n.id }, h('span', { class: 'box' }), h('span', { text: n.text }));
+        b.addEventListener('click', function () { ticked[n.id] = !ticked[n.id]; b.setAttribute('aria-checked', ticked[n.id] ? 'true' : 'false'); sfx('tap'); });
+        card.appendChild(b);
+      });
+      box.appendChild(card);
+      box.appendChild(h('div', { class: 'stack' }, h('button', { class: 'btn', type: 'button', onclick: function () {
+        var r = L.checkNegatives(ticked);
+        if (r.ok) A.done(); else A.miss(r.wrong + (r.wrong === 1 ? ' statement disagrees' : ' statements disagree') + ' with what you want. Read them slowly.', card);
+      }, text: 'Confirm my answers' })));
+    }
+  });
+
+  /* 3 ------------------------------------------------------------ the shy button */
+  stage({
+    id: 'shy', title: 'The shy button', goal: 'Press "Confirm cancellation". It is nervous.',
+    hint: 'It dodges five times. Keep tapping it. It gives up on the sixth. With a keyboard, focus it and press Enter six times.',
+    quip: 'The button has been told it is valued. It stayed anyway.',
+    mount: function (box, A) {
+      var arena = h('div', { class: 'arena', style: 'height:230px' }), dodges = 0, NEED = 5, armed = false;
+      var b = h('button', { class: 'shy', type: 'button', id: 'shyBtn', text: 'Confirm cancellation' });
+      arena.appendChild(b); box.appendChild(arena);
+      var status = h('p', { class: 'goal', style: 'margin-top:10px' }); box.appendChild(status);
+      function place(x, y) { b.style.left = x + 'px'; b.style.top = y + 'px'; }
+      function paint() { status.textContent = dodges < NEED ? 'The button has dodged ' + dodges + ' of ' + NEED + ' taps.' : 'The button has stopped dodging. Tap it now.'; }
+      function centre() { place((arena.clientWidth - b.offsetWidth) / 2, (arena.clientHeight - b.offsetHeight) / 2); }
+      requestAnimationFrame(function () { centre(); paint(); });
+      function dodge() {
+        dodges++; sfx('clink', 1 + dodges * 0.08);
+        var maxX = arena.clientWidth - b.offsetWidth - 6, maxY = arena.clientHeight - b.offsetHeight - 6, ox = parseFloat(b.style.left), oy = parseFloat(b.style.top), nx, ny, tries = 0;
+        do { nx = 6 + A.rng() * Math.max(1, maxX - 6); ny = 6 + A.rng() * Math.max(1, maxY - 6); tries++; } while (tries < 20 && Math.abs(nx - ox) + Math.abs(ny - oy) < 90);
+        place(nx, ny); paint();
+        if (dodges === NEED) say('It gave up. So did the lawyers. Tap it.', 'good');
+      }
+      /* A pointer press that lands on a settled button arms the click that follows it; the press that
+         made the fifth dodge does not, so one gesture can never both dodge and confirm. Keyboard
+         activation (click with detail 0) dodges five times, then confirms. */
+      b.addEventListener('pointerdown', function (e) {
+        if (dodges >= NEED) { armed = true; return; }
+        e.preventDefault(); dodge();
+      });
+      b.addEventListener('click', function (e) {
+        if (e.detail === 0) { if (dodges < NEED) dodge(); else A.done(); return; }
+        if (dodges >= NEED && armed) { armed = false; A.done(); }
+      });
+      arena.addEventListener('pointerdown', function (e) { if (e.target === arena) { A.miss('That is empty space. The button is the thing that moves.', arena); } });
+      S.qa = { target: 'shyBtn', dodges: function () { return dodges; } };
+    }
+  });
+
+  /* 4 ------------------------------------------------------------ the sticky slider */
+  stage({
+    id: 'slider', title: 'How likely are you to recommend us?', goal: 'Drag the slider to 0 (or focus it and press Home) and keep it there for 2 seconds.',
+    hint: 'Press the knob, drag it all the way left, and do not let go. Wait for the bar to fill. With a keyboard: Tab to the slider, press Home, and keep it focused.',
+    quip: 'Your feedback is important to us. It has been filed under Weather.',
+    mount: function (box, A) {
+      var NEED = 2, value = 10, drag = false, kb = false, held = 0, springing = null;
+      var track = h('div', { class: 'track', id: 'sliderTrack', tabindex: '0', role: 'slider', 'aria-label': 'Likelihood to recommend, 0 to 10', 'aria-valuemin': '0', 'aria-valuemax': '10', 'aria-valuenow': '10' }), fill = h('div', { class: 'fill' }), knob = h('div', { class: 'knob', id: 'sliderKnob' });
+      track.appendChild(fill); track.appendChild(knob); box.appendChild(h('div', { class: 'card' }, track,
+        h('div', { class: 'scale' }, h('span', { text: '0  Never' }), h('span', { text: '10  Obviously' }))));
+      var bar = h('b'); var status = h('p', { class: 'goal', style: 'margin-top:12px' });
+      box.appendChild(h('div', { class: 'meter', 'aria-hidden': 'true' }, bar)); box.appendChild(status);
+      function xFor(v) { var w = track.clientWidth; return 24 + (w - 48) * (v / 10); }
+      function paint() { var x = xFor(value); track.setAttribute('aria-valuenow', String(Math.round(value))); knob.style.left = x + 'px'; fill.style.width = x + 'px'; bar.style.width = Math.min(100, held / NEED * 100) + '%'; status.textContent = 'Slider at ' + (Math.round(value * 10) / 10) + '. Held at 0 for ' + held.toFixed(1) + ' of ' + NEED + ' seconds.'; }
+      function setFrom(e) { var r = track.getBoundingClientRect(); value = Math.max(0, Math.min(10, (e.clientX - r.left - 24) / (r.width - 48) * 10)); }
+      track.addEventListener('pointerdown', function (e) { e.preventDefault(); track.setPointerCapture(e.pointerId); drag = true; springing = null; setFrom(e); paint(); });
+      track.addEventListener('pointermove', function (e) { if (drag) { setFrom(e); paint(); } });
+      function release() {
+        if (!drag && !kb) return; drag = false; kb = false;
+        if (held > 0.3) A.miss('You let go. The slider sprang back to 10. It does that.', track); else say('It sprang back to 10. Hold it at 0 for 2 seconds.');
+        held = 0; springing = { from: value, t: 0 };
+      }
+      track.addEventListener('pointerup', release); track.addEventListener('pointercancel', release);
+      /* Keyboard path: focus the slider, press Home (or Left five or more times), then keep focus on it.
+         Moving off 0, or leaving the slider, is the same as letting go. */
+      track.addEventListener('keydown', function (e) {
+        var k = e.key, v = value;
+        if (k === 'ArrowLeft' || k === 'ArrowDown') v = Math.round(value) - 1; else if (k === 'ArrowRight' || k === 'ArrowUp') v = Math.round(value) + 1;
+        else if (k === 'Home') v = 0; else if (k === 'End') v = 10; else return;
+        e.preventDefault(); springing = null; kb = true; value = Math.max(0, Math.min(10, v));
+        if (value > 0.2 && held > 0.3) { release(); return; }
+        paint();
+      });
+      track.addEventListener('blur', function () { if (kb && S.view === 'stage') release(); });
+      A.frame(function (dt) {
+        if (springing) { springing.t += dt / 0.35; var k = Math.min(1, springing.t); value = springing.from + (10 - springing.from) * (1 - Math.pow(1 - k, 3)); if (k >= 1) springing = null; }
+        if ((drag || kb) && value <= 0.2) { held += dt; if (held >= NEED) { drag = false; kb = false; paint(); A.done(); return; } } else if (drag || kb) held = Math.max(0, held - dt * 1.5);
+        paint();
+      });
+      requestAnimationFrame(paint);
+      S.qa = { track: 'sliderTrack', held: function () { return lp(held); }, value: function () { return lp(value); } };
+    }
+  });
+
+  /* 5 ------------------------------------------------------------ the terms */
+  var CLAUSES = [
+    ['1. Definitions', '"You" means the person reading this. "We" means CloudFluff, its parent, and the parent\'s other, larger parent.'],
+    ['2. The Fluff', 'Fluff is stored in the cloud. The cloud is a metaphor. The invoice is not.'],
+    ['3. Renewal', 'Your plan renews on the 1st, and on the 2nd if the 1st was a bank holiday, and on the 3rd to be safe.'],
+    ['4. Cancellation', 'You may cancel at any time by following the procedure described in Schedule F, which is described in Schedule G.'],
+    ['5. Notices', 'We will notify you of changes by writing them on the back of a very small door.'],
+    ['6. Liability', 'We are not liable for loss of fluff, emotional fluff, or fluff you meant to keep.'],
+    ['7. Governing law', 'These terms are governed by the laws of whichever country is currently winning.'],
+    ['8. Severability', 'If any clause is found unenforceable, it will be replaced by a longer one.'],
+    ['9. Entire agreement', 'This is the entire agreement, except for the parts that are in the other agreement.'],
+    ['10. Final provisions', 'Please scroll to the end to continue. There is an end. We checked.']
+  ];
+  var EXTRA = [
+    [['Schedule B (continued)', 'Section 10 was not final. Sections 11 to 19 follow, in a smaller voice.'], ['11. Pets', 'Pets are not bound by these terms but may be asked to leave.'], ['12. Weather', 'In the event of weather, the weather is responsible.'], ['13. Time', 'A month is 28 to 31 days, at our discretion.'], ['14. Silence', 'Silence is consent. Loud silence is enthusiastic consent.']],
+    [['Schedule C (continued, yes, still)', 'This is the real end. The previous end was a rehearsal.'], ['15. Goodbye', 'We are sorry to see you go, and also unable to see you go.'], ['16. Last thing', 'The last thing is this: you may now agree.']]
+  ];
+  stage({
+    id: 'terms', title: 'Read the terms', goal: 'Scroll to the very bottom of the terms. Then agree.',
+    hint: 'Scroll the box all the way down. When it grows, scroll down again. It grows twice.',
+    quip: 'You read 2,000 words about weather. Nobody has ever done that.',
+    mount: function (box, A) {
+      var scroller = h('div', { class: 'terms', id: 'termsBox', tabindex: '0' }), ext = 0, ready = false;
+      function add(list) { list.forEach(function (c) { scroller.appendChild(h('h3', { text: c[0] })); scroller.appendChild(h('p', { text: c[1] })); }); }
+      add(CLAUSES); box.appendChild(scroller);
+      var btn = h('button', { class: 'btn', type: 'button', style: 'margin-top:12px', onclick: function () { if (!ready) { A.miss('Scroll to the end of the terms first.', scroller); return; } A.done(); } });
+      box.appendChild(btn);
+      function pct() { return Math.min(100, Math.floor((scroller.scrollTop + scroller.clientHeight) / scroller.scrollHeight * 100)); }
+      function paint() { btn.textContent = ready ? 'I agree and continue' : 'Keep reading (' + pct() + '%)'; btn.className = ready ? 'btn' : 'btn alt'; }
+      scroller.addEventListener('scroll', function () {
+        if (ready) return;
+        if (scroller.scrollTop + scroller.clientHeight >= scroller.scrollHeight - 2) {
+          if (ext < EXTRA.length) { add(EXTRA[ext]); ext++; say(ext === 1 ? 'There was more. The terms grew.' : 'There was even more. Scroll once more.'); sfx('clink'); }
+          else { ready = true; say('That is the end. Truly. You may agree now.', 'good'); sfx('clear'); }
+        }
+        paint();
+      });
+      paint();
+      S.qa = { scroll: 'termsBox', ready: function () { return ready; } };
+    }
+  });
+
+  /* 6 ------------------------------------------------------------ the reason box */
+  stage({
+    id: 'reason', title: 'Tell us why', goal: 'Write a reason. The form has opinions about it.',
+    hint: 'Meet every rule in the list. Something like: I am sorry, but I simply do not use this anymore.',
+    quip: 'Reason accepted. It has been read aloud to a plant.',
+    mount: function (box, A) {
+      var ta = h('textarea', { id: 'reasonBox', 'aria-label': 'Reason for leaving', placeholder: 'Why are you leaving?', maxlength: '160' }), list = h('ul', { class: 'rules' }), fails = 0, offer = h('div');
+      box.appendChild(h('div', { class: 'card' }, ta, list));
+      box.appendChild(offer);
+      function paint() {
+        var r = L.checkReason(ta.value); clear(list);
+        r.rules.forEach(function (x) { list.appendChild(h('li', { class: x.ok ? 'ok' : '' }, h('span', { class: 'mark', 'aria-hidden': 'true', text: x.ok ? '✓' : '' }), h('span', { text: x.label + (x.ok ? ' (met)' : ' (not yet)') }))); });
+        return r;
+      }
+      ta.addEventListener('input', paint); paint();
+      box.appendChild(h('div', { class: 'stack' }, h('button', { class: 'btn', type: 'button', onclick: function () {
+        var r = paint();
+        if (r.ok) { A.done(); return; }
+        fails++; A.miss(r.unmet + (r.unmet === 1 ? ' rule is' : ' rules are') + ' not met yet. See the list.', ta);
+        if (fails >= 2 && !offer.firstChild) offer.appendChild(h('button', { class: 'text-btn', type: 'button', style: 'margin-top:8px', onclick: function () { ta.value = L.AUTO_REASON; paint(); say('Written for you. Now send it.', 'good'); }, text: 'Write a valid reason for me' }));
+      }, text: 'Send my reason' })));
+      S.qa = { input: 'reasonBox' };
+    }
+  });
+
+  /* 7 ------------------------------------------------------------ the counter-offers */
+  stage({
+    id: 'offers', title: 'Why leave us?', goal: 'Pick a reason, then say no to every offer.',
+    hint: 'Pick any reason. The first offer: the small link declines. The second offer swaps sides: the small link declines again.',
+    quip: 'You declined 50 percent off. Finance is in the car park, crying.',
+    mount: function (box, A) {
+      var reasons = ['It costs too much', 'I never use it', 'I found a better one', 'My cat does not approve', 'No reason. I just want out'], pick = -1, phase = 'pick';
+      function pickView() {
+        clear(box); var card = h('div', { class: 'card' });        reasons.forEach(function (r, i) { var b = h('button', { class: 'opt', type: 'button', role: 'radio', 'aria-checked': pick === i ? 'true' : 'false', 'data-i': i }, h('span', { class: 'dot' }), h('span', { text: r })); b.addEventListener('click', function () { pick = i; sfx('tap'); pickView(); }); card.appendChild(b); });
+        box.appendChild(card);
+        box.appendChild(h('div', { class: 'stack' }, h('button', { class: 'btn', type: 'button', id: 'offersGo', onclick: function () { if (pick < 0) { A.miss('Pick a reason first. Any reason.', card); return; } phase = 'o1'; offerView(); }, text: 'Continue' })));
+      }
+      function offerView() {
+        clear(box); sfx('slot');
+        var first = phase === 'o1';
+        var title = first ? 'Wait. 50% off for 3 months.' : 'Are you really sure? Your plan will be very sad.';
+        var keepTxt = first ? 'Claim 50% off' : 'Keep my plan, I feel bad';
+        var declineTxt = first ? 'No thanks, I enjoy paying full price' : 'Yes, I am sure. Cancel it';
+        var keep = h('button', { class: 'btn', type: 'button', id: 'offerKeep', onclick: function () { A.miss('That claims the offer. You asked to cancel.', card); }, text: keepTxt });
+        var dec = h('button', { class: 'tiny', type: 'button', id: 'offerDecline', onclick: function () { if (first) { phase = 'o2'; offerView(); } else A.done(); }, text: declineTxt });
+        var card = h('div', { class: 'card offer' }, h('div', { class: 'kicker', text: first ? 'Offer 1 of 2' : 'Offer 2 of 2' }), h('div', { class: 'big', text: title }));
+        /* Offer 2 swaps sides: the DOM order (so keyboard order too) is reversed. */
+        if (first) { card.appendChild(keep); card.appendChild(dec); } else { card.appendChild(dec); card.appendChild(keep); }
+        box.appendChild(card);
+      }
+      pickView();
+      S.qa = { first: 'offersGo' };
+    }
+  });
+
+  /* 8 ------------------------------------------------------------ the chat */
+  stage({
+    id: 'chat', title: 'Chat with Fluffy', goal: 'Tell the assistant "cancel" three times in a row.',
+    hint: 'Say cancel, three times, with nothing else in between. The small "cancel" button does it for you.',
+    quip: 'Fluffy has been reassigned to Thoughts and Prayers.',
+    mount: function (box, A) {
+      var log = h('div', { class: 'chat', id: 'chatLog' }), streak = 0, over = false;
+      function bot(t) { log.appendChild(h('div', { class: 'bub bot', text: t })); log.scrollTop = log.scrollHeight; }
+      function me(t) { log.appendChild(h('div', { class: 'bub me', text: t })); log.scrollTop = log.scrollHeight; }
+      function send(t) {
+        t = String(t || '').trim(); if (!t || over) return; me(t); sfx('tap');
+        if (L.isCancelCommand(t)) {
+          streak++;
+          if (streak === 1) A.later(function () { bot('Before you go: $3.99 for a year. Say cancel again to decline.'); }, 350);
+          else if (streak === 2) A.later(function () { bot('Final offer: a free month and a hat. Say cancel once more if you hate hats.'); }, 350);
+          else { over = true; A.later(function () { bot('Fine. Opening the exit.'); }, 350); A.later(function () { A.done(); }, 1100); }
+        } else {
+          var was = streak; streak = 0;
+          var reply = /human|agent|person/i.test(t) ? 'All humans are busy. You are number 47 in the queue.' : /plan|price|more/i.test(t) ? 'Basic includes 2 GB of fluff and a lanyard. It is a lot of fluff.' : 'Great, glad you are staying!';
+          A.later(function () { bot(reply); }, 350);
+          A.miss(was ? 'That broke your streak. It needs three cancels in a row.' : 'Not a cancel. Fluffy is delighted.', log);
+        }
+      }
+      bot('Hi, I am Fluffy. How can I help you stay today?');
+      var chips = h('div', { class: 'chips' });
+      [['Tell me more', 'Tell me more'], ['Show plans', 'Show me the plans'], ['Talk to a human', 'Talk to a human'], ['cancel', 'cancel']].forEach(function (c) { chips.appendChild(h('button', { class: 'chip', type: 'button', 'data-say': c[1], onclick: function () { send(c[1]); }, text: c[0] })); });
+      var input = h('input', { type: 'text', id: 'chatIn', 'aria-label': 'Message to Fluffy', placeholder: 'Type a message', autocomplete: 'off', maxlength: '60' });
+      var form = h('form', { class: 'sendrow', onsubmit: function (e) { e.preventDefault(); send(input.value); input.value = ''; } }, input, h('button', { class: 'btn', type: 'submit', text: 'Send' }));
+      box.appendChild(log); box.appendChild(chips); box.appendChild(form);
+      S.qa = { input: 'chatIn' };
+    }
+  });
+
+  /* 9 ------------------------------------------------------------ the wheel */
+  stage({
+    id: 'wheel', title: 'Spin for a goodbye gift', goal: 'Stop the wheel when the thin red slice is under the pointer.',
+    hint: 'The red slice says Cancel. After every miss the wheel slows down. Wait for it, then tap Stop.',
+    quip: 'The wheel has been rigged since 1987. You beat it anyway.',
+    mount: function (box, A) {
+      var DPR = Math.min(3, window.devicePixelRatio || 1), SZ = 264, cv = h('canvas', { id: 'wheelCv', width: SZ * DPR, height: SZ * DPR, 'aria-label': 'Prize wheel' });
+      var wrap = h('div', { class: 'wheelwrap' }, h('div', { class: 'pointer' }), cv); box.appendChild(wrap);
+      var status = h('p', { class: 'goal', style: 'text-align:center' }); box.appendChild(status);
+      var btn = h('button', { class: 'btn', type: 'button', id: 'wheelStop', text: 'Stop the wheel' }); box.appendChild(btn);
+      var cx = cv.getContext('2d'), lay = L.wheelLayout(), rot = 0, speed = L.WHEEL_START, spinning = true, pause = 0, misses = 0;
+      var COL = ['#e9e3d3', '#d9e4ff', '#f4ead0', '#dde9df', '#b3321f', '#efe0dd', '#e9e3d3'];
+      function draw() {
+        cx.setTransform(DPR, 0, 0, DPR, 0, 0); cx.clearRect(0, 0, SZ, SZ);
+        cx.save(); cx.translate(SZ / 2, SZ / 2); cx.rotate(rot * Math.PI / 180);
+        lay.forEach(function (s, i) {
+          var a0 = s.from * Math.PI / 180 - Math.PI / 2, a1 = s.to * Math.PI / 180 - Math.PI / 2, R = SZ / 2 - 4;
+          cx.beginPath(); cx.moveTo(0, 0); cx.arc(0, 0, R, a0, a1); cx.closePath(); cx.fillStyle = COL[i]; cx.fill(); cx.lineWidth = 2; cx.strokeStyle = '#16130f'; cx.stroke();
+          cx.save(); cx.rotate((a0 + a1) / 2); cx.fillStyle = s.win ? '#fff' : '#16130f'; cx.font = (s.win ? '700 11px ' : '600 13px ') + 'system-ui, sans-serif'; cx.textAlign = 'right'; cx.textBaseline = 'middle'; cx.fillText(s.label, R - 10, 0); cx.restore();
+        });
+        cx.beginPath(); cx.arc(0, 0, 14, 0, 7); cx.fillStyle = '#fff'; cx.fill(); cx.lineWidth = 2; cx.stroke(); cx.restore();
+        cx.beginPath(); cx.arc(SZ / 2, SZ / 2, SZ / 2 - 3, 0, 7); cx.lineWidth = 3; cx.strokeStyle = '#16130f'; cx.stroke();
+      }
+      function paint() { status.textContent = 'Wheel speed: ' + Math.round(speed) + ' degrees a second. ' + (speed <= L.WHEEL_FLOOR ? 'It cannot go any slower than this.' : misses ? 'It slows down after every miss.' : 'It slows down after every miss, so misses are fine.'); }
+      function stop() {
+        if (!spinning || S.view !== 'stage') return; spinning = false; sfx('clink', 0.8);
+        var s = L.wheelSliceAt(rot);
+        if (s.win) { say('Cancel. Locked in.', 'good'); draw(); A.later(function () { A.done(); }, 650); return; }
+        misses++; A.miss('It stopped on "' + s.label + '". The wheel is a liar.', wrap); speed = L.nextWheelSpeed(speed); paint(); pause = 0.9;
+      }
+      btn.addEventListener('click', stop); cv.addEventListener('pointerdown', stop);
+      A.frame(function (dt) { if (!spinning) { pause -= dt; if (pause <= 0) spinning = true; } else rot = (rot + speed * dt) % 360; draw(); });
+      paint();
+      S.qa = { stop: 'wheelStop', rot: function () { return rot; }, speed: function () { return speed; }, spinning: function () { return spinning; }, setRot: function (r) { rot = r; } };
+    }
+  });
+
+  /* 10 ----------------------------------------------------------- the switches */
+  stage({
+    id: 'switches', title: 'Keep-alive switches', goal: 'Turn all five switches off. Each press also flips its neighbours.',
+    hint: 'The highlighted switch is a good next press. Press it, then ask again if you are stuck.',
+    quip: 'Five switches, all off. The server room fell silent for a moment.',
+    mount: function (box, A) {
+      var names = ['Smart renewal', 'Backup billing', 'Loyalty autopay', 'Friendly reminders', 'Surprise upgrades'], state = L.switchStart(S.seed), presses = 0, pick = -1;
+      var card = h('div', { class: 'card' }), count = h('p', { class: 'goal', style: 'margin-top:10px' });
+      box.appendChild(card); box.appendChild(count);
+      function paint() {
+        clear(card);
+        names.forEach(function (n, i) {
+          var b = h('button', { class: 'sw' + (pick === i ? ' pick' : ''), type: 'button', role: 'switch', 'aria-checked': state[i] ? 'true' : 'false', 'data-i': i }, h('span', { class: 'lab', text: n }), h('span', { class: 'pill' }));
+          b.addEventListener('click', function () { state = L.pressSwitch(state, i); presses++; pick = -1; sfx('back', 0.9 + i * 0.05); paint(); if (L.switchesSolved(state)) A.done(); });
+          card.appendChild(b);
+        });
+        count.textContent = 'Switches on: ' + state.filter(Boolean).length + ' of 5. Presses so far: ' + presses + '.';
+      }
+      paint();
+      S.qa = { state: function () { return state.slice(); }, solve: function () { return L.solveSwitches(state); }, setPick: function (i) { pick = i; paint(); } };
+      S.stageHintHook = function () { var p = L.solveSwitches(state); if (p && p.length) { pick = p[0]; paint(); return 'Try "' + names[pick] + '". It is highlighted.'; } return null; };
+    }
+  });
+
+  /* 11 ----------------------------------------------------------- the tiles */
+  function icon(k) {
+    var P = {
+      'calendar-loop': '<rect x="7" y="10" width="34" height="30" rx="4"/><path d="M7 19h34M16 6v8M32 6v8"/>',
+      'card-loop': '<rect x="5" y="12" width="38" height="25" rx="4"/><path d="M5 20h38M11 31h10"/>',
+      'receipt-loop': '<path d="M11 6h26v36l-4-3-4 3-5-3-5 3-4-3-4 3z"/><path d="M17 15h14M17 22h14M17 29h8"/>',
+      'cloud-loop': '<path d="M14 36a8 8 0 0 1-1-16 11 11 0 0 1 21 2 7 7 0 0 1-1 14z"/>',
+      'coin': '<circle cx="24" cy="24" r="16"/><path d="M24 15v18M19 20c0-3 10-3 10 1s-10 2-10 6 10 4 10 1"/>',
+      'umbrella': '<path d="M6 25a18 18 0 0 1 36 0zM24 25v12a4 4 0 0 1-8 0"/>',
+      'cat': '<path d="M9 36V14l8 6h14l8-6v22a4 4 0 0 1-4 4H13a4 4 0 0 1-4-4z"/><circle cx="19" cy="28" r="1.500"/><circle cx="29" cy="28" r="1.500"/><path d="M22 33h4"/>',
+      'mug': '<path d="M9 14h24v20a6 6 0 0 1-6 6H15a6 6 0 0 1-6-6zM33 18h4a4 4 0 0 1 0 10h-4"/>',
+      'key': '<circle cx="15" cy="24" r="8"/><path d="M23 24h19M36 24v7M30 24v5"/>',
+      'plant': '<path d="M24 40V22M24 28c-8 0-12-5-12-12 8 0 12 5 12 12zM24 24c0-7 4-11 12-11 0 7-4 11-12 11zM15 40h18l-2-8H17z"/>'
+    }, loop = /-loop$/.test(k) ? '<g class="lp"><circle cx="37" cy="37" r="9" fill="#fff" stroke="none"/><path d="M42 36a6 6 0 1 0-1 5"/><path d="M43 31v6h-6"/></g>' : '';
+    return '<svg viewBox="0 0 48 48" fill="none" stroke="#16130f" stroke-width="2.500" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + P[k] + loop + '</svg>';
+  }
+  stage({
+    id: 'tiles', title: 'Prove you are not a bot', goal: 'Select every tile that shows a recurring charge. Then verify.',
+    hint: 'A recurring charge has a small loop arrow badge in the corner. Pick all of them, nothing else.',
+    quip: 'You are human. The bot would have cancelled faster.',
+    mount: function (box, A) {
+      var seed = S.seed, set, picked, grid = h('div', { class: 'tiles', id: 'tileGrid' });
+      function build() {
+        set = L.tileSet(seed); picked = []; clear(grid);
+        set.tiles.forEach(function (t, i) {
+          var b = h('button', { class: 'tile', type: 'button', 'aria-pressed': 'false', 'aria-label': t.name, 'data-i': i, html: icon(t.k) });
+          b.addEventListener('click', function () { var at = picked.indexOf(i); if (at >= 0) picked.splice(at, 1); else picked.push(i); b.setAttribute('aria-pressed', at >= 0 ? 'false' : 'true'); sfx('tap'); });
+          grid.appendChild(b);
+        });
+        S.qa = { answer: function () { return set.answer.slice(); }, grid: 'tileGrid' };
+      }
+      build(); box.appendChild(h('div', { class: 'card' }, grid));
+      box.appendChild(h('div', { class: 'stack' }, h('button', { class: 'btn', type: 'button', id: 'tileVerify', onclick: function () {
+        var r = L.checkTiles(set, picked);
+        if (r.ok) { A.done(); return; }
+        A.miss('Not quite: ' + r.missed + ' missed, ' + r.extra + ' extra. New tiles. A bot would say that too.', grid); seed += 17; build();
+      }, text: 'Verify' })));
+    }
+  });
+
+  /* 12 ----------------------------------------------------------- the code */
+  stage({
+    id: 'code', title: 'Verify it is you', goal: 'Ask for a code, remember the four digits, type them in.',
+    hint: 'Tap "Send me a code". The digits show briefly. Each wrong try keeps them up longer.',
+    quip: 'Identity confirmed. We know it is you. We have always known.',
+    mount: function (box, A) {
+      var code = '', entry = '', fails = 0, shown = false;
+      var send = h('button', { class: 'btn', type: 'button', id: 'codeSend', text: 'Send me a code' });
+      var cbox = h('div', { class: 'codebox', id: 'codeBox', 'aria-live': 'polite', text: '----' }), ent = h('div', { class: 'entry', id: 'codeEntry', text: '_ _ _ _' });
+      var keys = h('div', { class: 'keys' });
+      function paintEntry() { var d = entry.split(''); while (d.length < 4) d.push('_'); ent.textContent = d.join(' '); }
+      function addKey(label, fn, id) { keys.appendChild(h('button', { class: 'key', type: 'button', id: id, onclick: fn, text: label })); }
+      for (var d = 1; d <= 9; d++) (function (n) { addKey(String(n), function () { if (entry.length < 4) { entry += n; sfx('tap'); paintEntry(); } }); })(d);
+      addKey('Clear', function () { entry = ''; paintEntry(); sfx('back'); });
+      addKey('0', function () { if (entry.length < 4) { entry += '0'; sfx('tap'); paintEntry(); } });
+      addKey('Check', function () {
+        if (!code) { A.miss('Ask for a code first.', keys); return; }
+        if (entry === code) { A.done(); return; }
+        fails++; A.miss(entry.length < 4 ? 'The code has four digits.' : 'Wrong code. The next one stays up longer.', ent); entry = ''; paintEntry(); code = ''; cbox.textContent = '----';
+      }, 'codeCheck');
+      send.addEventListener('click', function () {
+        if (shown) return; code = L.makeCode(S.seed + fails * 31 + S.rngN); shown = true; sfx('slot'); cbox.className = 'codebox show'; cbox.textContent = code.split('').join(' ');
+        var ms = 1300 + fails * 1100; say('Code showing for ' + (ms / 1000).toFixed(1) + ' seconds.');
+        A.later(function () { shown = false; cbox.className = 'codebox'; cbox.textContent = '- - - -'; }, ms);
+      });
+      paintEntry(); box.appendChild(send); box.appendChild(cbox); box.appendChild(ent); box.appendChild(keys);
+      S.qa = { send: 'codeSend', code: function () { return code; } };
+    }
+  });
+
+  /* 13 ----------------------------------------------------------- hold to confirm */
+  stage({
+    id: 'hold', title: 'Hold to confirm', goal: 'Press and hold the button for 3 seconds. Things will try to interrupt.',
+    hint: 'Hold the round button. When something pops up, close it with its X, then keep holding. Progress is kept. With a keyboard, hold Space or Enter on the button.',
+    quip: 'You held a button for 3 seconds through three advertisements. Remarkable.',
+    mount: function (box, A) {
+      var NEED = L.HOLD_NEED, progress = 0, holding = false, popup = null, spawned = 0, THRESH = [0.8, 1.7, 2.5];
+      var R = 80, C = 2 * Math.PI * R;
+      var wrap = h('div', { class: 'holdwrap arena', id: 'holdArena' });
+      wrap.innerHTML = '<svg class="ring" viewBox="0 0 176 176" aria-hidden="true"><circle cx="88" cy="88" r="80" fill="none" stroke="#ddd6c6" stroke-width="8"/><circle id="ringArc" cx="88" cy="88" r="80" fill="none" stroke="#1f7a4d" stroke-width="8" stroke-linecap="round" stroke-dasharray="' + C.toFixed(1) + '" stroke-dashoffset="' + C.toFixed(1) + '"/></svg>';
+      var ring = wrap.firstChild;
+      var btn = h('button', { class: 'holdbtn', type: 'button', id: 'holdBtn' }, h('span', { text: 'Hold to' }), h('span', { text: 'cancel' }));
+      wrap.appendChild(btn); box.appendChild(wrap);
+      var status = h('p', { class: 'goal', style: 'margin-top:10px' }); box.appendChild(status);
+      var arc = ring.querySelector('#ringArc');
+      var ADS = [['You may have won!', 'Tap to claim your free fluff.', 'Claim'], ['Rate us 5 stars', 'It takes only 9 minutes.', 'Rate'], ['We use cookies', 'They are very small. Accept?', 'Accept']];
+      var spawnedAt = 0;
+      function closePopup() { if (popup && popup.parentNode) popup.parentNode.removeChild(popup); popup = null; sfx('tap'); say('Closed. Carry on holding.'); try { btn.focus(); } catch (x) {} }
+      function spawn(i) {
+        holding = false; sfx('slot'); var a = ADS[i]; spawnedAt = Date.now();
+        popup = h('div', { class: 'popup', id: 'holdPopup', style: 'top:' + (62 + i * 10) + 'px' }, h('b', { text: a[0] }), h('span', { text: a[1] }), h('div', null, h('button', { class: 'go', type: 'button', onclick: function () { A.miss('That is an ad button. The X is the way out.', popup); }, text: a[2] })),
+          h('button', { class: 'x', type: 'button', id: 'holdClose', 'aria-label': 'Close popup', onclick: function () { if (Date.now() - spawnedAt < 400) return; closePopup(); }, text: '×' }));
+        wrap.appendChild(popup); say('A popup got in the way. Close it with the X.');
+        try { popup.querySelector('.x').focus(); } catch (x) {}
+      }
+      function down(e) { if (popup) return; e.preventDefault(); holding = true; try { btn.setPointerCapture(e.pointerId); } catch (x) {} }
+      function up() { holding = false; }
+      btn.addEventListener('pointerdown', down); btn.addEventListener('pointerup', up); btn.addEventListener('pointercancel', up); btn.addEventListener('lostpointercapture', up);
+      /* Keyboard: hold Space or Enter on the focused button. Key repeat is ignored, release ends the hold. */
+      btn.addEventListener('keydown', function (e) { if (e.key !== ' ' && e.key !== 'Enter') return; e.preventDefault(); if (!popup) holding = true; });
+      btn.addEventListener('keyup', function (e) { if (e.key === ' ' || e.key === 'Enter') up(); });
+      btn.addEventListener('blur', up);
+      A.frame(function (dt) {
+        /* Progress is kept, not drained, while an ad is open (the Hint promises it). */
+        if (!popup) progress = L.holdStep(progress, dt, holding);
+        if (spawned < THRESH.length && progress >= THRESH[spawned]) { spawn(spawned); spawned++; }
+        arc.setAttribute('stroke-dashoffset', (C * (1 - progress / NEED)).toFixed(1));
+        status.textContent = 'Held ' + progress.toFixed(1) + ' of ' + NEED.toFixed(0) + ' seconds. ' + (popup ? 'Close the popup first.' : holding ? 'Keep going.' : 'Progress fades slowly when you let go.');
+        if (progress >= NEED) { holding = false; A.done(); }
+      });
+      S.qa = { hold: 'holdBtn', progress: function () { return lp(progress); }, popup: function () { return !!popup; } };
+    }
+  });
+
+  /* 14 ----------------------------------------------------------- the stamp boss */
+  stage({
+    id: 'stamps', title: 'The final stamp', goal: 'Hit the red CANCEL stamp 3 times. Leave the green KEEP stamp alone.',
+    hint: 'Tap the red CANCEL stamp as it drifts past. Green KEEP costs you a hit. Each hit makes them quicker. With a keyboard, focus CANCEL and press Enter.',
+    quip: 'Stamped. Filed. Burned. Cancelled in triplicate.',
+    mount: function (box, A) {
+      var hits = 0, NEED = 3, t = 0, speed = 0.7;
+      var field = h('div', { class: 'arena stampfield', id: 'stampField' });
+      var go = h('button', { class: 'stamp go', type: 'button', id: 'stampGo', text: 'CANCEL' }), keep = h('button', { class: 'stamp keep', type: 'button', id: 'stampKeep', text: 'KEEP' });
+      field.appendChild(keep); field.appendChild(go); box.appendChild(field);
+      var pips = h('div', { class: 'pips' }); box.appendChild(pips);
+      function paintPips() { clear(pips); pips.appendChild(h('span', { text: 'Hits: ' })); for (var i = 0; i < NEED; i++) pips.appendChild(h('i', { class: i < hits ? 'on' : '' })); pips.appendChild(h('span', { text: ' ' + hits + ' of ' + NEED })); }
+      function at(el, ph, fx, fy, ax, ay) {
+        var W = field.clientWidth - el.offsetWidth - 10, H = field.clientHeight - el.offsetHeight - 10;
+        var x = 5 + W * (0.5 + 0.5 * ax * Math.sin(t * fx + ph)), y = 5 + H * (0.5 + 0.5 * ay * Math.sin(t * fy + ph * 1.7));
+        el.style.left = x + 'px'; el.style.top = y + 'px';
+      }
+      A.frame(function (dt) { t += dt * speed; at(go, 0.4, 1.3, 1.9, 0.95, 0.9); at(keep, 3.0, 1.1, 1.6, 0.95, 0.9); });
+      /* The third hit wins at once (L.stampStep): a late KEEP tap during the short win pause cannot undo it. */
+      var st = { hits: 0, won: false };
+      function hitGo() {
+        if (st.won) return; st = L.stampStep(st, 'go', NEED); hits = st.hits; speed += 0.35; sfx('plate', 0.9 + hits * 0.1); paintPips(); say(hits < NEED ? 'Stamped. It got quicker.' : 'Stamped.', 'good');
+        if (st.won) A.later(function () { A.done(); }, 250);
+      }
+      function hitKeep() {
+        if (st.won) return; st = L.stampStep(st, 'keep', NEED); hits = st.hits; A.miss('That was KEEP. You lost a hit.', field); paintPips();
+      }
+      /* Pointer press scores at once; a click with detail 0 is keyboard activation (Enter or Space on the focused stamp). */
+      go.addEventListener('pointerdown', function (e) { e.preventDefault(); hitGo(); });
+      keep.addEventListener('pointerdown', function (e) { e.preventDefault(); hitKeep(); });
+      go.addEventListener('click', function (e) { if (e.detail === 0) hitGo(); });
+      keep.addEventListener('click', function (e) { if (e.detail === 0) hitKeep(); });
+      paintPips();
+      S.qa = { go: 'stampGo', keep: 'stampKeep', hits: function () { return hits; }, field: 'stampField' };
+    }
+  });
+
+  /* ---------------------------------------------------------------- views */
+  function card(kids) { return h.apply(null, ['div', { class: 'card' }].concat(kids)); }
+
+  function showIntro() {
+    runCleanups(); clear(stageEl); setView('intro'); say('');
+    stageEl.appendChild(h('div', { class: 'kicker', text: 'A small web toy' }));
+    stageEl.appendChild(h('h1', { text: 'Cancel The Subscription' }));
+    stageEl.appendChild(h('p', { class: 'lede', text: 'You pay $4.99 a month for CloudFluff Basic. You would like to stop. They would like a word first.' }));
+    stageEl.appendChild(h('div', { class: 'card' },
+      h('p', { text: 'Fourteen stages stand between you and the exit. Nothing is saved, nobody is billed, and no account exists.' }),
+      h('div', { class: 'stack' }, h('button', { class: 'btn', type: 'button', id: 'btnStart', onclick: function () { Sound.unlock(); sfx('tap'); startRun(); }, text: 'Start cancelling' }),
+        h('button', { class: 'text-btn', type: 'button', id: 'btnCredits', onclick: function () { showCredits('intro'); }, text: 'Sound credits' }))));
+  }
+  function showCredits(back) {
+    clear(stageEl); setView('credits'); say('');
+    stageEl.appendChild(h('div', { class: 'kicker', text: 'Sound credits' }));
+    stageEl.appendChild(h('h2', { text: 'Recorded, not synthesised' }));
+    stageEl.appendChild(h('div', { class: 'card' },
+      h('p', { class: 'credits', text: 'Every sound is a recorded file released under CC0 (public domain). Credit is not required and is given anyway.' }),
+      h('ul', { class: 'credits' }, h('li', { text: 'Interface Sounds by Kenney (kenney.nl)' }), h('li', { text: '100 CC0 Metal and Wood SFX by rubberduck' })),
+      h('div', { class: 'stack' }, h('button', { class: 'btn alt', type: 'button', id: 'btnBack', onclick: function () { if (back === 'final') showFinal(); else showIntro(); }, text: 'Back' }))));
+  }
+  function startRun() { S.misses = 0; S.hints = 0; S.cleared = 0; S.t0 = Date.now(); S.i = 0; S.rngN = 0; showStage(0); }
+  function showStage(i) {
+    runCleanups(); clear(stageEl); S.i = i; S.stageMisses = 0; S.stageHints = 0; S.stageT0 = Date.now(); S.stageHintHook = null; setView('stage');
+    var st = STAGES[i];
+    stageEl.appendChild(h('div', { class: 'kicker', text: 'Stage ' + (i + 1) + ' of ' + TOTAL }));
+    stageEl.appendChild(h('h2', { text: st.title }));
+    stageEl.appendChild(h('p', { class: 'goal', text: st.goal }));
+    var box = h('div', { id: 'box' }); stageEl.appendChild(box);
+    say('Stuck? Tap Hint. Hints are counted on your receipt.');
+    st.mount(box, api(box));
+    drawDots();
+  }
+  function showCleared() {
+    var i = S.i, st = STAGES[i], sec = Math.round((Date.now() - S.stageT0) / 1000), last = i === TOTAL - 1;
+    clear(stageEl); setView('cleared'); say('');
+    stageEl.appendChild(h('div', { class: 'kicker', text: 'Stage ' + (i + 1) + ' of ' + TOTAL + ' cleared' }));
+    stageEl.appendChild(h('h2', { text: st.title }));
+    stageEl.appendChild(h('p', { class: 'lede', text: st.quip }));
+    stageEl.appendChild(h('div', { class: 'stats' }, h('div', null, h('b', { text: L.fmtTime(sec) }), h('span', { text: 'this stage' })), h('div', null, h('b', { text: String(S.stageMisses) }), h('span', { text: 'wrong taps' })), h('div', null, h('b', { text: String(S.stageHints) }), h('span', { text: 'hints' }))));
+    stageEl.appendChild(h('button', { class: 'btn', type: 'button', id: 'btnNext', onclick: function () { sfx('tap'); if (last) showFinal(); else showStage(i + 1); }, text: last ? 'See my receipt' : 'Next stage' }));
+  }
+  function receiptText() { return L.receipt({ cleared: S.cleared, seconds: S.seconds, misses: S.misses, hints: S.hints }, TOTAL); }
+  function showFinal() {
+    runCleanups(); S.seconds = S.seconds || Math.round((Date.now() - S.t0) / 1000); clear(stageEl); setView('final'); say('');
+    stageEl.appendChild(h('div', { class: 'kicker', text: 'Confirmation' }));
+    stageEl.appendChild(h('h2', { text: 'You are cancelled' }));
+    stageEl.appendChild(h('p', { class: 'lede', text: 'Your membership ends on the 1st of never. A confirmation email will not be sent.' }));
+    stageEl.appendChild(h('pre', { class: 'receipt', id: 'receipt', text: receiptText() }));
+    stageEl.appendChild(h('div', { class: 'stack' },
+      h('button', { class: 'btn', type: 'button', id: 'btnCopy', onclick: copyReceipt, text: 'Copy receipt' }),
+      h('button', { class: 'btn alt', type: 'button', id: 'btnAgain', onclick: function () { S.seconds = 0; showIntro(); }, text: 'Play again' }),
+      h('button', { class: 'text-btn', type: 'button', onclick: function () { showCredits('final'); }, text: 'Sound credits' })));
+  }
+  function copyReceipt() {
+    var t = receiptText(), ok = function () { sfx('clear'); say('Copied. Paste it anywhere.', 'good'); }, bad = function () {
+      var pre = $('receipt'); try { var r = document.createRange(); r.selectNodeContents(pre); var sel = getSelection(); sel.removeAllRanges(); sel.addRange(r); } catch (e) {}
+      say('Select the text above and copy it by hand.', 'bad');
+    };
+    function legacy() { try { var ta = h('textarea', { style: 'position:fixed;left:-9999px;top:0' }); ta.value = t; document.body.appendChild(ta); ta.select(); var r = document.execCommand('copy'); document.body.removeChild(ta); r ? ok() : bad(); } catch (e) { bad(); } }
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(ok, legacy); else legacy();
+  }
+
+  /* ---------------------------------------------------------------- hint + sound + boot */
+  function doHint() {
+    if (S.view !== 'stage') return; S.hints++; S.stageHints++; sfx('boost');
+    var st = STAGES[S.i], dyn = S.stageHintHook && S.stageHintHook();
+    say('Hint: ' + (dyn || st.hint));
+  }
+  function boot() {
+    msgEl = $('msg'); stageEl = $('stage'); hintBtn = $('btnHint');
+    hintBtn.addEventListener('click', doHint);
+    $('btnSound').addEventListener('click', function () { Sound.unlock(); Sound.set(!Sound.isOn()); this.textContent = 'Sound: ' + (Sound.isOn() ? 'on' : 'off'); this.setAttribute('aria-pressed', Sound.isOn() ? 'true' : 'false'); });
+    document.addEventListener('pointerdown', function () { Sound.unlock(); }, { once: true });
+    showIntro();
+  }
+  if (QA) window.__cts = {
+    info: function () { return JSON.stringify({ view: S.view, i: S.i, cleared: S.cleared, misses: S.misses, hints: S.hints, stageMisses: S.stageMisses, msg: msgEl.textContent, seed: S.seed, audio: Sound.loaded(), qa: Object.keys(S.qa) }); },
+    q: function (name) { var f = S.qa[name]; return typeof f === 'function' ? JSON.stringify(f()) : f; },
+    jump: function (i) { S.t0 = S.t0 || Date.now(); S.cleared = Math.max(S.cleared, i); showStage(i); },
+    setWheel: function (d) { S.qa.setRot && S.qa.setRot(d); },
+    finish: function () { S.t0 = S.t0 || Date.now(); S.cleared = TOTAL; S.i = TOTAL - 1; showCleared(); },
+    receipt: receiptText, total: TOTAL
+  };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
+})();
+
+</script>
+</body>
+</html>
