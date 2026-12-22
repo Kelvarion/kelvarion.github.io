@@ -1,0 +1,21 @@
+name: Refresh play datasets
+on:
+  schedule:
+    - cron: '30 14 * * 1'
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Refresh the data files
+        run: python3 .github/scripts/refresh_play_datasets.py
+      - name: Commit only if a source changed
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add play/data
+          git diff --cached --quiet || (git commit -m "Refresh play datasets" && git push)

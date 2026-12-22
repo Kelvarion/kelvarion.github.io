@@ -1,0 +1,31 @@
+name: Competitor pricing watch
+on:
+  schedule:
+    - cron: '0 14 * * 1'
+  workflow_dispatch:
+    inputs:
+      update_baseline:
+        description: 'Write a fresh baseline from what the runner sees now (use once after the first run, or after a price change you accept)'
+        type: boolean
+        default: false
+permissions:
+  contents: write
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unit tests
+        run: python3 -m unittest discover -s .github/scripts/tests
+      - name: Compare public prices with the baseline
+        if: ${{ !inputs.update_baseline }}
+        run: python3 .github/scripts/competitor_pricing_diff.py
+      - name: Refresh the baseline
+        if: ${{ inputs.update_baseline }}
+        run: |
+          python3 .github/scripts/competitor_pricing_diff.py --update-baseline
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add .github/data/competitor-pricing-baseline.json
+          git diff --cached --quiet || (git commit -m "Refresh competitor pricing baseline" && git push)

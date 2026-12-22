@@ -1,0 +1,26 @@
+name: Post-deploy IndexNow
+on:
+  workflow_run:
+    workflows: ["pages build and deployment", "pages-build-deployment"]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      sitemap_all:
+        description: 'Submit every sitemap URL instead of only the changed pages'
+        type: boolean
+        default: false
+permissions:
+  contents: read
+jobs:
+  indexnow:
+    if: ${{ github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+          fetch-depth: 25
+      - name: Check changed pages are live, then submit them to IndexNow
+        run: python3 .github/scripts/indexnow_post_deploy.py ${{ inputs.sitemap_all && '--sitemap-all' || '' }}
