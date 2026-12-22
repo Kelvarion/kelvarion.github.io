@@ -4,7 +4,11 @@
 (function () {
   var PLAY = {
     quoteyard: { name: 'Quoteyard', pkg: 'com.enngames.fieldbill', url: '' },
-    homeledger: { name: 'HomeLedger', pkg: 'com.enngames.homeledger', url: '' }
+    homeledger: { name: 'HomeLedger', pkg: 'com.enngames.homeledger', url: '' },
+    // Game cards on /games/ (Ruling 266). A line here replaces the default pay-once text.
+    candlewake: { name: 'Candlewake Canals', pkg: 'com.kelvarion.candlewakecanals', url: '', line: 'Also on Android. Free, no ads.' },
+    signalandstatic: { name: 'Signal & Static', pkg: 'com.enngames.signalandstatic', url: '', line: 'Also on Android.' },
+    lastsignal: { name: 'Last Signal', pkg: 'com.enngames.lastsignal', url: '', line: 'Also on Android.' }
   };
   var slots = document.querySelectorAll('[data-kwplay]');
   for (var i = 0; i < slots.length; i++) {
@@ -13,7 +17,7 @@
     if (!app || !/^https:\/\/play\.google\.com\/store\/apps\/details\?id=[A-Za-z0-9_.]+$/.test(app.url)) continue;
     var p = document.createElement('p');
     p.className = 'kwplay-h';
-    p.textContent = 'Use offline on Android. Pay once, no monthly subscription.';
+    p.textContent = app.line || 'Use offline on Android. Pay once, no monthly subscription.';
     var q = document.createElement('p');
     var a = document.createElement('a');
     a.href = app.url;
