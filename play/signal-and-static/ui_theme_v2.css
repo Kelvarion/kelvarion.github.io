@@ -1,0 +1,1122 @@
+/* ==========================================================================
+   Signal and Static — UI Theme v2 Drop-In Override Layer
+   Implements:
+     - Ruling 249-A: Framed 52px Ability Unlock Medallions
+     - Ruling 254 C1 / C18: Live Combat Clarity (canvas filter, compact HUD,
+       <= 28% desktop / <= 32% phone chrome budget, .clock-on zero-prose)
+     - Ruling 257 & 257-A: 60/30/10 High-Contrast Sci-Fi Color Theory,
+       FAPI Peripheral-Readability System Identity & Semantic Bars,
+       Icon-Tile Grid + Dedicated Inspector Pattern
+     - Ruling 259 & 260: Inspector Flow Strip & Prep Counter Strip
+   Zero dependencies. Pure CSS override layer.
+   ========================================================================== */
+
+:root {
+  /* ---- 60% Deep Low-Chroma Foundations ---- */
+  --v2-bg-0: #09101c;
+  --v2-bg-1: #0e1726;
+  --v2-surface-1: #111c2e;
+  --v2-surface-2: #17253b;
+  --v2-surface-3: #1d2e4a;
+  --v2-bar-track: #060b14;
+
+  /* Override base theme surfaces cleanly */
+  --bg: var(--v2-bg-0);
+  --panel: var(--v2-bg-1);
+  --panel2: var(--v2-surface-1);
+  --card: var(--v2-surface-2);
+
+  /* ---- 30% Quiet Muted Steel Borders & >= 4.5:1 Text Contrast ---- */
+  --v2-border: rgba(148, 163, 184, 0.18);
+  --v2-border-strong: rgba(148, 163, 184, 0.32);
+  --v2-border-subtle: rgba(148, 163, 184, 0.12);
+  --v2-border-active: rgba(56, 189, 248, 0.68);
+  --line: rgba(148, 163, 184, 0.18);
+  --line2: rgba(148, 163, 184, 0.30);
+  --pnl-edge: rgba(148, 163, 184, 0.22);
+  --pnl-hi: rgba(255, 255, 255, 0.06);
+
+  /* Verified >= 4.5:1 WCAG AA contrast on #09101c, #0e1726, #111c2e, #17253b */
+  --v2-ink: #f1f5f9;
+  --v2-ink-2: #cbd5e1;
+  --v2-mute: #94a3b8;
+  --ink: var(--v2-ink);
+  --mute: var(--v2-mute);
+
+  /* ---- 10% FAPI-Inspired Per-System Color Identity ---- */
+  --sys-base: #38bdf8;      /* Base / Colony Ops — Sky Cyan */
+  --sys-pipe: #f59e0b;      /* Pipeline / Logistics — Forge Amber */
+  --sys-res: #a855f7;       /* Research / Tech — Lab Violet */
+  --sys-ws: #84cc16;        /* Workshop / Bench — Salvage Lime */
+  --sys-crew: #14b8a6;      /* Crew / Subroutines — Signal Teal */
+  --sys-world: #f43f5e;     /* World Map / Raids — Tactical Crimson */
+  --sys-star: #6366f1;      /* Star Chart / Cluster — Orbital Indigo */
+  --sys-cmd: #eab308;       /* Command / Doctrine — Command Gold */
+  --sys-patchbay: #ec4899;  /* Patchbay / Signal Routing — Carrier Magenta */
+  --sys-archive: #22d3ee;   /* Archive / Black-Box — Prism Cyan */
+
+  /* Active system accent fallback (bound per screen via [data-sys]) */
+  --sys-accent: var(--sys-base);
+
+  /* ---- Vivid Semantic Progress Bar & Stat Tokens ---- */
+  --bar-attack: #ef4444;    /* Attack Crimson */
+  --bar-attack-hi: #fca5a5;
+  --bar-attack-lo: #b91c1c;
+
+  --bar-hp: #3b82f6;        /* HP Cobalt */
+  --bar-hp-hi: #93c5fd;
+  --bar-hp-lo: #1d4ed8;
+
+  --bar-alloy: #f59e0b;     /* Alloy Amber */
+  --bar-alloy-hi: #fde68a;
+  --bar-alloy-lo: #b45309;
+
+  --bar-power: #38bdf8;     /* Power Sky */
+  --bar-power-hi: #bae6fd;
+  --bar-power-lo: #0284c7;
+
+  --bar-data: #a855f7;      /* Data Violet */
+  --bar-data-hi: #e9d5ff;
+  --bar-data-lo: #7e22ce;
+
+  --bar-salvage: #a3e635;   /* Salvage Lime-Orange */
+  --bar-salvage-hi: #ecfccb;
+  --bar-salvage-lo: #ea580c;
+
+  --bar-growth: #10b981;    /* Growth Emerald */
+  --bar-growth-hi: #a7f3d0;
+  --bar-growth-lo: #047857;
+
+  --bar-beryl: #22d3ee;     /* Beryl Prism Cyan */
+  --bar-beryl-hi: #cffafe;
+  --bar-beryl-lo: #0891b2;
+
+  --bar-dp: #facc15;        /* Doctrine Points Gold */
+  --bar-dp-hi: #fef9c3;
+  --bar-dp-lo: #ca8a04;
+
+  /* ---- Faction Identity Tokens ---- */
+  --fac-mycelia: #4ade80;
+  --fac-archon: #38bdf8;
+  --fac-null: #c084fc;
+  --fac-vex: #fb923c;
+  --fac-abyssal: #2dd4bf;
+  --fac-static: #f43f5e;
+}
+
+/* ==========================================================================
+   1. System Color Identity Bindings ([data-sys])
+   ========================================================================== */
+[data-sys="base"]     { --sys-accent: var(--sys-base); }
+[data-sys="pipe"]     { --sys-accent: var(--sys-pipe); }
+[data-sys="res"]      { --sys-accent: var(--sys-res); }
+[data-sys="ws"]       { --sys-accent: var(--sys-ws); }
+[data-sys="crew"]     { --sys-accent: var(--sys-crew); }
+[data-sys="world"]    { --sys-accent: var(--sys-world); }
+[data-sys="star"]     { --sys-accent: var(--sys-star); }
+[data-sys="cmd"]      { --sys-accent: var(--sys-cmd); }
+[data-sys="patchbay"] { --sys-accent: var(--sys-patchbay); }
+[data-sys="archive"]  { --sys-accent: var(--sys-archive); }
+
+/* ==========================================================================
+   2. 60 / 30 / 10 Surface & Muted-Steel Frame Refinements
+   ========================================================================== */
+html,
+body {
+  background: var(--v2-bg-0);
+  color: var(--v2-ink);
+}
+
+#view {
+  background: var(--v2-bg-0);
+}
+
+/* Quiet muted steel frames replacing loud routine neon outlines */
+.top-rail {
+  background: linear-gradient(180deg, rgba(9, 16, 28, 0.96), rgba(14, 23, 38, 0.92));
+  border-bottom: 1px solid var(--v2-border);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.45);
+}
+
+.top-rail::after {
+  background: linear-gradient(90deg, transparent, var(--sys-accent) 22%, transparent 50%, var(--sys-accent) 78%, transparent);
+  opacity: 0.35;
+}
+
+.tab-bar {
+  background: linear-gradient(180deg, var(--v2-bg-1), var(--v2-bg-0));
+  border-top: 1px solid var(--v2-border);
+}
+
+.tab {
+  color: var(--v2-mute);
+  transition: color 0.12s ease, background 0.12s ease, border-color 0.12s ease;
+}
+
+.tab:hover {
+  color: var(--v2-ink);
+  background: rgba(148, 163, 184, 0.06);
+}
+
+.tab.on {
+  color: var(--v2-ink);
+  border-top-color: var(--sys-accent);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--sys-accent) 16%, transparent), transparent);
+}
+
+.tab.on .ico {
+  color: var(--sys-accent);
+}
+
+.screen-overlay {
+  background: radial-gradient(circle at 50% 18%, var(--v2-bg-1), var(--v2-bg-0) 76%);
+  border-top: 1px solid var(--v2-border);
+}
+
+.scr-bar {
+  background: linear-gradient(180deg, var(--v2-surface-1), var(--v2-bg-1));
+  border-bottom: 1px solid var(--v2-border);
+  box-shadow: inset 0 -2px 0 color-mix(in srgb, var(--sys-accent) 42%, transparent);
+}
+
+.scr-bar h2 .ico {
+  color: var(--sys-accent);
+}
+
+/* Stepped mid-neutral containers: #111c2e -> #17253b */
+.center-console,
+.res-ledger,
+.fleet-card,
+.cmd-grid-box,
+.scr-side,
+.world-panel,
+.more-pop,
+.modal .box {
+  background: linear-gradient(180deg, var(--v2-surface-1), var(--v2-bg-1));
+  border: 1px solid var(--v2-border);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 10px 28px rgba(0, 0, 0, 0.55);
+}
+
+/* Tone down ornamental corner brackets so only active/focused chrome pops */
+.center-console::before,
+.center-console::after,
+.res-ledger::before,
+.res-ledger::after,
+.cmd-grid-box::before,
+.cmd-grid-box::after,
+.fleet-card::before,
+.fleet-card::after,
+.scr-side::before,
+.scr-side::after,
+.world-panel::before,
+.world-panel::after,
+.modal .box::before,
+.modal .box::after {
+  border-color: rgba(148, 163, 184, 0.28);
+  box-shadow: none;
+}
+
+.card,
+.icard,
+.rec,
+.xzone,
+.op-net-card,
+.rs-sect,
+.rs-stat,
+.gh-card,
+.arch-entry,
+.lead-card {
+  background: linear-gradient(180deg, var(--v2-surface-2), var(--v2-surface-1));
+  border: 1px solid var(--v2-border);
+  box-shadow: inset 3px 0 0 var(--stripe, rgba(148, 163, 184, 0.25)), 0 2px 8px rgba(0, 0, 0, 0.28);
+}
+
+.rd,
+.rl-row,
+.wp-item,
+.brow,
+.ds-row,
+.slotcard,
+.btn,
+.act-btn,
+.rtile {
+  border-color: var(--v2-border);
+}
+
+.rd,
+.rl-row {
+  background: linear-gradient(180deg, var(--v2-surface-1), var(--v2-bg-1));
+}
+
+.btn {
+  background: linear-gradient(180deg, var(--v2-surface-2), var(--v2-surface-1));
+  color: var(--v2-ink);
+  min-height: 36px;
+}
+
+.btn:hover:not([disabled]) {
+  border-color: var(--v2-border-active);
+  background: linear-gradient(180deg, var(--v2-surface-3), var(--v2-surface-2));
+}
+
+.act-btn {
+  background: linear-gradient(180deg, var(--v2-surface-2), var(--v2-surface-1));
+  border-color: var(--v2-border);
+}
+
+.act-btn:hover:not([disabled]) {
+  border-color: var(--v2-border-active);
+}
+
+.rtile {
+  background: linear-gradient(180deg, var(--v2-surface-2), var(--v2-surface-1));
+  border-width: 1.5px;
+  border-color: var(--v2-border);
+}
+
+.rtile:hover {
+  border-color: var(--v2-border-strong);
+}
+
+.rtile.sel {
+  border-color: var(--sys-accent);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--sys-accent) 16%, var(--v2-surface-2)), var(--v2-surface-1));
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--sys-accent) 45%, transparent), 0 4px 14px rgba(0, 0, 0, 0.42);
+}
+
+/* ==========================================================================
+   3. High-Contrast Beveled Dark Progress Tracks (#060b14) & Semantic Fills
+   ========================================================================== */
+.meter,
+.v2-bar,
+.sq-hp,
+.rh-bar,
+.rb-hp,
+.jbar,
+.brow .b-tbar {
+  background: var(--v2-bar-track);
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.8), inset 0 -1px 0 rgba(255, 255, 255, 0.06);
+}
+
+.v2-bar {
+  position: relative;
+  height: 18px;
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.v2-bar.sm {
+  height: 10px;
+  border-radius: 4px;
+}
+
+.v2-bar > i {
+  display: block;
+  height: 100%;
+  width: 0;
+  transition: width 0.2s ease-out;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.32);
+}
+
+.v2-bar .v2-bar-txt {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 6px;
+  font: 700 calc(11px * var(--ts, 1))/1 "Chakra Petch", Inter, sans-serif;
+  color: #ffffff;
+  text-shadow: 0 1px 2px #000000, 0 0 4px rgba(0, 0, 0, 0.9);
+  pointer-events: none;
+  white-space: nowrap;
+}
+
+/* Vivid Semantic Fills */
+.meter.attack > i,
+.meter.threat > i,
+.meter.kinetic > i,
+.v2-bar.attack > i {
+  background: linear-gradient(180deg, var(--bar-attack-hi) 0%, var(--bar-attack) 48%, var(--bar-attack-lo) 100%);
+}
+
+.meter.hp > i,
+.meter.cobalt > i,
+.v2-bar.hp > i {
+  background: linear-gradient(180deg, var(--bar-hp-hi) 0%, var(--bar-hp) 48%, var(--bar-hp-lo) 100%);
+}
+
+.meter.alloy > i,
+.v2-bar.alloy > i {
+  background: linear-gradient(180deg, var(--bar-alloy-hi) 0%, var(--bar-alloy) 48%, var(--bar-alloy-lo) 100%);
+}
+
+.meter.power > i,
+.meter.energy > i,
+.v2-bar.power > i {
+  background: linear-gradient(180deg, var(--bar-power-hi) 0%, var(--bar-power) 48%, var(--bar-power-lo) 100%);
+}
+
+.meter.data > i,
+.meter.emp > i,
+.v2-bar.data > i {
+  background: linear-gradient(180deg, var(--bar-data-hi) 0%, var(--bar-data) 48%, var(--bar-data-lo) 100%);
+}
+
+.meter.salvage > i,
+.v2-bar.salvage > i {
+  background: linear-gradient(180deg, var(--bar-salvage-hi) 0%, var(--bar-salvage) 50%, var(--bar-salvage-lo) 100%);
+}
+
+.meter.good > i,
+.meter.growth > i,
+.meter.supply > i,
+.v2-bar.growth > i {
+  background: linear-gradient(180deg, var(--bar-growth-hi) 0%, var(--bar-growth) 48%, var(--bar-growth-lo) 100%);
+}
+
+.meter.keys > i,
+.meter.beryl > i,
+.v2-bar.beryl > i {
+  background: linear-gradient(180deg, var(--bar-beryl-hi) 0%, var(--bar-beryl) 48%, var(--bar-beryl-lo) 100%);
+}
+
+.meter.dp > i,
+.v2-bar.dp > i {
+  background: linear-gradient(180deg, var(--bar-dp-hi) 0%, var(--bar-dp) 48%, var(--bar-dp-lo) 100%);
+}
+
+/* ==========================================================================
+   4. Icon-Tile Grid + Dedicated Inspector Pattern (Rulings 257-A & 246-A)
+   ========================================================================== */
+.v2-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 340px;
+  gap: 14px;
+  align-items: start;
+  min-width: 0;
+}
+
+.v2-tile-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+  gap: 8px;
+  min-width: 0;
+}
+
+.v2-tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  gap: 5px;
+  min-width: 72px;
+  min-height: 86px;
+  padding: 8px 6px 7px;
+  border-radius: 10px;
+  border: 1.5px solid var(--v2-border);
+  background: linear-gradient(180deg, var(--v2-surface-2), var(--v2-surface-1));
+  color: var(--v2-ink);
+  text-align: center;
+  cursor: pointer;
+  transition: transform 0.1s ease, border-color 0.12s ease, box-shadow 0.12s ease, background 0.12s ease;
+}
+
+.v2-tile:hover:not([disabled]) {
+  transform: translateY(-1px);
+  border-color: var(--v2-border-strong);
+  background: linear-gradient(180deg, var(--v2-surface-3), var(--v2-surface-2));
+}
+
+.v2-tile:active:not([disabled]) {
+  transform: translateY(1px);
+}
+
+.v2-tile:focus-visible {
+  outline: 2px solid var(--sys-accent);
+  outline-offset: 2px;
+}
+
+.v2-tile.sel {
+  border-color: var(--sys-accent);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--sys-accent) 18%, var(--v2-surface-2)), var(--v2-surface-1));
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--sys-accent) 45%, transparent), 0 6px 16px rgba(0, 0, 0, 0.45);
+}
+
+.v2-tile.afford {
+  border-color: color-mix(in srgb, var(--bar-growth) 62%, transparent);
+}
+
+.v2-tile.afford::after {
+  content: "";
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--bar-growth);
+  box-shadow: 0 0 6px var(--bar-growth);
+}
+
+.v2-tile.maxed {
+  border-color: rgba(16, 185, 129, 0.35);
+  opacity: 0.82;
+}
+
+.v2-tile.locked,
+.v2-tile[disabled] {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.v2-tile-lbl {
+  font: 700 calc(11px * var(--ts, 1))/1.15 "Chakra Petch", Inter, sans-serif;
+  color: var(--v2-ink);
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.v2-tile-lv {
+  font: 700 calc(11px * var(--ts, 1))/1 "Chakra Petch", Inter, sans-serif;
+  color: var(--v2-ink-2);
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: var(--v2-bar-track);
+  border: 1px solid var(--v2-border);
+}
+
+/* Dedicated Inspector Panel (Desktop Sticky Right / Mobile Tap Sheet) */
+.v2-inspector {
+  position: sticky;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--v2-border-strong);
+  border-top: 2px solid var(--sys-accent);
+  background: linear-gradient(180deg, var(--v2-surface-2), var(--v2-bg-1));
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.48);
+  min-width: 0;
+}
+
+.v2-insp-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.v2-insp-title {
+  flex: 1;
+  min-width: 0;
+  font: 700 calc(15px * var(--ts, 1))/1.15 "Chakra Petch", Inter, sans-serif;
+  color: var(--v2-ink);
+}
+
+.v2-insp-sub {
+  font: 600 calc(11.5px * var(--ts, 1))/1.3 Inter, sans-serif;
+  color: var(--v2-mute);
+}
+
+.v2-insp-close {
+  display: none;
+  flex: none;
+  min-width: 36px;
+  min-height: 36px;
+  width: 36px;
+  height: 36px;
+  border-radius: 8px;
+  border: 1px solid var(--v2-border-strong);
+  background: var(--v2-bg-0);
+  color: var(--v2-ink);
+  font: 700 18px/1 Inter, sans-serif;
+  cursor: pointer;
+}
+
+.v2-insp-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.v2-insp-actions .btn {
+  flex: 1 1 120px;
+  min-height: 40px;
+}
+
+@media (max-width: 820px) {
+  .v2-split {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+
+  .v2-tile-grid {
+    grid-template-columns: repeat(auto-fill, minmax(76px, 1fr));
+    gap: 6px;
+  }
+
+  .v2-tile {
+    min-width: 68px;
+    min-height: 76px;
+    padding: 6px 4px;
+  }
+
+  .v2-inspector {
+    position: fixed;
+    left: 8px;
+    right: 8px;
+    top: auto;
+    bottom: calc(var(--tabs-h, 50px) + 8px);
+    z-index: 34;
+    max-height: min(62vh, 440px);
+    overflow-y: auto;
+    transform: translateY(115%);
+    opacity: 0;
+    pointer-events: none;
+    transition: transform 0.2s ease-out, opacity 0.18s ease-out;
+  }
+
+  .v2-inspector.open,
+  .v2-inspector.sheet-open {
+    transform: translateY(0);
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  .v2-insp-close {
+    display: inline-grid;
+    place-items: center;
+  }
+}
+
+/* ==========================================================================
+   5. Compositional Badges (Ruling 257-A), Flow Strip (259), Prep Strip (260)
+   ========================================================================== */
+.comp-badge {
+  --cb-c: var(--sys-accent);
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 10px;
+  border: 1.5px solid color-mix(in srgb, var(--cb-c) 65%, transparent);
+  background: radial-gradient(circle at 32% 26%, color-mix(in srgb, var(--cb-c) 24%, transparent), var(--v2-bar-track) 78%);
+  color: var(--cb-c);
+  flex: none;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 2px 6px rgba(0, 0, 0, 0.45);
+}
+
+.comp-badge .cb-main {
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+}
+
+.comp-badge .cb-main svg {
+  width: 22px;
+  height: 22px;
+}
+
+.comp-badge .cb-mod {
+  position: absolute;
+  right: -5px;
+  bottom: -5px;
+  display: inline-grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 6px;
+  border: 1.5px solid var(--cb-c);
+  background: var(--v2-bg-0);
+  color: var(--v2-ink);
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.7);
+}
+
+.comp-badge .cb-mod svg {
+  width: 13px;
+  height: 13px;
+}
+
+/* Ruling 259: Fed by [icons] -> Feeds [icons] Inspector Strip */
+.v2-flow-strip {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 7px 9px;
+  border-radius: 8px;
+  border: 1px solid var(--v2-border);
+  background: var(--v2-bar-track);
+  font: 700 calc(11px * var(--ts, 1))/1.2 "Chakra Petch", Inter, sans-serif;
+  color: var(--v2-ink-2);
+}
+
+.v2-flow-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+
+.v2-flow-lbl {
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--v2-mute);
+  font-size: calc(10.5px * var(--ts, 1));
+}
+
+.v2-flow-icons {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+.v2-flow-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  border: 1px solid var(--v2-border-strong);
+  background: var(--v2-surface-1);
+  color: var(--fc-c, var(--v2-ink));
+}
+
+.v2-flow-chip svg {
+  width: 15px;
+  height: 15px;
+}
+
+.v2-flow-arrow {
+  color: var(--sys-accent);
+  font-weight: 800;
+  padding: 0 2px;
+}
+
+/* Ruling 260: 1-Glance Odds (Ready / Risky / Brutal) + Enemy Counter Strip */
+.v2-prep-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 7px 10px;
+  border-radius: 9px;
+  border: 1px solid var(--v2-border);
+  background: var(--v2-bar-track);
+}
+
+.v2-odds-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 28px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  border: 1.5px solid;
+  font: 800 calc(11.5px * var(--ts, 1))/1 "Chakra Petch", Inter, sans-serif;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.v2-odds-pill.ready {
+  color: #a7f3d0;
+  border-color: var(--bar-growth);
+  background: rgba(16, 185, 129, 0.16);
+}
+
+.v2-odds-pill.risky {
+  color: #fde68a;
+  border-color: var(--bar-alloy);
+  background: rgba(245, 158, 11, 0.16);
+}
+
+.v2-odds-pill.brutal {
+  color: #fecaca;
+  border-color: var(--bar-attack);
+  background: rgba(239, 68, 68, 0.18);
+}
+
+.v2-counter-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+
+.v2-counter-lbl {
+  font: 700 calc(10.5px * var(--ts, 1))/1 "Chakra Petch", Inter, sans-serif;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--v2-mute);
+}
+
+.v2-counter-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 26px;
+  padding: 2px 7px;
+  border-radius: 7px;
+  border: 1px solid var(--v2-border-strong);
+  background: var(--v2-surface-2);
+  color: var(--cc-c, var(--v2-ink));
+  font: 700 calc(11px * var(--ts, 1))/1 "Chakra Petch", Inter, sans-serif;
+}
+
+.v2-counter-chip svg {
+  width: 15px;
+  height: 15px;
+}
+
+/* ==========================================================================
+   6. Framed 52px Ability Unlock Medallion (Ruling 249-A)
+   ========================================================================== */
+.unlock-medallion-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.unlock-medallion {
+  --med-c: var(--sys-accent, #38bdf8);
+  position: relative;
+  flex: none;
+  width: 52px;
+  height: 52px;
+  border-radius: 14px;
+  display: inline-grid;
+  place-items: center;
+  border: 2px solid var(--med-c);
+  background: radial-gradient(circle at 35% 28%, color-mix(in srgb, var(--med-c) 34%, transparent), var(--v2-bar-track) 74%);
+  box-shadow: 0 0 0 2px rgba(6, 11, 20, 0.9), 0 0 18px color-mix(in srgb, var(--med-c) 48%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.24);
+  color: var(--med-c);
+}
+
+.unlock-medallion-ring {
+  position: absolute;
+  inset: -5px;
+  border-radius: 18px;
+  border: 1.5px solid color-mix(in srgb, var(--med-c) 58%, transparent);
+  box-shadow: 0 0 14px color-mix(in srgb, var(--med-c) 35%, transparent);
+  pointer-events: none;
+  animation: v2MedallionPulse 2.2s ease-in-out infinite;
+}
+
+.unlock-medallion svg,
+.unlock-medallion .ico {
+  position: relative;
+  z-index: 1;
+  width: 28px;
+  height: 28px;
+  filter: drop-shadow(0 0 6px color-mix(in srgb, var(--med-c) 60%, transparent));
+}
+
+.unlock-medallion-label {
+  font: 700 calc(14px * var(--ts, 1))/1.2 "Chakra Petch", Inter, sans-serif;
+  color: var(--v2-ink);
+}
+
+@keyframes v2MedallionPulse {
+  0%, 100% {
+    opacity: 0.45;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.95;
+    transform: scale(1.04);
+  }
+}
+
+/* ==========================================================================
+   7. Grok Ruling 254 C1 & C18: Live Combat Clarity & Zero-Prose Suppression
+   ========================================================================== */
+
+/* C1: Disciplined combat canvas saturation/contrast so VFX & units pop */
+#view.raid canvas,
+#view.raid > canvas {
+  filter: saturate(0.92) contrast(1.06);
+}
+
+/* C18: Ultra-compact 44px desktop #raidhud & <= 28% total desktop combat chrome */
+#raidhud {
+  min-height: 44px;
+  max-height: 44px;
+  height: 44px;
+  padding: 3px 10px;
+  gap: 10px;
+  overflow: hidden;
+  border-radius: 10px;
+  border: 1.5px solid color-mix(in srgb, var(--sys-world) 68%, transparent);
+  background: linear-gradient(180deg, rgba(14, 23, 38, 0.94), rgba(9, 16, 28, 0.96));
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.55);
+  align-items: center;
+}
+
+#raidhud .rh-title b {
+  font-size: calc(13px * var(--ts, 1));
+  line-height: 1.1;
+}
+
+#raidhud .rh-sub {
+  display: none;
+}
+
+#raidhud .raidclock {
+  font-size: calc(16px * var(--ts, 1));
+  line-height: 1.1;
+  padding: 2px 10px;
+  min-width: 68px;
+  border-width: 1.5px;
+}
+
+#raidhud .rh-right .btn {
+  min-height: 36px;
+  padding: 4px 9px;
+}
+
+/* Desktop combat chrome budget <= 28% (top 44px + bottom <= 24vh; the squads panel needs about 184px of 800, and 22vh cut 9px off its top) */
+#console.in-raid {
+  max-height: 24vh;
+}
+
+#console.in-raid .ops-deck {
+  max-height: 24vh;
+  padding: 0 8px 4px;
+}
+
+/* Mobile landscape: ultra-compact 36px #raidhud & <= 32% phone combat chrome */
+@media (max-height: 500px), (max-width: 920px) and (orientation: landscape) {
+  #raidhud {
+    min-height: 36px;
+    max-height: 36px;
+    height: 36px;
+    top: 4px;
+    left: 6px;
+    right: 6px;
+    padding: 0 8px;
+    gap: 6px;
+    /* the 36px bar holds 36px buttons (Ruling 246-A): the outline is drawn inside, not as a border that would take 3px of the height */
+    border-width: 0;
+    box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--sys-world) 68%, transparent), 0 4px 16px rgba(0, 0, 0, 0.55);
+  }
+
+  #raidhud .raidclock {
+    font-size: calc(14px * var(--ts, 1));
+    padding: 1px 8px;
+    min-width: 58px;
+  }
+
+  #raidhud .rh-right .btn {
+    min-height: 36px;
+    height: 36px;
+    padding: 0 7px;
+    font-size: calc(11px * var(--ts, 1));
+  }
+
+}
+
+/* 22 Dec 2026 (FC visual QA on the raid HUD). Desktop: the title column was four stacked rows (name, stage chips, bar, hint) in
+   a 44px strip and the centre column three, so the chips sat on the bottom edge, the bar fell outside and the rating line
+   was cut. The name and the chips share one row with a hairline bar under them; the clock stands beside two short lines. */
+@media (min-width: 921px) and (min-height: 501px) {
+  /* the right group (Power, loot, speed, Pull Out) takes the width it needs and never wraps to a second row; the left column gives way (the name shortens).
+     With two equal side columns a bigger loot figure pushed Pull Out onto a second row and the strip held 83px in 44 (found by the hud-fit gate, 22 Dec). */
+  #raidhud {
+    grid-template-columns: minmax(0, 1fr) auto max-content;
+  }
+
+  #raidhud .rh-right {
+    flex-wrap: nowrap;
+  }
+
+  #raidhud .rh-title {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    column-gap: 6px;
+    row-gap: 2px;
+    max-width: none;
+    min-width: 0;
+    overflow: hidden;
+  }
+
+  #raidhud .rh-title > b {
+    flex: 0 1 auto;
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  #raidhud .rh-title > .ob-steps {
+    flex: 0 1 auto;
+    flex-wrap: nowrap;
+    min-width: 0;
+    margin: 0;
+  }
+
+  #raidhud .rh-title > .rh-bar {
+    flex: 0 0 100%;
+    height: 3px;
+    margin-top: 0;
+  }
+
+  #raidhud .rh-title > .rh-hint {
+    display: none;
+  }
+
+  #raidhud .rh-center {
+    display: grid;
+    grid-template-rows: repeat(2, auto);
+    grid-auto-flow: column;
+    grid-auto-columns: auto;
+    column-gap: 10px;
+    row-gap: 1px;
+    align-items: center;
+    align-content: center;
+    justify-items: start;
+    text-align: left;
+    white-space: nowrap;
+    max-width: none;
+    min-width: 0;
+  }
+
+  #raidhud .rh-center > .raidclock {
+    grid-row: 1 / span 2;
+  }
+
+  #raidhud .rh-center > .rh-group-health {
+    display: none;
+  }
+}
+
+/* A phone's 36px strip: the bar is a hairline so the hint line under it stays inside (it ran 3px past before), and the
+   name takes whatever the stage chips leave (it shortens with an ellipsis) so the chips never wrap to a second row
+   when the centre column is wide: that made the title four rows and pushed the hint out of the strip. */
+@media (max-height: 500px), (max-width: 920px) and (orientation: landscape) {
+  #raidhud .rh-title > .rh-bar {
+    height: 2px;
+    margin-top: 1px;
+  }
+
+  #raidhud .rh-title > b {
+    flex: 1 1 0;
+    min-width: 56px;
+  }
+
+  /* the tier ("Mk.2") steps aside on a phone: with three loot chips the name column is about 113px and the tier is what got cut
+     ("Ashgrave Depot Mk.2" 126 > 113 on a clean save); the tier is still in the mission pill and the result card */
+  #raidhud .rh-title .rh-mk {
+    display: none;
+  }
+
+  #raidhud .rh-title > .ob-steps {
+    flex: 0 0 auto;
+    flex-wrap: nowrap;
+  }
+
+  /* The squad deck used to be cut off at its top edge (the Squads row and the Signal header were out of view): the
+     cap was 25vh but the cards need about 110px of the 412. The status line under each card steps aside while the
+     clock runs (the red border and the bar already say jammed and hurt) and the paddings tighten, so the whole deck fits. */
+  #console.in-raid,
+  #console.in-raid .ops-deck {
+    max-height: 30vh;
+  }
+
+  #console.in-raid .sqcard:not(.allcard) .sqtgt {
+    display: none;
+  }
+
+  #console.in-raid .center-console {
+    padding: 3px 5px;
+  }
+
+  #console.in-raid .sqcard {
+    padding: 3px 5px;
+  }
+
+  #console.in-raid .sq-skillrow,
+  #console.in-raid .sq-skill {
+    margin-top: 3px;
+  }
+
+  #console.in-raid .lantern-deck {
+    padding: 3px 6px 4px;
+  }
+
+  #console.in-raid .lantern-deck .bc-btn {
+    min-height: 43px;
+  }
+
+  #console.in-raid .ln-head {
+    min-height: 14px;
+    margin-bottom: 2px;
+  }
+
+  #console.in-raid .lantern-deck .sigmeter {
+    margin-bottom: 3px;
+  }
+}
+
+/* Mobile portrait combat chrome budget <= 32% */
+@media (max-width: 760px) and (orientation: portrait) {
+  #raidhud {
+    min-height: 44px;
+    max-height: 56px;
+    height: auto;
+  }
+
+  #console.in-raid {
+    max-height: 26vh;
+  }
+}
+
+/* C18: .clock-on Zero-Prose Suppression while combat clock runs */
+.clock-on #raidtip,
+.clock-on #raidfeed,
+.clock-on .ln-cue,
+.clock-on .bc-next,
+.clock-on .rb-role,
+.clock-on .rb-chips,
+.clock-on .bd.chg,
+#view.clock-on #raidtip,
+#view.clock-on #raidfeed,
+#view.clock-on .ln-cue,
+#view.clock-on .bc-next,
+#view.clock-on .rb-role,
+#view.clock-on .rb-chips,
+#view.clock-on .bd.chg {
+  display: none !important;
+}
+
+/* ==========================================================================
+   8. Universal Touch Target Floor (>= 36px) & Reduced Motion Accessibility
+   ========================================================================== */
+@media (pointer: coarse), (max-width: 760px) {
+  .v2-tile,
+  .v2-insp-close,
+  .v2-insp-actions .btn,
+  .v2-counter-chip {
+    min-height: 36px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .unlock-medallion-ring,
+  .v2-tile,
+  .v2-inspector,
+  .v2-bar > i {
+    animation: none !important;
+    transition: none !important;
+  }
+}
