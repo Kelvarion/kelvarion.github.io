@@ -2,5 +2,5 @@
 .kwplay[hidden]{display:none}
 .kwplay p{margin:0 0 4px}
 .kwplay-h{font-weight:700}
-.kwplay a{font-weight:700;text-decoration:underline}
+.kwplay a{display:inline-block;padding:11px 0;min-height:44px;font-weight:700;text-decoration:underline}
 @media print{.kwplay{display:none}}
