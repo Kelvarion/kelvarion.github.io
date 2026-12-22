@@ -8,7 +8,7 @@
     // Game cards on /games/ (Ruling 266). A line here replaces the default pay-once text.
     candlewake: { name: 'Candlewake Canals', pkg: 'com.kelvarion.candlewakecanals', url: '', line: 'Also on Android. Free, no ads.' },
     signalandstatic: { name: 'Signal & Static', pkg: 'com.enngames.signalandstatic', url: '', line: 'Also on Android.' },
-    lastsignal: { name: 'Last Signal', pkg: 'com.enngames.lastsignal', url: '', line: 'Also on Android.' }
+    lastsignal: { name: 'Last Signal', pkg: 'com.enngames.lastsignal', url: 'https://play.google.com/store/apps/details?id=com.enngames.lastsignal', line: 'Now on Android. Free.' }
   };
   var slots = document.querySelectorAll('[data-kwplay]');
   for (var i = 0; i < slots.length; i++) {
