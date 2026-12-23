@@ -1479,12 +1479,12 @@ function unitUnlockCard(resId) {
   modal(`<div class="kicker" style="color:${m.color};font-weight:700;letter-spacing:.12em;font-size:calc(11px*var(--ts,1))">NEW UNIT &amp; SQUAD ABILITY UNLOCKED</div>
     <div class="unlock-splash-head">
       ${unlockMedallionHtml(ab ? ab.icon : m.unit, m.color)}
-      <div class="unlock-splash-ttl"><h2>${esc(U.name)}</h2><div class="us-sub">${esc(U.role || 'Combat unit online at the Barracks')}</div></div>
+      <div class="unlock-splash-ttl"><h2>${esc(U.name)}</h2><div class="us-sub unit-tag">${esc(U.tag || U.role || 'Combat unit online at the Barracks')}</div></div>
     </div>
     ${ab ? `<div class="kv"><span>Squad ability</span><b>${ico(ab.icon)} ${esc(ab.name)}</b></div><p class="small mute" style="margin:6px 0 10px">${esc(ab.desc)}</p>` : ''}
     <div class="kv"><span>Seats</span><b>${SNS.unitSeats(m.unit)} per trooper</b></div>
     <div class="kv"><span>Equip in</span><b>Barracks · Squad type picker</b></div>
-    <div class="row" style="gap:8px;margin-top:12px"><button class="btn primary" data-act="closemodal">Got it</button></div>`, 'intro-box');
+    <div class="row" style="gap:8px;margin-top:12px"><button class="btn primary" data-act="unlock_equip" data-u="${resId}">Add to Squad</button><button class="btn" data-act="closemodal">Later</button></div>`, 'intro-box');
 }
 function bcIntroCard(id, here) {
   const ab = SNS.BROADCASTS[id];
@@ -5406,7 +5406,9 @@ function squadTypeHtml(ship) {
         <button data-act="squad_adj" data-id="${ship.id}" data-u="${u}" data-d="1" aria-label="Add ${esc(nm)}">+</button></span>`;
     }).join('')}<span class="mute">${SNS.seatsOf(mix)}/${SNS.shipCap(ship)} seats</span></div>`;
   }
-  return `<div class="sqtypes">${types}${lo.preset === 'custom' ? '<button class="sqtype on" disabled>Custom</button>' : ''}</div>${custom}`;
+  // Ruling 301: one line per trooper aboard, saying what that unit is for
+  const roles = SNS.UNIT_ORDER.filter(u => (SNS.loadoutMix(S, ship) || {})[u]).map(u => `<div class="small sq-role">${ico(u)} <b>${esc(SNS.UNITS[u].name)}</b> <span class="mute">${esc(SNS.UNITS[u].tag || '')}</span></div>`).join('');
+  return `<div class="sqtypes">${types}${lo.preset === 'custom' ? '<button class="sqtype on" disabled>Custom</button>' : ''}</div>${custom}<div class="sq-roles">${roles}</div>`;
 }
 // The training queue in one bar, with what it is training and for which ship
 function trainingBarHtml(c, small) {
@@ -5526,6 +5528,7 @@ function renderWorldPanel(c) {
         ${head(b.test ? 'strike' : b.cleared ? 'good' : 'threat', esc(b.name), `${heldPips(b)}<span class="chip ${b.test ? 'or' : b.cleared ? 'gd' : 'red'}">${b.cleared ? (b.test ? 'Beaten · ' : 'Online · ') : ''}Mk.${b.tier}</span>`)}
         ${!b.test && b.cleared && S.siege && S.siege.target === b.key ? `<div class="wp-siege">${ico('threat')}<span><b>Under siege:</b> STATIC is jamming a quarter of its output right now. Lost so far: <i data-siegelost="total"></i>.</span><button class="btn sm primary" data-act="siege_review">Deal with it</button></div>` : ''}
         ${wpRead(b)}
+        ${b.test || b.cleared || (b.postures || []).length ? '' : counterTipHtml()}
         ${raidScoutButton(b, ready, loadCnt, 'top')}
         ${b.test ? '' : `<div class="wp-loot" title="Inside (+25% for every structure overwritten intact)"><span class="small mute">Inside</span><div class="chips">${Object.entries(SNS.raidLootPreview(S, b)).filter(([, v]) => v > 0).map(([k, v]) => `<span class="chip">${rc(k, '+' + fmt(v))}</span>`).join('')}</div></div>`}
         ${nb ? `<div class="small wp-node" title="${esc(nb.text)}"><b style="color:#6ee7b7">Signal Node:</b> ${esc(nb.text)}</div>` : ''}
@@ -7740,6 +7743,12 @@ function factionAnswerHtml(fid, pv) {
   if (fr.unitLabel) bits.push(`${fr.unitLabel} pour out`);
   return bits.length ? `<div class="small band-resp">${ico('threat')}<span><b>${esc(fr.name)}.</b> When its ${esc(what)} fall, ${esc(bits.join(', '))}.</span></div>` : '';
 }
+// Ruling 301: a base with no posture of its own still gets one line saying which unlocked unit shines there
+function counterTipHtml() {
+  const tip = [['sniper', 'Turrets guard it: Spotters (Overwatch) outrange them.'], ['rocket', 'Armoured structures: Rocketeers (Breacher) hit them 30% harder.'],
+    ['lancer', 'Gunners (Fire Team) are strong against light targets and shields.']].find(([u]) => SNS.unitUnlocked(S, u));
+  return tip ? `<div class="small wp-counter">${ico(tip[0])} <b>Counter:</b> ${esc(tip[1])}</div>` : '';
+}
 function postureHtml(keys) {
   const list = (keys || []).map(k => SNS.POSTURES && SNS.POSTURES[k]).filter(Boolean);
   return list.length ? `<div class="posture-box">${list.map(p => `<div class="posture"><b>${esc(p.name)}</b><span>${esc(p.chip)}</span><em>${esc(bcCounterNote(p.counter))}</em></div>`).join('')}</div>` : '';
@@ -8018,6 +8027,11 @@ function berylBannerTick() {
   if (BERYL_BANNER.q.length > 3) {
     const all = BERYL_BANNER.q.splice(0);
     BERYL_BANNER.q.push({ name: `${all.length} tasks done`, reward: all.reduce((a, p) => a + p.reward, 0) });
+  }
+  // R301: the banner draws above dialogs, so while one is open it waits (one on screen goes back in the queue)
+  if ($('modal').firstElementChild) {
+    if (BERYL_BANNER.cur) { BERYL_BANNER.q.unshift(BERYL_BANNER.cur); BERYL_BANNER.cur = null; BERYL_BANNER.el.hidden = true; BERYL_BANNER.el.classList.remove('out', 'show'); }
+    return;
   }
   if (now < (BERYL_BANNER.flashUntil || 0)) berylChipFlash(false);
   if (BERYL_BANNER.cur && now - (BERYL_BANNER.placedAt || 0) > 200) berylBannerPlace();
@@ -10457,6 +10471,20 @@ function act(a, d) {
     case 'intro_ok':   // an intro card's Got it (7 Dec 2026, playtests): a press while Caret still types finishes the line first
       if (caretCardT && !caretCardT.done && caretCardT.root.isConnected) { caretCardT.tap(); return; }
       // falls through
+    case 'unlock_equip': {
+      // Ruling 301: one tap from the unlock card to that unit in a squad. A unit with its own squad type takes it on the
+      // ship the Barracks has selected; one without (Howitzer, Wisp) opens the Barracks with the custom mix open.
+      const m = UNIT_UNLOCK_MAP[d.u], ship = barracksShip();
+      modal('');
+      if (!m || !ship) break;
+      SNS.visitBase(S, 'hq'); focusBaseBuilding('barracks');
+      const pid = SNS.LOADOUT_ORDER.find(id => SNS.LOADOUT_PRESETS[id].mix[m.unit]);
+      if (pid && SNS.setLoadout(S, ship.id, pid)) {
+        if (SNS.total(SNS.squadMissing(S, ship))) SNS.trainSquad(S, ship, c);
+        toast(`${ship.name}: ${SNS.LOADOUT_PRESETS[pid].name} squad. ${SNS.UNITS[m.unit].name} joins it.`);
+      } else { squadCustom = true; toast(`Add the ${SNS.UNITS[m.unit].name} with + under the squad types.`); }
+      break;
+    }
     case 'closemodal': {
       const debug = $('modal').querySelector('.debug-box');
       ledgerKind = null;
