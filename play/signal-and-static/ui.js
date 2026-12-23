@@ -1704,6 +1704,7 @@ function flyRewardNow(gives, sid) {
 // Item 25: commanding units in the first raid. One beat at a time, each waiting for the player to do it.
 const rbSeen = () => { S.coachSeen = S.coachSeen || {}; return (S.coachSeen.rb = S.coachSeen.rb || {}); };
 let rbLate = null, rbFocusAt = 0;
+let rbRet = null, rbBack = null;   // ruling 316: the fading Retreat tip and the how-to-send-them-back cue (this raid only)
 function rbDone(beat) {
   if (!S || !S.raid) return;
   const seen = rbSeen();
@@ -1718,7 +1719,8 @@ function worldRect(x, y, z, w, h) {
   if (!g || !g.front || !(g.x > 4 && g.x < innerWidth - 4 && g.y > 4 && g.y < innerHeight - 4)) return null;
   return { el: null, r: { left: g.x - w / 2, top: g.y - h / 2, right: g.x + w / 2, bottom: g.y + h / 2, width: w, height: h } };
 }
-function sqHurt(q) { let hp = 0, mx = 0; for (const m of q.members || []) { hp += Math.max(0, m.hp); mx += m.maxHp; } return mx > 0 && hp / mx < 0.5 && hp > 0; }
+function sqFrac(q) { let hp = 0, mx = 0; for (const m of q.members || []) { hp += Math.max(0, m.hp); mx += m.maxHp; } return mx > 0 ? hp / mx : 0; }
+const sqInCover = q => !!(q.retreating && q.movePos && Math.hypot(q.movePos.x - q.x, q.movePos.y - q.y) < 1.8);
 function raidBeatCur() {
   const GT = window.SNS_GUIDE_TEXT, R = S && S.raid;
   if (!GT || !GT.raidBeat || !R || R.status !== 'active' || R.test || R.reclaimId || $('modal').innerHTML.trim()) { rbLate = null; return null; }
@@ -1727,7 +1729,23 @@ function raidBeatCur() {
   const turret = () => R.buildings.find(b => b.dmg > 0 && !b.isCore && !b.destroyed && !b.converted) || R.buildings.find(b => b.isCore && !b.destroyed);
   const mk = (beat, n, sels, point, more) => ({ beat, n, g: Object.assign({ kind: 'rb', beat, line: B[beat][T], bold: B[beat].bold, tip: raidUsesTouch ? '' : (B[beat].key || ''), sels, point }, more || {}) });
   const orders = ordersOn();
-  if (orders && !seen.retreat && live.some(sqHurt)) return mk('retreat', 5, ['[data-act="raid_order"][data-o="retreat"]'], null);
+  // ruling 316: after a Retreat, one fading cue says how to send the squad back in (also while the clock runs)
+  if (rbBack && rbBack.raid === R && !seen.auto) {
+    if (performance.now() - rbBack.at < 6000 && live.some(q => q.retreating)) return mk('auto', 0, ['[data-act="raid_order"][data-o="auto"]'], null, { late: true, line: B.autoBack[T], bold: B.autoBack.bold, tip: '' });
+    seen.auto = 1; rbBack = null;
+  }
+  // ruling 316: the Retreat tip needs a second squad to carry the fight. It never rings Retreat while that would pull a
+  // healthy squad, and it fades after 8 s whether or not it was used
+  if (orders && !seen.retreat) {
+    const hurt = live.filter(q => !q.retreating && sqFrac(q) < 0.5);
+    if (rbRet && rbRet.raid === R && performance.now() - rbRet.at >= 8000) { seen.retreat = 1; rbRet = null; }
+    else if (live.length >= 2 && hurt.length && live.some(q => sqFrac(q) >= 0.55)) {
+      if (!rbRet || rbRet.raid !== R) rbRet = { raid: R, at: performance.now() };
+      const only = !R.selAll && hurt.find(q => q.id === R.selectedSquadId);
+      return only ? mk('retreat', 0, ['[data-act="raid_order"][data-o="retreat"]'], null, { late: true })
+        : mk('retreat', 0, [`.sqcard[data-act="raid_squad"][data-id="${hurt[0].id}"] .sqh`, `.sqcard[data-act="raid_squad"][data-id="${hurt[0].id}"]`], null, { late: true, pick: true, line: B.retreatPick[T], bold: B.retreatPick.bold, tip: '' });
+    }
+  }
   if (first) {
     if (!R.squads.some(q => q.state !== 'orbit')) return mk('launch', 0, ['[data-act="raid_launch"]'], null);
     if (!live.length) return null;
@@ -1898,7 +1916,7 @@ function coachTick(now) {
       if (e.isTrusted && e.target.closest('.co-skip[data-act="skip_tut"]') && performance.now() - coachMovedAt < 900) { e.stopPropagation(); e.preventDefault(); return; }
       const b = e.target.closest('[data-coach]'); if (!b) return;
       const cc = coachCur;
-      if (cc && cc.kind === 'rb') { if (b.dataset.coach === 'skip') { const sn = rbSeen(); for (const k of ['launch', 'select', 'move', 'attack', 'all']) sn[k] = sn[k] || 1; if (rbLate) { sn[rbLate.beat] = 1; rbLate = null; } coachKey = ''; } return; }
+      if (cc && cc.kind === 'rb') { if (b.dataset.coach === 'skip') { const sn = rbSeen(); if (cc.late) { sn[cc.beat] = 1; rbRet = rbBack = null; } else for (const k of ['launch', 'select', 'move', 'attack', 'all']) sn[k] = sn[k] || 1; if (rbLate) { sn[rbLate.beat] = 1; rbLate = null; } coachKey = ''; } return; }
       if (cc && cc.kind === 'scout') { if (b.dataset.coach === 'skip' && S.firstScout) { S.firstScout.hide = 1; coachKey = ''; } return; }
       if (cc && cc.kind === 'menu') { if (b.dataset.coach === 'skip' || cc.beat >= cc.total - 1) menuCoachDone(cc.id); else { menuBeat++; coachKey = ''; } return; }
       if (b.dataset.coach === 'skip' || pipeBeat >= coachLines(coachDueKey() || 'pipeline').length - 1) pipeCoachDone(); else { pipeBeat++; coachKey = ''; }
@@ -1913,7 +1931,7 @@ function coachTick(now) {
   if (!co && !g.wait && screen === 'base' && $('console').classList.contains('drawer-collapsed') && !coachFind(g.sels) && coachFind(['#drawertoggle'])) g = { line: GT.state.showConsole, sels: ['#drawertoggle'], bold: 'Show Console', tip: '' };
   coachCur = g;
   if (mc) coachScrollTo(g.sels);   // a menu coach target below the fold is brought into view once per tick
-  const key = id + '|' + ts_() + '|' + (pc ? pipeBeat : '');
+  const key = id + '|' + ts_() + '|' + (pc ? pipeBeat : '') + (g.pick ? '|pick' : '');
   if (key !== coachKey) {
     coachKey = key; coachLine = ''; coachTipTxt = null;
     coachEl.innerHTML = `<div class="co-ring"></div><div class="co-bubble" role="status"><div class="co-top"><span class="co-n">${mc ? esc((GT.coachName || {})[mc.id] || '') + ' · ' : ''}${rb ? esc(rb.n ? GT.raidBeat.n.replace('{n}', rb.n) : (GT.raidBeat[rb.beat] && rb.g.late ? 'Tip' : 'Launch')) : sc ? esc(GT.scout.tag || 'Raiders') : esc(GT.step.replace('{n}', (pc ? pipeBeat + 1 : mc ? mc.beat + 1 : id + 1)).replace('{total}', total))}</span>${co ? `<button type="button" class="co-skip" data-coach="skip">${esc(GT.pipeSkip)}</button>` : `<button type="button" class="co-skip" data-act="skip_tut">${esc(GT.skip)}</button>`}</div><div class="co-line"></div><div class="co-tip" hidden></div>${co && !rb && !sc ? `<button type="button" class="btn primary co-next" data-coach="next">${esc(pc || (mc && mc.beat >= mc.total - 1) ? GT.pipeNext : GT.coachNext)}</button>` : ''}</div>`;
@@ -4691,9 +4709,9 @@ function raidOrdersHtml(R) {
   const list = ordSquads(R);
   if (!list.length) { raidMoveArm = false; return ''; }
   const busy = list.some(q => q.moveMode || q.targetId || q.retreating);
-  const btn = (o, on) => `<button class="ord-btn${on ? ' on' : ''}" data-act="raid_order" data-o="${o}" title="${esc(ORDERS[o].tip)}">${ico(ORDERS[o].icon)}<span>${ORDERS[o].label}</span>${ORDERS[o].key && !raidUsesTouch ? `<kbd>${ORDERS[o].key}</kbd>` : ''}</button>`;
+  const btn = (o, on, cls) => `<button class="ord-btn${on ? ' on' : ''}${cls || ''}" data-act="raid_order" data-o="${o}" title="${esc(ORDERS[o].tip)}">${ico(ORDERS[o].icon)}<span>${ORDERS[o].label}</span>${ORDERS[o].key && !raidUsesTouch ? `<kbd>${ORDERS[o].key}</kbd>` : ''}</button>`;
   // Ruling 249-D: ground tap/right-click is already Direct Move ('rush'), so de-bloat ord-strip to Hold / Retreat / Auto
-  return `<div class="ord-strip" role="group" aria-label="Orders for the selected squads">${btn('hold', list.every(q => q.moveMode === 'hold'))}${btn('retreat', list.every(q => q.retreating || (q.moveMode === 'rush' && retreatIds.has(q.id))))}${busy ? btn('auto') : ''}</div>`;
+  return `<div class="ord-strip" role="group" aria-label="Orders for the selected squads">${btn('hold', list.every(q => q.moveMode === 'hold'))}${btn('retreat', list.every(q => q.retreating || (q.moveMode === 'rush' && retreatIds.has(q.id))))}${busy ? btn('auto', false, list.some(q => q.retreating) ? ' cue' : '') : ''}</div>`;
 }
 function renderRaidBottomDeck() {
   const R = S.raid;
@@ -4743,7 +4761,7 @@ function renderRaidBottomDeck() {
       : sq.state === 'dropping' ? 'Landing…'
       : sq.state === 'wiped' ? 'Wiped Out'
       : sq.dashT > 0 ? 'Dashing'
-      : `${sq.retreating ? 'Retreating' : R.uplink && !sq.movePos && (!tgtB || tgtB.isCore) ? 'Secured' : tgtB ? `Focus: ${tgtB.name}` : sq.moveMode === 'hold' ? 'Holding' : sq.moveMode === 'rush' && sq.movePos ? (retreatIds.has(sq.id) ? 'Retreating' : 'Moving') : sq.movePos ? 'Advancing' : 'Engaging'}${jammed ? ' · jammed' : ''}`;
+      : `${sqInCover(sq) ? `In cover · ${raidUsesTouch ? 'tap Auto or a target' : 'click Auto or right-click target'}` : sq.retreating ? 'Retreating' : R.uplink && !sq.movePos && (!tgtB || tgtB.isCore) ? 'Secured' : tgtB ? `Focus: ${tgtB.name}` : sq.moveMode === 'hold' ? 'Holding' : sq.moveMode === 'rush' && sq.movePos ? (retreatIds.has(sq.id) ? 'Retreating' : 'Moving') : sq.movePos ? 'Advancing' : 'Engaging'}${jammed ? ' · jammed' : ''}`;
     if (!sq.retreating && sq.moveMode !== 'rush') retreatIds.delete(sq.id);
     const ab = SNS.SQUAD_ABILITIES[sq.ability];
     const cdLeft = Math.max(0, sq.abCd || 0);
@@ -4767,7 +4785,7 @@ function renderRaidBottomDeck() {
       <div class="sqh"><span class="row" style="gap:5px"><span class="sqkey">${sq.num}</span><span>${esc(sq.name.replace('Dropship ', ''))}${vetHtml(sv)}</span>${dashPip}</span><span class="num" style="color:${liveM ? 'var(--good)' : 'var(--threat)'}">${liveM}/${sq.initialCount}</span></div>
       <div class="sq-pips">${pips}</div>
       <div class="sq-hp"><i class="gh" style="width:${(ghost * 100).toFixed(1)}%"></i><i class="fl" style="width:${(hpFrac * 100).toFixed(1)}%;background:${hpCol}"></i><span${sv > 0 ? ` data-vet="${'★'.repeat(sv)}"` : ''}>${sq.state === 'orbit' ? 'READY' : Math.round(hpFrac * 100) + '%'}</span></div>
-      <div class="sqtgt" title="${esc(statusTxt + (jammed ? ' · Fire −25%' : ''))}">${esc(statusTxt)}</div>
+      <div class="sqtgt${sq.state === 'deployed' && sqInCover(sq) ? ' cover' : ''}" title="${esc(statusTxt + (jammed ? ' · Fire −25%' : ''))}">${esc(statusTxt)}</div>
       ${autoBtn ? `<div class="sq-skillrow">${launchBtn || skill}${autoBtn}</div>` : launchBtn || skill}
     </div>`;
   }).join('');
@@ -9716,7 +9734,7 @@ function act(a, d) {
           </div>`);
         break;
       }
-      closeModal();
+      modal('');
       if (!SNS.upgradeDropship(S, ship.id, { beryl: true })) { toast(`Needs ${fmt(dq.directBeryl)} Beryl.`); break; }
       berylChipFlash(true);
       SFX.play('click');
@@ -9898,6 +9916,8 @@ function act(a, d) {
       }
       if (ok) {
         SFX.play('radio_order'); ordTell(o); rbDone(o);
+        if (o === 'retreat') { rbRet = null; if (!rbSeen().auto) rbBack = { raid: R, at: performance.now() }; coachKey = ''; }
+        else if (o === 'auto') rbDone('auto');
         try { if (window.SNS_COMMS_SFX) { if (!window.__snsCommsInit) { window.__snsCommsInit = true; SNS_COMMS_SFX.init(); } SNS_COMMS_SFX.playOrder('ord_' + o); } } catch (_) { /* audio is optional */ }
       }
       renderRaidHud(); renderRaidBottomDeck();

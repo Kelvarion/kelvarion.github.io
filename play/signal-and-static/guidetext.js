@@ -110,10 +110,13 @@
       move: { touch: 'Tap ground to move directly.', mouse: 'Right-click ground to move directly.', key: 'Right-click ground', bold: 'ground' },
       attack: { touch: 'Tap a building to focus fire.', mouse: 'Right-click a building to focus fire.', key: '', bold: 'building' },
       all: { touch: 'Select all squads', mouse: 'Select all squads', key: 'Key: A', bold: 'Select all squads' },
-      retreat: { touch: 'Pull a hurt squad back', mouse: 'Pull a hurt squad back', key: 'Key: X', bold: 'Pull a hurt squad back' },
+      // ruling 316: an optional, fading tip, never a step. No "pull": that word belongs to the raid's Pull Out button
+      retreat: { touch: 'Retreat sends a hurt squad to cover. Tap Auto or a target to send it back in.', mouse: 'Retreat sends a hurt squad to cover. Click Auto or right-click a target to send it back in.', key: 'Key: X', bold: 'Retreat' },
+      retreatPick: { touch: 'Select the hurt squad to retreat just that one.', mouse: 'Select the hurt squad to retreat just that one.', bold: 'hurt squad' },
+      autoBack: { touch: 'Tap Auto or a target to send the squad back in.', mouse: 'Click Auto or right-click a target to send the squad back in.', bold: 'Auto' },
       hold: { touch: 'Hold keeps a squad where it stands.', mouse: 'Hold keeps a squad where it stands.', key: 'Key: H', bold: 'Hold' },
       auto: { touch: 'Auto lets a squad pick its own targets.', mouse: 'Auto lets a squad pick its own targets.', bold: 'Auto' },
-      n: '{n} of 5'
+      n: '{n} of 4'
     },
     step: '{n} of {total}',
     skip: 'Skip guide',

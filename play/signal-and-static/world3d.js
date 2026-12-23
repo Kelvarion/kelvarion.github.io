@@ -3694,9 +3694,50 @@ function normalizeOutpostMinerals(mins, seed) {
 // Command before the Hub stands); the hologram fills from treads to hopper with the rules' own build clock, locks into
 // steel on the pad and drives off to its clump.
 const FAB_H = 0.66, FAB_LOCK_T = 0.7;
+// ruling 316-C: new Haulers are built at the main building (Forward Command, or the outpost relay, both at the origin):
+// the hologram stands on the apron at its bay door, on the side the lodes are on
+// Straight ahead unless something stands there (the Extraction Hub does, at home): then the nearest clear side of the building.
 function fabPadAt(Y) {
-  const rp = Y.refPos;
-  return rp ? { x: rp.x, z: rp.z + 4.6, yaw: 0 } : { x: 0, z: Y.outpost ? 5.4 : 6.6, yaw: 0 };
+  const r = Y.outpost ? 3.3 : 5.9;
+  let best = null, room = -Infinity;
+  for (const deg of [0, 35, -35, 55, -55, 75, -75]) {
+    const yaw = deg * Math.PI / 180, x = Math.sin(yaw) * r, z = Math.cos(yaw) * r;
+    let c = Infinity;
+    for (const f of Y.fp || []) c = Math.min(c, Math.hypot(f[0] - x, f[1] - z) - f[2]);
+    const pad = { x, z, yaw };
+    if (c > 2) return pad;   // 2 m clear: nothing in front hides the bay from the camera
+    if (c > room) { room = c; best = pad; }
+  }
+  return best;
+}
+// the deck under the bay is part of the main building's model, above the yard ground the lanes run on
+let bayRay = null;
+function bayY(x, z) {
+  const ground = yardSurf(x, z), hq = baseObjs.hq && baseObjs.hq.g;
+  if (!hq) return ground;
+  bayRay = bayRay || new THREE.Raycaster(new THREE.Vector3(), new THREE.Vector3(0, -1, 0), 0, 2);
+  bayRay.ray.origin.set(x, 0.75, z); bayRay.camera = camera;
+  const hit = bayRay.intersectObject(hq, true).find(h => h.object.isMesh && h.object.visible && h.object.material.visible !== false);
+  return hit ? Math.max(ground, hit.point.y) : ground;
+}
+// the way out: from inside the bay, over the apron, onto this Hauler's lane at the best point reachable in a straight
+// line, then along the lane to its cutting spot
+function fabExitPath(Y, A) {
+  const pad = fabPadAt(Y);
+  const clear = q => !(Y.fp || []).some(f => {
+    const dx = q[0] - pad.x, dz = q[1] - pad.z, d2 = dx * dx + dz * dz || 1;
+    const h = Math.max(0, Math.min(1, ((f[0] - pad.x) * dx + (f[1] - pad.z) * dz) / d2));
+    return Math.hypot(pad.x + dx * h - f[0], pad.z + dz * h - f[1]) < f[2];
+  });
+  let best = -1, bd = Infinity, near = 1, nd = Infinity;
+  for (let j = 1; j < A.pts.length; j++) {
+    const d = Math.hypot(A.pts[j][0] - pad.x, A.pts[j][1] - pad.z), all = d + A.len - A.cum[j];
+    if (d < nd) { nd = d; near = j; }
+    if (all < bd && clear(A.pts[j])) { bd = all; best = j; }
+  }
+  const pts = [[pad.x - Math.sin(pad.yaw) * 2.4, pad.z - Math.cos(pad.yaw) * 2.4], [pad.x, pad.z], ...A.pts.slice(best < 0 ? near : best)], cum = [0];
+  for (let j = 1; j < pts.length; j++) cum.push(cum[j - 1] + Math.hypot(pts[j][0] - pts[j - 1][0], pts[j][1] - pts[j - 1][1]));
+  return { pts, cum, len: cum[cum.length - 1] };
 }
 function makeFabPad(haulerGeo) {
   const g = new THREE.Group();
@@ -4140,10 +4181,11 @@ function syncLodeYard(Y, lay, t, nReal, paused, hidden, s) {
   const fresh = !Y.started; Y.started = true;
   if (Y.relaid || want !== Y.asg.length) {
     const had = Y.relaid ? want : Y.asg.length, asg = [];
-    for (let i = 0; i < want; i++) { const S = Y.slots[i]; asg.push(planHaulTrip(Y, S.L, S.k, S.ph)); }
+    Y.phOv = Y.phOv || []; Y.phOv.length = want;   // a Hauler that drove out keeps the trip phase it arrived on
+    for (let i = 0; i < want; i++) { const S = Y.slots[i]; asg.push(planHaulTrip(Y, S.L, S.k, Y.phOv[i] != null ? Y.phOv[i] : S.ph)); }
     Y.born.length = asg.length; Y.launch = Y.launch || []; Y.launch.length = asg.length;
     // a newly hired Hauler queues for the pad (QUEUE_GAP apart); the first sync shows the existing ones at once
-    if (!fresh) for (let i = had; i < asg.length; i++) { const lt = Math.max(t, (Y.qLast ?? -1e9) + QUEUE_GAP); Y.qLast = lt; Y.launch[i] = lt; if (Y.lf) Y.lf[i] = 0; }
+    if (!fresh) for (let i = had; i < asg.length; i++) { const lt = Math.max(t, (Y.qLast ?? -1e9) + QUEUE_GAP); Y.qLast = lt; Y.launch[i] = lt; delete Y.phOv[i]; if (Y.lf) Y.lf[i] = 0; }
     Y.asg = asg; Y.relaid = false;
   }
   // Founder #797: Hauler Treads (s.workshop.treads) & Ore Smelter visibly drive faster Haulers, faster tread/cutter
@@ -4160,44 +4202,46 @@ function syncLodeYard(Y, lay, t, nReal, paused, hidden, s) {
   const still = !!(reducedMotionQ && reducedMotionQ.matches);
   ns = frameFabPad(Y, s, t, hidden, still);
   for (let i = 0; i < Y.asg.length; i++) {
-    const A = Y.asg[i], tr = haulTripAt(A, tt, _trip);
-    const L = Y.launch && Y.launch[i];
+    const A = Y.asg[i], L = Y.launch && Y.launch[i];
+    let tr = haulTripAt(A, tt, _trip);
     if (L != null && !still) {
-      const pad = fabPadAt(Y);
-      const dist = Math.hypot(tr.x - pad.x, tr.z - pad.z), driveT = Math.max(1.2, dist / (DRIVE_SPEED * haulSpeedMul));
-      if (t < L) continue;   // waiting for the pad
+      const pad = fabPadAt(Y), E = fabExitPath(Y, A);
+      const driveT = Math.max(1.6, E.len / (DRIVE_SPEED * haulSpeedMul));
+      if (t < L) continue;   // waiting for the bay
       if (t < L + FAB_LOCK_T + driveT) {
         const u = t - L;
         if (!Y.lf) Y.lf = [];
-        if (!Y.lf[i]) { Y.lf[i] = 1; vfxEmit({ x: pad.x, y: yardSurf(pad.x, pad.z) + 0.45, z: pad.z, life: 0.5, s0: 0.6, s1: 2.6, c0: 0xffffff, c1: TEAM.glow, a: 0.95 }); }
-        let x = pad.x, z = pad.z, yaw = pad.yaw;
+        if (!Y.lf[i]) { Y.lf[i] = 1; vfxEmit({ x: pad.x, y: bayY(pad.x, pad.z) + 0.45, z: pad.z, life: 0.5, s0: 0.6, s1: 2.6, c0: 0xffffff, c1: TEAM.glow, a: 0.95 }); }
         if (u < FAB_LOCK_T) {
-          // the hologram has just turned to steel: it flashes on the pad, then rolls
+          // the hologram is complete: it flashes at the door, then the Hauler rolls out
           const f = 1 - u / FAB_LOCK_T, k = 0.9 + 1.5 * f;
           if (nf < Y.flash.instanceMatrix.count) {
-            Y.flash.setMatrixAt(nf, _hM2.compose(_hP.set(pad.x, yardSurf(pad.x, pad.z) + 0.35, pad.z), _hI, _hS.set(k, k, k)));
+            Y.flash.setMatrixAt(nf, _hM2.compose(_hP.set(pad.x, bayY(pad.x, pad.z) + 0.35, pad.z), _hI, _hS.set(k, k, k)));
             Y.flash.setColorAt(nf++, _hC.setRGB(0.55 * f, 0.95 * f, f));
           }
-        } else {
-          const e = haulEase((u - FAB_LOCK_T) / driveT);
-          x = pad.x + (tr.x - pad.x) * e; z = pad.z + (tr.z - pad.z) * e;
-          const hd = Math.atan2(tr.x - pad.x, tr.z - pad.z);
-          let dy = tr.yaw - hd; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
-          yaw = e < 0.15 ? haulTurn(pad.yaw, hd, e / 0.15) : hd + dy * Math.max(0, (e - 0.8) / 0.2);
-          // tread dust behind it
-          for (let j = 0; j < 2 && nd < Y.dust.instanceMatrix.count; j++) {
-            const q = (t * 2.3 + j * 0.5) % 1, dk = (0.4 + q) * (1 - 0.6 * q);
-            _hP.set(x - Math.sin(yaw) * (0.4 + q * 0.5), yardSurf(x, z) + 0.08 + q * 0.3, z - Math.cos(yaw) * (0.4 + q * 0.5));
-            Y.dust.setMatrixAt(nd++, _hM2.compose(_hP, _hI, _hS.set(dk, dk, dk)));
-          }
+          continue;
         }
-        const by0 = yardSurf(x, z) + (u < FAB_LOCK_T ? 0.07 : 0);
+        const f = (u - FAB_LOCK_T) / driveT, d = E.len * haulEase(f);
+        haulLaneAt(E, d - 0.4, _hA); haulLaneAt(E, d + 0.4, _hB); haulLaneAt(E, d, _hC2);
+        const x = _hC2[0], z = _hC2[1];
+        let yaw = Math.atan2(_hB[0] - _hA[0], _hB[1] - _hA[1]);
+        if (E.len - d < 0.8) yaw = haulTurn(yaw, A.hOutEnd, haulEase(1 - (E.len - d) / 0.8));
+        // tread dust behind it
+        for (let j = 0; j < 2 && nd < Y.dust.instanceMatrix.count; j++) {
+          const q = (t * 2.3 + j * 0.5) % 1, dk = (0.4 + q) * (1 - 0.6 * q);
+          _hP.set(x - Math.sin(yaw) * (0.4 + q * 0.5), yardSurf(x, z) + 0.08 + q * 0.3, z - Math.cos(yaw) * (0.4 + q * 0.5));
+          Y.dust.setMatrixAt(nd++, _hM2.compose(_hP, _hI, _hS.set(dk, dk, dk)));
+        }
+        const by0 = bayY(x, z);
         _hQ.setFromEuler(_hE.set(0, yaw, 0));
         _hM.compose(_hP.set(x, by0, z), _hQ, _hS.set(1, 1, 1));
         Y.bodies.setMatrixAt(nb++, _hM);
         blobAdd(Y.blobs, x, by0 + 0.02, z, 0.3, 0.46, yaw);
         continue;
       }
+      // at its cutting spot: put its trip at the first instant of the cut, so it starts harvesting where it stands
+      A.ph = Y.phOv[i] = (((HAUL_T.tip + HAUL_T.pivot + A.tT - tt) % A.P) + A.P) % A.P;
+      tr = haulTripAt(A, tt, _trip);
       Y.launch[i] = null;   // on its post: the trip takes over
     }
     const bk = Y.born[i] != null ? haulEase((t - Y.born[i]) / 0.6) : 1;
@@ -4316,11 +4360,11 @@ function frameFabPad(Y, s, t, hidden, still) {
   const F = Y.fab; if (!F) return 0;
   const T = Y.outpost ? (SNS.activeOutpost && s ? SNS.activeOutpost(s) : null) : s;
   const queued = T && !hidden ? Math.max(0, Math.floor(T.haulerQueue || 0)) : 0;
-  const pad = fabPadAt(Y), y = yardSurf(pad.x, pad.z);
+  const pad = fabPadAt(Y), y = bayY(pad.x, pad.z);
   F.g.visible = !hidden;
   F.g.position.set(pad.x, y, pad.z);
   // the finished one stands on the pad first
-  const occupied = !still && (Y.launch || []).some(L => L != null && t >= L && t < L + FAB_LOCK_T + 0.45);
+  const occupied = !still && (Y.launch || []).some(L => L != null && t >= L && t < L + FAB_LOCK_T + 1.4);
   const on = queued > 0 && !occupied;
   F.holo.visible = on; F.scan.visible = on && !still;
   if (!on) return 0;
@@ -12007,7 +12051,7 @@ function frameBaseGrowth(s, op, dt, t) {
   }
 }
 // Ruling 310-B: at home SIGNAL's flagship hangs moored off the noses of the Dropship Strip, the raid's own mesh.
-const HOME_LANTERN = { x: 22.8, y: 3.1, z: 10, s: 0.62 };
+const HOME_LANTERN = { x: 22.8, y: 4.8, z: 10, s: 0.62 };
 function makeHomeLantern() {
   const g = new THREE.Group(), ship = makeLanternMesh();
   ship.traverse(ch => { ch.castShadow = false; });
@@ -12015,27 +12059,23 @@ function makeHomeLantern() {
   const gy = ambGroundY(HOME_LANTERN.x, HOME_LANTERN.z);
   g.position.set(HOME_LANTERN.x, gy, HOME_LANTERN.z);
   ship.position.y = HOME_LANTERN.y; g.add(ship);
-  const flat = (geo, color, opacity, y) => {
-    const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false, side: THREE.DoubleSide }));
-    m.rotation.x = -Math.PI / 2; m.position.y = y; g.add(m); return m;
-  };
-  const shade = flat(new THREE.CircleGeometry(1, 32), 0x04121e, 0.34, 0.07); shade.scale.set(1.9, 4.9, 1);
-  const ring = flat(new THREE.RingGeometry(1.28, 1.42, 40), 0x2ad4ff, 0.6, 0.09);
-  flat(new THREE.CircleGeometry(0.28, 16), 0x9ff3ff, 0.8, 0.1);
-  const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.3, HOME_LANTERN.y, 8, 1, true),
-    new THREE.MeshBasicMaterial({ color: 0x2ad4ff, transparent: true, opacity: 0.14, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending }));
-  beam.position.y = HOME_LANTERN.y / 2; g.add(beam);
+  // ruling 316-D: one soft, neutral ground shadow and nothing else under it
+  const c = document.createElement('canvas'); c.width = c.height = 64;
+  const x = c.getContext('2d'), gr = x.createRadialGradient(32, 32, 0, 32, 32, 32);
+  gr.addColorStop(0, 'rgba(0,0,0,0.42)'); gr.addColorStop(0.55, 'rgba(0,0,0,0.28)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
+  x.fillStyle = gr; x.fillRect(0, 0, 64, 64);
+  const shade = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false }));
+  shade.rotation.x = -Math.PI / 2; shade.position.y = 0.07; shade.scale.set(4.4, 10.5, 1); g.add(shade);
   const parts = []; ship.traverse(ch => { if (ch.name === 'halo' || ch.name === 'halo2' || ch.name === 'lens') parts.push(ch); });
-  return { g, ship, ring, parts };
+  return { g, ship, parts };
 }
 function frameHomeLantern(show, dt, t) {
   const H = homeLantern; if (!H) return;
   H.g.visible = show;
   if (!show) return;
   if (reducedMotionQ && reducedMotionQ.matches) return;
-  H.ship.position.y = HOME_LANTERN.y + Math.sin(t * 0.9) * 0.22;
+  H.ship.position.y = HOME_LANTERN.y + Math.sin(t * 0.9) * 0.18;
   H.ship.rotation.z = Math.sin(t * 1.1) * 0.04;
-  H.ring.scale.setScalar(1 + 0.07 * Math.sin(t * 2.2));
   for (const ch of H.parts) {
     if (ch.name === 'halo') ch.rotation.z += dt * 1.1;
     else if (ch.name === 'halo2') ch.rotation.z -= dt * 0.7;
@@ -14879,6 +14919,7 @@ if (/[#&](raid|skirm|screen|seed|move)=/.test(location.hash)) window.__dbgVis = 
   // QA: the screen pixel of a world point (for framing the HQ pad in a screenshot)
   screenOf(x, y, z) { const r = renderer.domElement.getBoundingClientRect(), v = new THREE.Vector3(x, y, z).project(camera); return [r.left + (v.x + 1) / 2 * r.width, r.top + (1 - v.y) / 2 * r.height].map(Math.round); },
   // QA: the home yard's instances (chutes, lode bases, Haulers): each one's y against the terrain under it
+  yardLaunching() { return !!(lodeObj && (lodeObj.launch || []).some(L => L != null)); },
   yardReport() {
     const Y = lodeObj; if (!Y) return null;
     const rows = (name, im) => {
