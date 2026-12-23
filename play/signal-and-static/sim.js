@@ -3402,6 +3402,7 @@ const DOCTRINE_ALL = [
   { id: 'memory', name: 'Deep Memory', desc: 'Start each run with +1 Grid level and +400 Alloy', max: 5, cost: l => 3 + 3 * l },
   { id: 'momentum', name: 'Momentum Drive', desc: 'Momentum sectors extract +1× faster', max: 5, cost: l => 3 + 2 * l },
   { id: 'watch', name: 'Long Watch', desc: '+2h offline cap', max: 4, cost: l => 4 + 3 * l },
+  { id: 'quartermaster', name: 'Quartermaster Dispatch', desc: 'Unlocks the Pipeline Quick-Buy bar (Buy Next & Fuel All) across every run.', max: 1, cost: () => 2 },
 ];
 const DOCTRINE = DOCTRINE_ALL.filter(d => d.id !== 'momentum'); // Momentum Drive retired with sector jumps
 const DOCTRINE_BY_ID = Object.fromEntries(DOCTRINE.map(r => [r.id, r]));
@@ -4159,6 +4160,34 @@ function setPipeFocus(s, lane) {
   if (!PIPE_LANES[lane]) return false;
   s.pipeFocus = lane;
   return true;
+}
+// Ruling 319: what the Pipeline's status bar says. It diagnoses and never decides: which resource the next ship, research or
+// refit is waiting on longest, where slots are open, and which engines can be fueled now.
+const PIPE_LAG_SECS = 30;   // a shorter wait than this is not a bottleneck
+function pipeDiagnose(s, c) {
+  c = c || ctx(s);
+  const fuelable = s.trial === 'dry' ? [] : Object.keys(BASE_ENGINES).filter(id => s.engines[id] && engineOpen(s, id) && canAfford(s, engineFuelCost(s, id)));
+  const slots = kind => { const cap = rigCap(false, kind), room = rigRoom(s, false, kind); return { have: cap - room, cap, room }; };
+  const lagOf = goals => {
+    let lag = null, worst = PIPE_LAG_SECS;
+    for (const cost of goals) for (const k of ['alloy', 'power', 'data']) {
+      const lack = ((cost && cost[k]) || 0) - (s.res[k] || 0);
+      if (lack <= 0) continue;
+      const rate = (s.rate && s.rate[k]) || 0, wait = rate > 0 ? lack / rate : Infinity;
+      if (wait > worst) { worst = wait; lag = k; }
+    }
+    return lag;
+  };
+  const goals = [];
+  if (isHomeBuilt(s, 'lab')) { const id = researchNext(s); if (id) goals.push({ data: researchCost(s, id) }); }
+  if (isHomeBuilt(s, 'hangar')) {
+    goals.push(newDropshipCost(s));
+    const fl = fleetRefitCost(s, c); if (fl && fl.missing) goals.push(fl.cost);
+  }
+  let lag = lagOf(goals);
+  // early on there is no ship or research to wait for: the engine feed is what a player is saving toward
+  if (!lag && !goals.filter(Boolean).length) lag = lagOf(Object.keys(BASE_ENGINES).filter(id => s.engines[id] && engineOpen(s, id)).map(id => engineFuelCost(s, id)));
+  return { lag, fuelable, haulers: slots('harv'), kites: slots('tap'), quickBuy: !!(s.doctrine && s.doctrine.quartermaster) };
 }
 function fuelAllEngines(s) {
   ensureRaidState(s);
@@ -15390,7 +15419,7 @@ root.SNS = {
   KERROS_BASES: WORLD_TEMPLATES.length, WORLD_TEMPLATES, mapTutorialLock, GALAXY_DMG_CAP, AUTOPILOT_TRIALS, autopilotRaid, autopilotOdds, sortiePick, FACTION_RAID, FACTION_AURA, ALIEN_POSTURE, initFactionRaid, tickShields, taxMonoliths, pickAutoTarget, ringAuraMasts, overchargeNull, scaleMix, leverOptions, bandOdds, bandOf, fmtAmt, lootText, raiseAlarm, REINFORCE_TUNE, DROP_TUNE, jamDrop, BAND_TUNE, raidBandInfo, raidBand, ECHO_TUNE, BAND_ORDER, WALL_TUNE, echoKey, echoBlock, canEcho, startEcho, echoState, echoDuration, bringNodeOnline, SQUAD_ABILITIES, DASH_TUNE, dashTrigger, AUTO_SKILL, REINFORCE_TUNE, autoSkillFits, PRESET_ABILITY, UNIT_ABILITY, squadAbilityFor, POSTURES, hurtUnit, BASE_POSTURES, bldgRole, BLACKOUT_TUNE, BROADCASTS, BASE_SHIFT, BASE_MAST_AT, POSTURE_AT, BUDGET_FIX, BASE_PLATE, PLATE_TUNE, SEAL_TUNE, CLUMP_TUNE, clumpMul, plateAt, insuredBy, hitBuilding, SIGNAL_TUNE, UPLINK_TUNE, MAX_BEACONS, BEACON_BUBBLE, WORLD_GEN, BASE_STATIC,
   INTERCEPTS, INTERCEPT_ORDER, NODE_INTERCEPT, MAX_DECODE, interceptBonus, decodeNeed, decodeIntercept, grantIntercept, ensureIntercepts,
   WORKSHOP, WORKSHOP_BY_ID, workshopCost, workshopCostN, buyWorkshop, workshopAffordN, autoBench, WS_TIER, wsTierMul, wsEff,
-  BRANCHES, RESEARCH_SUBS, researchNext, researchIsNew, markResearchSeen, researchSealed, researchCostMul, researchLevel, researchTime, researchReqMet, researchBlock, startResearch, rushResearch, rushCost, cancelResearch, labThreads, labQueueCap, tickLab, ensureLab,
+  BRANCHES, RESEARCH_SUBS, researchNext, researchIsNew, markResearchSeen, researchSealed, researchCostMul, researchLevel, researchTime, researchReqMet, researchBlock, startResearch, rushResearch, rushCost, cancelResearch, labThreads, labQueueCap, tickLab, ensureLab, pipeDiagnose,
   RECORDS, RECORD_PAY, recordValue, recordTier, checkRecords, LOCKER, LOCKER_BY_ID, lockerCost, buyLocker, ensureMeta, bumpLife,
   GEAR_SLOTS, GEAR_SLOT_ORDER, GEAR_AFFIX, GRADES, ensureArmory, gearStats, gearScore, gearCap, rollGear, grantGear, findGear, equipGear, unequipGear, equipBest, scrapGear, scrapSpares, scrapValue, overhaulCost, overhaulGear, raidGear,
   EXPEDITIONS, EXPEDITION_ORDER, EXCHANGE, EXCHANGE_BY_ID, ensureExped, expedOpen, expedSlots, crewSize, onExpedition, crewPower, expedChance, launchExpedition, recallExpedition, tickExpeditions, exchangeCost, buyExchange, assignSub,

@@ -261,7 +261,7 @@ const RESEARCH_KIND = {
   bandwidth: 'supply', uplink: 'data', lines: 'foundry', thread: 'data', templates: 'foundry', salvager: 'salvage', labs: 'time',
   recon: 'recon', broadcast: 'mast', reconslot: 'recon', decrypt: 'mast', unlock_wisp: 'wisp', subslot: 'sub', emp: 'emp', dampers: 'cyan', jammer: 'threat',
 };
-const DOCTRINE_KIND = { hardened: 'hp', miners: 'alloy', rapid: 'foundry', archive: 'data', bandwidth: 'supply', memory: 'grid', momentum: 'drone', watch: 'time' };
+const DOCTRINE_KIND = { quartermaster: 'pipe', hardened: 'hp', miners: 'alloy', rapid: 'foundry', archive: 'data', bandwidth: 'supply', memory: 'grid', momentum: 'drone', watch: 'time' };
 const SLOT_KIND = { extraction: 'alloy', foundry: 'foundry', strike: 'strike', recon: 'recon', research: 'data', lantern: 'mast' };
 const BUILD_KIND = { baseline: 'cyan', siege: 'strike', logistics: 'alloy', swarm: 'scrapper', choir: 'mast', sigint: 'data' };
 const WORK_KIND = { treads: 'alloy', pumps: 'power', sorting: 'salvage', scrubbers: 'data', jigs: 'foundry', rifling: 'dmg', lamina: 'hp', rails: 'drone', antenna: 'mast', emitters: 'mast', relays: 'cyan', codecs: 'data', window: 'time', servos: 'grid', autofeed: 'pipe', scheduler: 'time', autodecode: 'sub', orders: 'strike' };
@@ -1883,7 +1883,53 @@ function guideState(id) {
   return act(G.spireBuilt, ['.ctx-tab[data-bt="lab"]'], 'Research', '');   // beta.20: the Spire tab is a link to Grow > Research
 }
 let coachCur = null, coachLine = '', coachTipTxt = null, coachAimKey = '', coachRaf = 0;
+// Android timer notifications (ruling 318, notify.js). The settings rows and the one-time card exist only in the app.
+function notifyRowsHtml() {
+  const N = window.SNS_NOTIFY; if (!N || !N.available()) return '';
+  const p = N.prefs(), on = p.on && N.granted();
+  const row = (k, label, v, tip) => `<div class="row sp" style="margin:${k === 'on' ? 12 : 6}px 0;${k === 'on' ? '' : 'padding-left:14px;'}" title="${tip}"><span>${label}</span><button class="btn" data-act="notify" data-v="${k}" aria-pressed="${v}">${v ? 'On' : 'Off'}</button></div>`;
+  return row('on', 'Notifications', on, 'A reminder when your timers finish while the game is closed. At most 3 a day.')
+    + (on ? row('build', 'Research and builds', p.build, 'Research, buildings, dropship builds and refits of 5 minutes or more.')
+      + row('squad', 'Expeditions and squads', p.squad, 'Expedition returns and squad training of 5 minutes or more.')
+      + row('storage', 'Offline storage full', p.storage, 'When time away stops adding to your stores.')
+      : p.on ? '<div class="small mute" style="margin:-6px 0 8px">Blocked by Android. Allow notifications for Signal and Static in your phone settings.</div>' : '');
+}
+async function notifySet(k) {
+  const N = window.SNS_NOTIFY, p = N.prefs();
+  if (k !== 'on') N.set(k, !p[k]);
+  else if (p.on && N.granted()) N.set('on', false);
+  else if (!await N.enable()) toast('Notifications are blocked. Allow them for Signal and Static in your phone settings.');
+  if ($('modal').querySelector('#settings-title')) { showSettingsMenu(); $('modal').querySelector(`[data-act="notify"][data-v="${k}"]`)?.focus(); }
+}
+let notifyAt = 0;
+function notifyTick(now) {
+  if (now - notifyAt < 2000) return;
+  notifyAt = now;
+  const N = window.SNS_NOTIFY; if (!N || !N.available() || !S) return;
+  const inRaid = !!S.raid, modalUp = !!$('modal').innerHTML.trim(), coachUp = !!((coachEl && !coachEl.hidden) || ($('meet') && !$('meet').hidden));
+  let el = $('notify-offer');
+  if (el && (inRaid || modalUp || coachUp || N.prefs().asked)) { el.remove(); return; }
+  if (el || inRaid || modalUp || coachUp) return;
+  const p = N.prefs();
+  if (p.asked || p.on) return;
+  const longJob = N.gather(S, SNS, guideTrainSecs()).some(i => i.left >= N.MIN_SECS && i.name !== 'Construction');
+  if (!N.shouldOffer({ native: true, asked: p.asked, on: p.on, stage: S.stage || 0, raidsWon: S.stats?.raidsWon || 0, longJob, inRaid, modal: modalUp, coach: coachUp, sessionSecs: N.sessionSecs() })) return;
+  el = document.createElement('div');
+  el.id = 'notify-offer';
+  el.setAttribute('role', 'region'); el.setAttribute('aria-label', 'Notifications');
+  el.innerHTML = '<span>Want a ping when Research or Dropships finish?</span><button type="button" class="btn primary" data-act="notify_yes">Enable</button><button type="button" class="btn" data-act="notify_no">Not now</button>';
+  document.body.appendChild(el);
+}
+// the card sits outside the game's own roots, so it listens for itself
+document.addEventListener('click', e => {
+  const b = e.target.closest && e.target.closest('#notify-offer [data-act]'); if (!b) return;
+  e.stopPropagation();
+  $('notify-offer').remove();
+  if (b.dataset.act === 'notify_no') window.SNS_NOTIFY.set('asked', true);
+  else window.SNS_NOTIFY.enable().then(ok => toast(ok ? 'Notifications on. You can change them in Settings.' : 'Notifications stay off. You can turn them on in Settings.'));
+}, true);
 function coachTick(now) {
+  notifyTick(now);
   if (S && S.raid && S.raid.beatHold) { const bh = S.raid.beatHold, bq = S.raid.squads.find(x => x.id === bh.sq); if (!bq || bq.moveMode !== 'hold' || (S.raid.t || 0) - bh.t0 > SNS.GUIDE_TUNE.holdSecs) { if (bq && bq.moveMode === 'hold') SNS.orderSquadAuto(S, bq.id); S.raid.beatHold = null; } }
   if (now - coachAt < 130) return;
   coachAt = now;
@@ -2492,6 +2538,7 @@ function showSettingsMenu() {
     <div class="row sp" style="margin:12px 0" title="Idle motion around your bases and in raids: workers, wildlife, smoke, sprinklers, scanning turrets, blinking beacons. Reduced or Off saves battery."><span>Ambient life</span>${seg('ambient', amb, [['full', 'Full'], ['reduced', 'Reduced'], ['off', 'Off']])}</div>
     <div class="row sp" style="margin:12px 0;flex-wrap:wrap;gap:6px" title="Cosmetic day and night lighting. Local time matches your clock; Always day keeps noon light; Session picks a random start and cycles in about 40 minutes."><span>Time of day</span>${seg('tod', tod, [['local', 'Local time'], ['day', 'Always day'], ['session', 'Session']])}</div>
     <div class="row sp" style="margin:12px 0;flex-wrap:wrap;gap:6px" title="Adaptive gives first-time introductions and helps when losses pile up. Full gives all tips with voice. Brief gives shorter tips. Off uses plain unlock cards and silences coaching, the guide cards and the first-raid tips."><span class="set-caret">${caretFace('xs')}Caret hints</span>${seg('caret', caretMode, [['adaptive', 'Adaptive'], ['full', 'Full'], ['brief', 'Brief'], ['off', 'Off']])}</div>
+    ${notifyRowsHtml()}
     <div style="margin:12px 0"><span>Paint</span>${paintRowHtml()}</div>${berylStoreHtml()}
     <div class="row" style="gap:8px;margin:14px 0 8px">
       <button class="btn" data-act="export_save" style="flex:1">Export Save</button>
@@ -3314,7 +3361,7 @@ function nextGoal() {
   }
   // engines you can fuel now, once no raid is waiting to be launched (beta.20 item 0, Part A)
   const FN = enginesToFuel();
-  if (FN >= 3) return { label: `Fuel all ${FN} engines`, sub: 'Fuel is a permanent boost to what each engine gives.', pct: 100, status: `${FN} ready`, btn: go('Fuel all', 'data-act="fuel_all"') };
+  if (FN >= 3) return { label: `Fuel ${S.doctrine.quartermaster ? 'all ' : ''}${FN} engines`, sub: 'Fuel is a permanent boost to what each engine gives.', pct: 100, status: `${FN} ready`, btn: S.doctrine.quartermaster ? go('Fuel all', 'data-act="fuel_all"') : go('Pipeline', 'data-act="screen" data-s="pipeline"') };
   // something buildable that matters: another dropship, the next core building, missing troops
   if (shipCost && ships.length < 3 && SNS.canAfford(S, shipCost)) {
     return { label: `Build Dropship ${ships.length + 1}`, sub: 'One more squad in every raid. You can afford it now.', pct: 100, status: 'Fleet', btn: go('Go', 'data-act="jump_unlock" data-b="hangar"'), cue: 'buy_dropship' };
@@ -5626,7 +5673,8 @@ function renderWorldPanel(c) {
 // 1. Pipeline: animated pipes from Haulers and Ion Kites into the engines
 // r4 (7 Dec 2026, presentation only): each lane says what it is for and each node says in plain words what it does for
 // you. The numbers (fill rates, ETAs, exact bonuses, tuning) live in the details: the side panel on a desktop, under the
-// tapped node on a phone (tap it again to fold). One "Buy next" line on top names the cheapest boost for what you hold.
+// tapped node on a phone (tap it again to fold). Status chips on top say what is limiting; with the Quartermaster Dispatch
+// doctrine a "Buy next" line under them names the cheapest boost for what you hold (ruling 319).
 let pipeFold = true, pipeMore = false, pipeRecId = '';
 const pipeInline = () => window.matchMedia('(max-width: 860px)').matches;   // where .scr-body drops to one column
 const PIPE_SHORT = { smelter: 'Ore Smelter', grid: 'Capacitor', drill: 'Squad Drill', decoder: 'Decoder', press: 'Scrap Press', array: 'Lantern Array' };
@@ -5682,6 +5730,26 @@ function pipeNext() {
   if (pick) pipeRecId = pick.id;
   return pick || null;
 }
+// Ruling 319: the status chips. A tap shows that node in the diagram; nothing is ever bought from here.
+function pipeChips(d) {
+  const chips = [];
+  const lagAt = { alloy: ['smelter', 'workers', 'Alloy lagging'], power: ['grid', 'taps', 'Power lagging'], data: ['decoder', 'grid', 'Data slow'] }[d.lag];
+  if (lagAt) chips.push({ id: engOn(lagAt[0]) ? lagAt[0] : engOn(lagAt[1]) ? lagAt[1] : d.lag === 'alloy' ? 'workers' : 'taps', text: lagAt[2], cls: ' lag', icon: d.lag });
+  if (d.fuelable.length) chips.push({ id: d.fuelable[0], text: `${d.fuelable.length} Engine${d.fuelable.length === 1 ? '' : 's'} fuelable`, cls: ' can', icon: 'pipe' });
+  const open = [['workers', 'Haulers', d.haulers, 'alloy'], ['taps', 'Kites', d.kites, 'power']].filter(x => x[2].room > 0)
+    .sort((a, b) => b[2].room / b[2].cap - a[2].room / a[2].cap);
+  for (const [id, name, n, icon] of open) if (chips.length < 3) chips.push({ id, text: `${name} ${n.have}/${n.cap}`, cls: '', icon });
+  if (!chips.length) return '<span class="pipe-calm">Every slot is filled and nothing is waiting on a resource.</span>';
+  return chips.map(x => `<button type="button" class="pipe-chip${x.cls}" data-act="pipe_chip" data-id="${x.id}" title="Show it in the diagram">${ico(x.icon)} ${esc(x.text)}</button>`).join('');
+}
+// The dot on a node: something there can be bought right now (a fuel or a tuning step, a Hauler or a Kite)
+function pipeCanBuy(id) {
+  if (id === 'workers' || id === 'taps') { const k = id === 'workers' ? 'harv' : 'tap'; return SNS.rigRoom(S, false, k) > 0 && SNS.canAfford(S, SNS.rigCost(S, k, 1)); }
+  if (!engOn(id)) return false;
+  if (S.trial !== 'dry' && SNS.canAfford(S, SNS.engineFuelCost(S, id))) return true;
+  return SNS.TUNING_ORDER.some(k => SNS.tuneUnlocked(S, id, k) && SNS.tuneLvl(S, id, k) < SNS.TUNING[k].max && SNS.canAfford(S, SNS.tuneCost(S, id, k, 1)));
+}
+const pipeDot = id => pipeCanBuy(id) ? '<i class="pn-dot" role="img" aria-label="You can afford something here"></i>' : '';
 function sPipeline(c) {
   const st = S.stage != null ? S.stage : 4;
   const readyCnt = SNS.readyDropships(S).length;
@@ -5752,14 +5820,16 @@ function sPipeline(c) {
     const eta = rate > 1e-4 ? fmtT(Math.max(0, (need - eng.xp) / rate)) : '';
     const tip = on ? `${E.name}: ${engGives(id)} now. Fills at +${fmt(rate)}/s${eta ? `, next level in ${eta}` : ''}.` : `${E.name}: ${engineLockText(id)}.`;
     return `<div class="pipe-node n-${kind}${sel(id)}${on ? '' : ' off'}" data-act="pick_pipe" data-id="${id}" title="${esc(tip)}">
-      <div class="pn-top">${tok(icon, 'sm')}<b>${esc(PIPE_SHORT[id])} · Lv.${eng.lvl}</b></div>
+      <div class="pn-top">${tok(icon, 'sm')}<b>${esc(PIPE_SHORT[id])} · Lv.${eng.lvl}</b>${pipeDot(id)}</div>
       ${meter(kind, frac, on ? `${pct1(frac)} to Lv.${eng.lvl + 1}` : engineLockText(id), 'eng_' + id)}
       <div class="pn-what">${esc(PIPE_WHAT[id])}</div>
+      ${on && SNS.FUEL_BONUS[id] ? `<div class="pn-pay">Next fuel: +${fuelPer(id)}% ${esc(SNS.FUEL_BONUS[id].text)}</div>` : ''}
     </div>${det(id)}`;
   };
   const srcNode = (id, kind, title, what, tip) => `<div class="pipe-node n-${kind}${sel(id)}" data-act="pick_pipe" data-id="${id}" title="${esc(tip)}">
-      <div class="pn-top">${tok(kind, 'sm')}<b>${title}</b></div>
+      <div class="pn-top">${tok(kind, 'sm')}<b>${title}</b>${pipeDot(id)}</div>
       <div class="pn-what">${what}</div>
+      ${SNS.rigRoom(S, false, id === 'workers' ? 'harv' : 'tap') > 0 ? `<div class="pn-pay">Next: +${id === 'workers' ? `${fmt(c.P('alloy') * (SNS.isHomeBuilt(S, 'refinery') ? 1.3 : 1))} Alloy/s` : `${fmt(0.4 * c.P('power'))} Power/s`}</div>` : '<div class="pn-pay full">All slots filled</div>'}
     </div>${det(id)}`;
   // a lane's result: one number and what it is; tap for the full breakdown
   const outNode = (kind, icon, title, big, col, what, at, tip, cls) => `<div class="pipe-node n-${kind}${cls || ''}" ${at} title="${esc(tip)}">
@@ -5798,12 +5868,14 @@ function sPipeline(c) {
     </div>`;
   })() : '';
 
-  // Buy next (one line) with Fuel all beside it
-  const nx = pipeNext();
-  const nextHtml = nx ? `<div class="pipe-next${nx.ok ? ' ok' : ''}" title="The cheapest boost for what you hold right now">
+  // Ruling 319: the status chips; Buy next and Fuel all only with the Quartermaster Dispatch doctrine
+  const diag = SNS.pipeDiagnose(S, c), nx = diag.quickBuy ? pipeNext() : null;
+  const qBtn = inline && SNS.BASE_ENGINES[selPipe] ? pipeQBtn : '';
+  const quick = nx ? `<div class="pnx-quick${nx.ok ? ' ok' : ''}" title="The cheapest boost for what you hold right now">
       <div class="pnx-txt">${tok(nx.ok ? 'good' : 'time', 'sm')}<span><b>${nx.ok ? 'Buy next' : 'Saving for'}: ${esc(nx.name)}</b> · ${esc(nx.why)}</span></div>
-      <div class="pnx-btns"><button class="btn ${nx.ok ? 'buy' : ''}" ${nx.at} ${nx.ok ? '' : 'disabled'}>Buy <span class="cost">${costStr(nx.cost)}</span></button><button class="btn" data-act="fuel_all" ${fuelable ? '' : 'disabled'} title="One fuel for every engine you can afford">${ico('pipe')} Fuel all (${fuelable})</button>${inline && SNS.BASE_ENGINES[selPipe] ? pipeQBtn : ''}</div>
+      <div class="pnx-btns"><button class="btn ${nx.ok ? 'buy' : ''}" ${nx.at} ${nx.ok ? '' : 'disabled'}>Buy <span class="cost">${costStr(nx.cost)}</span></button><button class="btn" data-act="fuel_all" ${fuelable ? '' : 'disabled'} title="One fuel for every engine you can afford">${ico('pipe')} Fuel all (${fuelable})</button></div>
     </div>` : '';
+  const nextHtml = `<div class="pipe-next"><div class="pipe-chips" role="group" aria-label="Pipeline status">${pipeChips(diag)}${qBtn}</div>${quick}</div>`;
 
   // Troop training and the supply network: one tap away instead of always open
   const allSites = SNS.outpostList(S);
@@ -5850,7 +5922,7 @@ function sPipeline(c) {
   <div class="scr-body${inline ? ' one' : ''}">
     <div class="scr-main">
       ${nextHtml}
-      <div class="pipe-lane${pFocus === 'alloy' ? ' focused' : ''}">
+      <div class="pipe-lane${pFocus === 'alloy' ? ' focused' : ''}${diag.lag === 'alloy' ? ' lag' : ''}">
         ${laneHead('alloy', true)}
         ${srcNode('workers', 'alloy', `Haulers ×${S.rigs.harv}`, `Haul Alloy · <b style="color:var(--alloy)">+${fmt(S.rate.alloy)}/s</b>`, `${S.rigs.harv} Haulers working the Alloy Lodes, each feeding +1/s into the Ore Smelter. ${tapWord(1)} to buy more.`)}
         <div class="pipe-tube p-alloy"></div>
@@ -5860,7 +5932,7 @@ function sPipeline(c) {
         <div class="pipe-tube p-good"></div>
         ${outNode('good', 'hp', 'Troop Power', `×${c.P('dmg').toFixed(2)}`, 'var(--good)', 'squad damage, all sources', 'data-act="ledger" data-k="dmg"', `Squad damage from every source multiplied together. The Squad Drill's share: +${Math.round(SNS.enginePer(S, 'drill') * dr.lvl * 100)}% HP & damage. ${tapWord(1)} for the breakdown.`)}
       </div>
-      <div class="pipe-lane${pFocus === 'power' ? ' focused' : ''}">
+      <div class="pipe-lane${pFocus === 'power' ? ' focused' : ''}${diag.lag === 'power' || diag.lag === 'data' ? ' lag' : ''}">
         ${laneHead('power', true)}
         ${srcNode('taps', 'power', `Ion Kites ×${S.rigs.tap}`, `Pull Power · <b style="color:var(--power)">+${fmt(S.rate.power)}/s</b>`, `${S.rigs.tap} Ion Kites over the Updraft Vents, each feeding +1.15/s into the Capacitor. ${tapWord(1)} to buy more.`)}
         <div class="pipe-tube p-power"></div>
@@ -9418,7 +9490,13 @@ function act(a, d) {
       if (SNS.setPipeFocus(S, d.v)) SFX.play('click');
       break;
     }
+    case 'pipe_chip': {
+      selPipe = d.id; pipeFold = false;
+      requestAnimationFrame(() => document.querySelector(`#overlay .pipe-node[data-id="${d.id}"]`)?.scrollIntoView({ block: 'center', behavior: 'smooth' }));
+      break;
+    }
     case 'fuel_all': {
+      if (!S.doctrine.quartermaster) break;
       const n = SNS.fuelAllEngines(S);
       if (n) { SFX.play('buy'); toast(`Fueled ${n} Pipeline engine${n === 1 ? '' : 's'}.`); }
       else toast('Not enough resources to fuel any engine right now.');
@@ -10341,6 +10419,7 @@ function act(a, d) {
       showSettingsMenu();
       $('modal').querySelector('[data-act="music"]')?.focus();
       return;
+    case 'notify': notifySet(d.v); return;
     case 'paint': {
       const p = PAINT_OPTS.find(o => o.id === d.v); if (!p) return;
       if (isPaintOwned(p)) equipPaint(p.id);
@@ -11430,6 +11509,7 @@ function start(hotData) {
   renderAll();
   residueMovedNotice();   // once, for a save that still banked Static Residue (the away digest may have said it already)
   setInterval(save, 10000);
+  if (window.SNS_NOTIFY) window.SNS_NOTIFY.foreground();   // drop what was pending while the app was closed
   setTimeout(() => { storageProbe(); tabChannel(); }, 0);
   updateLayoutInsets();
   setInterval(updateLayoutInsets, 150);
@@ -11441,7 +11521,9 @@ function start(hotData) {
       S.last = Date.now();
       S.lastHi = Math.max(S.lastHi || 0, S.last);
       save();
+      if (window.SNS_NOTIFY) window.SNS_NOTIFY.background(S, SNS, guideTrainSecs());
     } else {
+      if (window.SNS_NOTIFY) window.SNS_NOTIFY.foreground();
       catchUpOffline();
       restoreBillingPending();
     }
