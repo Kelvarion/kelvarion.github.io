@@ -220,6 +220,10 @@
     track("change_order_started");
     window.kwTrack?.("tool_used", "change-order");
   });
+  // The website offer appears only once a priced change order has been printed or copied.
+  const offerSite = () => { if (totals().lines.some((l) => l.amount)) $("next-studio").hidden = false; };
+  window.addEventListener("beforeprint", offerSite);
+  $("copy-text").addEventListener("click", offerSite);
   $("print").addEventListener("click", () => window.print());
 
   // Short enough to text to the customer.

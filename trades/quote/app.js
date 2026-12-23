@@ -707,6 +707,9 @@
       link.textContent = `$29 ${suite[1]} .xlsx spreadsheet workbook`;
       link.dataset.trackMeta = `quote-cta:${state.trade}`.slice(0, 80);
     }
+    // The order page fills its trade box from ?trade=. Only the trade travels, never a name or a price.
+    const order = "https://kelvarionworks.com/studio/order/?utm_source=trades_tool&utm_campaign=quote_result";
+    $("next-studio").href = tradePicked || state.trade !== "Handyman" ? `${order}&trade=${encodeURIComponent(state.trade)}` : order;
     $("next-step").hidden = false;
   }
   // Fires for the print button and for the browser's own print command.
