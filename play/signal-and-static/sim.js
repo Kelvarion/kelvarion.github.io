@@ -699,24 +699,23 @@ function seededOutpostNodes(seedStr) {
   for (let i = 0; i < seedStr.length; i++) { h ^= seedStr.charCodeAt(i); h = Math.imul(h, 16777619); }
   const rnd = () => { h = (Math.imul(h, 1664525) + 1013904223) >>> 0; return h / 4294967296; };
   // beta.22 (ruling 91): the Alloy Lodes are one clean arc on the camera's side (LODE_TUNE.outpost) that never bends round a
-  // vent, and the outpost's 3 Updraft Vents (each with its capacitor bank) are seeded in the compass sector the field leaves
-  // free: past VENT_GUARD degrees of either end of the field, on the far side of the pad and along its flanks
+  // vent. beta.40 (ruling 325-E): the outpost's 3 Updraft Vents (each with its capacitor bank) flank the two shoulders of that
+  // arc, one just past one end and two stepped past the other (the seed picks which side has the pair)
   const minerals = lodeField(LODE_TUNE.outpost, seedStr, null);
   const bs = minerals.map(m => (Math.atan2(m.z, m.x) * 180 / Math.PI + 360) % 360);
   const b0 = Math.min(...bs), b1 = Math.max(...bs);
-  const step = 36 + rnd() * 9, span = 2 * step + 6, room = 360 - (b1 - b0) - 2 * VENT_GUARD - span;
-  const a0 = b1 + VENT_GUARD + rnd() * Math.max(0, room);
+  const lone = rnd() < 0.5 ? 1 : -1;   // 1: the lone vent is past the arc's high-bearing end
   const geysers = [];
-  for (let i = 0; i < 3; i++) {
-    const a = (a0 + i * step + (rnd() - 0.5) * 3) * Math.PI / 180;
-    const r = 15.8 + rnd() * 1.0;
+  for (const [side, step] of [[lone, 0], [-lone, 0], [-lone, 1]]) {
+    const off = VENT_GUARD + rnd() * 3 + step * 25;
+    const a = (side > 0 ? b1 + off : b0 - off) * Math.PI / 180;
+    const r = 15.8 + rnd() * 0.8 - step * 0.4, i = geysers.length;
     geysers.push({ id: 'g' + i, x: +(Math.cos(a) * r).toFixed(1), z: +(Math.sin(a) * r).toFixed(1), name: `Updraft Vent ${i + 1}` });
   }
   return { minerals, geysers, lodeV: LODE_V };
 }
-// An outpost keeps the lodes and vents its seed laid. A save from before LODE_V 6 (beta.22) re-lays both: the lodes no longer
-// dent round the vents, so its vents are seeded again clear of the field (they only draw Ion Kites; income counts kites, not
-// vents). world3d.js and the load migration both go through here.
+// An outpost keeps the lodes and vents its seed laid. A save from before LODE_V 7 (beta.40) re-lays both, which moves its
+// vents to the shoulders of the field (they only draw Ion Kites; income counts kites, not vents). world3d.js and the load migration both go through here.
 function ensureOutpostNodes(op) {
   if (!op.minerals || !op.geysers || op.lodeV !== LODE_V) { Object.assign(op, seededOutpostNodes(op.id)); delete op.riftV; }
 }
@@ -3073,7 +3072,7 @@ const LODE_TUNE = {
 // v5 (beta.20 item 1): the home field moves out from 13.6-15.7 m to 19.5-21.3 m and grows from 18 clumps over 19.5 m of line to 28 over 26 m (the Hub now matters at home). The east end stays clear of the Dropship Strip's column
 // (5 m from its hulls), the west end is trimmed by the South-West Updraft Vent. v4 (8 Dec 2026): the home spine is mirror-symmetric about bearing 86 (the far end at 121.4 was 11.3 m out, the near end
 // 12.5; the peak sat left of centre). Pushed 0.75 m further from the HQ, the largest push that keeps the Dropship Strip's 5 m keep-out (5.03 m). v3 (7 Dec 2026): the natural clump field; v2 was the 18 / 20 adjacent crescent at 11.8 / 9.4, v1 the staggered 11 / 13
-const LODE_V = 6;   // 6 (beta.22, ruling 91): no vent dent, a micro-wavy field, outposts' arc 2.9 m out, vents and their banks seeded clear of the field
+const LODE_V = 7;   // 7 (beta.40, ruling 325-E): vents flank the field's shoulders, home and outposts; 6 (beta.22, ruling 91): no vent dent, a micro-wavy field, outposts' arc 2.9 m out, vents and their banks seeded clear of the field
 // The ground in front of a clump's crystal face, where its Haulers park and cut: nothing is built within LODE_APRON of
 // it (a building's centre keeps 5.45 m from a clump straight ahead, so an Extraction Hub's chutes leave its Haulers a
 // short drive), and the marching column keeps off the first LODE_CUT of it (inHomeYard). world3d.js draws a clump's
@@ -3174,18 +3173,19 @@ function lodeField(T, seed, vents) {
   });
 }
 // Plus 4 Power Vents (Updraft Vents), where Ion Kites ride the hot air and send charge down their cables to the vent's
-// ground capacitor bank (beta.22, ruling 88). beta.22 (ruling 91) moved the West and South-West vents round to the far
-// side so each keeps 3 m clear of every Alloy clump and the field no longer trims or dents round them.
+// ground capacitor bank (beta.22, ruling 88). beta.40 (ruling 325-E): they flank the two shoulders of the field: one tucked
+// inside its east end (the Dropship Strip leaves room for no more on that side), three stepped back along the west flank.
+// Each keeps 3 m clear of every Alloy clump, ring and bank.
 const BASE_GEYSERS = [
-  { id: 'g0', x: -0.8,  z: -15.5, name: 'North Updraft Vent' },
-  { id: 'g1', x: 5.8,   z: -14.8, name: 'North-East Updraft Vent' },
-  { id: 'g2', x: -15.6, z: -3.3,  name: 'West Updraft Vent' },
-  { id: 'g3', x: -15.6, z: 4.5,   name: 'South-West Updraft Vent' },
+  { id: 'g0', x: -16.0, z: 7.8,  name: 'South-West Updraft Vent' },
+  { id: 'g1', x: 7.6,   z: 10.2, name: 'East Updraft Vent' },
+  { id: 'g2', x: -16.4, z: 0.8,  name: 'West Updraft Vent' },
+  { id: 'g3', x: -14.8, z: -5.8, name: 'North-West Updraft Vent' },
 ];
 // The capacitor bank beside each vent (ruling 88): a squat ground battery block out from the relay along the vent's own
 // bearing, so it sits behind the vent, away from the pad and the field. The ring is the vent's footprint (world3d.js draws it
 // 2.62 m out); the bank is a circle of VENT_BANK_R round its centre for blocking and layout checks.
-const VENT_RING_R = 2.62, VENT_BANK_OFF = 4.0, VENT_BANK_R = 1.2, VENT_GUARD = 28;
+const VENT_RING_R = 2.62, VENT_BANK_OFF = 4.0, VENT_BANK_R = 1.2, VENT_GUARD = 25;
 function ventBank(g) {
   const R = Math.hypot(g.x, g.z) || 1, ux = g.x / R, uz = g.z / R;
   return { x: +(g.x + ux * VENT_BANK_OFF).toFixed(2), z: +(g.z + uz * VENT_BANK_OFF).toFixed(2), r: VENT_BANK_R, yaw: Math.atan2(ux, uz) };
@@ -3227,7 +3227,7 @@ const BROADCASTS = {
 const BASE_ENGINES = {
   smelter: { id: 'smelter', name: 'Ore Smelter',     kind: 'alloy',   minStage: 0, fuelName: 'Add Smelter Catalyst', feeds: 'Alloy/s (+15%/Lv) & Barracks Drill speed', baseNeed: 18, growth: 1.68 },
   grid:    { id: 'grid',    name: 'Power Capacitor', kind: 'power',   minStage: 0, fuelName: 'Add Coolant Cell',     feeds: 'Power/s (+15%/Lv) & Signal Decoder speed', baseNeed: 20, growth: 1.68 },
-  drill:   { id: 'drill',   name: 'Squad Drill Sim', kind: 'cyan',    minStage: 1, fuelName: 'Add Training Gear',    feeds: 'Squad HP & DMG (+7%/Lv)',                  baseNeed: 24, growth: 1.72 },
+  drill:   { id: 'drill',   name: 'Squad Drill Sim', kind: 'cyan',    minStage: 1, fuelName: 'Add Training Gear',    feeds: 'Squad HP & DMG (+4.5%/Lv)',                baseNeed: 24, growth: 1.74 },
   decoder: { id: 'decoder', name: 'Signal Decoder',  kind: 'data',    minStage: 1, fuelName: 'Inject Data Pack',     feeds: 'Raid Loot & Data/s (+12%/Lv)',             baseNeed: 28, growth: 1.72 },
   press:   { id: 'press',   name: 'Scrap Press',     kind: 'salvage', minStage: 1, fuelName: 'Feed Scrap Bales',     feeds: 'Salvage (+12%/Lv) & Lantern Array speed',  baseNeed: 30, growth: 1.72 },
   array:   { id: 'array',   name: 'Lantern Array',   kind: 'cyan',    minStage: 1, fuelName: 'Tune Emitter Coils',   feeds: 'Signal regen (+4%/Lv), +1 max Signal every 5 Lv', baseNeed: 32, growth: 1.74 },
@@ -3248,7 +3248,7 @@ function engineOpen(s, id) {
   return PIPE_LANES.salvage.includes(id) ? salvageLaneOpen(s) : true;
 }
 // Per-level bonus of each engine (before Amplifier tuning)
-const ENGINE_PER = { smelter: 0.15, grid: 0.15, drill: 0.07, decoder: 0.12, press: 0.12, array: 0.04 };
+const ENGINE_PER = { smelter: 0.15, grid: 0.15, drill: 0.045, decoder: 0.12, press: 0.12, array: 0.04 };
 // Engine Tuning: three upgrade tracks per engine, unlocked by that engine's level. Reset on Rollback.
 const TUNING = {
   thr: { id: 'thr', name: 'Throughput', desc: '+20% fill speed', max: 20, base: 1,   growth: 1.6,  req: 3 },
@@ -3920,6 +3920,7 @@ function ensureRaidState(s) {
   // ground to the nearest clear spot. Income is untouched: it counts Haulers, not lodes. LODE_V 6 (beta.22, ruling 91)
   // also seeds each saved outpost's vents again (clear of the field, each with its capacitor bank; they only draw Ion
   // Kites), and home's vents are the new BASE_GEYSERS: anything standing on a vent or its bank flies clear too.
+  // LODE_V 7 (beta.40, ruling 325-E) moves the vents to the field's shoulders; the same pass clears whatever stood there.
   if ((s.lodeV || 0) < LODE_V) {
     s.lodeV = LODE_V;
     for (const oid in s.outposts || {}) {
@@ -4207,8 +4208,23 @@ function fuelAllEngines(s) {
   }
   return count;
 }
-function engineMilestoneMul(lvl) {
-  return Math.pow(1.5, Math.floor((lvl || 0) / 10));
+// Ruling 325: the Squad Drill's every-10-levels step is small; the economy engines keep ×1.5
+function engineMilestoneMul(lvl, id) {
+  return Math.pow(id === 'drill' ? 1.45 : 1.5, Math.floor((lvl || 0) / 10));
+}
+// Ruling 325: combat damage and HP count in full up to ×3; above that they keep rising, ever more slowly. The first
+// raids are untouched, and a long run can't stack its way past the fight.
+const COMBAT_SOFT = { knee: 3, exp: 0.48 };
+const combatSoft = raw => raw > COMBAT_SOFT.knee ? COMBAT_SOFT.knee * Math.pow(raw / COMBAT_SOFT.knee, COMBAT_SOFT.exp) : raw;
+function softenCombat(m) {
+  let mul = m.mul;
+  for (const k of ['dmg', 'hp']) {
+    const list = mul[k];
+    if (!list) continue;
+    const raw = list.reduce((a, x) => a * x[1], 1);
+    if (raw > COMBAT_SOFT.knee) mul = Object.assign({}, mul, { [k]: list.concat([['Combat scaling (above ×3)', combatSoft(raw) / raw]]) });
+  }
+  return mul === m.mul ? m : Object.assign({}, m, { mul });
 }
 function engineRate(s, id) {
   ensureRaidState(s);
@@ -4231,7 +4247,7 @@ function engineFuelCostAt(id, f) {
   switch (id) {
     case 'smelter': return { alloy: Math.ceil(35 * Math.pow(1.55, f)) };
     case 'grid':    return { alloy: Math.ceil(30 * Math.pow(1.52, f)), power: Math.ceil(14 * Math.pow(1.52, f)) };
-    case 'drill':   return { alloy: Math.ceil(45 * Math.pow(1.50, f)), power: Math.ceil(18 * Math.pow(1.50, f)) };
+    case 'drill':   return { alloy: Math.ceil(45 * Math.pow(1.55, f)), power: Math.ceil(18 * Math.pow(1.55, f)) };
     case 'decoder': return { data: dCost(16 * Math.pow(1.55, f)) };
     case 'press':   return { salvage: Math.ceil(20 * Math.pow(1.55, f)) };
     case 'array':   return { salvage: Math.ceil(14 * Math.pow(1.55, f)), data: dCost(10 * Math.pow(1.55, f)) };
@@ -4262,12 +4278,15 @@ function maxEngineFuel(s, id) {
 const FUEL_BONUS = {
   smelter: { per: 0.04, stats: ['alloy'],      text: 'Alloy' },
   grid:    { per: 0.04, stats: ['power'],      text: 'Power' },
-  drill:   { per: 0.03, stats: ['hp', 'dmg'],  text: 'squad HP & damage' },
+  drill:   { per: 0.015, stats: ['hp', 'dmg'],  text: 'squad HP & damage' },
   decoder: { per: 0.04, stats: ['data', 'loot'], text: 'Data & raid loot' },
   press:   { per: 0.04, stats: ['salvage'],    text: 'Salvage' },
   array:   { per: 0.03, stats: ['signal'],     text: 'Signal regen' },
 };
-function fuelBonus(s, id) { const e = s.engines && s.engines[id]; return e ? (FUEL_BONUS[id].per * (e.fuel || 0) * (1 + 0.25 * tuneLvl(s, id, 'cat'))) : 0; }
+const catStep = id => id === 'drill' ? 0.10 : 0.25;   // what one level of Catalysis adds to an engine's fuel boosts
+const tuneDesc = (id, k) => k === 'cat' ? `+${Math.round(catStep(id) * 100)}% to every fuel boost` : TUNING[k].desc;
+function fuelPerNext(s, id) { return FUEL_BONUS[id].per * (1 + catStep(id) * tuneLvl(s, id, 'cat')); }
+function fuelBonus(s, id) { const e = s.engines && s.engines[id]; return e ? fuelPerNext(s, id) * (e.fuel || 0) : 0; }
 function boostEngine(s, id, n) {
   ensureRaidState(s);
   if (!BASE_ENGINES[id] || !engineOpen(s, id)) return false;
@@ -5134,7 +5153,7 @@ function computeMods(s) {
       M('data', 1 + 0.08 * engineAmp(s, 'grid') * s.engines.grid.lvl);
     }
     if (s.engines.drill && s.engines.drill.lvl) {
-      const mm = engineMilestoneMul(s.engines.drill.lvl);
+      const mm = engineMilestoneMul(s.engines.drill.lvl, 'drill');
       label = 'Squad Drill Lv.' + s.engines.drill.lvl;
       M('hp', (1 + enginePer(s, 'drill') * s.engines.drill.lvl) * mm);
       M('dmg', (1 + enginePer(s, 'drill') * s.engines.drill.lvl) * mm);
@@ -5227,7 +5246,7 @@ function computeMods(s) {
   if (s.radioSilence) { label = 'Radio Silence'; M('data', RADIO_SILENCE_DATA); }
   else if (s.loud) { label = 'Loud Broadcast'; M('data', LOUD_DATA); }
   if (s.research.recon) { /* reconSlots handled by research eff */ }
-  return w5Mods(s, { mul, add });
+  return softenCombat(w5Mods(s, { mul, add }));
 }
 function applySite(M, A, type, fr, depth) {
   switch (type) {
@@ -6565,7 +6584,7 @@ function tick(s, dt, { coarse = dt >= 0.4, overclock = false } = {}) {
       eng.xp -= need;
       eng.lvl++;
       if (eng.lvl > 0 && eng.lvl % 10 === 0) {
-        const mm = engineMilestoneMul(eng.lvl);
+        const mm = engineMilestoneMul(eng.lvl, id);
         pushJuice(s, 'milestone', `★ ${BASE_ENGINES[id].name} Lv.${eng.lvl} Milestone (×${mm.toFixed(2)} Output)`);
       }
       need = engineNeed(id, eng.lvl);
@@ -9525,7 +9544,7 @@ function raidEvent(R, kind, text, extra) {
   if (!R.events) R.events = [];
   const now = R.t || 0;
   // a blocked-landing notice replaces the last one instead of stacking (ruling 324-E)
-  if (kind === 'notice' && text === 'Drop inside the green highlighted zone') R.events = R.events.filter(e => !(e.kind === kind && e.text === text));
+  if (kind === 'notice' && (text === 'Drop inside the green highlighted zone' || text === 'Tap inside the green Drop Zone')) R.events = R.events.filter(e => !(e.kind === kind && e.text === text));
   if (kind === 'warn') {
     const isRespDeploy = !!(extra && extra.resp && /deployed/i.test(String(text || '')));
     for (let i = R.events.length - 1; i >= 0; i--) {
@@ -15388,7 +15407,7 @@ function nextUnlock(s) {
     const remToNext = Math.max(0, engineNeed(id, eng.lvl) - eng.xp) / rate;
     if (!best || pct > best.pct) {
       best = {
-        label: `${BASE_ENGINES[id].name} Lv.${nextTen} Milestone (×${engineMilestoneMul(nextTen).toFixed(2)})`,
+        label: `${BASE_ENGINES[id].name} Lv.${nextTen} Milestone (×${engineMilestoneMul(nextTen, id).toFixed(2)})`,
         sub: `Lv.${eng.lvl} → ${nextTen} · Next lv in ${remToNext < 60 ? Math.ceil(remToNext) + 's' : Math.ceil(remToNext / 60) + 'm'}`,
         pct,
         targetScreen: 'pipeline',
@@ -15416,7 +15435,7 @@ root.SNS = {
   galaxyMkAt, mkLabel, isoRawOf, FRONTIER_TUNE, RECEIVERSHIP, FRONT_ROWS, isFrontId, frontIdx, frontId, frontLanes, lanesOf, frontierWorld, frontSeed, galaxyWorld, touchWorld, frontWindow,
   frontDepth, frontHeld, noteFrontDepth, frontBestBonus, frontierOpen, worldTrait, packGalaxy, LIEN_TRAITS, GALAXY_DR, dimRet, galaxyBonusRaw, isotopeRaw, CAP_SALVAGE_SECS, GEAR_WIN_MAX,
   REPO_TUNE, repoState, repoTargets, repoNotice, postRepo, resolveRepo, tickRepo, repoSettleCost, settleRepo, repoRaidBlock, startRepoRaid, heldNeighbours,
-  FACTION_RELICS, MAX_RELIC_SLOTS, ensureRelics, relicActive, toggleRelic, engineMilestoneMul, tickSupplyPod, tickSupplyPods: tickSupplyPod, collectSupplyPod, claimSupplyPod: collectSupplyPod, nextUnlock, pushJuice,
+  FACTION_RELICS, MAX_RELIC_SLOTS, ensureRelics, relicActive, toggleRelic, engineMilestoneMul, COMBAT_SOFT, combatSoft, tuneDesc, fuelPerNext, tickSupplyPod, tickSupplyPods: tickSupplyPod, collectSupplyPod, claimSupplyPod: collectSupplyPod, nextUnlock, pushJuice,
   ENTITLEMENT_CATALOG, ensureEntitlements, hasEntitlement, grantEntitlement,
   SQUAD_SYNERGIES, raidSynergies, DAILY_MODIFIERS, dailyContract, startDailyContract, ensureDailyState,
   FACTION_INTEL, ALIEN_UNITS, pickAlienTarget, pickAlienSupportTarget, linkedSolarLens, mkDefender, hurtDefender,

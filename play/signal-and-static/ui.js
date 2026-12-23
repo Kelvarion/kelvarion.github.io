@@ -2414,7 +2414,13 @@ let toastNextAt = 0;
 function toast(text) {
   text = fmtNums(text);
   if (raidUsesTouch) text = stripKeys(text);
-  if (S?.raid) { SNS.raidEvent(S.raid, 'notice', text); if (text === 'Drop inside the green highlighted zone') window.World?.flashDropZones?.(); return; }
+  if (S?.raid) {
+    const blocked = text === 'Drop inside the green highlighted zone';
+    if (blocked && raidUsesTouch) text = 'Tap inside the green Drop Zone';
+    SNS.raidEvent(S.raid, 'notice', text);
+    if (blocked) { window.World?.flashDropZones?.(); if (raidUsesTouch) window.World?.showDropZone?.(); }   // a phone has no hover: bring the zone to the player
+    return;
+  }
   if (phoneLayout()) {
     if (!toastQ.includes(text)) toastQ.push(text);
     if (toastQ.length > 5) toastQ.splice(0, toastQ.length - 5);   // a long backlog keeps the newest
@@ -4827,7 +4833,7 @@ function renderRaidBottomDeck() {
     const sv = typeof SNS.shipVet !== 'function' ? 0 : typeof sq.vet === 'number' ? Math.min(3, Math.floor(sq.vet)) : shipVetOf(S.dropships.find(d => d.id === sq.id));
     // beta.21 item 28: a tiny pip when the squad's Breakers can dash again (the dash is automatic: it fires at a foe 4 to 14 m off)
     const dashPip = sq.state === 'deployed' && R.status === 'active' && !(sq.dashT > 0) && !(sq.dashCd > 0) && sq.members.some(m => m.hp > 0 && m.melee) ? '<i class="dashpip" title="Dash ready: the Breakers of this squad burst toward the next foe 4 to 14 m away, and the first hit lands harder">»</i>' : '';
-    const launchBtn = land ? `<button class="sq-launch" data-act="raid_launch" data-id="${sq.id}" ${canPay ? '' : 'disabled'} title="Lands ${esc(sq.name)} ${land.bay ? `beside the Reprint Bay (${esc(land.side)}), so the squad can break it before it prints` : `on the ${esc(land.side)}, where the least defence reaches the outer ring`}${launch ? ` · burns ${fmt(launch)} Power` : ''}">${ico('drone')}<span>Launch</span><small>${raidUsesTouch ? 'Tap' : 'Click'} ring or Launch${launch ? ` · ${fmt(launch)}⚡` : ''}</small></button>` : '';
+    const launchBtn = land ? `<button class="sq-launch" data-act="raid_launch" data-id="${sq.id}" ${canPay ? '' : 'disabled'} title="Lands ${esc(sq.name)} ${land.bay ? `beside the Reprint Bay (${esc(land.side)}), so the squad can break it before it prints` : `on the ${esc(land.side)}, where the least defence reaches the outer ring`}${launch ? ` · burns ${fmt(launch)} Power` : ''}">${ico('drone')}<span>Launch</span><small>${raidUsesTouch ? 'Tap' : 'Click'} ${dropZoneActive(R) ? 'green zone' : 'ring'} or Launch${launch ? ` · ${fmt(launch)}⚡` : ''}</small></button>` : '';
     return `<div class="sqcard ${sq.state === 'orbit' ? 'orbit' : ''} ${sq.state === 'wiped' ? 'wiped' : ''} ${jammed ? 'jammed' : ''} ${hurt ? 'hurt' : ''} ${underFire ? 'under-fire' : ''} ${isSel || inAll ? 'on' : ''}" data-act="raid_squad" data-id="${sq.id}">
       <div class="sqh"><span class="row" style="gap:5px"><span class="sqkey">${sq.num}</span><span>${esc(sq.name.replace('Dropship ', ''))}${vetHtml(sv)}</span>${dashPip}</span><span class="num" style="color:${liveM ? 'var(--good)' : 'var(--threat)'}">${liveM}/${sq.initialCount}</span></div>
       <div class="sq-pips">${pips}</div>
@@ -5700,7 +5706,7 @@ const PIPE_LANE = {
   salvage: ['salvage', 'Salvage → Lantern Signal', 'Raids → Scrap Press → Array'],
 };
 const fuelItem = id => SNS.BASE_ENGINES[id].fuelName.replace(/^(Add|Inject|Feed|Tune) /, '');
-const fuelPer = id => Math.round(SNS.FUEL_BONUS[id].per * (1 + 0.25 * SNS.tuneLvl(S, id, 'cat')) * 100);   // what the next fuel adds
+const fuelPer = id => Math.round(SNS.fuelPerNext(S, id) * 1000) / 10;   // what the next fuel adds
 // What an engine gives right now (the numbers the nodes used to carry)
 function engGives(id) {
   const l = S.engines[id].lvl, pc = Math.round(SNS.enginePer(S, id) * l * 100), amp = 1 + 0.1 * SNS.tuneLvl(S, id, 'amp');
@@ -5797,7 +5803,7 @@ function sPipeline(c) {
         ${unlocked && rate > 1e-4 ? `<div class="kv"><span>Next level in</span><span>${fmtT(Math.max(0, (need - eng.xp) / rate))}</span></div>` : ''}
         <div class="kv"><span>Fill speed</span><span style="color:var(--good)">+${fmt(rate)}/s${(S.overclockT || 0) > 0 && S.trial !== 'dry' ? ' (⚡ 2× Overclock)' : ''}</span></div>
         <div class="kv"><span>Each ${esc(fuelItem(id))}</span><span style="text-align:right">+${fuelPer(id)}% ${esc(SNS.FUEL_BONUS[id].text)} · ${eng.fuel} added, +${Math.round(SNS.fuelBonus(S, id) * 100)}% so far</span></div>
-        <div class="kv"><span>Every 10 levels</span><span style="color:var(--keys)">×${SNS.engineMilestoneMul(eng.lvl).toFixed(2)} now · ×${SNS.engineMilestoneMul(m10).toFixed(2)} at Lv.${m10}</span></div>
+        <div class="kv"><span>Every 10 levels</span><span style="color:var(--keys)">×${SNS.engineMilestoneMul(eng.lvl, id).toFixed(2)} now · ×${SNS.engineMilestoneMul(m10, id).toFixed(2)} at Lv.${m10}</span></div>
       </div>
       <div class="row sp" style="margin:6px 0">${buyMulBar()}</div>
       <button class="btn ${ok ? (E.kind === 'data' ? 'buy-data' : 'buy') : ''}" style="width:100%" data-act="boost_eng" data-id="${id}" data-n="${fN}" ${ok ? '' : 'disabled'}>${esc(E.fuelName)}${fN > 1 ? ` ×${fN}` : ''} <span class="cost">${costStr(cost)}</span></button>
@@ -5807,7 +5813,7 @@ function sPipeline(c) {
         const tN = maxed ? 1 : pickBuyN(SNS.maxTune(S, id, k), rem);
         const tc = maxed ? {} : SNS.tuneCost(S, id, k, tN), tok_ = open && !maxed && SNS.canAfford(S, tc);
         return `<div class="tune-row${open ? '' : ' locked'}">
-          <div class="tr-txt"><b>${esc(T.name)} <span class="mute">${l}/${T.max}</span></b><span>${open ? esc(T.desc) + ' per level' : `Unlocks at ${esc(E.name)} Lv.${T.req}`}</span></div>
+          <div class="tr-txt"><b>${esc(T.name)} <span class="mute">${l}/${T.max}</span></b><span>${open ? esc(SNS.tuneDesc(id, k)) + ' per level' : `Unlocks at ${esc(E.name)} Lv.${T.req}`}</span></div>
           <button class="btn ${tok_ ? 'buy' : ''}" data-act="tune" data-id="${id}" data-k="${k}" data-n="${tN}" ${tok_ ? '' : 'disabled'}>${maxed ? 'Max' : open ? `+${tN} <span class="cost">${costStr(tc)}</span>` : ico('lock')}</button>
         </div>`;
       }).join('')}`;
@@ -5938,7 +5944,7 @@ function sPipeline(c) {
         <div class="pipe-tube p-cyan"></div>
         ${engNode('drill', 'cyan', 'scrapper')}
         <div class="pipe-tube p-good"></div>
-        ${outNode('good', 'hp', 'Troop Power', `×${c.P('dmg').toFixed(2)}`, 'var(--good)', 'squad damage, all sources', 'data-act="ledger" data-k="dmg"', `Squad damage from every source multiplied together. The Squad Drill's share: +${Math.round(SNS.enginePer(S, 'drill') * dr.lvl * 100)}% HP & damage. ${tapWord(1)} for the breakdown.`)}
+        ${outNode('good', 'hp', 'Troop Power', `×${c.P('dmg').toFixed(2)}`, 'var(--good)', 'squad damage, all sources', 'data-act="ledger" data-k="dmg"', `Squad damage from every source multiplied together. The Squad Drill's share: +${Math.round(SNS.enginePer(S, 'drill') * dr.lvl * 100)}% HP & damage.${c.P('dmg') > SNS.COMBAT_SOFT.knee ? ' Above ×3, extra damage and HP count for less (combat scaling).' : ''} ${tapWord(1)} for the breakdown.`)}
       </div>
       <div class="pipe-lane${pFocus === 'power' ? ' focused' : ''}${diag.lag === 'power' || diag.lag === 'data' ? ' lag' : ''}">
         ${laneHead('power', true)}
@@ -6966,7 +6972,7 @@ const HELP = [
     <p><b>Pipeline engines</b> fill on their own and level up automatically. Each level is a permanent multiplier:</p>
     <ul><li><b>Ore Smelter</b>: +15% Alloy per level, faster training.</li>
     <li><b>Power Capacitor</b>: +15% Power per level, more Data.</li>
-    <li><b>Squad Drill</b>: +7% squad HP & damage per level.</li>
+    <li><b>Squad Drill</b>: +4.5% squad HP & damage per level.</li>
     <li><b>Signal Decoder</b>: +12% incursion loot & Data per level.</li>
     <li><b>Scrap Press</b> (fed by the Squad Drill and Decoder levels): +12% Salvage per level.</li>
     <li><b>Lantern Array</b> (fed by the Scrap Press): +4% Signal regen per level and +1 max Signal every 5 levels.</li></ul>

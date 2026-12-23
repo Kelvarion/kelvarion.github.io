@@ -16963,6 +16963,7 @@ function dashFx(um, m, sq, dt) {
 // beta.21 item 8: what a unit shows when it is hit. Its health bar appears on damage and shrinks away 2 s after the last hit; its damage
 // is summed over a window into one number (per squad for ours, per defender for theirs), bigger hits drawing bigger numbers.
 // Returns the bar's scale (0 = hidden). `ud` is the unit mesh's userData, `u` the sim unit.
+const stillHurt = u => u.maxHp > 0 && u.hp < u.maxHp - 0.01;
 function unitHurtBar(ud, u, dt) {
   if (ud.lastHp == null) ud.lastHp = u.hp;
   if (u.hp < ud.lastHp - 0.01) { ud.hurtAgo = 0; ud.dmgAcc = (ud.dmgAcc || 0) + ud.lastHp - u.hp; }
@@ -17285,6 +17286,31 @@ function raidDropAt(cx, cy) {
 const _rfP1 = new THREE.Vector3(), _rfP2 = new THREE.Vector3(), _rfC = new THREE.Color();
 const _rfSeenBc = new Set(), _rfSeenUnits = new Set(), _rfAwayUnits = new Set(), _rfSeenDefs = new Set(), _rfDests = new Set(), _rfActiveFxKeys = new Set(), _rfEmptySet = new Set();
 const _rfQueued = [];
+// Ruling 325-C: after a blocked tap, a phone that can't see the open arc is carried to it
+function dropZoneSeen(R) {
+  const ar = R.arenaR || 15, tau = Math.PI * 2, z = bayZone(), mid = [];
+  let n = 0, on = 0;
+  for (const dz of R.dropZones) {
+    let span = dz.a1 - dz.a0;
+    while (span <= 0) span += tau;
+    span = Math.min(tau, span);
+    for (let i = 0; i < 12; i++) {
+      const a = dz.a0 + span * (i + 0.5) / 12, p = bayScreenAt({ x: Math.cos(a) * ar, y: Math.sin(a) * ar });
+      n++;
+      if (p.front && p.x >= 8 && p.x <= viewW - 8 && p.y >= z.topUI && p.y <= z.bot) on++;
+    }
+    mid.push({ span, x: Math.cos(dz.a0 + span / 2) * ar, y: Math.sin(dz.a0 + span / 2) * ar });
+  }
+  return { share: n ? on / n : 1, mid: mid.sort((a, b) => b.span - a.span)[0], zone: z };
+}
+function showDropZone() {
+  const R = currentRaid;
+  if (!raidDropZoneMats || !R || !Array.isArray(R.dropZones) || !R.dropZones.length) return false;
+  const v = dropZoneSeen(R);
+  if (v.share >= 0.34 || !v.mid) return false;
+  glideBayTo(v.mid, viewW / 2, (v.zone.y0 + v.zone.y1) / 2);
+  return true;
+}
 // Ruling 324-E: the open arc carries its name until every squad is down
 function frameDropTag(R) {
   let el = raidLabelEls.dropZone;
@@ -18287,9 +18313,9 @@ function frameRaid(s, dt, t) {
       um.scale.setScalar(m.hitFlash > 0 ? 1.06 : 1.0);
       dashFx(um, m, sq, dt);
       {
-        const bk = unitHurtBar(ud, m, dt), sd = raidSqDmg[sq.id] || (raidSqDmg[sq.id] = { acc: 0, t: 0, x: 0, z: 0, max: 1 });
+        unitHurtBar(ud, m, dt); const sd = raidSqDmg[sq.id] || (raidSqDmg[sq.id] = { acc: 0, t: 0, x: 0, z: 0, max: 1 });
         if (ud.dmgAcc > 0) { sd.acc += ud.dmgAcc; sd.x = m.x; sd.z = m.y; sd.max = m.maxHp || 1; ud.dmgAcc = 0; }
-        hpBar(um, m.hp / (m.maxHp || 1), bk > 0, false, bk);
+        hpBar(um, m.hp / (m.maxHp || 1), ud.barOn = stillHurt(m), false, 1);   // ruling 325-B: a hurt unit keeps its bar until healed
       }
       if (ud.waitK > 0) queued.push({ um, k: ud.waitK });
       if (m.stunT > 0) {
@@ -18402,8 +18428,8 @@ function frameRaid(s, dt, t) {
     poseUnit(dm, d, dt, null);
     dm.scale.setScalar((d.scale || 1) * (d.hitFlash > 0 ? 1.06 : 1.0));
     {
-      const bk = unitHurtBar(dud, d, dt), keep = d.kind === 'warden' || d.kind === 'assessor';
-      hpBar(dm, d.hp / (d.maxHp || 1), bk > 0 || keep, true, keep && bk <= 0 ? 1 : bk);
+      unitHurtBar(dud, d, dt); const keep = d.kind === 'warden' || d.kind === 'assessor';
+      hpBar(dm, d.hp / (d.maxHp || 1), dud.barOn = stillHurt(d) || keep, true, 1);
       dud.popT = (dud.popT || 0) + dt;
       if (dud.dmgAcc > 0 && (dud.popT > 0.4 || d.hp <= 0)) { unitDmgPop(d.x, 2.6 * (d.scale || 1), d.y, dud.dmgAcc, false, d.maxHp || 1); dud.dmgAcc = 0; dud.popT = 0; }
     }
@@ -19696,5 +19722,5 @@ function ambRaid(R, dt, t) {
   ambWildlife(st, dt, t);
 }
 
-window.World = { flashDropZones() { raidDzFlashAt = performance.now(); }, dropZoneMarks() { return raidDropZoneMats ? { rim: raidDropZoneMats.validRim.color.getHex(), fill: raidDropZoneMats.validFill.opacity, closed: raidDropZoneMats.invalidX.color.getHex() } : null; }, get defLayer() { return defLayer; }, defenseMarks() { return { chevrons: defLayer && defLayer.group.visible ? defLayer.arrow.count : 0, rings: defLayer && defLayer.group.visible ? defLayer.entry.count : 0, scouts: defVan ? defVan.units.map(u => ({ x: u.position.x, z: u.position.z, screen: defScreen(u.position.x, u.position.y + 1, u.position.z) })) : [] }; }, keyPan, FOE, PAINTS, setFoe(k) { if (FOE_SCHEMES[k]) { Object.assign(FOE, FOE_SCHEMES[k]); GLOW.static = FOE.light; for (const c in portraitCache) delete portraitCache[c]; } }, setPaint, get paint() { return paintKey; }, triggerHitStop, portrait, portraitCached(key, px) { return portraitCache[key + '@' + (px || 160)]; }, init, frame, resize, recenter, focusBuilding, focusPoint, focusWorldBase, zoomWorld, setWorldLock, setBuildPreview, getBuildPreview, setMovePick, clearRaidUi, getCameraInfo, projectGround, panTo, getNodePos, getLanternPos, setQuality, getQuality, getQualityInfo, setAmbient, getAmbient, setTimeOfDay, getTimeOfDay, getTimeOfDayInfo, setShake, getShake, raidStageFlash, lanternCast, get ready() { return ready; } };
+window.World = { showDropZone, raidBarOn(id) { const o = raidUnitObjs[id] || raidDefObjs[id]; return o ? !!o.userData.barOn : null; }, flashDropZones() { raidDzFlashAt = performance.now(); }, dropZoneMarks() { return raidDropZoneMats ? { rim: raidDropZoneMats.validRim.color.getHex(), fill: raidDropZoneMats.validFill.opacity, closed: raidDropZoneMats.invalidX.color.getHex() } : null; }, get defLayer() { return defLayer; }, defenseMarks() { return { chevrons: defLayer && defLayer.group.visible ? defLayer.arrow.count : 0, rings: defLayer && defLayer.group.visible ? defLayer.entry.count : 0, scouts: defVan ? defVan.units.map(u => ({ x: u.position.x, z: u.position.z, screen: defScreen(u.position.x, u.position.y + 1, u.position.z) })) : [] }; }, keyPan, FOE, PAINTS, setFoe(k) { if (FOE_SCHEMES[k]) { Object.assign(FOE, FOE_SCHEMES[k]); GLOW.static = FOE.light; for (const c in portraitCache) delete portraitCache[c]; } }, setPaint, get paint() { return paintKey; }, triggerHitStop, portrait, portraitCached(key, px) { return portraitCache[key + '@' + (px || 160)]; }, init, frame, resize, recenter, focusBuilding, focusPoint, focusWorldBase, zoomWorld, setWorldLock, setBuildPreview, getBuildPreview, setMovePick, clearRaidUi, getCameraInfo, projectGround, panTo, getNodePos, getLanternPos, setQuality, getQuality, getQualityInfo, setAmbient, getAmbient, setTimeOfDay, getTimeOfDay, getTimeOfDayInfo, setShake, getShake, raidStageFlash, lanternCast, get ready() { return ready; } };
 })();
