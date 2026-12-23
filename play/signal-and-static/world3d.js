@@ -3182,6 +3182,10 @@ let dbgYardFreeze = false, dbgYardFreezeT = null;   // dev (__dbgVis.yardFreeze)
 // take turns at the intake chutes and crystal faces (packHaulYard), so a Hub close to the field shows fewer at once.
 const HAUL_CAP = { low: 56, medium: 108, high: 160 };
 const HAUL_SHOW = { home: 30, outpost: 22 };             // Haulers shown at the home field and at an outpost (8 Dec 2026)
+// Ruling 305-B: how far the Hauler Treads upgrades show (0 → 1, gently: about a third by Lv 20, 9/10 by Lv 100), and the
+// travel-speed multiplier that follows it (never above 1.8×). Looks only; Alloy income is the sim's.
+const treadCurve = lvl => 1 - Math.exp(-Math.max(0, lvl) / 45);
+const haulSpeed = lvl => 1 + 0.8 * treadCurve(lvl);
 const HAUL_V = 3.0;                                   // world units per second (9 Dec 2026: was 2.2, they ambled)
 const HAUL_T = { tip: 0.65, pivot: 0.3, cut: 1.8 };  // seconds: tipping at the chute, each turn on the spot, cutting
 // per lode row: the most Haulers a clump hosts. One cutting spot per clump (7 Dec 2026): a Hauler is 0.6 m wide and a
@@ -4202,8 +4206,7 @@ function syncLodeYard(Y, lay, t, nReal, paused, hidden, s) {
   // Founder #797: Hauler Treads (s.workshop.treads) & Ore Smelter visibly drive faster Haulers, faster tread/cutter
   // cadence, and subtle dust/overdrive kick-up trails via a smooth accumulated yard clock (zero jumps on upgrade!).
   const treadLvl = (s && s.workshop && s.workshop.treads) || 0;
-  const smeltLvl = (s && s.engines && s.engines.smelter && s.engines.smelter.lvl) || 0;
-  const haulSpeedMul = 1 + Math.min(1.6, treadLvl * 0.09 + Math.floor(treadLvl / 25) * 0.18 + smeltLvl * 0.03);
+  const haulSpeedMul = haulSpeed(treadLvl), treadG = treadCurve(treadLvl);
   const dty = Math.min(0.1, Math.max(0, t - (Y.lastT != null ? Y.lastT : t)));
   Y.lastT = t;
   if (Y.haulClock == null) Y.haulClock = t;
@@ -4250,12 +4253,12 @@ function syncLodeYard(Y, lay, t, nReal, paused, hidden, s) {
     if (bk <= 0.01) continue;
     // Ruling 249-C: Articulated Hauler mining scoop dip, loaded suspension squat, and Extraction Hub dump tilt
     const bite = tr.mode === 2 && !paused ? Math.max(0, Math.min(1, tr.f / 0.25, (A.cut - tr.f) / 0.2)) : 0;
-    const drumRate = 21 + Math.min(18, treadLvl * 1.4);
+    const drumRate = 21 + 18 * treadG;
     // Scoop dip cycle at the lode face: distinct forward cutter nose-dip + bite chatter
     const scoopWave = bite ? Math.sin(t * 4.2 + A.seed * 1.7) : 0;
     const scoopDip = bite ? (0.095 + Math.max(0, scoopWave) * 0.085) * bite : 0;
     const nod = bite ? scoopDip + Math.sin(t * drumRate + A.seed) * 0.042 * bite
-      : (tr.mode === 1 && !paused && treadLvl > 0 ? Math.sin(t * (14 + Math.min(14, treadLvl * 1.2)) + A.seed) * Math.min(0.028, 0.008 + treadLvl * 0.002) : 0);
+      : (tr.mode === 1 && !paused && treadLvl > 0 ? Math.sin(t * (14 + 14 * treadG) + A.seed) * (0.008 + 0.02 * treadG) : 0);
     const jab = bite ? (Math.max(0, scoopWave) * 0.075 + (Math.sin(t * (drumRate * 0.5) + A.seed * 2) - 1) * 0.032) * bite : 0;
     // Smooth dump tilt at Extraction Hub / Relay chute (nose tips up slightly as rear ore hopper empties)
     let dumpTilt = 0;
@@ -4281,8 +4284,8 @@ function syncLodeYard(Y, lay, t, nReal, paused, hidden, s) {
     const fx = Math.sin(tr.yaw), fz = Math.cos(tr.yaw);
     if (tr.mode === 1 && !paused && treadLvl >= 1) {
       // Upgraded Hauler Treads kick up dual rear tread-dust plumes (+ overdrive thruster sparks at Lv.3+)
-      const tw = t * (2.6 + Math.min(2.4, treadLvl * 0.22)) + A.seed;
-      const dustScale = (0.38 + Math.min(0.45, treadLvl * 0.045)) * bk;
+      const tw = t * (2.6 + 2.4 * treadG) + A.seed;
+      const dustScale = (0.38 + 0.45 * treadG) * bk;
       for (let side = 0; side < 2; side++) {
         if (nd >= Y.dust.instanceMatrix.count) break;
         const u = (tw + side * 0.5) % 1;
@@ -4297,7 +4300,7 @@ function syncLodeYard(Y, lay, t, nReal, paused, hidden, s) {
       }
       if (treadLvl >= 3 && ns < Y.sparks.instanceMatrix.count) {
         const su = (tw * 1.4) % 1;
-        const sk = (1 - su) * Math.min(1.15, 0.55 + treadLvl * 0.06) * bk;
+        const sk = (1 - su) * (0.55 + 0.6 * treadG) * bk;
         _hP.set(tr.x - fx * (0.40 + su * 0.42), by + 0.15 + su * 0.18, tr.z - fz * (0.40 + su * 0.42));
         Y.sparks.setMatrixAt(ns++, _hM2.compose(_hP, _hI, _hS.set(sk, sk, sk)));
       }
@@ -4307,7 +4310,7 @@ function syncLodeYard(Y, lay, t, nReal, paused, hidden, s) {
       const cx = tr.x + fx * 0.46, cz = tr.z + fz * 0.46;
       for (let j = 0; j < 4; j++) {
         if (ns >= Y.sparks.instanceMatrix.count) break;
-        const w = t * (3.8 + Math.min(2.2, treadLvl * 0.2)) + j * 0.25 + A.seed, u = w - Math.floor(w), side = Math.sin(A.seed * 3.1 + j * 2.4 + Math.floor(w) * 1.7);
+        const w = t * (3.8 + 2.2 * treadG) + j * 0.25 + A.seed, u = w - Math.floor(w), side = Math.sin(A.seed * 3.1 + j * 2.4 + Math.floor(w) * 1.7);
         _hP.set(cx - fx * 0.32 * u - fz * side * 0.34 * u, by + 0.19 + u * 0.58 - u * u * 0.72, cz - fz * 0.32 * u + fx * side * 0.34 * u);
         const k = (1 - u) * 1.25 * bk;
         Y.sparks.setMatrixAt(ns++, _hM2.compose(_hP, _hI, _hS.set(k, k, k)));
@@ -11042,6 +11045,16 @@ const _linC = {};
 function defLin(h) { return _linC[h] || (_linC[h] = new THREE.Color(h).convertSRGBToLinear()); }
 const DEF_STUN = defLin(0x60a5fa);
 let defLayer = null;
+// Ruling 305: the enemy approach marker. A flat chevron in the ground plane with its tip on +Z, so a yaw of funnelYaw(dx, dz)
+// points it along the route toward the base.
+const FUNNEL_CHEVRON = [[0, 0.5], [-0.44, -0.08], [-0.44, -0.42], [0, 0.12], [0.44, -0.42], [0.44, -0.08]];
+const funnelYaw = (dx, dz) => Math.atan2(dx, dz);
+function funnelChevronGeo() {
+  const g = new THREE.BufferGeometry(), v = [];
+  for (const i of [0, 1, 2, 0, 2, 3, 0, 3, 4, 0, 4, 5]) v.push(FUNNEL_CHEVRON[i][0], 0, FUNNEL_CHEVRON[i][1]);
+  g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3));
+  return g;
+}
 const _glM = new THREE.Matrix4(), _glQ = new THREE.Quaternion(), _glP = new THREE.Vector3(), _glS = new THREE.Vector3(), _glC = new THREE.Color(), _glE = new THREE.Euler();
 // Ruling 301: several primitives welded into one geometry, so an armoured barricade or a pylon still draws in one call.
 // Each part is [geometry, x, y, z, rx, ry, shade]; shade is baked as a vertex colour and the instance colour tints it.
@@ -11147,8 +11160,11 @@ function defBuildLayer() {
   L.hpBack = inst(new THREE.PlaneGeometry(1, 0.13), bar(0x0b1220), 200); L.hpFill = inst(new THREE.PlaneGeometry(1, 0.13), bar(0xffffff), 200);
   L.hpBack.renderOrder = 30; L.hpFill.renderOrder = 31;
   L.barr = inst(defBarricadeGeo(), std({ map: defPlateTex(), vertexColors: true, roughness: 0.52, metalness: 0.5 }), 8);
-  L.arrow = inst(new THREE.ConeGeometry(0.28, 0.7, 4), new THREE.MeshBasicMaterial({ color: defLin(0xffffff), transparent: true, opacity: 0.85, depthWrite: false }), 220);
+  const routeMat = () => new THREE.MeshBasicMaterial({ color: defLin(0xffffff), transparent: true, opacity: 0.9, depthWrite: false, side: THREE.DoubleSide });
+  L.arrow = inst(funnelChevronGeo(), routeMat(), 220);
   L.arrow.renderOrder = 6;
+  L.entry = inst(new THREE.RingGeometry(0.62, 0.9, 28).rotateX(-Math.PI / 2), routeMat(), 8);
+  L.entry.renderOrder = 6;
   const lg = new THREE.BufferGeometry(); lg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(48 * 6), 3)); lg.setAttribute('color', new THREE.BufferAttribute(new Float32Array(48 * 6), 3));
   L.lines = new THREE.LineSegments(lg, new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.95, depthTest: false })); L.lines.frustumCulled = false; L.lines.renderOrder = 28; g.add(L.lines);
   L.flash = inst(new THREE.SphereGeometry(0.5, 8, 6), new THREE.MeshBasicMaterial({ color: defLin(0xffffff), transparent: true, opacity: 0.8, depthWrite: false }), 24); L.flash.renderOrder = 27;
@@ -11244,25 +11260,32 @@ function frameDefenseLayer(s, dt, t) {
   L.barr.instanceMatrix.needsUpdate = true; if (L.barr.instanceColor) L.barr.instanceColor.needsUpdate = true;
   // ---- the approach funnel
   const fun = (phase === 'alert' || phase === 'prep') && bridge && bridge.defenseFunnel ? bridge.defenseFunnel(s) : null;
-  L.arrow.count = 0;
+  L.arrow.count = 0; L.entry.count = 0;
   if (fun) {
-    const col = fun.sealed ? 0xfbbf24 : 0x67e8f9; L.arrow.material.color.copy(defLin(col));
-    let n = 0; const flow = (t * 2.2) % 1.4;
+    const still = !!(reducedMotionQ && reducedMotionQ.matches);
+    let n = 0, ne = 0; const flow = still ? 0.7 : (t * 2.2) % 1.4, pulse = still ? 1 : 1 + 0.22 * Math.sin(t * 5);
     for (const rt of fun.routes) {
       const pts = rt.points; if (pts.length < 2) continue;
+      // crimson where the enemy can walk in, amber where barricades seal or deflect the lane
+      _glC.copy(defLin(rt.sealed || (fun.flank && fun.sealed) ? 0xfbbf24 : 0xef4444));
+      if (ne < 8) {
+        _glE.set(0, 0, 0); _glQ.setFromEuler(_glE); _glP.set(pts[0][0], gy(pts[0][0], pts[0][1]) + 0.24, pts[0][1]); _glS.set(pulse, 1, pulse);
+        _glM.compose(_glP, _glQ, _glS); L.entry.setMatrixAt(ne, _glM); L.entry.setColorAt(ne++, _glC);
+      }
       let carry = flow;
       for (let i = 1; i < pts.length && n < 218; i++) {
         const ax = pts[i - 1][0], az = pts[i - 1][1], bx = pts[i][0], bz = pts[i][1], sl = Math.hypot(bx - ax, bz - az); if (sl < 0.01) continue;
         const dx = (bx - ax) / sl, dz = (bz - az) / sl;
         for (let d = carry; d < sl && n < 218; d += 1.4) {
           const px = ax + dx * d, pz = az + dz * d;
-          _glE.set(Math.PI / 2, Math.atan2(dx, dz), 0); _glQ.setFromEuler(_glE); _glP.set(px, gy(px, pz) + 0.2, pz); _glS.set(1, 1, 1);
-          _glM.compose(_glP, _glQ, _glS); L.arrow.setMatrixAt(n++, _glM);
+          _glE.set(0, funnelYaw(dx, dz), 0); _glQ.setFromEuler(_glE); _glP.set(px, gy(px, pz) + 0.22, pz); _glS.set(1, 1, 1);
+          _glM.compose(_glP, _glQ, _glS); L.arrow.setMatrixAt(n, _glM); L.arrow.setColorAt(n++, _glC);
         }
         carry = ((carry - sl) % 1.4 + 1.4) % 1.4;
       }
     }
-    L.arrow.count = n; L.arrow.instanceMatrix.needsUpdate = true;
+    L.arrow.count = n; L.arrow.instanceMatrix.needsUpdate = true; if (L.arrow.instanceColor) L.arrow.instanceColor.needsUpdate = true;
+    L.entry.count = ne; L.entry.instanceMatrix.needsUpdate = true; if (L.entry.instanceColor) L.entry.instanceColor.needsUpdate = true;
   }
   // ---- attackers, squads, health bars
   let nm = 0, nr = 0, na = 0, nb = 0, ns = 0; L.hpBack.count = 0; L.hpFill.count = 0;

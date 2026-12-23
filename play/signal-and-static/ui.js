@@ -3484,6 +3484,8 @@ function renderTopBar() {
       + `<button class="rd-ico" data-act="settings" title="Settings" aria-label="Settings" aria-haspopup="dialog"><span class="rd-gear" aria-hidden="true">⚙</span></button>`;
     setHtml('hud', html);
   }
+  cacheHudCounters();
+  tickHudCounters(0);   // a rebuild writes true values; put the displayed ones straight back
   const tb = $('topbar');
   if (tb && tb.offsetHeight) {
     const h = Math.max(46, tb.offsetHeight) + 'px';
@@ -3612,6 +3614,16 @@ updateTurnGate();
 
 // ---------------------------------------------------------------- BOTTOM: context panel + fleet card / incursion decks
 let lastMusicMood = '';
+// Ruling 305-C: while the same deck stays up, its buttons keep their nodes (prices and bars are written in place), so a card
+// under the pointer never re-mounts. Another building, site or screen still draws fresh.
+function setDeck(id, html) {
+  const el = $(id);
+  if (!el) return;
+  const key = `${screen}|${selBase}|${S.activeBase || 'hq'}|${moveMode ? 1 : 0}`;
+  const same = el._deck === key && !!el._deckHead && el._deckHead === el.firstElementChild;
+  setHtml(id, html, false, false, same);
+  el._deck = key; el._deckHead = el.firstElementChild;
+}
 function renderBottomConsole() {
   const inRaid = !!S.raid;
   const deck = $('opsdeck');
@@ -3748,7 +3760,7 @@ function renderBaseBottomDeck() {
   if (op?.offline) {
     const ready = SNS.readyDropships(S).length;
     currentCmds = [];
-    setHtml('centerconsole', `${outpostBarHtml()}${head(null, 'threat', `${op.name} · Occupied`, '', `<span class="mute">${ready ? 'Land a squad to take it back' : 'Load a squad at Forward Command'}</span>`,
+    setDeck('centerconsole', `${outpostBarHtml()}${head(null, 'threat', `${op.name} · Occupied`, '', `<span class="mute">${ready ? 'Land a squad to take it back' : 'Load a squad at Forward Command'}</span>`,
       `<button class="btn primary focus" data-act="raid_start" data-id="reclaim:${esc(op.id)}" ${ready ? '' : 'disabled'}>Reclaim</button>`)}`);
     setHtml('rightconsole', '');
     return;
@@ -3772,7 +3784,7 @@ function renderBaseBottomDeck() {
       mkCmd('E', 'strike', tCost ? 'Turret' : 'Turrets max', tCost, 'build_start', { id: 'turret' }, !!(tCost && SNS.canAfford(S, tCost)), 'hi-blue', 'Place a Defense Turret', 'turret'),
     ].join('');
     const stat = `<span>${art('hauler', 'alloy', 'xs')}${op.rigs.harv}${opHq}</span><span>${art('kite', 'power', 'xs')}${op.rigs.tap}</span>${refBuilt ? '<span class="good">+30% Hub</span>' : ''}`;
-    setHtml('centerconsole', `${outpostBarHtml()}${head(null, 'mast', op.name, 'Local expansion feeding your global stockpile', stat, buyMulBar())}<div class="build-tray">${cards.join('')}</div>${S.siege && S.siege.target === op.id ? siegeCardHtml() : ''}<div class="act-row">${finishRow(rowHtml)}</div>`);
+    setDeck('centerconsole', `${outpostBarHtml()}${head(null, 'mast', op.name, 'Local expansion feeding your global stockpile', stat, buyMulBar())}<div class="build-tray">${cards.join('')}</div>${S.siege && S.siege.target === op.id ? siegeCardHtml() : ''}<div class="act-row">${finishRow(rowHtml)}</div>`);
     setHtml('rightconsole', '');
     return;
   }
@@ -3890,7 +3902,7 @@ function renderBaseBottomDeck() {
   const mvChk = B.id !== 'hq' ? SNS.canMoveBuilding(S, B.id) : null;
   const moveBtn = mvChk ? `<button class="btn mv-btn${moveId === B.id ? ' active' : ''}" data-act="move_building" data-id="${B.id}" ${mvChk.ok ? '' : 'disabled'} title="${esc(mvChk.ok ? `Pick up the ${B.name} and set it down somewhere else. Free.` : mvChk.reason)}">${ico('base')} Move</button>` : '';
   const center = `${outpostBarHtml()}${ctxTabsHtml()}${head(B.id, B.kind, B.name, B.desc, stat, (showBuyMul && rv('mult') ? buyMulBar() : '') + moveBtn)}${B.id === 'hq' && defenseAlertUp() ? defenseCardHtml() : ''}${body}${B.id === 'hq' && !defenseAlertUp() ? defenseCardHtml() : ''}${rowHtml ? `<div class="act-row">${finishRow(rowHtml)}</div>` : ''}`;
-  setHtml('centerconsole', center);
+  setDeck('centerconsole', center);
 
   // Fleet card: ships, readiness and the way to the World Map
   // Owner (9 Dec 2026): a Beryl button right above the Fleet card finishes every queued troop at once
@@ -3901,7 +3913,7 @@ function renderBaseBottomDeck() {
       <div class="fc-ships">${S.dropships.map(d => { const n = SNS.seatsOf(d.units), capN = SNS.shipCap(d); return `<i class="${d.status === 'ready' ? 'rdy' : n ? 'part' : ''}" title="${esc(d.name)}: ${n}/${capN} aboard"></i>`; }).join('')}</div>
       <button class="btn ${ready.length ? 'primary' : ''}" data-act="screen" data-s="world">${ico('compass')} World Map <kbd>M</kbd></button>
     </div>` : '');
-  setHtml('rightconsole', (trainBtn ? `<div class="train-wrap">${trainBtn}</div>` : '') + fleet);
+  setDeck('rightconsole', (trainBtn ? `<div class="train-wrap">${trainBtn}</div>` : '') + fleet);
 }
 
 // ---------------------------------------------------------------- INCURSION HUD, SQUAD DECK & LANTERN DECK
@@ -7927,6 +7939,40 @@ function researchFill(f) { const k = Math.max(0, Math.min(1, f)); return 1 - Mat
 // 7 Dec 2026 (owner): progress fills move every frame; their text still updates on the ~18 Hz tick below.
 // Elements are re-found every 250 ms or when one leaves the page, so a frame only writes widths.
 let fastBarEls = null, fastBarAt = 0;
+// Ruling 305: the rail counters, every frame. Display only (S is never written): steady income shows as it lands, a jump
+// (drop, spend) eases out over about a quarter second. Loading, restoring and Rollback snap.
+const HUD_WHOLE = new Set(['keys', 'medal', 'dp', 'genome']);   // slow whole-number currencies are never eased
+let hudEls = [], hudRateEls = [], hudDisp = {}, hudS = null, hudRb = 0;
+function cacheHudCounters() {
+  hudEls = [...document.querySelectorAll('#hud [data-hudv], #baseres [data-hudv]')];
+  hudRateEls = [...document.querySelectorAll('#hud [data-hudr], #baseres [data-hudr]')];
+}
+function hudTrue(k) {
+  return k === 'dp' ? S.dp : k === 'medal' ? S.comm : k === 'credits' ? S.exped?.credits : k === 'biomass' ? S.dome?.biomass : k === 'genome' ? S.dome?.genome : S.res[k];
+}
+// Chakra Petch has no tabular figures, so each digit gets its own fixed cell and a ticking number never changes width
+function setHudNum(el, text) {
+  if (el.textContent !== text || !el.firstElementChild) el.innerHTML = text.replace(/\d/g, '<i class="dg">$&</i>');
+}
+function tickHudCounters(fdt) {
+  if (!S) return;
+  if (S !== hudS || (S.rollbacks || 0) !== hudRb) { hudDisp = {}; hudS = S; hudRb = S.rollbacks || 0; }
+  const calm = calmMotion(), keep = Math.exp(-fdt / 0.09);
+  for (const el of hudEls) {
+    const k = el.dataset.hudv, v = hudTrue(k) || 0;
+    const d = hudDisp[k] || (hudDisp[k] = { last: v, err: 0 });
+    const jump = v - d.last, flow = Math.abs(S.rate?.[k] || 0) * fdt * (S.devSpeed || 1);
+    d.last = v;
+    if (calm || HUD_WHOLE.has(k)) d.err = 0;
+    else {
+      if (Math.abs(jump) > flow * 3 + 0.5) d.err += jump;
+      d.err *= keep;
+      if (Math.abs(d.err) < Math.max(0.5, Math.abs(v) * 2e-4)) d.err = 0;
+    }
+    const shown = v - d.err, text = fmt(Math.abs(shown) < 1000 ? Math.floor(shown + 1e-6) : shown);   // no fractions flickering
+    setHudNum(el, text);
+  }
+}
 function updateFastBars() {
   const now = performance.now();
   if (!fastBarEls || now - fastBarAt > 250 || fastBarEls.some(e => !e.isConnected)) {
@@ -8076,18 +8122,10 @@ function updateLiveBars() {
       }
       if (S.galaxy && S.galaxy.empires) for (const f of galAllFids(S.galaxy)) { const E = S.galaxy.empires[f]; if (E && !isUnallyable(f)) setLiveBar('rel_' + f, (E.rel + 100) / 200, galRelText(f, E)); }
     }
-    for (const k of ['alloy', 'power', 'data', 'salvage', 'isotopes', 'keys']) {
-      const fv = fmt(S.res[k] || 0);
-      document.querySelectorAll(`[data-hudv="${k}"]`).forEach(el => { if (el.textContent !== fv) el.textContent = fv; });
-      if (S.rate[k] != null) {
-        const fr = '+' + fmt(S.rate[k]) + '/s';
-        document.querySelectorAll(`[data-hudr="${k}"]`).forEach(er => { if (er.textContent !== fr) er.textContent = fr; });
-      }
-    }
-    // r4: the rail's screen currencies that live outside S.res (Upgrades shops, the Dome)
-    for (const [k, v] of [['dp', S.dp], ['medal', S.comm], ['credits', S.exped?.credits], ['biomass', S.dome?.biomass], ['genome', S.dome?.genome]]) {
-      const fv = fmt(v || 0);
-      document.querySelectorAll(`#hud [data-hudv="${k}"]`).forEach(el => { if (el.textContent !== fv) el.textContent = fv; });
+    for (const er of hudRateEls) {
+      const k = er.dataset.hudr;
+      if (S.rate[k] == null) continue;
+      setHudNum(er, '+' + fmt(S.rate[k]) + '/s');
     }
   }
 
@@ -10830,7 +10868,7 @@ function frame(ts) {
       }
       SNS.tickBoarding(S, fdt);
 
-      if (!S.raid) updateFastBars();
+      if (!S.raid) { updateFastBars(); tickHudCounters(fdt); }
       if (now - lastUiSync >= 55) {
         lastUiSync = now;
         updateLiveBars();

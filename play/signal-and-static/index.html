@@ -215,11 +215,13 @@ html[data-rvg~="power"] [data-rv="power"],html[data-rvg~="hauler"] [data-rv="hau
 .tr-guide .g-skip:hover{color:#fff}
 .tr-res{margin-left:auto;display:flex;align-items:center;gap:6px;flex:none}
 .rd{display:flex;align-items:center;gap:7px;padding:4px 10px 4px 8px;border-radius:7px;border:1px solid rgba(255,255,255,.09);border-left:2.5px solid var(--line2);background:linear-gradient(180deg,rgba(18,30,52,.88),rgba(10,18,34,.92));min-width:96px;text-align:left;cursor:pointer;transition:border-color .12s,background .12s,transform .08s}
-.rd:hover{background:linear-gradient(180deg,rgba(26,44,74,.95),rgba(14,24,44,.96));border-color:rgba(125,211,252,.45);transform:translateY(-1px)}
+.rd:hover{background:linear-gradient(180deg,rgba(26,44,74,.95),rgba(14,24,44,.96));border-color:rgba(125,211,252,.45)}
 .rd:active{transform:translateY(0)}
 .rd .ico{width:18px;height:18px;padding:2.5px;border-radius:4px;flex:none;box-shadow:0 1px 4px rgba(0,0,0,.4)}
 .rd b{display:block;font:700 calc(15.5px*var(--ts,1))/1.05 "Chakra Petch",sans-serif;font-variant-numeric:tabular-nums;letter-spacing:.01em}
 .rd small{display:block;font:600 calc(11px*var(--ts,1))/1.15 Inter,sans-serif;color:#8ba7cc;margin-top:2px;font-variant-numeric:tabular-nums}
+[data-hudv],[data-hudr]{font-variant-numeric:tabular-nums}
+[data-hudv] .dg,[data-hudr] .dg{display:inline-block;width:.6em;text-align:center;font-style:normal}
 .rd.alloy{border-left-color:var(--alloy)}.rd.alloy .ico{background:var(--alloy);color:#2a1604}.rd.alloy b{color:#ffc266}
 .rd.power{border-left-color:var(--power)}.rd.power .ico{background:var(--power);color:#04202c}.rd.power b{color:#7dd3fc}
 .rd.data{border-left-color:var(--data)}.rd.data .ico{background:var(--data);color:#1a1030}.rd.data b{color:#d8b4fe}
@@ -373,7 +375,7 @@ html[data-rvg~="power"] [data-rv="power"],html[data-rvg~="hauler"] [data-rv="hau
 .build-tray{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding:4px 0 2px}
 .build-tray::-webkit-scrollbar,.ctx-tabs::-webkit-scrollbar,.squad-row::-webkit-scrollbar,.tab-bar::-webkit-scrollbar{display:none}
 .build-card{flex:0 0 auto;min-width:152px;max-width:210px;display:flex;flex-direction:column;gap:3px;padding:6px 8px;border-radius:6px;border:1.5px solid rgba(52,211,153,.48);background:linear-gradient(180deg,rgba(16,38,44,.92),rgba(10,20,32,.95));color:var(--ink);text-align:left;cursor:pointer;transition:border-color .12s,transform .1s}
-.build-card:hover:not([disabled]){border-color:#6ee7b7;transform:translateY(-1px)}
+.build-card:hover:not([disabled]){border-color:#6ee7b7}
 .build-card[disabled]{opacity:.48;cursor:default;border-color:var(--line)}
 .build-card.building{border-color:var(--cyan);background:linear-gradient(180deg,rgba(14,34,58,.92),rgba(8,18,32,.95));opacity:.9}
 .build-card.active{border-color:var(--keys);box-shadow:0 0 0 2px rgba(255,210,58,.45)}
@@ -538,7 +540,7 @@ html[data-rvg~="power"] [data-rv="power"],html[data-rvg~="hauler"] [data-rv="hau
 .res-ledger[hidden]{display:none}
 .rl-head{display:flex;justify-content:space-between;align-items:center;padding:0 2px 3px;border-bottom:1px solid rgba(80,140,200,.22);font:700 calc(9.5px*var(--ts,1))/1 "Chakra Petch",sans-serif;letter-spacing:.16em;text-transform:uppercase;color:#7f9cc0}
 .rl-row{display:flex;align-items:center;gap:7px;width:100%;padding:5px 7px;border-radius:5px;border:1px solid rgba(255,255,255,.06);border-left:2.5px solid var(--line2);background:rgba(16,27,48,.76);text-align:left;cursor:pointer;transition:background .12s,border-color .12s,transform .08s}
-.rl-row:hover{background:rgba(26,44,74,.94);border-color:rgba(125,211,252,.42);transform:translateX(1px)}
+.rl-row:hover{background:rgba(26,44,74,.94);border-color:rgba(125,211,252,.42)}
 .rl-row .ico{width:17px;height:17px;padding:2px;border-radius:3px;flex:none}
 .rl-row .rl-txt{flex:1;min-width:0;display:flex;align-items:baseline;justify-content:space-between;gap:6px}
 .rl-row b{font:700 calc(14.5px*var(--ts,1))/1 "Chakra Petch",sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}
@@ -670,7 +672,7 @@ html[data-rvg~="power"] [data-rv="power"],html[data-rvg~="hauler"] [data-rv="hau
 .op-net-card{display:flex;flex-direction:column;gap:4px;padding:8px 10px;border-radius:8px;border:1px solid var(--line);background:#0c1528}
 .op-net-card.jammed{border-color:var(--threat);background:#251019}
 .pipe-node{background:linear-gradient(180deg,#1e3154,#14223d);border:2.5px solid var(--line2);border-radius:12px;padding:10px;cursor:pointer;transition:border-color .12s,transform .1s}
-.pipe-node:hover{border-color:#93c5fd;transform:translateY(-1px)}
+.pipe-node:hover{border-color:#93c5fd;filter:brightness(1.1)}
 .pipe-node.sel{border-color:var(--keys);box-shadow:0 0 0 2px rgba(255,210,58,.35),0 0 18px rgba(255,210,58,.25)}
 .pipe-node.n-alloy{border-color:#c26a06}.pipe-node.n-power{border-color:#0284c7}.pipe-node.n-cyan{border-color:#2563eb}.pipe-node.n-data{border-color:#7e22ce}.pipe-node.n-good{border-color:#059669}
 .pipe-node .pn-top{display:flex;align-items:center;gap:7px;margin-bottom:6px}
@@ -684,7 +686,7 @@ html[data-rvg~="power"] [data-rv="power"],html[data-rvg~="hauler"] [data-rv="hau
 /* UPGRADE TILE GRIDS (Research, Workshop) */
 .res-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(126px,1fr));gap:10px}
 .rtile{display:flex;flex-direction:column;align-items:center;gap:5px;padding:10px 8px;border-radius:12px;border:2.5px solid #35507a;background:linear-gradient(180deg,#1d2f52,#111d36);cursor:pointer;text-align:center;transition:transform .1s,border-color .12s}
-.rtile:hover{transform:translateY(-2px);border-color:#93c5fd}
+.rtile:hover{border-color:#93c5fd;filter:brightness(1.1)}
 .rtile.sel{border-color:var(--keys);background:linear-gradient(180deg,#2c365c,#19203a);box-shadow:0 0 14px rgba(255,210,58,.3)}
 .rtile.maxed{border-color:var(--good);opacity:.78}
 .rtile.locked{opacity:.42}
@@ -1361,7 +1363,7 @@ body:has(#coach:not([hidden])) .offer-card{display:none}   /* never next to a co
 .build-card .bc-eff{font:600 calc(11px*var(--ts,1))/1.2 Inter,sans-serif;color:#93c5fd;max-width:100%;white-space:normal;text-align:center}
 .build-card .bc-c{justify-content:center;font-size:calc(11px*var(--ts,1))}
 .build-card em{position:absolute;top:5px;right:6px;font:700 calc(11px*var(--ts,1))/1.5 "Chakra Petch",sans-serif;font-style:normal;color:#cbd5e1;background:rgba(4,8,15,.75);padding:0 5px;border-radius:6px}
-.build-card:hover:not([disabled]){transform:translateY(-2px);box-shadow:inset 0 1px 0 rgba(255,255,255,.16),0 5px 0 #06101a,0 10px 16px rgba(0,0,0,.4)}
+.build-card:hover:not([disabled]){filter:brightness(1.08);box-shadow:inset 0 1px 0 rgba(255,255,255,.16),0 5px 0 #06101a,0 10px 16px rgba(0,0,0,.4)}
 .build-card:active:not([disabled]){transform:translateY(2px);box-shadow:inset 0 1px 0 rgba(255,255,255,.1),0 1px 0 #06101a}
 .build-card[disabled]{opacity:.55;filter:grayscale(.6)}
 .build-card.building{opacity:1;filter:none;border-color:var(--cyan);background:radial-gradient(90% 65% at 50% 32%,rgba(42,212,255,.25),transparent 72%),linear-gradient(180deg,#14324d,#0a1a2e)}
@@ -1378,7 +1380,7 @@ body:has(#coach:not([hidden])) .offer-card{display:none}   /* never next to a co
 .act-btn .ae{grid-column:2;font:600 calc(11px*var(--ts,1))/1.15 Inter,sans-serif;color:#a7f3d0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .act-btn .cmini{grid-column:2;font-size:calc(11px*var(--ts,1))}
 .act-btn:only-child,.act-btn .al:only-child{grid-row:1/3}
-.act-btn:hover:not([disabled]){filter:brightness(1.15);border-color:#93c5fd;transform:translateY(-1px)}
+.act-btn:hover:not([disabled]){filter:brightness(1.15);border-color:#93c5fd}
 .act-btn:active:not([disabled]){transform:translateY(2px);box-shadow:inset 0 1px 0 rgba(255,255,255,.1),0 1px 0 #07101e,0 2px 6px rgba(0,0,0,.4)}
 .act-btn[disabled]{opacity:.5;filter:grayscale(.7);box-shadow:inset 0 1px 0 rgba(255,255,255,.06)}
 .act-btn.hi{background:linear-gradient(180deg,#1f5c4a,#15402f 58%,#0f3127);border-color:rgba(52,211,153,.6)}
@@ -2745,7 +2747,7 @@ body.clock-on #raidtip{display:none!important}
 <div id="modal"></div>
 <div id="rotategate" role="dialog" aria-modal="true" aria-labelledby="rg-title" hidden></div>
 
-<script>window.SNS_VERSION = '0.9.0-beta.28'; // the one version number: title screen corner, Settings, Help; tools/build_release.py names the zip and butler --userversion from it
+<script>window.SNS_VERSION = '0.9.0-beta.29'; // the one version number: title screen corner, Settings, Help; tools/build_release.py names the zip and butler --userversion from it
 window.SNS_RELEASE = true; // tools/build_release.py sets this to true in dist/: dev URL hooks are ignored, Time Lapse and Developer Tools are hidden
 if (!window.SNS_RELEASE && /[?&]hud=0(?:&|$)/.test(location.search)) document.documentElement.classList.add('hud-off');   // store-art capture mode (R268/run:825): the 3D scene alone, no interface; source builds only
 window.SNS_GA = {"key": "760a1688bff15b009274dd2e0d2b4bcb", "secret": "e4b88e31570b27232497f1637a22500ad28e81c9"}; // tools/build_release.py fills this from tools/ga_keys.json (git-ignored): anonymous opt-in stats, release builds only
