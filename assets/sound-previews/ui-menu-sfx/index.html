@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>UI &amp; Menu SFX Library free sound preview: hear 30 of the 216 sounds in your browser</title>
+<title>UI Sound Effects for Games: hear 30 free, 216 in the pack</title>
 <meta name="description" content="Click to hear free sounds from UI &amp; Menu SFX Library. This page holds the 30 free sounds; the full library has 216.">
 <link rel="canonical" href="https://kelvarionworks.com/assets/sound-previews/ui-menu-sfx/">
-<meta property="og:title" content="UI &amp; Menu SFX Library free sound preview: hear 30 of the 216 sounds in your browser">
+<meta property="og:title" content="UI Sound Effects for Games: hear 30 free, 216 in the pack">
 <meta property="og:description" content="Click to hear free sounds from UI &amp; Menu SFX Library. This page holds the 30 free sounds; the full library has 216.">
 
 <meta property="og:type" content="article">
@@ -17,7 +17,7 @@
 <main class="article"><p class="sale70" style="background:#f7f5f0;border:1px solid #d9d2c3;border-left:6px solid #b84a14;border-radius:8px;padding:12px 16px;margin:0 0 20px;color:#111315"><strong>70% off Winter Sale through Jan 5</strong> ($1.49&ndash;$8.70 per pack, all 13 for $56.98). <a href="https://itch.io/s/235184/kelvarion-winter-sale-godot-4-kits-game-ui-and-sfx?utm_source=site&amp;utm_campaign=winter_sale_70&amp;utm_content=snd-ui-menu-sfx" data-track="itch_click" data-track-meta="sale70:snd-ui-menu-sfx" target="_blank" rel="noopener" style="color:#8a3300;font-weight:700">See the sale on itch.io</a></p>
 
 <style>.sp{background:#10131c;color:#e9edf7;border-radius:10px;padding:14px 18px;margin:16px 0}.sp h2{font-size:14px;margin:12px 0 6px;color:#ffd166}.sp .g{display:flex;flex-wrap:wrap;gap:6px}.sp button{background:#1b2030;color:#e9edf7;border:1px solid #2d3550;border-radius:6px;padding:10px 12px;min-height:44px;font:inherit;cursor:pointer}.sp button:hover,.sp button:focus-visible{border-color:#ffd166;outline:none}.sp button.on{background:#2d3550}</style>
-<h1>UI &amp; Menu SFX Library: free sound preview</h1>
+<h1>UI Sound Effects for Games: free preview of UI &amp; Menu SFX Library</h1>
 <p>Press a button to hear a sound. Nothing plays until you click. This page holds the 30 free sounds; the full library has 216.</p>
 <div class="sp">
 <h2>Cancel</h2><div class="g"><button type="button" data-src="sounds/glass_cancel_01.ogg">cancel 01</button><button type="button" data-src="sounds/minimal_cancel_01.ogg">cancel 01</button><button type="button" data-src="sounds/wood_cancel_01.ogg">cancel 01</button></div><h2>Click</h2><div class="g"><button type="button" data-src="sounds/glass_click_01.ogg">click 01</button><button type="button" data-src="sounds/glass_click_02.ogg">click 02</button><button type="button" data-src="sounds/minimal_click_01.ogg">click 01</button><button type="button" data-src="sounds/minimal_click_02.ogg">click 02</button><button type="button" data-src="sounds/wood_click_01.ogg">click 01</button><button type="button" data-src="sounds/wood_click_02.ogg">click 02</button></div><h2>Confirm</h2><div class="g"><button type="button" data-src="sounds/glass_confirm_01.ogg">confirm 01</button><button type="button" data-src="sounds/minimal_confirm_01.ogg">confirm 01</button><button type="button" data-src="sounds/wood_confirm_01.ogg">confirm 01</button></div><h2>Error</h2><div class="g"><button type="button" data-src="sounds/glass_error_01.ogg">error 01</button><button type="button" data-src="sounds/minimal_error_01.ogg">error 01</button><button type="button" data-src="sounds/wood_error_01.ogg">error 01</button></div><h2>Hover</h2><div class="g"><button type="button" data-src="sounds/glass_hover_01.ogg">hover 01</button><button type="button" data-src="sounds/glass_hover_02.ogg">hover 02</button><button type="button" data-src="sounds/minimal_hover_01.ogg">hover 01</button><button type="button" data-src="sounds/minimal_hover_02.ogg">hover 02</button><button type="button" data-src="sounds/wood_hover_01.ogg">hover 01</button><button type="button" data-src="sounds/wood_hover_02.ogg">hover 02</button></div><h2>Level Up</h2><div class="g"><button type="button" data-src="sounds/glass_level_up_01.ogg">level up 01</button><button type="button" data-src="sounds/minimal_level_up_01.ogg">level up 01</button><button type="button" data-src="sounds/wood_level_up_01.ogg">level up 01</button></div><h2>Notification</h2><div class="g"><button type="button" data-src="sounds/glass_notification_01.ogg">notification 01</button><button type="button" data-src="sounds/minimal_notification_01.ogg">notification 01</button><button type="button" data-src="sounds/wood_notification_01.ogg">notification 01</button></div><h2>Pickup</h2><div class="g"><button type="button" data-src="sounds/glass_pickup_01.ogg">pickup 01</button><button type="button" data-src="sounds/minimal_pickup_01.ogg">pickup 01</button><button type="button" data-src="sounds/wood_pickup_01.ogg">pickup 01</button></div>
@@ -28,7 +28,7 @@
   document.addEventListener('click',function(e){
     var b=e.target.closest('button[data-src]'); if(!b) return;
     if(current){current.pause(); if(btn) btn.classList.remove('on');}
-    current=new Audio(b.getAttribute('data-src')); btn=b; b.classList.add('on');
+    var src=b.getAttribute('data-src'); if(!new Audio().canPlayType('audio/ogg; codecs="vorbis"')) src=src.replace(/\.ogg$/,'.mp3'); current=new Audio(src); btn=b; b.classList.add('on');
     current.addEventListener('ended',function(){b.classList.remove('on');});
     current.play();
   });

@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Sci-Fi &amp; Tactical SFX free sound preview: hear 20 of the 314 sounds in your browser</title>
+<title>Sci-Fi Sound Effects for Games: hear 20 free, 314 in the pack</title>
 <meta name="description" content="Click to hear free sounds from Sci-Fi &amp; Tactical SFX. This page holds the 20 free sounds; the full library has 314. Long loops are cut to 12 seconds here.">
 <link rel="canonical" href="https://kelvarionworks.com/assets/sound-previews/sci-fi-tactical-sfx/">
-<meta property="og:title" content="Sci-Fi &amp; Tactical SFX free sound preview: hear 20 of the 314 sounds in your browser">
+<meta property="og:title" content="Sci-Fi Sound Effects for Games: hear 20 free, 314 in the pack">
 <meta property="og:description" content="Click to hear free sounds from Sci-Fi &amp; Tactical SFX. This page holds the 20 free sounds; the full library has 314. Long loops are cut to 12 seconds here.">
 
 <meta property="og:type" content="article">
@@ -17,7 +17,7 @@
 <main class="article"><p class="sale70" style="background:#f7f5f0;border:1px solid #d9d2c3;border-left:6px solid #b84a14;border-radius:8px;padding:12px 16px;margin:0 0 20px;color:#111315"><strong>70% off Winter Sale through Jan 5</strong> ($1.49&ndash;$8.70 per pack, all 13 for $56.98). <a href="https://itch.io/s/235184/kelvarion-winter-sale-godot-4-kits-game-ui-and-sfx?utm_source=site&amp;utm_campaign=winter_sale_70&amp;utm_content=snd-sci-fi-tactical-sfx" data-track="itch_click" data-track-meta="sale70:snd-sci-fi-tactical-sfx" target="_blank" rel="noopener" style="color:#8a3300;font-weight:700">See the sale on itch.io</a></p>
 
 <style>.sp{background:#10131c;color:#e9edf7;border-radius:10px;padding:14px 18px;margin:16px 0}.sp h2{font-size:14px;margin:12px 0 6px;color:#ffd166}.sp .g{display:flex;flex-wrap:wrap;gap:6px}.sp button{background:#1b2030;color:#e9edf7;border:1px solid #2d3550;border-radius:6px;padding:10px 12px;min-height:44px;font:inherit;cursor:pointer}.sp button:hover,.sp button:focus-visible{border-color:#ffd166;outline:none}.sp button.on{background:#2d3550}</style>
-<h1>Sci-Fi &amp; Tactical SFX: free sound preview</h1>
+<h1>Sci-Fi Sound Effects for Games: free preview of Sci-Fi &amp; Tactical SFX</h1>
 <p>Press a button to hear a sound. Nothing plays until you click. Long loops are cut to 12 seconds here. This page holds the 20 free sounds; the full library has 314.</p>
 <div class="sp">
 <h2>Alarms</h2><div class="g"><button type="button" data-src="sounds/SCIFI_ALM_Klaxon_01.ogg">Klaxon 01</button></div><h2>Ambience loops (cut to 12 s)</h2><div class="g"><button type="button" data-src="sounds/SCIFI_AMB_Command_Bridge_Loop_01.ogg">Command Bridge Loop 01</button><button type="button" data-src="sounds/SCIFI_AMB_Deep_Space_Drone_Loop_01.ogg">Deep Space Drone Loop 01</button><button type="button" data-src="sounds/SCIFI_AMB_Engine_Room_Loop_01.ogg">Engine Room Loop 01</button></div><h2>Explosions</h2><div class="g"><button type="button" data-src="sounds/SCIFI_EXP_Medium_01.ogg">Medium 01</button><button type="button" data-src="sounds/SCIFI_EXP_Small_01.ogg">Small 01</button></div><h2>Impacts</h2><div class="g"><button type="button" data-src="sounds/SCIFI_IMP_Armor_Hit_01.ogg">Armor Hit 01</button><button type="button" data-src="sounds/SCIFI_IMP_Shield_Hit_01.ogg">Shield Hit 01</button></div><h2>Signals</h2><div class="g"><button type="button" data-src="sounds/SCIFI_SIG_Glitch_Stutter_01.ogg">Glitch Stutter 01</button><button type="button" data-src="sounds/SCIFI_SIG_Radio_Static_01.ogg">Radio Static 01</button></div><h2>Tech</h2><div class="g"><button type="button" data-src="sounds/SCIFI_TEC_Door_Open_01.ogg">Door Open 01</button><button type="button" data-src="sounds/SCIFI_TEC_Shield_Up_01.ogg">Shield Up 01</button><button type="button" data-src="sounds/SCIFI_TEC_Teleport_In_01.ogg">Teleport In 01</button></div><h2>UI</h2><div class="g"><button type="button" data-src="sounds/SCIFI_UI_Confirm_01.ogg">Confirm 01</button><button type="button" data-src="sounds/SCIFI_UI_Error_Deny_01.ogg">Error Deny 01</button><button type="button" data-src="sounds/SCIFI_UI_Radar_Ping_01.ogg">Radar Ping 01</button></div><h2>Weapons</h2><div class="g"><button type="button" data-src="sounds/SCIFI_WPN_Charge_Up_01.ogg">Charge Up 01</button><button type="button" data-src="sounds/SCIFI_WPN_Laser_Pistol_01.ogg">Laser Pistol 01</button><button type="button" data-src="sounds/SCIFI_WPN_Plasma_Blast_01.ogg">Plasma Blast 01</button><button type="button" data-src="sounds/SCIFI_WPN_Railgun_01.ogg">Railgun 01</button></div>
@@ -28,7 +28,7 @@
   document.addEventListener('click',function(e){
     var b=e.target.closest('button[data-src]'); if(!b) return;
     if(current){current.pause(); if(btn) btn.classList.remove('on');}
-    current=new Audio(b.getAttribute('data-src')); btn=b; b.classList.add('on');
+    var src=b.getAttribute('data-src'); if(!new Audio().canPlayType('audio/ogg; codecs="vorbis"')) src=src.replace(/\.ogg$/,'.mp3'); current=new Audio(src); btn=b; b.classList.add('on');
     current.addEventListener('ended',function(){b.classList.remove('on');});
     current.play();
   });
