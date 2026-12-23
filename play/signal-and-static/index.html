@@ -18,7 +18,7 @@
    context panel and one action row at the bottom, and a flat tab bar for the system screens. Panels wear cyan
    corner brackets like a viewfinder; STATIC is red, SIGNAL is cyan. */
 :root{
-  color-scheme:dark;--rail-min-h:54px;--sa-t:max(env(safe-area-inset-top,0px),var(--safe-area-inset-top,0px));--sa-r:max(env(safe-area-inset-right,0px),var(--safe-area-inset-right,0px));--sa-b:max(env(safe-area-inset-bottom,0px),var(--safe-area-inset-bottom,0px));--sa-l:max(env(safe-area-inset-left,0px),var(--safe-area-inset-left,0px));--rail-h:calc(var(--rail-min-h) + var(--sa-t));--tabs-h:40px;
+  color-scheme:dark;--rail-min-h:54px;--sa-t:max(env(safe-area-inset-top,0px),var(--safe-area-inset-top,0px));--sa-r:max(env(safe-area-inset-right,0px),var(--safe-area-inset-right,0px));--sa-b:max(env(safe-area-inset-bottom,0px),var(--safe-area-inset-bottom,0px));--sa-l:max(env(safe-area-inset-left,0px),var(--safe-area-inset-left,0px));--rail-h:calc(var(--rail-min-h) + var(--sa-t));--tabs-h:46px;
   --bg:#060a12;--panel:#0e1728;--panel2:#132038;--card:#172540;--line:#2d4266;--line2:#3e5a88;
   --ink:#f4f8ff;--mute:#9ab0ce;--cyan:#2ad4ff;--team:#0d9488;--team-hi:#2dd4bf;--team-pale:#99f6e4;
   --red:#ff4d6a;--amber:#ffb020;--alloy:#ff9a1f;--power:#38bdf8;--data:#c084fc;
@@ -45,6 +45,19 @@ button,select{font:inherit;color:inherit}
 .tag{position:absolute;left:0;top:0;white-space:nowrap;font:700 calc(11px*var(--ts,1))/1.15 "Chakra Petch",sans-serif;padding:3px 8px;border-radius:9px;background:rgba(10,16,30,.92);border:1.5px solid var(--line2);color:var(--ink);will-change:transform;box-shadow:0 3px 10px rgba(0,0,0,.5)}
 .tag.node{font-size:calc(11px*var(--ts,1));color:#2a1604;background:var(--alloy);border-color:#ffe0b2;display:inline-flex;align-items:center;gap:3px}
 .tag.node.power{color:#04202c;background:var(--power);border-color:#d7f4ff}
+.tag.drop-zone{background:rgba(2,44,34,.94);border-color:#34d399;color:#d1fae5;letter-spacing:.1em;pointer-events:none}
+.tag.threat-tag{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:40px;padding:5px 12px;cursor:pointer;background:rgba(68,14,24,.95);border-color:var(--threat);color:#ffe4e8;z-index:3}
+.tag.threat-tag b{font-size:calc(12.5px*var(--ts,1))}
+.tag.threat-tag span{font-size:calc(10.5px*var(--ts,1));color:#ffb4c0;font-weight:600}
+.tag.threat-tag[data-edge]:not([data-edge=""])::after{position:absolute;color:#ff6b7f;font-size:12px;text-shadow:0 1px 3px #000}
+.tag.threat-tag[data-edge="left"]::after{content:"◀";right:100%;margin-right:3px}
+.tag.threat-tag[data-edge="right"]::after{content:"▶";left:100%;margin-left:3px}
+.tag.threat-tag[data-edge="up"]::after{content:"▲";bottom:100%}
+.tag.threat-tag[data-edge="down"]::after{content:"▼";top:100%}
+.tag.route-cue{pointer-events:none;background:rgba(68,14,24,.9);border-color:var(--threat);color:#ffd0d8;font-size:calc(10px*var(--ts,1))}
+.tag.route-cue.amber{background:rgba(64,44,6,.92);border-color:#fbbf24;color:#fde68a}
+.def-card.flash{outline:2px solid var(--threat);box-shadow:0 0 18px var(--threat)}
+@media (max-width:560px){.tag.threat-tag{padding:4px 8px}.tag.threat-tag b{font-size:calc(11.5px*var(--ts,1))}.tag.threat-tag span{font-size:calc(10px*var(--ts,1))}}
 .tag.contested{color:#ffd0d8!important;background:rgba(68,14,24,.94)!important;border-color:var(--threat)!important}
 .tag.site{display:flex;flex-direction:column;align-items:center;gap:1px;padding:4px 8px;cursor:pointer}
 .tag.site span{font-size:calc(11px*var(--ts,1));font-weight:600;color:var(--mute)}
@@ -507,8 +520,17 @@ html[data-rvg~="power"] [data-rv="power"],html[data-rvg~="hauler"] [data-rv="hau
 .star-node.landing .star-orb{box-shadow:0 0 22px #4ade80}
 /* Star Chart paging (7 Dec 2026, endless frontier): the pager over the map, the unscanned fade past the horizon, a lien's
    smaller star, a repossession ring, the notice block on the system tab and the depth chip */
-.gal-pager{position:absolute;left:50%;top:6px;transform:translateX(-50%);z-index:3;display:flex;gap:4px;padding:3px;border-radius:9px;background:rgba(6,12,24,.85);border:1px solid rgba(80,140,200,.35)}
-.gal-pager .btn{min-height:26px;padding:2px 10px}.gal-pager .btn.on{background:#0e3a52;border-color:#38bdf8;color:#e0f7ff}
+.gal-pager{position:absolute;right:6px;top:8px;z-index:3;display:flex;gap:4px;padding:3px;border-radius:9px;background:rgba(6,12,24,.85);border:1px solid rgba(80,140,200,.35)}
+.gal-pager .btn{min-height:26px;padding:2px 10px}
+.gal-map{touch-action:none;cursor:grab;user-select:none}.gal-map.dragging,.gal-map.dragging .star-node{cursor:grabbing}
+.gal-world{position:absolute;inset:0;transform-origin:0 0}.gal-world svg{overflow:visible}
+.gal-world .star-node b,.gal-world .star-node small{scale:var(--gk,1)}
+.gal-ctl{position:absolute;left:6px;top:6px;z-index:4;display:flex;align-items:center;flex-wrap:wrap;gap:6px;padding:4px 6px;border-radius:10px;background:rgba(6,12,24,.88);border:1px solid rgba(80,140,200,.4);cursor:default}
+.gal-ctl .whint{font-size:calc(11px*var(--ts,1));color:#93c5fd}.gal-zoom{display:inline-flex;gap:3px}.gal-zoom .btn{min-width:36px;min-height:36px;padding:0 8px;font-size:calc(15px*var(--ts,1))}
+@media (pointer:coarse){.gal-zoom .btn{min-width:44px;min-height:44px}}html.is-touch .gal-zoom .btn{min-width:44px;min-height:44px}
+@media (max-width:600px){.gal-ctl{flex-direction:column;align-items:flex-start;gap:3px}.gal-ctl .whint{font-size:calc(10px*var(--ts,1))}.gal-zoom .btn{min-width:44px;min-height:44px}}.gal-pager .btn.on{background:#0e3a52;border-color:#38bdf8;color:#e0f7ff}
+@media (max-width:600px){.gal-bar .fchip{flex-direction:column;gap:0;line-height:1.15;text-align:center}}
+@media (max-height:500px){.gal-bar{padding:4px 10px;flex-wrap:nowrap;overflow-x:auto}.scr-bar.gal-bar h2,.scr-bar.gal-bar .row{display:none}.gal-bar .fchips{flex-wrap:nowrap}.gal-bar .fchip{min-height:36px;white-space:nowrap;flex:0 0 auto;padding:3px 8px}.scr-body .gal-pick{position:static}.scr-body .gal-map{aspect-ratio:auto;height:calc(100vh - 205px);min-height:175px}.gal-key{display:none}}
 .gal-fog{position:absolute;top:0;bottom:0;right:0;pointer-events:none;background:linear-gradient(90deg,rgba(4,8,18,0),rgba(4,8,18,.9) 45%);display:flex;align-items:center;justify-content:center}
 .gal-fog span{font:700 calc(10.5px*var(--ts,1)) "Chakra Petch",sans-serif;letter-spacing:.2em;text-transform:uppercase;color:#64748b;writing-mode:vertical-rl}
 .gal-map .star-node.lien{transform:translate(-50%,-19px)}.gal-map .star-node.lien .star-orb{width:30px;height:30px}
@@ -521,7 +543,7 @@ html[data-rvg~="power"] [data-rv="power"],html[data-rvg~="hauler"] [data-rv="hau
   .gal-pick .gp-top{display:flex;align-items:center;gap:8px}.gal-pick .gp-top b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:700 calc(14px*var(--ts,1)) "Chakra Petch",sans-serif}.gal-pick .gp-top .btn{flex:none;min-height:30px;padding:2px 9px}
   .gal-pick .gwho{margin:3px 0 6px}.gal-pick .gprim{margin:0;padding:0;border:0;background:none}.gal-pick .gprim .btn{width:100%}.gal-pick .gprim .gband{margin-bottom:5px}}
 @media(max-width:860px){.scr-side.gal-side{grid-row:auto;position:relative;top:auto}}
-@media(max-width:600px){.gal-map .star-node.lien{transform:translate(-50%,-13px)}.gal-map .star-node.lien .star-orb{width:18px;height:18px}.gal-pager{top:4px}.gal-pager .btn{min-height:30px;padding:2px 9px}}
+@media(max-width:600px){.gal-map .star-node.lien{transform:translate(-50%,-13px)}.gal-map .star-node.lien .star-orb{width:18px;height:18px}.gal-pager{right:auto;left:6px;top:86px}.gal-pager .btn{min-height:30px;padding:2px 9px}}
 @media(max-width:600px){.gal-map{aspect-ratio:auto;height:41vh;min-height:290px}.gal-map .star-node{transform:translate(-50%,-15px);padding:4px 2px;gap:5px}.gal-map .star-node.sel .star-orb{outline-width:2px;outline-offset:1px}.gal-map .star-orb{width:22px;height:22px}.gal-map .star-node .ring{inset:-5px}
   .gal-map .star-node small,.gal-map .star-node .ln,.gal-key{display:none}.gal-map .star-node .sn{display:inline}.gal-map .star-node b{font-size:calc(10.5px*var(--ts,1))}
   .gal-side .btn,.gal-side .btn.sm,.gal-side .seg button,.gal-cards .btn.sm,.fchip{min-height:40px}.gal-bar .gb-chip{display:none}.gal-bar .fchips{order:3;flex:1 1 100%}.fchip{flex:1 1 0;justify-content:center;padding:3px 6px}}
@@ -1288,7 +1310,8 @@ body.placing #drawertoggle{display:none!important}
 .def-dock .dd-bar i{flex:1;height:8px;border-radius:4px;background:rgba(255,255,255,.14);overflow:hidden}.def-dock .dd-bar u{display:block;height:100%;width:100%;background:linear-gradient(90deg,#4ade80,#67e8f9)}
 .def-dock .btn{min-height:40px}
 .def-dock .dd-top{display:flex;align-items:center;gap:12px}.def-dock .dd-top .dd-h{margin:0;flex:none}.def-dock .dd-top .dd-bar{flex:1;min-width:120px}
-@media (max-height:480px){.def-dock{padding:4px 8px;background:linear-gradient(180deg,rgba(14,26,50,.86),rgba(8,14,30,.86))}.def-dock .dd-row{margin-top:3px;gap:5px}.def-dock .btn{min-height:32px}.def-dock .dd-note{display:none}.def-dock .dd-h{margin-bottom:2px}.def-dock .dd-bar>span{display:none}.def-dock.dd-bot{top:auto;bottom:calc(var(--tabs-h,46px) + 6px)}}
+@media (max-height:480px){.def-dock{padding:4px 8px;background:linear-gradient(180deg,rgba(14,26,50,.86),rgba(8,14,30,.86))}.def-dock .dd-row{margin-top:3px;gap:5px}.def-dock .btn{min-height:32px}.def-dock .dd-note{display:none}.def-dock .dd-h{margin-bottom:2px}.def-dock .dd-bar>span{display:none}}
+.def-dock.dd-bot{top:auto;bottom:calc(var(--tabs-h,46px) + 6px)}
 .def-card .df-opt{display:flex;align-items:center;gap:8px;margin-top:5px}.def-card .df-opt span{font-size:calc(11px*var(--ts,1));color:#c8d7e0;line-height:1.3}
 .def-box .df-turret{display:flex;align-items:center;gap:8px;justify-content:space-between;flex-wrap:wrap;padding:6px 0;border-top:1px solid rgba(94,240,255,.15)}
 .def-box .df-roles{display:flex;gap:4px;flex-wrap:wrap}.def-box .df-help{margin:8px 0;padding-left:18px;font-size:calc(11.5px*var(--ts,1));color:#9db4c4}
@@ -2407,7 +2430,7 @@ button.ra-row{cursor:pointer}
    The base console used to cover the whole screen here. It is now a column down the right side, the base stays in
    view on the left (world3d shifts the camera by --side-inset), and the tab bar is one short row. */
 @media (max-height:500px) and (min-width:561px){
-  :root{--tabs-h:42px;--side-w:min(340px,44vw)}
+  :root{--tabs-h:46px;--side-w:min(340px,44vw)}
   #dock .tab{flex-direction:row;gap:5px;font-size:calc(11px*var(--ts,1))}
   #dock .tab .ico{width:16px;height:16px}
   #dock .tab .dot{top:7px;right:7px}
@@ -2880,7 +2903,7 @@ body.clock-on #raidtip{display:none!important}
 <div id="modal"></div>
 <div id="rotategate" role="dialog" aria-modal="true" aria-labelledby="rg-title" hidden></div>
 
-<script>window.SNS_VERSION = '0.9.0-beta.38'; // the one version number: title screen corner, Settings, Help; tools/build_release.py names the zip and butler --userversion from it
+<script>window.SNS_VERSION = '0.9.0-beta.39'; // the one version number: title screen corner, Settings, Help; tools/build_release.py names the zip and butler --userversion from it
 window.SNS_RELEASE = true; // tools/build_release.py sets this to true in dist/: dev URL hooks are ignored, Time Lapse and Developer Tools are hidden
 if (!window.SNS_RELEASE && /[?&]hud=0(?:&|$)/.test(location.search)) document.documentElement.classList.add('hud-off');   // store-art capture mode (R268/run:825): the 3D scene alone, no interface; source builds only
 window.SNS_GA = {"key": "760a1688bff15b009274dd2e0d2b4bcb", "secret": "e4b88e31570b27232497f1637a22500ad28e81c9"}; // tools/build_release.py fills this from tools/ga_keys.json (git-ignored): anonymous opt-in stats, release builds only
@@ -2900,12 +2923,12 @@ window.SNS_PRIVACY_URL = 'https://kelvarion.github.io/signal-and-static/privacy/
 <script src="vendor/GLTFLoader.js"></script>
 <script src="models.js"></script>
 <script src="assets/models_base.js"></script>
-<script src="domeart.js?v=1"></script>
+<script src="domeart.js?v=2"></script>
 <script src="labart.js?v=1"></script>
 <script src="roomart.js?v=1"></script>
 <script src="guidetext.js?v=16"></script>
 <script src="bldgtext.js?v=5"></script>
-<script src="ui_theme_v2.js?v=1"></script>
+<script src="ui_theme_v2.js?v=2"></script>
 <script src="sfx_comms.js?v=1"></script>
 <script src="interconnect.js?v=1"></script>
 <script src="endgame.js?v=1"></script>
@@ -2913,14 +2936,14 @@ window.SNS_PRIVACY_URL = 'https://kelvarion.github.io/signal-and-static/privacy/
 <script src="hotdrop.js?v=1"></script>
 <script src="flexcard.js?v=1"></script>
 <script src="wave5_bridge.js?v=7"></script>
-<script src="sim.js?v=215"></script>
+<script src="sim.js?v=217"></script>
 <script src="sfx.js?v=18"></script>
 <script src="world3d_preload.js?v=1"></script>
-<script src="world3d.js?v=246"></script>
+<script src="world3d.js?v=248"></script>
 <script src="aliens3d.js?v=7"></script>
 <script src="telemetry.js?v=3"></script>
 <script src="savecode.js?v=2"></script>
 <script src="notify.js?v=1"></script>
-<script src="ui.js?v=306"></script>
+<script src="ui.js?v=309"></script>
 </body>
 </html>

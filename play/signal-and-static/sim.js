@@ -1924,6 +1924,7 @@ function federateWorlds(s, fid) {
     Object.assign(w, { owned: true, faction: 'signal', fed: fid, surveyed: true, dark: 0 });
     joined.push(w.name);
   }
+  settleSurvey(s);
   const env = envoyAt(G, fid);
   if (env) { env.at = null; env.cd = 0; env.lock = 0; }
   E.req = null; E.intent = null;
@@ -2329,7 +2330,7 @@ function startSurvey(s, id) {
 function finishSurvey(s) {
   const G = s.galaxy, sv = G.survey, w = sv && touchWorld(s, sv.target);
   G.survey = null;
-  if (!w || w.surveyed) return;
+  if (!w || (w.surveyed && !w.owned)) return;   // a world taken mid-survey still pays the survey's credit (Ruling 324-D)
   w.surveyed = true;
   log(s, 'sys', `Survey of ${w.name} complete. ${worldTrait(w)}`);
   galaxyNews(s, null, `SIGNAL surveyed ${w.name}.`);
@@ -2340,6 +2341,12 @@ function finishSurvey(s) {
     meetFaction(s, 'abyssal');
     addRel(s, 'abyssal', gain, `Surveyed ${w.name}`);
   }
+}
+// Ruling 324-D: a survey of a world SIGNAL already holds (taken mid-survey, or stuck that way in a save) is done: it
+// finishes at once, keeping the news and the deed the Power paid for, and frees the one survey slot.
+function settleSurvey(s) {
+  const G = s.galaxy, w = G && G.survey && G.worlds[G.survey.target];
+  if (w && (w.owned || w.surveyed)) finishSurvey(s);
 }
 function chooseAnomaly(s, id, choice) {
   const G = ensureGalaxy(s), w = G.worlds[id];
@@ -2421,6 +2428,7 @@ function takeSystem(s, id, how) {
   if (!w || w.owned) return;
   const was = w.faction;
   Object.assign(w, { owned: true, faction: 'signal', surveyed: true, dark: 0, trade: false, landing: null, infestedBy: null, signalBleed: false, isolated: false, taken: how === 'raid' ? 'overwrite' : (how || 'claim'), takenT: s.t || 0 });
+  settleSurvey(s);
   if (G.empires[was]) {
     meetFaction(s, was);
     if ((how === 'raid' || how === 'raze') && w.kind === 'capital' && !G.empires[was].broken) breakFaction(s, was);
@@ -2797,6 +2805,7 @@ function tickDiplomacy(s, dt) {
   if (!G || G.v !== 2 || !galaxyOpen(s)) return;
   const online = !s._offline;
   for (const e of G.envoys) { if (e.cd > 0) e.cd = Math.max(0, e.cd - dt); if (e.lock > 0) e.lock = Math.max(0, e.lock - dt); }
+  settleSurvey(s);
   if (G.survey) { G.survey.left -= dt; if (G.survey.left <= 0) finishSurvey(s); }
   for (const id in G.worlds) {
     const w = G.worlds[id];
@@ -9515,6 +9524,8 @@ function alertNear(R, x, y, radius, stopAt) {
 function raidEvent(R, kind, text, extra) {
   if (!R.events) R.events = [];
   const now = R.t || 0;
+  // a blocked-landing notice replaces the last one instead of stacking (ruling 324-E)
+  if (kind === 'notice' && text === 'Drop inside the green highlighted zone') R.events = R.events.filter(e => !(e.kind === kind && e.text === text));
   if (kind === 'warn') {
     const isRespDeploy = !!(extra && extra.resp && /deployed/i.test(String(text || '')));
     for (let i = R.events.length - 1; i >= 0; i--) {
@@ -10650,7 +10661,7 @@ function deployDropship(s, squadId, wx, wz, opts) {
       dx = clamp(clamped.x, -maxB, maxB);
       dz = clamp(clamped.y, -maxB, maxB);
     } else {
-      return { ok: false, restricted: true, msg: 'Restricted drop zone' };
+      return { ok: false, restricted: true, msg: 'Drop inside the green highlighted zone' };
     }
   }
   // Inside a Relay Beacon's bubble the ship sets down right there; anywhere else it lands on the outer ring

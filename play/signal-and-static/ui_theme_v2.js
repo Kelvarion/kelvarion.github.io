@@ -66,6 +66,7 @@
     turret_repair: '#10b981',
     star_chart: '#6366f1',
     world_map: '#f43f5e',
+    colonies: '#34d399',
     proving: '#38bdf8',
     patchbay: '#ec4899',
     deep_band: '#a855f7',
@@ -95,6 +96,12 @@
       '<path d="M5.2 15.1a10 3.7 -24 0 0 13.6-6.2" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/>' +
       '<circle cx="19.3" cy="6.2" r="1.5" fill="currentColor"/>' +
       '<path d="M4.2 5.4h2.6M5.5 4.1v2.6" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>'
+    ),
+    colonies: svg(
+      '<path d="M2.5 20.5C5.5 14.8 18.5 14.8 21.5 20.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>' +
+      '<path d="M7 16.4v-4.9a3 3 0 0 1 6 0v4.2" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/>' +
+      '<path d="M16.5 16.4V4.5" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/>' +
+      '<path d="M16.5 4.5l4.8 1.9-4.8 1.9z" fill="currentColor"/>'
     ),
     world_map: svg(
       '<circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/>' +

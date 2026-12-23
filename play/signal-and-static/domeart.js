@@ -7,12 +7,23 @@
   const C = (x, y, r, fill, more = '') => `<circle cx="${x}" cy="${y}" r="${r}" fill="${fill}" ${more}/>`;
   const E = (x, y, rx, ry, fill, more = '') => `<ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" fill="${fill}" ${more}/>`;
   const halo = (x, y, r, col) => C(x, y, r, col, 'opacity=".14"') + C(x, y, r * 0.62, col, 'opacity=".22"');
-  const seed = (col, lit) => halo(60, 103, 16, col) + E(60, 105, 7, 5, col) + C(58, 104, 2, lit) + S('M60 101 C60 94 63 92 66 89', lit, 2.6) + E(68, 88, 4.5, 2.6, col, 'transform="rotate(-35 68 88)"');
 
   const ART = {
     // copper-amber ember root with smoky, veined fronds
     ashroot: {
+      sproutK: 0.95,
       color: '#f59e42', lit: '#ffd9a0',
+      // Ruling 324-B: a split ember nub under two jagged, ash-dusted seed leaves
+      sprout() {
+        const coty = (d, vein) => P(d, '#6b514a', 'stroke="#b89a8c" stroke-width="1.2" stroke-linejoin="round"') + S(vein, '#ffb257', 1.6);
+        return halo(60, 100, 26, '#ff8a2a') + S('M60 108 C52 109 46 112 40 115 M60 108 C68 109 74 111 82 115', '#b4561f', 3.2)
+          + S('M58 98 C56 88 52 84 50 82 M62 98 C64 88 68 84 70 82', '#8d5a3c', 3.4)
+          + coty('M51 84 L40 86 L42 80 L31 78 L36 73 L27 66 L39 67 L40 61 L46 69 L52 70Z', 'M51 82 L33 69')
+          + coty('M69 84 L80 86 L78 80 L89 78 L84 73 L93 66 L81 67 L80 61 L74 69 L68 70Z', 'M69 82 L87 69')
+          + P('M44 108 C42 96 50 93 55 97 L60 92 L65 97 C70 93 78 96 76 108 C70 113 50 113 44 108Z', '#8a4520', 'stroke="#c2641f" stroke-width="1.6"')
+          + S('M60 93 L56 101 L62 105 L58 111', '#ffd08a', 3) + S('M56 101 L49 103 M62 105 L70 102', '#ff9f43', 1.8) + E(60, 103, 4, 5, '#ffe0a8', 'opacity=".85"')
+          + C(36, 92, 1.8, '#ffc070') + C(85, 56, 1.5, '#ffe0a8') + C(62, 74, 1.4, '#ffc070') + C(79, 96, 1.3, '#ffc070');
+      },
       grow(n) {
         const frond = (d, vein, f) => P(d, f) + S(vein, '#ffb257', 1.3, 'opacity=".9"');
         const root = S('M60 108 C52 110 44 112 36 116 M60 108 C68 110 76 111 86 116 M60 108 V118', '#b4561f', 3.2);
@@ -31,7 +42,15 @@
     },
     // electric cyan spiral tendrils and charged buds
     voltvine: {
+      sproutK: 0.8,
       color: '#22d3ee', lit: '#e0fbff',
+      // Ruling 324-B: one tight coil of live tendril just clear of the soil, throwing sparks
+      sprout() {
+        const d = 'M54 110 C50 94 48 74 66 68 C82 64 90 82 78 90 C68 96 58 88 63 81 C66 77 73 79 71 83';
+        return halo(68, 80, 28, '#22d3ee') + S(d, '#0e7490', 8.4) + S(d, '#22d3ee', 5.4) + S(d, '#e0fbff', 1.7, 'opacity=".85"')
+          + S('M46 108 Q52 102 60 108', '#0e7490', 3) + C(71, 83, 4, '#e0fbff')
+          + [['M48 76 L40 70 L45 68 L36 60'], ['M84 68 L90 58 L93 63 L100 54'], ['M88 92 L96 94 L94 99 L104 101']].map(([a]) => S(a, '#e0fbff', 1.8, 'class="arc"')).join('');
+      },
       grow(n) {
         const vine = (d, w) => S(d, '#0e7490', w + 2.6) + S(d, '#22d3ee', w) + S(d, '#e0fbff', w * .3, 'opacity=".85"');
         const leaf = (x, y, a) => P(`M${x} ${y} q9 -9 19 -3 q-7 10 -19 3z`, '#0f8aa3', `transform="rotate(${a} ${x} ${y})"`);
@@ -46,7 +65,18 @@
     },
     // a bioluminescent teal-violet mushroom cluster with rising spore motes
     glowcap: {
+      sproutK: 0.72,
       color: '#2dd4bf', lit: '#d9fffa',
+      // Ruling 324-B: three baby mushroom pins, round caps on short stems (no leaves)
+      sprout() {
+        const pin = (x, h, r, col, gill) => halo(x, 110 - h, r * 2, col)
+          + S(`M${x} 110 Q${x - 2} ${110 - h / 2} ${x} ${110 - h}`, '#b9d6e2', r * .72)
+          + E(x, 110 - h + 1, r * .9, r * .28, gill)
+          + P(`M${x - r} ${110 - h} C${x - r} ${110 - h - r * 1.6} ${x + r} ${110 - h - r * 1.6} ${x + r} ${110 - h}Z`, col, 'stroke="#d9fffa" stroke-width="1"')
+          + C(x - r * .35, 110 - h - r * .65, r * .18, '#eafffb');
+        return pin(42, 16, 10, '#8b5cf6', '#99f6e4') + pin(78, 21, 11, '#8b5cf6', '#99f6e4') + pin(60, 31, 15, '#2dd4bf', '#c4b5fd')
+          + [[36, 68, 1.5], [83, 62, 1.8], [66, 50, 1.3]].map(([x, y, r]) => C(x, y, r, '#b8fff2', 'class="mote"')).join('');
+      },
       grow(n) {
         const cap = (x, base, h, w, col, gill) => halo(x, base - h, w * 1.25, col)
           + S(`M${x} ${base} C${x - 4} ${base - h * .4} ${x + 4} ${base - h * .7} ${x} ${base - h}`, '#8fb7c9', Math.max(3.5, w * .24))
@@ -61,7 +91,17 @@
     },
     // a terracotta-gold desert lotus of layered crystal petals
     siltbloom: {
+      sproutK: 1,
       color: '#e8a33d', lit: '#fff0c2',
+      // Ruling 324-B: a squat golden rosette bud pushing up through a ring of warm silt
+      sprout() {
+        const leaf = (a, len, w, col) => `<g transform="translate(60 104) rotate(${a})">` + P(`M0 2 C${-w * 1.5} ${-len * .3} ${-w * .7} ${-len * .85} 0 ${-len} C${w * .7} ${-len * .85} ${w * 1.5} ${-len * .3} 0 2Z`, col, 'stroke="#ffe2a0" stroke-width="1.1"') + '</g>';
+        return halo(60, 92, 30, '#ffc14d') + E(60, 108, 36, 8, '#7a4a2b')
+          + leaf(-78, 30, 9, '#a84e33') + leaf(78, 30, 9, '#a84e33') + leaf(-46, 32, 10, '#c96f38') + leaf(46, 32, 10, '#c96f38')
+          + leaf(-18, 34, 9, '#eaa53f') + leaf(18, 34, 9, '#eaa53f') + leaf(0, 30, 7.5, '#ffd25e')
+          + P('M24 108 Q34 101 44 108 Q52 103 60 109 Q69 103 77 108 Q86 101 96 108 Q80 116 60 116 Q40 116 24 108Z', '#a86a3a')
+          + C(30, 100, 1.8, '#ffe9a8') + C(92, 92, 1.5, '#ffe9a8');
+      },
       grow(n) {
         const petal = (x, y, a, len, w, col, edge) => `<g transform="translate(${x} ${y}) rotate(${a})">` + P(`M0 0 L${-w} ${-len * .45} L0 ${-len} L${w} ${-len * .45}Z`, col, `stroke="${edge}" stroke-width="1" stroke-linejoin="round"`) + P(`M0 0 L0 ${-len} L${w} ${-len * .45}Z`, '#000', 'opacity=".16"') + '</g>';
         const pad = (x, y, rx) => E(x, y, rx, rx * .28, '#7a4a2b') + E(x, y - 2, rx * .82, rx * .2, '#a86a3a');
@@ -74,7 +114,17 @@
     },
     // steel-emerald crystalline lichen and forged fern blades
     ironmoss: {
+      sproutK: 0.95,
       color: '#34d399', lit: '#dffff0',
+      // Ruling 324-B: a low cushion of faceted silver moss gripping a dark pebble; wide, never a stem
+      sprout() {
+        const facet = (x, y, s, col) => P(`M${x} ${y - s} L${x + s * .9} ${y - s * .35} L${x + s * .75} ${y + s * .5} L${x - s * .75} ${y + s * .5} L${x - s * .9} ${y - s * .35}Z`, col, 'stroke="#e2f7ef" stroke-width=".9" stroke-linejoin="round"')
+          + P(`M${x} ${y - s} L${x} ${y + s * .5} L${x + s * .75} ${y + s * .5} L${x + s * .9} ${y - s * .35}Z`, '#000', 'opacity=".2"');
+        return halo(60, 100, 34, '#34d399') + P('M26 110 C28 98 44 94 62 95 C82 95 96 101 95 111 C84 117 40 117 26 110Z', '#27343d', 'stroke="#4a5d68" stroke-width="1.4"')
+          + facet(33, 101, 9, '#5b8f8a') + facet(87, 102, 9, '#7aa7a6') + facet(46, 94, 11, '#9fc3c4') + facet(73, 94, 11.5, '#6f9f98') + facet(60, 91, 12, '#b8d4d6')
+          + facet(39, 106, 7, '#2f9d74') + facet(54, 102, 9, '#3f8f78') + facet(68, 103, 8.5, '#8fb5b8') + facet(80, 108, 6.5, '#2f9d74')
+          + C(57, 85, 1.7, '#ffffff') + C(72, 89, 1.5, '#ffffff') + C(44, 89, 1.3, '#ffffff');
+      },
       grow(n) {
         const tuft = (x, y, r) => [[-1, 0, .7], [0, -.4, 1], [1, 0, .75], [-.4, .15, .65], [.5, .2, .6]].map(([dx, dy, k], i) => { const cx = x + dx * r, cy = y + dy * r, s = r * k; return P(`M${cx} ${cy - s} L${cx + s * .87} ${cy - s * .5} L${cx + s * .87} ${cy + s * .4} L${cx - s * .87} ${cy + s * .4} L${cx - s * .87} ${cy - s * .5}Z`, i % 2 ? '#3f6d68' : '#2f8a6a', 'stroke="#9fd9c4" stroke-width=".8"') + C(cx - s * .25, cy - s * .35, s * .16, '#dffff0'); }).join('');
         const blade = (x, a, len) => { let d = ''; const k = len / 70; for (let i = 1; i <= 5; i++) { const y = -len * i / 6.4, w = (17 - i * 2.4) * k; d += P(`M0 ${y + 4 * k} L${-w} ${y - 6 * k} L${-w * .35} ${y - 3 * k} L0 ${y - 5 * k}Z`, '#5b8f8a', 'stroke="#c8efe4" stroke-width=".7"') + P(`M0 ${y + 4 * k} L${w} ${y - 6 * k} L${w * .35} ${y - 3 * k} L0 ${y - 5 * k}Z`, '#2f9d74', 'stroke="#a7f3d0" stroke-width=".7"'); } return `<g transform="translate(${x} 106) rotate(${a})">` + S(`M0 0 V${-len}`, '#8aa6b5', 3 * k + 1) + d + P(`M-3 ${-len + 2} L0 ${-len - 9 * k} L3 ${-len + 2}Z`, '#d1fae5') + '</g>'; };
@@ -85,7 +135,18 @@
     },
     // translucent magenta-cyan bell lilies under resonant halo rings
     choirlily: {
+      sproutK: 0.72,
       color: '#e879f9', lit: '#fbe7ff',
+      // Ruling 324-B: a tall folded violet-silver bud between two curled, pointed sepals
+      sprout() {
+        const sepal = (d, mid) => P(d, '#2b7f8c', 'stroke="#8ff0ff" stroke-width="1.1" stroke-linejoin="round"') + S(mid, '#a5f3fc', 1);
+        return halo(60, 80, 28, '#e879f9') + S('M60 110 V94', '#4bb6b0', 4)
+          + sepal('M58 108 C38 108 30 92 34 74 C36 66 44 66 44 72 C39 74 41 92 58 100Z', 'M55 104 C40 100 35 88 38 74')
+          + sepal('M62 108 C82 108 90 92 86 74 C84 66 76 66 76 72 C81 74 79 92 62 100Z', 'M65 104 C80 100 85 88 82 74')
+          + P('M60 52 C74 66 76 88 60 100 C44 88 46 66 60 52Z', '#c026d3', 'stroke="#f5d0fe" stroke-width="1.4"')
+          + P('M60 52 C68 68 68 88 60 100 C52 88 52 68 60 52Z', '#e879f9', 'opacity=".75"')
+          + S('M60 54 V98 M52 66 C50 78 53 90 59 96', '#f5e9ff', 1.3) + C(60, 46, 2.6, '#cffafe') + C(46, 52, 1.3, '#fbe7ff') + C(75, 58, 1.5, '#cffafe');
+      },
       grow(n) {
         const leaf = (d, mid) => P(d, '#2b7f8c', 'opacity=".92"') + S(mid, '#8ff0ff', 1.1);
         const leaves = k => leaf(`M58 108 C${58 - 26 * k} ${108 - 6 * k} ${58 - 38 * k} ${108 - 28 * k} ${58 - 40 * k} ${108 - 46 * k} C${58 - 14 * k} ${108 - 34 * k} ${58 - 2 * k} ${108 - 18 * k} 58 108Z`, `M58 108 Q${58 - 24 * k} ${108 - 20 * k} ${58 - 38 * k} ${108 - 43 * k}`) + leaf(`M62 108 C${62 + 26 * k} ${108 - 6 * k} ${62 + 38 * k} ${108 - 28 * k} ${62 + 40 * k} ${108 - 46 * k} C${62 + 14 * k} ${108 - 34 * k} ${62 + 2 * k} ${108 - 18 * k} 62 108Z`, `M62 108 Q${62 + 24 * k} ${108 - 20 * k} ${62 + 38 * k} ${108 - 43 * k}`);
@@ -103,7 +164,9 @@
   };
 
   const art = key => ART[key] || ART.ashroot;
-  const stageSvg = (a, n) => n === 1 ? seed(a.color, a.lit) : a.grow(n);
+  // each stage stands taller than the last: the sprouts are sized per strain, and the young plant is drawn up to sit between them and the bud
+  const atSoil = (svg, k) => `<g transform="translate(60 108) scale(${k}) translate(-60 -108)">${svg}</g>`;
+  const stageSvg = (a, n) => n === 1 ? atSoil(a.sprout(), a.sproutK) : n === 2 ? atSoil(a.grow(2), 1.3) : a.grow(n);
   window.DomeArt = {
     color: key => art(key).color,
     // harvest fraction -> growth stage 1..4

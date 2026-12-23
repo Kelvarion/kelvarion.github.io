@@ -2414,7 +2414,7 @@ let toastNextAt = 0;
 function toast(text) {
   text = fmtNums(text);
   if (raidUsesTouch) text = stripKeys(text);
-  if (S?.raid) { SNS.raidEvent(S.raid, 'notice', text); return; }
+  if (S?.raid) { SNS.raidEvent(S.raid, 'notice', text); if (text === 'Drop inside the green highlighted zone') window.World?.flashDropZones?.(); return; }
   if (phoneLayout()) {
     if (!toastQ.includes(text)) toastQ.push(text);
     if (toastQ.length > 5) toastQ.splice(0, toastQ.length - 5);   // a long backlog keeps the newest
@@ -4037,7 +4037,7 @@ function dropZoneChip(R) {
   if (!dropZoneActive(R)) return '';
   const scouting = !R.clockOn || R.squads.some(q => q.state === 'orbit');
   if (!scouting) return '';
-  return `<div class="rh-resp rr-dropzone" title="Restricted landing: drop inside highlighted zone">${ico('compass')}<span class="rr-long">Restricted landing: drop inside highlighted zone</span><span class="rr-short">Drop inside highlighted zone</span></div>`;
+  return `<div class="rh-resp rr-dropzone" title="Restricted landing: drop inside the green zone">${ico('compass')}<span class="rr-long">Restricted landing: drop inside the green zone</span><span class="rr-short">Drop inside highlighted zone</span></div>`;
 }
 function phaseShiftChip(R) {
   if (!R || R.status !== 'active' || !R.phaseAnchors) return '';
@@ -4256,7 +4256,7 @@ function renderRaidHud() {
     : raidMoveArm && ordSquads(R).length ? `Move armed · ${raidUsesTouch ? 'tap' : 'click'} ground to move directly · ${raidUsesTouch ? 'tap Move again' : 'right-click or Esc'} to cancel`
     : R.selAll || activeSq?.state === 'deployed'
       ? `${R.selAll ? 'All deployed squads' : activeSq.name} selected · Tap/right-click ground to move · tap/click a building to focus fire${ordersOn() && !raidUsesTouch ? ' · H hold · X retreat' : ''}`
-    : activeSq?.state === 'orbit' ? (dropZoneActive(R) ? 'Restricted landing: drop inside highlighted zone' : phoneLayout() ? `Press Launch on a squad card, or tap the outer ring` : `Press Launch on a squad card, or ${raidUsesTouch ? 'tap' : 'click'} the outer ring${R.beacons && R.beacons.some(b => b.hp > 0) ? ' or a Relay Beacon bubble' : ''} to land ${activeSq.name} yourself (${orbitLeft} ship${orbitLeft === 1 ? '' : 's'} ready)`)
+    : activeSq?.state === 'orbit' ? (dropZoneActive(R) ? 'Restricted landing: drop inside the green zone' : phoneLayout() ? `Press Launch on a squad card, or tap the outer ring` : `Press Launch on a squad card, or ${raidUsesTouch ? 'tap' : 'click'} the outer ring${R.beacons && R.beacons.some(b => b.hp > 0) ? ' or a Relay Beacon bubble' : ''} to land ${activeSq.name} yourself (${orbitLeft} ship${orbitLeft === 1 ? '' : 's'} ready)`)
     : activeSq?.state === 'dropping' ? `${activeSq.name} inbound…`
     : 'Select a squad below';
   const cameraControls = raidUsesTouch ? 'Drag to pan · Pinch to zoom' : 'Drag to pan · Scroll to zoom';
@@ -5097,6 +5097,9 @@ const SYS_LABEL = { world: ['World Map', 'world_map'], galaxy: ['Star Chart', 's
 const lastInGroup = {};   // the last system used in each group (this session only, nothing saved)
 let navInfo = { show: { base: true }, alert: {}, lit: null };   // filled by renderTabBar
 const groupEntries = gid => (GROUPS.find(g => g.id === gid)?.sys || []).filter(id => id !== 'base' && navInfo.show[id]);
+// Ruling 324-C: once every STATIC base on Kerros is SIGNAL's (and the Star Chart is open), RAID means the Star Chart
+// and the planet gets its own Colonies tab. A Rollback retakes the bases, so both revert by themselves.
+const kerrosHeld = () => { const B = S.worldBases || []; return B.length > 0 && B.every(b => b.cleared) && SNS.galaxyOpen(S); };
 const sysOf = scr => (scr === 'subs' || scr === 'exped' ? 'crew' : scr);
 const crewOpen = () => subroutinesOpen() || SNS.expedOpen(S);
 // an expedition berth is free and a Subroutine could go
@@ -5106,6 +5109,7 @@ const crewIdle = () => { try { const E = S.exped; if (!SNS.expedOpen(S) || !E) r
 function groupTarget(gid) {
   const ids = groupEntries(gid);
   if (!ids.length) return null;
+  if (gid === 'raid' && ids.includes('world')) return ids.includes('galaxy') && kerrosHeld() ? 'galaxy' : 'world';   // the planet while STATIC holds any of it
   // a system the player has not opened yet comes first: the group's NEW badge is about it (7 Dec 2026, playtests: Legacy
   // opened on an empty Seedbank instead of the new Command page)
   return ids.find(id => sysUnseen(id)) || ids.find(id => id === navInfo.lit) || ids.find(id => navInfo.alert[id]) || ids.find(id => id === lastInGroup[gid]) || ids[0];
@@ -5205,12 +5209,15 @@ function renderTabBar() {
     };
   }
   // Four group tabs; a group appears once one of its systems is open and carries the dot of the system inside it
-  const curG = SCREEN_GROUP[screen] || (screen === 'help' ? null : 'base');
+  const held = kerrosHeld() && !!navInfo.show.world && !!navInfo.show.galaxy;
+  const curG = held && screen === 'world' ? 'colonies' : SCREEN_GROUP[screen] || (screen === 'help' ? null : 'base');
+  document.body.classList.toggle('has-colonies', held);
   setHtml('dock-tabs', GROUPS.filter(g => g.id === 'base' || groupEntries(g.id).length).map(g => {
     const on = curG === g.id, dot = !!lit && g.sys.includes(lit);
+    const colonies = held && g.id === 'raid' ? `<button class="tab grp${curG === 'colonies' ? ' on' : ''}" data-rv="raid" data-act="colonies" aria-label="Colonies" title="Colonies: the Kerros map, every base and outpost you hold.">${ico('colonies')}<span>Colonies</span><i class="dot"></i></button>` : '';
     const fresh = !on && g.sys.some(id => navInfo.show[id] && sysUnseen(id));   // a system opened that the player has not visited yet
     const cn = (navInfo.count[g.id] || []), cnTotal = cn.reduce((a, x) => a + x[0], 0), cnTip = cn.map(x => x[1]).join(' · ');
-    return `<button class="tab grp${on ? ' on' : ''}${dot ? ' alert' : ''}" data-rv="${g.id === 'grow' ? 'pipeline' : g.id}" data-act="group" data-g="${g.id}" aria-label="${g.label}${cnTip ? ', ' + esc(cnTip) : ''}" title="${esc(g.label + ': ' + (g.tip || '') + (cnTip ? ' Waiting: ' + cnTip + '.' : ''))}">
+    return colonies + `<button class="tab grp${on ? ' on' : ''}${dot ? ' alert' : ''}" data-rv="${g.id === 'grow' ? 'pipeline' : g.id}" data-act="group" data-g="${g.id}" aria-label="${g.label}${cnTip ? ', ' + esc(cnTip) : ''}" title="${esc(g.label + ': ' + (g.tip || '') + (cnTip ? ' Waiting: ' + cnTip + '.' : ''))}">
     ${ico(g.icon)}<span>${g.label}</span>${fresh ? '<em class="sys-new">NEW</em>' : ''}${cnTotal ? `<em class="tab-n">${cnTotal > 9 ? '9+' : cnTotal}</em>` : ''}<i class="dot"></i></button>`;
   }).join(''));
   const pop = $('morepop');
@@ -7231,12 +7238,43 @@ const galHorizon = () => galDepth() + GAL_SCAN;   // the last column the chart d
 const galVxMax = () => galFrontOn() ? Math.max(GAL_VX0, galColX(galHorizon()) + 2.5 - GAL_W) : GAL_VX0;
 const galClampVx = v => Math.max(GAL_VX0, Math.min(galVxMax(), v));
 const galFrontVx = () => galClampVx(galColX(galDepth()) - 0.6 * GAL_W);   // the frontier's edge, right of centre
-const galShows = x => x >= galVx - 1.5 && x <= galVx + GAL_W + 1.5;
+// Ruling 324-F: the chart pans and zooms like the globe. The view is a scale and a shift (as fractions of the map box)
+// on one layer that holds the lanes, halos and worlds, so what is drawn and what is clicked can never drift apart.
+const GAL_KMIN = 0.55, GAL_KMAX = 2.2;
+const galFit = () => (typeof matchMedia === 'function' && matchMedia('(max-width:600px)').matches)
+  ? { k: 0.86, x: 0.07, y: 0.12 } : { k: 1, x: 0, y: 0 };   // a phone opens a little smaller, below the controls
+let galView = null;
+const galV = () => galView || (galView = galFit());
+const galXAt = sx => galVx + ((sx - galV().x) / galV().k * 100 - 8) / 80 * GAL_W;   // the world x under a screen fraction
+const galShows = x => x >= Math.min(galVx - 1.5, galXAt(0) - 2) && x <= Math.max(galVx + GAL_W + 1.5, galXAt(1) + 2);
+// the view's centre stays between the outermost systems, so every one can be centred and the chart can't be lost
+function galClampView() {
+  const v = galV(), G = SNS.ensureGalaxy(S), ws = SNS.GALAXY_TEMPLATES.map(T => G.worlds[T.id]).filter(Boolean);
+  const xs = ws.map(w => GAL_X(w.x)).concat(galFrontOn() ? [GAL_X(galColX(galHorizon()))] : []), ys = ws.map(w => GAL_Y(w.z));
+  v.k = Math.max(GAL_KMIN, Math.min(GAL_KMAX, v.k));
+  const hold = (t, lo, hi) => { const c = Math.max(lo, Math.min(hi, (0.5 - t) / v.k * 100)); return 0.5 - c / 100 * v.k; };
+  v.x = hold(v.x, Math.min(50, ...xs), Math.max(50, ...xs));
+  v.y = hold(v.y, Math.min(50, ...ys), Math.max(50, ...ys));
+}
+const galStyle = () => { const v = galV(); return `transform:translate(${(v.x * 100).toFixed(3)}%,${(v.y * 100).toFixed(3)}%) scale(${v.k.toFixed(4)});--gk:${Math.max(1, Math.min(1.35, 1 / v.k)).toFixed(3)}`; };
+function galPaint() { const el = document.querySelector('.gal-world'); if (el) el.setAttribute('style', galStyle()); }
+// zoom about a point given as fractions of the map box
+function galZoomAt(mult, sx, sy) {
+  const v = galV(), k = Math.max(GAL_KMIN, Math.min(GAL_KMAX, v.k * mult)), m = k / v.k;
+  v.x = sx - (sx - v.x) * m; v.y = sy - (sy - v.y) * m; v.k = k;
+  galClampView(); galPaint();
+}
 // bring a system into view when it is picked from somewhere else (a route button, a notice, a raid's end)
 function galFocus(id) {
   const w = typeof SNS.galaxyWorld === 'function' ? SNS.galaxyWorld(S, id) : null;
   galVx = galClampVx(galVx);
-  if (w && !(w.x >= galVx + 1 && w.x <= galVx + GAL_W - 1)) galVx = galClampVx(w.x - GAL_W / 2);
+  if (!w) return;
+  const v = galV(), seen = () => { const sx = GAL_X(w.x) / 100 * v.k + v.x, sy = GAL_Y(w.z) / 100 * v.k + v.y; return sx > 0.04 && sx < 0.96 && sy > 0.04 && sy < 0.96; };
+  if (seen()) return;   // already on screen: a click must not move the chart under the finger
+  galView = galFit();
+  if (!(w.x >= galVx + 1 && w.x <= galVx + GAL_W - 1)) galVx = galClampVx(w.x - GAL_W / 2);
+  const f = galV(), sx = GAL_X(w.x) / 100 * f.k + f.x, sy = GAL_Y(w.z) / 100 * f.k + f.y;
+  if (!(sx > 0.04 && sx < 0.96 && sy > 0.04 && sy < 0.96)) { f.x = 0.5 - GAL_X(w.x) / 100 * f.k; f.y = 0.5 - GAL_Y(w.z) / 100 * f.k; }
 }
 // The systems in the window: the Cluster's, then the frontier's columns (generated on the fly, never all of them)
 function galVisible(G) {
@@ -7244,7 +7282,7 @@ function galVisible(G) {
   galVx = galClampVx(galVx);
   for (const T of SNS.GALAXY_TEMPLATES) { const x = G.worlds[T.id]; if (x && galShows(x.x)) out.push(x); }
   if (galFrontOn()) {
-    const T = SNS.FRONTIER_TUNE, c0 = Math.max(0, Math.floor((galVx - 2 - T.x0) / T.dx)), c1 = Math.min(galHorizon(), Math.ceil((galVx + GAL_W + 2 - T.x0) / T.dx));
+    const T = SNS.FRONTIER_TUNE, c0 = Math.max(0, Math.floor((Math.min(galVx, galXAt(0)) - 2 - T.x0) / T.dx)), c1 = Math.min(galHorizon(), Math.ceil((Math.max(galVx + GAL_W, galXAt(1)) + 2 - T.x0) / T.dx));
     if (c1 >= c0) for (const x of SNS.frontWindow(S, c0, c1)) if (x && galShows(x.x)) out.push(x);
   }
   return out;
@@ -7950,7 +7988,7 @@ const galLienTag = x => galSplinter(x) ? `${SNS.FACTION_SHORT[galSplinter(x)] ||
 function galFog(fo) {
   if (!fo) return '';
   const left = GAL_X(galColX(galHorizon()) + 2.2);
-  return left < 99 ? `<div class="gal-fog" style="left:${Math.max(0, left).toFixed(1)}%"><span>Unscanned</span></div>` : '';
+  return left < 400 ? `<div class="gal-fog" style="left:${Math.max(0, left).toFixed(1)}%"><span>Unscanned</span></div>` : '';
 }
 // Paging: back toward Kerros, the Cluster, the frontier's edge, on toward the horizon
 function galPager(fo) {
@@ -8038,7 +8076,10 @@ function sGalaxy(c) {
   const prime = `<div class="star-node prime${done ? ' lit' : ''}" style="left:91%;top:7%" title="${done ? 'Meridian Prime: the Relief Authority is still transmitting. Act III, coming later.' : 'Beyond jump range'}">
       <span class="so"><i class="star-orb" style="background:radial-gradient(circle at 35% 30%,#fff,#e61922 55%,#0b1426 100%)"></i></span>
       <b><span class="ln">${done ? 'Meridian Prime' : '???'}</span><span class="sn">${done ? 'Prime' : '???'}</span></b><small>${done ? 'Relief Authority · out of range' : 'signal source'}</small></div>`;
-  const map = `<div class="star-map gal-map"><svg><defs><filter id="galTint" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="16"/></filter></defs><g filter="url(#galTint)">${tint}</g></svg><svg viewBox="0 0 100 100" preserveAspectRatio="none"><g class="gal-grid">${cartoStars}${cartoAxes}${cartoRings}</g>${lanes}${landLanes}${done && K && galVx <= GAL_VX0 + 0.01 ? `<path d="M${f2(GAL_X(K.x))} ${f2(GAL_Y(K.z))}L91 7" fill="none" vector-effect="non-scaling-stroke" stroke="#e61922" stroke-width="1.5" stroke-dasharray="2 6"/>` : ''}</svg>${nodes}${prime}${galFog(fo)}${galPager(fo)}
+  galClampView();
+  const ctl = `<div class="gal-ctl"><span class="whint"><span class="world-pointer-hint">Drag to pan · Scroll to zoom</span><span class="world-touch-hint">Drag to pan · Pinch to zoom</span></span><span class="gal-zoom"><button class="btn" data-act="gal_zoom" data-v="out" aria-label="Zoom out" title="Zoom out">−</button><button class="btn" data-act="gal_zoom" data-v="in" aria-label="Zoom in" title="Zoom in">+</button><button class="btn" data-act="gal_zoom" data-v="fit" aria-label="Fit the Cluster" title="Fit the Cluster">Fit</button></span></div>`;
+  const map = `<div class="star-map gal-map"><div class="gal-world" style="${galStyle()}"><svg><defs><filter id="galTint" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="16"/></filter></defs><g filter="url(#galTint)">${tint}</g></svg><svg viewBox="0 0 100 100" preserveAspectRatio="none"><g class="gal-grid">${cartoStars}${cartoAxes}${cartoRings}</g>${lanes}${landLanes}${done && K && galVx <= GAL_VX0 + 0.01 ? `<path d="M${f2(GAL_X(K.x))} ${f2(GAL_Y(K.z))}L91 7" fill="none" vector-effect="non-scaling-stroke" stroke="#e61922" stroke-width="1.5" stroke-dasharray="2 6"/>` : ''}</svg>${nodes}${prime}${galFog(fo)}${galPager(fo)}
+    </div>${ctl}
     <div class="gal-key">Dim: out of jump range · Ring + timer: faction move / claim / landing · ${ico('good')} held · ${ico('base')} colony · ${ico('envoy')} envoy</div></div>`;
   const news = G.news.slice(-5).reverse().map(n => `<div class="gnews"><i style="background:${n.fid ? galFacColor(n.fid) : '#38bdf8'}"></i><span>${esc(fmtNums(n.text))}</span><small data-ago="${n.t}">${galAgo(n.t)}</small></div>`).join('');
   const isoRate = SNS.isotopeRate(S);
@@ -9060,6 +9101,7 @@ function defenseSig() {
 function defMins(secs) { return Math.max(1, Math.round((secs || 0) / 60)); }
 function defBountyLine(b) { return b ? [b.alloy ? `${fmt(b.alloy)} Alloy` : '', b.power ? `${fmt(b.power)} Power` : '', b.salvage ? `${fmt(b.salvage)} Salvage` : '', b.beryl ? `${b.beryl} Beryl` : ''].filter(Boolean).join(' · ') : ''; }
 function defenseAlertUp() { const v = !S.raid && !S.siege && SNS.defenseView ? SNS.defenseView(S) : null; return !!(v && v.alert && v.turrets.length); }   // an alert rides above the build cards so a phone sees it without scrolling
+let defLitUntil = 0;
 function defenseCardHtml() {
   if (S.raid || S.siege || !SNS.defenseView || !(S.stage == null || S.stage >= SNS.STAGES.length)) return '';
   const v = SNS.defenseView(S);
@@ -9068,7 +9110,7 @@ function defenseCardHtml() {
   const head = `<div class="df-h">${ico('strike')}<b>Base Defense</b><span class="df-pow" title="Your turrets, barricades and garrisoned troops, as one number">Power ${fmt(v.power)}</span>${buff}<button class="btn sm ghost" data-act="def_open">Panel</button>${a ? '<button class="btn sm primary focus" data-act="def_auto">Auto-Defend</button>' : ''}</div>`;
   if (a) {
     const who = a.roster.map(r => `${r.count} ${esc(r.name.replace(/^STATIC /, ''))}${r.count === 1 ? '' : 's'}`).join(' · ');
-    return `<div class="def-card alert">${head}
+    return `<div class="def-card alert${performance.now() < defLitUntil ? ' flash' : ''}">${head}
       <div class="df-line"><b>Radar: ${esc(a.factionName)} from the ${esc(a.flankLabel)}</b> · ${who}</div>
       <div class="df-line mute">Their strength ${fmt(a.attackerPower)} against your ${fmt(a.defensePower)} · about ${Math.round(a.autoOdds * 100)}% to hold on Auto-Defend. ${esc(a.stakes || 'Nothing is at risk.')}</div>
       <div class="df-opt df-btns"><button class="btn sm primary" data-act="def_live">Defend live</button><button class="btn sm" data-act="def_fort">Fortify</button></div>
@@ -9157,6 +9199,7 @@ function defDockPatch(el, v) {
   }
 }
 function renderDefDock() {
+  window.SNS_FORT_OPEN = fortOpen;
   let el = $('defdock');
   const v = S && !S.raid && screen === 'base' && SNS.defenseView ? SNS.defenseView(S) : null;
   if (v && defPrevPhase === 'live' && v.phase === 'idle' && v.last) {
@@ -9174,7 +9217,7 @@ function renderDefDock() {
   if (!el) { el = document.createElement('div'); el.id = 'defdock'; el.className = 'def-dock'; el.setAttribute('role', 'region'); el.setAttribute('aria-label', 'Base defense'); $('view').appendChild(el); }
   const struct = html.replace(/>[^<>]*</g, '><');   // markup shape only: the live numbers are patched in place so a button never moves under a finger
   if (el.dataset.struct !== struct || el.dataset.full !== (v.phase === 'alert' ? html : '')) { el.dataset.struct = struct; el.dataset.full = v.phase === 'alert' ? html : ''; el.innerHTML = html; }
-  el.classList.toggle('dd-bot', defShort() && defFlank() === 'north');
+  el.classList.toggle('dd-bot', defFlank() === 'north');   // a north lane runs under a top dock
   el.hidden = false; defDockPatch(el, v);
 }
 // R268 (22 Dec 2026): the one quiet offer. After the third WON raid, on a return that is NOT the review prompt's return, the base
@@ -9320,6 +9363,51 @@ function commitBuild(id, x, z, opts) {
   renderAll();
 }
 
+// Ruling 324-F: drag to pan (past 5px, so a tap still picks a system), pinch or wheel to zoom, on the Star Chart
+(function galGestures() {
+  const pts = new Map(); let box = null, moved = false, swallow = 0, wheelT = 0;
+  const redraw = () => { if (screen === 'galaxy') renderAll(); };   // draw the systems the move brought into range
+  const spread = () => { const [a, b] = [...pts.values()]; return { d: Math.hypot(a.x - b.x, a.y - b.y) || 1, x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }; };
+  document.addEventListener('pointerdown', e => {
+    const map = e.target.closest && e.target.closest('.gal-map');
+    if (!map || e.button > 0 || e.target.closest('.gal-ctl,.gal-pager')) return;
+    if (!pts.size) moved = false;
+    box = map; pts.set(e.pointerId, { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY });
+  });
+  document.addEventListener('pointermove', e => {
+    const p = pts.get(e.pointerId);
+    if (!p) return;
+    if (e.pointerType === 'mouse' && !e.buttons) { pts.delete(e.pointerId); return; }
+    const r = box.getBoundingClientRect(), was = pts.size > 1 ? spread() : null, dx = e.clientX - p.x, dy = e.clientY - p.y;
+    if (!moved && pts.size < 2 && Math.hypot(e.clientX - p.x0, e.clientY - p.y0) <= 5) return;
+    moved = true; p.x = e.clientX; p.y = e.clientY;
+    box.classList.add('dragging');
+    const v = galV();
+    if (was) {
+      const now = spread();
+      v.x += (now.x - was.x) / r.width; v.y += (now.y - was.y) / r.height;
+      galZoomAt(now.d / was.d, (now.x - r.left) / r.width, (now.y - r.top) / r.height);
+    } else { v.x += dx / r.width; v.y += dy / r.height; galClampView(); galPaint(); }
+  });
+  const end = e => {
+    if (!pts.delete(e.pointerId) || pts.size) return;
+    if (box) box.classList.remove('dragging');
+    if (moved) { swallow = performance.now() + 350; redraw(); }
+  };
+  document.addEventListener('pointerup', end);
+  document.addEventListener('pointercancel', end);
+  // the click that ends a drag picks nothing
+  window.addEventListener('click', e => { if (performance.now() < swallow && e.target.closest && e.target.closest('.gal-map')) { e.stopPropagation(); e.preventDefault(); swallow = 0; } }, true);
+  document.addEventListener('wheel', e => {
+    const map = e.target.closest && e.target.closest('.gal-map');
+    if (!map) return;
+    e.preventDefault();
+    const r = map.getBoundingClientRect();
+    galZoomAt(Math.exp(-e.deltaY * (e.deltaMode ? 0.05 : 0.0015)), (e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height);
+    clearTimeout(wheelT); wheelT = setTimeout(redraw, 160);
+  }, { passive: false });
+})();
+
 function renderAll() {
   if (!S.siege || S.raid || screen !== 'base' || S.siege.target !== (S.activeBase || 'hq')) $('console').classList.remove('camp-view');
   if ((buildMode || moveMode) && SNS.activeOutpost(S)?.offline) exitBuildMode();
@@ -9368,15 +9456,19 @@ function act(a, d) {
   const c = SNS.ctx(S);
   if (confirm && a !== confirm) confirm = null;
   switch (a) {
+    case 'colonies':   // Ruling 324-C: the planet's own map, on its bases tab
+      if (S.raid) return;
+      worldTab = 'bases';
+      return act('screen', { s: 'world', keep: '1' });
     case 'group': {   // a group tab: its busiest or last-used system, or back to the base when it is already open
       if (S.raid) return;
-      if (d.g !== 'base' && SCREEN_GROUP[screen] === d.g) {   // beta.20: a tap on the tab you are on scrolls it to the top (Base is its own tab)
+      if (d.g !== 'base' && SCREEN_GROUP[screen] === d.g && !(d.g === 'raid' && screen === 'world' && kerrosHeld())) {   // beta.20: a tap on the tab you are on scrolls it to the top (Base is its own tab)
         let moved = false;
         document.querySelectorAll('#view .scr-body, #view .grow-hub, #view [data-scroll-top]').forEach(n => { if (n.scrollTop > 0) { n.scrollTo({ top: 0, behavior: 'smooth' }); moved = true; } });
         if (!moved) window.scrollTo({ top: 0, behavior: 'smooth' });
         return;
       }
-      const t = d.g === 'base' || SCREEN_GROUP[screen] === d.g ? 'base' : groupTarget(d.g);
+      const t = d.g === 'base' || (SCREEN_GROUP[screen] === d.g && !(d.g === 'raid' && screen === 'world' && kerrosHeld())) ? 'base' : groupTarget(d.g);
       if (!t) return;
       d = { s: t, keep: '1' };
     }
@@ -9504,8 +9596,12 @@ function act(a, d) {
       break;
     }
     case 'sel_galaxy_world': selGalaxyWorld = d.id; galFaction = null; galTab = d.t || null; galFocus(d.id); break;
-    case 'gal_page': galVx = galClampVx(galVx + (+d.d || 0) * GAL_STEP); break;
-    case 'gal_view': galVx = d.v === 'front' ? galFrontVx() : GAL_VX0; break;
+    case 'gal_page': galVx = galClampVx(galVx + (+d.d || 0) * GAL_STEP); galView = galFit(); break;
+    case 'gal_view': galVx = d.v === 'front' ? galFrontVx() : GAL_VX0; galView = galFit(); break;
+    case 'gal_zoom':
+      if (d.v === 'fit') { galView = galFit(); galVx = GAL_VX0; }
+      else galZoomAt(d.v === 'in' ? 1.25 : 0.8, 0.5, 0.5);
+      break;
     case 'repo_review': {
       const N = typeof SNS.repoNotice === 'function' ? SNS.repoNotice(S) : null;
       if (!N) break;
@@ -10072,7 +10168,7 @@ function act(a, d) {
         $('modal').innerHTML = '';
         clearRaidFeed();
         if (window.World && World.clearRaidUi) World.clearRaidUi();
-        screen = wasGal && SNS.galaxyOpen(S) ? 'galaxy' : 'world';
+        screen = (wasGal && SNS.galaxyOpen(S)) || (worldTab !== 'proving' && kerrosHeld()) ? 'galaxy' : 'world';
         save(); renderAll();
       } else if (S.raid) {
         showRaidResultModal(SNS.raidSummary(S));
@@ -10620,6 +10716,15 @@ function act(a, d) {
     case 'dd_cast': { const r = SNS.w5call('defenseCast', S, d.kind); if (!r || !r.ok) toast((r && r.reason) || 'Not ready.'); else SFX.play(d.kind === 'laser' ? 'strike' : 'click'); renderDefDock(); break; }
     case 'dd_scramble': { const r = SNS.w5call('defenseScramble', S, d.id); if (!r || !r.ok) toast((r && r.reason) || 'Could not scramble.'); else { toast(`${r.spawned} troopers scrambled from the strip.`); SFX.play('launch'); } renderDefDock(); break; }
     case 'def_open': modal(defensePanelHtml(), 'def-box'); break;
+    case 'def_focus': {   // Ruling 324: the Incoming pill takes the player to the Base Defense controls at Forward Command
+      if (S.raid || S.siege) break;
+      exitBuildMode(); screen = 'base'; selBase = 'hq';
+      if ($('console').classList.contains('drawer-collapsed')) act('toggle_drawer', {});
+      renderAll();
+      defLitUntil = performance.now() + 1800; renderAll();   // the highlight is part of the card's markup, so a refresh cannot drop it
+      setTimeout(() => { const card = document.querySelector('.def-card.alert'); if (card) card.scrollIntoView({ block: 'nearest' }); }, 60);
+      break;
+    }
     case 'def_close': modal(''); break;
     case 'def_role': { const r = SNS.defenseSetRole(S, d.id, d.role); if (!r.ok) toast(r.reason || 'Could not change the role.'); else { save(); renderAll(); defenseRefreshPanel(); } break; }
     case 'def_auto': {
@@ -11367,7 +11472,7 @@ function debugRaidHook() {
     S.seatMigrated = true; S.research.fleet = Math.max(S.research.fleet || 0, 2);
     S.dropships = [0, 1, 2].map(i => ({ id: 'dbg' + i, name: 'Dropship ' + 'ABC'[i], units: Object.assign({}, mix), status: 'ready' }));
     const next = SNS.frontId(N >= 2 ? N + 2 : N, 1);
-    selGalaxyWorld = next; galTab = null; galFaction = null; galVx = galFrontVx();
+    selGalaxyWorld = next; galTab = null; galFaction = null; galVx = galFrontVx(); galView = null;
     if (/[#&]repo=1/.test(location.hash)) { const t = SNS.repoTargets(S)[0]; if (t) SNS.postRepo(S, t.id); }
     if (!scr) screen = 'galaxy';
     if (/[#&]fraid=1/.test(location.hash) && !S.raid && SNS.startCapitalRaid(S, next).ok) {
@@ -11514,6 +11619,8 @@ function start(hotData) {
   setTimeout(() => { storageProbe(); tabChannel(); }, 0);
   updateLayoutInsets();
   setInterval(updateLayoutInsets, 150);
+  // the Colonies tab follows Kerros even when a base changes hands with no screen redraw (ruling 324-C)
+  setInterval(() => { try { if (S && !S.raid && document.body.classList.contains('has-colonies') !== kerrosHeld()) renderTabBar(); } catch (_) { /* never stop the game */ } }, 500);
   setInterval(() => { try { if (S && S.basedef && (S.basedef.phase === 'prep' || S.basedef.phase === 'live' || defPrevPhase === 'live')) renderDefDock(); } catch (_) { /* a dock frame must never stop the game */ } }, 200);
   addEventListener('resize', updateLayoutInsets);
   document.addEventListener('visibilitychange', () => {

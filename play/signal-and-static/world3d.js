@@ -7005,13 +7005,15 @@ function bindControls(el) {
   el.addEventListener('pointermove', e => {
     if (e.pointerType === 'mouse' && pts.size === 0 && activeMode === 'base' && e.target === canvas) hqEmHover(e.clientX, e.clientY);   // the laser's emitter turns to a raider under the mouse
     // Ruling 249 Part B: Pre-Raid Tactical Recon hover tracking (building range rings + landing approach path)
-    if (e.pointerType === 'mouse' && pts.size === 0 && activeMode === 'raid' && e.target === canvas && currentRaid && currentRaid.status === 'active' && !currentRaid.clockOn) {
+    const landingOpen = !!currentRaid && (!currentRaid.clockOn || (!!raidDropZoneMats && currentRaid.squads.some(q => q.state === 'orbit')));
+    if (e.pointerType === 'mouse' && pts.size === 0 && activeMode === 'raid' && e.target === canvas && currentRaid && currentRaid.status === 'active' && landingOpen) {
       const mb = raidModelAt(e.clientX, e.clientY, false, false);
       raidHoverId = mb ? mb.id : null;
       aimRay(e.clientX, e.clientY);
       const pt = ray.ray.intersectPlane(groundPlane, _scoutHitV);
       if (pt) { raidScoutPt = { x: pt.x, z: pt.z }; } else raidScoutPt = null;
-    } else if (activeMode !== 'raid' || (currentRaid && currentRaid.clockOn)) {
+      raidMousePt = raidScoutPt;
+    } else if (activeMode !== 'raid' || (currentRaid && !landingOpen)) {
       raidScoutPt = null;
       raidHoverId = null;
     }
@@ -9105,6 +9107,7 @@ function makeArcBandGeo(rIn, rOut, a0, a1, segs) {
 function buildRaidDropZones(R, ar) {
   raidDropZoneGroup = null;
   raidDropZoneMats = null;
+  raidMousePt = null;
   const dzs = R && Array.isArray(R.dropZones) && R.dropZones.length ? R.dropZones : null;
   if (!dzs || !raidGroup) return false;
   const tau = Math.PI * 2;
@@ -9138,64 +9141,64 @@ function buildRaidDropZones(R, ar) {
     if (tau - cur > 0.03) invalid.push([cur, tau]);
   }
 
-  const validRim = new THREE.MeshBasicMaterial({ color: 0x2ad4ff, transparent: true, opacity: 0.84, side: THREE.DoubleSide, depthWrite: false });
-  const validFill = new THREE.MeshBasicMaterial({ color: 0x2ad4ff, transparent: true, opacity: 0.16, side: THREE.DoubleSide, depthWrite: false });
-  const validTrim = new THREE.MeshBasicMaterial({ color: 0xffd23a, transparent: true, opacity: 0.78, side: THREE.DoubleSide, depthWrite: false });
-  const chevMat = new THREE.MeshBasicMaterial({ color: 0x7dd3fc, transparent: true, opacity: 0.92, side: THREE.DoubleSide, depthWrite: false });
-  const invalidBand = new THREE.MeshBasicMaterial({ color: 0x991b1b, transparent: true, opacity: 0.28, side: THREE.DoubleSide, depthWrite: false });
-  const invalidX = new THREE.MeshBasicMaterial({ color: 0xff4d6a, transparent: true, opacity: 0.62, side: THREE.DoubleSide, depthWrite: false });
+  // Ruling 324-E: emerald means land here, crimson means blocked. Both read on pale sand (dark keyline) and dark ground.
+  const flat = (color, opacity) => new THREE.MeshBasicMaterial({ color, transparent: true, opacity, side: THREE.DoubleSide, depthWrite: false });
+  const validRim = flat(0x34d399, 0.96), validFill = flat(0x22c55e, 0.34), validTrim = flat(0x6ee7b7, 0.95), chevMat = flat(0xd1fae5, 0.92);
+  const keyline = flat(0x022c22, 0.8), invalidBand = flat(0xdc2626, 0.5), invalidX = flat(0xef1d32, 0.95);
+  const band = (rIn, rOut, a0, a1, mat, y, order, segs) => { const m = new THREE.Mesh(makeArcBandGeo(rIn, rOut, a0, a1, segs), mat); m.position.y = y; m.renderOrder = order; grp.add(m); };
 
-  // Render valid glowing cyan/gold landing lanes + inward chevrons + edge bracket markers
-  const chevBarGeo = new THREE.BoxGeometry(0.16, 0.04, 0.95);
-  const edgeStakeGeo = new THREE.BoxGeometry(0.18, 0.45, 1.85);
+  // The open arcs: a filled landing corridor, a bright outer rim, inward chevrons and a lit pylon at each end
+  const chevBarGeo = new THREE.BoxGeometry(0.2, 0.05, 1.05);
+  const postGeo = new THREE.BoxGeometry(0.32, 1.1, 0.32), capGeo = new THREE.BoxGeometry(0.55, 0.22, 0.55), bracketGeo = new THREE.BoxGeometry(0.26, 0.09, 3.9);
   for (const dz of dzs) {
     if (!dz || dz.a0 == null || dz.a1 == null) continue;
     let s0 = dz.a0, s1 = dz.a1;
     while (s1 <= s0) s1 += tau;
     const span = Math.min(tau, s1 - s0);
     const segs = Math.max(12, Math.round(span * 18));
-    const rim = new THREE.Mesh(makeArcBandGeo(ar - 0.92, ar - 0.12, s0, s0 + span, segs), validRim);
-    rim.position.y = 0.075; rim.renderOrder = 2; grp.add(rim);
-    const lane = new THREE.Mesh(makeArcBandGeo(ar - 1.55, ar + 1.55, s0, s0 + span, segs), validFill);
-    lane.position.y = 0.055; lane.renderOrder = 1; grp.add(lane);
-    const outerRail = new THREE.Mesh(makeArcBandGeo(ar + 1.38, ar + 1.58, s0, s0 + span, segs), validTrim);
-    outerRail.position.y = 0.078; outerRail.renderOrder = 2; grp.add(outerRail);
-    const innerRail = new THREE.Mesh(makeArcBandGeo(ar - 1.58, ar - 1.40, s0, s0 + span, segs), validTrim);
-    innerRail.position.y = 0.078; innerRail.renderOrder = 2; grp.add(innerRail);
+    band(ar - 1.9, ar + 1.45, s0, s0 + span, validFill, 0.055, 1, segs);
+    band(ar + 1.45, ar + 1.92, s0, s0 + span, validRim, 0.08, 3, segs);
+    band(ar + 1.92, ar + 2.14, s0, s0 + span, keyline, 0.078, 2, segs);
+    band(ar + 1.29, ar + 1.45, s0, s0 + span, keyline, 0.078, 2, segs);
+    band(ar - 2.08, ar - 1.88, s0, s0 + span, validRim, 0.08, 3, segs);
 
-    // Clear inward-pointing chevron lane markers along each valid approach arc
     const nChev = Math.max(2, Math.round(span / 0.34));
     for (let i = 0; i < nChev; i++) {
       const ca = s0 + span * ((i + 0.5) / nChev);
       const cg = new THREE.Group();
-      cg.position.set(Math.cos(ca) * (ar + 0.48), 0.09, Math.sin(ca) * (ar + 0.48));
+      cg.position.set(Math.cos(ca) * (ar + 0.45), 0.1, Math.sin(ca) * (ar + 0.45));
       cg.rotation.y = Math.atan2(-Math.cos(ca), -Math.sin(ca));
       for (const side of [-1, 1]) {
         const wing = new THREE.Mesh(chevBarGeo, chevMat);
-        wing.position.set(side * 0.32, 0, -0.18);
+        wing.position.set(side * 0.35, 0, -0.2);
         wing.rotation.y = side * 0.62;
         cg.add(wing);
       }
       grp.add(cg);
     }
-    // Edge boundary brackets framing s0 and s1
     if (span < tau - 0.05) {
       for (const ea of [s0, s0 + span]) {
-        const stake = new THREE.Mesh(edgeStakeGeo, validTrim);
-        stake.position.set(Math.cos(ea) * (ar - 0.1), 0.24, Math.sin(ea) * (ar - 0.1));
-        stake.rotation.y = Math.atan2(-Math.cos(ea), -Math.sin(ea));
-        grp.add(stake);
+        const c = Math.cos(ea), sn = Math.sin(ea), face = Math.atan2(-c, -sn);
+        const bracket = new THREE.Mesh(bracketGeo, validTrim);
+        bracket.position.set(c * (ar - 0.1), 0.11, sn * (ar - 0.1)); bracket.rotation.y = face; grp.add(bracket);
+        for (const rr of [ar - 2, ar + 1.75]) {
+          const post = new THREE.Mesh(postGeo, validTrim); post.position.set(c * rr, 0.55, sn * rr); post.rotation.y = face; grp.add(post);
+          const cap = new THREE.Mesh(capGeo, chevMat); cap.position.set(c * rr, 1.2, sn * rr); cap.rotation.y = face; grp.add(cap);
+        }
       }
     }
   }
 
-  // Render dimmed red-crossed invalid perimeter sectors
-  const xBarGeo = new THREE.BoxGeometry(0.14, 0.035, 1.15);
+  // The closed arcs: a dim crimson band, red hazard dashes on the outer rim, and crosses
+  const xBarGeo = new THREE.BoxGeometry(0.16, 0.04, 1.15);
   for (const [b0, b1] of invalid) {
     const span = b1 - b0;
-    const segs = Math.max(8, Math.round(span * 14));
-    const band = new THREE.Mesh(makeArcBandGeo(ar - 0.78, ar - 0.22, b0, b1, segs), invalidBand);
-    band.position.y = 0.062; band.renderOrder = 1; grp.add(band);
+    band(ar - 1.25, ar + 0.2, b0, b1, invalidBand, 0.062, 1, Math.max(8, Math.round(span * 14)));
+    const nDash = Math.max(1, Math.round(span / 0.17));
+    for (let i = 0; i < nDash; i++) {
+      const d0 = b0 + span * ((i + 0.2) / nDash), d1 = b0 + span * ((i + 0.8) / nDash);
+      band(ar + 1.2, ar + 2.05, d0, d1, invalidX, 0.079, 2, 3);
+    }
     const nX = Math.max(1, Math.round(span / 0.46));
     for (let i = 0; i < nX; i++) {
       const xa = b0 + span * ((i + 0.5) / nX);
@@ -10669,7 +10672,7 @@ function drawFrame(s, selInfo, c, ts) {
   WIND.a.value = windStrength(); if (WIND.a.value > 0) WIND.t.value = t;
   tickTod(now, s, t);
   if (wantMode === 'raid') { frameRaid(s, simDt, t); ambRaid(s.raid, simDt, t); }
-  else { frameBase(s, selInfo, c, simDt, t); ambBase(s, simDt, t); frameDefenseLayer(s, simDt, t); }
+  else { frameThreatPill(); frameBase(s, selInfo, c, simDt, t); ambBase(s, simDt, t); frameDefenseLayer(s, simDt, t); }
   updateContactShadows(wantMode);
   hpBarsEnd(wantMode === 'raid' ? raidHpBars : baseHpBars);
   if (wantMode === 'raid') updateRaidDiscs();
@@ -11223,7 +11226,155 @@ function defTurretMarker(L, id, role) {
 }
 function defTracer(L, ax, ay, az, bx, by, bz, col, life) { L.fx.push({ ax, ay, az, bx, by, bz, col, t: life, life }); if (L.fx.length > 48) L.fx.shift(); }
 function defFlash(L, x, y, z, col, size) { L.flashes = L.flashes || []; L.flashes.push({ x, y, z, col, size, t: 0.4 }); if (L.flashes.length > 24) L.flashes.shift(); }
-function defHideLayer() { if (defLayer) defLayer.group.visible = false; }
+// Ruling 324: a queued alert is shown by the enemy itself. Two or three scouts of the incoming faction stand on the far
+// edge of the threatened flank, outside the Alloy Lodes and every structure, under a clickable "Incoming" pill. The
+// approach chevrons are drawn only while Fortify is open or the pointer rests on the pill or the Base Defense controls.
+const DEF_FLANK_ANG = { north: -Math.PI / 2, east: 0, south: Math.PI / 2, west: Math.PI };
+const DEF_SCOUT_MESH = { vex_carapace: 'vex_ram', st_breacher: 'scrapper', st_warden: 'warden', st_mortar: 'rocket', st_raider: 'lancer' };
+const DEF_HOVER_SEL = '.threat-tag:hover, .def-card.alert:hover, .def-dock [data-act="def_live"]:hover, .def-card [data-act="def_live"]:hover, .def-card [data-act="def_fort"]:hover';
+let defVan = null, _defGlowTex = null;   // the pill and the cue live in labelEls, so a world or raid view clears them with the other tags
+function defRouteWanted() {
+  if (window.SNS_FORT_OPEN) return true;
+  return !!(window.matchMedia && matchMedia('(hover: hover)').matches && document.querySelector(DEF_HOVER_SEL));
+}
+function defGlowTex() {
+  if (_defGlowTex) return _defGlowTex;
+  const c = document.createElement('canvas'); c.width = c.height = 128;
+  const g = c.getContext('2d'), gr = g.createRadialGradient(64, 64, 4, 64, 64, 62);
+  gr.addColorStop(0, 'rgba(255,255,255,0.95)'); gr.addColorStop(0.55, 'rgba(255,255,255,0.55)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = gr; g.fillRect(0, 0, 128, 128);
+  _defGlowTex = new THREE.CanvasTexture(c);
+  return _defGlowTex;
+}
+// is a screen box inside the view and clear of the HUD, the console and the other tags?
+function defBoxFree(x, y, hw, hh) {
+  const l = x - hw, r = x + hw, t = y - hh, b = y;
+  return l >= 4 && r <= viewW - 4 && t >= 4 && b <= viewH - 4 && !uiBlocked(l, t, r, b) && !labelCollides(l, t, r, b);
+}
+function defScreen(x, y, z) { tmp.set(x, y, z).project(camera); return { x: (tmp.x + 1) / 2 * viewW, y: (1 - tmp.y) / 2 * viewH, front: tmp.z < 1 }; }
+// the staging spot: clear of lodes, vents, pads, the strip, buildings and trees; one the current view can see if any is
+function defVanguardSpot(s, flank) {
+  const base = DEF_FLANK_ANG[flank] != null ? DEF_FLANK_ANG[flank] : -Math.PI / 2;
+  const mins = SNS.activeMinerals(s), geys = SNS.activeGeysers(s), pads = SNS.BASE_LANDING_PADS || [], layout = Object.values(s.baseLayout || {});
+  const blockers = (sectorGroup && sectorGroup.userData.blockers) || [];
+  const clear = (x, z) => !mins.some(m => Math.hypot(x - m.x, z - m.z) < 3.5) && !geys.some(q => Math.hypot(x - q.x, z - q.z) < 4)
+    && !pads.some(p => Math.hypot(x - p.x, z - p.z) < 4.5) && SNS.stripDist(x, z, true) >= 2.5
+    && !layout.some(e => e && Number.isFinite(e.x) && Math.hypot(x - e.x, z - e.z) < 5) && !blockers.some(b => Math.hypot(x - b.x, z - b.z) < b.r + 0.6);
+  // "outside" is radial: beyond every structure and lode standing on that side of the base
+  const built = [...layout.filter(e => e && Number.isFinite(e.x)), ...mins];
+  const inner = a => built.reduce((r, e) => Math.cos(Math.atan2(e.z, e.x) - a) > 0.88 ? Math.max(r, Math.hypot(e.x, e.z) + 3.5) : r, 19);
+  let first = null;
+  for (const off of [0, 0.12, -0.12, 0.24, -0.24, 0.36, -0.36, 0.5, -0.5, 0.65, -0.65]) for (const R of [26, 25, 24, 23, 22, 21, 20, 27.5, 29, 30.5, 32]) {
+    const a = base + off, x = Math.cos(a) * R, z = Math.sin(a) * R, px = -Math.sin(a), pz = Math.cos(a);
+    if (R < inner(a)) continue;
+    if (![-2.2, 0, 2.2].every(k => clear(x + px * k, z + pz * k))) continue;
+    const spot = { x, z, a };
+    if (R >= 25 && !first) first = spot;
+    const q = defScreen(x, groundAt(x, z) + 1, z);
+    if (q.front && defBoxFree(q.x, q.y + 10, 40, 30)) return spot;
+  }
+  return first || { x: Math.cos(base) * 26, z: Math.sin(base) * 26, a: base };
+}
+function defDropVanguard() {
+  if (defVan) { disposeTree(defVan.glow); defVan.group.parent?.remove(defVan.group); defVan = null; }
+  if (labelEls.defThreat) labelEls.defThreat.style.display = 'none';
+}
+function defHideThreat() { defCuePts = null; defDropVanguard(); if (labelEls.defCue) labelEls.defCue.style.display = 'none'; }
+// Placed before the base's own tags each frame, so they keep clear of it and never crowd it out
+function frameThreatPill() {
+  const el = labelEls.defThreat;
+  // under Fortify the drawn route says it, and the pill would sit beneath the dock
+  if (defVan && el && el.isConnected) { if (window.SNS_FORT_OPEN) el.style.display = 'none'; else placeThreat(el, defVan.anchor); }
+  placeRouteCue();
+}
+function frameVanguard(s, L, t) {
+  const bd = s.basedef, al = bd && bd.alert;
+  const up = !!(al && bd.phase === 'alert' && !s.siege && Object.values(s.baseLayout || {}).some(e => e && e.kind === 'turret' && e.status === 'built'));
+  if (!up) { defDropVanguard(); return; }
+  const key = [al.id, al.flank, viewW, viewH].join('|');
+  if (!defVan || defVan.key !== key || defVan.group.parent !== L.group) {
+    defDropVanguard();
+    const spot = defVanguardSpot(s, al.flank), group = new THREE.Group(), units = [];
+    const types = (al.roster.entries || []).map(e => e.type);
+    for (let i = 0; i < 3 && types.length; i++) {
+      const type = types[i % types.length], mesh = alienType(type) ? type : DEF_SCOUT_MESH[type] || 'lancer';
+      const u = makeUnitMesh(mesh, true, al.faction), k = (i - 1) * 2.1, back = i === 1 ? -0.6 : 0.6;
+      const x = spot.x - Math.sin(spot.a) * k + Math.cos(spot.a) * back, z = spot.z + Math.cos(spot.a) * k + Math.sin(spot.a) * back;
+      u.scale.multiplyScalar(1.15); u.position.set(x, groundAt(x, z), z); u.rotation.y = Math.atan2(-x, -z);   // facing Forward Command
+      u.userData.y0 = u.position.y; group.add(u); units.push(u);
+    }
+    const glow = new THREE.Mesh(new THREE.CircleGeometry(4.2, 32).rotateX(-Math.PI / 2),
+      new THREE.MeshBasicMaterial({ map: defGlowTex(), color: defLin(0xef4444), transparent: true, opacity: 0.6, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }));
+    glow.position.set(spot.x, groundAt(spot.x, spot.z) + 0.18, spot.z); glow.renderOrder = 5; group.add(glow);
+    L.group.add(group);
+    defVan = { key, group, glow, units, spot, anchor: new THREE.Vector3(spot.x, groundAt(spot.x, spot.z) + 3.6, spot.z) };
+  }
+  const still = !!(reducedMotionQ && reducedMotionQ.matches);
+  defVan.units.forEach((u, i) => { u.position.y = u.userData.y0 + (still ? 0 : 0.09 * (1 + Math.sin(t * 2.6 + i * 2))); });
+  defVan.glow.material.opacity = still ? 0.6 : 0.52 + 0.16 * Math.sin(t * 3);
+  let el = labelEls.defThreat;
+  if (!el || !el.isConnected) { el = labelEls.defThreat = mkLabel('threat-tag', true); el.dataset.act = 'def_focus'; el.setAttribute('role', 'button'); el.tabIndex = 0; el._html = ''; }
+  const n = al.roster.totalUnits || 0, html = `<b>⚠ Incoming: ${al.factionName} (${n})</b><span>${al.flankLabel} flank · Defend / Fortify</span>`;
+  if (el._html !== html) { el._html = html; el.innerHTML = html; el.__sig = null; el.__sz = null; }
+}
+// The pill never hides for want of room: off screen or under the console it slides toward Forward Command until it is
+// clear, with an arrow pointing back at the scouts.
+function placeThreat(el, p) {
+  if (placedFrame !== renderFrameNo) { placedFrame = renderFrameNo; placedBoxes.length = 0; }
+  if (el.style.display === 'none') el.style.display = '';
+  // the pill and the other tags keep off the scouts themselves: they are the message
+  for (const u of defVan.units) { const f = defScreen(u.position.x, u.position.y, u.position.z), k = defScreen(u.position.x, u.position.y + 2.2, u.position.z), w2 = Math.max(10, (f.y - k.y) * 0.45); if (f.front) placedBoxes.push({ l: f.x - w2, t: k.y, r: f.x + w2, b: f.y }); }
+  const q = defScreen(p.x, p.y, p.z), h = defScreen(0, 3, 0), sz = labelSize(el), hw = sz.w / 2;
+  const cx = v => Math.min(Math.max(v, hw + 6), viewW - hw - 6), cy = v => Math.min(Math.max(v, sz.h + 6), viewH - 6);
+  const sx = q.front ? q.x : 2 * h.x - q.x, sy = q.front ? q.y : 2 * h.y - q.y;
+  let at = null;
+  for (let i = 0; i <= 40 && !at; i++) {
+    const x = cx(sx + (h.x - sx) * i / 40), y = cy(sy + (h.y - sy) * i / 40);
+    for (const dy of [0, -(sz.h + 4), sz.h + 4, -2 * (sz.h + 4), 2 * (sz.h + 4)]) if (defBoxFree(x, y + dy, hw, sz.h)) { at = { x, y: y + dy }; break; }
+  }
+  // nothing clear on that line (a narrow strip of field): look anywhere in the view, nearest the scouts first
+  if (!at) { let best = Infinity; for (let y = sz.h + 6; y < viewH - 6; y += 4) for (let x = hw + 4; x <= viewW - hw - 4; x += 8) { const d = (x - sx) ** 2 + (y - sy) ** 2; if (d < best && defBoxFree(x, y, hw, sz.h)) { best = d; at = { x, y }; } } }
+  if (!at) { el.style.display = 'none'; return; }
+  defPillAt = at;
+  placedBoxes.push({ l: at.x - hw, t: at.y - sz.h, r: at.x + hw, b: at.y });
+  const dx = sx - at.x, dyy = sy - at.y, edge = Math.hypot(dx, dyy) < 28 ? '' : Math.abs(dx) > Math.abs(dyy) ? (dx < 0 ? 'left' : 'right') : (dyy < 0 ? 'up' : 'down');
+  if (el.dataset.edge !== edge) { el.dataset.edge = edge; el.__sig = null; }
+  const tf = `translate3d(${at.x.toFixed(1)}px, ${at.y.toFixed(1)}px, 0) translate(-50%, -100%)`;
+  if (el.__tf !== tf) { el.__tf = tf; el.style.transform = tf; }
+}
+// the small word on the drawn route: it reads before the chevrons do. It takes the first clear spot along the lane.
+let defCuePts = null, defPillAt = null;
+function frameRouteCue(fun) {
+  const rt = fun && fun.routes[0];
+  let el = labelEls.defCue;
+  if (!rt || rt.points.length < 2) { defCuePts = null; if (el) el.style.display = 'none'; return; }
+  if (!el || !el.isConnected) { el = labelEls.defCue = mkLabel('route-cue'); el._html = ''; el.style.display = 'none'; }
+  const sealed = rt.sealed || fun.sealed, text = sealed ? 'Route deflected' : 'Enemy approach';
+  if (el._html !== text) { el._html = text; el.textContent = text; el.__sig = null; el.__sz = null; }
+  el.classList.toggle('amber', !!sealed);
+  defCuePts = rt.points;
+}
+function placeRouteCue() {
+  const el = labelEls.defCue;
+  if (!defCuePts || !el || !el.isConnected) return;
+  const n = defCuePts.length - 1;
+  for (const f of [0.45, 0.3, 0.6, 0.15, 0.75, 0, 0.9]) {
+    const pt = defCuePts[Math.round(n * f)];
+    if (place(el, { x: pt[0], y: groundAt(pt[0], pt[1]), z: pt[1] }, 0.8)) return;
+  }
+  // the whole lane is under the HUD or the console: the cue hangs under the pill, which points the way
+  const pill = labelEls.defThreat;
+  if (!pill || pill.style.display === 'none' || !defPillAt) return;
+  el.style.display = '';
+  const sz = labelSize(el), ps = labelSize(pill), side = (ps.w + sz.w) / 2 + 6;
+  const at = [[0, sz.h + 4], [0, -ps.h - 3], [side, 0], [-side, 0]].map(([dx, dy]) => ({ x: defPillAt.x + dx, y: defPillAt.y + dy })).find(q => defBoxFree(q.x, q.y, sz.w / 2, sz.h));
+  if (!at) { el.style.display = 'none'; return; }
+  const x = at.x, y = at.y;
+  placedBoxes.push({ l: x - sz.w / 2, t: y - sz.h, r: x + sz.w / 2, b: y });
+  const tf = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0) translate(-50%, -100%)`;
+  if (el.__tf !== tf) { el.__tf = tf; el.style.transform = tf; }
+}
+function defHideLayer() { if (defLayer) defLayer.group.visible = false; defHideThreat(); }
 function frameDefenseLayer(s, dt, t) {
   const bd = s && s.basedef;
   const phase = bd ? bd.phase : 'idle';
@@ -11280,8 +11431,10 @@ function frameDefenseLayer(s, dt, t) {
     L.barr.setColorAt(L.barr.count, _glC); L.barr.count++;
   }
   L.barr.instanceMatrix.needsUpdate = true; if (L.barr.instanceColor) L.barr.instanceColor.needsUpdate = true;
-  // ---- the approach funnel
-  const fun = (phase === 'alert' || phase === 'prep') && bridge && bridge.defenseFunnel ? bridge.defenseFunnel(s) : null;
+  // ---- the approach funnel, on demand only (Ruling 324): Fortify open, or the pointer on the pill or the Defense controls
+  frameVanguard(s, L, t);
+  const fun = (phase === 'alert' || phase === 'prep') && defRouteWanted() && bridge && bridge.defenseFunnel ? bridge.defenseFunnel(s) : null;
+  frameRouteCue(fun);
   L.arrow.count = 0; L.entry.count = 0;
   if (fun) {
     const still = !!(reducedMotionQ && reducedMotionQ.matches);
@@ -11305,6 +11458,13 @@ function frameDefenseLayer(s, dt, t) {
         }
         carry = ((carry - sl) % 1.4 + 1.4) % 1.4;
       }
+    }
+    // the breach marker: where a sealed lane will be broken through
+    for (const rt of fun.routes) {
+      const hit = rt.breach && rt.breach !== true && (bars.find(b => b.id === rt.breach) || (s.baseLayout || {})[rt.breach]);
+      if (!hit || ne >= 8) continue;
+      _glE.set(0, 0, 0); _glQ.setFromEuler(_glE); _glP.set(hit.x, gy(hit.x, hit.z) + 0.3, hit.z); _glS.set(2.4 * pulse, 1, 2.4 * pulse);
+      _glM.compose(_glP, _glQ, _glS); L.entry.setMatrixAt(ne, _glM); L.entry.setColorAt(ne++, defLin(0xfbbf24));
     }
     L.arrow.count = n; L.arrow.instanceMatrix.needsUpdate = true; if (L.arrow.instanceColor) L.arrow.instanceColor.needsUpdate = true;
     L.entry.count = ne; L.entry.instanceMatrix.needsUpdate = true; if (L.entry.instanceColor) L.entry.instanceColor.needsUpdate = true;
@@ -14190,6 +14350,7 @@ function addBeamMesh(grp, p1, p2, radius, color, opacity = 0.92, soft = false) {
 // ---------------------------------------------------------------- Incursion VFX: pooled particles, debris, shockwaves,
 // light flashes, scorch decals, camera shake, tracer bolts, damage numbers and the hit vignette
 const VFX_GLOW = 520, VFX_SMOKE = 260, VFX_DEBRIS = 70, VFX_RINGS = 48, VFX_LIGHTS = 4, VFX_DECALS = 48;
+let raidDzFlashAt = -1e9, _dzFlashCol = null, raidMousePt = null;
 let vfx = null, camShake = 0, hitStopT = 0, raidHoverId = null, raidScoutPt = null, raidObjMarker = null, raidDmgPops = [], raidCallouts = [], raidSqBadges = {}, raidSqState = {}, raidVig = null, raidVigK = 0, raidFlashK = 0, raidLastFriendlyHp = null;
 const _scoutHitV = new THREE.Vector3();
 function triggerHitStop(sec) {
@@ -17124,6 +17285,23 @@ function raidDropAt(cx, cy) {
 const _rfP1 = new THREE.Vector3(), _rfP2 = new THREE.Vector3(), _rfC = new THREE.Color();
 const _rfSeenBc = new Set(), _rfSeenUnits = new Set(), _rfAwayUnits = new Set(), _rfSeenDefs = new Set(), _rfDests = new Set(), _rfActiveFxKeys = new Set(), _rfEmptySet = new Set();
 const _rfQueued = [];
+// Ruling 324-E: the open arc carries its name until every squad is down
+function frameDropTag(R) {
+  let el = raidLabelEls.dropZone;
+  const open = raidDropZoneMats && R.status === 'active' && (!R.clockOn || R.squads.some(q => q.state === 'orbit'));
+  if (!open) { if (el && el.style.display !== 'none') el.style.display = 'none'; return; }
+  if (!el) { el = raidLabelEls.dropZone = mkLabel('drop-zone'); el.textContent = 'DROP ZONE'; }
+  const ar = R.arenaR || 15, tau = Math.PI * 2;
+  for (const f of [el.__f, 0.5, 0.3, 0.7, 0.12, 0.88]) {
+    if (f == null) continue;
+    for (const dz of R.dropZones) {
+      let span = dz.a1 - dz.a0;
+      while (span <= 0) span += tau;
+      const a = dz.a0 + Math.min(tau, span) * f;
+      if (place(el, { x: Math.cos(a) * (ar + 0.4), y: 0, z: Math.sin(a) * (ar + 0.4) }, 0.6)) { el.__f = f; return; }
+    }
+  }
+}
 function frameRaid(s, dt, t) {
   if (raidVfx) vfx = raidVfx;
   if (dbgMeleeSlow) dt *= dbgMeleeSlow;   // dev slow motion for frame-by-frame shots (__dbgVis.melee)
@@ -17172,24 +17350,27 @@ function frameRaid(s, dt, t) {
   const activeSq = R.squads.find(q => q.id === R.selectedSquadId);
   const wantDrop = !R.selAll && activeSq?.state === 'orbit' && !R.activeAbility;
   if (raidDropZoneMats) {
-    const pulse = 0.5 + 0.5 * Math.sin(t * 5);
-    const laneCol = R.activeAbility ? 0xffd23a : wantDrop ? 0x2ad4ff : 0x38bdf8;
-    raidDropZoneMats.validRim.color.setHex(laneCol);
-    raidDropZoneMats.validRim.opacity = wantDrop ? (0.68 + pulse * 0.28) : 0.34;
-    raidDropZoneMats.validFill.color.setHex(laneCol);
-    raidDropZoneMats.validFill.opacity = wantDrop ? (0.14 + pulse * 0.12) : 0.06;
-    raidDropZoneMats.validTrim.color.setHex(R.activeAbility ? 0xfff3b0 : 0xffd23a);
-    raidDropZoneMats.validTrim.opacity = wantDrop ? (0.72 + pulse * 0.24) : 0.32;
-    raidDropZoneMats.chevMat.color.setHex(R.activeAbility ? 0xfde047 : 0x7dd3fc);
-    raidDropZoneMats.chevMat.opacity = wantDrop ? (0.72 + pulse * 0.28) : 0.28;
-    raidDropZoneMats.invalidBand.opacity = wantDrop ? 0.32 : 0.16;
-    raidDropZoneMats.invalidX.opacity = wantDrop ? (0.58 + pulse * 0.22) : 0.24;
+    if (!_dzFlashCol) _dzFlashCol = new THREE.Color(0xecfdf5);
+    const m = raidDropZoneMats, still = !!(reducedMotionQ && reducedMotionQ.matches);
+    const open = !R.clockOn || R.squads.some(q => q.state === 'orbit');   // still choosing where to land
+    const pulse = still ? 0.5 : 0.5 + 0.5 * Math.sin(t * 3);
+    // a blocked click brightens the open arc once for 0.8 s (a flat lift under Reduced Motion)
+    const k = (performance.now() - raidDzFlashAt) / 800, boost = k >= 0 && k < 1 ? (still ? 1 : Math.sin(Math.PI * k)) : 0;
+    const lift = (base) => base + (1 - base) * boost * 0.75;
+    m.validRim.opacity = lift(open ? 0.9 + pulse * 0.1 : 0.45);
+    m.validRim.color.setHex(0x34d399).lerp(_dzFlashCol, boost);
+    m.validFill.opacity = lift(open ? 0.42 + pulse * 0.1 : 0.12);
+    m.validTrim.opacity = lift(open ? 0.95 : 0.45);
+    m.chevMat.opacity = lift(open ? 0.8 + pulse * 0.2 : 0.3);
+    m.invalidBand.opacity = open ? 0.5 : 0.18;
+    m.invalidX.opacity = open ? 0.95 : 0.3;
   } else {
     raidDropRing.material.opacity = wantDrop ? (0.48 + Math.sin(t * 5) * 0.24) : 0.14;
     raidDropRing.material.color.set(R.activeAbility ? 0xffd23a : wantDrop ? 0x2ad4ff : 0x3b4d6b);
   }
   frameBays(R);   // r3 follow-up: keep a live Reprint Bay findable (phone glide, edge arrow)
   frameSquads(R);  // 7 Dec 2026: a phone's view follows the squads on the ground
+  frameDropTag(R);
 
   // The Lantern holds station off the flank; its halo rings spin and the lens flares on every broadcast
   if (raidLantern && L) {
@@ -17240,27 +17421,29 @@ function frameRaid(s, dt, t) {
   updateRaidTopology(R, dt, t);
 
   // Ruling 249 Part B + Ruling 251: Pre-Raid Tactical Recon — validates R.dropZones and shows dotted approach path (or red X on blocked sectors)
-  const land = (R.status === 'active' && !R.clockOn) ? (raidScoutPt || (window.__raidLanding && window.__raidLanding.baseId === R.baseId ? window.__raidLanding : null)) : null;
-  if (land && R.status === 'active' && !R.clockOn && isFinite(land.x) && isFinite(land.z)) {
+  // in a restricted raid the landing ring also follows the mouse while a squad still waits in orbit (ruling 324-E)
+  const zoned = !!raidDropZoneMats, waiting = zoned && R.clockOn && R.squads.some(q => q.state === 'orbit');
+  const land = R.status !== 'active' ? null : !R.clockOn ? (raidScoutPt || (window.__raidLanding && window.__raidLanding.baseId === R.baseId ? window.__raidLanding : null)) : waiting ? raidMousePt : null;
+  if (land && isFinite(land.x) && isFinite(land.z)) {
     const ar = R.arenaR || 15;
     const lr = Math.hypot(land.x, land.z);
     const inDropZone = !Array.isArray(R.dropZones) || !R.dropZones.length || isAngleInDropZones(Math.atan2(land.z, land.x), R.dropZones);
     const clearOfBldgs = !R.buildings.some(b => !b.destroyed && !b.converted && Math.hypot(b.x - land.x, b.y - land.z) < (b.r || 1.6) + 1.1);
     const validLand = lr <= ar + 3.5 && clearOfBldgs && inDropZone;
     if (!inDropZone && lr <= ar + 4.0) {
-      const xr = effectMesh(raidBurnGroup, 'Ring', [0.85, 1.05, 24], { color: 0xff4d6a, transparent: true, opacity: 0.85, side: THREE.DoubleSide, depthWrite: false });
+      const xr = effectMesh(raidBurnGroup, 'Ring', [1.15, 1.6, 28], { color: 0xef1d32, transparent: true, opacity: 0.85, side: THREE.DoubleSide, depthWrite: false });
       xr.rotation.x = -Math.PI / 2; xr.position.set(land.x, 0.13, land.z);
       for (const ang of [Math.PI / 4, -Math.PI / 4]) {
-        const xb = effectMesh(raidBurnGroup, 'Box', [1.55, 0.05, 0.18], { color: 0xff4d6a, transparent: true, opacity: 0.9, depthWrite: false });
+        const xb = effectMesh(raidBurnGroup, 'Box', [2.3, 0.05, 0.36], { color: 0xef1d32, transparent: true, opacity: 0.9, depthWrite: false });
         xb.rotation.y = ang; xb.position.set(land.x, 0.14, land.z);
       }
     }
     if (validLand) {
       const k = (t * 0.8) % 1;
-      const pulse = effectMesh(raidBurnGroup, 'Ring', [0.8 + k * 1.8, 1.05 + k * 1.8, 32], { color: 0x2ad4ff, transparent: true, opacity: 0.85 * (1 - k), side: THREE.DoubleSide, depthWrite: false });
-      pulse.rotation.x = -Math.PI / 2; pulse.position.set(land.x, 0.12, land.z);
-      const pad = effectMesh(raidBurnGroup, 'Ring', [0.62, 0.8, 32], { color: 0x2ad4ff, transparent: true, opacity: 0.9, side: THREE.DoubleSide, depthWrite: false });
-      pad.rotation.x = -Math.PI / 2; pad.position.set(land.x, 0.13, land.z);
+      const pulse = effectMesh(raidBurnGroup, 'Ring', [0.8 + k * 1.8, (zoned ? 1.25 : 1.05) + k * 1.8, 32], { color: zoned ? 0x06b6d4 : 0x2ad4ff, transparent: true, opacity: 0.85 * (1 - k), side: THREE.DoubleSide, depthWrite: false });
+      pulse.rotation.x = -Math.PI / 2; pulse.position.set(land.x, 0.12, land.z); pulse.renderOrder = zoned ? 4 : 0;
+      const pad = effectMesh(raidBurnGroup, 'Ring', [zoned ? 0.8 : 0.62, zoned ? 1.3 : 0.8, 32], { color: zoned ? 0x0891b2 : 0x2ad4ff, transparent: true, opacity: 0.9, side: THREE.DoubleSide, depthWrite: false });
+      pad.rotation.x = -Math.PI / 2; pad.position.set(land.x, 0.13, land.z); pad.renderOrder = zoned ? 5 : 0;
       const chev = effectMesh(raidBurnGroup, 'Cone', [0.5, 0.95, 3], { color: 0x7dd3fc, transparent: true, opacity: 0.95, depthWrite: false });
       chev.rotation.set(Math.PI, t * 1.5, 0); chev.position.set(land.x, 1.7 + Math.sin(t * 4) * 0.25, land.z);
       // Find nearest priority target (Static Mast / Reprint Bay / armed turret, else Core) and render animated dotted approach path!
@@ -19513,5 +19696,5 @@ function ambRaid(R, dt, t) {
   ambWildlife(st, dt, t);
 }
 
-window.World = { get defLayer() { return defLayer; }, keyPan, FOE, PAINTS, setFoe(k) { if (FOE_SCHEMES[k]) { Object.assign(FOE, FOE_SCHEMES[k]); GLOW.static = FOE.light; for (const c in portraitCache) delete portraitCache[c]; } }, setPaint, get paint() { return paintKey; }, triggerHitStop, portrait, portraitCached(key, px) { return portraitCache[key + '@' + (px || 160)]; }, init, frame, resize, recenter, focusBuilding, focusPoint, focusWorldBase, zoomWorld, setWorldLock, setBuildPreview, getBuildPreview, setMovePick, clearRaidUi, getCameraInfo, projectGround, panTo, getNodePos, getLanternPos, setQuality, getQuality, getQualityInfo, setAmbient, getAmbient, setTimeOfDay, getTimeOfDay, getTimeOfDayInfo, setShake, getShake, raidStageFlash, lanternCast, get ready() { return ready; } };
+window.World = { flashDropZones() { raidDzFlashAt = performance.now(); }, dropZoneMarks() { return raidDropZoneMats ? { rim: raidDropZoneMats.validRim.color.getHex(), fill: raidDropZoneMats.validFill.opacity, closed: raidDropZoneMats.invalidX.color.getHex() } : null; }, get defLayer() { return defLayer; }, defenseMarks() { return { chevrons: defLayer && defLayer.group.visible ? defLayer.arrow.count : 0, rings: defLayer && defLayer.group.visible ? defLayer.entry.count : 0, scouts: defVan ? defVan.units.map(u => ({ x: u.position.x, z: u.position.z, screen: defScreen(u.position.x, u.position.y + 1, u.position.z) })) : [] }; }, keyPan, FOE, PAINTS, setFoe(k) { if (FOE_SCHEMES[k]) { Object.assign(FOE, FOE_SCHEMES[k]); GLOW.static = FOE.light; for (const c in portraitCache) delete portraitCache[c]; } }, setPaint, get paint() { return paintKey; }, triggerHitStop, portrait, portraitCached(key, px) { return portraitCache[key + '@' + (px || 160)]; }, init, frame, resize, recenter, focusBuilding, focusPoint, focusWorldBase, zoomWorld, setWorldLock, setBuildPreview, getBuildPreview, setMovePick, clearRaidUi, getCameraInfo, projectGround, panTo, getNodePos, getLanternPos, setQuality, getQuality, getQualityInfo, setAmbient, getAmbient, setTimeOfDay, getTimeOfDay, getTimeOfDayInfo, setShake, getShake, raidStageFlash, lanternCast, get ready() { return ready; } };
 })();
