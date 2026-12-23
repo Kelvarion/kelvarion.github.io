@@ -109,6 +109,19 @@ function pickBuyN(maxAfford, capRem) {
   if (capRem != null && capRem > 0) n = Math.min(n, capRem);
   return Math.max(1, n);
 }
+// Ruling 306: what a base holds of a rig, what it can hold, and the batch the button would buy
+function rigView(kind, op) {
+  const t = op || S, cap = SNS.rigCap(!!op, kind), room = SNS.rigRoom(t, !!op, kind);
+  const have = Math.floor(t.rigs?.[kind] || 0), queued = cap - room - have;
+  const max = op ? SNS.maxOutpostRigs(S, op, kind) : SNS.maxRigs(S, kind);
+  const n = room ? pickBuyN(max, room) : 0;
+  const cost = !room ? null : op ? SNS.outpostRigCost(op, kind, n) : SNS.rigCost(S, kind, n);
+  return { cap, room, have, queued, max, n, cost, full: !room, can: !!cost && SNS.canAfford(S, cost) };
+}
+function saturatedNote(...views) {
+  const v = views.filter(x => x.full);
+  return v.length ? `<div class="cc-link small">Site Saturated (${v.map(x => `${x.cap}/${x.cap}`).join(' · ')}) — Upgrade Workshop or expand to a new Outpost</div>` : '';
+}
 let confirm = null, lastHudText = 0, lastRaidHud = 0, raidEndedShown = false, lastStructSig = '';
 let currentCmds = [];
 let goalCue = '';   // the console action the goal bar is asking for right now (renderMission sets it): that card takes the pulse
@@ -3770,8 +3783,7 @@ function renderBaseBottomDeck() {
     const tCost = SNS.turretCost(S), tCount = SNS.turretCount(S);
     const refBuilt = SNS.isBuilt(S, 'refinery'), refBuilding = SNS.isBuilding(S, 'refinery');
     const refPlan = SNS.BUILDING_PLANS.refinery;
-    const hvN = pickBuyN(SNS.maxOutpostRigs(S, op, 'harv')), tpN = pickBuyN(SNS.maxOutpostRigs(S, op, 'tap'));
-    const hvCost = SNS.outpostRigCost(op, 'harv', hvN), tpCost = SNS.outpostRigCost(op, 'tap', tpN);
+    const hvV = rigView('harv', op), tpV = rigView('tap', op);
     const cards = [];
     if (!refBuilt) cards.push(buildCard('refinery', 'refinery', 'alloy', 'Extraction Hub', refBuilding ? '<span class="cy">Building…</span>' : costStr(refPlan.cost),
       { building: refBuilding, disabled: refBuilding || !SNS.canAfford(S, refPlan.cost), tip: '+30% local outpost yield' }));
@@ -3779,12 +3791,12 @@ function renderBaseBottomDeck() {
     cards.push(moveCard());
     const opHq = (op.haulerQueue || 0) > 0 ? ` (+${op.haulerQueue} building)` : '';
     const rowHtml = [
-      mkCmd('Q', 'alloy', `+${hvN} Hauler`, hvCost, 'outpost_rig', { k: 'harv', n: hvN }, SNS.canAfford(S, hvCost), 'hi', 'Queue a local Hauler for this outpost’s Alloy Lodes (short build time, unlimited queue)', 'hauler', '', false, (op.haulerQueue || 0) > 0 ? `${op.haulerQueue} queued · ${Math.max(1, Math.ceil(op.haulerBuildT || 0))}s` : `${Math.round(SNS.haulerBuildSecs ? SNS.haulerBuildSecs(S, c) : 3)}s build`),
-      mkCmd('W', 'power', `+${tpN} Ion Kite`, tpCost, 'outpost_rig', { k: 'tap', n: tpN }, SNS.canAfford(S, tpCost), 'hi', 'Fly a local Ion Kite over this outpost’s Updraft Vents', 'kite'),
+      mkCmd('Q', 'alloy', hvV.full ? `Haulers ${hvV.have}/${hvV.cap}` : `+${hvV.n} Hauler`, hvV.cost, 'outpost_rig', { k: 'harv', n: hvV.n }, hvV.can, 'hi', hvV.full ? `Site Saturated (${hvV.cap}/${hvV.cap}) — Upgrade Workshop or expand to a new Outpost` : 'Queue a local Hauler for this outpost’s Alloy Lodes (short build time)', 'hauler', '', false, (op.haulerQueue || 0) > 0 ? `${op.haulerQueue} queued · ${Math.max(1, Math.ceil(op.haulerBuildT || 0))}s` : `${Math.round(SNS.haulerBuildSecs ? SNS.haulerBuildSecs(S, c) : 3)}s build` || (hvV.full ? 'Saturated' : `${hvV.have + hvV.queued}/${hvV.cap}`)),
+      mkCmd('W', 'power', tpV.full ? `Ion Kites ${tpV.have}/${tpV.cap}` : `+${tpV.n} Ion Kite`, tpV.cost, 'outpost_rig', { k: 'tap', n: tpV.n }, tpV.can, 'hi', tpV.full ? `Site Saturated (${tpV.cap}/${tpV.cap}) — Upgrade Workshop or expand to a new Outpost` : 'Fly a local Ion Kite over this outpost’s Updraft Vents', 'kite', '', false, tpV.full ? 'Saturated' : `${tpV.have}/${tpV.cap}`),
       mkCmd('E', 'strike', tCost ? 'Turret' : 'Turrets max', tCost, 'build_start', { id: 'turret' }, !!(tCost && SNS.canAfford(S, tCost)), 'hi-blue', 'Place a Defense Turret', 'turret'),
     ].join('');
-    const stat = `<span>${art('hauler', 'alloy', 'xs')}${op.rigs.harv}${opHq}</span><span>${art('kite', 'power', 'xs')}${op.rigs.tap}</span>${refBuilt ? '<span class="good">+30% Hub</span>' : ''}`;
-    setDeck('centerconsole', `${outpostBarHtml()}${head(null, 'mast', op.name, 'Local expansion feeding your global stockpile', stat, buyMulBar())}<div class="build-tray">${cards.join('')}</div>${S.siege && S.siege.target === op.id ? siegeCardHtml() : ''}<div class="act-row">${finishRow(rowHtml)}</div>`);
+    const stat = `<span>${art('hauler', 'alloy', 'xs')}${hvV.have}/${hvV.cap}${opHq}</span><span>${art('kite', 'power', 'xs')}${tpV.have}/${tpV.cap}</span>${refBuilt ? '<span class="good">+30% Hub</span>' : ''}`;
+    setDeck('centerconsole', `${outpostBarHtml()}${head(null, 'mast', op.name, 'Local expansion feeding your global stockpile', stat, buyMulBar())}<div class="build-tray">${cards.join('')}</div>${S.siege && S.siege.target === op.id ? siegeCardHtml() : ''}<div class="act-row">${finishRow(rowHtml)}</div>${saturatedNote(hvV, tpV)}`);
     setHtml('rightconsole', '');
     return;
   }
@@ -3796,7 +3808,7 @@ function renderBaseBottomDeck() {
   // --- body: the selected building's live state, kept short ---
   let body = '', stat = '', rowHtml = '', showBuyMul = false;
   if (B.id === 'refinery') {
-    stat = `<span>${art('hauler', 'alloy', 'xs')}${Math.floor(S.rigs.harv)} Haulers</span><span>${art('kite', 'power', 'xs')}${Math.floor(S.rigs.tap)} Kites</span>`;
+    stat = `<span>${art('hauler', 'alloy', 'xs')}${Math.floor(S.rigs.harv)}/${SNS.rigCap(false, 'harv')} Haulers</span><span>${art('kite', 'power', 'xs')}${Math.floor(S.rigs.tap)}/${SNS.rigCap(false, 'tap')} Kites</span>`;
     body = `<div class="cc-link small">Engines &amp; fuel live in <b>Grow ↗ Pipeline</b>.</div>`;
     const fn = enginesToFuel();
     rowHtml = [
@@ -3885,17 +3897,18 @@ function renderBaseBottomDeck() {
     // buildings carry their own Move button in their tabs; turrets have no tab, so they keep a card here
     if (tCount > 0 && rv('turret')) cards.push(buildCard('move', null, 'strike', 'Move Turret', '<span class="mute">Free</span>', { move: true, tip: 'Pick up a turret and set it down somewhere else. Free. (V)' }));
     body = `<div class="build-tray">${cards.join('')}</div>${finishRowHtml()}${staticWatchHtml()}`;
-    const hvN = pickBuyN(SNS.maxRigs(S, 'harv')), tpN = pickBuyN(SNS.maxRigs(S, 'tap'));
-    const hv = SNS.rigCost(S, 'harv', hvN), tp = SNS.rigCost(S, 'tap', tpN);
+    const hvV = rigView('harv'), tpV = rigView('tap'), hvN = hvV.n, tpN = tpV.n;
     showBuyMul = true;
     const hvQueue = (S.haulerQueue || 0) > 0;
-    const hvGain = hvQueue ? `+${fmt(hvN * 1.0 * c.P('alloy'))}/s · ${S.haulerQueue} building` : `+${fmt(hvN * 1.0 * c.P('alloy'))} Alloy/s · ${Math.round(SNS.haulerBuildSecs ? SNS.haulerBuildSecs(S, c) : 3)}s`;
+    const hvAt = `${hvV.have + hvV.queued}/${hvV.cap}`;
+    const hvGain = hvV.full ? (hvQueue ? `${S.haulerQueue} building` : 'Saturated') : hvQueue ? `${hvAt} · ${S.haulerQueue} building` : `${hvAt} · +${fmt(hvN * 1.0 * c.P('alloy'))}/s`;
     const tpGain = `+${fmt(tpN * 0.4 * c.P('power'))} Power/s`;
-    const hvCmd = k => mkCmd(k, 'alloy', `+${hvN} Hauler`, hv, 'rig', { k: 'harv', n: hvN }, SNS.canAfford(S, hv), 'hi', `Queue Haulers (${Math.round(SNS.haulerBuildSecs ? SNS.haulerBuildSecs(S, c) : 3)}s each, unlimited queue) to bring Alloy in from the Alloy Lodes.${haulerPriceNote() ? ' ' + haulerPriceNote() : ''}`, 'hauler', '', false, hvGain);
-    const kiteCmd = k => SNS.isHomeBuilt(S, 'refinery') ? mkCmd(k, 'power', `+${tpN} Ion Kite`, tp, 'rig', { k: 'tap', n: tpN }, SNS.canAfford(S, tp), 'hi', 'Fly Ion Kites over the Updraft Vents to draw Power', 'kite', '', false, tpGain) : '';
+    const hvCmd = k => mkCmd(k, 'alloy', hvV.full ? `Haulers ${hvV.have}/${hvV.cap}` : `+${hvN} Hauler`, hvV.cost, 'rig', { k: 'harv', n: hvN }, hvV.can, 'hi', hvV.full ? `Site Saturated (${hvV.cap}/${hvV.cap}) — Upgrade Workshop or expand to a new Outpost` : `Queue Haulers (${Math.round(SNS.haulerBuildSecs ? SNS.haulerBuildSecs(S, c) : 3)}s each, unlimited queue) to bring Alloy in from the Alloy Lodes.${haulerPriceNote() ? ' ' + haulerPriceNote() : ''}`, 'hauler', '', false, hvGain);
+    const kiteCmd = k => SNS.isHomeBuilt(S, 'refinery') ? mkCmd(k, 'power', tpV.full ? `Ion Kites ${tpV.have}/${tpV.cap}` : `+${tpN} Ion Kite`, tpV.cost, 'rig', { k: 'tap', n: tpN }, tpV.can, 'hi', tpV.full ? `Site Saturated (${tpV.cap}/${tpV.cap}) — Upgrade Workshop or expand to a new Outpost` : 'Fly Ion Kites over the Updraft Vents to draw Power', 'kite', '', false, tpV.full ? 'Saturated' : `${tpV.have}/${tpV.cap} · ${tpGain}`) : '';
     const hvC = k => rv('hauler') ? hvCmd(k) : '', kiteC = k => rv('kite') ? kiteCmd(k) : '';   // beta.23 item 16
     // #795 #10: Keep Forward Command bottom row strictly economy units (+Hauler / +Ion Kite) — no duplicate Build Hub / Build Dome button!
     rowHtml = [hvC('Q'), kiteC('W')].filter(Boolean).join('');
+    body += saturatedNote(hvV, tpV);
   }
 
   // every building but Forward Command carries its own Move button (the HQ is anchored to the relay)
@@ -5182,8 +5195,8 @@ function renderOverlay() {
   else if (screen === 'handover' && SNS.systemOpen(S, 'handover')) html = sHandover();
   else if (screen === 'carrier' && SNS.systemOpen(S, 'carrier')) html = sCarrier();
   else { screen = 'base'; ov.hidden = true; lastOverlayView = ''; return; }
-  // the Pipeline's engines and the Grow hub diff in place on a click (morph); other views keep the plain rebuild
-  setHtml('overlay', groupStrip() + html, switched, screen === 'galaxy', screen === 'pipeline');
+  // the Pipeline, the Dome, Research and the Grow hub diff in place on a click (morph); other views keep the plain rebuild
+  setHtml('overlay', groupStrip() + html, switched, screen === 'galaxy', screen === 'pipeline' || screen === 'research' || screen === 'dome' || screen === 'intercepts' || screen === 'crew' || screen === 'workshop');   // 307-309: cards keep their nodes
   dbSyncTimer();
 }
 
@@ -5330,7 +5343,7 @@ function shipListHtml() {
     const refitSecs = up ? fmtT(SNS.stripRefitSecs(S, ds)) : '';
     return `<div class="ds-row${ds === on ? ' on' : ''}${ok ? ' afford' : ''}${up ? '' : ' maxed'}">
       <div class="ds-main"><div class="ds-top"><b>${esc(shortShip(ds))}</b>${vetHtml(shipVetOf(ds), true)}<span class="ds-lv">Lv.${lv}</span></div>
-        <div class="ds-eff"><b>${cap} seats</b>${up ? `<span class="ds-to"> → ${next} (+${gainSeats} seats)</span>` : ' · max level'}<span class="mute"> · ${filled} aboard</span></div></div>
+        <div class="ds-eff">${up ? `<b>${cap}</b><span class="ds-to"> → ${next} seats</span>` : `<b>${cap} seats</b> · max level`}<span class="mute"> · ${filled} aboard</span></div></div>
       ${qIdx >= 0 ? `<button class="btn ds-buy" data-act="strip_cancel_q" data-i="${qIdx}" title="Waiting on the strip. It is paid when it starts. Tap to take it off the queue.">Queued<span class="cost">tap to cancel</span></button>`
         : up ? `<div class="ds-acts"><button class="btn ${ok ? 'buy' : ''} ds-buy" data-act="ship_upgrade" data-id="${esc(ds.id)}" title="${esc(tip + ' Takes ' + SNS.fmtSecs(SNS.stripRefitSecs(S, ds)) + ' on the strip.')}">Upgrade Lv.${lv + 1}<span class="cost">${ok ? costStr(up) : costNeed(up)} · ${esc(refitSecs)}</span></button>${hasFill ? `<button class="btn ds-buy ds-fill" data-act="ship_upgrade" data-id="${esc(ds.id)}" title="${esc(`Cover missing resources with ${fmt(fillQ.beryl)} Beryl to upgrade ${ds.name} to Lv.${lv + 1} (${cap} → ${next} seats). Paid only when you confirm.`)}">Fill<span class="cost">${ico('keys')}${fmt(fillQ.beryl)}</span></button>` : showDirectBeryl ? `<button class="btn ds-buy ds-fill" data-act="ship_upgrade_beryl" data-id="${esc(ds.id)}" title="${esc(`Upgrade ${ds.name} to Lv.${lv + 1} using ${fmt(dq.directBeryl)} Beryl directly without spending Alloy or Power.`)}">Beryl<span class="cost">${ico('keys')}${fmt(dq.directBeryl)}</span></button>` : ''}</div>`
         : `<span class="chip gd ds-max" title="${esc(tip)}">✓ Max</span>`}
@@ -5642,8 +5655,8 @@ function pipeNext() {
     list.push({ id, cost: SNS.engineFuelCost(S, id), name: fuelItem(id), at: `data-act="boost_eng" data-id="${id}" data-n="1"`,
       why: `+${fuelPer(id)}% ${SNS.FUEL_BONUS[id].text} for good, and the ${PIPE_SHORT[id]} levels faster.` });
   }
-  list.push({ id: 'workers', cost: SNS.rigCost(S, 'harv', 1), name: 'a Hauler', at: 'data-act="rig" data-k="harv" data-n="1"', why: 'More Alloy every second, and the Ore Smelter fills faster.' });
-  list.push({ id: 'taps', cost: SNS.rigCost(S, 'tap', 1), name: 'an Ion Kite', at: 'data-act="rig" data-k="tap" data-n="1"', why: 'More Power every second, and the Capacitor fills faster.' });
+  if (SNS.rigRoom(S, false, 'harv')) list.push({ id: 'workers', cost: SNS.rigCost(S, 'harv', 1), name: 'a Hauler', at: 'data-act="rig" data-k="harv" data-n="1"', why: 'More Alloy every second, and the Ore Smelter fills faster.' });
+  if (SNS.rigRoom(S, false, 'tap')) list.push({ id: 'taps', cost: SNS.rigCost(S, 'tap', 1), name: 'an Ion Kite', at: 'data-act="rig" data-k="tap" data-n="1"', why: 'More Power every second, and the Capacitor fills faster.' });
   for (const x of list) { x.ok = SNS.canAfford(S, x.cost); x.w = share(x.cost); }
   const ok = list.filter(x => x.ok).sort((a, b) => a.w - b.w), prev = ok.find(x => x.id === pipeRecId);
   let pick = prev && prev.w <= ok[0].w * 1.3 ? prev : ok[0];
@@ -5660,21 +5673,21 @@ function sPipeline(c) {
   // Details for the selected node: the side panel on a desktop, under the node on a phone
   let insp = '';
   if (selPipe === 'workers') {
-    const mh = SNS.maxRigs(S, 'harv'), hvN = pickBuyN(mh), hv = SNS.rigCost(S, 'harv', hvN);
-    insp = `<div class="pi-top">${head('alloy', 'Haulers', `×${S.rigs.harv}`)}
+    const hvV = rigView('harv'), hvN = hvV.n, hv = hvV.cost;
+    insp = `<div class="pi-top">${head('alloy', 'Haulers', `${hvV.have}/${hvV.cap}`)}
       <p class="pi-what">Cut ore from the Alloy Lodes and carry it to the Extraction Hub for smelting: more Alloy every second.</p></div>
       <p class="small mute">Every Hauler also feeds <b>+1.0/s</b> into the <b>Ore Smelter</b>.${haulerPriceNote() ? ` ${esc(haulerPriceNote())}` : ''}</p>
-      <div class="card s-alloy"><div class="kv"><span>Alloy/s now</span><span style="color:var(--alloy)">+${fmt(S.rate.alloy)}/s</span></div><div class="kv"><span>Smelter feed</span><span>+${fmt(S.rigs.harv)}/s</span></div></div>
+      <div class="card s-alloy"><div class="kv"><span>Alloy/s now</span><span style="color:var(--alloy)">+${fmt(S.rate.alloy)}/s</span></div><div class="kv"><span>Smelter feed</span><span>+${fmt(SNS.rigOutput(S, 'harv'))}/s</span></div></div>
       <div class="row sp" style="margin:6px 0">${buyMulBar()}</div>
-      <div class="row"><button class="btn ${SNS.canAfford(S, hv) ? 'buy' : ''}" style="flex:1" data-act="rig" data-k="harv" data-n="${hvN}" ${SNS.canAfford(S, hv) ? '' : 'disabled'}>+${hvN} Hauler${hvN === 1 ? '' : 's'} <span class="cost">${costStr(hv)}</span></button><button class="btn" data-act="rig" data-k="harv" data-n="max" ${mh ? '' : 'disabled'}>Max +${mh}</button></div>`;
+      <div class="row">${hvV.full ? `<div class="small mute">Site Saturated (${hvV.cap}/${hvV.cap}) — Upgrade Workshop or expand to a new Outpost</div>` : `<button class="btn ${hvV.can ? 'buy' : ''}" style="flex:1" data-act="rig" data-k="harv" data-n="${hvN}" ${hvV.can ? '' : 'disabled'}>+${hvN} Hauler${hvN === 1 ? '' : 's'} <span class="cost">${costStr(hv)}</span></button>`}<button class="btn" data-act="rig" data-k="harv" data-n="max" ${hvV.max ? '' : 'disabled'}>Max +${hvV.max}</button></div>`;
   } else if (selPipe === 'taps') {
-    const mt = SNS.maxRigs(S, 'tap'), tpN = pickBuyN(mt), tp = SNS.rigCost(S, 'tap', tpN);
-    insp = `<div class="pi-top">${head('power', 'Ion Kites', `×${S.rigs.tap}`)}
+    const tpV = rigView('tap'), tpN = tpV.n, tp = tpV.cost;
+    insp = `<div class="pi-top">${head('power', 'Ion Kites', `${tpV.have}/${tpV.cap}`)}
       <p class="pi-what">Pull Power from the Updraft Vents: more Power every second.</p></div>
       <p class="small mute">Every Ion Kite also feeds <b>+1.15/s</b> into the <b>Power Capacitor</b>.</p>
-      <div class="card s-power"><div class="kv"><span>Power/s now</span><span style="color:var(--power)">+${fmt(S.rate.power)}/s</span></div><div class="kv"><span>Capacitor feed</span><span>+${fmt(S.rigs.tap * 1.15)}/s</span></div></div>
+      <div class="card s-power"><div class="kv"><span>Power/s now</span><span style="color:var(--power)">+${fmt(S.rate.power)}/s</span></div><div class="kv"><span>Capacitor feed</span><span>+${fmt(SNS.rigOutput(S, 'tap') * 1.15)}/s</span></div></div>
       <div class="row sp" style="margin:6px 0">${buyMulBar()}</div>
-      <div class="row"><button class="btn ${SNS.canAfford(S, tp) ? 'buy' : ''}" style="flex:1" data-act="rig" data-k="tap" data-n="${tpN}" ${SNS.canAfford(S, tp) ? '' : 'disabled'}>+${tpN} Ion Kite${tpN === 1 ? '' : 's'} <span class="cost">${costStr(tp)}</span></button><button class="btn" data-act="rig" data-k="tap" data-n="max" ${mt ? '' : 'disabled'}>Max +${mt}</button></div>`;
+      <div class="row">${tpV.full ? `<div class="small mute">Site Saturated (${tpV.cap}/${tpV.cap}) — Upgrade Workshop or expand to a new Outpost</div>` : `<button class="btn ${tpV.can ? 'buy' : ''}" style="flex:1" data-act="rig" data-k="tap" data-n="${tpN}" ${tpV.can ? '' : 'disabled'}>+${tpN} Ion Kite${tpN === 1 ? '' : 's'} <span class="cost">${costStr(tp)}</span></button>`}<button class="btn" data-act="rig" data-k="tap" data-n="max" ${tpV.max ? '' : 'disabled'}>Max +${tpV.max}</button></div>`;
   } else {
     const id = SNS.BASE_ENGINES[selPipe] ? selPipe : 'smelter';
     const E = SNS.BASE_ENGINES[id], eng = S.engines[id];
@@ -5877,7 +5890,6 @@ function resRow(r, next, lab, threads, c, pin) {
   const cost = st === 'done' ? 0 : SNS.researchCost(S, r.id), t = st === 'done' ? 0 : SNS.researchTime(S, r.id, c);
   const canStart = st === 'open' && !full && !trial && S.res.data >= cost;
   const reqs = (r.req || []).map(q => `<span class="chip ${(S.research[q] || 0) > 0 ? 'gd' : 'red'}">${esc(SNS.RESEARCH_BY_ID[q].name)}</span>`).join(' ');
-  const lvl = r.max > 1 ? ` <span class="mute">Lv.${l}/${r.max}</span>` : '';
   const tags = `${pin ? '<span class="chip gd">Recommended</span>' : next === r.id ? '<span class="chip gd">Next</span>' : ''}${SNS.researchIsNew(S, r.id) ? '<span class="chip cy">NEW</span>' : ''}${r.excl ? '<span class="chip">Fork</span>' : ''}`;
   const descTxt = r.id === 'bandwidth' ? `${r.desc} · lets you crew more troops & extra Dropships` : r.desc;
   const fillQ = st === 'open' && !trial && !full && !canStart && S.res.data < cost ? SNS.shortfallQuote(S, { data: cost }) : null;
@@ -5889,10 +5901,13 @@ function resRow(r, next, lab, threads, c, pin) {
   } else if (st === 'locked') { meta = `<span class="res-m">${rc('data', fmt(cost))} · ${ico('time')} ${dur(t)}</span>`; right = '<span class="chip">Locked</span>'; line2 = `<div class="res-d">${esc(descTxt)} · from ${reqs}</div>`; }
   else if (st === 'sealed') { right = '<span class="chip red">Sealed</span>'; line2 = `<div class="res-d">${esc(SNS.researchBlock(S, r.id) || '')}</div>`; }
   else { right = { done: '<span class="chip gd">Done</span>', running: '<span class="chip cy">Running</span>', queued: '<span class="chip">Queued</span>' }[st]; line2 = ''; }
+  const pips = `<span class="pips" role="img" aria-label="Level ${l} of ${r.max}">${Array.from({ length: r.max }, (_, i) => `<i${i < l ? ' class="on"' : ''}></i>`).join('')}<em>Lv ${l}/${r.max}</em></span>`;
   const subRow = tags || meta ? `<div class="res-subrow">${tags ? `<span class="res-tags">${tags}</span>` : ''}${meta}</div>` : '';
-  return `<div class="res-row cmp st-${st}${next === r.id ? ' next' : ''}${pin ? ' pin' : ''}">
-    <div class="res-head"><div class="res-left"><button class="res-name" data-act="res_info" data-id="${r.id}"><b>${esc(r.name)}</b>${lvl}</button>${subRow}</div><div class="res-right">${right}</div></div>
+  return `<div class="res-row cmp st-${st}${next === r.id ? ' next' : ''}${pin ? ' pin' : ''}" style="--disc:${LabArt.color(r)}">
+    <div class="res-head"><span class="res-ic">${LabArt.icon(r.sub)}</span><div class="res-left"><button class="res-name" data-act="res_info" data-id="${r.id}"><b>${esc(r.name)}</b></button>${pips}</div></div>
+    ${subRow}
     ${line2}
+    <div class="res-right">${right}</div>
   </div>`;
 }
 function sResearchGrid(c) {
@@ -5926,7 +5941,7 @@ function sResearchGrid(c) {
           <span class="res-caret">${sOpen ? '▾' : '▸'}</span>
           <span class="small mute">${esc(sub.intro)}</span>
         </button>
-        ${sOpen ? `<div class="res-rows">${nodes.map(r => resRow(r, next, lab, threads, c)).join('')}</div>` : ''}
+        ${sOpen ? `<div class="res-rows">${forkGroups(nodes).map(g => g.length > 1 ? `<div class="fork-pair"><span class="fork-badge">Fork — choose 1</span>${g.map(r => resRow(r, next, lab, threads, c)).join('')}</div>` : resRow(g[0], next, lab, threads, c)).join('')}</div>` : ''}
       </section>`;
     }).join('') : '';
     return `<section class="res-branch b-${id}${open ? ' open' : ''}">
@@ -5934,34 +5949,53 @@ function sResearchGrid(c) {
       ${subs}
     </section>`;
   }).join('');
-  const thrRows = lab.length ? lab.map((p, i) => {
-    const r = SNS.RESEARCH_BY_ID[p.id], running = i < threads;
-    return `<div class="lthread${running ? ' run' : ''}">
-      <div class="row sp small"><b>${esc(r.name)}${r.max > 1 ? ' Lv.' + p.lvl : ''}</b><span class="mute" data-bartxt="labt_${i}">${running ? dur(p.left) + ' left' : 'queued'}</span></div>
+  // the Lab Workbench: a bay a thread, then what waits in the queue
+  const bays = Array.from({ length: threads }, (_, i) => {
+    const p = i < lab.length ? lab[i] : null, r = p && SNS.RESEARCH_BY_ID[p.id];
+    if (!r) return `<div class="bay idle"><div class="bay-h"><b>Bay ${i + 1}</b><span class="chip">Standby</span></div><div class="bp off"></div><div class="small mute">Pick a blueprint below to load this bay.</div></div>`;
+    return `<div class="bay run" style="--disc:${LabArt.color(r)}">
+      <div class="bay-h"><b>Bay ${i + 1}</b><span class="mute" data-bartxt="labt_${i}">${dur(p.left)} left</span></div>
+      ${LabArt.view(r.sub)}
+      <div class="bay-name"><b>${esc(r.name)}${r.max > 1 ? ' Lv.' + p.lvl : ''}</b></div>
       <div class="rh-bar"><i data-bar="lab_${i}" style="width:${(100 * researchFill(1 - p.left / p.total)).toFixed(1)}%"></i></div>
-      <div class="row" style="gap:6px;margin-top:5px">
-        ${running ? `<button class="btn buy-keys sm" data-act="lab_rush" data-i="${i}" ${S.res.keys >= SNS.rushCost(p) ? '' : 'disabled'}>Rush <span class="cost">${rc('keys', SNS.rushCost(p))}</span></button>` : ''}
+      <div class="bay-acts">
+        <button class="btn buy-keys sm" data-act="lab_rush" data-i="${i}" ${S.res.keys >= SNS.rushCost(p) ? '' : 'disabled'}>Rush <span class="cost">${rc('keys', SNS.rushCost(p))}</span></button>
         <button class="btn sm" data-act="lab_cancel" data-i="${i}">Cancel (refund)</button>
       </div>
     </div>`;
-  }).join('') : '<div class="small mute">No projects running. Start one from the list.</div>';
+  }).join('');
+  const second = (S.research.thread || 0) > 0 ? '' : `<div class="bay locked"><div class="bay-h"><b>Bay ${threads + 1}</b><span class="chip">Locked</span></div><div class="bp off"></div><div class="small mute">Opens with <b>${esc(SNS.RESEARCH_BY_ID.thread.name)}</b> (Archive Relay).</div></div>`;
+  const queued = lab.slice(threads).map((p, k) => {
+    const i = threads + k, r = SNS.RESEARCH_BY_ID[p.id];
+    return `<div class="qchip" style="--disc:${LabArt.color(r)}">${LabArt.icon(r.sub)}<span><b>${esc(r.name)}${r.max > 1 ? ' Lv.' + p.lvl : ''}</b><small data-bartxt="labt_${i}">queued</small></span><button class="btn sm" data-act="lab_cancel" data-i="${i}">Cancel</button></div>`;
+  }).join('');
 
   return `${researchTabs('research')}
-  <div class="scr-body">
+  <div class="scr-body res-scr">
     <div class="scr-main res-main">
       ${idleLine}
-      ${pinHtml}
+      <div class="sec-h">Lab Workbench <span class="mute">${Math.min(lab.length, threads)}/${threads} running</span></div>
+      <div class="bays">${bays}${second}</div>
+      ${queued ? `<div class="qline">${queued}</div>` : ''}
+      <div class="res-pin">${pinHtml}</div>
       ${readyHtml}
       <div class="sec-h">All projects</div>
       <div class="res-branches">${branches}</div>
       ${uiTipHtml('How Research works', 'Projects run in real time, offline too. In a <b>Fork</b> pair, starting one seals the other. Tap any project name for details.')}
-    </div>
-    <div class="scr-side">
-      <div class="sec-h">Research threads <span class="mute">${Math.min(lab.length, threads)}/${threads} running</span></div>
-      ${thrRows}
       ${uiTipHtml('Lab Scheduler & rushing', `${S.workshop && S.workshop.scheduler ? '<b>Lab Scheduler</b> active: auto-starts the cheapest idle project.' : 'Install Workshop <b>Lab Scheduler</b> to auto-start idle projects.'} Rushing costs 1 Beryl per 5m left.`)}
     </div>
   </div>`;
+}
+// a sub-branch's projects in order, each fork pair kept together
+function forkGroups(nodes) {
+  const out = [], seen = new Set();
+  for (const r of nodes) {
+    if (seen.has(r.id)) continue;
+    const other = r.excl && nodes.find(x => r.excl.includes(x.id) && !seen.has(x.id));
+    const g = other ? [r, other] : [r];
+    g.forEach(x => seen.add(x.id)); out.push(g);
+  }
+  return out;
 }
 
 // the Research Spire has no bar of its own any more: the Grow tab row names it, and the bottom bar is the way back (beta.20)
@@ -6023,11 +6057,11 @@ function sSubs(c) {
             : slottedSubs.length
               ? `<div class="slot-cta">${isChooserOpen ? '▾ Move Subroutine here' : '⇄ Tap to move crew here'}</div>`
               : `<div class="small mute">Recover a Subroutine to slot here.</div>`;
-    return `<div class="slotcard${who ? ' on' : ''}${isClickable ? ' clickable' : ''}${isArmedTarget ? ' armed-target' : ''}${isChooserOpen ? ' chooser-open' : ''}"${isClickable ? ` data-act="sub_slot_card" data-sys="${sys}" role="button" tabindex="0"` : ''}>
+    return `<div class="slotcard${who ? ' on' : ''}${who && home ? ' home' : ''}${isClickable ? ' clickable' : ''}${isArmedTarget ? ' armed-target' : ''}${isChooserOpen ? ' chooser-open' : ''}"${isClickable ? ` data-act="sub_slot_card" data-sys="${sys}" role="button" tabindex="0"` : ''}>
       <div class="sc-h">${tok(SLOT_KIND[sys] || 'cyan', 'sm')}<b>${esc(sl.name)}</b><span class="mute">+${Math.round(sl.per * 100)}% ${esc(sl.text)}/lv</span></div>
-      ${who ? `<div class="sc-who"><b>${esc(SNS.SUBS[who].name)}</b> · Lv.${sub.lvl}${home ? ' <span class="chip gd">home ★</span>' : ' <span class="chip">50% away</span>'}</div>
+      ${who ? `<div class="sc-who">${RoomArt.avatar(who)}<b>${esc(SNS.SUBS[who].name)}</b> · Lv.${sub.lvl}${home ? ' <span class="chip gd">home ★</span>' : ' <span class="chip">50% away</span>'}</div>
         <div class="kv small"><span>Bonus now</span><span style="color:var(--good)">+${Math.round(f * 100)}% ${esc(sl.text)}</span></div>
-        ${isArmedTarget ? `<div class="slot-cta">⇄ Tap to swap with ${esc(armedX.name)}${armedX.native === sys ? ' ★' : ''}</div>` : `<button class="btn" data-act="sub_assign" data-id="${who}" data-sys="" style="width:100%;min-height:36px">Unslot</button>`}`
+        ${isArmedTarget ? `<div class="slot-cta">⇄ Tap to swap with ${esc(armedX.name)}${armedX.native === sys ? ' ★' : ''}</div>` : `<button class="btn" data-act="sub_assign" data-id="${who}" data-sys="" style="width:100%;min-height:44px">Unslot</button>`}`
       : `${emptyBody}${chooserHtml}`}
     </div>`;
   }).join('');
@@ -6036,7 +6070,7 @@ function sSubs(c) {
     const onExp = SNS.onExpedition(S, id), isArmed = selectedSubId === id;
     const opts = Object.keys(SNS.SLOTS).map(sys => `<button class="${at === sys ? 'on' : ''}" data-act="sub_assign" data-id="${id}" data-sys="${sys}" title="Slot into ${esc(SNS.SLOTS[sys].name)}${X.native === sys ? ' (home system, full rate)' : ''}">${ico(SLOT_KIND[sys] || 'cyan')}${X.native === sys ? '★' : ''}</button>`).join('');
     return `<div class="subrow${onExp ? '' : ' selectable'}${isArmed ? ' armed' : ''}"${onExp ? '' : ` data-act="sub_arm" data-id="${id}"`}>
-      <div class="sr-h"><b>${esc(X.name)}</b><span class="chip">Lv.${sub.lvl}</span>${isArmed ? '<span class="chip or">Armed · pick slot</span>' : ''}<span class="mute small">home: ${esc(SNS.SLOTS[X.native] ? SNS.SLOTS[X.native].name : X.native)}</span></div>
+      <div class="sr-h">${RoomArt.avatar(id)}<b>${esc(X.name)}</b><span class="chip">Lv.${sub.lvl}</span>${isArmed ? '<span class="chip or">Armed · pick slot</span>' : ''}<span class="mute small">home: ${esc(SNS.SLOTS[X.native] ? SNS.SLOTS[X.native].name : X.native)}</span></div>
       <div class="small mute" style="font-style:italic;margin-bottom:4px">"${esc(X.quote)}"</div>
       ${meter('data', sub.xp / need, `${sub.xp.toFixed(1)} / ${need} XP`, 'subxp_' + id, true)}
       <div class="row sp small" style="margin-top:5px"><span class="mute">${onExp ? '<b style="color:var(--power)">On expedition</b>' : at ? 'In ' + esc(SNS.SLOTS[at].name) : 'Idle · tap card to arm'}</span><div class="seg slot-seg">${opts}</div></div>
@@ -6080,7 +6114,7 @@ function benchRow(w) {
   const lvTxt = w.group === 'refit' ? `Lv ${l}` : w.group === 'fit' ? `Lv ${l}/${w.max}` : (maxed ? 'Installed' : 'Automation');
   const fresh = wsFresh(w.id);
   return `<div class="brow${ok ? ' afford' : ''}${maxed ? ' maxed' : ''}${autoOn ? ' auto' : ''}${w.group !== 'refit' ? ' wrap' : ''}${fresh ? ' bought' : ''}">
-    ${tok(k)}
+    ${w.group === 'refit' ? `<span class="part">${RoomArt.part(w.id)}</span>` : `<span class="led${l > 0 || maxed ? ' on' : ''}"></span>`}
     <div class="b-main"><div class="b-top"><b>${esc(w.name)}</b><span class="b-lv">${lvTxt}</span>${fresh ? `<span class="b-got">${w.group === 'auto' ? 'Installed' : wsBought.n > 1 ? `+${wsBought.n} levels` : '+1 level'}</span>` : ''}</div>${mid}</div>
     ${auto ? `<button class="b-auto${autoOn ? ' on' : ''}" data-act="ws_auto" data-id="${w.id}" title="Bench Servos buy this refit whenever you could afford it twice over">AUTO</button>` : ''}
     ${maxed ? '<span class="chip gd">✓</span>' : `<button class="btn ${ok ? 'buy-salvage' : ''} b-buy" data-act="ws_buy" data-id="${w.id}" ${ok ? '' : 'disabled'}>${w.group === 'refit' ? (wsMode === 'max' && !ok ? 'MAX' : '+' + n) : w.group === 'auto' ? 'Install' : '+1'} <span class="cost">${rc('salvage', fmt(cost))}</span></button>`}
@@ -6096,13 +6130,13 @@ function sWorkshop(c) {
     <h2 class="ws-h"><span class="ws-t">${tok('salvage')} Workshop · the Salvage Bench</span> ${rc('salvage', fmt(S.res.salvage) + ' Salvage')}</h2>
     <div class="row">${buyMulBar()}</div>
   </div>
-  <div class="scr-body">
+  <div class="scr-body ws-scr">
     <div class="scr-main">
       <div class="sec-h">Refits <span class="mute">no level cap · +35% every ${SNS.WS_TIER} levels · reset on Rollback</span></div>
-      <div class="bench">${refits.map(benchRow).join('')}</div>
+      <div class="bench parts">${refits.map(benchRow).join('')}</div>
       <div class="grid2" style="margin-top:14px;align-items:start">
-        <div><div class="sec-h">Fittings <span class="mute">capped · reset on Rollback</span></div><div class="bench">${fits.map(benchRow).join('')}</div></div>
-        <div><div class="sec-h">Automation <span class="mute">kept through every Rollback</span></div><div class="bench">${autos.map(benchRow).join('')}</div></div>
+        <div><div class="sec-h">Fittings <span class="mute">capped · reset on Rollback</span></div><div class="bench mods">${fits.map(benchRow).join('')}</div></div>
+        <div><div class="sec-h">Automation <span class="mute">kept through every Rollback</span></div><div class="bench mods">${autos.map(benchRow).join('')}</div></div>
       </div>
       ${armoryOpen() ? armorySection(c) : ''}
     </div>
@@ -6139,7 +6173,8 @@ function armorySection(c) {
   const A = SNS.ensureArmory(S), eq = A.eq;
   const slots = SNS.GEAR_SLOT_ORDER.map(sl => {
     const it = SNS.findGear(S, eq[sl]), G = SNS.GEAR_SLOTS[sl];
-    return it ? gearLine(it, true) : `<div class="gear empty">${tok(G.icon, 'sm')}<div class="g-main"><div class="b-top"><b>${G.name}</b><span class="b-lv mute">empty</span></div><div class="small mute">Takes hardware that raises ${statName(G.prim)}.</div></div></div>`;
+    const sock = body => `<div class="sock sk-${sl}${it ? ' lit' : ''}"${it ? ` style="--g:${GRADE_TINT[it.grade]}"` : ''}>${body}</div>`;
+    return sock(it ? gearLine(it, true) : `<div class="gear empty">${tok(G.icon, 'sm')}<div class="g-main"><div class="b-top"><b>${G.name}</b><span class="b-lv mute">empty</span></div><div class="small mute">Takes hardware that raises ${statName(G.prim)}.</div></div></div>`);
   }).join('');
   const eqSet = new Set(Object.values(eq));
   const spares = A.items.filter(it => !eqSet.has(it.uid) && (gearFilter === 'all' || it.slot === gearFilter)).sort((a, b) => b.grade - a.grade || SNS.gearScore(b) - SNS.gearScore(a));
@@ -6152,7 +6187,7 @@ function armorySection(c) {
   return `<div class="sec-h armory-sec" id="armory-sec">${tok('gear', 'sm')} Armory <span class="mute">${A.items.length} piece${A.items.length === 1 ? '' : 's'} · hardware stripped from STATIC bases</span></div>
       <div class="armory">
       <div class="sec-h">Equipped <span class="mute">one piece per slot · kept through Rollback</span></div>
-      <div class="bench">${slots}</div>
+      <div class="sockets">${slots}<div class="sk-mid">${RoomArt.chassis()}</div></div>
       <div class="sec-h" style="margin-top:14px;display:flex;align-items:center;gap:10px;flex-wrap:wrap">Racks <span class="mute">${A.items.length - eqSet.size} spare · ${A.items.length}/${SNS.gearCap(S)} spaces</span>${filt}</div>
       <div class="bench">${spares.length ? spares.map(it => gearLine(it, false)).join('') : '<div class="small mute">No spare hardware here. Win incursions to strip more out of STATIC bases.</div>'}</div>
       <div class="card s-keys armory-hw">
@@ -6179,7 +6214,7 @@ function sExped(c) {
     const Z = SNS.EXPEDITIONS[r.zone];
     // a Long Expedition run (Standing Order): stretched to r.total (8 h) from when it set out; the bar reads against that
     const lh = Math.round(r.total / 3600), lng = r.long ? `<span class="chip am" title="Sent under the Long Expedition order: ${/^(8|11|18)$/.test(String(lh)) ? 'an' : 'a'} ${lh} h run that pays what every short run that fits would (about ${Math.round(r.total / Z.dur)}), +25%, with hardware a Mk deeper">Long run · ${lh} h</span>` : '';
-    return `<div class="xrun">${tok('route', 'sm')}<div class="g-main"><div class="b-top"><b>${esc(Z.name)}</b>${lng}<span class="b-lv">${Math.round(SNS.expedChance(S, r.zone, r.crew) * 100)}% odds</span></div>
+    return `<div class="xrun"><span class="xr-art">${RoomArt.biome(r.zone)}<i></i></span><div class="g-main"><div class="b-top"><b>${esc(Z.name)}</b>${lng}<span class="b-lv">${Math.round(SNS.expedChance(S, r.zone, r.crew) * 100)}% odds</span></div>
       <div class="small mute">${r.crew.map(id => esc(SNS.SUBS[id] ? SNS.SUBS[id].name : id)).join(', ')}</div>
       ${meter('cyan', 1 - r.left / r.total, dur(r.left) + ' left', 'xr_' + i, true)}</div>
       <button class="btn sm" data-act="exp_recall" data-i="${i}" title="Bring them home now. Nothing is recovered.">${confirm === 'exp_recall' + i ? 'Tap again' : 'Recall'}</button></div>`;
@@ -6190,10 +6225,11 @@ function sExped(c) {
     const loot = [rc('credits', Z.credits), Z.residue ? `<span class="chip" title="Wreckage for the focused Calibration Chamber">${ico('chamber')}+${fmt(Z.residue * (SNS.RESIDUE_XP || 15))} fill</span>` : '', Z.biomass ? rc('biomass', Z.biomass) : '', `<span class="chip">${Math.round(Z.gear * 100)}% Mk.${Z.mk}+ hardware</span>`, Z.intercept ? '<span class="chip pu">Intercepts</span>' : '', Z.keys ? rc('keys', Z.keys) : '', Z.sub ? '<span class="chip pu">lost Subroutines</span>' : ''].filter(Boolean).join(' ');
     const col = ch >= 0.8 ? 'var(--good)' : ch >= 0.4 ? 'var(--keys)' : 'var(--threat)';
     return `<button class="xzone${expZone === z ? ' on' : ''}" data-act="exp_zone" data-id="${z}">
+      <span class="xz-art">${RoomArt.biome(z)}</span>
       <span class="row sp"><b>${esc(Z.name)}</b><span class="chip">needs crew Lv ${Z.power} · ${dur(Z.dur)}</span></span>
       <span class="small mute">${esc(Z.desc)}</span>
       <span class="xz-loot">${loot}</span>
-      ${expCrew.length ? `<span class="small" style="color:${col}">${Math.round(ch * 100)}% success with this crew</span>` : ''}
+      ${expCrew.length ? `<span class="odds" style="--o:${col}"><span><i style="width:${Math.round(ch * 100)}%"></i></span><em>${Math.round(ch * 100)}% success with this crew</em></span>` : ''}
     </button>`;
   }).join('');
   const crewBtns = owned.map(id => {
@@ -6225,6 +6261,22 @@ function sExped(c) {
 }
 
 // The Reclamation Dome: Kerros flora under glass
+// Ruling 307: each bed is a lit planter with its strain growing through four stages as the harvest fills
+const domeLamp = D => Math.min(1, 0.38 + 0.05 * ((D.up && D.up.lamps) || 0)).toFixed(2);
+const STAGE_NAME = ['', 'Sprout', 'Young', 'Budding', 'Bloom'];
+function growBed(strain, frac, i, lamp) {
+  const n = DomeArt.stageOf(frac);
+  return `<div class="gb" data-gb="${i}" data-stage="${n}" style="--strain:${DomeArt.color(strain)};--lamp:${lamp}"><div class="gb-cone"></div><div class="gb-lamp"></div><div class="gb-soil"></div>${DomeArt.plant(strain)}<span class="gb-stage">${STAGE_NAME[n]}</span></div>`;
+}
+const darkBed = () => '<div class="gb off"><div class="gb-lamp"></div><div class="gb-soil"></div></div>';
+// in place, so a hovered bed keeps its nodes
+function tickGrowBed(i, frac) {
+  const el = document.querySelector(`[data-gb="${i}"]`); if (!el) return;
+  const n = DomeArt.stageOf(frac), was = +el.dataset.stage;
+  if (n === was) return;
+  el.dataset.stage = n; el.querySelector('.gb-stage').textContent = STAGE_NAME[n];
+  if (was === 4) { el.classList.remove('harvested'); void el.offsetWidth; el.classList.add('harvested'); }
+}
 function domeAlert() {
   if (!SNS.domeOpen(S)) return false;
   const D = SNS.ensureDome(S);
@@ -6232,10 +6284,13 @@ function domeAlert() {
 }
 function sDome(c) {
   const D = SNS.ensureDome(S), open = SNS.domeOpen(S), g = SNS.domeGrowth(S), y = SNS.domeYield(S);
+  const lamp = domeLamp(D);
   const beds = D.beds.map((b, i) => {
     const St = SNS.STRAINS[b.strain];
     const pick = SNS.STRAIN_ORDER.filter(k => SNS.strainOpen(S, k)).map(k => `<button class="${b.strain === k ? 'on' : ''}" data-act="dome_plant" data-i="${i}" data-id="${k}" title="${esc(SNS.STRAINS[k].name)}: ${esc(SNS.STRAINS[k].text)}">${esc(SNS.STRAINS[k].name.split(' ')[0])}</button>`).join('');
+    const frac = b.t / St.time;
     return `<div class="bed">
+      ${growBed(b.strain, frac, i, lamp)}
       <div class="row sp"><b>Bed ${i + 1} · ${esc(St.name)}</b><span class="small mute">${(St.time / g).toFixed(0)}s · +${fmt(St.yield * y)} ${ico('biomass')}</span></div>
       ${meter('salvage', b.t / St.time, `${Math.floor(b.t / St.time * 100)}%`, 'bed_' + i, true)}
       <div class="seg bed-seg">${pick}</div>
@@ -6244,7 +6299,7 @@ function sDome(c) {
   const bc = SNS.bedCost(S);
   const strains = SNS.STRAIN_ORDER.map(k => {
     const St = SNS.STRAINS[k], R = D.ranks[k], need = SNS.rankNeed(R.rank), unl = SNS.strainOpen(S, k);
-    return `<div class="brow wrap${unl ? '' : ' maxed'}">${tok('leaf', 'sm')}
+    return `<div class="brow wrap${unl ? '' : ' maxed'}"><span class="sbadge" style="--strain:${DomeArt.color(k)}">${DomeArt.badge(k)}</span>
       <div class="b-main"><div class="b-top"><b>${esc(St.name)}</b><span class="b-lv">Lv.${R.rank}</span></div>
       <div class="b-eff">${unl ? `<b>+${fmtPct(SNS.strainBonus(S, k))}</b> ${esc(St.text)} <span class="mute">· +${fmtPct(St.per)} per Lv</span>` : `<span class="mute">Needs ${St.beds} beds</span>`}</div>
       ${unl ? `<div class="b-tier"><div class="b-tbar"><i style="width:${(Math.min(1, R.xp / need) * 100).toFixed(1)}%"></i></div><span>${(+R.xp.toFixed(2))}/${need} harvests to Lv.${R.rank + 1}</span></div>` : ''}</div>
@@ -6273,12 +6328,13 @@ function sDome(c) {
   return `<div class="scr-bar">
     <h2>${tok('leaf')} Reclamation Dome</h2>
   </div>
-  <div class="scr-body">
+  <div class="scr-body dome-scr">
     <div class="scr-main">
       ${open ? '' : `<div class="card s-threat small"><b>Sealed.</b> ${esc(gateText('dome', 'The Dome opens'))}.</div>`}
       <div class="sec-h">Beds <span class="mute">growth ×${g.toFixed(2)} · Biomass ×${y.toFixed(2)}</span></div>
       <div class="beds">${beds}
-        ${isFinite(bc) ? `<button class="bed add" data-act="dome_bed" ${D.biomass >= bc ? '' : 'disabled'}>${ico('leaf')}<b>Build bed ${D.beds.length + 1}</b>${rc('biomass', fmt(bc))}<span class="small mute">opens ${esc((SNS.STRAIN_ORDER.map(k => SNS.STRAINS[k]).find(s2 => s2.beds === D.beds.length + 1) || {}).name || 'another bed')}</span></button>` : ''}
+        ${isFinite(bc) ? `<button class="bed add" data-act="dome_bed" ${D.biomass >= bc ? '' : 'disabled'}>${darkBed()}<b>${ico('leaf')} Build bed ${D.beds.length + 1}</b>${rc('biomass', fmt(bc))}<span class="small mute">opens ${esc((SNS.STRAIN_ORDER.map(k => SNS.STRAINS[k]).find(s2 => s2.beds === D.beds.length + 1) || {}).name || 'another bed')}</span></button>` : ''}
+        ${Array.from({ length: Math.max(0, 6 - D.beds.length - (isFinite(bc) ? 1 : 0)) }, (_, k) => { const n = D.beds.length + (isFinite(bc) ? 2 : 1) + k; return `<div class="bed locked">${darkBed()}<b>Bed ${n}</b><span class="small mute">Build bed ${n - 1} first</span></div>`; }).join('')}
       </div>
       <div class="sec-h" style="margin-top:14px">Strains <span class="mute">every harvest levels up its strain · ${tr} levels total</span></div>
       <div class="bench">${strains}</div>
@@ -6748,27 +6804,38 @@ function showRfc(note) {
     <div class="row" style="gap:8px"><button class="btn primary" data-act="rfc_check" style="flex:1">Check code</button></div>`, 'debug-box');
 }
 // 5. Intercepts: Ledger transmissions. Copies help this run; Decode Charges make levels permanent.
+// Ruling 309: a signal desk. One dossier a channel: its waveform clears as the permanent levels lock in.
+const STAT_TINT = { alloy: '#fb923c', power: '#22d3ee', data: '#c4b5fd', dmg: '#f87171', build: '#fbbf24', salvage: '#a3e635', hp: '#34d399', signal: '#f0abfc' };
 function sIntercepts(c) {
   const I = S.intercepts || { copies: {}, decoded: {}, charges: 0 };
+  const pips = (n, lit, cls) => `<span class="${cls}">${Array.from({ length: n }, (_, i) => `<i${i < lit ? ' class="on"' : ''}></i>`).join('')}</span>`;
   const cards = SNS.INTERCEPT_ORDER.map(id => {
     const X = SNS.INTERCEPTS[id], cp = I.copies[id] || 0, dl = I.decoded[id] || 0, need = SNS.decodeNeed(S, id);
     const bonus = SNS.interceptBonus(S, id), maxed = dl >= SNS.MAX_DECODE;
     const can = !maxed && (I.charges || 0) >= 1 && cp >= need;
-    // one row an intercept (beta.20 item 0, Part A): the effect on the row, a small Decode button on the right
-    return `<div class="irow${cp || dl ? '' : ' empty'}${can ? ' ready' : ''}">
-      <div class="ir-main">
-        <div class="ir-top">${tok('sub', 'sm')}<b>${esc(X.name)}</b><span class="chip ${dl ? 'pu' : ''}">Decoded ${dl}/${SNS.MAX_DECODE}</span>${maxed ? '' : `<span class="mute small">${Math.min(cp, need)}/${need} copies</span>`}</div>
-        <div class="ir-eff"><span style="color:var(--good)">+${(bonus * 100).toFixed(1)}% ${esc(X.text)}</span>${maxed ? '' : ` · decode: <b>+${Math.round(X.dec * 100)}% ${esc(X.text)} for good</b>`} <span class="mute" title="${esc(X.flavor)}">· ${esc(X.flavor)}</span></div>
-      </div>
-      <button class="btn sm ${can ? 'buy-data' : ''}" data-act="int_decode" data-id="${id}" ${can ? '' : 'disabled'} title="${esc(maxed ? 'Fully decoded' : can ? `Spend a Decode Charge: +${Math.round(X.dec * 100)}% ${X.text} for good` : (I.charges || 0) < 1 ? 'Needs a Decode Charge' : `Needs ${need} copies`)}">${maxed ? 'Done' : 'Decode'}</button>
+    const copies = maxed ? '' : `<div class="ir-strip"><span>Tape</span>${need <= 12 ? pips(need, cp, 'tape') : ''}<em>${Math.min(cp, need)}/${need} copies</em></div>`;
+    return `<div class="irow${cp || dl ? '' : ' empty'}${can ? ' ready' : ''}" style="--st:${STAT_TINT[X.stat] || '#c4b5fd'}">
+      <div class="ir-top"><b>${esc(X.name)}</b><span class="chip ${dl ? 'pu' : ''}">Decoded ${dl}/${SNS.MAX_DECODE}</span></div>
+      <div class="ir-wave">${RoomArt.wave(id, dl, SNS.MAX_DECODE)}<span>${maxed ? 'LOCKED' : dl ? 'TUNING' : cp ? 'GARBLED' : 'NO SIGNAL'}</span></div>
+      <div class="ir-strip"><span>Lock</span>${pips(SNS.MAX_DECODE, dl, 'lock')}<em>${dl}/${SNS.MAX_DECODE}</em></div>
+      ${copies}
+      <div class="ir-quote">${esc(X.flavor)}</div>
+      <div class="ir-foot"><div class="ir-eff"><span style="color:var(--good)">+${(bonus * 100).toFixed(1)}% ${esc(X.text)}</span>${maxed ? '' : `<span class="mute">Decode: <b>+${Math.round(X.dec * 100)}%</b> for good</span>`}</div>
+      <button class="btn sm ${can ? 'buy-data' : ''}" data-act="int_decode" data-id="${id}" ${can ? '' : 'disabled'} title="${esc(maxed ? 'Fully decoded' : can ? `Spend a Decode Charge: +${Math.round(X.dec * 100)}% ${X.text} for good` : (I.charges || 0) < 1 ? 'Needs a Decode Charge' : `Needs ${need} copies`)}">${maxed ? 'Done' : 'Decode'}</button></div>
     </div>`;
   }).join('');
+  const ch = I.charges || 0;
+  const desk = `<div class="rx">
+    <div class="rx-cells"><b>Decode Charges</b><div>${Array.from({ length: 8 }, (_, i) => `<i${i < ch ? ' class="on"' : ''}></i>`).join('')}</div><span>${ch}${ch === 1 ? ' charge' : ' charges'} ready</span></div>
+    <div class="rx-bars" aria-hidden="true">${SNS.INTERCEPT_ORDER.map(id => `<i style="--st:${STAT_TINT[SNS.INTERCEPTS[id].stat]};height:${12 + 88 * (I.decoded[id] || 0) / SNS.MAX_DECODE}%"></i>`).join('')}</div>
+  </div>`;
   return `<div class="scr-bar">
     <h2>${tok('sub')} Intercepts · Ledger traffic</h2>
     <div class="row"><span class="chip pu">${ico('sub')} ${I.charges || 0} Decode Charge${I.charges === 1 ? '' : 's'}</span></div>
   </div>
-  <div class="scr-body one">
+  <div class="scr-body one int-scr">
     <div class="scr-main">
+      ${desk}
       <div class="card s-data small">Intercepts come from Ledger Archives, from every base you overwrite (each region broadcasts on its own channel) and from long recon flights. Each copy you hold adds a little to its stat for this run, with diminishing returns. A <b>Decode Charge</b> (one per overwrite${SNS.milestoneOn(S, 5) ? ', two since Rollback 5' : ''}) burns copies to make a level <b>permanent</b>: decoded levels survive Rollback${SNS.milestoneOn(S, 8) ? ', and so do your copies since Rollback 8' : ''}.${S.workshop && S.workshop.autodecode ? ' The <b>Auto-Decoder</b> spends charges for you.' : ''}</div>
       <div class="int-rows">${cards}</div>
     </div>
@@ -8168,6 +8235,7 @@ function updateLiveBars() {
   // Dome beds grow and expeditions count down
   if (S.dome && (screen === 'dome' || (screen === 'base' && selBase === 'dome'))) S.dome.beds.forEach((b, i) => {
     const St = SNS.STRAINS[b.strain]; if (!St) return;
+    if (screen === 'dome') tickGrowBed(i, b.t / St.time);
     setLiveBar('bed_' + i, b.t / St.time, screen === 'dome' ? `${Math.floor(b.t / St.time * 100)}%` : `Bed ${i + 1} · ${St.name} · Lv.${S.dome.ranks[b.strain].rank}`);
   });
   if (screen === 'crew' && S.exped) S.exped.runs.forEach((r, i) => setLiveBar('xr_' + i, 1 - r.left / r.total, dur(r.left) + ' left'));
@@ -8183,10 +8251,8 @@ function structKey() {
   const eLvls = Object.values(S.engines).map(e => `${e.lvl}:${e.fuel}`).join(',');
   const op = screen === 'base' ? SNS.activeOutpost(S) : null;
   const rigAff = screen === 'base' || screen === 'pipeline' ? ['harv', 'tap'].map(kind => {
-    const max = wsMode === 'max' ? (op ? SNS.maxOutpostRigs(S, op, kind) : SNS.maxRigs(S, kind)) : 0;
-    const n = pickBuyN(max);
-    const cost = op ? SNS.outpostRigCost(op, kind, n) : SNS.rigCost(S, kind, n);
-    return `${n}:${Number(SNS.canAfford(S, cost))}`;
+    const v = rigView(kind, op);
+    return `${v.have}+${v.queued}:${v.n}:${Number(v.can)}`;
   }).join(',') : '';
   const fuelAff = screen === 'base' || screen === 'pipeline' ? Object.keys(SNS.BASE_ENGINES).map(id => {
     const n = pickBuyN(wsMode === 'max' ? SNS.maxEngineFuel(S, id) : 0);
@@ -8210,6 +8276,7 @@ function structKey() {
   const dsSig = SNS.stripQueue(S).map(q => q.kind[0] + (q.shipId || '') + (q.wait ? 'w' : '')).join('') + S.dropships.map(d => d.status[0] + d.lvl + (d.job ? 'j' + d.job.kind[0] + d.job.toLvl : '') + JSON.stringify(d.units) + (d.loadout ? d.loadout.preset + JSON.stringify(d.loadout.mix) : '')).join(',') + `|${selShipSlot}|${S.autoRefit ? 1 : 0}|${squadCustom ? 1 : 0}|${SNS.canAfford(S, SNS.fleetRefitCost(S, c).cost) ? 1 : 0}|${JSON.stringify(S.army)}`;
   const shipCost = screen === 'base' && selBase === 'hangar' ? SNS.newDropshipCost(S) : null;
   const shipShortage = shipCost ? missingResources(shipCost).join(',') : '';
+  const shipUpSig = screen === 'base' && selBase === 'hangar' ? S.dropships.map(d => { const up = SNS.dropshipUpgradeCost(d); return Number(!!up && SNS.canAfford(S, up)); }).join('') : '';
   const supplySig = screen === 'pipeline' ? `${SNS.supplyUsed(S)}/${c.A('supply')}` : '';
   const rSig = S.raid ? `${S.raid.status}:${S.raid.destroyedCount}:${S.raid.selectedSquadId}:${S.raid.selAll}:${S.raid.coalitionUsed ? 1 : 0}` : '0';
   const I = S.intercepts || {};
@@ -8253,7 +8320,7 @@ function structKey() {
   }
   const homeSig = SNS.BUILD_ORDER.map(id => Number(SNS.isHomeBuilt(S, id))).join('');
   const occupationSig = Object.values(S.outposts || {}).filter(site => site.offline).map(site => site.id).join(',');
-  return `${S.stage}|${screen}|${S.activeBase || 'hq'}|${S.pipeFocus || 'alloy'}|${selBase}|${buildMode || ''}${moveMode ? 'M' : ''}|${layoutSig}|${homeSig}|${occupationSig}|${galSig}|${selPipe}${screen === 'pipeline' && pipeInline() ? 'i' : ''}|${selResearch}|${selWorldBase}|${S.rigs.harv},${S.rigs.tap},${S.grid}|${eLvls}|${qSig}|${dsSig}|${rSig}|${aff}|${rigAff}|${fuelAff}|${shipShortage}|${supplySig}|${sysSig}|${S.siege ? S.siege.target + (SNS.siegePreview(S).holds ? 'h' : 'f') : ''}${SNS.staticAttention(S).key}${SNS.broadcastMode(S)}${SNS.spoofCheck(S).ok ? 1 : 0}${Math.ceil(SNS.radioSilenceWait(S) / 60)}${SNS.homeTurretCount(S)}|${S.echo ? S.echo.baseId : ''}`;
+  return `${S.stage}|${screen}|${S.activeBase || 'hq'}|${S.pipeFocus || 'alloy'}|${selBase}|${buildMode || ''}${moveMode ? 'M' : ''}|${layoutSig}|${homeSig}|${occupationSig}|${galSig}|${selPipe}${screen === 'pipeline' && pipeInline() ? 'i' : ''}|${selResearch}|${selWorldBase}|${S.rigs.harv},${S.rigs.tap},${S.grid}|${eLvls}|${qSig}|${dsSig}|${rSig}|${aff}|${rigAff}|${fuelAff}|${shipShortage}|${shipUpSig}|${supplySig}|${sysSig}|${S.siege ? S.siege.target + (SNS.siegePreview(S).holds ? 'h' : 'f') : ''}${SNS.staticAttention(S).key}${SNS.broadcastMode(S)}${SNS.spoofCheck(S).ok ? 1 : 0}${Math.ceil(SNS.radioSilenceWait(S) / 60)}${SNS.homeTurretCount(S)}|${S.echo ? S.echo.baseId : ''}`;
 }
 
 // Forward Command's read on STATIC: how close an assault is (in words, not numbers), how many turrets would hold
@@ -9620,22 +9687,22 @@ function act(a, d) {
       break;
     }
     case 'ship_upgrade': {
-      if (S.raid) break;
-      const ship = S.dropships.find(x => x.id === d.id); if (!ship) break;
+      if (S.raid) { toast('Refits wait until the raid is over.'); break; }
+      const ship = S.dropships.find(x => x.id === d.id); if (!ship) { toast('That Dropship is not in the fleet any more.'); renderAll(); break; }
       const cost = SNS.dropshipUpgradeCost(ship);
       if (!cost) { toast(`${ship.name} is already at its top level.`); break; }
       if (!d.fill && !SNS.canAfford(S, cost) && Object.keys(SNS.shortfallQuote(S, cost).missing).length) { fillDialog({ what: `${ship.name} to Lv.${(ship.lvl || 1) + 1}`, cost, onConfirm: () => act('ship_upgrade', { id: ship.id, fill: '1' }) }); break; }
       { const why = SNS.shipRefitBlock(S, ship); if (why) { toast(why); break; } }
       if (SNS.stripInfo(S).busy && SNS.stripInfo(S).room <= 0) { toast('The strip queue is full. Cancel a waiting job or wait for one to finish.'); break; }
-      if (!SNS.upgradeDropship(S, ship.id, d.fill ? { fill: true } : undefined)) { toast(`Refit needs ${missingResources(cost).join(' and ')}.`); break; }
+      if (!SNS.upgradeDropship(S, ship.id, d.fill ? { fill: true } : undefined)) { toast(missingResources(cost).length ? `Refit needs ${missingResources(cost).join(' and ')}.` : SNS.shipRefitBlock(S, ship) || `${ship.name} could not start its refit.`); break; }
       if (d.fill) berylChipFlash(true);
       SFX.play('click');
       toast(ship.job ? `${ship.name} is in refit to Lv.${ship.job.toLvl}: ${SNS.fmtSecs(ship.job.total)}. It cannot launch until it is done.` : `${ship.name}: refit queued on the strip. It is paid when it starts.`);
       break;
     }
     case 'ship_upgrade_beryl': {
-      if (S.raid) break;
-      const ship = S.dropships.find(x => x.id === d.id); if (!ship) break;
+      if (S.raid) { toast('Refits wait until the raid is over.'); break; }
+      const ship = S.dropships.find(x => x.id === d.id); if (!ship) { toast('That Dropship is not in the fleet any more.'); renderAll(); break; }
       const dq = typeof SNS.dropshipUpgradeQuote === 'function' ? SNS.dropshipUpgradeQuote(S, ship.id) : null;
       if (!dq || dq.maxed) { toast(`${ship.name} is already at its top level.`); break; }
       const why = SNS.shipRefitBlock(S, ship); if (why) { toast(why); break; }
@@ -10571,14 +10638,18 @@ function drainStageToasts() {
   }
 }
 
-// A press on an overlay screen holds the frame loop's rebuilds until its click lands (or 0.9 s pass), so a refresh can
-// never swap a button out from under the pointer between press and release (7 Dec 2026, Star Chart overhaul: a click on
-// the Star Chart sometimes did nothing the first time)
-let overlayPressAt = 0;
-const overlayHeld = () => overlayPressAt > 0 && performance.now() - overlayPressAt < 900;
-document.addEventListener('pointerdown', e => { overlayPressAt = e.target && e.target.closest && e.target.closest('#overlay') ? performance.now() : 0; }, true);
-document.addEventListener('pointercancel', () => { overlayPressAt = 0; }, true);
-document.addEventListener('click', () => { overlayPressAt = 0; }, true);
+// A press on any control surface holds the frame loop's rebuilds until its click lands, so a refresh can never swap a
+// button out from under the pointer between press and release (7 Dec 2026: Star Chart; 22 Dec 2026: the Dropship's
+// Upgrade button in the deck did nothing)
+const PRESS_HOLD_ZONE = '#overlay, #console, #topbar, #modal';
+let uiPressAt = 0, uiPressTimer = 0;
+const uiPressHeld = () => uiPressAt > 0 && performance.now() - uiPressAt < 4000;   // a lost pointerup can never freeze the screen
+function uiPressEnd() { clearTimeout(uiPressTimer); uiPressAt = 0; }
+document.addEventListener('pointerdown', e => { uiPressEnd(); if (e.target && e.target.closest && e.target.closest(PRESS_HOLD_ZONE)) uiPressAt = performance.now(); }, true);
+document.addEventListener('pointerup', () => { uiPressTimer = setTimeout(uiPressEnd, 120); }, true);   // a touch's click can follow a task later
+document.addEventListener('pointercancel', uiPressEnd, true);
+document.addEventListener('click', uiPressEnd, true);
+window.addEventListener('blur', uiPressEnd);
 // Click, minimap click/drag and keyboard (command keys, 1-9 squads, A all, F squad skill, Q-Y broadcasts, Esc)
 let raidPress = null;
 const RAID_PRESS_ZONE = '#rightconsole, #centerconsole, #raidhud';
@@ -10873,7 +10944,7 @@ function frame(ts) {
         lastUiSync = now;
         updateLiveBars();
         const sig = structKey();
-        if (sig !== lastStructSig && !document.querySelector('select:focus') && !overlayHeld()) {
+        if (sig !== lastStructSig && !document.querySelector('select:focus') && !uiPressHeld()) {
           renderAll();
         }
       }

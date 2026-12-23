@@ -843,10 +843,35 @@ function visitBase(s, baseId) {
   }
   return true;
 }
+// Ruling 306: a base saturates. Home holds two Haulers per Alloy Lode (28) and 20 Ion Kites; an outpost two per lode (22)
+// and four per Updraft Vent (3). A save from before the caps keeps its whole output: the rigs over the cap become a
+// per-base multiplier (legacyRigMul), so 79 Haulers read 56 / 56 and still bring in 79 Haulers' Alloy.
+const RIG_CAP = { home: { harv: 56, tap: 20 }, outpost: { harv: 44, tap: 12 } };
+function rigCap(isOutpost, kind) { return RIG_CAP[isOutpost ? 'outpost' : 'home'][kind === 'harv' ? 'harv' : 'tap']; }
+function rigHeld(t, kind) { return Math.max(0, Math.floor((t && t.rigs && t.rigs[kind]) || 0)) + (kind === 'harv' ? Math.max(0, Math.floor((t && t.haulerQueue) || 0)) : 0); }
+function rigRoom(t, isOutpost, kind) { return Math.max(0, rigCap(isOutpost, kind) - rigHeld(t, kind)); }
+function rigOutput(t, kind) { return ((t && t.rigs && t.rigs[kind]) || 0) * ((t && t.legacyRigMul && t.legacyRigMul[kind]) || 1); }
+function saturateRigs(t, isOutpost) {
+  if (!t || !t.rigs) return;
+  for (const kind of ['harv', 'tap']) {
+    const cap = rigCap(isOutpost, kind), total = rigHeld(t, kind);
+    if (total <= cap) continue;
+    const kept = Math.min(cap, Math.max(0, Math.floor(t.rigs[kind] || 0)));
+    t.legacyRigMul = t.legacyRigMul || { harv: 1, tap: 1 };
+    t.legacyRigMul[kind] = (t.legacyRigMul[kind] || 1) * total / cap;
+    t.rigs[kind] = kept;
+    if (kind === 'harv') { t.haulerQueue = cap - kept; if (!t.haulerQueue) t.haulerBuildT = 0; }
+  }
+}
+function saturateAllRigs(s) {
+  saturateRigs(s, false);
+  for (const id in s.outposts || {}) saturateRigs(s.outposts[id], true);
+}
 function outpostRigCost(op, kind, n) {
   const q = kind === 'harv' ? Math.max(0, Math.floor((op && op.haulerQueue) || 0)) : 0;
   const have = ((op && op.rigs && op.rigs[kind]) || 0) + q;
-  const cnt = Math.max(1, Math.floor(n || 1));
+  const cnt = Math.min(Math.max(1, Math.floor(n || 1)), Math.max(0, rigCap(true, kind) - have));
+  if (cnt <= 0) return { alloy: Infinity };   // saturated: nothing to sell
   let tot = 0;
   const base = kind === 'harv' ? 24 : 30;
   for (let i = 0; i < cnt; i++) tot += Math.ceil(base * Math.pow(1.16, have + i));
@@ -854,7 +879,7 @@ function outpostRigCost(op, kind, n) {
 }
 function maxOutpostRigs(s, op, kind) {
   if (op?.offline) return 0;
-  const lim = kind === 'harv' ? 2000 : 500;
+  const lim = rigRoom(op, true, kind);
   let n = 0;
   while (n < lim && canAfford(s, outpostRigCost(op, kind, n + 1))) n++;
   return n;
@@ -865,16 +890,19 @@ function buyOutpostRig(s, kind, n, opts) {
   const cnt = n === 'max' ? (op ? maxOutpostRigs(s, op, kind) : maxRigs(s, kind)) : Math.floor(n || 1);
   if (!Number.isFinite(cnt) || cnt <= 0) return false;
   if (!op) return buyRig(s, kind, cnt, opts);
-  const cost = outpostRigCost(op, kind, cnt);
+  saturateRigs(op, true);
+  const buy = Math.min(cnt, rigRoom(op, true, kind));
+  if (buy <= 0) return false;
+  const cost = outpostRigCost(op, kind, buy);
   if (!canAfford(s, cost)) return false;
   pay(s, cost);
   if (kind === 'harv' && !(opts && opts.instant)) {
     const dur = haulerBuildSecs(s);
     if (!((op.haulerQueue || 0) > 0)) { op.haulerBuildDur = dur; op.haulerBuildT = dur; }
-    op.haulerQueue = Math.max(0, Math.floor(op.haulerQueue || 0)) + cnt;
+    op.haulerQueue = Math.max(0, Math.floor(op.haulerQueue || 0)) + buy;
     return true;
   }
-  op.rigs[kind] = (op.rigs[kind] || 0) + cnt;
+  op.rigs[kind] = (op.rigs[kind] || 0) + buy;
   return true;
 }
 
@@ -4152,8 +4180,8 @@ function engineRate(s, id) {
   const ocMul = s.trial !== 'dry' && (s.overclockT || 0) > 0 ? 2.0 : 1;
   const thr = focusMul * ocMul * (1 + 0.2 * tuneLvl(s, id, 'thr')) * (s.trial === 'dry' ? 0.25 : 1) * (s.trialsDone && s.trialsDone.dry ? 1.25 : 1);
   switch (id) {
-    case 'smelter': return thr * (s.rigs.harv * 1.0 + e.smelter.fuel * 1.6);
-    case 'grid':    return thr * (s.rigs.tap * 1.15 + e.grid.fuel * 1.6);
+    case 'smelter': return thr * (rigOutput(s, 'harv') * 1.0 + e.smelter.fuel * 1.6);
+    case 'grid':    return thr * (rigOutput(s, 'tap') * 1.15 + e.grid.fuel * 1.6);
     case 'drill':   return thr * (0.65 + e.smelter.lvl * 0.45 + e.drill.fuel * 1.8);
     case 'decoder': return thr * (0.65 + e.grid.lvl * 0.50 + e.decoder.fuel * 1.8);
     case 'press':   return thr * (0.6 + (e.drill.lvl + e.decoder.lvl) * 0.22 + e.press.fuel * 1.8);
@@ -5389,6 +5417,7 @@ function ensureHaulerQueue(s) {
     if (op.haulerQueue <= 0) op.haulerBuildT = 0;
     else if (!Number.isFinite(op.haulerBuildT) || op.haulerBuildT <= 0) op.haulerBuildT = op.haulerBuildDur;
   }
+  saturateAllRigs(s);
 }
 function activeHaulerQueue(s) {
   ensureHaulerQueue(s);
@@ -5449,7 +5478,8 @@ function rigCost(s, kind, n) {
   const have = ((s && s.rigs && s.rigs[kind]) || 0) + q, T = RIG_TUNE[kind === 'harv' ? 'harv' : 'tap'];
   const fl = T.floor > 0 && s.res ? T.floor * (steadyIncome(s).alloy || 0) : 0;
   let a = 0;
-  const cnt = Math.max(0, Math.floor(n || 0));
+  const cnt = Math.min(Math.max(0, Math.floor(n || 0)), Math.max(0, rigCap(false, kind) - have));
+  if (have >= rigCap(false, kind)) return { alloy: Infinity };   // saturated: nothing to sell
   for (let i = 0; i < cnt; i++) a += Math.max(have + i >= (T.from || 0) ? fl : 0, T.base * Math.pow(T.g, have + i));
   return { alloy: Math.ceil(a) };
 }
@@ -6045,7 +6075,8 @@ function milestoneOn(s, n) { return (s.rollbacks || 0) >= n; }
 
 // ---------------------------------------------------------------- player actions
 function buyRig(s, kind, n, opts) {
-  const cnt = Math.floor(n || 0);
+  saturateRigs(s, false);
+  const cnt = Math.min(Math.floor(n || 0), rigRoom(s, false, kind));
   if (!Number.isFinite(cnt) || cnt <= 0) return false;
   const cost = rigCost(s, kind, cnt);
   if (!canAfford(s, cost)) return false;
@@ -6061,7 +6092,7 @@ function buyRig(s, kind, n, opts) {
   return true;
 }
 function maxRigs(s, kind) {
-  const lim = kind === 'harv' ? 2000 : 500;
+  const lim = rigRoom(s, false, kind);
   let n = 0;
   while (n < lim && canAfford(s, rigCost(s, kind, n + 1))) n++;
   return n;
@@ -6254,13 +6285,13 @@ function rigTotals(s) {
   // a siege camped outside a base cuts that base's output by a quarter
   const hm = siegeMul(s, 'hq');
   // beta.20 item 2: at home too, an Extraction Hub makes every Hauler trip shorter, so Haulers deliver x1.3 (the outposts' rule). Kites are not hauled.
-  let harvTot = s.rigs.harv * hm * (isHomeBuilt(s, 'refinery') ? HUB_HAUL_MUL : 1), tapTot = s.rigs.tap * hm;
+  let harvTot = rigOutput(s, 'harv') * hm * (isHomeBuilt(s, 'refinery') ? HUB_HAUL_MUL : 1), tapTot = rigOutput(s, 'tap') * hm;
   for (const id in s.outposts || {}) {
     const op = s.outposts[id];
     if (!op || op.offline) continue;
     const hubMul = ((op.layout && op.layout.refinery && op.layout.refinery.status === 'built') ? HUB_HAUL_MUL : 1.0) * siegeMul(s, id);
-    harvTot += ((op.rigs && op.rigs.harv) || 0) * hubMul;
-    tapTot += ((op.rigs && op.rigs.tap) || 0) * hubMul;
+    harvTot += rigOutput(op, 'harv') * hubMul;
+    tapTot += rigOutput(op, 'tap') * hubMul;
   }
   return { harvTot, tapTot };
 }
@@ -13274,7 +13305,7 @@ function assaultReward(s, frac, clean) {
 // What STATIC can confiscate from Forward Command: 10 minutes of the home base's own output (outposts excluded)
 function confiscateCaps(s) {
   const r = s.rate || {}, scale = depthScale(s.depth || 1), tot = rigTotals(s);
-  const shareA = tot.harvTot > 0 ? Math.min(1, s.rigs.harv * (isHomeBuilt(s, 'refinery') ? HUB_HAUL_MUL : 1) / tot.harvTot) : 1, shareP = tot.tapTot > 0 ? Math.min(1, s.rigs.tap / tot.tapTot) : 1;
+  const shareA = tot.harvTot > 0 ? Math.min(1, rigOutput(s, 'harv') * (isHomeBuilt(s, 'refinery') ? HUB_HAUL_MUL : 1) / tot.harvTot) : 1, shareP = tot.tapTot > 0 ? Math.min(1, rigOutput(s, 'tap') / tot.tapTot) : 1;
   return {
     alloy: Math.max(300 * scale, (r.alloy || 0) * shareA * CONFISCATE_SECS),
     power: Math.max(200 * scale, (r.power || 0) * shareP * CONFISCATE_SECS),
@@ -15384,7 +15415,7 @@ root.SNS = {
   ROSTER_TUNE, ROSTER_ROLES, FACTION_ROSTER, ROSTER_PRINT, rosterOf, defLook, defName, rosterRaid,
   tick, simulate, ctx, computeMods, genSector, battle, predict, strike, threat, supplyUsed, unitCost, rigCost, RIG_TUNE, HAULER_BUILD_TIME, haulerBuildSecs, activeHaulerQueue, tickHaulers, gridCost, researchCost,
   unitUnlocked, FUEL_BONUS, fuelBonus, LOADOUT_PRESETS, LOADOUT_ORDER, presetUnlocked, loadoutMix, squadMissing, squadCost, fleetRefitCost, trainSquad, refitFleet, setLoadout, adjustLoadout, ensureLoadout, LIBERATION_BONUS, liberationCount, liberationFrac, reachableNodes, nodeFree, sectorRemaining, cargoCap, counterInterval, momentumActive, dpGain, offlineCapHours, offlineFullHours, offlineCredit, OFFLINE_TUNE, offlineCredit, offlineTail, ORDER_TUNE, STANDING_ORDERS, STANDING_ORDER_IDS, standingOrder, standingOrderOpen, setStandingOrder, frontConnected,
-  buyRig, maxRigs, upgradeGrid, buyResearch, enqueue, cancelQueue, launchRecon, overclock,
+  buyRig, maxRigs, RIG_CAP, rigCap, rigRoom, rigOutput, saturateAllRigs, upgradeGrid, buyResearch, enqueue, cancelQueue, launchRecon, overclock,
   buyDoctrine, rollback, assignSub, xpNeed, sortieFraction, sortieInterval, fmtComp, armyValue, canAfford, total, depthScale,
 };
 })(typeof window !== 'undefined' ? window : globalThis);
