@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; connect-src https://c.kelvarionworks.com; style-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+<title>Dealer four-square calculator: monthly payment vs true cost</title>
+<meta name="description" content="Compare 48, 60, 72 and 84 month car loans side by side: monthly payment, total interest and the four Truth in Lending figures. Runs in your browser.">
+<link rel="canonical" href="https://kelvarionworks.com/tools/dealer-four-square/">
+<meta property="og:title" content="Dealer four-square calculator: monthly payment vs true cost">
+<meta property="og:description" content="Compare 48, 60, 72 and 84 month car loans side by side: monthly payment, total interest and the four Truth in Lending figures. Runs in your browser.">
+<meta property="og:image" content="https://kelvarionworks.com/assets/og.png">
+<meta property="og:url" content="https://kelvarionworks.com/tools/dealer-four-square/">
+<meta property="og:type" content="website">
+<link rel="icon" type="image/png" sizes="32x32" href="/assets/brand/favicon-32.png">
+<link rel="stylesheet" href="../../assets/site.css">
+<link rel="stylesheet" href="style.css">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"Dealer four-square calculator","url":"https://kelvarionworks.com/tools/dealer-four-square/","applicationCategory":"FinanceApplication","operatingSystem":"Any","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"}}</script>
+<script defer src="/kw.js"></script><link rel="stylesheet" href="/assets/kwbar.css" id="kwbar-css"></head>
+<body class="fsd"><div class="kwbar" role="region" aria-label="Current offers"><a class="kwbar-lead" href="/aeo/" data-track="offerbar_click" data-track-meta="aeo">Stuck in a Lovable/Bolt/Cursor/Expo loop? $80 fixed bug or $95 store rejection fix. Stripe or Fiverr Escrow, async</a><a href="/landlords/" data-track="offerbar_click" data-track-meta="landlords">Free landlord calculators and Excel Lites</a><a href="https://itch.io/s/235184?utm_source=site&amp;utm_campaign=winter_sale_70&amp;utm_content=offerbar" data-track="itch_click" data-track-meta="offerbar" target="_blank" rel="noopener">70% off Godot 4 sale, ends Jan 5</a></div><header class="nav"><nav class="wrap" aria-label="Main"><a class="logo" href="/"><svg viewBox="0 0 1024 1024" aria-hidden="true"><defs><radialGradient id="kwbg" cx="35%" cy="28%" r="78%"><stop offset="0%" stop-color="#142437"/><stop offset="55%" stop-color="#0B121D"/><stop offset="100%" stop-color="#070B12"/></radialGradient><linearGradient id="kwac" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#5EEAD4"/><stop offset="52%" stop-color="#2DD4BF"/><stop offset="100%" stop-color="#0EA5E9"/></linearGradient><linearGradient id="kwst" x1="0%" y1="0%" x2="0%" y2="100%"><stop offset="0%" stop-color="#FFFFFF"/><stop offset="100%" stop-color="#DCE7F3"/></linearGradient></defs><rect width="1024" height="1024" rx="120" fill="url(#kwbg)"/><polygon points="296,248 408,248 408,776 296,776" fill="url(#kwst)"/><polygon points="654,248 776,248 570,504 448,504" fill="url(#kwac)"/><polygon points="448,520 570,520 776,776 654,776" fill="url(#kwst)"/></svg>Kelvarion<span>Works</span></a><input type="checkbox" id="nvt" class="nvt" aria-label="Open menu"><span class="burger" aria-hidden="true"><span></span></span><div class="navlinks"><a href="/trades/">Trades &amp; Contractors</a><a href="/extensions/">Extensions</a><a href="/landlords/">Landlords</a><a href="/studio/">Web Studio</a><a href="/fix/">Fix It</a><a href="/assets/">Game Assets</a><a href="/about/">About</a></div></nav></header>
+<main class="article fs">
+<p class="kick">Car loan calculator</p>
+<h1>The dealer&rsquo;s four-square: the monthly payment is not the price</h1>
+<p class="lede">Put your own numbers in the four boxes and compare 48, 60, 72 and 84 months. Everything is worked out in your browser; nothing you type is sent anywhere.</p>
+<p><a class="watch" href="https://youtu.be/8-mgFTlnSEc" rel="noopener" data-track="youtube_click" data-track-meta="four-square">Watch the five minute film this goes with, on YouTube</a></p>
+<form id="form" novalidate>
+<div class="square">
+<label for="price">Price <small>the car, before anything comes off</small><input id="price" inputmode="decimal" autocomplete="off" value="33000" placeholder="0"></label>
+<label for="allowance">Trade-in allowance <small>what the dealer offers for your car</small><input id="allowance" inputmode="decimal" autocomplete="off" value="" placeholder="0"></label>
+<label for="down">Cash down <small>what you pay today</small><input id="down" inputmode="decimal" autocomplete="off" value="" placeholder="0"></label>
+<label for="term">Monthly payment <small>the term to look at</small><select id="term"><option value="48">48 months</option><option value="60">60 months</option><option value="72">72 months</option><option value="84" selected>84 months</option></select></label>
+</div>
+<div class="more">
+<label for="apr">APR, % <small>the yearly rate quoted to you</small><input id="apr" inputmode="decimal" autocomplete="off" value="7" placeholder="0"></label>
+<label for="value">What your trade is really worth <small>your own figure, such as another written offer</small><input id="value" inputmode="decimal" autocomplete="off" value="" placeholder="optional"></label>
+<label for="owed">Still owed on the trade <small>rolled into the new loan</small><input id="owed" inputmode="decimal" autocomplete="off" value="" placeholder="0"></label>
+<label for="fees">Taxes and fees financed <small>anything added to the loan</small><input id="fees" inputmode="decimal" autocomplete="off" value="" placeholder="0"></label>
+</div>
+<div class="examples"><button type="button" id="ex-video">The example in the film</button><button type="button" id="ex-owed">Same, with $3,000 still owed</button></div>
+</form>
+<noscript><p><strong>This calculator needs JavaScript.</strong> In the film&rsquo;s example, $33,000 at 7% is $653.44 a month over 60 months or $498.06 over 84, and the 84 month loan costs $2,630.64 more in interest.</p></noscript>
+<div class="verdict" aria-live="polite"><p class="headline" id="headline"></p><p id="subline"></p><p id="gap" hidden></p></div>
+<h2>Four terms side by side</h2>
+<div class="scroll"><table><thead><tr><th scope="col">Term</th><th scope="col">Monthly</th><th scope="col">Interest</th><th scope="col">Total paid on loan</th><th scope="col">Interest vs 60</th></tr></thead><tbody id="rows"></tbody></table></div>
+<p class="note">The same APR is used for every term so only the length changes. A lender may quote a different rate for a longer loan. The payment is rounded to the cent and the total is that payment times the number of months. An estimate, not a quote or financial advice.</p>
+<h2>Before you sign: the four boxes the contract must show</h2>
+<p>For a consumer car loan, the federal Truth in Lending rule <a href="https://www.law.cornell.edu/cfr/text/12/1026.18" rel="noopener">12 CFR &sect; 1026.18</a> requires these four figures, under these names, each with a short description. The values below are for your numbers at the term chosen above.</p>
+<div class="tila">
+<div><h3>Amount financed</h3><p>The amount of credit provided to you or on your behalf.</p><b id="t-financed"></b></div>
+<div><h3>Finance charge</h3><p>The dollar amount the credit will cost you.</p><b id="t-charge"></b></div>
+<div><h3>Annual percentage rate</h3><p>The cost of your credit as a yearly rate.</p><b id="t-apr"></b></div>
+<div><h3>Total of payments</h3><p>The amount you will have paid when you have made all scheduled payments.</p><b id="t-total"></b></div>
+</div>
+<p class="note">This page counts interest only. A real contract&rsquo;s finance charge can include certain fees, and its APR then differs from the interest rate.</p>
+<ul><li>Ask for the out-the-door price in writing before payments come up.</li><li>Ask what the payment would be at 60 months.</li><li>Read the total of payments before the monthly figure.</li></ul>
+</main>
+<footer><div class="fcols"><div><p>Products</p><a href="/proof-packet/">Proof Packet</a><a href="/client-audit/">Client Audit</a><a href="/extensions/">All 15 extensions</a><a href="/studio/">Web Studio</a><a href="/fix/">Site and app rescue</a><a href="/trades/quote/">Free trade quote builder</a><a href="/landlords/">Free landlord tools</a></div><div><p>Directories</p><a href="/assets/">Game and dev assets</a><a href="/apify/">Apify data</a><a href="/roblox/">Roblox Studio tools</a><a href="/games/">Free browser games</a><a href="/plugins/">WordPress and Shopify plugins</a><a href="/apps/">Android apps (in testing)</a></div><div><p>Tools and guides</p><a href="/tools/">Free tools</a><a href="/trades/">Contractor calculators</a><a href="/freelancers/">Freelancer tax tools</a><a href="/sellers/">Seller margin tools</a><a href="/guides/">Guides</a><a href="/compare/">Comparisons</a></div><div><p>Company</p><a href="/about/">About</a><a href="/privacy/">Website privacy</a><a href="https://www.linkedin.com/company/147137014/">LinkedIn</a><a href="mailto:hello@kelvarionworks.com">hello@kelvarionworks.com</a></div></div>Kelvarion &middot; <a href="mailto:hello@kelvarionworks.com">hello@kelvarionworks.com</a></footer>
+<script src="calc.js"></script><script src="app.js"></script>
+</body>
+</html>
