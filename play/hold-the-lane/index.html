@@ -871,6 +871,14 @@ svg { fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round
     cx.translate(0, bob); cx.rotate(tilt); cx.drawImage(sp.c, -sp.ox, -sp.oy, sp.w, sp.h); cx.restore();
     if (e.hp < e.max - 0.5) { var w = Math.max(22, r * 2), hy = y - r - (e.kind === 'boss' ? r * 0.55 : 0) - 10; cx.fillStyle = 'rgba(8,4,16,.85)'; rr(x - w / 2 - 1, hy - 1, w + 2, 7, 3.5); cx.fill(); cx.fillStyle = '#ffb347'; if (e.hp > 0) { rr(x - w / 2, hy, w * Math.max(0.04, e.hp / e.max), 5, 2.5); cx.fill(); } }
   }
+  function drawBolts(dt) {
+    for (var i = G.fx.length - 1; i >= 0; i--) {
+      var f = G.fx[i]; if (f.k !== 'bolt') continue;
+      if (f.t >= 0.1) { G.fx.splice(i, 1); continue; }
+      var q = f.t / 0.1, sg = window.HLArt.boltSeg(f.y0, f.y1, q); f.t += dt; if (!sg) continue;
+      cx.strokeStyle = 'rgba(215,251,233,' + (0.9 - q * 0.4) + ')'; cx.lineWidth = 3; cx.beginPath(); cx.moveTo(f.x, sg.tail); cx.lineTo(f.x, sg.head); cx.stroke();
+    }
+  }
   function draw(dt) {
     cx.setTransform(cv.width / W, 0, 0, cv.height / H, 0, 0); cx.clearRect(0, 0, W, H);
     cx.drawImage(window.HLArt.board(), 0, 0, W, H);
@@ -885,14 +893,14 @@ svg { fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round
     }
     if (G.kbd && G.mode === 'play') { cx.strokeStyle = '#ffb347'; cx.lineWidth = 3; cx.setLineDash([8, 6]); rr(C.X0 + G.cur.lane * C.CELL_W + 5, C.Y0 + G.cur.row * C.CELL_H + 5, C.CELL_W - 10, C.CELL_H - 10, 14); cx.stroke(); cx.setLineDash([]); }
     var i;
+    drawBolts(dt); /* gun tracers go under every unit, wall and enemy, so a shot from a rear gunner never cuts across the one in front */
     for (i = 0; i < s.units.length; i++) { var u = s.units[i]; if (G.drag && G.drag.id === u.id && G.drag.moved) { drawUnit(u, C.laneX(u.lane), C.rowY(u.row), 0.35); continue; } drawUnit(u, C.laneX(u.lane), C.rowY(u.row)); }
     for (var k in G.flash) { G.flash[k] = Math.max(0, G.flash[k] - dt * 7); }
     if (G.selUnit) { var su = C.unitById(s, G.selUnit); if (su) { cx.strokeStyle = '#ffb347'; cx.lineWidth = 4; rr(C.X0 + su.lane * C.CELL_W + 6, C.Y0 + su.row * C.CELL_H + 6, C.CELL_W - 12, C.CELL_H - 12, 14); cx.stroke(); } }
     var en = s.enemies.slice().sort(function (a, b) { return a.y - b.y; }); for (i = 0; i < en.length; i++) drawEnemy(en[i]);
     for (i = G.fx.length - 1; i >= 0; i--) {
-      var f = G.fx[i]; f.t += dt;
-      if (f.k === 'bolt') { if (f.t > 0.1) { G.fx.splice(i, 1); continue; } var bq = f.t / 0.1, sg = window.HLArt.boltSeg(f.y0, f.y1, bq); if (!sg) continue; cx.strokeStyle = 'rgba(215,251,233,' + (0.9 - bq * 0.4) + ')'; cx.lineWidth = 3; cx.beginPath(); cx.moveTo(f.x, sg.tail); cx.lineTo(f.x, sg.head); cx.stroke(); }
-      else if (f.k === 'boom') { if (f.t > 0.28) { G.fx.splice(i, 1); continue; } var q = f.t / 0.28; cx.strokeStyle = 'rgba(255,210,120,' + (0.7 * (1 - q)) + ')'; cx.lineWidth = 3; cx.beginPath(); cx.ellipse(f.x, f.y, 26 + q * 12, Math.min(f.r, 90) * (0.35 + q * 0.3), 0, 0, 7); cx.stroke(); }
+      var f = G.fx[i]; if (f.k === 'bolt') continue; f.t += dt;
+      if (f.k === 'boom') { if (f.t > 0.28) { G.fx.splice(i, 1); continue; } var q = f.t / 0.28; cx.strokeStyle = 'rgba(255,210,120,' + (0.7 * (1 - q)) + ')'; cx.lineWidth = 3; cx.beginPath(); cx.ellipse(f.x, f.y, 26 + q * 12, Math.min(f.r, 90) * (0.35 + q * 0.3), 0, 0, 7); cx.stroke(); }
       else if (f.k === 'puff') { if (f.t > 0.3) { G.fx.splice(i, 1); continue; } var q2 = f.t / 0.3; cx.fillStyle = 'rgba(255,240,215,' + (0.55 * (1 - q2)) + ')'; cx.beginPath(); cx.arc(f.x, f.y, (f.big ? 30 : 18) * (0.5 + q2), 0, 7); cx.fill(); }
       else if (f.k === 'ring') { if (f.t > 0.5) { G.fx.splice(i, 1); continue; } var q3 = f.t / 0.5; cx.strokeStyle = 'rgba(255,179,71,' + (1 - q3) + ')'; cx.lineWidth = 5 * (1 - q3) + 1; cx.beginPath(); cx.arc(f.x, f.y, 24 + q3 * 52, 0, 7); cx.stroke(); }
       else if (f.k === 'pop') { if (f.t > 0.25) { G.fx.splice(i, 1); continue; } var q4 = f.t / 0.25; cx.strokeStyle = 'rgba(255,255,255,' + (1 - q4) + ')'; cx.lineWidth = 3; cx.beginPath(); cx.arc(f.x, f.y, 14 + q4 * 30, 0, 7); cx.stroke(); }
@@ -954,6 +962,8 @@ svg { fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round
       labelDrawn: function () { return !!G.labelDrawn; },
       rstat: function () { return JSON.stringify([$('rStat').textContent, $('dStat').textContent]); },
       bolts: function () { return JSON.stringify(G.fx.filter(function (f) { return f.k === 'bolt'; })); },
+      /* draws one still frame with an extra tracer (or none) and returns the canvas colour at a board point */
+      probe: function (bolt, x, y) { var keep = G.fx; G.fx = bolt ? [bolt] : []; draw(0); G.fx = keep; return JSON.stringify(Array.prototype.slice.call(cx.getImageData(Math.round(x * cv.width / W), Math.round(y * cv.height / H), 1, 1).data)); },
       frames: function () { return G.frames; }
     };
   }
