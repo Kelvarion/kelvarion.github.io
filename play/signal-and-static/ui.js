@@ -5676,7 +5676,8 @@ function renderWorldPanel(c) {
 // tapped node on a phone (tap it again to fold). Status chips on top say what is limiting; with the Quartermaster Dispatch
 // doctrine a "Buy next" line under them names the cheapest boost for what you hold (ruling 319).
 let pipeFold = true, pipeMore = false, pipeRecId = '';
-const pipeInline = () => window.matchMedia('(max-width: 860px)').matches;   // where .scr-body drops to one column
+// A lane needs about 790px; beside the 330px inspector that only fits from 1200px (ruling 320: it was clipped between 861 and 1150).
+const pipeInline = () => window.matchMedia('(max-width: 1199px)').matches;
 const PIPE_SHORT = { smelter: 'Ore Smelter', grid: 'Capacitor', drill: 'Squad Drill', decoder: 'Decoder', press: 'Scrap Press', array: 'Lantern Array' };
 const PIPE_WHAT = {
   smelter: 'More Alloy, faster troop training',
