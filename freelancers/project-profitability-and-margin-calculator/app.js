@@ -57,8 +57,9 @@
 
   const percent = (n) => (n === null ? "n/a" : `${n.toFixed(1)}%`);
   const hoursOf = (n) => String(Math.round(n * 100) / 100);
+  const unit = (n) => (hoursOf(n) === "1" ? "hour" : "hours");
   // Rounded down, so the stated hours never lose money.
-  const breakEven = (p) => (p.breakEven === null ? "n/a" : `${Math.floor(p.breakEven * 10 + 1e-7) / 10}`);
+  const breakEven = (p) => (p.breakEven === null ? "n/a" : `${Math.floor(p.breakEven * 100 + 1e-7) / 100}`);
 
   function note(p) {
     if (p.breakEven === null) return "Enter your internal cost per hour to see break-even hours.";
@@ -83,6 +84,7 @@
     $("m-direct").textContent = format(p.direct);
     $("m-gross").textContent = money(p.gross);
     $("m-hours").textContent = hoursOf(p.hours);
+    $("m-hours-unit").textContent = unit(p.hours);
     $("m-labor").textContent = format(p.labor);
     $("m-net").textContent = money(p.net);
     $("m-margin").textContent = why ? "—" : percent(p.margin);
@@ -152,7 +154,7 @@
       `${p.solving ? "Recommended quote" : "Quoted fee"}: ${format(p.fee)}`,
       "Outside costs: " + format(p.direct),
       "Gross profit: " + format(p.gross),
-      `Time: ${hoursOf(p.hours)} hours, ${format(p.labor)}`,
+      `Time: ${hoursOf(p.hours)} ${unit(p.hours)}, ${format(p.labor)}`,
       `Net profit: ${format(p.net)} (${percent(p.margin)} margin, ${percent(p.markup)} markup)`,
       "Effective hourly rate: " + format(p.effective),
       "Break-even hours: " + breakEven(p),

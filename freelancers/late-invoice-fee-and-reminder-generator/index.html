@@ -45,6 +45,7 @@
         <div class="grid">
           <label>Fee type <select data-field="feeType"><option value="percent">Percent per month</option><option value="flat">Flat fee, once</option></select></label>
           <label id="rate-row">Percent per month <input data-field="feeRate" inputmode="decimal" placeholder="0"></label>
+          <p id="rate-cap" class="warn" hidden>Percent per month is capped at 100. The fee below uses 100.</p>
           <label id="flat-row">Flat fee ($) <input data-field="feeFlat" inputmode="decimal" placeholder="0.00"></label>
         </div>
         <p class="hint">A monthly percentage is worked out on the unpaid amount by the day (30 days to a month), without compounding.</p>

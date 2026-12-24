@@ -12,10 +12,11 @@
     custom: { name: "Custom", rate: "0", flat: "0", smallFlat: "", tierAt: "", tierRate: "", under: "" },
   };
 
-  const share = (cents, percent) => Math.round((cents * percent) / 100 + 1e-7);
+  const toCent = (cents, percent) => Math.round((cents * percent) / 100 + 1e-7);
+  const unrounded = (cents, percent) => (cents * percent) / 100;
 
   // One order of one item at a given sale price (cents).
-  function order(v, price) {
+  function order(v, price, share = toCent) {
     const posh = v.platform === "poshmark";
     const ebay = v.platform === "ebay";
     // On Poshmark the fee is on the sale price and buyer shipping is not the seller's money.
@@ -38,6 +39,12 @@
     const cost = fee + shipping + goods;
     const net = revenue - cost;
     return { price, charged, base, revenue, fees, fee, shipping, goods, cost, net, margin: revenue ? (net / revenue) * 100 : null, roi: goods ? (net / goods) * 100 : null };
+  }
+
+  // The order as shown, with return on item cost worked from the fees before they are rounded to the cent.
+  function shown(v, price) {
+    const o = order(v, price);
+    return { ...o, roi: order(v, price, unrounded).roi };
   }
 
   // Where a fee rule steps up or down, as the first price on the far side of the step.
@@ -65,7 +72,7 @@
   function calculate(v) {
     const typed = String(v.target ?? "").trim() !== "";
     return {
-      ...order(v, toCents(v.price)),
+      ...shown(v, toCents(v.price)),
       breakEven: priceFor(v, 0),
       target: typed ? num(v.target, 1000) : null,
       targetPrice: typed ? priceFor(v, num(v.target, 1000)) : null,

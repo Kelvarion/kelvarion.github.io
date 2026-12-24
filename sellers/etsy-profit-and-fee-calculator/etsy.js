@@ -9,10 +9,11 @@
   const US = { listing: "0.20", transaction: "6.5", processing: "3", flat: "0.25", regulatory: "0" };
   const OFFSITE_CAP = 10000;
 
-  const share = (cents, percent) => Math.round((cents * percent) / 100 + 1e-7);
+  const toCent = (cents, percent) => Math.round((cents * percent) / 100 + 1e-7);
+  const unrounded = (cents, percent) => (cents * percent) / 100;
 
   // One order of one item at a given list price (cents), before any discount.
-  function order(v, price) {
+  function order(v, price, share = toCent) {
     const item = price - share(price, num(v.discount, 100));
     const charged = toCents(v.shippingCharged);
     const revenue = item + charged;
@@ -36,7 +37,11 @@
   }
 
   // The lowest list price that reaches a net margin, or null when no price can.
-  const priceFor = (v, marginPct) => lowestPrice((price) => order(v, price), marginPct);
+  // Never below the price the unrounded fees ask for, so fee rounding cannot shave a cent off it.
+  const priceFor = (v, marginPct) => {
+    const exact = lowestPrice((price) => order(v, price, unrounded), marginPct);
+    return exact === null ? null : lowestPrice((price) => order(v, price), marginPct, exact);
+  };
 
   function calculate(v) {
     const typed = String(v.target ?? "").trim() !== "";

@@ -60,7 +60,10 @@
   function draw() {
     clearCopy();
     const { t, p } = results();
-    $("s-empty").hidden = !!(t || p);
+    const typed = (name) => Number(String(state[name] ?? "").replace(/[,%$\s]/g, "")) || 0;
+    const over = !t && typed("takeHome") > 0 && (typed("vacationWeeks") >= 52 || typed("federalPct") + typed("statePct") + typed("sePct") >= 100);
+    $("s-empty").textContent = over ? "Weeks off must be under 52 and tax under 100%." : "Enter the take-home you want to see your rate.";
+    $("s-empty").hidden = !over && !!(t || p);
     $("s-results").hidden = !t;
     $("p-results").hidden = !p;
     $("s-terms").textContent = t ? terms(t) : "";

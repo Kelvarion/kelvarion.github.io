@@ -177,6 +177,9 @@ function render() {
   } else {
     verdict = "<span class=\"warn\">No Robux for you with these numbers.</span>";
   }
+  if (number(String(document.getElementById("split").value).replace(/%\s*$/, "")) > 100) {
+    verdict += " <span class=\"warn\">A teammate share over 100% is counted as 100%.</span>";
+  }
   document.getElementById("verdict").innerHTML = verdict;
 }
 

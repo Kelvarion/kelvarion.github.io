@@ -197,8 +197,8 @@
     var disc = num('iv-disc', 0), tax = num('iv-tax', 0), paid = num('iv-paid', 0);
     sub = r2(sub);
     if (isNaN(disc) || isNaN(tax) || isNaN(paid)) { ['iv-sub','iv-discamt','iv-taxamt','iv-total','iv-due'].forEach(function (i) { set(i, '-'); }); balance = NaN; return; }
-    var da = r2(sub * disc / 100), ta = r2((sub - da) * tax / 100), total = r2(sub - da + ta), due = r2(total - paid);
-    set('iv-sub', m(sub)); set('iv-discamt', da ? '-' + m(da) : m(0)); set('iv-taxamt', m(ta)); set('iv-total', m(total)); set('iv-due', m(due));
+    var da = r2(sub * disc / 100), ta = r2((sub - da) * tax / 100), total = r2(sub - da + ta), over = r2(paid - total), due = Math.max(0, r2(total - paid));
+    set('iv-sub', m(sub)); set('iv-discamt', da ? '-' + m(da) : m(0)); set('iv-taxamt', m(ta)); set('iv-total', m(total)); set('iv-due', m(due) + (over > 0 ? ' (paid ' + m(over) + ' more than the total)' : ''));
     balance = due;
   }
 

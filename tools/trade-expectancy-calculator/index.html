@@ -226,7 +226,8 @@
   function parseList(text) {
     var toks = text.split(/[\s;]+/).filter(Boolean), vals = [], bad = 0;
     toks.forEach(function (t) {
-      var neg = false, s = t.replace(/[$,+]/g, '').replace(/R$/i, '');
+      // A comma before one or two last digits is a decimal comma (3,5); thousands always have three.
+      var neg = false, s = t.replace(/(\d),(\d{1,2})(?=R?\)?$)/i, '$1.$2').replace(/[$,+]/g, '').replace(/R$/i, '');
       if (/^\(.*\)$/.test(s)) { neg = true; s = s.slice(1, -1); }
       var v = Number(s);
       if (s === '' || !isFinite(v)) { bad++; return; }
