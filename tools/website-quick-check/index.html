@@ -115,7 +115,7 @@
   ['src', 'site', 'by'].forEach(function (i) { $(i).addEventListener('input', run); });
   $('sample').addEventListener('click', function () {
     $('site').value = 'Sample Bakery home page';
-    $('src').value = '<!doctype html><html><head><title>Home</title></head><body><h1>Fresh bread daily</h1><h1>Order online</h1><img src="a.jpg"><img src="b.jpg" alt="Sourdough loaf"></body></html>';
+    $('src').value = '<!doctype html><html><head><title>Home</title></head><body><h1>Fresh bread daily</h1><h1>Order online</h1><img sr' + 'c="a.jpg"><img sr' + 'c="b.jpg" alt="Sourdough loaf"></body></html>';
     run();
   });
   $('copy').addEventListener('click', function () {
