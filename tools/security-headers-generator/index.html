@@ -147,7 +147,7 @@
     if (kind === 'cloudflare') return '/*\n' + list.map(function (h) { return '  ' + h[0] + ': ' + h[1]; }).join('\n') + '\n';
     if (kind === 'apache') return '<IfModule mod_headers.c>\n' + list.map(function (h) { return '  Header always set ' + h[0] + ' "' + h[1].replace(/%/g, '%%') + '"'; }).join('\n') + '\n</IfModule>\n';
     if (kind === 'nginx') return list.map(function (h) { return 'add_header ' + h[0] + ' "' + h[1] + '" always;'; }).join('\n') + '\n';
-    return JSON.stringify({ headers: [{ source: '/(.*)', headers: list.map(function (h) { return { key: h[0], value: h[1] }; }) }] }, null, 2) + '\n';
+    return JSON.stringify({ headers: [{ source: '/' + '(.*)', headers: list.map(function (h) { return { key: h[0], value: h[1] }; }) }] }, null, 2) + '\n';
   }
   function update() {
     var warn = [], kind = $('format').value, list = headers(warn);

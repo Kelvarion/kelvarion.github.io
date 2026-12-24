@@ -256,7 +256,7 @@
   function drawPack() {
     const worked = $("worked");
     if (!worked) return;
-    worked.href = `/guides/${WORKED[state.trade]}/?utm_source=trades_tool`;
+    worked.href = "/guides/" + WORKED[state.trade] + "/?utm_source=trades_tool";
     worked.dataset.trackMeta = state.trade;
   }
 

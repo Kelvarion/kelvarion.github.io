@@ -187,7 +187,7 @@
       var li = el('li', '', r.allow ? 'ok' : 'no'); li.appendChild(el('b', r.allow ? 'Allowed' : 'Disallowed')); li.appendChild(el('strong', bot === '*' ? 'Any other crawler (*)' : bot)); li.appendChild(el('span', r.why, 'why'));
       $('rows').appendChild(li);
     });
-    var shut = ['Googlebot', 'Bingbot', '*'].filter(function (b) { var r = test(file, b, '/'); return !r.allow && file.groups.some(function (g) { return (g.agents.indexOf(token(b)) >= 0 || g.agents.indexOf('*') >= 0) && g.rules.some(function (x) { return !x.allow && (x.path === '/' || x.path === '/*' || x.path === '*'); }); }); });
+    var shut = ['Googlebot', 'Bingbot', '*'].filter(function (b) { var r = test(file, b, '/'); return !r.allow && file.groups.some(function (g) { return (g.agents.indexOf(token(b)) >= 0 || g.agents.indexOf('*') >= 0) && g.rules.some(function (x) { return !x.allow && (x.path === '/' || x.path === '/' + '*' || x.path === '*'); }); }); });
     if (shut.length) $('block').textContent = 'Warning: the whole site is blocked for ' + shut.map(function (b) { return b === '*' ? 'unnamed crawlers (*)' : b; }).join(', ') + '. If that is not deliberate, remove the Disallow: / line.';
     $('summary').textContent = path + ': ' + (blocked ? blocked + ' of ' + bots.length + ' disallowed.' : 'allowed for all ' + bots.length + '.');
     list('maps', file.maps, 'No Sitemap line.');

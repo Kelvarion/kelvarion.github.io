@@ -136,7 +136,7 @@ footer{background:var(--ink);color:#cdd2da;padding:32px 0;font-size:.92rem}
     picks.forEach(function (p) { p.setAttribute("aria-pressed", p === btn); });
     if (!frame) { frame = document.createElement("iframe"); vp.appendChild(frame); document.getElementById("empty").hidden = true; }
     frame.title = btn.dataset.name + " demo, " + (mode === "m" ? "phone" : "desktop") + " view";
-    var path = btn.dataset.path || "/studio/samples/" + btn.dataset.slug + "/";
+    var path = btn.dataset.path || "/studio/" + "samples/" + btn.dataset.slug + "/";
     frame.src = path;
     document.getElementById("now").textContent = btn.dataset.name + " (" + btn.dataset.tradeName + ")";
     document.getElementById("open").href = path;

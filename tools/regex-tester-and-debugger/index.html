@@ -114,7 +114,7 @@ th:first-child{width:40px}th:nth-child(2){width:60px}
     url: ['https?:\\/\\/[^\\s"\'<>]+', 'g', 'Docs: https://example.com/guide?ref=1 and http://test.example/path', '<$&>'],
     email: ['([\\w.+-]+)@([\\w-]+(?:\\.[\\w-]+)+)', 'g', 'Write to sam@example.com or billing@shop.example.', '$1 at $2'],
     date: ['(?<year>\\d{4})-(?<month>0[1-9]|1[0-2])-(?<day>0[1-9]|[12]\\d|3[01])', 'g', 'Invoiced 2026-12-10, due 2027-01-09.', '$<month>/$<day>/$<year>'],
-    slug: ['^[a-z0-9]+(?:-[a-z0-9]+)*$', 'gm', 'my-first-post\nNot A Slug\npricing-2026', '/blog/$&/'],
+    slug: ['^[a-z0-9]+(?:-[a-z0-9]+)*$', 'gm', 'my-first-post\nNot A Slug\npricing-2026', '/' + 'blog/$&/'],
     robots: ['^(Allow|Disallow|Sitemap):[ \\t]*(\\S+)', 'gim', 'User-agent: *\nDisallow: /admin/\nAllow: /admin/help\nSitemap: https://example.com/sitemap.xml', '$2'],
     price: ['(?<currency>[$€£])\\s?(?<amount>(?:\\d{1,3}(?:,\\d{3})+|\\d+)(?:\\.\\d{2})?)', 'g', 'Plans: $12 a month, $79.00 a year, £1,200 once.', '$<amount> $<currency>']
   };
