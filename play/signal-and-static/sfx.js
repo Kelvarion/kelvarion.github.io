@@ -664,6 +664,10 @@ const SND = {
   count: { n: 1, len: 0.22, db: -23, gen: () => [
     { src: 'sin', f: 880, a: 0.001, d: 0.05, lvl: 0.7 }, { src: 'tri', f: 1760, a: 0.001, d: 0.025, lvl: 0.2 },
     { src: 'noise', a: 0.0003, d: 0.004, lvl: 0.3, bp: 2600, q: 1.5 }] },
+  level_up: { n: 1, len: 0.95, db: -22, gen: () => [   // a level that matters: a thump under a rising fifth, not the coin of a purchase
+    { src: 'sin', f: 196, f1: 98, sw: 0.09, a: 0.001, d: 0.09, lvl: 0.55, drive: 1.8 },
+    ...notesL([494, 740, 988], 0.07, { src: 'tri', at: 0.02, a: 0.003, d: 0.26, lvl: 0.34, lp: 3400 }),
+    { src: 'sin', at: 0.16, f: 1976, fm: 2, fmI: 0.5, fmD: 0.1, a: 0.003, d: 0.2, lvl: 0.12 }] },
   press: { n: 3, len: 0.11, db: -28, gen: (r, j) => [
     { src: 'sin', f: 520 * j, f1: 330 * j, sw: 0.035, a: 0.0008, d: 0.025, lvl: 0.7, drive: 1.8 },
     { src: 'sin', at: 0.012, f: 1560 * j, a: 0.001, d: 0.022, lvl: 0.22 },
@@ -1112,6 +1116,8 @@ const CUES = {
   strike: { b: 'hq_laser', cd: 0.2, max: 2, p: 3, rv: 0.2 },   // Fortify's laser asked for this and nothing answered
   deny: { cd: 0.25, max: 1, ui: 1, sync: 1 },
   ready: { cd: 2, max: 1, ui: 1 },
+  level_up: { cd: 0.4, max: 1, ui: 1, rv: 0.12, sync: 1 },
+  loot_in: { b: 'buy', g: 0.85, cd: 0.06, max: 3, ui: 1 },   // one chip of loot landing; play() sets the tone
   count: { cd: 0.2, max: 2, ui: 1, sync: 1 },
   press: { cd: 0.03, max: 2, ui: 1, rj: 0.03, sync: 1 },
   trained: { cd: 4, max: 1, ui: 1, rj: 0.04 },
@@ -1131,6 +1137,16 @@ const CUES = {
   clank: { cd: 3, max: 1, p: 0.5, rv: 0.35, rj: 0.12, sp: 1 },
   fizzle: { cd: 0.2, max: 2, p: 3, rv: 0.2, sp: 1 },
 };
+// One voice at a time (item 165). An alert speaks over the squads, the squads over Caret, Caret over an order; an equal takes the
+// place of the last one. Whatever is lower while a higher one speaks is dropped, never queued: a late alarm is a wrong one.
+const LANE = { klaxon: 5, sweep_warn: 5, def_alarm: 5, squad_down: 4, talk: 3, radio_order: 2, squad_order: 2, ord: 2, ready: 1 };
+const VOICE_WEAK = 14;   // Battery Saver: fewer voices at once, the lightest give way
+let weakAt = -1e9, weakIs = false;
+function weakPhone() {
+  const t = wall();
+  if (t - weakAt > 1000) { weakAt = t; try { weakIs = !!(HAS_WIN && window.World && window.World.getQuality && window.World.getQuality() === 'low'); } catch (e) { weakIs = false; } }
+  return weakIs;
+}
 // Rendered first after the first tap, in this order: the interface, then the commonest raid sounds
 const WARM_FIRST = ['click', 'press', 'tab', 'buy', 'toast', 'deny', 'squad_order', 'radio_order', 'gun_b', 'gun_r', 'turret', 'melee_b', 'die_b', 'die_r', 'boom_s', 'boom_r', 'drop_land', 'drop_go', 'steps', 'rocket', 'bc_spike', 'spike_hit'];
 
@@ -1247,6 +1263,16 @@ function Mixer(E, opt) {
     if (V3.z > 1) g *= 0.4;
     return [clamp(V3.x, -1, 1) * 0.75, Math.min(1.1, g)];
   }
+  // ---- the lane: may this voice speak now? If it may, it holds the lane for `secs` and a weaker one still speaking stops.
+  const lane = M.lane = { p: 0, till: -1, v: null, name: '' };
+  M.speak = function (name, secs) {
+    const p = LANE[name], t = M.now();
+    if (p == null) return true;
+    if (t < lane.till && p < lane.p) { M.stats.laned = (M.stats.laned || 0) + 1; return false; }
+    if (t < lane.till && lane.v && lane.name !== name) { E.kill(lane.v, t, 0.05); for (const pool of [M.voices, M.uiv]) { const i = pool.indexOf(lane.v); if (i >= 0) pool.splice(i, 1); } }
+    lane.p = p; lane.till = t + secs; lane.v = null; lane.name = name;
+    return true;
+  };
   // ---- play a cue now (o: { x, z (world), g, rate, pan, vi, n (merged count), delay })
   M.cue = function (name, o) {
     const C = CUES[name];
@@ -1263,7 +1289,7 @@ function Mixer(E, opt) {
     }
     if (o.n > 1) g *= 1 + Math.min(0.35, Math.log2(o.n) * 0.08);   // a crowd of one sound reads a little louder
     if (g < 0.04) { st.drop++; M.stats.quiet++; return null; }
-    const pool = C.ui ? M.uiv : M.voices, cap = C.ui ? UI_MAX : VOICE_MAX, pr = C.p || 1;
+    const pool = C.ui ? M.uiv : M.voices, cap = C.ui ? UI_MAX : (M.weak != null ? M.weak : weakPhone()) ? VOICE_WEAK - UI_MAX : VOICE_MAX - UI_MAX, pr = C.p || 1;   // both pools together stay under the limit
     prune(pool, t);
     let same = 0;
     for (const v of pool) if (v.cue === name) same++;
@@ -1271,11 +1297,13 @@ function Mixer(E, opt) {
     if (pool.length >= cap && !steal(pool, v => v.p < pr || (v.p === pr && t - v.t > 0.25), t)) { st.drop++; M.stats.dropped++; return null; }
     const rate = (C.r || 1) * (o.rate || 1) * (C.rj ? 1 + (Math.random() * 2 - 1) * C.rj : 1);
     const b = C.b || name;
+    if (LANE[name] != null && !M.speak(name, DEFS[b].len / rate)) { st.drop++; return null; }
     // an interface sound not rendered yet renders now (they are tiny); anything else waits for the worker
-    const v = E.voice({ b, vi: o.vi != null ? o.vi : (Math.random() * 8) | 0, t: t + (o.delay || 0), g, pan, rate, to: C.ui ? E.ui : E.sfx, send: C.rv || 0, lp, sync: !!C.sync || (!!C.ui && DEFS[b].len <= 0.5) });
-    if (!v) { st.drop++; return null; }
+    const v = E.voice({ b, vi: o.vi != null ? o.vi : (Math.random() * 8) | 0, t: t + (o.delay || 0), g, pan, rate, to: C.ui ? E.ui : E.sfx, send: weakPhone() ? 0 : C.rv || 0, lp, sync: !!C.sync || (!!C.ui && DEFS[b].len <= 0.5) });
+    if (!v) { if (LANE[name] != null) lane.till = -1; st.drop++; return null; }   // not rendered yet: a silent voice holds nobody back
     M.last[name] = t;
     v.cue = name; v.p = pr;
+    if (LANE[name] != null) lane.v = v;
     pool.push(v);
     if (C.duck) M.duck(C.duck);
     st.play++; M.stats.started++;
@@ -1601,6 +1629,10 @@ function Mixer(E, opt) {
         const k = { spike: 'spike_hit', blackout: 'bc_blackout', surge: 'bc_surge', beacon: 'bc_beacon', hijack: 'bc_hijack' }[e.broadcast];
         if (k) cand(k, e.x, e.z);
       } else if (e.kind === 'ability') { if (e.ability === 'overcharge') M.cue('bc_surge'); else if (e.ability === 'decoy') cand('bc_beacon', e.x, e.z); }
+      else if (e.kind === 'heavy_aim') cand('charge', e.x, e.z);
+      else if (e.kind === 'heavy_hit') cand('boom_s', e.x, e.z);
+      else if (e.kind === 'heavy_stopped') cand('stun', e.x, e.z);
+      else if (e.kind === 'plating_broken') cand(e.boss ? 'crack_big' : 'crack', e.x, e.z);
       else if (e.kind === 'scramble') M.cue('drop_go');
       else if (e.kind === 'barricade_breached') M.cue('collapse_s');
       else if (e.kind === 'turret_disabled') { const t = live.structures[e.id]; cand('feedback', t ? t.x : 0, t ? t.z : 0); }
@@ -1618,7 +1650,7 @@ function Mixer(E, opt) {
       if (e.dead) continue;
       near++;
       const was = D.cd[e.id];
-      if (was != null && e.cd > was + 0.05) cand(e.range > 3 ? 'gun_r' : 'melee_r', e.x, e.z);
+      if (was != null && e.cd > was + 0.05 && !(e.tags && e.tags.indexOf('siege') >= 0)) cand(e.range > 3 ? 'gun_r' : 'melee_r', e.x, e.z);
       D.cd[e.id] = e.cd || 0;
     }
     let up = 0;
@@ -2001,8 +2033,9 @@ const ready = () => enabled && live && !focusLost && !(HAS_DOC && document.hidde
 // Interface taps: a click, tab or toast sound waits for the end of the tap's handler, and gives way to anything more
 // specific the tap set off (a purchase beats a toast, which beats the click; a launch or an order beats all three).
 // Purchases are sized by the share of the bank they spent.
-const UI_RANK = { click: 0, tab: 0, press: 0.5, toast: 1, buy: 2 };
+const UI_RANK = { click: 0, tab: 0, press: 0.5, toast: 1, buy: 2, level_up: 3 };
 function uiDefer(kind, arg) {
+  if (uiPend && uiPend.k === 'level_up') return;   // the level that matters is the sound of this tap
   if (kind === 'buy') { if (!uiPend || uiPend.k !== 'buy' || (arg || 0) > (uiPend.a || 0)) uiPend = { k: 'buy', a: arg }; }
   else if (!uiPend || UI_RANK[kind] > UI_RANK[uiPend.k]) uiPend = { k: kind };
   if (!uiQueued) { uiQueued = true; micro(uiResolve); }
@@ -2013,7 +2046,7 @@ function uiResolve() {
   uiPend = null; uiOther = false; preRes = null;
   if (!p || !ready()) return;
   if (p.k === 'buy') playBuy(p.a);
-  else if (!other) live.cue(p.k);
+  else if (!other || p.k === 'level_up') live.cue(p.k);
 }
 // 16 Dec 2026 (playtester: "make the sound when you make hauler repeat the escalation"): every buy pressed again within 1.2 s of the
 // last one steps the pitch up one semitone, up to 8 steps; 1.2 s idle and the run starts over. The volume depends on the size of the
@@ -2047,13 +2080,17 @@ function spent(S) {
   let f = 0;
   for (const k in preRes) { const now = S.res[k]; if (typeof now === 'number' && now < preRes[k]) f = Math.max(f, (preRes[k] - now) / preRes[k]); }
   preRes = null;
-  if (f > 0.00005) uiDefer('buy', f);
+  if (f > 0.00005) { touchCue('buy', f); if (ready()) uiDefer('buy', f); }
 }
+// Vibration (touch.js) hears every interface cue first: a phone with the sound off still ticks
+function touchCue(cue, arg) { if (HAS_WIN && window.SNSTouch) try { window.SNSTouch.cue(cue, arg); } catch (e) { /* vibration optional */ } }
 function play(cue, arg) {
+  touchCue(cue, arg);
+  if ((cue === 'click' || cue === 'tab' || cue === 'press') && arg && typeof arg === 'object' && arg.res) preRes = snapRes(arg);
   if (!ready()) return;
   try {
-    if (cue === 'click' || cue === 'tab' || cue === 'press') { if (arg && typeof arg === 'object' && arg.res) preRes = snapRes(arg); uiDefer(cue); return; }
-    if (cue === 'toast') { uiDefer('toast'); return; }
+    if (cue === 'click' || cue === 'tab' || cue === 'press') { uiDefer(cue); return; }
+    if (cue === 'toast' || cue === 'level_up') { uiDefer(cue); return; }
     if (cue === 'buy') { uiDefer('buy', typeof arg === 'number' ? arg : 0.03); return; }
     if (uiQueued) uiOther = true;
     switch (cue) {
@@ -2067,6 +2104,7 @@ function play(cue, arg) {
       case 'sweep_warn': if (live.mood === 'raid' && live.recent('resp_print', 1.5)) return; live.cue('sweep_warn'); return;
       case 'result_win': case 'result_lose': if (live.now() - live.motifAt < 4) return; live.cue(cue); return;
       case 'uplink': live.cue('uplink', { rate: Math.pow(2, ((arg || 1) - 1) * 4 / 12) }); return;   // each quarter a major third higher
+      case 'loot_in': live.cue('loot_in', { rate: Math.pow(2, LOOT_STEP[Math.min(LOOT_STEP.length - 1, arg | 0)] / 12) }); return;   // each chip a tone higher
       case 'talk': live.cue('talk', { vi: Math.floor(Math.random() * 6) }); return;   // Caret: any of its six contours
       case 'troop_run': live.cue('steps', { vi: arg > 9 ? 2 : arg > 5 ? 1 : 0 }); return;
       case 'collapse': live.cue(arg && arg.r >= 2.1 ? 'collapse_b' : 'collapse_m', arg && arg.x != null ? { x: arg.x, z: arg.y } : null); return;
@@ -2079,6 +2117,14 @@ function play(cue, arg) {
       default: live.cue(cue);
     }
   } catch (e) { /* audio optional */ }
+}
+const LOOT_STEP = [-5, -3, -1, 0, 2, 4, 6, 7];
+// An order's chirp (sfx_comms.js) asks for the lane first: false while an alert or a lost squad is speaking
+function speak(name, secs) {
+  if (!ready()) return true;
+  const ok = live.speak(name, secs || 0.2);
+  if (ok && uiQueued) uiOther = true;   // the chirp is the sound of this tap, not the click as well
+  return ok;
 }
 function later(fn, ms) { setTimeout(() => { if (ready()) try { fn(); } catch (e) { /* audio optional */ } }, ms); }
 function raidFrame(R, camera, dt) { if (ready()) try { live.raidFrame(R, camera, dt); } catch (e) { /* audio optional */ } }
@@ -2267,11 +2313,11 @@ const QA = {
     return res;
   },
   analyse,
-  dsp: { Job, Layer, Flt, finish, loud, DEFS, SND, INS, AMB, CUES, THEME },
+  dsp: { Job, Layer, Flt, finish, loud, DEFS, SND, INS, AMB, CUES, THEME, LANE, Mixer, VOICE_MAX, VOICE_WEAK, UI_MAX },
 };
 
 return {
-  buyStep, buyCue, unlock, focus, play, spent, raidFrame, baseFrame, defenseFrame, world, output, uplinkTension, setEnabled, setMusicEnabled, setMood, setVolume, setMusicVolume, setFxVolume,
+  buyStep, buyCue, unlock, focus, play, spent, speak, raidFrame, baseFrame, defenseFrame, world, output, uplinkTension, setEnabled, setMusicEnabled, setMood, setVolume, setMusicVolume, setFxVolume,
   get enabled() { return enabled; }, get musicEnabled() { return musicOn; }, get volume() { return volume; },
   get musicVolume() { return musicVol; }, get fxVolume() { return fxVol; },
   __qa: QA,

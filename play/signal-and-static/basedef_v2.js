@@ -77,6 +77,64 @@
   // seconds every attacker makes for Forward Command, so no fight goes on for ever.
   var HQ_TUNE = { hpMul: 2, gunDps: 15, gunRange: 16, gunEvery: 0.5, gunArmorPen: 0.3, marchAfter: 75 };
 
+  // A live fight comes in waves (item 169): three, two in the first era. share is the size of each wave against the team on
+  // the card; the last one is always the largest. A cleared field gives a breather before the next wave, and a wave that
+  // drags on is joined by the next after gapSecs, so waiting never helps.
+  var WAVE_TUNE = {
+    share: { 1: [0.75, 1.1], 2: [0.8, 1.05, 1.5], 3: [0.85, 1.15, 1.65], 4: [0.85, 1.15, 1.65], 5: [0.9, 1.15, 1.65] },
+    breather: 12, gapSecs: 32,
+  };
+
+  // Heavy shots (item 174): Mortar Walker, Gnomon, Siege-Spitter and Longwave (tag 'siege') stand still and aim for warn
+  // seconds. A red ring lies where the shot will land. A stun, or the shooter's end, cancels it. At most maxRings at once.
+  var HEAVY_TUNE = { tag: 'siege', warn: 1.2, maxRings: 3, squadShare: 0.6, r: { hq: 4.4, building: 3, turret: 2.2, barricade: 2.2, decoy: 2, squad: 2.4 } };
+
+  // Item 170: every fifth attack brings a boss in its last wave, with fewer others beside it. It has hp times the health of
+  // its kind and one attack: a wide ring for warn seconds, then a blow that hits everything in it. A stun stops the blow,
+  // then the boss shakes off stuns for guard seconds, so Arc turrets cannot hold it for ever. While it stands, the others hit
+  // drive times as hard, unless the player has it marked: so the obvious move, a tap on the boss, is a good one (71 to 81 of 100).
+  var BOSS_TUNE = {
+    every: 5, hp: 4, shield: 2, dmg: 2.4, blowEvery: 6.5, warn: 1.6, r: 4.6, range: 6, beside: 0.5, lastShare: 0.95, speed: 0.9, stun: 1, guard: 7, drive: 1.5,
+    who: {
+      'static': { type: 'st_warden', name: 'Warden Krell' }, mycelia: { type: 'br_burl', name: 'Old Burl' }, archon: { type: 'sy_seal', name: 'Sealmaster Auren' },
+      vex: { type: 'vex_carapace', name: 'The Hive Queen' }, 'null': { type: 'nu_shutter', name: 'The Blank' },
+    },
+  };
+  // No attacker stands under fire for ever: after secs seconds of being hit (a boss after bossSecs) its plating breaks.
+  // Shield and armor are gone and every hit does mul times the damage until it falls.
+  var BREAK_TUNE = { secs: 8, bossSecs: 25, mul: 3, gap: 2, bossGap: 3 };   // gap: so long after its last hit an attacker still counts as under fire
+  function wearPlating(live, e, dt) {
+    if (e.broken || e.hitAt == null || live.elapsed - e.hitAt >= (e.boss ? BREAK_TUNE.bossGap : BREAK_TUNE.gap)) return;
+    e.fireT = (e.fireT || 0) + dt;
+    if (e.fireT < (e.boss ? BREAK_TUNE.bossSecs : BREAK_TUNE.secs)) return;
+    e.broken = true; e.shield = 0; e.armor = 0;
+    live.events.push({ t: live.elapsed, kind: 'plating_broken', id: e.id, x: e.x, z: e.z, boss: !!e.boss });
+  }
+  function bossOf(alert) { return alert && alert.seq > 0 && alert.seq % BOSS_TUNE.every === 0 && BOSS_TUNE.who[alert.faction] || null; }
+
+  // Item 177: a turret earns a star for every VET_TUNE.per attacks held while it stood, max at most; a star is worth step of
+  // its damage, healing and health. Held attacks in a row are counted (bd.row): bannerAt puts the banner up, a loss halves it.
+  // bd.vets { turret id: attacks held } and bd.row are optional save fields.
+  var VET_TUNE = { per: 3, max: 3, step: 0.04, bannerAt: 5 };
+  function turretStars(bd, id) { var n = bd && bd.vets && bd.vets[id]; return n > 0 ? Math.min(VET_TUNE.max, Math.floor(n / VET_TUNE.per)) : 0; }
+  function vetMul(bd, id) { return 1 + VET_TUNE.step * turretStars(bd, id); }
+  function countHeld(s, bd, won, outcome) {
+    var L = getLayout(s), stars = 0;
+    if (won) {
+      if (!bd.vets || typeof bd.vets !== 'object') bd.vets = {};
+      for (var id in L) {
+        var b = L[id]; if (!b || !(b.kind === 'turret' || id.indexOf('turret_') === 0) || (b.status && b.status !== 'built')) continue;
+        var had = turretStars(bd, id); bd.vets[id] = (bd.vets[id] > 0 ? bd.vets[id] : 0) + 1; if (turretStars(bd, id) > had) stars++;
+      }
+      bd.row = (bd.row > 0 ? bd.row : 0) + 1;
+    } else bd.row = Math.floor((bd.row > 0 ? bd.row : 0) / 2);
+    outcome.row = bd.row; outcome.newStars = stars; outcome.banner = won && bd.row === VET_TUNE.bannerAt;
+  }
+
+  // Turrets and walls grow with the era exactly as the attackers do (item 171). A live fight carries the factor
+  // (live.eraMul); a fight saved before it has none and goes on as it began.
+  function eraScale(era) { return 1 + (era - 1) * 0.22; }
+
   // Auto-Defend and the verdict (beta.44): quick runs of the live fight itself, each with small random differences (the
   // real live fight gets them too). The turrets hold an attack when they win holdAt of them with nobody pressing anything.
   var TEST_TUNE = { fights: 8, holdAt: 4, dt: 0.1, posJitter: 1.5, hpJitter: 0.06, delayJitter: 0.4, maxSecs: 400 };
@@ -121,6 +179,11 @@
     bldgClear: 1.6,
     minSpacing: 1.35,
     maxLevel: 5,
+    credit: [20, 8],          // what a wall adds to the Defense rating: 20, and 8 for each level (measured in test fights, item 173)
+    coverR: 2.1,              // cover (item 173): a shot that passes this close to the middle of a standing wall ...
+    coverMul: 0.5,            // ... does half, if it comes from further away than coverFrom metres
+    coverFrom: 4,
+    liveHpMul: 2,             // a wall in a fight has twice the health of its level, times the era
     levels: [
       null,
       { level: 1, name: 'Wall Mk 1',   hp: 260, armor: 0.10, cost: { alloy: 0 } },
@@ -139,9 +202,9 @@
       summary: 'Kinetic anti-infantry · fast fire',
       dmgType: 'kinetic',
       hp: 240,
-      dmg: 6.5,
+      dmg: 9,
       fireRate: 4.0,
-      range: 12.0,
+      range: 14,
       armorPen: 0.05,
       bonusTags: { light: 1.4, infantry: 1.35, swarm: 1.45 },
       slowPct: 0,
@@ -160,9 +223,9 @@
       summary: 'Long-range anti-heavy sniper',
       dmgType: 'kinetic_pierce',
       hp: 215,
-      dmg: 54,
+      dmg: 42,
       fireRate: 0.55,
-      range: 20.5,
+      range: 18,
       armorPen: 0.60,
       bonusTags: { armored: 1.45, heavy: 1.65, siege: 1.75, mortar: 1.75 },
       slowPct: 0,
@@ -181,15 +244,15 @@
       summary: 'EMP stun & 35% slow at chokes',
       dmgType: 'emp',
       hp: 235,
-      dmg: 15,
+      dmg: 20,
       fireRate: 1.0,
-      range: 10.5,
+      range: 12.5,
       armorPen: 0.25,
       bonusTags: { shielded: 2.0, flanker: 1.3 },
       slowPct: 0.35,
       slowDur: 2.6,
       stunDur: 0.9,
-      stunEvery: 3,
+      stunEvery: 2,
       chainCount: 2,
       chainRange: 4.5,
       chainMul: 0.6,
@@ -214,13 +277,37 @@
       stunDur: 0,
       stunEvery: 0,
       chainCount: 0,
-      healPerSec: 30,
-      hqShieldPerSec: 20,
-      hqShieldMax: 260,
+      healPerSec: 65,
+      hqShieldPerSec: 45,
+      hqShieldMax: 600,
     },
   };
 
   var TURRET_ROLE_ORDER = ['autocannon', 'rail', 'arc', 'repair'];
+
+  // Item 11: which role answers a waiting attack. Each firing role is scored with the bonus the fight itself applies
+  // (the highest bonusTags multiplier among a unit's tags, see the turret fire step): the sum over the team of
+  // count x (multiplier - 1). The highest score wins; a tie goes to the earlier role in TURRET_ROLE_ORDER. A role with
+  // no bonus against anyone in the team scores 0, and with every score at 0 there is no answer (''). Repair never wins.
+  function roleScoresAgainst(alert) {
+    var entries = (alert && alert.roster && alert.roster.entries) || [], out = {};
+    for (var i = 0; i < TURRET_ROLE_ORDER.length; i++) {
+      var spec = TURRET_ROLES[TURRET_ROLE_ORDER[i]], score = 0;
+      for (var j = 0; j < entries.length; j++) {
+        var def = ENEMY_UNITS[entries[j].type], n = Number(entries[j].count) || 0, mul = 1;
+        if (!def || n <= 0 || !(spec.dmg > 0)) continue;
+        for (var k = 0; k < def.tags.length; k++) { var m = spec.bonusTags[def.tags[k]]; if (m && m > mul) mul = m; }
+        score += n * (mul - 1);
+      }
+      out[spec.id] = Math.round(score * 1000) / 1000;
+    }
+    return out;
+  }
+  function bestRoleAgainst(alert) {
+    var sc = roleScoresAgainst(alert), best = '', top = 0;
+    for (var i = 0; i < TURRET_ROLE_ORDER.length; i++) if (sc[TURRET_ROLE_ORDER[i]] > top) { top = sc[TURRET_ROLE_ORDER[i]]; best = TURRET_ROLE_ORDER[i]; }
+    return best;
+  }
 
   // Wall-ignoring unit types (tunneling / phase-blink)
   var WALL_BYPASS_IDS = {
@@ -1341,8 +1428,8 @@
       var roleDef = TURRET_ROLES[role];
       var hpFrac = st.maxHp > 0 ? clamp(st.hp / st.maxHp, 0, 1) : 1;
       st.role = role;
-      st.maxHp = roleDef.hp;
-      st.hp = st.disabled ? 0 : Math.max(1, Math.round(roleDef.hp * hpFrac));
+      st.maxHp = Math.round(roleDef.hp * (bd.live.eraMul || 1) * (st.vet || 1));
+      st.hp = st.disabled ? 0 : Math.max(1, Math.round(st.maxHp * hpFrac));
     }
     return { ok: true, turretId: turretId, role: role, spec: TURRET_ROLES[role] };
   }
@@ -1401,6 +1488,41 @@
     roster.entries = list.filter(function (e) { return e.count > 0; });
     return roster;
   }
+
+  // The waves of a team: [{ n, last, units, entries: [{ type, count }] }]. Light units lead, the last wave brings the heavy
+  // ones, and every wave has at least one unit. It is worked out from the team alone, so the briefing and the fight agree.
+  function wavePlan(alert) {
+    var roster = alert && alert.roster;
+    if (!roster || !roster.entries || !roster.entries.length) return [];
+    var share = WAVE_TUNE.share[clamp(alert.era | 0, 1, 5)], out = [], before = 0;
+    var kinds = roster.entries.filter(function (e) { return e.count > 0; });
+    var all = kinds.reduce(function (a, e) { return a + e.count; }, 0), boss = bossOf(alert);
+    for (var w = 0; w < share.length; w++) {
+      var last = w === share.length - 1;
+      var units = Math.max(1, Math.round(all * share[w] * (last && boss ? BOSS_TUNE.lastShare : 1)));
+      if (last && !boss) units = Math.max(units, before + 1);
+      before = Math.max(before, units);
+      var rows = kinds.map(function (e, i) {
+        var want = units * e.count / all, p = unitPower(e.type, 1);
+        return { type: e.type, i: i, count: Math.floor(want + 1e-9), rest: want - Math.floor(want + 1e-9), p: p };
+      });
+      var left = units - rows.reduce(function (a, r) { return a + r.count; }, 0);
+      rows.slice().sort(function (a, b) { return (b.rest - a.rest > 1e-6 ? 1 : a.rest - b.rest > 1e-6 ? -1 : 0) || (last ? b.p - a.p : a.p - b.p) || a.i - b.i; })
+        .slice(0, left).forEach(function (r) { r.count++; });
+      out.push({ n: w + 1, last: last, units: units + (last && boss ? 1 : 0), entries: (last && boss ? [{ type: boss.type, count: 1, boss: boss.name }] : []).concat(rows.filter(function (r) { return r.count > 0; }).map(function (r) { return { type: r.type, count: r.count }; })) });
+    }
+    return out;
+  }
+  // Everybody who comes in one attack, all waves together: what the briefing lists and the result card counts
+  function fullTeam(alert) {
+    var plan = wavePlan(alert), n = {}, boss = bossOf(alert);
+    plan.forEach(function (w) { w.entries.forEach(function (e) { if (!e.boss) n[e.type] = (n[e.type] || 0) + e.count; }); });
+    return (boss && plan.length ? [{ type: boss.type, name: boss.name, count: 1, boss: true }] : [])
+      .concat((alert && alert.roster && alert.roster.entries || []).map(function (e) { return { type: e.type, name: e.name, count: n[e.type] || 0 }; }).filter(function (e) { return e.count > 0; }));
+  }
+  // A fight saved before there were waves has no plan of its own: its one team is all of it.
+  function wavesOf(live) { return live && live.waves > 0 ? live.waves : 1; }
+  function waveNow(live) { return live && live.wave > 0 ? live.wave : (live && live.spawned ? 1 : 0); }
 
   function regradeAlert(s, bd, a) {
     if (a.baited || !a.roster || !FACTION_META[a.faction]) return;
@@ -1489,11 +1611,12 @@
     var bd = ensureDefenseState(s);
     var turrets = getTurretIds(s);
     var base = 65; // HQ baseline + Precision Laser / abilities
-    var roleCounts = { autocannon: 0, rail: 0, arc: 0, repair: 0 }, turretSum = 0;
+    var roleCounts = { autocannon: 0, rail: 0, arc: 0, repair: 0 }, turretSum = 0, stars = 0;
     for (var i = 0; i < turrets.length; i++) {
       var r = getTurretRole(s, turrets[i]);
       roleCounts[r] = (roleCounts[r] || 0) + 1;
-      turretSum += r === 'repair' ? 75 : 95;
+      turretSum += (r === 'repair' ? 75 : 95) * vetMul(bd, turrets[i]);
+      stars += turretStars(bd, turrets[i]);
     }
     // Synergy bonus for combined-arms turret roles
     var distinctRoles = 0;
@@ -1503,14 +1626,14 @@
     // Barricade funnel strength
     var wallSum = 0;
     for (var bi = 0; bi < bd.barricades.length; bi++) {
-      wallSum += 24 + (bd.barricades[bi].level || 1) * 14;
+      wallSum += BARRICADE_TUNE.credit[0] + (bd.barricades[bi].level || 1) * BARRICADE_TUNE.credit[1];
     }
 
     // Troopers are not counted: they do nothing until they are sent ("if you fight" shows what they are worth)
     var mult = turretBonusOn(bd) ? FORTIFIED_TUNE.turretMult : 1;
     var power = base + turretSum + synergy + wallSum;
     if (mult !== 1) power *= mult;
-    return { base: base, turrets: turrets.length, turretSum: turretSum, roles: distinctRoles, synergy: synergy,
+    return { base: base, turrets: turrets.length, stars: stars, turretSum: Math.round(turretSum), roles: distinctRoles, synergy: synergy,
       walls: bd.barricades.length, wallSum: wallSum, mult: mult, total: Math.round(power) };
   }
 
@@ -1810,8 +1933,11 @@
       return 'The ' + flankLabel + ' side held against ' + topEnemyPlural + '. Bounty paid, Victory boost on.';
     }
 
-    // Specific defeat diagnosis
-    if (topEnemyType && unitIgnoresWalls(topEnemyType)) {
+    // Specific defeat diagnosis. A boss that still stood is the reason: the others hit harder beside it.
+    if (live && live.enemies && live.enemies.some(function (e) { return e.boss && !e.dead; })) {
+      return 'The ' + flankLabel + ' side broke with the boss still standing. Tap the boss: while it is marked, the others hit less hard.';
+    }
+    if (topEnemyType && unitIgnoresWalls(topEnemyType) && (ensureDefenseState(s).barricades || []).length) {
       return 'The ' + flankLabel + ' side broke: ' + topEnemyPlural + ' get past walls. Set a turret to Arc, or send ' + firstShipName + '.';
     }
     if (live && live.signalSurgeCount > 0) {
@@ -1843,10 +1969,10 @@
     if (!live) return null;
     var list = live.enemies || [], dead = 0;
     for (var i = 0; i < list.length; i++) if (list[i].dead) dead++;
-    var total = Math.max(list.length, (alert && alert.roster && alert.roster.totalUnits) || 0);
+    var total = Math.max(list.length, live.waveTotal || (alert && alert.roster && alert.roster.totalUnits) || 0);
     var hq = live.structures && live.structures.hq;
     var pct = hq && hq.maxHp > 0 ? (hq.hp <= 0 ? 0 : Math.max(1, Math.round(100 * hq.hp / hq.maxHp))) : null;
-    return { secs: Math.round(live.elapsed || 0), stopped: dead, total: total, hqPct: pct };
+    return { secs: Math.round(live.elapsed || 0), stopped: dead, total: total, hqPct: pct, wave: waveNow(live), waves: wavesOf(live) };
   }
 
   function scheduleNextAlert(bd) {
@@ -1921,11 +2047,13 @@
     if (alert) {
       outcome.factionName = alert.factionName;
       outcome.flankLabel = alert.flankLabel;
-      outcome.units = (alert.roster && alert.roster.entries || []).map(function (e) { return { type: e.type, name: e.name, count: e.count }; });
+      outcome.units = liveRef && !liveRef.waves ? (alert.roster && alert.roster.entries || []).map(function (e) { return { type: e.type, name: e.name, count: e.count }; }) : fullTeam(alert);
     }
     var stats = liveRef ? fightStats(liveRef, alert) : (opts && opts.stats) || null;
     if (stats) outcome.fight = stats;
     if (opts && opts.tests) outcome.tests = opts.tests;
+
+    if (!s.testCopy) countHeld(s, bd, won, outcome);
 
     bd.lastOutcome = outcome;
     bd.phase = 'idle';
@@ -1950,6 +2078,7 @@
       var d = hypot(e.x - hq.x, e.z - hq.z);
       if (d < bestD) { bestD = d; best = e; }
     }
+    if (kind === 'laser') best = focusTarget(live) || best;   // the laser follows the attacker the player marked
     if (kind === 'laser') { if (!best) return { ok: false, reason: 'No attacker to target.' }; return fireHqLaser(s, best.x, best.z); }
     if (kind === 'overcharge') return triggerPerimeterOvercharge(s);
     if (kind === 'decoy') {
@@ -1974,7 +2103,7 @@
       testCopy: true, squadStats: withButtons ? squadStatsOf(s) : null,
       seed: s.seed, res: {}, stats: {}, baseLayout: jsonCopy(getLayout(s)), dropships: jsonCopy(s.dropships || []),
       basedef: {
-        v: 2, rng: 1, navRev: 1, barricadeSeq: 0, barricades: jsonCopy(bd.barricades), turretRoles: jsonCopy(bd.turretRoles),
+        v: 2, rng: 1, navRev: 1, barricadeSeq: 0, barricades: jsonCopy(bd.barricades), turretRoles: jsonCopy(bd.turretRoles), vets: jsonCopy(bd.vets || null),
         phase: 'live', nextAlertIn: 0, siegeSeq: bd.siegeSeq, alert: jsonCopy(bd.alert), prepT: 0, live: null, lastOutcome: null,
         fortified: jsonCopy(bd.fortified), turretBonus: bd.turretBonus, interference: null, patchbayChips: { progress: 0, unlocked: 0 }, bountyGear: [],
         stats: { wins: 0, losses: 0, liveWins: 0, autoWins: 0, baitedWins: 0, signalSurgesTriggered: 0 },
@@ -2045,6 +2174,100 @@
     };
   }
 
+  // Item 10, "Place for me": every free wall (BARRICADE_TUNE.maxCount less the walls that stand) goes where the test
+  // fights say it helps most against the waiting attack. A small set of layouts on the attack's own path is tried on a
+  // copy of the base; each is judged by the same eight test fights as the verdict (turrets alone). Most fights held
+  // wins; a tie goes to the longer way in, then to the earlier layout. Same base and attack, same answer. Walls that
+  // stand are not moved (a wall carries no mark of who placed it), nothing is paid, and the save is touched only when
+  // the chosen walls are placed. A tap never lowers the verdict: if the best layout holds fewer test fights than the
+  // base as it stands, no wall is placed and the reason says so.
+  var AUTOWALL_PLANS = [
+    { id: 'spread', from: 0.35, to: 0.80 },            // one after the other along the whole way in
+    { id: 'outer',  from: 0.30, to: 0.52 },            // close together, far from Forward Command
+    { id: 'inner',  from: 0.62, to: 0.84 },            // close together, near Forward Command
+    { id: 'bar_mid',  at: 0.50 },                      // side by side: one long wall across the way in
+    { id: 'bar_near', at: 0.70 },
+  ];
+  function routeFor(s, bd) {
+    var pv = previewApproachPaths(getLayout(s), bd.barricades, DEFAULT_PLATEAU_R), flank = bd.alert && bd.alert.flank;
+    for (var i = 0; i < pv.paths.length; i++) if (pv.paths[i].flank === flank) return pv.paths[i].points || [];
+    return [];
+  }
+  function routeLength(pts) {
+    var tot = 0;
+    for (var i = 1; i < pts.length; i++) tot += hypot(pts[i].x - pts[i - 1].x, pts[i].z - pts[i - 1].z);
+    return Math.round(tot * 100) / 100;
+  }
+  function routeAt(pts, frac) {
+    var tot = routeLength(pts), want = tot * frac, k = 1;
+    for (; k < pts.length; k++) {
+      var sl = hypot(pts[k].x - pts[k - 1].x, pts[k].z - pts[k - 1].z);
+      if (want <= sl || k === pts.length - 1) {
+        var f = sl > 0 ? Math.min(1, want / sl) : 0, dir = Math.atan2(pts[k].z - pts[k - 1].z, pts[k].x - pts[k - 1].x);
+        return { x: pts[k - 1].x + (pts[k].x - pts[k - 1].x) * f, z: pts[k - 1].z + (pts[k].z - pts[k - 1].z) * f, dir: dir };
+      }
+      want -= sl;
+    }
+    return null;
+  }
+  function wallPlanCopy(s) {
+    return { testCopy: true, seed: s.seed, t: s.t, res: {}, stats: {}, baseLayout: jsonCopy(getLayout(s)), dropships: [], basedef: jsonCopy(s.basedef) };
+  }
+  // the walls of one layout, placed on a copy; a spot that is taken is tried a little to either side
+  function layWallPlan(c, plan, pts, n) {
+    var placed = [], side = [0, 1.5, -1.5, 3, -3];
+    for (var i = 0; i < n; i++) {
+      var frac = plan.at != null ? plan.at : (n === 1 ? (plan.from + plan.to) / 2 : plan.from + (plan.to - plan.from) * i / (n - 1));
+      var p = routeAt(pts, frac);
+      if (!p) break;
+      var px = -Math.sin(p.dir), pz = Math.cos(p.dir), off = plan.at != null ? (i - (n - 1) / 2) * BARRICADE_TUNE.length : 0;
+      for (var j = 0; j < side.length; j++) {
+        var r = placeBarricade(c, p.x + px * (off + side[j]), p.z + pz * (off + side[j]), { angle: p.dir - Math.PI / 2 });
+        if (r.ok) { placed.push({ x: r.barricade.x, z: r.barricade.z, angle: r.barricade.angle }); break; }
+      }
+    }
+    return placed;
+  }
+  function freeWalls(s) {
+    var bd = ensureDefenseState(s);
+    return Math.max(0, BARRICADE_TUNE.maxCount - bd.barricades.length);
+  }
+  function placeWallsForMe(s) {
+    var bd = ensureDefenseState(s), free = freeWalls(s);
+    if (!bd.alert || bd.phase !== 'alert') return { ok: false, reason: 'No attack is waiting.' };
+    if (!free) return { ok: false, reason: 'All ' + BARRICADE_TUNE.maxCount + ' walls are placed.' };
+    var pts = routeFor(s, bd), tried = [], best = null, most = 0, i, k;
+    if (pts.length >= 2) {
+      for (i = 0; i < AUTOWALL_PLANS.length; i++) {
+        var c = wallPlanCopy(s), walls = layWallPlan(c, AUTOWALL_PLANS[i], pts, free);
+        if (walls.length > most) most = walls.length;
+        tried.push({ id: AUTOWALL_PLANS[i].id, c: c, walls: walls });
+      }
+    }
+    if (!most) return { ok: false, reason: 'No free spot on their path: remove or move a wall first.' };
+    for (i = 0; i < tried.length; i++) {
+      var t = tried[i];
+      if (t.walls.length < most) continue;                       // a layout that leaves a wall unplaced is not chosen
+      t.held = 0;
+      for (k = 0; k < TEST_TUNE.fights; k++) if (runTestFight(t.c, false, k)) t.held++;
+      t.path = routeLength(routeFor(t.c, t.c.basedef));
+      if (!best || t.held > best.held || (t.held === best.held && t.path > best.path)) best = t;
+    }
+    var triedOut = tried.filter(function (q) { return q.held != null; }).map(function (q) { return { id: q.id, held: q.held, path: q.path }; });
+    // never a worse verdict for a tap: when even the best layout holds fewer test fights than the base as it stands, no wall is placed
+    var now = testVerdict(s, undefined, 'alone');
+    if (now && now.alone != null && best.held < now.alone) {
+      return { ok: false, noHelp: true, held: best.held, now: now.alone, of: TEST_TUNE.fights, tried: triedOut,
+        reason: 'More walls would not help here: your turrets alone hold ' + now.alone + ' of ' + TEST_TUNE.fights + ' test fights as it stands.' };
+    }
+    var ids = [];
+    for (i = 0; i < best.walls.length; i++) {
+      var r = placeBarricade(s, best.walls[i].x, best.walls[i].z, { angle: best.walls[i].angle });
+      if (r.ok) ids.push(r.id);
+    }
+    return { ok: ids.length > 0, ids: ids, placed: ids.length, free: free, plan: best.id, held: best.held, was: now ? now.alone : null, of: TEST_TUNE.fights, path: best.path, tried: triedOut };
+  }
+
   function verdictText(v) {
     var wait = 'running test fights...';
     return {
@@ -2093,7 +2316,7 @@
     var L = getLayout(s);
     var structures = {};
     var hq = L.hq || { x: 0, z: 0 };
-    var hqMaxHp = Math.round((1200 + (alert.era - 1) * 180) * HQ_TUNE.hpMul);
+    var hqMaxHp = Math.round((1200 + (alert.era - 1) * 180) * HQ_TUNE.hpMul), grow = eraScale(alert.era);
     structures.hq = {
       id: 'hq',
       kind: 'hq',
@@ -2123,8 +2346,9 @@
           role: role,
           x: b.x,
           z: b.z,
-          hp: spec.hp,
-          maxHp: spec.hp,
+          hp: Math.round(spec.hp * grow * vetMul(bd, id)),
+          maxHp: Math.round(spec.hp * grow * vetMul(bd, id)),
+          vet: vetMul(bd, id),
           cd: 0,
           shotCount: 0,
           nonDefense: false,
@@ -2160,15 +2384,22 @@
         length: bar.length || BARRICADE_TUNE.length,
         thickness: bar.thickness || BARRICADE_TUNE.thickness,
         level: lvl,
-        hp: def.hp,
-        maxHp: def.hp,
+        hp: Math.round(def.hp * BARRICADE_TUNE.liveHpMul * grow),
+        maxHp: Math.round(def.hp * BARRICADE_TUNE.liveHpMul * grow),
         armor: def.armor,
         disabled: false,
       });
     }
 
+    var plan = wavePlan(alert);
     return {
       alert: alert,
+      eraMul: grow,
+      waves: plan.length,      // how many waves come, how many are in, and when the next one lands (live.elapsed)
+      wave: 0,
+      waveTotal: plan.reduce(function (a, w) { return a + w.units; }, 0),
+      nextWaveT: 0,
+      rest: false,             // true in the breather: the field is clear and another wave is on its way
       // the win bonus is read once, when the fight starts, so it cannot run out half-way through
       fortMul: turretBonusOn(bd) ? FORTIFIED_TUNE.turretMult : 1.0,
       elapsed: 0,
@@ -2200,15 +2431,23 @@
   function spawnSiegeWave(s) {
     var bd = ensureDefenseState(s);
     var live = bd.live;
-    if (!live || live.spawned) return;
+    if (!live || waveNow(live) >= wavesOf(live)) return;
     live.spawned = true;
 
     var alert = live.alert;
+    var team = alert.roster.entries;
+    if (live.waves > 0) {
+      live.wave = (live.wave || 0) + 1;
+      live.nextWaveT = live.elapsed + WAVE_TUNE.gapSecs;
+      live.rest = false;
+      var plan = wavePlan(alert);
+      if (plan[live.wave - 1]) team = plan[live.wave - 1].entries;
+    }
     var grid = getNavGrid(s);
     var drop = flankDropPoint(alert.flank, grid.plateauR);
     var perpX = (alert.flank === 'north' || alert.flank === 'south') ? 1 : 0;
     var perpZ = (alert.flank === 'east' || alert.flank === 'west') ? 1 : 0;
-    var entries = alert.roster.entries;
+    var entries = team;
     var scale = alert.roster.scale;
     var slot = 0;
     var J = live.jitter != null ? { rng: live.jitter | 0 } : null;
@@ -2266,12 +2505,19 @@
           wpIdx: 1,
           breachTargetId: route.breachTarget ? route.breachTarget.id : null,
           navRevSeen: bd.navRev,
+          bornT: live.elapsed,
           dead: false,
         });
+        if (item.boss) {
+          var B = live.enemies[live.enemies.length - 1];
+          B.boss = item.boss; B.hp = B.maxHp = Math.round(maxHp * BOSS_TUNE.hp); B.shield = B.maxShield = Math.round(maxShield * BOSS_TUNE.shield);
+          B.dmg = Math.round(def.dmg * scale * BOSS_TUNE.dmg * 10) / 10; B.fireRate = 1 / BOSS_TUNE.blowEvery; B.range = BOSS_TUNE.range; B.speed = def.speed * BOSS_TUNE.speed;
+          live.events.push({ t: live.elapsed, kind: 'boss_spawn', id: B.id, name: B.boss });
+        }
         slot++;
       }
     }
-    live.events.push({ t: live.elapsed, kind: 'wave_spawn', flank: alert.flank, count: live.enemies.length });
+    live.events.push({ t: live.elapsed, kind: 'wave_spawn', flank: alert.flank, count: slot, wave: waveNow(live), waves: wavesOf(live) });
   }
 
   function startLiveDefense(s) {
@@ -2436,7 +2682,8 @@
   function applyEnemyDamage(live, enemy, rawDmg, opts) {
     if (!enemy || enemy.dead) return 0;
     opts = opts || {};
-    var dmg = rawDmg;
+    var dmg = rawDmg * (enemy.broken ? BREAK_TUNE.mul : 1);
+    if (enemy.boss || opts.source !== 'turret_arc_chain') enemy.hitAt = live.elapsed;   // a spark that jumps over is no aimed fire: Arc turrets would wear down a whole team at once
     var shieldMul = opts.shieldMul || 1.0;
     var armorPen = clamp(opts.armorPen || 0, 0, 1);
     var totalDealt = 0;
@@ -2659,6 +2906,20 @@
     });
   }
 
+  // The standing wall between a shooter and what it shoots at, or null. Fighters at arm's length shoot past a wall.
+  function coverWall(live, ax, az, tx, tz, range) {
+    if (!(range > BARRICADE_TUNE.coverFrom)) return null;
+    var dx = tx - ax, dz = tz - az, l2 = dx * dx + dz * dz, r2 = BARRICADE_TUNE.coverR * BARRICADE_TUNE.coverR;
+    if (!(l2 > 0)) return null;
+    for (var i = 0; i < live.barricades.length; i++) {
+      var w = live.barricades[i];
+      if (w.disabled || w.hp <= 0) continue;
+      var f = ((w.x - ax) * dx + (w.z - az) * dz) / l2;
+      if (f > 0.1 && f < 0.98 && dist2(ax + dx * f, az + dz * f, w.x, w.z) <= r2) return w;
+    }
+    return null;
+  }
+
   function damageStructureOrBarricade(s, live, target, rawDmg, attacker) {
     if (!target || target.disabled || target.hp <= 0) return;
     var dmg = rawDmg;
@@ -2669,6 +2930,16 @@
       dmg *= Math.max(0.25, 1 - dr) * (attacker ? (attacker.wallDmgMul || 1.0) : 1.0);
     } else if (target.kind === 'building' || target.kind === 'turret' || target.kind === 'hq') {
       dmg *= (attacker ? (attacker.bldgDmgMul || 1.0) : 1.0);
+    }
+
+    // a shot over a wall does half to what stands behind it
+    if (!isBarricade && !isDecoy && attacker) {
+      var cw = coverWall(live, attacker.x, attacker.z, target.x, target.z, attacker.range);
+      if (cw) {
+        dmg *= BARRICADE_TUNE.coverMul;
+        live.coverSaved = (live.coverSaved || 0) + dmg;
+        cw.coverT = live.elapsed;
+      }
     }
 
     if (attacker && attacker.type) {
@@ -2701,8 +2972,29 @@
     }
   }
 
+  // Item 175: the attacker the player tapped. Every turret that reaches it aims at it, FOCUS_TUNE.mul times as hard.
+  var FOCUS_TUNE = { secs: 6, mul: 1.5 };   // at 1.25 a tap on the biggest one lost more fights than it won
+  function focusTarget(live) {
+    var f = live.focus;
+    if (!f || !(f.t > 0)) return null;
+    for (var i = 0; i < live.enemies.length; i++) if (live.enemies[i].id === f.id) return live.enemies[i].dead || live.enemies[i].hijackT > 0 ? null : live.enemies[i];
+    return null;
+  }
+  function focusFire(s, enemyId) {
+    var live = ensureDefenseState(s).live, i, e = null;
+    if (!live || !live.spawned) return { ok: false, reason: 'No live defense.' };
+    for (i = 0; i < live.enemies.length; i++) if (live.enemies[i].id === enemyId) e = live.enemies[i];
+    if (!e || e.dead || e.hijackT > 0) return { ok: false, reason: 'No attacker to target.' };
+    live.focus = { id: e.id, t: FOCUS_TUNE.secs };
+    live.focusCount = (live.focusCount || 0) + 1;
+    live.events.push({ t: live.elapsed, kind: 'focus', id: e.id, x: e.x, z: e.z });
+    return { ok: true, id: e.id, type: e.type };
+  }
+
   function pickTurretTarget(live, turret, spec) {
     var r2 = spec.range * spec.range;
+    var marked = focusTarget(live);
+    if (marked && dist2(turret.x, turret.z, marked.x, marked.z) <= r2) return marked;
     var best = null, bestScore = -1;
     for (var i = 0; i < live.enemies.length; i++) {
       var e = live.enemies[i];
@@ -2806,6 +3098,51 @@
     return { kind: 'hq', obj: hq, x: hq.x, z: hq.z };
   }
 
+  function isHeavyShooter(e) { return !!e.boss || !!(e.tags && e.tags.indexOf(HEAVY_TUNE.tag) >= 0); }
+  // a boss drives the others on while it stands, but not while the player has it marked
+  function bossDrives(live) {
+    return live.enemies.some(function (o) { return o.boss && !o.dead && !(live.focus && live.focus.id === o.id); });
+  }
+  function ringsOut(live) { var n = 0; for (var i = 0; i < live.enemies.length; i++) if (!live.enemies[i].dead && live.enemies[i].aim) n++; return n; }
+  function startAim(live, e, tgt) {
+    var warn = e.boss ? BOSS_TUNE.warn : HEAVY_TUNE.warn;
+    e.aim = { x: tgt.x, z: tgt.z, r: e.boss ? BOSS_TUNE.r : HEAVY_TUNE.r[tgt.kind] || 2.2, t: warn, of: warn, kind: tgt.kind, id: tgt.obj.id };
+    live.events.push({ t: live.elapsed, kind: 'heavy_aim', id: e.id, x: tgt.x, z: tgt.z });
+  }
+  function cancelAim(live, e, why) {
+    if (!e.aim) return;
+    live.events.push({ t: live.elapsed, kind: 'heavy_stopped', id: e.id, x: e.aim.x, z: e.aim.z, by: why });
+    live.shotsStopped = (live.shotsStopped || 0) + 1;
+    e.aim = null;
+    e.cd = 1;   // it has to load again
+  }
+  // The shot lands where the ring lies: on what it was aimed at if that still stands, and on every trooper in the ring
+  function heavyLands(s, live, e) {
+    var a = e.aim, obj = null, i;
+    e.aim = null;
+    if (a.kind === 'barricade') { for (i = 0; i < live.barricades.length; i++) if (live.barricades[i].id === a.id) obj = live.barricades[i]; }
+    else if (a.kind === 'decoy') { for (i = 0; i < live.decoys.length; i++) if (live.decoys[i].id === a.id) obj = live.decoys[i]; }
+    else if (a.kind !== 'squad') obj = live.structures[a.id] || null;
+    var dmg = e.dmg * (!e.boss && bossDrives(live) ? BOSS_TUNE.drive : 1);
+    if (obj && a.kind === 'decoy') obj.hp = Math.max(0, obj.hp - dmg);
+    else if (obj) damageStructureOrBarricade(s, live, obj, dmg, e);
+    if (e.boss) {   // its blow hits everything in the ring
+      var near = function (o) { return o !== obj && !o.disabled && o.hp > 0 && dist2(o.x, o.z, a.x, a.z) <= a.r * a.r; }, hit = [];
+      for (var sid in live.structures) if (near(live.structures[sid])) hit.push(live.structures[sid]);
+      for (i = 0; i < live.barricades.length; i++) if (near(live.barricades[i])) hit.push(live.barricades[i]);
+      for (i = 0; i < hit.length; i++) damageStructureOrBarricade(s, live, hit[i], e.dmg * BOSS_TUNE.beside, e);
+    }
+    for (i = 0; i < live.squads.length; i++) {
+      var q = live.squads[i];
+      if (q.dead || q.retreated || dist2(q.x, q.z, a.x, a.z) > a.r * a.r) continue;
+      var part = q.id === a.id ? 1 : HEAVY_TUNE.squadShare, wall = coverWall(live, e.x, e.z, q.x, q.z, e.range);
+      if (wall) { part *= BARRICADE_TUNE.coverMul; wall.coverT = live.elapsed; }
+      q.hp = Math.max(0, q.hp - dmg * part * (1 - (q.armorDR || 0)));
+      if (q.hp <= 0) q.dead = true;
+    }
+    live.events.push({ t: live.elapsed, kind: 'heavy_hit', id: e.id, x: a.x, z: a.z, r: a.r, boss: !!e.boss });
+  }
+
   function tickHomeDefense(s, dt) {
     var bd = ensureDefenseState(s);
     if (!Number.isFinite(dt) || dt <= 0) return { phase: bd.phase };
@@ -2893,11 +3230,13 @@
     }
     live.signal = Math.min(live.maxSignal, live.signal + (live.signalRegen + extraRegen) * dt);
 
+    if (live.focus) { live.focus.t -= dt; if (!focusTarget(live)) live.focus = null; }
+
     // 1) Base Turrets (4 specialized roles!)
     // (a fight saved before beta.44 has no fortMul of its own)
     var fortMul = live.fortMul != null ? live.fortMul : (bd.fortified && bd.fortified.remainingSecs > 0) ? FORTIFIED_TUNE.turretMult : 1.0;
     var overMul = live.overchargeT > 0 ? DEFENSE_ABILITIES.overcharge.fireMul : 1.0;
-    var hq = live.structures.hq;
+    var hq = live.structures.hq, eraMul = live.eraMul || 1;
 
     for (var sid in live.structures) {
       if (!Object.prototype.hasOwnProperty.call(live.structures, sid)) continue;
@@ -2910,7 +3249,7 @@
       if (spec.id === 'repair') {
         // Repair Relay: continuously heals adjacent turrets/barricades and shields HQ
         var rr2 = spec.range * spec.range;
-        var healAmt = spec.healPerSec * rateMul * dt;
+        var healAmt = spec.healPerSec * eraMul * rateMul * dt * (tur.vet || 1);
         for (var tid in live.structures) {
           var adj = live.structures[tid];
           if (adj.id === tur.id || adj.disabled || adj.hp >= adj.maxHp) continue;
@@ -2932,7 +3271,7 @@
         }
         // Shield Forward Command
         if (hq && !hq.disabled && hq.shield < spec.hqShieldMax) {
-          var shAdd = spec.hqShieldPerSec * rateMul * dt;
+          var shAdd = spec.hqShieldPerSec * eraMul * rateMul * dt * (tur.vet || 1);
           var beforeS = hq.shield;
           hq.shield = Math.min(spec.hqShieldMax, hq.shield + shAdd);
           live.turretStats.hqShielded += (hq.shield - beforeS);
@@ -2954,7 +3293,8 @@
         var bMul = spec.bonusTags[target.tags[tgi]];
         if (bMul && bMul > tagMul) tagMul = bMul;
       }
-      var dmg = spec.dmg * tagMul;
+      var dmg = spec.dmg * tagMul * eraMul * (tur.vet || 1) * (live.focus && live.focus.id === target.id ? FOCUS_TUNE.mul : 1);
+      tur.aimX = target.x; tur.aimZ = target.z;   // where this shot went, for the tracer
       var dealt = applyEnemyDamage(live, target, dmg, {
         armorPen: spec.armorPen,
         shieldMul: spec.id === 'arc' ? 2.0 : 1.0,
@@ -2975,7 +3315,7 @@
           var ce = live.enemies[ci];
           if (ce.dead || ce.id === target.id || ce.hijackT > 0) continue;
           if (dist2(target.x, target.z, ce.x, ce.z) <= cr2) {
-            var cDealt = applyEnemyDamage(live, ce, spec.dmg * spec.chainMul, { armorPen: spec.armorPen, shieldMul: 2.0, source: 'turret_arc_chain' });
+            var cDealt = applyEnemyDamage(live, ce, spec.dmg * eraMul * (tur.vet || 1) * spec.chainMul, { armorPen: spec.armorPen, shieldMul: 2.0, source: 'turret_arc_chain' });
             live.turretStats.arc += cDealt;
             ce.slowPct = Math.max(ce.slowPct || 0, spec.slowPct);
             ce.slowT = Math.max(ce.slowT || 0, spec.slowDur);
@@ -3093,19 +3433,28 @@
     var grid = getNavGrid(s);
     var surgeSpdMul = live.signalSurgeT > 0 ? (1 + SIGNAL_SURGE_TUNE.speedBonus) : 1.0;
     var surgeRateMul = live.signalSurgeT > 0 ? (1 + SIGNAL_SURGE_TUNE.fireRateBonus) : 1.0;
-    var aliveEnemies = 0;
+    var aliveEnemies = 0, bossUp = bossDrives(live);
 
     for (var ei2 = 0; ei2 < live.enemies.length; ei2++) {
       var e = live.enemies[ei2];
       if (e.dead) continue;
       aliveEnemies++;
+      wearPlating(live, e, dt);
 
       if (e.slowT > 0) {
         e.slowT = Math.max(0, e.slowT - dt);
         if (e.slowT <= 0) e.slowPct = 0;
       }
-      if (e.hijackT > 0) e.hijackT = Math.max(0, e.hijackT - dt);
+      if (e.hijackT > 0) { e.hijackT = Math.max(0, e.hijackT - dt); if (e.aim) cancelAim(live, e, 'hijack'); }
+      if (e.boss) {
+        e.hijackT = 0;
+        e.guard = Math.max(0, (e.guard || 0) - dt);
+        e.heldT = Math.max(0, (e.heldT || 0) - dt);   // what is left of the one stun it takes
+        if (e.stunT > 0 && e.guard <= 0) { e.heldT = BOSS_TUNE.stun; e.guard = BOSS_TUNE.guard; }
+        e.stunT = Math.min(e.stunT, e.heldT);
+      }
       if (e.stunT > 0) {
+        if (e.aim) cancelAim(live, e, 'stun');
         e.stunT = Math.max(0, e.stunT - dt);
         continue;
       }
@@ -3121,7 +3470,7 @@
 
       var tgt = findEnemyCombatTarget(live, e);
       // no fight without an end: late on, turrets and walls no longer distract them from Forward Command
-      if (live.elapsed > HQ_TUNE.marchAfter && tgt && (tgt.kind === 'turret' || tgt.kind === 'building' || tgt.kind === 'barricade')) {
+      if (live.elapsed - (e.bornT || 0) > HQ_TUNE.marchAfter && tgt && (tgt.kind === 'turret' || tgt.kind === 'building' || tgt.kind === 'barricade')) {
         var mhq = live.structures.hq;
         tgt = { kind: 'hq', obj: mhq, x: mhq.x, z: mhq.z };
       }
@@ -3130,17 +3479,30 @@
       var eOver = e.cd > 0 ? Math.max(0, dt * effRate - e.cd) : 0;
       e.cd = Math.max(0, e.cd - dt * effRate);
 
-      var attacked = false;
-      if (tgt) {
+      var attacked = false, heavy = e.hijackT <= 0 && isHeavyShooter(e);
+      if (e.aim) {
+        // it stands still until the shot is away; only a Decoy draws a shot that is already aimed
+        attacked = true;
+        if (tgt && tgt.kind === 'decoy' && e.aim.kind !== 'decoy' && hypot(tgt.x - e.x, tgt.z - e.z) <= e.range) startAim(live, e, tgt);
+        else {
+          e.aim.t -= dt;
+          if (e.aim.t <= 1e-9) { heavyLands(s, live, e); e.cd = 1; }
+        }
+      } else if (tgt) {
         var td = hypot(tgt.x - e.x, tgt.z - e.z);
         if (td <= e.range) {
           attacked = true;
-          if (e.cd <= 1e-9) {
+          if (heavy) {
+            // the ring lies while the gun loads, so a warned shot comes no slower than an unwarned one
+            if (e.cd <= (e.boss ? BOSS_TUNE.warn : HEAVY_TUNE.warn) * effRate + 1e-9 && (e.boss || ringsOut(live) < HEAVY_TUNE.maxRings)) startAim(live, e, tgt);
+          } else if (e.cd <= 1e-9) {
             e.cd = 1.0 - Math.min(eOver, 0.9);
-            var atkDmg = e.hijackT > 0 ? e.dmg * DEFENSE_BROADCASTS.hijack.dmgMul : e.dmg;
+            var atkDmg = (bossUp && !e.boss ? BOSS_TUNE.drive : 1) * (e.hijackT > 0 ? e.dmg * DEFENSE_BROADCASTS.hijack.dmgMul : e.dmg);
             if (tgt.kind === 'enemy') {
               applyEnemyDamage(live, tgt.obj, atkDmg, { source: 'hijacked_' + e.id });
             } else if (tgt.kind === 'squad') {
+              var sqCover = coverWall(live, e.x, e.z, tgt.obj.x, tgt.obj.z, e.range);
+              if (sqCover) { atkDmg *= BARRICADE_TUNE.coverMul; live.coverSaved = (live.coverSaved || 0) + atkDmg; sqCover.coverT = live.elapsed; }
               tgt.obj.hp = Math.max(0, tgt.obj.hp - atkDmg * (1 - (tgt.obj.armorDR || 0)));
               if (tgt.obj.hp <= 0) tgt.obj.dead = true;
             } else if (tgt.kind === 'decoy') {
@@ -3181,6 +3543,16 @@
       finalizeSiege(s, false, true, live);
       return;
     }
+    if (waveNow(live) < wavesOf(live)) {
+      // the field is clear: a breather, then the next wave
+      if (aliveEnemies === 0 && !live.rest) {
+        live.rest = true;
+        live.nextWaveT = Math.min(live.nextWaveT, live.elapsed + WAVE_TUNE.breather);
+        live.events.push({ t: live.elapsed, kind: 'wave_clear', wave: waveNow(live), waves: wavesOf(live) });
+      }
+      if (live.elapsed >= live.nextWaveT) spawnSiegeWave(s);
+      return;
+    }
     if (aliveEnemies === 0) {
       finalizeSiege(s, true, true, live);
       return;
@@ -3202,12 +3574,28 @@
     BARRICADE_TUNE: BARRICADE_TUNE,
     TURRET_ROLES: TURRET_ROLES,
     TURRET_ROLE_ORDER: TURRET_ROLE_ORDER,
+    roleScoresAgainst: roleScoresAgainst,
+    bestRoleAgainst: bestRoleAgainst,
     ENEMY_UNITS: ENEMY_UNITS,
     FACTION_META: FACTION_META,
     DEFENSE_BROADCASTS: DEFENSE_BROADCASTS,
     DEFENSE_ABILITIES: DEFENSE_ABILITIES,
     HQ_TUNE: HQ_TUNE,
+    WAVE_TUNE: WAVE_TUNE,
+    wavePlan: wavePlan,
+    HEAVY_TUNE: HEAVY_TUNE,
+    FOCUS_TUNE: FOCUS_TUNE,
+    BOSS_TUNE: BOSS_TUNE,
+    BREAK_TUNE: BREAK_TUNE,
+    VET_TUNE: VET_TUNE,
+    turretStars: turretStars,
+    bossOf: bossOf,
+    focusFire: focusFire,
+    fullTeam: fullTeam,
     TEST_TUNE: TEST_TUNE,
+    AUTOWALL_PLANS: AUTOWALL_PLANS,
+    freeWalls: freeWalls,
+    placeWallsForMe: placeWallsForMe,
     OPENING_TUNE: OPENING_TUNE,
     REWARD_TUNE: REWARD_TUNE,
     setHost: setHost,

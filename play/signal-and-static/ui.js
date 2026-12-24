@@ -179,11 +179,21 @@ function fmt(n) {
   if (v >= 1000) { const e = Math.floor(Math.log10(a)); return (n < 0 ? '-' : '') + (a / Math.pow(10, e)).toFixed(2) + 'e' + e; }
   return (n < 0 ? '-' : '') + (v < 10 ? v.toFixed(2) : v < 100 ? v.toFixed(1) : Math.floor(v)) + u[i];
 }
+window.SNSFmt = fmt;   // touch.js writes "+40" the way the game does
 // The top rail's counters: short from one million up (9.0M), so a seven-digit stock never wraps or pushes a tile over its neighbour
 function fmtRail(n) {
   const a = Math.abs(n || 0);
   if (!isFinite(a) || a < 1e6 || a >= 1e9) return fmt(n);
   return (n < 0 ? '-' : '') + (a < 1e8 ? (Math.floor(a / 1e5) / 10).toFixed(1) : String(Math.floor(a / 1e6))) + 'M';
+}
+// An upright phone: with large text the resource bar shows three figures instead of four, and a figure too long for its
+// place in short form (888,888 as 888K, on the narrowest phones 88,888 as 88K). The ledger behind each figure has it whole.
+const textPct = () => +document.documentElement.getAttribute('data-textsize') || 100, uprightPhone = () => innerWidth <= 480 && innerWidth < innerHeight;
+const railBig = () => uprightPhone() && (textPct() >= 130 || (textPct() > 100 && innerWidth < 380));
+function fmtHud(n) {
+  const a = Math.abs(n || 0);
+  if (a < 1e4 || a >= 1e6 || !uprightPhone() || (textPct() === 100 && innerWidth >= 380) || (a < 1e5 && !(textPct() >= 150 && innerWidth < 380))) return fmtRail(n);
+  return (n < 0 ? '-' : '') + Math.floor(a / 1e3) + 'K';
 }
 function fmtT(sec) {
   sec = Math.max(0, Math.round(sec));
@@ -334,10 +344,10 @@ function art(key, glyph, cls) {
   return key && artOk.has(key) ? `<i class="art${c}" data-art="${key}"></i>` : `<i class="art glyph${c}">${ico(glyph || 'cyan')}</i>`;
 }
 function tok(name, extra) { return `<span class="tok ${name}${extra ? ' ' + extra : ''}">${ico(name)}</span>`; }
-function rc(kind, text) { return `<span class="rc ${kind}" title="${esc(RES_NAME[kind] || kind)}">${ico(kind)}<b>${text}</b></span>`; }
-const costStr = c => Object.entries(c || {}).filter(([, v]) => v).map(([k, v]) => rc(k, fmt(v))).join('');
+function rc(kind, text, need) { return `<span class="rc ${kind}"${need ? ` data-need="${kind}:${+(+need).toPrecision(12)}"` : ''} title="${esc(RES_NAME[kind] || kind)}">${ico(kind)}<b>${text}</b></span>`; }
+const costStr = c => Object.entries(c || {}).filter(([, v]) => v).map(([k, v]) => rc(k, fmt(v), v)).join('');
 // r3: a price with the resource you are short of in red, so a greyed button says what is missing
-const costNeed = c => Object.entries(c || {}).filter(([, v]) => v).map(([k, v]) => (S.res[k] || 0) + 1e-9 < v ? rc(k, fmt(v)).replace('class="rc ', 'class="rc short ') : rc(k, fmt(v))).join('');
+const costNeed = c => Object.entries(c || {}).filter(([, v]) => v).map(([k, v]) => (S.res[k] || 0) + 1e-9 < v ? rc(k, fmt(v), v).replace('class="rc ', 'class="rc short ') : rc(k, fmt(v), v)).join('');
 // Where Salvage comes from, for a price it blocks: re-raid an online node, or press Alloy at the Scrap Compactor
 const SALVAGE_HINT = 'Salvage comes from raids (re-raiding an online node pays it again) and from the Scrap Compactor, which presses Alloy into Salvage: tap Salvage in the top bar';
 // A dropship's Alloy and Power price is a stretch of your income (the rules' DROPSHIP_PRICE_SECS): say it as time
@@ -1607,6 +1617,7 @@ function newsTick(now) {
 // raid needs. A system's card waits for the first visit to its tab, which wears a NEW badge until then.
 let baseVisit = { shown: false }, wasBaseView = false, wasMapView = false, introForce = null;
 const sysUnseen = id => !!(S && S.seenSys && SYSTEM_INTRO[id] && !S.seenSys[id]);
+let unitCardDue = null, unitCardAt = 0;   // the unlock card of research that finished during a Base Defense; it opens a breath after the result card is closed
 function pumpCards(now) {
   newsTick(now);
   const open = !!$('modal').innerHTML;
@@ -1618,6 +1629,8 @@ function pumpCards(now) {
   wasBaseView = baseView;
   // the first siege a save meets explains itself, on whatever screen the player is on, ahead of any system card
   if (siegeCardDue(now)) { siegeNoticeCard(false); return; }
+  if (unitCardDue && S && cardBlocked()) unitCardAt = now + 2500;   // the result card comes a moment after the fight: wait for it, then for its end
+  if (unitCardDue && S && now > unitCardAt) { const k = unitCardDue; unitCardDue = null; unitUnlockCard(k); return; }
   if (!introQ.length || !S || !S.seenSys) return;
   for (let i = introQ.length - 1; i >= 0; i--) if (introSeen(introQ[i])) introQ.splice(i, 1);
   if (!introQ.length || cardBlocked()) return;
@@ -2578,6 +2591,7 @@ function toast(text) {
   // Items 46, 53 and 71: every notice waits its turn in one line under the top bar. An answer to the player's own press
   // ("Needs 40 more Alloy") comes at once; the rest wait while the guide or a window is speaking, and go stale after 20 s.
   const now = performance.now();
+  if (isRefusal(text) && pressBtn && now - toastPressAt < 700) denyAnswer(pressBtn.b, pressBtn.miss);
   if (isRefusal(text) || (now - toastPressAt < 700 && now >= toastNextAt)) {
     const t = $('toast');
     if ([...t.children].some(c => c.textContent === text)) return;
@@ -2590,10 +2604,26 @@ function toast(text) {
   if (toastQ.length > 3) toastQ.splice(0, toastQ.length - 3);   // a long backlog keeps the newest
   pumpToasts();
 }
-let toastPressAt = -1e9;   // the player's last press on a button: what it answers is shown at once
-document.addEventListener('pointerup', e => { if (e.target && e.target.closest && e.target.closest('button,a,summary,input')) toastPressAt = performance.now(); }, true);
+let toastPressAt = -1e9, pressBtn = null;   // the player's last press on a button: what it answers is shown at once
+document.addEventListener('pointerup', e => { const b = e.target && e.target.closest && e.target.closest('button,a,summary,input'); if (b) { toastPressAt = performance.now(); pressBtn = { b, miss: missingFor(b) }; } }, true);
+// Item 154: what a button's own price lacks right now, { alloy: 40 }. A price without its amount on it says nothing.
+function missingFor(b) {
+  const out = {};
+  if (S && b && b.querySelectorAll) for (const x of b.querySelectorAll('[data-need]')) { const [k, v] = x.dataset.need.split(':'), d = +v - (S.res[k] || 0); if (d > 1e-6) out[k] = Math.max(out[k] || 0, d); }
+  return out;
+}
+let denyAt = -1e9;
+function denyAnswer(b, miss) {   // one answer per press, however many places refuse it
+  const now = performance.now();
+  if (!window.SNSTouch || now - denyAt < 250) return;
+  denyAt = now;
+  if (b && !b.isConnected && b.dataset.act) b = document.querySelector(`[data-act="${b.dataset.act}"]${b.dataset.id ? `[data-id="${CSS.escape(b.dataset.id)}"]` : ''}`) || b;   // the panel was drawn anew
+  SNSTouch.deny(b, S && !S.raid ? miss : {});
+}
 // Item 47: a button that is off says why, on touch too. A disabled button sends no click, so the press is read here.
 function whyOff(b) {
+  const lack = Object.entries(missingFor(b)).map(([k, v]) => `${fmt(Math.ceil(v))} more ${RES_NAME[k] || k}`);   // the amount of this moment, as the top bar shows it
+  if (lack.length && (!b.dataset.why || /^Needs [\d.,]+\w* more /.test(b.dataset.why))) return `Needs ${lack.join(' and ')}`;
   const w = b.dataset.why || b.title || '';
   const short = [...b.querySelectorAll('.rc.short')].map(x => (x.title || '').trim()).filter(Boolean);
   if (w) return w.split(/(?<=[.!])\s/)[0];
@@ -2607,7 +2637,7 @@ document.addEventListener('pointerup', e => {
 }, true);
 // Where the notice stands: under the top bar, at the first height where it lies on no button, no guide card, no goal line
 // and no defense card. When the whole screen is buttons it takes the place that covers least (item 53).
-const TOAST_KEEP = '.df-top,#beryl-banner .bb-card,#coach .co-bubble,#meet,#nextline,#sweepbanner,#buildbanner,.def-card,.siege-card,.scr-bar h2,.offer-card';
+const TOAST_KEEP = '.lack,.def-dock.dd-live,#beryl-banner .bb-card,#coach .co-bubble,#meet,#nextline,#sweepbanner,#buildbanner,.def-card,.siege-card,.scr-bar h2,.offer-card';
 function fitToasts() {
   const t = $('toast'); if (!t || !t.children.length) return;
   t.style.top = t.style.left = '';
@@ -2751,6 +2781,7 @@ function showSettingsMenu() {
     ${sec('Comfort', `
       ${row('Text size', '', seg('textsize', window.SNSTextSize ? window.SNSTextSize.get() : 100, (window.SNSTextSize ? window.SNSTextSize.STEPS : [100]).map(p => [p, p + '%'])))}
       ${window.World && World.setShake ? row('Camera shake', '', sw('comfort', 'shake', World.getShake())) : ''}
+      ${window.SNSTouch && SNSTouch.able() ? row('Vibration', 'Short ticks for presses, hits and alerts.', sw('comfort', 'buzz', SNSTouch.on)) : ''}
       ${row('Flashes', 'Light bursts at the edge of the screen.', sw('comfort', 'flash', comfortOn('flash')))}
       ${row('Less movement', 'Panels and rewards stop moving.', sw('comfort', 'calm', comfortOn('calm')))}
       ${row('Colour patterns', 'Stripes and lines beside red and green.', sw('comfort', 'patterns', comfortOn('patterns')))}`)}
@@ -3228,7 +3259,7 @@ function awayReport(rep, title, extra = {}) {
   // a siege is an ongoing cost, not a pending attack: say so, and what it has taken (the rules' running count)
   if (S.siege && S.siege.postedT >= S.t - rep.seconds - 1) st.push(`<b>Under siege:</b> STATIC camped outside <b>${esc(S.siege.name)}</b> and is jamming a quarter of its output. It stays until you act.`);
   else if (S.siege && S.siege.surfaced) st.push(`<b>Still under siege:</b> <b>${esc(S.siege.name)}</b> runs at 75% until you act. Lost so far: ${esc(siegeAmounts(siegeLost()))}.`);
-  if (extra.capped) st.push(`Progress stopped after ${extra.capHours} h: that is the offline limit.`);
+  if (extra.capped) st.unshift(`<b>Offline storage full:</b> nothing more came in after ${extra.capHours} h.`);   // item 166: said here, once
   if (rep.tailSecs > 0) st.push(`Only the first ${fmtT(rep.fullSecs || 0)} counted in full: ${offlineRuleText()}`);
   if (SNS.isHomeBuilt(S, 'lab') && labIdle() && SNS.RESEARCH.some(r => canResearch(r.id))) st.push(s1.research > (s0.research || 0) ? 'The research queue ran dry: a thread is idle now.' : 'Research sat idle the whole time: nothing was queued.');
   const fl = SNS.fleetRefitCost(S, c);
@@ -3396,7 +3427,8 @@ function showRaidResultModal(sum) {
     : `${sum.destroyedCount} / ${sum.totalBuildings} structures destroyed`;
   const tone = sum.won ? 'won' : sum.extracted ? 'out' : 'lost';
   const el = sum.elapsed || 0, mmss = `${Math.floor(el / 60)}:${String(el % 60).padStart(2, '0')}`;
-  const instant = !!sum.active || window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const instant = !!sum.active || lessMotion();
+  const lootMs = instant ? 0 : 200 + lootRows.length * Math.min(150, 900 / Math.max(1, lootRows.length)) + 100;   // item 159: the chips land first, then the stars and the grade
   const stat = (v, l, c, still) => `<div class="rs-stat"><b class="num"${instant || still ? '' : ` data-count="${v}"`} ${c ? `style="color:${c}"` : ''}>${instant || still ? fmt(v) : '0'}</b><span>${l}</span></div>`;
   const sim = !!sum.test;
   const intsHtml = ints.length ? ints.map(([k, v]) => `<span class="chip">${ico('sub')} ${esc(SNS.INTERCEPTS[k] ? SNS.INTERCEPTS[k].name : k)} ×${v}</span>`).join('') : '';
@@ -3443,7 +3475,11 @@ function showRaidResultModal(sum) {
   const wk = !sim && sum.wreckage, wkC = wk && SNS.CHAMBERS && SNS.CHAMBERS[wk.chamber];
   const wkTxt = wk && wk.fill > 0 && !firstWin ? `<div class="small rs-wreck">${ico('chamber')}<span>Wreckage → <b>+${fmt(wk.fill)} fill</b> to the ${esc(wkC ? wkC.name : 'focused chamber')}${SNS.chambersOpen(S) ? '' : ' · waiting for the Chambers'}</span></div>` : '';
   const cutTxt = sim ? '' : lootRulesHtml(sum);   // the raid loot rules (sim RAID_LOOT_TUNE): pull-out share, orbit cut, 10-minute rule
-  if (grade && !firstWin && typeof SFX !== 'undefined') setTimeout(() => SFX.play('stamp'), 260);   // the grade lands like a stamp
+  // item 160: the grade lands like a stamp after the loot (.rg-letter hits the card at this moment); a tap that skips the loot lands it at once
+  let stampDue = 0;
+  const stampNow = () => { stampDue = 0; if ($('modal').querySelector('.rs-grade')) SFX.play('stamp'); };
+  if (grade && !firstWin && typeof SFX !== 'undefined') stampDue = setTimeout(stampNow, 260 + lootMs);
+  const stampSkip = e => { if (!stampDue) return; clearTimeout(stampDue); if (e.target && e.target.closest && e.target.closest('button')) stampDue = 0; else stampNow(); };
   modal(`
     <div class="rs-banner rs-${sum.active ? 'pause' : tone}">
       <div class="rs-kicker">${sim ? 'Proving Grounds simulation' : esc(sum.name)}</div>
@@ -3490,7 +3526,7 @@ function showRaidResultModal(sum) {
       ${sum.active ? '<button class="btn" data-act="closemodal" style="flex:1">Keep Fighting</button>' : ''}
       ${!sim && !sum.active && !firstWin ? '<button class="btn" data-act="share_result" style="flex:none" title="Copy a short result card to paste anywhere">Copy result</button>' : ''}<button class="btn primary" data-act="raid_finish" style="flex:1">${ico('drone')} Return to Base</button>${!sim && !sum.active && sum.won && sum.planetId ? `<button class="btn" data-act="raid_finish" data-gal="1" style="flex:1">${ico('route')} ${sum.razed ? 'Watch the landing' : 'Open the Star Chart'}</button>` : ''}
     </div>`, `rs-box${!sum.active && sum.won ? ' rs-win' : ''}`);
-  if (!instant) countUp($('modal'));
+  if (!instant) { countUp($('modal'), stampSkip); $('modal').style.setProperty('--loot', lootMs + 'ms'); lootIn('.rs-sect.s-alloy', '.chips > .chip'); }
   caretPlayIn($('modal'));   // Caret's lesson on a defeat card (defeatHtml), or what a Signal Node is after the first win
 }
 // Item 80: after the first win the camera shows the new Signal Node on the globe for two seconds, then goes home. Any press goes home at once.
@@ -3521,13 +3557,17 @@ function galResultHtml(sum) {
     : `${esc(w.name)} is SIGNAL's the moment you head home${col ? ', with a colony you can visit' : ''}.`;
   return `<div class="rs-sect s-cyan rs-gal"><div class="rs-h"><b>${ico('route')} Star Chart</b><span>${sum.razed ? 'Colony landing next' : 'Taken'}</span></div><div class="small">${txt}${next > now ? ` Every target still standing goes on alert: Mk ${now} now, Mk ${next} once it is yours.` : ''}</div></div>`;
 }
+// Item 159: the loot flies in chip by chip, each a tone higher (touch.js moves them, sfx.js has the tones)
+function lootIn(box, chips, wait) { const el = $('modal').querySelector(box); if (el && window.SNSTouch) SNSTouch.loot(el, chips, i => SFX.play('loot_in', i), wait); }
 // Numbers on the result screen tick up from zero instead of just appearing
-function countUp(root) {
+function countUp(root, skipped) {
   const els = [...root.querySelectorAll('[data-count]')];
   if (!els.length) return;
   const t0 = performance.now(), dur = 900; let done = false;
   // one tap (or key) anywhere on the card skips the counting (item 111); the button under it still does its job
-  const land = () => { for (const el of els) el.textContent = fmt(+el.dataset.count); done = true; root.classList.add('counted'); root.removeEventListener('pointerdown', land); document.removeEventListener('keydown', land); };
+  const full = () => { for (const el of els) el.textContent = fmt(+el.dataset.count); done = true; };
+  const end = () => { root.removeEventListener('pointerdown', land); document.removeEventListener('keydown', land); };
+  const land = e => { full(); root.classList.add('counted'); end(); if (skipped) skipped(e); };
   root.classList.remove('counted'); root.addEventListener('pointerdown', land); document.addEventListener('keydown', land);
   const step = now => {
     if (done) return;
@@ -3537,7 +3577,8 @@ function countUp(root) {
   };
   requestAnimationFrame(step);
   // land on the real numbers even if animation frames are throttled (background tab)
-  setTimeout(() => { if (!done) land(); }, dur + 150);
+  setTimeout(() => { if (!done) full(); }, dur + 150);
+  setTimeout(end, 2600);   // the stars and the grade come after the numbers: a tap skips them too, the clock does not
 }
 
 // ---------------------------------------------------------------- TOP RAIL: identity · guide · resource readouts
@@ -3863,7 +3904,7 @@ function renderTopBar() {
   if (!useLedger) {
     // HUD by screen (W6, r4): chips for what this screen spends (four at most on a phone). The "▾" chip lists every
     // currency held, with rates, so nothing in stock is ever out of reach. Help and Settings sit at the end of the rail.
-    const maxChips = phoneLayout() ? (innerHeight <= 500 && innerWidth < 920 && !$('sitechip').hidden ? 3 : 4) : 5;   // a sideways phone with a place picker shows three, so the goal keeps its words
+    const maxChips = phoneLayout() ? (railBig() || (innerHeight <= 500 && innerWidth < 920 && !$('sitechip').hidden) ? 3 : 4) : 5;   // a sideways phone with a place picker shows three, so the goal keeps its words
     let shownRes = resItems.slice(0, maxChips);
     if (berylHintActive() && !shownRes.some(it => it.kind === 'keys')) {
       const kIt = resItems.find(it => it.kind === 'keys');
@@ -3873,7 +3914,7 @@ function renderTopBar() {
     const extra = allRes().filter(([k, v]) => v > 0 && !shownK.has(k)).length;
     const html = shownRes.map(it => {
       const actAttr = it.go || ` data-act="ledger" data-k="${it.kind}"`;
-      return `<button class="rd ${it.kind}" data-rv="${it.kind}"${actAttr} title="${esc(it.tip)}" aria-label="${esc(it.name)}">${ico(it.kind)}<div><b data-hudv="${it.kind}">${fmtRail(it.val)}</b><small class="rd-rt"${it.rate == null ? '' : ` data-hudr="${it.kind}"`}>${it.rate == null ? it.name : '+' + fmt(it.rate) + '/s'}</small><small class="rd-nm">${it.name}</small></div></button>`;
+      return `<button class="rd ${it.kind}" data-rv="${it.kind}"${actAttr} title="${esc(it.tip)}" aria-label="${esc(it.name)}">${ico(it.kind)}<div><b data-hudv="${it.kind}">${fmtHud(it.val)}</b><small class="rd-rt"${it.rate == null ? '' : ` data-hudr="${it.kind}"`}>${it.rate == null ? it.name : '+' + fmt(it.rate) + '/s'}</small><small class="rd-nm">${it.name}</small></div></button>`;
     }).join('') + (rv('more') ? `<button class="rd rd-more" data-act="res_all" title="Every resource you hold, with its income" aria-label="All resources${extra ? `, ${extra} more held` : ''}"><div><b>${extra ? '+' + extra : '▾'}</b><small class="rd-nm">${extra ? 'more' : 'all'}</small></div></button>` : '')
       + (rv('help') ? `<button class="rd-ico" data-rv="help" data-act="screen" data-s="help" title="Help: how Signal and Static works" aria-label="Help">${ico('help')}</button>` : '')
       + `<button class="rd-ico" data-act="settings" title="Settings" aria-label="Settings${callsWaiting() ? ', a call waits' : ''}" aria-haspopup="dialog"><span class="rd-gear" aria-hidden="true">⚙</span>${callsWaiting() ? `<i class="rd-n rd-call">${callsWaiting()}</i>` : ''}</button>`;
@@ -4897,7 +4938,8 @@ function renderRaidFeed(R) {
       const [head, ...rest] = String(feedText(e)).split(' · ');
       raidCallout({ kind: 'resp', kicker: R.raze ? 'Last stand next' : 'Purge team next', text: head, sub: rest.join(' · ') });
       SFX.play('sweep_warn');
-    } else if (e.kind === 'milestone' || e.kind === 'victory' || e.kind === 'defeat' || e.kind === 'loss') {
+    } else if (e.kind === 'loss') raidCallout(e);   // "Alpha is down": its sound is squad_down, from sfx.js, and no second one
+    else if (e.kind === 'milestone' || e.kind === 'victory' || e.kind === 'defeat') {
       raidCallout(e);
       SFX.play(e.kind);
     } else if (e.kind === 'stage') {
@@ -5431,6 +5473,7 @@ function renderRaidBottomDeck() {
       </button>` : '';
     // the squad's own auto-skill switch (7 Dec 2026, playtests: Breach Charges went on a turret and a mast before the core)
     const autoOn = sq.autoSkill !== false;
+    if (ab) readyPing('sq' + sq.id, sq.state === 'deployed' && cdLeft > 0, skillOk && (isSel || inAll || !autoOn));   // a squad that casts by itself needs no ping
     const autoBtn = ab && sq.state !== 'wiped' && sq.state !== 'orbit' && R.status === 'active' && typeof SNS.setSquadAutoSkill === 'function' && R.autoSkills !== false
       ? `<button class="sq-auto${autoOn ? ' on' : ''}" data-act="squad_autoskill" data-id="${sq.id}" aria-pressed="${autoOn}" title="${esc(autoOn ? `Auto skill on: when nobody steers it, this squad casts ${ab.name} itself a few seconds after it is ready. Click to keep it for your own call.` : `Auto skill off: this squad casts ${ab.name} only when you press it. Click to let it cast on its own again.`)}">AUTO</button>` : '';
     // aboard the Lantern: one tap lands the squad where the least defence points at the outer ring
@@ -5534,6 +5577,9 @@ function renderRaidBottomDeck() {
 }
 // a phone's crowded deck names each broadcast in one short word (r3: icon-only buttons caused a misfire)
 let bcChargeWas = '';   // the broadcast that was armed and charging at the last deck render
+// Item 155: a quiet ping when a button is back after its cooldown (sfx.js lets it sound at most once in two seconds)
+const coolWas = new Map();
+function readyPing(key, cooling, mine) { const was = coolWas.get(key); coolWas.set(key, !!cooling); if (was && !cooling && mine) SFX.play('ready'); }
 const bcDenyAt = {};    // when a click on the field was refused for want of Signal (a quicker red flash on that card)
 const BC_SHORT = { spike: 'Spike', beacon: 'Beacon', blackout: 'Blackout', overclock: 'Surge', hijack: 'Hijack', wave: 'Barrage' };
 // The Lantern's cue line: one short prompt at a time, for a few seconds, only when it is worth a glance
@@ -5864,6 +5910,17 @@ function renderTabBar() {
 
 // ---------------------------------------------------------------- SYSTEM SCREENS + KERROS GLOBE BRIEFING
 let lastOverlayView = '';
+// Item 124: a screen comes in with a short movement (its soft swish is the 'tab' cue). It never holds a tap: the next press ends it.
+let moveKey = null, moveAnims = [];
+function screenMove() {
+  const key = S.raid ? 'raid' : screen;
+  if (key === moveKey) return;
+  const first = moveKey == null; moveKey = key;
+  if (first || lessMotion() || $('modal').innerHTML) return;
+  const ids = S.raid ? ['raidhud', 'console'] : screen === 'base' ? ['console'] : screen === 'world' ? ['worldbar', 'worldpanel'] : ['overlay'];
+  moveAnims = ids.map(i => $(i)).filter(e => e && !e.hidden && e.animate).map(e => e.animate([{ opacity: 0.25, translate: '0px 14px' }, { opacity: 1, translate: '0px 0px' }], { duration: 160, easing: 'cubic-bezier(.2,.8,.3,1)' }));
+}
+document.addEventListener('pointerdown', () => { for (const a of moveAnims) try { a.finish(); } catch (_) { /* over already */ } moveAnims = []; }, true);
 function renderOverlay() {
   const ov = $('overlay');
   const wb = $('worldbar'), wp = $('worldpanel');
@@ -7746,10 +7803,16 @@ const HELP = [
     <p><b>What attacks.</b> Every 30 to 45 minutes of play, once the guide is done and one Defense Turret stands, a team appears on the radar. It is a team from a faction that has met SIGNAL: STATIC first, then the Brood, the Synod, the Swarm and the Null as the game goes on. The briefing names the faction and lists its units.</p>
     <p><b>From where.</b> Each team comes from one side of the base: North, East, South or West. The briefing shows that side with a red arrow on a small map of your base. Turrets and walls on that side matter most.</p>
     <p><b>What the numbers mean.</b> <b>Defense rating</b> is Forward Command, your turrets and your walls as one number; tap it to see the parts. <b>Their force</b> is the team's number. Under the two bars is the verdict: the game runs eight quick test fights with your turrets alone and eight with every button pressed, and says how many you hold.</p>
+    <p><b>Waves.</b> An attack comes in three waves, in the first world in two. The last is the largest. When a wave is beaten you get a short breather, and the line at the top counts down to the next.</p>
+    <p><b>Red rings.</b> A red ring on the ground shows where a heavy shot will land a moment later. An Arc turret's stun stops the shot, and a Decoy draws it away.</p>
+    <p><b>Bosses.</b> Every fifth attack brings a boss in its last wave. It has four times the health of its kind and one attack: a wide red ring that hits everything inside it. A stun stops the blow; after that the boss shakes stuns off for 7 seconds. While the boss stands, the others hit half again as hard. Tap it: while it is marked, they do not.</p>
+    <p><b>Broken!</b> Nobody stands under fire for ever. After 8 seconds of hits an attacker's plating breaks, a boss's after 25. Then every hit counts three times.</p>
+    <p><b>Stars and the banner.</b> A turret earns a star for every three attacks held, three at most. Each star makes it 4% stronger. Moving it keeps its stars. Hold five attacks in a row and a banner flies over your base. A loss halves the row; it never takes a star.</p>
+    <p><b>Tap to aim.</b> Tap an attacker in the fight. Every turret that reaches it aims at it for 6 seconds and hits it half again as hard. The Command Laser follows your mark too.</p>
     <p><b>Your three choices.</b> Nothing is timed: the attack waits as long as you like.<br>
     <b>Auto-Defend</b> settles it at once and pays 75% of the reward. Your turrets win it when they held at least 4 of their 8 test fights.<br>
     <b>Defend live</b> puts you in the fight after a 5 second count. It pays the full reward. In the fight you can fire the Command Laser, Overcharge the turrets, drop a Decoy and send the squads that wait on the Dropship Strip.<br>
-    <b>Place walls</b> is optional. Put up to 6 walls on the team's path, then choose. A fully blocked path makes attackers break through; an open path makes them walk the route you set.</p>
+    <b>Place walls</b> is optional. Put up to 6 walls on the team's path, then choose. A fully blocked path makes attackers break through; an open path makes them walk the route you set. A wall is also cover: shots over a standing wall do half damage.</p>
     <p><b>What you win.</b> A bounty of Alloy, Power and Salvage, and a <b>Victory boost</b>: output +15% for 30 minutes, and turrets that fire 20% faster in your next defense.</p>
     <p><b>What you lose.</b> Nothing is destroyed. Nothing is taken. Buildings and walls come back after every fight. A loss only cuts output by 15% for 5 minutes.</p>
     <p><b>Turret roles.</b> Each Defense Turret can be set to ${roles}. Change them any time under Defense details.</p>
@@ -9041,7 +9104,7 @@ function tickHudCounters(fdt) {
       d.err *= keep;
       if (Math.abs(d.err) < Math.max(0.5, Math.abs(v) * 2e-4)) d.err = 0;
     }
-    const shown = v - d.err, text = (el.closest && el.closest('#hud') ? fmtRail : fmt)(Math.abs(shown) < 1000 ? Math.floor(shown + 1e-6) : shown);   // no fractions flickering
+    const shown = v - d.err, text = (el.closest && el.closest('#hud') ? fmtHud : fmt)(Math.abs(shown) < 1000 ? Math.floor(shown + 1e-6) : shown);   // no fractions flickering
     setHudNum(el, text);
   }
 }
@@ -9979,7 +10042,7 @@ function defenseSig() {
   if (!SNS.defenseView) return '';
   const v = SNS.defenseView(S);
   const vd = v && v.alert && v.alert.verdict;
-  return v ? [v.phase, v.alert ? v.alert.id + ':' + v.alert.defensePower + ':' + (vd ? vd.alone + '/' + vd.fight : '') : '', v.power, v.turrets.map(t => t.id + t.role).join(','), defMins(v.nextAlertIn), v.fortified ? defMins(v.fortified.remainingSecs) : 0, v.interference ? defMins(v.interference.remainingSecs) : 0, v.stats.wins, v.stats.losses].join('|') : '';
+  return v ? [v.phase, v.alert ? v.alert.id + ':' + v.alert.defensePower + ':' + (vd ? vd.alone + '/' + vd.fight : '') : '', v.power, v.turrets.map(t => t.id + t.role + t.stars).join(','), defMins(v.nextAlertIn), v.fortified ? defMins(v.fortified.remainingSecs) : 0, v.interference ? defMins(v.interference.remainingSecs) : 0, v.stats.wins, v.stats.losses].join('|') : '';
 }
 function defMins(secs) { return Math.max(1, Math.round((secs || 0) / 60)); }
 function defBoostLine(x) {
@@ -10006,7 +10069,7 @@ function defenseCardHtml() {
       <div class="df-opt df-btns"><button class="btn sm primary" data-act="sweep_jump" data-id="hq">Back to the fight</button></div></div>`;
   }
   if (a) {
-    const who = a.roster.map(r => `${r.count} ${esc(r.name.replace(/^STATIC /, ''))}${r.count === 1 ? '' : 's'}`).join(' · ');
+    const who = a.roster.map(r => r.boss ? esc(r.name) : `${r.count} ${esc(r.name.replace(/^STATIC /, ''))}${r.count === 1 ? '' : 's'}`).join(' · ');
     return `<div class="def-card alert${performance.now() < defLitUntil ? ' flash' : ''}">${head.replace('<button class="btn sm ghost" data-act="def_open">Defense details</button>', '<button class="btn primary df-go" data-act="def_focus">Answer the attack</button>')}
       <div class="df-line"><b>${esc(a.factionName)} attack from the ${esc(a.flankLabel)}</b> · ${who}</div>
       ${a.verdict ? `<div class="df-line">${esc(a.verdict.lines.alone)}</div><div class="df-line">${esc(a.verdict.lines.fight)}</div>` : ''}
@@ -10015,25 +10078,50 @@ function defenseCardHtml() {
   const last = v.last ? `<div class="df-line mute">${v.last.result === 'win' ? 'Held' : 'Pushed back'}${v.last.coachLine ? ': ' + esc(v.last.coachLine) : ''}</div>` : '';
   return `<div class="def-card">${head}<div class="df-line mute">Next attack in about ${defMins(v.nextAlertIn)} minute${defMins(v.nextAlertIn) === 1 ? '' : 's'} of play.</div>${last}</div>`;
 }
+// item 177: the stars of a turret, one for every three attacks held, three at most
+const defStars = t => ` <span class="df-stars" title="${t.stars} of 3 stars. A star for every three attacks held: 4% stronger each." aria-label="${t.stars} of 3 stars">${'★'.repeat(t.stars)}<i>${'★'.repeat(3 - t.stars)}</i></span>`;
+// item 11 cards: begin (tests/turret_role_cards_test.cjs reads this block)
+// Turret roles as four picture cards: picture, name, one line, reach, and "Best against this attack" on the role the
+// rules name for the waiting team (SNS.defenseView().bestRole, from basedef_v2 bestRoleAgainst). One tap sets the role.
+const ROLE_LINE = { autocannon: 'Fast fire. Strong against light troops.', rail: 'Long shots. Strong against heavy troops.', arc: 'Stuns and slows. Strong against shields.', repair: 'Mends turrets and walls. Shields Command.' };   // short: a card is about 160 px wide on a phone
+const rolePic = d => `<svg class="df-pic" viewBox="0 0 28 28" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
+const ROLE_PIC = {
+  autocannon: rolePic('<path d="M5 23h18M9 23v-6h10v6M11 17V5M17 17V5"/><path d="M10 9h2M16 9h2"/>'),
+  rail: rolePic('<path d="M5 23h18M10 23v-5h8v5M14 18V3"/><path d="M11 7h6M11 11h6"/>'),
+  arc: rolePic('<path d="M5 23h18M14 23v-7"/><path d="M16 3l-6 8h5l-3 7"/><path d="M5 9l2 2M23 9l-2 2"/>'),
+  repair: rolePic('<path d="M5 23h18M14 23v-4"/><circle cx="14" cy="11" r="8"/><path d="M14 7v8M10 11h8"/>'),
+};
+function roleCardsHtml(v, t) {
+  return `<div class="df-cards" role="group" aria-label="${esc(t.label)} role">${v.roles.map(r => {
+    const on = r.id === t.role, best = !!v.alert && !!v.bestRole && v.bestRole === r.id;
+    return `<button type="button" class="df-rc${on ? ' on' : ''}${best ? ' best' : ''}" data-act="def_role" data-id="${esc(t.id)}" data-role="${esc(r.id)}" aria-pressed="${on}">${ROLE_PIC[r.id] || ''}<b>${esc(r.short)}</b><span>${esc(ROLE_LINE[r.id] || r.summary)}</span><em>Reach ${esc(String(r.range))}</em>${best ? '<i class="df-best">Best against this attack</i>' : ''}</button>`;
+  }).join('')}</div>`;
+}
+// item 11 cards: end
 function defensePanelHtml() {
   const v = SNS.defenseView(S);
   if (!v) return '<h2>Base Defense</h2><p class="small mute">Not available.</p><button class="btn" data-act="def_close">Close</button>';
-  const rows = v.turrets.length ? v.turrets.map(t => `<div class="df-turret"><b>${esc(t.label)}</b><div class="df-roles" role="group" aria-label="${esc(t.label)} role">${v.roles.map(r => `<button class="btn sm${r.id === t.role ? ' primary' : ''}" data-act="def_role" data-id="${esc(t.id)}" data-role="${esc(r.id)}" aria-pressed="${r.id === t.role}" title="${esc(r.name + ': ' + r.summary)}">${esc(r.short)}</button>`).join('')}</div></div>`).join('')
+  const rows = v.turrets.length ? v.turrets.map(t => `<div class="df-turret"><b>${esc(t.label)}${defStars(t)}</b>${roleCardsHtml(v, t)}</div>`).join('')
     : '<p class="small mute">Build a Defense Turret at Forward Command first.</p>';
-  const roleHelp = v.roles.map(r => `<li><b>${esc(r.short)}</b> ${esc(r.summary)}</li>`).join('');
   const state = v.alert ? `${esc(v.alert.factionName)} attacks from the ${esc(v.alert.flankLabel)}. Answer it on the Base screen.` : `Quiet. Next attack in about ${defMins(v.nextAlertIn)} minutes of play.`;
   return `<h2>Base Defense</h2>
     <p class="small mute">Radar: ${state} An attack has no timer, destroys no building and takes nothing from your stock. Win for a bounty, a 30 minute Victory boost and faster turrets in your next defense; lose and output is 15% lower for 5 minutes.</p>
     <div class="fill-line"><span>Defense rating</span><b>${fmt(v.power)}</b></div>
     ${defPartsRows((SNS.w5call('defenseBrief', S) || {}).parts).map(([k, n]) => `<div class="fill-line df-part"><span>${esc(k)}</span><b>${esc(n)}</b></div>`).join('')}
     <p class="small mute" style="margin:2px 0 6px">${DEF_PARTS_NOTE}</p>
-    <div class="fill-line"><span>Held / pushed back</span><b>${v.stats.wins} / ${v.stats.losses}</b></div>
+    <div class="fill-line"><span>Held / pushed back</span><b>${v.stats.wins} / ${v.stats.losses}</b></div><div class="fill-line"><span>Held in a row</span><b>${v.row}${v.row >= v.bannerAt ? " · banner up" : ""}</b></div>
     <div class="fill-line"><span>Walls</span><b>${v.barricades}</b></div>
-    <h3>Turret roles</h3><div class="df-turrets">${rows}</div><ul class="df-help">${roleHelp}</ul>
+    <h3>Turret roles</h3><p class="small mute df-tap">Tap a card to set that turret's role. It costs nothing.</p><div class="df-turrets">${rows}</div>
     ${v.last ? `<p class="small">${esc(v.last.coachLine || '')}</p>` : ''}
     <button class="btn fill-go" data-act="def_close">Close</button>`;
 }
-function defenseRefreshPanel() { if ($('modal').querySelector('.def-box')) modal(defensePanelHtml(), 'def-box'); }
+// item 11: with cards the panel is taller than a phone screen, so a tap on a card keeps the panel scrolled where it was
+function defenseRefreshPanel() {
+  const box = $('modal').querySelector('.def-box'); if (!box) return;
+  const y = box.scrollTop;
+  modal(defensePanelHtml(), 'def-box');
+  const now = $('modal').querySelector('.def-box'); if (now) now.scrollTop = y;
+}
 // The fight is on: the notice that called for an answer goes, on screen or still in the line
 const ATTACK_NOTICE = /Open Command to answer\. No timer\.$/;
 function attackNoticeGone() {
@@ -10061,7 +10149,7 @@ const defBriefOpen = () => !!$('modal').querySelector('.brief-box');
 function defPartsRows(p) {
   if (!p) return [];
   const rows = [['Forward Command', fmt(p.base)]];
-  if (p.turrets) rows.push([`${p.turrets} turret${p.turrets === 1 ? '' : 's'}`, '+' + fmt(p.turretSum)]);
+  if (p.turrets) rows.push([`${p.turrets} turret${p.turrets === 1 ? '' : 's'}${p.stars ? ` with ${p.stars} star${p.stars === 1 ? '' : 's'}` : ''}`, '+' + fmt(p.turretSum)]);
   if (p.synergy) rows.push([`${p.roles} different turret roles`, '+' + fmt(p.synergy)]);
   if (p.walls) rows.push([`${p.walls} wall${p.walls === 1 ? '' : 's'}`, '+' + fmt(p.wallSum)]);
   if (p.mult !== 1) rows.push(['Faster turrets from your last win', '×' + p.mult]);
@@ -10102,7 +10190,8 @@ function defBriefHtml() {
   const rec = a.verdict && a.verdict.done ? a.verdict.better : null;
   const pct = a.bountyLive && a.bountyLive.alloy ? Math.round(100 * a.bountyAuto.alloy / a.bountyLive.alloy) : 75;
   const btn = (act, key, name, line) => `<button type="button" class="bf-btn${rec === key ? ' main' : ''}" data-act="${act}" data-bf="${key}"><b>${name}${rec === key ? ' <em>Recommended</em>' : ''}</b><span>${esc(line)}</span></button>`;
-  const units = br.units.map(u => `<div class="bf-unit">${defUnitPic(u)}<span><b>${u.count} ${esc(u.label)}</b>${u.tag ? `<small>${esc(u.tag)}</small>` : ''}</span></div>`).join('');
+  const waves = br.waves > 1 ? `<p class="bf-waves">${br.units.some(u => u.boss) ? (br.waves === 2 ? 'Two waves. The second brings the boss.' : 'Three waves. The last brings the boss.') + ' While it stands, the others hit harder.' : br.waves === 2 ? 'Two waves. The second is the larger.' : 'Three waves. The last is the largest.'}</p>` : '';
+  const units = br.units.map(u => `<div class="bf-unit">${defUnitPic(u)}<span><b>${u.boss ? '' : u.count + ' '}${esc(u.label)}</b>${u.tag ? `<small>${esc(u.tag)}</small>` : ''}</span></div>`).join('');
   const parts = defPartsOpen ? `<button type="button" class="bf-parts" data-act="def_parts" aria-label="Close the list">${defPartsRows(br.parts).map(([k, n]) => `<span><i>${esc(k)}</i><b>${esc(n)}</b></span>`).join('')}<span class="sum"><i>Defense rating</i><b>${fmt(br.parts.total)}</b></span><small>${DEF_PARTS_NOTE}</small></button>` : '';
   const C = defCoach, st = C && C.steps[C.i];
   const coach = st ? `<div class="bf-coach" role="status"><div class="bc-h">${caretFace('xs')}<b>Caret</b><i>${C.i + 1} of ${C.steps.length}</i>
@@ -10112,7 +10201,7 @@ function defBriefHtml() {
     <div class="bf-top"><h2>${ico('threat')}<span>${esc(a.factionName)} attack from the ${esc(a.flankLabel)}</span></h2>
       <button type="button" class="bf-x" data-act="def_help" aria-label="Help: Base Defense" title="Help: Base Defense">?</button><button type="button" class="bf-x" data-act="closemodal">Close</button></div>
     <div class="bf-mid" data-bf="mid">${defBriefMap(br, a)}
-      <div class="bf-info"><div class="bf-units">${units}</div>
+      <div class="bf-info"><div class="bf-units">${units}</div>${waves}
         <div class="bf-row them"><span>Their force</span><i><u style="width:${w(a.attackerPower)}%"></u></i><b>${fmt(a.attackerPower)}</b></div>
         <button type="button" class="bf-row you" data-act="def_parts" aria-expanded="${defPartsOpen}" title="Tap to see what your Defense rating is made of"><span>Defense rating</span><i><u style="width:${w(a.defensePower)}%"></u></i><b>${fmt(a.defensePower)}</b><em>What counts?</em></button>
         ${a.verdict ? `<p class="bf-v">${esc(a.verdict.lines.alone)}</p><p class="bf-v">${esc(a.verdict.lines.fight)}</p>` : ''}
@@ -10199,7 +10288,7 @@ function renderFxChips() {
 // o is defenseView().last. After an Auto-Defend the three figures are those of one of the eight test fights.
 function defResultHtml(o, v, still) {
   const win = o.result === 'win', f = o.fight, side = o.flankLabel || 'attacked', auto = o.mode === 'auto';
-  const list = (o.units || []).map(u => `${u.count} ${u.label}`), who = list.length > 1 ? list.slice(0, -1).join(', ') + ' and ' + list[list.length - 1] : list[0] || 'the attackers';
+  const list = (o.units || []).map(u => u.boss ? u.label : `${u.count} ${u.label}`), who = list.length > 1 ? list.slice(0, -1).join(', ') + ' and ' + list[list.length - 1] : list[0] || 'the attackers';
   const sub = win ? (o.mode === 'fallback' ? `Your line broke, but your turrets held the ${side} side against ${who}.` : `The ${side} side held against ${who}.`)
     : o.fellBack ? `You fell back from the ${side} side. Nothing was destroyed or taken.` : `The ${side} side broke. Nothing was destroyed or taken.`;
   const mmss = n => `${Math.floor(n / 60)}:${String(n % 60).padStart(2, '0')}`;
@@ -10214,14 +10303,15 @@ function defResultHtml(o, v, still) {
   const t = o.tests;
   const said = o.fellBack ? 'You fell back before the fight was decided, so it counts as pushed back.'
     : auto && t ? (win ? `Your turrets alone held ${t.held} of ${t.of} test fights.` : `Your turrets alone held only ${t.held} of ${t.of} test fights, so defend live or change a turret role next time.`)
-    : win && o.mode !== 'fallback' ? 'Your defense stopped every attacker before Forward Command fell.'
+    : win && o.mode !== 'fallback' ? 'Your defense stopped every attacker. Forward Command stands.'
     : o.coachLine || (win ? 'Your turrets alone would have held. You get the Auto-Defend reward.' : `The ${side} side broke before the attackers were stopped. Add walls on their path, or send your squads in a live fight.`);
   // one sentence why; what to do about it stands under it
   const cut = said.search(/[.!?] /), why = cut < 0 ? said : said.slice(0, cut + 1), tip = cut < 0 ? '' : said.slice(cut + 2);
-  const foot = v ? `Held ${v.stats.wins} · Pushed back ${v.stats.losses} · Next attack in about ${defMins(v.nextAlertIn)} minutes of play.` : '';
+  const foot = v ? `Held ${v.stats.wins} · Pushed back ${v.stats.losses}${v.row > 1 ? ` · In a row ${v.row}` : ''} · Next attack in about ${defMins(v.nextAlertIn)} minutes of play.` : '';
   return `<div class="defres ${win ? 'win' : 'loss'}"><h2>${ico(win ? 'good' : 'threat')}<span>${win ? 'Held' : 'Pushed back'}</span></h2>
     <p class="dr-sub">${esc(sub)}</p>${tiles}${pay}
     <p class="dr-why">${esc(why)}</p>${tip ? `<p class="dr-tip">${esc(tip)}</p>` : ''}
+    ${o.newStars || o.banner ? `<p class="dr-fx star">${[o.newStars ? `${o.newStars} turret${o.newStars === 1 ? ' earns' : 's earn'} a star: 4% stronger.` : '', o.banner ? 'Five held in a row: your banner flies over the base.' : ''].filter(Boolean).join(' ')}</p>` : !win && o.row > 0 ? `<p class="dr-fx">Your row of held attacks drops to ${o.row}. Your turrets keep their stars.</p>` : ''}
     <p class="dr-foot">${esc(foot)}</p>
     <div class="dr-btns">${win ? '<button type="button" class="btn" data-act="def_open">Defense details</button><button type="button" class="btn primary" data-act="closemodal">Back to base</button>'
       : '<button type="button" class="btn primary" data-act="def_open">Change turret roles</button><button type="button" class="btn" data-act="closemodal">Back to base</button>'}</div></div>`;
@@ -10229,9 +10319,9 @@ function defResultHtml(o, v, still) {
 function showDefResult() {
   const v = S && SNS.defenseView ? SNS.defenseView(S) : null;
   if (!v || !v.last) return false;
-  const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const still = lessMotion();
   modal(defResultHtml(v.last, v, still), 'defres-box');
-  if (!still) countUp($('modal'));
+  if (!still) { countUp($('modal')); lootIn('.dr-pay', '.dr-chip', 700); }   // after the first bars of the result's music
   return true;
 }
 
@@ -10251,10 +10341,13 @@ function fortifyHtml(v) {
   const sel = bl.items.find(b => b.id === fortSel), sealed = !!(f && f.sealed);
   const chips = bl.items.map(b => `<button class="btn sm${b.id === fortSel ? ' primary' : ''}" data-act="fort_sel" data-id="${esc(b.id)}" aria-pressed="${b.id === fortSel}">Wall ${b.n} · Mk ${b.level}</button>`).join('');
   const nud = (l, dx, dz, da, t) => `<button class="btn sm" data-act="fort_nudge" data-dx="${dx}" data-dz="${dz}" data-da="${da}" aria-label="${t}">${l}</button>`;
+  // item 10: "Place for me" sits in the head of the view, so it is there without scrolling; greyed with its reason when no wall is free
+  const free = bl.free != null ? bl.free : Math.max(0, bl.max - bl.items.length);
+  const auto = `<button type="button" class="btn sm dd-auto" data-act="fort_auto" ${free ? '' : 'disabled'} title="Puts every free wall where your turrets hold the most test fights against this attack. No cost. You can still move them.">Place for me</button>${free ? '' : `<span class="small mute dd-why">All ${bl.max} walls are placed.</span>`}`;
   const pad = sel ? `<div class="dd-row dd-pad" role="group" aria-label="Move wall">${nud('N', 0, -0.5, 0, 'Move north')}${nud('S', 0, 0.5, 0, 'Move south')}${nud('W', -0.5, 0, 0, 'Move west')}${nud('E', 0.5, 0, 0, 'Move east')}${nud('⟲', 0, 0, -0.26, 'Rotate left')}${nud('⟳', 0, 0, 0.26, 'Rotate right')}
     <button class="btn sm" data-act="fort_up" ${sel.upgradeCost ? '' : 'disabled'}>${sel.upgradeCost ? 'Upgrade ' + costNeed(sel.upgradeCost) : 'Max'}</button><button class="btn sm ghost" data-act="fort_rm">Remove</button></div>` : '';
-  return `<div class="dd-h"><b>Place walls · ${esc((f && f.routes[0] && f.routes[0].label) || '')} side</b><span class="dd-cue${sealed ? ' amber' : ''}" data-k="cue">${sealed ? 'Path blocked: enemies must break the walls.' : 'Path open: enemies walk the dotted route.'}</span></div>
-    <div class="small mute dd-note">Add up to ${bl.max} walls on the dotted route. Optional. They steer attackers; a fully blocked route makes them break through.</div>
+  return `<div class="dd-h"><b>Place walls · ${esc((f && f.routes[0] && f.routes[0].label) || '')} side</b><span class="dd-cue${sealed ? ' amber' : ''}" data-k="cue">${sealed ? 'Path blocked: enemies must break the walls.' : 'Path open: enemies walk the marked route.'}</span>${auto}</div>
+    <div class="small mute dd-note">Add up to ${bl.max} walls on the marked route, or tap Place for me. Optional. They steer attackers; a fully blocked route makes them break through.</div>
     <div class="dd-row">${chips}<button class="btn sm" data-act="fort_add" ${bl.items.length >= bl.max ? 'disabled' : ''}>+ Wall (${bl.items.length}/${bl.max})</button></div>${pad}
     <div class="dd-row"><button class="btn primary" data-act="def_live">Defend live</button><button class="btn" data-act="def_auto">Auto-Defend</button><button class="btn ghost" data-act="fort_done">Done</button></div>`;
 }
@@ -10263,10 +10356,20 @@ function fortifyHtml(v) {
 // with icon, name and a cooldown ring (liveButtonsHtml, element #deffight). The numbers are patched in place.
 function liveDockHtml(v) {
   const L = v.live; if (!L) return '';
-  return `<div class="dd-top df-top"><div class="dd-bar dd-att" title="Attackers still standing"><span data-k="count">Attackers</span><i><u data-k="att"></u></i></div>
+  return `<div class="dd-top df-top"><div class="dd-bar dd-att" title="All attackers still to beat"><span data-k="count">Attackers</span><i><u data-k="att"></u></i></div>
     <div class="dd-bar dd-hq" title="Forward Command's health"><span>Forward Command</span><i><u data-k="hq"></u></i><b data-k="hqn"></b></div>
     <span class="dd-cue amber" data-k="surge" title="Attackers move and fire 15% faster for 8 s." hidden>Enemy rush</span>
-    <button type="button" class="btn sm ghost dd-fall" data-act="dd_fallback" data-k="fall" title="Ends the fight now as a loss: output -15% for 5 minutes. Nothing is destroyed or taken.">Fall back</button></div>`;
+    <button type="button" class="btn sm ghost dd-fall" data-act="dd_fallback" data-k="fall" title="Ends the fight now as a loss: output -15% for 5 minutes. Nothing is destroyed or taken.">Fall back</button></div><div class="dd-boss" data-k="boss" hidden><span></span><i><u></u></i></div><p class="dd-line" data-k="line" role="status" hidden></p>`;
+}
+// Every new thing in a fight is explained once, in one line under the strip, one line at a time
+let defLines = [], defLineEnd = 0;
+function defFirst(key, text) { const seen = caretState().seen, k = 'fight:' + key; if (seen[k]) return; seen[k] = 1; defLines.push(text); }
+function defLinePatch(el) {
+  if (!el) return;
+  const now = performance.now();
+  if (defLines.length && defLineEnd && now >= defLineEnd) { defLines.shift(); defLineEnd = 0; }
+  if (defLines.length && !defLineEnd) defLineEnd = now + 5500;
+  const t = defLines[0] || ''; if (el.textContent !== t) el.textContent = t; if (el.hidden !== !t) el.hidden = !t;
 }
 const defSquadsSeen = () => Number(caretState().seen.defsquads) || 0;   // how often the player has sent squads (the tag shows the first two times)
 function liveButtonsHtml(v) {
@@ -10286,8 +10389,17 @@ function defDockPatch(el, v) {
   const q = k => el.querySelector(`[data-k="${k}"]`), L = v.live;
   if (v.phase === 'prep') { const p = q('prep'); if (p) p.textContent = Math.ceil(v.prepT) + ' s'; return; }
   if (v.phase !== 'live' || !L) return;
-  const c = q('count'), ct = `Attackers ${L.alive} of ${L.total}`; if (c && c.textContent !== ct) c.textContent = ct;
-  const at = q('att'); if (at) at.style.width = (L.total ? Math.round(100 * L.alive / L.total) : 0) + '%';
+  // item 169: which wave, how many of it still stand, and in the breather the count to the next one. The bar is the whole attack.
+  const c = q('count'), ct = L.waves > 1 ? (L.rest && L.nextIn != null ? `Next wave in ${Math.ceil(L.nextIn)}` : `Wave ${Math.max(1, L.wave)} of ${L.waves} · ${L.alive} left`) : `Attackers ${L.alive} of ${L.total}`; if (c && c.textContent !== ct) c.textContent = ct;
+  const at = q('att'); if (at) at.style.width = (L.total ? Math.round(100 * (L.total - (L.down || 0)) / L.total) : 0) + '%';
+  if (L.spawned && L.waves > 1) defFirst('waves', L.waves === 2 ? 'Two waves come. The second is the larger.' : 'Three waves come. The last is the largest.');
+  if (L.spawned && L.alive > 0 && L.elapsed > 4) defFirst('focus', 'Tap an attacker. Your turrets aim at it for 6 seconds.');
+  { const b = q('boss'); if (b) { b.hidden = !L.boss; if (L.boss) { const nm = b.querySelector('span'), t = `Boss: ${L.boss.name}${L.boss.broken ? ' (broken)' : ''}`; if (nm.textContent !== t) nm.textContent = t; b.querySelector('u').style.width = Math.max(1, Math.round(100 * L.boss.hp / Math.max(1, L.boss.maxHp))) + '%'; } } }
+  if (L.boss) defFirst('boss', 'A boss! Its wide red ring hits everything inside. Tap it: all turrets fire at it.');
+  if (L.boss) defFirst('drive', 'The boss makes the others hit harder. Tap it to stop.');
+  if (L.broken > 0) defFirst('break', 'Broken! Its plating is gone and every hit counts three times.');
+  if (L.aims > 0) defFirst('ring', 'Red ring: a heavy shot lands there. A stun stops it.');
+  defLinePatch(q('line'));
   const hq = q('hq'); if (hq && L.hq) hq.style.width = Math.round(100 * L.hq.hp / L.hq.maxHp) + '%';
   const hn = q('hqn'), ht = L.hq ? Math.max(L.hq.hp > 0 ? 1 : 0, Math.round(100 * L.hq.hp / L.hq.maxHp)) + '%' : ''; if (hn && hn.textContent !== ht) hn.textContent = ht;
   const sg = q('surge'); if (sg) sg.hidden = !(L.surgeT > 0);
@@ -10299,7 +10411,7 @@ function defDockPatch(el, v) {
     const b = fq('cd_' + k); if (!b) continue;
     const cd = L.cds[k] || 0, on = k === 'overcharge' && L.overchargeT > 0;
     b.style.setProperty('--cd', cd > 0 ? Math.min(1, cd / ((L.cdMax && L.cdMax[k]) || cd)).toFixed(3) : '0');
-    set(b.querySelector('em'), cd > 0 ? String(Math.ceil(cd)) : ''); b.classList.toggle('on', on); b.disabled = cd > 0 || !L.spawned;
+    set(b.querySelector('em'), cd > 0 ? String(Math.ceil(cd)) : ''); b.classList.toggle('on', on); b.disabled = cd > 0 || !L.spawned; readyPing('def' + k, cd > 0, L.spawned);
   }
   const sq = fq('squads');
   if (sq) {
@@ -10544,6 +10656,7 @@ function renderAll() {
   renderTopBar();
   renderBottomConsole();
   renderOverlay();
+  screenMove();
   document.body.classList.toggle('ov-open', !$('overlay').hidden);   // desktop toasts drop to the bottom, clear of screen titles
   renderSweepBanner();
   renderBuildBanner();
@@ -10874,7 +10987,7 @@ function act(a, d) {
     case 'ws_buy': {
       const w = SNS.WORKSHOP_BY_ID[d.id]; if (!w) break;
       const n = SNS.buyWorkshop(S, d.id, wsBuyN(d.id));
-      if (n) { wsBought = { id: d.id, n, at: performance.now() }; SFX.play('buy'); }
+      if (n) { wsBought = { id: d.id, n, at: performance.now() }; const lv = S.workshop[d.id] || 0; SFX.play(w.group === 'refit' && Math.floor(lv / 25) > Math.floor((lv - n) / 25) ? 'level_up' : 'buy'); }   // every 25th level adds 35% to the whole refit
       else toast(`${w.name} needs ${fmt(Math.max(0, SNS.workshopCost(S, d.id, wsBuyN(d.id)) - S.res.salvage))} more Salvage.`);
       break;
     }
@@ -11253,7 +11366,7 @@ function act(a, d) {
         if (o === 'retreat') { rbRet = null; if (!rbSeen().auto) rbBack = { raid: R, at: performance.now() }; coachKey = ''; }
         else if (o === 'auto') rbDone('auto');
         let chirp = null;   // the order's own chirp where there is one, the plain radio blip otherwise: never both
-        try { if (window.SNS_COMMS_SFX) { if (!window.__snsCommsInit) { window.__snsCommsInit = true; SNS_COMMS_SFX.init(); } chirp = SNS_COMMS_SFX.playOrder('ord_' + o); } } catch (_) { /* audio is optional */ }
+        try { if (window.SNS_COMMS_SFX) { if (!window.__snsCommsInit) { window.__snsCommsInit = true; SNS_COMMS_SFX.init(); } if (window.SNSTouch) SNSTouch.buzz('order'); chirp = SFX.speak && !SFX.speak('ord', 0.22) ? { reason: 'lane' } : SNS_COMMS_SFX.playOrder('ord_' + o); } } catch (_) { /* audio is optional */ }
         if (!chirp || chirp.reason === 'unknown' || chirp.reason === 'no_audio') SFX.play('radio_order');
       }
       renderRaidHud(); renderRaidBottomDeck();
@@ -11586,7 +11699,7 @@ function act(a, d) {
         if (g && S.rollbacks === 1) toast('Trials unlocked in Command. Overwrite bases under a handicap to earn permanent rewards.');
       } else confirm = 'rollback';
       break;
-    case 'doctrine': SNS.buyDoctrine(S, d.id); break;
+    case 'doctrine': { if (SNS.buyDoctrine(S, d.id)) { const D = (SNS.DOCTRINE || []).find(x => x.id === d.id); if (D && (S.doctrine[d.id] || 0) >= D.max) SFX.play('level_up'); } break; }   // the last level of a line
     case 'toggle_relic': {
       const r = SNS.toggleRelic(S, d.id);
       if (r.ok) toast(`${SNS.FACTION_RELICS[d.id].name} ${r.slotted ? 'slotted into Fleet' : 'unslotted'}.`);
@@ -11676,6 +11789,7 @@ function act(a, d) {
       break;
     case 'comfort':
       if (d.v === 'shake') { if (window.World && World.setShake) World.setShake(!World.getShake()); }
+      else if (d.v === 'buzz') { if (window.SNSTouch) SNSTouch.setOn(!SNSTouch.on); }
       else if (COMFORT[d.v]) { try { localStorage.setItem(COMFORT[d.v][0], comfortOn(d.v) ? '0' : '1'); } catch (_) {} comfortApply(); }
       showSettingsMenu();
       $('modal').querySelector(`[data-act="comfort"][data-v="${d.v}"]`)?.focus({ preventScroll: true });
@@ -11876,6 +11990,7 @@ function act(a, d) {
     case 'fort_done': fortOpen = false; renderDefDock(); if (defenseAlertUp()) openDefBrief(); break;   // "then choose": back to the briefing
     case 'fort_sel': fortSel = d.id; renderDefDock(); break;
     case 'fort_add': { const r = SNS.w5call('barricadeAdd', S); if (r && r.ok) { fortSel = r.id; save(); SFX.play('build_place'); } else toast((r && r.reason) || 'Could not place it.'); renderDefDock(); break; }
+    case 'fort_auto': { const r = SNS.w5call('barricadeAuto', S); if (r && r.ok) { fortSel = r.ids[0]; save(); SFX.play('build_place'); toast(`${r.placed} wall${r.placed === 1 ? '' : 's'} placed. Your turrets alone hold ${r.held} of ${r.of} test fights. You can still move them.`); } else toast((r && r.reason) || 'Could not place the walls.'); renderDefDock(); break; }   // item 10
     case 'fort_nudge': { const r = SNS.w5call('barricadeNudge', S, fortSel, Number(d.dx), Number(d.dz), Number(d.da)); if (r && r.ok) save(); else toast((r && r.reason) || 'Blocked.'); renderDefDock(); break; }
     case 'fort_up': { const r = SNS.w5call('barricadeUpgrade', S, fortSel); if (r && r.ok) { save(); SFX.play('buy'); } else toast((r && r.reason) || 'Could not upgrade it.'); renderDefDock(); break; }
     case 'fort_rm': { const r = SNS.w5call('barricadeRemove', S, fortSel); if (r && r.ok) save(); else toast((r && r.reason) || 'Could not remove it.'); renderDefDock(); break; }
@@ -12053,8 +12168,12 @@ addEventListener('touchstart', e => { rowTouchAt = rowSlides(e.target) ? perform
 addEventListener('touchmove', () => { if (rowTouchAt) rowTouchAt = performance.now(); }, { capture: true, passive: true });
 for (const t of ['touchend', 'touchcancel']) addEventListener(t, () => { if (rowTouchAt) rowTouchAt = performance.now() - 2250; }, { capture: true, passive: true });   // the tap that follows still finds its button
 const RAID_PRESS_ZONE = '#rightconsole, #centerconsole, #raidhud';
+// The first press builds the whole sound desk (about 100 ms on a slow phone): the button goes down first, the desk after that picture.
+// A finger that leaves sooner, and every press after the first, finds it at once.
+let soundUp = false;
+document.addEventListener('pointerup', () => { soundUp = true; SFX.unlock(); }, true);
 document.addEventListener('pointerdown', e => {
-  SFX.unlock();
+  if (soundUp) SFX.unlock(); else requestAnimationFrame(() => setTimeout(() => SFX.unlock(), 0));
   raidPress = null;
   if (!S || !S.raid || e.button !== 0) return;
   const b = e.target.closest('[data-act]');
@@ -12070,7 +12189,7 @@ const pressKind = b => (b.dataset.act === 'screen' || b.dataset.act === 'group' 
 // a greyed-out button says no when tapped (a disabled control gets no click, so watch the pointer; a scroll cancels it)
 let offTap = null;
 document.addEventListener('pointerdown', e => { const b = e.target.closest && e.target.closest('[data-act]'); offTap = b && b.disabled ? { b, x: e.clientX, y: e.clientY } : null; }, true);
-document.addEventListener('pointerup', e => { const t = offTap; offTap = null; if (t && Math.hypot(e.clientX - t.x, e.clientY - t.y) < 10) { SFX.unlock(); SFX.play('deny'); } }, true);
+document.addEventListener('pointerup', e => { const t = offTap; offTap = null; if (t && Math.hypot(e.clientX - t.x, e.clientY - t.y) < 10) { SFX.unlock(); SFX.play('deny'); denyAnswer(t.b, missingFor(t.b)); } }, true);
 document.addEventListener('pointercancel', () => { offTap = null; }, true);
 document.addEventListener('click', e => {
   if (moreOpen && !e.target.closest('#morepop,.tab.more')) { moreOpen = false; renderTabBar(); }
@@ -12183,7 +12302,7 @@ document.addEventListener('keydown', e => {
   if (screen === 'base' && !$('modal').innerHTML) {
     let k = e.key.toUpperCase();
     if (k === 'M' && !e.ctrlKey && !e.metaKey && !e.altKey && SNS.isHomeBuilt(S, 'hangar')) { if (moveMode || buildMode) exitBuildMode(); act('screen', { s: 'world' }); return; }
-    if (k === 'C' && !e.ctrlKey && !e.metaKey && !e.altKey && !e.repeat && DESK_MQ.matches && !$('drawertoggle').hidden && !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || '')) { act('toggle_drawer', {}); return; }
+    if (k === 'C' && !e.ctrlKey && !e.metaKey && !e.altKey && !e.repeat && DESK_MQ.matches && ['drawertoggle', 'centerconsole'].some(id => $(id).checkVisibility({ visibilityProperty: true })) && !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || '')) { act('toggle_drawer', {}); return; }
     if (keyMode === 'numbers') k = /^[1-6]$/.test(e.key) ? GRID_KEYS[+e.key - 1] : '';   // with numbers chosen, no letter fires a building action
     const cmd = k && currentCmds.find(x => x.hk === k && (x.enabled || x.open));
     if (cmd) act(cmd.actName, cmd.dataObj || {});
@@ -12296,7 +12415,7 @@ function frame(ts) {
         SFX.play('research_done');
         for (const k in UNIT_UNLOCK_MAP) {
           if (!prevUnitRes[k] && S.research && S.research[k] > 0 && !S.raid && !$('modal').innerHTML && !introQ.includes('unit:' + k)) {
-            unitUnlockCard(k);
+            if (SNS.defenseFighting(S)) unitCardDue = k; else unitUnlockCard(k);   // never over a Base Defense: the card stopped the fight under it
             break;
           }
         }
@@ -12324,6 +12443,7 @@ function frame(ts) {
         const raidDt = typeof SNS.setRaidSpeed === 'function' ? fdt : fdt * (S.raid.speedScale != null ? S.raid.speedScale : 1);
         if (!$('modal').innerHTML && !turnGate && !window.__freeze) SNS.tickRaid(S, raidDt);
         const raid = S.raid;
+        if (window.SNSTouch) SNSTouch.raid(raid);
         if (raid.status === 'active' || raidBlame.R !== raid) trackRaidDamage(raid);
         if (bayWatch) checkBayWatch(raid);
         if (!raid.selAll && raid.squads.find(q => q.id === raid.selectedSquadId)?.state === 'wiped') {
@@ -12369,6 +12489,7 @@ function frame(ts) {
         }
         renderSweepBanner();
       }
+      if (window.SNSTouch) { if (!S.raid) SNSTouch.raid(null); SNSTouch.defense(S.raid ? null : S.basedef); }
       SNS.tickBoarding(S, fdt);
 
       if (!S.raid) { updateFastBars(); tickHudCounters(fdt); }
@@ -12445,6 +12566,11 @@ function onWorldPick(pick) {
     if (moveMode && !buildMode) { pickMoveTarget(pick.id); return; }
     const te = SNS.activeLayout(S)[pick.id];
     if (te) toast(`Defense Turret: ${te.status === 'built' ? 'online' : 'under construction'}. Move it from this base's Command panel.`);
+    return;
+  }
+  if (pick.kind === 'def_enemy') {   // item 175: tap an attacker in the live fight, the turrets aim at it
+    const r = SNS.w5call('defenseFocus', S, pick.id);
+    if (r && r.ok) SFX.play('radio_order');
     return;
   }
   if (pick.kind === 'base_raider') {

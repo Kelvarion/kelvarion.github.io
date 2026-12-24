@@ -1,6 +1,6 @@
 // Signal and Static: Channels, the communication screen (F16, 24 Dec 2026).
 // One speaker in a large window, their words typed out with a quiet voice, SIGNAL's answers as buttons with the exact
-// effect on the right. The words are in comms_text.js, the rules in sim.js (comms*, and the diplomacy functions that
+// effect on the right. The words are in comms_text.js and comms_text2.js (the second book), the rules in sim.js (comms*, and the diplomacy functions that
 // were there before), the pictures in assets/comms/ (comms_media.js lists the files that exist), the look in comms.css.
 //
 // Parts: TEXT (pages, placeholders, which greeting comes next), VOICES (six small synthesized babbles and the plan that
@@ -57,7 +57,12 @@
     const g = words()[fid].greet, G = SNS.ensureGalaxy(S), E = G.empires[fid], L = SNS.commsState(S).last[fid] || {}, N = SNS.commsNews(S, fid);
     const name = id => (G.worlds[id] && G.worlds[id].name) || 'that world';
     const why = re => { for (const h of N.hist) { const m = re.exec(String(h.why).replace(/ \(at cap\)$/, '')); if (m) return m; } return null; };
-    const c = [], add = (key, vars, state) => { const p = key.split('.').reduce((o, k) => o && o[k], g); if (p && p.length && (!state || state !== L.k)) c.push({ key, vars: vars || {}, state: state || null }); };
+    // the smaller news come at every second call at most, so that the mood of the day keeps its turn
+    const TU = SNS.COMMS_TUNE, turn = (SNS.commsState(S).calls[fid] || 0) % 2 === 0, dark = Object.values(G.worlds).find(w => w.owned && w.dark > 0);
+    const siege = () => { if (S.siege) add('siege', null, 'siege:' + Math.round(S.siege.postedT || 0)); };
+    const quietNews = () => { if (N.gap >= TU.long) add('long'); if (turn && N.lost > 0) add('lost'); };
+    const soon = () => { if (N.gap >= 0 && N.gap < TU.soon) add('soon', null, 'soon:' + Math.floor((S.t || 0) / TU.soonOnce)); };
+    const c = [], add = (key, vars, state) => { const p = key.split('.').reduce((o, k) => o && o[k], g); if (p && p.length && (!state || !(L.ks || [L.k]).includes(state))) c.push({ key, vars: vars || {}, state: state || null }); };
     let m;
     if (LISTENERS.includes(fid)) {
       if ((m = why(/^(?:You raided|Razed living world) (.+)$/))) add('betrayed', { world: m[1] });
@@ -71,18 +76,26 @@
       if (why(/^Request expired/)) add('expired');
       if (why(/^Declined: /)) add('declined');
       if ((m = why(/^You signed a .+ with the (\w+)$/))) { const r = Object.keys(SNS.FACTION_SHORT).find(k => SNS.FACTION_SHORT[k] === m[1]); if (r) add('rival.' + r); }
+      if (dark) add('dark', { world: dark.name }, 'dark:' + dark.id);
+      siege(); quietNews();
+      if (turn && N.freed > 0) add('bases');
+      if (turn && G.envoys.some(v => v.at === fid && !(v.cd > 0))) add('envoy', null, 'envoy:' + (E.treaty || 0));
+      soon();
     } else if (fid === 'null') {
-      const I = E && !E.broken && E.intent, d = Object.values(G.worlds).find(w => w.owned && w.dark > 0);
+      const I = E && !E.broken && E.intent, d = dark;
       if (I && SNS.intentHitsYou(S, 'null')) add('move', { world: name(I.target) }, 'move:' + I.target);
       if (d) add('dark', { world: d.name }, 'dark:' + d.id);
+      quietNews(); soon();
     } else if (fid === 'vex') {
       const w = Object.values(G.worlds).find(x => x.infestedBy === 'vex');
       if (N.cleared.length) add('cleared');
       if (w) add('nest', { world: w.name }, 'nest:' + w.id);
+      siege(); quietNews(); soon();
     } else if (fid === 'static') {
       if (S.siege) add('siege', null, 'siege:' + Math.round(S.siege.postedT || 0));
       if (N.freed > 0) add('freed');
       if (SNS.frontierOpen(S) && !SNS.commsState(S).used['static.greet.lien']) add('lien');
+      quietNews(); soon();
     }
     if (c.length) return c[0];
     return { key: bandPool(g, E && fid !== 'static' && fid !== 'vex' ? bandKey(SNS, E) : 'hostile'), vars: {}, state: null };
@@ -714,19 +727,19 @@
   // ---- topics
   function topicState(t) {
     const e = E(), c = C(), asked = !!(c.topics[fid] && c.topics[fid][t.id]);
-    if (t.needs === 'rollback' && !((api.S().rollbacks || 0) > 0)) return null;
-    if (/^topic:/.test(t.needs || '') && !(c.topics[fid] && c.topics[fid][t.needs.slice(6)])) return null;
-    const need = BAND_AT[t.min] || BAND_AT.neutral, r = Math.floor(e.rel);
-    return { t, asked, off: r < need[0] && !asked ? `Needs ${need[1]} (${need[0]}), now ${r}` : '' };
+    if (!SNSx().commsNeeds(api.S(), fid, t.needs)) return null;
+    const need = BAND_AT[t.min] || BAND_AT.neutral, r = Math.floor(e.rel), wait = !asked && t.tale && t.tale[0] > 1 ? SNSx().commsTaleWait(api.S(), fid) : 0;
+    return { t, asked, off: asked ? '' : r < need[0] ? `Needs ${need[1]} (${need[0]}), now ${r}` : wait ? `The next part in ${api.time(wait)}` : '' };
   }
-  const topics = () => { const all = X().topics.map(topicState).filter(Boolean); return [...all.filter(x => !x.asked && !x.off), ...all.filter(x => x.off), ...all.filter(x => x.asked)]; };
+  // what is new comes first, and the next part of a story before everything else
+  const topics = () => { const all = X().topics.map(topicState).filter(Boolean), open = all.filter(x => !x.asked && !x.off); return [...open.filter(x => x.t.tale), ...open.filter(x => !x.t.tale), ...all.filter(x => x.off), ...all.filter(x => x.asked)]; };
   function talkSubject() { const n = topics().filter(x => !x.asked && !x.off).length; return { say: sig('talk'), tag: n ? `${n} new` : 'Talk', go: a => { talkPage = 0; you0(''); result(''); talk(); } }; }
   function talk() {
     scene = 'talk';
     const all = topics(), per = all.length <= 4 ? 4 : 3, pages = Math.ceil(all.length / per);
     if (talkPage >= pages) talkPage = 0;
     const part = all.slice(talkPage * per, talkPage * per + per);
-    answers([...part.map(x => Object.assign({ say: x.t.ask, off: x.off, dim: x.asked, go: () => topic(x.t) }, x.asked ? { tag: 'Asked' } : relTag(SNSx().COMMS_TUNE.topicRel))),
+    answers([...part.map(x => Object.assign({ say: x.t.ask, off: x.off, dim: x.asked, go: () => topic(x.t) }, x.asked ? { tag: 'Asked' } : x.t.tale ? { tag: `Part ${x.t.tale[0]} of ${x.t.tale[1]}`, tagCls: 'soft' } : relTag(SNSx().COMMS_TUNE.topicRel))),
       pages > 1 ? { say: 'More questions', tag: `${talkPage + 1} of ${pages}`, go: () => { talkPage = (talkPage + 1) % pages; talk(); } } : null,
       { say: sig('back'), tag: 'Back', cls: 'last', go: () => { you0(''); hub(); } }]);
   }
@@ -734,9 +747,9 @@
     scene = 'topic';
     const r0 = E().rel;
     say(pagesOf(t.lines), { you: t.ask }, () => {
-      const r = SNSx().commsTopic(api.S(), fid, t.id); keep();
+      const r = SNSx().commsTopic(api.S(), fid, t.id, !!t.tale); keep();
       if (r.ok && r.d) moved(r0); else relHtml();
-      if (t.more) answers([{ say: t.more.say, go: () => say(pagesOf(t.more.lines), { you: t.more.say }, talk) }, { say: sig('back'), tag: 'Back', cls: 'last', go: talk }]);
+      if (t.more) answers([{ say: t.more.say, go: () => { SNSx().commsMore(api.S(), fid, t.id); keep(); say(pagesOf(t.more.lines), { you: t.more.say }, talk); } }, { say: sig('back'), tag: 'Back', cls: 'last', go: talk }]);
       else talk();
     });
   }
@@ -765,7 +778,7 @@
     if (T.survey) all.splice(3, 0, { survey: true, i: 'survey', n: (c.asked[fid] && 'survey' in c.asked[fid]) ? (used.survey || 1) : 0 });
     all = all.map((a, k) => [a, k]).sort((p, q) => p[0].n - q[0].n || p[1] - q[1]).map(p => p[0]).slice(0, 4);
     hubSig = signature();
-    answers([...all.map(a => a.survey ? { say: T.survey.say, tag: a.n ? 'Taken' : 'Three questions', dim: !!a.n, go: survey }
+    answers([...all.map(a => a.survey ? { say: T.survey.say, tag: a.n ? T.survey.done || 'Taken' : T.survey.tag || 'Three questions', dim: !!a.n, go: survey }
       : { say: a.x.say, dim: !!a.n, go: () => { SNSx().commsTopic(api.S(), fid, a.i); keep(); say(a.x.back ? [a.x.back] : pagesOf(a.x.lines), { you: isAct(a.x.say) ? '' : a.x.say, word: a.x.word }, () => hub(true)); } }),
       { say: 'Goodbye.', tag: 'Close', cls: 'last', go: goodbye }],
       { facts: e && e.intent && !e.broken ? api.moveFacts(fid, e) : '' });
@@ -839,7 +852,8 @@
   function crewHub() {
     scene = 'crew';
     const S = api.S(), asked = SNSx().crewState(S).topics[fid] || {};
-    answers([...X().topics.filter(t => SNSx().crewWhen(S, t.when)).slice(0, 4).map(t => ({
+    const n = t => asked[t.id] || 0, all = X().topics.filter(t => SNSx().crewWhen(S, t.when)).map((t, i) => [t, i]).sort((p, q) => n(p[0]) - n(q[0]) || p[1] - q[1]).map(p => p[0]);   // what was asked least comes first
+    answers([...all.slice(0, 4).map(t => ({
       say: t.ask, dim: !!asked[t.id], tag: asked[t.id] ? 'Asked' : '',
       go: a => { SNSx().crewTopic(S, fid, t.id); keep(); say(t.lines, { you: a.say }, crewHub); },
     })), { say: sig('bye'), tag: 'Close', cls: 'last', go: goodbye }]);
@@ -1084,6 +1098,6 @@
     init, open: openChannel, close, back, key, frame, watch, matters, waiting, best, card,
     isOpen: () => open, ringing: () => !!(lineEl && !lineEl.hidden),
     get faction() { return fid; }, get scene() { return scene; },
-    __qa: { CREW_IDS, crewCall, crewWaits, splitPage, fill, pagesOf, greetKey, greeting, planSpeech, renderVoice, VOICES, FIDS, LISTENERS, devState, devScene, advance, typing, lineShow, effRel, state: () => ({ fid, scene, open, n: list.length, typing: typing(), voiceOn, spoken, video: !!vid, list: list.map(a => ({ say: a.say, tag: a.tag || '', off: a.off || '' })) }) },
+    __qa: { CREW_IDS, crewCall, crewWaits, splitPage, fill, pagesOf, greetKey, greeting, planSpeech, renderVoice, VOICES, FIDS, LISTENERS, devState, devScene, advance, typing, lineShow, effRel, choose, show: p => { scene = 'topic'; say([p], { you: '', instant: true }, null); }, state: () => ({ fid, scene, open, n: list.length, typing: typing(), voiceOn, spoken, video: !!vid, list: list.map(a => ({ say: a.say, tag: a.tag || '', off: a.off || '' })) }) },
   };
 });

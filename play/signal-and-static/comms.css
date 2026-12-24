@@ -120,7 +120,7 @@
 .cm-ans.off{background:#0b1322;border-style:dashed;border-left-style:solid;border-left-color:#475569}
 .cm-ans.off .cm-line{color:#a3b2c8}
 .cm-ans.off .cm-line small{color:#fcd34d}
-.cm-ans:active{background:#1b2d4a}
+
 .cm-ans.no{animation:cm-no .22s}
 @keyframes cm-no{25%{transform:translateX(-4px)}75%{transform:translateX(4px)}}
 @media (hover:hover) and (pointer:fine){

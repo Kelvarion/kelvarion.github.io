@@ -2443,19 +2443,20 @@ function denyIntent(s, fid) {
 
 // ---- Channels (24 Dec 2026, F16): talking to a faction face to face. Rules only: the words are in comms_text.js, the
 // screen in comms.js. Words move relation a little, once each, through addRel; every deed goes through the functions above.
-// S.comms: { met, last, calls, asked, topics, askAt, used }, made on demand and kept through a Rollback (they remember).
-const COMMS_TUNE = { firstRel: [5, 0, -5], topicRel: 1, askGap: 7200 };
+// S.comms: { met, last, calls, asked, topics, askAt, taleAt, used }, made on demand and kept through a Rollback (they remember).
+// taleGap: from one part of a story to the next; soon, long: what counts as calling again at once, and as a long silence
+const COMMS_TUNE = { firstRel: [5, 0, -5], topicRel: 1, askGap: 7200, taleGap: 3600, soon: 90, soonOnce: 600, long: 43200 };
 const COMMS_FACTIONS = ['mycelia', 'archon', 'abyssal'];              // the three who can be moved by words
 const COMMS_FIDS = ['mycelia', 'archon', 'abyssal', 'null', 'vex', 'static'];
 // relation for each answer of each question (index = answer); the words are in comms_text.js
 const COMMS_ASK = {
-  mycelia: { names: [4, -4, 0], sleep: [4, 0, -4], weed: [4, 0, -4], lonely: [4, 0, -4] },
-  archon:  { truth: [4, 0, -4], forget: [4, 0, -4], statue: [4, 0, -4], last: [4, 0, -4] },
-  abyssal: { hail: [4, 0, -4], wreck: [4, 0, -4], quiet: [4, 0, -4], song: [4, 0, -4] },
+  mycelia: { names: [4, -4, 0], sleep: [4, 0, -4], weed: [4, 0, -4], lonely: [4, 0, -4], doors: [4, 0, -4], anger: [4, 0, -4], stranger: [4, 0, -4], garden: [4, 0, -4] },
+  archon:  { truth: [4, 0, -4], forget: [4, 0, -4], statue: [4, 0, -4], last: [4, 0, -4], page: [4, 0, -4], accounts: [4, 0, -4], thanks: [4, 0, -4], hour: [4, 0, -4] },
+  abyssal: { hail: [4, 0, -4], wreck: [4, 0, -4], quiet: [4, 0, -4], song: [4, 0, -4], sinking: [4, 0, -4], noise: [4, 0, -4], sound: [4, 0, -4], box: [4, 0, -4] },
 };
 function commsState(s) {
   const C = s.comms && typeof s.comms === 'object' && !Array.isArray(s.comms) ? s.comms : (s.comms = {});
-  for (const k of ['met', 'last', 'calls', 'asked', 'topics', 'askAt', 'used']) if (!C[k] || typeof C[k] !== 'object') C[k] = {};
+  for (const k of ['met', 'last', 'calls', 'asked', 'topics', 'askAt', 'taleAt', 'used']) if (!C[k] || typeof C[k] !== 'object') C[k] = {};
   return C;
 }
 const commsMover = (s, fid) => { const E = COMMS_FACTIONS.includes(fid) && ensureGalaxy(s).empires[fid]; return E && !E.broken ? E : null; };
@@ -2491,14 +2492,33 @@ function commsAnswer(s, fid, qid, i) {
   const d = addRel(s, fid, Q[i], `You answered: ${qid}`);
   return { ok: true, d: Math.round(d), msg: '' };
 }
-// A subject the player asks about: remembered for everybody, +1 relation the first time for the three who listen
-function commsTopic(s, fid, id) {
+// A subject the player asks about: remembered for everybody, +1 relation the first time for the three who listen.
+// tale: the subject is one part of a story, and the next part comes COMMS_TUNE.taleGap later
+function commsTopic(s, fid, id, tale) {
   if (!COMMS_FIDS.includes(fid) || id == null) return { ok: false, d: 0, msg: 'Nobody answers.' };
   const C = commsState(s), T = C.topics[fid] || (C.topics[fid] = {});
   if (T[id]) { T[id]++; return { ok: false, d: 0, msg: 'You have asked that before.' }; }
   T[id] = 1;
+  if (tale) C.taleAt[fid] = Math.floor(s.t);
   const d = commsMover(s, fid) ? addRel(s, fid, COMMS_TUNE.topicRel, 'You asked about them') : 0;
   return { ok: true, d: Math.round(d), msg: '' };
+}
+// The second sentence of a subject was said too: only remembered (somebody else may speak of it later)
+function commsMore(s, fid, id) { const C = commsState(s), T = C.topics[fid] || (C.topics[fid] = {}); T[id + '+'] = 1; }
+// Seconds until they tell the next part of their story; 0 = now
+function commsTaleWait(s, fid) {
+  const at = commsState(s).taleAt[fid], gone = (s.t || 0) - at;
+  return Number.isFinite(at) && gone >= 0 && gone < COMMS_TUNE.taleGap ? Math.ceil(COMMS_TUNE.taleGap - gone) : 0;   // (a clock that ran backwards never blocks)
+}
+// What has to be true before a subject exists at all: 'rollback', 'topic:<id>' (asked before), 'call:<id>' (a call of the
+// crew was answered), or the name of a story moment (CREW_WHEN)
+function commsNeeds(s, fid, needs) {
+  if (!needs) return true;
+  if (needs === 'rollback') return (s.rollbacks || 0) > 0;
+  const [kind, id] = String(needs).split(':');
+  if (kind === 'topic') return !!(commsState(s).topics[fid] || {})[id];
+  if (kind === 'call') return crewState(s).seen[id] >= 0;
+  return !!CREW_WHEN[needs] && crewWhen(s, needs);
 }
 // The next sentence of a pool of n: every one is used before the first returns
 function commsPick(s, key, n) {
@@ -2512,20 +2532,27 @@ function commsPick(s, key, n) {
 const commsHistKey = h => h ? `${Math.round(h.t || 0)}|${h.d}|${h.why}` : '';
 const commsNests = s => Object.values(ensureGalaxy(s).worlds).filter(w => w.infestedBy === 'vex').map(w => w.id);
 function commsNews(s, fid) {
-  const L = commsState(s).last[fid], E = ensureGalaxy(s).empires[fid], out = { hist: [], treaty: E ? E.treaty || 0 : 0, treatyWas: L ? L.treaty || 0 : 0, cleared: [], freed: 0 };
+  const L = commsState(s).last[fid], E = ensureGalaxy(s).empires[fid], out = { hist: [], treaty: E ? E.treaty || 0 : 0, treatyWas: L ? L.treaty || 0 : 0, cleared: [], freed: 0, lost: 0, gap: -1 };
   if (!L) return out;
+  out.gap = (s.t || 0) >= (L.t || 0) ? (s.t || 0) - (L.t || 0) : -1;   // -1: the clock ran backwards (a Rollback), nothing to say about it
+  if (Number.isFinite(L.lost)) out.lost = Math.max(0, ((s.stats && s.stats.lost) || 0) - L.lost);
   for (const h of (E && E.hist) || []) { if (commsHistKey(h) === L.h) break; out.hist.push(h); }
   if (fid === 'vex') { const now = commsNests(s); out.cleared = (L.nests || []).filter(id => !now.includes(id)); }
-  if (fid === 'static') out.freed = Math.max(0, liberationCount(s) - (L.freed || 0));
+  if (fid === 'static' || Number.isFinite(L.freed)) out.freed = Math.max(0, liberationCount(s) - (L.freed || 0));
   return out;
 }
 function commsNote(s, fid, extra) {
   const C = commsState(s), E = ensureGalaxy(s).empires[fid], was = C.last[fid] || {};
   const L = C.last[fid] = { t: Math.floor(s.t), h: commsHistKey(E && E.hist && E.hist[0]), treaty: E ? E.treaty || 0 : 0 };
+  L.lost = (s.stats && s.stats.lost) || 0;
+  L.freed = liberationCount(s);
   if (was.k) L.k = was.k;
   if (fid === 'vex') L.nests = commsNests(s);
-  if (fid === 'static') L.freed = liberationCount(s);
-  return Object.assign(L, extra);
+  Object.assign(L, extra);
+  // a state that lasts (a siege, a dark world) is named once: the last few that were named
+  const named = Array.isArray(was.ks) ? was.ks : was.k ? [was.k] : [];
+  if (L.k) L.ks = [...named.filter(k => k !== L.k), L.k].slice(-8);
+  return L;
 }
 
 // ---- Calls from the crew (24 Dec 2026, F16 second part): the story told by the four people of the colony. The words are
@@ -2545,6 +2572,7 @@ const CREW_WHEN = {
   nodes2: s => liberationCount(s) >= 2, nodes3: s => liberationCount(s) >= 3,
   rollback1: (s, C) => (s.rollbacks || 0) > (C.rb0 || 0), citadel: (s, C) => !!(s.liberated && s.liberated.citadel) && !C.cit0,
   metBrood: s => !!commsState(s).met.mycelia, metNull: s => !!commsState(s).met.null,
+  askedAdaeze: s => !!(commsState(s).topics.mycelia || {})['adaeze+'],
   star2: s => offworldNodes(s) >= 2, kestrel: crewLore('kestrel'), terminus: crewLore('terminus'), decode3: crewLore('decode3'),
   afterDoor: (s, C) => C.seen.door >= 0 && (s.t || 0) - (C.at.door || 0) >= CREW_TUNE.door,
   cluster: s => galaxyComplete(s),
@@ -11969,7 +11997,7 @@ function tickRaid(s, dt) {
     }
 
     const liveM = sq.members.filter(m => m.hp > 0);
-    if (!liveM.length) { sq.state = 'wiped'; raidEvent(R, 'loss', `${sq.name} wiped out`); continue; }
+    if (!liveM.length) { sq.state = 'wiped'; raidEvent(R, 'loss', `${String(sq.name).replace(/^Dropship /, '')} is down`); continue; }
 
     let cx = 0, cy = 0;
     for (const m of liveM) { cx += m.x; cy += m.y; }
@@ -15821,7 +15849,7 @@ root.SNS = {
   ARENA_BY_FACTION, isDropZoneValid, clampToDropZone, pointInObstacle, steerAroundObstacles, resolveObstacles, configureAlienArena, relocatePhaseCore, eligibleCoalitionAlly, callCoalitionSupport, distToHazard,
   acceptRequest, fulfilRequest, declineRequest, askToWait, startSurvey, surveyBlock, surveyCost, chooseAnomaly, claimSystem, claimBlock, claimCost, colonizeBlock, terraformBlock, raidSystemBlock,
   inJumpRange, relationBand, relationCap, tickDiplomacy, offerRequest, intentTarget, syncTrade, RANGE_MSG, intentHitsYou, rollbackGalaxy, diploRaidDone, salvageWorth, archiveMk, checkGalaxyComplete, takeSystem,
-  COMMS_TUNE, COMMS_FACTIONS, COMMS_FIDS, COMMS_ASK, commsState, commsHail, commsAskDue, commsAnswer, commsTopic, commsPick, commsNews, commsNote, CREW_TUNE, CREW_CALLS, CREW_WHEN, crewState, crewWhen, crewDue, crewWho, crewAnswer, crewMet, crewTopic, crewNews, crewNote,
+  COMMS_TUNE, COMMS_FACTIONS, COMMS_FIDS, COMMS_ASK, commsState, commsHail, commsAskDue, commsAnswer, commsTopic, commsMore, commsTaleWait, commsNeeds, commsPick, commsNews, commsNote, CREW_TUNE, CREW_CALLS, CREW_WHEN, crewState, crewWhen, crewDue, crewWho, crewAnswer, crewMet, crewTopic, crewNews, crewNote,
   allowIntent, denyIntent, answerBlock, waitBlock, envoyBlock, renewDue, bestTierWon, countingTier, latticeCharts, surveyTime, alienStrength, genCapitalBase, NO_INTENT, intentValid,
   isotopeRate, REQ_UNIT, REQ_DELIVER, diploStock, FACTION_NATURE, GALAXY_TAKE, isBioFaction, CAPITAL_COLONIES, colonyWorld, startLanding, finishLanding, landingBlock, thornDome, takenGuess, GALAXY_TIER, galaxyMk, forcedTakes, heldYield,
   galaxyMkAt, mkLabel, isoRawOf, FRONTIER_TUNE, RECEIVERSHIP, FRONT_ROWS, isFrontId, frontIdx, frontId, frontLanes, lanesOf, frontierWorld, frontSeed, galaxyWorld, touchWorld, frontWindow, frontArea, cellOf, cellIdx, lienRing, WEB_RIM,

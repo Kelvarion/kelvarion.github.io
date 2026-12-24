@@ -3390,6 +3390,8 @@ function frameRoleTurrets(s, dt, t) {
     if (st) {
       const reach = (defs && defs[ud.role] ? defs[ud.role].range : 12) + 4; let best = null, bd2 = reach * reach;
       if (ud.role !== 'repair') for (const e of live.enemies) { if (e.dead) continue; const d = (e.x - tm.position.x) ** 2 + (e.z - tm.position.z) ** 2; if (d < bd2) { bd2 = d; best = e; } }
+      const mark = ud.role !== 'repair' && live.focus && live.enemies.find(e => e.id === live.focus.id && !e.dead);   // the one the player tapped (item 175)
+      if (mark && Math.hypot(mark.x - tm.position.x, mark.z - tm.position.z) <= reach - 4) best = mark;
       if (best) { let dA = Math.atan2(best.x - tm.position.x, best.z - tm.position.z) - hd.rotation.y; dA = Math.atan2(Math.sin(dA), Math.cos(dA)); hd.rotation.y += dA * Math.min(1, dt * 11); }
       const shots = ud.role === 'repair' ? (st.cd > (ud.cdSeen || 0) + 0.05 ? (ud.shotSeen || 0) + 1 : ud.shotSeen || 0) : st.shotCount || 0;
       if (ud.shotSeen != null && shots > ud.shotSeen) {
@@ -7469,7 +7471,7 @@ function resize() {
   const kind = portrait ? 'port' : h <= 500 && w > h ? 'short' : 'land', was = homeKind; homeKind = kind; const hf = homeFrame();   // the guide's frame too, when it is on
   if (kind !== was) { homePortrait = portrait; if (activeMode !== 'raid' && activeMode !== 'world') { cam.target.x = hf.x; cam.target.z = hf.z; cam.dist = hf.dist; cam.pol = hf.pol; } }
   else if (portrait && !defCam) cam.target.z = hf.z;
-  if (defCam) defCam.key = null;   // the defense view is fitted again for the new shape (beta.44 item 12)
+  if (defCam && defCam.key && (defCam.key.w !== w || defCam.key.h !== h)) defCam.key = null;   // the defense view is fitted again for a new shape (beta.44 item 12), not when only the picture quality steps
   camera.updateProjectionMatrix();
   paceSettle(500);
 }
@@ -7899,6 +7901,9 @@ function pick(e, pointer) {
     }
     return;
   }
+
+  // the live fight (item 175): an attacker near the tap is marked before anything that stands behind it
+  if (activeMode === 'base') { const fid = defEnemyAt(e.clientX, e.clientY); if (fid != null) { onPick({ kind: 'def_enemy', id: fid }); return; } }
 
   // Check clickable base raiders FIRST so clicking a raider near a building fires HQ's precision laser!
   const raiderHits = [];
@@ -11262,6 +11267,14 @@ function defViewEntry(flank) {
 }
 function defViewHq(s) { const h = (s.basedef && s.basedef.live && s.basedef.live.structures && s.basedef.live.structures.hq) || (s.baseLayout && s.baseLayout.hq); return { x: (h && h.x) || 0, z: (h && h.z) || 0 }; }
 // what the HUD leaves of the view, in view px
+// The strip of a fight grows by a hint line and by the boss's row, and shrinks again. The camera stands still through both: a hint
+// is laid over the view, and the boss's row has its place from the first second of a boss attack.
+function defStripSteady(dock) {
+  const bd = lastFrameState && lastFrameState.basedef, live = bd && bd.phase === 'live' && bd.live; if (!live) return 0;
+  const ln = dock.querySelector('.dd-line'), row = dock.querySelector('.dd-boss'), BD = window.SNS_BASEDEF;
+  const cue = dock.querySelector('.dd-cue'), own = viewW <= 480 && cue && !cue.hidden;   // on an upright phone "Enemy rush" has a row of its own for its eight seconds
+  return (ln && !ln.hidden ? -(ln.offsetHeight + 4) : 0) - (own ? cue.offsetHeight + 4 : 0) + (row && row.hidden && BD && BD.bossOf && BD.bossOf(live.alert) ? 21 : 0);
+}
 function defViewFree(now) {
   readInsets(now);
   const st = document.documentElement.style, ti = parseFloat(st.getPropertyValue('--top-inset'));
@@ -11269,7 +11282,13 @@ function defViewFree(now) {
   const dock = document.getElementById('defdock');
   if (dock && !dock.hidden && renderer) {
     const r = dock.getBoundingClientRect(), vr = renderer.domElement.getBoundingClientRect();
-    if (r.height > 0) { if ((r.top + r.bottom) / 2 - vr.top < viewH / 2) top = Math.max(top, r.bottom - vr.top); else bot = Math.min(bot, r.top - vr.top); }
+    if (r.height > 0) { if ((r.top + r.bottom) / 2 - vr.top < viewH / 2) top = Math.max(top, r.bottom - vr.top + defStripSteady(dock)); else bot = Math.min(bot, r.top - vr.top); }
+  }
+  // on an upright phone the four fight buttons lie across the lower half: the fight is framed between the strip and them
+  const btns = viewW < viewH * 0.9 && defFightOn && document.getElementById('deffight');
+  if (btns && !btns.hidden && renderer) {
+    const r = btns.getBoundingClientRect(), tag = btns.querySelector('.df-tag'), y = r.top - renderer.domElement.getBoundingClientRect().top - (tag && tag.hidden ? 18 : 0);
+    if (r.height > 0 && y - top > 200) bot = Math.min(bot, y);
   }
   return { l: 2 * cachedDeskInset + DEF_CAM_PAD, t: top + DEF_CAM_PAD, r: viewW - cachedSideInset - DEF_CAM_PAD, b: bot - DEF_CAM_PAD };
 }
@@ -11576,6 +11595,7 @@ function drawFrame(s, selInfo, c, ts) {
   if (wantMode !== activeMode) {
     swapShot(activeMode, wantMode);
     activeMode = wantMode;
+    for (const m of MOMENT) { m.t1 = -1; m.el.style.display = 'none'; }   // a building's "Level 1" tag does not follow into a raid
     paceSettle(1500);   // a new scene builds and compiles: its first frames say nothing about the settings
     container.classList.toggle('world-view', wantMode === 'world');
     worldLayout = null;
@@ -12473,8 +12493,36 @@ function defBuildLayer() {
   L.flash = inst(new THREE.SphereGeometry(0.5, 8, 6), new THREE.MeshBasicMaterial({ color: defLin(0xffffff), transparent: true, opacity: 0.8, depthWrite: false }), 24); L.flash.renderOrder = 27;
   const ringGeo = new THREE.RingGeometry(0.92, 1.0, 40); ringGeo.rotateX(-Math.PI / 2);
   for (let i = 0; i < 14; i++) { const m = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: defLin(0xffffff), transparent: true, opacity: 0.7, depthWrite: false, side: THREE.DoubleSide })); m.visible = false; m.renderOrder = 7; g.add(m); L.rings.push(m); }
+  // item 174: where a heavy shot will land. A dark casing, a red rim, a red floor that fills until the shot is there: one thing, one sign.
+  L.warns = [];
+  { const flat = geo => { geo.rotateX(-Math.PI / 2); return geo; }, rim = flat(new THREE.RingGeometry(0.88, 1, 48)), under = flat(new THREE.RingGeometry(0.83, 1.05, 48)), disc = flat(new THREE.CircleGeometry(0.88, 48));
+    const mat = (c, o, order) => { const m = new THREE.MeshBasicMaterial({ color: defLin(c), transparent: true, opacity: o, depthWrite: false, depthTest: false, side: THREE.DoubleSide }); m._o = order; return m; };
+    for (let i = 0; i < 4; i++) {
+      const w = new THREE.Group(); w.visible = false;
+      w.userData.under = new THREE.Mesh(under, mat(0x1a0404, 0.75)); w.userData.rim = new THREE.Mesh(rim, mat(0xff3b30, 1)); w.userData.floor = new THREE.Mesh(disc, mat(0xff3b30, 0.16)); w.userData.fill = new THREE.Mesh(disc, mat(0xff3b30, 0.42));
+      w.userData.floor.renderOrder = 8; w.userData.fill.renderOrder = 9; w.userData.under.renderOrder = 10; w.userData.rim.renderOrder = 11;
+      for (const k of ['floor', 'fill', 'under', 'rim']) w.add(w.userData[k]); g.add(w); L.warns.push(w);
+    } }
   const decoyGeo = defPylonGeo(); L.decoys = [];
   for (let i = 0; i < 4; i++) { const m = new THREE.Mesh(decoyGeo, new THREE.MeshStandardMaterial({ color: defLin(0xfbbf24), emissive: defLin(0x7a4a00), roughness: 0.32, metalness: 0.55, vertexColors: true })); m.visible = false; g.add(m); L.decoys.push(m); }
+  // item 177: gold stars at the foot of a turret, and the banner over Forward Command for five held in a row
+  { const sh = new THREE.Shape(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, r = i % 2 ? 0.17 : 0.4; sh[i ? 'lineTo' : 'moveTo'](Math.cos(a) * r, -Math.sin(a) * r); } sh.closePath();
+    L.stars = inst(new THREE.ShapeGeometry(sh), new THREE.MeshBasicMaterial({ color: defLin(0xffc857), side: THREE.DoubleSide, toneMapped: false }), 72);
+    const b = L.banner = new THREE.Group(), pole = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.1, 5.2, 6), new THREE.MeshStandardMaterial({ color: defLin(0xc9d6e6), roughness: 0.4, metalness: 0.6 })); pole.position.y = 2.6;
+    const cloth = new THREE.PlaneGeometry(2.6, 1.5, 10, 2); cloth.translate(1.3, 0, 0); const col = []; for (let i = 0; i < cloth.attributes.position.count; i++) { const c = defLin(cloth.attributes.position.getY(i) < -0.1 ? 0xffc857 : 0x22c7e8); col.push(c.r, c.g, c.b); } cloth.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    const flag = new THREE.Mesh(cloth, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, toneMapped: false })); flag.position.y = 4.35; b.userData = { flag, x0: Float32Array.from(cloth.attributes.position.array) };
+    b.add(pole, flag); b.scale.setScalar(1.3); b.visible = false; g.add(b); }
+  L.foes = {}; L.foePool = {}; L.foeDead = []; L.words = []; L.foeN = 0;   // item 176: the attackers' bodies
+  L.halo = inst(new THREE.TorusGeometry(0.62, 0.06, 5, 18).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: DEF_STUN, transparent: true, opacity: 0.9, depthWrite: false }), 40);   // a stunned attacker wears one over its head
+  // item 175: the attacker the player marked. Ours is cyan: a ring at its feet and a point over its head.
+  { const mk = L.mark = new THREE.Group(), m = o => new THREE.MeshBasicMaterial({ color: defLin(0x38e8ff), transparent: true, opacity: o, depthWrite: false, depthTest: false, side: THREE.DoubleSide, toneMapped: false });
+    const r = new THREE.RingGeometry(0.86, 1.04, 40); r.rotateX(-Math.PI / 2);
+    const u = new THREE.RingGeometry(0.8, 1.1, 40); u.rotateX(-Math.PI / 2);
+    const dark = m(0.7); dark.color.copy(defLin(0x04141a));
+    const c = new THREE.ConeGeometry(0.4, 1, 4); c.rotateX(Math.PI);
+    mk.userData = { under: new THREE.Mesh(u, dark), ring: new THREE.Mesh(r, m(1)), tip: new THREE.Mesh(c, m(1)) };
+    mk.userData.under.renderOrder = 12; mk.userData.ring.renderOrder = 13; mk.userData.tip.renderOrder = 29;
+    mk.add(mk.userData.under, mk.userData.ring, mk.userData.tip); mk.visible = false; g.add(mk); }
   L.fx = []; L.trN = 0;
   return L;
 }
@@ -12503,6 +12551,101 @@ function defTurretMarker(L, id, role) {
   return (L.turretMk[id] = { g, glyph, ring, role });
 }
 function defTracer(L, ax, ay, az, bx, by, bz, col, life) { const mz = LOOK && turretMuzzleAt(ax, az); if (mz) { ax = mz.x; ay = mz.y; az = mz.z; } L.fx.push({ ax, ay, az, bx, by, bz, col, t: life, life }); if (L.fx.length > 48) L.fx.shift(); }
+// Item 176: the attackers are the troops the raids show (aliens3d.js, or STATIC's own), and they walk, shoot, flinch and fall.
+// A body is taken from the pool of its kind and put back when it has fallen. Past DEF_BODY_MAX the rest are drawn as the plain bots.
+const DEF_BODY_MAX = 32;
+const defBodyType = (type, boss) => boss && type === 'vex_carapace' ? 'vex_queen' : alienType(type) ? type : DEF_SCOUT_MESH[type] || 'lancer';
+const defBodyScale = e => (e.tags && e.tags.indexOf('heavy') >= 0 ? 1.6 : 1.4) * (e.boss ? 1.7 : 1);
+// how high over the ground an attacker's head is
+function defFoeTop(e) { return 1.9 * defBodyScale(e); }
+function defBodyMake(L, type, faction, boss) {
+  const mt = defBodyType(type, boss), key = mt + '|' + faction, pool = L.foePool[key];
+  if (pool && pool.length) return pool.pop();
+  const m = makeUnitMesh(mt, true, faction), ud = m.userData;
+  ud.enemy = true; ud.mt = mt; ud.al = alienType(mt) ? window.AlienUnits.info(mt) : null; ud.poolKey = key;
+  if (LOOK) setUnitRim(m, 0xff3b5c, 1.5);
+  L.group.add(m); return m;
+}
+function defBodyFree(L, m) {
+  const ud = m.userData; m.visible = false; setUnitFlash(m, false); m.rotation.set(0, 0, 0); m.scale.setScalar(1);
+  ud.dieT = null; ud.rot = null; ud.recoil = 0; ud.foe = null; ud.defT = 0;
+  (L.foePool[ud.poolKey] = L.foePool[ud.poolKey] || []).push(m);
+}
+function defBody(L, e) {
+  let m = L.foes[e.id]; if (m) return m;
+  if (L.foeN >= DEF_BODY_MAX) return null;
+  m = L.foes[e.id] = defBodyMake(L, e.type, e.faction, e.boss); L.foeN++; m.visible = true;
+  m.userData.foe = { x: e.x, z: e.z, ox: 0, oz: 0, hp: e.hp + (e.shield || 0), walkT: Math.random() * 6, moving: false, still: 0, hitFlash: 0, swingT: 0, stunT: 0, hp0: 0 };
+  return m;
+}
+// The rules let attackers stand inside one another. On the screen they keep a body's width apart: each is drawn up to 1.8 m beside its place.
+const defFoeAt = e => { const m = defLayer && defLayer.foes[e.id], u = m && m.userData.foe; return u ? { x: e.x + u.ox, z: e.z + u.oz } : { x: e.x, z: e.z }; };
+function defSpread(L, live, dt) {
+  const a = []; for (const e of live.enemies) if (!e.dead && L.foes[e.id]) a.push([e, L.foes[e.id].userData.foe, 0.62 * defBodyScale(e)]);
+  const k = Math.min(1, dt * 6);
+  for (const q of a) { q[1].ox *= 1 - k * 0.12; q[1].oz *= 1 - k * 0.12; }
+  for (let i = 0; i < a.length; i++) for (let j = i + 1; j < a.length; j++) {
+    const [e, u, r] = a[i], [f, v, s] = a[j], w = r + s; let dx = e.x + u.ox - f.x - v.ox, dz = e.z + u.oz - f.z - v.oz, d = Math.hypot(dx, dz); if (d >= w) continue;
+    if (d < 0.01) { const g = i * 2.4 + j; dx = Math.cos(g) * 0.01; dz = Math.sin(g) * 0.01; d = 0.01; }
+    const p = (w - d) * 0.5 * k / d; u.ox += dx * p; u.oz += dz * p; v.ox -= dx * p; v.oz -= dz * p;
+  }
+  for (const [, u] of a) { const d = Math.hypot(u.ox, u.oz); if (d > 1.8) { u.ox *= 1.8 / d; u.oz *= 1.8 / d; } }
+  // the rules measure reach from a building's middle, so a blade fighter would stand inside the walls: it is drawn outside them
+  for (const [e, u, r] of a) for (const id in live.structures) {
+    const q = live.structures[id], w = id === 'hq' ? 4.6 + r : q.kind === 'turret' && q.hp > 0 ? 1.5 + r : 0; if (!w) continue;
+    let dx = e.x + u.ox - q.x, dz = e.z + u.oz - q.z, d = Math.hypot(dx, dz); if (d >= w) continue;
+    if (d < 0.05) { dx = e.x - q.x || 0.05; dz = e.z - q.z || 0.05; d = Math.hypot(dx, dz); }
+    const x = q.x + dx / d * w - e.x, z = q.z + dz / d * w - e.z; u.ox += (x - u.ox) * k; u.oz += (z - u.oz) * k;
+  }
+}
+// one attacker's frame: e the rules' unit, fired whether it shot this frame, tx/tz what it shoots at
+function defBodyFrame(L, m, e, dt, t, y, fired, tx, tz) {
+  const ud = m.userData, u = ud.foe, still = !!(reducedMotionQ && reducedMotionQ.matches);
+  const dx = e.x - u.x, dz = e.z - u.z, step = Math.hypot(dx, dz); u.x = e.x; u.z = e.z;
+  // the rules tick ten or so times a second on a slow phone: a unit counts as walking for a moment after its last step
+  if (step > 0.0005) { u.still = 0; u.moving = true; u.head = Math.atan2(dx, dz); u.walkT += Math.min(1.2, step) * 3.1; } else { u.still += dt; if (u.still > 0.16) u.moving = false; }
+  const hp = e.hp + (e.shield || 0); if (hp < u.hp - 0.01) { if (t - (u.flashAt || 0) > (e.boss ? 0.6 : 0.4)) { u.hitFlash = 0.09; u.flashAt = t; } u.hurtT = 2; }   // under steady fire it blinks now and then, it is not white all the time u.hp = hp; u.hurtT = Math.max(0, (u.hurtT || 0) - dt);
+  u.maxHp = e.maxHp; u.stunT = Math.max(e.stunT || 0, e.hijackT || 0); u.recoil = 0; u.hitFlash = Math.max(0, u.hitFlash - dt); u.swingT = Math.max(0, u.swingT - dt * 3);
+  if (fired) { if (e.range <= 4) u.swingT = 1; else { ud.recoil = 1; ud.fired = (ud.fired || 0) + 1; } }
+  const want = u.moving && u.head != null ? u.head : Math.atan2(tx - e.x, tz - e.z);
+  let dA = want - (ud.rot != null ? ud.rot : want); dA = Math.atan2(Math.sin(dA), Math.cos(dA)); ud.rot = (ud.rot != null ? ud.rot : want) + dA * Math.min(1, dt * 9);
+  m.position.set(e.x + u.ox, y, e.z + u.oz); m.rotation.set(0, ud.rot, 0); m.scale.setScalar(defBodyScale(e));
+  setUnitFlash(m, u.hitFlash > 0.03);
+  if (ud.ll === undefined) { ud.ll = m.getObjectByName('leftLeg') || null; ud.rl = m.getObjectByName('rightLeg') || null; ud.wa = m.getObjectByName('weaponArm') || null; ud.wa0 = ud.wa ? ud.wa.rotation.x : 0; }
+  if (ud.ll && ud.rl) { const sw = u.moving && !(u.stunT > 0) ? Math.sin(u.walkT) * 0.55 : 0; ud.ll.rotation.x = sw; ud.rl.rotation.x = -sw; }
+  if (ud.al) { u.moving = u.moving && !(u.stunT > 0); window.AlienUnits.tick(m, u, still ? 0 : dt, still ? 0 : t, null, alienKit()); } else animGunner(m, u, dt, true);
+  if (ud.wa) ud.wa.rotation.x = ud.wa0 - (u.swingT > 0 ? Math.sin(Math.min(1, u.swingT) * Math.PI) * 0.9 : 0);
+  ud.recoil = Math.max(0, (ud.recoil || 0) - dt * 6);
+}
+// an attacker that is beaten falls the way it does in a raid; then its body goes back to the pool
+function defBodyFall(L, id) { const m = L.foes[id]; if (!m) return; delete L.foes[id]; L.foeN--; m.userData.defT = 0; setUnitFlash(m, false); L.foeDead.push(m); }
+function defBodiesFalling(L, dt) {
+  for (let i = L.foeDead.length - 1; i >= 0; i--) {
+    const m = L.foeDead[i], ud = m.userData; ud.defT += dt;
+    let done = ud.defT > 2.2;
+    if (ud.al && !done) { const y = m.position.y; window.AlienUnits.fall(m, ud, dt, alienKit()); if (m.visible) m.position.y = y; else done = true; }
+    else if (!done) { const k = Math.min(1, ud.defT / 0.4), s = Math.max(0, ud.defT - 0.9); m.rotation.set(-1.45 * k * k, ud.rot || 0, 0, 'YXZ'); m.position.y -= s > 0 ? dt * 0.9 : 0; done = ud.defT > 1.6; }
+    if (done) { L.foeDead.splice(i, 1); defBodyFree(L, m); }
+  }
+}
+// Item 175: the attacker under a tap in the live fight. A finger wants 44 px, so an attacker counts within 26 px of its body.
+const DEF_TAP_PX = 26;
+function defEnemyAt(cx, cy) {
+  const bd = defLayer && defLayer.state && defLayer.state.basedef, live = bd && bd.phase === 'live' && bd.live;
+  if (!live || !live.spawned || !defLayer.group.visible) return null;
+  const r = renderer.domElement.getBoundingClientRect(), a = new THREE.Vector3(), b = new THREE.Vector3();
+  const px = v => { v.project(camera); return [r.left + (v.x + 1) / 2 * r.width, r.top + (1 - v.y) / 2 * r.height, v.z]; };
+  let best = null, bd2 = DEF_TAP_PX;
+  for (const e of live.enemies) {
+    if (e.dead || e.hijackT > 0) continue;
+    const o = defFoeAt(e), y = groundAt(o.x, o.z), p = px(a.set(o.x, y + 0.2, o.z)), q = px(b.set(o.x, y + defFoeTop(e), o.z));
+    if (p[2] > 1) continue;
+    const dx = q[0] - p[0], dy = q[1] - p[1], l2 = dx * dx + dy * dy, k = l2 > 0 ? Math.max(0, Math.min(1, ((cx - p[0]) * dx + (cy - p[1]) * dy) / l2)) : 0;
+    const d = Math.hypot(cx - p[0] - k * dx, cy - p[1] - k * dy);
+    if (d < bd2) { bd2 = d; best = e.id; }
+  }
+  return best;
+}
 function defFlash(L, x, y, z, col, size) { L.flashes = L.flashes || []; L.flashes.push({ x, y, z, col, size, t: 0.4 }); if (L.flashes.length > 24) L.flashes.shift(); }
 // Ruling 324: a queued alert is shown by the enemy itself. Two or three scouts of the incoming faction stand on the far
 // edge of the threatened flank, outside the Alloy Lodes and every structure, under a clickable "Incoming" pill. The
@@ -12528,6 +12671,19 @@ function defGlowTex() {
 function defBoxFree(x, y, hw, hh) {
   const l = x - hw, r = x + hw, t = y - hh, b = y;
   return l >= 4 && r <= viewW - 4 && t >= 4 && b <= viewH - 4 && !uiBlocked(l, t, r, b) && !labelCollides(l, t, r, b);
+}
+// one word over an attacker for a second and a half; two at once at most, a boss's word before the others'
+function defWord(L, id, text, boss) {
+  if (L.words.length >= 2) { const i = boss ? L.words.findIndex(w => !w.boss) : -1; if (i < 0) return; L.words.splice(i, 1)[0].el.remove(); }
+  const el = mkLabel('fxpop defword'); el.textContent = text; el.style.color = '#fff'; el.style.transform = 'translate(-50%,-100%)'; el.style.display = 'none'; L.words.push({ el, id, boss, t: 0 });
+}
+function defWordsFrame(L, live, dt) {
+  for (let i = L.words.length - 1; i >= 0; i--) {
+    const w = L.words[i], e = live && live.enemies.find(q => q.id === w.id); w.t += dt;
+    if (!e || w.t > 1.5) { w.el.remove(); L.words.splice(i, 1); continue; }
+    const o = e.dead ? (w.at || e) : (w.at = Object.assign({}, defFoeAt(e))), p = defScreen(o.x, groundAt(o.x, o.z) + defFoeTop(e) + 0.8, o.z);
+    w.el.style.display = p.front ? '' : 'none'; w.el.style.left = p.x.toFixed(1) + 'px'; w.el.style.top = (p.y - 10).toFixed(1) + 'px';
+  }
 }
 function defScreen(x, y, z) { tmp.set(x, y, z).project(camera); return { x: (tmp.x + 1) / 2 * viewW, y: (1 - tmp.y) / 2 * viewH, front: tmp.z < 1 }; }
 // the staging spot: clear of lodes, vents, pads, the strip, buildings and trees; one the current view can see if any is
@@ -12592,7 +12748,8 @@ function frameVanguard(s, L, t) {
   defVan.glow.material.opacity = still ? 0.6 : 0.52 + 0.16 * Math.sin(t * 3);
   let el = labelEls.defThreat;
   if (!el || !el.isConnected) { el = labelEls.defThreat = mkLabel('threat-tag', true); el.dataset.act = 'def_focus'; el.setAttribute('role', 'button'); el.tabIndex = 0; el._html = ''; }
-  const n = al.roster.totalUnits || 0, html = `<b>⚠ Attack: ${al.factionName} (${n})</b><span>From the ${al.flankLabel} · Defend live or place walls</span>`;
+  if (defVan.n == null) { const BDn = window.SNS_BASEDEF; defVan.n = BDn && BDn.fullTeam ? BDn.fullTeam(al).reduce((a, e) => a + e.count, 0) : al.roster.totalUnits || 0; }   // all waves (item 169)
+  const n = defVan.n, html = `<b>⚠ Attack: ${al.factionName} (${n})</b><span>From the ${al.flankLabel} · Defend live or place walls</span>`;
   if (el._html !== html) { el._html = html; el.innerHTML = html; el.__sig = null; el.__sz = null; }
 }
 // The pill never hides for want of room: off screen or under the console it slides toward Forward Command until it is
@@ -12657,9 +12814,11 @@ function frameDefenseLayer(s, dt, t) {
   const bd = s && s.basedef;
   const phase = bd ? bd.phase : 'idle';
   const hasBar = !!(bd && bd.barricades && bd.barricades.length);
-  const roleOn = !!(bd && bd.turretRoles && Object.keys(bd.turretRoles).some(k => bd.turretRoles[k] && bd.turretRoles[k] !== 'autocannon'));
+  const honors = !!(bd && (bd.row >= 5 || (bd.vets && Object.values(bd.vets).some(n => n >= 3))));   // stars on a turret or the banner (item 177)
+  const roleOn = honors || !!(bd && bd.turretRoles && Object.keys(bd.turretRoles).some(k => bd.turretRoles[k] && bd.turretRoles[k] !== 'autocannon'));
   if (!bd || (phase === 'idle' && !hasBar && !roleOn) || (s.activeBase && s.activeBase !== 'hq')) { defHideLayer(); return; }
   if (!defLayer) defLayer = defBuildLayer();
+  defLayer.state = s;
   const L = defLayer, g = L.group, live = phase === 'prep' || phase === 'live' ? bd.live : null, bridge = window.SNS_WAVE5_BRIDGE;
   { const sfx = window.SFX; if (sfx && sfx.defenseFrame) sfx.defenseFrame(bd, camera, dt); }   // shots, casts, breaches, alarms
   g.visible = true;
@@ -12688,7 +12847,8 @@ function frameDefenseLayer(s, dt, t) {
       const prev = L.shotSeen[id] || 0;
       if (st.shotCount > prev && role !== 'repair') {
         let best = null, bestD = (BDm && BDm.TURRET_ROLES[role] ? BDm.TURRET_ROLES[role].range : 12) + 1;
-        for (const e of live.enemies) { if (e.dead) continue; const d = Math.hypot(e.x - b.x, e.z - b.z); if (d < bestD) { bestD = d; best = e; } }
+        if (st.aimX != null) best = { x: st.aimX, z: st.aimZ };   // the one it really shot at
+        else for (const e of live.enemies) { if (e.dead) continue; const d = Math.hypot(e.x - b.x, e.z - b.z); if (d < bestD) { bestD = d; best = e; } }
         if (best) { const c = DEF_ROLE_COL[role] || 0xffffff; defTracer(L, b.x, gy(b.x, b.z) + 1.4, b.z, best.x, gy(best.x, best.z) + 0.7, best.z, c, role === 'rail' ? 0.34 : role === 'arc' ? 0.22 : 0.14); }
       }
       L.shotSeen[id] = st.shotCount || 0;
@@ -12697,6 +12857,16 @@ function frameDefenseLayer(s, dt, t) {
     }
   }
   for (const id in L.turretMk) if (!seenT[id]) L.turretMk[id].g.visible = false;
+  // ---- stars and the banner (item 177): the reward of attacks held
+  { const v = bd.vets || {}; let n = 0; _glQ.copy(cam); _glS.setScalar(1);
+    _defRt.set(1, 0, 0).applyQuaternion(cam); _defFwd.set(0, 0, -1).applyQuaternion(cam);
+    if (BDm && BDm.turretStars) for (const id in v) { const b = layout[id], st = b && (!b.status || b.status === 'built') ? BDm.turretStars(bd, id) : 0;
+      const fl = Math.hypot(_defFwd.x, _defFwd.z) || 1;
+      for (let i = 0; i < st && n < 72; i++) { const o = (i - (st - 1) / 2) * 0.85; _glP.set(b.x + _defRt.x * o - _defFwd.x / fl * 1.9, gy(b.x, b.z) + 0.75, b.z + _defRt.z * o - _defFwd.z / fl * 1.9); _glM.compose(_glP, _glQ, _glS); L.stars.setMatrixAt(n++, _glM); } }
+    L.stars.count = n; L.stars.visible = n > 0; L.stars.instanceMatrix.needsUpdate = true;
+    const hq = layout.hq || { x: 0, z: 0 }, B = L.banner; B.visible = bd.row >= 5;
+    if (B.visible) { B.position.set((hq.x || 0) - 2.6, gy(hq.x || 0, hq.z || 0) + 3.4, (hq.z || 0) - 1.6);
+      if (!(reducedMotionQ && reducedMotionQ.matches)) { const P = B.userData.flag.geometry.attributes.position, x0 = B.userData.x0; for (let i = 0; i < P.count; i++) P.setZ(i, 0.24 * (x0[i * 3] / 2.6) * Math.sin(t * 5 - x0[i * 3] * 2.4)); P.needsUpdate = true; } } }
   // ---- Forward Command's roof gun: an orange tracer each time its shot counter moves
   {
     const n = live && live.hqShots || 0, h = live && live.structures && live.structures.hq;
@@ -12755,45 +12925,51 @@ function frameDefenseLayer(s, dt, t) {
     L.entry.count = ne; L.entry.instanceMatrix.needsUpdate = true; if (L.entry.instanceColor) L.entry.instanceColor.needsUpdate = true;
   }
   // ---- attackers, squads, health bars
-  let nm = 0, nr = 0, na = 0, nb = 0, ns = 0; L.hpBack.count = 0; L.hpFill.count = 0; L.barKind.length = 0;
+  let nm = 0, nr = 0, na = 0, nb = 0, ns = 0, nh = 0; L.hpBack.count = 0; L.hpFill.count = 0; L.barKind.length = 0;
   // beta.44 item 12: a bar is never smaller than DEF_BAR_PX on the screen, however far the camera stands (it was 12 x 1.4 px), in a dark
   // casing one pixel wide. Red is the enemy's, green to amber is ours. It is laid out along the camera's own right and up, so it stays level.
   _defFwd.set(0, 0, -1).applyQuaternion(cam); _defRt.set(1, 0, 0).applyQuaternion(cam);
   const pxK = 2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2) / Math.max(1, viewH);
-  const bar = (x, y, z, frac, w, kind) => {
+  const bar = (x, y, z, frac, w, kind, k = 1) => {   // k: how wide at least, against DEF_BAR_PX.w
     if (L.hpBack.count >= 200) return; const i = L.hpBack.count++; L.hpFill.count = L.hpBack.count; L.barKind.push(kind || 'own');
     const m = pxK * Math.max(1, (x - camera.position.x) * _defFwd.x + (y - camera.position.y) * _defFwd.y + (z - camera.position.z) * _defFwd.z);   // metres per pixel at the bar
-    const bw = Math.max(w, DEF_BAR_PX.w * m), bh = Math.max(0.13, DEF_BAR_PX.h * m); y += bh / 2 - 0.065;   // a taller bar grows upward, off the unit's head
+    const bw = Math.max(w, DEF_BAR_PX.w * k * m), bh = Math.max(0.13, DEF_BAR_PX.h * m); y += bh / 2 - 0.065;   // a taller bar grows upward, off the unit's head
     _glP.set(x, y, z); _glS.set(bw + 2 * m, (bh + 2 * m) / 0.13, 1); _glM.compose(_glP, cam, _glS); L.hpBack.setMatrixAt(i, _glM);
     const f = Math.max(0.02, Math.min(1, frac)), off = -bw * (1 - f) / 2;
     _glP.set(x + _defRt.x * off - _defFwd.x * 0.02, y + _defRt.y * off - _defFwd.y * 0.02, z + _defRt.z * off - _defFwd.z * 0.02); _glS.set(bw * f, bh / 0.13, 1); _glM.compose(_glP, cam, _glS); L.hpFill.setMatrixAt(i, _glM);
     _glC.copy(defLin(kind === 'enemy' ? 0xef4444 : f > 0.5 ? 0x4ade80 : 0xfbbf24)); L.hpFill.setColorAt(i, _glC);
   };
   if (live) {
-    const aliveNow = {};
-    let foes = 0; for (const e of live.enemies) if (!e.dead) foes++;
-    const allBars = phase === 'live' && foes <= 16;   // every attacker shows its health while the field is not crowded; a hurt one always does (ruling 325)
+    const aliveNow = {}; defSpread(L, live, dt);
+    const hurt = [];   // SC, 24 Dec: an attacker shows its bar for two seconds after a hit and while it is the marked one, never more than eight, the weakest first
     for (const e of live.enemies) {
       if (e.dead) { if (L.alive[e.id]) { defFlash(L, e.x, gy(e.x, e.z) + 0.6, e.z, DEF_FACTION_COL[e.faction] || 0xffffff, 1.6); delete L.alive[e.id]; } continue; }
       aliveNow[e.id] = 1; L.alive[e.id] = 1;
-      const air = e.ignoresWalls, ranged = e.range > 6, big = e.tags && e.tags.indexOf('heavy') >= 0 ? 1.3 : 1, sc = (1.2 + Math.min(0.7, e.maxHp / 600)) * big;   // Ruling 301: big enough to read as units, not as pegs
-      const y = gy(e.x, e.z) + (air ? 2.4 + 0.25 * Math.sin(t * 3 + e.x) : 0), mesh = air ? L.enAir : ranged ? L.enRanged : L.enMelee, idx = air ? na++ : ranged ? nr++ : nm++;
-      if (idx >= mesh.instanceMatrix.count) continue;
-      const hh = air ? 1.0 : ranged ? 1.5 : 1.0;
-      _glE.set(0, Math.atan2((layout.hq ? layout.hq.x : 0) - e.x, (layout.hq ? layout.hq.z : 0) - e.z), 0);   // face what they march on
-      _glQ.setFromEuler(_glE); _glP.set(e.x, y + hh * sc / 2, e.z); _glS.set(sc, sc, sc); _glM.compose(_glP, _glQ, _glS);
-      mesh.setMatrixAt(idx, _glM); _glC.copy(defLin(DEF_FACTION_COL[e.faction] || 0xef4444)); if (e.stunT > 0 || e.hijackT > 0) _glC.lerp(DEF_STUN, 0.6); mesh.setColorAt(idx, _glC);
-      if (allBars || e.hp < e.maxHp || e.shield > 0) bar(e.x, y + hh * sc + 0.45, e.z, (e.hp + (e.shield || 0)) / (e.maxHp + (e.maxShield || 0)), 1.1, 'enemy');
+      const ranged = e.range > 6, y = gy(e.x, e.z), top = defFoeTop(e), body = defBody(L, e), px = body ? e.x + body.userData.foe.ox : e.x, pz = body ? e.z + body.userData.foe.oz : e.z, hqx = layout.hq ? layout.hq.x : 0, hqz = layout.hq ? layout.hq.z : 0;
+      if (!body) {   // more of them than there are bodies: the plain bots, as tall as the bodies
+        const mesh = ranged ? L.enRanged : L.enMelee, idx = ranged ? nr++ : nm++, hh = ranged ? 1.5 : 1.0, sc = top / hh;
+        if (idx >= mesh.instanceMatrix.count) continue;
+        _glE.set(0, Math.atan2(hqx - e.x, hqz - e.z), 0);   // face what they march on
+        _glQ.setFromEuler(_glE); _glP.set(e.x, y + top / 2, e.z); _glS.set(sc, sc, sc); _glM.compose(_glP, _glQ, _glS);
+        mesh.setMatrixAt(idx, _glM); _glC.copy(defLin(DEF_FACTION_COL[e.faction] || 0xef4444)); mesh.setColorAt(idx, _glC);
+      }
+      if ((e.stunT > 0 || e.hijackT > 0) && nh < 40) { _glE.set(0.25 * Math.sin(t * 5), 0, 0.25 * Math.cos(t * 5)); _glQ.setFromEuler(_glE); _glP.set(px, y + top + 0.2, pz); _glS.setScalar(defBodyScale(e) / 1.4); _glM.compose(_glP, _glQ, _glS); L.halo.setMatrixAt(nh++, _glM); }
+      { const f = (e.hp + (e.shield || 0)) / (e.maxHp + (e.maxShield || 0)), mark = !!(live.focus && live.focus.id === e.id), hot = body ? body.userData.foe.hurtT > 0 : true;
+        if (mark || (f < 1 && hot)) hurt.push({ x: px, y: y + top + 0.45, z: pz, f, s: mark ? -1 : f, k: e.boss ? 1.5 : e.tags && e.tags.indexOf('heavy') >= 0 ? 0.85 : 0.6 }); }
       // an attacker that just fired shows a tracer toward what it is hitting
       const seen = L.cdSeen[e.id] || 0;
-      if (e.cd > seen + 0.05 && e.range > 3) {
-        let tx = layout.hq ? layout.hq.x : 0, tz = layout.hq ? layout.hq.z : 0, bestD = e.range + 1.2;
+      const fired = e.cd > seen + 0.05; let tx = e.aim ? e.aim.x : hqx, tz = e.aim ? e.aim.z : hqz;
+      if (!e.aim && (fired || (body && body.userData.foe.still > 0.1))) {
+        let bestD = e.range + 1.2;
         for (const k in live.structures) { const q = live.structures[k]; if (q.hp <= 0) continue; const d = Math.hypot(q.x - e.x, q.z - e.z); if (d < bestD) { bestD = d; tx = q.x; tz = q.z; } }
         for (const q of live.barricades) { if (q.hp <= 0) continue; const d = Math.hypot(q.x - e.x, q.z - e.z); if (d < bestD) { bestD = d; tx = q.x; tz = q.z; } }
-        defTracer(L, e.x, y + 0.9, e.z, tx, gy(tx, tz) + 0.9, tz, DEF_FACTION_COL[e.faction] || 0xef4444, 0.16);
+        if (fired && e.range > 3 && !(e.tags && e.tags.indexOf('siege') >= 0)) defTracer(L, px, y + top * 0.55, pz, tx, gy(tx, tz) + 0.9, tz, DEF_FACTION_COL[e.faction] || 0xef4444, 0.16);   // a heavy shot has its own (heavy_hit)
       }
+      if (body) defBodyFrame(L, body, e, dt, t, y, fired, tx, tz);
       L.cdSeen[e.id] = e.cd || 0;
     }
+    hurt.sort((a, b) => a.s - b.s); for (const q of hurt.slice(0, 8)) bar(q.x, q.y, q.z, q.f, q.k, 'enemy', q.k);
+    for (const id in L.foes) if (!aliveNow[id]) defBodyFall(L, id);
     for (const id in L.alive) if (!aliveNow[id] && !live.enemies.some(q => q.id === id)) delete L.alive[id];
     for (const q of live.squads) {
       if (q.dead || q.retreated || ns >= 32) continue;
@@ -12804,14 +12980,33 @@ function frameDefenseLayer(s, dt, t) {
       L.cdSeen[q.id] = q.cd || 0;
     }
     const hq = live.structures.hq; if (hq) bar(hq.x, 7.4, hq.z, hq.hp / hq.maxHp, 3.2, 'hq');
-    for (const id in live.structures) { const q = live.structures[id], tur = q.kind === 'turret'; if (id !== 'hq' && q.hp > 0 && (q.hp < q.maxHp || (tur && phase === 'live'))) bar(q.x, 4.2, q.z, q.hp / q.maxHp, 1.8, tur ? 'turret' : 'building'); }
+    for (const id in live.structures) { const q = live.structures[id], tur = q.kind === 'turret'; if (id !== 'hq' && q.hp > 0 && q.hp < q.maxHp * 0.995) bar(q.x, 4.2, q.z, q.hp / q.maxHp, 1.8, tur ? 'turret' : 'building'); }
     for (const q of live.barricades) if (q.hp > 0 && q.hp < q.maxHp) bar(q.x, 2.6, q.z, q.hp / q.maxHp, 1.6, 'wall');
   }
-  for (const [m, n] of [[L.enMelee, nm], [L.enRanged, nr], [L.enAir, na], [L.squad, ns]]) { m.count = Math.min(n, m.instanceMatrix.count); m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
+  if (!live) for (const id in L.foes) defBodyFall(L, id);   // the fight is over: whoever still stood goes down with it
+  defBodiesFalling(L, dt);
+  for (const [m, n] of [[L.enMelee, nm], [L.enRanged, nr], [L.enAir, na], [L.squad, ns], [L.halo, nh]]) { m.count = Math.min(n, m.instanceMatrix.count); m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
   L.hpBack.instanceMatrix.needsUpdate = true; L.hpFill.instanceMatrix.needsUpdate = true; if (L.hpFill.instanceColor) L.hpFill.instanceColor.needsUpdate = true;
   // ---- rings (Signal Surge zones, disabled buildings, Overcharge, the scramble landing), decoys and ability beams
   let ri = 0; const ring = (x, z, r, col, op) => { if (ri >= L.rings.length) return; const m = L.rings[ri++]; m.visible = true; m.position.set(x, gy(x, z) + 0.2, z); m.scale.set(r, 1, r); m.material.color.copy(defLin(col)); m.material.opacity = op; };
   for (const m of L.decoys) m.visible = false;
+  let wi = 0;
+  if (live) for (const e of live.enemies) {
+    if (e.dead || !e.aim || wi >= L.warns.length) continue;
+    const a = e.aim, w = L.warns[wi++], k = Math.min(1, Math.max(0, 1 - a.t / (a.of || 1.2))), u = w.userData;
+    w.visible = true; w.position.set(a.x, gy(a.x, a.z) + 0.3, a.z); w.scale.set(a.r, 1, a.r);
+    u.fill.scale.set(Math.max(0.02, k), 1, Math.max(0.02, k)); u.rim.material.opacity = k > 0.75 && !(reducedMotionQ && reducedMotionQ.matches) ? 0.6 + 0.4 * Math.sin(t * 34) : 1;
+  }
+  for (let i = wi; i < L.warns.length; i++) L.warns[i].visible = false;
+  { const f = live && live.focus, fe = f && live.enemies.find(q => q.id === f.id && !q.dead), e = fe && Object.assign(defFoeAt(fe), { top: defFoeTop(fe) }), mk = L.mark, u = mk.userData;
+    mk.visible = !!e;
+    if (e) {
+      const still = !!(reducedMotionQ && reducedMotionQ.matches), h = e.top, r = Math.max(1.3, 0.55 * h);
+      mk.position.set(e.x, gy(e.x, e.z) + 0.26, e.z);
+      u.ring.scale.set(r, 1, r); u.under.scale.set(r, 1, r); u.ring.rotation.y = u.under.rotation.y = 0;
+      const k = Math.max(1, 26 * pxK * Math.max(1, (e.x - camera.position.x) * _defFwd.x + (gy(e.x, e.z) - camera.position.y) * _defFwd.y + (e.z - camera.position.z) * _defFwd.z) / 0.75 * 0.55);
+      u.tip.scale.setScalar(k); u.tip.position.y = h + 0.9 + 0.4 * k + (still ? 0 : 0.18 * Math.sin(t * 7)); u.tip.rotation.y = still ? 0 : t * 2;
+    } }
   if (live) {
     for (const zc of live.zones) if (zc.kind === 'surge') ring(zc.x, zc.z, zc.radius * (0.92 + 0.08 * Math.sin(t * 5)), 0xfbbf24, 0.55);
     for (const id of live.disabledBuildings) { const q = live.structures[id]; if (q && live.signalSurgeT > 0) ring(q.x, q.z, 2.4 + 0.5 * Math.sin(t * 7), 0xfbbf24, 0.85); }
@@ -12821,10 +13016,14 @@ function frameDefenseLayer(s, dt, t) {
     for (; L.evIdx < live.events.length; L.evIdx++) {
       const ev = live.events[L.evIdx], hq = live.structures.hq || { x: 0, z: 0 };
       if (ev.kind === 'ability' && ev.ability === 'hq_laser') { defTracer(L, hq.x, 6.5, hq.z, ev.x, gy(ev.x, ev.z) + 0.6, ev.z, 0xfff1a8, 0.45); defFlash(L, ev.x, gy(ev.x, ev.z) + 0.6, ev.z, 0xfff1a8, 2.6); }
+      else if (ev.kind === 'heavy_hit') { const by = live.enemies.find(q => q.id === ev.id), y = gy(ev.x, ev.z) + 0.5; defFlash(L, ev.x, y, ev.z, 0xff7a3c, (ev.r || 2.2) * 1.5); defFlash(L, ev.x, y + 0.5, ev.z, 0xffe0a0, ev.r || 2.2); if (by) defTracer(L, by.x, gy(by.x, by.z) + 1.3, by.z, ev.x, y, ev.z, DEF_FACTION_COL[by.faction] || 0xef4444, 0.36); }
+      else if (ev.kind === 'heavy_stopped') defFlash(L, ev.x, gy(ev.x, ev.z) + 0.5, ev.z, 0x60a5fa, 2.4);
+      else if (ev.kind === 'plating_broken') { defFlash(L, ev.x, gy(ev.x, ev.z) + 1, ev.z, 0xffffff, ev.boss ? 4 : 2.2); defWord(L, ev.id, 'Broken!', ev.boss); }
       else if (ev.kind === 'signal_surge') { const q = live.structures[ev.buildingId]; if (q) defFlash(L, q.x, gy(q.x, q.z) + 1, q.z, 0xfbbf24, 5); }
       else if (ev.kind === 'scramble') { const hg = layout.hangar || { x: 6.5, z: 4 }; defFlash(L, hg.x, gy(hg.x, hg.z) + 0.5, hg.z, 0x5eead4, 4); }
     }
   } else { L.evFor = null; L.alive = {}; L.shotSeen = {}; L.cdSeen = {}; }
+  defWordsFrame(L, live, dt);
   for (let i = ri; i < L.rings.length; i++) L.rings[i].visible = false;
   // ---- tracers (one LineSegments) and flashes (one InstancedMesh)
   const S = L.shots; let li = 0;
@@ -16467,7 +16666,8 @@ let ruinSmokers = [];
 // (the OS setting, or World.setShake(false), saved as sns_shake).
 let shakePref = lsGet('sns_shake') !== 'off';
 const reducedMotionQ = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : null;
-function shakeAllowed() { return shakePref && !(reducedMotionQ && reducedMotionQ.matches); }
+const htmlHas = c => typeof document !== 'undefined' && document.documentElement.classList.contains(c);   // the Comfort switches: calm (less movement), no-flash
+function shakeAllowed() { return shakePref && !(reducedMotionQ && reducedMotionQ.matches) && !htmlHas('calm'); }
 function shake(a) { if (!shakeAllowed() || pointerHeld) return; camShake = Math.min(1, Math.max(camShake, a)); }
 function setShake(on) { shakePref = !!on; lsSet('sns_shake', on ? null : 'off'); if (!on) camShake = 0; return shakePref; }
 function getShake() { return shakePref; }
@@ -18822,6 +19022,16 @@ function unitDmgPop(x, y, z, amount, friend, maxHp, key) {
 // Item 94 (24 Dec 2026): one number a target. A blow within 0.9 s of the last adds to the number that is already there, which gives a small
 // kick; white, and orange for a heavy blow (gold is kept for what a raid earns).
 const DMG_COL = '#ffffff', DMG_BIG = '#ffa64d';
+// Item 162: a heavy blow (over half of what the target has) also shows on the target: one ring and a few sparks, at most four times
+// a second, and its number jumps to half as large again. No sound of its own: the weapon has one.
+let heavyAt = -9;
+function heavyHit(x, y, z) {
+  const t = performance.now() / 1000;
+  if (t - heavyAt < 0.25) return;
+  heavyAt = t;
+  vfxRing(x, z, 0.3, 2.1, 0xffa64d, 0.24, 0.95, Math.max(0.4, y - 1.2));
+  if (qualityMode !== 'low' && !htmlHas('calm') && !(reducedMotionQ && reducedMotionQ.matches)) vfxSparks(x, Math.max(0.6, y - 1), z, 0xffd9a0, 9, 6);   // less movement: the ring alone
+}
 const dmgText = a => a >= 1000 ? (a / 1000).toFixed(1) + 'k' : String(Math.round(a));
 function dmgPop(x, y, z, amount, color, big, key) {
   if (LOOK) {
@@ -18833,6 +19043,7 @@ function dmgPop(x, y, z, amount, color, big, key) {
       if (q.el.textContent !== s) q.el.textContent = s;
       if (q.col !== c) { q.col = c; q.el.style.color = c; }
       if (q.big && !q.elBig) { q.elBig = true; q.el.classList.add('big'); }
+      if (big) { q.heavy = 0; heavyHit(x, y, z); }
       return;
     }
     const cap = Math.min(viewW, viewH) < 560 ? 8 : 14;
@@ -18843,7 +19054,8 @@ function dmgPop(x, y, z, amount, color, big, key) {
     }
     const el = mkLabel('dmgpop' + (big ? ' big' : ''));
     el.style.display = 'none'; el.textContent = dmgText(amount); el.style.color = color;
-    raidDmgPops.push({ el, x, y, z, tx: x, tz: z, t: 0, age: 0, sum: amount, key, big, elBig: big, col: color });
+    raidDmgPops.push({ el, x, y, z, tx: x, tz: z, t: 0, age: 0, sum: amount, key, big, elBig: big, col: color, heavy: big ? 0 : 9 });
+    if (big) heavyHit(x, y, z);
     return;
   }
   const el = mkLabel('dmgpop' + (big ? ' big' : ''));
@@ -18858,13 +19070,14 @@ function tickDmgPops(dt) {
     const p = raidDmgPops[i]; p.t += dt;
     if (LOOK && p.t <= 1.0) {   // it stands over its target, rising a little once; every blow kicks its size, none moves it
       p.age += dt;
-      const f = Math.min(1, dt * 8), up = Math.min(1, p.age / 0.5), kk = p.t < 0.06 ? p.t / 0.06 : Math.max(0, 1 - (p.t - 0.06) / 0.16);
+      const f = Math.min(1, dt * 8), up = Math.min(1, p.age / 0.5), kk = p.t < 0.06 ? p.t / 0.06 : Math.max(0, 1 - (p.t - 0.06) / 0.16), hv = p.heavy < 0.06 ? p.heavy / 0.06 : Math.max(0, 1 - (p.heavy - 0.06) / 0.3), quiet = (reducedMotionQ && reducedMotionQ.matches) || htmlHas('calm');
+      p.heavy += dt;
       p.x += (p.tx - p.x) * f; p.z += (p.tz - p.z) * f;
       const op = (p.t < 0.6 ? 1 : 1 - (p.t - 0.6) / 0.4).toFixed(2);
       if (p.el.__op !== op) { p.el.__op = op; p.el.style.opacity = op; }
       _dmgV.set(p.x, p.y + 0.6 * up * (2 - up), p.z); placePop(p.el, _dmgV);
       if (p.el.style.display !== 'none' && p.el.__tf) {
-        const tf = p.el.__tf + ` scale(${(1 + 0.22 * kk).toFixed(2)})`;
+        const tf = p.el.__tf + ` scale(${(quiet ? 1 : 1 + Math.max(0.22 * kk, 0.55 * hv)).toFixed(2)})`;
         if (p.el.__tfS !== tf) { p.el.__tfS = tf; p.el.style.transform = tf; }
       }
       continue;
@@ -19236,8 +19449,9 @@ function frameRaid(s, dt, t) {
     if (raidLastFriendlyHp != null && hp < raidLastFriendlyHp && mx > 0) raidVigK = Math.min(1, raidVigK + (raidLastFriendlyHp - hp) / mx * 9);
     raidLastFriendlyHp = hp;
     const vg = ensureRaidVig(); vg.style.display = '';
-    vg.firstChild.style.opacity = String(Math.min(0.85, raidVigK));
-    vg.lastChild.style.opacity = String(raidFlashK * 0.75);
+    const calm = (reducedMotionQ && reducedMotionQ.matches) || htmlHas('calm') || htmlHas('no-flash');   // flashes off or less movement: a steady tint, no burst
+    vg.firstChild.style.opacity = calm ? (raidVigK > 0.05 ? '0.3' : '0') : String(Math.min(0.85, raidVigK));
+    vg.lastChild.style.opacity = calm ? '0' : String(raidFlashK * 0.75);
   }
 
   // Objective marker: gold over the primary live core while its firewall stands, cyan over the uplink, gone once it's ours
@@ -21740,5 +21954,5 @@ function ambRaid(R, dt, t) {
   ambWildlife(st, dt, t);
 }
 
-window.World = { defenseView() { const s = lastFrameState, bd = s && s.basedef, fl = bd ? defViewFlank(bd) : ''; return { on: !!defCam, fit: defCam && defCam.fit, free: defCam && defCam.key ? defCam.key.F : null, flank: fl, hq: s ? defViewHq(s) : null, entry: fl ? defViewEntry(fl) : null, tagsHidden: defFightOn, bars: defLayer ? defLayer.barKind.slice() : [], shots: defLayer && defLayer.shots ? defLayer.shots.n : 0, gliding: !!camGoal }; }, raidSees(x, z) { if (!LOOK || activeMode !== 'raid') return false; _dmgV.set(x, 1, z).project(camera); const y = (1 - _dmgV.y) / 2 * viewH; return Math.abs(_dmgV.x) < 0.94 && y > cachedHudB && y < viewH - cachedBotInset; }, showDropZone, raidBarOn(id) { const o = raidUnitObjs[id] || raidDefObjs[id]; return o ? !!o.userData.barOn : null; }, flashDropZones() { raidDzFlashAt = performance.now(); }, dropZoneMarks() { return raidDropZoneMats ? { rim: raidDropZoneMats.validRim.color.getHex(), fill: raidDropZoneMats.validFill.opacity, closed: raidDropZoneMats.invalidX.color.getHex() } : null; }, get defLayer() { return defLayer; }, defenseMarks() { return { chevrons: defLayer && defLayer.group.visible ? defLayer.arrow.count : 0, rings: defLayer && defLayer.group.visible ? defLayer.entry.count : 0, scouts: defVan ? defVan.units.map(u => ({ x: u.position.x, z: u.position.z, screen: defScreen(u.position.x, u.position.y + 1, u.position.z) })) : [] }; }, keyPan, FOE, PAINTS, setFoe(k) { if (FOE_SCHEMES[k]) { Object.assign(FOE, FOE_SCHEMES[k]); GLOW.static = FOE.light; for (const c in portraitCache) delete portraitCache[c]; } }, setPaint, get paint() { return paintKey; }, triggerHitStop, portrait, portraitCached(key, px) { return portraitCache[key + '@' + (px || 160)]; }, init, frame, resize, recenter, setGuideFrame, holdHour, titleScene, titleSkip, focusBuilding, focusPoint, focusWorldBase, zoomWorld, setWorldLock, setBuildPreview, getBuildPreview, setMovePick, clearRaidUi, getCameraInfo, projectGround, panTo, getNodePos, getLanternPos, setQuality, getQuality, getQualityInfo, setAmbient, getAmbient, setTimeOfDay, getTimeOfDay, getTimeOfDayInfo, setShake, getShake, raidStageFlash, lanternCast, get ready() { return ready; } };
+window.World = { defenseView() { const s = lastFrameState, bd = s && s.basedef, fl = bd ? defViewFlank(bd) : ''; return { on: !!defCam, fit: defCam && defCam.fit, free: defCam && defCam.key ? defCam.key.F : null, flank: fl, hq: s ? defViewHq(s) : null, entry: fl ? defViewEntry(fl) : null, tagsHidden: defFightOn, bodies: defLayer && defLayer.foeN || 0, calls: renderer.info.render.calls, bars: defLayer ? defLayer.barKind.slice() : [], shots: defLayer && defLayer.shots ? defLayer.shots.n : 0, gliding: !!camGoal }; }, raidSees(x, z) { if (!LOOK || activeMode !== 'raid') return false; _dmgV.set(x, 1, z).project(camera); const y = (1 - _dmgV.y) / 2 * viewH; return Math.abs(_dmgV.x) < 0.94 && y > cachedHudB && y < viewH - cachedBotInset; }, showDropZone, raidBarOn(id) { const o = raidUnitObjs[id] || raidDefObjs[id]; return o ? !!o.userData.barOn : null; }, flashDropZones() { raidDzFlashAt = performance.now(); }, dropZoneMarks() { return raidDropZoneMats ? { rim: raidDropZoneMats.validRim.color.getHex(), fill: raidDropZoneMats.validFill.opacity, closed: raidDropZoneMats.invalidX.color.getHex() } : null; }, get defLayer() { return defLayer; }, foeScreen() { const l = defLayer && defLayer.state && defLayer.state.basedef && defLayer.state.basedef.live; return l ? l.enemies.filter(e => !e.dead).map(e => { const o = defFoeAt(e); return { id: e.id, ...defScreen(o.x, groundAt(o.x, o.z) + defFoeTop(e) * 0.5, o.z) }; }) : []; }, defenseMarks() { return { chevrons: defLayer && defLayer.group.visible ? defLayer.arrow.count : 0, rings: defLayer && defLayer.group.visible ? defLayer.entry.count : 0, scouts: defVan ? defVan.units.map(u => ({ x: u.position.x, z: u.position.z, screen: defScreen(u.position.x, u.position.y + 1, u.position.z) })) : [] }; }, keyPan, FOE, PAINTS, setFoe(k) { if (FOE_SCHEMES[k]) { Object.assign(FOE, FOE_SCHEMES[k]); GLOW.static = FOE.light; for (const c in portraitCache) delete portraitCache[c]; } }, setPaint, get paint() { return paintKey; }, triggerHitStop, portrait, portraitCached(key, px) { return portraitCache[key + '@' + (px || 160)]; }, init, frame, resize, recenter, setGuideFrame, holdHour, titleScene, titleSkip, focusBuilding, focusPoint, focusWorldBase, zoomWorld, setWorldLock, setBuildPreview, getBuildPreview, setMovePick, clearRaidUi, getCameraInfo, projectGround, panTo, getNodePos, getLanternPos, setQuality, getQuality, getQualityInfo, setAmbient, getAmbient, setTimeOfDay, getTimeOfDay, getTimeOfDayInfo, setShake, getShake, raidStageFlash, lanternCast, get ready() { return ready; } };
 })();
