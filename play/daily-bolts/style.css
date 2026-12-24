@@ -1,0 +1,92 @@
+/* Daily Bolts: the play view (opened large from the post). */
+html, body { height: 100%; margin: 0; background: #2f1e11; }
+body { color: #f6ead2; font: 600 16px/1.3 system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; overflow: hidden; -webkit-text-size-adjust: 100%; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; }
+#stage { position: fixed; inset: 0; overflow: hidden; }
+#view { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: manipulation; }
+[hidden] { display: none !important; }
+
+#hud { position: absolute; left: 0; right: 0; top: 0; height: 52px; display: flex; align-items: center; justify-content: space-between; padding: 0 10px; box-sizing: border-box; pointer-events: none; }
+#hud > * { pointer-events: auto; }
+#hudTitle { display: flex; flex-direction: column; align-items: center; line-height: 1.1; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.7); min-width: 0; }
+#hudClock { font-size: 22px; font-variant-numeric: tabular-nums; letter-spacing: 0.5px; }
+#hudName { font-size: 13px; opacity: 0.92; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 62vw; }
+.round { appearance: none; width: 42px; height: 42px; border-radius: 50%; border: 2px solid #f1d683; background: #4a2f18; color: #f8e7b4; display: grid; place-items: center; cursor: pointer; padding: 0; }
+.round svg { width: 22px; height: 22px; }
+.round:focus-visible, .btn:focus-visible, .boost:focus-visible { outline: 3px solid #fff3c4; outline-offset: 2px; }
+
+#bar { position: absolute; left: 0; right: 0; bottom: 0; height: 84px; display: flex; align-items: center; justify-content: center; gap: 14px; padding: 0 12px 6px; box-sizing: border-box; }
+.boost { appearance: none; flex: 0 1 168px; height: 64px; border-radius: 14px; border: 2px solid #b98c2e; background: #4a2f18; color: #f8e7b4; font: inherit; font-size: 16px; cursor: pointer; display: grid; grid-template-columns: 30px auto; grid-template-rows: auto auto; column-gap: 8px; align-items: center; justify-content: center; padding: 4px 10px; }
+.boost svg { grid-row: 1 / span 2; width: 30px; height: 30px; }
+.boost span { align-self: end; text-align: left; }
+.boost small { align-self: start; text-align: left; font-size: 12px; font-weight: 600; color: #e9cf8f; }
+.boost.off { opacity: 0.45; }
+
+#caption, #toast { position: absolute; left: 50%; transform: translateX(-50%); width: max-content; max-width: min(92vw, 440px); box-sizing: border-box; padding: 9px 14px; border-radius: 12px; background: rgba(20, 10, 3, 0.9); border: 1px solid rgba(241, 214, 131, 0.55); color: #fdf3da; font-size: 15px; text-align: center; opacity: 0; pointer-events: none; transition: opacity 0.18s; }
+#caption, #toast { top: 150px; z-index: 2; } /* the page moves them to where they lie on no bolt; on a full board that is over the help buttons */
+#caption.on, #toast.on { opacity: 1; }
+
+.sheet { position: absolute; inset: 0; z-index: 3; display: flex; align-items: center; justify-content: center; padding: 12px; box-sizing: border-box; background: rgba(12, 6, 2, 0.62); overflow-y: auto; }
+.card { width: min(100%, 440px); max-height: 100%; overflow-y: auto; box-sizing: border-box; background: #f7efdf; color: #2a1c10; border-radius: 18px; border: 2px solid #b98c2e; padding: 18px 18px 16px; text-align: center; user-select: text; -webkit-user-select: text; }
+.card.small { width: min(100%, 360px); }
+.card h2 { margin: 0 0 4px; font-size: 24px; }
+.card h3 { margin: 0 0 8px; font-size: 16px; }
+.card p { margin: 6px 0; font-weight: 500; }
+.card .sub { color: #4d3a26; font-size: 15px; }
+.card .big { font-size: 54px; font-weight: 800; line-height: 1.05; font-variant-numeric: tabular-nums; margin: 6px 0 2px; }
+.card .mark { color: #7a2b10; font-weight: 700; font-size: 15px; }
+.card .note { color: #4d3a26; font-size: 13px; margin-top: 6px; }
+.facts { list-style: none; margin: 10px 0 4px; padding: 0; display: grid; gap: 4px; font-size: 17px; }
+.block { margin-top: 14px; padding-top: 12px; border-top: 1px solid #d9c9a6; }
+.stack { display: grid; gap: 8px; }
+.btn { appearance: none; width: 100%; min-height: 48px; border-radius: 12px; border: 2px solid #55350c; background: #7c4f16; color: #fff8e8; font: inherit; font-size: 17px; font-weight: 800; cursor: pointer; padding: 6px 12px; }
+.btn.alt { background: #efe0bd; color: #2a1c10; }
+.btn.ghost { background: transparent; color: #4d3a26; border-color: #a58c5a; margin-top: 14px; font-weight: 700; }
+.btn small { font-weight: 600; font-size: 12px; opacity: 0.85; margin-left: 6px; }
+.btn:disabled { opacity: 0.55; cursor: default; }
+.quiet { appearance: none; border: 0; background: none; color: #4d3a26; font: inherit; font-size: 13px; font-weight: 600; text-decoration: underline; min-height: 40px; padding: 8px 12px; margin-top: 8px; cursor: pointer; }
+.quiet:focus-visible { outline: 3px solid #7c4f16; outline-offset: 2px; }
+#wForgetAsk { margin-top: 4px; padding-top: 10px; border-top: 1px solid #d9c9a6; }
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+#wTable { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 15px; font-weight: 500; text-align: left; }
+#wTable caption { font-weight: 800; font-size: 16px; padding-bottom: 6px; text-align: center; }
+#wTable td { padding: 4px 6px; border-top: 1px solid #e2d3b2; }
+#wTable td:first-child { width: 2.2em; text-align: right; color: #4d3a26; }
+#wTable td:last-child { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+#wTable tr.me td { font-weight: 800; background: #f1dfae; }
+#wTable .name { overflow: hidden; text-overflow: ellipsis; max-width: 12em; white-space: nowrap; }
+#wTable .help { color: #7a2b10; font-size: 12px; font-weight: 700; margin-left: 6px; }
+
+/* Daily Bolts, stand-alone: the first screen, and what the result sheet has here instead of a table. */
+#home { position: absolute; inset: 0; z-index: 4; box-sizing: border-box; padding: 14px 14px 10px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; background: #2f1e11; overflow: hidden; }
+#hWrap { flex: 1 1 0; min-height: 0; width: 100%; display: flex; align-items: center; justify-content: center; }
+#hBoard { display: block; border-radius: 12px; background: #3b2716; box-shadow: inset 0 0 0 2px rgba(241, 214, 131, 0.28); }
+#hSide { flex: 0 0 auto; width: 100%; max-width: 420px; display: grid; gap: 8px; text-align: center; }
+#hSide h1 { margin: 0; font-size: 30px; line-height: 1.1; color: #f8e7b4; letter-spacing: 0.3px; }
+#hSide p { margin: 0; }
+#hKind { font-size: 15px; color: #e9cf8f; min-height: 1.3em; }
+#hLine { font-size: 18px; min-height: 1.3em; }
+#hGo { font-size: 20px; min-height: 54px; background: #e3b451; color: #221405; border-color: #f6dc8e; }
+#hOther { background: transparent; color: #f6ead2; border-color: #b98c2e; font-weight: 700; }
+#hStreak { font-size: 15px; color: #e9cf8f; }
+#hNote { font-size: 13px; font-weight: 500; color: #d9c7a0; }
+#home .quiet { color: #d9c7a0; margin-top: 0; min-height: 36px; }
+#home .quiet:focus-visible, #hGo:focus-visible, #hOther:focus-visible { outline: 3px solid #fff3c4; outline-offset: 2px; }
+@media (min-aspect-ratio: 11/10) {
+  #home { flex-direction: row; gap: 36px; padding: 16px 28px; }
+  #hWrap { flex: 0 1 auto; width: auto; height: 100%; min-width: 0; }
+  #hSide { width: 340px; max-width: 44%; gap: 12px; }
+  #hSide h1 { font-size: 38px; }
+}
+@media (max-height: 520px) and (max-aspect-ratio: 11/10) { #hNote { display: none; } }
+@media (max-height: 430px) { #hNote { display: none; } #hSide { gap: 8px; } #hSide h1 { font-size: 28px; } }
+
+#wTries { margin: 8px 0 2px; display: grid; gap: 2px; justify-items: center; }
+#wSquares { font-size: 22px; letter-spacing: 2px; line-height: 1.2; }
+#wTriesText { font-size: 15px; color: #4d3a26; }
+#wCopyText { margin: 10px 0 0; padding: 10px 12px; border-radius: 10px; background: #efe0bd; color: #2a1c10; font: 500 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; text-align: left; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
+#wNext { margin-top: 12px; }
+#shWin .quiet { margin-top: 4px; }
+#shCredits { z-index: 5; }
+#shCredits a { color: #6b3d0c; font-weight: 700; text-decoration: underline; }
+#shCredits a:focus-visible { outline: 3px solid #7c4f16; outline-offset: 2px; }
+#shCredits .btn { margin-top: 10px; }

@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<meta name="description" content="Daily Bolts: two bolt puzzles a day, the same for everybody. Match three bolts, clear the board, pass your result on.">
+<title>Daily Bolts: two bolt puzzles a day, free in the browser</title>
+<link rel="canonical" href="https://kelvarionworks.com/play/daily-bolts/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Kelvarion">
+<meta property="og:title" content="Daily Bolts">
+<meta property="og:description" content="Two bolt puzzles a day, the same for everybody. Match three bolts, clear the board, pass your result on. Free in the browser.">
+<meta property="og:url" content="https://kelvarionworks.com/play/daily-bolts/">
+<meta property="og:image" content="https://kelvarionworks.com/play/daily-bolts/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="The first screen of Daily Bolts: the board of the day and a Play button.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://kelvarionworks.com/play/daily-bolts/og.png">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="/assets/kwbar.css" id="kwbar-css"></head>
+<body><div class="kwbar" role="region" aria-label="Current offers"><a class="kwbar-lead" href="/aeo/" data-track="offerbar_click" data-track-meta="aeo">Stuck in a Lovable/Bolt/Cursor/Expo loop? $80 fixed bug or $95 store rejection fix. Stripe or Fiverr Escrow, async</a><a href="/landlords/" data-track="offerbar_click" data-track-meta="landlords">Free landlord calculators and Excel Lites</a><a href="https://itch.io/s/235184?utm_source=site&amp;utm_campaign=winter_sale_70&amp;utm_content=offerbar" data-track="itch_click" data-track-meta="offerbar" target="_blank" rel="noopener">70% off Godot 4 sale, ends Jan 5</a></div>
+<div id="stage">
+  <canvas id="view" role="img" aria-label="The board"></canvas>
+
+  <div id="hud" hidden>
+    <button class="round" id="btnRestart" type="button" aria-label="Start the board over">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.6-5.9"/><path d="M20 4v5h-5"/></svg>
+    </button>
+    <div id="hudTitle"><b id="hudClock">0:00</b><span id="hudName"></span></div>
+    <button class="round" id="btnSound" type="button" aria-label="Sound on" aria-pressed="true">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5h3.5L12 6v12l-4.5-3.5H4z"/><path id="sndOn" d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a7.6 7.6 0 0 1 0 11"/><path id="sndOff" d="M16 9.5l5 5M21 9.5l-5 5" hidden/></svg>
+    </button>
+  </div>
+
+  <div id="caption" role="status"></div>
+  <div id="toast" role="status"></div>
+
+  <div id="bar" hidden>
+    <button class="boost" id="bUndo" type="button">
+      <svg viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 11H17a5 5 0 0 1 0 10H11"/><path d="M12 7l-4 4 4 4"/></svg>
+      <span>Undo</span><small>marks your result</small>
+    </button>
+    <button class="boost" id="bSlot" type="button">
+      <svg viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="9" width="22" height="11" rx="3"/><path d="M14 12.5v5M11.5 15h5"/></svg>
+      <span>Extra slot</span><small>marks your result</small>
+    </button>
+  </div>
+
+  <section id="home" hidden>
+    <div id="hWrap"><canvas id="hBoard" role="img" aria-label="Today's board"></canvas></div>
+    <div id="hSide">
+      <h1>Daily Bolts</h1>
+      <p id="hKind"></p>
+      <p id="hLine" role="status"></p>
+      <button class="btn" id="hGo" type="button">Play</button>
+      <button class="btn alt" id="hOther" type="button" hidden></button>
+      <p id="hStreak" hidden></p>
+      <p id="hNote">The same two boards for everybody, new every day at 00:00 UTC.</p>
+      <button class="quiet" id="hCredits" type="button">Sound and credits</button>
+      <a class="quiet" href="/games/?utm_source=daily-bolts" style="display:inline-block;text-decoration:underline">More free games</a>
+    </div>
+  </section>
+
+  <section class="sheet" id="shLoad" hidden>
+    <div class="card small">
+      <p id="loadText">Getting the board</p>
+      <button class="btn" id="loadRetry" type="button" hidden>Try again</button>
+    </div>
+  </section>
+
+  <section class="sheet" id="shFail" hidden>
+    <div class="card small">
+      <h2>The tray is full</h2>
+      <p>Three bolts of one kind clear a space. <span id="fHelp">Start over, or take a help. The clock keeps running.</span></p>
+      <div class="stack">
+        <button class="btn" id="fRetry" type="button">Start over</button>
+        <button class="btn alt" id="fUndo" type="button">Undo last bolt <small>help</small></button>
+        <button class="btn alt" id="fSlot" type="button">Add a slot <small>help</small></button>
+      </div>
+    </div>
+  </section>
+
+  <section class="sheet" id="shRestart" hidden>
+    <div class="card small">
+      <h2>Start over?</h2>
+      <p>This try then counts as not cleared: your result will show a red square for it. The clock keeps running.</p>
+      <div class="stack">
+        <button class="btn" id="rKeep" type="button">Keep playing</button>
+        <button class="btn alt" id="rYes" type="button">Start over</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="sheet" id="shWin" hidden>
+    <div class="card">
+      <h2 id="wTitle">Cleared</h2>
+      <p class="sub" id="wSub"></p>
+      <div class="big" id="wTime">0:00</div>
+      <p class="mark" id="wMark" hidden></p>
+      <div id="wTries" hidden><span id="wSquares" aria-hidden="true"></span><span id="wTriesText"></span></div>
+      <ul class="facts">
+        <li id="wFaster" hidden></li>
+        <li id="wCleared" hidden></li>
+        <li id="wStreak" hidden></li>
+      </ul>
+      <div class="block" id="wCopyBox" hidden>
+        <button class="btn" id="wCopy" type="button">Copy result</button>
+        <pre id="wCopyText"></pre>
+        <p class="note" id="wCopyNote"></p>
+      </div>
+      <div class="block" id="wOtherBox" hidden>
+        <h3 id="wOtherTitle">Today's other board</h3>
+        <div class="stack" id="wOther"></div>
+      </div>
+      <p class="note" id="wNext"></p>
+      <button class="btn ghost" id="wAgain" type="button">Play again for practice</button>
+      <button class="quiet" id="wHome" type="button">Back to the first screen</button>
+
+      <!-- Parts of the play view that only the Reddit build shows. They stay hidden here. -->
+      <div hidden>
+        <table id="wTable" hidden><tbody id="wRows"></tbody></table>
+        <div id="wCommentBox" hidden><button id="wComment" type="button"></button><p id="wCommentNote"></p></div>
+        <div id="wBeforeBox" hidden><h3 id="wBeforeTitle"></h3><div id="wBefore"></div></div>
+        <div id="wForgetBox" hidden><button id="wForget" type="button"></button><div id="wForgetAsk" hidden><button id="wForgetNo" type="button"></button><button id="wForgetYes" type="button"></button><p id="wForgetNote" hidden></p></div></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="sheet" id="shCredits" hidden>
+    <div class="card small">
+      <h2>Sound and credits</h2>
+      <p>Sound is on or off with the round button at the top right of a board.</p>
+      <p class="note">The sounds and the music are CC0 recordings (their makers gave them to the public domain, so anyone may use them freely): Interface Sounds by Kenney, 100 CC0 Metal and Wood SFX by rubberduck, and "Contemplation" by joth (all from OpenGameArt).</p>
+      <p class="note">Daily Bolts is a new build on the rules of <a id="cBrass" href="https://kelvarion.itch.io/brass-bolts" target="_blank" rel="noopener">Brass Bolts</a>. Made by Kelvarion.</p>
+      <p class="note">Your results are kept in this browser only, for 30 days, and are not sent anywhere. The site counts page visits, without cookies.</p>
+      <button class="btn" id="cClose" type="button">Close</button>
+    </div>
+  </section>
+</div>
+<script type="module" src="daily-bolts.js"></script>
+<script defer src="/kw.js"></script>
+</body>
+</html>
