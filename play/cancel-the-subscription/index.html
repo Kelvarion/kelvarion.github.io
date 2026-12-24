@@ -371,6 +371,10 @@ pre.receipt { font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, mono
 
   /* ---- the receipt ---- */
   var URL_SHARE = 'https://kelvarionworks.com/play/cancel-the-subscription/';
+  /* The word under a count: one wrong tap, two wrong taps. */
+  function plural(n, word) { return n === 1 ? word : word + 's'; }
+  /* Tapping the KEEP stamp: nothing can be lost when nothing was stamped yet. */
+  function keepMiss(hitsBefore) { return hitsBefore > 0 ? 'That was KEEP. You lost a hit.' : 'That was KEEP. Leave it alone.'; }
   function fmtTime(sec) { sec = Math.max(0, Math.round(sec)); var m = Math.floor(sec / 60), s = sec % 60; return m + ':' + (s < 10 ? '0' : '') + s; }
   function verdict(st) {
     if (st.hints >= 5) return 'Free at last, with supervision.';
@@ -391,7 +395,7 @@ pre.receipt { font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, mono
     SWITCH_COUNT: SWITCH_COUNT, pressSwitch: pressSwitch, switchesSolved: switchesSolved, switchStart: switchStart, solveSwitches: solveSwitches,
     WHEEL: WHEEL, wheelLayout: wheelLayout, wheelSliceAt: wheelSliceAt, wheelWinCentre: wheelWinCentre,
     TILE_KINDS: TILE_KINDS, rng: rng, shuffle: shuffle, tileSet: tileSet, checkTiles: checkTiles, makeCode: makeCode,
-    isCancelCommand: isCancelCommand, WHEEL_START: WHEEL_START, WHEEL_FLOOR: WHEEL_FLOOR, nextWheelSpeed: nextWheelSpeed, stampStep: stampStep,
+    isCancelCommand: isCancelCommand, WHEEL_START: WHEEL_START, WHEEL_FLOOR: WHEEL_FLOOR, nextWheelSpeed: nextWheelSpeed, stampStep: stampStep, plural: plural, keepMiss: keepMiss,
     HOLD_NEED: HOLD_NEED, holdStep: holdStep, URL_SHARE: URL_SHARE, fmtTime: fmtTime, verdict: verdict, receipt: receipt };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.CTSLogic = API;
 })(typeof window !== 'undefined' ? window : globalThis);
@@ -643,7 +647,7 @@ pre.receipt { font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, mono
     ['10. Final provisions', 'Please scroll to the end to continue. There is an end. We checked.']
   ];
   var EXTRA = [
-    [['Schedule B (continued)', 'Section 10 was not final. Sections 11 to 19 follow, in a smaller voice.'], ['11. Pets', 'Pets are not bound by these terms but may be asked to leave.'], ['12. Weather', 'In the event of weather, the weather is responsible.'], ['13. Time', 'A month is 28 to 31 days, at our discretion.'], ['14. Silence', 'Silence is consent. Loud silence is enthusiastic consent.']],
+    [['Schedule B (continued)', 'Section 10 was not final. Sections 11 to 16 follow, in a smaller voice.'], ['11. Pets', 'Pets are not bound by these terms but may be asked to leave.'], ['12. Weather', 'In the event of weather, the weather is responsible.'], ['13. Time', 'A month is 28 to 31 days, at our discretion.'], ['14. Silence', 'Silence is consent. Loud silence is enthusiastic consent.']],
     [['Schedule C (continued, yes, still)', 'This is the real end. The previous end was a rehearsal.'], ['15. Goodbye', 'We are sorry to see you go, and also unable to see you go.'], ['16. Last thing', 'The last thing is this: you may now agree.']]
   ];
   stage({
@@ -714,7 +718,7 @@ pre.receipt { font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, mono
         var title = first ? 'Wait. 50% off for 3 months.' : 'Are you really sure? Your plan will be very sad.';
         var keepTxt = first ? 'Claim 50% off' : 'Keep my plan, I feel bad';
         var declineTxt = first ? 'No thanks, I enjoy paying full price' : 'Yes, I am sure. Cancel it';
-        var keep = h('button', { class: 'btn', type: 'button', id: 'offerKeep', onclick: function () { A.miss('That claims the offer. You asked to cancel.', card); }, text: keepTxt });
+        var keep = h('button', { class: 'btn', type: 'button', id: 'offerKeep', onclick: function () { A.miss(first ? 'That claims the offer. You asked to cancel.' : 'That keeps the plan. You asked to cancel.', card); }, text: keepTxt });
         var dec = h('button', { class: 'tiny', type: 'button', id: 'offerDecline', onclick: function () { if (first) { phase = 'o2'; offerView(); } else A.done(); }, text: declineTxt });
         var card = h('div', { class: 'card offer' }, h('div', { class: 'kicker', text: first ? 'Offer 1 of 2' : 'Offer 2 of 2' }), h('div', { class: 'big', text: title }));
         /* Offer 2 swaps sides: the DOM order (so keyboard order too) is reversed. */
@@ -959,7 +963,7 @@ pre.receipt { font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, mono
         if (st.won) A.later(function () { A.done(); }, 250);
       }
       function hitKeep() {
-        if (st.won) return; st = L.stampStep(st, 'keep', NEED); hits = st.hits; A.miss('That was KEEP. You lost a hit.', field); paintPips();
+        if (st.won) return; var had = st.hits; st = L.stampStep(st, 'keep', NEED); hits = st.hits; A.miss(L.keepMiss(had), field); paintPips();
       }
       /* Pointer press scores at once; a click with detail 0 is keyboard activation (Enter or Space on the focused stamp). */
       go.addEventListener('pointerdown', function (e) { e.preventDefault(); hitGo(); });
@@ -1011,7 +1015,7 @@ pre.receipt { font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, mono
     stageEl.appendChild(h('div', { class: 'kicker', text: 'Stage ' + (i + 1) + ' of ' + TOTAL + ' cleared' }));
     stageEl.appendChild(h('h2', { text: st.title }));
     stageEl.appendChild(h('p', { class: 'lede', text: st.quip }));
-    stageEl.appendChild(h('div', { class: 'stats' }, h('div', null, h('b', { text: L.fmtTime(sec) }), h('span', { text: 'this stage' })), h('div', null, h('b', { text: String(S.stageMisses) }), h('span', { text: 'wrong taps' })), h('div', null, h('b', { text: String(S.stageHints) }), h('span', { text: 'hints' }))));
+    stageEl.appendChild(h('div', { class: 'stats' }, h('div', null, h('b', { text: L.fmtTime(sec) }), h('span', { text: 'this stage' })), h('div', null, h('b', { text: String(S.stageMisses) }), h('span', { text: L.plural(S.stageMisses, 'wrong tap') })), h('div', null, h('b', { text: String(S.stageHints) }), h('span', { text: L.plural(S.stageHints, 'hint') }))));
     stageEl.appendChild(h('button', { class: 'btn', type: 'button', id: 'btnNext', onclick: function () { sfx('tap'); if (last) showFinal(); else showStage(i + 1); }, text: last ? 'See my receipt' : 'Next stage' }));
   }
   function receiptText() { return L.receipt({ cleared: S.cleared, seconds: S.seconds, misses: S.misses, hints: S.hints }, TOTAL); }
