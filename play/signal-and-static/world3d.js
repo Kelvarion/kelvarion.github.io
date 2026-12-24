@@ -109,7 +109,7 @@ function setGuideFrame(on) {   // off: the camera stays where the player has it;
 }
 let cam = { az: -0.60, pol: HOME_FRAME.land.pol, dist: HOME_FRAME.land.dist, target: new THREE.Vector3(HOME_FRAME.land.x, 0, HOME_FRAME.land.z) };
 let baseLift = 0;   // the base view's vertical lift in px on a phone (8 Dec 2026), set each frame in the camera update
-let baseSnap = false;   // the next base picture takes its shift at once
+let baseSnap = true;   // the next base picture takes its shift at once
 let baseShift = 0;  // and its sideways shift when the console is a column on the right (a sideways phone, 9 Dec 2026)
 // `cam` is where input wants the camera; `view` is what is drawn. The view eases toward cam every frame, and a
 // released drag keeps gliding (panGlide), so the base and raid cameras feel weighted rather than glued to the finger.
@@ -4781,7 +4781,6 @@ function syncLodeYard(Y, lay, t, nReal, paused, hidden, s) {
     const gait = botStep(Y.gait[i] || (Y.gait[i] = {}), tr.x, tr.z, tr.yaw, dty);
     _hQ.setFromEuler(_hE.set(tr.pitch + nod + dumpTilt + squatPitch, tr.yaw, tr.roll));
     _hM.compose(_hP.set(tr.x + Math.sin(tr.yaw) * jab, by + squatY + gait.bob, tr.z + Math.cos(tr.yaw) * jab), _hQ, _hS.set(bk, bk, bk));
-    if (bite > 0.9) botSound('drill', tr.x, tr.z);
     if (tr.mode === 0 && !paused && tr.toss > 0 && tr.toss < 0.2) botSound('deposit', tr.x, tr.z);
     // the drill spins while it cuts
     botPutLimbs(Y.legs, Y.drills, nb * 4, nb, gait, tr.x, by, tr.z, tr.yaw, bk, _hM, bite ? t * drumRate + A.seed : 0);
@@ -7959,10 +7958,24 @@ function pick(e, pointer) {
   } else onPick(null);
 }
 
+// On a computer: does this place of the base stand in the free part of the picture, clear of the panel and the bars? Asked of the
+// camera the player set (cam), so it holds while the view still eases, and from the map too.
+let _scCam = null;
+function standsClear(pos) {
+  if (homeKind !== 'land' || !viewW || !viewH || TITLE.on || TITLE.k > 0) return false;
+  if (activeMode === 'base') readInsets(performance.now());
+  const c = _scCam || (_scCam = new THREE.PerspectiveCamera(40, 1, 0.1, 1000)), t = camGoal || { x: cam.target.x, z: cam.target.z, dist: cam.dist, pol: cam.pol, az: cam.az };
+  c.aspect = viewW / viewH;
+  c.position.set(t.x + t.dist * Math.sin(t.pol) * Math.sin(t.az), t.dist * Math.cos(t.pol), t.z + t.dist * Math.sin(t.pol) * Math.cos(t.az));
+  c.lookAt(t.x, 0, t.z); c.setViewOffset(viewW, viewH, baseShiftRest(), baseLiftRest(), viewW, viewH); c.updateMatrixWorld(true);
+  const v = new THREE.Vector3(pos.x, 1, pos.z).project(c), x = (v.x + 1) / 2 * viewW, y = (1 - v.y) / 2 * viewH;
+  return v.z < 1 && x > 2 * cachedDeskInset + 40 && x < viewW - 60 && y > Math.max(cachedHudB, 46) + 50 && y < viewH - 90;
+}
 function focusBuilding(id) {
   const B = window.SNS && SNS.BASE_BUILDINGS && SNS.BASE_BUILDINGS[id];
   if (!B) return;
   const pos = (lastBaseState && SNS.buildingPos) ? SNS.buildingPos(lastBaseState, id) : { x: B.wx, z: B.wz };
+  if (standsClear(pos)) return;   // already in plain view: a click on it leaves the picture alone (24 Dec 2026, Founder: the camera jerked on every click on Forward Command)
   // Smoothly pan to the selected building without changing the player's zoom or camera angle
   camGoal = { x: pos.x, z: pos.z, dist: cam.dist, pol: cam.pol, az: cam.az };
 }
@@ -11252,7 +11265,7 @@ function defViewHq(s) { const h = (s.basedef && s.basedef.live && s.basedef.live
 function defViewFree(now) {
   readInsets(now);
   const st = document.documentElement.style, ti = parseFloat(st.getPropertyValue('--top-inset'));
-  let top = Math.max(cachedHudB, isFinite(ti) ? ti : 0), bot = viewH - cachedBotInset;
+  let top = Math.max(cachedHudB, isFinite(ti) ? ti : 0), bot = viewH - (cachedDeskInset > 0 ? window.__uiDeskBot || 0 : cachedBotInset);
   const dock = document.getElementById('defdock');
   if (dock && !dock.hidden && renderer) {
     const r = dock.getBoundingClientRect(), vr = renderer.domElement.getBoundingClientRect();
@@ -11345,9 +11358,10 @@ function readInsets(now) {
   cachedHudB = isFinite(t) ? t : 0;
   cachedBotInset = isFinite(b) ? b : 0;
   cachedSideInset = parseFloat(st.getPropertyValue('--side-inset')) || 0;
-  // a desktop console stands at the lower left (ui.js publishes the panel boxes): half of what it takes off the view
+  // a desktop console stands at the lower left (ui.js publishes its right edge, the same whether it is open or folded away): half of what it takes off the view
   cachedDeskInset = 0;
-  if (LOOK && homeKind === 'land') for (const b of window.__uiBlocks || []) if (b.l < viewW * 0.1 && b.r > viewW * 0.25 && b.r < viewW * 0.7 && b.b - b.t > viewH * 0.4) cachedDeskInset = Math.max(cachedDeskInset, Math.round(Math.min(b.r / 2, viewW * 0.24)));
+  const deskR = window.__uiDeskR || 0;
+  if (LOOK && homeKind === 'land' && deskR > viewW * 0.25 && deskR < viewW * 0.7) cachedDeskInset = Math.round(Math.min(deskR / 2, viewW * 0.24));
 }
 function fitRaidFrame(R) {
   const w = viewW, h = viewH;
@@ -14283,7 +14297,6 @@ function frameBase(s, selInfo, c, dt, t) {
         wm.position.set(w.x, yardSurf(w.x, w.z), w.z);
         wm.rotation.y = w.rot;
         stepBotMesh(wm, t, w.state === 'building');
-        if (w.state === 'building') botSound('drill', w.x, w.z);
         const cargo = wm.getObjectByName('cargo');
         if (cargo) cargo.visible = !!w.carrying;
       }
@@ -14438,7 +14451,6 @@ function frameBase(s, selInfo, c, dt, t) {
       m.position.set(c.x, 0, c.z);
       m.rotation.y = c.rot;
       stepBotMesh(m, t, !!(c.weld && c.target));
-      if (m.visible && c.weld && c.target) botSound('drill', c.x, c.z);
       if (m.visible && c.weld && c.target) {
         const bp = SNS.buildingPos(s, c.target);
         const p1 = _fxA.set(c.x + Math.sin(c.rot) * 0.68, 0.26, c.z + Math.cos(c.rot) * 0.68);

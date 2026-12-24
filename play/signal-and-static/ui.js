@@ -3940,6 +3940,21 @@ function fitRail() {
   r.classList.remove(...RAIL_STEPS);
   for (const c of RAIL_STEPS) { if (fits()) break; r.classList.add(c); }
 }
+// The right edge of the base's panel on a computer. The picture stands clear of it, and it does not change when the panel is folded
+// away or shows a shorter tab: folding only uncovers the ground, the camera stays (24 Dec 2026, Founder: "jerks the screen to the side").
+const deskPanel = { r: 0, key: '' };
+function deskPanelRight(vr) {
+  if (!DESK_MQ.matches || document.documentElement.classList.contains('def-field')) return 0;
+  const con = $('console'), key = innerWidth + 'x' + innerHeight, folded = con.classList.contains('drawer-collapsed');
+  if (folded && deskPanel.key === key) return deskPanel.r;
+  if (folded) con.classList.remove('drawer-collapsed');   // folded since before the first look, or the window changed: measured open, put back before anything is drawn
+  const b = shownBox('centerconsole');
+  if (folded) con.classList.add('drawer-collapsed');
+  if (!b || b.left - vr.left > vr.width * 0.1 || !$('centerconsole').querySelector('.ctx-tabs')) return 0;   // not filled yet: look again
+  if (!folded && SNS.guideRun(S) && b.height <= vr.height * 0.4) return 0;   // the guide's first, low panel leaves the base in the middle
+  deskPanel.r = Math.max(deskPanel.key === key ? deskPanel.r : 0, b.right - vr.left); deskPanel.key = key;   // the widest tab counts: a narrower one does not pull the picture over
+  return deskPanel.r;
+}
 function updateLayoutInsets() {
   const view = $('view');
   if (!view) return;
@@ -3948,7 +3963,7 @@ function updateLayoutInsets() {
   const tb = $('topbar');
   if (tb && tb.offsetHeight) { const h = Math.max(46, tb.offsetHeight) + 'px'; if (document.documentElement.style.getPropertyValue('--rail-h') !== h) document.documentElement.style.setProperty('--rail-h', h); }
   const vr = view.getBoundingClientRect();
-  let hud = 0, top = 0, bot = vr.height;
+  let hud = 0, top = 0, bot = vr.height, deskBot = vr.height;
   for (const id of INSET_TOP_HUD) { const r = shownBox(id); if (r && r.top - vr.top < vr.height * 0.4) hud = Math.max(hud, r.bottom - vr.top); }
   // in a raid the goal line sits under the HUD: the notices start below it (beta.19 polish 2, D2)
   if (S && S.raid) { const nl = shownBox('nextline'); if (nl && nl.top - vr.top < vr.height * 0.4) hud = Math.max(hud, nl.bottom - vr.top); }
@@ -3956,7 +3971,8 @@ function updateLayoutInsets() {
   for (const id of INSET_TOP_EXTRA) { const r = shownBox(id); if (r && r.top - vr.top < vr.height * 0.45) top = Math.max(top, r.bottom - vr.top); }
   // a sideways phone's base console is a column on the right: it takes width, not height
   const side = !(S && S.raid) && SIDE_MQ.matches;
-  for (const id of INSET_BOTTOM) { if (side && id !== 'dock') continue; const r = shownBox(id); if (r && r.bottom - vr.top > vr.height * 0.5) bot = Math.min(bot, r.top - vr.top); }
+  for (const id of INSET_BOTTOM) { if (side && id !== 'dock') continue; const r = shownBox(id); if (r && r.bottom - vr.top > vr.height * 0.5) { bot = Math.min(bot, r.top - vr.top); if (id === 'rightconsole' || id === 'dock') deskBot = Math.min(deskBot, r.top - vr.top); } }
+  window.__uiDeskBot = Math.max(0, vr.height - deskBot);   // without the panel on the left: the attack's view stands beside it and must not be fitted anew each time it folds
   const col = side ? shownBox('centerconsole') : null;   // null when the player has hidden the column
   setInsetVar('--side-inset', col ? Math.max(0, vr.right - col.left) : 0);
   // what the strip under the rail (goal line, assault banner, placing bar) must keep clear of on the right: that
@@ -3991,6 +4007,7 @@ function updateLayoutInsets() {
   const gb = !(S && S.raid) && coachEl && !coachEl.hidden && coachEl.querySelector('.co-bubble'), gr = gb && gb.getBoundingClientRect();
   if (gr && gr.width) blocks.push({ l: gr.left - vr.left, t: gr.top - vr.top, r: gr.right - vr.left, b: gr.bottom - vr.top + 4 });
   window.__uiBlocks = blocks;
+  window.__uiDeskR = S && !S.raid && screen === 'base' ? deskPanelRight(vr) : 0;
   window.__uiAway = !(S && S.raid) && screen !== 'base';   // the base's own panels are put away: world3d.js keeps the last sizes
 }
 
@@ -10693,12 +10710,14 @@ function act(a, d) {
     case 'move_done': exitBuildMode(); break;
     case 'sweep_jump': {
       exitBuildMode();
-      if ((S.activeBase || 'hq') === d.id || SNS.visitBase(S, d.id)) { screen = 'base'; selBase = 'hq'; SFX.play('click'); if (window.World && World.recenter) World.recenter(); }
+      const same = (S.activeBase || 'hq') === d.id;
+      if (same || SNS.visitBase(S, d.id)) { screen = 'base'; selBase = 'hq'; SFX.play('click'); if (window.World && World.recenter) { if (same) World.focusBuilding('hq'); else World.recenter(); } }
       break;
     }
     case 'visit_base': {
       exitBuildMode();
-      if (SNS.visitBase(S, d.id)) { screen = 'base'; selBase = 'hq'; SFX.play('click'); if (window.World && World.recenter) World.recenter(); }
+      const same = (S.activeBase || 'hq') === d.id;   // the site the player is at: its middle comes into view if it is not, else the picture stays
+      if (SNS.visitBase(S, d.id)) { screen = 'base'; selBase = 'hq'; SFX.play('click'); if (window.World && World.recenter) { if (same) World.focusBuilding('hq'); else World.recenter(); } }
       break;
     }
     case 'outpost_rig': {

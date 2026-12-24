@@ -10,7 +10,7 @@
 //   pans each voice by where it is on screen and turns distant ones down. The base view does the same through
 //   SFX.baseFrame for skirmishes.
 //   SFX.defenseFrame(basedef, camera, dt) does the same for a live Base Defense, and SFX.world(cue, x, z) takes the
-//   base's own work sounds (drilling, hand-overs, cells).
+//   base's own work sounds (hand-overs, cells).
 // - Music: a lookahead sequencer writes one bar at a time over rendered instruments. The raid track adds layers as
 //   the raid heats up (clock, stage, uplink, fighting, the last 45 s); the base and Star Chart themes walk through
 //   sections. Victory and defeat have short motifs. Ambience is a quiet looped bed per screen.
@@ -706,10 +706,6 @@ const SND = {
     ...chordL([55, 58], { src: 'saw', at: 0.45, a: 0.03, hold: 0.25, d: 0.15, lvl: 0.14, lp: 1200, len: 0.5 }),
     ...chordL([50, 53, 57], { src: 'saw', at: 0.9, a: 0.05, hold: 0.3, d: 0.45, lvl: 0.12, lp: 1100, lp1: 500, fsw: 0.9 })] },
   // ---- the base at work: Riggers, Cell Runners, and the odd sound of the place
-  drill: { n: 3, len: 0.5, db: -30, gen: (r, j) => [
-    { src: 'sqr', f: 118 * j, f1: 132 * j, sw: 0.3, a: 0.04, hold: 0.28, d: 0.04, lvl: 0.3, lp: 1500, am: [34, 0.7], drive: 2 },
-    { src: 'noise', a: 0.05, hold: 0.25, d: 0.05, lvl: 0.7, bp: 1500 * j, q: 1.4, am: [34, 0.85] },
-    { src: 'crackle', dens: 130, ck: 0.5, a: 0.05, d: 0.2, lvl: 0.35, bp: 2600, q: 1 }] },
   deposit: { n: 3, len: 0.45, db: -27, gen: (r, j) => [
     { src: 'sin', f: 300 * j, f1: 190 * j, sw: 0.08, a: 0.001, d: 0.05, lvl: 0.7, drive: 2 },
     { src: 'noise', a: 0.0005, d: 0.02, lvl: 0.6, lp: 2200 },
@@ -738,8 +734,7 @@ const SND = {
 const AMB = {
   amb_base: { sr: 16000, len: 9, loop: 1, db: -30, gen: () => [
     { src: 'pink', a: 0.5, hold: 9, lvl: 1, lp: 380, am: [0.111, 0.5] },
-    { src: 'sin', f: 55, a: 0.5, hold: 9, lvl: 0.06 }, { src: 'sin', f: 110.4, a: 0.5, hold: 9, lvl: 0.035, am: [0.222, 0.5] },
-    { src: 'noise', a: 0.5, hold: 9, lvl: 0.25, bp: 160, q: 4, am: [1.667, 0.6] }] },
+    { src: 'sin', f: 55, a: 0.5, hold: 9, lvl: 0.06 }, { src: 'sin', f: 110.4, a: 0.5, hold: 9, lvl: 0.035, am: [0.222, 0.5] }] },   // no throb in it either (it had a low pulse, 100 a minute)
   amb_raid: { sr: 16000, len: 9, loop: 1, db: -28, gen: () => [
     { src: 'pink', a: 0.5, hold: 9, lvl: 1, lp: 600, am: [0.222, 0.5] },
     { src: 'noise', a: 0.5, hold: 9, lvl: 0.6, lp: 90 },
@@ -1128,7 +1123,7 @@ const CUES = {
   def_alarm: { cd: 2, max: 1, p: 3, rv: 0.15, duck: 0.5 },
   def_win: { cd: 2, max: 1, ui: 1, rv: 0.3, duck: 0.25, sync: 1 },
   def_lost: { cd: 2, max: 1, ui: 1, rv: 0.3, duck: 0.25, sync: 1 },
-  drill: { g: 0.7, cd: 1.6, max: 1, p: 0.5, rj: 0.1, sp: 1 },   // work sounds stay well apart: a base with twelve Riggers must not buzz
+  // no sound for drilling: with Haulers at the lodes all the time it purred without end (24 Dec 2026, Founder)
   deposit: { g: 0.8, cd: 0.7, max: 2, p: 0.5, rj: 0.1, sp: 1 },
   cell_take: { g: 0.7, cd: 1.3, max: 1, p: 0.5, rj: 0.1, sp: 1 },
   radio_far: { cd: 5, max: 1, p: 0.5, rv: 0.4, rj: 0.05 },
@@ -1578,7 +1573,7 @@ function Mixer(E, opt) {
     else if (k < 0.67) M.cue('gust', { pan: Math.random() * 1.2 - 0.6 });
     else M.cue('clank', { x: M.lookX + (Math.random() * 16 - 8), z: M.lookZ + (Math.random() * 12 - 6) });
   }
-  // a sound from something in the base (world3d: a Rigger drilling or handing over, a Cell Runner taking a cell)
+  // a sound from something in the base (world3d: a Rigger handing over, a Cell Runner taking a cell)
   M.world = function (name, x, z) { if (CUES[name]) cand(name, x, z); };
   // ---- the live Base Defense (world3d calls this once a frame with the save's basedef)
   M.defenseFrame = function (bd, cam, dt) {
