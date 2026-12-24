@@ -7,7 +7,7 @@
 (function () {
   'use strict';
   var KEY = 'sns_textsize';
-  var STEPS = [90, 100, 115, 130, 150];
+  var STEPS = [100, 115, 130, 150];   // the 90% step is gone (item 39): it drew text under 12 px; a device that chose it gets 100%
   var DEFAULT = 100;
   function norm(v) {   // anything that is not one of the steps is the default
     var n = Math.round(Number(v));

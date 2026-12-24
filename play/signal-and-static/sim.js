@@ -32,7 +32,7 @@ const UNITS = {
   scrapper: { name: 'Breaker', tag: 'Front line · draws turret fire', hp: 44, dmg: 6.2, dt: 'kinetic', at: 'armored', cost: { alloy: 15, power: 2 }, time: 4, supply: 1, role: 'Shield-and-maul shock trooper. Walks into turret fire so the rest of the squad doesn\'t have to.' },
   lancer:   { name: 'Gunner', tag: 'All-round rifle · strong vs light targets and shields', hp: 28, dmg: 4.8, dt: 'kinetic', at: 'light', cost: { alloy: 22, power: 6 }, time: 5, supply: 1, role: 'Rifle trooper. Steady bursts from mid range. "I volunteered! ...I\'m pretty sure I volunteered."' },
   medic:    { name: 'Patch Medic', tag: 'Support · heals the most wounded', hp: 26, dmg: 2.0, dt: 'energy', at: 'light', cost: { alloy: 26, power: 10 }, time: 5.5, supply: 1, role: 'Nano-patches the most wounded trooper nearby. "Hold still. This only hurts for legal reasons."' },
-  sniper:   { name: 'Spotter', tag: 'Long range · outranges turrets, +35% vs armed defences', hp: 22, dmg: 14.5, dt: 'kinetic', at: 'light', cost: { alloy: 36, power: 14 }, time: 6.5, supply: 1, req: 'unlock_sniper', role: 'Long rail rifle. Pierces plating, deals +35% to armed defences, outranges turrets and calls targets through static.' },
+  sniper:   { name: 'Spotter', tag: 'Long range · outranges turrets, +35% vs armed defences', hp: 22, dmg: 14.5, dt: 'kinetic', at: 'light', cost: { alloy: 36, power: 14 }, time: 6.5, supply: 1, req: 'unlock_sniper', role: 'Long rail rifle. Pierces plating, deals +35% to armed defenses, outranges turrets and calls targets through static.' },
   rocket:   { name: 'Rocketeer', tag: 'Demolition · +30% vs armoured, splash vs clusters', hp: 32, dmg: 18.0, dt: 'kinetic', at: 'armored', cost: { alloy: 44, power: 18 }, time: 7.5, supply: 1, req: 'unlock_rocket', role: 'Shoulder launcher. +30% warhead damage to armoured structures with wide splash against clusters.' },
   bulwark:  { name: 'Bulwark', tag: 'Tank · takes 30% less, +55% vs armoured', hp: 145, dmg: 12.5, dt: 'kinetic', at: 'armored', cost: { alloy: 85, power: 16, salvage: 10 }, time: 13, supply: 3, req: 'unlock_bul', role: 'Heavy armoured hover-sled. Cuts incoming fire by 30%, cracks armoured structures (+55%) and soaks a base\'s worth of fire.' },
   wisp:     { name: 'Wisp', tag: 'Anti-shield · double damage to shields', hp: 36, dmg: 7.5, dt: 'emp', at: 'drone', cost: { alloy: 20, power: 20 }, time: 5, supply: 1, req: 'unlock_wisp', role: 'EMP drone. Pierces plating, shreds shields (×2), halves Indemnity domes and ignores Notary seals.' },
@@ -1094,7 +1094,7 @@ const colonyWorld = (id, w) => !!w && id !== 'kerros' && !(w.fed && !COLONY_WORL
 const CLUSTER_GOAL = ['kestrel4', 'verdant9', 'aurelia', 'null_term']; // all four held = the Cluster is united
 const TREATIES = ['Contact', 'Trade Pact', 'Accord', 'Federation'];
 const ACCORD_NAME = { mycelia: 'Symbiosis', archon: 'Covenant', null: 'Quiet Line', abyssal: 'Deep Resonance' };
-const ACCORD_PERK = { mycelia: 'Dome growth +25%', archon: 'Research 10% faster', null: '+15% Signal regeneration in raids', abyssal: 'Isotope yield +15%' };
+const ACCORD_PERK = { mycelia: 'Dome growth +25%', archon: 'Research 10% faster', null: '+15% Lantern charging in raids', abyssal: 'Isotope yield +15%' };
 const TSCORE_MUL = [0, 1.0, 2.0, 3.5];
 // World Specializations for held systems (Ruling 251-3; 24 Dec 2026, Founder: "add a few more specializations and they
 // should be better, but still display fine on mobile"). One per system, free to change. `short` is the line on the card,
@@ -1639,7 +1639,7 @@ function settleRepo(s) {
 function repoRaidBlock(s) {
   const N = repoNotice(s);
   if (!N) return 'No claim to break.';
-  if (s.raid) return 'An incursion is in progress.';
+  if (s.raid) return 'A raid is in progress.';
   return '';
 }
 // Break the claim: the Bailiffs' camp, a STATIC base raided like a lien (its own layout); a win ends the notice
@@ -3520,9 +3520,9 @@ const BARRAGE_TUNE = { rockets: 14, first: 0.15, gap: 0.09, flight: 0.7, dmg: 20
 const BROADCASTS = {
   spike:     { id: 'spike',     hk: 'Q', name: 'Signal Spike', icon: 'strike', kind: 'energy', cost: 5, step: 3, cd: 4,  radius: 2.2, unlock: UNLOCK_WINS.spike, desc: `A precision energy spike. Heavy damage where it lands, then it arcs to the nearest structure on clear ground for half. Cores take only ${Math.round(BROADCAST_TUNE.core * 100)}% of it.` },
   beacon:    { id: 'beacon',    hk: 'W', name: 'Relay Beacon', icon: 'mast',   kind: 'cyan',   cost: 4, step: 2, cd: 6,  radius: 4.6, unlock: UNLOCK_WINS.beacon, desc: 'Plants a relay on clear ground. Its bubble cancels static and dropships can land inside it. While it stands, Signal refills faster. STATIC will shoot it. Up to 3 at once.' },
-  blackout:  { id: 'blackout',  hk: 'E', name: 'Blackout',     icon: 'emp',    kind: 'emp',    cost: 8, step: 5, cd: 18, radius: 5,   unlock: UNLOCK_WINS.blackout, lockBuilding: false, noBuildingLock: true, desc: 'Stuns defences and conscripts for 5s and punches an 8s hole in static. Free-aimed on the ground; never locks onto buildings. Works inside a jamming field, but lasts half as long there.' },
+  blackout:  { id: 'blackout',  hk: 'E', name: 'Blackout',     icon: 'emp',    kind: 'emp',    cost: 8, step: 5, cd: 18, radius: 5,   unlock: UNLOCK_WINS.blackout, lockBuilding: false, noBuildingLock: true, desc: 'Stuns defenses and conscripts for 5s and punches an 8s hole in static. Free-aimed on the ground; never locks onto buildings. Works inside a jamming field, but lasts half as long there.' },
   overclock: { id: 'overclock', hk: 'R', name: 'Surge',        icon: 'good',   kind: 'good',   cost: 4, step: 2, cd: 14, radius: 5.5, unlock: UNLOCK_WINS.overclock, lockBuilding: false, desc: 'For 7s, troops inside the field fire 45% faster and move 25% faster.' },
-  hijack:    { id: 'hijack',    hk: 'T', name: 'Hijack',       icon: 'sub',    kind: 'cyan',   cost: 7, step: 5, cd: 22, radius: 1.5, unlock: UNLOCK_WINS.hijack, lockBuilding: true, desc: 'Takes over one STATIC defence for 9s. It turns on its own base and hits 50% harder.' },
+  hijack:    { id: 'hijack',    hk: 'T', name: 'Hijack',       icon: 'sub',    kind: 'cyan',   cost: 7, step: 5, cd: 22, radius: 1.5, unlock: UNLOCK_WINS.hijack, lockBuilding: true, desc: 'Takes over one STATIC defense for 9s. It turns on its own base and hits 50% harder.' },
   wave:      { id: 'wave',      hk: 'Y', name: 'Barrage',      icon: 'power',  kind: 'energy', cost: 9, step: 6, cd: 26, radius: 3.6, unlock: UNLOCK_WINS.wave, desc: `A volley of small rockets from the Lantern rains on the circle you aim. Rockets that come down in static fizzle. Cores take only ${Math.round(BROADCAST_TUNE.core * 100)}% of it.` },
 };
 
@@ -3532,7 +3532,7 @@ const BASE_ENGINES = {
   drill:   { id: 'drill',   name: 'Squad Drill Sim', kind: 'cyan',    minStage: 1, fuelName: 'Add Training Gear',    feeds: 'Squad HP & DMG (+4.5%/Lv)',                baseNeed: 24, growth: 1.74 },
   decoder: { id: 'decoder', name: 'Signal Decoder',  kind: 'data',    minStage: 1, fuelName: 'Inject Data Pack',     feeds: 'Raid Loot & Data/s (+12%/Lv)',             baseNeed: 28, growth: 1.72 },
   press:   { id: 'press',   name: 'Scrap Press',     kind: 'salvage', minStage: 1, fuelName: 'Feed Scrap Bales',     feeds: 'Salvage (+12%/Lv) & Lantern Array speed',  baseNeed: 30, growth: 1.72 },
-  array:   { id: 'array',   name: 'Lantern Array',   kind: 'cyan',    minStage: 1, fuelName: 'Tune Emitter Coils',   feeds: 'Signal regen (+4%/Lv), +1 max Signal every 5 Lv', baseNeed: 32, growth: 1.74 },
+  array:   { id: 'array',   name: 'Lantern Array',   kind: 'cyan',    minStage: 1, fuelName: 'Tune Emitter Coils',   feeds: 'Lantern charging (+4%/Lv), +1 max Lantern charge every 5 Lv', baseNeed: 32, growth: 1.74 },
 };
 // Which engines run (the owner's order, 7 Dec 2026). minStage is a GUIDE step: the Alloy and Power lanes open with the
 // Extraction Hub, together with the Pipeline screen. The Salvage lane (Scrap Press, Lantern Array) shows but waits for
@@ -3600,7 +3600,7 @@ const RAID_BUILDINGS = {
   plasma:    { name: 'Audit Lance',       kind: 'energy',  hp: 185, dmg: 20, range: 11.2, cd: 1.45, r: 1.7, dt: 'energy',  at: 'armored', desc: 'Long-range energy lance. Melts armoured units.' },
   emp_tower: { name: 'Pacifier Coil',     kind: 'emp',     hp: 150, dmg: 14, range: 10.0, cd: 1.15, r: 1.5, dt: 'emp',     at: 'shielded', chain: 2, desc: 'EMP that arcs from its target to two more troops nearby. Keep your squads spread out.' },
   mast:      { name: 'Static Mast',       kind: 'threat',  hp: 150, dmg: 0,  range: 0,    cd: 1.0,  r: 1.3, at: 'shielded', field: 7.5, desc: 'Projects a jamming field. A Lantern broadcast into it is spent for nothing, and troops inside fire 25% slower. Topple it to clear the ground, speed up Signal and crack the Quota Core\'s firewall.' },
-  reprint:   { name: 'Reprint Bay',       kind: 'threat',  hp: 210, dmg: 0,  range: 0,    cd: 1.0,  r: 1.9, at: 'armored',  reprint: 11, desc: 'Prints a fresh conscript every few seconds once the incursion starts, and faster during an uplink. Destroy it to stop the flow.' },
+  reprint:   { name: 'Reprint Bay',       kind: 'threat',  hp: 210, dmg: 0,  range: 0,    cd: 1.0,  r: 1.9, at: 'armored',  reprint: 11, desc: 'Prints a fresh conscript every few seconds once the raid starts, and faster during an uplink. Destroy it to stop the flow.' },
   // Posture structures (see POSTURES): each one asks for a specific answer from the player.
   shield:    { name: 'Indemnity Projector', kind: 'threat', hp: 150, dmg: 0, range: 0, cd: 1.0, r: 1.4, at: 'shielded', guard: 6.5, desc: 'Insures every structure under its dome: they take 60% less damage. EMP shreds it; Blackout or a stun switches the dome off.' },
   burner:    { name: 'Foreclosure Burner', kind: 'energy', hp: 175, dmg: 7, range: 4.6, cd: 0.32, r: 1.4, dt: 'energy', at: 'armored', cone: 1.9, desc: 'Short-range flame. Melts armour and catches anyone bunched near its target. Fight it from outside 5 m.' },
@@ -3661,7 +3661,7 @@ const RESEARCH = [
   // Logistics · Archive Relay
   { id: 'uplink',        branch: 'logistics', sub: 'archive',  tier: 1, slot: 1,  name: 'Archive Relay',     desc: '+0.015 Data/s per level (about +1 Data a minute)', max: 5, cost: l => 40 * Math.pow(2.3, l), time: l => 30 * Math.pow(1.7, l), eff: (M, A, l, s) => A('dataFlat', 0.15 * l * depthScale(s.depth)) },
   { id: 'thread',        branch: 'logistics', sub: 'archive',  tier: 2, slot: 1,  req: ['uplink'], name: 'Second Thread', desc: '+1 research thread: two projects run at once', max: 1, cost: () => 220, time: () => 240, eff: (M, A) => A('threads', 1) },
-  { id: 'salvager',      branch: 'logistics', sub: 'archive',  tier: 3, slot: 1,  req: ['thread'], name: 'Salvage Protocol', desc: 'Incursion loot carries +50% Salvage, and razed structures shed +50% wreckage for the Calibration Chambers', max: 1, cost: () => 420, time: () => 540, eff: M => { M('rsalv', 1.5); M('residue', 1.5); } },
+  { id: 'salvager',      branch: 'logistics', sub: 'archive',  tier: 3, slot: 1,  req: ['thread'], name: 'Salvage Protocol', desc: 'Raid loot carries +50% Salvage, and razed structures shed +50% wreckage for the Calibration Chambers', max: 1, cost: () => 420, time: () => 540, eff: M => { M('rsalv', 1.5); M('residue', 1.5); } },
   { id: 'deepindex',     branch: 'logistics', sub: 'archive',  tier: 3, slot: -1, req: ['uplink'], since: 6, name: 'Deep Index', desc: 'Data +15%. Raid loot −10%.', drawback: 'Raid loot −10%', max: 1, cost: () => 260, time: () => 300, eff: M => { M('data', 1.15); M('loot', 0.9); } },
   // Logistics · Lab Throughput
   { id: 'leanlab',       branch: 'logistics', sub: 'lab',      tier: 3, slot: -1, req: ['thread'], excl: ['flashlab'], costMul: 0.85, since: 6, name: 'Lean Protocols', desc: 'Projects cost 15% less Data. Projects run 10% slower.', drawback: 'Projects run 10% slower', max: 1, cost: () => 300, time: () => 300, eff: M => M('labSpeed', 0.9) },
@@ -3673,7 +3673,7 @@ const RESEARCH = [
   { id: 'scanner',       branch: 'spectrum',  sub: 'drones',   tier: 3, slot: -1, req: ['recon'], excl: ['deepsweep'], since: 6, name: 'Short-Range Scan', desc: 'Recon flights 25% shorter. Recon rewards 10% lower.', drawback: 'Recon rewards −10%', max: 1, cost: () => 200, time: () => 240, eff: M => { M('reconTime', 0.75); M('recon', 0.9); } },
   { id: 'deepsweep',     branch: 'spectrum',  sub: 'drones',   tier: 3, slot: 1, req: ['recon'], excl: ['scanner'], since: 6, name: 'Deep Sweep', desc: 'Recon flights 25% longer. Recon rewards 30% higher.', drawback: 'Flights 25% longer', max: 1, cost: () => 200, time: () => 240, eff: M => { M('reconTime', 1.25); M('recon', 1.3); } },
   // Spectrum · Lantern Signal
-  { id: 'broadcast',     branch: 'spectrum',  sub: 'lantern',  tier: 1, slot: 1,  name: 'Broadcast Tuning',  desc: '+10% Lantern Signal regen per level', max: 5, cost: l => 45 * Math.pow(2.2, l), time: l => 30 * Math.pow(1.7, l), eff: (M, A, l) => M('signal', 1 + 0.1 * l) },
+  { id: 'broadcast',     branch: 'spectrum',  sub: 'lantern',  tier: 1, slot: 1,  name: 'Broadcast Tuning',  desc: '+10% Lantern charging per level', max: 5, cost: l => 45 * Math.pow(2.2, l), time: l => 30 * Math.pow(1.7, l), eff: (M, A, l) => M('signal', 1 + 0.1 * l) },
   { id: 'unlock_wisp',   branch: 'spectrum',  sub: 'lantern',  tier: 2, slot: 1.5, req: ['broadcast'], name: 'Wisp Protocol', desc: 'Unlocks the Wisp EMP drone', max: 1, cost: () => 90, time: () => 150 },
   { id: 'emp',           branch: 'spectrum',  sub: 'lantern',  tier: 3, slot: 0,  req: ['unlock_wisp'], name: 'EMP Coils', desc: '+15% EMP damage per level', max: 5, cost: l => 120 * Math.pow(2.2, l), time: l => 180 * Math.pow(1.6, l), eff: (M, A, l) => M('dmg_emp', 1 + 0.15 * l) },
   { id: 'dampers',       branch: 'spectrum',  sub: 'lantern',  tier: 3, slot: 1.5, req: ['unlock_wisp'], name: 'Static Dampers', desc: 'Squads standing in a jamming field only lose 10% fire rate instead of 25%', max: 1, cost: () => 400, time: () => 600, eff: M => M('lag', 0.4) },
@@ -3682,16 +3682,16 @@ const RESEARCH = [
   { id: 'decrypt',       branch: 'spectrum',  sub: 'vault',    tier: 2, slot: 0,  req: ['recon'], name: 'Memory Decryption', desc: 'Recover a corrupted memory (story)', max: 5, cost: l => 80 * Math.pow(3, l), time: l => 120 * Math.pow(1.8, l) },
   { id: 'subslot',       branch: 'spectrum',  sub: 'vault',    tier: 3, slot: -1, req: ['decrypt'], name: 'Subroutine Bus', desc: '+1 Subroutine slot', max: 3, cost: l => 120 * Math.pow(4, l), time: l => 300 * Math.pow(2, l), eff: (M, A, l) => A('subSlots', l) },
   { id: 'cipher_surge',  branch: 'spectrum',  sub: 'vault',    tier: 3, slot: 1, req: ['decrypt', 'triage'], excl: ['quiet_static'], since: 6, name: 'Cipher Surge', desc: 'Data +10%. Power −8%.', drawback: 'Power −8%', max: 1, cost: () => 220, time: () => 300, eff: M => { M('data', 1.1); M('power', 0.92); } },
-  { id: 'quiet_static',  branch: 'spectrum',  sub: 'vault',    tier: 3, slot: 2, req: ['decrypt'], excl: ['cipher_surge'], since: 6, name: 'Quiet Static', desc: 'Lantern Signal regen +15%. Squad damage −5%.', drawback: 'Squad damage −5%', max: 1, cost: () => 220, time: () => 300, eff: M => { M('signal', 1.15); M('dmg', 0.95); } },
+  { id: 'quiet_static',  branch: 'spectrum',  sub: 'vault',    tier: 3, slot: 2, req: ['decrypt'], excl: ['cipher_surge'], since: 6, name: 'Quiet Static', desc: 'Lantern charging +15%. Squad damage −5%.', drawback: 'Squad damage −5%', max: 1, cost: () => 220, time: () => 300, eff: M => { M('signal', 1.15); M('dmg', 0.95); } },
 ];
 // The panel's sub-branches: each branch shows three, collapsible, with a one-line intro (the branch intro is on BRANCHES)
 const RESEARCH_SUBS = {
-  arsenal:   [{ id: 'squads', name: 'Squad Tactics', intro: 'Raw power or toughness: a fork at tier 3.' }, { id: 'reach', name: 'Long Reach', intro: 'Spotters and rockets that strike from outside the defences.' }, { id: 'heavy', name: 'Heavy Metal', intro: 'Breakers, sleds and walkers. Light Frames needs Command Bandwidth.' }],
+  arsenal:   [{ id: 'squads', name: 'Squad Tactics', intro: 'Raw power or toughness: a fork at tier 3.' }, { id: 'reach', name: 'Long Reach', intro: 'Spotters and rockets that strike from outside the defenses.' }, { id: 'heavy', name: 'Heavy Metal', intro: 'Breakers, sleds and walkers. Light Frames needs Command Bandwidth.' }],
   logistics: [{ id: 'fab', name: 'Fabrication', intro: 'How fast and how cheaply troops come off the line.' }, { id: 'archive', name: 'Archive Relay', intro: 'Where Data, loot and research threads come from.' }, { id: 'lab', name: 'Lab Throughput', intro: 'Lean or flash scheduling for every project after it.' }],
-  spectrum:  [{ id: 'drones', name: 'Recon Drones', intro: 'Flights that bring back Data, Salvage and keys.' }, { id: 'lantern', name: 'Lantern Signal', intro: 'Signal regen and the Wisp that jams attackers.' }, { id: 'vault', name: 'Memory Vault', intro: 'Recovered memories, Subroutine slots and a Data surge.' }],
+  spectrum:  [{ id: 'drones', name: 'Recon Drones', intro: 'Flights that bring back Data, Salvage and keys.' }, { id: 'lantern', name: 'Lantern charge', intro: 'Lantern charging and the Wisp that jams attackers.' }, { id: 'vault', name: 'Memory Vault', intro: 'Recovered memories, Subroutine slots and a Data surge.' }],
 };
 const BRANCHES = {
-  arsenal:   { name: 'Arsenal',   kind: 'strike', angle: -90, intro: 'Squads that hit harder or last longer, reach that outranges the defences, and heavy hardware.' },
+  arsenal:   { name: 'Arsenal',   kind: 'strike', angle: -90, intro: 'Squads that hit harder or last longer, reach that outranges the defenses, and heavy hardware.' },
   logistics: { name: 'Logistics', kind: 'foundry', angle: 150, intro: 'Faster fabrication, a steadier Data supply and lab schedules you choose.' },
   spectrum:  { name: 'Spectrum',  kind: 'mast', angle: 30, intro: 'Recon drones, the Lantern signal and the memories STATIC could not delete.' },
 };
@@ -3725,7 +3725,7 @@ const BUILDS = {
   siege:     { name: 'Siege', desc: '+30% squad damage. −15% training speed.', eff: M => { M('dmg', 1.3); M('build', 0.85); } },
   logistics: { name: 'Logistics', desc: '+35% Alloy and Power. −20% Salvage.', eff: M => { M('alloy', 1.35); M('power', 1.35); M('salvage', 0.8); } },
   swarm:     { name: 'Swarm', desc: 'Breakers and Wisps cost 40% less. −20% squad HP.', eff: M => { M('cost_scrapper', 0.6); M('cost_wisp', 0.6); M('hp', 0.8); } },
-  choir:     { name: 'Choir', desc: '+40% Lantern Signal regen and +4 max Signal. −15% squad HP.', eff: (M, A) => { M('signal', 1.4); A('signalCap', 4); M('hp', 0.85); } },
+  choir:     { name: 'Choir', desc: '+40% Lantern charging and +4 max Lantern charge. −15% squad HP.', eff: (M, A) => { M('signal', 1.4); A('signalCap', 4); M('hp', 0.85); } },
   sigint:    { name: 'SIGINT', desc: '+50% Data, recon 30% faster, +1 Intercept from every overwrite. −15% squad damage.', eff: M => { M('data', 1.5); M('reconTime', 0.7); M('recon', 1.3); M('dmg', 0.85); } },
 };
 
@@ -3745,7 +3745,7 @@ const SLOTS = {
   strike:     { name: 'Strike', stats: ['dmg'], per: 0.08, text: 'squad damage' },
   recon:      { name: 'Recon', stats: ['recon'], per: 0.2, text: 'recon rewards' },
   research:   { name: 'Research', stats: ['data'], per: 0.15, text: 'Data' },
-  lantern:    { name: 'Lantern', stats: ['signal'], per: 0.1, text: 'Signal regen' },
+  lantern:    { name: 'Lantern', stats: ['signal'], per: 0.1, text: 'Lantern charging' },
 };
 const SUB_XP_RATE = 0.04; // XP per second for every slotted subroutine
 
@@ -3900,7 +3900,7 @@ const GH = (id, fb) => { const t = globalThis.SNS_GUIDE_TEXT; return (t && t.hin
 const giveRes = (s, g) => { for (const k in g) s.res[k] = (s.res[k] || 0) + g[k]; };
 const STAGES = [
   { id: 0, title: 'Step 1 · Build an Extraction Hub', focus: 'hq',
-    hint: GH(0, 'Tap Build Hub. Shortens every Hauler trip: +30% Alloy.'),
+    hint: GH(0, 'Tap Hub. Shortens every Hauler trip: +30% Alloy.'),
     goalText: s => isHomeBuilt(s, 'refinery') ? 'Extraction Hub online!' : homeBuildingEntry(s, 'refinery')?.status === 'building' ? 'Worker building…' : 'Place Extraction Hub (60 Alloy)',
     frac: s => homeBuildingProgress(s, 'refinery'),
     done: s => isHomeBuilt(s, 'refinery'),
@@ -3921,14 +3921,14 @@ const STAGES = [
     rewardText: '+120 Alloy, +45 Power · Opens Squad Training & Dropship Alpha',
     gives: { alloy: 120, power: 45 }, reward: s => giveRes(s, { alloy: 120, power: 45 }) },
   { id: 3, title: 'Step 4 · Fill Dropship Alpha', focus: 'barracks',
-    hint: GH(3, 'Tap Barracks, then Fill all ships.'),
+    hint: GH(3, 'Tap Barracks, then Train squads.'),
     goalText: s => s.dropships.some(d => isFull(s, d)) ? 'Dropship Alpha full!' : `Dropship Alpha: ${seatsOf(loadingDropship(s).units)} / ${shipCap(loadingDropship(s))} seats`,
     frac: s => s.dropships.some(d => isFull(s, d)) ? 1 : Math.min(1, seatsOf(loadingDropship(s).units) / shipCap(loadingDropship(s))),
     done: s => s.dropships.some(d => isFull(s, d)),
     rewardText: '+100 Alloy, +40 Power, +2 Data · Opens the World Map',
     gives: { alloy: 100, power: 40, data: 2 }, reward: s => giveRes(s, { alloy: 100, power: 40, data: 2 }) },
   { id: 4, title: 'Step 5 · Overwrite a STATIC Base', focus: 'hangar',
-    hint: GH(4, 'Tap Map, pick Rustwall, and overwrite its Core.'),
+    hint: GH(4, 'Tap Raid, then pick Rustwall Outpost.'),
     // done with the first Signal Node, where Research opens (was also 3 structures razed in a lost raid, which left
     // step 6 pointing at a Spire that can't be placed yet); razed structures still fill most of the bar
     goalText: s => s.stats.raidsWon >= 1 ? 'Base online' : `Overwrite the Quota Core · ${Math.min(3, s.stats.bldgsRazed || 0)} / 3 structures down`,
@@ -3941,7 +3941,7 @@ const STAGES = [
     goalText: s => !isHomeBuilt(s, 'lab') ? 'Place Research Spire' : `Upgrades decrypted: ${Math.min(1, Object.values(s.research).reduce((a, b) => a + b, 0))} / 1`,
     frac: s => (!isHomeBuilt(s, 'lab') ? 0.5 * homeBuildingProgress(s, 'lab') : 0.5 + 0.5 * Math.min(1, Object.values(s.research).reduce((a, b) => a + b, 0))),
     done: s => isHomeBuilt(s, 'lab') && Object.values(s.research).reduce((a, b) => a + b, 0) >= 1,
-    rewardText: '+150 Alloy, +80 Power, +3 Data · Opens the full Command console',
+    rewardText: '+150 Alloy, +80 Power, +3 Data · Opens every Command action',
     gives: { alloy: 150, power: 80, data: 3 }, reward: s => giveRes(s, { alloy: 150, power: 80, data: 3 }) },
 ];
 
@@ -3990,7 +3990,7 @@ const CHAPTERS = [
   { id: 'first_base', step: true, name: 'First base online', next: 'Overwrite a STATIC base', done: s => (s.stage || 0) > GUIDE.raid },
   { id: 'research', step: true, name: 'Research Spire decrypting', next: 'Build the Research Spire and decrypt one upgrade', done: s => (s.stage || 0) > GUIDE.lab },
   { id: 'bases_4', name: 'Four bases online', next: 'Bring four STATIC bases online', done: s => kerrosBases(s).filter(b => b.cleared).length >= 4 },
-  { id: 'three_marks', name: 'First three-mark raid', next: 'Win a raid with all three marks', done: s => ((s.stats && s.stats.threeMarks) || 0) >= 1 },
+  { id: 'three_marks', name: 'First three-star raid', next: 'Win a raid with all three stars', done: s => ((s.stats && s.stats.threeMarks) || 0) >= 1 },
   { id: 'kerros', name: 'Kerros online', next: 'Bring every STATIC base on Kerros online', done: s => { const k = kerrosBases(s); return k.length > 0 && k.every(b => b.cleared); } },
   { id: 'star_chart', name: 'Star Chart open', next: 'Open the Star Chart', done: s => !!galaxyOpen(s) },
   // beta.23 item 25: the first raid's command beats (select, move, attack, select all); a save from before them counts as done once it has won
@@ -4584,7 +4584,7 @@ const FUEL_BONUS = {
   drill:   { per: 0.015, stats: ['hp', 'dmg'],  text: 'squad HP & damage' },
   decoder: { per: 0.04, stats: ['data', 'loot'], text: 'Data & raid loot' },
   press:   { per: 0.04, stats: ['salvage'],    text: 'Salvage' },
-  array:   { per: 0.03, stats: ['signal'],     text: 'Signal regen' },
+  array:   { per: 0.03, stats: ['signal'],     text: 'Lantern charging' },
 };
 const catStep = id => id === 'drill' ? 0.10 : 0.25;   // what one level of Catalysis adds to an engine's fuel boosts
 const tuneDesc = (id, k) => k === 'cat' ? `+${Math.round(catStep(id) * 100)}% to every fuel boost` : TUNING[k].desc;
@@ -5229,8 +5229,8 @@ const LOADOUT_PRESETS = {
   assault:  { name: 'Assault',    mix: { scrapper: 4, lancer: 2 },             desc: 'Breakers up front, two Gunners behind. Squad skill: Breach Charge.' },
   fireteam: { name: 'Fire Team',  mix: { scrapper: 2, lancer: 4 },             desc: 'More guns, fewer shields. Squad skill: Suppressing Fire.' },
   field:    { name: 'Field Team', mix: { scrapper: 3, lancer: 2, medic: 1 },   desc: 'A Patch Medic keeps the line standing. Squad skill: Triage.' },
-  overwatch:{ name: 'Overwatch',  mix: { scrapper: 3, lancer: 1, sniper: 2 },  desc: 'Spotters pick off defences from outside their range. Squad skill: Mark Target.', req: 'unlock_sniper' },
-  breacher: { name: 'Breacher',   mix: { scrapper: 3, rocket: 2, medic: 1 },   desc: 'Rockets crack clustered defences. Squad skill: Rocket Salvo.', req: 'unlock_rocket' },
+  overwatch:{ name: 'Overwatch',  mix: { scrapper: 3, lancer: 1, sniper: 2 },  desc: 'Spotters pick off defenses from outside their range. Squad skill: Mark Target.', req: 'unlock_sniper' },
+  breacher: { name: 'Breacher',   mix: { scrapper: 3, rocket: 2, medic: 1 },   desc: 'Rockets crack clustered defenses. Squad skill: Rocket Salvo.', req: 'unlock_rocket' },
   armored:  { name: 'Armored',    mix: { bulwark: 2, lancer: 2, medic: 2 },    desc: 'Bulwarks soak everything; Medics keep them going. Squad skill: Brace.', req: 'unlock_bul' },
 };
 const LOADOUT_ORDER = Object.keys(LOADOUT_PRESETS);
@@ -6272,7 +6272,7 @@ const INTERCEPTS = {
   manifest:  { name: 'Print Manifest',        stat: 'build',   per: 0.03, dec: 0.06, text: 'training speed', flavor: 'Conscripts printed: 4,000. Requested: 4,000. Variance: none.' },
   tariff:    { name: 'Salvage Tariff',        stat: 'salvage', per: 0.04, dec: 0.08, text: 'Salvage',        flavor: 'All scrap is property of the Ledger, including the scrap reading this.' },
   roster:    { name: 'Garrison Roster',       stat: 'hp',      per: 0.02, dec: 0.05, text: 'squad HP',       flavor: 'Absent without leave: 1. Recovered: 1. Reprinted: 1.' },
-  carrier:   { name: 'Carrier Fragment',      stat: 'signal',  per: 0.03, dec: 0.06, text: 'Signal regen',   flavor: '...not SIGNAL. not STATIC. still listening...' },
+  carrier:   { name: 'Carrier Fragment',      stat: 'signal',  per: 0.03, dec: 0.06, text: 'Lantern charging',   flavor: '...not SIGNAL. not STATIC. still listening...' },
 };
 const INTERCEPT_ORDER = Object.keys(INTERCEPTS);
 // Each region's base broadcasts on its own channel; overwriting it pays out that intercept
@@ -6345,12 +6345,12 @@ const WORKSHOP = [
   { id: 'jigs',     group: 'refit', name: 'Assembly Jigs',  stat: 'build',   per: 0.05, text: 'training speed', base: 50, g: 1.19 },
   { id: 'rifling',  group: 'refit', name: 'Barrel Rifling', stat: 'dmg',     per: 0.03, text: 'squad damage',   base: 80, g: 1.20 },
   { id: 'lamina',   group: 'refit', name: 'Lamination',     stat: 'hp',      per: 0.03, text: 'squad HP',       base: 80, g: 1.20 },
-  { id: 'emitters', group: 'refit', name: 'Lantern Emitters', stat: 'signal', per: 0.04, text: 'Signal regen',  base: 70, g: 1.20 },
+  { id: 'emitters', group: 'refit', name: 'Lantern Emitters', stat: 'signal', per: 0.04, text: 'Lantern charging',  base: 70, g: 1.20 },
   { id: 'rails',    group: 'fit', name: 'Launch Rails',     desc: '−8% Dropship launch Power per level',          max: 8,  cost: l => 60 * Math.pow(1.7, l),  eff: (M, A, l) => M('launch', Math.pow(0.92, l)) },
-  { id: 'antenna',  group: 'fit', name: 'Lantern Antenna',  desc: '+2 starting and max Signal per level',         max: 6,  cost: l => 80 * Math.pow(1.9, l),  eff: (M, A, l) => A('signalCap', 2 * l) },
+  { id: 'antenna',  group: 'fit', name: 'Lantern Antenna',  desc: '+2 starting and max charge per level',         max: 6,  cost: l => 80 * Math.pow(1.9, l),  eff: (M, A, l) => A('signalCap', 2 * l) },
   { id: 'relays',   group: 'fit', name: 'Hardened Relays',  desc: '+15% Relay Beacon HP per level',               max: 10, cost: l => 50 * Math.pow(1.7, l),  eff: (M, A, l) => M('beacon', 1 + 0.15 * l) },
   { id: 'codecs',   group: 'fit', name: 'Uplink Codecs',    desc: '−6% time to overwrite a Quota Core per level', max: 8,  cost: l => 90 * Math.pow(1.8, l),  eff: (M, A, l) => M('uplink', Math.pow(0.94, l)) },
-  { id: 'window',   group: 'fit', name: 'Extended Window',  desc: '+10s on the incursion clock per level',        max: 6,  cost: l => 70 * Math.pow(1.9, l),  eff: (M, A, l) => A('clock', 10 * l) },
+  { id: 'window',   group: 'fit', name: 'Extended Window',  desc: '+10s on the raid clock per level',        max: 6,  cost: l => 70 * Math.pow(1.9, l),  eff: (M, A, l) => A('clock', 10 * l) },
   { id: 'servos',     group: 'auto', name: 'Bench Servos',    desc: 'Automation: adds an AUTO switch to every refit. Switched-on refits buy themselves whenever you could afford them twice over.', max: 1, keep: true, cost: () => 250 },
   { id: 'autofeed',   group: 'auto', name: 'Auto-Feeder',     desc: 'Automation: adds the cheapest Pipeline fuel whenever you could pay for it twice over.', max: 1, keep: true, cost: () => 350 },
   { id: 'scheduler',  group: 'auto', name: 'Lab Scheduler',   desc: 'Automation: when a research thread is idle, starts the cheapest project you can afford.', max: 1, keep: true, cost: () => 600 },
@@ -7112,7 +7112,7 @@ const EXCHANGE = [
   { id: 'sync',     name: 'Crew Sync',        desc: '+10% crew power per level',                       max: 10, cost: l => 18 * Math.pow(1.6, l) },
   { id: 'kits',     name: 'Long-Range Kits',  desc: '+20% credits, wreckage and Biomass per level',     max: 10, cost: l => 15 * Math.pow(1.6, l) },
   { id: 'fieldlab', name: 'Field Lab',        desc: '+25% Subroutine XP from expeditions per level',   max: 10, cost: l => 12 * Math.pow(1.6, l) },
-  { id: 'scanner',  name: 'Hardware Scanner', desc: '+10% hardware luck per level (incursions too)',   max: 10, cost: l => 20 * Math.pow(1.7, l) },
+  { id: 'scanner',  name: 'Hardware Scanner', desc: '+10% hardware luck per level (raids too)',   max: 10, cost: l => 20 * Math.pow(1.7, l) },
   { id: 'racks',    name: 'Armory Racks',     desc: '+10 Armory spaces per level',                     max: 3,  cost: l => 25 * Math.pow(2.5, l) },
   { id: 'route',    name: 'Standing Route',   desc: 'Crews head straight back out to the same zone when they return', max: 1, cost: () => 60 },
 ];
@@ -7233,7 +7233,7 @@ function expedReturnLong(s, r, earnKeys) {
   if (Z.biomass) { const b = Math.round(Z.biomass * f * kit); ensureDome(s).biomass += b; bits.push(`+${b} Biomass`); }
   const mk = Z.mk + T.mk + hardwareStep(s), pieces = Math.min(T.gearMax, roll(Z.gear * p * m));
   for (let i = 0; i < pieces; i++) grantGear(s, rollGear(s, mk, gearLuck(s) + 0.3));
-  if (pieces) bits.push(`${pieces} piece${pieces > 1 ? 's' : ''} of Mk.${mk} hardware`);
+  if (pieces) bits.push(`${pieces} piece${pieces > 1 ? 's' : ''} of Mk ${mk} hardware`);
   const ints = Z.intercept ? roll(Z.intercept * p * m) : 0;
   for (let i = 0; i < ints; i++) grantIntercept(s, randomIntercept(), 1);
   if (ints) bits.push(`${ints} Intercept${ints > 1 ? 's' : ''}`);
@@ -7266,7 +7266,7 @@ const STRAINS = {
   glowcap:   { name: 'Glowcap',    stat: 'data',    per: 0.03, text: 'Data',         time: 288, yield: 5,  beds: 2 },
   siltbloom: { name: 'Siltbloom',  stat: 'salvage', per: 0.03, text: 'Salvage',      time: 384, yield: 8,  beds: 3 },
   ironmoss:  { name: 'Ironmoss',   stat: 'hp',      per: 0.02, text: 'squad HP',     time: 496, yield: 12, beds: 4 },
-  choirlily: { name: 'Choir Lily', stat: 'signal',  per: 0.02, text: 'Signal regen', time: 640, yield: 18, beds: 5 },
+  choirlily: { name: 'Choir Lily', stat: 'signal',  per: 0.02, text: 'Lantern charging', time: 640, yield: 18, beds: 5 },
 };
 const STRAIN_ORDER = Object.keys(STRAINS);
 const BED_COST = [0, 60, 400, 2500, 15000, 90000];
@@ -7490,7 +7490,7 @@ const LOCKER = [
   { id: 'contracts', name: 'Supply Contracts', icon: 'alloy',   desc: '+12% Alloy and Power per level',                  max: 10, cost: l => 1 + l, eff: (M, A, l) => { M('alloy', 1 + 0.12 * l); M('power', 1 + 0.12 * l); } },
   { id: 'archive',   name: 'Archive Access',   icon: 'data',    desc: '+12% Data per level',                             max: 10, cost: l => 1 + l, eff: (M, A, l) => M('data', 1 + 0.12 * l) },
   { id: 'scrap',     name: 'Scrap Rights',     icon: 'salvage', desc: '+12% Salvage per level',                          max: 10, cost: l => 1 + l, eff: (M, A, l) => M('salvage', 1 + 0.12 * l) },
-  { id: 'choir',     name: 'Lantern Choir',    icon: 'mast',    desc: '+1 starting and max Signal per level',            max: 5,  cost: l => 2 + l, eff: (M, A, l) => A('signalCap', l) },
+  { id: 'choir',     name: 'Lantern Choir',    icon: 'mast',    desc: '+1 starting and max charge per level',            max: 5,  cost: l => 2 + l, eff: (M, A, l) => A('signalCap', l) },
   { id: 'labs',      name: 'Grant Funding',    icon: 'time',    desc: 'Research runs 10% faster per level',              max: 5,  cost: l => 2 + l, eff: (M, A, l) => M('labSpeed', 1 + 0.1 * l) },
   { id: 'calib',     name: 'Chamber Seals',    icon: 'chamber', desc: 'Calibration Chambers fill 15% faster per level',  max: 5,  cost: l => 2 + l, eff: (M, A, l) => M('calib', 1 + 0.15 * l) },
   { id: 'headstart', name: 'Head Start',       icon: 'grid',    desc: 'Every Workshop refit starts each run 5 levels up per level', max: 4, cost: l => 3 + 2 * l },
@@ -7516,7 +7516,7 @@ const CHAMBERS = {
   assault: { name: 'Assault Chamber', kind: 'strike', stats: [['dmg', 0.02], ['hp', 0.02]],          text: '+2% squad damage and +2% squad HP' },
   yield:   { name: 'Yield Chamber',   kind: 'alloy',  stats: [['alloy', 0.03], ['power', 0.03]],     text: '+3% Alloy and +3% Power' },
   cipher:  { name: 'Cipher Chamber',  kind: 'data',   stats: [['data', 0.03], ['salvage', 0.03]],    text: '+3% Data and +3% Salvage' },
-  chorus:  { name: 'Chorus Chamber',  kind: 'mast',   stats: [['signal', 0.02], ['build', 0.03]],    text: '+2% Signal regen and +3% training speed' },
+  chorus:  { name: 'Chorus Chamber',  kind: 'mast',   stats: [['signal', 0.02], ['build', 0.03]],    text: '+2% Lantern charging and +3% training speed' },
 };
 const CHAMBER_ORDER = Object.keys(CHAMBERS);
 const CHAMBER_XP = 1, RESIDUE_XP = 15;
@@ -7568,8 +7568,8 @@ function pourResidue(s, id, amount) {
 // Trials: restart the campaign under a handicap. Overwrite enough STATIC bases during that run and the trial's
 // reward is yours for good. Opens after your first Rollback; each trial can be cleared once.
 const TRIALS = {
-  silent:   { name: 'Silent Lantern', goal: 5, rule_text: 'Broadcasts cost double and Signal regen is halved.',
-              reward_text: '+15% Signal regen and +2 max Signal', rule: M => { M('bcCost', 2); M('signal', 0.5); }, reward: (M, A) => { M('signal', 1.15); A('signalCap', 2); } },
+  silent:   { name: 'Silent Lantern', goal: 5, rule_text: 'Broadcasts cost double and Lantern charging is halved.',
+              reward_text: '+15% Lantern charging and +2 max Lantern charge', rule: M => { M('bcCost', 2); M('signal', 0.5); }, reward: (M, A) => { M('signal', 1.15); A('signalCap', 2); } },
   skeleton: { name: 'Skeleton Crew',  goal: 5, rule_text: 'Squads have 40% less HP and train 40% slower.',
               reward_text: '+10% squad damage and HP', rule: M => { M('hp', 0.6); M('build', 0.6); }, reward: M => { M('dmg', 1.1); M('hp', 1.1); } },
   lean:     { name: 'Lean Ledger',    goal: 5, rule_text: 'Alloy and Power income is cut by 60%.',
@@ -7618,7 +7618,7 @@ const BASE_TURRETS = [
 
 const WORLD_TEMPLATES = [
   { key: 'rustwall', name: 'Rustwall Outpost', region: 'Ash Rim', biome: 'ash', tier: 1, arenaR: 14, mx: 0.25, my: 0.34, lat: 24, lon: -34,
-    desc: 'Starter supply yard guarded by a single Compliance Turret. A good first incursion for one Dropship.',
+    desc: 'Starter supply yard guarded by a single Compliance Turret. A good first raid for one Dropship.',
     layout: [
       ['core', 0, 0], ['turret', -4.8, 4.0], ['refinery', 5.6, 3.8], ['refinery', -5.6, -4.4], ['reactor', 5.2, -4.2],
     ] },
@@ -7713,7 +7713,7 @@ const WORLD_TEMPLATES = [
       ['turret', -13.0, 0], ['turret', 13.0, 0], ['turret', 0, 13.0], ['mortar', 0, 4.5], ['reactor', -10.0, -11.0], ['reactor', 10.0, -11.0], ['vault', 0, -15.2],
     ] },
   { key: 'citadel', name: 'Citadel Spire', region: 'Dead Capital', biome: 'capital', tier: 6, arenaR: 30, mx: 0.52, my: 0.82, lat: -36, lon: 148,
-    desc: 'STATIC\'s planetary node: two rings of defences, three masts and two Reprint Bays.',
+    desc: 'STATIC\'s planetary node: two rings of defenses, three masts and two Reprint Bays.',
     layout: [
       ['core', 0, 0],
       ['plasma', -7.0, 7.0], ['plasma', 7.0, 7.0], ['plasma', -7.0, -7.0], ['plasma', 7.0, -7.0],
@@ -8508,7 +8508,7 @@ function callCoalitionSupport(s, preferredFid) {
       for (const b of R.buildings) if (!b.destroyed && !b.converted && b.dmg > 0 && Math.hypot(b.x - tgt.x, b.y - tgt.y) <= 6.5) b.stunT = Math.max(b.stunT || 0, 4.0);
       R.fx.push({ kind: 'coalition', faction: 'archon', x: tgt.x, y: tgt.y, text: 'SYNOD PRISM LANCE', color: '#fbbf24', t: 1.8, maxT: 1.8 });
     }
-    effect = 'Orbital Prism Lance shattered shields and stunned nearby defences.';
+    effect = 'Orbital Prism Lance shattered shields and stunned nearby defenses.';
   } else if (fid === 'mycelia') {
     name = 'Symbiotic Spore Mend';
     let healed = 0;
@@ -8703,11 +8703,11 @@ function jammedAt(R, x, z) {
 // Squad abilities: one active skill per squad, chosen by its loadout doctrine
 const SQUAD_ABILITIES = {
   breach:   { id: 'breach',   name: 'Breach Charge',    icon: 'scrapper', cd: 24, desc: 'Plants a charge on the target: after 2s it takes 30% of its max HP (8% on a Quota Core).' },
-  suppress: { id: 'suppress', name: 'Suppressing Fire', icon: 'lancer',   cd: 22, desc: 'For 6s the squad fires 60% faster and the defence it is shooting fires at half speed.' },
+  suppress: { id: 'suppress', name: 'Suppressing Fire', icon: 'lancer',   cd: 22, desc: 'For 6s the squad fires 60% faster and the defense it is shooting fires at half speed.' },
   triage:   { id: 'triage',   name: 'Triage',           icon: 'medic',    cd: 26, desc: 'Every squad member heals 40% of their max HP at once.' },
   mark:     { id: 'mark',     name: 'Mark Target',      icon: 'sniper',   cd: 20, desc: 'The target takes +50% damage from everything for 8s.' },
   salvo:    { id: 'salvo',    name: 'Rocket Salvo',     icon: 'rocket',   cd: 22, desc: 'Six rockets hammer the area around the target.' },
-  brace:    { id: 'brace',    name: 'Brace',            icon: 'bulwark',  cd: 26, desc: 'For 7s the squad takes half damage and defences turn their guns on it.' },
+  brace:    { id: 'brace',    name: 'Brace',            icon: 'bulwark',  cd: 26, desc: 'For 7s the squad takes half damage and defenses turn their guns on it.' },
   feedback: { id: 'feedback', name: 'Feedback',         icon: 'wisp',     cd: 22, desc: 'Overloads the targeted defence: it is stunned for 4s.' },
 };
 // Autopilot skills: a squad nobody is steering casts its own skill after it has been ready this long, when the
@@ -8751,7 +8751,7 @@ const UNIT_JOBS = {
   scrapper: { job: 'Door-kicker', text: 'Its maul ignores a plated Quota Core (Mk 4 and up), where other fire does 75%. Dash: the squad sprints at an enemy 4-14 m away (2.5x speed, 0.8 s) and its Breakers hit 1.5x first; ready again 10 s after use.' },
   lancer: { job: 'All-rounder', text: 'Steady mid-range fire, and Suppressing Fire halves a gun\'s rate of fire.' },
   medic: { job: 'Keeps the line up', text: 'Patches the most wounded trooper nearby.' },
-  sniper: { job: 'Anti-turret', text: 'Pierces hardened plating, deals +35% to armed defences, outranges most guns, and lets its squad fire at full speed inside static.' },
+  sniper: { job: 'Anti-turret', text: 'Pierces hardened plating, deals +35% to armed defenses, outranges most guns, and lets its squad fire at full speed inside static.' },
   rocket: { job: 'Breaks clusters', text: '+30% anti-armour warheads with wide splash on bunched structures and stage teams.' },
   bulwark: { job: 'Heavy tank', text: 'Heavy armour cuts all incoming fire by 30%, cracks armoured structures (+55%), and Brace halves squad damage.' },
   wisp: { job: 'Shield breaker', text: 'EMP pierces plating, deals ×2 to shields, halves Indemnity domes and ignores a Notary Pylon\'s seal. Flak shreds Wisps.' },
@@ -9015,7 +9015,7 @@ function enterStage(s, R, id, quiet) {
             b.shield = b.shieldMax; b.shieldBrokenT = 0; b.reflashT = fr.shieldDur;
           }
           R.fx.push({ kind: 'order', x: core.x, y: core.y, text: 'PRISM REFLASH · AEGIS UP', color: fr.color, t: 2.2, maxT: 2.2 });
-          raidEvent(R, 'stage', 'Aegis Obelisks down · Prism Reflash!', { sub: `Synod defences raise ${fr.shieldDur}s emergency shields (Blackout breaks them) · ${n} ${fr.unitLabel} deploy`, stage: id, x: core.x, y: core.y });
+          raidEvent(R, 'stage', 'Aegis Obelisks down · Prism Reflash!', { sub: `Synod defenses raise ${fr.shieldDur}s emergency shields (Blackout breaks them) · ${n} ${fr.unitLabel} deploy`, stage: id, x: core.x, y: core.y });
         } else if (R.faction === 'null') {
           // the Lantern's Signal (7 Dec 2026: this read R.signal, which no raid has, so Carrier Bleed never drained)
           const L = R.lantern, drained = L ? Math.min(fr.drainMax, Math.round((L.signal || 0) * fr.drainFrac)) : 0;
@@ -10403,7 +10403,7 @@ function destroyRaidBuilding(s, R, b) {
   // RAID_LOOT_TUNE.orbit: the feed says once why a structure broken before any squad landed paid less
   if (parts.cut === 'orbit' && !R.orbitNoted && !R.test) { R.orbitNoted = true; raidEvent(R, 'warn', `Broken from orbit · it pays ${Math.round(RAID_LOOT_TUNE.orbit * 100)}% of its loot · structures pay in full once a squad lands`, { x: b.x, y: b.y }); }
   const left = b.type === 'mast' ? mastsStanding(R) : 0;
-  if (b.type !== 'mast') raidEvent(R, b.dmg > 0 ? 'razed' : 'loot', `${b.name}${b.lvl ? ' Mk.' + b.lvl : ''} destroyed`, { x: b.x, y: b.y, loot: parts.join(' · ') + (parts.cut === 'orbit' ? ` · ${Math.round(RAID_LOOT_TUNE.orbit * 100)}%: no squad down` : '') });
+  if (b.type !== 'mast') raidEvent(R, b.dmg > 0 ? 'razed' : 'loot', `${b.name}${b.lvl ? ' Mk ' + b.lvl : ''} destroyed`, { x: b.x, y: b.y, loot: parts.join(' · ') + (parts.cut === 'orbit' ? ` · ${Math.round(RAID_LOOT_TUNE.orbit * 100)}%: no squad down` : '') });
   else raidEvent(R, 'mast', `${b.aura ? b.name : 'Static Mast'} toppled · ${AURA_GONE[b.aura] ? AURA_GONE[b.aura] + ' · ' : ''}${R.raze ? 'shell' : 'firewall'} cracked ${Math.round(STAGE_TUNE.crack * 100)}%${R.stage === 'masts' ? (left ? ` · ${left} more seal${left === 1 ? 's' : ''} the ${R.raze ? 'heart' : 'core'}` : ` · the ${R.raze ? 'heart' : 'core'} is exposed`) : ''}`, { x: b.x, y: b.y });
   if (b.type === 'mast') {
     R.mastsDown = (R.mastsDown || 0) + 1;
@@ -10896,7 +10896,7 @@ function useBroadcast(s, abId, wx, wz, bldgId) {
   const L = R.lantern;
   const abCost = broadcastCost(R, abId), taxers = taxMonoliths(R);
   if (L.maxSignal && abCost > L.maxSignal) return { ok: false, spent: true, msg: `${ab.name} is spent for this raid: it now costs ${abCost} Signal and the Lantern holds ${L.maxSignal}.` };
-  if (L.signal < abCost) return { ok: false, short: true, need: Math.ceil(abCost - L.signal), msg: `${ab.name} needs ${Math.ceil(abCost - L.signal)} more Signal.` };
+  if (L.signal < abCost) return { ok: false, short: true, need: Math.ceil(abCost - L.signal), msg: `${ab.name} needs ${Math.ceil(abCost - L.signal)} more Lantern charge.` };
   const arenaR = R.arenaR || 14;
   // Founder #781: resolve aim cleanly; Blackout strictly ignores bldgId and NEVER locks onto any building.
   const aimed = broadcastAimPoint(R, abId, wx, wz, ab.lockBuilding ? bldgId : null);
@@ -10933,7 +10933,7 @@ function useBroadcast(s, abId, wx, wz, bldgId) {
       break;
     case 'hijack': {
       const b = (aimed.bldgId && R.buildings.find(x => x.id === aimed.bldgId)) || raidBuildingAt(R, tx, tz, 1.4);
-      if (!b || b.destroyed || b.converted || !(b.dmg > 0)) return { ok: false, msg: 'Hijack needs a STATIC defence under your aim.' };
+      if (!b || b.destroyed || b.converted || !(b.dmg > 0)) return { ok: false, msg: 'Hijack needs a STATIC defense under your aim.' };
       if (jam || jammedAt(R, b.x, b.y)) { dud(); break; }
       lockedBuilding = b.id;
       b.hijackT = 9; b.lockId = null; b.fireCd = Math.min(b.fireCd || 0, 0.3);
@@ -11045,7 +11045,7 @@ function useSquadAbility(s, squadId) {
       R.fx.push({ kind: 'order', x: sq.x, y: sq.y, text: 'BRACE', color: '#93c5fd', t: 1.0, maxT: 1.0 });
       break;
     case 'feedback':
-      if (!armed(tgt)) { const d = nearest(alive.filter(armed), 13); if (!d) return { ok: false, msg: 'Feedback: no defence in range.' }; tgt = d; }
+      if (!armed(tgt)) { const d = nearest(alive.filter(armed), 13); if (!d) return { ok: false, msg: 'Feedback: no defense in range.' }; tgt = d; }
       tgt.stunT = Math.max(tgt.stunT || 0, 4);
       R.fx.push({ kind: 'emp', x: tgt.x, y: tgt.y, r: 2.2, text: 'FEEDBACK', color: '#c084fc', t: 0.9, maxT: 0.9 });
       break;
@@ -12149,9 +12149,10 @@ function tickRaid(s, dt) {
             const b = bById.get(m.hitBy);
             if (b && !b.destroyed && !b.converted && Math.hypot(b.x - m.x, b.y - m.y) <= m.range + b.r - 0.2) aim = b;
           }
-        } else if (target && !attackMove && m.cd <= 0 && Math.hypot(target.x - m.x, target.y - m.y) > m.range + (target.r || 0) - 0.2) {
+        } else if (target && !attackMove && m.cd <= 0 && (target.type !== 'reprint' || Math.hypot(target.x - m.x, target.y - m.y) > m.range + (target.r || 0) - 0.2)) {
           // Soft focus (6 Dec 2026): on the way to the focus target, a trooper whose gun is ready answers whatever is
-          // shooting at it in weapon range (conscripts, or a defence locked on this squad), then walks on.
+          // shooting at it in weapon range (conscripts, or a defence locked on this squad), then walks on. Item 101 (24 Dec
+          // 2026): at the target too, or a focus order lost raids that no order won. Only a Reprint Bay, on its fuse, comes first.
           let bs = 1e9;
           for (const d of liveDefs) { const dist = Math.hypot(d.x - m.x, d.y - m.y); if (dist <= m.range + 0.6 && dist < bs) { bs = dist; aim = d; } }
           if (!aim) for (const b of alive) {
@@ -13095,7 +13096,7 @@ function raidCoachingTip(s, R) {
   const troops = cause?.startsWith('g_') && defName(R, cause.slice(2), true);
   if (troops) return `The ${troops} did the most damage. Land your squads together and focus the defenders as they reach you.`;
   if (cause === 'core') return `The ${core?.name || 'core'} did the most damage. Bring your squads in together and focus it once the masts fall.`;
-  return 'The squads were wiped out. Land them together so they can cover each other and focus one defence at a time.';
+  return 'The squads were wiped out. Land them together so they can cover each other and focus one defense at a time.';
 }
 function recordRaidAttempt(s, R) {
   const outcome = raidAttemptOutcome(R);
@@ -13141,7 +13142,7 @@ function struggleOf(s, baseId) {
       // Same Mk, fleet HP/DPS and combat upgrades as the power band shown to the player. Assume a player can stop
       // a bay from printing, but require at least Even with skills, a way through a ward, and Power for every ship.
       const I = raidBandInfo(s, base);
-      canWin = I.troops > 0 && I.ifBroken.abilityScore + BAND_TUNE.ability >= BAND_TUNE.even
+      canWin = I.troops > 0 && I.ifBroken.score + BAND_TUNE.ability >= BAND_TUNE.even
         && (!I.ward || ['spike', 'wave', 'blackout'].some(id => broadcastUnlocked(s, id)))
         && (s.res.power || 0) + (R?.launchSpent || 0) >= raidLaunchPower(s, base.tier);
     }
@@ -13439,7 +13440,7 @@ function finishRaid(s) {
     if (!s.autoRefitIntro) {
       s.autoRefitIntro = true;
       if (!s.autoRefit) { s.autoRefit = true; autoRefitOn = true; }
-      log(s, 'sys', 'Auto-Refit online: the Barracks now refills every squad on its own whenever you can afford it, offline too.');
+      log(s, 'sys', 'Auto-retrain online: the Barracks now refills every squad on its own whenever you can afford it, offline too.');
     }
     s.stats.won++;
     if (R.repo) {
@@ -13500,7 +13501,7 @@ function finishRaid(s) {
     R._dailyReward = dailyReward;
   } else if (lost) {
     s.stats.lost++;
-    log(s, 'loss', `Incursion at ${R.name} wiped out. Emergency pods recovered scrap only: +${gained.salvage || 0} Salvage (${Math.round(RAID_DEFEAT_SALVAGE * 100)}% of the Salvage taken).`);
+    log(s, 'loss', `Raid at ${R.name} wiped out. Emergency pods recovered scrap only: +${gained.salvage || 0} Salvage (${Math.round(RAID_DEFEAT_SALVAGE * 100)}% of the Salvage taken).`);
   } else {
     log(s, 'jump', `${R.status === 'timeout' ? 'The clock ran out at' : 'Extracted from'} ${R.name} with ${survivedTotal} surviving units and ${R.destroyedCount} structures destroyed. A pull-out keeps ${Math.round(RAID_LOOT_TUNE.pullOut * 100)}% of the loot and no Beryl.`);
   }
@@ -14747,7 +14748,10 @@ function autopilotOdds(s, base, trials) {
 // 92.5% -> 91.3% / 95.1% on the 917 launch-pacing rows (lp2), 89.0 -> 92.1% on lp1 (899), 91.8 -> 91.5% on alpha pacing
 // (681); with skills 69.5% / 73.2% -> 83.1% / 93.1% (lp2), 75.0 -> 86.4% (lp1), 73.1 -> 83.7% (alpha).
 // Was below -0.64, even -0.99, above -1.34, ability 0.35, oddsA 4.663.
-const BAND_TUNE = { below: -1.19, even: -1.54, above: -1.89, gScale: 0.7, melee: 4, lone: 0.5, ability: 1.7, oddsA: 7.479, oddsB: 5.12, indem: 1, plateExp: 1.8, slots: 0.85, spill: 0.5 };
+const BAND_TUNE = { below: -1.19, even: -1.54, above: -1.89, gScale: 0.7, melee: 4, lone: 0.5, ability: 0.35, oddsA: 7.479, oddsB: 5.12, indem: 1, plateExp: 1.8, slots: 0.85, spill: 0.5 };
+// Item 102 (24 Dec 2026): "Steering it yourself: Easy" stood on raids that a good player won 0 of 24 times. The bonus went onto the
+// read that already had the bay broken and the plating cracked, so skills counted twice. The player's read is now the plain read
+// with the bay broken plus 0.35: measured, a good player wins 80% or more of Easy, about half of Even and next to none of Out.
 // melee (6 Dec 2026): guns' damage on the squads x (1 + melee x melee share of squad HP). Fitted on autopilot preset
 // outcomes at Voltaic and Frostbite first meetings; the cut-offs then moved together by -0.73 (widths kept) on a fresh
 // 336-row calibration set: agreement 94% (98% within one band). Was below 0.09, even -0.26, above -0.61, oddsA 0.925.
@@ -14906,11 +14910,11 @@ function raidBand(s, base) {
   const I = raidBandInfo(s, base), T = BAND_TUNE;
   // a warded heart (WARD_TUNE): autopilot casts nothing, so it never wins there and every autopilot read is Out
   const auto = sc => I.ward ? 'out' : bandOf(sc, I.troops);
-  const band = auto(I.score), abilityBand = bandOf(I.abilityScore + T.ability, I.troops);
+  const band = auto(I.score), abilityBand = bandOf(I.ifBroken.score + T.ability, I.troops);
   const response = !!(I.resp && I.resp.f >= RESPONSE_TUNE.minF);
   // Round 3: the two reads round the Quota response (equal to band/abilityBand when no response is armed)
-  const bandIfBroken = auto(I.ifBroken.score), abilityBandIfBroken = bandOf(I.ifBroken.abilityScore + T.ability, I.troops);
-  const bandIfPrinted = auto(I.ifPrinted.score), abilityBandIfPrinted = bandOf(I.ifPrinted.abilityScore + T.ability, I.troops);
+  const bandIfBroken = auto(I.ifBroken.score), abilityBandIfBroken = abilityBand;
+  const bandIfPrinted = auto(I.ifPrinted.score), abilityBandIfPrinted = bandOf(Math.min(I.ifPrinted.score, I.ifBroken.score) + T.ability, I.troops);
   const guns = `${I.guns} gun${I.guns === 1 ? '' : 's'}`, weak = I.firepower < I.staying ? 'firepower' : 'armour';
   const BV = base.bayVariant && responseBays(base) ? BAY_VARIANTS[base.bayVariant] : null; // the bay puzzle, for the target card
   let why;
@@ -14920,7 +14924,7 @@ function raidBand(s, base) {
   else if (I.plated) why = `Its turret is plated: your squads barely scratch it until a Signal Spike cracks the plating.`;
   else if (band === 'below') why = `Your ${I.troops} troopers out-gun and outlast its ${guns}.`;
   else if (band === 'even') why = `A close fight for your ${I.troops} troopers: squad skills and broadcasts decide it.`;
-  else if (band === 'above') why = weak === 'firepower' ? `Its ${guns} out-shoot your squads: more damage would turn it.` : `Its defences outlast your ${I.troops} troopers: more troops or armour would turn it.`;
+  else if (band === 'above') why = weak === 'firepower' ? `Its ${guns} out-shoot your squads: more damage would turn it.` : `Its defenses outlast your ${I.troops} troopers: more troops or armour would turn it.`;
   else {
     const N = fleetNeed(s, base);
     why = N && N.need ? `Out of reach today: it needs ${N.about} your fleet${N.short ? ' with every seat crewed' : ''}.`
@@ -14951,7 +14955,7 @@ function leverOptions(s, base) {
     // reason: what stops it today. 'bandwidth': Bandwidth can't crew it (blocked: no buy will help until you research
     // Command Bandwidth); 'cost': the bank can't pay yet; null: you can do it now
     const reason = (sup || 0) > free + 1e-9 ? 'bandwidth' : !canAfford(s, cost) ? 'cost' : null;
-    out.push({ kind, id, label, cost, bandAfter: bandOf(I.score, I.troops), abilityBandAfter: bandOf(I.abilityScore + BAND_TUNE.ability, I.troops), gain: Math.round(gain * 1000) / 1000,
+    out.push({ kind, id, label, cost, bandAfter: bandOf(I.score, I.troops), abilityBandAfter: bandOf(I.ifBroken.score + BAND_TUNE.ability, I.troops), gain: Math.round(gain * 1000) / 1000,
       reason, blocked: reason === 'bandwidth', bandwidthShort: reason === 'bandwidth' ? Math.ceil((sup || 0) - free) : 0 });
   };
   const withShips = list => Object.assign({}, s, { dropships: list });
@@ -15046,9 +15050,9 @@ function echoDuration(base) { return Math.min(ECHO_TUNE.maxDur, ECHO_TUNE.minDur
 function echoBlock(s, base) {
   if (!s || !base || !(s.worldBases || []).includes(base)) return 'Only STATIC bases on Kerros can be echoed.';
   if (base.cleared) return `${base.name} is already online.`;
-  if (base.key === 'citadel') return 'The Citadel Spire needs a live incursion.';
-  if (!(s.echoes || {})[echoKey(base)]) return 'SIGNAL has never held this base: it needs a live incursion.';
-  if (s.raid) return 'An incursion is in progress.';
+  if (base.key === 'citadel') return 'The Citadel Spire needs a live raid.';
+  if (!(s.echoes || {})[echoKey(base)]) return 'SIGNAL has never held this base: it needs a live raid.';
+  if (s.raid) return 'A raid is in progress.';
   if (s.echo && s.echo.baseId === base.id) return `Echo reclaim is already running at ${base.name} (${Math.ceil(s.echo.dur - s.echo.t)}s left).`;
   if ((s.echoQueue || []).some(q => q.baseId === base.id)) return `${base.name} is already queued for echo reclaim.`;
   if (!(s.dropships || []).some(d => !d.job && total(d.units) > 0)) return stripLaunchNote(s) || 'No troops aboard your dropships.';
@@ -15344,7 +15348,7 @@ const DAILY_MODIFIERS = [
   { id: 'heavy_static',       name: 'Dense Static',       desc: 'Enemy structures gain +15% HP; Lantern Signal recharges 20% faster.', hpMul: 1.15, sigMul: 1.2 },
   { id: 'overclocked_grid',   name: 'Overclocked Grid',   desc: 'Enemy turrets fire 20% faster; squad skills recharge 20% faster.', fireMul: 1.2, abCdMul: 0.8 },
   { id: 'emp_storm',          name: 'Ion Squall',         desc: 'Periodic telegraphed ion hazards strike the field; EMP damage +25%.', hazard: 'ion', empMul: 1.25 },
-  { id: 'armored_shell',      name: 'Hardened Bulkheads', desc: 'Defences carry extra plating; Breakers and Spotters deal +20% damage.', plateAdd: 3, roleBoost: 1.2 },
+  { id: 'armored_shell',      name: 'Hardened Bulkheads', desc: 'Defenses carry extra plating; Breakers and Spotters deal +20% damage.', plateAdd: 3, roleBoost: 1.2 },
   { id: 'rapid_response',     name: 'High Alert',         desc: 'Garrison patrols move 20% faster; wins pay double Salvage.', defSpdMul: 1.2, salvMul: 2.0 },
   { id: 'low_visibility',     name: 'Dust Front',         desc: 'Turret range reduced 12%; enemy defenders hit 15% harder.', rangeMul: 0.88, defDmgMul: 1.15 },
   { id: 'surge_corridor',     name: 'Capacitor Bleed',    desc: 'Start with +6 Lantern Signal; enemy guns deal 15% more damage.', startSig: 6, dmgMul: 1.15 },

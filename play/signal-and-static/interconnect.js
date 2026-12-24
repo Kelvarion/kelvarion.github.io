@@ -66,7 +66,7 @@
     choir: {
       id: 'choir', name: 'Choir', icon: 'mast',
       per: { signal: 0.04, chargeSpeed: 0.04 },
-      summary: '+4% Lantern Signal regen, +4% Intercept Signal Charge speed per Mastery Lv',
+      summary: '+4% Lantern charging, +4% Intercept Signal Charge speed per Mastery Lv',
     },
     sigint: {
       id: 'sigint', name: 'SIGINT', icon: 'data',
@@ -84,7 +84,7 @@
       id: 'combat',
       name: 'Combat Push',
       icon: 'strike',
-      desc: 'Maximizes Strike damage, Lantern Signal regen, and Dropship training throughput for pushing frontier walls.',
+      desc: 'Maximizes Strike damage, Lantern charging, and Dropship training throughput for pushing frontier walls.',
       chamberFocus: 'assault',
       defaultAssign: {
         vanguard: 'strike',

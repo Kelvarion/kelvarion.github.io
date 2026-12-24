@@ -65,12 +65,12 @@
 .cm-chips{display:flex;flex-direction:column;gap:8px}
 .cm-chips:empty{display:none!important}
 .cm-row{display:grid;grid-template-columns:40px repeat(6,minmax(44px,92px));gap:4px;align-items:start}
-.cm-row h5{margin:17px 0 0;font:600 calc(11px*var(--ts,1))/1.15 "Chakra Petch",sans-serif;color:#94a3b8}
+.cm-row h5{margin:17px 0 0;font:600 var(--fs-1)/1.15 "Chakra Petch",sans-serif;color:#94a3b8}
 .cm-chip{position:relative;flex:1 1 0;min-width:44px;max-width:92px;padding:2px 0;border:0;background:none;display:flex;flex-direction:column;align-items:center;gap:3px}
 .cm-face{position:relative;display:grid;place-items:center;width:48px;height:48px;border:1px solid color-mix(in srgb,var(--fc) 50%,transparent);border-radius:4px;overflow:hidden;background:color-mix(in srgb,var(--fc) 18%,#070d18)}
 .cm-face img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .cm-face b{font:700 20px/1 "Chakra Petch",sans-serif;color:var(--fc)}
-.cm-chip small{font:600 calc(11px*var(--ts,1))/1.15 "Chakra Petch",sans-serif;color:#b6c4d8;text-align:center;white-space:nowrap}
+.cm-chip small{font:600 var(--fs-1)/1.15 "Chakra Petch",sans-serif;color:#b6c4d8;text-align:center;white-space:nowrap}
 .cm-chip.on .cm-face{border:2px solid var(--fc);box-shadow:0 0 12px -3px var(--fc)}
 .cm-chip.on small{color:var(--ink)}
 .cm-chip.off .cm-face{filter:grayscale(1) brightness(.55)}
@@ -160,7 +160,7 @@
   .cm-list:empty{display:block}
   .cm-chips{order:8;margin-top:6px;padding:6px 8px 0;gap:4px;border-top:1px solid var(--line2)}
   .cm-row .cm-face{width:40px;height:40px}.cm-row h5{margin-top:14px}.cm-chip{gap:2px}
-  .cm-chip.off small{white-space:nowrap;letter-spacing:-.3px;font-size:calc(10.5px*min(var(--ts,1),1.08))}
+  .cm-chip.off small{white-space:nowrap;letter-spacing:-.3px;font-size:calc(12px*min(var(--ts,1),1.08))}
 }
 @media (max-width:999px) and (orientation:portrait) and (max-height:760px){.cm-row .cm-face{width:46px;height:46px}.cm-chips{flex-direction:row;gap:2px;overflow-x:auto;scrollbar-width:none}.cm-row{display:contents}.cm-row h5{display:none}.cm-chip{flex:0 0 52px}}
 @media (max-width:999px) and (orientation:portrait) and (max-height:700px){.cm-view{min-height:128px}.cm-list{padding-top:8px}.cm-answers{gap:6px}.cm-ans{min-height:44px;padding:5px 12px}}
@@ -177,7 +177,7 @@
   .cm-chips{flex-direction:row}.cm-row{display:contents}.cm-row h5{display:none}
   .cm-chip{gap:1px;flex:0 0 47px}
   .cm-face{width:44px;height:44px}
-  .cm-chip small{font-size:calc(10.5px*var(--ts,1));letter-spacing:-.1px}
+  .cm-chip small{font-size:var(--fs-1);letter-spacing:-.1px}
   .cm-you{margin-bottom:4px}
   .cm-list{margin-top:8px;min-height:158px}
   .cm-ans{min-height:44px;padding:5px 12px}
@@ -216,10 +216,10 @@
 .cm-cbody b{font:700 calc(17px*var(--ts,1))/1.2 "Chakra Petch",sans-serif}
 .cm-cbody span,.cm-cbody small{font-size:calc(13px*var(--ts,1));line-height:1.3;color:#b6c4d8}
 .cm-cbody .btn{align-self:flex-start;margin-top:6px;min-height:44px}
-@media (max-width:999px){.gal-comms{min-height:40px!important;flex:0 0 auto}}
+@media (max-width:999px){.gal-comms{min-height:var(--tap)!important;flex:0 0 auto}}
 .cm-n{display:inline-grid;place-items:center;min-width:20px;height:20px;margin-left:8px;padding:0 5px;border-radius:10px;background:#fbbf24;color:#1a1204;font:700 12px/1 "Chakra Petch",sans-serif}
 .rd-ico[data-act="settings"]{position:relative}
-.rd-n.rd-call{top:-5px;right:-5px;background:#fbbf24;color:#1a1204}
+.rd-n.rd-call{position:absolute;top:1px;right:1px;min-width:18px;height:18px;padding:0 4px;border-radius:9px;font:700 12px/18px Inter,sans-serif;text-align:center;background:#fbbf24;color:#1a1204}
 /* what lies above the channel in the page waits until it closes: guide card, first-meeting panel, small offers, the defense dock */
 .in-channel :is(#coach,#meet,#meetq,#notify-offer,.def-dock,.more-pop,.site-pop){display:none!important}
 #comms-line{position:fixed;left:0;right:var(--strip-r,0px);top:calc(var(--rail-h) + 48px);z-index:29;display:flex;justify-content:center;pointer-events:none}
@@ -234,5 +234,5 @@
 /* The release tool ships what a linked style sheet names. This rule never matches anything: it is the list of the
    speakers' files, written by tools/qa/comms_media_sync.cjs together with comms_media.js. */
 /* media:start */
-#comms-files-never{background-image:url(assets/comms/mycelia_poster.jpg),url(assets/comms/mycelia_chip.jpg),url(assets/comms/mycelia_idle.mp4),url(assets/comms/mycelia_talk.mp4),url(assets/comms/archon_poster.jpg),url(assets/comms/archon_chip.jpg),url(assets/comms/archon_idle.mp4),url(assets/comms/archon_talk.mp4),url(assets/comms/abyssal_poster.jpg),url(assets/comms/abyssal_chip.jpg),url(assets/comms/abyssal_idle.mp4),url(assets/comms/abyssal_talk.mp4),url(assets/comms/null_poster.jpg),url(assets/comms/null_chip.jpg),url(assets/comms/null_idle.mp4),url(assets/comms/null_talk.mp4),url(assets/comms/vex_poster.jpg),url(assets/comms/vex_chip.jpg),url(assets/comms/vex_idle.mp4),url(assets/comms/vex_talk.mp4),url(assets/comms/static_poster.jpg),url(assets/comms/static_chip.jpg),url(assets/comms/static_idle.mp4),url(assets/comms/static_talk.mp4),url(assets/comms/wren_poster.jpg),url(assets/comms/wren_chip.jpg),url(assets/comms/wren_idle.mp4),url(assets/comms/wren_talk.mp4),url(assets/comms/pike_poster.jpg),url(assets/comms/pike_chip.jpg),url(assets/comms/pike_idle.mp4),url(assets/comms/pike_talk.mp4),url(assets/comms/doc_poster.jpg),url(assets/comms/doc_chip.jpg),url(assets/comms/doc_idle.mp4),url(assets/comms/doc_talk.mp4),url(assets/comms/brandt_poster.jpg),url(assets/comms/brandt_chip.jpg),url(assets/comms/brandt_idle.mp4),url(assets/comms/brandt_talk.mp4)}
+#comms-files-never{background-image:url(assets/comms/mycelia_poster.jpg?v=2),url(assets/comms/mycelia_chip.jpg?v=2),url(assets/comms/mycelia_idle.mp4?v=2),url(assets/comms/mycelia_talk.mp4?v=2),url(assets/comms/archon_poster.jpg),url(assets/comms/archon_chip.jpg),url(assets/comms/archon_idle.mp4),url(assets/comms/archon_talk.mp4),url(assets/comms/abyssal_poster.jpg),url(assets/comms/abyssal_chip.jpg),url(assets/comms/abyssal_idle.mp4),url(assets/comms/abyssal_talk.mp4),url(assets/comms/null_poster.jpg),url(assets/comms/null_chip.jpg),url(assets/comms/null_idle.mp4),url(assets/comms/null_talk.mp4),url(assets/comms/vex_poster.jpg?v=2),url(assets/comms/vex_chip.jpg?v=2),url(assets/comms/vex_idle.mp4?v=2),url(assets/comms/vex_talk.mp4?v=2),url(assets/comms/static_poster.jpg),url(assets/comms/static_chip.jpg),url(assets/comms/static_idle.mp4),url(assets/comms/static_talk.mp4),url(assets/comms/wren_poster.jpg),url(assets/comms/wren_chip.jpg),url(assets/comms/wren_idle.mp4),url(assets/comms/wren_talk.mp4),url(assets/comms/pike_poster.jpg),url(assets/comms/pike_chip.jpg),url(assets/comms/pike_idle.mp4),url(assets/comms/pike_talk.mp4),url(assets/comms/doc_poster.jpg),url(assets/comms/doc_chip.jpg),url(assets/comms/doc_idle.mp4),url(assets/comms/doc_talk.mp4),url(assets/comms/brandt_poster.jpg),url(assets/comms/brandt_chip.jpg),url(assets/comms/brandt_idle.mp4),url(assets/comms/brandt_talk.mp4)}
 /* media:end */

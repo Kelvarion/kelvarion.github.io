@@ -3,10 +3,10 @@
   'use strict';
   const M = { files: {
     "mycelia": {
-      "poster": "assets/comms/mycelia_poster.jpg",
-      "chip": "assets/comms/mycelia_chip.jpg",
-      "idle": "assets/comms/mycelia_idle.mp4",
-      "talk": "assets/comms/mycelia_talk.mp4"
+      "poster": "assets/comms/mycelia_poster.jpg?v=2",
+      "chip": "assets/comms/mycelia_chip.jpg?v=2",
+      "idle": "assets/comms/mycelia_idle.mp4?v=2",
+      "talk": "assets/comms/mycelia_talk.mp4?v=2"
     },
     "archon": {
       "poster": "assets/comms/archon_poster.jpg",
@@ -27,10 +27,10 @@
       "talk": "assets/comms/null_talk.mp4"
     },
     "vex": {
-      "poster": "assets/comms/vex_poster.jpg",
-      "chip": "assets/comms/vex_chip.jpg",
-      "idle": "assets/comms/vex_idle.mp4",
-      "talk": "assets/comms/vex_talk.mp4"
+      "poster": "assets/comms/vex_poster.jpg?v=2",
+      "chip": "assets/comms/vex_chip.jpg?v=2",
+      "idle": "assets/comms/vex_idle.mp4?v=2",
+      "talk": "assets/comms/vex_talk.mp4?v=2"
     },
     "static": {
       "poster": "assets/comms/static_poster.jpg",

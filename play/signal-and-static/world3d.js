@@ -99,7 +99,14 @@ const HOME_FRAME = LOOK
   ? { land: { x: 0, z: 9, dist: 37, pol: 0.98 }, short: { x: -2.5, z: 8, dist: 30.5, pol: 1.0 }, port: { x: -1, z: 13, dist: 30, pol: 0.94 } }
   : { land: { x: 0, z: 10.5, dist: 36, pol: 0.90 }, short: { x: 0, z: 10.5, dist: 36, pol: 0.90 }, port: { x: 0, z: 14, dist: 30, pol: 0.90 } };
 let homePortrait = false, homeKind = 'land';
-function homeFrame() { return HOME_FRAME[homeKind]; }
+// While the guide's card stands in the picture on a sideways phone (its first minutes), Forward Command stands lower, free of the card.
+const GUIDE_FRAME = { x: 2.4, z: -6.6, dist: 37, pol: 1.0 };
+let guideFrameOn = false, guideFrameDue = false;
+function homeFrame() { return guideFrameOn && homeKind === 'short' ? GUIDE_FRAME : HOME_FRAME[homeKind]; }
+function setGuideFrame(on) {   // off: the camera stays where the player has it; the next recenter goes to the usual frame
+  on = !!on; if (on !== guideFrameOn) { guideFrameOn = guideFrameDue = on; }
+  if (guideFrameDue && homeKind === 'short' && activeMode === 'base' && !defCam && !TITLE.on && TITLE.k <= 0) { const f = GUIDE_FRAME; guideFrameDue = false; camGoal = null; cam.target.x = f.x; cam.target.z = f.z; cam.dist = f.dist; cam.pol = f.pol; }
+}
 let cam = { az: -0.60, pol: HOME_FRAME.land.pol, dist: HOME_FRAME.land.dist, target: new THREE.Vector3(HOME_FRAME.land.x, 0, HOME_FRAME.land.z) };
 let baseLift = 0;   // the base view's vertical lift in px on a phone (8 Dec 2026), set each frame in the camera update
 let baseShift = 0;  // and its sideways shift when the console is a column on the right (a sideways phone, 9 Dec 2026)
@@ -206,17 +213,25 @@ function makeCanvasTex(key, w, h, drawFn, repeat) {
 
 // Convert a heightfield canvas (grayscale) into a cached tangent-space normal map (Sobel 3x3).
 function heightCanvasToNormalTex(key, srcCanvas, strength, repeat) {
+  const it = normalTexSteps(key, srcCanvas, strength, repeat);
+  let r = it.next();
+  while (!r.done) r = it.next();
+  return r.value;
+}
+// The same picture in strips, so the warm-up can stop after each: a million pixels are about 20 ms in one go.
+function* normalTexSteps(key, srcCanvas, strength, repeat) {
   if (texCache[key]) return texCache[key];
   const w = srcCanvas.width, h = srcCanvas.height;
   const sctx = srcCanvas.getContext('2d');
-  const src = sctx.getImageData(0, 0, w, h).data;
+  const src = new Uint8ClampedArray(w * h * 4);
+  for (let y = 0; y < h; y += 256) { src.set(sctx.getImageData(0, y, w, Math.min(256, h - y)).data, y * w * 4); yield 1; }
   const cv = document.createElement('canvas');
   cv.width = w; cv.height = h;
   const ctx = cv.getContext('2d');
   const out = ctx.createImageData(w, h), dst = out.data;
   const H = (x, y) => src[(((y + h) % h) * w + ((x + w) % w)) * 4] * (1 / 255);
   const str = strength == null ? 2.6 : strength;
-  for (let y = 0; y < h; y++) {
+  const rows = (y0, y1) => { for (let y = y0; y < y1; y++) {
     for (let x = 0; x < w; x++) {
       const tl = H(x - 1, y - 1), tc = H(x, y - 1), tr = H(x + 1, y - 1);
       const ml = H(x - 1, y),                       mr = H(x + 1, y);
@@ -230,7 +245,8 @@ function heightCanvasToNormalTex(key, srcCanvas, strength, repeat) {
       dst[o + 2] = Math.round((inv * 0.5 + 0.5) * 255);
       dst[o + 3] = 255;
     }
-  }
+  } };
+  for (let y = 0; y < h; y += 64) { rows(y, Math.min(h, y + 64)); yield; }
   ctx.putImageData(out, 0, 0);
   const t = new THREE.CanvasTexture(cv);
   t.encoding = THREE.LinearEncoding;
@@ -425,6 +441,14 @@ function getBiomeTerrainNormal(biome) {
   const id = PALETTE[biome] ? biome : 'ash';
   const hTex = getBiomeTerrainTex(id, 'height');
   return heightCanvasToNormalTex(`terrain_${id}_normal`, hTex.image, 2.3, 11);
+}
+
+// The ground's height and normal picture in strips; getBiomeTerrainNormal then finds it in the cache.
+function* terrainNormalSteps(biome) {
+  const id = PALETTE[biome] ? biome : 'ash';
+  if (texCache[`terrain_${id}_normal`]) return;
+  const hTex = getBiomeTerrainTex(id, 'height'); yield 1;
+  yield* normalTexSteps(`terrain_${id}_normal`, hTex.image, 2.3, 11); yield;
 }
 
 function getBiomeTerrainRough(biome) {
@@ -846,11 +870,51 @@ function buildPlanetLook(s) {
   space.renderOrder = -10;
   for (const m of [space, ground, clouds, air]) { m.raycast = () => {}; worldGroup.add(m); }
 }
-function getPlanetTex(bases) {
-  return makeCanvasTex('planet_globe', 2048, 1024, (ctx, w, h) => {
+// Painting the planet is one long sum (0.2 s here, 0.8 to 4 s at a four times slower CPU). It runs beside the page in a
+// worker of its own, which ends with the picture; where a worker is not allowed it is done in slices on the page.
+// planetPump works for at most ms and says whether the picture is finished. getPlanetTex finishes whatever is left.
+let planetJob = null;
+function planetStart(bases) {
+  const k = qualityMode !== 'high' ? 0.5 : 1, w = 2048 * k, h = 1024 * k;   // the size makeCanvasTex gives it
+  const anchors = [{ lat: 10, lon: 0 }, ...(bases || [])].map(site => {
+    const n = latLonToVec3(site.lat || 0, site.lon || 0, 1), e = latLonToVec3(0, (site.lon || 0) + 90, 1);
+    return { normal: { x: n.x, y: n.y, z: n.z }, east: { x: e.x, z: e.z }, shore: WORLD_WATER[site.key] };
+  });
+  const J = planetJob = { w, h, args: [w, h, anchors, LOOK], it: null, out: null, worker: null };
+  try {
+    const src = `const rnd = ${rnd};const paint = ${paintPlanet};onmessage = e => { const it = paint(...e.data); let r; do r = it.next(); while (!r.done); postMessage(r.value, [r.value.px.buffer].concat(r.value.more ? [r.value.more.buffer] : [])); };`;
+    const at = URL.createObjectURL(new Blob([src], { type: 'text/javascript' }));
+    J.worker = new Worker(at); URL.revokeObjectURL(at);
+    J.worker.onmessage = e => { J.out = e.data; planetStop(J); };
+    J.worker.onerror = e => { e.preventDefault(); planetStop(J); };
+    J.worker.postMessage(J.args);
+  } catch (_) { J.worker = null; }
+}
+function planetStop(J) { if (J.worker) { J.worker.terminate(); J.worker = null; } }
+function planetPump(bases, ms) {
+  if (texCache.planet_globe) return true;
+  if (!planetJob) planetStart(bases);
+  const J = planetJob, t0 = performance.now();
+  if (J.worker) { if (ms !== Infinity) return false; planetStop(J); }   // asked for at once: the page does the sum itself
+  if (!J.out) {
+    J.it = J.it || paintPlanet(...J.args);
+    for (let r; !J.out;) { r = J.it.next(); if (r.done) J.out = r.value; else if (performance.now() - t0 >= ms) return false; }
+    if (ms !== Infinity) return false;   // the picture itself goes up in a frame of its own
+  }
+  planetJob = null;
+  const cv = document.createElement('canvas'); cv.width = J.w; cv.height = J.h;
+  cv.getContext('2d').putImageData(new ImageData(J.out.px, J.w, J.h), 0, 0);
+  makeCanvasTex('planet_globe', 2048, 1024, (ctx, w, h) => ctx.drawImage(cv, 0, 0, w, h));
+  if (J.out.more) planetData = makePlanetData(J.out.more, J.w, J.h);
+  return true;
+}
+function getPlanetTex(bases) { planetPump(bases, Infinity); return texCache.planet_globe; }
+// the sum itself; it also runs in the worker, so it may use nothing from outside but rnd
+function* paintPlanet(w, h, anchors, look) {
     const random = rnd(871);
     const noiseField = Float32Array.from({ length: 32 ** 3 }, () => random());
-    const { lerp, smoothstep } = THREE.MathUtils;
+    const lerp = (x, y, t) => (1 - t) * x + t * y;
+    const smoothstep = (x, min, max) => { if (x <= min) return 0; if (x >= max) return 1; x = (x - min) / (max - min); return x * x * (3 - 2 * x); };
     const noise = (x, y, z) => {
       const ix = Math.floor(x), iy = Math.floor(y), iz = Math.floor(z);
       const u = smoothstep(x - ix, 0, 1), v = smoothstep(y - iy, 0, 1), t = smoothstep(z - iz, 0, 1);
@@ -862,12 +926,7 @@ function getPlanetTex(bases) {
         lerp(lerp(noiseField[k1 + j0 + a], noiseField[k1 + j0 + b], u), lerp(noiseField[k1 + j1 + a], noiseField[k1 + j1 + b], u), v), t
       );
     };
-    const anchors = [{ lat: 10, lon: 0 }, ...(bases || [])].map(site => {
-      const normal = latLonToVec3(site.lat || 0, site.lon || 0, 1);
-      const east = latLonToVec3(0, (site.lon || 0) + 90, 1);
-      return { normal, east, shore: WORLD_WATER[site.key] };
-    });
-    const pixels = ctx.createImageData(w, h), more = LOOK ? new Uint8Array(w * h * 4) : null;
+    const pixels = { data: new Uint8ClampedArray(w * h * 4) }, more = look ? new Uint8Array(w * h * 4) : null;
     const sin = [], cos = [];
     for (let i = 0; i < w; i++) {
       // Three's sphere UV faces +Z at u=0.25, matching the campaign coordinates.
@@ -875,7 +934,7 @@ function getPlanetTex(bases) {
       sin.push(Math.sin(lon)); cos.push(Math.cos(lon));
     }
     // clouds at half size, in long torn banks: one slow noise bends the finer ones round it (item 121)
-    const cw = w >> 1, ch = h >> 1, bank = LOOK ? new Float32Array(cw * ch) : null;
+    const cw = w >> 1, ch = h >> 1, bank = look ? new Float32Array(cw * ch) : null;
     if (bank) for (let j = 0; j < ch; j++) {
       const lat = (0.5 - j / ch) * Math.PI, band = Math.cos(lat), y = Math.sin(lat);
       for (let i = 0; i < cw; i++) {
@@ -887,6 +946,7 @@ function getPlanetTex(bases) {
         const c = Math.min(1, Math.max(0, (n - 0.49) / 0.25));
         bank[j * cw + i] = c * c * (3 - 2 * c);
       }
+      if (j % 2) yield;
     }
     for (let j = 0; j < h; j++) {
       const lat = (0.5 - j / h) * Math.PI, band = Math.cos(lat), y = Math.sin(lat);
@@ -913,7 +973,7 @@ function getPlanetTex(bases) {
         const moisture = noise(x * 8 + y * 6, y * 16, z * 10 - x * 5);
         const cloud = smoothstep(moisture * 0.68 + ridge * 0.21 + grain * 0.11, 0.62, 0.85) * 0.42;
         const tint = 0.76 + ridge * 0.22 + grain * 0.19 + grit * 0.09;
-        const snow = LOOK ? ice : Math.max(ice, cloud);
+        const snow = look ? ice : Math.max(ice, cloud);
         if (more) {
           const cx = i >> 1, cy = j >> 1, fx = (i & 1) * 0.5, fy = (j & 1) * 0.5, cx1 = (cx + 1) % cw, cy1 = Math.min(ch - 1, cy + 1);
           const cv2 = lerp(lerp(bank[cy * cw + cx], bank[cy * cw + cx1], fx), lerp(bank[cy1 * cw + cx], bank[cy1 * cw + cx1], fx), fy);
@@ -937,10 +997,9 @@ function getPlanetTex(bases) {
         pixels.data[p + 2] = lerp(lerp(66 + shelf * 49, (65 + 10 * dry + 54 * rock) * tint, land), 242, snow);
         pixels.data[p + 3] = 255;
       }
+      yield;
     }
-    ctx.putImageData(pixels, 0, 0);
-    if (more) planetData = makePlanetData(more, w, h);
-  }, 0);
+    return { px: pixels.data, more };
 }
 
 // ---------------------------------------------------------------- material helpers
@@ -1248,6 +1307,21 @@ let todPin = (() => {
 })();
 const todSessStartH = Math.random() * 24, todSessStartMs = Date.now();
 let todLastAt = -1e9, todLastH = -1, todLastEnvK = -1;
+// Item 86: a new player's first ten minutes happen in warm evening light. holdHour(18.4) holds the hour while the setting is
+// "My clock"; holdHour(null) lets it run to the real hour in forty seconds, the short way round.
+let todHold = null;
+function holdHour(h) {
+  if (h == null) { if (todHold && !todHold.out) todHold.out = performance.now(); return; }
+  if (!todHold || todHold.out) { todHold = { h, out: 0 }; todLastAt = -1e9; todLastH = -1; }
+}
+function heldHour(h) {
+  if (!todHold) return h;
+  if (!todHold.out) return todHold.h;
+  const u = (performance.now() - todHold.out) / 40000;
+  if (u >= 1) { todHold = null; return h; }
+  let d = h - todHold.h; if (d > 12) d -= 24; if (d < -12) d += 24;
+  return (todHold.h + d * u + 24) % 24;
+}
 const todCur = { h: 12, az: SUN_AZ, el: SUN_EL, sunK: 1, sunM: 0, hemiK: 1, hemiM: 0, rimK: 1, skyM: 0, topM: 0, glowK: 1, stars: 0, envK: 1, expK: 1, night: 0,
   sunCol: new THREE.Color(0xffffff), hemiCol: new THREE.Color(0xffffff), skyCol: new THREE.Color(0xffffff), topCol: new THREE.Color(0xffffff), glowCol: new THREE.Color(0xffe3b0) };
 const todBase = { biome: 'ash', sky: 0xabc5ca, sun: 0xffe0a9, hemi: 0xc4e2f2, ground: 0x596344, key: 1, fill: 1, exp: 1, el: SUN_EL, raiding: false, faction: null };
@@ -1263,7 +1337,7 @@ function todRealHour() {
   let h;
   if (todMode === 'day') h = 12;
   else if (todMode === 'session') h = (todSessStartH + ((Date.now() - todSessStartMs) / TOD_TUNE.sessionCycleMs) * 24) % 24;
-  else { const d = new Date(); h = d.getHours() + d.getMinutes() / 60 + d.getSeconds() / 3600; }
+  else { const d = new Date(); h = heldHour(d.getHours() + d.getMinutes() / 60 + d.getSeconds() / 3600); }
   h = ((h % 24) + 24) % 24;
   if (reducedMotionQ && reducedMotionQ.matches && todMode !== 'day') return todSnappedHour(h);
   return h;
@@ -7209,7 +7283,28 @@ function paceDrawn(ts) {
   FP.win.length = 0; FP.winBusy = 0; FP.winStart = ts;
   if (qualityPref === 'auto' && !lowBattery) autoAdjust(ts, eff, busy);
 }
+// A step of the tier changes the lights, and with them every lit program in view: 0.6 to 1.4 s of standing still, and it
+// falls on slow devices, in the middle of a first raid. So the programs of the next tier are started first, a few
+// materials a frame, while the picture goes on in the old one; the step itself comes when they are ready (tierStep).
+let tierNext = null;
 function setAutoTier(t) {
+  if (LATE.gl && ready && t !== qualityMode) tierNext = { t, list: null, mode: '', at: performance.now() };
+  else applyAutoTier(t);
+}
+function tierStep() {
+  const N = tierNext, t0 = performance.now(), late = t0 - N.at > 8000;
+  if (!N.list || N.mode !== activeMode) {
+    const seen = new Set(); N.mode = activeMode; N.list = [];
+    scene.traverseVisible(o => { if (o.geometry && o.material && !seen.has(o.material)) { seen.add(o.material); N.list.push(o); } });
+  }
+  while (N.list.length && !late) { lateCompile([N.list.pop()], activeMode, QUAL[N.t]); if (performance.now() - t0 > 5) return; }
+  if (LATE.wait.size && !late) return;
+  tierNext = null;
+  if (qualityPref !== 'auto') return;
+  if (!SWAP.live) swapShot(activeMode, activeMode, true);   // for what was not in view: the last picture stays up a moment
+  applyAutoTier(N.t);
+}
+function applyAutoTier(t) {
   qualityMode = t;
   lsSet('sns_qual_auto', t === baseAutoTier() ? null : JSON.stringify({ tier: t, at: Date.now() }));
   FP.step = 0; FP.miss = 0; FP.okSince = 0; FP.missBase = 0;
@@ -7217,6 +7312,7 @@ function setAutoTier(t) {
 }
 // Auto's verdict on one window. eff: trimmed mean drawn interval (ms); busy: mean main-thread ms a frame.
 function autoAdjust(ts, eff, busy) {
+  if (tierNext) return;
   const target = Math.max(FP.refreshMs * FP.div, activeFpsCap() ? 1000 / activeFpsCap() : 0);
   const late = eff > target * 1.12, onTime = eff <= target * 1.05;
   const P = FP.probe;
@@ -7298,6 +7394,7 @@ function init(el, pickCb) {
   renderer.shadowMap.enabled = Q().shadowMap > 0;
   renderer.shadowMap.autoUpdate = Q().shadowMs <= 0;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  lateInit();
   initBatteryWatch();
   if (typeof document !== 'undefined') document.addEventListener('visibilitychange', () => { if (!document.hidden) { FP.lastTs = 0; paceSettle(500); } });
   el.appendChild(renderer.domElement);
@@ -7369,8 +7466,8 @@ function resize() {
   // (south of Forward Command, z 10-14), which then shows above the console. Landscape keeps the centre on Forward Command.
   const portrait = w / h < 0.9;
   cam.fit = portrait ? 2.6 : 1;
-  const kind = portrait ? 'port' : h <= 500 && w > h ? 'short' : 'land', hf = HOME_FRAME[kind];
-  if (kind !== homeKind) { homePortrait = portrait; homeKind = kind; if (activeMode !== 'raid' && activeMode !== 'world') { cam.target.x = hf.x; cam.target.z = hf.z; cam.dist = hf.dist; cam.pol = hf.pol; } }
+  const kind = portrait ? 'port' : h <= 500 && w > h ? 'short' : 'land', was = homeKind; homeKind = kind; const hf = homeFrame();   // the guide's frame too, when it is on
+  if (kind !== was) { homePortrait = portrait; if (activeMode !== 'raid' && activeMode !== 'world') { cam.target.x = hf.x; cam.target.z = hf.z; cam.dist = hf.dist; cam.pol = hf.pol; } }
   else if (portrait && !defCam) cam.target.z = hf.z;
   if (defCam) defCam.key = null;   // the defense view is fitted again for the new shape (beta.44 item 12)
   camera.updateProjectionMatrix();
@@ -7389,7 +7486,7 @@ function bindControls(el) {
     if (e.target !== canvas && !label && !pin) return;
     if (e.button < 0 || e.button > 2) return;
     if (!pts.size) dragged = false;
-    pointerHeld = true; panGlide.x = panGlide.z = 0;
+    pointerHeld = true; warmTouchAt = performance.now(); panGlide.x = panGlide.z = 0;
     if (e.button === 1) e.preventDefault();
     el.setPointerCapture(e.pointerId);
     let dragGhost = false;
@@ -8085,7 +8182,22 @@ function focusWorldBase(id) {
   Object.assign(worldCamGoal, { az: lon, pol: Math.max(0.28, Math.min(Math.PI - 0.28, Math.PI / 2 - lat)) });
 }
 
-function buildWorldGlobe(s) {
+// The globe is built in steps (globeSteps yields between them): in quiet moments at the base, or behind the still of the
+// last view when the map opens first. globeJob is a build under way; curWorldSig is set only when one is whole.
+let globeJob = null;
+function globePump(s, ms) {
+  const sig = worldSigOf(s), t0 = performance.now();
+  if (worldGroup && sig === curWorldSig && !globeJob) return true;
+  if (!planetPump(s.worldBases || [], ms)) return false;
+  if (!globeJob || globeJob.sig !== sig) { curWorldSig = ''; globeJob = { sig, it: globeSteps(s) }; }
+  for (;;) {
+    if (performance.now() - t0 >= ms) return false;
+    const done = globeJob.it.next().done;
+    if (activeMode !== 'world') { setVis(worldLabelEls, false); if (worldGroup) worldGroup.visible = false; }
+    if (done) { globeJob = null; curWorldSig = sig; return true; }
+  }
+}
+function* globeSteps(s) {
   if (worldGroup) {
     scene.remove(worldGroup);
     const assets = new Set();
@@ -8122,6 +8234,8 @@ function buildWorldGlobe(s) {
   starGeo.setAttribute('color', new THREE.Float32BufferAttribute(starColors, 3));
   worldGroup.add(new THREE.Points(starGeo, new THREE.PointsMaterial({ vertexColors: true, fog: false, ...(LOOK ? { size: 1.5 * Math.max(1, renderer.getPixelRatio()), sizeAttenuation: false, toneMapped: false } : { size: 0.47 }) })));
 
+  yield;
+  getSpaceTex(); yield;
   // Textured 3D Planet Sphere + Atmosphere Halo + Orbital Wire Grid
   if (LOOK) buildPlanetLook(s);
   else {
@@ -8204,6 +8318,7 @@ function buildWorldGlobe(s) {
   worldPinObjs.hq = { g: hqPin, hit: hqHit, pos: hqPos, lat: hqLat, lon: hqLon };
 
   addWorldLabel('hq', 'hqpin', 'Forward Command', 'SIGNAL relay · home');
+  yield;
 
   // Orbiting miniature blue dropships around HQ (matching each ship's upgraded level!), all of them: up to 8
   const readyShips = (SNS.readyDropships(s) || []).slice(0, SNS.MAX_DROPSHIPS || 8);
@@ -8214,6 +8329,7 @@ function buildWorldGlobe(s) {
     ds.traverse(o => { if (o.isMesh) o.castShadow = false; });
     worldGroup.add(ds);
     worldShipObjs.push({ obj: ds, phase: (i / Math.max(1, readyShips.length)) * Math.PI * 2 });
+    yield;
   }
 
   // NPC Enemy Base Pins on the 3D Planet
@@ -8251,7 +8367,8 @@ function buildWorldGlobe(s) {
     worldGroup.add(pin);
     worldPinObjs[b.id] = { g: pin, hit, pos, lat: b.lat || 0, lon: b.lon || 0, base: b };
 
-    addWorldLabel(b.id, b.cleared ? 'cleared' : '', b.name, b.cleared ? 'Signal Node · online' : `Mk.${b.tier} STATIC · ${b.buildings.length} structures`);
+    addWorldLabel(b.id, b.cleared ? 'cleared' : '', b.name, b.cleared ? 'Signal Node · online' : `Mk ${b.tier} STATIC · ${b.buildings.length} structures`);
+    yield;
   }
 
   // Curved flight trajectory arc from Player HQ to selected enemy base
@@ -8434,6 +8551,19 @@ function shadeByHeight(g, lo, hi) {
   for (let i = 0; i < p.count; i++) { const k = lo + (hi - lo) * (p.getY(i) - y0) / h; c.setXYZ(i, c.getX(i) * k, c.getY(i) * k, c.getZ(i) * k); }
   return g;
 }
+// The height a straight ray down would find on a raid's floor (a square PlaneGeometry, laid flat): the same two triangles a
+// cell, looked up instead of tested one by one. The rays over 4,608 triangles were 0.5 s of the first raid opening at a
+// four times slower CPU.
+function gridFloorY(floor, g, x, z) {
+  const p = floor.geometry.attributes.position, N = g.seg, fx = (x + g.size / 2) / g.size * N, fz = (z + g.size / 2) / g.size * N;
+  if (!(fx >= 0 && fz >= 0 && fx <= N && fz <= N)) return 0;
+  const i = Math.min(N - 1, Math.floor(fx)), j = Math.min(N - 1, Math.floor(fz)), u = fx - i, v = fz - j, row = N + 1;
+  const b = p.getZ((j + 1) * row + i), d = p.getZ(j * row + i + 1);
+  let y;
+  if (u + v <= 1) { const a = p.getZ(j * row + i); y = a + (d - a) * u + (b - a) * v; }
+  else { const c = p.getZ((j + 1) * row + i + 1); y = c + (b - c) * (1 - u) + (d - c) * (1 - v); }
+  return y + floor.position.y || 0;
+}
 function addLandscape(parent, surface, biome, seed, clearRadius, reservations = [], dryLand = () => true, groves = null) {
   const pal = PALETTE[biome] || PALETTE.ash;
   const r = rnd(seed);
@@ -8442,7 +8572,8 @@ function addLandscape(parent, surface, biome, seed, clearRadius, reservations = 
   // 8 Dec 2026: a raid's floor is the same mesh for the same arena, so its sampled heights are cached by that key
   // (floor.userData.heightKey). The raycast per sample cost ~150-190 ms on every raid start.
   const hk = surface.userData.heightKey, hm = hk ? (landscapeHeights[hk] || (landscapeHeights[hk] = new Map())) : null;
-  const height = (x, z) => {
+  const flat = surface.userData.gridFloor;   // a raid's floor is a plain grid: read the height out of its own triangles (24 Dec 2026)
+  const height = flat ? (x, z) => gridFloorY(surface, flat, x, z) : (x, z) => {
     const key = hm ? x + ',' + z : '';
     if (hm && hm.has(key)) return hm.get(key);
     terrain.ray.origin.set(x, 45, z);
@@ -9339,6 +9470,7 @@ function addRaidTerrain(R, ar, coastal) {
     metalness: terrainBiome === 'glass' ? 0.22 : terrainBiome === 'abyssal' ? 0.14 : terrainBiome === 'vex' ? 0.10 : 0.04,
   }));
   floor.userData.landscape = true;
+  floor.userData.gridFloor = { size, seg: 48 };
   floor.userData.heightKey = `${size}|${ar}|${coastal ? 1 : 0}|${R.arenaType === 'reef_platforms' ? 'reef' : ''}`;   // same arena, same floor mesh: addLandscape caches its heights
   floor.rotation.x = -Math.PI / 2;
   floor.position.y = -0.02;
@@ -10634,7 +10766,19 @@ function updateRaidTopology(R, dt, t) {
   }
 }
 
-function buildRaidScene(R) {
+// The field of a raid, built in steps like the globe; raidJob is one under way. buildRaidScene does whatever is left at once.
+let raidJob = null;
+function raidPump(R, ms) {
+  if (currentRaid === R && !raidJob) return true;
+  if (raidJob && raidJob.R !== R) { while (!raidJob.it.next().done); raidJob = null; }
+  raidJob = raidJob || { R, it: raidSteps(R) };
+  const t0 = performance.now();
+  while (!raidJob.it.next().done) if (performance.now() - t0 >= ms) return false;
+  raidJob = null; currentRaid = R;
+  return true;
+}
+function buildRaidScene(R) { raidPump(R, Infinity); }
+function* raidSteps(R) {
   if (raidGroup) removeRaidScene();
   clearLabels(raidLabelEls);
   clearLabels(raidFxEls);
@@ -10650,11 +10794,18 @@ function buildRaidScene(R) {
   const isAbyssalWater = R.faction === 'abyssal' || R.arenaType === 'reef_platforms';
   const water = WORLD_WATER[R.key] || (R.biome === 'drowned' ? 'coast' : isAbyssalWater ? 'coast' : null);
   const offshore = water === 'offshore';
-  if (water) addRaidOcean(ar, offshore, isAbyssalWater);
+  yield;
+  if (water) { addRaidOcean(ar, offshore, isAbyssalWater); yield; }
   if (offshore) addOffshoreDeck(ar);
-  else addRaidTerrain(R, ar, water === 'coast' && !isAbyssalWater);
-  addRaidBaseAtmosphere(R, ar);
-  addArenaYard(R, ar, offshore);
+  else {
+    const ground = lightBiome === 'vex' || lightBiome === 'abyssal' ? lightBiome : PALETTE[R.biome] ? R.biome : 'ash';
+    yield* terrainNormalSteps(ground);
+    for (const f of [getBiomeTerrainTex, getBiomeTerrainRough, getBiomeTerrainNormal]) { f(ground); yield; }   // painted here one by one, taken from the cache below
+    addRaidTerrain(R, ar, water === 'coast' && !isAbyssalWater);
+  }
+  yield;
+  addRaidBaseAtmosphere(R, ar); yield;
+  addArenaYard(R, ar, offshore); yield;
 
   const gridSz = Math.round(offshore ? (ar + 8) * 1.39 : water ? ar * 1.8 : ar * 2.7);
   const gridHelper = new THREE.GridHelper(gridSz, Math.max(20, Math.round(gridSz / 2)), 0x3b4d6b, 0x1e2a3d);
@@ -10665,6 +10816,7 @@ function buildRaidScene(R) {
   raidDropRing.rotation.x = -Math.PI / 2; raidDropRing.position.y = 0.06; raidGroup.add(raidDropRing);
   if (buildRaidDropZones(R, ar)) raidDropRing.visible = false;
   buildRaidTopology(R, ar);
+  yield;
 
   raidSquadRing = new THREE.Mesh(new THREE.RingGeometry(2.5, 2.95, 36), new THREE.MeshBasicMaterial({ color: TEAM.glow, transparent: true, opacity: 0.92, side: THREE.DoubleSide }));
   raidSquadRing.rotation.x = -Math.PI / 2; raidSquadRing.position.y = 0.09; raidSquadRing.visible = false; raidGroup.add(raidSquadRing);
@@ -10692,6 +10844,7 @@ function buildRaidScene(R) {
   raidLanternPing = new THREE.Mesh(new THREE.RingGeometry(0.84, 1, 48), new THREE.MeshBasicMaterial({ color: 0x2ad4ff, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false }));
   raidLanternPing.rotation.x = -Math.PI / 2; raidLanternPing.visible = false; raidLanternPing.renderOrder = 3;
   raidGroup.add(raidLanternPing);
+  yield;
 
   for (const b of R.buildings) {
     const built = makeRaidBuildingMesh(b, R.faction);
@@ -10722,6 +10875,7 @@ function buildRaidScene(R) {
       raidGroup.add(fg);
       raidFieldObjs[b.id] = { g: fg, dome, edge, scan, fill, r: b.field, k: (b.destroyed || b.converted) ? 0 : 1, seed: b.x * 3.1 + b.y };
     }
+    yield;
   }
   buildAura(R);
   // The uplink ring round the Quota Core (shown once its firewall is down)
@@ -11325,18 +11479,28 @@ function frame(s, selInfo, c, rafTs) {
 // The moment the 3D view changes, the picture that was on screen is kept as a still, torn like a lost signal, over the
 // new view. Once the new view has drawn its first frames the still grows or shrinks a little and fades (0.24 s), so a
 // raid that is still compiling never shows a half-built field. Nothing waits: the game is already in the new view.
-const SWAP = { el: null, live: 0, wait: 0, arr: 1 };
-function swapShot(from, to) {
+const SWAP = { el: null, live: 0, wait: 0, arr: 1, at: 0, turn: 0, note: null, next: null };
+// what the still says when the new view takes a moment: a short line over a moving light (index.html .swap-note, moved by the
+// compositor, so it keeps going while the page works). It fades in only after a quarter of a second.
+const SWAP_LINE = { raid: 'Dropship on approach', world: 'Reading the planet' };
+function swapNote(to) {
+  const n = SWAP.note || (SWAP.note = Object.assign(document.createElement('div'), { className: 'swap-note' }));
+  n.hidden = !SWAP_LINE[to]; n.innerHTML = `<b>${SWAP_LINE[to] || ''}</b><i></i>`; n.setAttribute('role', 'status');
+  if (n.parentNode !== container) container.appendChild(n);
+}
+function swapShot(from, to, plain) {
   if (!LOOK || !container || !renderer || TITLE.on || TITLE.k > 0 || document.hidden || !viewW || !renderFrameNo) return;
   const ov = document.getElementById('overlay'), still = !!(reducedMotionQ && reducedMotionQ.matches);
   if (ov && !ov.hidden && to !== 'raid') return;   // a full page lies over the view: nobody would see it
+  // the view before this one never got its first picture: its still stays up, only the words change
+  if (SWAP.live) { SWAP.wait = 2; SWAP.at = performance.now(); SWAP.turn = 0; swapNote(to); return; }
   try {
     renderer.render(scene, camera);
     const src = renderer.domElement, k = Math.min(1, 900 / src.width), w = Math.round(src.width * k), h = Math.round(src.height * k);
     const el = SWAP.el || (SWAP.el = Object.assign(document.createElement('canvas'), { className: 'swap-still' }));
     el.width = w; el.height = h; el.setAttribute('aria-hidden', 'true');
     const g = el.getContext('2d'); g.drawImage(src, 0, 0, w, h);
-    if (!still) {   // the tear: a few bands slide sideways, thin cyan and rose lines along them
+    if (!still && !plain) {   // the tear: a few bands slide sideways, thin cyan and rose lines along them
       const u = h / 100;
       for (let i = 0; i < 9; i++) {
         const y = Math.random() * h, bh = (1 + Math.random() * 5) * u, dx = (Math.random() - 0.5) * w * 0.09;
@@ -11345,16 +11509,19 @@ function swapShot(from, to) {
       }
       g.fillStyle = 'rgba(4,10,20,.2)'; for (let y = 0; y < h; y += 4) g.fillRect(0, y, w, 1);
     }
-    el.className = 'swap-still'; el.style.setProperty('--sw', still ? 1 : to === 'world' ? 0.86 : from === 'world' ? 1.28 : 1.07);
+    el.className = 'swap-still'; el.style.setProperty('--sw', still ? 1 : plain ? 1 : to === 'world' ? 0.86 : from === 'world' ? 1.28 : 1.07);
     if (el.parentNode !== container) container.insertBefore(el, renderer.domElement.nextSibling);
-    el.style.display = ''; SWAP.live = 1; SWAP.wait = 2; container.classList.add('swapping');
-  } catch (e) { SWAP.live = 0; }
+    el.style.display = ''; SWAP.live = 1; SWAP.wait = 2; SWAP.at = performance.now(); SWAP.turn = 0; swapNote(plain ? '' : to); if (!plain) container.classList.add('swapping');
+  } catch (e) { SWAP.live = 0; if (SWAP.note) SWAP.note.hidden = true; }
+  if (plain) return;
   if (to === 'base' && !still) SWAP.arr = 0;
   if (to === 'world' && !still) worldCam.dist = worldCamGoal.dist * 1.3;
 }
 function swapTick() {   // after a drawn frame of the new view
-  if (!SWAP.live || --SWAP.wait > 0) return;
-  SWAP.live = 0; SWAP.el.classList.add('out'); container.classList.remove('swapping');
+  if (!SWAP.live) return;
+  if (LATE.skipped && performance.now() - SWAP.at < 4000) return;   // the new view still waits for its programs
+  if (--SWAP.wait > 0) return;
+  SWAP.live = 0; SWAP.note.hidden = true; SWAP.el.classList.add('out'); container.classList.remove('swapping');
   setTimeout(() => { if (!SWAP.live && SWAP.el) SWAP.el.style.display = 'none'; }, 320);
 }
 // the base comes up from a low angle, the ridges behind it for a moment; a touch ends it
@@ -11369,6 +11536,7 @@ function swapArrive(dt) {
 function drawFrame(s, selInfo, c, ts) {
   if (!ready) return false;
   lastWarmS = s; if (!warmStarted) warmWorldStart();
+  if (tierNext && !SWAP.live) tierStep(); else warmWatch(s, selInfo);
   // Opaque full-screen panels (Pipeline, Research, Star Chart...) hide the 3D view: draw one frame under them, then hold.
   if (!overlayEl) overlayEl = document.getElementById('overlay');
   if (overlayEl && !overlayEl.hidden && !s.raid) {
@@ -11387,6 +11555,9 @@ function drawFrame(s, selInfo, c, ts) {
   const t = now / 1000;
 
   const wantMode = s.raid ? 'raid' : (selInfo && selInfo.mode === 'world' ? 'world' : 'base');
+  // the page lays out the new screen in this same frame (0.1 to 0.2 s at a slow CPU): the 3D view turns one frame later
+  if (wantMode !== activeMode && SWAP.next !== wantMode && LATE.gl) { SWAP.next = wantMode; return true; }
+  SWAP.next = null;
   if (wantMode !== activeMode) {
     swapShot(activeMode, wantMode);
     activeMode = wantMode;
@@ -11399,10 +11570,11 @@ function drawFrame(s, selInfo, c, ts) {
     if (hq) hq.visible = (wantMode === 'base');
     if (ringSel) ringSel.visible = false;
     if (worldGroup) worldGroup.visible = (wantMode === 'world');
-    if (wantMode !== 'base') { setVis(labelEls, false); setVis(skFxEls, false); }
+    if (wantMode !== 'base') { setVis(labelEls, false); setVis(skFxEls, false); for (const m of MOMENT) { m.t1 = 0; m.el.style.display = 'none'; } }
     if (wantMode !== 'world') setVis(worldLabelEls, false);
     if (wantMode !== 'base') defHideLayer();
     if (wantMode !== 'raid') {
+      if (raidJob) raidPump(raidJob.R, Infinity);
       if (raidGroup) removeRaidScene();
       clearLabels(raidLabelEls); clearLabels(raidFxEls); clearLabels(raidSqBadges);
       for (const p of raidDmgPops) p.el.remove(); raidDmgPops = [];
@@ -11433,9 +11605,13 @@ function drawFrame(s, selInfo, c, ts) {
     syncTodLights();
   }
 
+  // Behind the still the new view is made ready a piece a frame, so the page keeps running: the planet and the globe for the
+  // map, the field for a raid. Without a still (a page over the view, the title) everything happens at once, as before.
+  if (SWAP.live && wantMode !== 'base' && (!SWAP.turn++ || !(wantMode === 'world' ? globePump(s, 30) : raidPump(s.raid, 30)))) return true;
+
   if (wantMode === 'world') {
     frameWorld(s, selInfo, dt, t);
-    renderer.render(scene, camera);
+    drawScene(!!SWAP.live);
     swapTick();
     return true;
   }
@@ -11601,7 +11777,7 @@ function drawFrame(s, selInfo, c, ts) {
   if (wantMode === 'raid') updateRaidDiscs();
   if (now - lastDietAt >= 1500) { lastDietAt = now; shadowDiet(wantMode === 'raid' ? raidGroup : sectorGroup); if (wantMode !== 'raid' && hq) shadowDiet(hq); }
 
-  renderer.render(scene, camera);
+  drawScene(!!SWAP.live || wantMode === 'raid');
   swapTick();
   return true;
 }
@@ -11668,43 +11844,175 @@ function layoutWorldCamera() {
   return worldLayout;
 }
 
-// 8 Dec 2026 (cold opens): once the 3D view is up, the planet texture and the globe, base and raid programs are built
-// and compiled, one step per idle slice, while the title screen (or the game) is showing. Nothing is drawn: each step
-// builds, compiles and then hides or takes down its scene inside one task, and labels it adds are hidden or removed
-// before any frame. A cold map or raid open then finds its textures cached and its shader programs ready.
-// three r147 has no async compile, so one step still holds the main thread for its own compile time (see warmLog).
+// Warming up (8 Dec 2026, taken apart into small steps on 24 Dec 2026). While nothing moves, the things a first map and a
+// first raid need are made ready: WARM_MS a frame at most, one step after the other (warmQuiet says when). Nothing is
+// drawn. Before that the planet picture was one task of 0.8 s, and 'globe and base programs' one of up to 3 s that could
+// fall into the first landing. Shader programs are only started here (see LATE); without that browser feature they are
+// left to the first look at the map or the field, as they always were.
 const warmLog = [];
-// off: the raid compile is one main-thread task of 0.4-4 s, and it left the first raid open ~the same (see the §12 row)
-const WARM_RAID = false;
+const WARM_MS = 4;   // leaves room for the step that is over the line, so a frame carries at most 8 ms of it
 let warmStarted = false, lastWarmS = null;
-function warmGlobeBase(s) {
-  const sig = worldSigOf(s);
-  if (!worldGroup || sig !== curWorldSig) { curWorldSig = sig; buildWorldGlobe(s); }
-  setVis(worldLabelEls, false);   // the globe's pin labels stay hidden until the map opens
-  worldGroup.visible = true;      // compile only sees visible objects; the globe and the base both get compiled
-  try { warmCompile(); } finally { worldGroup.visible = activeMode === 'world'; }   // a fresh group starts visible: put back the mode's own state
+// ---------------------------------------------------------------- shader programs without a stop (24 Dec 2026)
+// three r147 asks for a program's uniforms in the same breath in which it links it, and that question holds the page until
+// the graphics driver is done: 30 to 50 ms a program, 13 to 16 programs in a first map or raid. Where the browser compiles
+// beside the page (KHR_parallel_shader_compile) this asks later: while LATE.on, a new program is only started, an object
+// that needs it is left out of the picture, and lateTick fills in the uniforms once the driver says it is ready. Used while
+// the still of the last view covers the new one, in a raid, and for warming up. Everything else draws as it always did.
+const LATE = { gl: null, on: false, wait: new Map(), mats: new Set(), skipped: 0, links: 0, at: 0, drawn: new WeakSet(), lamps: [], SKIP: { late: true } };
+function lateInit() {
+  const gl = renderer.getContext();
+  if (!gl.getExtension('KHR_parallel_shader_compile') || !renderer.info.programs || !renderer.properties) return;
+  LATE.gl = gl;
+  const link = gl.linkProgram, ask = gl.getProgramParameter, use = gl.useProgram, draw = renderer.renderBufferDirect;
+  gl.linkProgram = function (p) { if (LATE.on) { LATE.wait.set(p, performance.now()); LATE.links++; } link.call(gl, p); };
+  gl.getProgramParameter = function (p, what) { return what === 35718 && LATE.wait.has(p) ? 0 : ask.call(gl, p, what); };   // ACTIVE_UNIFORMS: none yet
+  gl.useProgram = function (p) { if (p && LATE.wait.has(p)) { LATE.SKIP.p = p; throw LATE.SKIP; } use.call(gl, p); };
+  renderer.renderBufferDirect = function (cam, sc, geo, mat, obj, group) {
+    if (!LATE.on && !LATE.wait.size) return draw(cam, sc, geo, mat, obj, group);
+    // behind the still nobody sees the parts come in: what was never drawn before (its buffers and textures go up now) is
+    // left for the next frame once this one has had 50 ms
+    if (LATE.on && SWAP.live && !LATE.drawn.has(geo) && performance.now() - LATE.at > 50) { LATE.skipped++; return; }
+    if (LATE.on && LATE.links >= 6) {   // six new programs a frame are enough
+      const P = renderer.properties.get(mat);
+      if (!P.currentProgram || P.__version !== mat.version) { LATE.skipped++; return; }
+    }
+    try { draw(cam, sc, geo, mat, obj, group); if (LATE.on) LATE.drawn.add(geo); } catch (e) {
+      if (e !== LATE.SKIP) throw e;
+      LATE.mats.add(mat);
+      if (LATE.on) { LATE.skipped++; return; }
+      lateFill(e.p); draw(cam, sc, geo, mat, obj, group);   // an ordinary picture never leaves anything out: it waits for this one program
+    }
+  };
+  renderer.domElement.addEventListener('webglcontextlost', () => { LATE.wait.clear(); LATE.mats.clear(); });
 }
-// renderer.compile reads geometry for every object that has a material (hidden ones too); an object with a material
-// and no geometry would throw, so its material is set aside for the compile
-function warmCompile() {
-  const held = [];
-  scene.traverse(o => { if (o.material && !o.geometry) { held.push([o, o.material]); o.material = null; } });
-  try { renderer.compile(scene, camera); } finally { for (const [o, m] of held) o.material = m; }
+function lateFill(p) {
+  const gl = LATE.gl, w = renderer.info.programs.find(x => x.program === p);
+  LATE.wait.delete(p);
+  if (w) {
+    if (!gl.getProgramParameter(p, 35714)) console.error('A shader program did not link:', w.name, gl.getProgramInfoLog(p));
+    const u = w.getUniforms(), real = new u.constructor(gl, p);
+    u.seq = real.seq; u.map = real.map;
+    for (const m of LATE.mats) { const P = renderer.properties.get(m); if (P.currentProgram === w) { P.uniformsList = u.seq.filter(x => x.id in P.uniforms); LATE.mats.delete(m); } }
+  }
+  if (!LATE.wait.size) LATE.mats.clear();
 }
-function warmRaidScene(s) {
-  if (raidGroup || currentRaid || !s.worldBases || !s.worldBases.length || typeof SNS.startRaid !== 'function') return;
-  const c = JSON.parse(JSON.stringify(s));   // a copy: the real save is not touched
-  const r = SNS.startRaid(c, c.worldBases[0].id);
-  if (!r || !r.ok || !c.raid) return;
-  buildRaidScene(c.raid);
-  // the explosion PointLights are attached only in a raid (syncFxLights), and a light count is part of every program
-  // key: attach them for the compile, then put the base's set back
-  const was = activeMode;
-  activeMode = 'raid'; syncFxLights();
-  try { warmCompile(); } finally { activeMode = was; syncFxLights(); }
-  removeRaidScene();
-  const bb = SNS.activeOutpost(s)?.biome || (s.sector && s.sector.biome);
-  if (bb) setSurfaceLighting(bb, false);   // a raid build sets the raid's lighting; put the base's back
+// Programs that are ready get their uniforms, for at most ms a frame.
+function lateTick(ms) {
+  const t0 = performance.now();
+  for (const [p, at] of [...LATE.wait]) {
+    if (t0 - at < 5000 && !LATE.gl.getProgramParameter(p, 37297)) continue;   // COMPLETION_STATUS_KHR
+    lateFill(p);
+    if (performance.now() - t0 > ms) break;
+  }
+}
+// one picture; late: objects whose program is not ready are left out of it
+function drawScene(late) {
+  LATE.skipped = LATE.links = 0;
+  if (LATE.wait.size) lateTick(6);
+  if (!late || !LATE.gl) { renderer.render(scene, camera); return; }
+  LATE.on = true; LATE.at = performance.now(); renderer.debug.checkShaderErrors = false;
+  try { renderer.render(scene, camera); } finally { LATE.on = false; renderer.debug.checkShaderErrors = true; }
+}
+// start the programs these objects need in a view ('base', 'world' or 'raid'), without drawing them and without waiting
+// q: the quality tier they are for
+function lateCompile(objs, mode, q = Q()) {
+  if (!LATE.gl) return;
+  const lights = scene.children.filter(o => o.isLight && o.visible && !o.isPointLight), shadows = renderer.shadowMap.enabled, cast = sun.castShadow;
+  for (let n = (mode === 'raid' ? q.vfxLights || 0 : 0) + (mode !== 'world' && todCur.night > 0.02 ? q.todLights || 0 : 0); n > 0; n--) lights.push(LATE.lamps[n] || (LATE.lamps[n] = new THREE.PointLight(0xffffff, 0, 20, 2)));
+  renderer.shadowMap.enabled = sun.castShadow = q.shadowMap > 0;
+  for (const o of objs) for (const m of [].concat(o.material)) LATE.mats.add(m);
+  const view = { isScene: true, fog: scene.fog, environment: scene.environment, traverseVisible: f => lights.forEach(f), traverse: f => objs.forEach(f) };
+  LATE.on = true; renderer.debug.checkShaderErrors = false;
+  try { renderer.compile(view, camera); } finally { LATE.on = false; renderer.debug.checkShaderErrors = true; renderer.shadowMap.enabled = shadows; sun.castShadow = cast; }
+}
+// Quiet: no Battery Saver, no fight, no call, no still up, nobody touching the view, and not in the first two steps of the guide.
+let warmTouchAt = 0;
+function warmQuiet(s) {
+  const now = performance.now(), cap = activeCapReason();
+  if (cap === 'Battery Saver' || cap === 'battery low' || document.hidden || SWAP.live || pointerHeld || camGoal || defCam || now - warmTouchAt < 700) return false;
+  if (SNS.revealOn && SNS.revealOn(s) && (s.stage || 0) < 2) return false;
+  if (s.raid ? s.raid.clockOn : SNS.defenseFighting && SNS.defenseFighting(s)) return false;
+  return !(window.SNSComms && (SNSComms.isOpen() || SNSComms.ringing()));
+}
+const WARM = { jobs: [], raids: new Set(), built: new Set(), pick: null, pickAt: 0 };
+// a job is a generator that yields between its pieces
+function warmPump(s) {
+  if (LATE.wait.size >= 4 || !warmQuiet(s)) return;   // the programs started before come first
+  const t0 = performance.now(), J = WARM.jobs[0];
+  if (!J.when(s)) { WARM.jobs.shift(); if (J.drop) J.drop(); else WARM.jobs.push(J); return; }
+  let done = false, r;
+  // a step that yields 1 says: the next one is heavy, give it a frame of its own
+  try { J.it = J.it || J.run(s); do { r = J.it.next(); done = r.done; } while (!done && r.value !== 1 && performance.now() - t0 < WARM_MS); }
+  catch (e) { done = true; J.err = e.message; }
+  const ms = performance.now() - t0; J.ms = (J.ms || 0) + ms; J.max = Math.max(J.max || 0, ms);
+  if (done) { WARM.jobs.shift(); warmLog.push([J.name, J.err ? 'error: ' + J.err : +J.ms.toFixed(1), +J.max.toFixed(1)]); }
+}
+// start the programs of a tree, one mesh a piece; a material seen before in the same job is skipped
+function* warmTree(root, mode) {
+  const list = [], had = new Set();
+  root.traverse(o => { if (o.material && o.geometry && !had.has(o.material)) { had.add(o.material); list.push(o); } });
+  for (const o of list) { lateCompile([o], mode); yield; }
+}
+function* warmGlobe(s) {
+  while (!globePump(s, 3)) yield 1;
+  yield 1;
+  yield* warmTree(worldGroup, 'world');
+  for (const t of [texCache.planet_globe, planetData, texCache.space_backdrop]) if (t) { renderer.initTexture(t); yield 1; }
+}
+// A base chosen on the map stands still under the player's eyes for a while: its ground, its structures and the ships that
+// would fly are met here once, so the field opens with what it needs. Built, asked for their programs and let go again: only
+// textures and troop templates stay, the ones the raid itself would keep. Choosing another base ends the job.
+function groundOf(b) {
+  const f = b.faction || 'static', biome = f === 'vex' || f === 'abyssal' ? f : b.biome;
+  return PALETTE[biome] ? biome : 'ash';
+}
+function* warmRaid(s, b) {
+  const f = b.faction || 'static', biome = groundOf(b), types = new Set();
+  // what this job is about to paint for the first time: let go again if the raid is never flown
+  if (!WARM.ground) WARM.ground = { biome, keys: ['color', 'rough', 'height', 'normal'].map(k => `terrain_${biome}_${k}`).filter(k => !texCache[k]) };
+  yield* warmGround(biome);
+  if (!LATE.gl || WARM.built.has(b.id)) return;   // programs stay for good: a second look at this base only needs its ground again
+  WARM.built.add(b.id);
+  for (const x of b.buildings || []) {
+    if (types.has(x.type)) continue; types.add(x.type);
+    const g = makeRaidBuildingMesh(x, f).g; yield;
+    yield* warmTree(g, 'raid');
+  }
+  yield* warmTree(makeLanternMesh(), 'raid');
+}
+// while the player chooses where to land: the ships, their troops and the defenders already standing
+function* warmLanding(s) {
+  const R = s.raid, had = new Set();
+  for (const q of R.squads) {
+    if (!had.has('ship' + q.lvl)) { had.add('ship' + q.lvl); const g = makeDropshipMesh(q.lvl || 1, false); yield; yield* warmTree(g, 'raid'); }
+    for (const t in q.units) if (q.units[t] > 0 && !had.has(t)) { had.add(t); const g = makeUnitMesh(t, false, undefined, t === 'scrapper' ? SW_TPL_OPTS : undefined); yield; yield* warmTree(g, 'raid'); }
+  }
+  for (const d of R.defenders) { const t = defMeshType(d); if (had.has('d' + t)) continue; had.add('d' + t); const g = makeUnitMesh(t, true, R.faction || 'static'); yield; yield* warmTree(g, 'raid'); }
+}
+function* warmGround(biome) {
+  yield* terrainNormalSteps(biome);
+  for (const f of [getBiomeTerrainTex, getBiomeTerrainRough, getBiomeTerrainNormal]) { const t = f(biome); yield 1; renderer.initTexture(t); yield 1; }
+}
+function warmWatch(s, selInfo) {
+  const id = !s.raid && selInfo && selInfo.mode === 'world' ? selInfo.worldBase : null, now = performance.now();
+  if (id !== WARM.pick) { WARM.pick = id; WARM.pickAt = now; }
+  if (WARM.ground) {
+    const b = id && (s.worldBases || []).find(x => x.id === id);
+    if (s.raid) WARM.ground = null;   // the raid keeps it now
+    else if (!b || groundOf(b) !== WARM.ground.biome) {
+      for (const k of WARM.ground.keys) if (texCache[k]) { texCache[k].dispose(); delete texCache[k]; }
+      if (WARM.ground.keys.length) for (const x of s.worldBases || []) if (groundOf(x) === WARM.ground.biome) WARM.raids.delete(x.id);
+      WARM.ground = null;
+    }
+  }
+  if (id && now - WARM.pickAt > 900 && !WARM.raids.has(id)) {
+    WARM.raids.add(id);
+    const b = (s.worldBases || []).find(x => x.id === id);
+    if (b && !b.cleared) WARM.jobs.push({ name: 'raid ' + b.key, when: () => WARM.pick === id, drop: () => WARM.raids.delete(id), run: s => warmRaid(s, b) });
+  }
+  if (s.raid && !s.raid.clockOn && LATE.gl && WARM.raid !== s.raid && currentRaid === s.raid) { const R = WARM.raid = s.raid; WARM.jobs.unshift({ name: 'landing', when: s => s.raid === R && !R.clockOn, drop: () => {}, run: warmLanding }); }
+  if (!s.raid) WARM.raid = null;
+  if (WARM.jobs.length) warmPump(s);
 }
 function warmWorldStart() {
   if (warmStarted) return;
@@ -11715,13 +12023,11 @@ function warmWorldStart() {
     // them, so the first build or move click does no mesh building and no shader compile. They go first, and on a short timer
     // rather than an idle callback (a busy renderer rarely idles), so they are ready within a couple of seconds of the base showing.
     ...['refinery', 'turret'].concat(Object.keys(SNS.BASE_BUILDINGS || {}).filter(id => id !== 'refinery')).map(id => ['ghost ' + id, () => { const p = getPreload(); if (p && sectorGroup && (id === 'turret' || (SNS.BASE_BUILDINGS || {})[id])) p.warmBuildGhosts([id]); }]),
-    ['ghost programs', () => { const p = getPreload(); if (p && sectorGroup) { p.precompileShaders(); } }],
+    LATE.gl ? ['ghost programs in pieces', () => { WARM.jobs.push({ name: 'base programs', when: () => activeMode === 'base', run: s => { if (!planetJob && !texCache.planet_globe) planetStart(s.worldBases); return warmTree(scene, 'base'); } }, { name: 'globe', when: () => activeMode === 'base', run: warmGlobe }); }]
+      : ['ghost programs', () => { const p = getPreload(); if (p && sectorGroup) { p.precompileShaders(); } WARM.jobs.push({ name: 'globe', when: () => activeMode === 'base', run: warmGlobe }); }],
     // Build-card art: ui.js asks for these portraits when the build deck first draws (the first build click re-draws it), and a cold
     // portrait render is a shader compile plus a pixel read-back. Rendering them here puts the cost before the first click.
     ...['turret', 'refinery'].concat(Object.keys(SNS.BASE_BUILDINGS || {}).filter(id => id !== 'refinery')).map(id => ['portrait ' + id, () => { portrait(id); }]),
-    ['planet texture', () => getPlanetTex(lastWarmS.worldBases || [])],
-    ['globe and base programs', () => warmGlobeBase(lastWarmS)],
-    ...(WARM_RAID ? [['raid programs', () => warmRaidScene(lastWarmS)]] : []),
   ];
   let k = 0;
   const go = () => {
@@ -11742,10 +12048,8 @@ function worldSigOf(s) {
   return `${s.worldWave || 1}:${(s.worldBases || []).map(b => b.id + (b.cleared ? '1' : '0')).join(',')}:${SNS.readyDropships(s).slice(0, SNS.MAX_DROPSHIPS || 8).map(ship => ship.lvl).join(',')}`;
 }
 function frameWorld(s, selInfo, dt, t) {
-  const sig = worldSigOf(s);
-  if (!worldGroup || sig !== curWorldSig) {
-    curWorldSig = sig;
-    buildWorldGlobe(s);
+  if (!worldGroup || globeJob || worldSigOf(s) !== curWorldSig) {
+    globePump(s, Infinity);
     if (pendingWorldFocus && worldPinObjs[pendingWorldFocus]) focusWorldBase(pendingWorldFocus);
   }
   worldGroup.visible = true;
@@ -11825,7 +12129,7 @@ function frameWorld(s, selInfo, dt, t) {
   for (const id of pinIds) {
     const p = worldPinObjs[id], lab = worldLabelEls[id];
     if (!lab) continue;
-    const eTxt = echo && echo.baseId === id && lab._sub ? `${p.base && p.base.tier ? 'Mk.' + p.base.tier + ' · ' : ''}Echo ${Math.ceil(echo.left)} s` : null;
+    const eTxt = echo && echo.baseId === id && lab._sub ? `${p.base && p.base.tier ? 'Mk ' + p.base.tier + ' · ' : ''}Echo ${Math.ceil(echo.left)} s` : null;
     const sTxt = id === sgPin ? 'Jammed · −25% output' : null;
     if (eTxt !== (lab._echoTxt || null) || sTxt !== (lab._sgTxt || null)) {
       lab._echoTxt = eTxt; lab._sgTxt = sTxt;
@@ -13712,6 +14016,8 @@ function frameBase(s, selInfo, c, dt, t) {
     const firstRun = !runnersStarted || vsig !== runnerStationSig; runnersStarted = true; runnerStationSig = vsig;
     if (firstRun) { runnerStart.clear(); runnerGait.clear(); }
     const routeSig = lodeObj && lodeObj.fp ? lodeObj.sig : '';
+    const canHire = op ? !op.offline && SNS.rigRoom(op, true, 'tap') > 0 && SNS.canAfford(s, SNS.outpostRigCost(op, 'tap', 1))
+      : SNS.isHomeBuilt(s, 'refinery') && SNS.rigRoom(s, false, 'tap') > 0 && SNS.canAfford(s, SNS.rigCost(s, 'tap', 1));
     for (let vi = 0; vi < vLen; vi++) {
       const o = vents[vi];
       const want = Math.floor(nRun / vLen) + (vi < nRun % vLen ? 1 : 0);
@@ -13823,9 +14129,13 @@ function frameBase(s, selInfo, c, dt, t) {
       }
       const lab = labelEls['geyser_' + o.key];
       if (lab) {
-        const gTxt = want ? `Power Station · ${want}` : 'Power Station';
-        if (lab.textContent !== gTxt) lab.textContent = gTxt;
-        place(lab, o.g.position, 2.2);
+        // item 76: one name at a time, on the station the next Cell Runner goes to, and only when one can be hired now
+        if (vi !== (nRun % vLen) || !canHire) { if (lab.style.display !== 'none') lab.style.display = 'none'; }
+        else {
+          const gTxt = want ? `Power Station · ${want}` : 'Power Station';
+          if (lab.textContent !== gTxt) lab.textContent = gTxt;
+          place(lab, o.g.position, 2.2);
+        }
       }
     }
     if (RB) {
@@ -17254,7 +17564,6 @@ function raidStageFlash(stage, opts) {
   } else if (stage === 'uplink') {
     // the firewall is down: a cyan burst from the core and the uplink ring drops into place
     triggerHitStop(0.052);
-    emitNearestSquadCallout(R, x, z, 'Firewall cracked!', '#ffd23a');
     vfxRing(x, z, 0.5, 10, 0x7dd3fc, 0.9, 0.95, 0.3);
     vfxRing(x, z, 0.5, 5.5, 0xffffff, 0.45, 0.9, 0.4);
     vfxRise(x, z, 0x7dd3fc, 34, 3, 7);
@@ -17973,18 +18282,23 @@ function dashEnd() {
   dashIm.count = _dashN; dashIm.visible = _dashN > 0;
   if (_dashN) dashIm.instanceMatrix.needsUpdate = dashIm.instanceColor.needsUpdate = true;
 }
+// Item 107: an order shows its line and its place for one second. After that only the chosen building keeps its one outline.
+const orderShown = new WeakMap();
 function frameOrder(i, sq, to, dist, target, isHold, seen, t) {
+  const okey = target ? 'T:' + target.id : (isHold ? 'H' : `M:${to.x.toFixed(1)},${to.y.toFixed(1)}`);
+  let om = orderShown.get(sq);
+  if (!om || om.key !== okey) orderShown.set(sq, om = { key: okey, at: t });
+  const age = t - om.at, line = age < 1 ? 1 : Math.max(0, 1 - (age - 1) / 0.25);
+  if (!target && !line) return;
   const col = target ? 0xff3b5c : isHold ? 0x34d399 : sqCol(i), dx = (to.x - sq.x) / (dist || 1), dz = (to.y - sq.y) / (dist || 1), yaw = Math.atan2(dx, dz);
   const flat = (r0, r1, seg, o, y) => { const m = effectMesh(raidBurnGroup, 'Ring', [r0, r1, seg], { color: col, transparent: true, opacity: o, side: THREE.DoubleSide, depthWrite: false }); m.rotation.x = -Math.PI / 2; m.position.set(to.x, y, to.y); };
   const tr = target ? (target.r || 1.8) + 0.65 : isHold ? 1.3 : 0.75, d1 = dist - tr - 0.2;
-  for (let d = 1.1 + (t * 1.3) % 1.2; d < d1; d += 1.2) dash(sq.x + dx * d, 0.13, sq.y + dz * d, yaw, 0.62 * Math.min(1, (d1 - d) / 0.6, (d - 0.9) / 0.6), 0.15, col);
+  if (line) for (let d = 1.1 + (t * 1.3) % 1.2; d < d1; d += 1.2) dash(sq.x + dx * d, 0.13, sq.y + dz * d, yaw, 0.62 * line * Math.min(1, (d1 - d) / 0.6, (d - 0.9) / 0.6), 0.15, col);
   const key = (target ? 'T:' + target.id : (isHold ? 'H:' : 'M:') + `${to.x.toFixed(1)},${to.y.toFixed(1)}`);
   if (seen.has(key)) return;
   seen.add(key);
-  if (target) {
-    flat(tr, tr + 0.16, 40, 0.8, 0.14);
-    for (let q = 0; q < 4; q++) { const a = q * Math.PI / 2 + Math.PI / 4; dash(to.x + Math.sin(a) * (tr + 0.02), 0.15, to.y + Math.cos(a) * (tr + 0.02), a, 0.66, 0.2, col); }
-  } else if (isHold) flat(1.12, 1.3, 6, 0.8, 0.14);
+  if (target) flat(tr, tr + 0.2, 40, 0.9, 0.14);
+  else if (isHold) flat(1.12, 1.3, 6, 0.8, 0.14);
   else {
     flat(0.58, 0.76, 28, 0.85, 0.14);
     const pin = effectMesh(raidBurnGroup, 'Cone', [0.2, 0.56, 4], { color: col, transparent: true, opacity: 0.92, depthWrite: false });
@@ -18629,6 +18943,7 @@ function frameBays(R) {
     for (const { b, p } of pts) {
       const tag = raidLabelEls[b.id];
       if (p.front && p.x >= 12 && p.x <= w - 12 && p.y >= z.topUI + 30 && p.y <= z.bot - 6 && !(tag && tag.style.display === 'none')) continue;
+      if (LOOK && p.front && R.resp && R.resp.at != null && p.x >= 12 && p.x <= w - 12 && p.y >= z.topUI + 4 && p.y <= z.bot - 6) continue;   // its fuse ring is in the picture (item 99): the arrow lay on top of it
       const key = 'bayArrow:' + b.id;
       live.add(key);
       let el = raidLabelEls[key];
@@ -18879,7 +19194,7 @@ function frameRaid(s, dt, t) {
   meleeHeat *= Math.exp(-dt / MELEE_BURST.life); meleeLightT -= dt; swClock += dt;
   _bladeHits.length = 0;
   const R = s.raid;
-  if (currentRaid !== R) { buildRaidScene(R); currentRaid = R; }
+  if (currentRaid !== R || raidJob) buildRaidScene(R);
   if (raidWater) raidWater.material.uniforms.clock.value = t;
   syncRaidNight(R, t);
   syncRaidDrops(R, dt, t);
@@ -19465,7 +19780,7 @@ function frameRaid(s, dt, t) {
         o.collapsed = true; o.colT = 0;
         const rr0 = b.r || 1.5, armed = b.dmg > 0 && !b.isCore;
         // Ruling 249 Part B: Micro hit-stop + shake on Static Mast collapse & Quota Core break!
-        if (b.isCore) { triggerHitStop(0.055); emitNearestSquadCallout(R, b.x, b.y, 'Firewall cracked!', '#ffd23a'); }
+        if (b.isCore) triggerHitStop(0.055);   // the dial of the last hold and the big line say what happened (item 112)
         else if (b.type === 'mast') { triggerHitStop(0.046); emitNearestSquadCallout(R, b.x, b.y, 'Mast down!', '#7dd3fc'); }
         vfxExplosion(b.x, b.y, sc, { debris: Math.round(10 + sc * 8), ring: 0xffd23a, shake: b.isCore ? 0.72 : Math.min(0.62, 0.42 + 0.03 * rr0) });
         setTimeout(() => { if (vfx) vfxExplosion(b.x + (Math.random() - 0.5) * 1.5, b.y + (Math.random() - 0.5) * 1.5, sc * 0.6, { decal: false }); }, 180);
@@ -19680,6 +19995,7 @@ function frameRaid(s, dt, t) {
       if (lab.style.display !== 'none') lab.style.display = 'none';
       continue;
     }
+    if (LOOK && opened) { if (lab.style.display !== 'none') lab.style.display = 'none'; continue; }   // the last hold has one readout, in the middle of the picture (item 112)
     let barPct = hpPct, right = hpPct + '%', extra = '';
     if (opened) {
       const fr = Math.round(Math.min(1, R.uplink.progress / R.uplink.need) * 100);
@@ -19723,7 +20039,7 @@ function frameRaid(s, dt, t) {
     if (lab.__sig !== sig) {   // a plain property: reading dataset every frame for every tag was measurable (7 Dec 2026)
       lab.__sig = sig; lab.dataset.sig = sig; lab.className = cls + roleCls;
       const lvRel = b.lvl != null && b.baseLvl != null ? b.lvl - b.baseLvl : 0;
-      const lvHtml = showFullInfo && b.lvl != null ? `<i class="rb-lv${lvRel > 0 ? ' up' : lvRel < 0 ? ' dn' : ''}">Mk.${b.lvl}</i>` : '';
+      const lvHtml = showFullInfo && b.lvl != null ? `<i class="rb-lv${lvRel > 0 ? ' up' : lvRel < 0 ? ' dn' : ''}">Mk ${b.lvl}</i>` : '';
       const roleHtml = showFullInfo && role && expand ? `<div class="rb-role">${role.tag}</div>` : '';
       const chips = showFullInfo && role && inspected ? `<div class="rb-chips"><i>${GH.punishes || 'Punishes:'} ${role.punishes}</i><i>${GH.weak || 'Weak to:'} ${role.weak}</i>${hard.map(h => `<i class="hard">${h}</i>`).join('')}</div>` : showFullInfo && hard.length && expand ? `<div class="rb-chips">${hard.map(h => `<i class="hard">${h}</i>`).join('')}</div>` : '';
       lab.innerHTML = `${roleHtml}<div class="rb-top">${lvHtml}<b>${isTargeted ? '◎ ' : ''}${b.name}</b><span>${right}</span></div><div class="rb-hp"><i style="width:${barPct}%"></i></div>${badgeHtml}${bv ? `<div class="rb-bv">${bv}</div>` : ''}${chips}`;
@@ -20374,7 +20690,7 @@ function frameRaid(s, dt, t) {
         const mesh = effectMesh(raidFxGroup, 'Ring', [Math.max(0.1, r - 0.4), r, 32], { color: fx.color || '#2ad4ff', transparent: true, opacity: inv, side: THREE.DoubleSide, depthWrite: false });
         mesh.rotation.x = -Math.PI / 2; mesh.position.set(fx.x, 0.2, fx.y);
       }
-    } else {
+    } else if (!(LOOK && (fx.kind === 'order' || fx.kind === 'move'))) {   // an order's place is drawn by frameOrder alone (item 107)
       const r = 0.6 + p * 2.8;
       const mesh = effectMesh(raidFxGroup, 'Ring', [r, r + 0.3, 24], { color: fx.color || '#2ad4ff', transparent: true, opacity: inv, side: THREE.DoubleSide });
       mesh.rotation.x = -Math.PI / 2; mesh.position.set(fx.x, 0.16, fx.y);
@@ -21402,5 +21718,5 @@ function ambRaid(R, dt, t) {
   ambWildlife(st, dt, t);
 }
 
-window.World = { defenseView() { const s = lastFrameState, bd = s && s.basedef, fl = bd ? defViewFlank(bd) : ''; return { on: !!defCam, fit: defCam && defCam.fit, free: defCam && defCam.key ? defCam.key.F : null, flank: fl, hq: s ? defViewHq(s) : null, entry: fl ? defViewEntry(fl) : null, tagsHidden: defFightOn, bars: defLayer ? defLayer.barKind.slice() : [], shots: defLayer && defLayer.shots ? defLayer.shots.n : 0, gliding: !!camGoal }; }, raidSees(x, z) { if (!LOOK || activeMode !== 'raid') return false; _dmgV.set(x, 1, z).project(camera); const y = (1 - _dmgV.y) / 2 * viewH; return Math.abs(_dmgV.x) < 0.94 && y > cachedHudB && y < viewH - cachedBotInset; }, showDropZone, raidBarOn(id) { const o = raidUnitObjs[id] || raidDefObjs[id]; return o ? !!o.userData.barOn : null; }, flashDropZones() { raidDzFlashAt = performance.now(); }, dropZoneMarks() { return raidDropZoneMats ? { rim: raidDropZoneMats.validRim.color.getHex(), fill: raidDropZoneMats.validFill.opacity, closed: raidDropZoneMats.invalidX.color.getHex() } : null; }, get defLayer() { return defLayer; }, defenseMarks() { return { chevrons: defLayer && defLayer.group.visible ? defLayer.arrow.count : 0, rings: defLayer && defLayer.group.visible ? defLayer.entry.count : 0, scouts: defVan ? defVan.units.map(u => ({ x: u.position.x, z: u.position.z, screen: defScreen(u.position.x, u.position.y + 1, u.position.z) })) : [] }; }, keyPan, FOE, PAINTS, setFoe(k) { if (FOE_SCHEMES[k]) { Object.assign(FOE, FOE_SCHEMES[k]); GLOW.static = FOE.light; for (const c in portraitCache) delete portraitCache[c]; } }, setPaint, get paint() { return paintKey; }, triggerHitStop, portrait, portraitCached(key, px) { return portraitCache[key + '@' + (px || 160)]; }, init, frame, resize, recenter, titleScene, titleSkip, focusBuilding, focusPoint, focusWorldBase, zoomWorld, setWorldLock, setBuildPreview, getBuildPreview, setMovePick, clearRaidUi, getCameraInfo, projectGround, panTo, getNodePos, getLanternPos, setQuality, getQuality, getQualityInfo, setAmbient, getAmbient, setTimeOfDay, getTimeOfDay, getTimeOfDayInfo, setShake, getShake, raidStageFlash, lanternCast, get ready() { return ready; } };
+window.World = { defenseView() { const s = lastFrameState, bd = s && s.basedef, fl = bd ? defViewFlank(bd) : ''; return { on: !!defCam, fit: defCam && defCam.fit, free: defCam && defCam.key ? defCam.key.F : null, flank: fl, hq: s ? defViewHq(s) : null, entry: fl ? defViewEntry(fl) : null, tagsHidden: defFightOn, bars: defLayer ? defLayer.barKind.slice() : [], shots: defLayer && defLayer.shots ? defLayer.shots.n : 0, gliding: !!camGoal }; }, raidSees(x, z) { if (!LOOK || activeMode !== 'raid') return false; _dmgV.set(x, 1, z).project(camera); const y = (1 - _dmgV.y) / 2 * viewH; return Math.abs(_dmgV.x) < 0.94 && y > cachedHudB && y < viewH - cachedBotInset; }, showDropZone, raidBarOn(id) { const o = raidUnitObjs[id] || raidDefObjs[id]; return o ? !!o.userData.barOn : null; }, flashDropZones() { raidDzFlashAt = performance.now(); }, dropZoneMarks() { return raidDropZoneMats ? { rim: raidDropZoneMats.validRim.color.getHex(), fill: raidDropZoneMats.validFill.opacity, closed: raidDropZoneMats.invalidX.color.getHex() } : null; }, get defLayer() { return defLayer; }, defenseMarks() { return { chevrons: defLayer && defLayer.group.visible ? defLayer.arrow.count : 0, rings: defLayer && defLayer.group.visible ? defLayer.entry.count : 0, scouts: defVan ? defVan.units.map(u => ({ x: u.position.x, z: u.position.z, screen: defScreen(u.position.x, u.position.y + 1, u.position.z) })) : [] }; }, keyPan, FOE, PAINTS, setFoe(k) { if (FOE_SCHEMES[k]) { Object.assign(FOE, FOE_SCHEMES[k]); GLOW.static = FOE.light; for (const c in portraitCache) delete portraitCache[c]; } }, setPaint, get paint() { return paintKey; }, triggerHitStop, portrait, portraitCached(key, px) { return portraitCache[key + '@' + (px || 160)]; }, init, frame, resize, recenter, setGuideFrame, holdHour, titleScene, titleSkip, focusBuilding, focusPoint, focusWorldBase, zoomWorld, setWorldLock, setBuildPreview, getBuildPreview, setMovePick, clearRaidUi, getCameraInfo, projectGround, panTo, getNodePos, getLanternPos, setQuality, getQuality, getQualityInfo, setAmbient, getAmbient, setTimeOfDay, getTimeOfDay, getTimeOfDayInfo, setShake, getShake, raidStageFlash, lanternCast, get ready() { return ready; } };
 })();

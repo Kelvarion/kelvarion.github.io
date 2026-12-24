@@ -413,7 +413,7 @@
     if (s === chipSig) return;
     chipSig = s;
     const chip = f => {
-      const M = media(f), ok = reached(f), n = matters(f).length, nm = ok || isCrew(f) ? short(f) : 'No contact';
+      const M = media(f), ok = reached(f), n = matters(f).length, nm = ok || isCrew(f) ? short(f) : 'Not met';
       return `<button class="cm-chip${f === fid ? ' on' : ''}${ok ? '' : ' off'}" data-cm="chip" data-f="${f}" style="--fc:${color(f)}" title="${esc(X(f).name)}, ${esc(isCrew(f) ? X(f).title : short(f))}${ok ? '' : ': ' + esc(isCrew(f) ? 'Has not called yet' : words().NO_CONTACT)}"${f === fid ? ' aria-current="true"' : ''}>
         <span class="cm-face">${M.chip ? `<img src="${M.chip}" alt="" decoding="async" onerror="this.remove()">` : ''}<b>${esc(initial(f))}</b></span>${n ? '<i class="cm-dot"></i>' : ''}<small>${esc(nm)}</small></button>`;
     };

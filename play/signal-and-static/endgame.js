@@ -109,7 +109,7 @@
       name: 'Harmonic Overdrive Amp',
       cat: 'amplifier',
       bus: 'any',
-      desc: 'Boosts immediate downstream chip by +20% + 4%/lvl and adds Lantern Signal regen.',
+      desc: 'Boosts immediate downstream chip by +20% + 4%/lvl and adds Lantern charging.',
       baseCost: { alloy: 180, power: 75, salvage: 32, data: 6 },
       ampBase: AMPLIFIER_BASE,
       ampPerLvl: AMPLIFIER_PER_LVL,
@@ -238,7 +238,7 @@
       name: 'Lantern Oscillator',
       cat: 'signal',
       bus: 'any',
-      desc: 'Raises Lantern Signal regeneration and expands max Signal capacitor.',
+      desc: 'Raises Lantern charging and expands its charge limit.',
       baseCost: { alloy: 135, power: 65, salvage: 25, data: 4 },
       effect: lvl => ({
         mul: { signal: 0.15 + 0.035 * lvl },
@@ -772,7 +772,7 @@
     static_whiteout: {
       id: 'static_whiteout',
       name: 'Static Whiteout',
-      desc: 'Dense electromagnetic snow cuts weapon accuracy (-15%) while boosting Signal regen (+20%) & Data yield (+15%).',
+      desc: 'Dense electromagnetic snow cuts weapon accuracy (-15%) while boosting Lantern charging (+20%) & Data yield (+15%).',
       enemyDmgMul: 1.0,
       hazardDmgMul: 1.0,
       accuracyMul: 0.85,
