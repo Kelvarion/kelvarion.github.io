@@ -143,3 +143,4 @@ dd { white-space: nowrap; }
 .vid-play { display: block; width: 100%; min-height: 48px; background: var(--brand); color: #fff; }
 .vid-note { margin: 8px 0 0; font-size: .875rem; color: var(--mute); }
 .vid-frame { width: 100%; aspect-ratio: 16 / 9; border: 0; border-radius: 6px; }
+/*kw-phone-type*/@media screen and (max-width:600px){.sign span{font-size:14px}.compare.four{font-size:14px}}/*/kw-phone-type*/

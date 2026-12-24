@@ -8,3 +8,4 @@
 .kwsub .kwsub-n{font-size:.85rem;margin:10px 0 0}
 .kwsub-l{position:absolute;left:-9999px}
 @media (max-width:820px){.kwsub{margin-left:16px;margin-right:16px}}
+/*kw-phone-type*/@media screen and (max-width:600px){.kwsub .kwsub-n{font-size:14px}}/*/kw-phone-type*/

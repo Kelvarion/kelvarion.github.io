@@ -124,3 +124,4 @@ footer a:hover{color:var(--accent)}
 @media (max-width:700px){.fcols{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (max-width:760px),(pointer:coarse){footer a{display:inline-block;padding:12px 8px}.fcols a{padding:13px 0}.nav .logo,.logo{min-height:44px}.btn{min-height:44px}input:not([type=checkbox]):not([type=radio]):not([type=hidden]),select,textarea{min-height:44px}}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+/*kw-phone-type*/@media screen and (max-width:600px){pre{font-size:14px}.xm{font-size:14px}.xt{font-size:14px}.nav .logo span{font-size:14px}}/*/kw-phone-type*/

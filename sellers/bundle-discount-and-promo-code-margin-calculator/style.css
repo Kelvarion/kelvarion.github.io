@@ -137,3 +137,4 @@ dd { white-space: nowrap; }
   .compact-print th, .compact-print td { padding-top: 2px; padding-bottom: 2px; }
 }
 .scenarios { font-size: .8125rem; width: 100%; } .scenarios th, .scenarios td { text-align: right; padding-left: 6px; } .scenarios th:first-child { text-align: left; padding-left: 0; } .scenarios th, .scenarios td { white-space: normal; padding-left: 4px; } .scenarios td { white-space: nowrap; }
+/*kw-phone-type*/@media screen and (max-width:600px){.sign span{font-size:14px}.compare.four{font-size:14px}.scenarios{font-size:14px}}/*/kw-phone-type*/

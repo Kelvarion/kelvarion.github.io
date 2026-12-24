@@ -133,3 +133,4 @@ h3.sub { margin: 16px 0 6px; font-size: .95rem; }
 
 /* tapfix */
 @media (max-width:760px),(pointer:coarse){input:not([type=checkbox]):not([type=radio]):not([type=hidden]),select,textarea,button{min-height:44px}}
+/*kw-phone-type*/@media screen and (max-width:600px){.sign span{font-size:14px}}/*/kw-phone-type*/

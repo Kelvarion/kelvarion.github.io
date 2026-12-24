@@ -1,0 +1,26 @@
+/* Phone layer (order webhub-16): thumb-sized targets and readable bars on narrow screens. Linked on every page by nav_sync. */
+@media (max-width:600px){
+.kwbar{display:grid;grid-template-columns:1fr 1fr;gap:6px 10px;padding:6px 10px;font-size:14px}
+.kwbar a.kwbar-lead{grid-column:1/-1;justify-content:center}
+.kwbar a:nth-child(2):last-child{grid-column:1/-1}
+.kwbar a{min-height:40px;display:inline-flex;align-items:center;justify-content:center}
+.nav .logo span{display:none}
+.fcols a{display:block;width:fit-content;margin:3px 0}
+footer a,aside.kwstrip a,p.crumb a,a.brand,.preview-bar a,a.snap-link,a.cb-val,.contact-box a,a[href^="tel:"]{display:inline-flex;align-items:center;min-height:40px;min-width:40px}
+.fcols a{display:flex}
+nav:not([aria-label="Main"]) a:not(.btn){display:inline-flex;align-items:center;min-height:40px;min-width:40px}
+summary{min-height:40px;padding-top:10px;padding-bottom:10px}
+button{min-height:40px;min-width:40px}
+.preview button{margin:3px}
+input:not([type=checkbox]):not([type=radio]):not([type=hidden]):not([type=range]),select{min-height:40px}
+label.chk,label.check,label.file{display:flex;align-items:center;gap:8px;min-height:40px;margin-top:3px;margin-bottom:3px}
+a.btn{margin-top:3px;margin-bottom:3px}
+.fcols a{margin:6px 0}
+pre code,p code,td code,a code{font-size:14px}
+button.btn,.kwf .btn{font-size:15px}
+/* links inside running text: padding on an inline box widens the thumb target without moving the lines */
+p a:not(.btn),li>a:only-child,td>a:only-child,h3>a,h4>a,b>a:only-child,strong>a:only-child{padding-top:10px;padding-bottom:10px}
+/* link rows and lists that are navigation, not prose */
+p.jumps a,.kwnf li>a,header div.wrap>a,a.back{display:inline-block;padding-top:10px;padding-bottom:10px}
+footer>a,div.sc-links>a{margin-top:3px;margin-bottom:3px}
+}

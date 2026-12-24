@@ -32,3 +32,4 @@
 .gm-arcade{padding:8px 0 48px}
 .gm-arcade .head{margin-bottom:18px}
 @media (max-width:760px){.gm-live{padding:16px}.gm-live-b{width:100%}.gm-live-b .btn{flex:1 1 100%}.gm-live h2{font-size:24px}}
+/*kw-phone-type*/@media screen and (max-width:600px){.gm-tags li{font-size:14px}.gm-card p.gm-spec{font-size:14px}.gm-live-k{font-size:14px}}/*/kw-phone-type*/
