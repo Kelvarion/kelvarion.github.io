@@ -531,8 +531,6 @@ html[data-rvg~="power"] [data-rv="power"],html[data-rvg~="hauler"] [data-rv="hau
 @media (max-width:600px){.gal-ctl{flex-direction:column;align-items:flex-start;gap:3px}.gal-ctl .whint{font-size:calc(10px*var(--ts,1))}.gal-zoom .btn{min-width:44px;min-height:44px}}.gal-pager .btn.on{background:#0e3a52;border-color:#38bdf8;color:#e0f7ff}
 @media (max-width:600px){.gal-bar .fchip{flex-direction:column;gap:0;line-height:1.15;text-align:center}}
 @media (max-height:500px){.gal-bar{padding:4px 10px;flex-wrap:nowrap;overflow-x:auto}.scr-bar.gal-bar h2,.scr-bar.gal-bar .row{display:none}.gal-bar .fchips{flex-wrap:nowrap}.gal-bar .fchip{min-height:36px;white-space:nowrap;flex:0 0 auto;padding:3px 8px}.scr-body .gal-pick{position:static}.scr-body .gal-map{aspect-ratio:auto;height:calc(100vh - 205px);min-height:175px}.gal-key{display:none}}
-.gal-fog{position:absolute;top:0;bottom:0;right:0;pointer-events:none;background:linear-gradient(90deg,rgba(4,8,18,0),rgba(4,8,18,.9) 45%);display:flex;align-items:center;justify-content:center}
-.gal-fog span{font:700 calc(10.5px*var(--ts,1)) "Chakra Petch",sans-serif;letter-spacing:.2em;text-transform:uppercase;color:#64748b;writing-mode:vertical-rl}
 .gal-map .star-node.lien{transform:translate(-50%,-19px)}.gal-map .star-node.lien .star-orb{width:30px;height:30px}
 .star-node .ring.rp{border-style:solid;border-width:2.5px;animation:galPulse 1s ease-in-out infinite}
 .grepo{border:1px solid rgba(248,113,113,.45);border-radius:8px;padding:7px 8px 8px;background:rgba(127,29,29,.16)}.grepo>h4{color:#fca5a5;display:flex;align-items:center;gap:5px}.grepo>h4 .ico{width:13px;height:13px}.grepo .btn{margin-top:6px}
@@ -2903,7 +2901,7 @@ body.clock-on #raidtip{display:none!important}
 <div id="modal"></div>
 <div id="rotategate" role="dialog" aria-modal="true" aria-labelledby="rg-title" hidden></div>
 
-<script>window.SNS_VERSION = '0.9.0-beta.41'; // the one version number: title screen corner, Settings, Help; tools/build_release.py names the zip and butler --userversion from it
+<script>window.SNS_VERSION = '0.9.0-beta.42'; // the one version number: title screen corner, Settings, Help; tools/build_release.py names the zip and butler --userversion from it
 window.SNS_RELEASE = true; // tools/build_release.py sets this to true in dist/: dev URL hooks are ignored, Time Lapse and Developer Tools are hidden
 if (!window.SNS_RELEASE && /[?&]hud=0(?:&|$)/.test(location.search)) document.documentElement.classList.add('hud-off');   // store-art capture mode (R268/run:825): the 3D scene alone, no interface; source builds only
 window.SNS_GA = {"key": "760a1688bff15b009274dd2e0d2b4bcb", "secret": "e4b88e31570b27232497f1637a22500ad28e81c9"}; // tools/build_release.py fills this from tools/ga_keys.json (git-ignored): anonymous opt-in stats, release builds only
@@ -2932,11 +2930,11 @@ window.SNS_PRIVACY_URL = 'https://kelvarion.github.io/signal-and-static/privacy/
 <script src="sfx_comms.js?v=1"></script>
 <script src="interconnect.js?v=1"></script>
 <script src="endgame.js?v=1"></script>
-<script src="basedef_v2.js?v=1"></script>
+<script src="basedef_v2.js?v=2"></script>
 <script src="hotdrop.js?v=1"></script>
 <script src="flexcard.js?v=1"></script>
-<script src="wave5_bridge.js?v=7"></script>
-<script src="sim.js?v=220"></script>
+<script src="wave5_bridge.js?v=8"></script>
+<script src="sim.js?v=221"></script>
 <script src="sfx.js?v=18"></script>
 <script src="world3d_preload.js?v=1"></script>
 <script src="world3d.js?v=249"></script>
@@ -2944,6 +2942,6 @@ window.SNS_PRIVACY_URL = 'https://kelvarion.github.io/signal-and-static/privacy/
 <script src="telemetry.js?v=3"></script>
 <script src="savecode.js?v=2"></script>
 <script src="notify.js?v=1"></script>
-<script src="ui.js?v=310"></script>
+<script src="ui.js?v=312"></script>
 </body>
 </html>

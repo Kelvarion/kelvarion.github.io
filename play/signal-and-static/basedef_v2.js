@@ -1475,7 +1475,7 @@
     var baited = !!opts.baited;
     var roster = buildCombinedArmsRoster(bd, faction, era);
     var defPower = estimateDefensePower(s);
-    var autoOdds = clamp(defPower / Math.max(1, defPower + roster.power * 0.85), 0.1, 0.96);
+    var autoOdds = autoDefenseOdds(defPower, roster.power);
 
     bd.siegeSeq = (bd.siegeSeq || 0) + 1;
     bd.phase = 'alert';
@@ -1774,6 +1774,13 @@
     return outcome;
   }
 
+  // The chance Auto-Defend holds: the one figure both the Base Defense card shows and the resolver rolls against.
+  // Defense at 95% of the attackers or better always holds; below that it is a roll.
+  function autoDefenseOdds(defPower, attackerPower) {
+    if (defPower >= attackerPower * 0.95) return 1;
+    return clamp(defPower / Math.max(1, defPower + attackerPower * 0.85), 0.1, 0.96);
+  }
+
   function autoResolveDefense(s, opts) {
     var bd = ensureDefenseState(s);
     if (bd.phase !== 'alert' && bd.phase !== 'prep') {
@@ -1782,14 +1789,12 @@
     opts = opts || {};
     var alert = bd.alert;
     var defPower = estimateDefensePower(s);
-    var odds = clamp(defPower / Math.max(1, defPower + alert.attackerPower * 0.85), 0.1, 0.96);
+    var odds = autoDefenseOdds(defPower, alert.attackerPower);
     var won;
     if (typeof opts.forceWin === 'boolean') {
       won = opts.forceWin;
     } else {
-      // Quiet deterministic resolution: if turret strength comfortably beats attacker power (>= 0.55 odds),
-      // auto-defend holds reliably; otherwise resolve against odds roll
-      won = defPower >= alert.attackerPower * 0.95 ? true : (nextRand(bd) < odds);
+      won = odds >= 1 ? true : (nextRand(bd) < odds);
     }
     var outcome = finalizeSiege(s, won, false, null);
     return { ok: true, outcome: outcome, odds: Math.round(odds * 100) / 100 };
@@ -2882,6 +2887,7 @@
     baitStrike: baitStrike,
     startLiveDefense: startLiveDefense,
     autoResolveDefense: autoResolveDefense,
+    autoDefenseOdds: autoDefenseOdds,
 
     // Symmetric Active Combat Engine
     tickHomeDefense: tickHomeDefense,

@@ -1191,7 +1191,12 @@ const frontSeed = G => ((G && G.front && G.front.seed) >>> 0) || 1;
 // that cross), and a column may join two of its rows. Column 0's rows reach the rim worlds.
 function frontDiag(seed, c, g) { return frand(seed, c, 100 + g) >= FRONTIER_TUNE.diag ? 0 : frand(seed, c, 200 + g) < 0.5 ? 1 : 2; } // 1: (c,g)-(c+1,g+1), 2: (c,g+1)-(c+1,g)
 const frontVert = (seed, c, g) => frand(seed, c, 300 + g) < FRONTIER_TUNE.vert;
-function frontLanes(seed, i) {
+function frontLanes(seed, i, open) {
+  if (i >= WEB0) {
+    const p = cellOf(i), out = webNeighbours(seed, p.c, p.r);
+    if (open !== false) for (const k in WEB_RIM) if (WEB_RIM[k][0] === p.c && WEB_RIM[k][1] === p.r) out.push(k);
+    return out;
+  }
   const c = Math.floor(i / FRONT_ROWS), r = i % FRONT_ROWS, out = [];
   if (c > 0) out.push(frontId(c - 1, r));
   else for (const k in FRONTIER_TUNE.rim) if (FRONTIER_TUNE.rim[k] === r) out.push(k);
@@ -1203,13 +1208,61 @@ function frontLanes(seed, i) {
     if (e === 2 && r === g + 1) out.push(frontId(c + 1, g));
     if (frontVert(seed, c, g)) { if (r === g) out.push(frontId(c, g + 1)); if (r === g + 1) out.push(frontId(c, g)); }
   }
-  return out;
+  return out.concat(webNeighbours(seed, c, r - 1));
 }
 const RIM_LANES = {};
 for (const k in FRONTIER_TUNE.rim) RIM_LANES[k] = [frontId(0, FRONTIER_TUNE.rim[k])];
+// ---- The web (23 Dec 2026, owner): liens now surround the Cluster, not only east of it. A grid cell (c, r) sits at
+// x = x0 + dx * c, z = 6 * r. The eastern corridor keeps its old indexes (c >= 0, r -1..1), so held systems in old saves
+// are untouched; every other cell takes an index from WEB0 up, and ids stay 'f<index>' so saves need no new format.
+const WEB0 = 1 << 20, WEB_OFF = 16384, WEB_SPAN = 32768;
+const WEB_NORTH = 2.5;   // the Cluster's northern worlds sit high (Null Terminus at z -10): the north rows start above them
+const WEB_BOX = { c0: -9, c1: -1, r: 1 };   // the Cluster's own space: no liens here
+const WEB_RIM = { hush: [-6, -2], lattice: [-3, -2], null_term: [-7, -2], cinder: [-6, 2], kestrel4: [-8, 2], wreck: [-4, 2], verdant9: [-2, 2], vex_hive: [-10, 1], vex_rift: [-10, 0] };
+const webOld = (c, r) => c >= 0 && r >= -1 && r <= 1;
+const webBoxed = (c, r) => c >= WEB_BOX.c0 && c <= WEB_BOX.c1 && Math.abs(r) <= WEB_BOX.r;
+function cellOf(i) {
+  if (i < WEB0) return { c: Math.floor(i / FRONT_ROWS), r: (i % FRONT_ROWS) - 1 };
+  const k = i - WEB0;
+  return { c: Math.floor(k / WEB_SPAN) - WEB_OFF, r: (k % WEB_SPAN) - WEB_OFF };
+}
+function cellIdx(c, r) {   // -1: no system there
+  if (webOld(c, r)) return FRONT_ROWS * c + r + 1;
+  if (webBoxed(c, r) || Math.abs(c) >= WEB_OFF - 1 || Math.abs(r) >= WEB_OFF - 1) return -1;
+  return WEB0 + (c + WEB_OFF) * WEB_SPAN + (r + WEB_OFF);
+}
+const webOut = c => c > WEB_BOX.c1 ? c - WEB_BOX.c1 : c < WEB_BOX.c0 ? WEB_BOX.c0 - c : 0;
+// How far out a cell is, 0 on the Cluster's edge: the old corridor's ring is its column
+const webRing = (c, r) => Math.max(webOut(c), Math.max(0, Math.abs(r) - WEB_BOX.r)) - 1;
+const lienRing = i => { const p = cellOf(i); return webRing(p.c, p.r); };
+// The neighbour one step back toward the Cluster: that lane always exists, so no system is ever cut off
+function webParent(c, r) {
+  const dc = webOut(c), dr = Math.max(0, Math.abs(r) - WEB_BOX.r);
+  return dc >= dr ? { c: c > WEB_BOX.c1 ? c - 1 : c + 1, r } : { c, r: r > 0 ? r - 1 : r + 1 };
+}
+function webEdge(seed, a, b) {   // neighbouring cells, at least one of them off the old corridor
+  const i = cellIdx(a.c, a.r), j = cellIdx(b.c, b.r);
+  if (i < 0 || j < 0) return false;
+  const ra = webRing(a.c, a.r), rb = webRing(b.c, b.r);
+  if (ra === 0 && rb === 0) return true;
+  const pa = ra > 0 && webParent(a.c, a.r), pb = rb > 0 && webParent(b.c, b.r);
+  if ((pa && pa.c === b.c && pa.r === b.r) || (pb && pb.c === a.c && pb.r === a.r)) return true;
+  return frand(seed, Math.min(i, j), Math.max(i, j)) < 0.3;
+}
+function webNeighbours(seed, c, r) {
+  const out = [];
+  for (const [dc, dr] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) {
+    const n = { c: c + dc, r: r + dr };
+    if (webOld(c, r) && webOld(n.c, n.r)) continue;   // the corridor's own lanes are as they were
+    if (webEdge(seed, { c, r }, n)) out.push('f' + cellIdx(n.c, n.r));
+  }
+  return out;
+}
+const WEB_LANES = {};   // the Cluster's new ways out, open once the frontier is
+for (const k in WEB_RIM) WEB_LANES[k] = ['f' + cellIdx(WEB_RIM[k][0], WEB_RIM[k][1])];
 // Every lane out of a system: the Cluster's (G.lanes or LANES_OF), the rim's, or a lien's
 function lanesOf(G, id) {
-  if (isFrontId(id)) return frontLanes(frontSeed(G), frontIdx(id));
+  if (isFrontId(id)) return frontLanes(frontSeed(G), frontIdx(id), !!(G && G.webOpen));
   let L;
   if (G && Array.isArray(G.lanes) && G.lanes.length) {
     L = [];
@@ -1221,7 +1274,8 @@ function lanesOf(G, id) {
   } else {
     L = LANES_OF[id] || [];
   }
-  return RIM_LANES[id] ? L.concat(RIM_LANES[id]) : L;
+  if (RIM_LANES[id]) L = L.concat(RIM_LANES[id]);
+  return G && G.webOpen && WEB_LANES[id] ? L.concat(WEB_LANES[id]) : L;
 }
 // Original names: a star name and the Receivership's word for why it was seized ("Vell Escrow"); the catalogue number
 // (Lien 0042) tells repeats apart
@@ -1253,12 +1307,13 @@ const FRONT_BIOMES = ['ash', 'glass', 'drowned', 'belt', 'cryo', 'capital'];
 const LIEN_COLORS = ['#fca5a5', '#fdba74', '#fcd34d', '#a7f3d0', '#93c5fd', '#c4b5fd', '#f9a8d4', '#e2e8f0', '#fb923c', '#5eead4'];
 // Lien i of the frontier with this seed, as a fresh world record
 function frontierWorld(seed, i) {
-  const T = FRONTIER_TUNE, c = Math.floor(i / FRONT_ROWS), r = i % FRONT_ROWS, h = k => frand(seed, i, 1000 + k);
+  const web = i >= WEB0, P = cellOf(i);
+  const T = FRONTIER_TUNE, c = web ? webRing(P.c, P.r) : P.c, r = web ? P.r : i % FRONT_ROWS, h = k => frand(seed, i, 1000 + k);
   const pickH = (arr, k) => arr[Math.floor(h(k) * arr.length) % arr.length];
-  const bossCol = (c + 1) % T.bossEvery === 0, boss = bossCol && r === 1;
+  const bossCol = !web && (c + 1) % T.bossEvery === 0, boss = bossCol && r === 1;
   let habRow = Math.floor(frand(seed, c, 400) * FRONT_ROWS) % FRONT_ROWS;
   if (bossCol && habRow === 1) habRow = 0;
-  const hab = c % T.habEvery === 1 && r === habRow;
+  const hab = c % T.habEvery === 1 && (web ? frand(seed, i, 401) < 1 / FRONT_ROWS : r === habRow);   // one in nine, either way
   const splinter = !boss && !hab && h(1) < T.splinter ? DIPLO_FIDS[Math.floor(h(2) * DIPLO_FIDS.length) % DIPLO_FIDS.length] : null;
   const iso = pickH(FRONT_ISOTOPES, 3), trait = hab ? 'hab' : pickH(['ore', 'archive', 'foundry', 'rich'], 4);
   const val = Math.round(iso.val * (0.7 + 0.6 * h(5)) * (trait === 'rich' ? LIEN_TRAITS.rich.iso : 1) * 10) / 10;
@@ -1266,12 +1321,12 @@ function frontierWorld(seed, i) {
     : 'Its garrison is STATIC hardware: enforcers working for the Receivership.';
   return {
     id: 'f' + i, name: `${pickH(LIEN_NAMES.a, 7)} ${pickH(LIEN_NAMES.b, 8)}`, kind: 'lien', faction: 'static', owned: false, tScore: 0, tier: 6,
-    x: Math.round((T.x0 + T.dx * c + (h(9) - 0.5) * T.jitter) * 100) / 100, y: 0, z: Math.round((T.rows[r] + (h(10) - 0.5) * T.jitter * 1.5) * 100) / 100,
+    x: Math.round((T.x0 + T.dx * P.c + (h(9) - 0.5) * T.jitter) * 100) / 100, y: 0, z: Math.round((6 * P.r - (P.r < -1 ? WEB_NORTH : 0) + (h(10) - 0.5) * T.jitter * 1.5) * 100) / 100,
     r: Math.round((1.1 + 0.5 * h(11)) * 100) / 100, color: pickH(LIEN_COLORS, 12), biome: pickH(FRONT_BIOMES, 6),
     isotope: { id: iso.id, name: iso.name, color: iso.color, val }, desc: `${pickH(LIEN_DESC, 13)} ${crew}`,
     surveyed: false, anomalyChoice: null, dark: 0, trade: false, fed: null, taken: null, landing: null,
     spec: null, infestedBy: null, signalBleed: false, isolated: false,
-    idx: i, col: c, row: r, holder: RECEIVERSHIP.id, splinter, hab, boss, trait, cat: 'Lien ' + String(i + 1).padStart(4, '0'),
+    idx: i, col: c, row: r, holder: RECEIVERSHIP.id, splinter, hab, boss, trait, cat: web ? `Lien ${P.c < 0 ? 'W' : 'E'}${Math.abs(P.c)}-${P.r < 0 ? 'N' : 'S'}${Math.abs(P.r)}` : 'Lien ' + String(i + 1).padStart(4, '0'),
   };
 }
 // Untouched liens are generated when read and never stored (a small cache keeps the ones on screen). Anything that
@@ -1311,12 +1366,24 @@ function frontWindow(s, c0, c1) {
     for (let r = 0; r < FRONT_ROWS; r++) out.push(galaxyWorld(s, frontId(c, r)));
   return out;
 }
-// Depth: how many columns deep SIGNAL holds (the deepest held lien's column + 1; 0 with none). Best depth is kept
+// Every lien in a rectangle of the chart, no further out than ring hz: what the Star Chart draws (capped, so a wild
+// rectangle can never generate without end)
+function frontArea(s, x0, x1, z0, z1, hz) {
+  const T = FRONTIER_TUNE, out = [];
+  const c0 = Math.floor((x0 - T.x0) / T.dx), c1 = Math.min(Math.ceil((x1 - T.x0) / T.dx), c0 + 80);
+  const r0 = Math.floor(z0 / 6), r1 = Math.min(Math.ceil((z1 + WEB_NORTH) / 6), r0 + 60);
+  for (let c = c0; c <= c1; c++) for (let r = r0; r <= r1; r++) {
+    const i = cellIdx(c, r);
+    if (i >= 0 && webRing(c, r) <= hz) out.push(galaxyWorld(s, 'f' + i));
+  }
+  return out;
+}
+// Depth: how many systems out from the Cluster SIGNAL holds (the furthest held lien's ring + 1; 0 with none). Best depth is kept
 // through Rollback (s.frontBest) and pays FRONTIER_TUNE.bestPer.
 function frontDepth(s) {
   const W = s && s.galaxy && s.galaxy.worlds;
   let d = 0;
-  if (W) for (const id in W) if (isFrontId(id) && W[id] && W[id].owned) d = Math.max(d, Math.floor(frontIdx(id) / FRONT_ROWS) + 1);
+  if (W) for (const id in W) if (isFrontId(id) && W[id] && W[id].owned) d = Math.max(d, lienRing(frontIdx(id)) + 1);
   return d;
 }
 function frontHeld(s) {
@@ -1538,6 +1605,7 @@ function defaultGalaxyLanes() {
 }
 const _galaxyOk = new WeakSet(); // galaxies already migrated and normalised this session
 function ensureGalaxy(s) {
+  if (s.galaxy) s.galaxy.webOpen = !!s.frontOpen;   // lanesOf reads G only: the Cluster's new ways out follow the save's flag
   if (!s.galaxy) {
     const worlds = {};
     for (const W of GALAXY_TEMPLATES) worlds[W.id] = newGalaxyWorld(W);
@@ -15432,7 +15500,7 @@ root.SNS = {
   inJumpRange, relationBand, relationCap, tickDiplomacy, offerRequest, intentTarget, syncTrade, RANGE_MSG, intentHitsYou, rollbackGalaxy, diploRaidDone, salvageWorth, archiveMk, checkGalaxyComplete, takeSystem,
   allowIntent, denyIntent, answerBlock, waitBlock, envoyBlock, renewDue, bestTierWon, countingTier, latticeCharts, surveyTime, alienStrength, genCapitalBase, NO_INTENT, intentValid,
   isotopeRate, REQ_UNIT, REQ_DELIVER, diploStock, FACTION_NATURE, GALAXY_TAKE, isBioFaction, CAPITAL_COLONIES, startLanding, finishLanding, landingBlock, thornDome, takenGuess, GALAXY_TIER, galaxyMk, forcedTakes, heldYield,
-  galaxyMkAt, mkLabel, isoRawOf, FRONTIER_TUNE, RECEIVERSHIP, FRONT_ROWS, isFrontId, frontIdx, frontId, frontLanes, lanesOf, frontierWorld, frontSeed, galaxyWorld, touchWorld, frontWindow,
+  galaxyMkAt, mkLabel, isoRawOf, FRONTIER_TUNE, RECEIVERSHIP, FRONT_ROWS, isFrontId, frontIdx, frontId, frontLanes, lanesOf, frontierWorld, frontSeed, galaxyWorld, touchWorld, frontWindow, frontArea, cellOf, cellIdx, lienRing, WEB_RIM,
   frontDepth, frontHeld, noteFrontDepth, frontBestBonus, frontierOpen, worldTrait, packGalaxy, LIEN_TRAITS, GALAXY_DR, dimRet, galaxyBonusRaw, isotopeRaw, CAP_SALVAGE_SECS, GEAR_WIN_MAX,
   REPO_TUNE, repoState, repoTargets, repoNotice, postRepo, resolveRepo, tickRepo, repoSettleCost, settleRepo, repoRaidBlock, startRepoRaid, heldNeighbours,
   FACTION_RELICS, MAX_RELIC_SLOTS, ensureRelics, relicActive, toggleRelic, engineMilestoneMul, COMBAT_SOFT, combatSoft, tuneDesc, fuelPerNext, tickSupplyPod, tickSupplyPods: tickSupplyPod, collectSupplyPod, claimSupplyPod: collectSupplyPod, nextUnlock, pushJuice,

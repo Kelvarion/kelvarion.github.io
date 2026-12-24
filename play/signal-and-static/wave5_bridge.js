@@ -361,7 +361,7 @@
       var alert = a ? { id: a.id, faction: a.faction, factionName: a.factionName, flank: a.flank, flankLabel: a.flankLabel, baited: !!a.baited, era: a.era,
         attackerPower: a.attackerPower, defensePower: BD.estimateDefensePower(s), autoOdds: a.autoOdds, stakes: a.stakesText, bountyAuto: a.bountyAuto,
         waitingSecs: a.waitingSecs || 0, roster: (a.roster && a.roster.entries || []).map(function (e) { return { type: e.type, name: e.name, count: e.count }; }) } : null;
-      if (alert) { var od = Math.max(0.1, Math.min(0.96, alert.defensePower / Math.max(1, alert.defensePower + alert.attackerPower * 0.85))); alert.autoOdds = Math.round(od * 100) / 100; }
+      if (alert) alert.autoOdds = Math.round(BD.autoDefenseOdds(alert.defensePower, alert.attackerPower) * 100) / 100;
       var lo = b.lastOutcome;
       return { phase: b.phase, prepT: b.prepT || 0, nextAlertIn: b.nextAlertIn, alert: alert, power: BD.estimateDefensePower(s), turrets: turrets, roles: roles, barricades: b.barricades.length,
         fortified: b.fortified && b.fortified.remainingSecs > 0 ? { remainingSecs: b.fortified.remainingSecs, label: b.fortified.label } : null,

@@ -7054,7 +7054,7 @@ const HELP = [
     <li><b>Raiding</b> a faction's system costs ${Math.abs(SNS.DIPLO_TUNE.attackRel)} relation with them, paid at your first landing.</li>
     <li><b>Taking enemy worlds</b>: machine minds (STATIC and the Null) are <b>overwritten</b>: break the core's firewall, hold the uplink ring, and the system is yours when the raid ends. Living worlds (the Brood and the Synod) take no code: destroy their <b>heart</b> (at ${razeStandPct()}% it makes a last stand), the rest of the base withers, and SIGNAL's colony ships land ${(SNS.GALAXY_TAKE && SNS.GALAXY_TAKE.landSecs) || 20} s after the battle, offline too. A capital taken by force breaks its faction and leaves a colony you can visit.</li>
     <li><b>Mk</b>: Star Chart targets start at Mk ${SNS.GALAXY_TIER ? SNS.GALAXY_TIER.base : 6}. Every system you take by force puts every target still standing on alert, a little less each time${typeof SNS.galaxyMkAt === 'function' ? `: Mk ${SNS.galaxyMkAt(1)} after the first, Mk ${SNS.galaxyMkAt(10)} after ten, Mk ${SNS.galaxyMkAt(100)} after a hundred` : ''}. Claims, Colony Packs and treaties never raise it.</li>
-    ${SNS.FRONTIER_TUNE ? `<li><b>The frontier</b>: past the Cluster's rim the Receivership's liens run on without end. A lien is in jump range once a system next to it is yours. How many columns deep you hold is your <b>depth</b>; your best depth is kept through Rollback (+${+(SNS.FRONTIER_TUNE.bestPer * 100).toFixed(1)}% Alloy and Data per column, up to +${Math.round(SNS.FRONTIER_TUNE.bestMax * 100)}%), and a Rollback charts a new frontier. The more systems you hold, the less each new one adds to the Cluster bonus and the Isotopes, but every one adds something.</li>` : ''}
+    ${SNS.FRONTIER_TUNE ? `<li><b>The frontier</b>: past the Cluster's rim, in every direction, the Receivership's liens run on without end. A lien is in jump range once a system next to it is yours. How many systems out from the Cluster you hold is your <b>depth</b>; your best depth is kept through Rollback (+${+(SNS.FRONTIER_TUNE.bestPer * 100).toFixed(1)}% Alloy and Data per step of depth, up to +${Math.round(SNS.FRONTIER_TUNE.bestMax * 100)}%), and a Rollback charts a new frontier. The more systems you hold, the less each new one adds to the Cluster bonus and the Isotopes, but every one adds something.</li>` : ''}
     ${SNS.REPO_TUNE ? `<li><b>Repossession</b>: once you hold a lien, the Receivership's Bailiffs file a claim now and then on one exposed system (fewer than ${SNS.REPO_TUNE.support} of its neighbours yours), with a ${Math.round(SNS.REPO_TUNE.left / 60)}-minute clock that only runs while you play. Raid their camp to break the claim, settle it with Alloy and Power, or take a neighbour. If the clock runs out, a colony is occupied (reclaim it) and any other system goes back to the Receivership (raid it back).</li>` : ''}</ul>
     <p>Isotopes pay for claims, colonies and terraforming. A faction's <b>relic</b> unlocks with its ${esc(SNS.TREATIES[2] || 'Accord')} or when its capital falls; ${SNS.MAX_RELIC_SLOTS} can be slotted at once. Holding Kestrel-4 and the three capitals unites the Cluster.</p>` },
   { k: 'glossary', icon: 'help', t: 'Glossary', b: () => {
@@ -7234,16 +7234,26 @@ GLYPH.envoy = '<path fill="none" stroke="currentColor" stroke-width="2.2" stroke
 // starts at GAL_VX0) and pages on past the rim, as far as GAL_SCAN columns beyond the deepest lien SIGNAL holds. Only
 // what is in the window is drawn, however long the frontier gets.
 const GAL_W = 26, GAL_VX0 = -11, GAL_SCAN = 4, GAL_STEP = 12;
-let galVx = GAL_VX0;
-const GAL_X = x => 8 + (x - galVx) / GAL_W * 80, GAL_Y = z => 10 + (z + 10) / 18 * 78;
+let galVx = GAL_VX0, galVz = 0;
+const GAL_X = x => 8 + (x - galVx) / GAL_W * 80, GAL_Y = z => 10 + (z - galVz + 10) / 18 * 78;
 const GAL_KIND = { home: 'Homeworld', frontier: 'Frontier', holdout: 'Holdout', anomaly: 'Anomaly', minor: 'Outer world', capital: 'Capital', lien: 'Lien' };
 const galFrontOn = () => typeof SNS.frontierOpen === 'function' && SNS.frontierOpen(S);
 const galDepth = () => typeof SNS.frontDepth === 'function' ? SNS.frontDepth(S) : 0;
 const galColX = c => SNS.FRONTIER_TUNE.x0 + SNS.FRONTIER_TUNE.dx * c;
 const galHorizon = () => galDepth() + GAL_SCAN;   // the last column the chart draws
 const galVxMax = () => galFrontOn() ? Math.max(GAL_VX0, galColX(galHorizon()) + 2.5 - GAL_W) : GAL_VX0;
-const galClampVx = v => Math.max(GAL_VX0, Math.min(galVxMax(), v));
-const galFrontVx = () => galClampVx(galColX(galDepth()) - 0.6 * GAL_W);   // the frontier's edge, right of centre
+const galVxMin = () => galFrontOn() ? Math.min(GAL_VX0, galColX(-10 - galHorizon()) - 2.5) : GAL_VX0;
+const galClampVx = v => Math.max(galVxMin(), Math.min(galVxMax(), v));
+const galZEdge = () => galFrontOn() ? 6 * (galHorizon() + 2) : 0;
+const galClampVz = v => Math.max(-galZEdge(), Math.min(galZEdge(), v));
+// the Frontier button: the furthest system SIGNAL holds, a little off centre toward open space (none yet: the east edge)
+function galFrontAt() {
+  const W = SNS.ensureGalaxy(S).worlds;
+  let far = null;
+  for (const id in W) { const w = W[id]; if (w.owned && w.kind === 'lien' && (!far || w.col > far.col)) far = w; }
+  return far ? { x: galClampVx(far.x - GAL_W / 2), z: galClampVz(far.z) } : { x: galClampVx(galColX(0) - 0.6 * GAL_W), z: 0 };
+}
+function galGo(front) { const at = front ? galFrontAt() : { x: GAL_VX0, z: 0 }; galVx = at.x; galVz = at.z; }
 // Ruling 324-F: the chart pans and zooms like the globe. The view is a scale and a shift (as fractions of the map box)
 // on one layer that holds the lanes, halos and worlds, so what is drawn and what is clicked can never drift apart.
 const GAL_KMIN = 0.55, GAL_KMAX = 2.2;
@@ -7252,11 +7262,15 @@ const galFit = () => (typeof matchMedia === 'function' && matchMedia('(max-width
 let galView = null;
 const galV = () => galView || (galView = galFit());
 const galXAt = sx => galVx + ((sx - galV().x) / galV().k * 100 - 8) / 80 * GAL_W;   // the world x under a screen fraction
-const galShows = x => x >= Math.min(galVx - 1.5, galXAt(0) - 2) && x <= Math.max(galVx + GAL_W + 1.5, galXAt(1) + 2);
+const galZAt = sy => galVz + ((sy - galV().y) / galV().k * 100 - 10) / 78 * 18 - 10;   // and the world z
+// the world rectangle on screen
+const galRect = () => ({ x0: Math.min(galVx - 1.5, galXAt(0) - 2), x1: Math.max(galVx + GAL_W + 1.5, galXAt(1) + 2), z0: Math.min(galVz - 11.5, galZAt(0) - 2), z1: Math.max(galVz + 9.5, galZAt(1) + 2) });
+const galShows = w => { const R = galRect(); return w.x >= R.x0 && w.x <= R.x1 && w.z >= R.z0 && w.z <= R.z1; };
 // the view's centre stays between the outermost systems, so every one can be centred and the chart can't be lost
 function galClampView() {
   const v = galV(), G = SNS.ensureGalaxy(S), ws = SNS.GALAXY_TEMPLATES.map(T => G.worlds[T.id]).filter(Boolean);
-  const xs = ws.map(w => GAL_X(w.x)).concat(galFrontOn() ? [GAL_X(galColX(galHorizon()))] : []), ys = ws.map(w => GAL_Y(w.z));
+  const on = galFrontOn(), xs = ws.map(w => GAL_X(w.x)).concat(on ? [GAL_X(galColX(galHorizon())), GAL_X(galColX(-10 - galHorizon()))] : []);
+  const ys = ws.map(w => GAL_Y(w.z)).concat(on ? [GAL_Y(galZEdge()), GAL_Y(-galZEdge())] : []);
   v.k = Math.max(GAL_KMIN, Math.min(GAL_KMAX, v.k));
   const hold = (t, lo, hi) => { const c = Math.max(lo, Math.min(hi, (0.5 - t) / v.k * 100)); return 0.5 - c / 100 * v.k; };
   v.x = hold(v.x, Math.min(50, ...xs), Math.max(50, ...xs));
@@ -7273,23 +7287,24 @@ function galZoomAt(mult, sx, sy) {
 // bring a system into view when it is picked from somewhere else (a route button, a notice, a raid's end)
 function galFocus(id) {
   const w = typeof SNS.galaxyWorld === 'function' ? SNS.galaxyWorld(S, id) : null;
-  galVx = galClampVx(galVx);
+  galVx = galClampVx(galVx); galVz = galClampVz(galVz);
   if (!w) return;
   const v = galV(), seen = () => { const sx = GAL_X(w.x) / 100 * v.k + v.x, sy = GAL_Y(w.z) / 100 * v.k + v.y; return sx > 0.04 && sx < 0.96 && sy > 0.04 && sy < 0.96; };
   if (seen()) return;   // already on screen: a click must not move the chart under the finger
   galView = galFit();
   if (!(w.x >= galVx + 1 && w.x <= galVx + GAL_W - 1)) galVx = galClampVx(w.x - GAL_W / 2);
+  if (!(w.z >= galVz - 9 && w.z <= galVz + 7)) galVz = galClampVz(w.z);
   const f = galV(), sx = GAL_X(w.x) / 100 * f.k + f.x, sy = GAL_Y(w.z) / 100 * f.k + f.y;
   if (!(sx > 0.04 && sx < 0.96 && sy > 0.04 && sy < 0.96)) { f.x = 0.5 - GAL_X(w.x) / 100 * f.k; f.y = 0.5 - GAL_Y(w.z) / 100 * f.k; }
 }
 // The systems in the window: the Cluster's, then the frontier's columns (generated on the fly, never all of them)
 function galVisible(G) {
   const out = [];
-  galVx = galClampVx(galVx);
-  for (const T of SNS.GALAXY_TEMPLATES) { const x = G.worlds[T.id]; if (x && galShows(x.x)) out.push(x); }
+  galVx = galClampVx(galVx); galVz = galClampVz(galVz);
+  for (const T of SNS.GALAXY_TEMPLATES) { const x = G.worlds[T.id]; if (x && galShows(x)) out.push(x); }
   if (galFrontOn()) {
-    const T = SNS.FRONTIER_TUNE, c0 = Math.max(0, Math.floor((Math.min(galVx, galXAt(0)) - 2 - T.x0) / T.dx)), c1 = Math.min(galHorizon(), Math.ceil((Math.max(galVx + GAL_W, galXAt(1)) + 2 - T.x0) / T.dx));
-    if (c1 >= c0) for (const x of SNS.frontWindow(S, c0, c1)) if (x && galShows(x.x)) out.push(x);
+    const R = galRect();
+    for (const x of SNS.frontArea(S, R.x0, R.x1, R.z0, R.z1, galHorizon())) if (x && galShows(x)) out.push(x);
   }
   return out;
 }
@@ -7969,10 +7984,9 @@ function postureHtml(keys) {
 }
 // The frontier's lanes in the window, and the rim's out of the Cluster, each drawn once; none runs past the horizon
 function galFrontLanes(G, worlds) {
-  const rim = SNS.FRONTIER_TUNE.rim, hz = galHorizon(), seen = new Set(), f2 = v => v.toFixed(2);
+  const hz = galHorizon(), seen = new Set(), f2 = v => v.toFixed(2);
   let out = '';
   for (const A of worlds) {
-    if (A.kind !== 'lien' && !(A.id in rim)) continue;
     for (const n of SNS.lanesOf(G, A.id)) {
       if (A.kind !== 'lien' && !SNS.isFrontId(n)) continue;   // a rim world's Cluster lanes are drawn with the Cluster's
       const key = A.id < n ? A.id + '|' + n : n + '|' + A.id;
@@ -7990,17 +8004,11 @@ function galFrontLanes(G, worlds) {
   return out;
 }
 const galLienTag = x => galSplinter(x) ? `${SNS.FACTION_SHORT[galSplinter(x)] || galSplinter(x)} splinter` : x.repo ? 'Repossessed' : x.hab && x.surveyed ? 'Habitable lien' : 'Receivership';
-// Past the horizon the chart has nothing yet: a fade, never an end
-function galFog(fo) {
-  if (!fo) return '';
-  const left = GAL_X(galColX(galHorizon()) + 2.2);
-  return left < 400 ? `<div class="gal-fog" style="left:${Math.max(0, left).toFixed(1)}%"><span>Unscanned</span></div>` : '';
-}
 // Paging: back toward Kerros, the Cluster, the frontier's edge, on toward the horizon
 function galPager(fo) {
   if (!fo) return '';
-  const atC = galVx <= GAL_VX0 + 0.01, atF = Math.abs(galVx - galFrontVx()) < 0.5, atEnd = galVx >= galVxMax() - 0.01;
-  return `<div class="gal-pager"><button class="btn sm ghost" data-act="gal_page" data-d="-1"${atC ? ' disabled' : ''} title="Page back toward Kerros" aria-label="Page back toward Kerros">◀</button><button class="btn sm ${atC ? 'on' : 'ghost'}" data-act="gal_view" data-v="cluster">Cluster</button><button class="btn sm ${atF ? 'on' : 'ghost'}" data-act="gal_view" data-v="front">Frontier</button><button class="btn sm ghost" data-act="gal_page" data-d="1"${atEnd ? ' disabled' : ''} title="Page out toward the frontier" aria-label="Page out toward the frontier">▶</button></div>`;
+  const F = galFrontAt(), atC = Math.abs(galVx - GAL_VX0) < 0.01 && !galVz, atF = Math.abs(galVx - F.x) < 0.5 && Math.abs(galVz - F.z) < 0.5, atW = galVx <= galVxMin() + 0.01, atEnd = galVx >= galVxMax() - 0.01;
+  return `<div class="gal-pager"><button class="btn sm ghost" data-act="gal_page" data-d="-1"${atW ? ' disabled' : ''} title="Page west" aria-label="Page west">◀</button><button class="btn sm ${atC ? 'on' : 'ghost'}" data-act="gal_view" data-v="cluster">Cluster</button><button class="btn sm ${atF ? 'on' : 'ghost'}" data-act="gal_view" data-v="front">Frontier</button><button class="btn sm ghost" data-act="gal_page" data-d="1"${atEnd ? ' disabled' : ''} title="Page east" aria-label="Page east">▶</button></div>`;
 }
 function sGalaxy(c) {
   const G = SNS.ensureGalaxy(S), gb = SNS.galaxyBonus(S), done = SNS.galaxyComplete(S);
@@ -8079,13 +8087,13 @@ function sGalaxy(c) {
     const sx = ((i * 29 + 11) % 97) + 1.5, sy = ((i * 43 + 7) % 95) + 2.5, sr = (i % 5 === 0) ? 0.36 : 0.22, op = (i % 3 === 0) ? 0.55 : 0.28;
     return `<circle class="gal-star" cx="${sx.toFixed(1)}" cy="${sy.toFixed(1)}" r="${sr}" opacity="${op}"/>`;
   }).join('');
-  const prime = `<div class="star-node prime${done ? ' lit' : ''}" style="left:91%;top:7%" title="${done ? 'Meridian Prime: the Relief Authority is still transmitting. Act III, coming later.' : 'Beyond jump range'}">
+  const prime = `<div class="star-node prime${done ? ' lit' : ''}" style="left:${GAL_X(9).toFixed(1)}%;top:${GAL_Y(-3).toFixed(1)}%" title="${done ? 'Meridian Prime: the Relief Authority is still transmitting. Act III, coming later.' : 'Beyond jump range'}">
       <span class="so"><i class="star-orb" style="background:radial-gradient(circle at 35% 30%,#fff,#e61922 55%,#0b1426 100%)"></i></span>
       <b><span class="ln">${done ? 'Meridian Prime' : '???'}</span><span class="sn">${done ? 'Prime' : '???'}</span></b><small>${done ? 'Relief Authority · out of range' : 'signal source'}</small></div>`;
   galClampView();
   const ctl = `<div class="gal-ctl"><span class="whint"><span class="world-pointer-hint">Drag to pan · Scroll to zoom</span><span class="world-touch-hint">Drag to pan · Pinch to zoom</span></span><span class="gal-zoom"><button class="btn" data-act="gal_zoom" data-v="out" aria-label="Zoom out" title="Zoom out">−</button><button class="btn" data-act="gal_zoom" data-v="in" aria-label="Zoom in" title="Zoom in">+</button><button class="btn" data-act="gal_zoom" data-v="fit" aria-label="Fit the Cluster" title="Fit the Cluster">Fit</button></span></div>`;
-  const map = `<div class="star-map gal-map"><div class="gal-world" style="${galStyle()}"><svg><defs><filter id="galTint" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="16"/></filter></defs><g filter="url(#galTint)">${tint}</g></svg><svg viewBox="0 0 100 100" preserveAspectRatio="none"><g class="gal-grid">${cartoStars}${cartoAxes}${cartoRings}</g>${lanes}${landLanes}${done && K && galVx <= GAL_VX0 + 0.01 ? `<path d="M${f2(GAL_X(K.x))} ${f2(GAL_Y(K.z))}L91 7" fill="none" vector-effect="non-scaling-stroke" stroke="#e61922" stroke-width="1.5" stroke-dasharray="2 6"/>` : ''}</svg>${nodes}${prime}${galFog(fo)}${galPager(fo)}
-    </div>${ctl}
+  const map = `<div class="star-map gal-map"><div class="gal-world" style="${galStyle()}"><svg><defs><filter id="galTint" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="16"/></filter></defs><g filter="url(#galTint)">${tint}</g></svg><svg viewBox="0 0 100 100" preserveAspectRatio="none"><g class="gal-grid">${cartoStars}${cartoAxes}${cartoRings}</g>${lanes}${landLanes}${done && K && galVx <= GAL_VX0 + 0.01 ? `<path d="M${f2(GAL_X(K.x))} ${f2(GAL_Y(K.z))}L${f2(GAL_X(9))} ${f2(GAL_Y(-3))}" fill="none" vector-effect="non-scaling-stroke" stroke="#e61922" stroke-width="1.5" stroke-dasharray="2 6"/>` : ''}</svg>${nodes}${prime}
+    </div>${galPager(fo)}${ctl}
     <div class="gal-key">Dim: out of jump range · Ring + timer: faction move / claim / landing · ${ico('good')} held · ${ico('base')} colony · ${ico('envoy')} envoy</div></div>`;
   const news = G.news.slice(-5).reverse().map(n => `<div class="gnews"><i style="background:${n.fid ? galFacColor(n.fid) : '#38bdf8'}"></i><span>${esc(fmtNums(n.text))}</span><small data-ago="${n.t}">${galAgo(n.t)}</small></div>`).join('');
   const isoRate = SNS.isotopeRate(S);
@@ -8111,9 +8119,9 @@ function sGalaxy(c) {
     return `<div class="card s-cyan">${head('medal', 'Faction Relics', `${rel.slotted.length}/${SNS.MAX_RELIC_SLOTS} slotted · kept through Rollback`)}<div class="relic-grid">${cards}</div></div>`;
   })();
   return `<div class="scr-bar gal-bar">
-    <h2>${tok('route')} ${galVx > GAL_VX0 + GAL_W / 2 ? 'Receivership Frontier' : 'Meridian Cluster'} · Star Chart</h2>
+    <h2>${tok('route')} ${Math.abs(galVx - GAL_VX0) > GAL_W / 2 || Math.abs(galVz) > 9 ? 'Receivership Frontier' : 'Meridian Cluster'} · Star Chart</h2>
     <div class="fchips">${chips}</div>
-    <div class="row">${fo ? `<span class="chip cy gdepth" title="How many columns deep SIGNAL holds the frontier, and the deepest it ever held. Best depth is kept through Rollback: +${+(SNS.FRONTIER_TUNE.bestPer * 100).toFixed(1)}% Alloy and Data per column, up to +${Math.round(SNS.FRONTIER_TUNE.bestMax * 100)}% (now +${+(SNS.frontBestBonus(S) * 100).toFixed(1)}%).">${ico('depth')} Depth ${galDepth()} · best ${Math.max(S.frontBest || 0, galDepth())}</span>` : ''}<span class="chip gd gb-chip" title="The Cluster bonus: every system you hold or trade with">+${Math.round((gb.alloyMul - 1) * 100)}% Alloy · +${Math.round((gb.dataMul - 1) * 100)}% Data · +${Math.round((gb.dmgMul - 1) * 100)}% DMG</span></div>
+    <div class="row">${fo ? `<span class="chip cy gdepth" title="How many systems out from the Cluster SIGNAL holds the frontier, and the deepest it ever held. Best depth is kept through Rollback: +${+(SNS.FRONTIER_TUNE.bestPer * 100).toFixed(1)}% Alloy and Data per step of depth, up to +${Math.round(SNS.FRONTIER_TUNE.bestMax * 100)}% (now +${+(SNS.frontBestBonus(S) * 100).toFixed(1)}%).">${ico('depth')} Depth ${galDepth()} · best ${Math.max(S.frontBest || 0, galDepth())}</span>` : ''}<span class="chip gd gb-chip" title="The Cluster bonus: every system you hold or trade with">+${Math.round((gb.alloyMul - 1) * 100)}% Alloy · +${Math.round((gb.dataMul - 1) * 100)}% Data · +${Math.round((gb.dmgMul - 1) * 100)}% DMG</span></div>
   </div>
   <div class="scr-body wide">
     <div class="scr-main">${dailyContractCardHtml(SNS.readyDropships(S).length, true)}${map}${galPick(w)}</div>
@@ -8444,7 +8452,7 @@ function structKey() {
     let held = 0;
     for (const id in G.worlds) if (G.worlds[id].owned) held++;
     const RN = typeof SNS.repoNotice === 'function' ? SNS.repoNotice(S) : null;
-    const front = [galVx.toFixed(1), +galFrontOn(), galDepth(), S.frontBest || 0, held, RN ? `${RN.id}:${RN.sup}:${RN.id === selGalaxyWorld && SNS.canAfford(S, SNS.repoSettleCost(S)) ? 1 : 0}` : ''].join('/');
+    const front = [galVx.toFixed(1), galVz.toFixed(1), +galFrontOn(), galDepth(), S.frontBest || 0, held, RN ? `${RN.id}:${RN.sup}:${RN.id === selGalaxyWorld && SNS.canAfford(S, SNS.repoSettleCost(S)) ? 1 : 0}` : ''].join('/');
     const worlds = galVisible(G).map(w => `${w.id}${w.faction}${+w.owned}${+w.trade}${w.tScore}${+w.surveyed}${w.anomalyChoice || ''}${w.dark > 0 ? 'd' : ''}${SNS.isotopeRate(S, w.id) > 0 ? 'i' : ''}${w.landing ? 'L' : ''}${w.taken || ''}${w.repo ? 'r' + w.repo : ''}${w.spec || w.worldSpec || ''}${isWorldIsolated(w.id) ? 'X' : ''}${w.takenT != null && S.t - w.takenT < 8 ? 'n' : ''}`).join(',');
     const emp = galAllFids(G).map(f => {
       const E = galEmpire(G, f), q = E.req, I = E.intent;
@@ -8572,8 +8580,14 @@ function staticWatchHtml() {
     ? `File a fake shortfall against Forward Command. STATIC sends a collection team now (${SNS.START_WARN} s warning) instead of camping one later, sized to the heat it has built: ${Math.round(Math.min(1, (sk.heat || 0) / 100) * 100)}% strength and payout.`
     : sp.reason;
   const holdTip = mode === 'dark' || S.siege ? '' : ` Turrets to hold a siege on their own: ${have}/${need}.`;
+  // A Base Defense team on the radar (any faction) is the thing actually massing: the chip names it, not STATIC's
+  // siege meter, which is a separate system with nothing on the map yet. The turret count is for STATIC sieges only.
+  const radar = defenseAlertUp() && !busy ? SNS.defenseView(S).alert : null;
+  const chip = radar
+    ? `<span class="chip red" title="${esc(`${radar.factionName} is on the radar from the ${radar.flankLabel}. Answer it on the Base Defense card.`)}">${ico('threat')} ${esc(radar.factionName)}: Massing</span>`
+    : `<span class="chip ${cls}" title="${esc(att.tip + holdTip)}">${ico('threat')} STATIC: ${esc(att.text)}${mode === 'dark' || S.siege ? '' : ` <i class="${have >= need ? 'good' : 'mute'}">${ico('strike')}${have}/${need}</i>`}</span>`;
   return `${siegeCardHtml()}<div class="sk-watch">
-    <span class="chip ${cls}" title="${esc(att.tip + holdTip)}">${ico('threat')} STATIC: ${esc(att.text)}${mode === 'dark' || S.siege ? '' : ` <i class="${have >= need ? 'good' : 'mute'}">${ico('strike')}${have}/${need}</i>`}</span>
+    ${chip}
     <span class="bdial" role="group" aria-label="Broadcast" title="How loudly SIGNAL broadcasts">${dial}</span>
     ${mode === 'dark' ? '' : `<button class="btn sm ghost" data-act="spoof" ${sp.ok ? '' : 'disabled'} title="${esc(spTip)}">Spoof</button>`}
     ${wait > 0 && !busy ? `<span class="mute" title="The relay is re-tuning">${ico('time')}${Math.ceil(wait / 60)}m</span>` : ''}
@@ -9118,7 +9132,7 @@ function defenseCardHtml() {
     const who = a.roster.map(r => `${r.count} ${esc(r.name.replace(/^STATIC /, ''))}${r.count === 1 ? '' : 's'}`).join(' · ');
     return `<div class="def-card alert${performance.now() < defLitUntil ? ' flash' : ''}">${head}
       <div class="df-line"><b>Radar: ${esc(a.factionName)} from the ${esc(a.flankLabel)}</b> · ${who}</div>
-      <div class="df-line mute">Their strength ${fmt(a.attackerPower)} against your ${fmt(a.defensePower)} · about ${Math.round(a.autoOdds * 100)}% to hold on Auto-Defend. ${esc(a.stakes || 'Nothing is at risk.')}</div>
+      <div class="df-line mute">Their strength ${fmt(a.attackerPower)} against your ${fmt(a.defensePower)} · ${a.autoOdds >= 1 ? 'sure to hold' : `about ${Math.round(a.autoOdds * 100)}% to hold`} on Auto-Defend. ${esc(a.stakes || 'Nothing is at risk.')}</div>
       <div class="df-opt df-btns"><button class="btn sm primary" data-act="def_live">Defend live</button><button class="btn sm" data-act="def_fort">Fortify</button></div>
       <div class="df-opt"><span>Auto-Defend pays about ${esc(defBountyLine(a.bountyAuto))} and a 30 minute output boost on a win. No timer: wait as long as you like.</span></div></div>`;
   }
@@ -9603,9 +9617,9 @@ function act(a, d) {
     }
     case 'sel_galaxy_world': selGalaxyWorld = d.id; galFaction = null; galTab = d.t || null; galFocus(d.id); break;
     case 'gal_page': galVx = galClampVx(galVx + (+d.d || 0) * GAL_STEP); galView = galFit(); break;
-    case 'gal_view': galVx = d.v === 'front' ? galFrontVx() : GAL_VX0; galView = galFit(); break;
+    case 'gal_view': galGo(d.v === 'front'); galView = galFit(); break;
     case 'gal_zoom':
-      if (d.v === 'fit') { galView = galFit(); galVx = GAL_VX0; }
+      if (d.v === 'fit') { galView = galFit(); galGo(false); }
       else galZoomAt(d.v === 'in' ? 1.25 : 0.8, 0.5, 0.5);
       break;
     case 'repo_review': {
@@ -11478,7 +11492,7 @@ function debugRaidHook() {
     S.seatMigrated = true; S.research.fleet = Math.max(S.research.fleet || 0, 2);
     S.dropships = [0, 1, 2].map(i => ({ id: 'dbg' + i, name: 'Dropship ' + 'ABC'[i], units: Object.assign({}, mix), status: 'ready' }));
     const next = SNS.frontId(N >= 2 ? N + 2 : N, 1);
-    selGalaxyWorld = next; galTab = null; galFaction = null; galVx = galFrontVx(); galView = null;
+    selGalaxyWorld = next; galTab = null; galFaction = null; galGo(true); galView = null;
     if (/[#&]repo=1/.test(location.hash)) { const t = SNS.repoTargets(S)[0]; if (t) SNS.postRepo(S, t.id); }
     if (!scr) screen = 'galaxy';
     if (/[#&]fraid=1/.test(location.hash) && !S.raid && SNS.startCapitalRaid(S, next).ok) {
