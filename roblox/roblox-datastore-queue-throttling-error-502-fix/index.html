@@ -157,22 +157,31 @@ local function load(userId)
     end)
 end
 
+local newest = {} -- [userId] = number of the newest save asked for on this server
+
 -- The transform may run more than once, so it only returns the value and changes nothing else.
+-- A save that is still retrying when a newer one was asked for writes nothing.
 local function save(userId, data)
-    return withRetry(READ_AND_WRITE, function()
+    local mine = (newest[userId] or 0) + 1
+    newest[userId] = mine
+    local skipped = false
+    local ok, result = withRetry(READ_AND_WRITE, function()
         return store:UpdateAsync(&quot;Player_&quot; .. userId, function()
+            skipped = newest[userId] ~= mine
+            if skipped then
+                return nil -- cancels the write
+            end
             return data
         end)
     end)
+    if ok and skipped then
+        return false, &quot;a newer save replaced this one&quot;
+    end
+    return ok, result
 end
 
 return { load = load, save = save }</code></pre>
-<p class="limit">We ran it against a stand-in data store outside Studio: a queue-full error retried twice and then
-passing, 502 retried, an invalid request (104), a Studio access error (403) and a blocked operation (509) not
-retried, five failures giving up with the last error, no budget giving up without sending anything, and a write
-that needs both budgets. We have not run it against live Roblox data stores. Check the enum names in the
-<a href="https://create.roblox.com/docs/reference/engine/enums/DataStoreRequestType">DataStoreRequestType</a> reference if your Studio
-version differs.</p>
+<p class="limit">We ran it against a stand-in data store outside Studio: a queue-full error retried twice and then passing, 502 retried, an invalid request (104), a Studio access error (403) and a blocked operation (509) not retried, five failures giving up with the last error, no budget giving up without sending anything, a write that needs both budgets, and an older save that retries after a newer one writing nothing. We have not run it against live Roblox data stores. Check the enum names in the <a href="https://create.roblox.com/docs/reference/engine/enums/DataStoreRequestType">DataStoreRequestType</a> reference if your Studio version differs.</p>
 
 <h2 id="limits">4. What retries cannot fix</h2>
 <ul>
@@ -180,8 +189,9 @@ version differs.</p>
 (minutes, not seconds), when the player leaves, at shutdown, and after a purchase.</li>
 <li><strong>Unknown outcomes.</strong> A failed call means no success reply arrived, not that nothing was written.
 Use <code>UpdateAsync</code> and make the transform safe to run twice, as the one above is.</li>
-<li><strong>Two saves in flight for one key.</strong> An older request that retries after a newer one succeeds can
-overwrite newer data. Keep one save at a time per player.</li>
+<li><strong>Two saves in flight for one key.</strong> On one server the sample cancels an older save that is still
+retrying when a newer one was asked for, and that older save answers <code>false</code>. It cannot see a save from
+another server: that needs a lock on the entry, as in the saving guide.</li>
 <li><strong>Shutdown.</strong> Roblox waits 30 seconds for <code>BindToClose</code> work, and this wrapper can wait up to
 15 seconds for one save. Lower <code>MAX_TRIES</code> in the shutdown path, and remember the players share one budget.</li>
 <li><strong>A load that failed.</strong> Never save a new empty record because a load failed. Stop and tell the player.</li>
