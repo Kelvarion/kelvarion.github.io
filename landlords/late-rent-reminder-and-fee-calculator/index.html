@@ -49,6 +49,7 @@
           <label>Fee type <select data-field="feeType"><option value="flat">Flat fee</option><option value="percent">Percent of unpaid balance</option></select></label>
           <label id="flat-row">Flat fee ($) <input data-field="feeFlat" inputmode="decimal" placeholder="0.00"></label>
           <label id="rate-row">Percent of balance <input data-field="feeRate" inputmode="decimal" placeholder="0"></label>
+          <p id="rate-cap" hidden>A fee over 100% of the balance is counted as 100%.</p>
         </div>
       </section>
 

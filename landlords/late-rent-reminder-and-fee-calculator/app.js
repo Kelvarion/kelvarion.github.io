@@ -54,6 +54,7 @@
     if (state.days === "") field("days").value = state.due ? daysPast(state.due, today()) : "";
     $("flat-row").hidden = c.type !== "flat";
     $("rate-row").hidden = c.type !== "percent";
+    $("rate-cap").hidden = c.type !== "percent" || !(Number(String(state.feeRate).replace(/[,%\s]/g, "")) > 100);
     $("l-biz").textContent = state.biz || "Your name or LLC";
     $("l-contact").textContent = [state.phone, state.email].filter(Boolean).join("  ·  ");
     $("l-date").textContent = "As of " + today();

@@ -206,7 +206,7 @@
     ['lf-bal','lf-fee','lf-new'].forEach(function (i) { set(i, '-'); });
     var p = num('lf-pct', 0), fl = num('lf-flat', 0), d = num('lf-days', 0);
     if (isNaN(balance) || isNaN(p) || isNaN(fl) || isNaN(d) || d < 0) return;
-    var fee = d > 0 ? r2(balance * p / 100 * d / 30 + fl) : 0;
+    var fee = d > 0 && balance > 0 ? r2(balance * p / 100 * d / 30 + fl) : 0;
     set('lf-bal', m(balance)); set('lf-fee', m(fee)); set('lf-new', m(r2(balance + fee)));
   }
 
