@@ -690,7 +690,7 @@ svg { fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round
   function rmsg(t) { var el = G.mode === 'result' ? $('rStat') : G.mode === 'draft' ? $('dStat') : null; if (el) { el.textContent = ''; clearTimeout(rmsg.t); rmsg.t = setTimeout(function () { el.textContent = t; }, 30); } else toast(t); }
   function clearRmsg() { clearTimeout(rmsg.t); var a = $('rStat'), b = $('dStat'); if (a) a.textContent = ''; if (b) b.textContent = ''; }
   function portalOK(kind) { var P = window.HLPortal; return !!(P && typeof P.rewarded === 'function' && (!P.supports || P.supports(kind))); }
-  function plural(k) { return C.ENEMIES[k].name.toLowerCase() + (k === 'swarm' ? 's' : 's'); }
+  function plural(k) { return k === 'boss' ? 'a boss' : C.ENEMIES[k].name.toLowerCase() + 's'; }
 
   /* ---------------------------------------------------------------- HUD */
   function hud() {
@@ -748,7 +748,7 @@ svg { fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round
     var s = G.run; if (!s) return; G.mode = 'result'; var won = s.phase === 'won', cleared = won ? C.WAVES : Math.max(0, s.wave - 1);
     if (cleared > save.best) save.best = cleared; if (won) save.wins++;
     if (G.daily) { if (save.dailyDate !== G.runDay) { save.dailyDate = G.runDay; save.dailyBest = 0; } save.dailyBest = Math.max(save.dailyBest, cleared); } persist();
-    $('rTitle').textContent = won ? 'Lane held' : 'The base fell'; $('rSub').textContent = won ? 'All ' + C.WAVES + ' waves cleared with ' + s.lives + ' lives left.' : 'It fell on wave ' + s.wave + '. Try a wall in front of each gunner, and merge pairs.';
+    $('rTitle').textContent = won ? 'Lane held' : 'The base fell'; $('rSub').textContent = won ? 'All ' + C.WAVES + ' waves cleared with ' + s.lives + (s.lives === 1 ? ' life left.' : ' lives left.') : 'It fell on wave ' + s.wave + '. Try a wall in front of each gunner, and merge pairs.';
     $('rWave').textContent = cleared; $('rKills').textContent = s.kills; $('rBest').textContent = save.best;
     $('rContinue').hidden = won || s.usedContinue || !portalOK('continue');
     Sound.play(won ? 'win' : 'fail'); show('shResult');
