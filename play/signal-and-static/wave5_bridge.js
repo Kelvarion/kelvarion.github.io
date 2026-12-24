@@ -171,8 +171,8 @@
     if (BD) guard('composeBaseDef', function () {
       var bd = s.basedef;
       if (!bd) return;
-      if (bd.fortified && bd.fortified.remainingSecs > 0) for (var i = 0; i < ECON_KEYS.length; i++) pushMul(mods, ECON_KEYS[i], 'Fortified Base', bd.fortified.outputMult);
-      if (bd.interference && bd.interference.remainingSecs > 0) for (var j = 0; j < ECON_KEYS.length; j++) pushMul(mods, ECON_KEYS[j], 'Signal Interference', bd.interference.mult);
+      if (bd.fortified && bd.fortified.remainingSecs > 0) for (var i = 0; i < ECON_KEYS.length; i++) pushMul(mods, ECON_KEYS[i], 'Victory boost', bd.fortified.outputMult);
+      if (bd.interference && bd.interference.remainingSecs > 0) for (var j = 0; j < ECON_KEYS.length; j++) pushMul(mods, ECON_KEYS[j], 'Output -15%, 5 min', bd.interference.mult);
     }, null);
     return mods;
   }
@@ -271,7 +271,7 @@
     return { main: res, second: second, xp: xp };
   }
 
-  // opts: { inRaid, homeDefense (false = skip the siege radar), unlockArchive(s, id), factions: ['mycelia', ...], nodeCount, worldTaken }
+  // opts: { inRaid, homeDefense (false = skip the siege radar), holdFight (a live defense stands still), holdFirst (the first attack of a game waits until the field is seen), unlockArchive(s, id), factions: ['mycelia', ...], nodeCount, worldTaken }
   function tickWave5(s, dt, opts) {
     var out = { intercept: null, radar: null, hotDrop: null, carrier: null, lore: null };
     if (!s || typeof s !== 'object') return out;
@@ -280,7 +280,7 @@
     w5(s);
     var IC = dep('INTERCONNECT'), BD = dep('BASEDEF'), HD = dep('HOTDROP'), EG = dep('ENDGAME');
     if (IC && step > 0) out.intercept = guard('tickIntercept', function () { return IC.tickInterceptCharges(s, step); }, null);
-    if (BD && step > 0 && !opts.inRaid && opts.homeDefense !== false) out.radar = guard('tickRadar', function () { return BD.tickSiegeRadar(s, step); }, null);
+    if (BD && step > 0 && !opts.inRaid && opts.homeDefense !== false) out.radar = guard('tickRadar', function () { return BD.tickSiegeRadar(s, step, { holdFight: !!opts.holdFight, holdFirst: !!opts.holdFirst }); }, null);
     if (HD && s.hotDrop && s.hotDrop.active && step > 0) out.hotDrop = guard('tickHotDrop', function () { return HD.tickHotDrop(s, step); }, null);
     if (EG && step > 0) {
       var eg = s.endgame, run = eg && eg.deepBand && eg.deepBand.active;
@@ -357,17 +357,21 @@
       ids.sort();
       var roles = BD.TURRET_ROLE_ORDER.map(function (r) { var t = BD.TURRET_ROLES[r]; return { id: r, name: t.name, short: t.short, summary: t.summary }; });
       var turrets = ids.map(function (id, i) { var r = BD.getTurretRole(s, id); return { id: id, label: 'Turret ' + (i + 1), role: r, roleName: BD.TURRET_ROLES[r].short }; });
-      var a = b.alert;
+      var a = b.alert, vd = a ? BD.testVerdict(s, 0) : null;   // read only: the test fights are run by defenseTests
       var alert = a ? { id: a.id, faction: a.faction, factionName: a.factionName, flank: a.flank, flankLabel: a.flankLabel, baited: !!a.baited, era: a.era,
-        attackerPower: a.attackerPower, defensePower: BD.estimateDefensePower(s), autoOdds: a.autoOdds, stakes: a.stakesText, bountyAuto: a.bountyAuto,
+        attackerPower: a.attackerPower, defensePower: BD.estimateDefensePower(s), autoOdds: vd && vd.alone != null ? vd.alone / vd.of : null,
+        verdict: vd ? { alone: vd.alone, fight: vd.fight, of: vd.of, done: vd.done, better: vd.better, lines: BD.verdictText(vd) } : null, stakes: a.stakesText, bountyAuto: BD.bountyFor(s, a, false), bountyLive: BD.bountyFor(s, a, true), boost: BD.boostWorth(s),
         waitingSecs: a.waitingSecs || 0, roster: (a.roster && a.roster.entries || []).map(function (e) { return { type: e.type, name: e.name, count: e.count }; }) } : null;
-      if (alert) alert.autoOdds = Math.round(BD.autoDefenseOdds(alert.defensePower, alert.attackerPower) * 100) / 100;
       var lo = b.lastOutcome;
       return { phase: b.phase, prepT: b.prepT || 0, nextAlertIn: b.nextAlertIn, alert: alert, power: BD.estimateDefensePower(s), turrets: turrets, roles: roles, barricades: b.barricades.length,
-        fortified: b.fortified && b.fortified.remainingSecs > 0 ? { remainingSecs: b.fortified.remainingSecs, label: b.fortified.label } : null,
-        interference: b.interference && b.interference.remainingSecs > 0 ? { remainingSecs: b.interference.remainingSecs, label: b.interference.label } : null,
+        fortified: b.fortified && b.fortified.remainingSecs > 0 ? { remainingSecs: b.fortified.remainingSecs, label: b.fortified.label, pct: Math.round((BD.FORTIFIED_TUNE.outputMult - 1) * 100), turretPct: Math.round((BD.FORTIFIED_TUNE.turretMult - 1) * 100) } : null,
+        turretBonus: !!(b.turretBonus || (b.fortified && b.fortified.remainingSecs > 0)),
+        interference: b.interference && b.interference.remainingSecs > 0 ? { remainingSecs: b.interference.remainingSecs, label: b.interference.label, pct: BD.INTERFERENCE_TUNE.penaltyPct } : null,
         stats: { wins: b.stats.wins || 0, losses: b.stats.losses || 0 }, chips: b.patchbayChips || { progress: 0, unlocked: 0 },
-        last: lo ? { result: lo.result, mode: lo.mode, flank: lo.flank, coachLine: lo.coachLine, bounty: lo.bounty ? { salvage: lo.bounty.salvage, alloy: lo.bounty.alloy, power: lo.bounty.power, beryl: lo.bounty.beryl } : null } : null,
+        last: lo ? { result: lo.result, mode: lo.mode, flank: lo.flank, flankLabel: lo.flankLabel || '', factionName: lo.factionName || '', fellBack: !!lo.fellBack,
+          fight: lo.fight ? { secs: lo.fight.secs, stopped: lo.fight.stopped, total: lo.fight.total, hqPct: lo.fight.hqPct } : null, tests: lo.tests ? { held: lo.tests.held, of: lo.tests.of } : null,
+          units: (lo.units || []).map(function (r) { var def = BD.ENEMY_UNITS[r.type] || null, nm = r.count === 1 ? r.name : (def && def.plural) || r.name + 's'; return { count: r.count, label: String(nm).replace(/^STATIC /, '') }; }),
+          interference: lo.result === 'win' ? null : { pct: BD.INTERFERENCE_TUNE.penaltyPct, mins: Math.round(BD.INTERFERENCE_TUNE.duration / 60) }, coachLine: /scramble|barricade|Signal Surge/i.test(lo.coachLine || '') ? '' : lo.coachLine, bounty: lo.bounty ? { salvage: lo.bounty.salvage, alloy: lo.bounty.alloy, power: lo.bounty.power, beryl: lo.bounty.beryl, boost: lo.bounty.boost || null } : null } : null,
         liveReady: true, live: liveSummary(s) };
     }, null);
   }
@@ -392,26 +396,59 @@
     var BD = dep('BASEDEF'); if (!BD || !s) return { ok: false, reason: 'Base Defense is not available.' };
     return guard('defenseLaunch', function () { return BD.startLiveDefense(s); }, { ok: false, reason: 'Could not start the defense.' });
   }
-  // One-tap aims: the laser takes the attacker nearest Forward Command; the Decoy goes where the lead attacker is heading, a few steps out from the HQ.
+  // One-tap aims (basedef_v2 castAimed, the same ones the "if you fight" test fights use)
   function defenseCast(s, kind) {
     var BD = dep('BASEDEF'); if (!BD || !s || !s.basedef || !s.basedef.live) return { ok: false, reason: 'No live defense.' };
-    return guard('defenseCast', function () {
-      var live = s.basedef.live, hq = live.structures.hq || { x: 0, z: 0 }, best = null, bd = 1e9, i;
-      for (i = 0; i < live.enemies.length; i++) { var e = live.enemies[i]; if (e.dead) continue; var d = Math.hypot(e.x - hq.x, e.z - hq.z); if (d < bd) { bd = d; best = e; } }
-      if (kind === 'laser') { if (!best) return { ok: false, reason: 'No attacker to target.' }; return BD.fireHqLaser(s, best.x, best.z); }
-      if (kind === 'overcharge') return BD.triggerPerimeterOvercharge(s);
-      if (kind === 'decoy') {
-        var tx = hq.x, tz = hq.z;
-        if (best) { var dx = best.x - hq.x, dz = best.z - hq.z, dl = Math.hypot(dx, dz) || 1, r = Math.min(9, Math.max(5, dl * 0.45)); tx = hq.x + dx / dl * r; tz = hq.z + dz / dl * r; }
-        else { tx = hq.x + 6; tz = hq.z; }
-        return BD.deployDecoyBeacon(s, tx, tz);
-      }
-      return { ok: false, reason: 'Unknown ability.' };
-    }, { ok: false, reason: 'Could not use it.' });
+    return guard('defenseCast', function () { return BD.castAimed(s, kind); }, { ok: false, reason: 'Could not use it.' });
+  }
+  // Runs some of the waiting test fights (about ms of work, at least one), so a phone never stops for all sixteen
+  function defenseFallBack(s) {
+    var BD = dep('BASEDEF'); if (!BD || !s) return { ok: false, reason: 'Base Defense is not available.' };
+    return guard('defenseFallBack', function () { return BD.fallBackDefense(s); }, { ok: false, reason: 'Could not fall back.' });
+  }
+  function defenseTests(s, ms) {
+    var BD = dep('BASEDEF'); if (!BD || !s) return null;
+    return guard('defenseTests', function () { return BD.testVerdict(s, ms); }, null);
   }
   function defenseScramble(s, shipId) {
     var BD = dep('BASEDEF'); if (!BD || !s) return { ok: false, reason: 'Base Defense is not available.' };
-    return guard('defenseScramble', function () { return BD.scrambleDropship(s, shipId || null); }, { ok: false, reason: 'Could not scramble.' });
+    return guard('defenseScramble', function () { return BD.scrambleDropship(s, shipId || null); }, { ok: false, reason: 'Could not send the squad.' });
+  }
+  // The attack briefing (items 2, 3, 6): the base from above (buildings, turrets with their reach, walls, the way the
+  // team walks), one tag for each kind of attacker, what the Defense rating is made of and what a loss costs. Read only.
+  function unitTag(def, BD, type) {
+    if (!def) return '';
+    if (BD.unitIgnoresWalls(type)) return 'ignores walls';
+    if ((def.range || 0) >= 10) return 'long range';
+    if ((def.wallDmgMul || 1) >= 2) return 'breaks walls';
+    if ((def.shield || 0) > 0) return 'shielded';
+    if ((def.speed || 0) >= 4) return 'fast';
+    if ((def.armor || 0) >= 0.2) return 'armored';
+    return '';
+  }
+  function defenseBrief(s) {
+    var BD = dep('BASEDEF'); if (!BD || !s) return null;
+    return guard('defenseBrief', function () {
+      var b = BD.ensureDefenseState(s), a = b.alert, L = s.baseLayout || {}, id, e;
+      var turrets = [], buildings = [];
+      var ids = Object.keys(L).sort();
+      for (var i = 0; i < ids.length; i++) {
+        id = ids[i]; e = L[id];
+        if (!e || (e.status && e.status !== 'built') || !Number.isFinite(e.x) || !Number.isFinite(e.z)) continue;
+        if (e.kind === 'turret') { var role = BD.getTurretRole(s, id); turrets.push({ id: id, x: e.x, z: e.z, role: role, range: BD.TURRET_ROLES[role].range }); }
+        else buildings.push({ id: id, x: e.x, z: e.z, hq: id === 'hq' });
+      }
+      var f = a ? defenseFunnel(s) : null, route = f && f.routes[0] ? f.routes[0].points : [];
+      var units = a ? (a.roster && a.roster.entries || []).map(function (r) {
+        var def = BD.ENEMY_UNITS[r.type] || null, nm = r.count === 1 ? r.name : (def && def.plural) || r.name + 's';
+        return { type: r.type, count: r.count, label: String(nm).replace(/^STATIC /, ''), tag: unitTag(def, BD, r.type),
+          heavy: !!(def && def.tags && def.tags.indexOf('heavy') >= 0), ranged: !!(def && def.range >= 6) };
+      }) : [];
+      return { r: BD.DEFAULT_PLATEAU_R, flank: a ? a.flank : null, turrets: turrets, buildings: buildings,
+        walls: b.barricades.map(function (w) { return { x: w.x, z: w.z, angle: w.angle || 0, level: w.level || 1 }; }), wallLen: BD.BARRICADE_TUNE.length, wallMax: BD.BARRICADE_TUNE.maxCount,
+        route: route, sealed: !!(f && f.sealed), units: units, parts: BD.defensePowerParts(s),
+        loss: { pct: BD.INTERFERENCE_TUNE.penaltyPct, mins: Math.round(BD.INTERFERENCE_TUNE.duration / 60) } };
+    }, null);
   }
   var funnelCache = null;
   // The dotted approach routes for the flank of the queued alert (or all four flanks with no alert), rebuilt only when a barricade or the layout changes.
@@ -456,13 +493,13 @@
           if (dx) { var r2 = BD.placeBarricade(s, q[0] - dx, q[1], { angle: q[2] }); if (r2.ok) { funnelCache = null; return r2; } }
         }
       }
-      return { ok: false, reason: 'No free spot on the approach: remove or move a barricade first.' };
-    }, { ok: false, reason: 'Could not place a barricade.' });
+      return { ok: false, reason: 'No free spot on their path: remove or move a wall first.' };
+    }, { ok: false, reason: 'Could not place a wall.' });
   }
   function barricadeNudge(s, id, dx, dz, dAngle) {
     var BD = dep('BASEDEF'); if (!BD || !s) return { ok: false, reason: 'Base Defense is not available.' };
     return guard('barricadeNudge', function () {
-      var r = (BD.ensureDefenseState(s).barricades.filter(function (q) { return q.id === id; }))[0]; if (!r) return { ok: false, reason: 'Barricade not found.' };
+      var r = (BD.ensureDefenseState(s).barricades.filter(function (q) { return q.id === id; }))[0]; if (!r) return { ok: false, reason: 'Wall not found.' };
       var res = BD.moveBarricade(s, id, r.x + (dx || 0), r.z + (dz || 0), (r.angle || 0) + (dAngle || 0)); funnelCache = null; return res;
     }, { ok: false, reason: 'Could not move it.' });
   }
@@ -787,8 +824,8 @@
     handoverView: handoverView, handoverPerform: handoverPerform, carrierView: carrierView, carrierAutoSweep: carrierAutoSweep,
     patchbayView: patchbayView, patchbayInstall: patchbayInstall, patchbayTune: patchbayTune, patchbayPreset: patchbayPreset, settleChips: settleChips,
     deepBandView: deepBandView, deepBandStart: deepBandStart, deepBandTick: deepBandTick, deepBandAbandon: deepBandAbandon, deepBandRating: deepBandRating,
-    defenseView: defenseView, defenseAuto: defenseAuto, defenseSetRole: defenseSetRole,
-    defenseLaunch: defenseLaunch, defenseCast: defenseCast, defenseScramble: defenseScramble, defenseFunnel: defenseFunnel,
+    defenseView: defenseView, defenseBrief: defenseBrief, defenseAuto: defenseAuto, defenseSetRole: defenseSetRole,
+    defenseLaunch: defenseLaunch, defenseFallBack: defenseFallBack, defenseTests: defenseTests, defenseCast: defenseCast, defenseScramble: defenseScramble, defenseFunnel: defenseFunnel,
     barricadeList: barricadeList, barricadeAdd: barricadeAdd, barricadeNudge: barricadeNudge, barricadeUpgrade: barricadeUpgrade, barricadeRemove: barricadeRemove,
     VERSION: VERSION, MOD_FLOOR: MOD_FLOOR, MOD_CEIL: MOD_CEIL, LORE_COOLDOWN_SECS: LORE_COOLDOWN_SECS,
     configure: configure, status: status, clearErrors: clearErrors,

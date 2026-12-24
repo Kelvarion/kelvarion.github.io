@@ -1840,7 +1840,7 @@
     const pushBarricade = (id, bar) => {
       if (!bar || typeof bar !== 'object') return;
       const x = round3(safeNum(bar.x, 0)), z = round3(safeNum(bar.z, 0));
-      if (Math.hypot(x, z) > BLUEPRINT_MAX_RADIUS) throw new RangeError(`Barricade "${id}" out of plateau bounds.`);
+      if (Math.hypot(x, z) > BLUEPRINT_MAX_RADIUS) throw new RangeError(`Wall "${id}" out of plateau bounds.`);
       barricades.push({
         id: String(id).slice(0, 24),
         x,
@@ -1971,10 +1971,10 @@
     }
 
     for (const row of raw.w) {
-      if (!Array.isArray(row) || row.length < 6) return { ok: false, why: 'schema', msg: 'Invalid barricade tuple.' };
+      if (!Array.isArray(row) || row.length < 6) return { ok: false, why: 'schema', msg: 'This code has a wall that cannot be read.' };
       const [id, x, z, rot, len, tier] = row;
       if (typeof id !== 'string' || !id || !Number.isFinite(x) || !Number.isFinite(z) || !Number.isFinite(rot) || !Number.isFinite(len) || Math.hypot(x, z) > BLUEPRINT_MAX_RADIUS) {
-        return { ok: false, why: 'bounds', msg: 'Invalid barricade geometry.' };
+        return { ok: false, why: 'bounds', msg: 'This code has a wall outside the base.' };
       }
       const item = { id, x: round3(x), z: round3(z), rot: round3(rot), len: round3(clamp(len, 1.0, 12.0)), tier: safeInt(tier, 1, 1, 99) };
       barricades.push(item);

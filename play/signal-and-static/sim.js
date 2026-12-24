@@ -185,7 +185,7 @@ const BASE_BUILDINGS = {
   hq:       { id: 'hq',       name: 'Forward Command', kind: 'keys',    wx: 0,    wz: 0,    dist: 24, tab: 'sector',   focus: 'hq',         desc: 'The relay station where Wren rebooted SIGNAL. Subroutines, Intercepts, the Workshop and Rollback.' },
   barracks: { id: 'barracks', name: 'Barracks',        kind: 'foundry', wx: -8.5, wz: 5.8,  dist: 17, tab: 'forge',    focus: 'barracks',   desc: 'Trains each Dropship\'s squad. Finished troops march out and board their ship.' },
   hangar:   { id: 'hangar',   name: 'Dropship Strip',  kind: 'cyan',    wx: 8.5,  wz: 5.8,  dist: 17, tab: 'forge',    focus: 'hangar',     desc: 'Build more Dropships (up to 8) and refit each one for more seats.' },
-  refinery: { id: 'refinery', name: 'Extraction Hub',  kind: 'alloy',   wx: -2,   wz: 9,    dist: 17, tab: 'forge',    focus: 'extraction', desc: 'Smelts ore hauled from the Alloy Lodes and sends Alloy to Forward Command. Also manages Ion Kites and the Grid.' },
+  refinery: { id: 'refinery', name: 'Extraction Hub',  kind: 'alloy',   wx: -2,   wz: 9,    dist: 17, tab: 'forge',    focus: 'extraction', desc: 'Smelts ore hauled from the Alloy Lodes and sends Alloy to Forward Command. Also manages Cell Runners and the Grid.' },
   dome:     { id: 'dome',     name: 'Reclamation Dome', kind: 'good',  wx: 1.5,  wz: -8.4, dist: 16, tab: 'dome',     focus: 'dome',       desc: 'Kerros flora under glass. Strains rank up as they are harvested and each rank raises a stat.' },
   lab:      { id: 'lab',      name: 'Research Spire',  kind: 'data',    wx: 8.5,  wz: -5.8, dist: 17, tab: 'research', focus: 'research',   desc: 'Decrypt unit unlocks, weapon upgrades and Lantern tuning.' },
 };
@@ -194,7 +194,7 @@ const BASE_BUILDINGS = {
 const BUILD_ORDER = ['refinery', 'barracks', 'hangar', 'lab', 'dome'];
 const BUILDING_PLANS = {
   // Build times are game seconds from the moment a Rigger drone starts the structure (8 Dec 2026, design section 15.4; the three tutorial structures take 15 s, 9 Dec 2026)
-  refinery: { id: 'refinery', cost: { alloy: 60 },                      time: 15, req: null,        unlocks: 'the Pipeline, Ion Kites & Grid Relays', line: 'Shortens every Hauler trip: +30% Alloy' },   // line: beta.20 item 3, the card and guide text
+  refinery: { id: 'refinery', cost: { alloy: 60 },                      time: 15, req: null,        unlocks: 'the Pipeline, Cell Runners & Grid Relays', line: 'Shortens every Hauler trip: +30% Alloy' },   // line: beta.20 item 3, the card and guide text
   barracks: { id: 'barracks', cost: { alloy: 90, power: 20 },           time: 15, req: 'refinery',  unlocks: 'Squad Training, Loadouts & Drill Sim' },
   hangar:   { id: 'hangar',   cost: { alloy: 110, power: 35 },          time: 15, req: 'barracks',  unlocks: 'Dropship Fleet Pads, Recon & World Map' },
   lab:      { id: 'lab',      cost: { alloy: 140, power: 45, data: 3 },time: 120, req: 'research_open', unlocks: 'the Research Lattice & Decrypt Cycles' },
@@ -348,7 +348,7 @@ function startBuildBuilding(s, id, x, z, opts) {
     const tid = 'turret_' + (op ? op.turretSeq : s.turretSeq);
     L[tid] = { kind: 'turret', x: sx, z: sz, status: 'building', progress: 0, time: op ? 60 : turretBuildSecs(s), workerId: null };
     if (rigs.harv < 1) rigs.harv = 1;
-    log(s, 'sys', `Defense Turret blueprint placed${op ? ' at ' + op.name : ''}. Dispatching a Rigger drone to build it.`);
+    log(s, 'sys', `Defense Turret blueprint placed${op ? ' at ' + op.name : ''}. Sending a Rigger to build it.`);
     return { ok: true, id: tid, kind: 'turret', x: sx, z: sz };
   }
   const plan = BUILDING_PLANS[id];
@@ -362,7 +362,7 @@ function startBuildBuilding(s, id, x, z, opts) {
   if (!pf.ok) return { ok: false, msg: shortMsg(pf, 'Not enough resources.'), short: pf };
   L[id] = { x: sx, z: sz, status: 'building', progress: 0, time: op ? plan.time : guideBuildSecs(s, id, plan.time), workerId: null };
   if (rigs.harv < 1) rigs.harv = 1;
-  log(s, 'sys', `Blueprint placed: ${BASE_BUILDINGS[id].name}${op ? ' at ' + op.name : ''}. Dispatching a Rigger drone to build it.`);
+  log(s, 'sys', `Blueprint placed: ${BASE_BUILDINGS[id].name}${op ? ' at ' + op.name : ''}. Sending a Rigger to build it.`);
   return { ok: true, id, x: sx, z: sz, beryl: pf.beryl || 0 };
 }
 
@@ -672,7 +672,7 @@ function canMoveBuilding(s, id) {
   if (id === 'hq') return { ok: false, reason: op ? 'The relay is anchored to this site.' : 'Forward Command is anchored to the relay.' };
   if (e.status !== 'built') return { ok: false, reason: 'Finish building it first.' };
   if (e.move) return { ok: false, reason: 'It is already in the air.' };
-  if (sweepHereNow(s)) return { ok: false, reason: 'Not during a Counter-Sweep.' };
+  if (sweepHereNow(s)) return { ok: false, reason: 'Not during a siege fight.' };
   return { ok: true };
 }
 function moveBuilding(s, id, x, z) {
@@ -710,7 +710,7 @@ function seededOutpostNodes(seedStr) {
     const off = VENT_GUARD + rnd() * 3 + step * 25;
     const a = (side > 0 ? b1 + off : b0 - off) * Math.PI / 180;
     const r = 15.8 + rnd() * 0.8 - step * 0.4, i = geysers.length;
-    geysers.push({ id: 'g' + i, x: +(Math.cos(a) * r).toFixed(1), z: +(Math.sin(a) * r).toFixed(1), name: `Updraft Vent ${i + 1}` });
+    geysers.push({ id: 'g' + i, x: +(Math.cos(a) * r).toFixed(1), z: +(Math.sin(a) * r).toFixed(1), name: `Power Station ${i + 1}` });
   }
   return { minerals, geysers, lodeV: LODE_V };
 }
@@ -742,9 +742,9 @@ function yardBlock(s, x, z, isTurret) {
 // A vent keeps buildings and turrets off its ring, and its capacitor bank keeps them off the block (beta.22)
 function ventBlock(s, x, z, isTurret) {
   for (const g of activeGeysers(s)) {
-    if (Math.hypot(x - g.x, z - g.z) < (isTurret ? 2.6 : 3.4)) return 'Blocked by an Updraft Vent.';
+    if (Math.hypot(x - g.x, z - g.z) < (isTurret ? 2.6 : 3.4)) return 'Blocked by a Power Station.';
     const b = ventBank(g);
-    if (Math.hypot(x - b.x, z - b.z) < b.r + (isTurret ? 1.3 : 2.5) + 0.3) return 'Blocked by a Power Vent’s capacitor bank.';
+    if (Math.hypot(x - b.x, z - b.z) < b.r + (isTurret ? 1.3 : 2.5) + 0.3) return 'Blocked by a Power Station’s cooling tower.';
   }
   return null;
 }
@@ -771,28 +771,20 @@ function ensureOutposts(s) {
       };
     }
   }
-  // A colony you can visit on Kestrel-4, Cinder Wake and Brightwater once held, and on a capital taken by force (7 Dec
-  // 2026; a federated capital stays its faction's home), and on every habitable lien of the frontier (one every
-  // FRONTIER_TUNE.habEvery columns). Other worlds only pay their bonus, so the Outpost Switcher stays short. (Colonies an
-  // older save already has on other worlds are kept.)
+  // Every held system has a colony to visit, however it was taken (24 Dec 2026, Founder: "I think all of them should be
+  // visitable"). Until then only three named worlds, taken capitals and habitable liens had one, so most systems marked
+  // Colonised could not be opened. Home is Forward Command, and a federated faction's worlds stay its own.
   if (s.galaxy && s.galaxy.worlds) {
     for (const wid in s.galaxy.worlds) {
       const w = s.galaxy.worlds[wid];
-      if (w && w.kind === 'lien' && w.hab && w.owned && !s.outposts[wid]) s.outposts[wid] = {
-        id: wid, name: w.name + ' Colony', biome: w.biome || 'ash', kind: 'planet',
+      if (!w || !w.owned || s.outposts[wid] || !colonyWorld(wid, w)) continue;
+      const kept = s.lostColonies && s.lostColonies[wid];   // repossessed and since retaken: as it was left
+      s.outposts[wid] = kept ? Object.assign(kept, { offline: false }) : {
+        id: wid, name: w.name + ' Colony', biome: w.biome || (w.kind === 'lien' ? 'ash' : 'cryo'), kind: 'planet',
         rigs: { harv: 2, tap: 1 }, turretSeq: 0, offline: false,
         layout: { hq: { x: 0, z: 0, status: 'built', progress: 1, isOutpost: true } },
       };
-    }
-    for (const wid of COLONY_WORLDS.concat(CAPITAL_COLONIES)) {
-      const w = s.galaxy.worlds[wid];
-      if (w && w.owned && !s.outposts[wid] && !(w.fed && !COLONY_WORLDS.includes(wid))) {
-        s.outposts[wid] = {
-          id: wid, name: w.name + ' Colony', biome: w.biome || 'cryo', kind: 'planet',
-          rigs: { harv: 2, tap: 1 }, turretSeq: 0, offline: false,
-          layout: { hq: { x: 0, z: 0, status: 'built', progress: 1, isOutpost: true } },
-        };
-      }
+      if (kept) delete s.lostColonies[wid];
     }
   }
   if (s.activeBase !== 'hq' && !s.outposts[s.activeBase]) s.activeBase = 'hq';
@@ -1034,7 +1026,7 @@ const FACTION_INTEL = (() => {
     counterCard: {
       title: 'Vex Tactical Counter',
       counters: [
-        'Specialize border worlds as Fortress Bastions to block Vex Star Chart infestations.',
+        'Specialize border worlds as Fortress Bastions to keep Vex nests away.',
         'Snipe Vex Queens first to strip the +25% Frenzy Shriek speed/damage aura.',
         'Watch for 1.9s Burrow Ambush mounds behind your ranged lines and turn squads to intercept emerging Burrowers.',
         'Bring Bulwarks + Rocketeers to hold canyon bottlenecks against Vex Ram charges and clear all 3 Hatcheries.',
@@ -1098,27 +1090,53 @@ for (const [a, b] of GALAXY_LANES) { (LANES_OF[a] = LANES_OF[a] || []).push(b); 
 const COLONY_WORLDS = ['kestrel4', 'cinder', 'bright']; // the systems that get a visitable outpost once held
 // ...and a capital taken by force (7 Dec 2026, Star Chart overhaul; a federated capital stays its faction's home)
 const CAPITAL_COLONIES = ['verdant9', 'aurelia', 'null_term', 'vex_hive', 'abyss_trench'];
+const colonyWorld = (id, w) => !!w && id !== 'kerros' && !(w.fed && !COLONY_WORLDS.includes(id)); // has a colony once held
 const CLUSTER_GOAL = ['kestrel4', 'verdant9', 'aurelia', 'null_term']; // all four held = the Cluster is united
 const TREATIES = ['Contact', 'Trade Pact', 'Accord', 'Federation'];
 const ACCORD_NAME = { mycelia: 'Symbiosis', archon: 'Covenant', null: 'Quiet Line', abyssal: 'Deep Resonance' };
 const ACCORD_PERK = { mycelia: 'Dome growth +25%', archon: 'Research 10% faster', null: '+15% Signal regeneration in raids', abyssal: 'Isotope yield +15%' };
 const TSCORE_MUL = [0, 1.0, 2.0, 3.5];
-// Ruling 251 Milestone 251-3: 3 Strategic World Specializations for owned worlds
+// World Specializations for held systems (Ruling 251-3; 24 Dec 2026, Founder: "add a few more specializations and they
+// should be better, but still display fine on mobile"). One per system, free to change. `short` is the line on the card,
+// `desc` the full sentence. A spec with `mods` pays everywhere and stacks: every system of the kind counts in full up to
+// SPEC_STACK.full, then at SPEC_STACK.after of one (every held system can have one, so a straight sum ran away).
+const SPEC_STACK = { full: 5, after: 1 / 3 };
 const WORLD_SPECS = {
   fortress: {
-    id: 'fortress', name: 'Fortress Bastion', icon: 'shield',
-    desc: 'Blocks Vex infestations and Null signal bleeds on itself and adjacent hyperlanes, and grants +15% squad armor in adjacent raids.',
-    armorBonus: 0.15,
+    id: 'fortress', name: 'Fortress Bastion', tag: 'Fortress', icon: 'shield', color: '#f97316', armorBonus: 0.25,
+    short: 'Guards it and its lanes. −25% damage nearby',
+    desc: 'Vex, Null and Receivership cannot touch this system or its neighbours, and squads raiding here or next door take 25% less damage.',
   },
   observatory: {
-    id: 'observatory', name: 'Observatory / Relic Forge', icon: 'data',
-    desc: 'Harvests +45% bonus Isotopes on this world and grants a permanent +10% research & doctrine speed bonus.',
-    isoMul: 1.45, researchBonus: 0.10,
+    id: 'observatory', name: 'Observatory / Relic Forge', tag: 'Observatory', icon: 'data', color: '#38bdf8',
+    isoMul: 1.75, researchBonus: 0.15, mods: [['labSpeed', 0.15], ['doctrine', 0.15]],
+    short: '+75% Isotopes here. +15% research speed',
+    desc: '+75% Isotopes from this system and +15% research and doctrine speed everywhere.',
   },
   staging: {
-    id: 'staging', name: 'Forward Staging Dock', icon: 'rocket',
-    desc: 'Cuts Dropship Launch Power cost by 35% and speeds deep-space Dropship prep (+25%) for adjacent raids.',
-    launchMul: 0.65, dropSpeedMul: 1.25,
+    id: 'staging', name: 'Forward Staging Dock', tag: 'Staging', icon: 'rocket', color: '#34d399', launchMul: 0.5, dropSpeedMul: 1.5,
+    short: 'Nearby raids: half launch Power, faster drops',
+    desc: 'Raids on this system or next to it cost half the launch Power and dropships arrive 50% faster.',
+  },
+  foundry: {
+    id: 'foundry', name: 'Foundry World', tag: 'Foundry', icon: 'alloy', color: '#fbbf24', mods: [['alloy', 0.15], ['power', 0.15]],
+    short: '+15% Alloy and Power',
+    desc: '+15% Alloy and Power everywhere.',
+  },
+  warcollege: {
+    id: 'warcollege', name: 'War College', tag: 'War College', icon: 'strike', color: '#f87171', mods: [['dmg', 0.06], ['hp', 0.06]],
+    short: '+6% squad damage and HP',
+    desc: '+6% squad damage and HP in every fight.',
+  },
+  muster: {
+    id: 'muster', name: 'Muster Yards', tag: 'Muster', icon: 'gear', color: '#c084fc', mods: [['build', 0.2]],
+    short: 'Training and building 20% faster',
+    desc: 'Troops train and buildings go up 20% faster everywhere.',
+  },
+  exchange: {
+    id: 'exchange', name: 'Salvage Exchange', tag: 'Exchange', icon: 'salvage', color: '#a3e635', mods: [['loot', 0.12], ['salvage', 0.12]],
+    short: '+12% raid loot and Salvage',
+    desc: '+12% raid loot and Salvage everywhere.',
   },
 };
 // What taking an enemy system by force looks like (7 Dec 2026, Star Chart overhaul). Machine minds (STATIC's holdout and
@@ -1167,7 +1185,10 @@ const mkLabel = mk => { const v = Math.round((Number(mk) || 1) * 10) / 10; retur
 // touches it). Hooks for later steps: `holder` (RECEIVERSHIP: its own roster and models are step 2; until then STATIC's)
 // and `boss` (every bossEvery-th column's middle system: step 3 puts a Liquidator fortress there; an ordinary lien now).
 const FRONTIER_TUNE = {
-  x0: 19, dx: 4, rows: [-6, 0, 6], jitter: 1.2,  // column c at x = x0 + dx * c; rows at these z, nudged up to jitter
+  x0: 19, dx: 4, rows: [-6, 0, 6],               // column c at x = x0 + dx * c; rows at these z (only where a system starts: frontSpot)
+  jx: 1.8, jz: 2.8,                              // each system is thrown up to this far off its cell
+  driftX: 2, driftZ: 3, driftCells: 3,           // a slow drift over every few cells bends the rows into clumps and gaps
+  sep: 3, sepCluster: 3.6,                       // two systems that land closer than this are eased apart (further from a Cluster world)
   diag: 0.5, vert: 0.4,                          // chance of a diagonal lane in each gap between two columns; of a lane between two rows
   habEvery: 3, bossEvery: 10, splinter: 1 / 6,   // a habitable world (a colony once held) every 3rd column; a boss slot every 10th; splinter share
   strength: 0.85,                                // a lien's HP and damage over a Mk-matched STATIC base, before alienEdge (as a minor world's)
@@ -1212,8 +1233,8 @@ function frontLanes(seed, i, open) {
 }
 const RIM_LANES = {};
 for (const k in FRONTIER_TUNE.rim) RIM_LANES[k] = [frontId(0, FRONTIER_TUNE.rim[k])];
-// ---- The web (23 Dec 2026, owner): liens now surround the Cluster, not only east of it. A grid cell (c, r) sits at
-// x = x0 + dx * c, z = 6 * r. The eastern corridor keeps its old indexes (c >= 0, r -1..1), so held systems in old saves
+// ---- The web (23 Dec 2026, owner): liens now surround the Cluster, not only east of it. A cell (c, r) starts at
+// x = x0 + dx * c, z = 6 * r (frontSpot moves its system off that, so the chart is no grid). The eastern corridor keeps its old indexes (c >= 0, r -1..1), so held systems in old saves
 // are untouched; every other cell takes an index from WEB0 up, and ids stay 'f<index>' so saves need no new format.
 const WEB0 = 1 << 20, WEB_OFF = 16384, WEB_SPAN = 32768;
 const WEB_NORTH = 2.5;   // the Cluster's northern worlds sit high (Null Terminus at z -10): the north rows start above them
@@ -1305,10 +1326,61 @@ const LIEN_TRAITS = {
 const FRONT_ISOTOPES = GALAXY_TEMPLATES.map(T => T.isotope);
 const FRONT_BIOMES = ['ash', 'glass', 'drowned', 'belt', 'cryo', 'capital'];
 const LIEN_COLORS = ['#fca5a5', '#fdba74', '#fcd34d', '#a7f3d0', '#93c5fd', '#c4b5fd', '#f9a8d4', '#e2e8f0', '#fb923c', '#5eead4'];
+// The chart is uneven on purpose (23 Dec 2026, owner: it looked like a grid). A cell is only where a system starts: a slow
+// drift bends the rows and columns, each system is thrown off its cell, and any two that land on top of each other are
+// eased apart. It all comes from the seed and the cell, so ids, lanes and saves are unchanged.
+function frontDrift(seed, c, r, k) {   // smooth noise in [0, 1) over the cells
+  const u = c / FRONTIER_TUNE.driftCells, v = r / FRONTIER_TUNE.driftCells, i = Math.floor(u), j = Math.floor(v);
+  const ease = t => t * t * (3 - 2 * t), a = ease(u - i), b = ease(v - j), at = (x, y) => frand((seed ^ k) >>> 0, x, y);
+  return (at(i, j) * (1 - a) + at(i + 1, j) * a) * (1 - b) + (at(i, j + 1) * (1 - a) + at(i + 1, j + 1) * a) * b;
+}
+const FRONT_WIDE = 1.15;   // names are wide and short, so systems keep more room across than down
+// the push that keeps `from` at least min away from q (null: it already is)
+function frontPush(from, q, min, share) {
+  const x = (from.x - q.x) / FRONT_WIDE, z = from.z - q.z, d = Math.hypot(x, z);
+  return d >= min || d < 1e-6 ? null : { x: x / d * (min - d) * share * FRONT_WIDE, z: z / d * (min - d) * share };
+}
+function frontOffCluster(at) {   // in full: a Cluster world never moves
+  for (const W of GALAXY_TEMPLATES) {
+    const m = frontPush(at, W, FRONTIER_TUNE.sepCluster, 1);
+    if (m) { at.x += m.x; at.z += m.z; }
+  }
+  return at;
+}
+function frontRaw(seed, c, r) {
+  const T = FRONTIER_TUNE, i = cellIdx(c, r), off = (k, far) => (frand(seed, i, 1000 + k) - 0.5) * 2 * far;
+  return frontOffCluster({
+    x: T.x0 + T.dx * c + off(9, T.jx) + (frontDrift(seed, c, r, 0x51D7) - 0.5) * 2 * T.driftX,
+    z: 6 * r - (r < -1 ? WEB_NORTH : 0) + off(10, T.jz) + (frontDrift(seed, c, r, 0x2B91) - 0.5) * 2 * T.driftZ,
+  });
+}
+const _spotCache = new Map();
+// where a cell's system sits after `n` rounds of easing apart from the cells around it
+function frontEased(seed, c, r, n) {
+  if (!n) return frontRaw(seed, c, r);
+  const key = seed + ',' + c + ',' + r + ',' + n;
+  let at = _spotCache.get(key);
+  if (at) return at;
+  const p = frontEased(seed, c, r, n - 1);
+  at = { x: p.x, z: p.z };
+  for (let dc = -2; dc <= 2; dc++) for (let dr = -2; dr <= 2; dr++) {
+    const m = (dc || dr) && cellIdx(c + dc, r + dr) >= 0 && frontPush(p, frontEased(seed, c + dc, r + dr, n - 1), FRONTIER_TUNE.sep, 0.5);
+    if (m) { at.x += m.x; at.z += m.z; }
+  }
+  frontOffCluster(at);
+  if (_spotCache.size > 6000) _spotCache.clear();
+  _spotCache.set(key, at);
+  return at;
+}
+function frontSpot(seed, c, r) {
+  const at = frontEased(seed, c, r, 2);
+  return { x: Math.round(at.x * 100) / 100, z: Math.round(at.z * 100) / 100 };
+}
 // Lien i of the frontier with this seed, as a fresh world record
 function frontierWorld(seed, i) {
   const web = i >= WEB0, P = cellOf(i);
   const T = FRONTIER_TUNE, c = web ? webRing(P.c, P.r) : P.c, r = web ? P.r : i % FRONT_ROWS, h = k => frand(seed, i, 1000 + k);
+  const at = frontSpot(seed, P.c, P.r);
   const pickH = (arr, k) => arr[Math.floor(h(k) * arr.length) % arr.length];
   const bossCol = !web && (c + 1) % T.bossEvery === 0, boss = bossCol && r === 1;
   let habRow = Math.floor(frand(seed, c, 400) * FRONT_ROWS) % FRONT_ROWS;
@@ -1321,7 +1393,7 @@ function frontierWorld(seed, i) {
     : 'Its garrison is STATIC hardware: enforcers working for the Receivership.';
   return {
     id: 'f' + i, name: `${pickH(LIEN_NAMES.a, 7)} ${pickH(LIEN_NAMES.b, 8)}`, kind: 'lien', faction: 'static', owned: false, tScore: 0, tier: 6,
-    x: Math.round((T.x0 + T.dx * P.c + (h(9) - 0.5) * T.jitter) * 100) / 100, y: 0, z: Math.round((6 * P.r - (P.r < -1 ? WEB_NORTH : 0) + (h(10) - 0.5) * T.jitter * 1.5) * 100) / 100,
+    x: at.x, y: 0, z: at.z,
     r: Math.round((1.1 + 0.5 * h(11)) * 100) / 100, color: pickH(LIEN_COLORS, 12), biome: pickH(FRONT_BIOMES, 6),
     isotope: { id: iso.id, name: iso.name, color: iso.color, val }, desc: `${pickH(LIEN_DESC, 13)} ${crew}`,
     surveyed: false, anomalyChoice: null, dark: 0, trade: false, fed: null, taken: null, landing: null,
@@ -1370,8 +1442,9 @@ function frontWindow(s, c0, c1) {
 // rectangle can never generate without end)
 function frontArea(s, x0, x1, z0, z1, hz) {
   const T = FRONTIER_TUNE, out = [];
-  const c0 = Math.floor((x0 - T.x0) / T.dx), c1 = Math.min(Math.ceil((x1 - T.x0) / T.dx), c0 + 80);
-  const r0 = Math.floor(z0 / 6), r1 = Math.min(Math.ceil((z1 + WEB_NORTH) / 6), r0 + 60);
+  // a system can sit a cell or so off its own (frontSpot), so two more cells are read on every side
+  const c0 = Math.floor((x0 - T.x0) / T.dx) - 2, c1 = Math.min(Math.ceil((x1 - T.x0) / T.dx) + 2, c0 + 80);
+  const r0 = Math.floor(z0 / 6) - 2, r1 = Math.min(Math.ceil((z1 + WEB_NORTH) / 6) + 2, r0 + 60);
   for (let c = c0; c <= c1; c++) for (let r = r0; r <= r1; r++) {
     const i = cellIdx(c, r);
     if (i >= 0 && webRing(c, r) <= hz) out.push(galaxyWorld(s, 'f' + i));
@@ -1436,21 +1509,20 @@ function unpackFront(G) {
 
 // ---- Repossession (7 Dec 2026, endless frontier): the Receivership's counter-raids. Once SIGNAL holds a lien, its
 // Bailiffs file a claim on one exposed system at a time: a held system next to an unheld lien, with fewer than `support`
-// held neighbours (the loneliest first, then the deepest). A notice runs `left` seconds of online time: like a faction's
-// planned move it waits while the game is closed, so nothing is lost in your sleep, and watched or not it ends by the
-// same rule. At the deadline a system with `support` held neighbours holds; a lonely one is repossessed: a colony is
-// occupied (its outpost goes offline; a reclaim incursion takes it back), any other system reverts to a lien (raid it
-// again). Answers before then: break the claim (raid the Bailiffs' camp, a STATIC base at `camp` times a lien's strength
-// with normal loot), settle it (pay `settleSecs` of Alloy and Power income), or take a neighbour so it is supported
-// (the claim lapses at once). One notice at a time and never beside a siege; `gap` seconds of game time (offline too)
-// between notices; the first comes `first` seconds after the first lien falls; never on a system taken in the last `grace`.
-const REPO_TUNE = { first: 1200, gap: 3 * 3600, left: 1800, grace: 900, support: 2, camp: 0.6, settleSecs: 600, scan: 30 };
+// held neighbours (the loneliest first, then the deepest). A notice has no clock (beta.44): it stands, and the system pays
+// `penalty` less (Cluster bonus, Isotopes, its colony's output), until it is answered: break the claim (raid the
+// Bailiffs' camp, a STATIC base at `camp` times a lien's strength with normal loot), settle it (pay `settleSecs` of Alloy
+// and Power income), or take a neighbour so it is supported (the claim lapses at once). One notice at a time and never
+// posted beside a siege; `gap` seconds of game time (offline too) between notices; the first comes `first` seconds after
+// the first lien falls; never on a system taken in the last `grace`. (repossess() is what a deadline used to do: nothing
+// in play calls it now; a colony it occupied in an older save is still reclaimed as before.)
+const REPO_TUNE = { first: 1200, gap: 3 * 3600, grace: 900, support: 2, camp: 0.6, settleSecs: 600, scan: 30, penalty: 0.25 };
+const repoMul = (s, id) => s && s.galaxy && s.galaxy.repo && s.galaxy.repo.at === id ? 1 - REPO_TUNE.penalty : 1;
 function repoState(G) {
-  if (!G.repo || typeof G.repo !== 'object') G.repo = { cd: null, at: null, left: 0, of: 0 };
+  if (!G.repo || typeof G.repo !== 'object') G.repo = { cd: null, at: null };
   const P = G.repo;
   if (P.cd != null && !Number.isFinite(P.cd)) P.cd = REPO_TUNE.gap;
   if (P.at != null && typeof P.at !== 'string') P.at = null;
-  if (!Number.isFinite(P.left)) P.left = 0;
   return P;
 }
 const heldNeighbours = (G, id) => lanesOf(G, id).filter(n => G.worlds[n] && G.worlds[n].owned).length;
@@ -1461,6 +1533,7 @@ function repoTargets(s) {
     const w = G.worlds[id];
     if (!w || !w.owned || id === 'kerros' || w.fed || w.landing) continue;
     if (s.outposts && s.outposts[id] && s.outposts[id].offline) continue;
+    if (isFortressProtected(s, id)) continue;   // a Fortress Bastion on it or next door
     if (w.takenT != null && (s.t || 0) - w.takenT < REPO_TUNE.grace) continue;
     const L = lanesOf(G, id);
     if (!L.some(n => isFrontId(n) && !(G.worlds[n] && G.worlds[n].owned))) continue; // no lien next door to stage from
@@ -1474,30 +1547,39 @@ function repoNotice(s) {
   const G = s && s.galaxy, P = G && G.repo;
   if (!P || !P.at || !G.worlds[P.at]) return null;
   const w = G.worlds[P.at], sup = heldNeighbours(G, P.at);
-  return { id: P.at, name: w.name, left: Math.max(0, P.left), of: P.of || REPO_TUNE.left, sup, need: REPO_TUNE.support, colony: !!(s.outposts && s.outposts[P.at]), holds: sup >= REPO_TUNE.support };
+  return { id: P.at, name: w.name, pct: Math.round(REPO_TUNE.penalty * 100), sup, need: REPO_TUNE.support, colony: !!(s.outposts && s.outposts[P.at]) && (COLONY_WORLDS.includes(P.at) || CAPITAL_COLONIES.includes(P.at) || !!w.hab), holds: sup >= REPO_TUNE.support };
 }
 function endRepo(s) {
   const P = repoState(s.galaxy);
-  P.at = null; P.left = 0; P.of = 0; P.cd = REPO_TUNE.gap;
+  P.at = null; P.cd = REPO_TUNE.gap;
 }
 function postRepo(s, id) {
   const G = ensureGalaxy(s), P = repoState(G), w = G.worlds[id];
   if (!w || !w.owned || P.at) return null;
-  Object.assign(P, { at: id, left: REPO_TUNE.left, of: REPO_TUNE.left, postedT: s.t || 0 });
-  log(s, 'loss', `Repossession notice: the Receivership's Bailiffs will seize ${w.name} in ${fmtClock(P.left)} of play. Break the claim, settle it, or hold ${REPO_TUNE.support} systems next to it.`);
+  Object.assign(P, { at: id, postedT: s.t || 0 });
+  const pct = Math.round(REPO_TUNE.penalty * 100);
+  log(s, 'loss', `Repossession notice: the Receivership's Bailiffs claim ${w.name}. It pays ${pct}% less until you break the claim, settle it, or hold ${REPO_TUNE.support} systems next to it.`);
   galaxyNews(s, null, `The Receivership filed a claim on ${w.name}.`);
-  pushJuice(s, 'warn', `⚠ Repossession notice: ${w.name} · ${fmtClock(P.left)}`);
+  pushJuice(s, 'warn', `⚠ Repossession notice: ${w.name} pays ${pct}% less until you answer it`);
   return P;
 }
 function repossess(s, id) {
   const G = s.galaxy, w = G.worlds[id], op = s.outposts && s.outposts[id];
   if (!w) return;
-  if (op) {
+  // the Bailiffs dig in (the colony is occupied) only on the named colony worlds, capitals and habitable liens
+  if (op && (COLONY_WORLDS.includes(id) || CAPITAL_COLONIES.includes(id) || w.hab)) {
     op.offline = true; op.occupier = 'static'; op.repo = true;
-    log(s, 'loss', `The Receivership repossessed the ${op.name}: its Bailiffs hold the relay. Launch a reclaim incursion to take it back.`);
+    log(s, 'loss', `The Receivership repossessed the ${op.name}: its Bailiffs hold the relay. Launch a reclaim raid to take it back.`);
     galaxyNews(s, null, `The Receivership occupied the colony on ${w.name}.`);
     pushJuice(s, 'warn', `⚠ ${w.name} repossessed: its colony is occupied`);
     return;
+  }
+  // Any other system goes back to the Receivership whole. Its colony is put away, buildings and all, until it is retaken.
+  if (op) {
+    if (s.activeBase === id) visitBase(s, 'hq');
+    if (s.siege && s.siege.target === id) { const sg = s.siege; s.siege = null; siegeEnded(s, sg); }
+    (s.lostColonies || (s.lostColonies = {}))[id] = op;
+    delete s.outposts[id];
   }
   // 8 Dec 2026: a world lost to repossession goes to the Receivership (its raid record shows it as the holder)
   Object.assign(w, { owned: false, faction: 'static', taken: null, takenT: null, landing: null, dark: 0, repo: (w.repo || 0) + 1, holder: RECEIVERSHIP.id });
@@ -1509,18 +1591,15 @@ function repossess(s, id) {
 }
 // A Cluster world lost to the Receivership: the Cluster is no longer whole (its once-only reward stays paid)
 function breakCluster(s) { if (s.galaxy) noteNodes(s); }
-// The deadline: held with `support` neighbours, repossessed without. The same rule watched, unattended or offline.
+// A second held neighbour answers a claim by itself; without one it stands.
 function resolveRepo(s) {
   const G = s.galaxy, P = repoState(G), id = P.at, w = id && G.worlds[id];
   const sup = w ? heldNeighbours(G, id) : 0;
+  if (w && w.owned && sup < REPO_TUNE.support) return { outcome: 'standing', sup };
   endRepo(s);
   if (!w || !w.owned) return { outcome: 'gone', sup };
-  if (sup >= REPO_TUNE.support) {
-    log(s, 'win', `The claim on ${w.name} lapsed: SIGNAL holds ${sup} systems next to it, and the Bailiffs will not cross them.`);
-    return { outcome: 'held', sup };
-  }
-  repossess(s, id);
-  return { outcome: 'lost', sup };
+  log(s, 'win', `The claim on ${w.name} lapsed: SIGNAL holds ${sup} systems next to it, and the Bailiffs will not cross them.`);
+  return { outcome: 'held', sup };
 }
 function tickRepo(s, dt) {
   if (!s.galaxy || s.galaxy.v !== 2) return;
@@ -1529,12 +1608,9 @@ function tickRepo(s, dt) {
   if (P.at) {
     const w = G.worlds[P.at];
     if (!w || !w.owned) { endRepo(s); return; }
+    if (isFortressProtected(s, P.at)) { log(s, 'win', `A Fortress Bastion covers ${w.name}: the Receivership drops its claim.`); endRepo(s); return; }
     // reinforced: a second held neighbour ends the claim at once
-    if (heldNeighbours(G, P.at) >= REPO_TUNE.support) { resolveRepo(s); return; }
-    if (s._offline) return; // the notice waits while the game is closed
-    if (s.raid && s.raid.repo === P.at) return; // and while SIGNAL is raiding the Bailiffs' camp
-    P.left -= dt;
-    if (P.left <= 0) resolveRepo(s);
+    if (heldNeighbours(G, P.at) >= REPO_TUNE.support) resolveRepo(s);
     return;
   }
   if (P.cd > 0) P.cd = Math.max(0, P.cd - dt); // the gap runs offline too
@@ -2365,6 +2441,156 @@ function denyIntent(s, fid) {
   return { ok: true };
 }
 
+// ---- Channels (24 Dec 2026, F16): talking to a faction face to face. Rules only: the words are in comms_text.js, the
+// screen in comms.js. Words move relation a little, once each, through addRel; every deed goes through the functions above.
+// S.comms: { met, last, calls, asked, topics, askAt, used }, made on demand and kept through a Rollback (they remember).
+const COMMS_TUNE = { firstRel: [5, 0, -5], topicRel: 1, askGap: 7200 };
+const COMMS_FACTIONS = ['mycelia', 'archon', 'abyssal'];              // the three who can be moved by words
+const COMMS_FIDS = ['mycelia', 'archon', 'abyssal', 'null', 'vex', 'static'];
+// relation for each answer of each question (index = answer); the words are in comms_text.js
+const COMMS_ASK = {
+  mycelia: { names: [4, -4, 0], sleep: [4, 0, -4], weed: [4, 0, -4], lonely: [4, 0, -4] },
+  archon:  { truth: [4, 0, -4], forget: [4, 0, -4], statue: [4, 0, -4], last: [4, 0, -4] },
+  abyssal: { hail: [4, 0, -4], wreck: [4, 0, -4], quiet: [4, 0, -4], song: [4, 0, -4] },
+};
+function commsState(s) {
+  const C = s.comms && typeof s.comms === 'object' && !Array.isArray(s.comms) ? s.comms : (s.comms = {});
+  for (const k of ['met', 'last', 'calls', 'asked', 'topics', 'askAt', 'used']) if (!C[k] || typeof C[k] !== 'object') C[k] = {};
+  return C;
+}
+const commsMover = (s, fid) => { const E = COMMS_FACTIONS.includes(fid) && ensureGalaxy(s).empires[fid]; return E && !E.broken ? E : null; };
+// First words: once per faction. For the three who listen it counts as contact, and the answer moves relation once.
+function commsHail(s, fid, i) {
+  if (!COMMS_FIDS.includes(fid) || !(i >= 0 && i < COMMS_TUNE.firstRel.length)) return { ok: false, d: 0, msg: 'Nobody answers.' };
+  const C = commsState(s);
+  if (C.met[fid]) return { ok: false, d: 0, msg: 'You have already spoken.' };
+  C.met[fid] = 1;
+  const E = commsMover(s, fid);
+  if (!E) return { ok: true, d: 0, msg: '' };
+  meetFaction(s, fid);
+  const d = addRel(s, fid, COMMS_TUNE.firstRel[i], 'First words');
+  return { ok: true, d: Math.round(d), msg: '' };
+}
+// Their question to the player: the next one not yet answered, at most one per faction in COMMS_TUNE.askGap of play
+function commsAskDue(s, fid) {
+  const Q = COMMS_ASK[fid], C = commsState(s);
+  if (!Q || !C.met[fid] || !commsMover(s, fid)) return null;
+  const at = C.askAt[fid];
+  if (Number.isFinite(at) && s.t >= at && s.t - at < COMMS_TUNE.askGap) return null;   // (a clock that ran backwards never blocks)
+  const done = C.asked[fid] || {};
+  return Object.keys(Q).find(q => !(q in done)) || null;
+}
+function commsAnswer(s, fid, qid, i) {
+  const Q = COMMS_ASK[fid] && COMMS_ASK[fid][qid], C = commsState(s);
+  if (!Q || !(i in Q)) return { ok: false, d: 0, msg: 'They asked nothing like that.' };
+  if (!commsMover(s, fid)) return { ok: false, d: 0, msg: 'Nobody is left to answer.' };
+  if (C.asked[fid] && qid in C.asked[fid]) return { ok: false, d: 0, msg: 'You have already answered that.' };
+  if (!commsAskDue(s, fid)) return { ok: false, d: 0, msg: 'They have asked enough for now.' };
+  (C.asked[fid] || (C.asked[fid] = {}))[qid] = i;
+  C.askAt[fid] = Math.floor(s.t);
+  const d = addRel(s, fid, Q[i], `You answered: ${qid}`);
+  return { ok: true, d: Math.round(d), msg: '' };
+}
+// A subject the player asks about: remembered for everybody, +1 relation the first time for the three who listen
+function commsTopic(s, fid, id) {
+  if (!COMMS_FIDS.includes(fid) || id == null) return { ok: false, d: 0, msg: 'Nobody answers.' };
+  const C = commsState(s), T = C.topics[fid] || (C.topics[fid] = {});
+  if (T[id]) { T[id]++; return { ok: false, d: 0, msg: 'You have asked that before.' }; }
+  T[id] = 1;
+  const d = commsMover(s, fid) ? addRel(s, fid, COMMS_TUNE.topicRel, 'You asked about them') : 0;
+  return { ok: true, d: Math.round(d), msg: '' };
+}
+// The next sentence of a pool of n: every one is used before the first returns
+function commsPick(s, key, n) {
+  if (!(n > 0)) return -1;
+  const U = commsState(s).used, k = U[key] | 0;
+  U[key] = k + 1;
+  return k % n;
+}
+// What happened since the last call: the faction's history entries newer than the one noted when that call ended (by
+// name, not by time, so a merged or edited save never repeats old news), the treaty then and now, nests cleared and STATIC bases taken
+const commsHistKey = h => h ? `${Math.round(h.t || 0)}|${h.d}|${h.why}` : '';
+const commsNests = s => Object.values(ensureGalaxy(s).worlds).filter(w => w.infestedBy === 'vex').map(w => w.id);
+function commsNews(s, fid) {
+  const L = commsState(s).last[fid], E = ensureGalaxy(s).empires[fid], out = { hist: [], treaty: E ? E.treaty || 0 : 0, treatyWas: L ? L.treaty || 0 : 0, cleared: [], freed: 0 };
+  if (!L) return out;
+  for (const h of (E && E.hist) || []) { if (commsHistKey(h) === L.h) break; out.hist.push(h); }
+  if (fid === 'vex') { const now = commsNests(s); out.cleared = (L.nests || []).filter(id => !now.includes(id)); }
+  if (fid === 'static') out.freed = Math.max(0, liberationCount(s) - (L.freed || 0));
+  return out;
+}
+function commsNote(s, fid, extra) {
+  const C = commsState(s), E = ensureGalaxy(s).empires[fid], was = C.last[fid] || {};
+  const L = C.last[fid] = { t: Math.floor(s.t), h: commsHistKey(E && E.hist && E.hist[0]), treaty: E ? E.treaty || 0 : 0 };
+  if (was.k) L.k = was.k;
+  if (fid === 'vex') L.nests = commsNests(s);
+  if (fid === 'static') L.freed = liberationCount(s);
+  return Object.assign(L, extra);
+}
+
+// ---- Calls from the crew (24 Dec 2026, F16 second part): the story told by the four people of the colony. The words are
+// in crew_text.js. No reward and no number anywhere: what SIGNAL says is only remembered.
+// S.comms.crew: { seen: { call: answer 0 to 2, or -1 = past without an answer }, at, topics, last, rung, rb0, old, cit0 }
+const CREW_TUNE = { gap: 300, door: 1800, young: 600, away: 8 * 3600 };
+// every call in the order in which it can come: [id, who, when]
+const CREW_CALLS = [
+  ['boot', 'wren', 'new'], ['bootold', 'wren', 'old'], ['node1', 'wren', 'raid1won'], ['pike1', 'pike', 'raids2'], ['brandt1', 'brandt', 'nodes2'],
+  ['doc1', 'doc', 'nodes3'], ['rollback1', 'wren', 'rollback1'], ['citadel', 'wren', 'citadel'], ['forest', 'wren', 'metBrood'], ['morning', 'wren', 'metNull'],
+  ['letter', 'brandt', 'star2'], ['door', 'doc', 'kestrel'], ['lamp', 'pike', 'afterDoor'], ['wish', 'doc', 'terminus'], ['quiet', 'wren', 'cluster'],
+];
+const crewLore = id => s => { const L = LORE.find(x => x.id === id); try { return !!(L && L.when(s)); } catch (_) { return false; } };
+const CREW_WHEN = {
+  new: (s, C) => !C.old, old: (s, C) => !!C.old,
+  raid1won: s => ((s.stats && s.stats.raidsWon) || 0) >= 1, raids2: s => ((s.stats && s.stats.raidsWon) || 0) >= 2,
+  nodes2: s => liberationCount(s) >= 2, nodes3: s => liberationCount(s) >= 3,
+  rollback1: (s, C) => (s.rollbacks || 0) > (C.rb0 || 0), citadel: (s, C) => !!(s.liberated && s.liberated.citadel) && !C.cit0,
+  metBrood: s => !!commsState(s).met.mycelia, metNull: s => !!commsState(s).met.null,
+  star2: s => offworldNodes(s) >= 2, kestrel: crewLore('kestrel'), terminus: crewLore('terminus'), decode3: crewLore('decode3'),
+  afterDoor: (s, C) => C.seen.door >= 0 && (s.t || 0) - (C.at.door || 0) >= CREW_TUNE.door,
+  cluster: s => galaxyComplete(s),
+};
+// The first look decides whether the save is older than these calls; for such a save 'boot' and 'node1' are long past
+function crewState(s) {
+  const K = commsState(s);
+  let C = K.crew;
+  if (!C || typeof C !== 'object' || Array.isArray(C)) {
+    const old = ((s.stats && s.stats.raidsWon) || 0) > 0 || (s.rollbacks || 0) > 0 || (s.t || 0) > CREW_TUNE.young;
+    C = K.crew = { seen: old ? { boot: -1, node1: -1 } : {}, rb0: s.rollbacks || 0, old: old ? 1 : 0 };
+    if (s.liberated && s.liberated.citadel) C.cit0 = 1;   // taken long ago: Wren calls about the next time it falls
+  }
+  for (const k of ['seen', 'at', 'topics', 'last', 'rung']) if (!C[k] || typeof C[k] !== 'object') C[k] = {};
+  return C;
+}
+const crewWhen = (s, when) => !when || !!(CREW_WHEN[when] && CREW_WHEN[when](s, crewState(s)));
+// The call that waits now: the first one that is true and not yet answered, five minutes of play after the last
+function crewDue(s) {
+  const C = crewState(s), t = s.t || 0, c = CREW_CALLS.find(x => !(x[0] in C.seen) && crewWhen(s, x[2]));
+  if (!c) return null;
+  const busy = Object.values(C.at).some(a => t >= a && t - a < CREW_TUNE.gap);   // (a clock that ran backwards never blocks)
+  return c[0] === 'boot' || !busy ? c[0] : null;
+}
+const crewWho = id => { const c = CREW_CALLS.find(x => x[0] === id); return c ? c[1] : null; };
+// i = 0 to 2, or -1 for the first call when it is skipped
+function crewAnswer(s, id, i) {
+  const C = crewState(s), c = CREW_CALLS.find(x => x[0] === id);
+  if (!c || id in C.seen || !crewWhen(s, c[2]) || !Number.isInteger(i) || i > 2 || i < (id === 'boot' ? -1 : 0)) return { ok: false };
+  C.seen[id] = i;
+  if (i >= 0) C.at[id] = Math.floor(s.t || 0);
+  return { ok: true };
+}
+// Somebody has called when one of their calls is past
+const crewMet = (s, who) => { const C = crewState(s); return CREW_CALLS.some(c => c[1] === who && c[0] in C.seen && !(C.old && c[0] !== 'bootold' && C.seen[c[0]] < 0)); };
+function crewTopic(s, who, id) { const T = crewState(s).topics, P = T[who] || (T[who] = {}); P[id] = (P[id] || 0) + 1; }
+// What happened since the last talk with them, for the greeting
+function crewNews(s, who) {
+  const L = crewState(s).last[who], st = s.stats || {};
+  return { won: L ? Math.max(0, (st.raidsWon || 0) - (L.won || 0)) : 0, lost: L ? Math.max(0, (st.lost || 0) - (L.lost || 0)) : 0, siege: L ? L.siege : undefined };
+}
+function crewNote(s, who) {
+  const st = s.stats || {};
+  crewState(s).last[who] = { t: Math.floor(s.t || 0), won: st.raidsWon || 0, lost: st.lost || 0, siege: s.siege ? Math.round(s.siege.postedT || 0) : undefined };
+}
+
 // ---- Surveys, anomalies, claims and colonies
 // Lattice Halo: with a Synod Trade Pact (or the observatory held) surveys are free and 3x faster
 function latticeCharts(s) {
@@ -2600,8 +2826,8 @@ function galaxyBonusRaw(s) {
     const w = G.worlds[wid];
     if (wid === 'kerros' || w.dark > 0 || s.outposts?.[wid]?.offline) continue;
     if (!w.owned && !w.trade) continue;
-    const r = worldBonusRaw(w, !w.owned);
-    a += r.a; d += r.d; m += r.m;
+    const r = worldBonusRaw(w, !w.owned), k = repoMul(s, wid);
+    a += r.a * k; d += r.d * k; m += r.m * k;
   }
   return { a, d, m };
 }
@@ -2619,7 +2845,7 @@ function isoRawOf(s, w) {
   const tm = TSCORE_MUL[clamp(w.tScore || 0, 0, 3)] || 1;
   const specMul = (w.owned && w.spec === 'observatory') ? (WORLD_SPECS.observatory.isoMul || 1.45) : 1;
   const accordMul = (s && s.galaxy && s.galaxy.empires && (s.galaxy.empires.abyssal?.treaty || 0) >= 2) ? (1 + (DIPLO_TUNE.accord.abyssal || 0.15)) : 1;
-  if (w.owned) return s.outposts?.[w.id]?.offline ? 0 : 0.08 * w.isotope.val * tm * specMul * accordMul;
+  if (w.owned) return s.outposts?.[w.id]?.offline ? 0 : 0.08 * w.isotope.val * tm * specMul * accordMul * repoMul(s, w.id);
   return w.trade ? 0.04 * w.isotope.val * tm * accordMul : 0;
 }
 function isotopeRaw(s) {
@@ -2643,7 +2869,7 @@ function heldYield(s, id) {
   const G = ensureGalaxy(s), w = galaxyWorld(s, id);
   if (!w || id === 'kerros') return null;
   const tm = TSCORE_MUL[clamp(w.tScore || 0, 0, 3)] || 1, wt = worldWt(w), mine = !!w.owned;
-  const raw = galaxyBonusRaw(s), me = worldBonusRaw(w, false), cap = GALAXY_DMG_CAP - 1;
+  const raw = galaxyBonusRaw(s), full = worldBonusRaw(w, false), k = repoMul(s, id), me = { a: full.a * k, d: full.d * k, m: full.m * k }, cap = GALAXY_DMG_CAP - 1;
   const counted = mine && !(w.dark > 0) && !s.outposts?.[id]?.offline;
   // a trade world already counts as a trade route: taking it swaps that for its full weight
   const tr = !mine && w.trade && !(w.dark > 0) ? worldBonusRaw(w, true) : { a: 0, d: 0, m: 0 };
@@ -2652,12 +2878,12 @@ function heldYield(s, id) {
     if (counted) return tot > 0 ? x * f(tot) / tot : x;
     return Math.max(0, f(tot - (was || 0) + x) - f(tot));
   };
-  const isoMe = w.isotope ? 0.08 * w.isotope.val * tm : 0, isoTot = isotopeRaw(s);
+  const isoMe = w.isotope ? 0.08 * w.isotope.val * tm * k : 0, isoTot = isotopeRaw(s);
   const isoShare = counted ? (isoTot > 0 ? isoMe * dimRet(isoTot, GALAXY_DR.iso) / isoTot : isoMe) : Math.max(0, dimRet(isoTot + isoMe, GALAXY_DR.iso) - dimRet(isoTot, GALAXY_DR.iso));
   return {
     alloy: share(raw.a, me.a, GALAXY_DR.alloy, null, tr.a), data: share(raw.d, me.d, GALAXY_DR.data, null, tr.d), dmg: share(raw.m, me.m, GALAXY_DR.dmg, cap), half: wt < tm,
     iso: isoShare, isoName: w.isotope ? w.isotope.name : '',
-    colony: COLONY_WORLDS.includes(id) || (CAPITAL_COLONIES.includes(id) && !w.fed) || (w.kind === 'lien' && !!w.hab), goal: CLUSTER_GOAL.includes(id),
+    colony: colonyWorld(id, w), goal: CLUSTER_GOAL.includes(id),
     dome: id === 'thorn' ? GALAXY_TAKE.thornDome : 0, trait: w.kind === 'lien' ? w.trait : null,
     // past the knee every system adds less: the share of its own raw weight it pays now (1 below the knee)
     dr: me.a > 0 ? share(raw.a, me.a, GALAXY_DR.alloy, null, tr.a) / me.a : 1,
@@ -2728,15 +2954,18 @@ function hasAdjacentStaging(s, planetId) {
   }
   return false;
 }
-function observatoryCount(s) {
+// held systems of a specialization that are paying (not dark, not occupied), and what they count for once stacked
+function specCount(s, specId) {
   const W = s && s.galaxy && s.galaxy.worlds;
   let n = 0;
   if (W) for (const id in W) {
     const w = W[id];
-    if (w && w.owned && w.spec === 'observatory' && !(w.dark > 0) && !s.outposts?.[id]?.offline) n++;
+    if (w && w.owned && w.spec === specId && !(w.dark > 0) && !s.outposts?.[id]?.offline) n++;
   }
   return n;
 }
+const specStack = n => Math.min(n, SPEC_STACK.full) + Math.max(0, n - SPEC_STACK.full) * SPEC_STACK.after;
+function observatoryCount(s) { return specCount(s, 'observatory'); }
 // Hyperlane Supply-Line Isolation: an enemy world with ZERO hyperlane paths to any friendly-to-it
 // faction capital/supply hub is tagged `isolated: true` -> -20% enemy building & defender HP in raids.
 function isWorldIsolated(s, planetId) {
@@ -2821,9 +3050,9 @@ function tickGalacticPressure(s, dt) {
       target.infestedBy = 'vex';
       target.infestT = s.t || 0;
       res.infested = target.id;
-      log(s, 'loss', `Vex Swarm infestation detected on ${target.name}! Launch a Containment Op or fortify adjacent worlds as Fortress Bastions.`);
-      galaxyNews(s, 'vex', `Vex Swarm infested ${target.name}.`);
-      pushJuice(s, 'warn', `⚠ Vex Infestation: ${target.name}`);
+      log(s, 'sys', `A Vex nest on ${target.name}. Clear it for Salvage.`);
+      galaxyNews(s, 'vex', `A Vex nest appeared on ${target.name}.`);
+      pushJuice(s, 'milestone', `A Vex nest on ${target.name}. Clear it for Salvage.`);
     }
   }
 
@@ -2845,8 +3074,8 @@ function tickGalacticPressure(s, dt) {
       const target = cands[0];
       target.signalBleed = true;
       res.bled = target.id;
-      log(s, 'loss', `Null signal bleed disrupting ${target.name}. Launch a Containment Op or build a Fortress Bastion.`);
-      galaxyNews(s, 'null', `Null signal bleed struck ${target.name}.`);
+      log(s, 'sys', `A Null signal bleed on ${target.name}. Clear it for Salvage.`);
+      galaxyNews(s, 'null', `A Null signal bleed appeared on ${target.name}.`);
     }
   }
   return res;
@@ -2856,10 +3085,10 @@ function containmentOps(s) {
   for (const w of Object.values(G.worlds || {})) {
     if (!w) continue;
     if (w.infestedBy === 'vex') {
-      ops.push({ id: w.id, planetId: w.id, name: w.name, kind: 'vex_infestation', faction: 'vex', label: `Purge Vex infestation on ${w.name}`, world: w });
+      ops.push({ id: w.id, planetId: w.id, name: w.name, kind: 'vex_infestation', faction: 'vex', label: `A Vex nest on ${w.name}. Clear it for Salvage.`, world: w });
     }
     if (w.signalBleed || (w.owned && (w.dark || 0) > 0)) {
-      ops.push({ id: w.id, planetId: w.id, name: w.name, kind: 'null_bleed', faction: 'null', label: `Clear Null signal bleed on ${w.name}`, world: w });
+      ops.push({ id: w.id, planetId: w.id, name: w.name, kind: 'null_bleed', faction: 'null', label: w.signalBleed ? `A Null signal bleed on ${w.name}. Clear it for Salvage.` : `Clear Null signal bleed on ${w.name}`, world: w });
     }
   }
   return ops;
@@ -2938,7 +3167,7 @@ function rollbackGalaxy(s, seed) {
   // is a new one (its own seed), and no claim stands. Best depth is kept outside the galaxy (s.frontBest).
   for (const id in G.worlds) if (isFrontId(id)) delete G.worlds[id];
   G.front = { v: 1, seed: seed != null ? seed >>> 0 : (frontSeed(G) + 0x9E3779B9) >>> 0, d: {} };
-  G.repo = { cd: null, at: null, left: 0, of: 0 };
+  G.repo = { cd: null, at: null };
   for (const W of GALAXY_TEMPLATES) {
     const w = G.worlds[W.id];
     if (!w) { G.worlds[W.id] = newGalaxyWorld(W); continue; }
@@ -3245,10 +3474,10 @@ function lodeField(T, seed, vents) {
 // inside its east end (the Dropship Strip leaves room for no more on that side), three stepped back along the west flank.
 // Each keeps 3 m clear of every Alloy clump, ring and bank.
 const BASE_GEYSERS = [
-  { id: 'g0', x: -16.0, z: 7.8,  name: 'South-West Updraft Vent' },
-  { id: 'g1', x: 7.6,   z: 10.2, name: 'East Updraft Vent' },
-  { id: 'g2', x: -16.4, z: 0.8,  name: 'West Updraft Vent' },
-  { id: 'g3', x: -14.8, z: -5.8, name: 'North-West Updraft Vent' },
+  { id: 'g0', x: -16.0, z: 7.8,  name: 'South-West Power Station' },
+  { id: 'g1', x: 7.6,   z: 10.2, name: 'East Power Station' },
+  { id: 'g2', x: -16.4, z: 0.8,  name: 'West Power Station' },
+  { id: 'g3', x: -14.8, z: -5.8, name: 'North-West Power Station' },
 ];
 // The capacitor bank beside each vent (ruling 88): a squat ground battery block out from the relay along the vent's own
 // bearing, so it sits behind the vent, away from the pad and the field. The ring is the vent's footprint (world3d.js draws it
@@ -3283,13 +3512,18 @@ const BROADCAST_TUNE = { core: 0.35, team: 0.4, bayOrbit: 0.5, fuse: true };
 // The Lantern: SIGNAL's broadcast ship, holding station off the base. Its Signal refills over time (faster
 // for every Static Mast toppled and every Relay Beacon standing). Each broadcast has a fixed cost and its own
 // cooldown, and none of them can be aimed into a jamming field except Blackout.
+// Founder, 24 Dec 2026 ("freely spam abilities ... trivialize every base"): each use of a broadcast adds its `step` to
+// its own price for the rest of that raid. Signal upgrades stay worth buying (more regen and more max Signal both buy
+// more uses), but a price that passes the Lantern's maximum closes that broadcast until the next raid.
+// Id 'wave' is the Barrage (it was Carrier Wave): the id stays so old saves keep it open.
+const BARRAGE_TUNE = { rockets: 14, first: 0.15, gap: 0.09, flight: 0.7, dmg: 20, splash: 1.1, colors: ['#ff5d8f', '#ffd23a', '#7dd3fc', '#a78bfa', '#34d399'] };
 const BROADCASTS = {
-  spike:     { id: 'spike',     hk: 'Q', name: 'Signal Spike', icon: 'strike', kind: 'energy', cost: 5, cd: 4,  radius: 2.2, unlock: UNLOCK_WINS.spike, desc: `A precision energy spike. Heavy damage where it lands, then it arcs to the nearest structure on clear ground for half. Cores take only ${Math.round(BROADCAST_TUNE.core * 100)}% of it.` },
-  beacon:    { id: 'beacon',    hk: 'W', name: 'Relay Beacon', icon: 'mast',   kind: 'cyan',   cost: 4, cd: 6,  radius: 4.6, unlock: UNLOCK_WINS.beacon, desc: 'Plants a relay on clear ground. Its bubble cancels static, slowly heals troops, speeds up Signal, and dropships can land inside it. STATIC will shoot it. Up to 3 at once.' },
-  blackout:  { id: 'blackout',  hk: 'E', name: 'Blackout',     icon: 'emp',    kind: 'emp',    cost: 8, cd: 18, radius: 5,   unlock: UNLOCK_WINS.blackout, lockBuilding: false, noBuildingLock: true, desc: 'Stuns defences and conscripts for 5s and punches an 8s hole in static. Free-aimed on the ground; never locks onto buildings. Works inside a jamming field.' },
-  overclock: { id: 'overclock', hk: 'R', name: 'Surge',        icon: 'good',   kind: 'good',   cost: 4, cd: 14, radius: 5.5, unlock: UNLOCK_WINS.overclock, lockBuilding: false, desc: 'For 7s, troops inside the field fire 45% faster and move 25% faster.' },
-  hijack:    { id: 'hijack',    hk: 'T', name: 'Hijack',       icon: 'sub',    kind: 'cyan',   cost: 7, cd: 22, radius: 1.5, unlock: UNLOCK_WINS.hijack, lockBuilding: true, desc: 'Takes over one STATIC defence for 9s. It turns on its own base and hits 50% harder.' },
-  wave:      { id: 'wave',      hk: 'Y', name: 'Carrier Wave', icon: 'power',  kind: 'energy', cost: 9, cd: 26, radius: 0.9, unlock: UNLOCK_WINS.wave, desc: `A beam from the Lantern through your aim point and on across the base. Hits everything on the line until it meets static. Cores take only ${Math.round(BROADCAST_TUNE.core * 100)}% of it.` },
+  spike:     { id: 'spike',     hk: 'Q', name: 'Signal Spike', icon: 'strike', kind: 'energy', cost: 5, step: 3, cd: 4,  radius: 2.2, unlock: UNLOCK_WINS.spike, desc: `A precision energy spike. Heavy damage where it lands, then it arcs to the nearest structure on clear ground for half. Cores take only ${Math.round(BROADCAST_TUNE.core * 100)}% of it.` },
+  beacon:    { id: 'beacon',    hk: 'W', name: 'Relay Beacon', icon: 'mast',   kind: 'cyan',   cost: 4, step: 2, cd: 6,  radius: 4.6, unlock: UNLOCK_WINS.beacon, desc: 'Plants a relay on clear ground. Its bubble cancels static and dropships can land inside it. While it stands, Signal refills faster. STATIC will shoot it. Up to 3 at once.' },
+  blackout:  { id: 'blackout',  hk: 'E', name: 'Blackout',     icon: 'emp',    kind: 'emp',    cost: 8, step: 5, cd: 18, radius: 5,   unlock: UNLOCK_WINS.blackout, lockBuilding: false, noBuildingLock: true, desc: 'Stuns defences and conscripts for 5s and punches an 8s hole in static. Free-aimed on the ground; never locks onto buildings. Works inside a jamming field, but lasts half as long there.' },
+  overclock: { id: 'overclock', hk: 'R', name: 'Surge',        icon: 'good',   kind: 'good',   cost: 4, step: 2, cd: 14, radius: 5.5, unlock: UNLOCK_WINS.overclock, lockBuilding: false, desc: 'For 7s, troops inside the field fire 45% faster and move 25% faster.' },
+  hijack:    { id: 'hijack',    hk: 'T', name: 'Hijack',       icon: 'sub',    kind: 'cyan',   cost: 7, step: 5, cd: 22, radius: 1.5, unlock: UNLOCK_WINS.hijack, lockBuilding: true, desc: 'Takes over one STATIC defence for 9s. It turns on its own base and hits 50% harder.' },
+  wave:      { id: 'wave',      hk: 'Y', name: 'Barrage',      icon: 'power',  kind: 'energy', cost: 9, step: 6, cd: 26, radius: 3.6, unlock: UNLOCK_WINS.wave, desc: `A volley of small rockets from the Lantern rains on the circle you aim. Rockets that come down in static fizzle. Cores take only ${Math.round(BROADCAST_TUNE.core * 100)}% of it.` },
 };
 
 const BASE_ENGINES = {
@@ -3365,7 +3599,7 @@ const RAID_BUILDINGS = {
   turret:    { name: 'Compliance Turret', kind: 'kinetic', hp: 135, dmg: 11, range: 9.5,  cd: 0.85, r: 1.5, dt: 'kinetic', at: 'armored', desc: 'Rapid kinetic gun. Kill it first to protect light squads.' },
   plasma:    { name: 'Audit Lance',       kind: 'energy',  hp: 185, dmg: 20, range: 11.2, cd: 1.45, r: 1.7, dt: 'energy',  at: 'armored', desc: 'Long-range energy lance. Melts armoured units.' },
   emp_tower: { name: 'Pacifier Coil',     kind: 'emp',     hp: 150, dmg: 14, range: 10.0, cd: 1.15, r: 1.5, dt: 'emp',     at: 'shielded', chain: 2, desc: 'EMP that arcs from its target to two more troops nearby. Keep your squads spread out.' },
-  mast:      { name: 'Static Mast',       kind: 'threat',  hp: 150, dmg: 0,  range: 0,    cd: 1.0,  r: 1.3, at: 'shielded', field: 7.5, desc: 'Projects a jamming field. The Lantern cannot broadcast into it and troops inside fire 25% slower. Topple it to clear the ground, speed up Signal and crack the Quota Core\'s firewall.' },
+  mast:      { name: 'Static Mast',       kind: 'threat',  hp: 150, dmg: 0,  range: 0,    cd: 1.0,  r: 1.3, at: 'shielded', field: 7.5, desc: 'Projects a jamming field. A Lantern broadcast into it is spent for nothing, and troops inside fire 25% slower. Topple it to clear the ground, speed up Signal and crack the Quota Core\'s firewall.' },
   reprint:   { name: 'Reprint Bay',       kind: 'threat',  hp: 210, dmg: 0,  range: 0,    cd: 1.0,  r: 1.9, at: 'armored',  reprint: 11, desc: 'Prints a fresh conscript every few seconds once the incursion starts, and faster during an uplink. Destroy it to stop the flow.' },
   // Posture structures (see POSTURES): each one asks for a specific answer from the player.
   shield:    { name: 'Indemnity Projector', kind: 'threat', hp: 150, dmg: 0, range: 0, cd: 1.0, r: 1.4, at: 'shielded', guard: 6.5, desc: 'Insures every structure under its dome: they take 60% less damage. EMP shreds it; Blackout or a stun switches the dome off.' },
@@ -3454,7 +3688,7 @@ const RESEARCH = [
 const RESEARCH_SUBS = {
   arsenal:   [{ id: 'squads', name: 'Squad Tactics', intro: 'Raw power or toughness: a fork at tier 3.' }, { id: 'reach', name: 'Long Reach', intro: 'Spotters and rockets that strike from outside the defences.' }, { id: 'heavy', name: 'Heavy Metal', intro: 'Breakers, sleds and walkers. Light Frames needs Command Bandwidth.' }],
   logistics: [{ id: 'fab', name: 'Fabrication', intro: 'How fast and how cheaply troops come off the line.' }, { id: 'archive', name: 'Archive Relay', intro: 'Where Data, loot and research threads come from.' }, { id: 'lab', name: 'Lab Throughput', intro: 'Lean or flash scheduling for every project after it.' }],
-  spectrum:  [{ id: 'drones', name: 'Recon Drones', intro: 'Flights that bring back Data, Salvage and keys.' }, { id: 'lantern', name: 'Lantern Signal', intro: 'Signal regen and the Wisp that jams raiders.' }, { id: 'vault', name: 'Memory Vault', intro: 'Recovered memories, Subroutine slots and a Data surge.' }],
+  spectrum:  [{ id: 'drones', name: 'Recon Drones', intro: 'Flights that bring back Data, Salvage and keys.' }, { id: 'lantern', name: 'Lantern Signal', intro: 'Signal regen and the Wisp that jams attackers.' }, { id: 'vault', name: 'Memory Vault', intro: 'Recovered memories, Subroutine slots and a Data surge.' }],
 };
 const BRANCHES = {
   arsenal:   { name: 'Arsenal',   kind: 'strike', angle: -90, intro: 'Squads that hit harder or last longer, reach that outranges the defences, and heavy hardware.' },
@@ -3670,7 +3904,7 @@ const STAGES = [
     goalText: s => isHomeBuilt(s, 'refinery') ? 'Extraction Hub online!' : homeBuildingEntry(s, 'refinery')?.status === 'building' ? 'Worker building…' : 'Place Extraction Hub (60 Alloy)',
     frac: s => homeBuildingProgress(s, 'refinery'),
     done: s => isHomeBuilt(s, 'refinery'),
-    rewardText: '+100 Alloy, +40 Power · Opens the Pipeline, the Barracks & Updraft Vents',
+    rewardText: '+100 Alloy, +40 Power · Opens the Pipeline, the Barracks & Power Stations',
     gives: { alloy: 100, power: 40 }, reward: s => giveRes(s, { alloy: 100, power: 40 }) },
   { id: 1, title: 'Step 2 · Add Haulers', focus: 'hq',
     hint: GH(1, 'Tap +1 Hauler until you have four.'),
@@ -4215,6 +4449,7 @@ function decodeCampaignSave(raw, opts) {
   } : { byBase: {}, recent: [], hadLoss: !!(s.stats.raidsWon || s.firstRaidLosses || s.life?.fallen || s.rollbacks) };
   const out = ensureRaidState(s);
   w5Init(s);   // Ruling 265: an old save gets every Wave 5 field it lacks (after the other migrations: the modules create baseLayout-like fields)
+  payDefenseGear(out);
   claimDailyBeryl(out, opts && opts.now);   // opening the game: the daily drop (once per real day)
   return out;
 }
@@ -5198,6 +5433,29 @@ function disbandDropship(s, id) {
 // ---------------------------------------------------------------- Wave 5 bridge (Ruling 265): one fault-tolerant facade, absent = no-op
 const W5 = () => (typeof globalThis !== 'undefined' && globalThis.SNS_WAVE5_BRIDGE) || null;
 function w5Init(s) { const b = W5(); if (b) b.initWave5State(s); }
+// The troopers that defend Forward Command are the ones that fly raids: the same health and damage (research, refits,
+// hardware, relics, their Dropship's veteran stars). Where they stand, their reach and their pace come from basedef_v2.
+function homeSquadStats(s) {
+  const c = ctx(s), solari = relicActive(s, 'archon'), nul = relicActive(s, 'null'), out = {};
+  for (const ds of s.dropships || []) {
+    if (!ds) continue;
+    const vm = vetMul(shipVet(ds)), ship = out[ds.id] = {};
+    for (const u in ds.units || {}) {
+      const U = UNITS[u], uc = UNIT_COMBAT[u];
+      if (!U || !uc || !(ds.units[u] > 0)) continue;
+      ship[u] = {
+        hp: Math.round(U.hp * c.P('hp') * 2.2 * (solari ? 1.2 : 1) * vm),
+        dmg: U.dmg * c.P('dmg') * c.P('dmg_' + U.dt) * 1.45 * (u === 'scrapper' ? c.P('breaker') : 1) * (nul ? 1.18 : 1) * vm,
+        fireRate: 1 / (uc.cd * (solari ? 0.88 : 1)),
+        rangeMul: u === 'sniper' || u === 'rocket' || u === 'howitzer' ? c.P('range') : 1,
+        speedMul: nul ? 1.22 : 1, healMul: c.P('hp') * c.P('heal') * vm,
+        armorDR: uc.armorDR || 0, vsArmored: uc.vsArmored || 1, vsShield: uc.vsShield || 1,
+      };
+    }
+  }
+  return out;
+}
+if (typeof globalThis !== 'undefined' && globalThis.SNS_BASEDEF && globalThis.SNS_BASEDEF.setHost) globalThis.SNS_BASEDEF.setHost({ income: s => steadyIncome(s), squadStats: homeSquadStats });
 function w5Mods(s, m) { const b = W5(); return b ? b.composeWave5Mods(s, m, { cache: true }) : m; }
 function computeMods(s) {
   const mul = {}, add = {};
@@ -5303,16 +5561,16 @@ function computeMods(s) {
     if (G.worlds && G.worlds.wreck && G.worlds.wreck.anomalyChoice === 'relight') { label = 'Wreckline beacon'; M('data', 1 + DIPLO_TUNE.relightData); }
     if ((G.empires.archon?.treaty || 0) >= 2) { label = 'Covenant Accord (Synod)'; M('labSpeed', 1 + DIPLO_TUNE.accord.archon); }
     if ((G.empires.null?.treaty || 0) >= 2) { label = 'Quiet Line Accord (Null)'; M('signal', 1 + DIPLO_TUNE.accord.null); }
-    const obsN = observatoryCount(s);
-    if (obsN > 0) {
-      label = `Observatory / Relic Forge x${obsN}`;
-      M('labSpeed', 1 + WORLD_SPECS.observatory.researchBonus * obsN);
-      M('doctrine', 1 + WORLD_SPECS.observatory.researchBonus * obsN);
+    for (const id in WORLD_SPECS) {
+      const sp = WORLD_SPECS[id], n = sp.mods ? specCount(s, id) : 0;
+      if (!n) continue;
+      label = `${sp.name} x${n}`;
+      for (const [stat, per] of sp.mods) M(stat, 1 + per * specStack(n));
     }
   }
   if (s.rollbacks) { label = 'Rollbacks x' + s.rollbacks; for (const k of ['alloy', 'power', 'data']) M(k, 1 + ROLLBACK_PER * s.rollbacks); }
-  if (s.radioSilence) { label = 'Radio Silence'; M('data', RADIO_SILENCE_DATA); }
-  else if (s.loud) { label = 'Loud Broadcast'; M('data', LOUD_DATA); }
+  if (s.radioSilence) { label = 'Visibility: Dark'; M('data', RADIO_SILENCE_DATA); }
+  else if (s.loud) { label = 'Visibility: Loud'; M('data', LOUD_DATA); }
   if (s.research.recon) { /* reconSlots handled by research eff */ }
   return softenCombat(w5Mods(s, { mul, add }));
 }
@@ -5796,7 +6054,7 @@ const STANDING_ORDERS = {
   none:       { id: 'none',       name: 'No standing order', text: 'Everything runs as usual while you are away.' },
   research:   { id: 'research',   name: 'Deep Research',     text: 'After the first hour away the lab runs on: a free thread starts the cheapest project you can afford, and research runs 25% faster.' },
   expedition: { id: 'expedition', name: 'Long Expedition',   text: 'After the first hour away, crews out stay out on 8 h runs that pay 25% more and bring hardware one Mk deeper. Crews that come home go straight back out.' },
-  fortify:    { id: 'fortify',    name: 'Fortify',           text: 'After the first hour away, STATIC\'s ledger fills half as fast, and a siege posted while you are gone meets turrets dealing 25% more damage.' },
+  fortify:    { id: 'fortify',    name: 'Stand guard',       text: 'After the first hour away, STATIC\'s ledger fills half as fast, and a siege posted while you are gone meets turrets dealing 25% more damage.' },
   stockpile:  { id: 'stockpile',  name: 'Stockpile',         text: 'After the first hour away nothing is spent, and time past the full-rate window counts at 40% instead of 25%.' },
 };
 const STANDING_ORDER_IDS = Object.keys(STANDING_ORDERS);
@@ -6080,7 +6338,7 @@ const WS_TIER = 25;
 function wsTierMul(l) { return 1 + 0.35 * Math.floor(l / WS_TIER); }
 function wsEff(w, l) { return w.per * l * wsTierMul(l); }
 const WORKSHOP = [
-  { id: 'treads',   group: 'refit', name: 'Hauler Treads', stat: 'alloy',   per: 0.08, text: 'Alloy',          base: 30, g: 1.18 },
+  { id: 'treads',   group: 'refit', name: 'Hauler Servos', stat: 'alloy',   per: 0.08, text: 'Alloy',          base: 30, g: 1.18 },
   { id: 'pumps',    group: 'refit', name: 'Well Pumps',     stat: 'power',   per: 0.08, text: 'Power',          base: 30, g: 1.18 },
   { id: 'sorting',  group: 'refit', name: 'Scrap Sorting',  stat: 'salvage', per: 0.05, text: 'Salvage',        base: 45, g: 1.19 },
   { id: 'scrubbers',group: 'refit', name: 'Data Scrubbers', stat: 'data',    per: 0.05, text: 'Data',           base: 60, g: 1.19 },
@@ -6370,6 +6628,8 @@ function rollback(s, build, trialId) {
   // Star Chart: diplomacy, surveys and anomaly choices are kept; holdings reset except federated worlds
   if (s.galaxy) n.galaxy = rollbackGalaxy(s, frontSeedFor(n));
   if (s.bestSnipeStreak) n.bestSnipeStreak = s.bestSnipeStreak;
+  // Channels: they remember every word through a Rollback (SIGNAL does not); nests and STATIC's bases start over
+  if (s.comms) { n.comms = JSON.parse(JSON.stringify(commsState(s))); for (const f in n.comms.last) { const L = n.comms.last[f]; L.treaty = 0; if (L.nests) L.nests = []; if (L.freed) L.freed = 0; } if (n.comms.crew) delete n.comms.crew.cit0; }
   n.sector = genSector(n, 1);
   n.worldBases = genWorldBases(n); // with the kept echoes: walls broken in earlier runs stay broken
   log(n, 'sys', `Firmware rollback #${n.rollbacks} complete. +${Math.max(0, gain)} Doctrine Points. Firmware: ${BUILDS[n.build].name}.`);
@@ -6414,7 +6674,7 @@ function rigTotals(s) {
   for (const id in s.outposts || {}) {
     const op = s.outposts[id];
     if (!op || op.offline) continue;
-    const hubMul = ((op.layout && op.layout.refinery && op.layout.refinery.status === 'built') ? HUB_HAUL_MUL : 1.0) * siegeMul(s, id);
+    const hubMul = ((op.layout && op.layout.refinery && op.layout.refinery.status === 'built') ? HUB_HAUL_MUL : 1.0) * siegeMul(s, id) * repoMul(s, id);
     harvTot += rigOutput(op, 'harv') * hubMul;
     tapTot += rigOutput(op, 'tap') * hubMul;
   }
@@ -6526,8 +6786,18 @@ function raiderBountyMul(s, kind, fixed, c) { return yieldMul(s, fixed, BOUNTY_S
 
 // Wave 5 slice 2 (22 Dec 2026): the home siege radar is on only for a player who can answer it: the guide is finished, at least one turret
 // is built, and nothing else is going on (no raid, no STATIC camp, no skirmish). While it is off its timer simply waits.
+// A radar defense on the field (the five-second brace or the fight)
+const defenseFighting = s => !!(s && s.basedef && (s.basedef.phase === 'prep' || s.basedef.phase === 'live'));
+// The screen says when the player cannot see that field (a window open, another screen or base): the fight then stands
+// still. Time away holds it too (s._offline). Never saved.
+let defenseHeld = false, firstAttackHeld = false;
+function holdDefense(on) { defenseHeld = !!on; }
+// beta.44 item 35: the first attack of a game is called only while the player sees the field. Never saved.
+function holdFirstAttack(on) { firstAttackHeld = !!on; }
 function homeDefenseOn(s) {
-  if (!s || s.raid || s.siege || s.skirmish && (s.skirmish.warnT > 0 || s.skirmish.sweepActive)) return false;
+  if (!s || s.raid) return false;
+  if (defenseFighting(s)) return true;   // a fight already on the field is finished whatever else is pending
+  if (s.siege || s.skirmish && (s.skirmish.warnT > 0 || s.skirmish.sweepActive)) return false;
   if (s.stage != null && s.stage < STAGES.length) return false;
   return turretCount(s) >= 1;
 }
@@ -6548,10 +6818,12 @@ function tick(s, dt, { coarse = dt >= 0.4, overclock = false } = {}) {
   const w5b = W5();
   if (w5b) w5b.tickWave5(s, dt, {
     inRaid: !!s.raid, homeDefense: homeDefenseOn(s),   // Wave 5 slice 2: the siege radar runs once the guide is done and a turret stands
+    holdFight: defenseHeld || !!s._offline, holdFirst: firstAttackHeld || !!s._offline,   // time away: the first attack waits for the player's return
     unlockArchive: (st, id) => unlockArchive(st, id),
     factions: s.galaxy && s.galaxy.empires ? Object.keys(s.galaxy.empires).filter(k => s.galaxy.empires[k] && s.galaxy.empires[k].met) : [],
     worldTaken: (st, id) => !!(st.galaxy && st.galaxy.worlds && st.galaxy.worlds[id] && (st.galaxy.worlds[id].owned || st.galaxy.worlds[id].surveyed)),
   });
+  payDefenseGear(s);
   checkBerylTasks(s);   // Beryl task rewards: each paid once (8 Dec 2026)
   // The displayed site uses its animated Haulers. Other sites build in the background.
   const workerBase = coarse || s.raid || s.transit > 0 ? null : (s.activeBase || 'hq');
@@ -6739,6 +7011,36 @@ function grantGear(s, it) {
     scrapGear(s, worst.uid);
   }
   return A.items.includes(it) ? it : null;
+}
+// Hardware won in Base Defense waits in s.basedef.bountyGear (basedef_v2) until it is moved into the Armory here: on the
+// next tick for a new win, and on load for what older versions never paid. Nothing the player owns is touched: with the
+// rack full (or below the auto-scrap grade) the new piece is paid as its scrap value. Each piece leaves the list as it is
+// paid, so it is paid once.
+const DEF_GEAR = {
+  slot: { optics: 'optic', core: 'core', plating: 'plate', emitter: 'barrel', servo: 'servo', relay: 'core' },
+  grade: { common: 0, uncommon: 1, rare: 2 }, mul: { common: 1, uncommon: 1.35, rare: 1.8 },
+  base: { alloy: 0.06, power: 0.06, salvage: 0.08, dmg: 0.05, hp: 0.05, turret: 0.07 },
+};
+function payDefenseGear(s) {
+  const list = s && s.basedef && s.basedef.bountyGear;
+  if (!Array.isArray(list) || !list.length) return null;
+  const A = ensureArmory(s), out = { kept: 0, scrapped: 0, salvage: 0 };
+  while (list.length) {
+    const g = list.shift();
+    if (!g || typeof g !== 'object') continue;
+    const slot = DEF_GEAR.slot[g.slot] || 'core', S = GEAR_SLOTS[slot], grade = DEF_GEAR.grade[g.rarity] || 0;
+    // its Mk is the era it was won in, read back from its strength; 'turret' has no match in the Armory
+    const era = 1 + Math.round(((+g.value || 0) / ((DEF_GEAR.base[g.affix] || 0.06) * (DEF_GEAR.mul[g.rarity] || 1)) - 1) / 0.2);
+    const affix = [g.affix, 'dmg', 'hp'].find(k => GEAR_AFFIX[k] && k !== S.prim);
+    A.seq++;
+    const it = { uid: 'g' + A.seq, slot, grade, mk: clamp(era || 1, 1, 5), lvl: 0, name: S.names[A.seq % S.names.length], affix: GRADES[grade].affixes ? [affix] : [] };
+    bumpLife(s, 'gear', 1);
+    if (grade >= (A.autoScrap || 0) && A.items.length < gearCap(s)) { A.items.push(it); out.kept++; }
+    else { const v = scrapValue(it); s.res.salvage = (s.res.salvage || 0) + v; out.salvage += v; out.scrapped++; }
+  }
+  const n = out.kept + out.scrapped;
+  if (n) log(s, 'win', `Hardware from Base Defense: ${n} ${n === 1 ? 'piece' : 'pieces'}${out.kept ? `, ${out.kept} in the Armory` : ''}${out.scrapped ? `, ${out.scrapped} scrapped for ${out.salvage} Salvage` : ''}.`);
+  return out;
 }
 function findGear(s, uid) { return ensureArmory(s).items.find(x => x.uid === uid) || null; }
 function equipGear(s, uid) { const it = findGear(s, uid); if (!it) return false; s.armory.eq[it.slot] = uid; return true; }
@@ -7444,7 +7746,7 @@ const SEAL_TUNE = { spike: 0.15 };
 // where a base's strength sits (item 3: "change where the strength sits, never the raw budget"): per base and structure type, a
 // multiplier on that type's damage and on its HP. BUDGET_FIX below then brings the whole base's HP x damage back to its old mean.
 // item 11: Blackout's static hole in seconds (was 8). Its cost is BROADCASTS.blackout.cost (was 6); broadcasts have no cooldown in the code.
-const BLACKOUT_TUNE = { hole: 8 };
+const BLACKOUT_TUNE = { hole: 8, stun: 5, jammed: 0.5 };   // jammed: the share of both that is left for what stands in static
 const BASE_SHIFT = {
   smelter: { mortar: { dmg: 1.8, hp: 0.8 }, burner: { dmg: 1.6, hp: 0.8 }, turret: { dmg: 0.7 } },
   tallow: { mortar: { dmg: 1.8, hp: 0.8 }, burner: { dmg: 1.6, hp: 0.8 }, turret: { dmg: 0.7 } },
@@ -8048,7 +8350,12 @@ function configureAlienArena(R) {
     R.multiCore = true;
     const existing = R.buildings.filter(b => b.isCore);
     if (existing.length < 3 && mainCore) {
-      const wingHp = Math.max(180, Math.round((mainCore.maxHp || 600) * 0.65));
+      // Three hearts share ONE heart's HP, a third each (24 Dec 2026, Founder: "these guys take arbitrarily way too
+      // long to kill"). Until then each wing came on top at 0.65x, so a Tri-Core base asked for 2.3 hearts.
+      const heads = 1 + Math.min(positions.length, 3 - existing.length);
+      const wingHp = Math.max(180, Math.round((mainCore.maxHp || 600) / heads));
+      const left = mainCore.maxHp > 0 ? mainCore.hp / mainCore.maxHp : 1;
+      mainCore.maxHp = wingHp; mainCore.hp = Math.round(wingHp * left);
       for (let wi = 0; wi < positions.length && R.buildings.filter(b => b.isCore).length < 3; wi++) {
         const [px, py] = positions[wi];
         const spot = clearSpot(R, px, py, (mainCore.r || 2.2) + 0.6);
@@ -8347,9 +8654,10 @@ function overchargeNull(R, taxers) {
 function taxMonoliths(R) {
   return R && R.faction === 'null' && Array.isArray(R.buildings) ? R.buildings.filter(b => b.aura === 'tax' && !b.destroyed && !b.converted && !(b.stunT > 0)) : [];
 }
+function broadcastUses(R, id) { const L = R && (R.lantern || R.frigate); return (L && L.uses && L.uses[id]) || 0; }
 function broadcastCost(R, id) {
   const b = BROADCASTS[id];
-  return b ? Math.ceil(b.cost * ((R && R.bcMul) || 1)) + taxMonoliths(R).length * FACTION_RAID.tax.perMonolith : 99;
+  return b ? Math.ceil(b.cost * ((R && R.bcMul) || 1)) + (b.step || 0) * broadcastUses(R, id) + taxMonoliths(R).length * FACTION_RAID.tax.perMonolith : 99;
 }
 function broadcastUnlocked(s, id) {
   const b = BROADCASTS[id];
@@ -8634,7 +8942,7 @@ function wardNote(R, b) {
   if ((b.noteT || 0) <= (R.t || 0)) { b.noteT = (R.t || 0) + 1.5; R.fx.push({ kind: 'order', x: b.x, y: b.y, text: 'WARDED', color: '#ff9f43', t: 0.9, maxT: 0.9 }); }
   if (R.wardNoted) return;
   R.wardNoted = true;
-  raidEvent(R, 'warn', `The ${b.name} is warded: your squads can't hurt it · crack the ward with a Lantern broadcast (Signal Spike, Carrier Wave or Blackout)`, { x: b.x, y: b.y });
+  raidEvent(R, 'warn', `The ${b.name} is warded: your squads can't hurt it · crack the ward with a Lantern broadcast (Signal Spike, Barrage or Blackout)`, { x: b.x, y: b.y });
 }
 // a team of conscripts from the core: the lockdown and purge answers (alerted toward `goal`)
 // from: where the team appears (default: round the core's edge); spread: the radius it appears over
@@ -8756,7 +9064,7 @@ function stageHint(R, id, core) {
   if (id === 'firewall') {
     // a plated core and a standing Quota Mortar in plain words (7 Dec 2026, playtests: Voltaic explained neither)
     const mortar = !R.calm && (R.buildings || []).some(b => b.type === 'mortar' && !b.destroyed && !b.converted);
-    return `${core && core.ward ? `Break the ${cn}'s ward with a Signal Spike, Carrier Wave or Blackout, then shoot it down.` : `Shoot the ${cn} down.`}${R.pulse ? ' Its purge pulse hits every trooper at its foot.' : ''}`
+    return `${core && core.ward ? `Break the ${cn}'s ward with a Signal Spike, Barrage or Blackout, then shoot it down.` : `Shoot the ${cn} down.`}${R.pulse ? ' Its purge pulse hits every trooper at its foot.' : ''}`
       + `${R.corePlate ? ` It is plated: ranged fire does ${Math.round(JOB_TUNE.plate * 100)}%, Breakers in melee ignore the plating.` : ''}${mortar ? ' Don\'t bunch up near the Quota Mortar.' : ''}`;
   }
   return (RAID_STAGES.find(x => x.id === id) || {}).hint || '';
@@ -9762,6 +10070,7 @@ function raidTarget(s, baseId) {
 function startRaid(s, baseId) {
   ensureRaidState(s);
   if (s.raid) return { ok: false, msg: 'A raid is already in progress.' };
+  if (defenseFighting(s)) return { ok: false, msg: 'Your base is under attack. Finish the defense, then launch the raid.' };
   if (s.echo && ECHO_TUNE.lockFleet) return { ok: false, msg: `Your dropships are out on an echo reclaim (${Math.ceil(s.echo.dur - s.echo.t)}s left).` };
   const base = typeof baseId === 'string' && baseId.startsWith('reclaim:') ? occupiedRaidTarget(s, baseId.slice(8))
     : (s._pendingCapitalBase?.id === baseId ? s._pendingCapitalBase : findBase(s, baseId));
@@ -10251,6 +10560,8 @@ function bcResistNote(R, b, kind) {
 // src: 'lantern' for broadcast damage (Signal Spike and its arc, Carrier Wave), which jammed and plated bays resist
 function hitBuilding(s, R, b, dmg, src) {
   if (!b || b.destroyed || b.converted || !(dmg > 0)) return;
+  // a jamming field covers what stands under it: no broadcast damage gets in, even from a blast that lands outside
+  if (src === 'lantern' && jammedAt(R, b.x, b.y)) { if (b.bayV === 'jammed') bayNote(R, b, 'jammed'); return; }
   if (b.ward && src === 'lantern') crackWard(R, b); // the warded heart (WARD_TUNE): the first broadcast to reach it cracks the ward
   if (coreSealed(R, b)) { sealNote(R, b); return; } // stage 1: nothing hurts the core while a Static Mast stands
   if (b.ward) { wardNote(R, b); return; } // ...and until then nothing else hurts it
@@ -10260,7 +10571,6 @@ function hitBuilding(s, R, b, dmg, src) {
   // the Notary Pylon's seal (NOTARY_TUNE): masts take `seal` while it stands awake, except from EMP (Wisps)
   if (b.type === 'mast' && src !== 'emp' && notarySeal(R)) { dmg *= NOTARY_TUNE.seal; notaryNote(R, b); }
   if (b.bayV && b.bayV !== 'exposed') {
-    if (b.bayV === 'jammed' && src === 'lantern' && jammedAt(R, b.x, b.y)) { bayNote(R, b, 'jammed'); return; }
     if (b.bayV === 'plated' && src === 'lantern') { dmg *= BAY_TUNE.plate; bayNote(R, b, 'plated'); }
     if (b.bayV === 'guarded' && bayGuard(R, b)) { dmg *= BAY_TUNE.ward; bayNote(R, b, 'guarded'); }
   }
@@ -10547,7 +10857,7 @@ function raidAreaDamage(s, R, cx, cz, radius, dmg, dt, src, bonus) {
     }
   }
   for (const d of (R.defenders || [])) {
-    if (d.hp > 0 && Math.hypot(d.x - cx, d.y - cz) <= radius) {
+    if (d.hp > 0 && Math.hypot(d.x - cx, d.y - cz) <= radius && !(src === 'lantern' && jammedAt(R, d.x, d.y))) {
       hurtDefender(R, d, src === 'lantern' ? dmg * bcTeamMul(R, d) : dmg, { fromX: cx, fromY: cz, src, dt, splash: true });
     }
   }
@@ -10585,69 +10895,83 @@ function useBroadcast(s, abId, wx, wz, bldgId) {
   if (!broadcastUnlocked(s, abId)) return { ok: false, msg: `${ab.name} opens at ${ab.unlock} Signal Node${ab.unlock === 1 ? '' : 's'} (${unlockProgress(s)}/${ab.unlock}).` };
   const L = R.lantern;
   const abCost = broadcastCost(R, abId), taxers = taxMonoliths(R);
+  if (L.maxSignal && abCost > L.maxSignal) return { ok: false, spent: true, msg: `${ab.name} is spent for this raid: it now costs ${abCost} Signal and the Lantern holds ${L.maxSignal}.` };
   if (L.signal < abCost) return { ok: false, short: true, need: Math.ceil(abCost - L.signal), msg: `${ab.name} needs ${Math.ceil(abCost - L.signal)} more Signal.` };
   const arenaR = R.arenaR || 14;
   // Founder #781: resolve aim cleanly; Blackout strictly ignores bldgId and NEVER locks onto any building.
   const aimed = broadcastAimPoint(R, abId, wx, wz, ab.lockBuilding ? bldgId : null);
   const tx = aimed.x, tz = aimed.y;
   let lockedBuilding = null;
-  if (abId !== 'blackout' && jammedAt(R, tx, tz)) {
-    return { ok: false, jammed: true, msg: 'Jammed: that ground is inside a Static Mast\'s field. Topple the mast, plant a Relay Beacon at its edge, or Blackout it.' };
-  }
+  // The Founder, 24 Dec 2026: a broadcast aimed under a jamming field still goes out and is still paid for, and does nothing
+  // to what the field covers. Blackout is the exception: it punches through, at half length (BLACKOUT_TUNE.jammed).
+  const jam = abId !== 'blackout' && !!jammedAt(R, tx, tz);
+  const dud = () => R.shells.push({ side: 'blue', kind: 'dud', delay: 0, x1: L.x, y1: L.z, h1: L.y - 0.5, x2: tx, y2: tz, t: 0.4, maxT: 0.4, dmg: 0, radius: 0, color: '#2ad4ff' });
   const pw = R.pw || 1;
   switch (abId) {
     case 'beacon': {
       if (Math.hypot(tx, tz) > arenaR + 2.5) return { ok: false, msg: 'Relay Beacons go down on the battlefield, inside the outer ring.' };
       if (raidBuildingAt(R, tx, tz, 0.5)) return { ok: false, msg: 'No room for a beacon on top of a structure.' };
+      if (jam) { dud(); break; }
       const live = R.beacons.filter(b => b.hp > 0);
       if (live.length >= MAX_BEACONS) live[0].hp = 0; // the oldest relay hands over
       const hp = Math.round(110 * defenderTierScales(R.tier || 1).hp * RAID_TUNE.hp * (R.beaconMul || 1));
       R.beaconSeq = (R.beaconSeq || 0) + 1;
       R.beacons = R.beacons.filter(b => b.hp > 0);
-      R.beacons.push({ id: 'bc' + R.beaconSeq, x: tx, y: tz, hp, maxHp: hp, radius: BEACON_BUBBLE, at: 'armored', isBeacon: true, hitFlash: 0, healCd: 0.5, landT: 0.6 });
-      R.fx.push({ kind: 'beacon', x: tx, y: tz, text: 'RELAY BEACON ONLINE', color: '#2ad4ff', t: 1.2, maxT: 1.2 });
+      R.beacons.push({ id: 'bc' + R.beaconSeq, x: tx, y: tz, hp, maxHp: hp, radius: BEACON_BUBBLE, at: 'armored', isBeacon: true, hitFlash: 0, landT: 0.6 });
+      R.fx.push({ kind: 'beacon', x: tx, y: tz, text: 'BEACON UP \u00b7 SIGNAL REFILLS FASTER', color: '#2ad4ff', t: 1.6, maxT: 1.6 });
       break;
     }
     case 'spike':
       R.shells.push({ side: 'blue', kind: 'spike', arc: true, delay: 0, x1: L.x, y1: L.z, h1: L.y - 0.5, x2: tx, y2: tz, t: 0.4, maxT: 0.4, dmg: 60 * pw, dt: 'energy', radius: ab.radius, color: '#2ad4ff' });
       break;
     case 'overclock':
+      if (jam) { dud(); break; }
       R.fields.push({ x: tx, y: tz, radius: ab.radius, t: 7, maxT: 7 });
       R.fx.push({ kind: 'order', x: tx, y: tz, text: 'SURGE', color: '#34d399', t: 1.0, maxT: 1.0 });
+      for (const q of R.squads) if (q.state === 'deployed' && q.members.some(m => m.hp > 0 && Math.hypot(m.x - tx, m.y - tz) <= ab.radius))
+        R.fx.push({ kind: 'order', x: q.x, y: q.y, text: 'FIRING FASTER', color: '#a3e635', t: 1.6, maxT: 1.6 });
       break;
     case 'hijack': {
       const b = (aimed.bldgId && R.buildings.find(x => x.id === aimed.bldgId)) || raidBuildingAt(R, tx, tz, 1.4);
       if (!b || b.destroyed || b.converted || !(b.dmg > 0)) return { ok: false, msg: 'Hijack needs a STATIC defence under your aim.' };
+      if (jam || jammedAt(R, b.x, b.y)) { dud(); break; }
       lockedBuilding = b.id;
       b.hijackT = 9; b.lockId = null; b.fireCd = Math.min(b.fireCd || 0, 0.3);
       R.fx.push({ kind: 'convert', x: b.x, y: b.y, text: `${b.name.toUpperCase()} HIJACKED`, color: '#2ad4ff', t: 1.3, maxT: 1.3 });
       break;
     }
-    case 'blackout':
+    case 'blackout': {
       // Ground-aimed EMP zone (never locked onto a building): stuns defenders and active defence/threat systems
       // in radius, breaks Synod Aegis shields, cracks wards and punches a static hole, ignoring passive storage buildings.
+      // Founder, 24 Dec 2026: it still reaches into static, but whatever stands in static is held for half as long, and a
+      // hole opened on jammed ground closes twice as soon. All of this is read before the new hole exists.
+      const aimJammed = jammedAt(R, tx, tz);
+      let halved = aimJammed;
+      const held = (x, y) => { if (!jammedAt(R, x, y)) return 1; halved = true; return BLACKOUT_TUNE.jammed; };
       for (const b of R.buildings) if (!b.destroyed && !b.converted && Math.hypot(b.x - tx, b.y - tz) <= ab.radius + b.r) {
-        if (b.shieldMax > 0) { b.shield = 0; b.shieldBrokenT = FACTION_RAID.shield.broken; R.fx.push({ kind: 'shieldbreak', id: b.id, x: b.x, y: b.y, r: b.r, text: '', color: '#fbbf24', t: 0.9, maxT: 0.9 }); }
+        const k = held(b.x, b.y);
+        if (b.shieldMax > 0) { b.shield = 0; b.shieldBrokenT = FACTION_RAID.shield.broken * k; R.fx.push({ kind: 'shieldbreak', id: b.id, x: b.x, y: b.y, r: b.r, text: '', color: '#fbbf24', t: 0.9, maxT: 0.9 }); }
         if (!blackoutAffectsBuilding(b)) continue;
         if (b.emHard) { R.fx.push({ kind: 'order', x: b.x, y: b.y, text: 'EMP-HARDENED', color: '#c084fc', t: 0.9, maxT: 0.9 }); continue; }
-        b.stunT = Math.max(b.stunT || 0, 5);
+        b.stunT = Math.max(b.stunT || 0, BLACKOUT_TUNE.stun * k);
         if (b.ward) crackWard(R, b); // the warded heart (WARD_TUNE): a Blackout over it cracks the ward too
       }
-      for (const d of R.defenders) if (d.hp > 0 && Math.hypot(d.x - tx, d.y - tz) <= ab.radius) d.stunT = Math.max(d.stunT || 0, 5);
-      R.blackouts.push({ x: tx, y: tz, radius: ab.radius, t: BLACKOUT_TUNE.hole, maxT: BLACKOUT_TUNE.hole });
+      for (const d of R.defenders) if (d.hp > 0 && Math.hypot(d.x - tx, d.y - tz) <= ab.radius) d.stunT = Math.max(d.stunT || 0, BLACKOUT_TUNE.stun * held(d.x, d.y));
+      const hole = BLACKOUT_TUNE.hole * (aimJammed ? BLACKOUT_TUNE.jammed : 1);
+      R.blackouts.push({ x: tx, y: tz, radius: ab.radius, t: hole, maxT: hole });
       R.fx.push({ kind: 'emp', x: tx, y: tz, r: ab.radius, text: 'BLACKOUT', color: '#c084fc', t: 0.9, maxT: 0.9 });
+      if (halved) R.fx.push({ kind: 'order', x: tx, y: tz, text: 'STATIC: HALF AS LONG', color: '#e9d5ff', t: 1.6, maxT: 1.6 });
       break;
+    }
     case 'wave': {
-      // From the Lantern, through the aim point and on across the base, until the beam meets static
-      const ox = L.x, oz = L.z, dx = tx - ox, dz = tz - oz, d = Math.hypot(dx, dz) || 1;
-      const ux = dx / d, uz = dz / d, maxLen = d + arenaR;
-      let len = 0;
-      for (let k = 0; k <= maxLen; k += 0.5) { if (jammedAt(R, ox + ux * k, oz + uz * k)) break; len = k; }
-      const ex = ox + ux * len, ez = oz + uz * len, half = 0.9;
-      const near = (px, pz, pad) => { const u = clamp((px - ox) * ux + (pz - oz) * uz, 0, len); return Math.hypot(ox + ux * u - px, oz + uz * u - pz) <= half + pad; };
-      for (const b of R.buildings) if (!b.destroyed && !b.converted && near(b.x, b.y, b.r)) hitBuilding(s, R, b, 150 * pw * ((MULT.energy[b.at]) || 1), 'lantern');
-      for (const df of R.defenders) if (df.hp > 0 && near(df.x, df.y, 0.4)) hurtDefender(R, df, 150 * pw * bcTeamMul(R, df));
-      R.waves.push({ x1: ox, y1: oz, h1: L.y - 0.6, x2: ex, y2: ez, t: 0.7, maxT: 0.7 });
+      // Barrage: rockets from the Lantern on a sunflower spiral over the aimed circle, so the same aim always lands the same way
+      const T = BARRAGE_TUNE;
+      for (let i = 0; i < T.rockets; i++) {
+        const a = i * 2.39996, r = ab.radius * 0.92 * Math.sqrt((i + 0.5) / T.rockets);
+        R.shells.push({ side: 'blue', kind: 'barrage', delay: T.first + i * T.gap, x1: L.x, y1: L.z, h1: L.y - 0.5, x2: tx + Math.cos(a) * r, y2: tz + Math.sin(a) * r, t: T.flight, maxT: T.flight, dmg: T.dmg * pw, dt: 'energy', radius: T.splash, color: T.colors[i % T.colors.length] });
+      }
+      const span = T.first + (T.rockets - 1) * T.gap + T.flight;
+      R.fx.push({ kind: 'barrage_zone', x: tx, y: tz, r: ab.radius, text: '', color: '#ffd23a', t: span, maxT: span });
       break;
     }
   }
@@ -10659,7 +10983,8 @@ function useBroadcast(s, abId, wx, wz, bldgId) {
   L.uses[abId] = (L.uses[abId] || 0) + 1;
   R.bcUsed = (R.bcUsed || 0) + 1;
   if (R.firstBcastT == null) R.firstBcastT = R.t; // BROADCAST_TUNE.fuse: the first broadcast lights the Quota response's fuse
-  return { ok: true, x: tx, y: tz, lockedBuilding };
+  if (jam) R.fx.push({ kind: 'jam', x: tx, y: tz, text: 'JAMMED \u00b7 NO EFFECT', color: '#ff4d6a', t: 1.9, maxT: 1.9 });
+  return { ok: true, x: tx, y: tz, lockedBuilding, jammed: jam };
 }
 
 // ---- Squad abilities
@@ -10687,7 +11012,7 @@ function useSquadAbility(s, squadId) {
       const coreAt = !reach && (R.stage === 'masts' || R.uplink) && R.buildings.find(b => b.isCore && live.some(m => Math.hypot(m.x - b.x, m.y - b.y) <= b.r + 3.2));
       if (!reach) return { ok: false, msg: coreAt && R.uplink ? 'The firewall is already down. Hold the uplink ring!' : coreAt ? `Breach Charge: the ${coreAt.name || 'Quota Core'} is sealed until every ${mastName(R)} is down.` : 'Breach Charge: get the squad up against a structure first.' };
       if (tgt.plated) return { ok: false, plated: true, msg: `Breach Charge: the ${tgt.name}'s plating is sealed. Spike it from the Lantern to crack it.` };
-      if (tgt.ward) return { ok: false, warded: true, msg: `Breach Charge: the ${tgt.name} is warded. Crack the ward with a Lantern broadcast first: a Signal Spike, a Carrier Wave or a Blackout.` };
+      if (tgt.ward) return { ok: false, warded: true, msg: `Breach Charge: the ${tgt.name} is warded. Crack the ward with a Lantern broadcast first: a Signal Spike, a Barrage or a Blackout.` };
       R.charges.push({ x: tgt.x, y: tgt.y, bId: tgt.id, t: 2, maxT: 2, dmg: tgt.maxHp * (tgt.isCore ? BREACH_CORE : 0.3) });
       R.fx.push({ kind: 'order', x: tgt.x, y: tgt.y, text: 'CHARGE PLANTED', color: '#ffd23a', t: 1.0, maxT: 1.0 });
       break;
@@ -11223,14 +11548,6 @@ function tickRaid(s, dt) {
   for (const bc of liveBeacons) {
     if (bc.hitFlash > 0) bc.hitFlash = Math.max(0, bc.hitFlash - dt);
     if (bc.landT > 0) bc.landT = Math.max(0, bc.landT - dt);
-    bc.healCd -= dt;
-    if (bc.healCd <= 0) {
-      bc.healCd = 1;
-      for (const m of allUnits) if (m.hp < m.maxHp && Math.hypot(m.x - bc.x, m.y - bc.y) <= bc.radius) {
-        m.hp = Math.min(m.maxHp, m.hp + m.maxHp * 0.035);
-        R.shots.push({ x1: bc.x, y1: bc.y, h1: 2.4, x2: m.x, y2: m.y, h2: 1.0, color: '#2ad4ff', t: 0.18, maxT: 0.18 });
-      }
-    }
   }
 
   // Shells in flight: damage lands on impact, not on fire
@@ -11241,11 +11558,22 @@ function tickRaid(s, dt) {
     if (sh.t > 0) continue;
     R.shells.splice(i, 1);
     if (sh.side === 'blue') {
+      // a bolt that comes down on a jamming field breaks on it: no damage, no crack, no arc
+      if (sh.kind === 'dud' || (sh.kind === 'spike' && jammedAt(R, sh.x2, sh.y2))) {
+        R.fx.push({ kind: 'burst', fizzle: true, x: sh.x2, y: sh.y2, text: '', color: '#94a3b8', t: 0.8, maxT: 0.8 });
+        continue;
+      }
       // a Signal Spike cracks sealed plating (the first raid's turret) before its damage lands
-      if (sh.kind === 'spike') for (const b of R.buildings) if (b.plated && !b.destroyed && Math.hypot(b.x - sh.x2, b.y - sh.y2) <= (sh.radius || 0) + b.r) {
+      if (sh.kind === 'spike') for (const b of R.buildings) if (b.plated && !b.destroyed && !jammedAt(R, b.x, b.y) && Math.hypot(b.x - sh.x2, b.y - sh.y2) <= (sh.radius || 0) + b.r) {
         b.plated = false;
         R.fx.push({ kind: 'convert', x: b.x, y: b.y, text: 'PLATING CRACKED', color: '#2ad4ff', t: 1.3, maxT: 1.3 });
         if (!R.test) raidEvent(R, 'milestone', `${b.name} plating cracked · your squads can break it now`, { x: b.x, y: b.y });
+      }
+      if (sh.kind === 'barrage') {
+        const fizzle = jammedAt(R, sh.x2, sh.y2);
+        if (!fizzle) raidAreaDamage(s, R, sh.x2, sh.y2, sh.radius, sh.dmg, sh.dt, 'lantern');
+        R.fx.push({ kind: 'burst', fizzle, x: sh.x2, y: sh.y2, text: '', color: fizzle ? '#94a3b8' : sh.color, t: 0.8, maxT: 0.8 });
+        continue;
       }
       raidAreaDamage(s, R, sh.x2, sh.y2, sh.radius, sh.dmg, sh.dt, sh.kind === 'spike' ? 'lantern' : sh.hj ? 'hijack' : sh.kind === 'rocket' ? 'rocket' : null, sh.bonus);
       R.fx.push({ kind: sh.kind === 'spike' ? 'spike' : sh.kind === 'rocket' ? 'fire' : 'boom', small: sh.kind !== 'spike', x: sh.x2, y: sh.y2, text: '', color: sh.kind === 'spike' ? '#2ad4ff' : '#ff7a20', t: 0.55, maxT: 0.55 });
@@ -11373,7 +11701,8 @@ function tickRaid(s, dt) {
     if (k.destroyed || k.converted || k.stunT > 0 || k.hijackT > 0) continue;
     let tgt = null, tf = 0.999;
     for (const o of R.buildings) {
-      if (o === k || o.destroyed || o.converted || (o.isCore && (R.uplink || R.stage === 'masts'))) continue;
+      // never a living heart (24 Dec 2026): a mend is a share of the target's HP, and a heart's share out-healed tired squads
+      if (o === k || o.destroyed || o.converted || (o.isCore && (R.raze || R.uplink || R.stage === 'masts'))) continue;
       if (Math.hypot(o.x - k.x, o.y - k.y) > (k.reach || 7.5) + o.r) continue;
       const f = o.hp / o.maxHp; if (f < tf) { tf = f; tgt = o; }
     }
@@ -11678,7 +12007,7 @@ function tickRaid(s, dt) {
     const autoAvoidHaz = !rushing && !(sq.retreating);
     for (let i = 0; i < liveM.length; i++) {
       const m = liveM[i];
-      const boosted = inZone(R.fields, m.x, m.y);
+      const boosted = m.surged = inZone(R.fields, m.x, m.y);
       const spdMul = (boosted ? 1.25 : 1.0) * (rushing ? 1.25 : 1.0) * (sq.dashT > 0 && m.melee ? DASH_TUNE.speed : 1.0) * (m.slowT > 0 ? 0.72 : 1.0);
       const cdMul = (boosted ? 0.69 : 1.0) * (sq.suppressT > 0 ? 0.625 : 1.0) * (m.slowFireT > 0 ? 1.35 : 1.0) * (m.jammed && !spotted ? 1 + 0.33 * ((R.tech && R.tech.lag) || 1) : 1.0);
       if (m.cd > 0) m.cd -= dt;
@@ -11969,7 +12298,7 @@ function tickRaid(s, dt) {
               const isLancer = m.type === 'lancer';
               const col = isLancer ? '#ff922b' : m.sniper ? '#38bdf8' : m.dt === 'energy' ? '#3ec6ff' : m.dt === 'emp' ? '#c084fc' : '#93c5fd';
               const shotDt = isLancer ? 'lancer_laser' : (m.dt || 'kinetic');
-              R.shots.push({ src: m.id, dt: shotDt, x1: m.x, y1: m.y, h1: 1.05, x2: hx, y2: hy, h2: 1.15, color: col, thick: !!m.sniper, hitB: isBldg, ghostCrit, t: m.sniper ? 0.22 : 0.14, maxT: m.sniper ? 0.22 : 0.14 });
+              R.shots.push({ src: m.id, dt: shotDt, x1: m.x, y1: m.y, h1: 1.05, x2: hx, y2: hy, h2: 1.15, color: col, thick: !!m.sniper, hitB: isBldg, ghostCrit, surge: m.surged || undefined, t: m.sniper ? 0.22 : 0.14, maxT: m.sniper ? 0.22 : 0.14 });
               R.fx.push({ kind: 'hit', x: hx, y: hy, text: ghostCrit ? 'GHOST CRIT' : '', color: ghostCrit ? '#38bdf8' : '#ffd23a', t: 0.22, maxT: 0.22 });
             }
           }
@@ -12588,7 +12917,7 @@ function raidSummary(s) {
   const isClaim = !!R.repo;
   const isLivingLanding = !!(won && !R.reclaimId && !isClaim && !isContainment && R.planetId && w && !w.owned && (R.razed || R.raze));
   const isColonyWin = !!(won && !R.reclaimId && !isClaim && !isContainment && !isLivingLanding && R.planetId && w && !w.owned
-    && (COLONY_WORLDS.includes(w.id) || CAPITAL_COLONIES.includes(w.id) || (w.kind === 'lien' && !!w.hab)));
+    && colonyWorld(w.id, w));
   const isOffworld = !!(isClaim || (R.planetId && R.planetId !== 'kerros') || (R.faction && R.faction !== 'static' && R.faction !== 'signal'));
   const winOutcome = isClaim ? 'claim'
     : isLivingLanding ? 'landing'
@@ -13010,7 +13339,7 @@ function finishRaid(s) {
   const R = s.raid;
   if (!R) return null;
   if (R.test) return finishTestRaid(s, R);
-  if (!s.onRadar && !R.reclaimId) { s.onRadar = true; log(s, 'loss', 'STATIC has traced the strike back to Forward Command. Expect Counter-Sweeps from now on.'); }
+  if (!s.onRadar && !R.reclaimId) { s.onRadar = true; log(s, 'loss', 'STATIC has traced the strike back to Forward Command. Expect sieges from now on.'); }
   // beta.23 item 18: the first scouts are timed from the first WON raid (a lost one starts nothing), warned 60 s ahead for a new save
   if (s.reveal && R.status === 'victory' && !s.firstScout && !R.reclaimId) { const sk = ensureSkirmish(s); sk.probeT = GUIDE_TUNE.scoutAfter; }
   const won = R.status === 'victory';
@@ -13128,12 +13457,12 @@ function finishRaid(s) {
         // Containment Op cleared: purge Vex infestation & Null signal bleed!
         const wasInf = w.infestedBy === 'vex';
         w.infestedBy = null; w.signalBleed = false; w.dark = 0;
-        log(s, 'win', `Containment Op complete on ${w.name}: ${wasInf ? 'Vex infestation purged' : 'Null signal bleed cleared'}.`);
-        galaxyNews(s, null, `SIGNAL cleared ${wasInf ? 'a Vex infestation' : 'a Null signal bleed'} on ${w.name}.`);
+        log(s, 'win', `Containment Op complete on ${w.name}: ${wasInf ? 'Vex nest cleared' : 'Null signal bleed cleared'}.`);
+        galaxyNews(s, null, `SIGNAL cleared ${wasInf ? 'a Vex nest' : 'a Null signal bleed'} on ${w.name}.`);
         galaxyTake = { id: w.id, name: w.name, how: 'containment', colony: false };
       } else if (w && !w.owned && R.razed) {
         // a living world (GALAXY_TAKE): nothing to overwrite, so SIGNAL's colony ships land after the battle
-        if (startLanding(s, R.planetId, (R.buildings.find(b => b.isCore) || {}).name)) galaxyTake = { id: w.id, name: w.name, how: 'landing', secs: GALAXY_TAKE.landSecs, colony: CAPITAL_COLONIES.includes(w.id) || COLONY_WORLDS.includes(w.id) || !!w.hab };
+        if (startLanding(s, R.planetId, (R.buildings.find(b => b.isCore) || {}).name)) galaxyTake = { id: w.id, name: w.name, how: 'landing', secs: GALAXY_TAKE.landSecs, colony: colonyWorld(w.id, w) };
       } else if (w && !w.owned) {
         takeSystem(s, R.planetId, 'raid');
         const op = s.outposts && s.outposts[w.id];
@@ -13318,9 +13647,9 @@ function laserState(s) {
   const sk = s.skirmish || {};
   return { heat: sk.laserHeat || 0, overheated: !!sk.laserLock, resume: laserTune(sk).resume };
 }
-// Losing Forward Command live (or to too few turrets): STATIC confiscates up to 10 minutes of its output, never more
-// than a quarter of any stockpile. Never Keys. Outposts are occupied instead.
-const CONFISCATE_SECS = 600, CONFISCATE_MAX = 0.25;
+// Losing Forward Command live (or to too few turrets) takes nothing from the stock (beta.44): the siege's cut in its
+// output (SIEGE_OUTPUT) goes on for SIEGE_AFTER_SECS more, also while away. Outposts are occupied instead.
+const SIEGE_AFTER_SECS = 1200;
 // Holding live pays about 9 minutes of income plus Salvage and Data (+1 Key if clean); the turrets alone earn a quarter.
 const ASSAULT_REWARD_SECS = 540, TURRET_PAY = 0.25, ASSAULT_CLEAN_BREACH = 0.25, HQ_HOLD_TURRETS = 3;
 // Turrets that hold Forward Command with nobody watching: 3 against a 4-5 unit assault, 4 against the bigger ones
@@ -13429,44 +13758,29 @@ function assaultReward(s, frac, clean) {
   s.stats.assaultsHeld = (s.stats.assaultsHeld || 0) + 1;
   return out;
 }
-// What STATIC can confiscate from Forward Command: 10 minutes of the home base's own output (outposts excluded)
-function confiscateCaps(s) {
-  const r = s.rate || {}, scale = depthScale(s.depth || 1), tot = rigTotals(s);
-  const shareA = tot.harvTot > 0 ? Math.min(1, rigOutput(s, 'harv') * (isHomeBuilt(s, 'refinery') ? HUB_HAUL_MUL : 1) / tot.harvTot) : 1, shareP = tot.tapTot > 0 ? Math.min(1, rigOutput(s, 'tap') / tot.tapTot) : 1;
-  return {
-    alloy: Math.max(300 * scale, (r.alloy || 0) * shareA * CONFISCATE_SECS),
-    power: Math.max(200 * scale, (r.power || 0) * shareP * CONFISCATE_SECS),
-    salvage: 40 * scale,
-    data: Math.max(dLoot(30 * scale), (r.data || 0) * CONFISCATE_SECS),
-  };
-}
-function assaultSteal(s) {
-  const out = {}, cap = confiscateCaps(s);
-  for (const k in cap) {
-    const raw = Math.min((s.res[k] || 0) * CONFISCATE_MAX, cap[k]);
-    const amt = k === 'data' ? Math.floor(raw * 10) / 10 : Math.floor(raw);
-    if (amt > 0) { s.res[k] -= amt; out[k] = amt; }
-  }
+// Forward Command is lost: nothing leaves the stock, the output cut stays on. Returns the sentence that says so.
+function assaultLost(s) {
+  s.siegeAfter = SIEGE_AFTER_SECS;   // optional save field: seconds of the cut still to run
   s.stats.assaultsLost = (s.stats.assaultsLost || 0) + 1;
-  return out;
+  return `Nothing is taken. Forward Command runs ${Math.round((1 - SIEGE_OUTPUT) * 100)}% short of output for ${Math.round(SIEGE_AFTER_SECS / 60)} more minutes`;
 }
 function lootText(o, sign) {
   const names = { alloy: 'Alloy', power: 'Power', salvage: 'Salvage', data: 'Data', keys: 'Beryl' };
   return Object.keys(names).filter(k => o[k]).map(k => `${sign}${Math.abs(o[k]) >= 1e4 ? fmtAmt(o[k]) : k === 'data' ? o[k] : Math.round(o[k])} ${names[k]}`).join(' · ');
 }
-// Forward Command was overrun: STATIC loads up and pulls out, and the last few attackers walk away with it
+// Forward Command was overrun: STATIC pulls out
 function assaultBreached(s, sk) {
   if (liveFallback(s, sk, 'Forward Command')) return;
-  const took = assaultSteal(s);
+  const cost = assaultLost(s);
   sk.sweepActive = false; sk.breach = 0;
   for (const r of sk.raiders) leaveField(r);
-  const msg = `Forward Command breached. STATIC confiscated ${lootText(took, '') || 'nothing worth taking'}`;
+  const msg = `Forward Command breached. ${cost}`;
   sk.fx.push({ x: 0, z: 0, text: 'FORWARD COMMAND BREACHED', color: '#ff4d6a', t: 3, maxT: 3 });
   log(s, 'loss', msg + '.');
   sweepOutcome(s, 'loss', msg, 12);
 }
 function homeTurretCount(s) { return Object.values(ensureBaseLayout(s)).filter(v => v && v.kind === 'turret' && v.status === 'built').length; }
-// Nobody was watching Forward Command when the assault landed: three turrets hold it for half the payout, fewer lose the stockpile share
+// Nobody was watching Forward Command when the assault landed: the turrets hold it for a quarter of the payout, or it is lost
 function resolveUnattendedHQ(s) {
   const sk = ensureSkirmish(s);
   const plan = sk.plan || planSweep(s, sk), need = hqTurretsNeeded(plan);
@@ -13476,12 +13790,11 @@ function resolveUnattendedHQ(s) {
   const built = homeTurretCount(s);
   if (holds) {
     const got = assaultReward(s, TURRET_PAY * (sk.assaultPay || 1), false);
-    const msg = `Forward Command's ${built} turrets held off a STATIC assault without you (${lootText(got, '+')})`;
+    const msg = `Forward Command's ${built} turrets broke a STATIC siege without you (${lootText(got, '+')})`;
     log(s, 'win', msg + '.');
     sweepOutcome(s, 'win', msg, 12);
   } else {
-    const took = assaultSteal(s);
-    const msg = `STATIC got into Forward Command without you there and confiscated ${lootText(took, '') || 'nothing'}. Its ${built} turret${built === 1 ? '' : 's'} could not hold (about ${Math.max(need, built + 1)} would)`;
+    const msg = `STATIC got into Forward Command without you there. Its ${built} turret${built === 1 ? '' : 's'} could not hold (about ${Math.max(need, built + 1)} would). ${assaultLost(s)}`;
     log(s, 'loss', msg + '.');
     sweepOutcome(s, 'loss', msg, 12);
   }
@@ -13542,28 +13855,28 @@ function finishProbeCheck(s, sk) {
 function staticAttention(s) {
   const sk = s.skirmish;
   if (!onStaticRadar(s)) return { key: 'unaware', text: 'Unaware', tip: 'STATIC has not noticed SIGNAL yet. It will once you hit one of its bases.' };
-  if (sk && (sk.warnT > 0 || sk.sweepActive)) return { key: 'assault', text: 'Assault inbound', tip: 'A STATIC assault is under way.' };
-  if (s.siege) return { key: 'siege', text: `Besieging ${s.siege.name}`, tip: `STATIC's camp outside ${s.siege.name} is jamming a quarter of its output right now. It stays until you break the siege or leave it to the turrets.` };
-  if (s.radioSilence) return { key: 'silent', text: 'Entry stale', tip: 'SIGNAL is dark and its entry in STATIC’s ledger has gone stale: no scouts, no assaults. Data is down 25%.' };
+  if (sk && (sk.warnT > 0 || sk.sweepActive)) return { key: 'assault', text: 'Siege fight', tip: 'The siege fight is on.' };
+  if (s.siege) return { key: 'siege', text: `Siege at ${s.siege.name}`, tip: `STATIC's camp cuts ${s.siege.name}'s output by 25% until you act.` };
+  if (s.radioSilence) return { key: 'silent', text: 'STATIC attention: None', tip: 'You are Dark: no scouts and no new sieges. Data −25%.' };
   const h = (sk && sk.heat) || 0;
-  if (h >= 75) return { key: 'massing', text: 'Massing', tip: 'STATIC is getting a team together. Scouts come more often now. Laser them before their transponders ping.' };
-  if (h >= 40) return { key: 'watching', text: 'Watching', tip: 'STATIC is keeping an eye on Forward Command. Each transponder ping brings its next move closer.' };
-  return { key: 'quiet', text: 'Quiet', tip: 'STATIC knows you are here, but it is busy elsewhere.' };
+  if (h >= 75) return { key: 'massing', text: 'STATIC attention: High', tip: 'STATIC is sending scouts more often.' };
+  if (h >= 40) return { key: 'watching', text: 'STATIC attention: Medium', tip: 'STATIC is keeping an eye on Forward Command.' };
+  return { key: 'quiet', text: 'STATIC attention: Low', tip: 'STATIC knows you are here, but is busy elsewhere.' };
 }
 function radioSilenceWait(s) { return Math.max(0, (s.silenceCd || 0) - (s.t || 0)); }
 function broadcastMode(s) { return s.radioSilence ? 'dark' : s.loud ? 'loud' : 'normal'; }
 const BROADCAST_LOG = {
-  dark: 'Forward Command goes dark. With nothing new to log, SIGNAL’s entry in STATIC’s ledger goes stale: no new sieges, though an open one stays open. Data intake −25%.',
-  normal: 'Forward Command is broadcasting normally. STATIC’s ledger picks the entry back up.',
-  loud: 'Forward Command is broadcasting loud. STATIC’s ledger flags SIGNAL as a priority: more scouts, sieges sooner and bigger, payouts ×1.25. Data intake +25%.',
+  dark: 'Visibility: Dark. No scouts and no new sieges; a siege already there stays. Data −25%.',
+  normal: 'Visibility: Normal. STATIC can notice Forward Command again.',
+  loud: 'Visibility: Loud. More scouts, sieges sooner and bigger, payouts ×1.25, Data +25%.',
 };
 // Switching takes the relay 10 minutes to re-tune, and never during an assault (no dodging one you have been warned about)
 function setBroadcast(s, mode) {
   if (!BROADCAST_LOG[mode]) return { ok: false, reason: 'Unknown setting.' };
-  if (broadcastMode(s) === mode) return { ok: false, reason: mode === 'dark' ? 'Already dark.' : mode === 'loud' ? 'Already loud.' : 'Already broadcasting.' };
+  if (broadcastMode(s) === mode) return { ok: false, reason: mode === 'dark' ? 'Already Dark.' : mode === 'loud' ? 'Already Loud.' : 'Already Normal.' };
   if (!onStaticRadar(s)) return { ok: false, reason: 'STATIC is not looking for SIGNAL yet.' };
   const sk = ensureSkirmish(s);
-  if (sk.warnT > 0 || sk.sweepActive) return { ok: false, reason: 'Not with an assault inbound.' };
+  if (sk.warnT > 0 || sk.sweepActive) return { ok: false, reason: 'Not during a siege fight.' };
   const wait = radioSilenceWait(s);
   if (wait > 0) return { ok: false, reason: `The relay is still re-tuning (${Math.ceil(wait / 60)} min).` };
   s.radioSilence = mode === 'dark';
@@ -13576,13 +13889,14 @@ function setBroadcast(s, mode) {
 function setRadioSilence(s, on) { return setBroadcast(s, on ? 'dark' : 'normal'); }
 function spoofCheck(s) {
   if (!onStaticRadar(s)) return { ok: false, reason: 'STATIC is not looking for SIGNAL yet.' };
-  if (s.radioSilence) return { ok: false, reason: 'Forward Command is dark. Broadcast again first.' };
-  if (s.raid || s.transit > 0) return { ok: false, reason: 'Not during an incursion.' };
-  if ((s.activeBase || 'hq') !== 'hq') return { ok: false, reason: 'File it from Forward Command.' };
+  if (s.radioSilence) return { ok: false, reason: 'You are Dark. Switch to Normal or Loud first.' };
+  if (s.raid || s.transit > 0) return { ok: false, reason: 'Not during a raid.' };
+  if ((s.activeBase || 'hq') !== 'hq') return { ok: false, reason: 'Call it from Forward Command.' };
   const sk = ensureSkirmish(s);
-  if (sk.warnT > 0 || sk.sweepActive) return { ok: false, reason: 'An assault is already on its way.' };
-  if (s.siege) return { ok: false, reason: `STATIC already has a team outside ${s.siege.name}. Deal with that first.` };
-  if ((sk.heat || 0) < SPOOF_MIN_HEAT) return { ok: false, reason: 'STATIC is not watching closely enough to take the bait yet.' };
+  if (defenseFighting(s)) return { ok: false, reason: 'Finish the fight you are in first.' };
+  if (sk.warnT > 0 || sk.sweepActive) return { ok: false, reason: 'A siege fight is already on its way.' };
+  if (s.siege) return { ok: false, reason: `There is already a siege at ${s.siege.name}. Deal with it first.` };
+  if ((sk.heat || 0) < SPOOF_MIN_HEAT) return { ok: false, reason: 'Needs STATIC attention Medium or High.' };
   return { ok: true };
 }
 // SIGNAL files a fake shortfall against itself; STATIC sends a collection team now instead of later
@@ -13594,7 +13908,7 @@ function spoofQuota(s) {
   for (const r of sk.raiders) if (r.probe) leaveField(r);
   sk.heat = 0; s.lastSiegeT = s.t;
   beginAssault(s, sk, null, frac, frac * (s.loud ? LOUD_PAY : 1));
-  log(s, 'sys', `Discrepancy filed in STATIC’s ledger: “Forward Command, 0.0% quota compliance.” A collection team is on its way (${Math.round(frac * 100)}% strength).`);
+  log(s, 'sys', `Siege called early: “Forward Command, 0.0% quota compliance.” A STATIC team is on its way (${Math.round(frac * 100)}% strength).`);
   return { ok: true, frac };
 }
 const COMPASS_DIRS = ['East', 'Southeast', 'South', 'Southwest', 'West', 'Northwest', 'North', 'Northeast'];
@@ -13615,18 +13929,18 @@ function finishSweepCheck(s, sk) {
   const clean = op ? (sk.relayHp ?? 1) >= 1 - ASSAULT_CLEAN_BREACH : (sk.breach || 0) < ASSAULT_CLEAN_BREACH;
   sk.relayHp = 1; sk.breach = 0;
   const got = assaultReward(s, sk.assaultPay || 1, clean);
-  const msg = `STATIC assault repelled${clean ? ' cleanly' : ''}! ${lootText(got, '+')}`;
-  sk.fx.push({ x: 0, z: 0, text: 'ASSAULT REPELLED', color: '#34d399', clean: true, t: 3, maxT: 3 });
+  const msg = `STATIC siege broken${clean ? ' cleanly' : ''}! ${lootText(got, '+')}`;
+  sk.fx.push({ x: 0, z: 0, text: 'SIEGE BROKEN', color: '#34d399', clean: true, t: 3, maxT: 3 });
   log(s, 'win', msg);
   sweepOutcome(s, 'win', msg, 12);
-  pushJuice(s, 'jackpot', `⚡ ASSAULT REPELLED · ${lootText(got, '+')}`);
+  pushJuice(s, 'jackpot', `⚡ SIEGE BROKEN · ${lootText(got, '+')}`);
 }
 
 function occupyOutpost(s, op) {
   op.offline = true;
   op.occupier = 'static';
-  log(s, 'loss', `STATIC occupied ${op.name}. Launch a reclaim incursion to restore production and bonuses.`);
-  sweepOutcome(s, 'loss', `${op.name} has fallen to STATIC. Launch a reclaim incursion from the World Map.`);
+  log(s, 'loss', `STATIC occupied ${op.name}. Launch a reclaim raid to restore production and bonuses.`);
+  sweepOutcome(s, 'loss', `${op.name} has fallen to STATIC. Launch a reclaim raid from the World Map.`);
 }
 // A live siege you broke yourself never ends worse than leaving it to the turrets: if they would have held, they do.
 function liveFallback(s, sk, name) {
@@ -13693,7 +14007,7 @@ function resolveUnattendedSweep(s, op) {
     return;
   }
   const got = assaultReward(s, TURRET_PAY * (sk.assaultPay || 1), false);
-  const msg = `${op.name}'s ${built} Defense Turrets held off a STATIC assault (${lootText(got, '+')})`;
+  const msg = `${op.name}'s ${built} Defense Turrets broke a STATIC siege (${lootText(got, '+')})`;
   log(s, 'win', msg + '.');
   sweepOutcome(s, 'win', msg);
 }
@@ -13760,12 +14074,18 @@ function beginAssault(s, sk, pickOp, frac, pay, plan, angle = Math.random() * Ma
   sk.plan = plan || planSweep(s, sk, frac);
   sk.assaultPay = pay;
   sk.warnT = START_WARN;
-  log(s, 'loss', `STATIC assault: ${sk.targetBaseName}, from the ${sk.warnDir.toLowerCase()}, in ${START_WARN}s.`);
+  log(s, 'loss', `Siege fight: ${sk.targetBaseName}, from the ${sk.warnDir.toLowerCase()}, in ${START_WARN}s.`);
 }
 // ---- STATIC's ledger: heat on real elapsed time, sieges as standing jobs
 function siegeGap(s) { return (s.loud ? LOUD_GAP_H : SIEGE_GAP_H) * 3600; }
 function heatPerSec(s) { return 100 / ((s.loud ? LOUD_FILL_H : SIEGE_FILL_H) * 3600); }
-function siegeMul(s, baseId) { return s.siege && s.siege.surfaced && s.siege.target === baseId ? SIEGE_OUTPUT : 1; }
+function siegeMul(s, baseId) {
+  if (s.siege && s.siege.surfaced && s.siege.target === baseId) return SIEGE_OUTPUT;
+  if (baseId !== 'hq' || !(s.siegeAfter > 0)) return 1;
+  // after a lost siege; a lost radar attack's penalty does not add to it, the larger of the two counts
+  const x = s.basedef && s.basedef.interference;
+  return x && x.remainingSecs > 0 && x.mult > 0 ? Math.min(1, SIEGE_OUTPUT / x.mult) : SIEGE_OUTPUT;
+}
 // What a standing siege is costing right now, per second: the share of the camped base's output that siegeMul holds
 // back in rigTotals. It is read off rigTotals with and without the siege and applied to the rates tick() last paid
 // (s.rate), so it follows whatever feeds the rigs. Power's rate carries the command reactor's flat 0.5/s (tick), which
@@ -13794,6 +14114,7 @@ function siegeTally(s, dt) {
   L.power = (+L.power || 0) + r.power * dt;
 }
 function tickStaticLedger(s, dt) {
+  if (s.siegeAfter > 0) { s.siegeAfter -= dt; if (s.siegeAfter <= 0) delete s.siegeAfter; }
   if (s.siege) siegeTally(s, dt);
   if (!onStaticRadar(s) || s.radioSilence || s.siege || guideRun(s)) return;
   const sk = s.skirmish || ensureSkirmish(s);
@@ -13801,7 +14122,8 @@ function tickStaticLedger(s, dt) {
   const fort = s._order === 'fortify' ? ORDER_TUNE.fortify.heat : 1;
   if (fort < 1 && s._orderFx) s._orderFx.heatHeld = (s._orderFx.heatHeld || 0) + heatPerSec(s) * dt * (1 - fort);
   sk.heat = Math.min(100, (sk.heat || 0) + heatPerSec(s) * dt * fort);
-  if (sk.heat >= 100 && (s.t - (s.lastSiegeT ?? -1e12)) >= siegeGap(s)) postSiege(s, sk);
+  // a siege due during a defense is posted after the fight
+  if (sk.heat >= 100 && (s.t - (s.lastSiegeT ?? -1e12)) >= siegeGap(s) && !defenseFighting(s)) postSiege(s, sk);
 }
 // STATIC camps a team outside one base (Forward Command or any running outpost). Nothing is decided until the player acts.
 function postSiege(s, sk, forceTarget) {
@@ -13835,9 +14157,9 @@ function siegePreview(s) {
 function breakSiegeCheck(s) {
   const sg = s.siege;
   if (!sg) return { ok: false, reason: 'No siege to break.' };
-  if (s.raid || s.transit > 0) return { ok: false, reason: 'Not during an incursion.' };
+  if (s.raid || s.transit > 0) return { ok: false, reason: 'Not during a raid.' };
   const sk = ensureSkirmish(s);
-  if (sk.warnT > 0 || sk.sweepActive) return { ok: false, reason: 'Finish the fight you are in first.' };
+  if (sk.warnT > 0 || sk.sweepActive || defenseFighting(s)) return { ok: false, reason: 'Finish the fight you are in first.' };
   if ((s.activeBase || 'hq') !== sg.target) return { ok: false, reason: `Go to ${sg.name} first.`, away: true };
   return { ok: true };
 }
@@ -13879,10 +14201,9 @@ function resolveSiegeByTurrets(s) {
     return { ok: true, held: true, got };
   }
   if (pre.outpost) { occupyOutpost(s, s.outposts[sg.target]); return { ok: true, held: false }; }
-  const took = assaultSteal(s);
-  const msg = `Forward Command's ${pre.have} turrets could not hold. STATIC confiscated ${lootText(took, '') || 'nothing'}`;
+  const msg = `Forward Command's ${pre.have} turrets could not hold. ${assaultLost(s)}`;
   log(s, 'loss', msg + '.'); sweepOutcome(s, 'loss', msg, 8);
-  return { ok: true, held: false, took };
+  return { ok: true, held: false };
 }
 function tickBaseSkirmish(s, dt) {
   const sk = ensureSkirmish(s);
@@ -13932,7 +14253,7 @@ function tickBaseSkirmish(s, dt) {
         for (const b of bList) { const p = buildingPos(s, b.id); const d = Math.hypot(p.x - ex, p.z - ez); if (d < bd) { bd = d; tgt = b; tgtPos = p; } }
         sk.sweepActive = true; sk.sweepTotal = count; sk.sweepKilled = 0; sk.sweepClean = 0;
         sk.relayHp = 1; sk.breach = 0;
-        sk.fx.push({ x: 0, z: 0, text: `STATIC ASSAULT (${sk.warnDir.toUpperCase()})`, color: '#ff4d6a', t: 2.8, maxT: 2.8 });
+        sk.fx.push({ x: 0, z: 0, text: `SIEGE FIGHT (${sk.warnDir.toUpperCase()})`, color: '#ff4d6a', t: 2.8, maxT: 2.8 });
         for (let i = 0; i < count; i++) {
           sk.seq++;
           const roleKey = plan.roles[i];
@@ -13965,7 +14286,7 @@ function tickBaseSkirmish(s, dt) {
       // No automatic assaults online any more (see tickStaticLedger). Scouts only test Forward Command, only while you
       // are there to see them, and come more often when STATIC is close to posting a siege.
       // beta.23 item 18: nothing comes before the guide's first won raid; a new save's first scouts come on a 60 s warning
-      if (!op && !guideRun(s)) {
+      if (!op && !guideRun(s) && !defenseFighting(s)) {
         const fs = s.firstScout, guided = !!s.reveal && !(fs && fs.state === 'done');
         if (guided && fs && fs.state === 'warn') {
           fs.t -= dt;
@@ -13977,7 +14298,7 @@ function tickBaseSkirmish(s, dt) {
         } else {
           sk.probeT = (sk.probeT ?? PROBE_FIRST) - dt;
           if (sk.probeT <= 0) {
-            if (guided) { s.firstScout = { state: 'warn', t: GUIDE_TUNE.scoutWarn, at: s.t }; log(s, 'sys', `STATIC scouts are inbound in ${GUIDE_TUNE.scoutWarn} s. Put a Turret down.`); }
+            if (guided) { s.firstScout = { state: 'warn', t: GUIDE_TUNE.scoutWarn, at: s.t }; log(s, 'sys', `STATIC scouts arrive in ${GUIDE_TUNE.scoutWarn} s. Build a Turret.`); }
             else {
               spawnProbes(s, sk);
               sk.probeT = (PROBE_GAP_MIN + Math.random() * (PROBE_GAP_MAX - PROBE_GAP_MIN)) * (sk.heat >= 70 ? 0.6 : 1) * (s.loud ? LOUD_PROBE_GAP : 1);
@@ -14175,7 +14496,7 @@ function ensureWorkers(s) {
 
 function tickWorkers(s, dt) {
   // Haulers and Ion Kites are drawn by world3d.js straight from the hired counts (a Hauler's trips are presentation;
-  // its Alloy is a rule, see LODE_TUNE). Two Rigger drones per base do the construction work and otherwise hover by
+  // its Alloy is a rule, see LODE_TUNE). Two Riggers per base do the construction work and otherwise wait by
   // the Extraction Hub.
   const ws = ensureWorkers(s);
   dt = Math.min(dt, 0.1);
@@ -14246,10 +14567,10 @@ function tickWorkers(s, dt) {
       }
       continue;
     }
-    // idle: hover on station beside the Hub, drifting a little
+    // idle: wait beside the Hub, shuffling a little (out to its sides, off the drop spots on its face)
     w.walkT += dt;
-    const a = (w.slot || 0) * Math.PI + 0.6 + Math.sin(w.walkT * 0.35 + (w.slot || 0)) * 0.35;
-    const tx = hubX + Math.cos(a) * 3.1, tz = hubZ + Math.sin(a) * 3.1;
+    const a = (w.slot || 0) * Math.PI + 0.1 + Math.sin(w.walkT * 0.35 + (w.slot || 0)) * 0.2;
+    const tx = hubX + Math.cos(a) * 3.7, tz = hubZ + Math.sin(a) * 3.7;
     if (moveToward(w, tx, tz, 3.2, dt)) w.rot += (Math.atan2(hubX - w.x, hubZ - w.z) - w.rot) * Math.min(1, dt * 2);
   }
 }
@@ -14376,6 +14697,7 @@ const AUTOPILOT_TRIALS = 4;
 function autopilotRaid(s, base) {
   const c = JSON.parse(JSON.stringify(s));
   c.raid = null; c.log = []; c.juiceEvents = []; c._offline = true;
+  if (defenseFighting(c)) c.basedef.phase = 'idle';   // odds for another day: a fight waiting at home does not stop them
   c.worldBases = [JSON.parse(JSON.stringify(base))]; c.testBases = []; c._pendingCapitalBase = null;
   // 7 Dec 2026: a cleared Rustwall was modelled as the plated first raid, though a live re-raid there is not one
   // (offline sorties and autopilot odds then rolled against the wrong fight); wasCleared keeps the live rules
@@ -14593,7 +14915,7 @@ function raidBand(s, base) {
   const BV = base.bayVariant && responseBays(base) ? BAY_VARIANTS[base.bayVariant] : null; // the bay puzzle, for the target card
   let why;
   if (!I.troops) why = stripLaunchNote(s) || 'No troops aboard your dropships.';
-  else if (I.ward) why = `Warded heart: only a Spike, Carrier Wave or Blackout cracks it, so your squads can't take it on their own.`;
+  else if (I.ward) why = `Warded heart: only a Spike, Barrage or Blackout cracks it, so your squads can't take it on their own.`;
   else if (response) why = `Your fleet out-guns it, so its Reprint Bay${I.resp.bays === 1 ? '' : 's'} will print a response team sized to it ${responseDelay(I.resp.bays)} s after your first drop or broadcast. ${BV && base.bayVariant !== 'exposed' ? `${BV.name}: ${BV.hint}.` : `Break the bay${I.resp.bays === 1 ? '' : 's'} first.`}`;
   else if (I.plated) why = `Its turret is plated: your squads barely scratch it until a Signal Spike cracks the plating.`;
   else if (band === 'below') why = `Your ${I.troops} troopers out-gun and outlast its ${guns}.`;
@@ -14846,9 +15168,6 @@ function simulate(s, seconds, { offline = false, overclock = false } = {}) {
     left -= dt; done += dt;
   }
   s._offline = false; delete s._order; delete s._orderFx;
-  // 8 Dec 2026: a claim that was open when the game closed waits there, and is answered in a fresh 30-minute window that
-  // starts at this load (not whatever was left of the old window)
-  if (offline && s.galaxy && s.galaxy.repo && s.galaxy.repo.at) s.galaxy.repo.left = s.galaxy.repo.of = REPO_TUNE.left;
   if (fx) delete fx.idle;
   const order = fx ? Object.assign({ id: ord, name: STANDING_ORDERS[ord].name, after: ORDER_TUNE.after, active: fx.heldSecs > 0 }, fx)
     : { id: 'none', name: STANDING_ORDERS.none.name, after: ORDER_TUNE.after, active: false, heldSecs: 0 };
@@ -15494,12 +15813,13 @@ root.SNS = {
   CONVERTERS, convertOpen, convertUnit, convertQuote, convertMax, convertBuy, DATA_GAIN, DATA_COST,
   FACTIONS, GALAXY_TEMPLATES, GALAXY_LANES, LANES_OF, COLONY_WORLDS, CLUSTER_GOAL, TSCORE_MUL, ensureGalaxy, galaxyOpen, giftCost, colonizeCost, GIFT_STANDING, galaxyBonus, terraformCost, terraformPlanet, colonizePlanet, diplomacyGift, startCapitalRaid,
   DIPLO_TUNE, DIPLO_FIDS, FACTION_SHORT, FACTION_RIVALRIES, DIPLO_REQUESTS, INTENTS, TREATIES, ACCORD_NAME, ACCORD_PERK, assignEnvoy, recallEnvoy, envoyRate, envoyStatus, domeHarvestRate, DIPLO_KEY_ASK, giftFaction, giveGift, giftBlock, signTreaty, allyFaction, spareWorld, treatyBlock, isUnallyable,
-  WORLD_SPECS, setWorldSpec, isFortressProtected, hasAdjacentStaging, observatoryCount, isWorldIsolated, tickGalacticPressure, containmentOps,
+  WORLD_SPECS, setWorldSpec, isFortressProtected, hasAdjacentStaging, observatoryCount, specCount, specStack, SPEC_STACK, isWorldIsolated, tickGalacticPressure, containmentOps,
   ARENA_BY_FACTION, isDropZoneValid, clampToDropZone, pointInObstacle, steerAroundObstacles, resolveObstacles, configureAlienArena, relocatePhaseCore, eligibleCoalitionAlly, callCoalitionSupport, distToHazard,
   acceptRequest, fulfilRequest, declineRequest, askToWait, startSurvey, surveyBlock, surveyCost, chooseAnomaly, claimSystem, claimBlock, claimCost, colonizeBlock, terraformBlock, raidSystemBlock,
   inJumpRange, relationBand, relationCap, tickDiplomacy, offerRequest, intentTarget, syncTrade, RANGE_MSG, intentHitsYou, rollbackGalaxy, diploRaidDone, salvageWorth, archiveMk, checkGalaxyComplete, takeSystem,
+  COMMS_TUNE, COMMS_FACTIONS, COMMS_FIDS, COMMS_ASK, commsState, commsHail, commsAskDue, commsAnswer, commsTopic, commsPick, commsNews, commsNote, CREW_TUNE, CREW_CALLS, CREW_WHEN, crewState, crewWhen, crewDue, crewWho, crewAnswer, crewMet, crewTopic, crewNews, crewNote,
   allowIntent, denyIntent, answerBlock, waitBlock, envoyBlock, renewDue, bestTierWon, countingTier, latticeCharts, surveyTime, alienStrength, genCapitalBase, NO_INTENT, intentValid,
-  isotopeRate, REQ_UNIT, REQ_DELIVER, diploStock, FACTION_NATURE, GALAXY_TAKE, isBioFaction, CAPITAL_COLONIES, startLanding, finishLanding, landingBlock, thornDome, takenGuess, GALAXY_TIER, galaxyMk, forcedTakes, heldYield,
+  isotopeRate, REQ_UNIT, REQ_DELIVER, diploStock, FACTION_NATURE, GALAXY_TAKE, isBioFaction, CAPITAL_COLONIES, colonyWorld, startLanding, finishLanding, landingBlock, thornDome, takenGuess, GALAXY_TIER, galaxyMk, forcedTakes, heldYield,
   galaxyMkAt, mkLabel, isoRawOf, FRONTIER_TUNE, RECEIVERSHIP, FRONT_ROWS, isFrontId, frontIdx, frontId, frontLanes, lanesOf, frontierWorld, frontSeed, galaxyWorld, touchWorld, frontWindow, frontArea, cellOf, cellIdx, lienRing, WEB_RIM,
   frontDepth, frontHeld, noteFrontDepth, frontBestBonus, frontierOpen, worldTrait, packGalaxy, LIEN_TRAITS, GALAXY_DR, dimRet, galaxyBonusRaw, isotopeRaw, CAP_SALVAGE_SECS, GEAR_WIN_MAX,
   REPO_TUNE, repoState, repoTargets, repoNotice, postRepo, resolveRepo, tickRepo, repoSettleCost, settleRepo, repoRaidBlock, startRepoRaid, heldNeighbours,
@@ -15527,13 +15847,13 @@ root.SNS = {
   GUIDE, GUIDE_HAULERS, GUIDE_SIPHONS: GUIDE_HAULERS, engineOpen, salvageLaneOpen, researchOpen, ladderAt, MK_TUNE, BASE_STEP, mkScales, DP_TUNE, galaxyMet, galaxyComplete, sweepTurretsNeeded, outpostTurretCount, SWEEP_ROLES, JAM_RADIUS,
   canMoveBuilding, moveBuilding, layoutKind, RELOCATE_TIME, steadyIncome, raidYieldMul, raidLootPreview, raidYieldSeconds, RAID_DEFEAT_SALVAGE, BOUNTY_SECS,
   TIME_LAPSE_SPEEDS, nextTimeLapseSpeed, normalizeTimeLapseSpeed,
-  newState, ensureRaidState, PERSIST_TUNE, ONRAMP_TUNE, ensureGalaxy, repoState, repossess, REPO_TUNE, persistBonus, persistCount, onrampBonus, wipeShare, persistCounted, decodeCampaignSave, encodeCampaignSave, caretHintMode, struggleOf, STRUGGLE_TUNE, syncDropships, ensureSkirmish, tickBaseSkirmish, snipeBaseRaider, RAIDER_LOCK_TIME, skirmishTrickle, setRadioSilence, radioSilenceWait, setBroadcast, broadcastMode, spoofQuota, spoofCheck, SPOOF_MIN_HEAT, LOUD_DATA, LOUD_HEAT, LOUD_PAY, postSiege, siegeApproach, siegePreview, defenceOdds, defenceModelFight, DEFENCE_MODEL_TRIALS, LASER_TUNE, laserState, outpostFell, breakSiege, breakSiegeCheck, resolveSiegeByTurrets, tickStaticLedger, pingStatic, siegeMul, siegeLossRates, confiscateCaps,
-  SIEGE_FILL_H, SIEGE_GAP_H, LOUD_FILL_H, LOUD_GAP_H, SIEGE_OUTPUT, PING_TURRET, PING_ESCAPE, START_WARN, CONFISCATE_SECS, CONFISCATE_MAX, ASSAULT_REWARD_SECS, TURRET_PAY, staticAttention, homeTurretCount, resolveUnattendedHQ, hqTurretsNeeded, planSweep,
+  newState, ensureRaidState, PERSIST_TUNE, ONRAMP_TUNE, ensureGalaxy, repoState, repossess, REPO_TUNE, persistBonus, persistCount, onrampBonus, wipeShare, persistCounted, decodeCampaignSave, encodeCampaignSave, caretHintMode, struggleOf, STRUGGLE_TUNE, syncDropships, ensureSkirmish, tickBaseSkirmish, snipeBaseRaider, RAIDER_LOCK_TIME, skirmishTrickle, setRadioSilence, radioSilenceWait, setBroadcast, broadcastMode, spoofQuota, spoofCheck, SPOOF_MIN_HEAT, LOUD_DATA, LOUD_HEAT, LOUD_PAY, postSiege, siegeApproach, siegePreview, defenceOdds, defenceModelFight, DEFENCE_MODEL_TRIALS, LASER_TUNE, laserState, outpostFell, breakSiege, breakSiegeCheck, resolveSiegeByTurrets, tickStaticLedger, pingStatic, siegeMul, siegeLossRates,
+  SIEGE_FILL_H, SIEGE_GAP_H, LOUD_FILL_H, LOUD_GAP_H, SIEGE_OUTPUT, PING_TURRET, PING_ESCAPE, START_WARN, SIEGE_AFTER_SECS, holdDefense, holdFirstAttack, defenseFighting, ASSAULT_REWARD_SECS, TURRET_PAY, staticAttention, homeTurretCount, resolveUnattendedHQ, hqTurretsNeeded, planSweep,
   SWEEP_WARN_TIME, PROBE_FIRST, ASSAULT_SNIPE_DMG, HQ_HOLD_TURRETS, RADIO_SILENCE_DATA, RADIO_SILENCE_CD, ASSAULT_HEAT_PER_WIN, ensureWorkers, tickWorkers, tickBoarding,
   ALERT_TUNE, alertMul, raidDefense,
   loadingDropship, readyDropships, dropshipUpgradeCost, dropshipBerylCost, dropshipUpgradeQuote, upgradeDropship, newDropshipCost, buyDropshipQuote, buyDropship, stripFinishQuote, stripFinishNow, CHAPTERS, MENU_CHAPTERS, ensureChapters, checkChapters, chapterList, RATING_TUNE, raidRating, ratingPreview, ratingApplies, ratingLootMul, baseHeld, baseMarks, kerrosMarks, bitCount, settleRating, ratingBonusFor, STRIP_TUNE, stripBuildSecs, stripRefitSecs, stripInfo, stripActive, stripFree, stripQueue, stripAdvance, stripLaunchNote, shipRefitBlock, stripPendingBuilds, cancelStripJob, cancelStripQueued, jobSecsLeft, jobFrac, fmtSecs, boardDropship, boardArmyToDropship, disbandDropship,
   engineNeed, engineRate, engineFuelCost, maxEngineFuel, boostEngine, PIPE_LANES, setPipeFocus, fuelAllEngines,
-  raidBetrayal, diploAttack, firstRaidBase, leverGap, MELEE_SLOT, meleeSlots, BAY_VARIANTS, BASE_BAY_VARIANT, BAY_TUNE, bayGuard, VET_TUNE, shipVet, vetMul, raidVetChanges, raidCleanInfo, raidLessonEase, firstRaidEase, raidPayout, checkStage, skipTutorial, genWorldBases, startRaid, raidEvent, LEVEL_TUNE, structureLevelRel, uplinkRate, uplinkNeed, uplinkFoes, uplinkRepair, ANSWER_TUNE, ringSpots, DEF_TYPES, planGarrison, clearSpot, UPLINK_TUNE, raidLaunchPower, launchCost, broadcastAimPoint, blackoutAffectsBuilding, useBroadcast, broadcastCost, broadcastUnlocked, broadcastUnlockInfo, BROADCAST_ORDER, BROADCAST_OLD_UNLOCK, FIRST_RAID, RESPONSE_TUNE, responseBays, responseDelay, autopilotAim, dropPointFor, LAND_SPREAD, spreadLanding, exposedBays, raidLesson, raidResponseInfo, RAID_LESSONS, raidHurtTop, HURT_LESSONS, hurtCause, setSquadAutoSkill, PURGE_WARN, fleetNeed, fleetFull, broadcastCooldown, signalRegen, jammedAt, inBubble, useSquadAbility, raidBuildingAt, RAID_CLOCK, RAID_TUNE, OFFLINE_SORTIE, deployDropship, orderSquadTarget, orderSquadMove, tickRaid, finishRaid, raidSummary,
+  raidBetrayal, diploAttack, firstRaidBase, leverGap, MELEE_SLOT, meleeSlots, BAY_VARIANTS, BASE_BAY_VARIANT, BAY_TUNE, bayGuard, VET_TUNE, shipVet, vetMul, raidVetChanges, raidCleanInfo, raidLessonEase, firstRaidEase, raidPayout, checkStage, skipTutorial, genWorldBases, startRaid, raidEvent, LEVEL_TUNE, structureLevelRel, uplinkRate, uplinkNeed, uplinkFoes, uplinkRepair, ANSWER_TUNE, ringSpots, DEF_TYPES, planGarrison, clearSpot, UPLINK_TUNE, raidLaunchPower, launchCost, broadcastAimPoint, blackoutAffectsBuilding, useBroadcast, broadcastCost, broadcastUses, BARRAGE_TUNE, broadcastUnlocked, broadcastUnlockInfo, BROADCAST_ORDER, BROADCAST_OLD_UNLOCK, FIRST_RAID, RESPONSE_TUNE, responseBays, responseDelay, autopilotAim, dropPointFor, LAND_SPREAD, spreadLanding, exposedBays, raidLesson, raidResponseInfo, RAID_LESSONS, raidHurtTop, HURT_LESSONS, hurtCause, setSquadAutoSkill, PURGE_WARN, fleetNeed, fleetFull, broadcastCooldown, signalRegen, jammedAt, inBubble, useSquadAbility, raidBuildingAt, RAID_CLOCK, RAID_TUNE, OFFLINE_SORTIE, deployDropship, orderSquadTarget, orderSquadMove, tickRaid, finishRaid, raidSummary,
   STAGE_TUNE, RAID_STAGES, RAZE_STAGES, raidStageInfo, coreSealed, coreHpMul, enterStage, mastsStanding, stageTeamPlan, orderSquadHold, orderSquadRetreat, orderSquadAuto, BREACH_CORE,
   stageClockBonus, mastHpMul, JOB_TUNE, UNIT_JOBS, NOTARY_TUNE, NOTARY_SPOT, notarySeal,
   TRAIN_TUNE, TRAIN_TIME_MUL, trainFloorOn, LOSS_TUNE, replaceOwed, oweReplacement, replaceCost, unitCostBase, trainBill, raidRefitBill,

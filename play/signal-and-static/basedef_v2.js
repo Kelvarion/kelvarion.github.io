@@ -69,8 +69,28 @@
     prepSecs: 5.0,            // crisp 5s tactical prep beat on Live Launch
     baitBountyMul: 1.25,      // +25% bounty for Loud Broadcast / Bait Strike
     autoBountyMul: 0.75,      // quiet Auto-Defend payout share
-    stakesText: 'No buildings or stockpile at risk · Win for Defense Bounty',
+    stakesText: 'Nothing is destroyed or taken. A loss cuts output 15% for 5 minutes.',
   };
+
+  // Forward Command in a radar defense (beta.44): twice the health and a gun on the roof, so a fight can be answered and
+  // is never lost to one unit that nothing reaches. The gun grows with the era as the attackers do. After marchAfter
+  // seconds every attacker makes for Forward Command, so no fight goes on for ever.
+  var HQ_TUNE = { hpMul: 2, gunDps: 15, gunRange: 16, gunEvery: 0.5, gunArmorPen: 0.3, marchAfter: 75 };
+
+  // Auto-Defend and the verdict (beta.44): quick runs of the live fight itself, each with small random differences (the
+  // real live fight gets them too). The turrets hold an attack when they win holdAt of them with nobody pressing anything.
+  var TEST_TUNE = { fights: 8, holdAt: 4, dt: 0.1, posJitter: 1.5, hpJitter: 0.06, delayJitter: 0.4, maxSecs: 400 };
+
+  // A win pays the fixed bounty or this many seconds of the player's own Alloy and Power income, whichever is more
+  var REWARD_TUNE = { liveSecs: 180, autoSecs: 135 };
+
+  // What only the game knows (sim.js sets it): income(s) -> Alloy and Power a second; squadStats(s) -> the troopers of each
+  // Dropship as the player has upgraded them. Without it the module uses its own fixed figures.
+  var HOST = { income: null, squadStats: null };
+  function setHost(h) { for (var k in h) HOST[k] = h[k]; }
+
+  // The first attacks of a run are no larger than this share of the defense shown when they are raised.
+  var OPENING_TUNE = { attacks: 3, maxShare: 1.1 };
 
   var SIGNAL_SURGE_TUNE = {
     duration: 8.0,            // 8s Enemy Signal Surge when a non-defense building is disabled
@@ -103,11 +123,11 @@
     maxLevel: 5,
     levels: [
       null,
-      { level: 1, name: 'Blast Barricade Mk I',   hp: 260, armor: 0.10, cost: { alloy: 0 } },
-      { level: 2, name: 'Blast Barricade Mk II',  hp: 380, armor: 0.16, cost: { alloy: 60, power: 15 } },
-      { level: 3, name: 'Blast Barricade Mk III', hp: 520, armor: 0.22, cost: { alloy: 110, power: 35, salvage: 15 } },
-      { level: 4, name: 'Blast Barricade Mk IV',  hp: 690, armor: 0.28, cost: { alloy: 180, power: 60, salvage: 35 } },
-      { level: 5, name: 'Blast Barricade Mk V',   hp: 900, armor: 0.34, cost: { alloy: 280, power: 95, salvage: 65 } },
+      { level: 1, name: 'Wall Mk 1',   hp: 260, armor: 0.10, cost: { alloy: 0 } },
+      { level: 2, name: 'Wall Mk 2',  hp: 380, armor: 0.16, cost: { alloy: 60, power: 15 } },
+      { level: 3, name: 'Wall Mk 3', hp: 520, armor: 0.22, cost: { alloy: 110, power: 35, salvage: 15 } },
+      { level: 4, name: 'Wall Mk 4',  hp: 690, armor: 0.28, cost: { alloy: 180, power: 60, salvage: 35 } },
+      { level: 5, name: 'Wall Mk 5',   hp: 900, armor: 0.34, cost: { alloy: 280, power: 95, salvage: 65 } },
     ],
   };
 
@@ -181,7 +201,7 @@
       id: 'repair',
       name: 'Repair Relay',
       short: 'Repair',
-      summary: 'Heals adjacent turrets/barricades & shields HQ',
+      summary: 'Heals nearby turrets and walls, and shields Forward Command',
       dmgType: 'support',
       hp: 265,
       dmg: 0,
@@ -223,7 +243,7 @@
     },
     st_mortar: {
       id: 'st_mortar', faction: 'static', name: 'Mortar Walker', plural: 'Mortar Walkers',
-      hp: 175, shield: 0, dmg: 34, fireRate: 0.38, range: 13.5, speed: 2.0,
+      hp: 175, shield: 0, dmg: 34, fireRate: 0.38, range: 11.5, speed: 2.0,
       armor: 0.22, wallDmgMul: 2.0, bldgDmgMul: 1.6, splashR: 2.6, tags: ['armored', 'heavy', 'siege', 'mortar'], ignoresWalls: false,
     },
     st_raider: {
@@ -257,7 +277,7 @@
     },
     sy_gnomon: {
       id: 'sy_gnomon', faction: 'archon', name: 'Gnomon', plural: 'Gnomons',
-      hp: 130, shield: 75, dmg: 28, fireRate: 0.6, range: 13.0, speed: 2.8,
+      hp: 130, shield: 75, dmg: 28, fireRate: 0.6, range: 11.0, speed: 2.8,
       armor: 0.12, wallDmgMul: 1.6, bldgDmgMul: 1.4, tags: ['siege', 'shielded', 'heavy'], ignoresWalls: false,
     },
     sy_censor: {
@@ -280,7 +300,7 @@
     },
     vex_spitter: {
       id: 'vex_spitter', faction: 'vex', name: 'Vex Siege-Spitter', plural: 'Vex Siege-Spitters',
-      hp: 155, shield: 0, dmg: 32, fireRate: 0.45, range: 12.8, speed: 2.4,
+      hp: 155, shield: 0, dmg: 32, fireRate: 0.45, range: 11.0, speed: 2.4,
       armor: 0.14, wallDmgMul: 1.9, bldgDmgMul: 1.5, tags: ['heavy', 'siege', 'mortar'], ignoresWalls: false,
     },
 
@@ -298,7 +318,7 @@
     },
     nu_longwave: {
       id: 'nu_longwave', faction: 'null', name: 'Null Longwave', plural: 'Null Longwaves',
-      hp: 150, shield: 90, dmg: 38, fireRate: 0.45, range: 14.5, speed: 2.5,
+      hp: 150, shield: 90, dmg: 38, fireRate: 0.45, range: 11.5, speed: 2.5,
       armor: 0.14, wallDmgMul: 1.8, bldgDmgMul: 1.5, tags: ['siege', 'heavy', 'shielded'], ignoresWalls: false,
     },
   };
@@ -334,9 +354,9 @@
 
   // Dedicated Home-Base Defense Abilities
   var DEFENSE_ABILITIES = {
-    hq_laser:   { id: 'hq_laser',   name: 'HQ Precision Laser',  cd: 10, dmg: 170, radius: 2.2 },
-    overcharge: { id: 'overcharge', name: 'Perimeter Overcharge', cd: 25, dur: 8.0, fireMul: 1.40, barricadeDrBonus: 0.25 },
-    decoy:      { id: 'decoy',      name: 'Decoy Beacon',         cd: 20, dur: 12.0, hp: 280, tauntR: 11.5 },
+    hq_laser:   { id: 'hq_laser',   name: 'Command Laser',  cd: 10, dmg: 170, radius: 2.2 },
+    overcharge: { id: 'overcharge', name: 'Overcharge', cd: 25, dur: 8.0, fireMul: 1.40, barricadeDrBonus: 0.25 },
+    decoy:      { id: 'decoy',      name: 'Decoy',                cd: 20, dur: 12.0, hp: 280, tauntR: 11.5 },
   };
 
   var VALID_SQUAD_ORDERS = {
@@ -360,6 +380,9 @@
 
   // Ephemeral non-serialized nav-grid cache keyed per state object
   var _navCache = typeof WeakMap !== 'undefined' ? new WeakMap() : null;
+  // Test fight results per state object (never saved), and how many fights have been run
+  var _verdicts = typeof WeakMap !== 'undefined' ? new WeakMap() : null;
+  var _testFights = 0;
 
   // ---------------------------------------------------------------------------
   // Utility Helpers
@@ -1105,6 +1128,14 @@
     if (!bd.patchbayChips) bd.patchbayChips = { progress: 0, unlocked: 0 };
     if (!Array.isArray(bd.bountyGear)) bd.bountyGear = [];
     if (!bd.stats) bd.stats = { wins: 0, losses: 0, liveWins: 0, autoWins: 0, baitedWins: 0, signalSurgesTriggered: 0 };
+    // a win's boost still running in an older save also counts in the next defense
+    if (bd.turretBonus === undefined && bd.fortified && bd.fortified.remainingSecs > 0) bd.turretBonus = true;
+    // An attack still waiting in a save from before beta.44 is graded once by today's rules (it may be one nobody can beat).
+    // `rules` is set first: regradeAlert reads the defense rating, which comes back through here.
+    if (bd.alert && bd.phase === 'alert' && !bd.alert.rules) {
+      bd.alert.rules = 1;
+      regradeAlert(s, bd, bd.alert);
+    }
     return bd;
   }
 
@@ -1164,7 +1195,7 @@
   function validateBarricadeSpot(s, x, z, ignoreId, plateauR) {
     var pR = (typeof plateauR === 'number' && plateauR > 0) ? plateauR : DEFAULT_PLATEAU_R;
     if (!Number.isFinite(x) || !Number.isFinite(z)) {
-      return { ok: false, reason: 'Invalid barricade coordinates.' };
+      return { ok: false, reason: 'That is not a place for a wall.' };
     }
     if (hypot(x, z) > pR - 0.5) {
       return { ok: false, reason: 'Outside the base plateau.' };
@@ -1188,7 +1219,7 @@
       var o = bd.barricades[i];
       if (!o || o.id === ignoreId) continue;
       if (hypot(x - o.x, z - o.z) < BARRICADE_TUNE.minSpacing) {
-        return { ok: false, reason: 'Too close to another Blast Barricade.' };
+        return { ok: false, reason: 'Too close to another wall.' };
       }
     }
     return { ok: true };
@@ -1198,7 +1229,7 @@
     var bd = ensureDefenseState(s);
     opts = opts || {};
     if (bd.barricades.length >= BARRICADE_TUNE.maxCount) {
-      return { ok: false, reason: 'Maximum ' + BARRICADE_TUNE.maxCount + ' Blast Barricades placed.' };
+      return { ok: false, reason: 'All ' + BARRICADE_TUNE.maxCount + ' walls are placed.' };
     }
     var sx = Math.round(x * 4) / 4;
     var sz = Math.round(z * 4) / 4;
@@ -1233,7 +1264,7 @@
     for (var i = 0; i < bd.barricades.length; i++) {
       if (bd.barricades[i].id === id) { bar = bd.barricades[i]; break; }
     }
-    if (!bar) return { ok: false, reason: 'Barricade not found.' };
+    if (!bar) return { ok: false, reason: 'Wall not found.' };
     var sx = Math.round(x * 4) / 4;
     var sz = Math.round(z * 4) / 4;
     var chk = validateBarricadeSpot(s, sx, sz, id, opts.plateauR);
@@ -1251,7 +1282,7 @@
     for (var i = 0; i < bd.barricades.length; i++) {
       if (bd.barricades[i].id === id) { idx = i; break; }
     }
-    if (idx < 0) return { ok: false, reason: 'Barricade not found.' };
+    if (idx < 0) return { ok: false, reason: 'Wall not found.' };
     var removed = bd.barricades.splice(idx, 1)[0];
     invalidateNavGrid(s);
     return { ok: true, id: id, removed: removed, count: bd.barricades.length };
@@ -1264,15 +1295,15 @@
     for (var i = 0; i < bd.barricades.length; i++) {
       if (bd.barricades[i].id === id) { bar = bd.barricades[i]; break; }
     }
-    if (!bar) return { ok: false, reason: 'Barricade not found.' };
+    if (!bar) return { ok: false, reason: 'Wall not found.' };
     if (bar.level >= BARRICADE_TUNE.maxLevel) {
-      return { ok: false, reason: 'Barricade is already at max level.' };
+      return { ok: false, reason: 'This wall is at its top level.' };
     }
     var nextLvl = bar.level + 1;
     var def = BARRICADE_TUNE.levels[nextLvl];
     if (!opts.free) {
       if (!canAfford(s, def.cost)) {
-        return { ok: false, reason: 'Not enough resources to upgrade barricade.', cost: def.cost };
+        return { ok: false, reason: 'Not enough resources to upgrade this wall.', cost: def.cost };
       }
       payCost(s, def.cost);
     }
@@ -1319,16 +1350,16 @@
   // ---------------------------------------------------------------------------
   // 4. Era Detection, Combined-Arms Rosters & Power Rating
   // ---------------------------------------------------------------------------
+  // The era comes from this run alone: how deep it is and which world wave. After a Rollback it is at least 2.
   function detectEra(s) {
     if (!s) return 1;
     var depth = Number.isFinite(s.depth) ? s.depth : 1;
     var wave = Number.isFinite(s.worldWave) ? s.worldWave : 1;
     var rb = Number.isFinite(s.rollbacks) ? s.rollbacks : 0;
-    var emp = s.galaxy && s.galaxy.empires;
-    if (depth >= 10 || wave >= 5 || (emp && emp['null'] && emp['null'].met)) return 5;
-    if (depth >= 7 || wave >= 4 || rb >= 1) return 4;
-    if (depth >= 5 || wave >= 3 || (emp && emp.archon && emp.archon.met)) return 3;
-    if (depth >= 3 || wave >= 2 || (emp && emp.mycelia && emp.mycelia.met)) return 2;
+    if (depth >= 10 || wave >= 5) return 5;
+    if (depth >= 7 || wave >= 4) return 4;
+    if (depth >= 5 || wave >= 3) return 3;
+    if (depth >= 3 || wave >= 2 || rb >= 1) return 2;
     return 1;
   }
 
@@ -1345,6 +1376,48 @@
     }
     var idx = Math.floor(nextRand(bd) * pool.length);
     return pool[idx];
+  }
+
+  function unitPower(type, scale) {
+    var u = ENEMY_UNITS[type];
+    return ((u.hp + (u.shield || 0) * 1.1) * 0.14 + u.dmg * u.fireRate * 1.6) * scale;
+  }
+
+  // Takes attackers out one at a time, from the largest group, until the team is at most maxPower (never below one unit)
+  function trimRoster(roster, maxPower) {
+    var scale = 1 + (roster.era - 1) * 0.22, list = roster.entries, i;
+    function total() { var p = 0; for (var k = 0; k < list.length; k++) p += unitPower(list[k].type, scale) * list[k].count; return p; }
+    while (roster.totalUnits > 1 && Math.round(total()) > maxPower) {
+      var best = -1;
+      for (i = 0; i < list.length; i++) {
+        if (list[i].count <= 0) continue;
+        if (best < 0 || list[i].count > list[best].count
+          || (list[i].count === list[best].count && unitPower(list[i].type, 1) > unitPower(list[best].type, 1))) best = i;
+      }
+      list[best].count--;
+      roster.totalUnits--;
+    }
+    roster.power = Math.round(total());
+    roster.entries = list.filter(function (e) { return e.count > 0; });
+    return roster;
+  }
+
+  function regradeAlert(s, bd, a) {
+    if (a.baited || !a.roster || !FACTION_META[a.faction]) return;
+    var era = Math.min(a.era, detectEra(s));
+    var opening = (bd.siegeSeq || 0) <= OPENING_TUNE.attacks;
+    var cap = Math.floor(estimateDefensePower(s) * OPENING_TUNE.maxShare);
+    if (era >= a.era && !(opening && a.attackerPower > cap)) return;
+    var faction = FACTION_META[a.faction].minEra <= era ? a.faction : pickFactionForEra(bd, era);
+    var roster = buildCombinedArmsRoster(bd, faction, era);
+    if (opening) trimRoster(roster, cap);
+    a.era = era;
+    a.faction = faction;
+    a.factionName = roster.factionName;
+    a.roster = roster;
+    a.attackerPower = roster.power;
+    a.bountyLive = computeBountyPreview(era, a.baited, true);
+    a.bountyAuto = computeBountyPreview(era, a.baited, false);
   }
 
   function buildCombinedArmsRoster(bd, faction, era) {
@@ -1390,8 +1463,7 @@
       var item = composition[i];
       var u = ENEMY_UNITS[item.type];
       totalUnits += item.count;
-      var unitPow = ((u.hp + (u.shield || 0) * 1.1) * 0.14 + u.dmg * u.fireRate * 1.6) * scale;
-      power += unitPow * item.count;
+      power += unitPower(item.type, scale) * item.count;
       summary.push({
         type: item.type,
         name: u.name,
@@ -1411,41 +1483,83 @@
     };
   }
 
-  function estimateDefensePower(s) {
+  // What the Defense rating is made of (item 6): Forward Command, the turrets, mixed roles, the walls and the turret
+  // bonus of a win. estimateDefensePower is the total of this list, so the two cannot differ.
+  function defensePowerParts(s) {
     var bd = ensureDefenseState(s);
     var turrets = getTurretIds(s);
-    var power = 65; // HQ baseline + Precision Laser / abilities
-    var roleCounts = { autocannon: 0, rail: 0, arc: 0, repair: 0 };
+    var base = 65; // HQ baseline + Precision Laser / abilities
+    var roleCounts = { autocannon: 0, rail: 0, arc: 0, repair: 0 }, turretSum = 0;
     for (var i = 0; i < turrets.length; i++) {
       var r = getTurretRole(s, turrets[i]);
       roleCounts[r] = (roleCounts[r] || 0) + 1;
-      power += r === 'repair' ? 75 : 95;
+      turretSum += r === 'repair' ? 75 : 95;
     }
     // Synergy bonus for combined-arms turret roles
     var distinctRoles = 0;
     for (var rk in roleCounts) if (roleCounts[rk] > 0) distinctRoles++;
-    if (distinctRoles >= 2) power += distinctRoles * 28;
+    var synergy = distinctRoles >= 2 ? distinctRoles * 28 : 0;
 
     // Barricade funnel strength
+    var wallSum = 0;
     for (var bi = 0; bi < bd.barricades.length; bi++) {
-      power += 24 + (bd.barricades[bi].level || 1) * 14;
+      wallSum += 24 + (bd.barricades[bi].level || 1) * 14;
     }
 
-    // Garrisoned dropships contribute modest auto-defend support
-    if (Array.isArray(s.dropships)) {
-      for (var di = 0; di < s.dropships.length; di++) {
-        var ship = s.dropships[di];
-        if (!ship || !ship.units) continue;
-        for (var uk in ship.units) {
-          power += (ship.units[uk] || 0) * 10;
-        }
-      }
-    }
+    // Troopers are not counted: they do nothing until they are sent ("if you fight" shows what they are worth)
+    var mult = turretBonusOn(bd) ? FORTIFIED_TUNE.turretMult : 1;
+    var power = base + turretSum + synergy + wallSum;
+    if (mult !== 1) power *= mult;
+    return { base: base, turrets: turrets.length, turretSum: turretSum, roles: distinctRoles, synergy: synergy,
+      walls: bd.barricades.length, wallSum: wallSum, mult: mult, total: Math.round(power) };
+  }
 
-    if (bd.fortified && bd.fortified.remainingSecs > 0) {
-      power *= FORTIFIED_TUNE.turretMult;
-    }
-    return Math.round(power);
+  function estimateDefensePower(s) { return defensePowerParts(s).total; }
+
+  // The +20% turret fire of a win waits for the next defense, however long that takes (bd.turretBonus, optional save field)
+  function turretBonusOn(bd) { return !!(bd.turretBonus || (bd.fortified && bd.fortified.remainingSecs > 0)); }
+
+  function incomeOf(s) {
+    if (s.testCopy || !HOST.income) return { alloy: 0, power: 0 };
+    try {
+      var v = HOST.income(s) || {};
+      return { alloy: v.alloy > 0 && Number.isFinite(v.alloy) ? v.alloy : 0, power: v.power > 0 && Number.isFinite(v.power) ? v.power : 0 };
+    } catch (e) { return { alloy: 0, power: 0 }; }
+  }
+
+  // The bounty of a win as it would be paid now
+  function bountyFor(s, alert, isLive) {
+    var b = computeBountyPreview(alert.era, alert.baited, isLive), inc = incomeOf(s);
+    var secs = isLive ? REWARD_TUNE.liveSecs : REWARD_TUNE.autoSecs;
+    b.alloy = Math.max(b.alloy, Math.round(inc.alloy * secs));
+    b.power = Math.max(b.power, Math.round(inc.power * secs));
+    return b;
+  }
+
+  // What the briefing shows, or what a button promises when it is pressed, is kept with the attack: the win pays that or the
+  // bounty of the moment it is won, whichever is more. (The income moves while the briefing is read and the fight runs.)
+  // fresh: the briefing is drawn anew and its new figures are the promise; without it an older, higher promise stays.
+  function promiseBounty(s, fresh) {
+    var bd = ensureDefenseState(s), a = bd.alert; if (!a) return null;
+    var L = bountyFor(s, a, true), A = bountyFor(s, a, false), p = !fresh && a.promise || {};
+    var hi = function (x, y) { return Math.max(x, Number.isFinite(y) ? y : 0); };
+    a.promise = { liveAlloy: hi(L.alloy, p.liveAlloy), livePower: hi(L.power, p.livePower), autoAlloy: hi(A.alloy, p.autoAlloy), autoPower: hi(A.power, p.autoPower) };
+    return a.promise;
+  }
+  function keepPromise(alert, b, isLive) {
+    var p = alert && alert.promise; if (!p) return b;
+    var al = isLive ? p.liveAlloy : p.autoAlloy, pw = isLive ? p.livePower : p.autoPower;
+    if (Number.isFinite(al)) b.alloy = Math.max(b.alloy, al);
+    if (Number.isFinite(pw)) b.power = Math.max(b.power, pw);
+    return b;
+  }
+
+  // What the Victory boost's extra output adds up to over its whole time
+  function boostWorth(s) {
+    var bd = ensureDefenseState(s), inc = incomeOf(s), t = FORTIFIED_TUNE;
+    var on = bd.fortified && bd.fortified.remainingSecs > 0 ? t.outputMult : 1;   // the income already carries a running boost
+    var k = (t.outputMult - 1) * t.duration / on;
+    return { alloy: Math.round(inc.alloy * k), power: Math.round(inc.power * k), mins: Math.round(t.duration / 60), outputPct: t.outputBonusPct, turretPct: t.turretBonusPct };
   }
 
   function computeBountyPreview(era, baited, isLive) {
@@ -1475,14 +1589,16 @@
     var baited = !!opts.baited;
     var roster = buildCombinedArmsRoster(bd, faction, era);
     var defPower = estimateDefensePower(s);
-    var autoOdds = autoDefenseOdds(defPower, roster.power);
 
     bd.siegeSeq = (bd.siegeSeq || 0) + 1;
+    // the attack counter starts again with each run (a Rollback rebuilds this state)
+    if (!baited && bd.siegeSeq <= OPENING_TUNE.attacks) trimRoster(roster, Math.floor(defPower * OPENING_TUNE.maxShare));
     bd.phase = 'alert';
     bd.nextAlertIn = 0;
     bd.alert = {
       id: 'siege_' + bd.siegeSeq,
       seq: bd.siegeSeq,
+      rules: 1,
       era: era,
       faction: faction,
       factionName: roster.factionName,
@@ -1492,7 +1608,6 @@
       roster: roster,
       attackerPower: roster.power,
       defensePower: defPower,
-      autoOdds: Math.round(autoOdds * 100) / 100,
       waitingSecs: 0,
       countdownSecs: null, // Explicitly NO countdown — zero anxiety!
       stakesText: RADAR_TUNE.stakesText,
@@ -1503,7 +1618,10 @@
     return bd.alert;
   }
 
-  function tickSiegeRadar(s, dt) {
+  // opts.holdFight: the player cannot see the field, so a fight stands still (the timers below still run)
+  // opts.holdFirst: the first attack of a game is not called while the player cannot see the field (a card, another
+  // screen): it comes the moment they can (item 35). Later attacks are announced in the top bar on every screen.
+  function tickSiegeRadar(s, dt, opts) {
     var bd = ensureDefenseState(s);
     if (!Number.isFinite(dt) || dt <= 0) return { phase: bd.phase, alert: bd.alert };
 
@@ -1520,6 +1638,7 @@
     if (bd.phase === 'idle') {
       bd.nextAlertIn = Math.max(0, bd.nextAlertIn - dt);
       if (bd.nextAlertIn <= 0) {
+        if (opts && opts.holdFirst && !(bd.siegeSeq > 0)) return { phase: 'idle', alert: null, nextAlertIn: 0, held: true };
         queueRadarAlert(s, { baited: false });
       }
       return { phase: bd.phase, alert: bd.alert, nextAlertIn: bd.nextAlertIn };
@@ -1532,6 +1651,7 @@
     }
 
     if (bd.phase === 'prep' || bd.phase === 'live') {
+      if (opts && opts.holdFight) return { phase: bd.phase, alert: bd.alert, held: true };
       return tickHomeDefense(s, dt);
     }
 
@@ -1541,7 +1661,7 @@
   function baitStrike(s, opts) {
     var bd = ensureDefenseState(s);
     if (bd.phase === 'prep' || bd.phase === 'live') {
-      return { ok: false, reason: 'A home defense siege is already underway.' };
+      return { ok: false, reason: 'A defense is already under way.' };
     }
     opts = opts || {};
     var alert = queueRadarAlert(s, {
@@ -1578,7 +1698,7 @@
 
   function grantDefenseBounty(s, alert, isLive) {
     var bd = ensureDefenseState(s);
-    var preview = computeBountyPreview(alert.era, alert.baited, isLive);
+    var preview = keepPromise(alert, bountyFor(s, alert, isLive), isLive), worth = boostWorth(s);
     s.res.salvage = (s.res.salvage || 0) + preview.salvage;
     s.res.alloy = (s.res.alloy || 0) + preview.alloy;
     s.res.power = (s.res.power || 0) + preview.power;
@@ -1598,8 +1718,9 @@
       remainingSecs: FORTIFIED_TUNE.duration,
       outputMult: FORTIFIED_TUNE.outputMult,
       turretMult: FORTIFIED_TUNE.turretMult,
-      label: 'Fortified (+15% output & +20% turret fire for 30m)',
+      label: 'Victory boost: +15% output for 30 min, +20% turret fire in your next defense',
     };
+    bd.turretBonus = true;
     bd.interference = null;
     bd.stats.wins = (bd.stats.wins || 0) + 1;
     if (isLive) bd.stats.liveWins = (bd.stats.liveWins || 0) + 1;
@@ -1616,6 +1737,7 @@
       patchbayProgress: preview.patchbayProgress,
       patchbayChipsEarned: chipsEarned,
       fortified: bd.fortified,
+      boost: worth,
     };
   }
 
@@ -1677,21 +1799,25 @@
       firstShipName = String(s.dropships[0].name).replace(/^Dropship\s+/i, '');
     }
 
+    if (outcomeKind === 'fallback') {
+      return 'Your line broke, but your turrets alone would have held. You get the Auto-Defend reward.';
+    }
+
     if (outcomeKind === 'win') {
       if (live && live.signalSurgeCount > 0) {
-        return flankLabel + ' flank held despite Signal Surge — tuck non-defense buildings deeper inside your turret arc to deny attackers +15% bursts.';
+        return 'The ' + flankLabel + ' side held through an Enemy rush. Keep other buildings behind your turrets.';
       }
-      return flankLabel + ' flank held cleanly against ' + topEnemyPlural + ' — Defense Bounty secured and Fortified buff active.';
+      return 'The ' + flankLabel + ' side held against ' + topEnemyPlural + '. Bounty paid, Victory boost on.';
     }
 
     // Specific defeat diagnosis
     if (topEnemyType && unitIgnoresWalls(topEnemyType)) {
-      return flankLabel + ' flank breached by ' + topEnemyPlural + ' — phase/burrow units bypass barricades; set an Arc Pylon near Forward Command or scramble ' + firstShipName + '.';
+      return 'The ' + flankLabel + ' side broke: ' + topEnemyPlural + ' get past walls. Set a turret to Arc, or send ' + firstShipName + '.';
     }
     if (live && live.signalSurgeCount > 0) {
       var firstLost = live.disabledBuildings && live.disabledBuildings[0];
       var bName = (firstLost && NON_DEFENSE_BUILDINGS[firstLost]) || 'a non-defense building';
-      return flankLabel + ' flank overrun after ' + bName + ' triggered Signal Surge — shield economy structures behind Blast Barricades or scramble ' + firstShipName + '.';
+      return 'The ' + flankLabel + ' side broke after ' + bName + ' set off an Enemy rush. Wall it off, or send ' + firstShipName + '.';
     }
     var turrets = getTurretIds(s);
     var hasRail = false, hasArc = false;
@@ -1701,34 +1827,59 @@
       if (r === 'arc') hasArc = true;
     }
     if (topEnemyType === 'st_mortar' || topEnemyType === 'sy_gnomon' || topEnemyType === 'vex_spitter' || topEnemyType === 'nu_longwave') {
-      return flankLabel + ' flank breached by ' + topEnemyPlural + ' — shift a Rail Tower ' + flankLabel.toLowerCase() + ' or scramble ' + firstShipName + '.';
+      return 'The ' + flankLabel + ' side broke to ' + topEnemyPlural + '. Move a Rail Tower ' + flankLabel.toLowerCase() + ', or send ' + firstShipName + '.';
     }
     if (!hasArc) {
-      return flankLabel + ' flank breached by ' + topEnemyPlural + ' — swap a choke turret to Arc Pylon for 35% slow + EMP stun, or scramble ' + firstShipName + '.';
+      return 'The ' + flankLabel + ' side broke to ' + topEnemyPlural + '. Set a turret to Arc to slow and stun, or send ' + firstShipName + '.';
     }
     if (!hasRail) {
-      return flankLabel + ' flank breached by ' + topEnemyPlural + ' — swap a turret to Rail Tower to snipe heavies or scramble ' + firstShipName + '.';
+      return 'The ' + flankLabel + ' side broke to ' + topEnemyPlural + '. Set a turret to Rail for heavy units, or send ' + firstShipName + '.';
     }
-    return flankLabel + ' flank breached by ' + topEnemyPlural + ' — funnel the approach with Blast Barricades and scramble ' + firstShipName + '.';
+    return 'The ' + flankLabel + ' side broke to ' + topEnemyPlural + '. Add walls on their path, or send ' + firstShipName + '.';
+  }
+
+  // What the result card says about a fight (item 15): its length, the attackers stopped and Forward Command's health
+  function fightStats(live, alert) {
+    if (!live) return null;
+    var list = live.enemies || [], dead = 0;
+    for (var i = 0; i < list.length; i++) if (list[i].dead) dead++;
+    var total = Math.max(list.length, (alert && alert.roster && alert.roster.totalUnits) || 0);
+    var hq = live.structures && live.structures.hq;
+    var pct = hq && hq.maxHp > 0 ? (hq.hp <= 0 ? 0 : Math.max(1, Math.round(100 * hq.hp / hq.maxHp))) : null;
+    return { secs: Math.round(live.elapsed || 0), stopped: dead, total: total, hqPct: pct };
   }
 
   function scheduleNextAlert(bd) {
     bd.nextAlertIn = Math.round(randRange(bd, RADAR_TUNE.minIntervalSecs, RADAR_TUNE.maxIntervalSecs));
   }
 
-  function finalizeSiege(s, won, isLive, liveRef) {
+  // opts.fellBack: the player ended the live fight with "Fall back" (item 14). That is an ordinary loss: the turret
+  // fallback below does not apply, so falling back never pays a win.
+  function finalizeSiege(s, won, isLive, liveRef, opts) {
+    var fell = !!(opts && opts.fellBack);
+    if (fell) won = false;
     var bd = ensureDefenseState(s);
     var alert = bd.alert || (liveRef && liveRef.alert);
     // 100% post-siege auto-restore of all disabled structures & barricades!
     restoreAllBaseStructures(s);
 
+    // A lost live fight counts as held by the turrets when the test fights said they would hold (Defend live is never
+    // a worse choice than Auto-Defend); it pays as Auto-Defend does.
+    var mode = isLive ? 'live' : 'auto';
+    if (!won && isLive && !fell && liveRef && liveRef.fallbackHolds === true) {
+      won = true;
+      isLive = false;
+      mode = 'fallback';
+    }
+
     var outcome;
+    bd.turretBonus = false;
     if (won) {
       var bounty = grantDefenseBounty(s, alert, isLive);
       outcome = {
         id: alert ? alert.id : ('siege_' + bd.siegeSeq),
         result: 'win',
-        mode: isLive ? 'live' : 'auto',
+        mode: mode,
         flank: alert ? alert.flank : 'north',
         faction: alert ? alert.faction : 'static',
         bounty: bounty,
@@ -1737,7 +1888,7 @@
         outpostsLost: 0,
         signalSurges: liveRef ? liveRef.signalSurgeCount : 0,
         allRestored: true,
-        coachLine: buildCoachLine(s, alert, 'win', liveRef),
+        coachLine: buildCoachLine(s, alert, mode === 'fallback' ? 'fallback' : 'win', liveRef),
       };
     } else {
       // ZERO buildings destroyed, ZERO stockpiles stolen, ZERO outposts lost!
@@ -1745,13 +1896,13 @@
         remainingSecs: INTERFERENCE_TUNE.duration,
         mult: INTERFERENCE_TUNE.mult,
         penaltyPct: INTERFERENCE_TUNE.penaltyPct,
-        label: 'Signal Interference (-15% output for 5m)',
+        label: 'Output -15%, 5 min',
       };
       bd.stats.losses = (bd.stats.losses || 0) + 1;
       outcome = {
         id: alert ? alert.id : ('siege_' + bd.siegeSeq),
         result: 'loss',
-        mode: isLive ? 'live' : 'auto',
+        mode: mode,
         flank: alert ? alert.flank : 'north',
         faction: alert ? alert.faction : 'static',
         bounty: null,
@@ -1763,7 +1914,18 @@
         allRestored: true,
         coachLine: buildCoachLine(s, alert, 'loss', liveRef),
       };
+      if (fell) outcome.fellBack = true;
     }
+
+    // optional fields for the result card: who came, how the fight went, what the test fights said
+    if (alert) {
+      outcome.factionName = alert.factionName;
+      outcome.flankLabel = alert.flankLabel;
+      outcome.units = (alert.roster && alert.roster.entries || []).map(function (e) { return { type: e.type, name: e.name, count: e.count }; });
+    }
+    var stats = liveRef ? fightStats(liveRef, alert) : (opts && opts.stats) || null;
+    if (stats) outcome.fight = stats;
+    if (opts && opts.tests) outcome.tests = opts.tests;
 
     bd.lastOutcome = outcome;
     bd.phase = 'idle';
@@ -1774,30 +1936,153 @@
     return outcome;
   }
 
-  // The chance Auto-Defend holds: the one figure both the Base Defense card shows and the resolver rolls against.
-  // Defense at 95% of the attackers or better always holds; below that it is a roll.
-  function autoDefenseOdds(defPower, attackerPower) {
-    if (defPower >= attackerPower * 0.95) return 1;
-    return clamp(defPower / Math.max(1, defPower + attackerPower * 0.85), 0.1, 0.96);
+  // ---------------------------------------------------------------------------
+  // Test fights: Auto-Defend and the verdict come from the live fight itself
+  // ---------------------------------------------------------------------------
+  // The one-tap aims of the three buttons, for the player's press and for the "if you fight" test fights
+  function castAimed(s, kind) {
+    var bd = ensureDefenseState(s), live = bd.live;
+    if (!live) return { ok: false, reason: 'No live defense.' };
+    var hq = live.structures.hq || { x: 0, z: 0 }, best = null, bestD = INF;
+    for (var i = 0; i < live.enemies.length; i++) {
+      var e = live.enemies[i];
+      if (e.dead) continue;
+      var d = hypot(e.x - hq.x, e.z - hq.z);
+      if (d < bestD) { bestD = d; best = e; }
+    }
+    if (kind === 'laser') { if (!best) return { ok: false, reason: 'No attacker to target.' }; return fireHqLaser(s, best.x, best.z); }
+    if (kind === 'overcharge') return triggerPerimeterOvercharge(s);
+    if (kind === 'decoy') {
+      var tx = hq.x + 6, tz = hq.z;
+      if (best) {
+        var dx = best.x - hq.x, dz = best.z - hq.z, dl = hypot(dx, dz) || 1, r = Math.min(9, Math.max(5, dl * 0.45));
+        tx = hq.x + dx / dl * r;
+        tz = hq.z + dz / dl * r;
+      }
+      return deployDecoyBeacon(s, tx, tz);
+    }
+    return { ok: false, reason: 'Unknown ability.' };
+  }
+
+  function jsonCopy(v) { return v == null ? v : JSON.parse(JSON.stringify(v)); }
+
+  // One run of the live fight on a copy of the base. The save is not touched and no dice of its own are used.
+  // wantStats: the fight is run again only for its figures (the result card of an Auto-Defend); it is not counted
+  function runTestFight(s, withButtons, k, wantStats) {
+    var bd = s.basedef;
+    var t = {
+      testCopy: true, squadStats: withButtons ? squadStatsOf(s) : null,
+      seed: s.seed, res: {}, stats: {}, baseLayout: jsonCopy(getLayout(s)), dropships: jsonCopy(s.dropships || []),
+      basedef: {
+        v: 2, rng: 1, navRev: 1, barricadeSeq: 0, barricades: jsonCopy(bd.barricades), turretRoles: jsonCopy(bd.turretRoles),
+        phase: 'live', nextAlertIn: 0, siegeSeq: bd.siegeSeq, alert: jsonCopy(bd.alert), prepT: 0, live: null, lastOutcome: null,
+        fortified: jsonCopy(bd.fortified), turretBonus: bd.turretBonus, interference: null, patchbayChips: { progress: 0, unlocked: 0 }, bountyGear: [],
+        stats: { wins: 0, losses: 0, liveWins: 0, autoWins: 0, baitedWins: 0, signalSurgesTriggered: 0 },
+      },
+    };
+    var live = t.basedef.live = buildLiveRuntime(t, t.basedef.alert);
+    live.jitter = (Math.imul((bd.alert.seq | 0) + 1, 0x9E3779B1) + Math.imul(k + 1, 0x85EBCA6B)) | 0;
+    spawnSiegeWave(t);
+    if (withButtons) {
+      for (var d = 0; d < t.dropships.length; d++) if (t.dropships[d]) scrambleDropship(t, t.dropships[d].id);
+    }
+    while (t.basedef.phase === 'live' && live.elapsed < TEST_TUNE.maxSecs) {
+      if (withButtons) {
+        if (!(live.abilityCds.hq_laser > 0)) castAimed(t, 'laser');
+        if (!(live.abilityCds.overcharge > 0)) castAimed(t, 'overcharge');
+        if (!(live.abilityCds.decoy > 0)) castAimed(t, 'decoy');
+      }
+      tickHomeDefense(t, TEST_TUNE.dt);
+    }
+    var held = !!(t.basedef.lastOutcome && t.basedef.lastOutcome.result === 'win');
+    if (wantStats) { var fs = fightStats(live, bd.alert); fs.won = held; return fs; }
+    _testFights++;
+    return held;
+  }
+
+  // What a result depends on. The turrets' own result is kept until the alert, a building, a turret role, a wall or the
+  // win bonus changes; the "if you fight" result also changes with the troops aboard.
+  function verdictKeys(s) {
+    var bd = s.basedef, a = bd.alert, L = getLayout(s), built = [];
+    for (var id in L) {
+      var b = L[id];
+      if (!b || (b.status && b.status !== 'built')) continue;
+      built.push([id, b.kind || '', b.x, b.z, bd.turretRoles[id] || '']);
+    }
+    var alone = JSON.stringify([
+      a.id, a.flank, a.roster.scale, a.roster.entries.map(function (e) { return [e.type, e.count]; }), built,
+      bd.barricades.map(function (w) { return [w.x, w.z, w.angle, w.level]; }), turretBonusOn(bd),
+    ]);
+    var troops = [(s.dropships || []).map(function (d) { return d && d.units; }), squadStatsOf(s)];
+    return { alone: alone, fight: alone + JSON.stringify(troops) };
+  }
+
+  // The verdict on the waiting attack: how many of the test fights the turrets hold alone, and how many are held by
+  // somebody who presses every button. budgetMs spreads the work: left out, all of it is run now; 0 only reads what is
+  // there; otherwise at least one fight, then more until the time is used. only = 'alone' skips "if you fight".
+  function testVerdict(s, budgetMs, only) {
+    var bd = ensureDefenseState(s);
+    if (!bd.alert || !_verdicts) return null;
+    var C = _verdicts.get(s);
+    if (!C) { C = { alone: { key: '', r: [] }, fight: { key: '', r: [] } }; _verdicts.set(s, C); }
+    var keys = verdictKeys(s);
+    if (C.alone.key !== keys.alone) C.alone = { key: keys.alone, r: [] };
+    if (C.fight.key !== keys.fight) C.fight = { key: keys.fight, r: [] };
+    var jobs = only === 'alone' ? [C.alone] : [C.alone, C.fight], t0 = nowMs(), ran = 0;
+    for (var j = 0; j < jobs.length; j++) {
+      while (jobs[j].r.length < TEST_TUNE.fights) {
+        if (budgetMs != null && (budgetMs <= 0 || (ran && nowMs() - t0 >= budgetMs))) { j = jobs.length; break; }
+        jobs[j].r.push(runTestFight(s, jobs[j] === C.fight, jobs[j].r.length));
+        ran++;
+      }
+    }
+    function held(job) { return job.r.length < TEST_TUNE.fights ? null : job.r.filter(Boolean).length; }
+    var alone = held(C.alone), fight = held(C.fight), done = alone != null && fight != null;
+    return {
+      of: TEST_TUNE.fights, alone: alone, fight: fight, done: done,
+      holds: alone == null ? null : alone >= TEST_TUNE.holdAt,
+      better: done ? (fight > alone ? 'live' : 'auto') : null,
+    };
+  }
+
+  function verdictText(v) {
+    var wait = 'running test fights...';
+    return {
+      alone: 'Your turrets alone: ' + (v && v.alone != null ? 'hold ' + v.alone + ' of ' + v.of + ' test fights.' : wait),
+      fight: 'If you fight: ' + (v && v.fight != null ? 'hold ' + v.fight + ' of ' + v.of + '.' : wait),
+    };
+  }
+
+  // "Fall back": the way out of a live fight. It ends now as an ordinary loss, whatever the turrets alone would have done.
+  function fallBackDefense(s) {
+    var bd = ensureDefenseState(s);
+    if (bd.phase !== 'live' || !bd.live) return { ok: false, reason: 'No fight to fall back from.' };
+    return { ok: true, outcome: finalizeSiege(s, false, true, bd.live, { fellBack: true }) };
   }
 
   function autoResolveDefense(s, opts) {
     var bd = ensureDefenseState(s);
     if (bd.phase !== 'alert' && bd.phase !== 'prep') {
-      return { ok: false, reason: 'No queued Radar Alert to auto-resolve.' };
+      return { ok: false, reason: 'No attack is waiting.' };
     }
+    promiseBounty(s);
     opts = opts || {};
-    var alert = bd.alert;
-    var defPower = estimateDefensePower(s);
-    var odds = autoDefenseOdds(defPower, alert.attackerPower);
-    var won;
+    var won, odds = null, extra = null;
     if (typeof opts.forceWin === 'boolean') {
       won = opts.forceWin;
     } else {
-      won = odds >= 1 ? true : (nextRand(bd) < odds);
+      var v = testVerdict(s, undefined, 'alone');
+      won = v.holds;
+      odds = v.alone / v.of;
+      // the figures on the result card are those of one of the test fights that ended as the verdict did
+      var C = _verdicts && _verdicts.get(s), k = C ? C.alone.r.indexOf(won) : -1;
+      var fs = k >= 0 ? runTestFight(s, false, k, true) : null;
+      if (fs && fs.won !== won) fs = null;
+      if (fs) delete fs.won;
+      extra = { tests: { held: v.alone, of: v.of }, stats: fs };
     }
-    var outcome = finalizeSiege(s, won, false, null);
-    return { ok: true, outcome: outcome, odds: Math.round(odds * 100) / 100 };
+    var outcome = finalizeSiege(s, won, false, null, extra);
+    return { ok: true, outcome: outcome, odds: odds };
   }
 
   // ---------------------------------------------------------------------------
@@ -1808,7 +2093,7 @@
     var L = getLayout(s);
     var structures = {};
     var hq = L.hq || { x: 0, z: 0 };
-    var hqMaxHp = 1200 + (alert.era - 1) * 180;
+    var hqMaxHp = Math.round((1200 + (alert.era - 1) * 180) * HQ_TUNE.hpMul);
     structures.hq = {
       id: 'hq',
       kind: 'hq',
@@ -1884,6 +2169,8 @@
 
     return {
       alert: alert,
+      // the win bonus is read once, when the fight starts, so it cannot run out half-way through
+      fortMul: turretBonusOn(bd) ? FORTIFIED_TUNE.turretMult : 1.0,
       elapsed: 0,
       spawned: false,
       unitSeq: 0,
@@ -1924,6 +2211,8 @@
     var entries = alert.roster.entries;
     var scale = alert.roster.scale;
     var slot = 0;
+    var J = live.jitter != null ? { rng: live.jitter | 0 } : null;
+    var wobble = function (most) { return (nextRand(J) * 2 - 1) * most; };
 
     for (var i = 0; i < entries.length; i++) {
       var item = entries[i];
@@ -1938,6 +2227,13 @@
         var sz = clamp(drop.z + perpZ * spread + dirInZ * depthOff * 0.4, -grid.extent + 0.5, grid.extent - 0.5);
         var maxHp = Math.round(def.hp * scale);
         var maxShield = Math.round((def.shield || 0) * scale);
+        var firstCd = 0.3 + (slot % 3) * 0.15;
+        if (J) {
+          sx = clamp(sx + wobble(TEST_TUNE.posJitter), -grid.extent + 0.5, grid.extent - 0.5);
+          sz = clamp(sz + wobble(TEST_TUNE.posJitter), -grid.extent + 0.5, grid.extent - 0.5);
+          maxHp = Math.round(maxHp * (1 + wobble(TEST_TUNE.hpJitter)));
+          firstCd += nextRand(J) * TEST_TUNE.delayJitter;
+        }
         var route = computeUnitPath(grid, def, sx, sz, grid.hq.x, grid.hq.z);
 
         live.enemies.push({
@@ -1961,7 +2257,7 @@
           splashR: def.splashR || 0,
           tags: def.tags.slice(),
           ignoresWalls: !!def.ignoresWalls,
-          cd: 0.3 + (slot % 3) * 0.15,
+          cd: firstCd,
           slowT: 0,
           slowPct: 0,
           stunT: 0,
@@ -1981,13 +2277,23 @@
   function startLiveDefense(s) {
     var bd = ensureDefenseState(s);
     if (bd.phase !== 'alert') {
-      return { ok: false, reason: 'No queued Radar Alert to launch.' };
+      return { ok: false, reason: 'No attack is waiting.' };
     }
+    promiseBounty(s);
     bd.phase = 'prep';
     bd.prepT = RADAR_TUNE.prepSecs; // Crisp 5s prep beat
     bd.live = buildLiveRuntime(s, bd.alert);
+    bd.live.jitter = (nextRand(bd) * 4294967296) | 0;
+    bd.live.fallbackHolds = null;   // worked out during the brace (tickHomeDefense)
     invalidateNavGrid(s);
     return { ok: true, phase: 'prep', prepT: bd.prepT, alert: bd.alert };
+  }
+
+  // { shipId: { unitType: { hp, dmg, fireRate, rangeMul, speedMul, healMul, armorDR, vsArmored, vsShield } } }, or null
+  function squadStatsOf(s) {
+    if (s.squadStats !== undefined) return s.squadStats;   // a test fight carries the real base's figures
+    if (!HOST.squadStats) return null;
+    try { return HOST.squadStats(s) || null; } catch (e) { return null; }
   }
 
   // ---------------------------------------------------------------------------
@@ -1996,7 +2302,7 @@
   function scrambleDropship(s, shipId) {
     var bd = ensureDefenseState(s);
     if (bd.phase !== 'prep' && bd.phase !== 'live' || !bd.live) {
-      return { ok: false, reason: 'Dropships can only be scrambled during an active defense or prep.' };
+      return { ok: false, reason: 'Squads can only be sent during a live defense.' };
     }
     var ships = Array.isArray(s.dropships) ? s.dropships : [];
     var ship = null;
@@ -2009,9 +2315,9 @@
         if (ships[j] && !bd.live.scrambledShips[ships[j].id]) { ship = ships[j]; break; }
       }
     }
-    if (!ship) return { ok: false, reason: 'Garrisoned dropship not found or already scrambled.' };
+    if (!ship) return { ok: false, reason: 'That squad has already been sent, or is not on the Strip.' };
     if (bd.live.scrambledShips[ship.id]) {
-      return { ok: false, reason: (ship.name || ship.id) + ' is already scrambled.' };
+      return { ok: false, reason: (ship.name || ship.id) + ' has already been sent.' };
     }
 
     var L = getLayout(s);
@@ -2019,10 +2325,12 @@
     var unitsObj = ship.units || { scrapper: 2, lancer: 1 };
     var spawned = [];
     var idx = 0;
+    var mine = (squadStatsOf(s) || {})[ship.id] || {};
     for (var uType in unitsObj) {
       if (!Object.prototype.hasOwnProperty.call(unitsObj, uType)) continue;
       var cnt = Math.max(0, Math.floor(unitsObj[uType] || 0));
       var arch = SQUAD_ARCHETYPES[uType] || SQUAD_ARCHETYPES.lancer;
+      var real = mine[uType] || {};
       for (var n = 0; n < cnt; n++) {
         bd.live.unitSeq++;
         var angle = (idx / Math.max(1, cnt + 2)) * Math.PI * 2;
@@ -2036,14 +2344,17 @@
           z: stripPos.z + Math.sin(angle) * 1.4,
           homeX: stripPos.x,
           homeZ: stripPos.z,
-          hp: arch.hp,
-          maxHp: arch.hp,
-          dmg: arch.dmg,
-          fireRate: arch.fireRate,
-          range: arch.range,
-          speed: arch.speed,
-          healPerSec: arch.healPerSec || 0,
+          hp: real.hp || arch.hp,
+          maxHp: real.hp || arch.hp,
+          dmg: real.dmg || arch.dmg,
+          fireRate: real.fireRate || arch.fireRate,
+          range: arch.range * (real.rangeMul || 1),
+          speed: arch.speed * (real.speedMul || 1),
+          healPerSec: (arch.healPerSec || 0) * (real.healMul || 1),
           splashR: arch.splashR || 0,
+          armorDR: real.armorDR || 0,
+          vsArmored: real.vsArmored || 1,
+          vsShield: real.vsShield || 1,
           cd: 0.2,
           order: 'engage', // 'engage' | 'move' | 'focus' | 'hold' | 'retreat'
           orderX: null,
@@ -2113,7 +2424,7 @@
       affected++;
     }
     if (affected === 0) {
-      return { ok: false, reason: 'No matching scrambled squads found.' };
+      return { ok: false, reason: 'No sent squad matches.' };
     }
     bd.live.events.push({ t: bd.live.elapsed, kind: 'order', scope: isAll ? 'ALL' : shipIdOrAll, order: normOrder, affected: affected });
     return { ok: true, order: normOrder, scope: isAll ? 'ALL' : shipIdOrAll, affected: affected };
@@ -2167,7 +2478,7 @@
       return { ok: false, reason: spec.name + ' is on cooldown (' + Math.ceil(cdLeft) + 's).' };
     }
     if (live.signal < spec.cost && !opts.free) {
-      return { ok: false, reason: 'Insufficient Lantern Signal (' + Math.floor(live.signal) + '/' + spec.cost + ').' };
+      return { ok: false, reason: 'Not enough Lantern charge (' + Math.floor(live.signal) + '/' + spec.cost + ').' };
     }
 
     var tx = Number.isFinite(x) ? x : 0;
@@ -2265,7 +2576,7 @@
   function castDefenseAbility(s, kind, x, z, opts) {
     var bd = ensureDefenseState(s);
     if (bd.phase !== 'live' || !bd.live) {
-      return { ok: false, reason: 'Base defense abilities require an active live siege.' };
+      return { ok: false, reason: 'These work only during a live defense.' };
     }
     var live = bd.live;
     var norm = String(kind || '').toLowerCase();
@@ -2502,6 +2813,11 @@
     // Crisp 5s prep beat before enemies spawn
     if (bd.phase === 'prep') {
       bd.prepT = Math.max(0, bd.prepT - dt);
+      // whether the turrets alone would hold is settled before the wave lands, a test fight at a time
+      if (bd.live && bd.live.fallbackHolds == null && bd.alert) {
+        var pv = testVerdict(s, bd.prepT <= 0 ? undefined : 4, 'alone');
+        if (pv && pv.holds != null) bd.live.fallbackHolds = pv.holds;
+      }
       if (bd.prepT <= 0) {
         bd.phase = 'live';
         spawnSiegeWave(s);
@@ -2514,10 +2830,10 @@
     }
 
     var live = bd.live;
-    // Sub-step large dt values cleanly (max 0.25s step) so combat stays accurate
+    // Sub-step large dt values cleanly (max 0.1 s step) so combat stays accurate
     var remaining = dt;
-    while (remaining > 0 && bd.phase === 'live') {
-      var step = remaining > 0.25 ? 0.25 : remaining;
+    while (remaining > 1e-9 && bd.phase === 'live') {
+      var step = remaining > 0.1 ? 0.1 : remaining;
       remaining -= step;
       stepLiveCombat(s, bd, live, step);
     }
@@ -2578,7 +2894,8 @@
     live.signal = Math.min(live.maxSignal, live.signal + (live.signalRegen + extraRegen) * dt);
 
     // 1) Base Turrets (4 specialized roles!)
-    var fortMul = (bd.fortified && bd.fortified.remainingSecs > 0) ? FORTIFIED_TUNE.turretMult : 1.0;
+    // (a fight saved before beta.44 has no fortMul of its own)
+    var fortMul = live.fortMul != null ? live.fortMul : (bd.fortified && bd.fortified.remainingSecs > 0) ? FORTIFIED_TUNE.turretMult : 1.0;
     var overMul = live.overchargeT > 0 ? DEFENSE_ABILITIES.overcharge.fireMul : 1.0;
     var hq = live.structures.hq;
 
@@ -2623,12 +2940,13 @@
         continue;
       }
 
-      tur.cd = Math.max(0, tur.cd - dt * rateMul);
-      if (tur.cd > 0) continue;
+      // time left over after a shot comes due counts toward the next one, so 10 and 60 frames a second hit equally hard
+      tur.cd = tur.cd > 0 ? tur.cd - dt * rateMul : 0;
+      if (tur.cd > 1e-9) continue;
       var target = pickTurretTarget(live, tur, spec);
-      if (!target) continue;
+      if (!target) { tur.cd = 0; continue; }
 
-      tur.cd = 1 / spec.fireRate;
+      tur.cd += 1 / spec.fireRate;
       tur.shotCount = (tur.shotCount || 0) + 1;
 
       var tagMul = 1.0;
@@ -2663,6 +2981,27 @@
             ce.slowT = Math.max(ce.slowT || 0, spec.slowDur);
             chained++;
           }
+        }
+      }
+    }
+
+    // Forward Command's own gun: the attacker nearest to it, inside its reach
+    if (hq && hq.hp > 0) {
+      var gunOver = live.hqCd > 0 ? Math.max(0, dt - live.hqCd) : 0;
+      live.hqCd = Math.max(0, (live.hqCd || 0) - dt);
+      if (live.hqCd <= 1e-9) {
+        var prey = null, preyD = HQ_TUNE.gunRange * HQ_TUNE.gunRange;
+        for (var gi = 0; gi < live.enemies.length; gi++) {
+          var ge = live.enemies[gi];
+          if (ge.dead || ge.hijackT > 0) continue;
+          var gd = dist2(hq.x, hq.z, ge.x, ge.z);
+          if (gd <= preyD) { preyD = gd; prey = ge; }
+        }
+        if (prey) {
+          live.hqCd = HQ_TUNE.gunEvery - Math.min(gunOver, HQ_TUNE.gunEvery);
+          live.hqShots = (live.hqShots || 0) + 1;
+          live.hqAim = { x: prey.x, z: prey.z };
+          applyEnemyDamage(live, prey, HQ_TUNE.gunDps * HQ_TUNE.gunEvery * live.alert.roster.scale, { armorPen: HQ_TUNE.gunArmorPen, source: 'hq_gun' });
         }
       }
     }
@@ -2730,13 +3069,15 @@
         }
       }
 
+      var sqOver = sq.cd > 0 ? Math.max(0, dt * sqRateMul - sq.cd) : 0;
       sq.cd = Math.max(0, sq.cd - dt * sqRateMul);
       if (sTarget) {
         var distToT = hypot(sTarget.x - sq.x, sTarget.z - sq.z);
         if (distToT <= sq.range) {
-          if (sq.cd <= 0) {
-            sq.cd = 1 / sq.fireRate;
-            applyEnemyDamage(live, sTarget, sq.dmg, { armorPen: 0.15, source: 'squad_' + sq.shipId });
+          if (sq.cd <= 1e-9) {
+            sq.cd = 1 / sq.fireRate - sqOver;
+            var vsA = sq.vsArmored > 1 && sTarget.tags.indexOf('armored') >= 0 ? sq.vsArmored : 1;
+            applyEnemyDamage(live, sTarget, sq.dmg * vsA, { armorPen: 0.15, shieldMul: sq.vsShield, source: 'squad_' + sq.shipId });
           }
         } else if (sq.order !== 'hold' && sq.order !== 'move') {
           var stepS = Math.min(distToT - sq.range * 0.85, sq.speed * sqSpdMul * dt);
@@ -2779,8 +3120,14 @@
       }
 
       var tgt = findEnemyCombatTarget(live, e);
+      // no fight without an end: late on, turrets and walls no longer distract them from Forward Command
+      if (live.elapsed > HQ_TUNE.marchAfter && tgt && (tgt.kind === 'turret' || tgt.kind === 'building' || tgt.kind === 'barricade')) {
+        var mhq = live.structures.hq;
+        tgt = { kind: 'hq', obj: mhq, x: mhq.x, z: mhq.z };
+      }
       var effSpd = e.speed * (1 - (e.slowPct || 0)) * (e.hijackT > 0 ? 1.0 : surgeSpdMul);
       var effRate = e.fireRate * (e.hijackT > 0 ? 1.0 : surgeRateMul);
+      var eOver = e.cd > 0 ? Math.max(0, dt * effRate - e.cd) : 0;
       e.cd = Math.max(0, e.cd - dt * effRate);
 
       var attacked = false;
@@ -2788,13 +3135,13 @@
         var td = hypot(tgt.x - e.x, tgt.z - e.z);
         if (td <= e.range) {
           attacked = true;
-          if (e.cd <= 0) {
-            e.cd = 1.0;
+          if (e.cd <= 1e-9) {
+            e.cd = 1.0 - Math.min(eOver, 0.9);
             var atkDmg = e.hijackT > 0 ? e.dmg * DEFENSE_BROADCASTS.hijack.dmgMul : e.dmg;
             if (tgt.kind === 'enemy') {
               applyEnemyDamage(live, tgt.obj, atkDmg, { source: 'hijacked_' + e.id });
             } else if (tgt.kind === 'squad') {
-              tgt.obj.hp = Math.max(0, tgt.obj.hp - atkDmg);
+              tgt.obj.hp = Math.max(0, tgt.obj.hp - atkDmg * (1 - (tgt.obj.armorDR || 0)));
               if (tgt.obj.hp <= 0) tgt.obj.dead = true;
             } else if (tgt.kind === 'decoy') {
               tgt.obj.hp = Math.max(0, tgt.obj.hp - atkDmg);
@@ -2859,6 +3206,14 @@
     FACTION_META: FACTION_META,
     DEFENSE_BROADCASTS: DEFENSE_BROADCASTS,
     DEFENSE_ABILITIES: DEFENSE_ABILITIES,
+    HQ_TUNE: HQ_TUNE,
+    TEST_TUNE: TEST_TUNE,
+    OPENING_TUNE: OPENING_TUNE,
+    REWARD_TUNE: REWARD_TUNE,
+    setHost: setHost,
+    bountyFor: bountyFor,
+    promiseBounty: promiseBounty,
+    boostWorth: boostWorth,
     NON_DEFENSE_BUILDINGS: NON_DEFENSE_BUILDINGS,
 
     // Navigation Grid
@@ -2883,11 +3238,15 @@
     ensureDefenseState: ensureDefenseState,
     detectEra: detectEra,
     estimateDefensePower: estimateDefensePower,
+    defensePowerParts: defensePowerParts,
     tickSiegeRadar: tickSiegeRadar,
     baitStrike: baitStrike,
     startLiveDefense: startLiveDefense,
     autoResolveDefense: autoResolveDefense,
-    autoDefenseOdds: autoDefenseOdds,
+    fallBackDefense: fallBackDefense,
+    testVerdict: testVerdict,
+    verdictText: verdictText,
+    testFightCount: function () { return _testFights; },
 
     // Symmetric Active Combat Engine
     tickHomeDefense: tickHomeDefense,
@@ -2895,6 +3254,7 @@
     issueDefenseOrder: issueDefenseOrder,
     castDefenseBroadcast: castDefenseBroadcast,
     castDefenseAbility: castDefenseAbility,
+    castAimed: castAimed,
     fireHqLaser: fireHqLaser,
     triggerPerimeterOvercharge: triggerPerimeterOvercharge,
     deployDecoyBeacon: deployDecoyBeacon,

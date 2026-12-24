@@ -1,0 +1,238 @@
+/* Signal and Static: Channels, the communication screen (24 Dec 2026). Its script is comms.js, its words comms_text.js.
+   Three layouts of the same parts: upright phone (one column), sideways phone (two columns), desktop from 1000 px. */
+
+#comms{position:fixed;inset:0;z-index:28;overflow:hidden;color:var(--ink);background:#070d18;outline:none;
+  --fc:#38bdf8;font:400 calc(16px*var(--ts,1))/1.45 Inter,system-ui,sans-serif;
+  padding:calc(10px + var(--sa-t)) calc(12px + var(--sa-r)) calc(10px + var(--sa-b)) calc(12px + var(--sa-l));
+  animation:cm-in .25s ease-out both}
+#comms[hidden]{display:none}
+#comms.closing{opacity:0;transition:opacity .2s;pointer-events:none}
+@keyframes cm-in{from{opacity:0}to{opacity:1}}
+.cm button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+.cm button:focus-visible{outline:2px solid var(--fc);outline-offset:2px}
+.cm-back{position:absolute;inset:-40px;background-size:cover;background-position:center;filter:blur(36px) saturate(.7) brightness(.3);opacity:.7;transition:opacity .4s}
+.cm-back::after{content:"";position:absolute;inset:0;background:radial-gradient(ellipse at 30% 40%,transparent 20%,rgba(7,13,24,.82) 78%)}
+.opening .cm-back{opacity:0}
+.cm-in{position:relative;height:100%;max-width:1240px;margin:0 auto}
+.cm-left,.cm-right{min-width:0;min-height:0}
+
+/* the window */
+.cm-view{position:relative;width:100%;aspect-ratio:3/2;min-height:0;overflow:hidden;background:#05090f;border:1px solid color-mix(in srgb,var(--fc) 62%,transparent);border-radius:4px;
+  box-shadow:0 0 0 1px rgba(5,9,15,.9),0 0 26px -8px var(--fc)}
+.cm-view::before,.cm-view::after{content:"";position:absolute;z-index:4;width:18px;height:18px;border:2px solid var(--fc);pointer-events:none}
+.cm-view::before{left:5px;top:5px;border-right:0;border-bottom:0}
+.cm-view::after{right:5px;bottom:5px;border-left:0;border-top:0}
+.cm-pic,.cm-veil,.cm-none{position:absolute;inset:0}
+.cm-pic{transition:opacity .25s,filter .6s}
+.cm-pic img,.cm-pic video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 30%}
+.cm-pic video{opacity:0;transition:opacity .12s linear}
+.cm-pic video.on{opacity:1}
+.cm-pic video.cm-talk{z-index:1}
+.cm-none{display:none;place-items:center;background:radial-gradient(ellipse at 50% 42%,color-mix(in srgb,var(--fc) 30%,#070d18) 0,#070d18 72%)}
+.nopic .cm-none{display:grid}
+.cm-none b{font:700 min(24vh,150px)/1 "Chakra Petch",sans-serif;color:var(--fc);opacity:.34}
+.opening .cm-pic,.opening .cm-none b{opacity:0}
+/* mood is light: a filter on the picture and a thin veil of colour */
+.cm-veil{pointer-events:none;transition:background .6s;box-shadow:inset 0 0 60px rgba(3,6,12,.6)}
+.cm-b-hostile .cm-pic{filter:brightness(.8) saturate(.62) contrast(1.05)}
+.cm-b-hostile .cm-veil{background:linear-gradient(rgba(110,16,34,.16),rgba(6,8,18,.34))}
+.cm-b-wary .cm-pic{filter:brightness(.88) saturate(.8)}
+.cm-b-wary .cm-veil{background:linear-gradient(rgba(14,24,48,.1),rgba(6,10,22,.24))}
+.cm-b-cordial .cm-pic{filter:brightness(1.04) saturate(1.04)}
+.cm-b-trusted .cm-pic,.cm-b-allied .cm-pic,.cm-b-federated .cm-pic{filter:brightness(1.07) saturate(1.08)}
+.cm-b-cordial .cm-veil,.cm-b-trusted .cm-veil{background:linear-gradient(rgba(255,190,110,.05),rgba(255,160,80,.08));box-shadow:inset 0 0 44px rgba(3,6,12,.4)}
+.cm-b-allied .cm-veil,.cm-b-federated .cm-veil{background:linear-gradient(rgba(255,196,120,.08),rgba(255,166,86,.13));box-shadow:inset 0 0 36px rgba(3,6,12,.3)}
+.cm-tools{position:absolute;right:6px;top:6px;z-index:5;display:flex;gap:6px}
+.cm-tool{width:44px;height:44px;padding:0;display:grid;place-items:center;border:1px solid rgba(203,213,225,.34);border-radius:4px;background:rgba(7,13,24,.82)}
+.cm-tool svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.cm-skip{width:auto;padding:0 14px;font:600 calc(15px*var(--ts,1))/1 "Chakra Petch",sans-serif!important}
+.cm:not(.firstcall) .cm-skip,.firstcall [data-cm="close"]{display:none}
+.cm-why{position:absolute;inset:0;z-index:4;padding:14px 16px;overflow:auto;background:rgba(7,13,24,.95);font-size:calc(14px*var(--ts,1));line-height:1.4}
+.cm-why h4{margin:0 100px 8px 0;font:700 calc(16px*var(--ts,1))/1.2 "Chakra Petch",sans-serif}
+.cm-why div{display:flex;gap:8px;padding:2px 0}
+.cm-why b{flex:0 0 36px;text-align:right}
+.cm .up{color:#4ade80}.cm .dn{color:#fda4af}
+.cm-wave{display:block;width:100%;height:16px}
+
+/* name, relation, contacts */
+.cm-plate{display:flex;align-items:baseline;gap:4px 10px;flex-wrap:wrap}
+.cm-plate b{font:700 calc(20px*var(--ts,1))/1.15 "Chakra Petch",sans-serif}
+.cm-plate span{color:#b6c4d8;font-size:calc(14px*var(--ts,1));line-height:1.3}
+.cm-relb{display:flex;align-items:center;gap:8px;width:100%;min-height:44px;padding:0;border:0;background:none;text-align:left}
+.cm-relb .meter{flex:1 1 auto;display:block;margin:0;min-width:0}
+.cm-relb .chip{flex:0 0 auto}
+.cm-fact{font-size:calc(13px*var(--ts,1));line-height:1.35;color:#b6c4d8;padding:4px 0}
+.cm-chips{display:flex;flex-direction:column;gap:8px}
+.cm-chips:empty{display:none!important}
+.cm-row{display:grid;grid-template-columns:40px repeat(6,minmax(44px,92px));gap:4px;align-items:start}
+.cm-row h5{margin:17px 0 0;font:600 calc(11px*var(--ts,1))/1.15 "Chakra Petch",sans-serif;color:#94a3b8}
+.cm-chip{position:relative;flex:1 1 0;min-width:44px;max-width:92px;padding:2px 0;border:0;background:none;display:flex;flex-direction:column;align-items:center;gap:3px}
+.cm-face{position:relative;display:grid;place-items:center;width:48px;height:48px;border:1px solid color-mix(in srgb,var(--fc) 50%,transparent);border-radius:4px;overflow:hidden;background:color-mix(in srgb,var(--fc) 18%,#070d18)}
+.cm-face img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.cm-face b{font:700 20px/1 "Chakra Petch",sans-serif;color:var(--fc)}
+.cm-chip small{font:600 calc(11px*var(--ts,1))/1.15 "Chakra Petch",sans-serif;color:#b6c4d8;text-align:center;white-space:nowrap}
+.cm-chip.on .cm-face{border:2px solid var(--fc);box-shadow:0 0 12px -3px var(--fc)}
+.cm-chip.on small{color:var(--ink)}
+.cm-chip.off .cm-face{filter:grayscale(1) brightness(.55)}
+.cm-chip.off small{color:#94a3b8}
+@media (max-width:999px){.cm-chip.off small{white-space:normal}}
+.cm-dot{position:absolute;top:-1px;left:calc(50% + 17px);width:12px;height:12px;border-radius:50%;background:#fbbf24;border:2px solid #070d18}
+
+/* their words */
+.cm-right{position:relative;display:flex;flex-direction:column}
+.cm-say{flex:0 1 auto;min-height:0;display:flex;flex-direction:column}
+.cm-you{display:flex;gap:8px;align-items:baseline;margin-bottom:8px;font-size:calc(14px*var(--ts,1));line-height:1.35;color:#b6c4d8;animation:cm-up .18s ease-out both}
+.cm-you[hidden]{display:none}
+.cm-you b{flex:0 0 auto;font:700 calc(12px*var(--ts,1))/1.35 "Chakra Petch",sans-serif;color:var(--team-hi)}
+.cm-words{display:grid;min-height:0;overflow-y:auto;max-width:60ch;scrollbar-width:thin}
+.cm-page{grid-area:1/1;min-width:0}
+.cm-sizer{visibility:hidden}
+.cm-main,.cm-under{margin:0;overflow-wrap:break-word}
+.cm-main{font-size:calc(17px*var(--ts,1));line-height:1.42;font-weight:500;color:#f4f8ff}
+.cm-main.act{font-style:italic;font-weight:400;color:#c3d0e2}
+.cm-under{margin-top:6px;font-size:calc(14.5px*var(--ts,1));line-height:1.4;color:#a9b9d0;opacity:0}
+.cm-under.in{opacity:1;animation:cm-fade .3s ease-out both}
+.cm-off{visibility:hidden}
+.cm-word{font-style:normal;color:#c4a5ff;text-shadow:0 0 14px rgba(167,139,250,.6);animation:cm-fade .25s ease-out both}
+@keyframes cm-fade{from{opacity:0}to{opacity:1}}
+@keyframes cm-up{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+.cm-res{align-self:flex-start;margin-top:8px;padding:4px 10px;border:1px solid var(--line2);border-radius:4px;background:rgba(12,20,34,.9);font-size:calc(14px*var(--ts,1));line-height:1.35;color:#d5dfec;animation:cm-up .2s ease-out both}
+.cm-res[hidden]{display:none}
+.cm-go{display:none;align-self:flex-start;padding:12px 0 6px;font:600 calc(13px*var(--ts,1))/1.2 "Chakra Petch",sans-serif;color:#b6c4d8}
+.waiting .cm-go{display:block;animation:cm-fade .3s .35s both}
+.waiting .cm-go::after{content:"";display:inline-block;margin-left:8px;border:5px solid transparent;border-left:8px solid var(--fc);border-right:0;vertical-align:-1px}
+
+/* SIGNAL's answers */
+.cm-list{flex:0 1000 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;margin-top:14px;padding:1px 2px 2px 1px;scrollbar-width:thin}
+.cm-list:empty{display:none}
+.cm-list.more{-webkit-mask-image:linear-gradient(#000 calc(100% - 34px),rgba(0,0,0,.25));mask-image:linear-gradient(#000 calc(100% - 34px),rgba(0,0,0,.25))}
+.cm-answers{display:flex;flex-direction:column;gap:8px}
+.cm-ans{display:flex;align-items:center;gap:10px;width:100%;min-height:48px;padding:7px 12px;text-align:left;border:1px solid rgba(148,163,184,.34);border-left:3px solid var(--team-hi);border-radius:4px;background:#111d31;
+  animation:cm-up .14s ease-out both;animation-delay:calc(var(--i)*26ms)}
+.cm-ans kbd{display:none}
+.cm-line{flex:1 1 auto;min-width:0;font-size:calc(16px*var(--ts,1));line-height:1.3;color:#f4f8ff}
+.cm-line small{display:block;margin-top:1px;font-size:calc(13px*var(--ts,1));color:#fcd34d}
+.cm-tag{flex:0 0 auto;max-width:46%;font:600 calc(13px*var(--ts,1))/1.25 "Chakra Petch",sans-serif;text-align:right;color:#b6c4d8}
+.cm-tag.up{color:#4ade80}.cm-tag.dn{color:#fda4af}.cm-tag.soft{font-weight:500}
+.cm-ans.due{border-left-color:#fbbf24}
+.cm-ans.last{background:transparent;border-left-color:rgba(148,163,184,.5)}
+.cm-ans.dim .cm-line{color:#a9b9d0}
+.cm-ans.off{background:#0b1322;border-style:dashed;border-left-style:solid;border-left-color:#475569}
+.cm-ans.off .cm-line{color:#a3b2c8}
+.cm-ans.off .cm-line small{color:#fcd34d}
+.cm-ans:active{background:#1b2d4a}
+.cm-ans.no{animation:cm-no .22s}
+@keyframes cm-no{25%{transform:translateX(-4px)}75%{transform:translateX(4px)}}
+@media (hover:hover) and (pointer:fine){
+  .cm-ans:hover{background:#182843;border-color:rgba(148,163,184,.6)}.cm-ans.off:hover{background:#0b1322}
+  .cm-tool:hover{background:#17253b}
+  .cm-ans kbd{display:grid;place-items:center;flex:0 0 22px;height:22px;border:1px solid rgba(148,163,184,.4);border-radius:3px;font:600 12px/1 "Chakra Petch",sans-serif;color:#b6c4d8}
+}
+.cm-facts{margin-bottom:10px;padding:8px 12px;border:1px solid var(--line2);border-radius:4px;background:rgba(10,17,30,.86);font-size:calc(14px*var(--ts,1));line-height:1.4;animation:cm-up .14s ease-out both}
+.cm-facts .small,.cm-facts .why,.cm-facts .kv,.cm-facts .gstat{font-size:calc(14px*var(--ts,1));line-height:1.4}
+.cm-facts .why,.cm-facts .small.mute{color:#a9b9d0}
+.cm-facts .gstat{margin:0;padding:0;border:0;background:none}
+/* an attack goes first: a bar with its own row above the talk, one tap closes the channel and opens it */
+.cm.alarm{display:flex;flex-direction:column}
+.cm.alarm .cm-in{flex:1 1 0;height:auto;min-height:0;width:100%}
+.cm-alarm{position:relative;z-index:6;flex:none;display:flex;align-items:center;gap:10px;width:100%;max-width:1240px;min-height:44px;margin:0 auto 8px;padding:6px 12px;border:1px solid #ff9aac;border-radius:22px;background:linear-gradient(180deg,#c9203e,#9b132d);color:#fff;text-align:left;box-shadow:0 0 14px rgba(255,77,106,.45);animation:cm-up .2s ease-out both}
+.cm-alarm[hidden]{display:none}
+@media (orientation:landscape) and (max-height:480px){.cm.alarm{--ts:min(var(--tsu,1),1.3)}}   /* a short screen with the alert above the talk: both answers stay whole */
+.cm-alarm b{flex:none;font:700 calc(15px*var(--ts,1))/1.2 "Chakra Petch",sans-serif}
+.cm-alarm span{flex:1 1 auto;min-width:0;font-size:calc(14px*var(--ts,1));line-height:1.25;color:#fff}
+.cm-alarm i{flex:none;padding:5px 12px;border-radius:12px;background:rgba(0,0,0,.3);font:700 calc(14px*var(--ts,1))/1.2 "Chakra Petch",sans-serif}
+
+/* ---- upright phone and small windows: one column, answers at the thumb, contacts below them */
+@media (max-width:999px) and (orientation:portrait){
+  #comms{padding:0}
+  .cm-alarm{width:auto;align-self:stretch;margin:calc(6px + var(--sa-t)) 8px 6px}
+  .cm.alarm .cm-view{padding-top:0;min-height:110px}.cm.alarm .cm-tools{top:6px}
+  .cm-in{display:flex;flex-direction:column;padding:0 0 calc(8px + var(--sa-b))}
+  .cm-left,.cm-right{display:contents}
+  .cm-view{order:1;flex:0 100000 auto;min-height:150px;max-height:46vh;border-width:0 0 1px;border-radius:0;padding-top:var(--sa-t)}
+  .cm-view::before{display:none}
+  .cm-tools{top:calc(6px + var(--sa-t))}
+  .cm-plate{order:2;position:relative;z-index:3;margin-top:-58px;padding:20px 14px 8px;min-height:58px;align-content:flex-end;background:linear-gradient(transparent,rgba(5,9,15,.92) 46%);pointer-events:none}
+  .cm-wave{order:3;height:14px}
+  .cm-rel{order:4;padding:0 14px}
+  .cm-say{order:5;flex:0 1 auto;padding:4px 14px 0}
+  .cm-list{order:6;margin:auto 0 0;padding:12px 14px 2px;min-height:112px}
+  .cm-list:empty{display:block}
+  .cm-chips{order:8;margin-top:6px;padding:6px 8px 0;gap:4px;border-top:1px solid var(--line2)}
+  .cm-row .cm-face{width:40px;height:40px}.cm-row h5{margin-top:14px}.cm-chip{gap:2px}
+  .cm-chip.off small{white-space:nowrap;letter-spacing:-.3px;font-size:calc(10.5px*min(var(--ts,1),1.08))}
+}
+@media (max-width:999px) and (orientation:portrait) and (max-height:760px){.cm-row .cm-face{width:46px;height:46px}.cm-chips{flex-direction:row;gap:2px;overflow-x:auto;scrollbar-width:none}.cm-row{display:contents}.cm-row h5{display:none}.cm-chip{flex:0 0 52px}}
+@media (max-width:999px) and (orientation:portrait) and (max-height:700px){.cm-view{min-height:128px}.cm-list{padding-top:8px}.cm-answers{gap:6px}.cm-ans{min-height:44px;padding:5px 12px}}
+/* ---- sideways phone */
+@media (max-width:999px) and (orientation:landscape){
+  #comms{padding:calc(8px + var(--sa-t)) calc(10px + var(--sa-r)) calc(6px + var(--sa-b)) calc(10px + var(--sa-l))}
+  .cm-in{display:grid;grid-template-columns:max(38%,276px) minmax(0,1fr);gap:14px}
+  .cm-left{display:flex;flex-direction:column;overflow:hidden}
+  .cm-view{flex:1 1 auto;aspect-ratio:auto;max-height:calc((100vw - 34px)*.253)}
+  .cm-wave{height:10px;flex:0 0 auto}
+  .cm-plate{flex:0 0 auto}.cm-plate b{font-size:calc(17px*var(--ts,1))}.cm-plate span{font-size:calc(13px*var(--ts,1))}
+  .cm-relb{min-height:44px;margin:-6px 0}
+  .cm-chips{flex:0 0 auto;margin-top:auto;padding-top:2px;gap:2px;overflow-x:auto;scrollbar-width:none}
+  .cm-chips{flex-direction:row}.cm-row{display:contents}.cm-row h5{display:none}
+  .cm-chip{gap:1px;flex:0 0 47px}
+  .cm-face{width:44px;height:44px}
+  .cm-chip small{font-size:calc(10.5px*var(--ts,1));letter-spacing:-.1px}
+  .cm-you{margin-bottom:4px}
+  .cm-list{margin-top:8px;min-height:158px}
+  .cm-ans{min-height:44px;padding:5px 12px}
+  .cm-answers{gap:8px}
+  .cm-res{margin-top:5px;padding:2px 10px}
+}
+/* ---- desktop and tablet */
+@media (min-width:1000px){
+  #comms{padding:24px 28px}
+  .cm-in{display:grid;grid-template-columns:minmax(0,640px) minmax(400px,1fr);gap:32px;align-content:center;align-items:stretch}
+  .cm-left{display:flex;flex-direction:column;gap:6px;max-height:calc(100vh - 48px)}
+  .cm-view{flex:0 1 auto;min-height:220px}
+  .cm-plate b{font-size:calc(24px*var(--ts,1))}.cm-plate span{font-size:calc(15px*var(--ts,1))}
+  .cm-chips{margin-top:6px}
+  .cm-right{max-height:calc(100vh - 48px)}
+  .cm-main{font-size:calc(20px*var(--ts,1))}.cm-under{font-size:calc(16px*var(--ts,1))}
+  .cm-words{min-height:calc(112px*var(--ts,1))}
+  .cm-list{margin-top:18px}
+}
+@media (min-width:1600px) and (min-height:860px){
+  .cm-in{max-width:1480px;grid-template-columns:minmax(0,800px) minmax(400px,1fr);gap:44px}
+  .cm-main{font-size:calc(23px*var(--ts,1))}.cm-under{font-size:calc(18px*var(--ts,1))}.cm-you{font-size:calc(16px*var(--ts,1))}
+  .cm-words{min-height:calc(140px*var(--ts,1))}
+  .cm-line{font-size:calc(18px*var(--ts,1))}.cm-tag{font-size:calc(15px*var(--ts,1))}.cm-ans{min-height:54px}
+  .cm-facts,.cm-facts .small,.cm-facts .why,.cm-facts .kv,.cm-facts .gstat{font-size:calc(15px*var(--ts,1))}
+  .cm-list{margin-top:24px}
+  .cm-plate b{font-size:calc(28px*var(--ts,1))}.cm-plate span{font-size:calc(17px*var(--ts,1))}
+}
+
+/* ---- the doors: the card on the Faction tab, the count on the Star Chart's head button, the small line */
+.cm-card{display:flex;align-items:stretch;gap:12px;margin:0 0 10px;min-height:120px;border:1px solid color-mix(in srgb,var(--fc) 50%,transparent);border-radius:4px;overflow:hidden;background:linear-gradient(90deg,color-mix(in srgb,var(--fc) 12%,#0b1322),#0b1322)}
+.cm-cpic{position:relative;flex:0 0 min(180px,42%);min-height:120px;display:grid;place-items:center;background:color-mix(in srgb,var(--fc) 16%,#070d18);overflow:hidden}
+.cm-cpic img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 30%}
+.cm-cini{font:700 56px/1 "Chakra Petch",sans-serif;color:var(--fc);opacity:.5}
+.cm-cbody{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;justify-content:center;gap:2px;padding:8px 10px 8px 0}
+.cm-cbody b{font:700 calc(17px*var(--ts,1))/1.2 "Chakra Petch",sans-serif}
+.cm-cbody span,.cm-cbody small{font-size:calc(13px*var(--ts,1));line-height:1.3;color:#b6c4d8}
+.cm-cbody .btn{align-self:flex-start;margin-top:6px;min-height:44px}
+@media (max-width:999px){.gal-comms{min-height:40px!important;flex:0 0 auto}}
+.cm-n{display:inline-grid;place-items:center;min-width:20px;height:20px;margin-left:8px;padding:0 5px;border-radius:10px;background:#fbbf24;color:#1a1204;font:700 12px/1 "Chakra Petch",sans-serif}
+.rd-ico[data-act="settings"]{position:relative}
+.rd-n.rd-call{top:-5px;right:-5px;background:#fbbf24;color:#1a1204}
+/* what lies above the channel in the page waits until it closes: guide card, first-meeting panel, small offers, the defense dock */
+.in-channel :is(#coach,#meet,#meetq,#notify-offer,.def-dock,.more-pop,.site-pop){display:none!important}
+#comms-line{position:fixed;left:0;right:var(--strip-r,0px);top:calc(var(--rail-h) + 48px);z-index:29;display:flex;justify-content:center;pointer-events:none}
+#comms-line[hidden]{display:none}
+#comms-line button{pointer-events:auto;display:flex;align-items:center;gap:12px;min-height:52px;padding:4px 18px 4px 4px;border:1px solid var(--fc);border-radius:4px;background:rgba(9,16,28,.96);color:var(--ink);font:600 calc(15px*var(--ts,1))/1.3 "Chakra Petch",sans-serif;box-shadow:0 6px 24px rgba(0,0,0,.55);cursor:pointer;animation:cm-up .25s ease-out both}
+#comms-line .cm-face{width:42px;height:42px}
+
+@media (prefers-reduced-motion:reduce){
+  #comms,.cm *,#comms-line button{animation:none!important;transition:none!important}
+}
+
+/* The release tool ships what a linked style sheet names. This rule never matches anything: it is the list of the
+   speakers' files, written by tools/qa/comms_media_sync.cjs together with comms_media.js. */
+/* media:start */
+#comms-files-never{background-image:url(assets/comms/mycelia_poster.jpg),url(assets/comms/mycelia_chip.jpg),url(assets/comms/mycelia_idle.mp4),url(assets/comms/mycelia_talk.mp4),url(assets/comms/archon_poster.jpg),url(assets/comms/archon_chip.jpg),url(assets/comms/archon_idle.mp4),url(assets/comms/archon_talk.mp4),url(assets/comms/abyssal_poster.jpg),url(assets/comms/abyssal_chip.jpg),url(assets/comms/abyssal_idle.mp4),url(assets/comms/abyssal_talk.mp4),url(assets/comms/null_poster.jpg),url(assets/comms/null_chip.jpg),url(assets/comms/null_idle.mp4),url(assets/comms/null_talk.mp4),url(assets/comms/vex_poster.jpg),url(assets/comms/vex_chip.jpg),url(assets/comms/vex_idle.mp4),url(assets/comms/vex_talk.mp4),url(assets/comms/static_poster.jpg),url(assets/comms/static_chip.jpg),url(assets/comms/static_idle.mp4),url(assets/comms/static_talk.mp4),url(assets/comms/wren_poster.jpg),url(assets/comms/wren_chip.jpg),url(assets/comms/wren_idle.mp4),url(assets/comms/wren_talk.mp4),url(assets/comms/pike_poster.jpg),url(assets/comms/pike_chip.jpg),url(assets/comms/pike_idle.mp4),url(assets/comms/pike_talk.mp4),url(assets/comms/doc_poster.jpg),url(assets/comms/doc_chip.jpg),url(assets/comms/doc_idle.mp4),url(assets/comms/doc_talk.mp4),url(assets/comms/brandt_poster.jpg),url(assets/comms/brandt_chip.jpg),url(assets/comms/brandt_idle.mp4),url(assets/comms/brandt_talk.mp4)}
+/* media:end */

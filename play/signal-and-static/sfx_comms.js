@@ -92,9 +92,19 @@
     return false;
   }
 
+  // the game's own mix (sfx.js): playing through it means the volume sliders and the limiter apply here too
+  function hostOut() {
+    try { return root && root.SFX && typeof root.SFX.output === 'function' ? root.SFX.output() : null; } catch (_) { return null; }
+  }
+
   function ensureContext(explicitCtx) {
     if (explicitCtx) {
       audioCtx = explicitCtx;
+      return audioCtx;
+    }
+    const host = hostOut();
+    if (host) {
+      audioCtx = host.ctx;
       return audioCtx;
     }
     if (audioCtx) return audioCtx;
@@ -148,7 +158,9 @@
   function createOutputBus(ctx, panValue, startAt, gainScale) {
     const outGain = ctx.createGain();
     const level = clamp((gainScale == null ? 1 : gainScale) * masterVol, 0.0001, 1);
-    setParam(outGain.gain, level, startAt);
+    const host = hostOut(), shared = !!(host && host.ctx === ctx);
+    const dest = shared ? host.node : ctx.destination;
+    setParam(outGain.gain, shared ? level * 2.2 : level, startAt);   // the shared mix turns it down by about this much
 
     let panner = null;
     const clampedPan = clamp(Number(panValue) || 0, -1, 1);
@@ -156,9 +168,9 @@
       panner = ctx.createStereoPanner();
       setParam(panner.pan, clampedPan, startAt);
       outGain.connect(panner);
-      panner.connect(ctx.destination);
+      panner.connect(dest);
     } else {
-      outGain.connect(ctx.destination);
+      outGain.connect(dest);
     }
     return { input: outGain, panner: panner, pan: clampedPan };
   }

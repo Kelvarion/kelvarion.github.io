@@ -21,7 +21,7 @@
     tips: {
       build: 'Actions: Q, W, E, R, T, Y, or 1 to 6 (Settings).',
       buildTouch: 'Pick a building. Its actions sit in one row.',
-      earn: 'Haulers and Ion Kites earn. Workers and research speed things up.',
+      earn: 'Haulers and Cell Runners earn. Workers and research speed things up.',
       raid: 'Fill a dropship, then overwrite a STATIC base.'
     },
     // the one "Next:" line (item 23): 8 words or fewer, by guide step; after the guide it shows the open goal's own label
@@ -60,8 +60,8 @@
     pipeSkip: 'Skip',
     // first-meeting panel for a building or an engine (item 4): what it does, what it costs, what it gives
     meet: { cost: 'Costs', gives: 'Gives', fuel: 'Fuel it', free: 'nothing: it earns its keep', got: 'Got it', q: '?', qtip: 'Show this card again' },
-    // the Power Vent's card (beta.22, ruling 88): shown the first time its tag is tapped, and again on every tap
-    vent: { name: 'Power Vent', line: 'Ion Kites ride the updraft and charge Power', free: 'nothing: it never runs dry', gives: 'Power for every Ion Kite you fly' },
+    // the Power Station's card (beta.22, ruling 88): shown the first time its tag is tapped, and again on every tap
+    vent: { name: 'Power Station', line: 'Cell Runners carry charged power cells from here to your relay', free: 'nothing: it never runs dry', gives: 'Power for every Cell Runner you hire' },
     // the Lantern is the capital ship (item 13): named once as such wherever it first appears; the name never changes
     lantern: { header: 'Lantern · capital ship', tip: 'The Lantern, your capital ship, fires broadcasts in raids.', card: 'Broadcasts fire from the Lantern, your capital ship.',
       help: 'SIGNAL’s capital ship. It holds station off the base and fires broadcasts, which cost Signal.', term: 'Lantern', tag: 'Lantern (capital ship)' },
@@ -97,12 +97,12 @@
     replayTips: { label: 'Show tips again', done: 'Tips will show again.', note: 'The six guide steps run once, on a new save.' },
     // beta.23 (ruling 105, wave B). Every line is 12 words or fewer (HINT_MAX_WORDS).
     // item 16: what a new save reveals, one line per guide step done (the key is the number of steps done), shown once with a glow
-    reveal: { line: { 1: 'New: Power, Haulers and the Pipeline', 2: 'New: Barracks, Dropships, Ion Kites and Help', 4: 'New: Data', 5: 'New: Salvage and the Research Spire', scout: 'New: Turret' } },
+    reveal: { line: { 1: 'New: Power, Haulers and the Pipeline', 2: 'New: Barracks, Dropships, Cell Runners and Help', 4: 'New: Data', 5: 'New: Salvage and the Research Spire', scout: 'New: Turret' } },
     // item 17: the step's pay, said at once as the numbers fly into their counters; {n} is the step number, {gain} the list
     win: { toast: 'Step {n} done: {gain}', next: 'Next up' },
     // item 18: the first raiders' warning, with a pointer on the Turret; {t} is the seconds left
-    scout: { warn: 'Raiders inbound in {t} s: put a Turret here', built: 'Raiders inbound in {t} s: your Turret is going up', ready: 'Raiders inbound in {t} s: your Turret is ready',
-      tag: 'Raiders', bold: 'Turret' },
+    scout: { warn: 'Scouts arrive in {t} s. Build a Turret here.', built: 'Scouts arrive in {t} s. Your Turret is going up.', ready: 'Scouts arrive in {t} s. Your Turret is ready.',
+      tag: 'Scouts', bold: 'Turret' },
     // item 25: commanding units in the first raid, one beat per line, each on its own control (touch says tap, mouse says click)
     raidBeat: {
       launch: { touch: 'Tap Launch to land your squad.', mouse: 'Click Launch to land your squad.', bold: 'Launch' },

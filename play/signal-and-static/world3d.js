@@ -6,6 +6,9 @@
 (function () {
 'use strict';
 const SIZE = 40;
+// 24 Dec 2026, items 113 to 127 ("a world worth looking at"): the new look sits behind one switch, so before and after
+// come from the same build. `#look=old` (development builds only, a release drops the hash) brings the old one back.
+const LOOK = !(typeof location !== 'undefined' && /[#&]look=old/.test(location.hash || ''));
 const toW = (x, y) => new THREE.Vector3((x - 0.5) * SIZE, 0, (y - 0.5) * SIZE);
 const PALETTE = {
   ash:     { ground: 0x596344, accent: '#343c26', speck: '#88754e', sky: 0xabc5ca, hemi: 0xc4e2f2, sun: 0xffe0a9, leaf: 0x526a32, stone: 0x79674d },
@@ -29,6 +32,15 @@ const NATURE_SAT = { ground: [1.45, 0.015], accent: [1.4, 0], speck: [1.35, 0.01
     PALETTE[id][k] = typeof v === 'string' ? '#' + c.getHexString() : c.getHex();
   }
 })();
+// Item 126 (24 Dec 2026): eight kinds of light. The colours below stand as written (after the saturation above).
+if (LOOK) Object.assign(PALETTE.glass, { ground: 0x6d7355, accent: '#4d5a45', speck: '#a39a72', sky: 0xb7d3bd, hemi: 0xcfe9dc, sun: 0xfff8e8 }),
+  Object.assign(PALETTE.ash, { sky: 0xa9bfcc }),
+  Object.assign(PALETTE.drowned, { ground: 0x37543a, accent: '#24402f', speck: '#5f6b45', sky: 0x7fb0a8, hemi: 0xb9e6dc, sun: 0xe9efd8 }),
+  Object.assign(PALETTE.belt, { ground: 0x6b4a3a, accent: '#372722', speck: '#8f6d50', sky: 0xb79a8c, hemi: 0xc9c2d2, sun: 0xfff1dc, leaf: 0x6f5136, stone: 0x74534a }),
+  Object.assign(PALETTE.cryo, { ground: 0x5f7286, accent: '#43576b', speck: '#a5b7c6', sky: 0xa9c8e0, hemi: 0xcfe2ff, sun: 0xffe8d0, stone: 0x74889a }),
+  Object.assign(PALETTE.capital, { ground: 0x57554c, accent: '#35343a', speck: '#7d725f', sky: 0xa596ab, hemi: 0xc3bfe0, sun: 0xffc08a, stone: 0x68656c }),
+  Object.assign(PALETTE.vex, { ground: 0x382b25, accent: '#1c1411', speck: '#8a4a26', sky: 0x7a4434, hemi: 0xe8a894, sun: 0xffae66, leaf: 0x63301a, stone: 0x46302a }),
+  Object.assign(PALETTE.abyssal, { ground: 0x333b42, accent: '#1b2430', speck: '#3f6f78', sky: 0x1f3f5e, hemi: 0x7fc4dc, sun: 0xbef5ff, leaf: 0x1a6474, stone: 0x2b4059 });
 const GLOW = { signal: 0x14b8a6, static: 0xff4d6a, razed: 0x2a2a2a };
 const FLOWER_A = { ash: 0xffd166, glass: 0x7dd3fc, drowned: 0xf9a8d4, belt: 0xfb923c, cryo: 0xe0f2fe, capital: 0xfde047, vex: 0xf97316, abyssal: 0x06b6d4 };
 const FLOWER_B = { ash: 0xf472b6, glass: 0xc4b5fd, drowned: 0xfef08a, belt: 0xfca5a5, cryo: 0xa5f3fc, capital: 0xf87171, vex: 0xfbbf24, abyssal: 0x67e8f9 };
@@ -82,9 +94,13 @@ let glowMats = {}, curSectorKey = null, siteObjs = {}, nodeObjs = {}, baseObjs =
 let hangarShip = null, hangarLiftoffT = 0, lastLiftoffSeen = 0;
 // beta.20 item 1: the home Alloy field now stands 19.5-21.3 m out (was 13.6-15.7), so the default framing is wider and aimed
 // a little toward it: it keeps every lode on screen at 1280x720, 1920x1080 and a 412 px phone (checked with World.projectGround).
-const HOME_FRAME = { land: { z: 10.5, dist: 36 }, port: { z: 14, dist: 30 } };
-let homePortrait = false;
-let cam = { az: -0.60, pol: 0.90, dist: HOME_FRAME.land.dist, target: new THREE.Vector3(0, 0, HOME_FRAME.land.z) };
+// Item 115: closer and lower. `short` is a sideways phone (its distance is multiplied by 1.18 further down), `land` a desktop.
+const HOME_FRAME = LOOK
+  ? { land: { x: 0, z: 9, dist: 37, pol: 0.98 }, short: { x: -2.5, z: 8, dist: 30.5, pol: 1.0 }, port: { x: -1, z: 13, dist: 30, pol: 0.94 } }
+  : { land: { x: 0, z: 10.5, dist: 36, pol: 0.90 }, short: { x: 0, z: 10.5, dist: 36, pol: 0.90 }, port: { x: 0, z: 14, dist: 30, pol: 0.90 } };
+let homePortrait = false, homeKind = 'land';
+function homeFrame() { return HOME_FRAME[homeKind]; }
+let cam = { az: -0.60, pol: HOME_FRAME.land.pol, dist: HOME_FRAME.land.dist, target: new THREE.Vector3(HOME_FRAME.land.x, 0, HOME_FRAME.land.z) };
 let baseLift = 0;   // the base view's vertical lift in px on a phone (8 Dec 2026), set each frame in the camera update
 let baseShift = 0;  // and its sideways shift when the console is a column on the right (a sideways phone, 9 Dec 2026)
 // `cam` is where input wants the camera; `view` is what is drawn. The view eases toward cam every frame, and a
@@ -101,7 +117,7 @@ const skNoted = new WeakSet();
 const skCorpses = [];   // raiders that fell: still being thrown about or burning (stepDeath)
 let skRaiderObjs = {}, skShotGroup = null, skFxGroup = null, skFxEls = {}, skDmgGroup = null, skCrewObjs = {};
 let siegeCamp = null;
-let mineralObjs = {}, geyserObjs = {}, geyserList = [], kiteBatch = null, workerObjs = {}, workerFxGroup = null;
+let mineralObjs = {}, geyserObjs = {}, geyserList = [], runnerBatch = null, workerObjs = {}, workerFxGroup = null;
 let baseHpBars = null, raidHpBars = null, raidDiscs = null;
 let homeLantern = null;
 let padObjs = {}, shipStripGroup = null, boardingObjs = {}, boardingFxGroup = null;
@@ -281,11 +297,11 @@ function drawTerrainTile(ctx, size, biome, mode) {
   }
 
   // Fine basalt grit, pebbles, and mineral micro-grain
-  for (let i = 0; i < 4600; i++) {
+  for (let i = 0; i < (LOOK ? 1500 : 4600); i++) {
     const x = random() * size, y = random() * size;
     const radius = 0.52 + random() ** 4 * 6.4, angle = random() * Math.PI;
     const dark = random() < 0.38, squash = 0.43 + random() * 0.39;
-    const alpha = 0.24 + random() * 0.32;
+    const alpha = (0.24 + random() * 0.32) * (LOOK ? 0.6 : 1);
     tileStamp(x, y, radius + 1, size, (tx, ty) => {
       ctx.globalAlpha = rough ? alpha * 0.5 : alpha;
       ctx.fillStyle = relief ? (dark ? '#444444' : '#c6c6c6')
@@ -704,6 +720,132 @@ function getApronTex(mode) {
   return texture;
 }
 
+// ---------------------------------------------------------------- Kerros from orbit (item 121, 24 Dec 2026; the old globe is #look=old)
+// One ground sphere draws relief, sea glint, the lights of the bases on the dark side, the shadow of the clouds and a
+// faint chart grid; a second sphere carries the clouds and turns slowly; a third is the air, seen from the inside so it
+// is brightest at the planet's edge and fades outward. Three draws where the old globe took nineteen.
+let planetData = null;   // R lights, G sea, B clouds, A height; filled in the same pass that paints the ground
+const planetU = { sun: { value: new THREE.Vector3(0, 0, 1) }, off: { value: 0 } };
+function getPlanetData(bases) {
+  if (!planetData) getPlanetTex(bases);
+  return planetData;
+}
+function makePlanetData(px, w, h) {
+  const t = new THREE.DataTexture(px, w, h, THREE.RGBAFormat);
+  t.wrapS = THREE.RepeatWrapping; t.wrapT = THREE.ClampToEdgeWrapping;
+  t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter;
+  t.generateMipmaps = true; t.anisotropy = qualityMode === 'high' ? 8 : 4; t.needsUpdate = true;
+  return markShared(t);
+}
+function getSpaceTex() {
+  return makeCanvasTex('space_backdrop', 1024, 512, (ctx, w, h) => {
+    ctx.fillStyle = '#070b1a'; ctx.fillRect(0, 0, w, h);
+    const r = rnd(4411);
+    ctx.globalCompositeOperation = 'lighter';
+    const blob = (x, y, rad, col, a) => {
+      for (const dx of [-w, 0, w]) {
+        const g = ctx.createRadialGradient(x + dx, y, 0, x + dx, y, rad);
+        g.addColorStop(0, `rgba(${col},${a})`); g.addColorStop(0.5, `rgba(${col},${a * 0.35})`); g.addColorStop(1, `rgba(${col},0)`);
+        ctx.fillStyle = g; ctx.fillRect(x + dx - rad, y - rad, rad * 2, rad * 2);
+      }
+    };
+    // a band of dust across the sky, blue into violet, with a warmer heart
+    for (let i = 0; i < 150; i++) {
+      const u = r(), x = u * w, y = h * (0.5 + 0.2 * Math.sin(u * Math.PI * 2 + 0.6)) + (r() + r() - 1) * h * 0.2;
+      const warm = Math.max(0, 1 - Math.abs(u - 0.42) * 5);
+      blob(x, y, 24 + r() * 74, r() < 0.3 + warm * 0.4 ? '104,58,132' : r() < 0.5 ? '26,72,138' : '20,96,128', 0.2 + r() * 0.16);
+    }
+    // dark lanes break the band up
+    ctx.globalCompositeOperation = 'source-over';
+    for (let i = 0; i < 44; i++) {
+      const u = r(), x = u * w, y = h * (0.5 + 0.2 * Math.sin(u * Math.PI * 2 + 0.6)) + (r() + r() - 1) * h * 0.1, rad = 14 + r() * 44;
+      const g = ctx.createRadialGradient(x, y, 0, x, y, rad);
+      g.addColorStop(0, 'rgba(3,5,12,.34)'); g.addColorStop(1, 'rgba(3,5,12,0)');
+      ctx.fillStyle = g; ctx.fillRect(x - rad, y - rad, rad * 2, rad * 2);
+    }
+  }, 0);
+}
+function buildPlanetLook(s) {
+  const map = getPlanetTex(s.worldBases), data = getPlanetData(s.worldBases);
+  const vert = `
+    varying vec2 vUv; varying vec3 vN; varying vec3 vP;
+    void main() { vUv = uv; vN = normalize(position); vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`;
+  const ground = new THREE.Mesh(new THREE.SphereGeometry(PLANET_R, 112, 72), new THREE.ShaderMaterial({
+    uniforms: { map: { value: map }, data: { value: data }, sun: planetU.sun, off: planetU.off, px: { value: new THREE.Vector2(1 / data.image.width, 1 / data.image.height) } },
+    vertexShader: vert,
+    fragmentShader: `
+      uniform sampler2D map; uniform sampler2D data; uniform vec3 sun; uniform float off; uniform vec2 px;
+      varying vec2 vUv; varying vec3 vN; varying vec3 vP;
+      void main() {
+        vec3 N = normalize(vN), V = normalize(cameraPosition - vP);
+        float cl = max(0.12, length(N.xz));
+        vec3 E = normalize(vec3(N.z, 0.0, -N.x) + vec3(1e-5, 0.0, 0.0)), T = cross(N, E);
+        vec4 d = texture2D(data, vUv);
+        float hx = texture2D(data, vUv + vec2(px.x, 0.0)).a - texture2D(data, vUv - vec2(px.x, 0.0)).a;
+        float hy = texture2D(data, vUv + vec2(0.0, px.y)).a - texture2D(data, vUv - vec2(0.0, px.y)).a;
+        float sea = d.g;
+        vec3 n = normalize(N - (E * hx / cl + T * hy) * 5.2 * (1.0 - sea));
+        float flat0 = dot(N, sun), lit = max(0.0, dot(n, sun)) * smoothstep(-0.08, 0.22, flat0);
+        vec2 toSun = vec2(dot(E, sun) / cl, dot(T, sun)) * vec2(0.0034, 0.0068);
+        float shade = texture2D(data, vUv + vec2(off, 0.0) + toSun).b;
+        vec3 base = texture2D(map, vUv).rgb;
+        float day = smoothstep(-0.16, 0.42, flat0), dusk = day * (1.0 - smoothstep(0.1, 0.62, flat0));
+        vec3 light = mix(vec3(2.75, 2.62, 2.42), vec3(2.6, 1.55, 0.95), dusk * 0.75);
+        vec3 col = base * (light * lit * (1.0 - 0.6 * shade) + vec3(0.10, 0.15, 0.26) * (0.22 + 0.78 * day));
+        float glint = pow(max(0.0, dot(reflect(-sun, N), V)), 26.0);
+        col += vec3(1.0, 0.86, 0.62) * glint * sea * 0.55 * (1.0 - shade);
+        float night = 1.0 - smoothstep(-0.1, 0.24, flat0);
+        col += vec3(1.0, 0.55, 0.2) * d.r * night * 1.9 * (1.0 - 0.5 * shade);
+        float rimK = pow(1.0 - max(0.0, dot(N, V)), 2.6);
+        col = mix(col, vec3(0.20, 0.52, 1.0) * (0.08 + 1.15 * day), rimK * 0.74);
+        vec2 g = abs(fract(vec2(vUv.x * 12.0, vUv.y * 6.0) - 0.5) - 0.5) / max(vec2(1e-5), fwidth(vec2(vUv.x * 12.0, vUv.y * 6.0)));
+        if (cl > 0.2) col += vec3(0.4, 0.8, 1.0) * (1.0 - min(1.0, min(g.x, g.y))) * 0.045;
+        gl_FragColor = vec4(col, 1.0);
+        #include <tonemapping_fragment>
+        #include <encodings_fragment>
+      }`,
+  }));
+  const clouds = new THREE.Mesh(new THREE.SphereGeometry(PLANET_R * 1.013, 96, 60), new THREE.ShaderMaterial({
+    uniforms: { data: { value: data }, sun: planetU.sun, off: planetU.off }, transparent: true, depthWrite: false,
+    vertexShader: vert,
+    fragmentShader: `
+      uniform sampler2D data; uniform vec3 sun; uniform float off;
+      varying vec2 vUv; varying vec3 vN; varying vec3 vP;
+      void main() {
+        vec3 N = normalize(vN), V = normalize(cameraPosition - vP);
+        float cl = max(0.12, length(N.xz));
+        vec3 E = normalize(vec3(N.z, 0.0, -N.x) + vec3(1e-5, 0.0, 0.0)), T = cross(N, E);
+        vec2 uv0 = vUv + vec2(off, 0.0);
+        float c = texture2D(data, uv0).b;
+        float c2 = texture2D(data, uv0 + vec2(dot(E, sun) / cl, dot(T, sun)) * vec2(0.0022, 0.0044)).b;   // thickness toward the sun: the lee side of a bank is darker
+        float f = dot(N, sun), day = smoothstep(-0.14, 0.4, f), dusk = day * (1.0 - smoothstep(0.12, 0.6, f));
+        vec3 col = mix(vec3(1.0, 1.0, 1.02), vec3(1.0, 0.66, 0.44), dusk * 0.8) * (0.05 + 1.18 * day) * clamp(1.0 - (c2 - c * 0.55) * 0.75, 0.5, 1.12);
+        float edge = smoothstep(0.02, 0.3, dot(N, V));
+        gl_FragColor = vec4(col, c * 0.94 * edge * (0.25 + 0.75 * day));
+        #include <tonemapping_fragment>
+        #include <encodings_fragment>
+      }`,
+  }));
+  clouds.renderOrder = 1;
+  const air = new THREE.Mesh(new THREE.SphereGeometry(PLANET_R * 1.2, 64, 40), new THREE.ShaderMaterial({
+    uniforms: { sun: planetU.sun }, transparent: true, depthWrite: false, side: THREE.BackSide, blending: THREE.AdditiveBlending,
+    vertexShader: vert,
+    fragmentShader: `
+      uniform vec3 sun; varying vec2 vUv; varying vec3 vN; varying vec3 vP;
+      void main() {
+        vec3 rd = normalize(vP - cameraPosition);
+        vec3 p = cameraPosition - rd * dot(cameraPosition, rd);   // the point of this ray nearest the planet's heart
+        float h = clamp((length(p) / ${PLANET_R.toFixed(2)} - 0.985) / 0.19, 0.0, 1.0);
+        float side = smoothstep(-0.75, 0.75, dot(normalize(p), sun));
+        float a = (exp(-h * 13.0) * 0.95 + exp(-h * 4.2) * 0.3) * (1.0 - h) * (0.1 + 0.9 * side);
+        gl_FragColor = vec4(mix(vec3(0.12, 0.36, 1.0), vec3(0.42, 0.78, 1.0), exp(-h * 12.0)) * a, 1.0);
+      }`,
+  }));
+  air.renderOrder = 2;
+  const space = new THREE.Mesh(new THREE.SphereGeometry(170, 32, 20), new THREE.MeshBasicMaterial({ map: getSpaceTex(), side: THREE.BackSide, depthWrite: false, fog: false, toneMapped: false }));
+  space.renderOrder = -10;
+  for (const m of [space, ground, clouds, air]) { m.raycast = () => {}; worldGroup.add(m); }
+}
 function getPlanetTex(bases) {
   return makeCanvasTex('planet_globe', 2048, 1024, (ctx, w, h) => {
     const random = rnd(871);
@@ -725,12 +867,26 @@ function getPlanetTex(bases) {
       const east = latLonToVec3(0, (site.lon || 0) + 90, 1);
       return { normal, east, shore: WORLD_WATER[site.key] };
     });
-    const pixels = ctx.createImageData(w, h);
+    const pixels = ctx.createImageData(w, h), more = LOOK ? new Uint8Array(w * h * 4) : null;
     const sin = [], cos = [];
     for (let i = 0; i < w; i++) {
       // Three's sphere UV faces +Z at u=0.25, matching the campaign coordinates.
       const lon = (i / w - 0.25) * Math.PI * 2;
       sin.push(Math.sin(lon)); cos.push(Math.cos(lon));
+    }
+    // clouds at half size, in long torn banks: one slow noise bends the finer ones round it (item 121)
+    const cw = w >> 1, ch = h >> 1, bank = LOOK ? new Float32Array(cw * ch) : null;
+    if (bank) for (let j = 0; j < ch; j++) {
+      const lat = (0.5 - j / ch) * Math.PI, band = Math.cos(lat), y = Math.sin(lat);
+      for (let i = 0; i < cw; i++) {
+        const x = sin[i * 2] * band, z = cos[i * 2] * band;
+        const a = noise(x * 2.6 + 21, y * 2.6 + 4, z * 2.6 + 13) - 0.5, b = noise(x * 2.9 + 2, y * 2.9 + 17, z * 2.9 + 7) - 0.5;
+        const X = x + a * 0.62, Y = y + b * 0.3, Z = z - a * 0.5;
+        const n = noise(X * 3.1 + 11, Y * 6.4 + 3, Z * 3.1 + 19) * 0.46 + noise(X * 7.3 + 5, Y * 13 + 12, Z * 7.3 + 9) * 0.25
+          + noise(X * 17 + 8, Y * 27 + 6, Z * 17 + 2) * 0.15 + noise(X * 39 + 3, Y * 57 + 1, Z * 39 + 4) * 0.09 + noise(X * 88, Y * 112, Z * 88) * 0.05;
+        const c = Math.min(1, Math.max(0, (n - 0.49) / 0.25));
+        bank[j * cw + i] = c * c * (3 - 2 * c);
+      }
     }
     for (let j = 0; j < h; j++) {
       const lat = (0.5 - j / h) * Math.PI, band = Math.cos(lat), y = Math.sin(lat);
@@ -757,7 +913,24 @@ function getPlanetTex(bases) {
         const moisture = noise(x * 8 + y * 6, y * 16, z * 10 - x * 5);
         const cloud = smoothstep(moisture * 0.68 + ridge * 0.21 + grain * 0.11, 0.62, 0.85) * 0.42;
         const tint = 0.76 + ridge * 0.22 + grain * 0.19 + grit * 0.09;
-        const snow = Math.max(ice, cloud);
+        const snow = LOOK ? ice : Math.max(ice, cloud);
+        if (more) {
+          const cx = i >> 1, cy = j >> 1, fx = (i & 1) * 0.5, fy = (j & 1) * 0.5, cx1 = (cx + 1) % cw, cy1 = Math.min(ch - 1, cy + 1);
+          const cv2 = lerp(lerp(bank[cy * cw + cx], bank[cy * cw + cx1], fx), lerp(bank[cy1 * cw + cx], bank[cy1 * cw + cx1], fx), fy);
+          let lamp = 0;
+          for (const { normal } of anchors) {
+            const c = x * normal.x + y * normal.y + z * normal.z;
+            if (c > 0.985) lamp = Math.max(lamp, smoothstep(c, 0.985, 0.9985));
+          }
+          // the old relay towns: a grain of lights in knots on low ground, thick around every base
+          const town = smoothstep(noise(x * 13 + 4, y * 13 + 15, z * 13 + 22) * 0.7 + detail * 0.3, 0.6, 0.78) * (1 - rock * 0.8) * (1 - ice);
+          const spark = smoothstep(grit * 0.75 + grain * 0.25, 0.76 - lamp * 0.1, 0.88 - lamp * 0.1);
+          const q = ((h - 1 - j) * w + i) * 4;   // a data texture starts at the south pole, a canvas at the north
+          more[q] = 255 * Math.min(1, spark * Math.max(town * 0.8, lamp) * land);
+          more[q + 1] = 255 * (1 - land) * (1 - ice);
+          more[q + 2] = 255 * cv2;
+          more[q + 3] = 255 * Math.min(1, Math.max(0, land * (0.12 + (elev - 0.49) * 1.7 + ridge * 0.1 * (0.3 + rock))));
+        }
         const p = (j * w + i) * 4;
         pixels.data[p] = lerp(lerp(8 + shelf * 20, (53 + 76 * dry + 41 * rock) * tint, land), 221, snow);
         pixels.data[p + 1] = lerp(lerp(27 + shelf * 71, (99 + 28 * dry + 28 * rock) * tint, land), 233, snow);
@@ -766,6 +939,7 @@ function getPlanetTex(bases) {
       }
     }
     ctx.putImageData(pixels, 0, 0);
+    if (more) planetData = makePlanetData(more, w, h);
   }, 0);
 }
 
@@ -824,7 +998,7 @@ function tintBlueTeam(g) {
 // ---------------------------------------------------------------- new Blender base models (game/assets/models_base.js)
 // The alpha keeps its camera, UI and gameplay; only these meshes are swapped when the new models are loaded.
 const NEW_BASE = { barracks: 'barracks', hangar: 'pad', refinery: 'hub', lab: 'spire' };
-const hasNewModels = () => !!(models.hub && models.seam_a && models.hauler);
+const hasNewModels = () => !!(models.hub && models.seam_a);
 // ---------------------------------------------------------------- key light (lighting pass, 7 Dec 2026)
 // One sun in one place for the home base, outposts and raids: in the west, a touch north, 45 degrees up (azimuth as
 // cam.az: 0 = +Z, the raid camera's side). Both default cameras see it on their left, so cast shadows run off to the
@@ -842,6 +1016,17 @@ const BIOME_KEY = {
   vex:     { key: 1.02, fill: 0.92, el: 0.64 },  // molten volcanic canyon sun: sharp chitin shadows
   abyssal: { key: 0.86, fill: 1.12, exp: 1.04 }, // pelagic deep-indigo sky with bioluminescent fill
 };
+// fog: where the haze starts and where it closes, in metres (62 and 170 without an entry)
+if (LOOK) Object.assign(BIOME_KEY, {
+  ash:     { key: 1.0, fill: 1.0, el: 0.62 },
+  glass:   { key: 1.0, fill: 0.95, el: 0.75, fog: [70, 200] },
+  drowned: { key: 0.85, fill: 1.15, fog: [44, 135] },
+  belt:    { key: 1.05, fill: 0.75, el: 0.5, fog: [90, 260] },
+  cryo:    { key: 0.95, fill: 1.0, el: 0.45, fog: [58, 165] },
+  capital: { key: 0.95, fill: 0.95, el: 0.4, fog: [52, 160] },
+  vex:     { key: 0.9, fill: 0.9, el: 0.55, fog: [48, 150] },
+  abyssal: { key: 0.8, fill: 1.1, exp: 1.04, fog: [48, 145] },
+});
 const _sunV = new THREE.Vector3();
 function sunVec(az, el, out) { return out.set(Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el)); }
 let newEnvTex = null, _nightEnvTex = null;
@@ -889,10 +1074,11 @@ function makeSkyDome() {
     uniforms: {
       top: { value: new THREE.Color(0x5b8fd6) }, hor: { value: new THREE.Color(0xbcd3d8) },
       glow: { value: new THREE.Color(0xffe3b0) }, sunDir: { value: sunVec(SUN_AZ, SUN_EL, new THREE.Vector3()) },
-      glowK: { value: 1.0 }, discCol: { value: new THREE.Vector3(1.25, 1.225, 1.125) }, stars: { value: 0.0 },
+      glowK: { value: 1.0 }, discCol: { value: new THREE.Vector3(1.25, 1.225, 1.125) }, stars: { value: 0.0 }, cloudK: { value: 0 }, cloudCol: { value: new THREE.Color(0xffffff) }, cloudT: LAND_T,
     },
     vertexShader: 'varying vec3 vP; void main(){ vP = normalize(position); vec4 p = projectionMatrix * modelViewMatrix * vec4(position,1.0); gl_Position = vec4(p.xy, p.w * 0.999999, p.w); }',
-    fragmentShader: `uniform vec3 top; uniform vec3 hor; uniform vec3 glow; uniform vec3 sunDir; uniform float glowK; uniform vec3 discCol; uniform float stars; varying vec3 vP;
+    fragmentShader: `uniform vec3 top; uniform vec3 hor; uniform vec3 glow; uniform vec3 sunDir; uniform float glowK; uniform vec3 discCol; uniform float stars, cloudK, cloudT; uniform vec3 cloudCol; varying vec3 vP;
+float cN(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); vec4 h = fract(sin(vec4(dot(i, vec2(27.1, 61.7)), dot(i + vec2(1.0, 0.0), vec2(27.1, 61.7)), dot(i + vec2(0.0, 1.0), vec2(27.1, 61.7)), dot(i + 1.0, vec2(27.1, 61.7)))) * 4375.5); return mix(mix(h.x, h.y, f.x), mix(h.z, h.w, f.x), f.y); }
 float starHash(vec3 p){ p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
 void main(){
   vec3 d = normalize(vP); float h = clamp(d.y, -1.0, 1.0);
@@ -910,6 +1096,12 @@ void main(){
       c += vec3(0.84, 0.91, 1.0) * st * stars * (0.55 + 0.70 * fract(r * 97.0));
     }
   }
+  if (cloudK > 0.01 && h > 0.03) {   // item 118: long evening clouds, drifting slowly
+    vec2 q = d.xz / (h + 0.16) * vec2(1.5, 1.5) + vec2(cloudT * 0.004, 0.0);
+    float f = cN(q) * 0.55 + cN(q * 2.3 + 7.0) * 0.28 + cN(q * 5.1 + 3.0) * 0.17;
+    float m = smoothstep(0.52, 0.74, f) * smoothstep(0.03, 0.16, h) * cloudK;
+    c = mix(c, mix(cloudCol * 0.86, cloudCol, smoothstep(0.55, 0.8, f)), m * 0.75);
+  }
   c = mix(c, discCol, smoothstep(0.99935, 0.9997, s));
   if (h < 0.0) c = hor + glow * haze * 0.2 * glowK;
   gl_FragColor = vec4(c, 1.0);
@@ -919,6 +1111,94 @@ void main(){
   skyDome.renderOrder = 10; skyDome.frustumCulled = false;
   scene.add(skyDome);
 }
+// ---------------------------------------------------------------- item 118: a horizon. Three rings of far peaks stand round
+// the home sector in one draw call, each ring paler than the one before it. They show when the camera is low (the title).
+let ridgeMesh = null;
+function makeRidges() {
+  const r = rnd(0x51d3e7), pos = [], nor = [], lay = [], a = new THREE.Vector3(), b = new THREE.Vector3(), n = new THREE.Vector3();
+  const tri = (p, q, s, l) => {
+    a.subVectors(q, p); b.subVectors(s, p); n.crossVectors(a, b).normalize();
+    for (const v of [p, q, s]) { pos.push(v.x, v.y, v.z); nor.push(n.x, n.y, n.z); lay.push(l); }
+  };
+  // a range: one crooked crest line all the way round, folded into spurs and gullies, four bands from crest to foot
+  for (const [l, d, h, cnt] of [[0, 112, 15, 110], [1, 165, 36, 130], [2, 232, 66, 140]]) {
+    const ph = [r() * 9, r() * 9, r() * 9, r() * 9], rows = [[], [], [], []];
+    for (let i = 0; i < cnt; i++) {
+      const u = i / cnt * 6.28318;
+      const saw = (f, p) => 1 - Math.abs(Math.sin(u * f + p));   // sharp tops, round saddles
+      const wave = 0.10 + 0.52 * Math.pow(saw(2.5, ph[0]), 1.4) + 0.34 * Math.pow(saw(6, ph[1]), 1.3) + 0.20 * saw(13.5, ph[2]) + 0.10 * saw(29, ph[3]);
+      const y = h * Math.max(0.10, wave + (r() - 0.5) * 0.08);
+      const jit = () => (r() - 0.5) * 0.45 / cnt * 6.28318, at = (a, dd, yy) => new THREE.Vector3(Math.cos(a) * dd, yy, Math.sin(a) * dd);
+      rows[0].push(at(u + jit(), d + (r() - 0.5) * 8, y));
+      rows[1].push(at(u + jit() * 1.6, d - h * (0.20 + r() * 0.22), y * (0.52 + r() * 0.24)));
+      rows[2].push(at(u + jit() * 1.6, d - h * (0.48 + r() * 0.26), y * (0.18 + r() * 0.24)));
+      rows[3].push(at(u, d - h * 1.05, -8));
+    }
+    for (let q = 0; q < 3; q++) for (let i = 0; i < cnt; i++) {
+      const j = (i + 1) % cnt, A = rows[q][i], B = rows[q][j], C = rows[q + 1][i], D = rows[q + 1][j];
+      if (r() < 0.5) { tri(A, C, D, l); tri(A, D, B, l); } else { tri(A, C, B, l); tri(B, C, D, l); }
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('lay', new THREE.Float32BufferAttribute(lay, 1));
+  const mat = new THREE.ShaderMaterial({
+    side: THREE.DoubleSide, fog: false,
+    uniforms: { hor: { value: new THREE.Color() }, top: { value: new THREE.Color() }, sunCol: { value: new THREE.Color() }, sunDir: { value: new THREE.Vector3(0, 1, 0) }, rock: { value: new THREE.Color(0x3c4a52) }, night: { value: 0 } },
+    vertexShader: 'attribute float lay; varying float vL; varying vec3 vN, vW; void main(){ vL = lay; vN = normal; vW = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: `uniform vec3 hor, top, sunCol, sunDir, rock; uniform float night; varying float vL; varying vec3 vN, vW;
+void main(){
+  vec3 n = normalize(vN);
+  if (dot(n, -vW) < 0.0) n = -n;   // the side that looks at the base
+  float lit = max(0.0, dot(n, normalize(vec3(sunDir.x, sunDir.y * 0.7, sunDir.z)))), up = n.y * 0.5 + 0.5;
+  float snow = smoothstep(0.30, 0.42, n.y) * smoothstep(20.0 + vL * 9.0, 30.0 + vL * 11.0, vW.y);
+  vec3 alb = mix(mix(rock * vec3(0.80, 1.0, 0.78), rock, min(1.0, vL)), vec3(0.95, 0.97, 1.0), snow * 0.85);
+  vec3 c = alb * (top * (0.70 + 0.5 * up) + sunCol * lit * 0.95 * (1.0 - 0.8 * night));
+  float haze = mix(0.30, 0.66, vL * 0.5); haze = mix(haze, 0.96, smoothstep(12.0 + vL * 14.0, 0.0, vW.y));
+  vec3 air = mix(hor, top, 0.34 - 0.10 * vL);   // distance is blue, the foot is the colour of the haze
+  gl_FragColor = vec4(mix(c, mix(air, hor, smoothstep(18.0 + vL * 10.0, 0.0, vW.y)), haze), 1.0);
+}`,
+  });
+  ridgeMesh = new THREE.Mesh(g, mat);
+  ridgeMesh.name = 'ridges'; ridgeMesh.frustumCulled = false; ridgeMesh.matrixAutoUpdate = false; ridgeMesh.renderOrder = 9;
+  scene.add(ridgeMesh);
+}
+const RIDGE_ROCK = { ash: 0x4a5a56, cryo: 0x7f98ac, belt: 0x6a5648, glass: 0x5d7488, vex: 0x5a4a78, abyssal: 0x34505e, drowned: 0x3f5c60, capital: 0x4c5558 };
+
+// ---------------------------------------------------------------- item 118: the title. While it is up the camera stands low and far
+// at golden hour and drifts; Begin brings it down to the home frame in 1.2 seconds, and the light goes to the real hour with it.
+const TITLE = { on: false, k: 0, t: 0, from: null, hour: 17.4 };
+const TITLE_POSE = { short: { x: -1, z: 1.5, dist: 30, pol: 1.27, lift: -0.13, shift: -0.18 }, land: { x: 0, z: 2, dist: 39, pol: 1.27, lift: -0.15, shift: -0.17 }, port: { x: 0.5, z: 1, dist: 22, pol: 1.25, lift: 0, shift: 0, fov: 62 } };
+function titleScene(on) {
+  if (!LOOK) return false;
+  if (on) { TITLE.on = true; TITLE.k = 1; TITLE.t = 0; TITLE.from = null; todLastAt = -1e9; return true; }
+  if (!TITLE.on) return false;
+  TITLE.on = false; TITLE.t = 0; TITLE.from = { x: view.x, z: view.z, dist: view.dist, pol: view.pol, az: view.az };
+  if (reducedMotionQ && reducedMotionQ.matches) titleSkip();
+  return TITLE.k > 0;
+}
+function titleSkip() { if (TITLE.on || TITLE.k <= 0) return; TITLE.t = 9; }
+function frameTitle(dt, t) {   // sets the asked-for and the drawn view together, so nothing eases against it
+  const set = p => { cam.target.set(p.x, 0, p.z); cam.dist = p.dist; cam.pol = p.pol; cam.az = p.az; Object.assign(view, { x: p.x, z: p.z, dist: p.dist, pol: p.pol, az: p.az }); camGoal = null; panGlide.x = panGlide.z = 0; };
+  if (TITLE.on) {
+    const p = TITLE_POSE[homeKind] || TITLE_POSE.land, still = reducedMotionQ && reducedMotionQ.matches;
+    TITLE.t += dt;
+    set({ x: p.x, z: p.z, dist: p.dist, pol: p.pol, az: -0.50 + (still ? 0 : Math.sin(TITLE.t * 0.035) * 0.25) });   // half a degree a second at most, and back
+    return;
+  }
+  if (TITLE.k <= 0) return;
+  TITLE.t += Math.min(dt, 0.05);
+  const u = Math.min(1, TITLE.t / 1.2), e = u * u * (3 - 2 * u), h = homeFrame(), f = TITLE.from, mix = (a, b) => a + (b - a) * e;
+  TITLE.k = 1 - e;
+  set({ x: mix(f.x, h.x), z: mix(f.z, h.z), dist: mix(f.dist, h.dist), pol: mix(f.pol, h.pol), az: mix(f.az, -0.60) });
+  if (u >= 1) { TITLE.k = 0; TITLE.from = null; applyTod(true); }
+  else applyTod(false);
+}
+function titleHour(h) {   // from golden hour to the real hour, the short way round
+  if (TITLE.k <= 0) return h;
+  let d = h - TITLE.hour; if (d > 12) d -= 24; if (d < -12) d += 24;
+  return (TITLE.hour + d * (1 - TITLE.k) + 24) % 24;
+}
+
 function setSkyDome(horHex, sunHex, biome) {
   if (!skyDome) return;
   const u = skyDome.material.uniforms;
@@ -956,6 +1236,7 @@ const TOD_KEYS = [
   { h: 21.0, az: -1.50, el: 0.88,  sunK: 0.17, sunCol: 0x709eff, sunM: 0.92, hemiK: 0.72, hemiCol: 0x223c74, hemiM: 0.88, rimK: 0.62, skyCol: 0x071024, skyM: 0.90, topCol: 0x02050f, topM: 0.95, glowCol: 0x7ca6e0, glowK: 0.38, stars: 1.00, envK: 0.24, expK: 0.86, night: 1.00 },
   { h: 24.0, az: -1.65, el: 0.88,  sunK: 0.17, sunCol: 0x709eff, sunM: 0.92, hemiK: 0.72, hemiCol: 0x223c74, hemiM: 0.88, rimK: 0.62, skyCol: 0x071024, skyM: 0.90, topCol: 0x02050f, topM: 0.95, glowCol: 0x7ca6e0, glowK: 0.38, stars: 1.00, envK: 0.24, expK: 0.86, night: 1.00 },
 ];
+if (LOOK) for (const k of TOD_KEYS) if (k.h === 10 || k.h === 12) k.el = 0.66;   // item 114: a lower noon sun, longer shadows show shape
 const TOD_U = { env: { value: 1 }, glow: { value: 0 }, lift: { value: 0 } };
 let todMode = (() => { try { const v = localStorage.getItem(TOD_PREF); return TOD_MODES[v] ? v : 'local'; } catch (_) { return 'local'; } })();
 let todPin = (() => {
@@ -976,7 +1257,8 @@ let _todPoleGeo = null, _todLampGeo = null, _todPoolGeo = null, _todPoolTex = nu
 
 function todStageName(h) { return (h >= 21 || h < 5) ? 'night' : h < 7.5 ? 'dawn' : h < 17.5 ? 'day' : h < 20.5 ? 'dusk' : 'night'; }
 function todSnappedHour(h) { return (h >= 20.5 || h < 5) ? 0 : h < 7.5 ? 6.5 : h < 17.5 ? 12 : 19.5; }
-function todNowHour() {
+function todNowHour() { return titleHour(todRealHour()); }
+function todRealHour() {
   if (todPin != null) return todPin;
   let h;
   if (todMode === 'day') h = 12;
@@ -1022,7 +1304,7 @@ function sampleTod(h) {
   todCur.topCol.setHex(a.topCol).lerp(_todC0.setHex(b.topCol), u);
   todCur.glowCol.setHex(a.glowCol).lerp(_todC0.setHex(b.glowCol), u);
 }
-function todGlowMul() { return 1 + TOD_TUNE.baseGlow * todCur.night; }
+function todGlowMul() { return (1 + TOD_TUNE.baseGlow * todCur.night) * (LOOK ? dramaDim() : 1); }
 function todPoolTex() {
   return _todPoolTex || (_todPoolTex = makeCanvasTex('todPool', 128, 128, (ctx, w, h) => {
     const g = ctx.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2);
@@ -1122,6 +1404,7 @@ function applyTod(force) {
   sunVec(T.az, el, sunOff).multiplyScalar(SUN_DIST);
   // Sky, fog & clear colour: blend biome/mood base with time-of-day colour
   _todC0.setHex(B.sky).lerp(T.skyCol, T.skyM);
+  if (TITLE.k > 0) _todC0.lerp(_todC1.setHex(0xffbe8e), 0.76 * TITLE.k);   // the title's evening sky
   if (!scene.background || !scene.background.isColor) scene.background = _todC0.clone();
   else scene.background.copy(_todC0);
   if (scene.fog) scene.fog.color.copy(_todC0);
@@ -1129,6 +1412,12 @@ function applyTod(force) {
   // Sun / moonlight & hemisphere & rim (with subtle paint theme mood tinting when active)
   sun.color.setHex(B.sun).lerp(T.sunCol, T.sunM);
   hemi.color.setHex(B.hemi).lerp(T.hemiCol, T.hemiM);
+  let sunG = 1, hemiG = 1;
+  if (LOOK) {   // item 114: the light colours read as real colours, so sunlight is warm and shade is cool (it was near white)
+    const lk = 0.85 * (1 - 0.55 * Math.max(n, T.sunM));   // dusk and night colours are strong already
+    sun.color.lerp(_todC1.copy(sun.color).convertSRGBToLinear(), lk); hemi.color.lerp(_todC1.copy(hemi.color).convertSRGBToLinear(), lk);
+    sunG = 1.06 + 0.95 * n + 0.16 * T.sunM * (1 - n); hemiG = 1.15 + 1.25 * n;   // moonlight reaches the woods: the land is darker than it was, never black
+  }
   const pMood = TEAM.mood;
   if (pMood && !B.raiding) {
     sun.color.lerp(_todC1.setHex(pMood.sun), pMood.mix || 0.14);
@@ -1136,8 +1425,8 @@ function applyTod(force) {
   }
   hemi.groundColor.setHex(B.ground).multiplyScalar(0.68 - 0.40 * n).lerp(_todC1.setHex(0x0d1830), n * 0.60);
   rim.color.copy(hemi.color);
-  sun.intensity = KEY.sun * B.key * T.sunK;
-  hemi.intensity = KEY.hemi * B.fill * T.hemiK;
+  sun.intensity = KEY.sun * B.key * T.sunK * sunG;
+  hemi.intensity = KEY.hemi * B.fill * T.hemiK * hemiG;
   rim.intensity = KEY.rim * B.fill * T.rimK;
   rim.position.set(-sunOff.x, 0, -sunOff.z).normalize().multiplyScalar(30);
   rim.position.y = 7;
@@ -1150,11 +1439,19 @@ function applyTod(force) {
     _todC1.setHex(B.sky).getHSL(_todHsl);
     u.top.value.setHSL(B.biome === 'belt' ? _todHsl.h : 0.585, Math.min(0.7, _todHsl.s + 0.3), Math.max(0.36, _todHsl.l - 0.2));
     u.top.value.lerp(T.topCol, T.topM);
+    if (TITLE.k > 0) u.top.value.lerp(_todC1.setHex(0x3a63a8), 0.8 * TITLE.k);
+    u.cloudK.value = LOOK && !B.raiding ? 1 - 0.45 * n : 0;
+    u.cloudCol.value.copy(_todC0).lerp(_todC1.setRGB(1, 0.97, 0.93), 0.75 * (1 - n)).lerp(sun.color, 0.12);
     u.glow.value.setHex(B.sun).lerp(T.glowCol, Math.max(T.sunM, T.skyM * 0.85));
     u.sunDir.value.copy(sunOff).normalize();
     u.glowK.value = T.glowK;
     u.stars.value = T.stars;
     u.discCol.value.set(1.25 - 0.37 * n, 1.225 - 0.285 * n, 1.125 - 0.075 * n);
+  }
+  if (ridgeMesh) {
+    const u = ridgeMesh.material.uniforms;
+    u.hor.value.copy(_todC0); u.top.value.copy(skyDome ? skyDome.material.uniforms.top.value : _todC0); u.sunCol.value.copy(sun.color).multiplyScalar(0.35 + 0.65 * T.sunK);
+    u.sunDir.value.copy(sunOff).normalize(); u.rock.value.setHex(RIDGE_ROCK[B.biome] || 0x4a5a56).convertSRGBToLinear().multiplyScalar(1.7); u.night.value = n;
   }
   // Environment map & unit readability uniforms
   const wantEnv = n > TOD_TUNE.envNightThreshold ? nightEnvTex() : skyEnvTex();
@@ -1170,10 +1467,11 @@ function applyTod(force) {
   }
   // Shared GLB lamps, glow materials, barracks windows
   for (const r of todModelEmissives) r.m.emissiveIntensity = r.e0 * (1 + r.boost * n);
-  for (const k in glowMats) if (k !== 'razed' && glowMats[k]) glowMats[k].emissiveIntensity = 2.3 * (1 + TOD_TUNE.baseGlow * n);
+  for (const k in glowMats) if (k !== 'razed' && glowMats[k]) glowMats[k].emissiveIntensity = 2.3 * (1 + TOD_TUNE.baseGlow * n) * (LOOK && activeMode === 'base' ? dramaDim() : 1);
   if (todBarWinMat) {
-    todBarWinMat.color.setHex(0x183440).lerp(_todC1.setHex(0xffdfa0), n);
-    todBarWinMat.emissiveIntensity = 0.10 + 3.2 * n;
+    const wn = windowGlow(n);
+    todBarWinMat.color.setHex(0x183440).lerp(_todC1.setHex(0xffdfa0), wn);
+    todBarWinMat.emissiveIntensity = 0.10 + 3.2 * wn;
   }
   // Raid ocean water tint
   if (raidWater && raidWater.material.uniforms.todTint) {
@@ -1322,34 +1620,40 @@ function buildBaseNight(s, outpost, occupier) {
   baseNight = { g, lampMat, poolIm, poolMat, staticCount: staticPools.length, bldgIds, strip, extraMats, outpost: !!outpost, occupier, bldgSig: '', hqGlow: null };
   updateBaseNightVisuals(todCur.night);
 }
+// item 122: the windows come on from 16:00 and go out by 8, long before it is dark
+function windowGlow(n) {
+  if (!LOOK) return n;
+  const h = todLastH, k = h > 12 ? THREE.MathUtils.smoothstep(h, 15.6, 17) : 1 - THREE.MathUtils.smoothstep(h, 6.6, 8.2);
+  return Math.max(n, 0.62 * k) * dramaDim();
+}
 function updateBaseNightVisuals(n) {
   const bn = baseNight;
   if (!bn || activeMode !== 'base') return;
-  const on = n > 0.02, n2 = n * n;
+  const on = n > 0.02, n2 = n * n, wn = windowGlow(n);
   bn.poolIm.visible = on;
   bn.poolMat.opacity = 0.50 * n2;
-  bn.lampMat.color.setHex(0x8899aa).lerp(_todC1.setHex(0xffffff), Math.min(1, n * 1.4));
+  bn.lampMat.color.setHex(0x8899aa).lerp(_todC1.setHex(0xffffff), Math.min(1, n * 1.4)).multiplyScalar(LOOK ? 0.25 + 0.75 * dramaDim() : 1);
   if (bn.strip) {
     bn.strip.sPoolIm.visible = on;
     bn.strip.sPoolMat.opacity = 0.34 * n2;
     bn.strip.bMat.color.setHex(0x6b8294).lerp(_todC1.setHex(0xffffff), Math.min(1, 0.25 + n * 1.1));
   }
   for (const m of bn.extraMats) {
-    if (m.userData.todWin) { m.emissive.setHex(0x1a5f7a).lerp(_todC1.setHex(0xffbe55), n); m.emissiveIntensity = m.userData.todE0 + 2.8 * n; }
+    if (m.userData.todWin) { m.emissive.setHex(0x1a5f7a).lerp(_todC1.setHex(0xffbe55), wn); m.emissiveIntensity = m.userData.todE0 + 2.8 * wn; }
     else if (m.userData.todGlow) m.emissiveIntensity = m.userData.todE0 * (1 + TOD_TUNE.baseGlow * n);
     else if (m.userData.todDome) m.emissiveIntensity = m.userData.todE0 * (1 + 1.45 * n);
     else if (m.userData.todDomeGlass) m.emissiveIntensity = m.userData.todE0 + 1.1 * n;
   }
   if (growS.win && growS.kit && growS.kit.winMat) {
-    growS.kit.winMat.color.setRGB(1.0, 1 - 0.16 * n, 1 - 0.52 * n);
+    growS.kit.winMat.color.setRGB(1.0, 1 - 0.16 * wn, 1 - 0.52 * wn);
   }
-  if (growS.winGlow) { growS.winGlow.visible = on && !bn.outpost; growS.winGlow.material.opacity = 0.45 * n2; }
+  if (growS.winGlow) { growS.winGlow.visible = wn > 0.02 && !bn.outpost; growS.winGlow.material.opacity = 0.45 * wn * wn; }
   // Real PointLights (High: 2, Medium: 1, Low: 0) — tight quadratic falloff lights the apron/strip without washing outer hills
   if (todLights[0]) {
     todLights[0].color.setHex(bn.occupier ? FOE.light : 0xffe4b8);
     todLights[0].position.set(1.0, 7.5, 3.0);
     todLights[0].distance = 23;
-    todLights[0].intensity = (bn.outpost ? 3.2 : 3.6) * n;
+    todLights[0].intensity = (bn.outpost ? 3.2 : 3.6) * n * (LOOK ? dramaDim() : 1);
   }
   if (todLights[1]) {
     const stripOn = bn.strip && shipStripGroup && shipStripGroup.visible;
@@ -1423,7 +1727,7 @@ function buildRaidNight(R, ar) {
   for (let i = 0; i < 6; i++) {
     const a = (i / 6) * Math.PI * 2 + 0.35;
     if (Math.abs(Math.sin(a)) < 0.32 && Math.cos(a) < 0) continue;   // leave Lantern side open
-    const pr = ar * 0.86, px = Math.cos(a) * pr, pz = Math.sin(a) * pr;
+    const pr = LOOK ? ar + 2.2 : ar * 0.86, px = Math.cos(a) * pr, pz = Math.sin(a) * pr;
     if (R.buildings.some(b => Math.hypot(b.x - px, b.y - pz) < (b.r || 1.6) + 1.8)) continue;
     perimPts.push({ x: px, z: pz, rot: Math.atan2(-px, -pz), col: i % 2 ? facCols.rimB : facCols.rimA });
   }
@@ -1523,7 +1827,7 @@ function buildRaidNight(R, ar) {
     g.add(slitIm);
   }
   const core = R.buildings.find(b => b.isCore && !b.destroyed && !b.converted) || R.buildings.find(b => b.isCore) || { x: 0, y: 0 };
-  raidNight = { g, fac, bldgCount: R.buildings.length, emis, pools, bldgPoolIdx, poolIm, poolMat, lampMat, slits, slitIm, slitMat, coreX: core.x, coreZ: core.y, fx: 0, fz: ar * 0.45, lastSync: 0 };
+  raidNight = { g, fac, bldgCount: R.buildings.length, emis, pools, bldgPoolIdx, poolIm, poolMat, lampMat, poleIm, lampIm, slits, slitIm, slitMat, coreX: core.x, coreZ: core.y, fx: 0, fz: ar * 0.45, lastSync: 0 };
   updateRaidNightVisuals(todCur.night);
 }
 function updateRaidNightVisuals(n) {
@@ -1538,6 +1842,7 @@ function updateRaidNightVisuals(n) {
   const dens = Math.min(1, 14 / Math.max(10, rn.bldgCount || 12));
   rn.poolIm.visible = on;
   rn.poolMat.opacity = (rn.fac === 'null' || rn.fac === 'abyssal' ? 0.62 : rn.fac === 'archon' ? 0.40 : 0.54) * n2 * dens;
+  if (LOOK && rn.fac === 'static') { if (rn.poleIm) rn.poleIm.visible = on; if (rn.lampIm) rn.lampIm.visible = on; }   // item 91: no lamp posts in a daylight fight
   if (rn.lampMat) rn.lampMat.color.setHex(0x64748b).lerp(_todC1.setHex(0xffffff), Math.min(1, 0.25 + n * 1.1));
   if (rn.slitIm) { rn.slitIm.visible = on; rn.slitMat.color.setScalar(0.35 + 1.05 * n); }
   // Real PointLights (High: 2, Medium: 1, Low: 0) tinted per faction
@@ -1672,7 +1977,7 @@ function prepNewModels() {
     cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
     tex.image = cv; tex.needsUpdate = true;
   };
-  for (const n of ['hq', 'hub', 'depot', 'barracks', 'pad', 'spire', 'works', 'seam_a', 'seam_b', 'well_a', 'hauler']) {
+  for (const n of ['hq', 'hub', 'depot', 'barracks', 'pad', 'spire', 'works', 'seam_a', 'seam_b', 'well_a']) {
     if (!models[n]) continue;
     models[n].traverse(o => {
       if (!o.isMesh || !o.material) return;
@@ -1736,20 +2041,6 @@ function makeNewBaseBuilding(id) {
   hit.position.y = 2.0; hit.userData.baseId = id; g.add(hit);
   return { g, hit, accentMat };
 }
-function makeNewHauler(kind) {
-  const g = new THREE.Group();
-  const m = clone('hauler');
-  m.scale.multiplyScalar(0.55);
-  m.rotation.y = -Math.PI / 2;            // model faces +X; the alpha expects +Z
-  const ca = m.getObjectByName('cargo_alloy'), cp = m.getObjectByName('cargo_power');
-  const keep = kind === 'alloy' ? ca : cp, drop = kind === 'alloy' ? cp : ca;
-  if (drop) drop.visible = false;
-  if (keep) { keep.name = 'cargo'; keep.visible = false; }
-  g.add(m);
-  dressHauler(g, kind);
-  return g;
-}
-
 // ---------------------------------------------------------------- detailed textured meshes (Dropship, Base Buildings, Guard Turrets, Bright Nodes, Raid Buildings, Humans)
 // ---------------------------------------------------------------- Dropship mesh: grows with refits (Lv.1 shuttle -> Lv.8 heavy lifter)
 function techPart(parent, geometry, material, x, y, z) {
@@ -2889,7 +3180,12 @@ const _turretTierMats = {};
 function turretTierMat(tier) {
   const k = Math.max(0, Math.min(3, tier | 0));
   if (_turretTierMats[k]) return _turretTierMats[k];
-  const spec = [
+  const spec = LOOK ? [   // a ring round the bore: its colour must survive the light
+    [0x053c4c, 0x0891b2, 0.6],
+    [0x07406b, 0x0284c7, 0.7],
+    [0xa06a10, 0xffb020, 0.85],
+    [0xc2570c, 0xff8a1c, 1.0],
+  ][k] : [
     [TEAM.glow, TEAM.pale, 2.3],
     [0x38bdf8, 0x7dd3fc, 2.8],
     [0x2dd4bf, 0xfde047, 3.2],
@@ -2955,6 +3251,99 @@ function makeBaseTurretMesh() {
   return out;
 }
 let _turHitGeo = null;
+// ---- item 116: the four turret models of world3d_preload.js, one for each Base Defense role, at the home base and the
+// outposts we hold. Same footing and the same named parts as makeBaseTurretMesh, so picking, moving and building still work.
+const HOME_TURRET_ROLES = { autocannon: 1, rail: 1, arc: 1, repair: 1 };
+function makeRoleTurretMesh(role) {
+  if (!LOOK || !window.SNS_W3D_PERF || !SNS_W3D_PERF.createTurretRoleRig) return makeBaseTurretMesh();
+  const g = SNS_W3D_PERF.createTurretRoleRig(THREE, HOME_TURRET_ROLES[role] ? role : 'autocannon'), ud = g.userData;
+  const armor = matArmor(0x4b5868, TEAM.trim), dark = matArmor(0x232b36), lin = h => new THREE.Color(h).convertSRGBToLinear();
+  const trim = matColor(TEAM.trim, TEAM.glow, 0.55), own = new Map(), bore = new THREE.MeshBasicMaterial({ color: 0x05070a }), ends = [];
+  const keepName = /^(turretHead|turretBarrels|turretRotor|turretArm|turretTierAcc|turretCoil|muzzle)$/;
+  { const R = SNS_W3D_PERF.getSharedResources(THREE); markShared(R.geometries, R.materials); }   // the rigs share their shapes: freeing one turret must not free the others'
+  const hit = g.children.find(c => c.userData.turretHit);
+  if (hit) g.remove(hit);
+  g.traverse(o => {
+    if (o.isMesh) {
+      const src = o.material, r = src.userData && src.userData.role;
+      if (o.name === 'collar') { o.material = dark; }   // a pale disc under the gun read as a missing picture
+      else if (r === 'armor') o.material = armor; else if (r === 'weapon') o.material = dark; else if (r === 'accent') o.material = trim;
+      else {   // the rig's own copper, steel and lamps: same colours, read as real ones, and dimmed so they keep their hue
+        if (!own.has(src)) { const m = src.clone(); m.color.convertSRGBToLinear(); if (m.emissiveIntensity > 1) { m.emissive.convertSRGBToLinear(); m.color.multiplyScalar(0.22); m.emissiveIntensity = 0.62; } own.set(src, m); }
+        o.material = own.get(src);
+      }
+      if (o.name === 'turretCoil') { o.castShadow = false; o.userData.noCast = true; }
+      if (o.name === 'turretTierAcc') ends.push(o);
+    }
+    if (o.name && !keepName.test(o.name)) o.name = '';   // only what moves keeps its name: the rest merges
+  });
+  // a barrel ends in a dark bore with a thin ring round it (the ring takes the colour of the turret's tier)
+  for (const o of ends) {
+    const r = o.geometry.parameters.radiusTop, end = o.position.z + (role === 'rail' ? 0.05 : 0.06), ring = new THREE.Mesh(new THREE.TorusGeometry(r * 0.96, r * 0.13, 6, 14), trim);
+    ring.position.set(o.position.x, o.position.y, end); ring.name = 'turretTierAcc';
+    const hole = new THREE.Mesh(new THREE.CircleGeometry(r * 0.62, 12), bore); hole.position.set(o.position.x, o.position.y, end + 0.012);
+    o.parent.add(ring, hole); o.name = ''; o.material = dark;
+  }
+  // a heavier foot than the rig's plain drum: four braces and a hazard collar, as on the turret it replaces
+  const brace = new THREE.BoxGeometry(0.34, 0.34, 0.42), gun = matArmor(0x8196a5);
+  for (const [sx, sz] of [[-1, -1], [-1, 1], [1, -1], [1, 1]]) techPart(g, brace, gun, sx * 0.84, 0.36, sz * 0.64).rotation.y = sx * sz * 0.6;
+  const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.90, 1.02, 0.17, 12), matHazard(0.55, 0.25)); collar.position.y = 0.90; g.add(collar);
+  if (role === 'arc') { const c = own.size ? [...own.values()].find(m => m.emissiveIntensity > 0.5) : null; if (c) ud.lamp = c; }
+  ud.lamps = [...own.values()].filter(m => m.emissiveIntensity > 0.5); ud.lampE = ud.lamps.map(m => m.emissiveIntensity);
+  const out = mergeStaticByMaterial(solidShadows(g));
+  out.userData = ud; ud.heads = out.getObjectByName('turretHead'); ud.bars = out.getObjectByName('turretBarrels');
+  const hitT = new THREE.Mesh(_turHitGeo || (_turHitGeo = markShared(new THREE.CylinderGeometry(0.9, 0.9, 2.2, 10))), _uHitMat || (_uHitMat = markShared(new THREE.MeshBasicMaterial({ visible: false }))));
+  hitT.position.y = 1.1; hitT.userData.turretHit = true; out.add(hitT);
+  return out;
+}
+const makeHomeTurretMesh = () => makeRoleTurretMesh('autocannon');
+function homeTurretRole(s, id) {
+  const bd = s && s.basedef, r = bd && bd.turretRoles && (!s.activeBase || s.activeBase === 'hq') && bd.turretRoles[id];
+  return HOME_TURRET_ROLES[r] ? r : 'autocannon';
+}
+// The new Base Defense drives them here: heads follow the nearest attacker in reach, a shot kicks the barrels, spins the
+// rotors, charges the coils and flashes at the muzzle. (The old skirmish keeps its own aiming in frameBase.)
+const _tmV = new THREE.Vector3();
+const TURRET_FLASH = { autocannon: [0xfff0c0, 0xff9a2e, 0.55], rail: [0xe8f8ff, 0x4cc3ff, 0.95], arc: [0xf0eaff, 0x8f7bff, 1.05], repair: [0xd8ffe4, 0x35d777, 0.5] };
+function frameRoleTurrets(s, dt, t) {
+  if (!LOOK) return;
+  const bd = s.basedef, live = bd && (bd.phase === 'prep' || bd.phase === 'live') && (!s.activeBase || s.activeBase === 'hq') ? bd.live : null, defs = window.SNS_BASEDEF && SNS_BASEDEF.TURRET_ROLES;
+  for (const id in baseTurretObjs) {
+    const tm = baseTurretObjs[id], ud = tm.userData; if (!ud.animate || !tm.visible) continue;
+    const hd = ud.heads, tud = hd.userData; if (tud.y0 == null) tud.y0 = hd.position.y;
+    const st = live && live.structures && live.structures[id];
+    if (st) {
+      const reach = (defs && defs[ud.role] ? defs[ud.role].range : 12) + 4; let best = null, bd2 = reach * reach;
+      if (ud.role !== 'repair') for (const e of live.enemies) { if (e.dead) continue; const d = (e.x - tm.position.x) ** 2 + (e.z - tm.position.z) ** 2; if (d < bd2) { bd2 = d; best = e; } }
+      if (best) { let dA = Math.atan2(best.x - tm.position.x, best.z - tm.position.z) - hd.rotation.y; dA = Math.atan2(Math.sin(dA), Math.cos(dA)); hd.rotation.y += dA * Math.min(1, dt * 11); }
+      const shots = ud.role === 'repair' ? (st.cd > (ud.cdSeen || 0) + 0.05 ? (ud.shotSeen || 0) + 1 : ud.shotSeen || 0) : st.shotCount || 0;
+      if (ud.shotSeen != null && shots > ud.shotSeen) {
+        tud.kickV = (tud.kickV || 0) + (ud.role === 'rail' ? 13 : 8); ud.fireT = ud.role === 'autocannon' ? 0.45 : 0.35;
+        const F = TURRET_FLASH[ud.role], mz = ud.muzzles && ud.muzzles[(ud.mzN = ((ud.mzN || 0) + 1) % ud.muzzles.length)];
+        if (mz && vfx) { mz.getWorldPosition(_tmV); vfxEmit({ x: _tmV.x, y: _tmV.y, z: _tmV.z, life: 0.09, s0: F[2] * 1.7, s1: F[2] * 0.7, c0: F[0], c1: F[1], a: 0.95 }); }
+      }
+      ud.shotSeen = shots; ud.cdSeen = st.cd || 0;
+      const h = tud; h.kick = h.kick || 0; h.kickV = h.kickV || 0;
+      const k1 = Math.min(dt, 0.04); h.kickV += (-180 * h.kick - 18 * h.kickV) * k1; h.kick += h.kickV * k1;
+      const k = Math.max(0, h.kick);
+      if (ud.bars && ud.role !== 'arc') ud.bars.position.z = -Math.min(0.42, k * 0.40);
+      hd.position.set(-Math.sin(hd.rotation.y) * k * 0.07, tud.y0, -Math.cos(hd.rotation.y) * k * 0.07); hd.rotation.x = ud.role === 'arc' ? 0 : -k * 0.07;
+    } else { ud.shotSeen = null; if (tud.kick > 0.03 && !live) ud.fireT = Math.max(ud.fireT || 0, 0.2); }
+    ud.fireT = Math.max(0, (ud.fireT || 0) - dt);
+    ud.animate(dt, t, ud.fireT > 0);
+    for (let i = 0; i < ud.lamps.length; i++) ud.lamps[i].emissiveIntensity = ud.lampE[i] * (ud.fireT > 0 ? 4 : 1 + 0.12 * Math.sin(t * 2.2 + i)) * (1 + 0.5 * todCur.night);
+  }
+  // the floating signs over the turrets are for choosing a role: the models say the rest
+  if (defLayer) for (const id in defLayer.turretMk) { const mk = defLayer.turretMk[id]; mk.glyph.visible = !!window.SNS_FORT_OPEN; mk.ring.visible = !!window.SNS_FORT_OPEN || !!(live && live.overchargeT > 0); }
+}
+// where a turret's shot leaves it: the muzzle, when (x, z) is one of ours
+function turretMuzzleAt(x, z) {
+  for (const id in baseTurretObjs) {
+    const tm = baseTurretObjs[id], ud = tm.userData;
+    if (ud.muzzles && Math.abs(tm.position.x - x) < 0.01 && Math.abs(tm.position.z - z) < 0.01) return ud.muzzles[(ud.mzN || 0) % ud.muzzles.length].getWorldPosition(new THREE.Vector3());
+  }
+  return null;
+}
 
 // Resource rigs share geometry between scenes; each clone keeps independent moving parts.
 const resourceNodeTemplates = {};
@@ -3174,13 +3563,13 @@ let dbgYardFreeze = false, dbgYardFreezeT = null;   // dev (__dbgVis.yardFreeze)
 // Alloy Lodes, Haulers and the Extraction Hub refinery (7 Dec 2026). A long concave line of separate faceted crystal
 // clumps stands on the default camera's side (SNS.LODE_TUNE: 18 at home, 16 to 22 at outposts), each with its own size,
 // height, silhouette and facing from the rules (m.r, m.h, m.v, m.fa). Once the Extraction Hub stands,
-// Haulers shuttle between the lodes and the Hub's intake chutes (routing cleanly round HQ and buildings), while the Hub
+// Haulers walk between the lodes and the Hub's face (routing cleanly round HQ and buildings), while the Hub
 // visibly smelts ore (molten crucible, furnace glow, and smokestack plume scaling with Hauler count) and sends gleaming
 // refined Alloy ingots along an elevated conveyor bridge straight to Forward Command (or the outpost relay). Before a
-// Hub stands (or while it relocates), Haulers deliver straight to the relay's chutes. Income is strictly a rule in
+// Hub stands (or while it relocates), Haulers deliver straight to the relay. Income is strictly a rule in
 // sim.js (1 Alloy/s per Hauler, watched or unattended); this is presentation only. Shown Haulers follow the real count
 // 1:1 up to 48, then a soft curve toward the quality tier's cap (HAUL_CAP) and the yard's room: as many Haulers as can
-// take turns at the intake chutes and crystal faces (packHaulYard), so a Hub close to the field shows fewer at once.
+// take turns at the drop spots and crystal faces (packHaulYard), so a Hub close to the field shows fewer at once.
 const HAUL_CAP = { low: 56, medium: 108, high: 160 };
 const HAUL_SHOW = { home: 56, outpost: 44 };             // Ruling 306: one drawn per Hauler held, two per clump (SNS.RIG_CAP)
 // Ruling 305-B: how far the Hauler Treads upgrades show (0 → 1, gently: about a third by Lv 20, 9/10 by Lv 100), and the
@@ -3188,12 +3577,12 @@ const HAUL_SHOW = { home: 56, outpost: 44 };             // Ruling 306: one draw
 const treadCurve = lvl => 1 - Math.exp(-Math.max(0, lvl) / 45);
 const haulSpeed = lvl => 1 + 0.8 * treadCurve(lvl);
 const HAUL_V = 3.0;                                   // world units per second (9 Dec 2026: was 2.2, they ambled)
-const HAUL_T = { tip: 0.65, pivot: 0.3, cut: 1.8 };  // seconds: tipping at the chute, each turn on the spot, cutting
+const HAUL_T = { tip: 0.65, pivot: 0.3, cut: 1.8 };  // seconds: handing over at the building, each turn on the spot, cutting
 // Ruling 306 (saturation): two Haulers per clump, each on its own cutting spot (HAUL_BESIDE either side of the face, a
 // Hauler being 0.6 m wide). A trip is long enough that a Hauler cuts for more than half of it, and the pair run half a trip
 // apart, so at full strength every clump has a Hauler cutting at every moment while its partner hauls. One beat for the
 // whole yard (8 Dec 2026): each clump's trip fits a whole number of times into the slowest one, and each pair takes the
-// start time (on a HAUL_DT grid) at which its tips at the shared intake chute meet the fewest other Haulers.
+// start time (on a HAUL_DT grid) at which its visits to its shared drop spot meet the fewest other Haulers.
 const HAUL_DT = 0.1, HAUL_NEAR = 1.0, HAUL_OVERLAP = 0.4, HAUL_BESIDE = 0.33;
 const HAUL_CUT = SNS.LODE_REACH || 0.39;              // a cutting Hauler's centre out from L.vr so the drum bites crystal
 const SEAM_R = 1.0;                                   // front crystal face reach in seamRig local space
@@ -3284,68 +3673,137 @@ function attachHubSmelter(g, isNew) {
     writable: true, configurable: true,
   });
 }
-// An intake chute (at the Extraction Hub when built, or on the relay's face before then): mouth toward +z
-function chuteRig() {
+// The worker (the Founder, 24 Dec 2026: "I don't really want them to be trucks"). One frame does every job: a low
+// four-legged porter with a single lens under a hard hat, a drill under its chin and an open cradle on its back. It
+// carries ore as a Hauler and a power cell as a Cell Runner, and builds as a Rigger. +z is forward.
+const BOT_LEGS = [[-1, 1], [1, 1], [-1, -1], [1, -1]];   // [side, fore or aft]
+const BOT_HIP = [0.15, 0.24, 0.17];                       // where a leg joins: out to the side, up, fore/aft
+const BOT_DRILL_AT = new THREE.Vector3(0, 0.19, 0.42);
+const BOT_CELL_AT = new THREE.Vector3(0, 0.45, -0.17);
+const BOT_STRIDE = 0.52;                                  // ground covered in one full step cycle
+function botBodyRig() {
   const g = new THREE.Group();
-  const dark = matArmor(0x26303c), steel = matColor(TEAM.steel), warn = matColor(0xf2b33d), mouth = matColor(0x2a0f02, 0xff8a1f, 1.5);
-  techPart(g, new THREE.CylinderGeometry(0.3, 0.2, 0.22, 4), dark, 0, 0.11, 0).rotation.y = Math.PI / 4;   // square hopper
-  techPart(g, new THREE.BoxGeometry(0.34, 0.016, 0.34), mouth, 0, 0.216, 0);                                // its glowing throat
-  techPart(g, new THREE.BoxGeometry(0.44, 0.04, 0.04), warn, 0, 0.235, 0.21);                               // hazard lip, Hauler side
-  for (const sx of [-1, 1]) techPart(g, new THREE.BoxGeometry(0.045, 0.36, 0.045), steel, sx * 0.21, 0.18, -0.2);
-  techPart(g, new THREE.BoxGeometry(0.47, 0.045, 0.05), steel, 0, 0.36, -0.2);
+  const steel = matColor(TEAM.steel), team = matArmor(TEAM.armor, TEAM.trim), dark = matArmor(0x26303c);
+  const ice = matColor(0xeaf6ff, 0x7dd3fc, 0.18), lens = matColor(0x8ff3ff, 0x22d3ee, 2.4);
+  const box = (w, h, d, m, x, y, z) => techPart(g, new THREE.BoxGeometry(w, h, d), m, x, y, z);
+  const can = (rt, rb, h, n, m, x, y, z) => techPart(g, new THREE.CylinderGeometry(rt, rb, h, n), m, x, y, z);
+  techPart(g, new THREE.CylinderGeometry(0.17, 0.17, 0.44, 8).rotateY(Math.PI / 8).rotateX(Math.PI / 2).scale(1, 0.62, 1), team, 0, 0.27, -0.03);   // hull
+  box(0.2, 0.1, 0.06, ice, 0, 0.26, 0.2);                                                   // chest plate
+  box(0.3, 0.035, 0.34, dark, 0, 0.375, -0.16);                                             // cradle floor
+  for (const sx of [-1, 1]) {
+    box(0.03, 0.03, 0.37, ice, sx * 0.165, 0.475, -0.16);                                   // cradle rail
+    for (const z of [0, -0.32]) box(0.035, 0.13, 0.035, steel, sx * 0.162, 0.42, z);
+    box(0.02, 0.04, 0.14, lens, sx * 0.172, 0.29, -0.06);                                   // side lamp
+    box(0.05, 0.04, 0.02, lens, sx * 0.08, 0.28, -0.258);                                   // rear lamp
+    for (const fz of [-1, 1]) can(0.052, 0.052, 0.075, 8, steel, sx * BOT_HIP[0], BOT_HIP[1], fz * BOT_HIP[2]);   // hip sockets
+    box(0.04, 0.04, 0.2, steel, sx * 0.07, 0.2, 0.27);                                      // drill arm
+  }
+  box(0.33, 0.07, 0.03, steel, 0, 0.405, -0.335);
+  box(0.33, 0.05, 0.03, steel, 0, 0.395, 0.015);
+  box(0.07, 0.11, 0.07, steel, 0, 0.375, 0.17).rotation.x = 0.4;                             // neck
+  techPart(g, new THREE.IcosahedronGeometry(0.095, 0), dark, 0, 0.445, 0.22);                // head
+  techPart(g, new THREE.SphereGeometry(0.11, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2), ice, 0, 0.47, 0.22);   // hard hat
+  can(0.14, 0.14, 0.022, 12, ice, 0, 0.472, 0.235);                                          // its brim
+  can(0.044, 0.044, 0.04, 10, lens, 0, 0.432, 0.312).rotation.x = Math.PI / 2;               // the one lens
+  box(0.045, 0.035, 0.045, lens, 0, 0.585, 0.22);                                            // hat lamp
+  can(0.075, 0.075, 0.07, 8, dark, 0, BOT_DRILL_AT.y, 0.34).rotation.x = Math.PI / 2;        // drill housing
   return g;
 }
-// A Hauler: a squat tracked ore crawler with a toothed cutter drum in front, a cab and an open ore bin behind (+z forward).
-// Nothing like the Riggers' hover drones, so the two read apart at a glance.
-function haulerRig() {
+// one leg, reaching out toward +x from its hip; the foot's sole is on the ground
+function botLegRig() {
   const g = new THREE.Group();
-  const tread = matColor(0x24282e), steel = matColor(TEAM.steel), team = matArmor(TEAM.armor, TEAM.trim), dark = matArmor(0x26303c);
-  const brass = matColor(0xb98a46, 0x5a3a10, 0.2), warn = matColor(0xf2b33d), lamp = matColor(0xffd38a, 0xffa12e, 1.6), visor = matColor(0x0f172a, TEAM.glow, 1.2);
-  const blade = matColor(0xffd27a, 0xff9f1c, 1.1);
-  for (const sx of [-1, 1]) {
-    techPart(g, new THREE.BoxGeometry(0.15, 0.13, 0.6), tread, sx * 0.205, 0.085, -0.02);
-    for (const z of [-0.32, 0.28]) techPart(g, new THREE.CylinderGeometry(0.075, 0.075, 0.15, 10), tread, sx * 0.205, 0.085, z).rotation.z = Math.PI / 2;
-    techPart(g, new THREE.BoxGeometry(0.03, 0.05, 0.5), steel, sx * 0.29, 0.13, -0.02);                      // track guard
-  }
-  techPart(g, new THREE.BoxGeometry(0.34, 0.09, 0.7), dark, 0, 0.2, -0.01);                                  // deck
-  techPart(g, new THREE.BoxGeometry(0.3, 0.2, 0.2), team, 0, 0.34, 0.18);                                    // cab
-  techPart(g, new THREE.BoxGeometry(0.24, 0.06, 0.02), visor, 0, 0.38, 0.285);
-  techPart(g, new THREE.BoxGeometry(0.06, 0.05, 0.06), lamp, 0.09, 0.465, 0.14);                             // beacon
-  // Cutter drum + toothed cutting flanges reaching z = +0.505 so it bites cleanly into the crystal face
-  techPart(g, new THREE.CylinderGeometry(0.08, 0.08, 0.38, 10), brass, 0, 0.14, 0.43).rotation.z = Math.PI / 2;
-  for (const bx of [-0.14, 0, 0.14]) techPart(g, new THREE.CylinderGeometry(0.095, 0.095, 0.035, 8), steel, bx, 0.14, 0.43).rotation.z = Math.PI / 2;
-  techPart(g, new THREE.BoxGeometry(0.34, 0.035, 0.03), blade, 0, 0.15, 0.50);                               // hot cutting edge
-  for (const sx of [-1, 1]) techPart(g, new THREE.BoxGeometry(0.045, 0.055, 0.22), steel, sx * 0.16, 0.17, 0.34);
-  techPart(g, new THREE.BoxGeometry(0.34, 0.03, 0.34), dark, 0, 0.255, -0.19);                               // ore bin
-  for (const sx of [-1, 1]) techPart(g, new THREE.BoxGeometry(0.03, 0.16, 0.34), steel, sx * 0.17, 0.33, -0.19);
-  techPart(g, new THREE.BoxGeometry(0.34, 0.16, 0.03), steel, 0, 0.33, -0.36);
-  techPart(g, new THREE.BoxGeometry(0.34, 0.12, 0.03), steel, 0, 0.31, -0.03);
-  techPart(g, new THREE.BoxGeometry(0.37, 0.025, 0.03), warn, 0, 0.415, -0.36);                              // hazard lip
-  // Finish (9 Dec 2026). Opaque parts only, so the whole Hauler still merges into one instanced draw (haulKit).
-  const ore = matColor(0xffb020, 0xff7b00, 1.0), plate = matColor(0x3a4048), lens = matColor(0xff3b30, 0xff2a1a, 1.2), pale = matColor(0xe8eef5), dim = matColor(0xc9d1d9, 0x9aa6b2, 0.25);
-  for (const sx of [-1, 1]) {
-    for (const z of [-0.26, -0.1, 0.06, 0.22]) techPart(g, new THREE.BoxGeometry(0.15, 0.025, 0.1), plate, sx * 0.205, 0.16, z);   // track plates
-    techPart(g, new THREE.CylinderGeometry(0.05, 0.05, 0.02, 8), steel, sx * 0.275, 0.085, 0.28).rotation.z = Math.PI / 2;        // drive-wheel hub
-    techPart(g, new THREE.BoxGeometry(0.02, 0.05, 0.14), warn, sx * 0.172, 0.22, -0.02);                                       // hazard stripe on the deck
-    techPart(g, new THREE.BoxGeometry(0.05, 0.04, 0.02), lamp, sx * 0.1, 0.25, 0.29);                                           // headlamp
-    techPart(g, new THREE.BoxGeometry(0.05, 0.04, 0.02), lens, sx * 0.1, 0.25, -0.37);                                          // tail lamp
-    techPart(g, new THREE.CylinderGeometry(0.02, 0.02, 0.2, 6), steel, sx * 0.14, 0.44, -0.12);                                 // roll-cage post
-    techPart(g, new THREE.BoxGeometry(0.02, 0.2, 0.02), steel, sx * 0.1, 0.36, -0.18);                                          // bin's corner post
-    techPart(g, new THREE.BoxGeometry(0.012, 0.06, 0.2), team, sx * 0.182, 0.33, -0.19);                                        // team stripe on the bin
-  }
-  techPart(g, new THREE.BoxGeometry(0.3, 0.03, 0.03), steel, 0, 0.54, -0.12);                                                   // roll-cage bar
-  techPart(g, new THREE.BoxGeometry(0.14, 0.03, 0.1), lamp, 0, 0.42, 0.17);                                                     // cab interior light
-  techPart(g, new THREE.BoxGeometry(0.1, 0.02, 0.01), pale, 0, 0.28, -0.365);                                                   // registration plate
-  techPart(g, new THREE.CylinderGeometry(0.03, 0.035, 0.22, 6), steel, 0.12, 0.36, -0.05);                                    // exhaust stack
-  techPart(g, new THREE.CylinderGeometry(0.04, 0.04, 0.03, 6), dim, 0.12, 0.48, -0.05);                                       // warm stack cap
-  techPart(g, new THREE.BoxGeometry(0.34, 0.03, 0.1), steel, 0, 0.44, -0.36).rotation.x = -0.6;                              // sloped bin lip
-  for (const bx of [-0.14, 0, 0.14]) for (const a of [0, 1.05, 2.1, 3.15, 4.2, 5.25]) {
-    const cy = 0.14 + Math.cos(a) * 0.1, cz = 0.43 + Math.sin(a) * 0.1;   // cutter teeth round the drum
-    techPart(g, new THREE.BoxGeometry(0.03, 0.03, 0.03), steel, bx, cy, cz);
-  }
-  for (const [x, y, z, s] of [[-0.07, 0.3, -0.22, 1], [0.08, 0.31, -0.16, 0.8], [0.02, 0.32, -0.25, 0.7], [-0.09, 0.3, -0.13, 0.9]])
-    techPart(g, new THREE.OctahedronGeometry(0.045 * s, 0), ore, x, y, z);   // ore chunks in the bin
+  const steel = matColor(TEAM.steel), team = matArmor(TEAM.armor, TEAM.trim), dark = matArmor(0x26303c), joint = matColor(0x8ff3ff, 0x22d3ee, 1.6);
+  techPart(g, new THREE.SphereGeometry(0.045, 8, 6), steel, 0, 0, 0);
+  techPart(g, new THREE.BoxGeometry(0.14, 0.065, 0.075), team, 0.058, 0.038, 0).rotation.z = Math.atan2(0.075, 0.115);
+  techPart(g, new THREE.CylinderGeometry(0.038, 0.038, 0.09, 8), joint, 0.115, 0.075, 0).rotation.x = Math.PI / 2;
+  techPart(g, new THREE.BoxGeometry(0.048, 0.29, 0.058), steel, 0.1375, -0.07, 0).rotation.z = Math.atan2(0.045, 0.29);
+  techPart(g, new THREE.CylinderGeometry(0.045, 0.062, 0.04, 8), dark, 0.162, -0.22, 0);
   return g;
+}
+function botDrillRig() {   // centred on its axle, so it can spin
+  const g = new THREE.Group();
+  const steel = matColor(TEAM.steel), ice = matColor(0xeaf6ff, 0x7dd3fc, 0.3), tip = matColor(0x8ff3ff, 0x22d3ee, 2.4);
+  techPart(g, new THREE.ConeGeometry(0.072, 0.15, 8).rotateX(Math.PI / 2), steel, 0, 0, 0);
+  for (let k = 0; k < 3; k++) {
+    const a = k * Math.PI * 2 / 3;
+    techPart(g, new THREE.BoxGeometry(0.022, 0.022, 0.13), ice, Math.cos(a) * 0.05, Math.sin(a) * 0.05, -0.012).rotation.z = a;
+  }
+  techPart(g, new THREE.OctahedronGeometry(0.027, 0), tip, 0, 0, 0.08);
+  return g;
+}
+function botCellRig() {
+  const g = new THREE.Group();
+  techPart(g, new THREE.CylinderGeometry(0.095, 0.095, 0.25, 10), matColor(0x8ff3ff, 0x22d3ee, 2.2), 0, 0, 0).rotation.z = Math.PI / 2;
+  for (const sx of [-1, 1]) techPart(g, new THREE.CylinderGeometry(0.11, 0.11, 0.05, 10), matColor(TEAM.steel), sx * 0.14, 0, 0).rotation.z = Math.PI / 2;
+  return g;
+}
+const _botP = new THREE.Vector3(), _botS = new THREE.Vector3(), _botQ = new THREE.Quaternion(), _botQ2 = new THREE.Quaternion();
+const _botL = new THREE.Matrix4(), _botM = new THREE.Matrix4(), _botG = new THREE.Matrix4(), _botD = new THREE.Matrix4();
+const _botZ = new THREE.Vector3(0, 0, 1), _botY = new THREE.Vector3(0, 1, 0), _botOne = new THREE.Vector3(1, 1, 1);
+// one leg's pose: gait phase p, and how much it is stepping (0 stands, 1 walks). Diagonal pairs move together.
+function botLegPose(out, sx, fz, p, amp) {
+  const o = sx * fz > 0 ? p : p + Math.PI;
+  const yaw = fz * 0.55 + Math.sin(o) * 0.34 * amp;
+  _botQ.setFromAxisAngle(_botY, sx > 0 ? -yaw : Math.PI + yaw);
+  _botQ.multiply(_botQ2.setFromAxisAngle(_botZ, Math.max(0, Math.cos(o)) * 0.36 * amp));   // picked up on the way forward
+  return out.compose(_botP.set(sx * BOT_HIP[0], BOT_HIP[1], fz * BOT_HIP[2]), _botQ, _botOne);
+}
+// The gait follows the ground covered (turning on the spot counts), so a worker that speeds up or brakes is seen to.
+function botStep(w, x, z, yaw, dt) {
+  if (w.x == null) { w.x = x; w.z = z; w.yaw = yaw; w.d = 0; w.amp = 0; }
+  let d = Math.hypot(x - w.x, z - w.z) + Math.abs(wrapPi(yaw - w.yaw)) * 0.2;
+  if (d > 1.2) d = 0;   // moved by the layout, not by walking
+  w.x = x; w.z = z; w.yaw = yaw;
+  if (dt > 0) { w.d += d; w.amp += (Math.min(1, d / dt / 0.7) - w.amp) * Math.min(1, dt * 12); }
+  w.p = w.d / BOT_STRIDE * Math.PI * 2;
+  w.bob = Math.abs(Math.sin(w.p)) * 0.012 * w.amp;
+  return w;
+}
+// Instanced legs and drill of one worker. The legs stand on the ground under it (no body pitch), the drill rides the body.
+function botPutLimbs(legs, drills, nLeg, nDrill, w, x, y, z, yaw, scale, body, spin) {
+  _botG.compose(_botP.set(x, y, z), _botQ.setFromAxisAngle(_botY, yaw), _botS.setScalar(scale));
+  for (let k = 0; k < 4; k++) legs.setMatrixAt(nLeg + k, _botM.multiplyMatrices(_botG, botLegPose(_botL, BOT_LEGS[k][0], BOT_LEGS[k][1], w.p, w.amp)));
+  _botD.compose(BOT_DRILL_AT, _botQ.setFromAxisAngle(_botZ, spin), _botOne);
+  drills.setMatrixAt(nDrill, _botM.multiplyMatrices(body, _botD));
+}
+let _botGeo = null;
+function botGeo() {
+  if (_botGeo && _botGeo.paint === paintKey) return _botGeo;
+  const merge = rig => {
+    rig.updateMatrixWorld(true);
+    const parts = [];
+    rig.traverse(o => { if (o.isMesh) { const look = unitPartLook(o.material); if (look) parts.push({ mesh: o, look }); } });
+    const geo = mergeUnitParts(rig, parts);
+    disposeTree(rig);
+    return markShared(geo), geo;
+  };
+  // the whole worker standing still, in one piece (the pad's hologram)
+  const whole = botBodyRig();
+  for (const [sx, fz] of BOT_LEGS) { const l = botLegRig(); botLegPose(_botL, sx, fz, 0, 0).decompose(l.position, l.quaternion, l.scale); whole.add(l); }
+  const dr = botDrillRig(); dr.position.copy(BOT_DRILL_AT); whole.add(dr);
+  _botGeo = { paint: paintKey, body: merge(botBodyRig()), leg: merge(botLegRig()), drill: merge(botDrillRig()), cell: merge(botCellRig()), whole: merge(whole) };
+  return _botGeo;
+}
+// one worker as its own object (Riggers, repair crews, menu icons); stepBotMesh moves its legs
+function makeBotMesh(load) {
+  const G = botGeo(), mat = unitMaterials().base, root = new THREE.Group(), g = new THREE.Group();
+  root.add(g);
+  const mk = geo => { const m = new THREE.Mesh(geo, mat); m.castShadow = m.receiveShadow = true; g.add(m); return m; };
+  mk(G.body);
+  const drill = mk(G.drill); drill.position.copy(BOT_DRILL_AT);
+  const legs = BOT_LEGS.map(([sx, fz]) => { const l = mk(G.leg); botLegPose(_botL, sx, fz, 0, 0).decompose(l.position, l.quaternion, l.scale); return l; });
+  if (load === 'cell') mk(G.cell).position.copy(BOT_CELL_AT);
+  root.bot = { g, legs, drill, gait: {}, t: null };   // not userData: clone() would try to copy the meshes in it
+  return root;
+}
+function stepBotMesh(root, t, drilling) {
+  const B = root.bot; if (!B) return;
+  const dt = Math.max(0, Math.min(0.1, t - (B.t == null ? t : B.t))); B.t = t;
+  const w = botStep(B.gait, root.position.x, root.position.z, root.rotation.y, dt);
+  for (let k = 0; k < 4; k++) { const l = B.legs[k]; botLegPose(_botL, BOT_LEGS[k][0], BOT_LEGS[k][1], w.p, w.amp).decompose(l.position, l.quaternion, l.scale); }
+  B.g.position.y = w.bob;
+  B.drill.rotation.z = drilling ? t * 24 : 0;
+  B.g.rotation.x = drilling ? Math.max(0, Math.sin(t * 7)) * 0.12 : 0;   // leaning into the work
 }
 // Refined Alloy ingot stack on a small steel conveyor tray (distinct from raw ore chunks in Hauler bins)
 function ingotRig() {
@@ -3375,25 +3833,30 @@ function makeGlintGeo() {
   geo.computeVertexNormals();
   return geo;
 }
-// New Haulers drive out of the Extraction Hub (or Forward Command, before the Hub stands) one at a time, a launch every
+// New Haulers walk out of the Extraction Hub (or Forward Command, before the Hub stands) one at a time, a launch every
 // QUEUE_GAP seconds, and trundle to their post. New Ion Kites rise out of their vent. Units that were there when the page
 // loaded (or when the yard was built) appear at once.
 const QUEUE_GAP = 1.0, DRIVE_OUT_T = 0.8, DRIVE_SPEED = 4.0;
-let kiteStarted = false, kiteVentSig = '', kitePrev = new Set(), kiteNowSet = new Set(), kiteLast = -1e9;
-const _kD = new THREE.Vector3(), _kZv = new THREE.Vector3(0, 0, 1), _kQ3 = new THREE.Quaternion(), _kP3 = new THREE.Vector3(), _kS3 = new THREE.Vector3(), _kM3 = new THREE.Matrix4();   // the kite cables' beams
-const KITE_RISE_T = 2.8, KL_FX = new Set();   // a new Ion Kite's rise out of its vent, and the launches that already flashed
-const kiteLaunch = new Map();   // kite key (vent, slot) -> launch time, for kites queued on the pad
-const HAUL_CARGO_AT = new THREE.Vector3(0, 0.36, -0.19);   // the load's seat in the bin
-const HAUL_BIN_Z = -HAUL_CARGO_AT.z;   // the ore bin is this far behind a Hauler's centre
-const HUB_SO = 0.7;   // a Hauler stops this far out from its Hub chute, turns round there and backs in
-function makeHaulerMesh() {
-  if (resourceNodeTemplates.lodeHauler) return resourceNodeTemplates.lodeHauler.clone();
-  const g = haulerRig();
-  const load = new THREE.Mesh(new THREE.DodecahedronGeometry(0.13, 0).scale(1.25, 0.72, 1.15), new THREE.MeshStandardMaterial({ color: 0xffb020, emissive: 0xff7b00, emissiveIntensity: 1.3, roughness: 0.45, metalness: 0.35, flatShading: true }));
-  load.position.copy(HAUL_CARGO_AT); g.add(load);
-  return cacheResourceRig('lodeHauler', g);
+// Cell Runners: when each one first walked out of its station's door (keyed by station and slot), so a hire shows at once
+let runnersStarted = false, runnerStationSig = '';
+const runnerStart = new Map();
+const HAUL_CARGO_AT = new THREE.Vector3(0, 0.42, -0.19);   // the load's seat in the cradle
+// A thrown load: move p (the cradle's spot, updated in place) toward a point inside a building, over a little arc.
+// Returns the size to draw it at, shrinking as it goes in.
+const botSound = (name, x, z) => { const sfx = window.SFX; if (sfx && sfx.world) sfx.world(name, x, z); };   // window.SFX: see frameBase
+function botToss(p, x, y, z, f) {
+  const e = f * f * (3 - 2 * f);
+  p.x += (x - p.x) * e; p.z += (z - p.z) * e;
+  p.y += (y - p.y) * e + Math.sin(Math.PI * f) * 0.55;
+  return 1 - 0.7 * e;
 }
-// The yard's shared parts, built once: lodes (three faceted crystal variants), chutes, Haulers, conveyor ingots,
+function makeHaulerMesh() {   // menu icon: a worker with ore in its cradle
+  const m = makeBotMesh(null), K = haulKit();
+  const load = new THREE.Mesh(K.cargoGeo, K.cargoMat);
+  load.position.copy(HAUL_CARGO_AT); load.scale.setScalar(1.1); m.bot.g.add(load);
+  return m;
+}
+// The yard's shared parts, built once: lodes (three faceted crystal variants), Haulers, conveyor ingots,
 // raw ore loads, sparks, cut-face/tipping flashes and metallic crystal glints.
 let _haulKit = null;
 function haulKit() {
@@ -3430,11 +3893,10 @@ function haulKit() {
   _haulKit = {
     mat: markShared(mat),
     lode: [merge(seamRig(0)), merge(seamRig(1)), merge(seamRig(2))],
-    chute: merge(chuteRig()),
-    hauler: merge(haulerRig()),
+    botBody: botGeo().body, botLeg: botGeo().leg, botDrill: botGeo().drill, hauler: botGeo().whole,
     ingot: merge(ingotRig()),
     cargoGeo: markShared(makeOreClusterGeo()),
-    cargoMat: markShared(new THREE.MeshStandardMaterial({ color: 0xffc83d, emissive: 0xff8c0a, emissiveIntensity: 1.65, roughness: 0.20, metalness: 0.62, flatShading: true })),
+    cargoMat: markShared(new THREE.MeshStandardMaterial({ color: 0xffb020, emissive: 0xff7b00, emissiveIntensity: 0.75, roughness: 0.20, metalness: 0.62, flatShading: true })),
     sparkGeo: markShared(new THREE.OctahedronGeometry(0.038, 0)),
     sparkMat: markShared(new THREE.MeshBasicMaterial({ color: 0xffe08a, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })),
     dustGeo: markShared(new THREE.OctahedronGeometry(0.06, 0)),
@@ -3658,7 +4120,7 @@ function buildHubConveyor(Y, refPos, routeObs, outpost) {
   Y.conv = { g: cg, pts, cum, len: totalLen, ingots, maxIngots, hoodGlow, recvGlow, recvPos: new THREE.Vector3(last[0], last[1] + 0.22, last[2]) };
 }
 // Founder #784 & #787: Re-project outpost alloy deposits onto a crisp, mirror-symmetrical C-shape concave arc
-// strictly centered on bearing 90° (+Z, straight in front of the Relay Outpost's door and 5 intake chutes).
+// strictly centered on bearing 90° (+Z, straight in front of the Relay Outpost's door and 5 drop spots).
 function normalizeOutpostMinerals(mins, seed) {
   if (!mins || !mins.length) return mins || [];
   const n = mins.length;
@@ -3805,18 +4267,18 @@ function buildLodeYard(mins, outpost) {
     g, T, lodes, outpost: !!outpost, sig: null, hasHub: false, open: [], room: 0, asg: [], born: [], relaid: false, pauseT: null, y0: 0.08, conv: null,
     labelAt: Lm ? new THREE.Vector3(Lm.m.x + Lm.ux * la, 0, Lm.m.z + Lm.uz * la) : new THREE.Vector3(0, 0, 9),
     lode: [inst(K.lode[0], K.mat, nL, true), inst(K.lode[1], K.mat, nL, true), inst(K.lode[2], K.mat, nL, true)],
-    chutes: inst(K.chute, K.mat, Math.max(9, nL), true),
-    bodies: inst(K.hauler, K.mat, nH, true),
+    bodies: inst(K.botBody, K.mat, nH, true),
+    legs: inst(K.botLeg, K.mat, nH * 4, true), drills: inst(K.botDrill, K.mat, nH, true), gait: [],
     cargo: inst(K.cargoGeo, K.cargoMat, nH, true),
     sparks: inst(K.sparkGeo, K.sparkMat, nH * 6, false),
     dust: inst(K.dustGeo, K.dustMat, nH * 5, false),
     flash: inst(K.flashGeo, K.flashMat, nH * 2, false),
     glints: inst(K.glintGeo, K.glintMat, Math.max(1, nL * 2), false),
   };
-  Y.bodies.userData.unitPart = true; Y.cargo.userData.unitPart = true;
-  Y.bodies.castShadow = Y.cargo.castShadow = Q().unitShadows;
+  Y.bodies.userData.unitPart = Y.cargo.userData.unitPart = Y.legs.userData.unitPart = Y.drills.userData.unitPart = true;
+  Y.bodies.castShadow = Y.cargo.castShadow = Y.legs.castShadow = Y.drills.castShadow = Q().unitShadows;
   Y.sparks.receiveShadow = Y.flash.receiveShadow = Y.glints.receiveShadow = false;
-  for (const im of [Y.bodies, Y.cargo, Y.sparks, Y.flash, Y.glints]) im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  for (const im of [Y.bodies, Y.legs, Y.drills, Y.cargo, Y.sparks, Y.flash, Y.glints]) im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   Y.flash.setColorAt(0, new THREE.Color(0, 0, 0));
   g.add(oreBedMesh(Y));
   Y.fab = makeFabPad(K.hauler); g.add(Y.fab.g);
@@ -3827,7 +4289,7 @@ const _hM = new THREE.Matrix4(), _hM2 = new THREE.Matrix4(), _hQ = new THREE.Qua
 const _hE = new THREE.Euler(0, 0, 0, 'YXZ'), _hP = new THREE.Vector3(), _hS = new THREE.Vector3(), _hC = new THREE.Color(), _hY = new THREE.Vector3(0, 1, 0);
 const _trip = { x: 0, z: 0, yaw: 0, pitch: 0, roll: 0, cargo: 0, mode: 0, f: 0 };
 function yardDone(m, n) { m.count = n; m.visible = n > 0; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
-// Place lodes, intake chutes (at the Extraction Hub when built, else at the relay), Hauler routes and the Hub conveyor.
+// Place lodes, drop spots (at the Extraction Hub when built, else at the relay), Hauler routes and the Hub conveyor.
 // The yard sits on the terrain: a piece stands 0.02 above the ground under it (8 Dec 2026: a fixed height floated on hills
 // and sank in hollows)
 const yardSurf = (x, z) => ambGroundY(x, z) + 0.02;
@@ -3835,47 +4297,31 @@ function layLodeYard(Y, obs, refPos, routeObs) {
   const hit = (x, z, r) => obs.some(o => (x - o[0]) ** 2 + (z - o[1]) ** 2 < (o[2] + r) ** 2);
   const n = [0, 0, 0];
   let nc = 0;
-  // Lode field centroid (used to aim the Hub's intake chutes toward the Haulers' approach)
+  // Lode field centroid (used to aim the Hub's drop spots toward the Haulers' approach)
   let fx = 0, fz = 0;
   for (const L of Y.lodes) { fx += L.m.x; fz += L.m.z; }
   if (Y.lodes.length) { fx /= Y.lodes.length; fz /= Y.lodes.length; }
 
-  // Build intake chute bay: along the Extraction Hub's intake face (5 chutes) or, at an outpost with no Hub (beta.22, ruling 81),
-  // the same row of 5 on the outpost relay's face toward the lodes. (The relay is unrotated: its door face looks +z, where the
-  // field's arc stands; its base slab ends at z 2.1, the same pad edge as the Hub.) Home with no Hub still fans on Forward Command (7)
-  const chuteSlots = [];
+  // Drop spots (the Founder, 24 Dec 2026: no chutes, no backing in). A Hauler walks up to the building, flicks its ore in
+  // and turns round: 5 spots along the Hub's face, or along an outpost relay's face toward the lodes when there is no Hub;
+  // home with no Hub uses 7 spots round Forward Command. (ix, iz) is where the ore goes into the building.
+  const dropSlots = [];
   Y.hasHub = !!refPos;
   const bayAt = refPos || (Y.outpost ? { x: 0, z: 0 } : null);
   if (bayAt) {
-    // The Extraction Hub is unrotated, so its intake face (the dark intake pipes and posts, local +z, pad edge z = 2.1) faces
-    // +z, toward the Alloy Lodes. The bay stands on that face: each chute mouth sits in front of the intake posts.
-    const ax = 0, az = 1, tx = -az, tz = ax;
-    const yawOut = Math.atan2(ax, az), yawIn = Math.atan2(-ax, -az);
-    // The bay stands on the Hub's pad edge in the lode direction (pad 4.8 x 4.2 m, centred on the Hub's layout point).
-    // Each chute mouth and the drop slot under it share one point, so a Hauler tipping at a slot tips straight into its chute.
-    const PAD_HZ = refPos ? 2.1 : 2.2, CHUTE_OUT = 0.2;   // pad edge on the intake face (the relay's door step ends at 2.1, so its bay stands 0.1 further out), plus the chute's own hopper depth
-    const chuteR = PAD_HZ + CHUTE_OUT, nCh = 5;
-    for (let i = 0; i < nCh; i++) {
-      const lat = (i - (nCh - 1) / 2) * (refPos ? 0.9 : 1.2);   // the relay's mouths stand 1.2 m apart: a Hauler turning on the spot is 0.92 m long
-      const cx = bayAt.x + ax * chuteR + tx * lat, cz = bayAt.z + az * chuteR + tz * lat;
-      _hQ.setFromAxisAngle(_hY, yawOut);
-      Y.chutes.setMatrixAt(nc++, _hM.compose(_hP.set(cx, yardSurf(cx, cz), cz), _hQ, _hS.set(1, 1, 1)));
-      // the Hauler tips facing the Hub (yawIn), so its ore bin (local -z, HAUL_CARGO_AT z -0.19) sits 0.19 m out toward the
-      // lodes from its centre: the centre stands 0.19 m inside the mouth so the bin itself is what sits under the chute
-      // 10 Dec 2026: it used to tip nose-first, which pushed the cab and cutter drum (0.5 m ahead of its centre) into the Hub's
-      // intake posts and pipes. Now it stops a HUB_SO short on its lane, turns, and backs onto the chute: rear (the bin) at the
-      // mouth, nose out. The slot is the backed-in spot; (sx, sz) is the stop in front of it, clear of the hopper.
-      const bx = cx + ax * HAUL_BIN_Z, bz = cz + az * HAUL_BIN_Z;
-      chuteSlots.push({ x: bx, z: bz, sx: bx + ax * HUB_SO, sz: bz + az * HUB_SO, tx, tz, tipYaw: yawOut, hub: true });
+    // the Hub is unrotated: its intake face looks +z, toward the Alloy Lodes (pad edge z = 2.1; the relay's door step too)
+    const PAD_HZ = refPos ? 2.1 : 2.2, STAND = PAD_HZ + 0.5, IN = PAD_HZ - 0.55, nD = 5;   // the drill just reaches the pad edge
+    for (let i = 0; i < nD; i++) {
+      const lat = (i - (nD - 1) / 2) * (refPos ? 0.9 : 1.2);
+      const x = bayAt.x + lat, z = bayAt.z + STAND;
+      dropSlots.push({ x, z, sx: x, sz: z + 0.7, ix: x * 0.82 + bayAt.x * 0.18, iz: bayAt.z + IN, tipYaw: Math.PI, hub: true });
     }
   } else {
-    const nCh = Math.min(7, Y.lodes.length);
-    for (let i = 0; i < nCh; i++) {
-      const L = Y.lodes[Math.round(i * (Y.lodes.length - 1) / Math.max(1, nCh - 1))];
-      const cr = Math.hypot(L.dx, L.dz) - 0.42;
-      _hQ.setFromAxisAngle(_hY, Math.atan2(L.ux, L.uz));
-      Y.chutes.setMatrixAt(nc++, _hM.compose(_hP.set(L.ux * cr, yardSurf(L.ux * cr, L.uz * cr), L.uz * cr), _hQ, _hS.set(1, 1, 1)));
-      chuteSlots.push({ x: L.dx, z: L.dz, tx: -L.uz, tz: L.ux, tipYaw: Math.atan2(-L.dx, -L.dz) });
+    const nD = Math.min(7, Y.lodes.length);
+    for (let i = 0; i < nD; i++) {
+      const L = Y.lodes[Math.round(i * (Y.lodes.length - 1) / Math.max(1, nD - 1))];
+      const d = Math.hypot(L.dx, L.dz) || 1;
+      dropSlots.push({ x: L.dx, z: L.dz, ix: L.dx * (1 - 1.15 / d), iz: L.dz * (1 - 1.15 / d), tipYaw: Math.atan2(-L.dx, -L.dz) });
     }
   }
 
@@ -3890,11 +4336,11 @@ function layLodeYard(Y, obs, refPos, routeObs) {
     const sc = L.vr / SEAM_R;
     _hQ.setFromAxisAngle(_hY, Math.atan2(-L.fx, -L.fz));
     Y.lode[L.v].setMatrixAt(n[L.v]++, _hM.compose(_hP.set(L.m.x, yardSurf(L.m.x, L.m.z), L.m.z), _hQ, _hS.set(sc, sc * L.h, sc)));
-    // an intake chute (in order across the field so lanes stay untangled) and an obstacle-free lane to the clump's staging
-    // point, a short roll back from its cutting spot: routed with or without a Hub (a straight run from the relay's
-    // chutes could cross a building raised in front of the field)
-    const ci = Math.min(chuteSlots.length - 1, Math.floor((L.i / Math.max(1, Y.lodes.length)) * chuteSlots.length));
-    const cs = chuteSlots[ci];
+    // a drop spot (in order across the field so lanes stay untangled) and an obstacle-free lane to the clump's staging
+    // point, a short walk back from its cutting spot: routed with or without a Hub (a straight run from the relay could
+    // cross a building raised in front of the field)
+    const ci = Math.min(dropSlots.length - 1, Math.floor((L.i / Math.max(1, Y.lodes.length)) * dropSlots.length));
+    const cs = dropSlots[ci];
     L.dropSlot = cs; L.chute = ci;
     const stageR = L.vr + HAUL_CUT + 0.55;
     const sx = L.m.x + L.fx * stageR, sz = L.m.z + L.fz * stageR;
@@ -3905,7 +4351,7 @@ function layLodeYard(Y, obs, refPos, routeObs) {
     L.len = len; L.tT0 = len / HAUL_V;
     L.P0 = HAUL_T.tip + 2 * HAUL_T.pivot + HAUL_T.cut + 2 * L.tT0;
   }
-  yardDone(Y.lode[0], n[0]); yardDone(Y.lode[1], n[1]); yardDone(Y.lode[2], n[2]); yardDone(Y.chutes, nc);
+  yardDone(Y.lode[0], n[0]); yardDone(Y.lode[1], n[1]); yardDone(Y.lode[2], n[2]);
   // Build or hide the Hub -> HQ elevated Alloy Ingot Conveyor Bridge
   buildHubConveyor(Y, refPos, routeObs, Y.outpost);
   // Haulers fill the field from the middle outward so early Haulers work dead-centre in front of the camera
@@ -3915,7 +4361,7 @@ function layLodeYard(Y, obs, refPos, routeObs) {
   Y.relaid = true;
 }
 // Fit every clump's trip to the yard's beat, then give each Hauler the yard can show (Y.slots, in hiring order) a start
-// time that keeps its chute and face turns clear of every other Hauler's. Runs only when the yard is re-laid (~1 ms).
+// time that keeps its drop-off and face turns clear of every other Hauler's. Runs only when the yard is re-laid (~1 ms).
 function packHaulYard(Y) {
   const open = Y.open, n = open.length;
   Y.slots = []; Y.room = 0;
@@ -3958,7 +4404,7 @@ function packHaulYard(Y) {
     for (let b = 0; b < n && Y.slots.length < goal; b++) Y.slots.push({ L: open[b], k, ph: start[b] + [0, 0.5, 0.25, 0.75][k % 4] * open[b].P });
   Y.room = Y.slots.length;
 }
-// One Hauler's round trip, fixed on assignment: Hub (or relay) intake chute -> its clump's lane -> the staging point ->
+// One Hauler's round trip, fixed on assignment: Hub (or relay) drop spot -> its clump's lane -> the staging point ->
 // straight onto the cutting spot on the clump's facing. A clump's trip takes L.P (a whole fraction of the yard's beat:
 // L.tT each way and L.cutT at the face) and the Hauler runs ph seconds ahead of the yard clock.
 function planHaulTrip(Y, L, k, ph) {
@@ -3972,7 +4418,7 @@ function planHaulTrip(Y, L, k, ph) {
   const len = cum[cum.length - 1], n = pts.length;
   const yaw = (p, q) => Math.atan2(q[0] - p[0], q[1] - p[1]);
   return {
-    L, pts, cum, len, tT: L.tT, P: L.P, cut: L.cutT, seed: L.i * 1.7 + k * 0.61, ph, so: cs.hub ? cum[1] : 0, lk: Y.relayBay ? 0.36 : 0,
+    L, pts, cum, len, tT: L.tT, P: L.P, cut: L.cutT, seed: L.i * 1.7 + k * 0.61, ph, lk: Y.relayBay ? 0.36 : 0,
     hTip: cs.tipYaw, hOut: yaw(D, pts[1]), hOutEnd: yaw(pts[n - 2], M),
     hCut: yaw(M, [L.m.x, L.m.z]), hIn: yaw(M, pts[n - 2]), hInEnd: yaw(pts[1], D),
   };
@@ -4017,9 +4463,8 @@ const _hA = [0, 0], _hB = [0, 0], _hC2 = [0, 0];
 // subtle body pitch on accel/brake, slight roll into turns, and right-hand lane separation for two-way traffic.
 function haulDrive(A, f, dir, loaded, out) {
   const pr = haulProfile(f, A.tT, _hProf);
-  const so = dir < 0 ? A.so : 0;   // the return leg ends at the Hub stop, not on the chute
-  const s = dir > 0 ? pr.pos * A.len : so + (1 - pr.pos) * (A.len - so);
-  const sD = s - so;               // distance from that end
+  const s = dir > 0 ? pr.pos * A.len : (1 - pr.pos) * A.len;
+  const sD = s;                    // distance from the drop spot's end
   const la = Math.min(0.70, A.len * 0.25);
   haulLaneAt(A, s - la * dir, _hA); haulLaneAt(A, s + la * dir, _hB);
   let yaw = Math.atan2(_hB[0] - _hA[0], _hB[1] - _hA[1]);
@@ -4045,16 +4490,10 @@ function haulTripAt(A, tt, out) {
   let u = (tt + A.ph) % A.P; if (u < 0) u += A.P;
   const D = A.pts[0], M = A.pts[A.pts.length - 1];
   out.pitch = 0; out.roll = 0;
-  if (u < T.tip && A.so > 0) {
-    // at the Hub: turn round on the spot at the stop, back onto the chute, then dump
-    const S = A.pts[1], fr = haulEase((u - 0.3) / 0.3);
-    out.x = S[0] + (D[0] - S[0]) * fr; out.z = S[1] + (D[1] - S[1]) * fr;
-    out.yaw = haulTurn(A.hInEnd, A.hTip, haulEase5(u / 0.3));
-    out.cargo = 1 - haulEase((u - 0.55) / 0.3); out.mode = 0; out.f = u; return out;
-  }
-  if (u < T.tip) {
-    out.x = D[0]; out.z = D[1]; out.yaw = haulTurn(A.hInEnd, A.hTip, haulEase5(u / 0.34));
-    out.cargo = 1 - haulEase((u - 0.12) / 0.45); out.mode = 0; out.f = u; return out;
+  if (u < T.tip) {   // at the building: square up to it and flick the load in (toss 0-1 is the ore's flight)
+    out.x = D[0]; out.z = D[1]; out.yaw = haulTurn(A.hInEnd, A.hTip, haulEase5(u / 0.2));
+    out.toss = Math.max(0, Math.min(1, (u - 0.1) / 0.45));
+    out.cargo = out.toss < 1 ? 1 : 0; out.mode = 0; out.f = u; return out;
   }
   u -= T.tip;
   if (u < T.pivot) { out.x = D[0]; out.z = D[1]; out.yaw = haulTurn(A.hTip, A.hOut, haulEase5(u / T.pivot)); out.cargo = 0; out.mode = 1; out.f = u; return out; }
@@ -4226,15 +4665,17 @@ function syncLodeYard(Y, lay, t, nReal, paused, hidden, s) {
         const x = _hC2[0], z = _hC2[1];
         let yaw = Math.atan2(_hB[0] - _hA[0], _hB[1] - _hA[1]);
         if (E.len - d < 0.8) yaw = haulTurn(yaw, A.hOutEnd, haulEase(1 - (E.len - d) / 0.8));
-        // tread dust behind it
+        // footfall dust behind it
         for (let j = 0; j < 2 && nd < Y.dust.instanceMatrix.count; j++) {
           const q = (t * 2.3 + j * 0.5) % 1, dk = (0.4 + q) * (1 - 0.6 * q);
           _hP.set(x - Math.sin(yaw) * (0.4 + q * 0.5), yardSurf(x, z) + 0.08 + q * 0.3, z - Math.cos(yaw) * (0.4 + q * 0.5));
           Y.dust.setMatrixAt(nd++, _hM2.compose(_hP, _hI, _hS.set(dk, dk, dk)));
         }
         const by0 = bayY(x, z);
+        const w0 = botStep(Y.gait[i] || (Y.gait[i] = {}), x, z, yaw, dty);
         _hQ.setFromEuler(_hE.set(0, yaw, 0));
-        _hM.compose(_hP.set(x, by0, z), _hQ, _hS.set(1, 1, 1));
+        _hM.compose(_hP.set(x, by0 + w0.bob, z), _hQ, _hS.set(1, 1, 1));
+        botPutLimbs(Y.legs, Y.drills, nb * 4, nb, w0, x, by0, z, yaw, 1, _hM, 0);
         Y.bodies.setMatrixAt(nb++, _hM);
         blobAdd(Y.blobs, x, by0 + 0.02, z, 0.3, 0.46, yaw);
         continue;
@@ -4246,7 +4687,7 @@ function syncLodeYard(Y, lay, t, nReal, paused, hidden, s) {
     }
     const bk = Y.born[i] != null ? haulEase((t - Y.born[i]) / 0.6) : 1;
     if (bk <= 0.01) continue;
-    // Ruling 249-C: Articulated Hauler mining scoop dip, loaded suspension squat, and Extraction Hub dump tilt
+    // Ruling 249-C: the Hauler pecks as it drills, settles under a load and tips it out at the Hub
     const bite = tr.mode === 2 && !paused ? Math.max(0, Math.min(1, tr.f / 0.25, (A.cut - tr.f) / 0.2)) : 0;
     const drumRate = 21 + 18 * treadG;
     // Scoop dip cycle at the lode face: distinct forward cutter nose-dip + bite chatter
@@ -4255,30 +4696,39 @@ function syncLodeYard(Y, lay, t, nReal, paused, hidden, s) {
     const nod = bite ? scoopDip + Math.sin(t * drumRate + A.seed) * 0.042 * bite
       : (tr.mode === 1 && !paused && treadLvl > 0 ? Math.sin(t * (14 + 14 * treadG) + A.seed) * (0.008 + 0.02 * treadG) : 0);
     const jab = bite ? (Math.max(0, scoopWave) * 0.075 + (Math.sin(t * (drumRate * 0.5) + A.seed * 2) - 1) * 0.032) * bite : 0;
-    // Smooth dump tilt at Extraction Hub / Relay chute (nose tips up slightly as rear ore hopper empties)
-    let dumpTilt = 0;
-    if (tr.mode === 0 && !paused) {
-      const df = A.so > 0 ? THREE.MathUtils.clamp((tr.f - 0.45) / 0.42, 0, 1) : THREE.MathUtils.clamp(tr.f / 0.62, 0, 1);
-      dumpTilt = -Math.sin(df * Math.PI) * 0.24;
-    }
+    // a flick of the front end as it throws the load into the building
+    const dumpTilt = tr.mode === 0 && !paused ? -Math.sin(Math.min(1, tr.toss * 1.6) * Math.PI) * 0.22 : 0;
     // Loaded suspension squat on the return trip (slight downward settle + rear-weighted pitch)
     const loadSq = tr.mode === 1 && tr.cargo > 0.2 ? tr.cargo : 0;
     const squatY = -0.028 * loadSq;
     const squatPitch = -0.045 * loadSq;
     const by = yardSurf(tr.x, tr.z);   // the Hauler stands on the terrain under it (8 Dec 2026)
+    const gait = botStep(Y.gait[i] || (Y.gait[i] = {}), tr.x, tr.z, tr.yaw, dty);
     _hQ.setFromEuler(_hE.set(tr.pitch + nod + dumpTilt + squatPitch, tr.yaw, tr.roll));
-    _hM.compose(_hP.set(tr.x + Math.sin(tr.yaw) * jab, by + squatY, tr.z + Math.cos(tr.yaw) * jab), _hQ, _hS.set(bk, bk, bk));
+    _hM.compose(_hP.set(tr.x + Math.sin(tr.yaw) * jab, by + squatY + gait.bob, tr.z + Math.cos(tr.yaw) * jab), _hQ, _hS.set(bk, bk, bk));
+    if (bite > 0.9) botSound('drill', tr.x, tr.z);
+    if (tr.mode === 0 && !paused && tr.toss > 0 && tr.toss < 0.2) botSound('deposit', tr.x, tr.z);
+    // the drill spins while it cuts
+    botPutLimbs(Y.legs, Y.drills, nb * 4, nb, gait, tr.x, by, tr.z, tr.yaw, bk, _hM, bite ? t * drumRate + A.seed : 0);
     Y.bodies.setMatrixAt(nb++, _hM);
     if (tr.cargo > 0.03) {
       // Glowing amber/gold ore cluster visibly fills the hopper and subtly pulses on return
       const orePulse = 1 + (tr.mode === 1 ? Math.sin(t * 4.5 + A.seed) * 0.04 : 0);
       const cs = tr.cargo * 1.18 * orePulse;
-      _hM2.compose(HAUL_CARGO_AT, _hI, _hS.set(cs, cs, cs));
-      Y.cargo.setMatrixAt(nc++, _hM2.premultiply(_hM));
+      if (tr.mode === 0 && tr.toss > 0) {   // thrown: it arcs out of the cradle into the building and is gone
+        const cs2 = A.L.dropSlot;
+        _hP.copy(HAUL_CARGO_AT).applyMatrix4(_hM);
+        const k = botToss(_hP, cs2.ix, by + 0.6, cs2.iz, tr.toss);
+        _hQ.setFromAxisAngle(_hY, tr.yaw + tr.toss * 5);
+        Y.cargo.setMatrixAt(nc++, _hM2.compose(_hP, _hQ, _hS.set(cs * k, cs * k, cs * k)));
+      } else {
+        _hM2.compose(HAUL_CARGO_AT, _hI, _hS.set(cs, cs, cs));
+        Y.cargo.setMatrixAt(nc++, _hM2.premultiply(_hM));
+      }
     }
     const fx = Math.sin(tr.yaw), fz = Math.cos(tr.yaw);
-    if (tr.mode === 1 && !paused && treadLvl >= 1) {
-      // Upgraded Hauler Treads kick up dual rear tread-dust plumes (+ overdrive thruster sparks at Lv.3+)
+    if (tr.mode === 1 && !paused && (treadLvl >= 1 || LOOK)) {
+      // Upgraded Hauler Servos: it steps hard enough to kick up dust (+ overdrive sparks at Lv.3+)
       const tw = t * (2.6 + 2.4 * treadG) + A.seed;
       const dustScale = (0.38 + 0.45 * treadG) * bk;
       for (let side = 0; side < 2; side++) {
@@ -4323,14 +4773,16 @@ function syncLodeYard(Y, lay, t, nReal, paused, hidden, s) {
       _hP.set(cx + fx * 0.04, by + 0.22, cz + fz * 0.04);
       Y.flash.setMatrixAt(nf, _hM2.compose(_hP, _hI, _hS.set(gf, gf, gf)));
       Y.flash.setColorAt(nf++, _hC.setRGB(pulse * 1.0, pulse * 0.68, pulse * 0.16));
-    } else if (tr.mode === 0 && !paused && (A.so > 0 ? tr.f > 0.5 && tr.f < 0.85 : tr.f < 0.6)) {
-      // Raw ore load tipping into the Extraction Hub's (or relay's) intake chute (at the Hub it is the bin, behind the centre)
-      const f = A.so > 0 ? (tr.f - 0.5) / 0.35 : tr.f / 0.6, k = 0.55 + f * 0.9, a = (1 - f) * (1 - f), fo = A.so > 0 ? -HAUL_BIN_Z : 0.50;
-      _hP.set(tr.x + fx * fo, by + 0.22, tr.z + fz * fo);
-      Y.flash.setMatrixAt(nf, _hM2.compose(_hP, _hI, _hS.set(k, k, k)));
-      Y.flash.setColorAt(nf++, _hC.setRGB(a, 0.58 * a, 0.18 * a));
+    } else if (tr.mode === 0 && !paused && tr.toss > 0.7) {
+      // the building takes it in: a short glow where the ore went
+      const f = Math.min(1, (tr.f - 0.415) / 0.23), k = 0.7 + f * 1.3, a = (1 - f) * (1 - f);
+      if (f >= 0 && nf < Y.flash.instanceMatrix.count) {
+        _hP.set(A.L.dropSlot.ix, by + 0.62, A.L.dropSlot.iz);
+        Y.flash.setMatrixAt(nf, _hM2.compose(_hP, _hI, _hS.set(k, k, k)));
+        Y.flash.setColorAt(nf++, _hC.setRGB(a, 0.66 * a, 0.2 * a));
+      }
     }
-    blobAdd(Y.blobs, tr.x, by + 0.02, tr.z, 0.3 * bk, 0.46 * bk, tr.yaw);
+    blobAdd(Y.blobs, tr.x, by + 0.02, tr.z, 0.32 * bk, 0.4 * bk, tr.yaw);
   }
   // Occasional metallic crystal sparkles across the crescent (reads as valuable in both day and night)
   if (!hidden) {
@@ -4350,7 +4802,7 @@ function syncLodeYard(Y, lay, t, nReal, paused, hidden, s) {
       }
     }
   }
-  yardDone(Y.bodies, nb); yardDone(Y.cargo, nc); yardDone(Y.sparks, ns); yardDone(Y.dust, nd); yardDone(Y.flash, nf); yardDone(Y.glints, ng);
+  yardDone(Y.bodies, nb); yardDone(Y.legs, nb * 4); yardDone(Y.drills, nb); yardDone(Y.cargo, nc); yardDone(Y.sparks, ns); yardDone(Y.dust, nd); yardDone(Y.flash, nf); yardDone(Y.glints, ng);
   blobEnd(Y.blobs);
   syncHubRefinery(Y, t, nReal, paused, hidden, s);
   return nb;
@@ -4380,78 +4832,72 @@ function frameFabPad(Y, s, t, hidden, still) {
   }
   return n;
 }
-function makeUpdraftVentMesh() {
-  if (resourceNodeTemplates.vent) return resourceNodeTemplates.vent.clone();
+// ---------------------------------------------------------------- Power Stations and Cell Runners (the Founder, 24 Dec 2026)
+// The four vents are now power stations: a building that is one big battery (two terminals on top, five charge bars on its
+// face, a door the runners use) with a cooling tower behind it. Cell Runners walk charged power cells to the command post.
+// The footprint is the old vent's: the station inside the vent ring, the tower where the capacitor bank stood.
+function buildPowerStationShell() {
   const g = new THREE.Group();
-  const rock = new THREE.MeshStandardMaterial({ color: 0x3b4048, roughness: 0.95, flatShading: true });
-  const grit = new THREE.DodecahedronGeometry(1, 0);
-  const roll = rnd(7781);
-  techPart(g, new THREE.CylinderGeometry(1.25, 1.45, 0.12, 14), new THREE.MeshStandardMaterial({ color: 0x0b2a36, emissive: 0x0891b2, emissiveIntensity: 0.9, roughness: 0.7 }), 0, 0.06, 0);
-  for (let i = 0; i < 11; i++) {
-    const a = i / 11 * Math.PI * 2 + roll() * 0.3, r = 1.45 + roll() * 0.3;
-    const st = techPart(g, grit, rock, Math.cos(a) * r, 0.14, Math.sin(a) * r);
-    st.scale.set(0.2 + roll() * 0.15, 0.14 + roll() * 0.14, 0.2 + roll() * 0.12); st.rotation.y = a;
+  const pad = matColor(0x3b4453), armor = matArmor(TEAM.armor, TEAM.trim), steel = matColor(0xb8c6cf), dark = matArmor(0x26303c);
+  const ice = matColor(0xe8f4ff), seam = matColor(0x0b2a36, 0x22d3ee, 1.6), pane = matColor(0x071722);
+  const box = (w, h, d, m, x, y, z) => techPart(g, new THREE.BoxGeometry(w, h, d), m, x, y, z);
+  techPart(g, new THREE.CylinderGeometry(2.4, 2.5, 0.14, 8), pad, 0, 0.07, 0).rotation.y = Math.PI / 8;
+  // the battery: a tall cell block with steel caps top and bottom
+  box(2.5, 1.9, 1.5, armor, 0, 1.09, -0.12);
+  box(2.64, 0.14, 1.64, steel, 0, 0.21, -0.12);
+  box(2.64, 0.14, 1.64, steel, 0, 2.08, -0.12);
+  for (const sx of [-1, 1]) {
+    techPart(g, new THREE.CylinderGeometry(0.27, 0.31, 0.36, 14), steel, sx * 0.66, 2.33, -0.12);
+    techPart(g, new THREE.CylinderGeometry(0.17, 0.17, 0.16, 14), sx > 0 ? seam : ice, sx * 0.66, 2.59, -0.12);
   }
-  const crackMat = matColor(0xbff4ff, 0x67e8f9, 2.4);
-  for (let i = 0; i < 6; i++) {
-    const a = i / 6 * Math.PI * 2 + 0.3;
-    const c = techPart(g, new THREE.BoxGeometry(0.07, 0.04, 1.05), crackMat, Math.cos(a) * 0.55, 0.1, Math.sin(a) * 0.55);
-    c.rotation.y = -a + Math.PI / 2; c.position.y = 0.14;
+  // plus and minus on the roof, so it reads as a battery from the camera
+  box(0.34, 0.03, 0.09, seam, 0.66, 2.17, 0.42); box(0.09, 0.03, 0.34, seam, 0.66, 2.17, 0.42);
+  box(0.34, 0.03, 0.09, ice, -0.66, 2.17, 0.42);
+  // the charge window (its bars are added per station) and the runners' door with a lit frame and a step
+  box(2.12, 1.04, 0.05, pane, 0, 1.47, 0.64);
+  box(0.66, 0.72, 0.05, pane, 0, 0.5, 0.64);
+  for (const sx of [-1, 1]) box(0.07, 0.76, 0.08, seam, sx * 0.37, 0.52, 0.66);
+  box(0.81, 0.07, 0.08, seam, 0, 0.9, 0.66);
+  box(0.9, 0.08, 0.5, steel, 0, 0.18, 0.92);
+  // two turbine sheds with their insulator stacks
+  for (const sx of [-1, 1]) {
+    box(0.6, 0.86, 1.16, dark, sx * 1.56, 0.57, -0.14);
+    const roof = box(0.68, 0.09, 1.26, steel, sx * 1.57, 1.05, -0.14); roof.rotation.z = -sx * 0.22;
+    for (const z of [-0.45, 0.17]) {
+      techPart(g, new THREE.CylinderGeometry(0.06, 0.06, 0.5, 8), steel, sx * 1.56, 1.34, z);
+      for (let i = 0; i < 3; i++) techPart(g, new THREE.CylinderGeometry(0.14, 0.14, 0.05, 10), ice, sx * 1.56, 1.22 + i * 0.13, z);
+    }
   }
-  const steel = matColor(0xb8c6cf), brass = matColor(0xb98a46, 0x5a3a10, 0.15), dark = matArmor(0x26303c);
-  for (let i = 0; i < 4; i++) {
-    const a = i / 4 * Math.PI * 2 + Math.PI / 4, x = Math.cos(a) * 2.05, z = Math.sin(a) * 2.05;
-    techPart(g, new THREE.BoxGeometry(0.42, 0.18, 0.42), dark, x, 0.09, z);
-    techPart(g, new THREE.CylinderGeometry(0.06, 0.08, 0.9, 6), steel, x, 0.6, z);
-    const drum = techPart(g, new THREE.CylinderGeometry(0.14, 0.14, 0.3, 10), brass, x, 0.35, z);
-    drum.rotation.z = Math.PI / 2; drum.rotation.y = a;
-  }
-  const draft = new THREE.Mesh(new THREE.CylinderGeometry(1.35, 0.95, 7, 16, 1, true), new THREE.MeshBasicMaterial({ color: 0x7dd3fc, transparent: true, opacity: 0.07, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending }));
-  draft.position.y = 2.6; draft.scale.y = 0.75; draft.name = 'draft'; g.add(draft);
-  return cacheResourceRig('vent', g);
+  return g;
 }
-// The ground capacitor bank beside each Power Vent (beta.22, ruling 88): a squat battery block with five glass charge cells on
-// top whose bars fill and pulse while Power flows, and four brass terminals on the face toward the vent where the Ion Kites'
-// glowing cables land. Local frame: +z points out from the relay (away from the vent), the vent stands at local z = -VENT_BANK_OFF.
-const BANK_TERMINALS = [[-0.78, 1.46, -0.46], [-0.26, 1.46, -0.46], [0.26, 1.46, -0.46], [0.78, 1.46, -0.46]];
-function makeCapacitorBankMesh() {
+function makePowerStationMesh() {
   const g = new THREE.Group();
-  const dark = matArmor(0x26303c), armor = matArmor(TEAM.armor, TEAM.trim), steel = matColor(0xb8c6cf), brass = matColor(0xb98a46, 0x5a3a10, 0.15);
-  const seam = matColor(0x0b2a36, 0x22d3ee, 1.6), warn = matColor(0xf2b33d);
-  techPart(g, new THREE.BoxGeometry(2.6, 0.14, 1.6), dark, 0, 0.07, 0);
-  techPart(g, new THREE.BoxGeometry(2.1, 0.8, 1.14), armor, 0, 0.54, 0);
-  techPart(g, new THREE.BoxGeometry(2.24, 0.08, 1.26), steel, 0, 0.98, 0);
-  for (const sz of [-1, 1]) {
-    techPart(g, new THREE.BoxGeometry(1.86, 0.05, 0.03), seam, 0, 0.66, sz * 0.575);   // glowing charge seam on both long faces
-    techPart(g, new THREE.BoxGeometry(2.14, 0.04, 0.03), warn, 0, 0.26, sz * 0.58);    // hazard stripe
-  }
-  // the lightning-bolt plate on each long face: a power mark that reads from any side
-  const bolt = new THREE.Shape();
-  [[0.05, 0.3], [-0.14, -0.02], [-0.02, -0.02], [-0.08, -0.3], [0.14, 0.04], [0.02, 0.04]].forEach(([x, y], i) => i ? bolt.lineTo(x, y) : bolt.moveTo(x, y));
-  bolt.closePath();
-  const boltMat = new THREE.MeshBasicMaterial({ color: 0xe0f7ff, side: THREE.DoubleSide });
-  for (const sz of [-1, 1]) { const b = new THREE.Mesh(new THREE.ShapeGeometry(bolt), boltMat); b.position.set(0, 0.46, sz * 0.585); b.rotation.y = sz < 0 ? Math.PI : 0; b.scale.setScalar(1.15); g.add(b); }
-  // five charge cells: a glass can and its fill column (scaled in y each frame)
-  const glass = new THREE.MeshStandardMaterial({ color: 0x0b2a36, emissive: 0x0891b2, emissiveIntensity: 0.35, roughness: 0.2, metalness: 0.3, transparent: true, opacity: 0.6 });
-  const fillGeo = new THREE.CylinderGeometry(0.095, 0.095, 1, 10).translate(0, 0.5, 0);
+  g.add(resourceNodeTemplates.vent ? resourceNodeTemplates.vent.clone() : cacheResourceRig('vent', buildPowerStationShell()));
+  // five charge bars on the front, filling while Power flows (each station has its own material)
+  const barGeo = new THREE.BoxGeometry(0.26, 1.6, 0.05).translate(0, 0.8, 0);
   const cells = [];
   for (let i = 0; i < 5; i++) {
-    const x = (i - 2) * 0.42;
-    techPart(g, new THREE.CylinderGeometry(0.16, 0.16, 0.66, 12), glass, x, 1.35, 0.14);
-    techPart(g, new THREE.CylinderGeometry(0.18, 0.18, 0.05, 12), steel, x, 1.7, 0.14);
-    const fill = new THREE.Mesh(fillGeo, new THREE.MeshBasicMaterial({ color: 0x67e8f9 }));
-    fill.position.set(x, 1.04, 0.14); fill.scale.y = 0.01; g.add(fill);
-    cells.push(fill);
-  }
-  // terminals: brass posts with lit tips, where the cables land
-  for (const [x, y, z] of BANK_TERMINALS) {
-    techPart(g, new THREE.CylinderGeometry(0.045, 0.065, y - 1.02, 8), brass, x, 1.02 + (y - 1.02) / 2, z);
-    techPart(g, new THREE.SphereGeometry(0.085, 10, 8), matColor(0xe0f7ff, 0x7dd3fc, 2.4), x, y + 0.02, z);
+    const bar = new THREE.Mesh(barGeo, new THREE.MeshBasicMaterial({ color: 0x67e8f9 }));
+    bar.position.set((i - 2) * 0.4, 0.98, 0.69); bar.scale.y = 0.3; g.add(bar); cells.push(bar);
   }
   g.userData.cells = cells;
   return g;
 }
-// the "+Power" tick that floats up off a bank while Power flows
+// The cooling tower behind a station, on the old capacitor bank's footprint. Local frame: +z points out from the relay,
+// so the station stands at local z = -VENT_BANK_OFF and the feed pipe runs that way.
+function makeCoolingTowerMesh() {
+  const g = new THREE.Group();
+  const shell = matColor(0xc4d2dc), steel = matColor(0xb8c6cf), seam = matColor(0x0b2a36, 0x22d3ee, 1.6), dark = matArmor(0x26303c);
+  shell.side = THREE.DoubleSide;
+  techPart(g, new THREE.CylinderGeometry(1.18, 1.2, 0.14, 16), dark, 0, 0.07, 0);
+  techPart(g, new THREE.LatheGeometry([[1.04, 0], [0.84, 0.75], [0.74, 1.5], [0.78, 2.15], [0.9, 2.65]].map(([r, y]) => new THREE.Vector2(r, y)), 20), shell, 0, 0.14, 0);
+  const rim = techPart(g, new THREE.TorusGeometry(0.9, 0.06, 6, 24), steel, 0, 2.8, 0); rim.rotation.x = Math.PI / 2;
+  const band = techPart(g, new THREE.TorusGeometry(0.78, 0.045, 6, 24), seam, 0, 1.75, 0); band.rotation.x = Math.PI / 2;
+  const pipe = techPart(g, new THREE.CylinderGeometry(0.17, 0.17, 2.3, 10), steel, 0, 0.5, -2.05); pipe.rotation.x = Math.PI / 2;
+  for (const z of [-1.3, -2.8]) { const c = techPart(g, new THREE.TorusGeometry(0.19, 0.04, 6, 12), seam, 0, 0.5, z); c.rotation.x = 0; }
+  return g;
+}
+// the "+Power" tick that floats up off a station while Power flows
 function powerTickTex() {
   return makeCanvasTex('powerTick', 256, 64, (ctx, w, h) => {
     ctx.font = '700 38px "Segoe UI", system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
@@ -4459,83 +4905,20 @@ function powerTickTex() {
     ctx.fillStyle = '#7ef0ff'; ctx.fillText('+Power', w / 2, h / 2 + 2);
   });
 }
-// Winch posts sit at the vent's four corners (local), 0.95 high
-const VENT_WINCH = [0, 1, 2, 3].map(i => { const a = i / 4 * Math.PI * 2 + Math.PI / 4; return [Math.cos(a) * 2.05, 1.0, Math.sin(a) * 2.05]; });
-function makeKiteMesh() {
-  const g = new THREE.Group();
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.Float32BufferAttribute([0, 0.95, 0, 0.62, 0, 0, 0, -0.55, 0, 0, 0.95, 0, 0, -0.55, 0, -0.62, 0, 0], 3));
-  geo.computeVertexNormals();
-  const sail = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: 0xe8f4ff, emissive: TEAM.armor, emissiveIntensity: 0.25, side: THREE.DoubleSide, roughness: 0.5 }));
-  sail.castShadow = true; g.add(sail);
-  const panel = new THREE.BufferGeometry();
-  panel.setAttribute('position', new THREE.Float32BufferAttribute([0, 0.95, 0.01, 0.62, 0, 0.01, 0, 0.2, 0.01], 3));
-  panel.computeVertexNormals();
-  g.add(new THREE.Mesh(panel, new THREE.MeshStandardMaterial({ color: TEAM.armor, emissive: TEAM.armor, emissiveIntensity: 0.4, side: THREE.DoubleSide })));
-  const spar = matColor(0x67e8f9, 0x22d3ee, 1.3);
-  const v = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 1.5, 5), spar); v.position.y = 0.2; g.add(v);
-  const h = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 1.24, 5), spar); h.rotation.z = Math.PI / 2; g.add(h);
-  const node = new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 6), matColor(0xe0f7ff, 0x7dd3fc, 2.2)); node.name = 'node'; g.add(node);
-  for (let i = 0; i < 3; i++) {
-    const tail = new THREE.Mesh(new THREE.PlaneGeometry(0.16, 0.2), new THREE.MeshBasicMaterial({ color: i % 2 ? 0x38bdf8 : 0xe0f2fe, side: THREE.DoubleSide }));
-    tail.position.set(0, -0.72 - i * 0.26, 0); tail.name = 'tail'; g.add(tail);
-  }
-  return g;
-}
+// A Cell Runner is the same worker with a charged power cell in its cradle
+const RUNNER_V = 1.9, RUNNER_DROP = 0.7, RUNNER_INSIDE = 1.3;   // top pace, the hand-over, the pause indoors (seconds)
+const RUNNER_PHASE = [0, 0.5, 0.25, 0.75, 0.125, 0.625, 0.375, 0.875];
+function makeRunnerMesh() { return makeBotMesh('cell'); }
 
-// Fallback Hauler (when the Blender models are missing): a small hover rig carrying ore or a Power canister
-function makeWorkerMesh(kind) {
-  if (hasNewModels()) return makeNewHauler(kind);
-  const g = new THREE.Group();
-  const isAlloy = kind === 'alloy';
-  const armor = matColor(TEAM.armor, 0x0a1c3a, 0.25);
-  const trim = matColor(isAlloy ? TEAM.glow : 0x38bdf8, isAlloy ? TEAM.trim : 0x0ea5e9, 0.55);
-  const steel = matColor(TEAM.steel);
-  const visor = matColor(0x0f172a, isAlloy ? 0xffc266 : 0x7dd3fc, 1.4);
-
-  // Compact hover/mech chassis
-  const base = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.42, 0.34, 8), steel);
-  base.position.y = 0.34; base.castShadow = true; g.add(base);
-  const body = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.46, 0.58), armor);
-  body.position.y = 0.68; body.castShadow = true; g.add(body);
-  const dome = new THREE.Mesh(new THREE.SphereGeometry(0.24, 10, 8, 0, Math.PI * 2, 0, Math.PI * 0.6), visor);
-  dome.position.set(0, 0.88, 0.08); g.add(dome);
-  const pack = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.34, 0.22), trim);
-  pack.position.set(0, 0.68, -0.34); g.add(pack);
-  // Twin front collector arms
-  for (const sx of [-0.32, 0.32]) {
-    const arm = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.14, 0.46), steel);
-    arm.position.set(sx, 0.58, 0.34); g.add(arm);
-  }
-  // Carrying cargo (glowing amber Alloy crystal chunk OR glowing cyan Power canister!)
-  const cargo = isAlloy
-    ? new THREE.Mesh(new THREE.OctahedronGeometry(0.26), new THREE.MeshStandardMaterial({ color: 0xffb020, emissive: 0xff7b00, emissiveIntensity: 1.9, flatShading: true }))
-    : new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.44, 10), new THREE.MeshStandardMaterial({ color: 0x7dd3fc, emissive: 0x0ea5e9, emissiveIntensity: 2.1 }));
-  cargo.position.set(0, 0.66, 0.52);
-  cargo.name = 'cargo';
-  cargo.visible = false;
-  g.add(cargo);
-  dressHauler(g, kind);
-  return g;
-}
-
-function dressHauler(g, kind) {
-  const alloy = kind === 'alloy';
-  const stripe = alloy ? 0xffca58 : 0x5dd8ef;
-  const casing = matArmor(0x647986, stripe);
-  const frame = matArmor(0x293646);
-  const lamp = matColor(stripe, stripe, 1.05);
-  for (const side of [-1, 1]) {
-    const rail = unitPanel(g, casing, side * 0.352, 0.37, -0.035, 0.087, 0.19, 0.72);
-    unitPanel(rail, frame, side * 0.044, -0.075, 0.02, 0.048, 0.092, 0.58);
-    unitPanel(rail, lamp, side * 0.045, 0.027, 0.195, 0.047, 0.054, 0.10);
-    const strut = new THREE.Mesh(new THREE.CylinderGeometry(0.044, 0.055, 0.21, 6), frame);
-    strut.position.set(side * 0.28, 0.52, -0.34);
-    strut.rotation.z = -side * 0.26;
-    g.add(strut);
-  }
-  const bullbar = unitPanel(g, frame, 0, 0.27, 0.528, 0.55, 0.087, 0.16);
-  unitPanel(bullbar, casing, 0, 0.016, 0.073, 0.39, 0.041, 0.04);
+// A Rigger or a repair crew: the same worker frame, a size up, with ore it shows when it carries
+const CREW_SCALE = 1.35;
+function makeWorkerMesh() {
+  const m = makeBotMesh(null), K = haulKit();
+  const load = new THREE.Mesh(K.cargoGeo, K.cargoMat);
+  load.name = 'cargo'; load.position.copy(HAUL_CARGO_AT); load.visible = false;
+  m.bot.g.add(load);
+  m.scale.setScalar(CREW_SCALE);
+  return m;
 }
 
 function dressRaidStructure(g, b, faction) {
@@ -5137,7 +5520,7 @@ function makeRaidBuildingMesh(b, faction) {
     const base = new THREE.Mesh(new THREE.CylinderGeometry(1.55, 1.9, 1.2, 6), dark);
     base.position.y = 0.6; base.castShadow = true; g.add(base);
     const head = new THREE.Group(); head.position.y = 1.7; head.name = 'turretHead';
-    const orb = new THREE.Mesh(new THREE.SphereGeometry(0.8, 12, 10), matColor(0x2ba9da, 0x299ed8, 0.84));
+    const orb = new THREE.Mesh(new THREE.SphereGeometry(0.8, 12, 10), LOOK ? matColor(0x8f1428, 0xc4122e, 0.28) : matColor(0x2ba9da, 0x299ed8, 0.84));   // item 90: it came out white, and cyan is ours
     head.add(orb);
     // beta.21 item 4: an Audit Lance reads as a lance: one long thin rod with focusing rings and a bright tip, nothing like a gun's twin barrels
     const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.3, 3.6, 8), redTrim);
@@ -5885,6 +6268,7 @@ uniform float snsFlashK;
 uniform float snsTodEnv;
 uniform float snsTodGlow;
 uniform float snsTodLift;
+uniform vec4 snsRim;
 vec3 snsS2L( vec3 c ) { return mix( pow( c * 0.9478672986 + vec3( 0.0521327014 ), vec3( 2.4 ) ), c * 0.0773993808, vec3( lessThanEqual( c, vec3( 0.04045 ) ) ) ); }`;
 // mode (vCol.w * 3): 0 flat colour, 1 armour plate, 2 armour plate with stripe, 3 unlit (eyes)
 const UNIT_FRAG_MAP = `float snsMode = vCol.w * 3.0;
@@ -5928,10 +6312,11 @@ vec3 perturbNormalArb( vec3 surf_pos, vec3 surf_norm, vec2 dHdxy, float faceDire
 function unitMaterials() {
   if (_unitMats) return _unitMats;
   const pat = unitPatternTex();
-  const mk = flash => {
+  const mk = (flash, rim) => {
     const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 0, map: pat.col, bumpMap: pat.bump, bumpScale: 1 });
     m.onBeforeCompile = sh => {
-      sh.uniforms.snsFlashK = { value: flash ? 1 : 0 };
+      sh.uniforms.snsFlashK = { value: flash ? (LOOK ? 0.5 : 1) : 0 };
+      sh.uniforms.snsRim = { value: rim || new THREE.Vector4(0, 0, 0, 0) };
       sh.uniforms.snsTodEnv = TOD_U.env;
       sh.uniforms.snsTodGlow = TOD_U.glow;
       sh.uniforms.snsTodLift = TOD_U.lift;
@@ -5945,16 +6330,24 @@ function unitMaterials() {
         .replace('#include <normal_fragment_begin>', UNIT_FRAG_NORMAL)
         .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = vMat.x;')
         .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vMat.y;')
-        .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance = mix( vEmi * ( 1.0 + snsTodGlow ) + diffuseColor.rgb * snsTodLift, vec3( 0.9 ), snsFlashK );')
+        .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance = mix( vEmi * ( 1.0 + snsTodGlow ) + diffuseColor.rgb * snsTodLift, vec3( 0.9 ), snsFlashK );\nif ( snsRim.w > 0.0 ) { float snsR = 1.0 - clamp( dot( normalize( vViewPosition ), normal ), 0.0, 1.0 ); totalEmissiveRadiance += snsRim.rgb * snsRim.w * pow( snsR, 2.6 ) * ( 0.35 + 0.65 * smoothstep( -0.2, 0.6, normal.y ) ); }')
         .replace('#include <bumpmap_pars_fragment>', UNIT_FRAG_BUMP)
         .replace('#include <output_fragment>', 'outgoingLight = mix( outgoingLight, vCol.rgb, step( 2.5, snsMode ) );\n#include <output_fragment>');
     };
     m.customProgramCacheKey = () => 'snsUnitMerged2';
     return markShared(m);
   };
-  _unitMats = { base: mk(false), flash: mk(true) };
+  _unitMats = { base: mk(false), flash: mk(true), mk, rims: {} };
   return _unitMats;
 }
+// Item 95 (24 Dec 2026): in a raid a thin bright edge runs round every trooper: the squad's colour round ours, red round theirs. One
+// material a colour, all on the same compiled program; the base and the portraits keep the plain one.
+function setUnitRim(root, hex, k) {
+  const U = unitMaterials(), key = hex + ':' + k;
+  if (!U.rims[key]) { const c = new THREE.Color(hex).convertSRGBToLinear(); U.rims[key] = U.mk(false, new THREE.Vector4(c.r, c.g, c.b, k)); U.rims[key].userData.unitRim = true; }
+  root.traverse(o => { if (o.isMesh && o.material === U.base) o.material = U.rims[key]; });
+}
+let raidUnitK = 1;   // how much larger a raid draws its troops, so one is about 24 px high on a phone (fitRaidFrame)
 // How one source material maps onto the merged material, or null when the part must stay a separate mesh
 // (see-through visors, shadow blobs, additive glows).
 const _plainWhite = new THREE.Color(1, 1, 1), _black = new THREE.Color(0, 0, 0);
@@ -6591,7 +6984,7 @@ function tintConverted(g) {
 const QUAL = {
   //        pixel-ratio cap      MSAA         sun shadow map  shadow refresh  unit shadows        VFX particle pool  VFX lights   TOD lights  raid disc fill
   low:    { dpr: 0.75, dprMob: 0.75, msaa: false, shadowMap: 0,    shadowMs: 0,  unitShadows: false, vfxScale: 0.25, vfxLights: 0, todLights: 0, discFill: 0    },
-  medium: { dpr: 1.25, dprMob: 1.25, msaa: true,  shadowMap: 1024, shadowMs: 33, unitShadows: false, vfxScale: 0.5,  vfxLights: 0, todLights: 1, discFill: 0.15 },
+  medium: { dpr: LOOK ? 1.5 : 1.25, dprMob: LOOK ? 1.5 : 1.25, msaa: true,  shadowMap: 1024, shadowMs: 33, unitShadows: false, vfxScale: 0.5,  vfxLights: 0, todLights: 1, discFill: 0.15 },
   high:   { dpr: 2.0,  dprMob: 1.5,  msaa: true,  shadowMap: 2048, shadowMs: 0,  unitShadows: true,  vfxScale: 1,    vfxLights: 2, todLights: 2, discFill: 0.2  },
 };
 const QUAL_ORDER = ['low', 'medium', 'high'];
@@ -6607,6 +7000,7 @@ function isSmallTouchDevice() {
   const small = Math.min(window.innerWidth || 9999, (window.screen && window.screen.width) || 9999) <= 760;
   return coarse || small;
 }
+const PHONE = isSmallTouchDevice();   // once, not per frame
 function baseAutoTier() { return isSmallTouchDevice() ? 'medium' : 'high'; }
 // The tier Auto stepped down to on this device, if that happened within the last day. Older entries, and the plain
 // strings the old 25 ms rule stored for good, are dropped so the device is tested afresh.
@@ -6649,11 +7043,13 @@ const FP = {
 };
 function activeFpsCap() {
   if (qualityPref === 'low' || (qualityPref === 'auto' && lowBattery)) return SAVER_FPS;
+  if (LOOK && PHONE && qualityPref === 'auto' && FP.hz >= 110) return FP.hz / 2;   // item 113: a 120 Hz phone on Auto draws an even 60 and a sharper picture
   return 0;
 }
 function activeCapReason() {
   if (qualityPref === 'low') return 'Battery Saver';
   if (qualityPref === 'auto' && lowBattery) return 'battery low';
+  if (activeFpsCap()) return 'sharper picture';
   return null;
 }
 function initBatteryWatch() {
@@ -6811,7 +7207,7 @@ function paceDrawn(ts) {
   let sum = 0; for (let i = 0; i < keep; i++) sum += FP.win[i];
   const eff = sum / keep, busy = FP.winBusy / n;
   FP.win.length = 0; FP.winBusy = 0; FP.winStart = ts;
-  if (qualityPref === 'auto' && !activeFpsCap()) autoAdjust(ts, eff, busy);
+  if (qualityPref === 'auto' && !lowBattery) autoAdjust(ts, eff, busy);
 }
 function setAutoTier(t) {
   qualityMode = t;
@@ -6821,7 +7217,7 @@ function setAutoTier(t) {
 }
 // Auto's verdict on one window. eff: trimmed mean drawn interval (ms); busy: mean main-thread ms a frame.
 function autoAdjust(ts, eff, busy) {
-  const target = FP.refreshMs * FP.div;
+  const target = Math.max(FP.refreshMs * FP.div, activeFpsCap() ? 1000 / activeFpsCap() : 0);
   const late = eff > target * 1.12, onTime = eff <= target * 1.05;
   const P = FP.probe;
   if (P) {   // judging a step back up: two late windows out of three undo it and double the wait for the next try
@@ -6886,7 +7282,18 @@ function init(el, pickCb) {
   const isMobileInit = typeof window !== 'undefined' && window.innerWidth <= 760;
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isMobileInit ? Q().dprMob : Q().dpr));
   renderer.outputEncoding = THREE.sRGBEncoding;
-  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  if (LOOK) {   // item 114: one grade for the whole picture, in the tone mapping, so it costs no extra pass: cool shade, warm light, a little more colour
+    THREE.ShaderChunk.tonemapping_pars_fragment = THREE.ShaderChunk.tonemapping_pars_fragment.replace(
+      'vec3 CustomToneMapping( vec3 color ) { return color; }',
+      `vec3 CustomToneMapping( vec3 color ) {
+        color = ACESFilmicToneMapping( color );
+        float l = dot( color, vec3( 0.2126, 0.7152, 0.0722 ) );
+        color = mix( vec3( l ), color, 1.12 );
+        color *= mix( vec3( 0.92, 1.0, 1.14 ), vec3( 1.05, 1.0, 0.93 ), smoothstep( 0.02, 0.45, l ) );
+        return clamp( color, 0.0, 1.0 );
+      }`);
+    renderer.toneMapping = THREE.CustomToneMapping;
+  } else renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = KEY.exposure;
   renderer.shadowMap.enabled = Q().shadowMap > 0;
   renderer.shadowMap.autoUpdate = Q().shadowMs <= 0;
@@ -6962,9 +7369,10 @@ function resize() {
   // (south of Forward Command, z 10-14), which then shows above the console. Landscape keeps the centre on Forward Command.
   const portrait = w / h < 0.9;
   cam.fit = portrait ? 2.6 : 1;
-  const hf = portrait ? HOME_FRAME.port : HOME_FRAME.land;
-  if (portrait !== homePortrait) { homePortrait = portrait; if (activeMode !== 'raid' && activeMode !== 'world') { cam.target.z = hf.z; cam.dist = hf.dist; } }
-  else if (portrait) cam.target.z = hf.z;
+  const kind = portrait ? 'port' : h <= 500 && w > h ? 'short' : 'land', hf = HOME_FRAME[kind];
+  if (kind !== homeKind) { homePortrait = portrait; homeKind = kind; if (activeMode !== 'raid' && activeMode !== 'world') { cam.target.x = hf.x; cam.target.z = hf.z; cam.dist = hf.dist; cam.pol = hf.pol; } }
+  else if (portrait && !defCam) cam.target.z = hf.z;
+  if (defCam) defCam.key = null;   // the defense view is fitted again for the new shape (beta.44 item 12)
   camera.updateProjectionMatrix();
   paceSettle(500);
 }
@@ -7491,7 +7899,7 @@ function getPreload() {
   try {
     preloadCache = SNS_W3D_PERF.createPreloadCache({
       THREE, renderer, scene, camera, parent: () => sectorGroup, markShared: markTreeShared,
-      makeBaseBuildingMesh, makeBaseTurretMesh, makePlateauEdge: home => makePlateauEdge(home),
+      makeBaseBuildingMesh, makeBaseTurretMesh: makeHomeTurretMesh, makePlateauEdge: home => makePlateauEdge(home),
       tint: { valid: 0x34d399, invalid: 0xff4d6a },
     });
   } catch (e) { console.warn('preload cache off:', e.message); preloadCache = false; }
@@ -7533,7 +7941,7 @@ function setBuildPreview(id, initPos, opts) {
   const g = new THREE.Group();
   const mat = new THREE.MeshBasicMaterial({ color: 0x34d399, transparent: true, opacity: 0.44, depthWrite: false });
   const ringMat = new THREE.MeshBasicMaterial({ color: 0x34d399, transparent: true, opacity: 0.9, side: THREE.DoubleSide, depthWrite: false });
-  const previewGroup = isTurret ? makeBaseTurretMesh() : makeBaseBuildingMesh(id).g;
+  const previewGroup = isTurret ? makeHomeTurretMesh() : makeBaseBuildingMesh(id).g;
   previewGroup.traverse(ch => {
     if (ch.isMesh) {
       if (ch.material && ch.material.visible === false) ch.visible = false;
@@ -7612,6 +8020,9 @@ function getBuildPreview() {
 }
 // dist (optional) eases the zoom too, e.g. far enough out to see the siege camp and the base it is draining together
 function focusPoint(x, z, dist, wide) {   // wide: the live base defence frames the whole approach, past the base-footprint zoom limit (never in a raid or the world view)
+  // beta.44 item 12: a wide call hands the camera to the defense view (defViewTick fits Forward Command and the attackers' entry point
+  // into the free part of the picture and holds it there); any other call, recenter() or the fight's end takes it back
+  if (wide && activeMode === 'base') { if (!defCam) defCam = { key: null, fit: null, at: 0 }; if (defCam.fit) { camGoal = Object.assign({}, defCam.fit); return; } } else defCam = null;
   const d = dist > 0 ? Math.max(camMinDist(), Math.min(wide && activeMode === 'base' ? Math.max(camMaxDist(), 66) : camMaxDist(), dist)) : cam.dist;
   camGoal = { x: x || 0, z: z || 0, dist: d, pol: cam.pol, az: cam.az };
 }
@@ -7623,8 +8034,11 @@ function zoomWorld(factor) {
   worldCamGoal.dist = THREE.MathUtils.clamp(worldCamGoal.dist * factor, 19, 48);
 }
 function recenter() {
+  defCam = null;
   if (activeMode === 'world') { Object.assign(worldCamGoal, WORLD_HOME); worldCamRate = 7; return; }
-  camGoal = { x: 0, z: activeMode === 'raid' ? 0 : (homePortrait ? HOME_FRAME.port.z : HOME_FRAME.land.z), dist: activeMode === 'raid' ? 42 : (homePortrait ? HOME_FRAME.port.dist : HOME_FRAME.land.dist), pol: activeMode === 'raid' ? 0.74 : 0.90, az: activeMode === 'raid' ? 0 : -0.60 };
+  const hf = homeFrame(), raid = activeMode === 'raid';
+  if (LOOK && raid) { camGoal = { x: 0, z: 2.4, dist: raidAutoDist || 42, pol: RAID_POL, az: 0 }; return; }
+  camGoal = { x: raid ? 0 : hf.x, z: raid ? 0 : hf.z, dist: raid ? 42 : hf.dist, pol: raid ? 0.74 : hf.pol, az: raid ? 0 : -0.60 };
 }
 
 // ---------------------------------------------------------------- 3D Planetary World Map builder
@@ -7697,12 +8111,20 @@ function buildWorldGlobe(s) {
     const glow = 0.12 + 0.88 * rand() ** 3;
     starColors.push(glow * (0.74 + rand() * 0.26), glow * 0.86, glow);
   }
+  if (LOOK) for (let i = 0; i < 1500; i++) {   // the small ones lie along the band of dust (getSpaceTex)
+    const u = rand(), v = 0.5 + 0.2 * Math.sin(u * Math.PI * 2 + 0.6) + (rand() + rand() + rand() - 1.5) * 0.26, ph = v * Math.PI, th = u * Math.PI * 2;
+    starPts.push(-150 * Math.sin(ph) * Math.cos(th), 150 * Math.cos(ph), 150 * Math.sin(ph) * Math.sin(th));
+    const glow = 0.1 + 0.5 * rand() ** 2;
+    starColors.push(glow * (0.8 + rand() * 0.2), glow * 0.88, glow);
+  }
   const starGeo = new THREE.BufferGeometry();
   starGeo.setAttribute('position', new THREE.Float32BufferAttribute(starPts, 3));
   starGeo.setAttribute('color', new THREE.Float32BufferAttribute(starColors, 3));
-  worldGroup.add(new THREE.Points(starGeo, new THREE.PointsMaterial({ vertexColors: true, size: 0.47, fog: false })));
+  worldGroup.add(new THREE.Points(starGeo, new THREE.PointsMaterial({ vertexColors: true, fog: false, ...(LOOK ? { size: 1.5 * Math.max(1, renderer.getPixelRatio()), sizeAttenuation: false, toneMapped: false } : { size: 0.47 }) })));
 
   // Textured 3D Planet Sphere + Atmosphere Halo + Orbital Wire Grid
+  if (LOOK) buildPlanetLook(s);
+  else {
   const planet = new THREE.Mesh(
     new THREE.SphereGeometry(PLANET_R, 112, 72),
     new THREE.MeshStandardMaterial({ map: getPlanetTex(s.worldBases), roughness: 0.87, envMapIntensity: 0.35 })   // the sky image light is the surface's, not space's
@@ -7736,6 +8158,7 @@ function buildWorldGlobe(s) {
   }
   for (let lon = 0; lon < 360; lon += 30) {
     addGridLine(Array.from({ length: 37 }, (_, i) => latLonToVec3(i * 5 - 90, lon, gridRadius)));
+  }
   }
 
   // Helper to orient a 3D surface marker outward along planet normal
@@ -7860,8 +8283,11 @@ function setSurfaceLighting(biome, raiding) {
   scene.fog.far = 170;
   // lighting pass: one sun direction for the base and raids (it was behind the base camera); see KEY
   const bk = BIOME_KEY[biome] || {};
+  if (bk.fog && !raiding) { scene.fog.near = bk.fog[0]; scene.fog.far = bk.fog[1]; }
   Object.assign(todBase, { biome, sky: pal.sky, sun: pal.sun, hemi: pal.hemi, ground: pal.ground, key: bk.key || 1, fill: bk.fill || 1, exp: bk.exp || 1, el: bk.el || SUN_EL, raiding: !!raiding, faction: null });
   if (skyDome) skyDome.visible = true;
+  if (LOOK && !ridgeMesh) makeRidges();
+  if (ridgeMesh) ridgeMesh.visible = !raiding;
   applyTod(true);
 }
 // key scales the sun, fill the sky hemisphere and the bounce, exp the exposure (all multiply KEY)
@@ -8008,7 +8434,7 @@ function shadeByHeight(g, lo, hi) {
   for (let i = 0; i < p.count; i++) { const k = lo + (hi - lo) * (p.getY(i) - y0) / h; c.setXYZ(i, c.getX(i) * k, c.getY(i) * k, c.getZ(i) * k); }
   return g;
 }
-function addLandscape(parent, surface, biome, seed, clearRadius, reservations = [], dryLand = () => true) {
+function addLandscape(parent, surface, biome, seed, clearRadius, reservations = [], dryLand = () => true, groves = null) {
   const pal = PALETTE[biome] || PALETTE.ash;
   const r = rnd(seed);
   const terrain = new THREE.Raycaster(new THREE.Vector3(), new THREE.Vector3(0, -1, 0));
@@ -8058,7 +8484,9 @@ function addLandscape(parent, surface, biome, seed, clearRadius, reservations = 
       add(3, x + 0.18, y + h * 0.30, z + 0.07, 0.14, h * 0.65, 0.12);
     }
   }
-  for (let i = 0; i < 98; i++) {
+  if (typeof groves === 'function') groves = groves(height, dryLand);
+  if (groves) plantGroves(parent, groves, biome, blockers);
+  else for (let i = 0; i < 98; i++) {
     const a = r() * Math.PI * 2, d = clearRadius + 1 + r() * (52 - clearRadius);
     const x = Math.cos(a) * d, z = Math.sin(a) * d;
     if (!dryLand(x, z)) continue;
@@ -8161,6 +8589,271 @@ function disposeLandscape(parent) {
   for (const material of materials) retireMat(material);
 }
 
+// ---------------------------------------------------------------- the land round a base (items 114, 119 and 120, 24 Dec 2026)
+// The new look paints the whole ground once: large light and dark shapes, worn roads, shade under the trees and a pool of
+// light round the platform, all in one 116 m map read by the ground shader. No draw call, one texture read a pixel.
+// Trees and rocks stand in groves where the camera looks, never where they could hide a lode, a vent, a pad or a building.
+function groveTreeGeo(kind) {
+  const ico = (rad, d) => new THREE.IcosahedronGeometry(rad, d), bark = [0.62, 0.40, 0.30], parts = [], q = rnd(kind === 'pine' ? 77 : 41);
+  if (kind === 'pine') {
+    parts.push([new THREE.CylinderGeometry(0.025, 0.045, 0.4, 5, 1, true), 0, 0.2, 0, 0, 0, bark]);
+    for (const [rad, h, y, sh] of [[0.30, 0.34, 0.33, 0.62], [0.25, 0.32, 0.50, 0.82], [0.185, 0.30, 0.67, 1.04], [0.11, 0.26, 0.86, 1.30]])
+      parts.push([new THREE.ConeGeometry(rad, h, 8, 1, true), (q() - 0.5) * 0.02, y, (q() - 0.5) * 0.02, 0, y * 5.1, sh]);
+  } else {
+    parts.push([new THREE.CylinderGeometry(0.028, 0.055, 0.5, 5, 1, true), 0, 0.25, 0, 0, 0, bark]);
+    for (const [x, y, z, rad, sh, d] of [[0, 0.62, 0, 0.27, 0.86, 1], [0.21, 0.56, 0.08, 0.18, 0.78, 0], [-0.20, 0.60, 0.10, 0.19, 0.84, 0], [-0.06, 0.55, -0.21, 0.18, 0.70, 0], [0.12, 0.77, -0.07, 0.17, 1.12, 0], [-0.08, 0.83, 0.05, 0.16, 1.28, 0], [0.05, 0.60, 0.22, 0.16, 0.92, 0]])
+      parts.push([ico(rad, d), x, y, z, q() * 3, q() * 3, sh]);
+  }
+  const g = defWeld(parts), p = g.attributes.position, n = g.attributes.normal, c = g.attributes.color, v = new THREE.Vector3(), w = new THREE.Vector3();
+  const nTrunk = kind === 'pine' ? 30 : 30;
+  for (let i = nTrunk; i < p.count; i++) {
+    // the crown takes its light as one soft volume: normals lean away from the tree's middle, not from each facet
+    v.set(p.getX(i), (p.getY(i) - (kind === 'pine' ? 0.35 : 0.55)) * (kind === 'pine' ? 0.5 : 1), p.getZ(i)).normalize();
+    w.set(n.getX(i), n.getY(i), n.getZ(i)).lerp(v, 0.62).normalize(); n.setXYZ(i, w.x, w.y, w.z);
+    const k = 0.80 + 0.42 * THREE.MathUtils.clamp((p.getY(i) - 0.3) / 0.65, 0, 1);
+    c.setXYZ(i, c.getX(i) * k, c.getY(i) * k, c.getZ(i) * k);
+  }
+  return g;
+}
+const GROVE_VIEW = { x: 0.565, z: -0.825 };   // the way the home camera looks (its azimuth is -0.60)
+// Where the trees, bushes and rocks stand. Pure numbers, seeded: the same base always has the same woods.
+// ---------------------------------------------------------------- item 119: set dressing round the home base
+// Two landmarks stand in glades the home camera shows: an older relay post that did not hold, and a STATIC carrier that came
+// down in the trees. A supply cache lies by the road behind, and flat cable ducts run from the platform to the power stations.
+// Everything is one geometry with painted faces: one draw. Nothing stands where a player builds, taps or is attacked from.
+const DRESS_AT = [{ k: 'post', x: -19.4, z: -21.6, r: 5.4, yaw: 0.55 }, { k: 'carrier', x: 17.4, z: 25.3, r: 5.2, yaw: -0.5 }, { k: 'cache', x: -7.4, z: -26.4, r: 3.0, yaw: 0.2 }];
+function buildDressing(parent, geys, height) {
+  const pos = [], nor = [], col = [], c = new THREE.Color(), m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), nm = new THREE.Matrix3(), v = new THREE.Vector3();
+  const r = rnd(0x77a1), G = {
+    box: new THREE.BoxGeometry(1, 1, 1).toNonIndexed(), cyl: new THREE.CylinderGeometry(0.5, 0.5, 1, 8).toNonIndexed(), tube: new THREE.CylinderGeometry(0.5, 0.5, 1, 6, 1, true).toNonIndexed(),
+    cone: new THREE.ConeGeometry(0.5, 1, 6).toNonIndexed(), wedge: new THREE.CylinderGeometry(0.02, 0.7071, 1, 4, 1).rotateY(Math.PI / 4).toNonIndexed(), rib: new THREE.TorusGeometry(1, 0.055, 4, 10, Math.PI).toNonIndexed(), rubble: new THREE.DodecahedronGeometry(0.5, 0),
+  };
+  const base = new THREE.Matrix4(), full = new THREE.Matrix4();
+  const put = (g, hex, x, y, z, sx, sy, sz, rx = 0, ry = 0, rz = 0) => {
+    full.multiplyMatrices(base, m.compose(v.set(x, y, z), q.setFromEuler(e.set(rx, ry, rz)), new THREE.Vector3(sx, sy, sz)));
+    nm.getNormalMatrix(full);
+    const P = G[g].attributes.position, N = new THREE.Vector3(), A = new THREE.Vector3(), B = new THREE.Vector3(), C = new THREE.Vector3();
+    c.setHex(hex).convertSRGBToLinear();
+    for (let i = 0; i < P.count; i += 3) {
+      A.fromBufferAttribute(P, i).applyMatrix4(full); B.fromBufferAttribute(P, i + 1).applyMatrix4(full); C.fromBufferAttribute(P, i + 2).applyMatrix4(full);
+      N.copy(C).sub(B).cross(v.copy(A).sub(B)).normalize();
+      const k = 0.88 + r() * 0.24;
+      for (const w of [A, B, C]) { pos.push(w.x, w.y, w.z); nor.push(N.x, N.y, N.z); col.push(c.r * k, c.g * k, c.b * k); }
+    }
+  };
+  const STEEL = 0x6f7b80, DARK = 0x2f383d, TEAL = 0x3f7f78, RUST = 0x7c4a30, CONC = 0x7c7c72, WHITE = 0xa9ada6, YEL = 0xa07c30, RED = 0x662a32, SOOT = 0x23262a;
+  const crate = (x, z, s, yaw, hex, y = 0) => { put('box', hex, x, y + s * 0.5, z, s, s, s, 0, yaw, 0); put('box', DARK, x, y + s * 0.5, z, s * 1.04, s * 0.16, s * 1.04, 0, yaw, 0); };
+  const drum = (x, z, hex, tip = 0, yaw = 0) => { put('cyl', hex, x, tip ? 0.28 : 0.42, z, 0.55, 0.84, 0.55, tip ? Math.PI / 2 : 0, 0, yaw); };
+  const at = d => base.compose(new THREE.Vector3(d.x, height(d.x, d.z), d.z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), d.yaw), new THREE.Vector3(1, 1, 1));
+  {   // the old relay post
+    at(DRESS_AT[0]);
+    put('box', CONC, 0, 0.02, 0, 7.2, 0.5, 5.0, 0.02, 0, 0.015); put('box', CONC, 3.7, -0.02, 1.7, 1.7, 0.45, 1.8, 0.10, 0.5, 0.12);
+    for (const [x, k] of [[-2.7, 1], [-1.1, 1], [0.5, 0.94]]) put('rib', STEEL, x, 0.25, 0, 2.1 * k, 2.5 * k, 2.2, 0, Math.PI / 2, 0);   // three ribs still stand
+    put('rib', RUST, 2.2, 0.2, -0.4, 2.0, 1.5, 2.2, 0.35, Math.PI / 2, 0.5);
+    put('box', TEAL, -1.9, 1.35, -1.98, 1.65, 1.9, 0.10, -0.28, 0, 0); put('box', TEAL, -0.3, 1.15, -2.05, 1.5, 1.6, 0.10, -0.24, 0, 0.03);   // what is left of the skin
+    put('box', TEAL, -1.9, 2.44, -0.75, 1.62, 1.25, 0.10, -1.02, 0, 0); put('box', WHITE, -1.9, 1.3, 2.02, 1.6, 1.7, 0.10, 0.26, 0, 0);
+    put('box', TEAL, 1.3, 0.42, 1.2, 1.9, 0.10, 1.4, 0.18, 0.6, -0.10); put('box', WHITE, 2.9, 0.36, -1.5, 1.5, 0.09, 1.2, -0.2, 1.1, 0.14);
+    put('box', DARK, -3.35, 1.0, 0, 0.16, 1.7, 1.5, 0, 0, 0.05); put('box', 0x4c6e78, -2.2, 0.75, 0.9, 1.0, 1.0, 0.7, 0, 0.3, 0); put('box', SOOT, -2.2, 1.28, 0.9, 1.1, 0.08, 0.8, 0, 0.3, 0);
+    // its mast fell across the slab
+    for (const s of [-1, 1]) put('box', STEEL, 1.9, 0.95, 0.55 + s * 0.22, 5.6, 0.09, 0.09, 0, 0.42, -0.13);
+    put('box', STEEL, 1.9, 1.28, 0.55, 5.6, 0.08, 0.08, 0, 0.42, -0.13);
+    for (let i = 0; i < 8; i++) { const u = i / 7 * 5.2 - 2.6; put('box', STEEL, 1.9 + u * 0.91, 1.05 - u * 0.12, 0.55 - u * 0.40, 0.07, 0.5, 0.55, 0.5 * (i % 2 ? 1 : -1), 0.42, 0); }
+    put('cyl', WHITE, 4.6, 0.55, -0.85, 1.5, 0.16, 1.5, 1.1, 0.3, 0.4); put('cyl', DARK, 4.55, 0.62, -0.75, 0.3, 0.5, 0.3, 1.1, 0.3, 0.4);
+    crate(-3.9, 2.9, 0.85, 0.3, 0x51684f); crate(-2.9, 3.3, 0.7, -0.4, 0x7a6a45); crate(-3.6, 2.95, 0.6, 0.7, 0x7a6a45, 0.86); drum(-4.7, 1.9, RUST); drum(-4.9, 0.9, TEAL, 1, 0.6);
+    for (let i = 0; i < 9; i++) put('rubble', i % 3 ? CONC : 0x7b7a70, -3 + r() * 8, 0.12, -3.4 + r() * 7, 0.3 + r() * 0.6, 0.25 + r() * 0.35, 0.3 + r() * 0.6, r(), r() * 6, r());
+  }
+  {   // the STATIC carrier: nose down, one wing gone, the hold open
+    at(DRESS_AT[1]);
+    put('box', DARK, 0, 0.95, 0, 5.4, 1.5, 2.1, 0.12, 0, -0.20); put('box', SOOT, -0.4, 1.75, 0, 3.9, 0.45, 1.6, 0.12, 0, -0.20); put('box', RED, 0.5, 1.72, 0.1, 1.0, 0.52, 1.7, 0.12, 0, -0.20);
+    put('wedge', DARK, 3.25, 0.18, 0.05, 1.55, 1.7, 1.5, 0, 0, -Math.PI / 2 - 0.20); put('box', 0x5b2028, 2.3, 0.95, 0.12, 0.9, 0.24, 1.5, 0.12, 0, -0.30);
+    put('box', STEEL, -0.7, 1.35, 2.15, 1.8, 0.14, 2.7, 0.34, 0.24, -0.16); put('box', RED, -0.95, 1.02, 3.35, 1.5, 0.18, 0.5, 0.34, 0.24, -0.16);
+    put('box', STEEL, -2.6, 0.25, -3.2, 1.9, 0.12, 2.1, -0.25, 0.9, 0.22); put('box', RED, -3.1, 0.40, -3.5, 1.5, 0.12, 0.5, -0.25, 0.9, 0.22);   // the other wing lies behind it
+    for (const s of [-1, 1]) { put('tube', STEEL, -2.95, 1.55, s * 0.72, 1.0, 1.4, 1.0, 0, 0, Math.PI / 2 - 0.20); put('cyl', SOOT, -2.75, 1.52, s * 0.72, 0.86, 1.0, 0.86, 0, 0, Math.PI / 2 - 0.20); }
+    put('box', STEEL, -1.5, 2.45, 0, 0.12, 1.3, 0.12, 0.2, 0, 0.35); put('box', STEEL, -1.1, 2.15, -0.8, 1.6, 0.08, 0.5, 0.5, 0.2, 0.3);
+    crate(1.2, -2.2, 0.75, 0.5, 0x4a2c33); crate(2.2, -2.7, 0.6, 1.1, 0x4a2c33); drum(0.2, -2.5, RED, 1, 1.2);
+    for (let i = 0; i < 12; i++) { const a = r() * 6.28, d = 2.4 + r() * 2.4; put(i % 2 ? 'box' : 'rubble', i % 4 ? DARK : RED, Math.cos(a) * d, 0.08, Math.sin(a) * d * 0.9, 0.2 + r() * 0.6, 0.10 + r() * 0.2, 0.2 + r() * 0.5, r(), r() * 6, r()); }
+  }
+  {   // the cache: crates under a net frame, a pipe rack
+    at(DRESS_AT[2]);
+    crate(-1.0, 0, 1.0, 0.1, 0x55705a); crate(0.1, 0.15, 1.0, -0.06, 0x7a6a45); crate(-0.5, 0.05, 0.85, 0.3, 0x55705a, 1.0); crate(1.35, -0.1, 0.75, 0.5, 0x4c6e78); drum(-2.0, 0.6, YEL); drum(-2.1, -0.1, YEL); drum(-1.55, 1.3, TEAL);
+    for (let i = 0; i < 5; i++) put('cyl', i % 2 ? STEEL : RUST, 1.0 + (i % 3) * 0.34 + (i > 2 ? 0.17 : 0), 0.2 + (i > 2 ? 0.3 : 0), 1.6, 0.32, 2.8, 0.32, Math.PI / 2, 0.12, 0);
+    put('box', DARK, 1.3, 0.05, 0.7, 1.5, 0.12, 0.14); put('box', DARK, 1.3, 0.05, 2.5, 1.5, 0.12, 0.14);
+  }
+  base.identity();   // cable ducts: flat, beside the runners' path
+  for (const gy of geys) {
+    const d = Math.hypot(gy.x, gy.z), a = Math.atan2(gy.x, gy.z), n0 = 12.6, n1 = d - 2.9, ox = Math.cos(a) * 1.25, oz = -Math.sin(a) * 1.25;
+    for (let s = n0; s < n1; s += 1.0) {
+      const L = Math.min(0.92, n1 - s), u = s + L / 2, x = gy.x / d * u + ox, z = gy.z / d * u + oz, y = height(x, z);
+      put('box', 0x6a7374, x, y + 0.03, z, 0.62, 0.13, L, 0, a, 0); put('box', 0x353e42, x, y + 0.10, z, 0.30, 0.035, L * 0.84, 0, a, 0);
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  for (const k in G) G[k].dispose();
+  const mesh = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82, metalness: 0.12, side: THREE.DoubleSide }));
+  mesh.name = 'dressing'; mesh.castShadow = mesh.receiveShadow = true;
+  parent.add(mesh);
+}
+function planGroves(seed, biome, home, keep, height) {
+  const r = rnd(seed ^ 0x61c8), out = { trees: [], bushes: [], rocks: [] };
+  const bare = biome === 'belt' || biome === 'vex' || biome === 'abyssal', pineK = biome === 'cryo' || biome === 'glass' ? 1 : biome === 'capital' ? 0.15 : 0.42;
+  const strip = (x, z) => home && SNS.stripDist ? SNS.stripDist(x, z, true) : 99;
+  const hides = (x, z, h) => {   // would something this high stand in front of a place the player taps?
+    for (let t = 0; t <= h * 1.7; t += 1.2) {
+      const px = x + GROVE_VIEW.x * t, pz = z + GROVE_VIEW.z * t;
+      if (Math.hypot(px, pz) < 13.5 || strip(px, pz) < 1.2) return true;
+      for (const k of keep) if (!k.low && (px - k.x) ** 2 + (pz - k.z) ** 2 < k.r * k.r) return true;
+    }
+    return false;
+  };
+  const lane = (x, z, w) => Math.hypot(x, z) < 42 && (Math.abs(x) < w || Math.abs(z) < w);   // the four ways an attack walks in
+  const free = (x, z, rad) => Math.hypot(x, z) > 23.6 + rad && strip(x, z) > 3 + rad && !lane(x, z, 2.6 + rad)
+    && !keep.some(k => (x - k.x) ** 2 + (z - k.z) ** 2 < (k.r + rad + 1.2) ** 2);
+  const near = (list, x, z, d) => list.some(o => (o.x - x) ** 2 + (o.z - z) ** 2 < d * d);
+  const ph = [r() * 9, r() * 9, r() * 9], wood = (x, z) => Math.sin(x * 0.17 + ph[0]) * Math.cos(z * 0.15 + ph[1]) + 0.45 * Math.sin((x - z) * 0.29 + ph[2]);
+  const put = (x, z, size) => {
+    const pine = r() < (pineK === 1 ? 1 : THREE.MathUtils.clamp(pineK + 0.35 * Math.sin(x * 0.11 + z * 0.13 + ph[2]), 0.05, 0.95));
+    const h = (pine ? 5.2 : 4.4) * size;
+    if (!free(x, z, 0.4) || hides(x, z, h) || near(out.trees, x, z, 1.5 + size * 0.8)) return false;
+    out.trees.push({ x, z, y: height(x, z), h, pine, w: h * (0.9 + r() * 0.35), yaw: r() * 6.28, tone: r(), shade: 0.80 + r() * 0.38 });
+    return true;
+  };
+  const bush = (x, z, s) => { if (free(x, z, 0.3) && !hides(x, z, s * 0.6)) out.bushes.push({ x, z, y: height(x, z), s, yaw: r() * 6.28, tone: r(), shade: 0.8 + r() * 0.4 }); };
+  const rock = (x, z, s) => { if (free(x, z, s * 0.6) && !hides(x, z, s * 0.8) && !near(out.rocks, x, z, s)) out.rocks.push({ x, z, y: height(x, z), s, yaw: r() * 6.28, shade: 0.78 + r() * 0.4 }); };
+  // groves close in, at the sides and behind: the places the home camera shows
+  const spots = [[-9, -25], [-17, -22], [-24.5, -14], [-27, -5], [-28, 4], [-27, 14], [-22, 21.5], [4, -26.5], [8, 27], [16, 25.5], [24, 22], [28, 13], [27, 4], [27, -5], [26, -15], [21, -24]];
+  for (const [gx, gz] of spots) {
+    const n = 3 + (r() * 4 | 0);
+    if (!bare) for (let i = 0, k = 0; i < 26 && k < n; i++) { const a = r() * 6.28, d = Math.sqrt(r()) * 3.6; if (put(gx + Math.cos(a) * d, gz + Math.sin(a) * d, 0.72 + r() * 0.5)) k++; }
+    for (let i = 0; i < (bare ? 1 : 4); i++) { const a = r() * 6.28, d = 1 + r() * 3.6; bush(gx + Math.cos(a) * d, gz + Math.sin(a) * d, 0.45 + r() * 0.6); }
+    for (let i = 0; i < (bare ? 4 : 2); i++) { const a = r() * 6.28, d = 1.5 + r() * 3; rock(gx + Math.cos(a) * d, gz + Math.sin(a) * d, 0.5 + r() * (bare ? 1.6 : 1.0)); }
+  }
+  // the woods on the slopes beyond
+  const cap = qualityMode === 'high' ? 270 : 190;
+  for (let i = 0; i < 1500 && out.trees.length < cap; i++) {
+    const a = r() * 6.28, d = 29 + Math.sqrt(r()) * 27, x = Math.cos(a) * d, z = Math.sin(a) * d;
+    if (Math.max(Math.abs(x), Math.abs(z)) > 56.5) continue;
+    const w = wood(x, z) + (d - 40) * 0.03;
+    if (w < 0.15 + r() * 0.35) { if (i % 9 === 0) rock(x, z, 0.6 + r() * r() * 2.6); else if (i % 7 === 0 && !bare) bush(x, z, 0.5 + r() * 0.8); continue; }
+    if (bare) { if (i % 5 === 0) rock(x, z, 0.8 + r() * r() * 3.4); continue; }
+    put(x, z, 0.8 + r() * 0.6);
+  }
+  return out;
+}
+function plantGroves(parent, plan, biome, blockers) {
+  const pal = PALETTE[biome] || PALETTE.ash, scratch = new THREE.Object3D(), c = new THREE.Color(), hsl = {};
+  new THREE.Color(pal.leaf).getHSL(hsl);
+  const leaf = (o, pine) => {   // deep greens that drift from cool to olive, and one tree in nine turning rust
+    if (biome === 'cryo') c.setHSL(0.50, 0.18, 0.44 + o.tone * 0.12);
+    else if (!pine && o.tone > 0.90) c.setHSL(0.075 + (o.tone - 0.9) * 0.3, 0.60, 0.44);
+    else c.setHSL(hsl.h + (pine ? 0.10 : 0.02) + (o.tone - 0.5) * 0.07, Math.min(0.42, hsl.s * (pine ? 0.52 : 0.68)), (pine ? 0.255 : 0.32) + o.tone * 0.07);
+    return c.convertSRGBToLinear();
+  };
+  const batch = (geo, list, smooth, fn) => {
+    if (!list.length) { geo.dispose(); return null; }
+    const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.92, metalness: 0, flatShading: !smooth, envMapIntensity: 0.55, vertexColors: true });
+    const im = new THREE.InstancedMesh(geo, mat, list.length);
+    list.forEach((o, i) => { fn(o); scratch.updateMatrix(); im.setMatrixAt(i, scratch.matrix); im.setColorAt(i, c.multiplyScalar(o.shade)); });
+    im.castShadow = true; im.receiveShadow = true; im.frustumCulled = false; im.userData.landscape = true;
+    parent.add(im); return im;
+  };
+  const tree = pine => o => { scratch.position.set(o.x, o.y - 0.08, o.z); scratch.rotation.set((o.tone - 0.5) * 0.08, o.yaw, (o.shade - 1) * 0.12); scratch.scale.set(o.w, o.h, o.w); leaf(o, pine); };
+  const pines = batch(groveTreeGeo('pine'), plan.trees.filter(o => o.pine), true, tree(true));
+  const leafy = [...plan.trees.filter(o => !o.pine), ...plan.bushes.map(o => ({ ...o, bush: true }))];
+  const leaves = batch(groveTreeGeo('leaf'), leafy, true, o => {
+    if (!o.bush) return tree(false)(o);
+    scratch.position.set(o.x, o.y - o.s * 1.22, o.z); scratch.rotation.set(0, o.yaw, 0); scratch.scale.set(o.s * 3.4, o.s * 2.7, o.s * 3.0); leaf(o, false);
+  });
+  for (const im of [pines, leaves]) if (im) windify(im.material, 'bend', 0.10);
+  batch(cliffGeo(), plan.rocks, false, o => { scratch.position.set(o.x, o.y + o.s * 0.22, o.z); scratch.rotation.set(0, o.yaw, 0); scratch.scale.set(o.s, o.s * 0.72, o.s * 0.82); c.setHex(pal.stone).multiplyScalar(0.8); });
+  for (const o of plan.trees) blockers.push({ x: o.x, z: o.z, r: 0.35 + o.w * 0.24 });
+  for (const o of plan.bushes) blockers.push({ x: o.x, z: o.z, r: o.s * 0.7 });
+  for (const o of plan.rocks) blockers.push({ x: o.x, z: o.z, r: o.s });
+}
+// The painted ground. Red: how worn to bare earth. Green: brightness (128 = as painted). Blue: 0 lush and cool, 255 dry and warm.
+const LAND_M = 116;
+function landTex(seed, biome, plan, roads, pads) {
+  const N = qualityMode === 'high' ? 1024 : 768, px = N / LAND_M, X = v => (v + LAND_M / 2) * px;
+  const mk = fill => { const cv = document.createElement('canvas'); cv.width = cv.height = N; const g = cv.getContext('2d', { willReadFrequently: true }); g.fillStyle = fill; g.fillRect(0, 0, N, N); g.lineCap = g.lineJoin = 'round'; return g; };
+  const R = mk('#000'), S = mk('#fff'), q = rnd(seed ^ 0x77a1);
+  const line = (g, pts, w, col, off = 0) => {
+    g.strokeStyle = col; g.lineWidth = w * px; g.beginPath();
+    pts.forEach((p, i) => {
+      const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+      g[i ? 'lineTo' : 'moveTo'](X(p[0] - (b[1] - a[1]) / l * off), X(p[1] + (b[0] - a[0]) / l * off));
+    });
+    g.stroke();
+  };
+  const spot = (g, x, z, rad, col, a0, squash = 1) => {
+    const gr = g.createRadialGradient(0, 0, 0, 0, 0, rad * px);
+    gr.addColorStop(0, `rgba(${col},${a0})`); gr.addColorStop(0.55, `rgba(${col},${a0 * 0.62})`); gr.addColorStop(1, `rgba(${col},0)`);
+    g.save(); g.translate(X(x), X(z)); g.scale(1, squash); g.fillStyle = gr; g.fillRect(-rad * px, -rad * px, rad * 2 * px, rad * 2 * px); g.restore();
+  };
+  for (const p of pads) spot(R, p.x, p.z, p.r * 1.9, '255,255,255', p.k);
+  for (const rd of roads) {
+    line(R, rd.pts, rd.w * 1.7, 'rgba(255,255,255,0.10)'); line(R, rd.pts, rd.w * 1.25, 'rgba(255,255,255,0.18)'); line(R, rd.pts, rd.w * 0.95, 'rgba(255,255,255,0.34)');
+    for (const o of [-0.62, 0.62]) { line(S, rd.pts, 0.52, 'rgba(0,0,0,0.13)', o * rd.w * 0.45); line(S, rd.pts, 0.24, 'rgba(0,0,0,0.13)', o * rd.w * 0.45); }
+  }
+  // shade: under each tree, leaning away from the sun, and a soft dark line where the platform meets the ground
+  for (const o of plan.trees) spot(S, o.x + o.h * 0.13, o.z - o.h * 0.04, o.w * 0.52, '0,0,0', 0.62);
+  for (const o of plan.bushes) spot(S, o.x + 0.2, o.z, o.s * 1.7, '0,0,0', 0.45);
+  for (const o of plan.rocks) { spot(S, o.x + o.s * 0.3, o.z, o.s * 1.9, '0,0,0', 0.5); spot(R, o.x, o.z, o.s * 2.2, '255,255,255', 0.35); }
+  { const g = S.createRadialGradient(X(0), X(0), 11 * px, X(0), X(0), 15.5 * px); g.addColorStop(0, 'rgba(0,0,0,0.55)'); g.addColorStop(0.45, 'rgba(0,0,0,0.30)'); g.addColorStop(1, 'rgba(0,0,0,0)'); S.fillStyle = g; S.beginPath(); S.arc(X(0), X(0), 15.5 * px, 0, 7); S.fill(); }
+  // large shapes: three octaves of smooth noise on a small grid, read back with a soft step
+  const G = 64, grid = [0, 1, 2].map(() => Float32Array.from({ length: (G + 1) * (G + 1) }, () => q()));
+  const noise = (k, u, v) => { u = ((u % G) + G) % G; v = ((v % G) + G) % G; const i = u | 0, j = v | 0, fx = u - i, fy = v - j, a = fx * fx * (3 - 2 * fx), b = fy * fy * (3 - 2 * fy), W = G + 1, g = grid[k]; return (g[j * W + i] * (1 - a) + g[j * W + i + 1] * a) * (1 - b) + (g[(j + 1) * W + i] * (1 - a) + g[(j + 1) * W + i + 1] * a) * b; };
+  const rd = R.getImageData(0, 0, N, N), sd = S.getImageData(0, 0, N, N).data, D = rd.data;
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+    const o = (j * N + i) * 4, x = i / px, z = j / px, rr = Math.hypot(x - 58, z - 58);
+    const big = noise(0, x / 13, z / 13) * 0.62 + noise(1, x / 5.2, z / 5.2) * 0.26 + noise(2, x / 1.9, z / 1.9) * 0.12;
+    const hue = noise(1, x / 16 + 31, z / 16 + 9) * 0.6 + noise(2, x / 6 + 12, z / 6 + 40) * 0.28 + noise(0, x / 1.7, z / 1.7) * 0.12;
+    const fine = noise(2, x / 0.9 + 7, z / 0.9 + 3), wear = D[o] / 255;
+    const dirt = THREE.MathUtils.clamp((wear - 0.10 + (fine - 0.5) * 0.42 * (wear > 0.02 ? 1 : 0)) * 1.55, 0, 1);
+    const bare = THREE.MathUtils.smoothstep(big, 0.60, 0.74) * 0.42;   // dry clearings
+    const pool = 1 - 0.52 * THREE.MathUtils.smoothstep(rr, 17, 40);
+    D[o] = 255 * Math.max(dirt, bare * (0.6 + 0.6 * fine));
+    D[o + 1] = THREE.MathUtils.clamp(128 * (0.74 + 0.52 * big) * pool * (0.30 + 0.70 * sd[o] / 255), 0, 255);
+    D[o + 2] = 255 * THREE.MathUtils.smoothstep(hue, 0.26, 0.74);
+    D[o + 3] = 255;
+  }
+  R.putImageData(rd, 0, 0);
+  const t = new THREE.CanvasTexture(R.canvas);
+  t.encoding = THREE.LinearEncoding; t.anisotropy = 4;
+  return t;
+}
+const LAND_DIRT = { ash: 0x8f7657, glass: 0xa79a72, drowned: 0x7a6644, belt: 0x9c6f50, cryo: 0xd3dfe4, capital: 0x8d8468, vex: 0x6a3420, abyssal: 0x2c4a6e };
+let cloudTex = null;
+function landCloudTex() {
+  if (cloudTex) return cloudTex;
+  const N = 128, cv = document.createElement('canvas'); cv.width = cv.height = N;
+  const g = cv.getContext('2d'), q = rnd(909); g.fillStyle = '#000'; g.fillRect(0, 0, N, N);
+  for (let i = 0; i < 46; i++) { const x = q() * N, y = q() * N, e = 9 + q() * 22; tileStamp(x, y, e, N, (a, b) => { const r = g.createRadialGradient(a, b, 0, a, b, e); r.addColorStop(0, 'rgba(255,255,255,0.40)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(a - e, b - e, 2 * e, 2 * e); }); }
+  cloudTex = new THREE.CanvasTexture(cv); cloudTex.wrapS = cloudTex.wrapT = THREE.RepeatWrapping; cloudTex.encoding = THREE.LinearEncoding;
+  return cloudTex;
+}
+const LAND_T = { value: 0 }, LAND_CLOUD = { value: 0.2 };
+if (LOOK) Object.assign(LAND_DIRT, { glass: 0xb3a67c, drowned: 0x65593c, belt: 0x8a6248, cryo: 0x8699a8, capital: 0x7d7568, vex: 0x553124, abyssal: 0x46586a });
+function landMaterial(mat, tex, biome) {
+  const dirt = new THREE.Color(LAND_DIRT[biome] || LAND_DIRT.ash).convertSRGBToLinear();
+  mat.userData.landTex = tex;
+  mat.onBeforeCompile = sh => {
+    sh.uniforms.uLand = { value: tex }; sh.uniforms.uCloud = { value: landCloudTex() }; sh.uniforms.uLandT = LAND_T; sh.uniforms.uCloudK = LAND_CLOUD; sh.uniforms.uDirt = { value: dirt };
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vLand;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvLand = position.xz;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vLand; uniform sampler2D uLand; uniform sampler2D uCloud; uniform float uLandT; uniform float uCloudK; uniform vec3 uDirt;')
+      .replace('#include <color_fragment>', `#include <color_fragment>
+{
+  vec3 lm = texture2D( uLand, vec2( vLand.x / ${LAND_M}.0 + 0.5, 0.5 - vLand.y / ${LAND_M}.0 ) ).rgb;
+  float gl = dot( diffuseColor.rgb, vec3( 0.30, 0.59, 0.11 ) );
+  vec3 g = mix( diffuseColor.rgb * vec3( 0.72, 0.96, 0.78 ), diffuseColor.rgb * vec3( 1.28, 1.04, 0.70 ), lm.b );
+  g = mix( g, uDirt * ( 0.34 + 1.9 * gl ), lm.r );
+  float cl = smoothstep( 0.30, 0.72, texture2D( uCloud, vLand * 0.011 + vec2( uLandT * 0.0032, uLandT * 0.0014 ) ).r );
+  diffuseColor.rgb = g * ( lm.g * 1.5 ) * ( 1.0 - uCloudK * cl );
+}`);
+  };
+  mat.customProgramCacheKey = () => 'snsLand';
+  return mat;
+}
+
 function buildSector(s) {
   bldReset();   // structures mid-build get their own materials back before the old scene is freed
   siegeCamp = null;
@@ -8172,7 +8865,7 @@ function buildSector(s) {
   clearLabels(labelEls);
   clearLabels(skFxEls);
   siteObjs = {}; nodeObjs = {}; baseTurretObjs = {}; skRaiderObjs = {}; skCorpses.length = 0; skCrewObjs = {}; pickRings = {}; relocRigs = {}; skMel.clear();
-  mineralObjs = {}; geyserObjs = {}; geyserList = []; kiteBatch = null; baseHpBars = null; workerObjs = {}; padObjs = {}; boardingObjs = {}; drones = [];
+  mineralObjs = {}; geyserObjs = {}; geyserList = []; runnerBatch = null; baseHpBars = null; workerObjs = {}; padObjs = {}; boardingObjs = {}; drones = [];
   for (const pid in supplyPodObjs) { disposeTree(supplyPodObjs[pid].g); delete supplyPodObjs[pid]; }
   supplyPodObj = null;
   baseObjs = { hq: homeHq };
@@ -8254,13 +8947,13 @@ function buildSector(s) {
     // worn, browner earth round pads and sites, broken up so it does not read as a drawn ring
     const wv = Math.min(1, Math.max(0, wear)) * (0.62 + 0.38 * Math.sin(x * 1.7 + ph[0]) * Math.cos(z * 1.3 + ph[2]));
     if (wv > 0) c.setRGB(c.r * (1 - wv * 0.1), c.g * (1 - wv * 0.16), c.b * (1 - wv * 0.22));
-    const tr = Math.min(1, trailAt(x, z) * 1.6) * (0.8 + 0.2 * Math.sin(x * 2.3) * Math.cos(z * 1.9));
+    const tr = LOOK ? 0 : Math.min(1, trailAt(x, z) * 1.6) * (0.8 + 0.2 * Math.sin(x * 2.3) * Math.cos(z * 1.9));
     if (tr > 0) c.setRGB(c.r * (1 + tr * 0.22), c.g * (1 - tr * 0.26), c.b * (1 - tr * 0.30));
     col.push(c.r, c.g, c.b);
   }
   geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
   geo.computeVertexNormals();
-  ground = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({
+  const groundMat = new THREE.MeshStandardMaterial({
     map: getBiomeTerrainTex(sec.biome),
     normalMap: getBiomeTerrainNormal(sec.biome),
     normalScale: new THREE.Vector2(0.85, 0.85),
@@ -8268,9 +8961,27 @@ function buildSector(s) {
     vertexColors: true,
     roughness: sec.biome === 'glass' || sec.biome === 'drowned' ? 0.78 : 0.96,
     metalness: sec.biome === 'glass' ? 0.22 : 0.05,
-  }));
+  });
+  ground = new THREE.Mesh(geo, groundMat);
   ground.receiveShadow = true;
   sectorGroup.add(ground);
+  let groves = null;
+  if (LOOK) {
+    const keep = [...activeMins.map(m => ({ x: m.x, z: m.z, r: 2.4 })), ...activeGeys.flatMap(gy => { const vb = SNS.ventBank(gy); return [{ x: gy.x, z: gy.z, r: 3.6 }, { x: vb.x, z: vb.z, r: 2.8 }]; }),
+      ...Object.values(SNS.BASE_BUILDINGS).map(b => ({ x: b.wx, z: b.wz, r: 3.6 }))];
+    if (!outpost) for (const d of DRESS_AT) keep.push({ x: d.x, z: d.z, r: d.r - 0.6, low: 1 });
+    groves = planGroves(s.seed ^ 0x2d83, sec.biome, !outpost, keep, ambGroundY);
+    const roads = trails.map(t => {
+      const n = Math.sqrt(t.len2), pts = [];
+      for (let i = 0; i <= 20; i++) { const u = 0.42 + 0.60 * i / 20, bend = Math.sin(u * Math.PI) * 1.4 * Math.sin(t.x * 0.7 + t.z); pts.push([t.x * u - t.z / n * bend, t.z * u + t.x / n * bend]); }
+      return { pts, w: 2.5 };
+    });
+    roads.push({ w: 2.7, pts: Array.from({ length: 49 }, (_, i) => [Math.cos(i / 48 * Math.PI * 2) * 13.9, Math.sin(i / 48 * Math.PI * 2) * 13.9]) });
+    const worn = [...activeGeys.flatMap(gy => { const vb = SNS.ventBank(gy); return [{ x: gy.x, z: gy.z, r: 3.2, k: 0.85 }, { x: vb.x, z: vb.z, r: 2.3, k: 0.75 }]; }), ...activeMins.map(m => ({ x: m.x * 0.955, z: m.z * 0.955, r: 1.5, k: 0.42 }))];
+    if (!outpost) { for (const d of DRESS_AT) worn.push({ x: d.x, z: d.z, r: d.r * 0.8, k: 0.8 }); buildDressing(sectorGroup, activeGeys, ambGroundY); }
+    sectorGroup.userData.groves = groves;
+    landMaterial(groundMat, landTex(s.seed ^ 0x2d83, sec.biome, groves, roads, worn), sec.biome);
+  }
 
   // Painted concrete compound apron & Connecting Road Corridors!
   const concreteMat = new THREE.MeshStandardMaterial({
@@ -8421,7 +9132,7 @@ function buildSector(s) {
   boardingFxGroup = new THREE.Group();
   sectorGroup.add(boardingFxGroup);
 
-  // The Alloy Lodes (Haulers shuttle from them to the relay's chutes) and the Updraft Vents (Ion Kites ride above them)
+  // The Alloy Lodes (Haulers walk from them to the relay) and the Power Stations (Cell Runners walk from them)
   const hubX = SNS.BASE_BUILDINGS.refinery.wx, hubZ = SNS.BASE_BUILDINGS.refinery.wz;
   lodeObj = buildLodeYard(activeMins, !!outpost);
   homeLantern = outpost ? null : makeHomeLantern();
@@ -8432,30 +9143,28 @@ function buildSector(s) {
 
   for (const gy of activeGeys) {
     const g = new THREE.Group();
-    const mesh = makeUpdraftVentMesh();
-    mesh.rotation.y = Math.atan2(hubX - gy.x, hubZ - gy.z);
+    const mesh = makePowerStationMesh();
+    mesh.rotation.y = Math.atan2(-gy.x, -gy.z);   // the door faces the command post
     g.add(mesh);
     const ring = new THREE.Mesh(new THREE.RingGeometry(2.4, 2.62, 28), new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.5, side: THREE.DoubleSide }));
     ring.rotation.x = -Math.PI / 2; ring.position.y = 0.09; g.add(ring);
     g.position.set(gy.x, 0, gy.z);
-    // beta.22 (ruling 88): the ground capacitor bank out behind the vent, the cables' anchors on it and its "+Power" ticks
-    const vb = SNS.ventBank(gy), bank = makeCapacitorBankMesh();
+    // the cooling tower stands where the capacitor bank did (beta.22, ruling 88), so the ground it blocks is unchanged
+    const vb = SNS.ventBank(gy), bank = makeCoolingTowerMesh();
     bank.position.set(vb.x - gy.x, 0.02, vb.z - gy.z); bank.rotation.y = vb.yaw;
     g.add(bank);
-    const cy = Math.cos(vb.yaw), sy = Math.sin(vb.yaw);
-    const anch = BANK_TERMINALS.map(([lx, ly, lz]) => [vb.x + lx * cy + lz * sy, ly + 0.02, vb.z - lx * sy + lz * cy]);
     const ticks = [];
     for (let i = 0; i < 3; i++) {
       const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: powerTickTex(), transparent: true, depthTest: false, fog: false, opacity: 0 }));
-      sp.scale.set(1.5, 0.375, 1); sp.visible = false; sp.renderOrder = 30; sp.position.set(vb.x - gy.x, 2, vb.z - gy.z); g.add(sp);
+      sp.scale.set(1.5, 0.375, 1); sp.visible = false; sp.renderOrder = 30; sp.position.set(0, 2.8, 0); g.add(sp);
       ticks.push(sp);
     }
     sectorGroup.add(g);
-    const go = { key: gy.id, g, mesh, draft: mesh.getObjectByName('draft'), ring, kites: [], bank, cells: bank.userData.cells, anch, ticks, bpos: vb, charge: 0 };
+    const go = { key: gy.id, g, mesh, ring, bank, cells: mesh.userData.cells, ticks, bpos: vb, charge: 0, home: !outpost, routeSig: null, path: null };
     geyserObjs[gy.id] = go;
     geyserList.push(go);
     const vlab = labelEls['geyser_' + gy.id] = mkLabel('node power', true);
-    vlab.title = 'Power Vent: tap for what it does';
+    vlab.title = 'Power Station: tap for what it does';
     vlab.addEventListener('click', ev => { ev.stopPropagation(); if (onPick) onPick({ kind: 'vent', id: gy.id }); });
   }
 
@@ -8479,7 +9188,7 @@ function buildSector(s) {
 
   // tufts and stones keep off the Dropship Strip's deck, its parked hulls and the walkway in front of the ramps (home only)
   const stripKeep = outpost ? [] : (SNS.BASE_LANDING_PADS || []).flatMap(pd => [pd, padAt(pd, -(SNS.PAD_APPROACH || 3.75)), padAt(pd, 2.4)]);
-  addLandscape(sectorGroup, ground, sec.biome, s.seed ^ 0x2d83, CLEAR, [...activeMins, ...activeGeys, ...stripKeep]);
+  addLandscape(sectorGroup, ground, sec.biome, s.seed ^ 0x2d83, CLEAR, [...activeMins, ...activeGeys, ...stripKeep], undefined, groves);
 
   workerFxGroup = new THREE.Group(); sectorGroup.add(workerFxGroup);
   skShotGroup = new THREE.Group(); sectorGroup.add(skShotGroup);
@@ -8596,7 +9305,7 @@ function addOffshoreDeck(ar) {
 function addRaidTerrain(R, ar, coastal) {
   const size = Math.max(120, ar * 5);
   const geometry = new THREE.PlaneGeometry(size, size, 48, 48);
-  const positions = geometry.attributes.position, colors = [];
+  const positions = geometry.attributes.position, colors = [], landK = { ash: 0.70, glass: 0.72, capital: 0.80, drowned: 0.85, cryo: 0.84 }[R.biome] || 0.95;
   for (let i = 0; i < positions.count; i++) {
     const x = positions.getX(i), z = -positions.getY(i);
     const outer = THREE.MathUtils.smoothstep(Math.hypot(x, z), ar + 7, ar + 32);
@@ -8611,7 +9320,11 @@ function addRaidTerrain(R, ar, coastal) {
     }
     positions.setZ(i, height);
     const shade = 0.84 + 0.16 * Math.sin(x * 0.28 + z * 0.14) * Math.cos(z * 0.21);
-    colors.push(shade, shade, shade);
+    if (LOOK) {   // item 91: the land falls off from the lit field, cooler as it goes, in large soft patches
+      const k = THREE.MathUtils.smoothstep(Math.hypot(x, z), ar + 1, ar + 14), big = 0.86 + 0.20 * Math.sin(x * 0.11 + 1.3) * Math.cos(z * 0.13 - x * 0.05) + 0.10 * Math.sin(x * 0.31 - z * 0.27);
+      const f = landK * big;
+      colors.push(f * (1 - 0.46 * k), f * (1 - 0.41 * k), f * (1 - 0.30 * k));
+    } else colors.push(shade, shade, shade);
   }
   geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
   geometry.computeVertexNormals();
@@ -8634,7 +9347,34 @@ function addRaidTerrain(R, ar, coastal) {
   raidGround = floor;
   raidGroundSize = size;
   addLandscape(raidGroup, floor, terrainBiome, (R.tier || 1) * 13241 + (R.wave || 1) * 131, ar + 10, [],
-    coastal ? (x, z) => coastDistance(x, z, ar + 9) < -3.0 : undefined);
+    coastal ? (x, z) => coastDistance(x, z, ar + 9) < -3.0 : undefined, LOOK ? raidGroves(R, ar, terrainBiome) : null);
+}
+// item 91: the land beside the field is what a player sees of the place, so the trees and rocks stand there: dense groups on both
+// flanks from 4.5 m outside the ring, thinner behind it, nothing in front, and none where a squad may land.
+function raidGroves(R, ar, biome) {
+  return (height, dry) => {
+    const r = rnd((R.tier || 1) * 977 + Math.round(ar * 31) + 91), out = { trees: [], bushes: [], rocks: [] };
+    const bare = biome === 'belt' || biome === 'vex' || biome === 'abyssal', cold = biome === 'cryo' || biome === 'glass';
+    const L = R.lantern || {};
+    const ok = (x, z, pad) => {
+      if (dry && !dry(x, z)) return false;
+      const d = Math.hypot(x, z);
+      if (d < ar + 4.5 + pad || (z > 0 && Math.abs(x) < ar * 0.95 + z * 0.35)) return false;
+      return !(Math.hypot(x - (L.x || -999), z - (L.z || 0)) < 5 + pad);
+    };
+    const put = (list, x, z, gap, o) => { if (!ok(x, z, gap * 0.5) || list.some(q => Math.hypot(q.x - x, q.z - z) < gap)) return; list.push(Object.assign({ x, z, y: height(x, z), yaw: r() * 6.28, tone: r(), shade: 0.8 + r() * 0.38 }, o)); };
+    const spots = [];
+    for (const side of [0, Math.PI]) for (const da of [-0.62, -0.18, 0.24]) spots.push([side + (side ? -da : da), ar + 6.5 + r() * 5.5, 1]);
+    for (let i = 0; i < 6; i++) spots.push([-Math.PI / 2 + (i - 2.5) * 0.36, ar + 8 + r() * 8, 0.8]);
+    for (let i = 0; i < 10; i++) spots.push([r() * 6.28, ar + 15 + r() * 16, 1]);
+    for (const [a, d, k] of spots) {
+      const cx = Math.cos(a) * d, cz = Math.sin(a) * d, n = bare ? 0 : Math.round((3 + r() * 3) * k);
+      for (let i = 0; i < n; i++) { const b = r() * 6.28, e = 0.5 + r() * 3.6, h = (cold ? 4.2 : 3.6) + r() * 2.4; put(out.trees, cx + Math.cos(b) * e, cz + Math.sin(b) * e, 2.1, { h, pine: cold || r() < 0.3, w: h * (0.85 + r() * 0.3) }); }
+      for (let i = 0; i < (bare ? 1 : 3); i++) { const b = r() * 6.28, e = 1.5 + r() * 3.4; put(out.bushes, cx + Math.cos(b) * e, cz + Math.sin(b) * e, 1.1, { s: (bare ? 0.3 : 0.5) + r() * 0.5 }); }
+      for (let i = 0; i < (bare ? 5 : 2); i++) { const b = r() * 6.28, e = r() * 4.2; put(out.rocks, cx + Math.cos(b) * e, cz + Math.sin(b) * e, 1.3, { s: 0.5 + r() * r() * (bare ? 2.4 : 1.3) }); }
+    }
+    return out;
+  };
 }
 
 // r3 (6 Dec 2026): a raid structure's static parts, merged one mesh per material. Each structure keeps its own
@@ -8968,8 +9708,11 @@ function drawYardTile(ctx, w, key) {
   }
   ctx.fillStyle = '#d9a62e';
   for (let x = 12; x < w; x += 64) for (const [y, al] of [[w * 0.25, 0.30], [w * 0.75, 0.18]]) { ctx.globalAlpha = al * (0.6 + wear() * 0.4); ctx.fillRect(x, y, 30, 5); }
+  if (LOOK) { ctx.globalAlpha = 0.45; ctx.fillStyle = hexCss(c0); ctx.fillRect(0, 0, w, w); }   // item 91: a quiet stage, the pattern at about half strength
   ctx.globalAlpha = 1;
 }
+// item 91: how bright each floor stands (the pale ones came out at 150 and more of 255, brighter than the troops)
+const YARD_K = { frostbite: 0.33, archon: 0.46, helios: 0.72, rustwall: 0.72, mycelia: 0.80, voltaic: 0.82, citadel: 0.95, smelter: 1.1, vex: 1.25, abyssal: 1.3, null: 1.25 };
 function getYardTex(key) {
   const t = makeCanvasTex('yard_' + key, 512, 512, (ctx, w) => drawYardTile(ctx, w, key));
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
@@ -8989,6 +9732,7 @@ function addArenaYard(R, ar, offshore) {
   }
   geo.setAttribute('color', new THREE.BufferAttribute(cols, 4));
   const yard = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ map: getYardTex(key), vertexColors: true, transparent: true, depthWrite: false, roughness: 0.9, metalness: 0.04 }));
+  if (LOOK) yard.material.color.setScalar(YARD_K[key] || 1);
   yard.rotation.x = -Math.PI / 2; yard.position.y = 0.006; yard.renderOrder = -3; yard.receiveShadow = true; yard.name = 'arenaYard';
   raidGroup.add(yard);
   addArenaWear(ar, offshore, key);
@@ -9006,8 +9750,8 @@ function addArenaWear(ar, offshore, key) {
     for (let i = 0; i < n; i++) { place(i); m.compose(p, q.setFromEuler(e), sc); mesh.setMatrixAt(i, m); mesh.setColorAt(i, col); }
     raidGroup.add(mesh); return mesh;
   };
-  const scorch = inst(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: vfxScorchTex(), transparent: true, opacity: 0.5, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }), 26, i => {
-    const a = r() * 6.28, d = Math.sqrt(r()) * (ar + 1), w = 1.1 + r() * 2.8;
+  const scorch = inst(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: vfxScorchTex(), transparent: true, opacity: LOOK ? 0.3 : 0.5, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }), LOOK ? 8 : 26, i => {
+    const a = r() * 6.28, d = LOOK ? ar * (0.62 + 0.42 * r()) : Math.sqrt(r()) * (ar + 1), w = 1.1 + r() * 2.8;
     p.set(Math.cos(a) * d, 0.02 + i * 0.0002, Math.sin(a) * d); e.set(0, r() * 6.28, 0); sc.set(w, 1, w * (i % 3 ? 0.85 : 0.3)); col.setRGB(1, 1, 1);
   });
   scorch.renderOrder = -2;
@@ -9021,15 +9765,17 @@ function addArenaWear(ar, offshore, key) {
     for (let i = 0; i < 16; i++) { const a = i / 16 * 6.28 + q() * 0.3, d = c * (0.6 + q() * 0.35); ctx.lineWidth = 2 + q() * 4; ctx.beginPath(); ctx.moveTo(c + Math.cos(a) * c * 0.5, c + Math.sin(a) * c * 0.5); ctx.lineTo(c + Math.cos(a + 0.06) * d, c + Math.sin(a + 0.06) * d); ctx.stroke(); }
   });
   const decalMat = (map, opacity) => new THREE.MeshBasicMaterial({ map, transparent: true, opacity, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
-  const craters = inst(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), decalMat(craterTex, 0.85), 9, i => {
-    const a = i * 0.698 + r() * 0.4, d = ar * (0.45 + r() * 0.55), w = 1.8 + r() * 2.4;
+  const craters = inst(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), decalMat(craterTex, LOOK ? 0.5 : 0.85), LOOK ? 3 : 9, i => {
+    const a = i * (LOOK ? 2.1 : 0.698) + r() * 0.4, d = ar * (LOOK ? 0.66 + r() * 0.3 : 0.45 + r() * 0.55), w = 1.8 + r() * 2.4;
     p.set(Math.cos(a) * d, 0.035 + i * 0.0003, Math.sin(a) * d); e.set(0, r() * 6.28, 0); sc.set(w, 1, w); col.setRGB(1, 1, 1);
   });
   craters.renderOrder = -2;
-  const marksTex = makeCanvasTex('arena_sectors', 1024, 1024, (ctx, w) => {
+  const marksTex = makeCanvasTex(LOOK ? 'arena_edge' : 'arena_sectors', 1024, 1024, (ctx, w) => {
     const c = w / 2;
     const ring = (rad, lw, style, dash) => { ctx.setLineDash(dash || []); ctx.strokeStyle = style; ctx.lineWidth = lw; ctx.beginPath(); ctx.arc(c, c, rad, 0, 7); ctx.stroke(); };
-    ring(c - 10, 12, '#f4f7fb'); ring(c - 34, 18, '#f2b53a', [44, 30]); ring(c * 0.62, 7, '#f4f7fb', [30, 22]); ring(c * 0.26, 8, '#f4f7fb');
+    ring(c - 10, 12, '#f4f7fb'); ring(c - 34, 18, '#f2b53a', [44, 30]);
+    if (!LOOK) {   // item 91: only the edge of the field stays painted
+    ring(c * 0.62, 7, '#f4f7fb', [30, 22]); ring(c * 0.26, 8, '#f4f7fb');
     ctx.setLineDash([]);
     for (let i = 0; i < 4; i++) {
       ctx.save(); ctx.translate(c, c); ctx.rotate(i * Math.PI / 2 + Math.PI / 4);
@@ -9040,12 +9786,14 @@ function addArenaWear(ar, offshore, key) {
     }
     ctx.fillStyle = '#f4f7fb'; ctx.font = 'bold 84px monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ['A-1', 'B-2', 'C-3', 'D-4'].forEach((t, i) => ctx.fillText(t, c + Math.cos(i * Math.PI / 2) * c * 0.77, c + Math.sin(i * Math.PI / 2) * c * 0.77));
+    }
+    ctx.setLineDash([]);
     // worn: bite holes out of the paint
     const q = rnd(71); ctx.globalCompositeOperation = 'destination-out';
     for (let i = 0; i < 2600; i++) { ctx.globalAlpha = 0.35 + q() * 0.6; ctx.beginPath(); ctx.arc(q() * w, q() * w, 1 + q() * q() * 13, 0, 7); ctx.fill(); }
     ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
   });
-  const marks = new THREE.Mesh(new THREE.PlaneGeometry(ar * 2.1, ar * 2.1).rotateX(-Math.PI / 2), decalMat(marksTex, 0.62));
+  const marks = new THREE.Mesh(new THREE.PlaneGeometry(ar * 2.1, ar * 2.1).rotateX(-Math.PI / 2), decalMat(marksTex, LOOK ? 0.35 : 0.62));
   marks.position.y = 0.012; marks.renderOrder = -2; raidGroup.add(marks);
   if (offshore) return;
   const L = ARENA_LOOK[key];
@@ -9911,7 +10659,7 @@ function buildRaidScene(R) {
   const gridSz = Math.round(offshore ? (ar + 8) * 1.39 : water ? ar * 1.8 : ar * 2.7);
   const gridHelper = new THREE.GridHelper(gridSz, Math.max(20, Math.round(gridSz / 2)), 0x3b4d6b, 0x1e2a3d);
   gridHelper.material.transparent = true; gridHelper.material.opacity = 0.16;
-  gridHelper.position.y = 0.02; raidGroup.add(gridHelper);
+  gridHelper.position.y = 0.02; if (LOOK) { gridHelper.geometry.dispose(); gridHelper.material.dispose(); } else raidGroup.add(gridHelper);   // item 91: no painted grid
 
   raidDropRing = new THREE.Mesh(new THREE.RingGeometry(ar - 0.85, ar - 0.15, 72), new THREE.MeshBasicMaterial({ color: 0x2ad4ff, transparent: true, opacity: 0.55, side: THREE.DoubleSide }));
   raidDropRing.rotation.x = -Math.PI / 2; raidDropRing.position.y = 0.06; raidGroup.add(raidDropRing);
@@ -9993,14 +10741,15 @@ function buildRaidScene(R) {
   raidFxGroup = new THREE.Group(); raidGroup.add(raidFxGroup);
   for (const group of [raidBurnGroup, raidShotGroup, raidFxGroup]) group.userData.effects = new Map();
   vfxInit(raidGroup, R.faction || 'static'); raidVfx = vfx;
-  raidBlobs = makeBlobLayer(raidGroup, 160);
-  raidHpBars = makeHpBarLayer(raidGroup, 256);
+  if (LOOK) { alienTrueColours(); dangerL = makeDangerLayer(vfx.root); shotL = makeShotLayer(vfx.root); raidShotGroup.userData.shotRoot = vfx.root; }
+  raidBlobs = makeBlobLayer(raidGroup, LOOK ? 320 : 160);
+  raidHpBars = makeHpBarLayer(raidGroup, 256); if (LOOK) raidHpBars.fill.material = hpFillRaidMat();
   raidDiscs = makeDiscLayer(raidGroup, 256);
   raidQueueFx = makeQueueFx(raidGroup);
   raidObjMarker = makeObjectiveMarker(); raidGroup.add(raidObjMarker);
   for (const p of raidDmgPops) p.el.remove(); raidDmgPops = []; raidLastFriendlyHp = null; camShake = 0; raidHoverId = null;
 
-  cam.az = 0; cam.pol = 0.72; cam.dist = Math.min(82, Math.max(42, ar * 2.75)); cam.target.set(0, 0, 2.4);
+  cam.az = 0; cam.pol = RAID_POL; cam.dist = raidDist(ar); cam.target.set(0, 0, 2.4);
   panGlide.x = panGlide.z = 0;
   camGoal = null;
   openRaidFrame(R);   // drawn framed from this very frame: scouting opens still, with no slide or zoom
@@ -10010,6 +10759,7 @@ function buildRaidScene(R) {
   camera.updateMatrixWorld(true);
   buildRaidNight(R, ar);
   applyTod(true);
+  if (LOOK) sigScene(raidGroup);
   shadowDiet(raidGroup);
 }
 
@@ -10321,11 +11071,117 @@ function frameAura(R, dt, t) {
 // slide with a reversal, plus a zoom on phones, over 0.5-1.1 s, at every base and size. A later re-fit (the deck
 // changing height at launch, a resize) is one 0.35 s ease of the offset and the distance together; a change of a few
 // pixels is ignored, and nothing moves while a finger or button is down on the view.
+// Item 87 (24 Dec 2026): the raid is seen from lower and closer, as the base is, so a trooper has a body and not only a helmet. Recenter
+// goes back to this same view.
+const RAID_POL = LOOK ? 0.90 : 0.72;
+const raidDist = ar => LOOK ? Math.min(78, Math.max(36, ar * 2.5)) : Math.min(82, Math.max(42, ar * 2.75));
 let raidFrame = null, raidAutoDist = 0, raidOffY = 0;
 const RAID_REFIT_S = 0.35;
 const raidEase = { t: 1, y0: 0, y1: 0, d0: 0, d1: 0, dist: false };
 const _rfCam = new THREE.PerspectiveCamera(40, 1, 0.5, 360), _rfV = new THREE.Vector3();
-let cachedHudB = 0, cachedBotInset = 0, cachedSideInset = 0, insetAt = 0;
+let cachedHudB = 0, cachedBotInset = 0, cachedSideInset = 0, cachedDeskInset = 0, insetAt = 0;
+// ---- beta.44 item 12: the live defense in the picture.
+// The fight's camera is fitted, not hand-placed: Forward Command and the attackers' entry point (with the width the wave spawns on)
+// are projected through a stand-in camera and the nearest distance is taken at which both lie inside the free part of the view, which
+// is what the top bar, the fight dock and the tab bar leave. It is fitted once and then stands still (ruling #793): it is fitted again
+// only when the window changes shape or the free part moves by more than DEF_CAM_TOL px. Tilt and heading are the home view's.
+const DEF_CAM_FAR = 66, DEF_CAM_TOL = 12, DEF_CAM_PAD = 14, DEF_BAR_PX = { w: 28, h: 4.5 }, DEF_SHOT_PX = 5;
+let defCam = null, defFitCam = null, defFightOn = false, lastFrameState = null, defCamFor = null;
+function defViewFlank(bd) { return (bd.live && bd.live.alert && bd.live.alert.flank) || (bd.alert && bd.alert.flank) || ''; }
+function defViewEntry(flank) {
+  const BD = window.SNS_BASEDEF, r = ((BD && BD.DEFAULT_PLATEAU_R) || 23) + 0.5, a = DEF_FLANK_ANG[flank] != null ? DEF_FLANK_ANG[flank] : -Math.PI / 2;
+  return { x: Math.round(Math.cos(a)) * r, z: Math.round(Math.sin(a)) * r };
+}
+function defViewHq(s) { const h = (s.basedef && s.basedef.live && s.basedef.live.structures && s.basedef.live.structures.hq) || (s.baseLayout && s.baseLayout.hq); return { x: (h && h.x) || 0, z: (h && h.z) || 0 }; }
+// what the HUD leaves of the view, in view px
+function defViewFree(now) {
+  readInsets(now);
+  const st = document.documentElement.style, ti = parseFloat(st.getPropertyValue('--top-inset'));
+  let top = Math.max(cachedHudB, isFinite(ti) ? ti : 0), bot = viewH - cachedBotInset;
+  const dock = document.getElementById('defdock');
+  if (dock && !dock.hidden && renderer) {
+    const r = dock.getBoundingClientRect(), vr = renderer.domElement.getBoundingClientRect();
+    if (r.height > 0) { if ((r.top + r.bottom) / 2 - vr.top < viewH / 2) top = Math.max(top, r.bottom - vr.top); else bot = Math.min(bot, r.top - vr.top); }
+  }
+  return { l: 2 * cachedDeskInset + DEF_CAM_PAD, t: top + DEF_CAM_PAD, r: viewW - cachedSideInset - DEF_CAM_PAD, b: bot - DEF_CAM_PAD };
+}
+function defViewFit(flank, hq, F) {
+  if (!camera || !viewW || !viewH || F.r - F.l < 40 || F.b - F.t < 40) return null;
+  const fc = defFitCam || (defFitCam = new THREE.PerspectiveCamera());
+  fc.fov = camera.fov; fc.aspect = camera.aspect; fc.near = camera.near; fc.far = camera.far;
+  // the base view's own picture offset (the lift on an upright phone, the shift beside a console column), at its resting value
+  const lift = baseLiftRest(), shift = baseShiftRest();
+  if (lift || shift) fc.setViewOffset(viewW, viewH, shift, lift, viewW, viewH); else fc.clearViewOffset();
+  fc.updateProjectionMatrix();
+  const e = defViewEntry(flank), ns = flank === 'north' || flank === 'south', px = ns ? 5 : 0, pz = ns ? 0 : 5;
+  const pts = [[hq.x - 5, 0, hq.z], [hq.x + 5, 0, hq.z], [hq.x, 0, hq.z - 5], [hq.x, 0, hq.z + 5], [hq.x, 8.2, hq.z],   // Forward Command whole (its body is about 5 m to each side), with its bar
+    [e.x - px, 0, e.z - pz], [e.x + px, 0, e.z + pz], [e.x, 3.2, e.z]];
+  const pol = 0.90, az = -0.60, mul = (cam.fit || 1) * (viewH <= 500 && viewW > viewH ? 1.18 : 1);
+  const sp = Math.sin(pol), cp = Math.cos(pol), sa = Math.sin(az), ca = Math.cos(az);
+  const put = (tx, tz, D) => { const d = D * mul; fc.position.set(tx + d * sp * sa, d * cp, tz + d * sp * ca); fc.lookAt(tx, 0, tz); fc.updateMatrixWorld(true); };
+  const box = () => {
+    let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
+    for (const p of pts) {
+      tmp.set(p[0], p[1], p[2]).applyMatrix4(fc.matrixWorldInverse); if (tmp.z > -0.5) return null;
+      tmp.set(p[0], p[1], p[2]).project(fc);
+      const sx = (tmp.x + 1) / 2 * viewW, sy = (1 - tmp.y) / 2 * viewH;
+      x0 = Math.min(x0, sx); x1 = Math.max(x1, sx); y0 = Math.min(y0, sy); y1 = Math.max(y1, sy);
+    }
+    return { x0, x1, y0, y1 };
+  };
+  const ground = (sx, sy) => {   // the ground point under a view pixel
+    tmp.set(sx / viewW * 2 - 1, 1 - sy / viewH * 2, 0.5).unproject(fc);
+    const dx = tmp.x - fc.position.x, dy = tmp.y - fc.position.y, dz = tmp.z - fc.position.z;
+    if (dy > -1e-4) return null;
+    const k = -fc.position.y / dy; return { x: fc.position.x + dx * k, z: fc.position.z + dz * k };
+  };
+  // at one distance: slide the look-at point until the points' box sits in the middle of the free part, then see whether it is inside
+  const tryAt = (D) => {
+    let tx = (hq.x + e.x) / 2, tz = (hq.z + e.z) / 2, b = null;
+    for (let i = 0; i < 5; i++) {
+      put(tx, tz, D); b = box(); if (!b) return null;
+      const g1 = ground((b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2), g2 = ground((F.l + F.r) / 2, (F.t + F.b) / 2); if (!g1 || !g2) return null;
+      tx += g1.x - g2.x; tz += g1.z - g2.z;
+    }
+    put(tx, tz, D); b = box(); if (!b) return null;
+    return { x: tx, z: tz, ok: b.x0 >= F.l && b.x1 <= F.r && b.y0 >= F.t && b.y1 <= F.b };
+  };
+  let lo = camMinDist(), hi = DEF_CAM_FAR, best = tryAt(hi), bestD = hi;
+  if (!best) return null;
+  if (best.ok) { const near = tryAt(lo); if (near && near.ok) { best = near; bestD = lo; } else for (let i = 0; i < 12; i++) { const mid = (lo + hi) / 2, r = tryAt(mid); if (r && r.ok) { hi = mid; best = r; bestD = mid; } else lo = mid; } }
+  return { x: best.x, z: best.z, dist: bestD, pol, az, inside: !!best.ok };
+}
+// where the base view's picture offset comes to rest: the camera update eases to these, the fight's camera is fitted for them
+function baseLiftRest() {
+  const lift = viewW / Math.max(1, viewH) < 0.9 ? Math.round(viewH * 0.12) : 0;
+  if (!LOOK || !lift) return lift;
+  const top = cachedHudB, bot = viewH - cachedBotInset, open = cachedBotInset > viewH * 0.45 && bot - top > 40;   // an upright phone with the console open: Forward Command stands in the strip above it
+  return open ? lift + Math.max(0, Math.round(viewH * 0.275 - (bot + 2))) : -Math.round(viewH * 0.05);   // console away: the base comes to the middle of the screen
+}
+function baseShiftRest() { return LOOK && homeKind === 'land' ? -cachedDeskInset : Math.min(viewW * 0.3, cachedSideInset / 2); }   // a desktop console covers the left: the base moves right of it
+// once a frame: who owns the base camera, and whether the economy's tags are put away (place() reads defFightOn)
+function defViewTick(s, wantMode) {
+  const bd = s && s.basedef, phase = bd ? bd.phase : 'idle', home = wantMode === 'base' && !(s && s.activeBase && s.activeBase !== 'hq');
+  defFightOn = home && phase === 'live';
+  // a fight takes the camera once by itself, however it was started (from the briefing on another screen, after a reload); when the
+  // player takes it back (Recenter, a tap that looks elsewhere) it is theirs for the rest of that fight
+  const fight = bd && (phase === 'prep' || phase === 'live') ? bd.live : null;
+  if (fight && home && activeMode === 'base') { if (!defCam && defCamFor !== fight) defCam = { key: null, fit: null, at: 0 }; defCamFor = fight; } else if (!fight) defCamFor = null;
+  if (!defCam) return;
+  if (!bd || phase === 'idle') { defCam = null; if (activeMode === 'base') recenter(); return; }
+  if (!home || activeMode !== 'base') { defCam.key = null; return; }
+  const now = performance.now();
+  if (defCam.key && now - defCam.at < 200) return;
+  defCam.at = now;
+  const flank = defViewFlank(bd); if (!flank) return;
+  const F = defViewFree(now), hq = defViewHq(s), k = defCam.key;
+  if (k && k.flank === flank && k.w === viewW && k.h === viewH && k.hx === hq.x && k.hz === hq.z && Math.abs(k.side - cachedSideInset) < 1
+    && Math.abs(k.F.l - F.l) <= DEF_CAM_TOL && Math.abs(k.F.t - F.t) <= DEF_CAM_TOL && Math.abs(k.F.r - F.r) <= DEF_CAM_TOL && Math.abs(k.F.b - F.b) <= DEF_CAM_TOL) return;
+  if (pointerHeld) return;
+  const fit = defViewFit(flank, hq, F); if (!fit) return;
+  defCam.key = { flank, w: viewW, h: viewH, hx: hq.x, hz: hq.z, side: cachedSideInset, F };
+  defCam.fit = fit; camGoal = Object.assign({}, fit);
+}
 function readInsets(now) {
   if (now - insetAt < 250 && insetAt > 0) return;
   insetAt = now;
@@ -10334,6 +11190,9 @@ function readInsets(now) {
   cachedHudB = isFinite(t) ? t : 0;
   cachedBotInset = isFinite(b) ? b : 0;
   cachedSideInset = parseFloat(st.getPropertyValue('--side-inset')) || 0;
+  // a desktop console stands at the lower left (ui.js publishes the panel boxes): half of what it takes off the view
+  cachedDeskInset = 0;
+  if (LOOK && homeKind === 'land') for (const b of window.__uiBlocks || []) if (b.l < viewW * 0.1 && b.r > viewW * 0.25 && b.r < viewW * 0.7 && b.b - b.t > viewH * 0.4) cachedDeskInset = Math.max(cachedDeskInset, Math.round(Math.min(b.r / 2, viewW * 0.24)));
 }
 function fitRaidFrame(R) {
   const w = viewW, h = viewH;
@@ -10344,10 +11203,10 @@ function fitRaidFrame(R) {
   const key = `${w}x${h}:${Math.round(top / 6)}:${Math.round(bot / 6)}:${ar}`;
   if (raidFrame && raidFrame.key === key) return raidFrame;
   const band = Math.max(120, h - top - bot), margin = Math.min(16, band * 0.04), ringR = ar + 1;
-  const fit = cam.fit || 1, D0 = Math.min(82, Math.max(42, ar * 2.75)) * fit;   // the default raid distance
+  const fit = cam.fit || 1, D0 = raidDist(ar) * fit;   // the default raid distance
   const measure = (D, rr) => {
     _rfCam.fov = camera.fov; _rfCam.aspect = w / h; _rfCam.updateProjectionMatrix();
-    _rfCam.position.set(0, D * Math.cos(0.72), 2.4 + D * Math.sin(0.72)); _rfCam.lookAt(0, 0, 2.4); _rfCam.updateMatrixWorld(true);
+    _rfCam.position.set(0, D * Math.cos(RAID_POL), 2.4 + D * Math.sin(RAID_POL)); _rfCam.lookAt(0, 0, 2.4); _rfCam.updateMatrixWorld(true);
     const m = { y0: Infinity, y1: -Infinity, x0: Infinity, x1: -Infinity };
     for (let i = 0; i < 32; i++) {
       const a = i / 32 * Math.PI * 2;
@@ -10378,6 +11237,9 @@ function fitRaidFrame(R) {
   let far = D * Math.max(1, fillOf(D) / 0.85);
   for (let i = 0; i < 4; i++) far *= fillOf(far) / 0.85;   // perspective is not exactly 1/D: settle on it
   far = Math.max(D * 1.2, Math.min(96 * fit, far));
+  // a trooper is 1.75 m; seen from this height its upright size on screen is that times sin(angle)
+  raidUnitK = LOOK ? THREE.MathUtils.clamp(24 / (1.75 * Math.sin(RAID_POL) * h / (2 * Math.tan(camera.fov * Math.PI / 360) * D)), 1, 1.45) : 1;
+  if (LOOK) { const ppm = h / (2 * Math.tan(camera.fov * Math.PI / 360) * D); raidBarK = THREE.MathUtils.clamp(26 / (0.99 * ppm), 1, 1.7); raidBarY = THREE.MathUtils.clamp(4 / (0.14 * ppm), 1, 2.4); }
   raidFrame = { key, w, h, offY, dist: D / fit, far: far / fit, top, bot, ringTop: m.y0 - offY, ringBot: m.y1 - offY };
   return raidFrame;
 }
@@ -10443,7 +11305,7 @@ function applyRaidFrame(R, dt) {
 // camera inside the HQ. Base: 22 to 52 (60 on a narrow screen, where cam.fit > 1). Raids keep their own.
 const CAM_CLEAR = 2.4; let camClear = 0;   // Founder #790: strict clearance above terrain & near-plane samples
 function camMinDist() { return activeMode === 'raid' ? 12 : 22; }
-function camMaxDist() { return activeMode === 'raid' && raidFrame ? Math.max(raidFrame.dist * 1.2, Math.min(96, raidFrame.far || 96)) : activeMode === 'raid' ? 96 : baseMaxDist(); }
+function camMaxDist() { return activeMode === 'raid' && raidFrame ? Math.max(raidFrame.dist * 1.2, Math.min(96, raidFrame.far || 96)) : activeMode === 'raid' ? 96 : defCam ? Math.max(baseMaxDist(), DEF_CAM_FAR) : baseMaxDist(); }
 
 // ---------------------------------------------------------------- per-frame master loop
 let lastT = performance.now();
@@ -10458,6 +11320,51 @@ function frame(s, selInfo, c, rafTs) {
   paceSample(ts);
   try { return drawFrame(s, selInfo, c, ts); }
   finally { FP.busy = performance.now() - ts; }
+}
+// ---------------------------------------------------------------- item 124 (24 Dec 2026): no hard cut between base, planet and raid
+// The moment the 3D view changes, the picture that was on screen is kept as a still, torn like a lost signal, over the
+// new view. Once the new view has drawn its first frames the still grows or shrinks a little and fades (0.24 s), so a
+// raid that is still compiling never shows a half-built field. Nothing waits: the game is already in the new view.
+const SWAP = { el: null, live: 0, wait: 0, arr: 1 };
+function swapShot(from, to) {
+  if (!LOOK || !container || !renderer || TITLE.on || TITLE.k > 0 || document.hidden || !viewW || !renderFrameNo) return;
+  const ov = document.getElementById('overlay'), still = !!(reducedMotionQ && reducedMotionQ.matches);
+  if (ov && !ov.hidden && to !== 'raid') return;   // a full page lies over the view: nobody would see it
+  try {
+    renderer.render(scene, camera);
+    const src = renderer.domElement, k = Math.min(1, 900 / src.width), w = Math.round(src.width * k), h = Math.round(src.height * k);
+    const el = SWAP.el || (SWAP.el = Object.assign(document.createElement('canvas'), { className: 'swap-still' }));
+    el.width = w; el.height = h; el.setAttribute('aria-hidden', 'true');
+    const g = el.getContext('2d'); g.drawImage(src, 0, 0, w, h);
+    if (!still) {   // the tear: a few bands slide sideways, thin cyan and rose lines along them
+      const u = h / 100;
+      for (let i = 0; i < 9; i++) {
+        const y = Math.random() * h, bh = (1 + Math.random() * 5) * u, dx = (Math.random() - 0.5) * w * 0.09;
+        g.drawImage(el, 0, y, w, bh, dx, y, w, bh);
+        g.fillStyle = i % 3 ? 'rgba(90,220,255,.34)' : 'rgba(255,90,120,.32)'; g.fillRect(Math.max(0, dx), y, w * (0.25 + Math.random() * 0.6), Math.max(1, u * 0.35));
+      }
+      g.fillStyle = 'rgba(4,10,20,.2)'; for (let y = 0; y < h; y += 4) g.fillRect(0, y, w, 1);
+    }
+    el.className = 'swap-still'; el.style.setProperty('--sw', still ? 1 : to === 'world' ? 0.86 : from === 'world' ? 1.28 : 1.07);
+    if (el.parentNode !== container) container.insertBefore(el, renderer.domElement.nextSibling);
+    el.style.display = ''; SWAP.live = 1; SWAP.wait = 2; container.classList.add('swapping');
+  } catch (e) { SWAP.live = 0; }
+  if (to === 'base' && !still) SWAP.arr = 0;
+  if (to === 'world' && !still) worldCam.dist = worldCamGoal.dist * 1.3;
+}
+function swapTick() {   // after a drawn frame of the new view
+  if (!SWAP.live || --SWAP.wait > 0) return;
+  SWAP.live = 0; SWAP.el.classList.add('out'); container.classList.remove('swapping');
+  setTimeout(() => { if (!SWAP.live && SWAP.el) SWAP.el.style.display = 'none'; }, 320);
+}
+// the base comes up from a low angle, the ridges behind it for a moment; a touch ends it
+function swapArrive(dt) {
+  if (SWAP.arr >= 1) return;
+  if (pointerHeld) { SWAP.arr = 1; return; }
+  SWAP.arr = Math.min(1, SWAP.arr + Math.min(dt, 0.05) / 0.9);
+  const e = 1 - Math.pow(1 - SWAP.arr, 3);
+  view.x = cam.target.x; view.z = cam.target.z; view.az = cam.az;
+  view.pol = 1.16 + (cam.pol - 1.16) * e; view.dist = cam.dist * (0.8 + 0.2 * e);
 }
 function drawFrame(s, selInfo, c, ts) {
   if (!ready) return false;
@@ -10481,6 +11388,7 @@ function drawFrame(s, selInfo, c, ts) {
 
   const wantMode = s.raid ? 'raid' : (selInfo && selInfo.mode === 'world' ? 'world' : 'base');
   if (wantMode !== activeMode) {
+    swapShot(activeMode, wantMode);
     activeMode = wantMode;
     paceSettle(1500);   // a new scene builds and compiles: its first frames say nothing about the settings
     container.classList.toggle('world-view', wantMode === 'world');
@@ -10508,6 +11416,7 @@ function drawFrame(s, selInfo, c, ts) {
       if (renderer) renderer.setClearColor(0x040812, 1);
       scene.fog.near = 180; scene.fog.far = 360;
       if (skyDome) skyDome.visible = false;
+      if (ridgeMesh) ridgeMesh.visible = false;
       // lighting pass: a dim cool ambient for space, the sun keeps to the camera's upper left (frameWorld), and a faint
       // blue bounce from behind lifts the night side, so the globe has a lit face and a terminator
       scene.environment = skyEnvTex();
@@ -10527,9 +11436,11 @@ function drawFrame(s, selInfo, c, ts) {
   if (wantMode === 'world') {
     frameWorld(s, selInfo, dt, t);
     renderer.render(scene, camera);
+    swapTick();
     return true;
   }
 
+  lastFrameState = s; defViewTick(s, wantMode);
   // Smooth camera glide (base / raid)
   if (camGoal) {
     const k = Math.min(1, dt * 6.5);
@@ -10555,7 +11466,7 @@ function drawFrame(s, selInfo, c, ts) {
       thrustMats.forEach(m => m.emissiveIntensity = 1.2 + Math.sin(t * 3) * 0.3);
     }
     hq.position.y += (hqY - hq.position.y) * Math.min(1, dt * 3);
-    // Founder #784: Outpost Relay faces +Z (0 rad) directly toward its 5 intake chutes & symmetrical alloy arc;
+    // Founder #784: Outpost Relay faces +Z (0 rad) directly toward its 5 drop spots & symmetrical alloy arc;
     // home Forward Command keeps its classic -0.2 rad orientation.
     const isOutpostBase = !!(SNS.activeOutpost && SNS.activeOutpost(s));
     hq.rotation.y = isOutpostBase ? 0 : -0.2;
@@ -10563,7 +11474,7 @@ function drawFrame(s, selInfo, c, ts) {
 
   // Momentum after a released drag, then ease the drawn view toward the requested camera
   // a window resized to a different shape moves the far limit: bring a base view that is now too far out back inside it
-  if (wantMode === 'base' && activeMode === 'base' && !camGoal && fpReady()) { const mx = baseMaxDist(); if (cam.dist > mx + 0.01) cam.dist = mx; }
+  if (wantMode === 'base' && activeMode === 'base' && !camGoal && !defCam && fpReady()) { const mx = baseMaxDist(); if (cam.dist > mx + 0.01) cam.dist = mx; }
   if (camGoal) panGlide.x = panGlide.z = 0;
   if (!pointerHeld && (panGlide.x || panGlide.z)) {
     cam.target.x += panGlide.x * dt; cam.target.z += panGlide.z * dt;
@@ -10586,16 +11497,20 @@ function drawFrame(s, selInfo, c, ts) {
     while (da < -Math.PI) da += Math.PI * 2;
     view.az += da * vk;
   }
+  if (wantMode === 'base') swapArrive(dt); else SWAP.arr = 1;   // item 124
+  if (TITLE.on || TITLE.k > 0) { if (wantMode === 'base') frameTitle(dt, t); else if (!TITLE.on) TITLE.k = 0; }   // item 118
   // Founder #790: Clamp polar angle strictly so the camera can never graze or clip beneath terrain hills
-  cam.pol = THREE.MathUtils.clamp(cam.pol, 0.35, 1.18);
-  view.pol = THREE.MathUtils.clamp(view.pol, 0.35, 1.18);
+  const polMax = 1.18 + 0.14 * TITLE.k;   // the title alone may look lower
+  cam.pol = THREE.MathUtils.clamp(cam.pol, 0.35, polMax);
+  view.pol = THREE.MathUtils.clamp(view.pol, 0.35, polMax);
   // Sync camera BEFORE projecting any labels (0-frame lag!)
   if (wantMode === 'raid' && s.raid) applyRaidFrame(s.raid, dt);
   // 9 Dec 2026: a sideways phone is short, so its base is framed a little wider
   const dist = view.dist * (cam.fit || 1) * (wantMode === 'base' && viewH <= 500 && viewW > viewH ? 1.18 : 1);
   // base haze starts just past the plateau's far edge however far out the player zooms (62 and 170 at the default view,
   // as before; a fixed 62 left the back of a zoomed-out base grey) and still thickens toward the hills on the horizon
-  if (wantMode === 'base') { scene.fog.near = Math.max(62, dist + 22); scene.fog.far = Math.max(170, dist * 2.1); }
+  // item 114: the haze follows the zoom and starts behind the platform, so the land falls back and the base stands in front
+  if (wantMode === 'base') { if (LOOK) { scene.fog.near = dist * (1.05 + 0.15 * TITLE.k); scene.fog.far = dist * (2.45 + 1.1 * TITLE.k); } else { scene.fog.near = Math.max(62, dist + 22); scene.fog.far = Math.max(170, dist * 2.1); } }
   const ty = (wantMode === 'base' && hq) ? hq.position.y * 0.45 : 0;
   camera.position.set(
     view.x + dist * Math.sin(view.pol) * Math.sin(view.az),
@@ -10649,12 +11564,19 @@ function drawFrame(s, selInfo, c, ts) {
   // 9 Dec 2026: on a sideways phone the console is a column on the right (ui.js publishes --side-inset), so the base
   // is centred in what is left of it, easing across when the column is hidden or shown
   if (wantMode === 'base') {
-    const lift = viewW / Math.max(1, viewH) < 0.9 ? Math.round(viewH * 0.12) : 0;
     readInsets(performance.now());
-    const goal = Math.min(viewW * 0.3, cachedSideInset / 2);
-    let shift = baseShift + (goal - baseShift) * Math.min(1, dt * 9);
+    let lift = baseLiftRest();
+    if (LOOK && lift) {
+      const lg = lift;
+      lift = Math.abs(lg - baseLift) < 1 || !baseLift ? lg : Math.round(baseLift + (lg - baseLift) * Math.min(1, dt * 9) + Math.sign(lg - baseLift) * 0.5);
+    }
+    if (TITLE.k > 0) lift = Math.round(lift * (1 - TITLE.k) + viewH * (TITLE_POSE[homeKind] || TITLE_POSE.land).lift * TITLE.k);
+    const goal = TITLE.k * viewW * (TITLE_POSE[homeKind] || TITLE_POSE.land).shift + (1 - TITLE.k) * baseShiftRest();
+    let shift = TITLE.k > 0 ? goal : baseShift + (goal - baseShift) * Math.min(1, dt * 9);
     if (Math.abs(goal - shift) < 0.5) shift = goal;
     const v = camera.view, on = !!(lift || shift);
+    const fv = 40 + ((TITLE_POSE[homeKind] || TITLE_POSE.land).fov || 40) * TITLE.k - 40 * TITLE.k;
+    if (Math.abs(camera.fov - fv) > 0.01) { camera.fov = fv; camera.updateProjectionMatrix(); }   // an upright screen looks through a wider lens on the title
     if (lift !== baseLift || shift !== baseShift || (on && (!v || !v.enabled || v.fullWidth !== viewW || v.fullHeight !== viewH))) {
       baseLift = lift; baseShift = shift;
       if (on) camera.setViewOffset(viewW, viewH, shift, lift, viewW, viewH); else camera.clearViewOffset();
@@ -10671,14 +11593,16 @@ function drawFrame(s, selInfo, c, ts) {
   }
   WIND.a.value = windStrength(); if (WIND.a.value > 0) WIND.t.value = t;
   tickTod(now, s, t);
+  if (LOOK && !(reducedMotionQ && reducedMotionQ.matches)) LAND_T.value = t;
   if (wantMode === 'raid') { frameRaid(s, simDt, t); ambRaid(s.raid, simDt, t); }
-  else { frameThreatPill(); frameBase(s, selInfo, c, simDt, t); ambBase(s, simDt, t); frameDefenseLayer(s, simDt, t); }
+  else { frameThreatPill(); frameBase(s, selInfo, c, simDt, t); ambBase(s, simDt, t); frameDefenseLayer(s, simDt, t); frameRoleTurrets(s, simDt, t); }
   updateContactShadows(wantMode);
   hpBarsEnd(wantMode === 'raid' ? raidHpBars : baseHpBars);
   if (wantMode === 'raid') updateRaidDiscs();
   if (now - lastDietAt >= 1500) { lastDietAt = now; shadowDiet(wantMode === 'raid' ? raidGroup : sectorGroup); if (wantMode !== 'raid' && hq) shadowDiet(hq); }
 
   renderer.render(scene, camera);
+  swapTick();
   return true;
 }
 
@@ -10726,13 +11650,21 @@ function layoutWorldCamera() {
   const origin = container.getBoundingClientRect();
   const panel = document.getElementById('worldpanel').getBoundingClientRect();
   const bar = document.getElementById('worldbar').getBoundingClientRect();
-  const stacked = panel.width > w * 0.55;
+  const stacked = panel.width > w * 0.55, compact = stacked || (LOOK && h < 480);
   const right = stacked || !panel.width ? w : panel.left - origin.left - 8;
   const bottom = stacked ? panel.top - origin.top - 6 : h - 53;
   const top = Math.max(55, bar.bottom - origin.top + 5);
   const available = Math.max(100, Math.min(right, bottom - top));
+  if (LOOK) {
+    // the globe stands a quarter taller than the free space: its crown in view, its foot behind the bars
+    const free = Math.max(100, bottom - top), rad = Math.min(free * 0.625, right * 0.485), cy = top + 10 + rad;
+    const a = Math.atan(rad / (h / 2) * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)));
+    camera.setViewOffset(w, h, (w - right) / 2, h / 2 - cy, w, h);
+    worldLayout = { fit: PLANET_R / Math.sin(a) / WORLD_HOME.dist, w, h, right, top, bottom, stacked, compact };
+    return worldLayout;
+  }
   camera.setViewOffset(w, h, (w - right) / 2, (h - top - bottom) / 2, w, h);
-  worldLayout = { fit: Math.max(1, h / available), w, h, right, top, bottom, stacked };
+  worldLayout = { fit: Math.max(1, h / available), w, h, right, top, bottom, stacked, compact };
   return worldLayout;
 }
 
@@ -10823,7 +11755,7 @@ function frameWorld(s, selInfo, dt, t) {
   worldCam.pol += (worldCamGoal.pol - worldCam.pol) * k;
   worldCam.dist += (worldCamGoal.dist - worldCam.dist) * (1 - Math.exp(-dt * 14));
   const layout = layoutWorldCamera();
-  const d = worldCam.dist * layout.fit;
+  const d = Math.max(PLANET_R * 1.35, worldCam.dist * layout.fit);
   camera.position.set(
     d * Math.sin(worldCam.pol) * Math.sin(worldCam.az),
     d * Math.cos(worldCam.pol),
@@ -10831,9 +11763,18 @@ function frameWorld(s, selInfo, dt, t) {
   );
   camera.lookAt(0, 0, 0);
   camera.updateMatrixWorld(true);
-  _sunV.set(-0.62, 0.5, 0.6).normalize().applyQuaternion(camera.quaternion);
+  if (LOOK) _sunV.set(-0.72, 0.5, 0.46); else _sunV.set(-0.62, 0.5, 0.6);
+  _sunV.normalize().applyQuaternion(camera.quaternion);
   sun.position.copy(_sunV).multiplyScalar(48); sun.target.position.set(0, 0, 0); sun.target.updateMatrixWorld();
   rim.position.copy(_sunV).multiplyScalar(-30);
+
+  if (LOOK) {
+    planetU.sun.value.copy(_sunV);
+    planetU.off.value = reducedMotionQ && reducedMotionQ.matches ? 0 : (t * 0.0005) % 1;
+    // a base behind the planet is not drawn at all
+    const see = Math.cos(Math.acos(Math.min(1, PLANET_R / d)) + 0.6);
+    for (const id in worldPinObjs) { const p = worldPinObjs[id]; p.g.visible = p.pos.dot(camera.position) > see * d * p.pos.length(); }
+  }
 
   // Orbiting miniature dropships around HQ
   const hqObj = worldPinObjs.hq;
@@ -10878,7 +11819,7 @@ function frameWorld(s, selInfo, dt, t) {
     : (Object.keys(worldPinObjs).find(k => worldPinObjs[k].base && worldPinObjs[k].base.cleared && worldPinObjs[k].base.key === sg.target) || null);
   const pinIds = Object.keys(worldPinObjs).sort((a, b) => Number(b === sgPin) - Number(a === sgPin) ||
     Number(b === selW) - Number(a === selW) || Number(b === 'hq') - Number(a === 'hq'));
-  const pinWidth = layout.stacked ? 118 : 142, pinHeight = layout.stacked ? 22 : 34;
+  const pinWidth = layout.compact ? (LOOK ? 122 : 118) : 142, pinHeight = layout.compact ? (LOOK ? 38 : 22) : 34;
   // an Echo reclaim in flight: its base's tag counts down and fills a thin cyan line along its foot
   const echo = SNS.echoState ? SNS.echoState(s) : null;
   for (const id of pinIds) {
@@ -10970,7 +11911,7 @@ function makeRelocRig(id, kind, e) {
   rig.thr.visible = false; sectorGroup.add(rig.thr);
   // Landing hologram so the building is never "gone" while it is in the air
   const holoMat = new THREE.MeshBasicMaterial({ color: 0x2ad4ff, transparent: true, opacity: 0.22, depthWrite: false });
-  const holo = turret ? makeBaseTurretMesh() : makeBaseBuildingMesh(kind).g;
+  const holo = turret ? makeHomeTurretMesh() : makeBaseBuildingMesh(kind).g;
   holo.traverse(ch => { if (ch.isMesh) { if (ch.material && ch.material.visible === false) ch.visible = false; else ch.material = holoMat; } });
   rig.dest.add(holo);
   const ringMat = new THREE.MeshBasicMaterial({ color: 0x2ad4ff, transparent: true, opacity: 0.9, side: THREE.DoubleSide, depthWrite: false });
@@ -11069,6 +12010,7 @@ const DEF_BAR_COL = [0, 0x6b7a90, 0x38a0d6, 0x2dd4bf, 0xe0a020, 0xea6a1a];
 const _linC = {};
 function defLin(h) { return _linC[h] || (_linC[h] = new THREE.Color(h).convertSRGBToLinear()); }
 const DEF_STUN = defLin(0x60a5fa);
+const _defFwd = new THREE.Vector3(), _defRt = new THREE.Vector3();
 let defLayer = null;
 // Ruling 305: the enemy approach marker. A flat chevron in the ground plane with its tip on +Z, so a yaw of funnelYaw(dx, dz)
 // points it along the route toward the base.
@@ -11182,7 +12124,7 @@ function defBuildLayer() {
   L.enAir = inst(defBotGeo('air'), [std({ emissive: defLin(0x2a0a0a), vertexColors: true, metalness: 0.45, roughness: 0.42 }), lamp(), frame()], 48);
   L.squad = inst(defBotGeo('ranged').scale(0.72, 0.72, 0.72), [std({ color: defLin(0x5eead4), emissive: defLin(0x053a36), vertexColors: true }), lamp(), frame()], 32);
   const bar = (c) => new THREE.MeshBasicMaterial({ color: defLin(c), transparent: true, opacity: 0.92, depthWrite: false, depthTest: false });
-  L.hpBack = inst(new THREE.PlaneGeometry(1, 0.13), bar(0x0b1220), 200); L.hpFill = inst(new THREE.PlaneGeometry(1, 0.13), bar(0xffffff), 200);
+  L.hpBack = inst(new THREE.PlaneGeometry(1, 0.13), bar(0x0b1220), 200); L.hpFill = inst(new THREE.PlaneGeometry(1, 0.13), bar(0xffffff), 200); L.barKind = [];
   L.hpBack.renderOrder = 30; L.hpFill.renderOrder = 31;
   L.barr = inst(defBarricadeGeo(), std({ map: defPlateTex(), vertexColors: true, roughness: 0.52, metalness: 0.5 }), 8);
   const routeMat = () => new THREE.MeshBasicMaterial({ color: defLin(0xffffff), transparent: true, opacity: 0.9, depthWrite: false, side: THREE.DoubleSide });
@@ -11190,8 +12132,16 @@ function defBuildLayer() {
   L.arrow.renderOrder = 6;
   L.entry = inst(new THREE.RingGeometry(0.62, 0.9, 28).rotateX(-Math.PI / 2), routeMat(), 8);
   L.entry.renderOrder = 6;
-  const lg = new THREE.BufferGeometry(); lg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(48 * 6), 3)); lg.setAttribute('color', new THREE.BufferAttribute(new Float32Array(48 * 6), 3));
-  L.lines = new THREE.LineSegments(lg, new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.95, depthTest: false })); L.lines.frustumCulled = false; L.lines.renderOrder = 28; g.add(L.lines);
+  // beta.44 item 12: shots are streaks at least DEF_SHOT_PX wide, two thirds of it in the shot's true colour (they were 1 px lines): one instanced draw, the welders' beam layout
+  // (STREAK_VS), a dark casing round the true colour and a white spine, blended over what is behind so they read on any ground
+  { const quad = new THREE.PlaneGeometry(1, 1), sg = new THREE.InstancedBufferGeometry(), N = 48;
+    sg.index = quad.index; sg.setAttribute('position', quad.attributes.position);
+    const S = L.shots = { n: 0, cap: N, head: new Float32Array(N * 3), tail: new Float32Array(N * 3), col: new Float32Array(N * 4), w: new Float32Array(N) };
+    S.aH = new THREE.InstancedBufferAttribute(S.head, 3).setUsage(THREE.DynamicDrawUsage); S.aT = new THREE.InstancedBufferAttribute(S.tail, 3).setUsage(THREE.DynamicDrawUsage);
+    S.aC = new THREE.InstancedBufferAttribute(S.col, 4).setUsage(THREE.DynamicDrawUsage); S.aW = new THREE.InstancedBufferAttribute(S.w, 1).setUsage(THREE.DynamicDrawUsage);
+    sg.setAttribute('iHead', S.aH); sg.setAttribute('iTail', S.aT); sg.setAttribute('iSCol', S.aC); sg.setAttribute('iW', S.aW); sg.instanceCount = 0;
+    S.g = sg; S.mesh = new THREE.Mesh(sg, new THREE.ShaderMaterial({ uniforms: { uMinW: { value: 0 } }, vertexShader: STREAK_VS, fragmentShader: DEF_SHOT_FS, transparent: true, depthWrite: false, depthTest: false, side: THREE.DoubleSide }));
+    S.mesh.frustumCulled = false; S.mesh.renderOrder = 28; S.mesh.name = 'defShots'; g.add(S.mesh); }
   L.flash = inst(new THREE.SphereGeometry(0.5, 8, 6), new THREE.MeshBasicMaterial({ color: defLin(0xffffff), transparent: true, opacity: 0.8, depthWrite: false }), 24); L.flash.renderOrder = 27;
   const ringGeo = new THREE.RingGeometry(0.92, 1.0, 40); ringGeo.rotateX(-Math.PI / 2);
   for (let i = 0; i < 14; i++) { const m = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: defLin(0xffffff), transparent: true, opacity: 0.7, depthWrite: false, side: THREE.DoubleSide })); m.visible = false; m.renderOrder = 7; g.add(m); L.rings.push(m); }
@@ -11224,7 +12174,7 @@ function defTurretMarker(L, id, role) {
   L.group.add(g);
   return (L.turretMk[id] = { g, glyph, ring, role });
 }
-function defTracer(L, ax, ay, az, bx, by, bz, col, life) { L.fx.push({ ax, ay, az, bx, by, bz, col, t: life, life }); if (L.fx.length > 48) L.fx.shift(); }
+function defTracer(L, ax, ay, az, bx, by, bz, col, life) { const mz = LOOK && turretMuzzleAt(ax, az); if (mz) { ax = mz.x; ay = mz.y; az = mz.z; } L.fx.push({ ax, ay, az, bx, by, bz, col, t: life, life }); if (L.fx.length > 48) L.fx.shift(); }
 function defFlash(L, x, y, z, col, size) { L.flashes = L.flashes || []; L.flashes.push({ x, y, z, col, size, t: 0.4 }); if (L.flashes.length > 24) L.flashes.shift(); }
 // Ruling 324: a queued alert is shown by the enemy itself. Two or three scouts of the incoming faction stand on the far
 // edge of the threatened flank, outside the Alloy Lodes and every structure, under a clickable "Incoming" pill. The
@@ -11314,7 +12264,7 @@ function frameVanguard(s, L, t) {
   defVan.glow.material.opacity = still ? 0.6 : 0.52 + 0.16 * Math.sin(t * 3);
   let el = labelEls.defThreat;
   if (!el || !el.isConnected) { el = labelEls.defThreat = mkLabel('threat-tag', true); el.dataset.act = 'def_focus'; el.setAttribute('role', 'button'); el.tabIndex = 0; el._html = ''; }
-  const n = al.roster.totalUnits || 0, html = `<b>⚠ Incoming: ${al.factionName} (${n})</b><span>${al.flankLabel} flank · Defend / Fortify</span>`;
+  const n = al.roster.totalUnits || 0, html = `<b>⚠ Attack: ${al.factionName} (${n})</b><span>From the ${al.flankLabel} · Defend live or place walls</span>`;
   if (el._html !== html) { el._html = html; el.innerHTML = html; el.__sig = null; el.__sz = null; }
 }
 // The pill never hides for want of room: off screen or under the console it slides toward Forward Command until it is
@@ -11383,6 +12333,7 @@ function frameDefenseLayer(s, dt, t) {
   if (!bd || (phase === 'idle' && !hasBar && !roleOn) || (s.activeBase && s.activeBase !== 'hq')) { defHideLayer(); return; }
   if (!defLayer) defLayer = defBuildLayer();
   const L = defLayer, g = L.group, live = phase === 'prep' || phase === 'live' ? bd.live : null, bridge = window.SNS_WAVE5_BRIDGE;
+  { const sfx = window.SFX; if (sfx && sfx.defenseFrame) sfx.defenseFrame(bd, camera, dt); }   // shots, casts, breaches, alarms
   g.visible = true;
   const cam = camera.quaternion;
   const gy = (x, z) => groundAt(x, z);
@@ -11410,7 +12361,7 @@ function frameDefenseLayer(s, dt, t) {
       if (st.shotCount > prev && role !== 'repair') {
         let best = null, bestD = (BDm && BDm.TURRET_ROLES[role] ? BDm.TURRET_ROLES[role].range : 12) + 1;
         for (const e of live.enemies) { if (e.dead) continue; const d = Math.hypot(e.x - b.x, e.z - b.z); if (d < bestD) { bestD = d; best = e; } }
-        if (best) { const c = DEF_ROLE_COL[role] || 0xffffff; defTracer(L, b.x, gy(b.x, b.z) + 3.1, b.z, best.x, gy(best.x, best.z) + 0.7, best.z, c, role === 'rail' ? 0.34 : role === 'arc' ? 0.22 : 0.14); }
+        if (best) { const c = DEF_ROLE_COL[role] || 0xffffff; defTracer(L, b.x, gy(b.x, b.z) + 1.4, b.z, best.x, gy(best.x, best.z) + 0.7, best.z, c, role === 'rail' ? 0.34 : role === 'arc' ? 0.22 : 0.14); }
       }
       L.shotSeen[id] = st.shotCount || 0;
       if (role === 'repair' && st.cd > (L.cdSeen[id] || 0) + 0.05) defFlash(L, b.x, gy(b.x, b.z) + 0.3, b.z, 0x4ade80, 3.2);
@@ -11418,6 +12369,12 @@ function frameDefenseLayer(s, dt, t) {
     }
   }
   for (const id in L.turretMk) if (!seenT[id]) L.turretMk[id].g.visible = false;
+  // ---- Forward Command's roof gun: an orange tracer each time its shot counter moves
+  {
+    const n = live && live.hqShots || 0, h = live && live.structures && live.structures.hq;
+    if (h && live.hqAim && n > (L.hqShotSeen || 0)) defTracer(L, h.x, gy(h.x, h.z) + 5.4, h.z, live.hqAim.x, gy(live.hqAim.x, live.hqAim.z) + 0.7, live.hqAim.z, 0xffa94d, 0.18);
+    L.hqShotSeen = n;
+  }
   // ---- barricades (live ones carry their damage)
   const bars = live ? live.barricades : bd.barricades;
   L.barr.count = 0;
@@ -11470,15 +12427,24 @@ function frameDefenseLayer(s, dt, t) {
     L.entry.count = ne; L.entry.instanceMatrix.needsUpdate = true; if (L.entry.instanceColor) L.entry.instanceColor.needsUpdate = true;
   }
   // ---- attackers, squads, health bars
-  let nm = 0, nr = 0, na = 0, nb = 0, ns = 0; L.hpBack.count = 0; L.hpFill.count = 0;
-  const bar = (x, y, z, frac, w) => {
-    if (L.hpBack.count >= 200) return; const i = L.hpBack.count++; L.hpFill.count = L.hpBack.count;
-    _glP.set(x, y, z); _glS.set(w, 1, 1); _glM.compose(_glP, cam, _glS); L.hpBack.setMatrixAt(i, _glM);
-    const f = Math.max(0.02, Math.min(1, frac)); _glP.set(x - w * (1 - f) / 2, y, z + 0.001); _glS.set(w * f, 1, 1); _glM.compose(_glP, cam, _glS); L.hpFill.setMatrixAt(i, _glM);
-    _glC.copy(defLin(f > 0.55 ? 0x4ade80 : f > 0.28 ? 0xfbbf24 : 0xef4444)); L.hpFill.setColorAt(i, _glC);
+  let nm = 0, nr = 0, na = 0, nb = 0, ns = 0; L.hpBack.count = 0; L.hpFill.count = 0; L.barKind.length = 0;
+  // beta.44 item 12: a bar is never smaller than DEF_BAR_PX on the screen, however far the camera stands (it was 12 x 1.4 px), in a dark
+  // casing one pixel wide. Red is the enemy's, green to amber is ours. It is laid out along the camera's own right and up, so it stays level.
+  _defFwd.set(0, 0, -1).applyQuaternion(cam); _defRt.set(1, 0, 0).applyQuaternion(cam);
+  const pxK = 2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2) / Math.max(1, viewH);
+  const bar = (x, y, z, frac, w, kind) => {
+    if (L.hpBack.count >= 200) return; const i = L.hpBack.count++; L.hpFill.count = L.hpBack.count; L.barKind.push(kind || 'own');
+    const m = pxK * Math.max(1, (x - camera.position.x) * _defFwd.x + (y - camera.position.y) * _defFwd.y + (z - camera.position.z) * _defFwd.z);   // metres per pixel at the bar
+    const bw = Math.max(w, DEF_BAR_PX.w * m), bh = Math.max(0.13, DEF_BAR_PX.h * m); y += bh / 2 - 0.065;   // a taller bar grows upward, off the unit's head
+    _glP.set(x, y, z); _glS.set(bw + 2 * m, (bh + 2 * m) / 0.13, 1); _glM.compose(_glP, cam, _glS); L.hpBack.setMatrixAt(i, _glM);
+    const f = Math.max(0.02, Math.min(1, frac)), off = -bw * (1 - f) / 2;
+    _glP.set(x + _defRt.x * off - _defFwd.x * 0.02, y + _defRt.y * off - _defFwd.y * 0.02, z + _defRt.z * off - _defFwd.z * 0.02); _glS.set(bw * f, bh / 0.13, 1); _glM.compose(_glP, cam, _glS); L.hpFill.setMatrixAt(i, _glM);
+    _glC.copy(defLin(kind === 'enemy' ? 0xef4444 : f > 0.5 ? 0x4ade80 : 0xfbbf24)); L.hpFill.setColorAt(i, _glC);
   };
   if (live) {
     const aliveNow = {};
+    let foes = 0; for (const e of live.enemies) if (!e.dead) foes++;
+    const allBars = phase === 'live' && foes <= 16;   // every attacker shows its health while the field is not crowded; a hurt one always does (ruling 325)
     for (const e of live.enemies) {
       if (e.dead) { if (L.alive[e.id]) { defFlash(L, e.x, gy(e.x, e.z) + 0.6, e.z, DEF_FACTION_COL[e.faction] || 0xffffff, 1.6); delete L.alive[e.id]; } continue; }
       aliveNow[e.id] = 1; L.alive[e.id] = 1;
@@ -11489,7 +12455,7 @@ function frameDefenseLayer(s, dt, t) {
       _glE.set(0, Math.atan2((layout.hq ? layout.hq.x : 0) - e.x, (layout.hq ? layout.hq.z : 0) - e.z), 0);   // face what they march on
       _glQ.setFromEuler(_glE); _glP.set(e.x, y + hh * sc / 2, e.z); _glS.set(sc, sc, sc); _glM.compose(_glP, _glQ, _glS);
       mesh.setMatrixAt(idx, _glM); _glC.copy(defLin(DEF_FACTION_COL[e.faction] || 0xef4444)); if (e.stunT > 0 || e.hijackT > 0) _glC.lerp(DEF_STUN, 0.6); mesh.setColorAt(idx, _glC);
-      if (e.hp < e.maxHp || e.shield > 0) bar(e.x, y + hh * sc + 0.45, e.z, (e.hp + (e.shield || 0)) / (e.maxHp + (e.maxShield || 0)), 1.1);
+      if (allBars || e.hp < e.maxHp || e.shield > 0) bar(e.x, y + hh * sc + 0.45, e.z, (e.hp + (e.shield || 0)) / (e.maxHp + (e.maxShield || 0)), 1.1, 'enemy');
       // an attacker that just fired shows a tracer toward what it is hitting
       const seen = L.cdSeen[e.id] || 0;
       if (e.cd > seen + 0.05 && e.range > 3) {
@@ -11504,14 +12470,14 @@ function frameDefenseLayer(s, dt, t) {
     for (const q of live.squads) {
       if (q.dead || q.retreated || ns >= 32) continue;
       const y = gy(q.x, q.z); _glE.set(0, 0, 0); _glQ.setFromEuler(_glE); _glP.set(q.x, y + 0.6, q.z); _glS.set(1, 1, 1); _glM.compose(_glP, _glQ, _glS); L.squad.setMatrixAt(ns++, _glM);
-      if (q.hp < q.maxHp) bar(q.x, y + 1.35, q.z, q.hp / q.maxHp, 0.9);
+      if (q.hp < q.maxHp) bar(q.x, y + 1.35, q.z, q.hp / q.maxHp, 0.9, 'squad');
       const seen = L.cdSeen[q.id] || 0;
       if (q.cd > seen + 0.05 && q.range > 3) { let best = null, bestD = q.range + 1; for (const e of live.enemies) { if (e.dead) continue; const d = Math.hypot(e.x - q.x, e.z - q.z); if (d < bestD) { bestD = d; best = e; } } if (best) defTracer(L, q.x, y + 0.8, q.z, best.x, gy(best.x, best.z) + 0.7, best.z, 0x5eead4, 0.12); }
       L.cdSeen[q.id] = q.cd || 0;
     }
-    const hq = live.structures.hq; if (hq) bar(hq.x, 7.4, hq.z, hq.hp / hq.maxHp, 3.2);
-    for (const id in live.structures) { const q = live.structures[id]; if (id !== 'hq' && q.hp < q.maxHp && q.hp > 0) bar(q.x, 4.2, q.z, q.hp / q.maxHp, 1.8); }
-    for (const q of live.barricades) if (q.hp > 0 && q.hp < q.maxHp) bar(q.x, 2.6, q.z, q.hp / q.maxHp, 1.6);
+    const hq = live.structures.hq; if (hq) bar(hq.x, 7.4, hq.z, hq.hp / hq.maxHp, 3.2, 'hq');
+    for (const id in live.structures) { const q = live.structures[id], tur = q.kind === 'turret'; if (id !== 'hq' && q.hp > 0 && (q.hp < q.maxHp || (tur && phase === 'live'))) bar(q.x, 4.2, q.z, q.hp / q.maxHp, 1.8, tur ? 'turret' : 'building'); }
+    for (const q of live.barricades) if (q.hp > 0 && q.hp < q.maxHp) bar(q.x, 2.6, q.z, q.hp / q.maxHp, 1.6, 'wall');
   }
   for (const [m, n] of [[L.enMelee, nm], [L.enRanged, nr], [L.enAir, na], [L.squad, ns]]) { m.count = Math.min(n, m.instanceMatrix.count); m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
   L.hpBack.instanceMatrix.needsUpdate = true; L.hpFill.instanceMatrix.needsUpdate = true; if (L.hpFill.instanceColor) L.hpFill.instanceColor.needsUpdate = true;
@@ -11533,10 +12499,15 @@ function frameDefenseLayer(s, dt, t) {
   } else { L.evFor = null; L.alive = {}; L.shotSeen = {}; L.cdSeen = {}; }
   for (let i = ri; i < L.rings.length; i++) L.rings[i].visible = false;
   // ---- tracers (one LineSegments) and flashes (one InstancedMesh)
-  const pos = L.lines.geometry.attributes.position, col = L.lines.geometry.attributes.color; let li = 0;
+  const S = L.shots; let li = 0;
   for (let i = L.fx.length - 1; i >= 0; i--) { const f = L.fx[i]; f.t -= dt; if (f.t <= 0) L.fx.splice(i, 1); }
-  for (const f of L.fx) { if (li >= 48) break; const a = Math.max(0, f.t / f.life); _glC.copy(defLin(f.col)); pos.setXYZ(li * 2, f.ax, f.ay, f.az); pos.setXYZ(li * 2 + 1, f.bx, f.by, f.bz); col.setXYZ(li * 2, _glC.r * a, _glC.g * a, _glC.b * a); col.setXYZ(li * 2 + 1, _glC.r * a, _glC.g * a, _glC.b * a); li++; }
-  L.lines.geometry.setDrawRange(0, li * 2); pos.needsUpdate = true; col.needsUpdate = true;
+  for (const f of L.fx) {
+    if (li >= S.cap) break; const a = Math.max(0, f.t / f.life), o3 = li * 3, o4 = li * 4; _glC.copy(defLin(f.col));
+    S.tail[o3] = f.ax; S.tail[o3 + 1] = f.ay; S.tail[o3 + 2] = f.az; S.head[o3] = f.bx; S.head[o3 + 1] = f.by; S.head[o3 + 2] = f.bz;
+    S.col[o4] = _glC.r; S.col[o4 + 1] = _glC.g; S.col[o4 + 2] = _glC.b; S.col[o4 + 3] = 0.35 + 0.65 * a; S.w[li] = f.life > 0.3 ? 0.4 : 0.22; li++;
+  }
+  S.n = li; S.g.instanceCount = li; S.mesh.visible = li > 0; S.mesh.material.uniforms.uMinW.value = DEF_SHOT_PX * pxK;
+  if (li) { S.aH.updateRange.count = S.aT.updateRange.count = li * 3; S.aC.updateRange.count = li * 4; S.aW.updateRange.count = li; S.aH.needsUpdate = S.aT.needsUpdate = S.aC.needsUpdate = S.aW.needsUpdate = true; }
   const fl = L.flashes || []; let fi = 0;
   for (let i = fl.length - 1; i >= 0; i--) { fl[i].t -= dt; if (fl[i].t <= 0) fl.splice(i, 1); }
   for (const f of fl) { if (fi >= 24) break; const k = 1 - f.t / 0.4; _glP.set(f.x, f.y, f.z); _glQ.identity(); _glS.setScalar(f.size * (0.35 + k)); _glM.compose(_glP, _glQ, _glS); L.flash.setMatrixAt(fi, _glM); _glC.copy(defLin(f.col)); L.flash.setColorAt(fi, _glC); fi++; }
@@ -12081,6 +13052,194 @@ function buildHangarEvolution(host, tier) {
 }
 
 const _zAxis = new THREE.Vector3(0, 0, 1);
+// ---------------------------------------------------------------- items 123 and 127: an upgrade is seen, a finished building arrives
+// The levels a player can raise are read four times a second. A level that went up plays on the building it belongs to: a
+// ring, a sweep of light, a dozen rising motes and a small tag. Levels bought under a full page wait until the page closes.
+// Loading a save, a Rollback and a visit to another base only take the new numbers.
+const UPG = { s: null, key: '', at: -1, seen: -1, last: null, wait: [], next: 0, host: {} };
+const UPG_HOST = { smelter: 'refinery', grid: 'power', drill: 'barracks', decoder: 'lab', press: 'refinery', array: 'lab', treads: 'refinery', pumps: 'power', sorting: 'refinery', scrubbers: 'lab', jigs: 'barracks', rifling: 'barracks', lamina: 'barracks', emitters: 'lab', rails: 'hangar', antenna: 'lab', relays: 'hangar', codecs: 'lab', window: 'hangar' };
+function upgLevels(s, evo) {
+  const m = { evo };
+  for (const k in s.engines || {}) m['e:' + k] = (s.engines[k] && s.engines[k].lvl) || 0;
+  for (const k in s.workshop || {}) m['w:' + k] = +s.workshop[k] || 0;
+  for (const k in s.research || {}) m['r:' + k] = +s.research[k] || 0;
+  return m;
+}
+function upgName(k) {
+  const id = k.slice(2);
+  if (k === 'evo') return 'Forward Command';
+  const o = k[0] === 'e' ? SNS.BASE_ENGINES && SNS.BASE_ENGINES[id] : k[0] === 'w' ? SNS.WORKSHOP_BY_ID && SNS.WORKSHOP_BY_ID[id] : SNS.RESEARCH_BY_ID && SNS.RESEARCH_BY_ID[id];
+  return o ? o.name : '';
+}
+const _upgV = new THREE.Vector3();
+function upgHost(s, id) {
+  if (id === 'hq') return homeHq && homeHq.g ? { x: 0, z: 0, y: 6.6, foot: 5.2, obj: null } : null;
+  if (id === 'power') {   // the station nearest to the middle of the picture
+    let best = null, bd = 1e9;
+    for (const o of geyserList) { if (!o.g || !o.g.visible) continue; const d = Math.hypot(o.g.position.x - view.x, o.g.position.z - view.z); if (d < bd) { bd = d; best = o; } }
+    return best ? { x: best.g.position.x, z: best.g.position.z, y: 4.6, foot: 2.2, obj: null } : null;
+  }
+  const o = baseObjs[id], e = SNS.buildingEntry(s, id);
+  if (!o || !o.g.visible || !e || e.status !== 'built' || e.move) return null;
+  return { x: o.g.position.x, z: o.g.position.z, y: id === 'refinery' ? 5.0 : 3.6, foot: 2.6, obj: o.g, key: 'b:' + id, id };
+}
+function frameUpgrades(s, op, t) {
+  if (!LOOK) return;
+  if (t - UPG.at < 0.25 && t >= UPG.at) return;
+  const gap = t - UPG.at; UPG.at = t;
+  if (op) { UPG.last = null; return; }
+  const rt = growResearchTier(s), evo = baseEvoLevel(s, rt, SNS.liberationCount ? SNS.liberationCount(s) : 0), now = upgLevels(s, evo >= 7 ? 3 : evo >= 5 ? 2 : evo >= 3 ? 1 : 0);
+  if (!UPG.last || UPG.s !== s || UPG.key !== curSectorKey || gap > 2 || gap < 0) { UPG.s = s; UPG.key = curSectorKey; UPG.last = now; UPG.wait.length = 0; return; }
+  for (const k in now) {
+    if (now[k] <= (UPG.last[k] || 0)) continue;
+    const host = k === 'evo' ? 'hq' : k[0] === 'r' ? 'lab' : UPG_HOST[k.slice(2)];
+    if (!host || !upgName(k)) continue;
+    const i = UPG.wait.findIndex(w => w.host === host); if (i >= 0) UPG.wait.splice(i, 1);   // one a building: the newest
+    UPG.wait.push({ host, k, lvl: k === 'evo' ? evo : now[k], evo: k === 'evo' });
+  }
+  UPG.last = now;
+  if (!UPG.wait.length || t < UPG.next || TITLE.k > 0) return;
+  const ov = typeof document !== 'undefined' && document.getElementById('overlay');
+  if (ov && !ov.hidden) return;
+  if (UPG.wait.length > 4) UPG.wait.splice(0, UPG.wait.length - 4);
+  const w = UPG.wait.shift(), h = upgHost(s, w.host);
+  if (!h || (!w.evo && t - (UPG.host[w.host] || -99) < (w.k[0] === 'e' ? 45 : 6))) return;   // the auto-buyers do not turn a building into a lamp
+  UPG.host[w.host] = t; UPG.next = t + 0.45;
+  const still = !!(reducedMotionQ && reducedMotionQ.matches);
+  momentTag(h.x, h.y, h.z, 'Level ' + w.lvl, upgName(w.k), 1.6, t, h.id);
+  if (h.obj) bldPulse(h.obj, h.key); else if (vfx) vfxRing(h.x, h.z, 0.8, h.foot + 1.6, OWN_RING, 0.6, 0.55, 0.14);
+  if (!still) for (let i = 0; i < 12; i++) {
+    const a = i / 12 * 6.283 + Math.random() * 0.4, r = h.foot * (0.7 + Math.random() * 0.35);
+    vfxEmit({ x: h.x + Math.cos(a) * r, y: 0.4 + Math.random() * 0.5, z: h.z + Math.sin(a) * r, vy: 2.4 + Math.random() * 1.8, drag: 0.96, life: 0.9 + Math.random() * 0.5, s0: 0.34, s1: 0.06, c0: 0xffffff, c1: TEAM.glow, delay: 0.1 + Math.random() * 0.35 });
+  }
+  if (w.evo && !still) for (let i = 0; i < 24; i++) {   // the lamps on the platform's edge answer one after the other
+    const k = (i / 3) | 0, f = (i % 3) / 3, a0 = k * Math.PI / 4 + Math.PI / 8, a1 = a0 + Math.PI / 4;
+    vfxEmit({ x: 12.15 * (Math.cos(a0) * (1 - f) + Math.cos(a1) * f), y: 0.35, z: 12.15 * (Math.sin(a0) * (1 - f) + Math.sin(a1) * f), life: 0.55, s0: 1.7, s1: 0.5, c0: 0xffffff, c1: TEAM.glow, delay: 0.15 + i * 0.045 });
+  }
+}
+// ---------------------------------------------------------------- item 125 (24 Dec 2026): what an attack does to the base's look
+// Reads s.basedef and changes nothing in it. Arrival: dust and a red glow on the ground where the attackers stand up.
+// During the fight a hurt building smokes, a badly hurt one burns, one that goes down flashes once. A win sends one cyan
+// ring out from Forward Command, the platform's lamps answer it, and a thin band of light stays on the platform's edge
+// while the boost lasts. After a loss the lamps flicker and stay low, with two thin columns of smoke, while the output
+// penalty lasts. Nothing is destroyed: the simulation has mended everything by then.
+const DRAMA = { live: null, seen: new Set(), down: {}, smoke: {}, out: null, dim: 1, want: 1, flick: 0, band: null, col: 0, applied: 1 };
+const dramaDim = () => DRAMA.dim;
+function dramaSpot(e) { return { x: e.x, z: e.z }; }
+function frameDefenseDrama(s, op, dt, t) {
+  if (!LOOK) return;
+  const D = DRAMA, bd = s.basedef, home = !op, live = home && bd && (bd.phase === 'prep' || bd.phase === 'live') ? bd.live : null, still = !!(reducedMotionQ && reducedMotionQ.matches);
+  if (live !== D.live) { D.live = live; D.seen.clear(); D.down = {}; D.smoke = {}; if (live) D.out = bd.lastOutcome || null; }
+  if (live) {
+    // arrival: up to five places a wave
+    const fresh = [];
+    for (const e of live.enemies) if (!D.seen.has(e.id)) {
+      D.seen.add(e.id); if (e.dead) continue;
+      const near = fresh.find(q => (q.x - e.x) ** 2 + (q.z - e.z) ** 2 < 20); if (near) near.n++; else if (fresh.length < 5) fresh.push({ ...dramaSpot(e), n: 1 });
+    }
+    fresh.forEach((q, i) => {
+      const y = groundAt(q.x, q.z), w = i * 0.12, r = 1.6 + Math.min(1.6, q.n * 0.3);
+      vfxEmit({ x: q.x, y: y + 0.3, z: q.z, life: 1.7, s0: r * 2.6, s1: r * 3.6, c0: 0xff3a26, c1: 0x5a0a06, a: 0.75, delay: w });
+      vfxEmit({ x: q.x, y: y + 0.4, z: q.z, life: 0.35, s0: r * 1.1, s1: r * 2.2, c0: 0xffd0b0, c1: 0xff4a2a, a: 0.9, delay: w });
+      _vfxKeep++;
+      for (let k = 0; k < 9; k++) {
+        const a = k / 9 * 6.283 + Math.random() * 0.3, sp = r * (1.3 + Math.random() * 0.5);
+        vfxEmit({ smoke: true, x: q.x + Math.cos(a) * 0.5, y: y + 0.3, z: q.z + Math.sin(a) * 0.5, vx: Math.cos(a) * sp, vy: 0.5 + Math.random() * 0.5, vz: Math.sin(a) * sp, drag: 0.84, life: 1.0 + Math.random() * 0.5, s0: 0.7, s1: 2.0, c0: 0x8a7058, c1: 0xb7a48c, a: 0.5, spin: (Math.random() - 0.5) * 1.1, delay: w });
+      }
+      _vfxKeep--;
+      if (!still) vfxSparks(q.x, y + 0.6, q.z, 0xff6a3c, 7, 4.2);
+    });
+    // damage: at most three buildings smoke at a time, the worst first
+    const hurt = [];
+    for (const id in live.structures) {
+      const st = live.structures[id], f = st.maxHp ? st.hp / st.maxHp : 1, downNow = !!st.disabled || st.hp <= 0;
+      if (downNow && !D.down[id]) {
+        D.down[id] = 1;
+        const y = groundAt(st.x, st.z);
+        vfxExplosion(st.x, st.z, st.kind === 'turret' ? 0.62 : 0.85, { decal: false }); if (!still) shake(0.12);
+        vfxSparks(st.x, y + 1.4, st.z, 0x9fe8ff, 8, 4);
+      } else if (!downNow && D.down[id]) delete D.down[id];   // a repair brought it back
+      if (f < 0.62 || downNow) hurt.push({ id, st, f: downNow ? 0 : f });
+    }
+    hurt.sort((a, b) => a.f - b.f);
+    for (const h of hurt.slice(0, 3)) {
+      const big = h.id === 'hq', top = h.st.kind === 'turret' ? 1.7 : big ? 4.6 : 2.5;
+      D.smoke[h.id] = (D.smoke[h.id] || 0) - dt;
+      if (D.smoke[h.id] > 0) continue;
+      D.smoke[h.id] = h.f < 0.34 ? 0.1 : 0.22;
+      const x = h.st.x + (big ? 1.4 : 0.5) + (Math.random() - 0.5) * 0.4, z = h.st.z + (Math.random() - 0.5) * 0.4, y = groundAt(h.st.x, h.st.z) + top;
+      _vfxKeep++;
+      vfxEmit({ smoke: true, x, y, z, vx: 0.5 + Math.random() * 0.2, vy: 1.5, vz: 0.12, drag: 0.98, life: 2.1, s0: 0.85, s1: 2.7, c0: h.f < 0.34 ? 0x0c0d11 : 0x3c4048, c1: h.f < 0.34 ? 0x3a3e46 : 0x8a9098, a: 1, spin: (Math.random() - 0.5) * 0.8 });
+      _vfxKeep--;
+      if (h.f < 0.34) vfxEmit({ x, y: y - 0.15, z, vy: 1.1, life: 0.4, s0: 1.3, s1: 0.4, c0: 0xff7a1e, c1: 0xff2a06, a: 0.8 });
+    }
+  }
+  // how it ended
+  const o = home && bd && bd.phase === 'idle' ? bd.lastOutcome : null;
+  if (o && o !== D.out) {
+    const first = D.out === null && !D.armed; D.out = o; D.armed = true;
+    if (!first) {
+      if (o.result === 'win') {
+        vfxRing(0, 0, 3, 17, OWN_RING, 0.95, 0.5, 0.35);
+        if (!still) for (let i = 0; i < 24; i++) {
+          const k = (i / 3) | 0, f = (i % 3) / 3, a0 = k * Math.PI / 4 + Math.PI / 8, a1 = a0 + Math.PI / 4;
+          vfxEmit({ x: 12.15 * (Math.cos(a0) * (1 - f) + Math.cos(a1) * f), y: 0.45, z: 12.15 * (Math.sin(a0) * (1 - f) + Math.sin(a1) * f), life: 0.6, s0: 1.9, s1: 0.5, c0: 0xffffff, c1: TEAM.glow, delay: 0.35 + i * 0.04 });
+        }
+      } else D.flick = still ? 0 : 1.3;
+    }
+  } else if (home && bd && !D.armed) { D.armed = true; D.out = bd.lastOutcome || null; }
+  const jam = home && bd && bd.interference && bd.interference.remainingSecs > 0, fort = home && bd && bd.fortified && bd.fortified.remainingSecs > 0;
+  D.want = jam ? 0.4 : 1;
+  D.flick = Math.max(0, D.flick - dt);
+  D.dim = D.flick > 0 ? (Math.sin(t * 31) + Math.sin(t * 47) > 0.2 ? 1 : 0.15) : D.dim + (D.want - D.dim) * Math.min(1, dt * 3);
+  if (Math.abs(D.want - D.dim) < 0.01 && !D.flick) D.dim = D.want;
+  if (Math.abs(D.dim - D.applied) > 0.03 || (D.dim === D.want && D.applied !== D.dim)) { D.applied = D.dim; applyTod(true); updateBaseNightVisuals(todCur.night); }
+  if (jam) {   // two thin columns from the works while the jamming lasts
+    D.col -= dt;
+    if (D.col <= 0) {
+      D.col = 0.11; D.colN = ((D.colN || 0) + 1) % 2;
+      const q = baseObjs[D.colN ? 'barracks' : 'refinery'], g = q && q.g && q.g.visible ? q.g.position : null, x = g ? g.x : D.colN ? -5 : 5, z = g ? g.z : 4;
+      _vfxKeep++;
+      vfxEmit({ smoke: true, x: x - 0.8 + Math.random() * 0.2, y: 3.1, z: z - 0.6, vx: 0.55, vy: 1.5, vz: 0.1, drag: 0.985, life: 3.2, s0: 0.9, s1: 3.1, c0: 0x101116, c1: 0x6f757e, a: 1, spin: (Math.random() - 0.5) * 0.6 });
+      _vfxKeep--;
+    }
+  }
+  if (fort && !D.band) {
+    const mat = new THREE.MeshBasicMaterial({ color: 0x19b9ff, transparent: true, opacity: 0, depthWrite: false, toneMapped: false, side: THREE.DoubleSide });
+    D.band = new THREE.Mesh(new THREE.RingGeometry(12.0, 12.34, 8, 1, Math.PI / 8), mat); D.band.rotation.x = -Math.PI / 2; D.band.renderOrder = 2;
+  }
+  if (D.band) {
+    if (fort && D.band.parent !== sectorGroup) sectorGroup.add(D.band);
+    const m = D.band.material; m.opacity += ((fort ? 0.8 : 0) - m.opacity) * Math.min(1, dt * 1.5);
+    D.band.visible = m.opacity > 0.02; D.band.position.y = 0.3;
+  }
+}
+// small tags that rise a little and fade; three at a time
+const MOMENT = [], OWN_RING = 0x0090ff;   // over warm, lit ground the light of a paler ring turned yellow
+function momentTag(x, y, z, title, sub, life, t, id) {
+  if (!labelsEl) return;
+  let m = MOMENT.find(q => q.t1 <= t);
+  if (!m) {
+    if (MOMENT.length < 3) { m = { el: document.createElement('div') }; m.el.className = 'tag moment'; m.el.setAttribute('aria-hidden', 'true'); labelsEl.appendChild(m.el); MOMENT.push(m); }
+    else m = MOMENT.reduce((a, b) => (a.t0 < b.t0 ? a : b));
+  }
+  if (!m.el.isConnected) labelsEl.appendChild(m.el);
+  Object.assign(m, { x, y, z, t0: t, t1: t + life, id: id || '' });
+  m.el.innerHTML = '<b></b><span></span>'; m.el.firstChild.textContent = title; m.el.lastChild.textContent = sub || '';
+  m.p = m.p || new THREE.Vector3();
+}
+function momentOn(id, t) { for (const m of MOMENT) if (m.id === id && t < m.t1 && t >= m.t0) return true; return false; }
+function frameMomentTags(t) {
+  for (const m of MOMENT) {
+    if (t >= m.t1 || t < m.t0) { if (m.el.style.display !== 'none') m.el.style.display = 'none'; continue; }
+    const a = t - m.t0, b = m.t1 - t;
+    const n = placedFrame === renderFrameNo ? placedBoxes.length : 0;
+    place(m.el, m.p.set(m.x, m.y, m.z), 0.35 * Math.min(1, a / 0.7) * (2 - Math.min(1, a / 0.7)), false);
+    if (placedBoxes.length > n) { const q = placedBoxes[placedBoxes.length - 1]; q.moment = true; q.t -= 10; q.b += 12; }
+    m.el.style.opacity = Math.max(0, Math.min(1, a / 0.14, b / 0.4)).toFixed(2);
+  }
+}
+
 function frameBaseGrowth(s, op, dt, t) {
   if (!homeHq || !homeHq.g) return;
   const home = !op;
@@ -12244,6 +13403,7 @@ function frameHomeLantern(show, dt, t) {
 }
 function frameBase(s, selInfo, c, dt, t) {
   lastBaseState = s;
+  if (LOOK) frameMomentTags(t);   // they take their place first; a neighbour's label that would touch one stays away meanwhile
   const op = SNS.activeOutpost ? SNS.activeOutpost(s) : null;
   const sec = s.sector;
   const activeBiome = (op && op.biome) || sec.biome;
@@ -12262,6 +13422,8 @@ function frameBase(s, selInfo, c, dt, t) {
   { const sfx = window.SFX; if (sfx && sfx.baseFrame) sfx.baseFrame(s, camera, dt); }   // window.SFX: a failed sfx.js leaves a TDZ'd const that typeof would throw on
   framePickRings(s, t);
   frameSiegeCamp(s);
+  frameUpgrades(s, op, t);
+  frameDefenseDrama(s, op, dt, t);
   frameBaseGrowth(s, op, dt, t);   // the Spire's rings, the HQ's lit windows and the drones grow with research and Signal Nodes
   syncBaseNight(s);
 
@@ -12321,6 +13483,7 @@ function frameBase(s, selInfo, c, dt, t) {
         lab.innerHTML = `<b>${B.name}</b>${showSub ? `<span>${sub}</span>` : ''}${barHtml}`;
       }
       place(lab, obj.g.position, id === 'refinery' ? 5.6 : 4.0);   // the Hub's tag rides above its smokestack, so the plume is seen leaving the chimney
+      if (LOOK && momentOn(id, t)) lab.style.display = 'none';
       lab.classList.toggle('moving', !!entry.move);
     }
   }
@@ -12536,105 +13699,80 @@ function frameBase(s, selInfo, c, dt, t) {
   }
   {
     const vents = geyserList, vLen = vents.length;
-    const nKite = Math.min(vLen * 5, Math.floor(rigsNow?.tap || 0));
-    const KB = nKite > 0 ? ensureKiteBatch(Math.max(20, vLen * 5)) : kiteBatch;
-    // Founder #797: Well Pumps + Power Capacitor + Grid levels visibly quicken Ion Kite orbits, cable pulse speed & vent discharge cadence
+    const nRun = Math.min(vLen * 5, Math.floor(rigsNow?.tap || 0));
+    const RB = nRun > 0 ? ensureRunnerBatch(Math.max(20, vLen * 5)) : runnerBatch;
+    // Founder #797: Well Pumps + Power Capacitor + Grid levels visibly quicken the Cell Runners and the stations' charge cycle
     const pumpLvl = (s.workshop && s.workshop.pumps) || 0;
     const gridEngLvl = (s.engines && s.engines.grid && s.engines.grid.lvl) || 0;
     const gridLvl = Math.max(0, (s.grid || 1) - 1);
     const powerRateMul = 1 + Math.min(1.35, pumpLvl * 0.075 + gridEngLvl * 0.055 + gridLvl * 0.04);
-    let ki = 0, tiOut = 0, piOut = 0, ciOut = 0;
-    // the first frame, or a different set of vents (another base): the kites already there appear at once
+    let ri = 0, ci = 0;
+    // the first frame, or a different set of stations (another base): the runners are already out on their rounds
     const vsig = vents.map(o => o.key).join(',');
-    const firstKite = !kiteStarted || vsig !== kiteVentSig; kiteStarted = true; kiteVentSig = vsig;
-    if (firstKite) kiteLaunch.clear();
-    kitePrev = kiteNowSet; kiteNowSet = new Set();   // last frame's kite keys: a key not in them is a new kite
-    const posAttr = KB ? KB.lines.geometry.getAttribute('position') : null;
+    const firstRun = !runnersStarted || vsig !== runnerStationSig; runnersStarted = true; runnerStationSig = vsig;
+    if (firstRun) { runnerStart.clear(); runnerGait.clear(); }
+    const routeSig = lodeObj && lodeObj.fp ? lodeObj.sig : '';
     for (let vi = 0; vi < vLen; vi++) {
       const o = vents[vi];
-      const want = Math.floor(nKite / vLen) + (vi < nKite % vLen ? 1 : 0);
-      o.kiteCount = want;
+      const want = Math.floor(nRun / vLen) + (vi < nRun % vLen ? 1 : 0);
+      o.runners = want;
       const dtv = Math.min(0.1, Math.max(0, t - (o.lt != null ? o.lt : t)));
       o.lt = t;
-      if (o.kiteClock == null) o.kiteClock = t;
-      if (!paused) o.kiteClock += dtv * powerRateMul;
-      const draft = o.draft;
-      if (draft) { draft.material.opacity = 0.09 + Math.sin(t * 1.7 + vi) * 0.03; draft.rotation.y = o.kiteClock * 0.32; }
+      if (o.clock == null) o.clock = t;
+      if (!paused) o.clock += dtv * powerRateMul;
       o.ring.material.opacity = want ? 0.55 + Math.sin(t * 2.4 + vi) * 0.12 : 0.3;
-      if (KB && want > 0) {
-        const yawV = o.mesh.rotation.y, c = Math.cos(yawV), sn = Math.sin(yawV);
-        const ox = o.g.position.x, oz = o.g.position.z;
+      if (want > 0 && (o.path == null || o.routeSig !== routeSig)) { o.path = runnerPath(o, lodeObj && lodeObj.fp); o.routeSig = routeSig; }
+      if (RB && want > 0) {
+        const P = o.path, walk = P.len / RUNNER_V, cycle = 2 * walk + RUNNER_DROP + RUNNER_INSIDE;
         for (let i = 0; i < want; i++) {
-          const seed = i * 1.9 + vi * 0.7;
-          const a = i / want * Math.PI * 2 + o.kiteClock * 0.22 + vi;
-          const r = 1.1 + (i % 2) * 0.8, h = 3.9 + (i % 3) * 0.6 + Math.sin(t * 0.9 + seed) * 0.3;
-          let kx = ox + Math.cos(a) * r, kz = oz + Math.sin(a) * r, kh = h, ks = 1;
-          // a new kite waits folded inside its vent, then rises out of the vent's mouth (one every QUEUE_GAP s), unfolds and drifts to its place
           const kkey = vi * 10 + i;
-          kiteNowSet.add(kkey);
-          if (!firstKite && !kitePrev.has(kkey) && !kiteLaunch.has(kkey)) { const lt = Math.max(t, kiteLast + QUEUE_GAP); kiteLast = lt; kiteLaunch.set(kkey, lt); }
-          const KL = kiteLaunch.get(kkey);
-          let queued = false;
-          if (KL != null) {
-            queued = true;
-            const vy = o.g.position.y + 0.1;
-            if (t < KL) {
-              kx = ox; kz = oz; kh = vy; ks = 0.001;   // still inside the vent
-            } else if (t < KL + KITE_RISE_T) {
-              const u = t - KL, e = haulEase(u / KITE_RISE_T), pkx = kx, pkz = kz, pkh = h;
-              kx = ox + (pkx - ox) * e * e; kz = oz + (pkz - oz) * e * e; kh = vy + (pkh - vy) * e;
-              ks = 0.3 + 0.7 * Math.min(1, u / 1.4);
-              if (!KL_FX.has(kkey)) { KL_FX.add(kkey); vfxEmit({ x: ox, y: vy + 0.3, z: oz, life: 0.5, s0: 0.5, s1: 2.4, c0: 0xe0f7ff, c1: TEAM.glow, a: 0.8 }); }
-            } else { kiteLaunch.delete(kkey); KL_FX.delete(kkey); }
+          let st = runnerStart.get(kkey);
+          if (st == null) {
+            if (firstRun) st = o.clock - cycle * RUNNER_PHASE[i % 8];
+            else { st = Math.max(o.clock, o.nextOut || 0); o.nextOut = st + 1.2; }   // a new hire walks straight out of the door
+            runnerStart.set(kkey, st);
           }
-          // Ruling 249-C: Ion Kites visibly bank into their orbit turns, pitch forward into the updraft, and hover-bob
-          const kiteBank = -0.26 - Math.min(0.18, (powerRateMul - 1) * 0.16) + Math.sin(t * 1.35 + seed) * 0.12;
-          const kitePitch = -0.48 + Math.sin(t * 1.7 + seed) * 0.11 + Math.cos(t * 0.9 + seed) * 0.05;
-          _kE.set(kitePitch, a + Math.PI / 2, kiteBank, 'YXZ');
-          _kQ.setFromEuler(_kE);
-          _kM.compose(_kP.set(kx, kh, kz), _kQ, _kS.setScalar(ks));
-          KB.body.setMatrixAt(ki, _kM);
-          for (let ti = 0; ti < 3; ti++) {
-            const ty = -0.72 - ti * 0.26;
-            _kQ2.setFromAxisAngle(_upV, Math.sin(t * 6 + ty * 4 + seed) * 0.6);
-            _kL.compose(_kP2.set(0, ty, 0), _kQ2, _kOne);
-            _kT.multiplyMatrices(_kM, _kL);
-            KB.tail.setMatrixAt(tiOut++, _kT);
+          const u = o.clock - st;
+          if (u < 0) continue;
+          const c = u % cycle;
+          // out and back it pulls away and brakes like a Hauler
+          let d, back = false, carry = true, acc = 0;
+          if (c < walk) { const pr = haulProfile(c / walk, walk, _rnPr); d = pr.pos * P.len; acc = pr.acc; }
+          else if (c < walk + RUNNER_DROP) { d = P.len; carry = c < walk + RUNNER_DROP * 0.7; }
+          else if (c < 2 * walk + RUNNER_DROP) { const pr = haulProfile((c - walk - RUNNER_DROP) / walk, walk, _rnPr); d = (1 - pr.pos) * P.len; acc = pr.acc; back = true; carry = false; }
+          else continue;   // indoors, picking up the next cell
+          const give = !back && c > walk ? Math.min(1, (c - walk) / (RUNNER_DROP * 0.7)) : 0;   // at the command post it flicks the cell in
+          runnerAt(P, d, back ? -0.33 : 0.33, _rnP);
+          if (c < 0.12 && !paused) botSound('cell_take', _rnP.x, _rnP.z);   // out of the door with the next cell
+          // it turns round on the spot while it stands there
+          const turn = c >= walk && c < walk + RUNNER_DROP ? Math.max(0, (c - walk) / RUNNER_DROP - 0.6) / 0.4 : 0;
+          const yaw = _rnP.yaw + (back ? Math.PI : Math.PI * turn);
+          const fade = Math.max(0.05, Math.min(1, d / 0.7));   // steps out of the doorway rather than popping up
+          const y = yardSurf(_rnP.x, _rnP.z);
+          let w = runnerGait.get(kkey); if (!w) runnerGait.set(kkey, w = {});
+          botStep(w, _rnP.x, _rnP.z, yaw, dtv);
+          _kQ.setFromEuler(_kE.set(-acc * 0.09 - Math.sin(give * Math.PI) * 0.22, yaw, 0, 'YXZ'));
+          _kM.compose(_kP.set(_rnP.x, y + w.bob, _rnP.z), _kQ, _kS.setScalar(fade));
+          botPutLimbs(RB.legs, RB.drills, ri * 4, ri, w, _rnP.x, y, _rnP.z, yaw, fade, _kM, 0);
+          RB.body.setMatrixAt(ri++, _kM);
+          if (carry) {
+            if (give > 0 && give < 0.2 && !paused) botSound('deposit', _rnP.x, _rnP.z);
+            if (give > 0) {
+              const r = Math.hypot(_rnP.x, _rnP.z) || 1;   // the command post stands at the base's centre
+              _kP.copy(BOT_CELL_AT).applyMatrix4(_kM);
+              const k = botToss(_kP, _rnP.x * (1 - 1.3 / r), y + 0.7, _rnP.z * (1 - 1.3 / r), give);
+              RB.cell.setMatrixAt(ci++, _kT.compose(_kP, _kQ, _kS.setScalar(k)));
+            } else RB.cell.setMatrixAt(ci++, _kT.multiplyMatrices(_kM, _kL.makeTranslation(BOT_CELL_AT.x, BOT_CELL_AT.y, BOT_CELL_AT.z)));
           }
-          // the cable runs from the kite down to a terminal on the vent's capacitor bank (beta.22); a kite still folded in its vent shows none
-          const w = o.anch[i % 4];
-          const ax = w[0], ay = w[1], az = w[2], shown = !(queued && t < KL);
-          let px0 = ax, py0 = ay, pz0 = az, ax0 = ax, ay0 = ay, az0 = az, vIdx = ki * 14;
-          const tick = Math.floor(t * 9);
-          for (let j = 1; j < 8; j++) {
-            const f = j / 7, sag = Math.sin(f * Math.PI) * 0.9;
-            const px1 = ax + (kx - ax) * f, py1 = ay + (kh - 0.4 - ay) * f - sag, pz1 = az + (kz - az) * f;
-            if (shown) {
-              _kD.set(px1 - px0, py1 - py0, pz1 - pz0);
-              const L = _kD.length() || 1e-4; _kD.multiplyScalar(1 / L);
-              _kQ3.setFromUnitVectors(_kZv, _kD); _kP3.set((px0 + px1) / 2, (py0 + py1) / 2, (pz0 + pz1) / 2);
-              KB.cable.setMatrixAt(ciOut, _kM3.compose(_kP3, _kQ3, _kS3.set(0.05, 0.05, L + 0.02)));
-              KB.glow.setMatrixAt(ciOut, _kM3.compose(_kP3, _kQ3, _kS3.set(0.2, 0.2, L + 0.02)));
-              ciOut++;
-            }
-            // the faint arc: this joint jumps a little off the cable, differently nine times a second (the ends stay put)
-            const jr = j < 7 ? 0.34 * (0.4 + Math.sin(f * Math.PI)) : 0;
-            const jx = jr * (Math.sin(seed * 12.9898 + j * 78.233 + tick * 37.719) * 43758.5453 % 1), jy = jr * (Math.sin(seed * 39.346 + j * 11.135 + tick * 21.233) * 24634.6345 % 1), jz = jr * (Math.sin(seed * 73.156 + j * 52.235 + tick * 9.151) * 51957.3127 % 1);
-            const qx = px1 + jx, qy = py1 + jy, qz = pz1 + jz;
-            if (shown) { posAttr.setXYZ(vIdx++, ax0, ay0, az0); posAttr.setXYZ(vIdx++, qx, qy, qz); } else { posAttr.setXYZ(vIdx++, ax, ay, az); posAttr.setXYZ(vIdx++, ax, ay, az); }
-            ax0 = qx; ay0 = qy; az0 = qz;
-            px0 = px1; py0 = py1; pz0 = pz1;
-          }
-          const f = paused || queued ? -1 : ((o.kiteClock * 0.55 + seed * 0.37) % 1);
-          if (f >= 0) {
-            const g2 = 1 - f;
-            _kM.makeTranslation(ax + (kx - ax) * g2, ay + (kh - 0.4 - ay) * g2 - Math.sin(g2 * Math.PI) * 0.9, az + (kz - az) * g2);
-            KB.pulse.setMatrixAt(piOut++, _kM);
-          }
-          ki++;
         }
       }
-      // Founder #782 & #797: Seamless Power Vent capacitor cell cycle (smooth fill -> overcharge pulse -> smooth discharge drain
+      // steam off the cooling tower while the station works
+      if (want > 0 && !paused && Math.random() < dtv * 2.4) {
+        _vfxKeep++;
+        vfxEmit({ smoke: true, x: o.bpos.x + (Math.random() - 0.5) * 0.5, y: 3, z: o.bpos.z + (Math.random() - 0.5) * 0.5, vx: 0.25, vy: 1.1, vz: (Math.random() - 0.5) * 0.3, drag: 0.96, life: 2.2, s0: 0.8, s1: 2.3, c0: 0xf1f7fb, c1: 0xc4d2dc, a: 0.42, spin: (Math.random() - 0.5) * 0.6 });
+        _vfxKeep--;
+      }
+      // Founder #782 & #797: Seamless station charge-bar cycle (smooth fill -> overcharge pulse -> smooth discharge drain
       // back to the exact idle floor at phase wrap, ZERO jarring snap/reset! Cadence scales smoothly with powerRateMul).
       {
         const flow = want > 0 && !paused;
@@ -12670,30 +13808,33 @@ function frameBase(s, selInfo, c, dt, t) {
         }
         for (let s = 0; s < o.ticks.length; s++) {
           const sp = o.ticks[s];
-          if (!flow) { sp.visible = false; continue; }
-          const u = (o.kiteClock * 0.45 + s / o.ticks.length + vi * 0.17) % 1;
+          if (!flow || defFightOn) { sp.visible = false; continue; }   // no "+Power" ticks over the fighters (beta.44 item 12)
+          const u = (o.clock * 0.45 + s / o.ticks.length + vi * 0.17) % 1;
           sp.visible = true; sp.material.opacity = Math.sin(Math.PI * u) * 0.95;
-          sp.position.set(o.bpos.x - o.g.position.x + Math.sin(t * 1.3 + s * 2.1) * 0.18, 2.0 + u * 2.3, o.bpos.z - o.g.position.z);
-          sp.scale.set(1.5 * (0.85 + 0.25 * u), 0.375 * (0.85 + 0.25 * u), 1);
+          sp.position.set(Math.sin(t * 1.3 + s * 2.1) * 0.18, 2.8 + u * 2.1, 0);
+          let big = 0.85 + 0.25 * u;
+          if (LOOK) {   // the letters stand at least 13 px high; where that takes too much room there is none
+            const px = 0.223 * viewH / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * camera.position.distanceTo(o.g.position)), need = 13 / Math.max(0.1, px);
+            if (need > 2.2 || (need > 1.2 && s > 0)) { sp.visible = false; continue; }
+            big = Math.max(big, need);
+          }
+          sp.scale.set(1.5 * big, 0.375 * big, 1);
         }
       }
       const lab = labelEls['geyser_' + o.key];
       if (lab) {
-        const gTxt = want ? `Power Vent · ${want}` : 'Power Vent';
+        const gTxt = want ? `Power Station · ${want}` : 'Power Station';
         if (lab.textContent !== gTxt) lab.textContent = gTxt;
         place(lab, o.g.position, 2.2);
       }
     }
-    if (KB) {
-      KB.body.count = ki; KB.body.visible = ki > 0;
-      KB.tail.count = tiOut; KB.tail.visible = tiOut > 0;
-      KB.pulse.count = piOut; KB.pulse.visible = piOut > 0;
-      KB.lines.visible = ki > 0;
-      KB.cable.count = ciOut; KB.cable.visible = ciOut > 0; KB.glow.count = ciOut; KB.glow.visible = ciOut > 0;
-      if (ciOut > 0) { KB.cable.instanceMatrix.needsUpdate = true; KB.glow.instanceMatrix.needsUpdate = true; }
-      KB.lines.geometry.setDrawRange(0, ki * 14);
-      if (ki > 0) { KB.body.instanceMatrix.needsUpdate = true; KB.tail.instanceMatrix.needsUpdate = true; posAttr.needsUpdate = true; }
-      if (piOut > 0) KB.pulse.instanceMatrix.needsUpdate = true;
+    if (RB) {
+      RB.body.count = ri; RB.body.visible = ri > 0;
+      RB.legs.count = ri * 4; RB.legs.visible = ri > 0;
+      RB.drills.count = ri; RB.drills.visible = ri > 0;
+      RB.cell.count = ci; RB.cell.visible = ci > 0;
+      if (ri > 0) { RB.body.instanceMatrix.needsUpdate = true; RB.legs.instanceMatrix.needsUpdate = true; RB.drills.instanceMatrix.needsUpdate = true; }
+      if (ci > 0) RB.cell.instanceMatrix.needsUpdate = true;
     }
   }
 
@@ -12805,7 +13946,7 @@ function frameBase(s, selInfo, c, dt, t) {
   }
   supplyPodObj = podsList[0] ? (supplyPodObjs[podsList[0].id] || null) : null;
 
-  // Rigger drones: construction, otherwise hovering by the Hub
+  // Riggers: construction, otherwise waiting by the Hub
   if (ws && workerFxGroup) {
     const seenW = new Set();
     for (const w of ws.list) {
@@ -12819,9 +13960,10 @@ function frameBase(s, selInfo, c, dt, t) {
       // Riggers hide while the base is in transit or occupied
       wm.visible = s.transit <= 0 && !op?.offline;
       if (wm.visible) {
-        const bob = w.state === 'building' ? Math.sin(t * 22 + w.walkT) * 0.04 : Math.sin(t * 2.6 + w.walkT) * 0.12;
-        wm.position.set(w.x, 0.45 + bob, w.z);
+        wm.position.set(w.x, yardSurf(w.x, w.z), w.z);
         wm.rotation.y = w.rot;
+        stepBotMesh(wm, t, w.state === 'building');
+        if (w.state === 'building') botSound('drill', w.x, w.z);
         const cargo = wm.getObjectByName('cargo');
         if (cargo) cargo.visible = !!w.carrying;
       }
@@ -12863,8 +14005,10 @@ function frameBase(s, selInfo, c, dt, t) {
   const turTierMat = !occupier ? turretTierMat(turTier) : null;
   for (const pt of placedTurrets) {
     seenTurrets.add(pt.id);
+    const tRole = LOOK && !occupier ? homeTurretRole(s, pt.id) : '';
+    if (tRole && baseTurretObjs[pt.id] && baseTurretObjs[pt.id].userData.role !== tRole) { disposeTree(baseTurretObjs[pt.id]); delete baseTurretObjs[pt.id]; }   // a new role is a new gun
     if (!baseTurretObjs[pt.id]) {
-      const tm = makeBaseTurretMesh();
+      const tm = tRole ? makeRoleTurretMesh(tRole) : makeBaseTurretMesh();
       if (occupier) paintOutpost(tm, occupier);
       sectorGroup.add(tm);
       tm.userData.turretId = pt.id;
@@ -12876,6 +14020,7 @@ function frameBase(s, selInfo, c, dt, t) {
     tm.position.set(pt.x, 0.08, pt.z);
     if (tBuilt) frameReloc(pt.id, 'turret', SNS.activeLayout(s)[pt.id], tm, dt, t);
     if (turTierMat && tm.userData.turTier !== turTier) {
+      if (LOOK && tm.userData.turTier != null && turTier > tm.userData.turTier && tBuilt) bldPulse(tm, 'turret:' + tRole);   // item 123: better barrels light up once
       tm.userData.turTier = turTier;
       tm.traverse(ch => {
         if (ch.name === 'turretTierAcc') {
@@ -12970,11 +14115,13 @@ function frameBase(s, selInfo, c, dt, t) {
       if (!skCrewObjs[c.id]) { const m = makeWorkerMesh('alloy'); m.traverse(ch => { ch.userData.dmgSkip = true; }); sectorGroup.add(m); skCrewObjs[c.id] = m; }
       const m = skCrewObjs[c.id];
       m.visible = !defenseOutpost && (c.state !== 'home' || c.moving);
-      m.position.set(c.x, c.moving ? Math.abs(Math.sin(c.walkT)) * 0.08 : 0, c.z);
+      m.position.set(c.x, 0, c.z);
       m.rotation.y = c.rot;
+      stepBotMesh(m, t, !!(c.weld && c.target));
+      if (m.visible && c.weld && c.target) botSound('drill', c.x, c.z);
       if (m.visible && c.weld && c.target) {
         const bp = SNS.buildingPos(s, c.target);
-        const p1 = _fxA.set(c.x + Math.sin(c.rot) * 0.6, 1.0, c.z + Math.cos(c.rot) * 0.6);
+        const p1 = _fxA.set(c.x + Math.sin(c.rot) * 0.68, 0.26, c.z + Math.cos(c.rot) * 0.68);
         const p2 = _fxB.set(c.x + (bp.x - c.x) * 0.45, 1.1 + Math.sin(t * 23) * 0.25, c.z + (bp.z - c.z) * 0.45);
         const glow = effectMesh(skDmgGroup, 'Sphere', [0.22 + Math.random() * 0.12, 6, 5], { color: 0xe0f2fe, transparent: true, opacity: 0.9, depthWrite: false, blending: THREE.AdditiveBlending });
         glow.position.copy(p2);
@@ -13343,55 +14490,49 @@ function clearGroup(grp) {
   }
 }
 
-// Instanced Ion Kite batch (collapses up to 20 kites x 10 draws = 200 draw calls down to 4 draw calls)
-const _seenRunners = new Set();
+// Instanced Cell Runner batch: bodies, legs, drills and carried cells are four draws however many are out
+const _seenRunners = new Set();   // the Riggers ("runners") seen this frame
 const _kM = new THREE.Matrix4(), _kL = new THREE.Matrix4(), _kT = new THREE.Matrix4();
-const _kQ = new THREE.Quaternion(), _kQ2 = new THREE.Quaternion(), _kE = new THREE.Euler();
-const _kP = new THREE.Vector3(), _kP2 = new THREE.Vector3(), _kOne = new THREE.Vector3(1, 1, 1), _kS = new THREE.Vector3(), _kC = new THREE.Color();
-let _kiteBodyGeo = null, _kiteBodyPaint = null, _kiteTailGeo = null, _kitePulseGeo = null;
-let _cableGeo = null;
-function ensureKiteBatch(cap) {
-  if (kiteBatch && kiteBatch.cap >= cap) return kiteBatch;
-  if (kiteBatch) {
-    for (const o of [kiteBatch.body, kiteBatch.tail, kiteBatch.pulse, kiteBatch.lines, kiteBatch.cable, kiteBatch.glow]) disposeTree(o);
-    kiteBatch = null;
+const _kQ = new THREE.Quaternion(), _kE = new THREE.Euler();
+const _kP = new THREE.Vector3(), _kS = new THREE.Vector3(), _kOne = new THREE.Vector3(1, 1, 1);
+const _rnP = { x: 0, z: 0, yaw: 0 }, _rnPr = {};
+const runnerGait = new Map();
+function ensureRunnerBatch(cap) {
+  if (runnerBatch && runnerBatch.cap >= cap && runnerBatch.paint === paintKey) return runnerBatch;
+  if (runnerBatch) {
+    for (const o of [runnerBatch.body, runnerBatch.legs, runnerBatch.drills, runnerBatch.cell]) disposeTree(o);
+    runnerBatch = null;
   }
-  if (!_kiteBodyGeo || _kiteBodyPaint !== paintKey) {
-    const src = makeKiteMesh();
-    for (const ch of src.children.slice()) if (ch.name === 'tail') { src.remove(ch); ch.geometry.dispose(); ch.material.dispose(); }
-    src.updateMatrixWorld(true);
-    const parts = [];
-    src.traverse(o => { if (o.isMesh && o.geometry) { const look = unitPartLook(o.material); if (look) parts.push({ mesh: o, look }); } });
-    _kiteBodyGeo = mergeUnitParts(src, parts);
-    _kiteBodyPaint = paintKey;
-    for (const p of parts) { p.mesh.geometry.dispose(); p.mesh.material.dispose(); }
-  }
-  if (!_kiteTailGeo) _kiteTailGeo = markShared(new THREE.PlaneGeometry(0.16, 0.2));
-  if (!_kitePulseGeo) _kitePulseGeo = markShared(new THREE.SphereGeometry(0.1, 6, 5));
-  const body = new THREE.InstancedMesh(_kiteBodyGeo, unitMaterials().base, cap);
-  body.castShadow = qualityMode === 'high'; body.receiveShadow = false; body.userData.highShadowOnly = true;
-  body.instanceMatrix.setUsage(THREE.DynamicDrawUsage); body.count = 0; body.visible = false; body.frustumCulled = false;
-  const tail = new THREE.InstancedMesh(_kiteTailGeo, new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide }), cap * 3);
-  tail.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-  tail.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3 * 3), 3);
-  for (let i = 0; i < cap * 3; i++) tail.setColorAt(i, _kC.setHex((i % 3) % 2 ? 0x38bdf8 : 0xe0f2fe));
-  tail.instanceColor.needsUpdate = true; tail.count = 0; tail.visible = false; tail.frustumCulled = false;
-  const pulse = new THREE.InstancedMesh(_kitePulseGeo, new THREE.MeshBasicMaterial({ color: 0xe0f7ff }), cap);
-  pulse.instanceMatrix.setUsage(THREE.DynamicDrawUsage); pulse.count = 0; pulse.visible = false; pulse.frustumCulled = false;
-  const lineGeo = new THREE.BufferGeometry();
-  lineGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(cap * 14 * 3), 3).setUsage(THREE.DynamicDrawUsage));
-  lineGeo.setDrawRange(0, 0);
-  // the faint arc: a flickering crackle along each cable (beta.22), over the glowing cable itself (instanced beams, 7 a kite)
-  const lines = new THREE.LineSegments(lineGeo, new THREE.LineBasicMaterial({ color: 0xe0fbff, transparent: true, opacity: 0.55, depthWrite: false, blending: THREE.AdditiveBlending }));
-  lines.frustumCulled = false; lines.visible = false;
-  if (!_cableGeo) _cableGeo = markShared(new THREE.BoxGeometry(1, 1, 1));
-  const cable = new THREE.InstancedMesh(_cableGeo, new THREE.MeshBasicMaterial({ color: 0xb6f7ff }), cap * 7);
-  cable.instanceMatrix.setUsage(THREE.DynamicDrawUsage); cable.count = 0; cable.visible = false; cable.frustumCulled = false;
-  const glow = new THREE.InstancedMesh(_cableGeo, new THREE.MeshBasicMaterial({ color: 0x22d3ee, transparent: true, opacity: 0.2, depthWrite: false, blending: THREE.AdditiveBlending }), cap * 7);
-  glow.instanceMatrix.setUsage(THREE.DynamicDrawUsage); glow.count = 0; glow.visible = false; glow.frustumCulled = false;
-  sectorGroup.add(body, tail, pulse, lines, cable, glow);
-  kiteBatch = { cap, body, tail, pulse, lines, cable, glow };
-  return kiteBatch;
+  const G = botGeo(), K = haulKit();
+  const mk = (geo, n) => {
+    const m = new THREE.InstancedMesh(geo, K.mat, n);
+    m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.count = 0; m.visible = false; m.frustumCulled = false; m.receiveShadow = true;
+    m.castShadow = Q().unitShadows; m.userData.unitPart = true;
+    sectorGroup.add(m);
+    return m;
+  };
+  runnerBatch = { cap, paint: paintKey, body: mk(G.body, cap), legs: mk(G.leg, cap * 4), drills: mk(G.drill, cap), cell: mk(G.cell, cap) };
+  return runnerBatch;
+}
+// A runner's walk: from the station's door to the near side of the command post, round whatever stands between
+// (the same footprints the Haulers keep off).
+function runnerPath(o, footprints) {
+  const sx = o.g.position.x, sz = o.g.position.z, len = Math.hypot(sx, sz) || 1, ux = sx / len, uz = sz / len;
+  const hq = o.home ? 4.4 : 2.5;
+  const obs = [[0, 0, hq - 0.3]].concat((footprints || []).map(f => [f[0], f[1], f[2] + 0.3]));
+  const pts = routeHaulPath(sx - ux * 1.2, sz - uz * 1.2, ux * hq, uz * hq, obs);
+  const at = [0];
+  for (let i = 1; i < pts.length; i++) at.push(at[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
+  return { pts, at, len: Math.max(0.1, at[at.length - 1]) };
+}
+// the point d metres along a walk, stepped `side` to the right of the way out (out and back keep to their own lane)
+function runnerAt(P, d, side, out) {
+  let i = 1;
+  while (i < P.pts.length - 1 && P.at[i] < d) i++;
+  const a = P.pts[i - 1], b = P.pts[i], L = (P.at[i] - P.at[i - 1]) || 1, k = Math.max(0, Math.min(1, (d - P.at[i - 1]) / L));
+  const dx = (b[0] - a[0]) / L, dz = (b[1] - a[1]) / L, sw = side * Math.min(1, d / 1.5);
+  out.x = a[0] + (b[0] - a[0]) * k - dz * sw; out.z = a[1] + (b[1] - a[1]) * k + dx * sw; out.yaw = Math.atan2(dx, dz);
+  return out;
 }
 
 // Helper: oriented thick 3D beam / tracer / rocket mesh between two 3D points (far punchier than hairline lines!)
@@ -13416,6 +14557,23 @@ function makeHpBarLayer(parent, cap) {
   parent.add(bg, fill);
   return { bg, fill, n: 0, cap };
 }
+// Item 96 (24 Dec 2026): in a raid ours are solid and theirs end in stripes, so the two sides differ without their colours; never under
+// 26 by 4 pixels. An enemy bar is told to the shader by a red above 2.
+let raidBarK = 1, raidBarY = 1, _hpFillRaid = null;
+function hpFillRaidMat() {
+  if (_hpFillRaid) return _hpFillRaid;
+  const m = _hpFillRaid = markShared(_hpFillMat.clone());
+  m.onBeforeCompile = sh => {
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vHpX; varying float vHpE;')
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+{ float w = length( instanceMatrix[0].xyz ), h = length( instanceMatrix[1].xyz ); vHpX = vec2( ( 0.57 - position.x ) * w / h, position.y ); vHpE = instanceColor.x > 1.5 ? 1.0 : 0.0; }`);
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vHpX; varying float vHpE;')
+      .replace('#include <color_fragment>', `#include <color_fragment>
+if ( vHpE > 0.5 ) { diffuseColor.r -= 2.0; if ( vHpX.x < 0.34 && fract( ( vHpX.x + vHpX.y ) / 0.17 ) < 0.5 ) diffuseColor.rgb *= 0.12; }`);
+  };
+  m.customProgramCacheKey = () => 'hpRaid';
+  return m;
+}
 function hpBar(obj, frac, show, enemy, k) {
   if (k == null) k = 1;   // beta.21 item 8: a unit's bar shows on damage and shrinks away over its last 0.6 s
   let top = obj.userData.hpTop;
@@ -13432,13 +14590,24 @@ function hpBar(obj, frac, show, enemy, k) {
   const f = Math.max(0, Math.min(1, frac));
   _hpP.set(obj.position.x, obj.position.y + top * (obj.scale.y || 1), obj.position.z);
   _hpM.compose(_hpP, camera.quaternion, _hpS.set(0.8 * k, k, 1));
+  if (LOOK && L === raidHpBars) {
+    const sx = 0.8 * raidBarK, sy = raidBarY;
+    _hpP.y += 0.12 * (sy - 1);
+    _hpM.compose(_hpP, camera.quaternion, _hpS.set(sx, sy, 1)); L.bg.setMatrixAt(L.n, _hpM);
+    _hpR.setFromMatrixColumn(camera.matrixWorld, 0); _hpF.setFromMatrixColumn(camera.matrixWorld, 2);
+    _hpP2.copy(_hpP).addScaledVector(_hpR, -0.57 * sx * (1 - f)).addScaledVector(_hpF, 0.002);
+    _hpM.compose(_hpP2, camera.quaternion, _hpS.set(sx * Math.max(0.001, f), sy, 1)); L.fill.setMatrixAt(L.n, _hpM);
+    const c = sigRGB(_hpC.setHex(enemy ? 0xff3b5c : f > 0.6 ? 0x34d399 : f > 0.3 ? 0xfbbf24 : 0xff7a3c));
+    L.fill.setColorAt(L.n, _hpC); L.fill.instanceColor.setXYZ(L.n, c[0] + (enemy ? 2 : 0), c[1], c[2]);
+    L.n++; return;
+  }
   L.bg.setMatrixAt(L.n, _hpM);
   _hpR.setFromMatrixColumn(camera.matrixWorld, 0);
   _hpF.setFromMatrixColumn(camera.matrixWorld, 2);
   _hpP2.copy(_hpP).addScaledVector(_hpR, -0.57 * 0.8 * k * (1 - f)).addScaledVector(_hpF, 0.002);
   _hpM.compose(_hpP2, camera.quaternion, _hpS.set(0.8 * k * Math.max(0.001, f), k, 1));
   L.fill.setMatrixAt(L.n, _hpM);
-  L.fill.setColorAt(L.n, _hpC.setHex(enemy ? FOE.light : f > 0.6 ? 0x34d399 : f > 0.3 ? 0xfbbf24 : 0xff4d6a));
+  L.fill.setColorAt(L.n, _hpC.setHex(enemy ? FOE.light : f > 0.6 ? 0x34d399 : f > 0.3 ? 0xfbbf24 : 0xff4d6a)); if (LOOK && activeMode === 'raid') L.fill.instanceColor.setXYZ(L.n, ...sigRGB(_hpC));
   L.n++;
 }
 function hpBarsEnd(L) {
@@ -13454,8 +14623,22 @@ function hpBarsEnd(L) {
   L.n = 0;
 }
 
+// Item 90 (24 Dec 2026): true signal colours in a raid. A mark's colour is written as the player should see it, so it is turned into
+// linear light and kept out of the film curve; before, cyan, red and gold all came out as chalk.
+const sigRaid = () => LOOK && activeMode === 'raid';
+function sigSet(mat, hex) { mat.color.set(hex); if (mat.userData.sig) mat.color.convertSRGBToLinear(); return mat.color; }
+function sigRGB(c) { c.convertSRGBToLinear(); return [c.r, c.g, c.b]; }
+function sigScene(root) {   // the fixed marks of a raid (zones, fields, rings), once, after they are built
+  root.traverse(o => {
+    const m = o.material;
+    if (!m || Array.isArray(m) || !(m.isMeshBasicMaterial || m.isLineBasicMaterial) || !m.transparent || m.map || !m.toneMapped || m.userData.sig || m.visible === false) return;
+    m.userData.sig = true; m.toneMapped = false; m.color.convertSRGBToLinear(); m.needsUpdate = true;
+  });
+}
 // Per-frame effects reuse meshes and materials up to the visible peak of this raid.
 function effectMesh(group, type, dimensions, options) {
+  const sig = options.toneMapped === undefined && sigRaid();
+  if (sig) options.toneMapped = false;
   const color = options.color, opacity = options.opacity == null ? 1 : options.opacity;
   // Variable radii and lengths are applied as transforms, or as vertex updates for rings.
   const scalable = type === 'Sphere' || type === 'Circle' || type === 'Octahedron';
@@ -13495,7 +14678,7 @@ function effectMesh(group, type, dimensions, options) {
   mesh.position.set(0, 0, 0);
   mesh.rotation.set(0, 0, 0);
   mesh.scale.set(1, 1, 1);
-  mesh.material.color.set(color);
+  mesh.material.color.set(color); if (sig) mesh.material.color.convertSRGBToLinear();
   mesh.material.opacity = opacity;
   if (ring) reshapeEffectRing(mesh, ...dimensions);
   else if (scalable) mesh.scale.setScalar(dimensions[0]);
@@ -13892,6 +15075,7 @@ function bldTrack(obj, key, e, built, t) {
   }
   if (r && r.mode === BLD_BUILD && !r.done) {
     r.done = true; r.pT = 1;
+    if (LOOK) { r.p = 1; r.nowT = t; }   // item 127: ring, light and the sound of ui.js in one frame
     if (t - r.seen > 0.75) bldEnd(r);   // it finished while the base was out of view: no late fanfare
   }
 }
@@ -13903,7 +15087,7 @@ function bldPulse(obj, key) {
   const r = bldBegin(obj, key, BLD_PULSE);
   r.p = r.pT = 1; r.done = true; r.swDur = 0.6;
   obj.getWorldPosition(_bldV);
-  if (vfx) vfxRing(_bldV.x, _bldV.z, 0.6, r.kit.foot + 1.1, TEAM.glow, 0.5, 0.5, _bldV.y + 0.08);
+  if (vfx) vfxRing(_bldV.x, _bldV.z, 0.6, r.kit.foot + 1.1, LOOK ? OWN_RING : TEAM.glow, 0.5, 0.5, _bldV.y + 0.08);
 }
 // Dropships: the rules hand the ship over at once, so the drawing is visual only
 function bldShipScan(s, t) {
@@ -14006,10 +15190,11 @@ function bldFlightsTick(s, dt, t, speedK) {
       continue;
     }
     const e = f.bl * f.bl * (3 - 2 * f.bl);
-    if (f.helper) { wm.visible = f.bl > 0.04; wm.position.y = 0.45 + Math.sin(t * 2.6) * 0.12; }
+    if (f.helper) { wm.visible = f.bl > 0.04; wm.position.y = yardSurf(hx + (f.sx - hx) * e, hz + (f.sz - hz) * e); }
     wm.position.x = hx + (f.sx - hx) * e; wm.position.z = hz + (f.sz - hz) * e;
     wm.position.y += Math.sin(Math.PI * e) * 1.3;   // a hop over whatever is in the way
     if (f.bl < 1) wm.rotation.y = f.going ? Math.atan2(f.sx - hx, f.sz - hz) : Math.atan2(hx - f.sx, hz - f.sz);
+    if (f.helper) stepBotMesh(wm, t, f.bl >= 1);
   }
 }
 
@@ -14111,12 +15296,18 @@ function bldWeldFx(r, wm, H, dt, t, rm, light, B) {
 }
 function bldDoneFx(r, x, z, yb, yt, rm) {
   const foot = r.kit.foot;
-  vfxRing(x, z, 0.6, foot + 1.4, TEAM.glow, 0.6, 0.75, yb + 0.06);
+  vfxRing(x, z, 0.6, foot + 1.4, LOOK ? OWN_RING : TEAM.glow, 0.6, 0.75, yb + 0.06);
   if (!rm) for (let i = 0; i < 14; i++) {
     const a = Math.random() * 6.283, sp = 2 + Math.random() * 3, rr = foot * 0.55;
     vfxStreak(x + Math.cos(a) * rr, yt - 0.2, z + Math.sin(a) * rr, Math.cos(a) * sp, 2 + Math.random() * 3, Math.sin(a) * sp, 11, 0.5 + Math.random() * 0.4, 0.035, 0.035, 0xffffff, TEAM.glow, 1);
   }
   if (Q().vfxLights > 0) vfxLightFree(x, yt, z, TEAM.glow, 2.4, 0.35);
+  if (LOOK) {   // item 127: it arrives: a soft flash over it, a second wider ring, and its name for a second
+    vfxEmit({ x, y: (yb + yt) / 2, z, life: 0.5, s0: foot * 1.4, s1: foot * 3.4, c0: 0xffffff, c1: TEAM.glow, a: 0.55 });
+    vfxRing(x, z, foot, foot + 3.2, OWN_RING, 0.9, 0.35, yb + 0.05);
+    const id = r.key.startsWith('b:') ? r.key.slice(2) : '', nm = id ? (SNS.BASE_BUILDINGS[id] || {}).name : r.key.startsWith('ship') ? 'Dropship' : 'Defense Turret';
+    momentTag(x, yt + 0.5, z, nm || 'Online', nm ? 'Online' : '', 1.3, performance.now() / 1000, id);
+  }
 }
 // First frame of a base: draw every structure that could still be built once, invisibly (no colour, no depth, far
 // above the scene), so the build shaders compile with the scene's own instead of when a build starts.
@@ -14134,7 +15325,7 @@ function bldWarmStart(s, op) {
     if (e && e.status === 'built') continue;
     warm(o.g, 'b:' + id);
   }
-  const tm = makeBaseTurretMesh(); sectorGroup.add(tm); W.temps.push(tm); warm(tm, 'turret');
+  const tm = makeHomeTurretMesh(); sectorGroup.add(tm); W.temps.push(tm); warm(tm, 'turret');
   if (!op && (s.dropships || []).length < SNS.MAX_DROPSHIPS) { const sh = makeDropshipMesh(1, true); sectorGroup.add(sh); W.temps.push(sh); warm(sh, 'ship:1'); }
   if (renderer.shadowMap.enabled) renderer.shadowMap.needsUpdate = true;
   _bldWarm = W;
@@ -14274,7 +15465,7 @@ function blobAdd(L, x, y, z, rx, rz, rot) {
 function blobEnd(L) {
   if (!L) return;
   L.im.count = L.n; L.im.instanceMatrix.needsUpdate = true;
-  L.im.material.opacity = Q().shadowMap ? 0.34 : 0.55;   // darker when they stand in for real shadows
+  L.im.material.opacity = LOOK && L === raidBlobs ? 0.5 : Q().shadowMap ? 0.34 : 0.55;   // darker when they stand in for real shadows
   L.n = 0;
   // lighting pass: with no shadow map the decals lean away from the sun (next frame), so they still read as cast
   // shadows falling the same way as on the tiers that draw real ones
@@ -14296,6 +15487,12 @@ function footprint(o) {
 function blobUnit(L, o, r) {
   if (!o || !o.visible || o.userData.dieT > 0.6) return;
   const s = r * (o.scale.x || 1), d = L.lean * 0.2 * s;
+  if (LOOK && activeMode === 'raid' && !Q().unitShadows) {   // item 95: troops cast no real shadow on this tier, so the soft one lies like a cast one, from the feet away from the sun
+    const h = Math.hypot(sunOff.x, sunOff.z) || 1, ux = -sunOff.x / h, uz = -sunOff.z / h;
+    blobAdd(L, o.position.x + ux * s * 0.75, 0.05, o.position.z + uz * s * 0.75, s * 0.8, s * 1.55, Math.atan2(ux, uz));
+    blobAdd(L, o.position.x, 0.05, o.position.z, s * 0.78);
+    return;
+  }
   blobAdd(L, o.position.x + L.lx * d, 0.05, o.position.z + L.lz * d, s);
 }
 function blobProp(L, o, k, y) {
@@ -14334,6 +15531,7 @@ function timerArc(x, z, r, frac, color) {
 
 const effectDir = new THREE.Vector3();
 function addBeamMesh(grp, p1, p2, radius, color, opacity = 0.92, soft = false) {   // soft: no depth write, so a glow round a core does not hide the core (beta.21 polish)
+  if (shotOn(grp)) return shotSeg(p1, p2, radius * 2, color, opacity, 1.6);
   const dir = effectDir.subVectors(p2, p1);
   const len = dir.length();
   if (len < 0.05) return;
@@ -14341,6 +15539,7 @@ function addBeamMesh(grp, p1, p2, radius, color, opacity = 0.92, soft = false) {
   const m = grp.userData.effects
     ? effectMesh(grp, 'Cylinder', [1, 1.15, len, 6, 1, true], mat)
     : new THREE.Mesh(new THREE.CylinderGeometry(1, 1.15, len, 6, 1, true), new THREE.MeshBasicMaterial(mat));
+  if (!grp.userData.effects && sigRaid()) { m.material.toneMapped = false; m.material.color.convertSRGBToLinear(); }
   m.scale.x = m.scale.z = radius;
   m.position.copy(p1).addScaledVector(dir, 0.5);
   m.quaternion.setFromUnitVectors(_upV, dir.normalize());
@@ -14506,6 +15705,16 @@ void main() {
   p.xy += vec2(-d.y, d.x) * (position.x * max(iW, uMinW * -h.z));
   gl_Position = projectionMatrix * p;
 }`;
+// The live defense's shots (beta.44 item 12): dark casing, true body, thin white spine; blended over, no tone mapping
+const DEF_SHOT_FS = `varying vec4 vC; varying vec2 vQ;
+void main() {
+  float e = 1.0 - 4.0 * vQ.x * vQ.x;
+  float a = vC.a * smoothstep(0.0, 0.35, e) * (0.25 + 0.75 * (vQ.y + 0.5));
+  if (a < 0.004) discard;
+  vec3 c = mix(vC.rgb * 0.30, vC.rgb, smoothstep(0.15, 0.55, e));
+  gl_FragColor = vec4(mix(c, vec3(1.0), 0.75 * smoothstep(0.80, 1.0, e)), a);
+  #include <encodings_fragment>
+}`;
 const STREAK_FS = `varying vec4 vC; varying vec2 vQ;
 void main() {
   float a = vC.a * (1.0 - 4.0 * vQ.x * vQ.x) * (0.3 + 0.7 * (vQ.y + 0.5));
@@ -14596,6 +15805,103 @@ function tickStreaks(L, dt) {
     if (L.spark && camera && renderer) L.mesh.material.uniforms.uMinW.value = 3 * 2 * Math.tan(camera.fov * Math.PI / 360) / Math.max(1, viewH);
   }
 }
+// Item 93 (24 Dec 2026): every raid shot in one layer and one draw. A shot is a dark casing, then its body, then a light core, drawn over
+// the ground (not added to it), so it reads on snow as well as on basalt. Widths never fall under a few pixels at any zoom.
+const SHOT_FS = `varying vec4 vC; varying vec2 vQ;
+void main() {
+  float e = 1.0 - 4.0 * vQ.x * vQ.x;
+  float a = vC.a * smoothstep(0.0, 0.45, e);
+  if (a < 0.01) discard;
+  gl_FragColor = vec4(vC.rgb, a);
+  #include <encodings_fragment>
+}`;
+const SHOT_CAP = 640, _shC = new THREE.Color();
+let shotL = null;
+function makeShotLayer(root) {
+  const L = makeStreakLayer(root, SHOT_CAP);
+  L.mesh.material.dispose();
+  L.mesh.material = new THREE.ShaderMaterial({ uniforms: { uMinW: { value: 0 } }, vertexShader: STREAK_VS, fragmentShader: SHOT_FS, transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false });
+  L.mesh.renderOrder = 4; L.free.length = 0; L.n = 0; L.px = 0.05;
+  return L;
+}
+function shotSeg(p1, p2, w, hex, a, minPx) {
+  const L = shotL, n = L.n;
+  if (n >= SHOT_CAP || a <= 0.01) return;
+  const i3 = n * 3, i4 = n * 4, c = _shC.set(hex).convertSRGBToLinear();
+  L.tail[i3] = p1.x; L.tail[i3 + 1] = p1.y; L.tail[i3 + 2] = p1.z; L.head[i3] = p2.x; L.head[i3 + 1] = p2.y; L.head[i3 + 2] = p2.z;
+  L.col[i4] = c.r; L.col[i4 + 1] = c.g; L.col[i4 + 2] = c.b; L.col[i4 + 3] = a > 1 ? 1 : a; L.w[n] = Math.max(w, (minPx || 0) * L.px); L.n = n + 1;
+}
+function shotEnd() {
+  const L = shotL; if (!L) return;
+  const n = L.n; L.g.instanceCount = n; L.mesh.visible = n > 0; L.n = 0;
+  L.px = 2 * Math.tan(camera.fov * Math.PI / 360) * (view.dist || 40) * (cam.fit || 1) / Math.max(1, viewH);   // one screen pixel in metres at the field
+  if (!n) return;
+  L.aH.updateRange.count = L.aT.updateRange.count = n * 3; L.aC.updateRange.count = n * 4; L.aW.updateRange.count = n;
+  L.aH.needsUpdate = L.aT.needsUpdate = L.aC.needsUpdate = L.aW.needsUpdate = true;
+}
+const shotOn = grp => LOOK && grp === raidShotGroup && shotL && shotL.mesh.parent === grp.userData.shotRoot;
+// Item 97 (24 Dec 2026): one language for danger. Every ground warning is the same dark red field: it fills from the middle, touches its edge
+// as the blow lands, and has a thin bright edge. What lands is told by the small sign in the middle. All of them are one draw.
+let dangerL = null;
+const DANGER_CAP = 48;
+function makeDangerLayer(root) {
+  const quad = new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2), g = new THREE.InstancedBufferGeometry();
+  g.index = quad.index; g.setAttribute('position', quad.attributes.position);
+  const at = new Float32Array(DANGER_CAP * 4), pr = new Float32Array(DANGER_CAP * 2);
+  const aA = new THREE.InstancedBufferAttribute(at, 4).setUsage(THREE.DynamicDrawUsage), aP = new THREE.InstancedBufferAttribute(pr, 2).setUsage(THREE.DynamicDrawUsage);
+  g.setAttribute('iAt', aA); g.setAttribute('iPr', aP); g.instanceCount = 0;
+  const mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, toneMapped: false, side: THREE.DoubleSide,
+    vertexShader: `attribute vec4 iAt; attribute vec2 iPr; varying vec2 vP; varying vec2 vK; varying float vR;
+void main() { vP = position.xz * 1.04; vK = iPr; vR = iAt.w; gl_Position = projectionMatrix * modelViewMatrix * vec4( iAt.x + vP.x * iAt.w, iAt.y, iAt.z + vP.y * iAt.w, 1.0 ); }`,
+    fragmentShader: `varying vec2 vP; varying vec2 vK; varying float vR;
+void main() {
+  float d = length( vP ), w = max( fwidth( d ), 1e-4 );
+  float edge = 1.0 - smoothstep( 1.0, 2.0, abs( d - ( 1.0 - 1.5 * w ) ) / w );
+  float body = 1.0 - smoothstep( 1.0 - w, 1.0, d ), full = 1.0 - smoothstep( vK.x - 2.0 * w, vK.x, d );
+  float front = ( 1.0 - smoothstep( 0.0, 0.10, vK.x - d ) ) * full;
+  float a = max( body * ( 0.20 + 0.30 * full + 0.22 * front ), edge * 0.95 ) * vK.y;
+  if ( a < 0.01 ) discard;
+  gl_FragColor = vec4( mix( mix( vec3( 0.20, 0.004, 0.020 ), vec3( 0.70, 0.02, 0.05 ), front ), vec3( 1.0, 0.075, 0.13 ), edge ), a );
+  #include <encodings_fragment>
+}` }));
+  mesh.frustumCulled = false; mesh.visible = false; mesh.renderOrder = 2; root.add(mesh);
+  return { mesh, g, aA, aP, at, pr, n: 0 };
+}
+function dangerMark(x, z, r, k, a) {
+  const L = dangerL; if (!L || L.n >= DANGER_CAP) return;
+  const i = L.n++;
+  L.at[i * 4] = x; L.at[i * 4 + 1] = 0.085 + i * 0.0006; L.at[i * 4 + 2] = z; L.at[i * 4 + 3] = r;
+  L.pr[i * 2] = Math.max(0, Math.min(1, k)); L.pr[i * 2 + 1] = a == null ? 1 : a;
+}
+function dangerSign(x, z, sides, hex, r, turn) {   // the sign in the middle: its number of corners says which danger
+  const s = effectMesh(raidBurnGroup, 'Ring', [r * 0.62, r, sides], { color: hex, transparent: true, opacity: 0.95, side: THREE.DoubleSide, depthWrite: false });
+  s.rotation.x = -Math.PI / 2; s.rotation.z = turn || 0; s.position.set(x, 0.13, z);
+}
+function dangerEnd() {
+  const L = dangerL; if (!L) return;
+  L.g.instanceCount = L.n; L.mesh.visible = L.n > 0;
+  if (L.n) { L.aA.needsUpdate = true; L.aP.needsUpdate = true; }
+  L.n = 0;
+}
+const HZ_SIGN = { acid_geyser: 6, acid: 6, spore: 8, root: 3, burrow_ambush: 4, tide_surge: 3, monolith: 4, strike: 4, null_strike: 4, resonance: 24, dead_air: 5, ion: 5, rail: 4 };
+// The side of an alien shot: the same red round its body as round every other enemy shot, whatever colour the body is
+function alienEdge(al, sh, p1, p2) {
+  const pr = 1 - sh.t / sh.maxT, arc = al.fx === 'spit' || al.fx === 'magma', ball = arc || al.fx === 'pulse';
+  if (!ball) { if (al.fx !== 'sonic' && al.fx !== 'wave') shotSeg(p1, p2, 0.16, EDGE_FOE, 0.55 * (1 - pr), 4); return; }
+  const k = Math.min(1, pr / (al.fx === 'spit' ? 0.62 : arc ? 0.66 : 0.52)); if (k >= 1) return;
+  const dx = p2.x - p1.x, dy = p2.y - p1.y, dz = p2.z - p1.z, len = Math.hypot(dx, dy, dz) || 1, up = arc ? Math.sin(k * Math.PI) * (al.fx === 'spit' ? Math.min(0.8, len * 0.08) : Math.min(1.45, len * 0.14)) : 0;
+  const x = p1.x + dx * k, y = p1.y + dy * k + up, z = p1.z + dz * k, h = 0.34 / len;
+  _muA.set(x - dx * h, y - dy * h, z - dz * h); _muB.set(x + dx * h, y + dy * h, z + dz * h);
+  shotSeg(_muA, _muB, 0.66, EDGE_FOE, 0.85, 7);
+}
+let alColDone = false;
+function alienTrueColours() {   // their fire keeps off our orange, our cyan and the gold of a reward
+  if (!LOOK || alColDone || !window.AlienUnits) return;
+  alColDone = true; const F = window.AlienUnits.FX;
+  if (F.vex) Object.assign(F.vex, { shot: 0xff2f92, hit: 0xff7ab8, light: 0xffd6ea });
+  if (F.archon) Object.assign(F.archon, { shot: 0xfff1a8, hit: 0xfff6cc });
+  if (F.abyssal) Object.assign(F.abyssal, { shot: 0x1f6fd6, hit: 0x6aa8f5 });
+}
 function vfxInit(parent, faction) {
   const root = new THREE.Group(); root.name = 'vfx'; parent.add(root);
   // particle pools scale with the quality tier (Battery Saver keeps a quarter)
@@ -14614,7 +15920,12 @@ function vfxInit(parent, faction) {
   const decalIm = makeInstLayer(root, _decalGeo || (_decalGeo = markShared(new THREE.CircleGeometry(1, 28))), decalMat, VFX_DECALS, false);
   decalIm.renderOrder = -1;   // scorch sits on the ground under every other effect
   const decals = { im: decalIm, next: 0, n: 0 };
-  vfx = { root, faction, glow, smoke, debris, rings, streaks, sparks, lights, decals, rubble: null, seen: vfx ? vfx.seen : new WeakSet(), shots: vfx ? vfx.shots : new WeakSet() };
+  const sig = LOOK && parent === raidGroup;
+  if (sig) {
+    glow.mesh.material.toneMapped = false; rings.mesh.material.toneMapped = false;
+    rings.mesh.material.blending = THREE.NormalBlending;   // a red ring stays red on pale ice
+  }
+  vfx = { root, sig, faction, glow, smoke, debris, rings, streaks, sparks, lights, decals, rubble: null, seen: vfx ? vfx.seen : new WeakSet(), shots: vfx ? vfx.shots : new WeakSet() };
 }
 let fxLights = [];
 function syncFxLights() {
@@ -14634,7 +15945,7 @@ const VFX_SMOKE_BUDGET = { low: 3, medium: 7, high: 14 }, VFX_SPARK_SCALE = { lo
 function vfxFrameBudget() { _vfxSmokeLeft = VFX_SMOKE_BUDGET[qualityMode] || 14; }
 function vfxEmit(o) {
   if (!vfx) return;
-  if (o.smoke && !_vfxKeep) {
+  if (o.smoke && !_vfxKeep && !o.fire) {
     if (_vfxSmokeLeft <= 0) return;
     _vfxSmokeLeft--;
     if (!(o.life <= 0.55)) o.life = 0.55;
@@ -14646,6 +15957,7 @@ function vfxEmit(o) {
   p.g = o.g || 0; p.drag = o.drag != null ? o.drag : 0.9; p.life = o.life || 0.5; p.age = 0;
   p.s0 = o.s0 != null ? o.s0 : 0.5; p.s1 = o.s1 != null ? o.s1 : p.s0;
   const c0 = _vfxC0.set(o.c0 != null ? o.c0 : 0xffffff), c1 = _vfxC1.set(o.c1 != null ? o.c1 : (o.c0 != null ? o.c0 : 0xffffff));
+  if (vfx.sig && (!o.smoke || o.fire)) { c0.convertSRGBToLinear(); c1.convertSRGBToLinear(); }
   p.r0 = c0.r; p.g0 = c0.g; p.b0 = c0.b; p.r1 = c1.r; p.g1 = c1.g; p.b1 = c1.b;
   p.a = o.a != null ? o.a : 1; p.delay = o.delay || 0; p.spin = o.spin || 0; p.floor = !!o.floor;
   p.rot = Math.random() * 6.283;
@@ -14737,7 +16049,8 @@ function vfxRing(x, z, r0, r1, color, life, a, y, rise) {
   if (!vfx) return;
   const r = vfx.rings.recs.find(q => !q.live); if (!r) return;
   r.age = 0; r.life = life; r.r0 = r0; r.r1 = r1; r.a = a != null ? a : 0.9; r.y = y != null ? y : 0.15; r.rise = rise || 0;
-  const c = _vfxC0.set(color); r.r = c.r; r.g = c.g; r.b = c.b; r.x = x; r.z = z; r.live = true;
+  const c = _vfxC0.set(color); if (vfx.sig) { c.convertSRGBToLinear(); r.a *= 0.55; }
+  r.r = c.r; r.g = c.g; r.b = c.b; r.x = x; r.z = z; r.live = true;
 }
 function vfxLight(x, y, z, color, intensity, life) {
   if (!vfx) return;
@@ -14793,6 +16106,30 @@ function vfxRubble(x, z, r, n) {
     im.setMatrixAt(im.count++, _dM); im.visible = true; im.instanceMatrix.needsUpdate = true;
   }
 }
+// Item 109 (24 Dec 2026): where a structure stood, a burnt ruin stays to the end of the raid: broken wall pieces and bent beams, two
+// draws for all of them. At most four of them keep a thin column of smoke, the newest ones.
+const RUIN_CAP = 260;
+function vfxRuin(x, z, r, big) {
+  if (!vfx) return;
+  if (!vfx.ruin) {
+    const slab = new THREE.CylinderGeometry(0.42, 0.62, 1, 5, 1).toNonIndexed(), pos = slab.attributes.position;   // a broken stump: the top torn off at a slant
+    for (let i = 0; i < pos.count; i++) if (pos.getY(i) > 0) pos.setY(i, 0.5 - 0.55 * Math.max(0, pos.getX(i) + 0.3) - 0.35 * Math.abs(pos.getZ(i)));
+    slab.computeVertexNormals();
+    vfx.ruin = [makeInstLayer(vfx.root, slab, new THREE.MeshStandardMaterial({ color: new THREE.Color(0x2b2422).convertSRGBToLinear(), roughness: 1, metalness: 0, flatShading: true }), RUIN_CAP, true),
+      makeInstLayer(vfx.root, new THREE.BoxGeometry(0.16, 1, 0.16), new THREE.MeshStandardMaterial({ color: new THREE.Color(0x4a2a22).convertSRGBToLinear(), roughness: 0.9, metalness: 0.2, flatShading: true }), RUIN_CAP, true)];
+  }
+  const put = (im, px, py, pz, ex, ey, ez, sx, sy, sz) => { if (im.count >= RUIN_CAP) return; _dQ.setFromEuler(_dE.set(ex, ey, ez)); _dM.compose(_dP.set(px, py, pz), _dQ, _dS.set(sx, sy, sz)); im.setMatrixAt(im.count++, _dM); im.visible = true; im.instanceMatrix.needsUpdate = true; };
+  const n = big ? 8 : 5, a0 = Math.random() * 6.283;
+  for (let i = 0; i < n; i++) {   // stumps of wall round the old foot
+    const a = a0 + i / n * 6.283 + Math.random() * 0.5, d = r * (0.45 + Math.random() * 0.35), h = (big ? 1.5 : 0.85) * (0.5 + Math.random() * 0.8), w = r * (0.34 + Math.random() * 0.22);
+    put(vfx.ruin[0], x + Math.cos(a) * d, h * 0.45, z + Math.sin(a) * d, (Math.random() - 0.5) * 0.35, Math.random() * 6.28, (Math.random() - 0.5) * 0.35, w, h, w * 0.7);
+  }
+  for (let i = 0; i < (big ? 7 : 4); i++) {   // bent beams
+    const a = Math.random() * 6.283, d = r * Math.random() * 0.6, l = (big ? 2.6 : 1.7) * (0.7 + Math.random() * 0.6);
+    put(vfx.ruin[1], x + Math.cos(a) * d, l * 0.32, z + Math.sin(a) * d, (Math.random() - 0.5) * 1.5, Math.random() * 6.28, (Math.random() - 0.5) * 1.5, 1, l, 1);
+  }
+}
+let ruinSmokers = [];
 // Camera shake (visuals pass, 7 Dec 2026): only big moments shake (a structure falling, more for a core; the capture;
 // the Spike and Blackout), never while a finger or mouse button is down on the view, and never with reduced motion
 // (the OS setting, or World.setShake(false), saved as sns_shake).
@@ -14819,6 +16156,7 @@ function vfxSmoke(x, y, z, n, dark, size, rise) {
 function vfxExplosion(x, z, scale, opts) {
   opts = opts || {};
   const s = scale || 1, hot = opts.color || 0xff7a1a;
+  if (LOOK && vfx && vfx.sig) return vfxFireball(x, z, s, hot, opts);
   vfxLight(x, 2.2 * s, z, hot, 9 * s, 0.45);
   vfxEmit({ x, y: 1.1 * s, z, life: 0.16, s0: 4.5 * s, s1: 6 * s, c0: 0xffffff, c1: 0xffe08a, a: 1 });
   for (let i = 0; i < Math.round(10 * s); i++) {
@@ -14831,6 +16169,24 @@ function vfxExplosion(x, z, scale, opts) {
   if (opts.debris) vfxDebris(x, z, opts.debris, s * 0.9, 1.2);
   if (opts.decal !== false) vfxDecal(x, z, 1.6 * s);
   if (opts.shake) shake(opts.shake);   // only the moments that ask for it (a structure falling): mortar hits stay still
+}
+// Item 92 (24 Dec 2026): an explosion in three beats: one small bright core for 60 ms, orange fire that goes to deep red, dark smoke that
+// lifts off it. The fire is drawn over the ground, not added to it, so it stays orange on pale ice too.
+function vfxFireball(x, z, s, hot, opts) {
+  vfxLight(x, 2.2 * s, z, hot, 7 * s, 0.35);
+  vfxEmit({ x, y: 1.0 * s, z, life: 0.07, s0: 2.6 * s, s1: 3.2 * s, c0: 0xfff3d6, c1: 0xffc46a, a: 0.9 });
+  vfxSmoke(x, 1.1, z, Math.round(5 * s) + 1, true, 1.15 * s, 2.4);
+  const n = Math.max(5, Math.round(9 * s * (qualityMode === 'low' ? 0.5 : 1)));
+  for (let i = 0; i < n; i++) {
+    const a = i / n * 6.283 + Math.random() * 0.6, r = (0.15 + Math.random() * 0.7) * s;
+    vfxEmit({ smoke: true, fire: true, x: x + Math.cos(a) * r, y: 0.6 + Math.random() * 1.1 * s, z: z + Math.sin(a) * r, vx: Math.cos(a) * 2.0 * s, vy: 1.6 + Math.random() * 2.2, vz: Math.sin(a) * 2.0 * s, drag: 0.80,
+      life: 0.30 + Math.random() * 0.20, s0: 1.25 * s, s1: 2.3 * s, c0: i % 3 ? 0xff8a1c : 0xffb43c, c1: 0xb3260a, a: 0.95, spin: (Math.random() - 0.5) * 3 });
+  }
+  vfxSparks(x, 1.0, z, 0xffb347, Math.round(14 * s), 7 * Math.sqrt(s));
+  vfxRing(x, z, 0.6, 4.4 * s, opts.ring === 0xffd23a || !opts.ring ? 0xff9a3c : opts.ring, 0.4, 0.6, 0.2);
+  if (opts.debris) vfxDebris(x, z, opts.debris, s * 0.9, 1.2);
+  if (opts.decal !== false) vfxDecal(x, z, 1.6 * s);
+  if (opts.shake) shake(opts.shake);
 }
 // A dust ring that rolls out along the ground: a landing, a falling structure. Pooled smoke plus one instanced ring.
 function vfxDustRing(x, z, r, n, tint, life) {
@@ -14895,8 +16251,8 @@ function hitScale(fx) {
 function vfxHit(fx, col) {
   const s = hitScale(fx);
   vfxSparks(fx.x, 1.1, fx.y, col, Math.round(2 + 2.2 * s), 3.2 * Math.sqrt(s), 0.05);
-  vfxEmit({ x: fx.x, y: 1.1, z: fx.y, life: 0.08 + 0.03 * s, s0: 0.6 + 0.45 * s, s1: 0.3, c0: 0xffffff, c1: col, delay: 0.05 });
-  if (s > 1.6) {
+  vfxEmit({ x: fx.x, y: 1.1, z: fx.y, life: 0.08 + 0.03 * s, s0: (0.6 + 0.45 * s) * (LOOK ? 0.7 : 1), s1: 0.3, c0: 0xffffff, c1: col, delay: 0.05 });
+  if (s > (LOOK ? 2.6 : 1.6)) {
     vfxRing(fx.x, fx.y, 0.2, 0.9 + 0.5 * s, col, 0.22, 0.8, 0.12);
     vfxSmoke(fx.x, 1.0, fx.y, 1, false, 0.35, 1.0);
   }
@@ -15014,6 +16370,7 @@ function updateLanternMarker(R, L) {
   if (behind) { px = W - px; py = H - py; }
   const inside = !behind && px >= B.left && px <= B.right && py >= B.top && py <= B.bottom;
   if (inside) { lanternMarkerHide(); return; }
+  if (lanternTag) lanternTag.hidden = true;   // the ship is outside the free picture: the arrow alone names its place (the tag lay on top of it)
   const cx = (B.left + B.right) / 2, cy = (B.top + B.bottom) / 2, hw = (B.right - B.left) / 2 - 34, hh = (B.bottom - B.top) / 2 - 20;
   let dx = px - cx, dy = py - cy;
   if (Math.abs(dx) < 1e-3 && Math.abs(dy) < 1e-3) dy = -1;
@@ -15079,7 +16436,7 @@ if (/[#&](raid|skirm|screen|seed|move)=/.test(location.hash)) window.__dbgVis = 
   yardFreeze(on, tt) { dbgYardFreeze = !!on; dbgYardFreezeT = tt == null ? null : Number(tt); return true; },
   // QA: the screen pixel of a world point (for framing the HQ pad in a screenshot)
   screenOf(x, y, z) { const r = renderer.domElement.getBoundingClientRect(), v = new THREE.Vector3(x, y, z).project(camera); return [r.left + (v.x + 1) / 2 * r.width, r.top + (1 - v.y) / 2 * r.height].map(Math.round); },
-  // QA: the home yard's instances (chutes, lode bases, Haulers): each one's y against the terrain under it
+  // QA: the home yard's instances (lode bases, Haulers): each one's y against the terrain under it
   yardLaunching() { return !!(lodeObj && (lodeObj.launch || []).some(L => L != null)); },
   yardReport() {
     const Y = lodeObj; if (!Y) return null;
@@ -15088,7 +16445,7 @@ if (/[#&](raid|skirm|screen|seed|move)=/.test(location.hash)) window.__dbgVis = 
       for (let i = 0; i < im.count; i++) { const x = e[i * 16 + 12], y = e[i * 16 + 13], z = e[i * 16 + 14]; out.push([+x.toFixed(2), +z.toFixed(2), +(y - ambGroundY(x, z)).toFixed(3)]); }
       return { name, n: out.length, offsets: out.map(r => r[2]), sample: out.slice(0, 6), all: out };
     };
-    return { freeze: dbgYardFreeze, lodes: Y.lodes.length, asg: Y.asg.map(A => ({ P: A.P, ph: A.ph, chute: A.L.chute, tT: A.tT, cut: A.cut })), rows: [rows('chutes', Y.chutes), rows('lode0', Y.lode[0]), rows('lode1', Y.lode[1]), rows('lode2', Y.lode[2]), rows('bodies', Y.bodies), rows('cargo', Y.cargo)] };
+    return { freeze: dbgYardFreeze, lodes: Y.lodes.length, asg: Y.asg.map(A => ({ P: A.P, ph: A.ph, chute: A.L.chute, tT: A.tT, cut: A.cut })), rows: [rows('lode0', Y.lode[0]), rows('lode1', Y.lode[1]), rows('lode2', Y.lode[2]), rows('bodies', Y.bodies), rows('cargo', Y.cargo)] };
   },
   modelBoxOf(o) { return modelBox(o); },
   bodies() {
@@ -15742,9 +17099,10 @@ function startCaptureWave(R, x, z) {
   capWave = { x, z, t: 0, pts, max: ar + 10, pulseT: 0 };
   if (!capMesh) {
     capMesh = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
-      vertexShader: CAP_VS, fragmentShader: CAP_FS, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+      vertexShader: CAP_VS, fragmentShader: CAP_FS, transparent: true, depthWrite: false, blending: LOOK ? THREE.NormalBlending : THREE.AdditiveBlending, toneMapped: !LOOK,
       uniforms: { uR: { value: 0 }, uFill: { value: 1 }, uMax: { value: 1 }, uCol: { value: new THREE.Color(TEAM.deep) }, uEdge: { value: new THREE.Color(TEAM.pale) } },
     }));
+    if (LOOK) { const u = capMesh.material.uniforms; u.uCol.value.convertSRGBToLinear(); u.uEdge.value.setHex(0x7df0ff).convertSRGBToLinear(); }
     capMesh.rotation.x = -Math.PI / 2; capMesh.renderOrder = 1; capMesh.frustumCulled = false;
     raidGroup.add(capMesh);
   }
@@ -16025,8 +17383,8 @@ function tickFling(o, dt) {
 }
 function turretBurst(b, sc) {
   // a clear, bright pop: a white core flash, a hot ring and a fountain of sparks up out of the hull
-  vfxEmit({ x: b.x, y: 1.8, z: b.y, life: 0.12, s0: 7 * sc, s1: 3 * sc, c0: 0xffffff, c1: 0xfff1a8, a: 1 });
-  vfxRing(b.x, b.y, 0.4, 3.2 + sc * 2, 0xffffff, 0.3, 1, 0.6);
+  vfxEmit(LOOK ? { x: b.x, y: 1.8, z: b.y, life: 0.06, s0: 2.5 * sc, s1: 2 * sc, c0: 0xffffff, c1: 0xffd9a0, a: 0.9 } : { x: b.x, y: 1.8, z: b.y, life: 0.12, s0: 7 * sc, s1: 3 * sc, c0: 0xffffff, c1: 0xfff1a8, a: 1 });
+  if (!LOOK) vfxRing(b.x, b.y, 0.4, 3.2 + sc * 2, 0xffffff, 0.3, 1, 0.6);
   for (let i = 0; i < 24; i++) {
     const a = Math.random() * 6.283, sp = 1.5 + Math.random() * 3;
     vfxEmit({ x: b.x, y: 1.6, z: b.y, vx: Math.cos(a) * sp, vy: 8 + Math.random() * 6, vz: Math.sin(a) * sp, g: 16, drag: 0.95, life: 0.6 + Math.random() * 0.5, s0: 0.3, s1: 0.06, c0: 0xffffff, c1: i % 3 ? 0xffb347 : FOE.pale, floor: true });
@@ -16038,6 +17396,7 @@ function drawPulseCharge(sh, p, t) {
   const k = p * p, beat = 0.5 + 0.5 * Math.sin(t * (7 + p * 26));
   const g = effectMesh(raidBurnGroup, 'Sphere', [1, 12, 8], { color: FOE.hot, transparent: true, opacity: 0.18 + 0.4 * k * beat, depthWrite: false, blending: THREE.AdditiveBlending });
   g.scale.setScalar(1.2 + k * 2.2); g.position.set(sh.x2, 2.2, sh.y2);
+  if (LOOK) return;   // item 97: the field on the ground is the warning
   const cr = Math.max(0.3, sh.radius * (1 - p));
   const ring = effectMesh(raidBurnGroup, 'Ring', [Math.max(0.05, cr - 0.3), cr, 48], { color: FOE.pale, transparent: true, opacity: 0.4 + 0.5 * p, side: THREE.DoubleSide, depthWrite: false });
   ring.rotation.x = -Math.PI / 2; ring.position.set(sh.x2, 0.13, sh.y2);
@@ -16108,6 +17467,48 @@ function tickSquadCallouts(dt) {
   }
 }
 
+// Surge, seen on the troops themselves (the Founder, 24 Dec 2026): a green ring at each boosted unit's feet, two chevrons
+// climbing over its head, sparks off its heels while it runs; its muzzle flashes and tracers turn the same green.
+const SURGE_COL = 0x22e55c;
+function surgeFx(m, t, dt) {
+  const ring = effectMesh(raidBurnGroup, 'Ring', [0.58, 0.84, 20], { color: SURGE_COL, toneMapped: false, transparent: true, opacity: 0.95, side: THREE.DoubleSide, depthWrite: false });
+  ring.rotation.x = -Math.PI / 2; ring.position.set(m.x, 0.11, m.y);
+  for (let i = 0; i < (qualityMode === 'low' ? 1 : 2); i++) {
+    const k = (t * 2 + i * 0.5 + m.x * 0.13) % 1;
+    const ch = effectMesh(raidBurnGroup, 'Cone', [0.3, 0.34, 4], { color: SURGE_COL, toneMapped: false, transparent: true, opacity: 1 - k * k, depthWrite: false });
+    ch.position.set(m.x, 2.15 + k * 0.9, m.y);
+  }
+  if (m.moving && Math.random() < dt * 16) vfxEmit({ x: m.x + (Math.random() - 0.5) * 0.5, y: 0.3 + Math.random() * 0.9, z: m.y + (Math.random() - 0.5) * 0.5, life: 0.3, s0: 0.34, s1: 0.04, c0: 0xf7fee7, c1: SURGE_COL });
+}
+// The Barrage: each rocket leaves the lens, climbs, and drops into the circle with a coloured sparkle trail.
+// Its burst is vfxScan's 'burst'.
+function drawBarrageRocket(sh, p) {
+  const col = hexOf(sh.color, 0xffd23a);
+  const sx = sh.x1 + lanternOff.x, sy = sh.h1 + lanternOff.y, sz = sh.y1 + lanternOff.z;
+  const at = (q, out) => out.set(sx + (sh.x2 - sx) * q, sy + (0.4 - sy) * q + Math.sin(q * Math.PI) * 5.5, sz + (sh.y2 - sz) * q);
+  at(p, _mv3); at(Math.max(0, p - 0.1), _mv4);
+  addBeamMesh(raidBurnGroup, _mv4, _mv3, 0.15, col, 0.95);
+  const head = effectMesh(raidBurnGroup, 'Sphere', [0.26, 6, 5], { color: col, toneMapped: false }); head.position.copy(_mv3);
+  const glow = effectMesh(raidBurnGroup, 'Sphere', [0.42, 8, 6], { color: col, transparent: true, opacity: 0.4, depthWrite: false }); glow.position.copy(_mv3);
+  if (Math.random() < 0.8) vfxEmit({ x: _mv4.x, y: _mv4.y, z: _mv4.z, vx: (Math.random() - 0.5) * 1.6, vy: -0.6 - Math.random(), vz: (Math.random() - 0.5) * 1.6, g: 5, drag: 0.9, life: 0.42, s0: 0.32, s1: 0.04, c0: col, c1: col });
+}
+
+// Item 93: a muzzle flash is a four-point star for three frames: a tongue down the line of fire and two short side points
+const _muzAt = new Map(), muzLive = [];
+function muzzleStar(p, q, z, col, core) {
+  if (muzLive.length < 24) muzLive.push({ x: p.x, y: p.y, z: p.z, qx: q.x, qz: q.z, s: z, col, core, t: 0.055 });
+}
+const _muA = new THREE.Vector3(), _muB = new THREE.Vector3();
+function tickMuzzle(dt) {
+  for (let i = muzLive.length - 1; i >= 0; i--) {
+    const m = muzLive[i], k = Math.max(0.25, m.t / 0.055), dx = (m.qx - m.x) * k, dz = (m.qz - m.z) * k;
+    _muA.set(m.x - dx * 0.25, m.y, m.z - dz * 0.25); _muB.set(m.x + dx, m.y, m.z + dz);
+    shotSeg(_muA, _muB, 0.34 * m.s, m.col, 0.95, 4); shotSeg(_muA, _muB, 0.15 * m.s, m.core, 1, 1.6);
+    _muA.set(m.x - dz * 0.42, m.y, m.z + dx * 0.42); _muB.set(m.x + dz * 0.42, m.y, m.z - dx * 0.42);
+    shotSeg(_muA, _muB, 0.2 * m.s, m.col, 0.9, 2.6);
+    m.t -= dt; if (m.t <= 0) muzLive.splice(i, 1);
+  }
+}
 // What every new piece of sim output looks like the moment it appears
 function vfxScan(R) {
   if (!vfx) return;
@@ -16169,7 +17570,32 @@ function vfxScan(R) {
         if (fx.text === 'BLACKOUT') { lanternCast(fx.x, fx.y, 0xc084fc); shake(0.2); }
         vfxRing(fx.x, fx.y, 0.5, fx.r || 5, 0xc084fc, 0.7, 0.9, 0.3); vfxSparks(fx.x, 1, fx.y, 0xc084fc, 24, 7); vfxLight(fx.x, 2, fx.y, 0xc084fc, 6, 0.5);
         break;
-      case 'spike': vfxSparks(fx.x, 1, fx.y, 0x7dd3fc, 26, 8); vfxLight(fx.x, 2, fx.y, 0x7dd3fc, 8, 0.4); vfxRing(fx.x, fx.y, 0.4, 3.4, 0xe0f7ff, 0.4, 1, 0.3); shake(0.22); break;
+      case 'spike':
+        // heavier (the Founder, 24 Dec 2026): a white flash, two shock rings, thrown debris and dust, a scorch, a short hit-stop
+        vfxEmit({ x: fx.x, y: 1.3, z: fx.y, life: 0.2, s0: 6.5, s1: 2.6, c0: 0xffffff, c1: 0x2ad4ff, a: 1 });
+        vfxSparks(fx.x, 1.1, fx.y, 0x2ad4ff, 34, 10.5); vfxSparks(fx.x, 1.6, fx.y, 0xbae6fd, 14, 6);
+        vfxDebris(fx.x, fx.y, 10, 1, 0.8);
+        vfxSmoke(fx.x, 0.6, fx.y, 6, true, 0.9, 2.2);
+        vfxDustRing(fx.x, fx.y, 3.4, 18, 0x8a8172, 1.1);
+        vfxRing(fx.x, fx.y, 0.4, 4.4, 0xffffff, 0.3, 1, 0.35); vfxRing(fx.x, fx.y, 0.6, 6, 0x2ad4ff, 0.6, 0.9, 0.2);
+        vfxDecal(fx.x, fx.y, 2.1);
+        vfxLight(fx.x, 2.6, fx.y, 0x7dd3fc, 18, 0.55);
+        triggerHitStop(0.055); shake(0.55);
+        break;
+      case 'burst': {
+        // a Barrage rocket going off: a small firework in its own colour (a grey puff if static swallowed it)
+        if (fx.fizzle) { vfxSmoke(fx.x, 0.7, fx.y, 2, false, 0.4, 0.8); vfxSparks(fx.x, 0.9, fx.y, 0x9ca3af, 5, 2.5); break; }
+        const c = hexOf(fx.color, 0xffd23a);
+        // the stars themselves are solid meshes drawn each frame (a glow alone washes out to white on pale ground);
+        // here: a small coloured flash and a few falling glitter sparks
+        for (let i = 0; i < 6; i++) {
+          const a = Math.random() * 6.283, v = 1.5 + Math.random() * 2;
+          vfxEmit({ x: fx.x, y: 2, z: fx.y, vx: Math.cos(a) * v, vy: 1 + Math.random() * 2, vz: Math.sin(a) * v, g: 7, drag: 0.92, life: 0.6 + Math.random() * 0.4, s0: 0.24, s1: 0.04, c0: c, c1: c, delay: 0.12 });
+        }
+        vfxLightFree(fx.x, 2, fx.y, c, 2.5, 0.2);
+        shake(0.07);
+        break;
+      }
       case 'drop':
         if (fx.cue === 'land') {
           // Ruling 249 Part B: Dropship touchdown micro hit-stop, shake, dust rings & downwash thruster plumes!
@@ -16274,7 +17700,16 @@ function vfxScan(R) {
     const mp = shotOrigin(sh, _mv1);
     const alo = sh.src && sh.red && raidDefObjs[sh.src], al = alo && alo.userData.al;   // an alien troop flashes in its own colour
     const isLancer = isPlayerLancerShot(sh);
-    const fcol = al ? window.AlienUnits.FX[al.fac].shot : isLancer ? 0xff922b : hexOf(sh.color, 0xffd23a);
+    const fcol = sh.surge ? SURGE_COL : al ? window.AlienUnits.FX[al.fac].shot : isLancer ? 0xff922b : hexOf(sh.color, 0xffd23a);
+    if (LOOK) {
+      const now = performance.now(), g0 = sh.src ? _muzAt.get(sh.src) || 0 : 0;
+      if (!sh.src || now - g0 > 120) {
+        if (sh.src) { if (_muzAt.size > 400) _muzAt.clear(); _muzAt.set(sh.src, now); }
+        const fd0 = sh.x2 - sh.x1, fd1 = sh.y2 - sh.y1, l0 = Math.hypot(fd0, fd1) || 1, z = big ? 1.5 : 0.95, q = _mv2.set(mp.x + fd0 / l0 * z, mp.y, mp.z + fd1 / l0 * z), core = isLancer ? 0xfff3d6 : 0xffffff;
+        muzzleStar(mp, q, z, fcol, core);
+        vfxEmit({ x: mp.x + fd0 / l0 * 0.5, y: 0.12, z: mp.z + fd1 / l0 * 0.5, life: 0.07, s0: 1.7 * z, s1: 1.4 * z, c0: fcol, c1: fcol, a: 0.4 });
+      }
+    }
     vfxEmit({ x: mp.x, y: mp.y, z: mp.z, life: 0.095, s0: big ? 1.5 : isLancer ? 0.98 : 0.85, s1: big ? 0.7 : 0.26, c0: isLancer ? 0xfff3d6 : 0xffffff, c1: fcol });
     // 20 Dec 2026 polish pass: the flash has a tongue, thrown down the line of fire (the old one was a single 0.55 m glow
     // for 70 ms, lost at raid zoom). Two more glow particles a shot, from the pooled layer; none on Battery Saver.
@@ -16316,13 +17751,9 @@ function vfxScan(R) {
     if (vfx.shots.has(sh) || sh.delay > 0) continue;
     vfx.shots.add(sh);
     if (sh.kind === 'pulse') continue;   // the purge pulse charges at the core's foot (drawPulseCharge)
-    if (sh.kind === 'spike' && sh.side === 'blue') { lanternCast(sh.x2, sh.y2, 0x7dd3fc, false); continue; }   // the shell is the bolt
+    if ((sh.kind === 'spike' || sh.kind === 'dud') && sh.side === 'blue') { lanternCast(sh.x2, sh.y2, 0x7dd3fc, false); continue; }   // the shell is the bolt
+    if (sh.kind === 'barrage') { lanternLens(_mv1); vfxEmit({ x: _mv1.x, y: _mv1.y, z: _mv1.z, life: 0.16, s0: 1.8, s1: 0.4, c0: 0xffffff, c1: hexOf(sh.color, 0xffd23a) }); continue; }
     if (sh.src && raidBldgObjs[sh.src]) { raidBldgObjs[sh.src].recoil = 1; vfxEmit({ x: sh.x1, y: (sh.h1 || 2) + 0.4, z: sh.y1, life: 0.12, s0: 2.2, s1: 1, c0: 0xffffff, c1: FOE.light }); vfxSmoke(sh.x1, sh.h1 || 2, sh.y1, 2, false, 0.5, 1.5); }
-  }
-  for (const w of (R.waves || [])) {
-    if (vfx.shots.has(w)) continue;
-    vfx.shots.add(w);
-    lanternCast(w.x2, w.y2, 0x7dd3fc, false);   // the Carrier Wave beam is drawn from the lens below
   }
 }
 // Where a shot visibly starts: the firing unit's gun muzzle (looked up once per shot), else the sim's origin.
@@ -16399,6 +17830,7 @@ function jagArc(grp, p1, p2, seed, w, color, edge, op, edgeOp = 0.4, hot = false
   if (len < 0.1) return;
   _jgD.multiplyScalar(1 / len);
   _jgP.set(-_jgD.z, 0, _jgD.x); if (_jgP.lengthSq() < 1e-4) _jgP.set(1, 0, 0); _jgP.normalize();
+  if (shotOn(grp)) seed = Math.floor(seed * 0.5);   // a fresh jag 12 times a second
   const amp = Math.min(0.6, 0.14 + len * 0.045), N = Math.max(3, Math.min(7, Math.round(len / 1.3)));
   _jgA.copy(p1);
   for (let i = 1; i <= N; i++) {
@@ -16419,10 +17851,15 @@ function drawTypedShot(grp, sh, p1, p2, t) {
     const travel = Math.min(1, prog / 0.52);
     const head = _tr3.copy(p1).lerp(p2, travel), tail = _tr4.copy(p1).lerp(p2, Math.max(0, travel - 0.52));
     // Subtle warm-orange wake + punchy dual-layer laser bolt (unmistakable vs STATIC crimson & cyan UI)
-    addBeamMesh(grp, p1, travel < 1 ? head : p2, 0.036, 0xff7a18, 0.32 + 0.38 * fade);
+    if (!shotOn(grp)) addBeamMesh(grp, p1, travel < 1 ? head : p2, 0.036, 0xff7a18, 0.32 + 0.38 * fade);
     const segA = travel < 1 ? tail : _tr5.copy(p2).lerp(p1, 0.28 * fade);
     const segB = travel < 1 ? head : p2;
     const op = travel < 1 ? 1.0 : Math.min(1, fade * 1.7);
+    if (shotOn(grp)) {   // the dark casing keeps the orange from reading as sand on pale ground
+      shotSeg(p1, segB, 0.06, 0xff7a18, 0.22 + 0.2 * fade, 1.4);
+      shotSeg(segA, segB, 0.30, 0x2a0d02, 0.55 * op, 5.5); shotSeg(segA, segB, 0.19, 0xff922b, op, 3.4); shotSeg(segA, segB, 0.07, 0xfff3d6, op, 1.2);
+      return;
+    }
     addBeamMesh(grp, segA, segB, 0.145, 0xff7a18, 0.42 * op);
     addBeamMesh(grp, segA, segB, 0.088, 0xff922b, 0.88 * op);
     addBeamMesh(grp, segA, segB, 0.040, 0xfff3d6, op);
@@ -16431,6 +17868,7 @@ function drawTypedShot(grp, sh, p1, p2, t) {
   if (dtp === 'energy') {
     // a lance: one solid beam across the whole gap while the shot lives, hot white core, type-coloured body, side-coloured edge
     const w = sh.thick ? 0.17 : 0.1, k = 0.35 + 0.65 * fade;
+    if (shotOn(grp)) { shotSeg(p1, p2, w * 4.6, sh.red ? 0x3a0410 : 0x04202c, 0.5 * k, 6); shotSeg(p1, p2, w * 3.4, edge, 0.75 * k, 4.4); shotSeg(p1, p2, w * 1.9, col, k, 2.8); shotSeg(p1, p2, w * 0.7, 0xffffff, k, 1); return; }
     addBeamMesh(grp, p1, p2, w * 2.3, edge, 0.4 * k);
     addBeamMesh(grp, p1, p2, w, col, 0.88 * k);
     addBeamMesh(grp, p1, p2, w * 0.42, 0xffffff, k);
@@ -16449,11 +17887,21 @@ function drawTypedShot(grp, sh, p1, p2, t) {
   // kinetic: a thin bright tracer (side-coloured trace behind it), as before
   const travel = Math.min(1, prog / 0.55);
   const head = _tr3.copy(p1).lerp(p2, travel), tail = _tr4.copy(p1).lerp(p2, Math.max(0, travel - 0.42));
+  if (shotOn(grp)) {
+    const a = travel < 1 ? tail : _tr5.copy(p2).lerp(p1, 0.2 * fade), b = travel < 1 ? head : p2, op = travel < 1 ? 1 : Math.min(1, fade * 1.6), w = sh.thick ? 0.34 : 0.2;
+    shotSeg(p1, b, 0.06, edge, 0.2 + 0.2 * fade, 1.4);
+    shotSeg(a, b, w * 1.7, sh.red ? 0x3a0410 : 0x04202c, 0.55 * op, 5.5); shotSeg(a, b, w * 1.25, edge, 0.9 * op, 4); shotSeg(a, b, w * 0.7, col, op, 2.2); shotSeg(a, b, w * 0.3, 0xffffff, 0.9 * op, 1);
+    return;
+  }
   addBeamMesh(grp, p1, p2, sh.thick ? 0.07 : 0.04, edge, 0.35 + 0.4 * fade);
   if (travel < 1) addBolt(grp, tail, head, sh.thick ? 0.15 : 0.085, col, 1);
   else addBolt(grp, _tr5.copy(p2).lerp(p1, 0.2 * fade), p2, sh.thick ? 0.15 : 0.075, col, fade * 1.6);
 }
 function addBolt(grp, p1, p2, radius, color, opacity) {
+  if (shotOn(grp)) {   // casing, body, core
+    shotSeg(p1, p2, radius * 3.4, 0x14090a, 0.5 * opacity, 5); shotSeg(p1, p2, radius * 2.1, color, opacity, 3); shotSeg(p1, p2, radius * 0.8, 0xffffff, 0.85 * opacity, 1);
+    return;
+  }
   const dir = effectDir.subVectors(p2, p1), len = dir.length();
   if (len < 0.03 || opacity <= 0.01) return;
   const style = { transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false };
@@ -16470,14 +17918,19 @@ function raidReadable(um) { const hd = um.getObjectByName('unitHead'); if (hd) h
 // Shared ground discs under every raid trooper batched into 1 instanced draw call (was 1 mesh per unit = 60-80 draws).
 let _discGeo = null;
 let _uHitGeo = null, _uHitMat = null, _skHitGeo = null;
-const DISC_VS = `attribute vec4 iDisc; attribute vec4 iDCol; varying vec4 vC;
+// Item 88 (24 Dec 2026): every squad has its colour and its ring. Colour goes by the number, three in turn (cyan, blue, ice);
+// the ring is whole, or has two, three or four gaps, so eight squads differ even where colours are hard to tell apart.
+const SQ_COL = [0x2ad4ff, 0x5b84ff, 0xeaf6ff], SQ_GAP = [0, 2, 3, 4];
+const sqCol = i => SQ_COL[(i > 0 ? i : 0) % 3], sqCss = i => '#' + sqCol(i).toString(16).padStart(6, '0');
+const DISC_VS = `attribute vec4 iDisc; attribute vec4 iDCol; attribute float iGap; varying vec4 vC; varying float vGap; varying vec2 vQ;
 void main() {
-  vC = iDCol;
+  vC = iDCol; vGap = iGap; vQ = position.xy;
   vec3 p = iDisc.xyz + vec3(position.x * iDisc.w, 0.0, -position.y * iDisc.w);
   gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
 }`;
-const DISC_FS = `varying vec4 vC;
+const DISC_FS = `varying vec4 vC; varying float vGap; varying vec2 vQ;
 void main() {
+  if (vGap > 0.5 && fract(atan(vQ.y, vQ.x) * 0.15915494 * vGap + 0.5) < 0.10 * vGap) discard;
   gl_FragColor = vC;
   #include <tonemapping_fragment>
   #include <encodings_fragment>
@@ -16490,12 +17943,53 @@ function makeDiscLayer(root, cap) {
   const disc = new Float32Array(cap * 4), col = new Float32Array(cap * 4);
   const aD = new THREE.InstancedBufferAttribute(disc, 4).setUsage(THREE.DynamicDrawUsage);
   const aC = new THREE.InstancedBufferAttribute(col, 4).setUsage(THREE.DynamicDrawUsage);
-  g.setAttribute('iDisc', aD); g.setAttribute('iDCol', aC); g.instanceCount = 0;
-  const mat = new THREE.ShaderMaterial({ vertexShader: DISC_VS, fragmentShader: DISC_FS, transparent: true, depthWrite: false, side: THREE.DoubleSide });
+  const gap = new Float32Array(cap), aG = new THREE.InstancedBufferAttribute(gap, 1).setUsage(THREE.DynamicDrawUsage);
+  g.setAttribute('iDisc', aD); g.setAttribute('iDCol', aC); g.setAttribute('iGap', aG); g.instanceCount = 0;
+  const mat = new THREE.ShaderMaterial({ vertexShader: DISC_VS, fragmentShader: DISC_FS, transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: !LOOK });
   const mesh = new THREE.Mesh(g, mat);
   mesh.frustumCulled = false; mesh.visible = false; mesh.renderOrder = -1;
   root.add(mesh);
-  return { mesh, g, aD, aC, disc, col, cap };
+  return { mesh, g, aD, aC, aG, disc, col, gap, cap };
+}
+// Item 88: the orders of all squads in one draw: flat dashes that run from the squad to its goal, in the squad's colour (red to a
+// target), and the four ticks round a target's ring.
+let dashIm = null, _dashN = 0;
+const _dashM = new THREE.Matrix4(), _dashQ = new THREE.Quaternion(), _dashP = new THREE.Vector3(), _dashS = new THREE.Vector3(), _dashY = new THREE.Vector3(0, 1, 0), _dashC = new THREE.Color(), DASH_CAP = 220;
+function dashBegin() {
+  _dashN = 0;
+  if (dashIm && dashIm.parent === raidGroup) return;
+  dashIm = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.72, depthWrite: false, toneMapped: false }), DASH_CAP);
+  dashIm.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(DASH_CAP * 3), 3).setUsage(THREE.DynamicDrawUsage);
+  dashIm.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  dashIm.frustumCulled = false; dashIm.renderOrder = 1; dashIm.count = 0; dashIm.visible = false;
+  raidGroup.add(dashIm);
+}
+function dash(x, y, z, yaw, len, w, hex) {
+  if (_dashN >= DASH_CAP) return;
+  _dashM.compose(_dashP.set(x, y, z), _dashQ.setFromAxisAngle(_dashY, yaw), _dashS.set(w, 1, len));
+  dashIm.setMatrixAt(_dashN, _dashM); dashIm.setColorAt(_dashN++, _dashC.setHex(hex).convertSRGBToLinear());
+}
+function dashEnd() {
+  dashIm.count = _dashN; dashIm.visible = _dashN > 0;
+  if (_dashN) dashIm.instanceMatrix.needsUpdate = dashIm.instanceColor.needsUpdate = true;
+}
+function frameOrder(i, sq, to, dist, target, isHold, seen, t) {
+  const col = target ? 0xff3b5c : isHold ? 0x34d399 : sqCol(i), dx = (to.x - sq.x) / (dist || 1), dz = (to.y - sq.y) / (dist || 1), yaw = Math.atan2(dx, dz);
+  const flat = (r0, r1, seg, o, y) => { const m = effectMesh(raidBurnGroup, 'Ring', [r0, r1, seg], { color: col, transparent: true, opacity: o, side: THREE.DoubleSide, depthWrite: false }); m.rotation.x = -Math.PI / 2; m.position.set(to.x, y, to.y); };
+  const tr = target ? (target.r || 1.8) + 0.65 : isHold ? 1.3 : 0.75, d1 = dist - tr - 0.2;
+  for (let d = 1.1 + (t * 1.3) % 1.2; d < d1; d += 1.2) dash(sq.x + dx * d, 0.13, sq.y + dz * d, yaw, 0.62 * Math.min(1, (d1 - d) / 0.6, (d - 0.9) / 0.6), 0.15, col);
+  const key = (target ? 'T:' + target.id : (isHold ? 'H:' : 'M:') + `${to.x.toFixed(1)},${to.y.toFixed(1)}`);
+  if (seen.has(key)) return;
+  seen.add(key);
+  if (target) {
+    flat(tr, tr + 0.16, 40, 0.8, 0.14);
+    for (let q = 0; q < 4; q++) { const a = q * Math.PI / 2 + Math.PI / 4; dash(to.x + Math.sin(a) * (tr + 0.02), 0.15, to.y + Math.cos(a) * (tr + 0.02), a, 0.66, 0.2, col); }
+  } else if (isHold) flat(1.12, 1.3, 6, 0.8, 0.14);
+  else {
+    flat(0.58, 0.76, 28, 0.85, 0.14);
+    const pin = effectMesh(raidBurnGroup, 'Cone', [0.2, 0.56, 4], { color: col, transparent: true, opacity: 0.92, depthWrite: false });
+    pin.rotation.set(Math.PI, 0, 0); pin.position.set(to.x, 0.95, to.y);
+  }
 }
 function updateRaidDiscs() {
   const L = raidDiscs;
@@ -16516,7 +18010,16 @@ function updateRaidDiscs() {
       else if (k === 'red') { hex = FOE.light; a = 0.52; }
       else if (k === 'alert') { hex = 0xffb020; a = 0.85; sc *= 1.08; }
       else if (k === 'wait') { hex = 0x94a3b8; a = 0.20; }
-      _discC.setHex(hex);
+      if (LOOK) {
+        if (ud.discK0 !== k) { ud.discK0 = k; ud.discAt = tt; }
+        const own = k === 'sel' || k === 'blue';
+        if (own) {
+          const e = tt - ud.discAt;   // a size pulse only as the squad is chosen, then the ring lies still
+          hex = sqCol(ud.sqi); a = k === 'sel' ? 0.78 : 0.42; sc = (o.scale.x || 1) * (k === 'sel' ? 1.16 + (e < 0.4 ? 0.34 * (1 - e / 0.4) : 0) : 1);
+        } else if (k === 'red') { hex = 0xff3b5c; a = 0.34; }
+        L.gap[n] = own ? SQ_GAP[(ud.sqi || 0) % 4] : 0;
+      }
+      _discC.setHex(hex); if (LOOK) _discC.convertSRGBToLinear();
       const off = n * 4;
       disc[off] = o.position.x; disc[off + 1] = k === 'sel' ? 0.075 : 0.05; disc[off + 2] = o.position.z; disc[off + 3] = sc;
       col[off] = _discC.r; col[off + 1] = _discC.g; col[off + 2] = _discC.b; col[off + 3] = a;
@@ -16529,12 +18032,13 @@ function updateRaidDiscs() {
   if (n > 0) {
     L.aD.updateRange.count = L.aC.updateRange.count = n * 4;
     L.aD.needsUpdate = L.aC.needsUpdate = true;
+    if (LOOK) { L.aG.updateRange.count = n; L.aG.needsUpdate = true; }
   }
 }
 // Units share their materials, so a hit flash swaps each part to a white-hot variant instead of editing it
 const _flashVariants = new WeakMap(), _flashSaved = new WeakMap();
 function flashVariant(m) {
-  if (_unitMats && m === _unitMats.base) return _unitMats.flash;
+  if (_unitMats && (m === _unitMats.base || m.userData.unitRim)) return _unitMats.flash;
   if (!m || Array.isArray(m) || !m.emissive) return null;
   let f = _flashVariants.get(m);
   if (!f) { f = m.clone(); f.emissive.setHex(0xffffff); f.emissiveIntensity = 0.9; _flashVariants.set(m, f); }
@@ -16564,7 +18068,7 @@ function poseUnit(o, u, dt, discMat) {
   if (planted) o.position.set(u.x, 0, u.y);
   else o.position.set(u.x - Math.sin(ud.rot) * 0.08 * rc, 0, u.y - Math.cos(ud.rot) * 0.08 * rc);
   ud.recoil = Math.max(0, rc - dt * 9);
-  setUnitFlash(o, u.hitFlash > 0);
+  setUnitFlash(o, u.hitFlash > (LOOK ? 0.09 : 0));   // item 92: 60 ms, at half strength
   ud.discKind = discMat || (ud.enemy ? 'red' : 'blue');
   ud.dieT = null;
 }
@@ -16950,8 +18454,8 @@ function dashFx(um, m, sq, dt) {
   if (k > 0) {
     const len = 3.6 * (0.35 + 0.65 * k), thin = qualityMode === 'low';
     _dfA.set(m.x, 0.9, m.y); _dfB.set(m.x - hx * len, 0.9, m.y - hz * len);
-    addBeamMesh(raidBurnGroup, _dfB, _dfA, (thin ? 0.07 : 0.26) * (0.4 + 0.6 * k), EDGE_FRIEND, 0.7 * k);
-    addBeamMesh(raidBurnGroup, _dfB, _dfA, thin ? 0.03 : 0.08, 0xe0f7ff, 0.95 * k);
+    addBeamMesh(raidBurnGroup, _dfB, _dfA, (LOOK || thin ? 0.07 : 0.26) * (0.4 + 0.6 * k), EDGE_FRIEND, (LOOK ? 0.5 : 0.7) * k);
+    addBeamMesh(raidBurnGroup, _dfB, _dfA, LOOK || thin ? 0.03 : 0.08, 0xe0f7ff, (LOOK ? 0.6 : 0.95) * k);
     if (!thin && dashing && Math.random() < 0.6) vfxEmit({ x: m.x - hx * 0.7, y: 0.7, z: m.y - hz * 0.7, life: 0.3, s0: 0.5, s1: 0.1, c0: 0xe0f7ff, c1: 0x2ad4ff });
   }
   if (ud.dashHitPrev && !m.dashHit && sq.dashT > 0) {   // the boosted blow landed
@@ -16972,13 +18476,40 @@ function unitHurtBar(ud, u, dt) {
   return ud.hurtAgo < 1.4 ? 1 : ud.hurtAgo < 2 ? (2 - ud.hurtAgo) / 0.6 : 0;
 }
 const raidSqDmg = {};   // squad id -> { acc, t } damage taken, summed for one number
-function unitDmgPop(x, y, z, amount, friend, maxHp) {
+function unitDmgPop(x, y, z, amount, friend, maxHp, key) {
   if (!(amount >= 2)) return;
   const big = amount > maxHp * 0.5;
+  if (LOOK) { if (!friend) dmgPop(x, y, z, amount, big ? DMG_BIG : DMG_COL, big, key); return; }   // item 94: our own losses are on the bars and the squad cards
   dmgPop(x, y, z, amount, friend ? (big ? '#ffd0d0' : '#ff8f8f') : (big ? '#fff3b0' : '#ffd23a'), big);
 }
 // Floating damage numbers over structures (summed over a short window so they stay readable)
-function dmgPop(x, y, z, amount, color, big) {
+// Item 94 (24 Dec 2026): one number a target. A blow within 0.9 s of the last adds to the number that is already there, which gives a small
+// kick; white, and orange for a heavy blow (gold is kept for what a raid earns).
+const DMG_COL = '#ffffff', DMG_BIG = '#ffa64d';
+const dmgText = a => a >= 1000 ? (a / 1000).toFixed(1) + 'k' : String(Math.round(a));
+function dmgPop(x, y, z, amount, color, big, key) {
+  if (LOOK) {
+    const q = key && raidDmgPops.find(q => q.key === key);
+    if (q) {
+      if (q.t > 0.9 || q.age > 2.4) { q.sum = 0; q.age = 0; q.big = false; q.x = x; q.z = z; }
+      q.sum += amount; q.t = 0; q.tx = x; q.tz = z; q.big = q.big || big;
+      const s = dmgText(q.sum), c = q.big ? DMG_BIG : DMG_COL;
+      if (q.el.textContent !== s) q.el.textContent = s;
+      if (q.col !== c) { q.col = c; q.el.style.color = c; }
+      if (q.big && !q.elBig) { q.elBig = true; q.el.classList.add('big'); }
+      return;
+    }
+    const cap = Math.min(viewW, viewH) < 560 ? 8 : 14;
+    while (raidDmgPops.length >= cap) {   // the smallest gives way
+      let j = 0; for (let i = 1; i < raidDmgPops.length; i++) if (raidDmgPops[i].sum < raidDmgPops[j].sum) j = i;
+      if (raidDmgPops[j].sum > amount && raidDmgPops[j].t < 0.4) return;
+      raidDmgPops[j].el.remove(); raidDmgPops.splice(j, 1);
+    }
+    const el = mkLabel('dmgpop' + (big ? ' big' : ''));
+    el.style.display = 'none'; el.textContent = dmgText(amount); el.style.color = color;
+    raidDmgPops.push({ el, x, y, z, tx: x, tz: z, t: 0, age: 0, sum: amount, key, big, elBig: big, col: color });
+    return;
+  }
   const el = mkLabel('dmgpop' + (big ? ' big' : ''));
   el.style.display = 'none';   // hidden until tickDmgPops gives it a screen position (never flashes at the corner)
   el.textContent = amount >= 1000 ? (amount / 1000).toFixed(1) + 'k' : String(Math.round(amount));
@@ -16989,6 +18520,19 @@ function dmgPop(x, y, z, amount, color, big) {
 function tickDmgPops(dt) {
   for (let i = raidDmgPops.length - 1; i >= 0; i--) {
     const p = raidDmgPops[i]; p.t += dt;
+    if (LOOK && p.t <= 1.0) {   // it stands over its target, rising a little once; every blow kicks its size, none moves it
+      p.age += dt;
+      const f = Math.min(1, dt * 8), up = Math.min(1, p.age / 0.5), kk = p.t < 0.06 ? p.t / 0.06 : Math.max(0, 1 - (p.t - 0.06) / 0.16);
+      p.x += (p.tx - p.x) * f; p.z += (p.tz - p.z) * f;
+      const op = (p.t < 0.6 ? 1 : 1 - (p.t - 0.6) / 0.4).toFixed(2);
+      if (p.el.__op !== op) { p.el.__op = op; p.el.style.opacity = op; }
+      _dmgV.set(p.x, p.y + 0.6 * up * (2 - up), p.z); placePop(p.el, _dmgV);
+      if (p.el.style.display !== 'none' && p.el.__tf) {
+        const tf = p.el.__tf + ` scale(${(1 + 0.22 * kk).toFixed(2)})`;
+        if (p.el.__tfS !== tf) { p.el.__tfS = tf; p.el.style.transform = tf; }
+      }
+      continue;
+    }
     if (p.t > 1.0) { p.el.remove(); raidDmgPops.splice(i, 1); continue; }
     const k = p.t / 1.0;
     const op = String(k < 0.7 ? 1 : 1 - (k - 0.7) / 0.3);
@@ -17003,6 +18547,7 @@ function tickDmgPops(dt) {
     }
   }
 }
+const FX_ONCE = new Set(['BREACH!', 'CHARGE PLANTED', 'NOTARIZED']);
 const _dmgV = new THREE.Vector3(), _fxPopV = new THREE.Vector3();
 // The objective marker: a gold chevron and light shaft over the Quota Core
 function makeObjectiveMarker() {
@@ -17193,11 +18738,11 @@ function frameQueueFx(R, queued, t) {
 // over the core or bay). Now the original is saved per material and put back when the flash ends, and the flash is a
 // warm tint that keeps the shading (lit parts keep their glow); a thin ring at the structure's foot carries the rest.
 const _bldgFlashOrig = new WeakMap();
-function bldgFlashMat(o, m) {
+function bldgFlashMat(o, m, k = 0.32) {
   if (!_bldgFlashOrig.has(m)) { _bldgFlashOrig.set(m, [m.emissive.getHex(), m.emissiveIntensity]); (o.flashMats || (o.flashMats = new Set())).add(m); }
   const s = _bldgFlashOrig.get(m);
   if (s[0] && s[1] >= 0.45) return;
-  m.emissive.setHex(0xffa060); m.emissiveIntensity = 0.32;
+  m.emissive.setHex(0xffa060); m.emissiveIntensity = k;
 }
 function bldgFlashOff(o) {
   if (!o.flashMats || !o.flashMats.size) return;
@@ -17366,7 +18911,7 @@ function frameRaid(s, dt, t) {
     if (show) {
       const up = !!R.uplink, md = raidObjMarker.userData;
       const col = up ? 0x2ad4ff : 0xffd23a;
-      md.mat.color.setHex(col); md.shaft.material.color.setHex(col);
+      sigSet(md.mat, col); sigSet(md.shaft.material, col);
       raidObjMarker.position.set(cb.x, 10.2 + Math.sin(t * 2.6) * 0.35, cb.y);
       raidObjMarker.rotation.y = t * 1.4;
       md.ring.scale.setScalar(1 + ((t * 0.9) % 1) * 0.6); md.ring.material.opacity = 0.95;
@@ -17384,7 +18929,7 @@ function frameRaid(s, dt, t) {
     const k = (performance.now() - raidDzFlashAt) / 800, boost = k >= 0 && k < 1 ? (still ? 1 : Math.sin(Math.PI * k)) : 0;
     const lift = (base) => base + (1 - base) * boost * 0.75;
     m.validRim.opacity = lift(open ? 0.9 + pulse * 0.1 : 0.45);
-    m.validRim.color.setHex(0x34d399).lerp(_dzFlashCol, boost);
+    sigSet(m.validRim, 0x34d399).lerp(_dzFlashCol, boost);
     m.validFill.opacity = lift(open ? 0.42 + pulse * 0.1 : 0.12);
     m.validTrim.opacity = lift(open ? 0.95 : 0.45);
     m.chevMat.opacity = lift(open ? 0.8 + pulse * 0.2 : 0.3);
@@ -17392,7 +18937,7 @@ function frameRaid(s, dt, t) {
     m.invalidX.opacity = open ? 0.95 : 0.3;
   } else {
     raidDropRing.material.opacity = wantDrop ? (0.48 + Math.sin(t * 5) * 0.24) : 0.14;
-    raidDropRing.material.color.set(R.activeAbility ? 0xffd23a : wantDrop ? 0x2ad4ff : 0x3b4d6b);
+    sigSet(raidDropRing.material, R.activeAbility ? 0xffd23a : wantDrop ? 0x2ad4ff : 0x3b4d6b);
   }
   frameBays(R);   // r3 follow-up: keep a live Reprint Bay findable (phone glide, edge arrow)
   frameSquads(R);  // 7 Dec 2026: a phone's view follows the squads on the ground
@@ -17415,7 +18960,7 @@ function frameRaid(s, dt, t) {
         raidLanternPing.position.set(L.x + lanternOff.x, Math.max(0.3, L.y + lanternOff.y - 1.2), L.z + lanternOff.z);
         raidLanternPing.scale.setScalar(3.2 + ph * 7.5);
         raidLanternPing.material.opacity = lanternReadyK * 0.95 * (1 - ph * ph);
-        raidLanternPing.material.color.setHex(cue && (cue.armed || cue.full) ? 0xffd23a : 0x2ad4ff);
+        sigSet(raidLanternPing.material, cue && (cue.armed || cue.full) ? 0xffd23a : 0x2ad4ff);
       }
     }
   }
@@ -17524,6 +19069,17 @@ function frameRaid(s, dt, t) {
     });
     const hf = bc.maxHp ? bc.hp / bc.maxHp : 1;
     timerArc(bc.x, bc.y, 1.15, hf, hf < 0.35 ? 0xff4d6a : 0x2ad4ff);
+    if (land <= 0) {
+      // what a relay is for, seen: beads of Signal climb from it to the Lantern (the Founder, 24 Dec 2026)
+      lanternLens(_mv1);
+      const k = (t * 0.8 + bc.x * 0.07) % 1;
+      for (let i = 0; i < 3; i++) {
+        const q = k - i * 0.055;
+        if (q < 0) continue;
+        const bead = effectMesh(raidBurnGroup, 'Sphere', [0.3 - i * 0.06, 6, 5], { color: i ? 0x00a8e8 : 0x22d3ee, toneMapped: false, transparent: true, opacity: 0.95 - i * 0.22, depthWrite: false });
+        bead.position.set(bc.x + (_mv1.x - bc.x) * q, 2 + (_mv1.y - 2) * q + Math.sin(q * Math.PI) * 1.4, bc.y + (_mv1.z - bc.y) * q);
+      }
+    }
   }
   for (const id in raidBeaconMeshes) if (!seenBc.has(id)) { disposeTree(raidBeaconMeshes[id]); delete raidBeaconMeshes[id]; }
 
@@ -17563,6 +19119,11 @@ function frameRaid(s, dt, t) {
     const actP = remT != null ? THREE.MathUtils.clamp(1 - remT / Math.max(0.05, maxAct), 0, 1) : 0.5;
     const fade = remT != null ? Math.min(1, Math.max(0, remT) / 0.45) : 1;
 
+    if (LOOK && teleT > 0 && kind !== 'longwave' && kind !== 'beam' && kind !== 'solar_sweep') {
+      dangerMark(hx, hzZ, rad, teleP);
+      dangerSign(hx, hzZ, HZ_SIGN[kind] || 5, 0xffffff, 0.66, kind === 'tide_surge' ? Math.atan2(-(hz.pushY || 0), hz.pushX || 0) : kind === 'root' ? Math.PI / 2 : 0);
+      continue;
+    }
     if (kind === 'longwave' || kind === 'beam') {
       // Null Longwave 1.8s red lock-on laser beam: narrows & intensifies across telegraph, flashes on strike!
       const sx = hz.x1 != null ? hz.x1 : hx, sz = hz.y1 != null ? hz.y1 : hzZ;
@@ -17574,7 +19135,8 @@ function frameRaid(s, dt, t) {
         addBeamMesh(raidBurnGroup, p1, p2, w * 2.1, 0xff2d55, (0.28 + 0.52 * teleP) * pulse);
         addBeamMesh(raidBurnGroup, p1, p2, w * 0.55, 0xfff0f5, (0.45 + 0.55 * teleP));
         const lockR = Math.max(0.35, rad * (1.35 - 0.85 * teleP));
-        const lr = effectMesh(raidBurnGroup, 'Ring', [Math.max(0.08, lockR - 0.16), lockR, 32], { color: 0xff2d55, transparent: true, opacity: 0.85, side: THREE.DoubleSide, depthWrite: false });
+        if (LOOK) dangerMark(hx, hzZ, rad, teleP);
+        const lr = effectMesh(raidBurnGroup, 'Ring', [Math.max(0.08, lockR - 0.16), lockR, 32], { color: 0xff2d55, transparent: true, opacity: LOOK ? 0 : 0.85, side: THREE.DoubleSide, depthWrite: false });
         lr.rotation.x = -Math.PI / 2; lr.position.set(hx, 0.12, hzZ);
         const cross = effectMesh(raidBurnGroup, 'Ring', [0.22, 0.38, 4], { color: 0xffffff, transparent: true, opacity: 0.9, side: THREE.DoubleSide, depthWrite: false });
         cross.rotation.x = -Math.PI / 2; cross.rotation.z = t * (3 + teleP * 9); cross.position.set(hx, 0.14, hzZ);
@@ -17636,11 +19198,12 @@ function frameRaid(s, dt, t) {
       const rotY = -Math.atan2(dz, dx);
       if (teleT > 0) {
         const pulse = 0.62 + 0.35 * Math.sin(t * (11 + teleP * 20));
-        const corr = effectMesh(raidBurnGroup, 'Box', [1, 1, 1], { color: 0xfbbf24, transparent: true, opacity: (0.14 + teleP * 0.22) * pulse, depthWrite: false });
+        const corr = effectMesh(raidBurnGroup, 'Box', [1, 1, 1], { color: LOOK ? 0x7a0a1c : 0xfbbf24, transparent: true, opacity: LOOK ? 0.24 : (0.14 + teleP * 0.22) * pulse, depthWrite: false });
         corr.scale.set(cLen, 0.05, cWid); corr.position.set(cx, 0.09, cz); corr.rotation.y = rotY;
-        const fillBar = effectMesh(raidBurnGroup, 'Box', [1, 1, 1], { color: 0xfde047, transparent: true, opacity: 0.34, depthWrite: false });
+        const fillBar = effectMesh(raidBurnGroup, 'Box', [1, 1, 1], { color: LOOK ? 0xa80f26 : 0xfde047, transparent: true, opacity: LOOK ? 0.36 : 0.34, depthWrite: false });
+        if (LOOK) for (const s of [-1, 1]) { const ox = -dz / (Math.hypot(dx, dz) || 1) * cWid / 2 * s, oz = dx / (Math.hypot(dx, dz) || 1) * cWid / 2 * s; addBeamMesh(raidBurnGroup, _rfP1.set(sx + ox, 0.14, sz + oz), _rfP2.set(ex + ox, 0.14, ez + oz), 0.05, EDGE_FOE, 0.95); }
         fillBar.scale.set(Math.max(0.2, cLen * teleP), 0.06, cWid * 0.92); fillBar.position.set(cx, 0.10, cz); fillBar.rotation.y = rotY;
-        const tr = effectMesh(raidBurnGroup, 'Ring', [Math.max(0.08, rad - 0.18), rad, 32], { color: 0xfde047, transparent: true, opacity: 0.9 * pulse, side: THREE.DoubleSide, depthWrite: false });
+        const tr = effectMesh(raidBurnGroup, 'Ring', [Math.max(0.08, rad - 0.18), rad, 32], { color: 0xfde047, transparent: true, opacity: LOOK ? 0 : 0.9 * pulse, side: THREE.DoubleSide, depthWrite: false });
         tr.rotation.x = -Math.PI / 2; tr.position.set(hx, 0.12, hzZ);
         addBeamMesh(raidBurnGroup, _rfP1.set(sx, 0.22, sz), _rfP2.set(ex, 0.22, ez), 0.06 + teleP * 0.08, 0xfef08a, 0.78 * pulse);
       } else {
@@ -17786,7 +19349,7 @@ function frameRaid(s, dt, t) {
       ud.ring.scale.set(U.radius, U.radius, 1); ud.disc.scale.set(U.radius, U.radius, 1);
       // contested (sim UPLINK_TUNE.contest, 7 Dec 2026): amber and a fast flicker while STATIC troops in it stall the ring
       const contested = !!(U.holders && U.foes);
-      ud.ring.material.color.set(contested ? 0xffb020 : U.holders ? TEAM.glow : FOE.light);
+      sigSet(ud.ring.material, contested ? 0xffb020 : U.holders ? TEAM.glow : FOE.light);
       ud.ring.material.opacity = 0.55 + Math.sin(t * (contested ? 14 : U.holders ? 9 : 3)) * 0.25;
       ud.col.scale.set(1, 0.04 + fr, 1); ud.col.position.y = 7 * (0.04 + fr);
       ud.col.material.opacity = 0.12 + fr * 0.4;
@@ -17796,7 +19359,7 @@ function frameRaid(s, dt, t) {
       ud.beat = Math.max(0, (ud.beat || 0) - dt * 2.4);
       const bt = ud.beat;
       raidUplinkObj.visible = true;
-      ud.ring.material.color.set(0x2ad4ff); ud.ring.material.opacity = Math.min(1, 0.8 + bt * 0.2);
+      sigSet(ud.ring.material, 0x2ad4ff); ud.ring.material.opacity = Math.min(1, 0.8 + bt * 0.2);
       ud.col.scale.set(1 + bt * 0.45, 1, 1 + bt * 0.45); ud.col.position.y = 7; ud.col.material.opacity = 0.35 + Math.sin(t * 6) * 0.1 + bt * 0.4;
     } else raidUplinkObj.visible = false;
   }
@@ -17867,11 +19430,17 @@ function frameRaid(s, dt, t) {
       const rc = o.recoil || 0, p0 = ch.userData.p0;
       ch.position.set(p0.x - Math.sin(ch.rotation.y) * 0.32 * rc, p0.y, p0.z - Math.cos(ch.rotation.y) * 0.32 * rc);
     }
-    if (b.hitFlash > 0 && !b.converted && !b.destroyed) {
-      for (let i = 0; i < an.flashMs.length; i++) { const m = an.flashMs[i].material; if (m && m.emissive) bldgFlashMat(o, m); }
+    // item 92: a blow lights the structure for 70 ms, then it rests at least a quarter of a second. Under steady fire hitFlash never
+    // ended, so a building stood there in one flat orange.
+    if (b.hp < (o.flHp ?? b.hp) && t - (o.flAt ?? -9) > 0.34) o.flAt = t;
+    o.flHp = b.hp;
+    // In movement 70 ms of full strength read as a flicker of the whole building, three times a second: now a soft glow that fades.
+    const glow = LOOK ? 0.09 * (1 - (t - (o.flAt ?? -9)) / 0.24) : 0.32;
+    if ((LOOK ? glow > 0 : b.hitFlash > 0) && !b.converted && !b.destroyed) {
+      for (let i = 0; i < an.flashMs.length; i++) { const m = an.flashMs[i].material; if (m && m.emissive) bldgFlashMat(o, m, glow); }
     } else bldgFlashOff(o);
     // under fire: a thin ring with a light fill at the structure's foot (the structure itself only warms, above)
-    if (b.hitFlash > 0 && !b.destroyed && !b.converted) {
+    if (!LOOK && b.hitFlash > 0 && !b.destroyed && !b.converted) {
       const hr = b.r + 0.3;
       const hrg = effectMesh(raidBurnGroup, 'Ring', [hr - 0.1, hr, 40], { color: 0xffc27a, transparent: true, opacity: 0.8, side: THREE.DoubleSide, depthWrite: false });
       hrg.rotation.x = -Math.PI / 2; hrg.position.set(b.x, 0.12, b.y);
@@ -17884,7 +19453,7 @@ function frameRaid(s, dt, t) {
     o.lastHp = b.hp; o.dmgT += dt; o.hitAgo += dt;
     if (o.dmgAcc > 0 && (o.dmgT > 0.35 || b.destroyed)) {
       const big = o.dmgAcc > (b.maxHp || 1) * 0.12;
-      dmgPop(b.x, b.isCore ? 3.0 : 1.8, b.y, o.dmgAcc, big ? '#fff3b0' : '#ffd23a', big);   // under the tag (7 Dec 2026)
+      dmgPop(b.x, b.isCore ? 3.0 : 1.8, b.y, o.dmgAcc, LOOK ? (big ? DMG_BIG : DMG_COL) : big ? '#fff3b0' : '#ffd23a', big, 'b' + b.id);   // under the tag (7 Dec 2026)
       o.dmgAcc = 0; o.dmgT = 0;
     }
     if (b.destroyed) {
@@ -17905,6 +19474,7 @@ function frameRaid(s, dt, t) {
         vfxDecal(b.x + (Math.random() - 0.5) * 0.4, b.y + (Math.random() - 0.5) * 0.4, rr0 * 1.25 + 0.6);
         vfxDustRing(b.x, b.y, rr0 * 1.2 + 0.8, 14, 0x6b6157, 1.2);
         vfxRubble(b.x, b.y, rr0 * 1.1, b.isCore ? 14 : 10);
+        if (LOOK) { if (!vfx.ruin) ruinSmokers = []; o.ruinAt = 1.1; ruinSmokers.push(b.id); if (ruinSmokers.length > 4) ruinSmokers.shift(); }
         if (armed) { turretBurst(b, sc); flingHead(o, b); }   // a turret pops: white flash, spark fountain, its head thrown clear
         o.tilt = { x: (Math.random() - 0.5) * 0.5, z: (Math.random() - 0.5) * 0.5 };
       }
@@ -17918,8 +19488,19 @@ function frameRaid(s, dt, t) {
         o.g.rotation.x = o.tilt.x * k; o.g.rotation.z = o.tilt.z * k;
         o.g.scale.set(1, Math.max(0.35, 1 - k * 0.55), 1);
       } else o.g.visible = false;
+      if (o.ruinAt && o.colT > o.ruinAt) { o.ruinAt = 0; vfxRuin(b.x, b.y, b.r || 1.5, b.isCore); }
       // a smoke column that thins out over time, with embers
       o.smkT += dt;
+      if (LOOK) {
+        if (ruinSmokers.includes(b.id) && o.smkT > (o.colT < 6 ? 0.16 : 0.42)) {
+          o.smkT = 0; const hot = o.colT < 9;
+          _vfxKeep++;
+          vfxEmit({ smoke: true, x: b.x + (Math.random() - 0.5) * 0.6, y: 0.7, z: b.y + (Math.random() - 0.5) * 0.6, vx: 0.35, vy: 1.5 + Math.random() * 0.4, vz: -0.1, drag: 0.985, life: hot ? 2.4 : 3.0, s0: 0.7 + sc * 0.3, s1: 1.8 + sc * 0.8, c0: 0x1c1917, c1: 0x4a4541, a: hot ? 0.8 : 0.55 });
+          _vfxKeep--;
+          if (hot || Math.random() < 0.25) vfxEmit({ x: b.x + (Math.random() - 0.5) * 1.2, y: 0.4, z: b.y + (Math.random() - 0.5) * 1.2, vy: 2.0 + Math.random() * 1.2, vx: (Math.random() - 0.5), drag: 0.96, life: 1.0, s0: 0.2, s1: 0.05, c0: 0xffa64d, c1: 0xd13a08 });
+        }
+        continue;
+      }
       const every = o.colT < 6 ? 0.12 : o.colT < 20 ? 0.4 : 1.4;
       if (o.smkT > every) {
         o.smkT = 0;
@@ -17972,19 +19553,22 @@ function frameRaid(s, dt, t) {
     // routine turret shots rely on natural barrel tracking, muzzle flashes, recoil, and projectiles (no routine sight-lines/reticles/radial charge rings).
     if (b.dmg > 0 && b.lockId && unitPos[b.lockId] && !(b.stunT > 0) && !(b.hijackT > 0) && R.clockOn && !b.destroyed) {
       const m = unitPos[b.lockId], cd = b.cd || 1, ch = 1 - Math.max(0, Math.min(1, (b.fireCd || 0) / cd));
-      if (b.cone > 0 && ch > 0.45) {
+      if (LOOK && b.cone > 0 && cd < 0.7) dangerMark(m.x, m.y, b.cone, 1, 0.8);   // a flame that never lets up: a steady field, not three flickers a second
+      else if (b.cone > 0 && ch > 0.45) {
         const q = (ch - 0.45) / 0.55, cr = b.cone;
+        if (LOOK) dangerMark(m.x, m.y, cr, q); else {
         const ring = effectMesh(raidBurnGroup, 'Ring', [Math.max(0.05, cr - 0.16), cr, 36], { color: 0xffa030, transparent: true, opacity: 0.35 + 0.55 * q, side: THREE.DoubleSide, depthWrite: false });
         ring.rotation.x = -Math.PI / 2; ring.position.set(m.x, 0.1, m.y);
         const fl = effectMesh(raidBurnGroup, 'Circle', [Math.max(0.05, cr * q), 36], { color: 0xff6a1a, transparent: true, opacity: 0.14 + 0.26 * q, depthWrite: false });
         fl.rotation.x = -Math.PI / 2; fl.position.set(m.x, 0.09, m.y);
+        }
       } else if (b.type === 'plasma' && ch > 0.4) {
         const q = (ch - 0.4) / 0.6;
-        const cg = effectMesh(raidBurnGroup, 'Sphere', [0.35 + q * 0.75, 10, 8], { color: 0xffb0c8, transparent: true, opacity: 0.25 + 0.55 * q, depthWrite: false, blending: THREE.AdditiveBlending });
+        const cg = LOOK ? effectMesh(raidBurnGroup, 'Sphere', [0.26 + q * 0.44, 12, 9], { color: 0xff3b5c, transparent: true, opacity: 0.3 + 0.45 * q, depthWrite: false }) : effectMesh(raidBurnGroup, 'Sphere', [0.35 + q * 0.75, 10, 8], { color: 0xffb0c8, transparent: true, opacity: 0.25 + 0.55 * q, depthWrite: false, blending: THREE.AdditiveBlending });
         cg.position.set(b.x, 2.45, b.y);
-        const cc = effectMesh(raidBurnGroup, 'Sphere', [0.14 + q * 0.3, 8, 6], { color: 0xffffff, transparent: true, opacity: 0.4 + 0.6 * q, depthWrite: false });
+        const cc = effectMesh(raidBurnGroup, 'Sphere', [LOOK ? 0.08 + q * 0.18 : 0.14 + q * 0.3, 8, 6], { color: 0xffffff, transparent: true, opacity: 0.4 + 0.6 * q, depthWrite: false });
         cc.position.copy(cg.position);
-        addBeamMesh(raidBurnGroup, _rfP1.set(b.x, 2.1, b.y), _rfP2.set(m.x, 1.0, m.y), 0.05 + q * 0.09, 0xff6b9d, 0.2 + 0.5 * q);
+        addBeamMesh(raidBurnGroup, _rfP1.set(b.x, 2.1, b.y), _rfP2.set(m.x, 1.0, m.y), 0.05 + q * 0.09, LOOK ? 0xff3b5c : 0xff6b9d, 0.2 + 0.5 * q);
       }
     }
     if (b.type === 'shield' && !b.destroyed && !b.converted && !(b.stunT > 0) && !(b.hijackT > 0) && b.guard > 0) {
@@ -18162,18 +19746,24 @@ function frameRaid(s, dt, t) {
     if (sh.delay > 0) continue;
     const p = Math.max(0, Math.min(1, 1 - sh.t / sh.maxT));
     const red = sh.side === 'red';
+    if (sh.kind === 'barrage') { drawBarrageRocket(sh, p); continue; }
     const afx = red && sh.kind === 'injunction' && alienFx(R);   // an alien bailiff's throw rings in its faction's colour
     const col = afx ? afx.mark : red ? FOE.light : sh.kind === 'spike' ? 0x7dd3fc : sh.kind === 'rocket' ? 0xffb020 : TEAM.glow;
+    if (LOOK && red) {
+      dangerMark(sh.x2, sh.y2, sh.radius, p);
+      if (sh.kind === 'mortar' || sh.kind === 'mortar_globule') dangerSign(sh.x2, sh.y2, 4, 0xffffff, 0.5, 0); else if (sh.kind === 'injunction') dangerSign(sh.x2, sh.y2, 3, 0xffffff, 0.5, 0);
+    } else {
     const tr = effectMesh(raidBurnGroup, 'Ring', [Math.max(0.05, sh.radius - 0.16), sh.radius, 40], { color: col, transparent: true, opacity: red ? 0.9 : 0.6, side: THREE.DoubleSide, depthWrite: false });
     tr.rotation.x = -Math.PI / 2; tr.position.set(sh.x2, 0.09, sh.y2);
     if (sh.kind !== 'rocket') {
       const fill = effectMesh(raidBurnGroup, 'Circle', [Math.max(0.05, sh.radius * p), 40], { color: col, transparent: true, opacity: red ? 0.32 : 0.22, depthWrite: false });
       fill.rotation.x = -Math.PI / 2; fill.position.set(sh.x2, 0.08, sh.y2);
     }
+    }
     if (sh.kind === 'pulse') { drawPulseCharge(sh, p, t); continue; }   // the core's purge pulse charges at its foot
     const arc = sh.kind === 'mortar' ? 7 : sh.kind === 'rocket' ? 1.6 : 0;
     // a Spike leaves the Lantern where it is drawn (lanternOff: the fly-in or the phone peek) and lands where the sim says
-    const fromL = sh.kind === 'spike' && !red;
+    const fromL = (sh.kind === 'spike' || sh.kind === 'dud') && !red;
     const sx1 = sh.x1 + (fromL ? lanternOff.x : 0), sh1 = sh.h1 + (fromL ? lanternOff.y : 0), sz1 = sh.y1 + (fromL ? lanternOff.z : 0);
     const x = sx1 + (sh.x2 - sx1) * p, z = sz1 + (sh.y2 - sz1) * p;
     const y = sh1 + (0.4 - sh1) * p + Math.sin(p * Math.PI) * arc;
@@ -18203,15 +19793,7 @@ function frameRaid(s, dt, t) {
     }
   }
 
-  // Carrier Wave beams (from the Lantern where it is drawn) and Signal Spike arcs
-  for (const w of (R.waves || [])) {
-    const k = w.t / w.maxT;
-    const p1 = _mv3.set(w.x1 + lanternOff.x, (w.h1 != null ? w.h1 : 6) + lanternOff.y, w.y1 + lanternOff.z), p2 = _mv4.set(w.x2, 0.7, w.y2);
-    addBeamMesh(raidBurnGroup, p1, p2, 0.5 * k + 0.1, 0x7dd3fc, 0.25 * k);
-    addBeamMesh(raidBurnGroup, p1, p2, 0.16, 0xe0f7ff, 0.9 * k);
-    const scorch = effectMesh(raidBurnGroup, 'Ring', [0.4, 1.4 * (1.2 - k), 20], { color: 0x7dd3fc, transparent: true, opacity: k, side: THREE.DoubleSide });
-    scorch.rotation.x = -Math.PI / 2; scorch.position.set(w.x2, 0.15, w.y2);
-  }
+  // Signal Spike arcs
   for (const a of (R.arcs || [])) {
     const k = a.t / a.maxT;
     _rfP1.set(a.x1, 1.4, a.y1);
@@ -18219,7 +19801,8 @@ function frameRaid(s, dt, t) {
       const f = i / 5;
       const j = i < 5 ? (Math.sin(t * 60 + i * 7.3 + a.x1) * 0.6) : 0;
       _rfP2.set(a.x1 + (a.x2 - a.x1) * f + j, 1.4 + Math.sin(f * Math.PI) * 1.2 + j * 0.5, a.y1 + (a.y2 - a.y1) * f - j);
-      addBeamMesh(raidBurnGroup, _rfP1, _rfP2, 0.07, 0xbae6fd, k);
+      addBeamMesh(raidBurnGroup, _rfP1, _rfP2, 0.15, 0x2ad4ff, k * 0.85);
+      addBeamMesh(raidBurnGroup, _rfP1, _rfP2, 0.06, 0xffffff, k);
       _rfP1.copy(_rfP2);
     }
   }
@@ -18301,6 +19884,7 @@ function frameRaid(s, dt, t) {
         const uhit = new THREE.Mesh(_uHitGeo || (_uHitGeo = markShared(new THREE.CylinderGeometry(0.85, 0.85, 2.2, 8))), _uHitMat || (_uHitMat = markShared(new THREE.MeshBasicMaterial({ visible: false }))));
         uhit.position.y = 1.1; uhit.userData.raidSquadId = sq.id; um.add(uhit); um.userData.hit = uhit;
         raidReadable(um);
+        if (LOOK) setUnitRim(um, sqCol(R.squads.indexOf(sq)), 1.5);
         raidGroup.add(um); raidUnitObjs[m.id] = um;
       }
       const um = raidUnitObjs[m.id];
@@ -18308,14 +19892,15 @@ function frameRaid(s, dt, t) {
       // a Breaker queued for a melee slot (m.waiting): dim disc and a "..." once it has waited 0.3 s (frameQueueFx)
       const ud = um.userData, wt = ud.waitT = m.waiting ? (ud.waitT || 0) + dt : 0;
       ud.waitK = Math.max(0, Math.min(1, (ud.waitK || 0) + (wt > 0.3 ? dt * 5 : -dt * 8)));
+      ud.sqi = R.squads.indexOf(sq);
       poseUnit(um, m, dt, ud.waitK > 0.5 ? 'wait' : (R.selAll || sq.id === R.selectedSquadId) ? 'sel' : 'blue');
       deployHop(um, sq, mi, t);   // just landed: hop out of the ship to its place, one after another (visual only)
-      um.scale.setScalar(m.hitFlash > 0 ? 1.06 : 1.0);
+      um.scale.setScalar(LOOK ? raidUnitK : m.hitFlash > 0 ? 1.06 : 1.0);
       dashFx(um, m, sq, dt);
       {
         unitHurtBar(ud, m, dt); const sd = raidSqDmg[sq.id] || (raidSqDmg[sq.id] = { acc: 0, t: 0, x: 0, z: 0, max: 1 });
         if (ud.dmgAcc > 0) { sd.acc += ud.dmgAcc; sd.x = m.x; sd.z = m.y; sd.max = m.maxHp || 1; ud.dmgAcc = 0; }
-        hpBar(um, m.hp / (m.maxHp || 1), ud.barOn = stillHurt(m), false, 1);   // ruling 325-B: a hurt unit keeps its bar until healed
+        hpBar(um, m.hp / (m.maxHp || 1), ud.barOn = stillHurt(m) || (LOOK && !R.selAll && sq.id === R.selectedSquadId), false, 1);   // ruling 325-B: a hurt unit keeps its bar until healed
       }
       if (ud.waitK > 0) queued.push({ um, k: ud.waitK });
       if (m.stunT > 0) {
@@ -18334,6 +19919,7 @@ function frameRaid(s, dt, t) {
       if (m.melee && meleeFxOn) frameSwing(um, m, dt, swClock, R, 'maul');   // a Breaker's full swing and its sparks
       else if (ud.wArm) ud.wArm.rotation.x = m.swingT > 0 ? Math.sin((m.swingT / 0.26) * Math.PI) * 1.35 : 0;
       else animGunner(um, m, dt, false);   // Gunners, Medics, Spotters, Rocketeers and the vehicles: run, stance, kick, rest
+      if (m.surged) surgeFx(m, t, dt);
       if (m.jammed && Math.sin(t * 40 + m.x * 9) > 0.2) {
         // signal lag: red static crackle at the feet
         const jr = effectMesh(raidBurnGroup, 'Ring', [0.5, 0.62, 6], { color: FOE.light, transparent: true, opacity: 0.7, side: THREE.DoubleSide, depthWrite: false });
@@ -18350,14 +19936,14 @@ function frameRaid(s, dt, t) {
     const sel = R.selAll || sq.id === R.selectedSquadId;
     if (sn > 0) {
       sx /= sn; sz /= sn;
-      if (sn > 1) {
+      if (sn > 1 && (!LOOK || (sel && !R.selAll))) {
         let rr = 0; for (const m of sq.members) if (m.hp > 0) rr = Math.max(rr, Math.hypot(m.x - sx, m.y - sz));
         rr = Math.min(9, rr + 1.1);
-        const sqr = effectMesh(raidBurnGroup, 'Ring', [rr - (sel ? 0.14 : 0.08), rr, 56], { color: sel ? 0x5eeeff : TEAM.glow, transparent: true, opacity: sel ? 0.68 : 0.16, side: THREE.DoubleSide, depthWrite: false });
+        const sqr = effectMesh(raidBurnGroup, 'Ring', [rr - (sel ? 0.14 : 0.08), rr, 56], { color: LOOK ? sqCol(R.squads.indexOf(sq)) : sel ? 0x5eeeff : TEAM.glow, transparent: true, opacity: LOOK ? 0.25 : sel ? 0.68 : 0.16, side: THREE.DoubleSide, depthWrite: false });
         sqr.rotation.x = -Math.PI / 2; sqr.position.set(sx, 0.07, sz);
       }
       // Subtle 3D pulsing chevron above selected squad centroid
-      if (sel && R.status === 'active') {
+      if (sel && R.status === 'active' && !LOOK) {
         const chv = effectMesh(raidBurnGroup, 'Cone', [0.32, 0.56, 3], { color: R.selAll ? 0xffd23a : 0x5eeeff, transparent: true, opacity: 0.9, depthWrite: false });
         chv.rotation.set(Math.PI, t * 2.2, 0);
         chv.position.set(sx, 3.05 + Math.sin(t * 5.2 + sx) * 0.18, sz);
@@ -18377,7 +19963,7 @@ function frameRaid(s, dt, t) {
         blab.style.background = 'rgba(8,22,34,0.82)';
         blab.addEventListener('click', ev => { ev.stopPropagation(); if (onPick) onPick({ kind: 'raid_squad', id: sq.id, intent: 'select' }); });
       }
-      const bTxt = R.selAll ? `▾ ALL · ${sqIdx}` : `▾ ${sqIdx}`;
+      const bTxt = LOOK ? String(sqIdx) : R.selAll ? `▾ ALL · ${sqIdx}` : `▾ ${sqIdx}`;
       const bSig = `${bTxt}|${sel ? 1 : 0}|${R.selAll ? 1 : 0}`;
       if (blab.__sig !== bSig) {
         blab.__sig = bSig;
@@ -18386,6 +19972,10 @@ function frameRaid(s, dt, t) {
         blab.style.borderColor = R.selAll ? 'rgba(253,224,71,0.92)' : sel ? 'rgba(94,238,255,0.92)' : 'rgba(148,163,184,0.45)';
         blab.style.opacity = sel ? '1' : '0.62';
         blab.style.boxShadow = sel ? '0 0 10px rgba(56,189,248,0.45)' : 'none';
+        if (LOOK) {   // the number only, in the squad's colour: filled when chosen
+          const c = sqCss(sqIdx - 1);
+          Object.assign(blab.style, { padding: '0', minWidth: '19px', height: '19px', lineHeight: '16px', textAlign: 'center', fontSize: '13px', letterSpacing: '0', borderColor: c, color: sel ? '#04141f' : c, background: sel ? c : 'rgba(6,16,27,0.86)', opacity: sel ? '1' : '0.86', boxShadow: '0 1px 4px rgba(0,0,0,0.5)' });
+        }
       }
       placePop(blab, _fxPopV.set(sx, 3.65, sz));
       // Track order changes for non-spammy 3D squad callouts (max 1 per squad per 4s)
@@ -18421,17 +20011,18 @@ function frameRaid(s, dt, t) {
       dm.userData.al = alienType(mt) ? window.AlienUnits.info(mt) : null;   // an alien troop: its own shots, swing and fall
       raidReadable(dm);
       if (d.kind === 'adjuster' && !dm.userData.al) adornAdjuster(dm);
+      if (LOOK) setUnitRim(dm, 0xff3b5c, 1.5);
       raidGroup.add(dm); raidDefObjs[d.id] = dm;
     }
     const dm = raidDefObjs[d.id], dud = dm.userData;
     dm.visible = true;
     poseUnit(dm, d, dt, null);
-    dm.scale.setScalar((d.scale || 1) * (d.hitFlash > 0 ? 1.06 : 1.0));
+    dm.scale.setScalar((d.scale || 1) * (LOOK ? raidUnitK : d.hitFlash > 0 ? 1.06 : 1.0));
     {
       unitHurtBar(dud, d, dt); const keep = d.kind === 'warden' || d.kind === 'assessor';
       hpBar(dm, d.hp / (d.maxHp || 1), dud.barOn = stillHurt(d) || keep, true, 1);
       dud.popT = (dud.popT || 0) + dt;
-      if (dud.dmgAcc > 0 && (dud.popT > 0.4 || d.hp <= 0)) { unitDmgPop(d.x, 2.6 * (d.scale || 1), d.y, dud.dmgAcc, false, d.maxHp || 1); dud.dmgAcc = 0; dud.popT = 0; }
+      if (dud.dmgAcc > 0 && (dud.popT > 0.4 || d.hp <= 0)) { unitDmgPop(d.x, 2.6 * (d.scale || 1), d.y, dud.dmgAcc, false, d.maxHp || 1, 'd' + d.id); dud.dmgAcc = 0; dud.popT = 0; }
     }
     if (dud.ll === undefined) { dud.ll = dm.getObjectByName('leftLeg') || null; dud.rl = dm.getObjectByName('rightLeg') || null; }
     const ll = dud.ll, rl = dud.rl;
@@ -18541,15 +20132,16 @@ function frameRaid(s, dt, t) {
   bladeHitsLeft();
 
   // Ruling 253: Unmistakable 3D Selection + Animated Dotted Ground Order Paths & Pulsing Beacons / Target Reticles
+  if (LOOK) dashBegin();
   // Colors: Cyan (0x2ad4ff) = Move/Rush, Gold/Red (0xffb020 / 0xff4d6a) = Focus Fire, Green (0x34d399) = Hold
-  if (R.selAll) {
+  if (R.selAll && !LOOK) {
     for (const q of R.squads) {
       if (q.state !== 'deployed') continue;
       const sr = effectMesh(raidBurnGroup, 'Ring', [2.45, 2.95, 36], { color: 0x38f2ff, transparent: true, opacity: 0.92, side: THREE.DoubleSide, depthWrite: false });
       sr.rotation.x = -Math.PI / 2; sr.rotation.z = t * 1.4; sr.position.set(q.x, 0.1, q.y);
     }
   }
-  raidSquadRing.visible = !R.selAll && activeSq?.state === 'deployed';
+  raidSquadRing.visible = !LOOK && !R.selAll && activeSq?.state === 'deployed';
   if (raidSquadRing.visible) {
     raidSquadRing.position.set(activeSq.x, 0.1, activeSq.y); raidSquadRing.rotation.z = t * 1.4;
     raidSquadRing.scale.setScalar(1 + Math.sin(t * 5.5) * 0.05);
@@ -18569,6 +20161,7 @@ function frameRaid(s, dt, t) {
     const accentHex = target ? 0xff4d6a : isHold ? 0x6ee7b7 : 0x7dd3fc;
     const color = _rfC.setHex(hex);
     const dx = to.x - sq.x, dz = to.y - sq.y, dist = Math.hypot(dx, dz);
+    if (LOOK) { frameOrder(R.squads.indexOf(sq), sq, to, dist, target, isHold, destinations, t); continue; }
     // Faint guide spine + animated dotted ground beads marching along the order vector!
     if (dist > 0.65) {
       positions.setXYZ(vertex, sq.x, 0.18, sq.y);
@@ -18614,6 +20207,7 @@ function frameRaid(s, dt, t) {
       pin.rotation.set(Math.PI, t * 2.5, 0); pin.position.set(to.x, 1.1 + Math.sin(t * 6) * 0.22, to.y);
     }
   }
+  if (LOOK) dashEnd();
   raidOrderLine.visible = vertex > 0;
   path.setDrawRange(0, vertex);
   if (vertex) positions.needsUpdate = colors.needsUpdate = true;
@@ -18624,6 +20218,7 @@ function frameRaid(s, dt, t) {
     const p1 = shotOrigin(sh, _tr1);
     const p2 = _tr2.set(sh.x2, sh.h2 != null ? sh.h2 : 1.15, sh.y2);
     const alo = sh.src && sh.red && raidDefObjs[sh.src], al = alo && alo.userData.al;
+    if (LOOK && al) alienEdge(al, sh, p1, p2);
     if (al && window.AlienUnits.shot(sh, al, p1, p2, alienKit())) continue;   // an alien troop's own fire (aliens3d.js)
     if (sh.color === '#34d399' && !sh.rocket) { drawHealBeam(raidShotGroup, sh, p1, p2); continue; }   // a medic's heal: a beam, no bolt
     if (sh.rocket) {
@@ -18634,6 +20229,11 @@ function frameRaid(s, dt, t) {
       rkt.position.copy(cur);
       vfxEmit({ smoke: true, x: cur.x, y: cur.y, z: cur.z, life: 0.5, s0: 0.25, s1: 0.8, c0: 0x9ca3af, c1: 0x4b5563, a: 0.5 });
     } else drawTypedShot(raidShotGroup, sh, p1, p2, t);
+    if (sh.surge && !sh.rocket) {
+      const k = 1 - sh.t / (sh.maxT || sh.t || 1);
+      _tr3.copy(p1).lerp(p2, Math.max(0, k - 0.45)); _tr4.copy(p1).lerp(p2, Math.max(0.35, Math.min(1, k + 0.2)));
+      addBeamMesh(raidShotGroup, _tr3, _tr4, 0.085, SURGE_COL, 0.9);
+    }
   }
 
   // Impact sparks, fireballs, debris, poofs, and the signal effects (collapse, convert, overwrite)
@@ -18646,7 +20246,15 @@ function frameRaid(s, dt, t) {
       // drawn by the particle system the moment it appeared (vfxScan)
     } else if (fx.kind === 'spike') {
       const big = fx.kind === 'spike';
-      const core = effectMesh(raidFxGroup, 'Octahedron', [(big ? 0.5 : 0.22) + p * (big ? 1.4 : 0.48)], { color: fx.color || '#ffd23a', transparent: true, opacity: inv });
+      // the strike itself: a column of light from the sky for the first two thirds of the impact
+      const col = Math.max(0, 1 - p / 0.65);
+      if (col > 0) {
+        const outer = effectMesh(raidFxGroup, 'Cylinder', [0.78, 1, 1, 12, 1, true], { color: 0x2ad4ff, transparent: true, opacity: col * 0.6, side: THREE.DoubleSide, depthWrite: false });
+        outer.scale.set(0.35 + col * 1.15, 22, 0.35 + col * 1.15); outer.position.set(fx.x, 11, fx.y);
+        const inner = effectMesh(raidFxGroup, 'Cylinder', [0.78, 1, 1, 8, 1, true], { color: 0xffffff, transparent: true, opacity: Math.min(1, col * 1.4), side: THREE.DoubleSide, depthWrite: false });
+        inner.scale.set(0.12 + col * 0.45, 22, 0.12 + col * 0.45); inner.position.set(fx.x, 11, fx.y);
+      }
+      const core = effectMesh(raidFxGroup, 'Octahedron', [(big ? 0.7 : 0.22) + p * (big ? 2 : 0.48)], { color: fx.color || '#ffd23a', transparent: true, opacity: inv });
       core.position.set(fx.x, big ? 0.9 : 1.15, fx.y); core.rotation.set(p * 4, p * 5, 0);
       for (let sI = 0; sI < (big ? 8 : 4); sI++) {
         const a = sI * Math.PI / (big ? 4 : 2) + idx;
@@ -18659,6 +20267,32 @@ function frameRaid(s, dt, t) {
       ring.rotation.x = -Math.PI / 2; ring.position.set(fx.x, 0.2, fx.y);
       const dome = effectMesh(raidFxGroup, 'Sphere', [Math.max(0.1, r), 20, 10, 0, Math.PI * 2, 0, Math.PI / 2], { color: 0xe9d5ff, transparent: true, opacity: inv * 0.3, depthWrite: false });
       dome.position.set(fx.x, 0, fx.y);
+    } else if (fx.kind === 'burst') {
+      // a firework: two shells of solid stars thrown out from a point over the ground, arcing down as they fade
+      if (fx.fizzle) {   // the jamming field takes it: a skin of the barrier flares where the shot broke on it
+        const r = 0.7 + p * 0.9;
+        const dome = effectMesh(raidFxGroup, 'Sphere', [1, 18, 9, 0, Math.PI * 2, 0, Math.PI / 2], { color: 0xff8fa3, toneMapped: false, transparent: true, opacity: inv * 0.55, depthWrite: false });
+        dome.scale.setScalar(r); dome.position.set(fx.x, 0.1, fx.y);
+        const ring = effectMesh(raidFxGroup, 'Ring', [r, r + 0.16, 32], { color: 0xffffff, toneMapped: false, transparent: true, opacity: inv * 0.85, side: THREE.DoubleSide, depthWrite: false });
+        ring.rotation.x = -Math.PI / 2; ring.position.set(fx.x, 0.14, fx.y);
+      } else {
+        const col = fx.color || '#ffd23a', reach = 1 - (1 - p) * (1 - p);
+        for (let sI = 0; sI < 14; sI++) {
+          const a = sI * 0.4488 + fx.x, out = sI % 2 ? 1.35 : 2.4, up = sI % 2 ? 1.5 : 0.7;
+          const star = effectMesh(raidFxGroup, 'Octahedron', [(sI % 2 ? 0.22 : 0.3) * (1 - p * 0.55)], { color: col, toneMapped: false, transparent: true, opacity: Math.min(1, inv * 2) });
+          star.position.set(fx.x + Math.cos(a) * out * reach, 2 + up * reach - 1.8 * p * p, fx.y + Math.sin(a) * out * reach);
+          star.rotation.set(p * 6 + sI, p * 5, 0);
+        }
+        const ring = effectMesh(raidFxGroup, 'Ring', [0.2 + reach * 1.6, 0.42 + reach * 1.6, 24], { color: col, toneMapped: false, transparent: true, opacity: inv * 0.8, side: THREE.DoubleSide, depthWrite: false });
+        ring.rotation.x = -Math.PI / 2; ring.position.set(fx.x, 0.14, fx.y);
+      }
+    } else if (fx.kind === 'barrage_zone') {
+      // where the volley is coming down, faint and steady until the last rocket has landed
+      const r = fx.r || 3.6, a = Math.min(1, fx.t / 0.35);
+      const ring = effectMesh(raidFxGroup, 'Ring', [r - 0.16, r, 56], { color: 0xffd23a, transparent: true, opacity: (0.55 + Math.sin(t * 9) * 0.1) * a, side: THREE.DoubleSide, depthWrite: false });
+      ring.rotation.x = -Math.PI / 2; ring.position.set(fx.x, 0.12, fx.y);
+      const disc = effectMesh(raidFxGroup, 'Circle', [r, 48], { color: 0xffd23a, transparent: true, opacity: 0.08 * a, depthWrite: false });
+      disc.rotation.x = -Math.PI / 2; disc.position.set(fx.x, 0.1, fx.y);
     } else if (fx.kind === 'collapse') {
       // a jamming field folding in on its mast
       const r = Math.max(0.1, (fx.r || 7) * (1 - p));
@@ -18745,13 +20379,13 @@ function frameRaid(s, dt, t) {
       const mesh = effectMesh(raidFxGroup, 'Ring', [r, r + 0.3, 24], { color: fx.color || '#2ad4ff', transparent: true, opacity: inv, side: THREE.DoubleSide });
       mesh.rotation.x = -Math.PI / 2; mesh.position.set(fx.x, 0.16, fx.y);
     }
-    if (fx.text) {
+    if (fx.text && !(LOOK && FX_ONCE.has(fx.text) && R.fx.findIndex(q => q.text === fx.text) !== idx)) {   // item 92: three charges at once say BREACH! once
       const k = 'fx_' + idx; activeFxKeys.add(k);
       if (!raidFxEls[k]) raidFxEls[k] = mkLabel('fxpop');
       const el = raidFxEls[k];
       // write only what changed (7 Dec 2026): a text write replaces the label's text node, and every pop was rewritten each frame
-      const col = fx.color || '#3ee08f', op = String(Math.max(0, 1 - p * 0.85));
-      if (el.__txt !== fx.text) { el.__txt = fx.text; el.textContent = fx.text; el.classList.toggle('fxcue', fx.kind === 'blocked' || fx.text === 'EMP'); }   // beta.21 polish: the two cue words get a plate so they read in a still
+      const col = LOOK && (fx.text === 'BREACH!' || fx.text === 'CHARGE PLANTED') ? '#ffa64d' : fx.color || '#3ee08f', op = String(Math.max(0, 1 - p * 0.85));
+      if (el.__txt !== fx.text) { el.__txt = fx.text; el.textContent = fx.text; el.classList.toggle('fxcue', fx.kind === 'blocked' || fx.text === 'EMP' || fx.text === 'FIRING FASTER' || fx.text === 'STATIC: HALF AS LONG' || /^JAMMED ·/.test(fx.text)); }   // beta.21 polish: the two cue words get a plate so they read in a still
       if (el.__col !== col) { el.__col = col; el.style.color = col; }
       if (el.__op !== op) { el.__op = op; el.style.opacity = op; }
       placePop(el, _fxPopV.set(fx.x, 2.2 + p * 3.4, fx.y));
@@ -18761,6 +20395,7 @@ function frameRaid(s, dt, t) {
   frameSeal(R, t, dt);     // the core's seal and mast tethers; stage changes flash (raidStageFlash)
   tickCasts(dt);           // broadcast bolts from the Lantern's lens
   tickCapture(R, dt);      // the capture wave and the uplink's beat
+  if (LOOK) { tickMuzzle(dt); shotEnd(); dangerEnd(); }
   for (const group of [raidBurnGroup, raidShotGroup, raidFxGroup]) endEffectFrame(group);
 }
 
@@ -18838,6 +20473,10 @@ function uiBlocked(l, t, r, b) {
   }
   return false;
 }
+function momentCollides(l, t, r, b) {
+  for (const q of placedBoxes) if (q.moment && l < q.r - 2 && r > q.l + 2 && t < q.b - 2 && b > q.t + 2) return true;
+  return false;
+}
 function labelCollides(l, t, r, b) {
   for (let i = 0; i < placedBoxes.length; i++) {
     const q = placedBoxes[i];
@@ -18875,10 +20514,11 @@ function placePop(el, p) {
     const sz = labelSize(el, true), hw = Math.min(sz.w, w - 8) / 2, hh = sz.h;
     px = Math.min(Math.max(px, hw + 4), w - hw - 4);
     const busy = (l, t, r, b) => { for (let i = 0; i < popBoxes.length; i++) { const q = popBoxes[i]; if (l < q.r && r > q.l && t < q.b && b > q.t) return true; } return labelCollides(l, t, r, b); };
-    for (const k of POP_STEPS) {
+    if (LOOK && el.__pk && !busy(px - hw, py - hh, px + hw, py)) el.__pk = 0;
+    for (const k of LOOK && el.__pk ? [el.__pk, ...POP_STEPS] : POP_STEPS) {
       const y2 = py + k * (hh + 2);
       if (y2 - hh < 4 || y2 > h - 4) continue;
-      if (!busy(px - hw, y2 - hh, px + hw, y2)) { py = y2; break; }
+      if (!busy(px - hw, y2 - hh, px + hw, y2)) { py = y2; el.__pk = k; break; }
     }
     popBoxes.push({ l: px - hw, t: py - hh, r: px + hw, b: py });
   }
@@ -18894,6 +20534,8 @@ function placePop(el, p) {
 const POP_STEPS = [0, -1, -2, 1, -3, 2, -4];
 function place(el, p, yOff, free) {
   if (placedFrame !== renderFrameNo) { placedFrame = renderFrameNo; placedBoxes.length = 0; }
+  // beta.44 item 12: building names, lode, vent and pad tags stand over the fighters, so they wait until the fight is over
+  if (defFightOn && (el.classList.contains('basebldg') || el.classList.contains('node') || el.classList.contains('site'))) { if (el.style.display !== 'none') el.style.display = 'none'; return false; }
   tmp.set(p.x, p.y + yOff, p.z).project(camera);
   const w = viewW, h = viewH;
   let px = (tmp.x + 1) / 2 * w;
@@ -18909,7 +20551,7 @@ function place(el, p, yOff, free) {
       const l = px - hw, r = px + hw, t = yy - sz.h, b = yy;
       if (t < 4 || l < 2 || r > w - 2) break;
       if (uiBlocked(l, t, r, b)) continue;
-      if (!free && labelCollides(l, t, r, b)) continue;
+      if (!free && labelCollides(l, t, r, b)) { if (LOOK && momentCollides(l, t, r, b)) break; continue; }
       ok = true; py = yy;
       if (!free) placedBoxes.push({ l, t, r, b });
     }
@@ -18973,10 +20615,11 @@ function adornAdjuster(dm) {
 function portraitObject(key) {
   if (key === 'hq') return homeHq ? homeHq.g.clone() : null;
   if (SNS.BASE_BUILDINGS[key]) return makeBaseBuildingMesh(key).g;
-  if (key === 'turret') return makeBaseTurretMesh();
+  if (key === 'turret') return makeHomeTurretMesh();
+  if (key.startsWith('turret:')) return makeRoleTurretMesh(key.slice(7));
   if (key === 'hauler' || key === 'siphon') return makeHaulerMesh();   // 'siphon': the old key, in case anything still asks
-  if (key === 'kite') { const g = new THREE.Group(); const k = makeKiteMesh(); k.rotation.set(-0.2, 0.6, 0.25); g.add(k); return g; }
-  if (key === 'vent') return makeUpdraftVentMesh();
+  if (key === 'kite') { const g = new THREE.Group(); const k = makeRunnerMesh(); k.rotation.y = 0.6; g.add(k); return g; }   // 'kite': the Cell Runner's old key
+  if (key === 'vent') return makePowerStationMesh();
   if (key === 'dropship') return makeDropshipMesh(2, true);
   if (key === 'rigger') return makeWorkerMesh('alloy');
   if (key.startsWith('raid:')) {
@@ -19274,14 +20917,31 @@ function ambBuildBase(s, op, occupier) {
     const fl = { cx: Math.cos(a) * cr, cz: Math.sin(a) * cr, r: 7 + Math.random() * 4, h: 10 + Math.random() * 5, w: (0.16 + Math.random() * 0.08) * (Math.random() < 0.5 ? -1 : 1), ph: Math.random() * 6, drift: Math.random() * 6 };
     const n = full ? 4 + (f ? 1 : 0) : 3;
     for (let i = 0; i < n; i++) {
-      const b = ambMakeBird(birdC); st.root.add(b);
+      const b = ambMakeBird(LOOK ? 0x2a2d38 : birdC); st.root.add(b);
       st.birds.push({ m: b, fl, off: i * 0.16, lat: (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 0.9, dh: (Math.random() - 0.5) * 1.2, fp: Math.random() * 6 });
     }
   }
   // a herd grazing on the hills beyond the apron
   const herdN = full ? 6 : 3, ha = Math.random() * Math.PI * 2, hr = baseClearR() + 5 + Math.random() * 6;   // 37-43 (31-37 before the plateau grew)
   const hx = Math.cos(ha) * hr, hz = Math.sin(ha) * hr;
+  // item 122: two small groups in glades the home camera shows, left and right of the base (they stood behind the hills)
+  const glades = [], trees = (sectorGroup.userData.groves && sectorGroup.userData.groves.trees.concat(DRESS_AT.flatMap(d => [0, 1, 2, 3, 4, 5, 6].map(i => ({ x: d.x + (i ? Math.cos(i) * d.r * 0.55 : 0), z: d.z + (i ? Math.sin(i) * d.r * 0.55 : 0) }))))) || [];
+  if (LOOK && !op) for (const [a0, a1] of [[2.75, 3.95], [0.35, 1.05]]) {
+    let best = null, bs = -1;
+    for (let i = 0; i < 40; i++) {
+      const a = a0 + (a1 - a0) * Math.random(), d = 26.5 + Math.random() * 4.5, x = Math.cos(a) * d, z = Math.sin(a) * d;
+      let nr = 9; for (const q of trees) nr = Math.min(nr, Math.hypot(q.x - x, q.z - z));
+      if (SNS.stripDist && SNS.stripDist(x, z, true) < 5) continue;
+      if (nr > bs) { bs = nr; best = [x, z]; }
+    }
+    if (best) glades.push(best);
+  }
   for (let i = 0; i < herdN; i++) {
+    if (glades.length) {
+      const gl = glades[i % glades.length], m = ambMakeGrazer(hide, plate), sc = (i < glades.length ? 1.05 : 0.7 + Math.random() * 0.25); m.scale.setScalar(sc); st.root.add(m);
+      st.herd.push({ m, x: gl[0] + (Math.random() - 0.5) * 4.5, z: gl[1] + (Math.random() - 0.5) * 4.5, rot: Math.random() * 6.28, goal: null, state: 'graze', t: Math.random() * 8, step: 0, hx: gl[0], hz: gl[1], near: trees });
+      continue;
+    }
     const m = ambMakeGrazer(hide, plate); const sc = 0.75 + Math.random() * 0.35; m.scale.setScalar(sc); st.root.add(m);
     const x = hx + (Math.random() - 0.5) * 8, z = hz + (Math.random() - 0.5) * 8;
     st.herd.push({ m, x, z, rot: Math.random() * 6.28, goal: null, state: 'graze', t: Math.random() * 6, step: 0, hx, hz });
@@ -19336,7 +20996,9 @@ function ambBase(s, dt, t) {
       const s0 = 0.36 + load * 0.52, s1 = 1.50 + load * 2.45;
       const life = (full ? 2.9 + load * 2.4 : 2.5 + load * 1.9);
       const vy = 0.9 + load * 0.65, alpha = 0.56 + load * 0.44;
-      if (ambRate(rate, dt)) vfxEmit({ smoke: true, x: _ambV.x + (Math.random() - 0.5) * 0.22, y: _ambV.y, z: _ambV.z + (Math.random() - 0.5) * 0.22, vx: 0.35 + load * 0.2 + Math.random() * 0.15, vy: vy + Math.random() * 0.3, vz: 0.28, g: -0.22, drag: 0.97, life, s0, s1, c0: load > 0.6 ? 0x22262c : 0x383e46, c1: 0x5d646c, a: alpha, spin: 0.25 });
+      if (LOOK) {   // item 122: one soft column that lives long enough to be seen (the smoke cap cut it to half a second)
+        if (ambRate(2.2 + load * 2.6, dt)) { _vfxKeep++; vfxEmit({ smoke: true, x: _ambV.x + (Math.random() - 0.5) * 0.2, y: _ambV.y, z: _ambV.z + (Math.random() - 0.5) * 0.2, vx: 0.45 + Math.random() * 0.2, vy: 1.25 + load * 0.35 + Math.random() * 0.25, vz: 0.34, g: -0.10, drag: 0.985, life: 2.6 + load * 1.2, s0: 0.42 + load * 0.2, s1: 1.9 + load * 1.0, c0: 0x55595e, c1: 0xe6e2da, a: 0.66 + load * 0.2, spin: (Math.random() - 0.5) * 0.7 }); _vfxKeep--; }
+      } else if (ambRate(rate, dt)) vfxEmit({ smoke: true, x: _ambV.x + (Math.random() - 0.5) * 0.22, y: _ambV.y, z: _ambV.z + (Math.random() - 0.5) * 0.22, vx: 0.35 + load * 0.2 + Math.random() * 0.15, vy: vy + Math.random() * 0.3, vz: 0.28, g: -0.22, drag: 0.97, life, s0, s1, c0: load > 0.6 ? 0x22262c : 0x383e46, c1: 0x5d646c, a: alpha, spin: 0.25 });
       if (full && ambRate(0.25 + load * 3.4, dt)) vfxEmit({ x: _ambV.x, y: _ambV.y + 0.1, z: _ambV.z, vx: (Math.random() - 0.5) * 0.55, vy: 1.4 + load * 0.7, vz: (Math.random() - 0.5) * 0.55, g: 0.4, life: 1.0 + load * 0.4, s0: 0.11 + load * 0.05, s1: 0.03, c0: 0xffe49e, c1: 0xf97316 });
       // Hot smelting embers rising off the molten copper crucible
       const sm = hub.g._hubSmelt;
@@ -19595,8 +21257,25 @@ function ambWorkers(st, s, dt, t, full, built) {
   }
 }
 
+// Item 118, 24 Dec 2026: seen from above a bird is a brown plank over the base. It flies in the title's picture only, out by
+// the far hills, a small dark wing against the sky; the playing view goes without.
+function titleBirds(st, t) {
+  const show = TITLE.k > 0.6, fx = 0.479, fz = -0.878, rx = 0.878, rz = 0.479;   // into the title's picture, and to its right
+  st.birds.forEach((b, i) => {
+    b.m.visible = show;
+    if (!show) return;
+    const two = b.fl.h > 12.5 ? 1 : 0, back = two ? 82 : 68;
+    const x = ((t * 1.7 + (two ? 40 : 62) - b.off * 16) % 150 + 150) % 150 - 75, z = b.lat * 1.7, y = (two ? 25 : 20) + Math.sin(t * 0.23 + two) * 1.4 + b.dh * 0.5;
+    b.m.position.set(fx * back + rx * x + fx * z, y, fz * back + rz * x + fz * z);
+    b.m.rotation.set(0, Math.atan2(rx, rz), 0.12);
+    b.m.scale.setScalar(1.05);
+    const beat = Math.sin(t * 0.7 + b.fp) > -0.35, w = beat ? Math.sin(t * 9 + b.fp) * 0.62 + 0.12 : 0.2;
+    b.m.userData.wings[0].rotation.z = -w; b.m.userData.wings[1].rotation.z = w;
+  });
+}
 function ambWildlife(st, dt, t) {
-  for (const b of st.birds) {
+  if (LOOK && st.workers) titleBirds(st, t);
+  else for (const b of st.birds) {
     const f = b.fl, a = f.ph + t * f.w - b.off * Math.sign(f.w);
     const cx = f.cx + Math.sin(t * 0.03 + f.drift) * 6, cz = f.cz + Math.cos(t * 0.025 + f.drift) * 6;
     const r = f.r + b.lat;
@@ -19624,7 +21303,8 @@ function ambWildlife(st, dt, t) {
           g.hx = Math.cos(nA) * hR; g.hz = Math.sin(nA) * hR;
         }
         let gx, gz, n = 0;
-        do { gx = g.hx + (Math.random() - 0.5) * 14; gz = g.hz + (Math.random() - 0.5) * 14; n++; } while (n < 8 && (Math.hypot(gx, gz) < baseClearR() + 1 || Math.abs(gx) > 50 || Math.abs(gz) > 50 || (camp && Math.hypot(gx - camp.x, gz - camp.z) < 9)));
+        if (g.near && !camp) { do { gx = g.hx + (Math.random() - 0.5) * 7; gz = g.hz + (Math.random() - 0.5) * 7; n++; } while (n < 10 && (Math.hypot(gx, gz) < 25 || g.near.some(q => Math.hypot(q.x - gx, q.z - gz) < 1.8))); }
+        else do { gx = g.hx + (Math.random() - 0.5) * 14; gz = g.hz + (Math.random() - 0.5) * 14; n++; } while (n < 8 && (Math.hypot(gx, gz) < baseClearR() + 1 || Math.abs(gx) > 50 || Math.abs(gz) > 50 || (camp && Math.hypot(gx - camp.x, gz - camp.z) < 9)));
         g.goal = { x: gx, z: gz };
       } else { g.state = 'graze'; g.t = 4 + Math.random() * 7; g.flee = false; }
     }
@@ -19657,7 +21337,7 @@ function ambRaid(R, dt, t) {
   if (!st) {
     st = AMB.raid = { R, root: new THREE.Group(), decor: [], pivots: [], restore: [], birds: [], herd: [] };
     raidGroup.add(st.root);
-    if (ambLevel === 'full') {
+    if (ambLevel === 'full' && !LOOK) {   // item 91: they flew between the camera and the fight as grey zigzags
       const fl = { cx: (Math.random() - 0.5) * 20, cz: (Math.random() - 0.5) * 20, r: 22, h: 15, w: 0.12, ph: 0, drift: Math.random() * 6 };
       for (let i = 0; i < 4; i++) { const b = ambMakeBird(0x1f2937); st.root.add(b); st.birds.push({ m: b, fl, off: i * 0.14, lat: (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 0.9, dh: (Math.random() - 0.5), fp: Math.random() * 6 }); }
     }
@@ -19722,5 +21402,5 @@ function ambRaid(R, dt, t) {
   ambWildlife(st, dt, t);
 }
 
-window.World = { showDropZone, raidBarOn(id) { const o = raidUnitObjs[id] || raidDefObjs[id]; return o ? !!o.userData.barOn : null; }, flashDropZones() { raidDzFlashAt = performance.now(); }, dropZoneMarks() { return raidDropZoneMats ? { rim: raidDropZoneMats.validRim.color.getHex(), fill: raidDropZoneMats.validFill.opacity, closed: raidDropZoneMats.invalidX.color.getHex() } : null; }, get defLayer() { return defLayer; }, defenseMarks() { return { chevrons: defLayer && defLayer.group.visible ? defLayer.arrow.count : 0, rings: defLayer && defLayer.group.visible ? defLayer.entry.count : 0, scouts: defVan ? defVan.units.map(u => ({ x: u.position.x, z: u.position.z, screen: defScreen(u.position.x, u.position.y + 1, u.position.z) })) : [] }; }, keyPan, FOE, PAINTS, setFoe(k) { if (FOE_SCHEMES[k]) { Object.assign(FOE, FOE_SCHEMES[k]); GLOW.static = FOE.light; for (const c in portraitCache) delete portraitCache[c]; } }, setPaint, get paint() { return paintKey; }, triggerHitStop, portrait, portraitCached(key, px) { return portraitCache[key + '@' + (px || 160)]; }, init, frame, resize, recenter, focusBuilding, focusPoint, focusWorldBase, zoomWorld, setWorldLock, setBuildPreview, getBuildPreview, setMovePick, clearRaidUi, getCameraInfo, projectGround, panTo, getNodePos, getLanternPos, setQuality, getQuality, getQualityInfo, setAmbient, getAmbient, setTimeOfDay, getTimeOfDay, getTimeOfDayInfo, setShake, getShake, raidStageFlash, lanternCast, get ready() { return ready; } };
+window.World = { defenseView() { const s = lastFrameState, bd = s && s.basedef, fl = bd ? defViewFlank(bd) : ''; return { on: !!defCam, fit: defCam && defCam.fit, free: defCam && defCam.key ? defCam.key.F : null, flank: fl, hq: s ? defViewHq(s) : null, entry: fl ? defViewEntry(fl) : null, tagsHidden: defFightOn, bars: defLayer ? defLayer.barKind.slice() : [], shots: defLayer && defLayer.shots ? defLayer.shots.n : 0, gliding: !!camGoal }; }, raidSees(x, z) { if (!LOOK || activeMode !== 'raid') return false; _dmgV.set(x, 1, z).project(camera); const y = (1 - _dmgV.y) / 2 * viewH; return Math.abs(_dmgV.x) < 0.94 && y > cachedHudB && y < viewH - cachedBotInset; }, showDropZone, raidBarOn(id) { const o = raidUnitObjs[id] || raidDefObjs[id]; return o ? !!o.userData.barOn : null; }, flashDropZones() { raidDzFlashAt = performance.now(); }, dropZoneMarks() { return raidDropZoneMats ? { rim: raidDropZoneMats.validRim.color.getHex(), fill: raidDropZoneMats.validFill.opacity, closed: raidDropZoneMats.invalidX.color.getHex() } : null; }, get defLayer() { return defLayer; }, defenseMarks() { return { chevrons: defLayer && defLayer.group.visible ? defLayer.arrow.count : 0, rings: defLayer && defLayer.group.visible ? defLayer.entry.count : 0, scouts: defVan ? defVan.units.map(u => ({ x: u.position.x, z: u.position.z, screen: defScreen(u.position.x, u.position.y + 1, u.position.z) })) : [] }; }, keyPan, FOE, PAINTS, setFoe(k) { if (FOE_SCHEMES[k]) { Object.assign(FOE, FOE_SCHEMES[k]); GLOW.static = FOE.light; for (const c in portraitCache) delete portraitCache[c]; } }, setPaint, get paint() { return paintKey; }, triggerHitStop, portrait, portraitCached(key, px) { return portraitCache[key + '@' + (px || 160)]; }, init, frame, resize, recenter, titleScene, titleSkip, focusBuilding, focusPoint, focusWorldBase, zoomWorld, setWorldLock, setBuildPreview, getBuildPreview, setMovePick, clearRaidUi, getCameraInfo, projectGround, panTo, getNodePos, getLanternPos, setQuality, getQuality, getQualityInfo, setAmbient, getAmbient, setTimeOfDay, getTimeOfDay, getTimeOfDayInfo, setShake, getShake, raidStageFlash, lanternCast, get ready() { return ready; } };
 })();

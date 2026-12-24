@@ -9,6 +9,8 @@
 //   effects, watches state (structures cracking and falling, the firewall, the uplink, the response fuse, the clock),
 //   pans each voice by where it is on screen and turns distant ones down. The base view does the same through
 //   SFX.baseFrame for skirmishes.
+//   SFX.defenseFrame(basedef, camera, dt) does the same for a live Base Defense, and SFX.world(cue, x, z) takes the
+//   base's own work sounds (drilling, hand-overs, cells).
 // - Music: a lookahead sequencer writes one bar at a time over rendered instruments. The raid track adds layers as
 //   the raid heats up (clock, stage, uplink, fighting, the last 45 s); the base and Star Chart themes walk through
 //   sections. Victory and defeat have short motifs. Ambience is a quiet looped bed per screen.
@@ -97,6 +99,7 @@ function Layer(L, r, sr) {
   this.ckDecay = Math.exp(-1 / ((L.ckd || 0.0025) * sr)); this.ckP = (L.dens || 0) / sr; this.ckMin = L.ck == null ? 0.5 : L.ck;
   this.bitN = Math.max(1, Math.round((L.step || 0.01) * sr));
   this.fmD = L.fmD ? 1 / (L.fmD * sr) : 0;
+  this.drive = L.drive || 0; this.dn = this.drive ? 1 / Math.tanh(this.drive) : 1;   // soft saturation: adds the harmonics a small speaker can play
 }
 Layer.prototype.run = function (out, budget) {
   const L = this.L, sr = this.sr, n0 = this.n0;
@@ -105,6 +108,7 @@ Layer.prototype.run = function (out, budget) {
   const i0 = this.i, end = Math.min(n, i0 + budget);
   const src = this.src, rr = this.r, a = this.a, hold = this.hold, dk = this.dk, f0 = this.f0, lf = this.lf, swN = this.swN, lvl = this.lvl;
   const flt = this.flt, flt2 = this.flt2, lff = this.lff, ff0 = this.ff0, fswN = this.fswN;
+  const drive = this.drive, dn = this.dn;
   const vib = L.vib, am = L.am, fmR = L.fm, fmI = L.fmI || 0, fmD = this.fmD;
   const osc = src === 'sin' || src === 'tri' || src === 'saw' || src === 'sqr' || src === 'bits';
   let ph = this.ph, mph = this.mph, ck = this.ck, bf = this.bf, p0 = this.p0, p1 = this.p1, p2 = this.p2;
@@ -136,6 +140,7 @@ Layer.prototype.run = function (out, budget) {
       if (rr() < this.ckP) ck = this.ckMin + (1 - this.ckMin) * rr();
       v = (rr() * 2 - 1) * ck;
     }
+    if (drive) v = Math.tanh(v * drive) * dn;
     if (flt) {
       if (lff && (i & 15) === 0) flt.set(ff0 * Math.exp(lff * (i < fswN ? i / fswN : 1)));
       v = flt.run(v);
@@ -164,8 +169,32 @@ function loud(buf, sr) {
   const ms = buf.length < W ? acc / Math.max(1, buf.length) : best / W;
   return 10 * Math.log10(ms + 1e-12);
 }
+// The open ground around a shot or a blast: three early reflections off rock and walls, each duller than the last
+const TAPS = [[0.047, 0.24, 2600], [0.103, 0.16, 1700], [0.181, 0.1, 1100]], TAIL_S = 0.24;
+function reflect(out, sr, amount) {
+  const dry = out.slice();
+  for (const [sec, g, hz] of TAPS) {
+    const lp = new Flt('lp', hz, 0.707, sr), d = Math.round(sec * sr);
+    for (let i = 0; i + d < out.length; i++) out[i + d] += lp.run(dry[i]) * g * amount;
+  }
+}
+// The deepest part of a heavy sound, turned into harmonics a small speaker can play (the ear hears the low note back from
+// them); the low end itself stays for headphones
+function exciter(out, sr, amount) {
+  const l1 = new Flt('lp', 170, 0.707, sr), l2 = new Flt('lp', 170, 0.707, sr), lo = Float32Array.from(out, v => l2.run(l1.run(v)));
+  let pk = 0;
+  for (let i = 0; i < lo.length; i++) pk = Math.max(pk, Math.abs(lo[i]));
+  if (!pk) return;
+  const h1 = new Flt('hp', 270, 0.8, sr), h2 = new Flt('hp', 270, 0.8, sr), top = new Flt('lp', 1500, 0.707, sr);
+  for (let i = 0; i < out.length; i++) {
+    const x = lo[i] / pk;
+    out[i] += top.run(h2.run(h1.run(Math.abs(x) + 0.7 * Math.tanh(4 * x)))) * pk * amount;
+  }
+}
 // DC block, edge fades, loop crossfade, then level: `db` = loudness target (effects), `pk` = peak target (instruments)
 function finish(out, sr, def) {
+  if (def.body) exciter(out, sr, def.body);
+  if (def.tail) reflect(out, sr, def.tail);
   let x1 = 0, y1 = 0;
   const R = 1 - TAU * 18 / sr;
   for (let i = 0; i < out.length; i++) { const x = out[i], y = x - x1 + R * y1; x1 = x; y1 = y; out[i] = y; }
@@ -193,7 +222,7 @@ function Job(def, name, vi) {
   this.def = def; this.name = name; this.vi = vi; this.sr = sr;
   const r = lcg(hashStr(name) + vi * 7919 + 1);
   const j = (def.n || 1) > 1 ? 0.94 + 0.12 * r() : 1;
-  this.out = new Float32Array(Math.max(16, Math.ceil(def.len * sr)));
+  this.out = new Float32Array(Math.max(16, Math.ceil((def.len + (def.tail ? TAIL_S : 0)) * sr)));
   this.layers = def.gen(r, j, vi).map(L => new Layer(L, r, sr));
   this.li = 0;
 }
@@ -212,35 +241,43 @@ Job.prototype.step = function (budget) {
 const metal = (fs, ds, ls, at) => fs.map((f, k) => ({ src: 'sin', f, at: at || 0, a: 0.0006, d: ds[k], lvl: ls[k] }));
 const chordL = (ms, o) => ms.map((m, k) => Object.assign({ f: mtof(m) * (k % 2 ? 1.003 : 0.997) }, o));
 const notesL = (fs, gap, o) => fs.map((f, k) => Object.assign({ f, at: (o.at || 0) + k * gap }, o, { at: (o.at || 0) + k * gap }));
+// A thump a phone can play: speakers that small give nothing under about 250 Hz, so every heavy sound also gets a
+// saturated knock and a short slap of noise above it
+const knock = (f, lvl, d, at) => [
+  { src: 'tri', at: at || 0, f: f * 2.1, f1: f * 1.25, sw: d, a: 0.001, d: d * 0.8, lvl: lvl * 0.55, drive: 2.5, lp: 2400 },
+  { src: 'noise', at: at || 0, a: 0.0004, d: d * 0.8, lvl: lvl * 1.1, bp: f * 4.2, q: 0.9 }];
 // n = variants, len = seconds, db = loudness target (dBFS, 40 ms window), gen(r, j, vi) -> layers (j = small pitch spread)
 const SND = {
   // ---- small arms: player rifles (teal), energy and EMP rifles, STATIC conscripts (carmine), marksmen
-  gun_b: { n: 4, len: 0.17, db: -27, gen: (r, j) => [
+  gun_b: { n: 4, len: 0.17, db: -27, tail: 0.55, gen: (r, j) => [
     { src: 'saw', f: 1350 * j, f1: 420 * j, sw: 0.055, a: 0.0008, d: 0.028, lvl: 0.45, lp: 3400 },
     { src: 'noise', a: 0.0005, d: 0.018, lvl: 0.8, bp: 2000 * j, q: 0.9 },
     { src: 'noise', a: 0.001, d: 0.045, lvl: 0.35, lp: 900 },
     { src: 'sin', f: 180, f1: 90, sw: 0.05, a: 0.001, d: 0.03, lvl: 0.5 }] },
-  gun_e: { n: 3, len: 0.2, db: -28, gen: (r, j) => [
+  gun_e: { n: 3, len: 0.2, db: -28, tail: 0.45, gen: (r, j) => [
     { src: 'tri', f: 1900 * j, f1: 520 * j, sw: 0.09, a: 0.001, d: 0.06, lvl: 0.7, lp: 3800 },
     { src: 'sin', f: 950 * j, f1: 260 * j, sw: 0.09, a: 0.001, d: 0.07, lvl: 0.4 },
     { src: 'noise', a: 0.0005, d: 0.012, lvl: 0.4, bp: 2600, q: 1 }] },
-  gun_r: { n: 4, len: 0.18, db: -27, gen: (r, j) => [
+  gun_r: { n: 4, len: 0.18, db: -27, tail: 0.6, gen: (r, j) => [
     { src: 'sqr', f: 820 * j, f1: 240 * j, sw: 0.07, a: 0.0008, d: 0.035, lvl: 0.35, lp: 2600 },
     { src: 'noise', a: 0.0005, d: 0.022, lvl: 0.9, bp: 1500 * j, q: 1.1 },
     { src: 'noise', a: 0.001, d: 0.06, lvl: 0.3, lp: 700 },
     { src: 'sin', f: 140, f1: 70, sw: 0.06, a: 0.001, d: 0.04, lvl: 0.5 }] },
-  snipe_b: { n: 3, len: 0.55, db: -22, gen: (r, j) => [
+  snipe_b: { n: 3, len: 0.55, db: -22, tail: 1.0, body: 1.8, gen: (r, j) => [
+    ...knock(300, 0.4, 0.05),
     { src: 'noise', a: 0.0003, d: 0.012, lvl: 1, hp: 1400, lp: 5000 },
     { src: 'sin', f: 2300 * j, f1: 1500 * j, sw: 0.12, a: 0.0005, d: 0.06, lvl: 0.18 },
     { src: 'sin', f: 95, f1: 50, sw: 0.15, a: 0.001, d: 0.09, lvl: 0.7 },
     { src: 'noise', at: 0.005, a: 0.004, d: 0.16, lvl: 0.35, lp: 1100 }] },
   // ---- STATIC defences
-  turret: { n: 3, len: 0.28, db: -23, gen: (r, j) => [
+  turret: { n: 3, len: 0.28, db: -23, tail: 0.7, body: 2.0, gen: (r, j) => [
+    ...knock(330, 0.42, 0.032),
     { src: 'sin', f: 150 * j, f1: 55, sw: 0.09, a: 0.001, d: 0.06, lvl: 0.9 },
     { src: 'noise', a: 0.0005, d: 0.035, lvl: 0.8, lp: 2400 * j },
     { src: 'noise', a: 0.0003, d: 0.006, lvl: 0.5, bp: 3200, q: 2 },
     { src: 'sqr', f: 210 * j, f1: 120, sw: 0.05, a: 0.001, d: 0.03, lvl: 0.25, lp: 1200 }] },
-  lance: { n: 2, len: 0.55, db: -21, gen: (r, j) => [
+  lance: { n: 2, len: 0.55, db: -21, tail: 0.6, body: 1.5, gen: (r, j) => [
+    ...knock(260, 0.35, 0.06),
     { src: 'saw', f: 160 * j, f1: 900 * j, sw: 0.07, a: 0.004, d: 0.1, lvl: 0.5, lp: 600, lp1: 2600, fsw: 0.08, len: 0.2 },
     { src: 'saw', at: 0.07, f: 900 * j, f1: 140 * j, sw: 0.3, a: 0.002, d: 0.14, lvl: 0.45, lp: 2200, lp1: 400, fsw: 0.3 },
     { src: 'sin', f: 80, f1: 45, sw: 0.3, a: 0.003, d: 0.15, lvl: 0.6 },
@@ -261,7 +298,8 @@ const SND = {
     { src: 'noise', a: 0.03, d: 0.16, lvl: 0.9, lp: 700 * j, lp1: 1300, fsw: 0.1 },
     { src: 'noise', a: 0.02, d: 0.2, lvl: 0.6, lp: 180 },
     { src: 'crackle', dens: 260, ck: 0.5, a: 0.01, d: 0.2, lvl: 0.4, lp: 3000 }] },
-  mortar: { n: 2, len: 0.6, db: -20, gen: (r, j) => [
+  mortar: { n: 2, len: 0.6, db: -20, tail: 0.8, body: 2.9, gen: (r, j) => [
+    ...knock(240, 0.6, 0.06),
     { src: 'sin', f: 105 * j, f1: 38, sw: 0.25, a: 0.002, d: 0.13, lvl: 1 },
     { src: 'noise', a: 0.001, d: 0.07, lvl: 0.7, lp: 700 },
     { src: 'noise', a: 0.001, d: 0.03, lvl: 0.5, bp: 320 * j, q: 3 },
@@ -271,11 +309,13 @@ const SND = {
     { src: 'saw', f: 260 * j, f1: 520 * j, sw: 0.25, a: 0.01, d: 0.1, lvl: 0.12, lp: 1500 },
     { src: 'sin', f: 120, f1: 70, sw: 0.08, a: 0.001, d: 0.04, lvl: 0.4 }] },
   // ---- explosions and impacts
-  boom_s: { n: 3, len: 0.8, db: -19, gen: (r, j) => [
+  boom_s: { n: 3, len: 0.8, db: -19, tail: 0.9, body: 3.3, gen: (r, j) => [
+    ...knock(235, 0.6, 0.07),
     { src: 'sin', f: 120 * j, f1: 34, sw: 0.3, a: 0.002, d: 0.16, lvl: 1 },
     { src: 'noise', a: 0.001, d: 0.12, lvl: 0.9, lp: 2600 * j, lp1: 220, fsw: 0.45 },
     { src: 'crackle', at: 0.04, dens: 140, ck: 0.4, a: 0.02, d: 0.25, lvl: 0.35, lp: 2500 }] },
-  boom_r: { n: 3, len: 1.0, db: -18, gen: (r, j) => [
+  boom_r: { n: 3, len: 1.0, db: -18, tail: 1.0, body: 3.5, gen: (r, j) => [
+    ...knock(200, 0.65, 0.09),
     { src: 'sin', f: 100 * j, f1: 30, sw: 0.35, a: 0.002, d: 0.2, lvl: 1 },
     { src: 'noise', a: 0.001, d: 0.16, lvl: 1, lp: 2000 * j, lp1: 160, fsw: 0.55 },
     { src: 'sqr', f: 70, f1: 40, sw: 0.2, a: 0.002, d: 0.08, lvl: 0.2, lp: 500 },
@@ -338,18 +378,21 @@ const SND = {
     { src: 'noise', a: 0.001, d: 0.03, lvl: 0.8, bp: 1300, q: 1.1 },
     { src: 'sin', f: 70, f1: 40, sw: 0.3, a: 0.002, d: 0.15, lvl: 0.6 },
     ...metal([180 * j, 510 * j, 980 * j], [0.35, 0.2, 0.12], [0.3, 0.18, 0.08])] },
-  collapse_s: { n: 2, len: 1.1, db: -17, gen: (r, j) => [
+  collapse_s: { n: 2, len: 1.1, db: -17, tail: 0.8, body: 3.1, gen: (r, j) => [
+    ...knock(220, 0.55, 0.09),
     { src: 'sin', f: 110 * j, f1: 34, sw: 0.4, a: 0.002, d: 0.22, lvl: 1 },
     { src: 'noise', a: 0.002, d: 0.18, lvl: 1, lp: 2600, lp1: 220, fsw: 0.7 },
     { src: 'crackle', at: 0.08, dens: 110, ck: 0.5, a: 0.04, d: 0.35, lvl: 0.5, lp: 2600 },
     ...metal([230 * j, 610 * j], [0.25, 0.15], [0.2, 0.1], 0.04)] },
-  collapse_m: { n: 2, len: 1.8, db: -15, gen: (r, j) => [
+  collapse_m: { n: 2, len: 1.8, db: -15, tail: 0.9, body: 3.3, gen: (r, j) => [
+    ...knock(190, 0.6, 0.12), ...knock(150, 0.4, 0.1, 0.22),
     { src: 'sin', f: 85 * j, f1: 28, sw: 0.6, a: 0.003, d: 0.35, lvl: 1 },
     { src: 'noise', a: 0.002, d: 0.25, lvl: 1, lp: 2400, lp1: 180, fsw: 1.0 },
     { src: 'noise', at: 0.22, a: 0.01, d: 0.3, lvl: 0.6, lp: 900, lp1: 150, fsw: 0.8 },
     { src: 'crackle', at: 0.1, dens: 90, ck: 0.5, a: 0.05, d: 0.6, lvl: 0.55, lp: 2600 },
     ...metal([140 * j, 395 * j, 760 * j], [0.4, 0.25, 0.15], [0.25, 0.15, 0.08], 0.05)] },
-  collapse_b: { n: 2, len: 2.8, db: -13, gen: (r, j) => [
+  collapse_b: { n: 2, len: 2.8, db: -13, tail: 1.0, body: 3.3, gen: (r, j) => [
+    ...knock(175, 0.65, 0.16), ...knock(140, 0.45, 0.14, 0.3),
     { src: 'sin', f: 65 * j, f1: 22, sw: 1.0, a: 0.004, d: 0.6, lvl: 1 },
     { src: 'noise', a: 0.002, d: 0.4, lvl: 1, lp: 2200, lp1: 140, fsw: 1.6 },
     { src: 'noise', at: 0.3, a: 0.02, d: 0.5, lvl: 0.7, lp: 800, lp1: 120, fsw: 1.2 },
@@ -397,7 +440,8 @@ const SND = {
     { src: 'saw', f: 110, f1: 440, sw: 1.45, a: 0.35, hold: 1.05, d: 0.05, lvl: 0.3, lp: 500, lp1: 2200, fsw: 1.45, am: [13, 0.45], len: 1.52 },
     { src: 'sin', f: 220, f1: 880, sw: 1.45, a: 0.5, hold: 0.95, d: 0.05, lvl: 0.22, len: 1.52 },
     { src: 'noise', a: 0.9, hold: 0.55, d: 0.04, lvl: 0.25, bp: 600, bp1: 2400, fsw: 1.45, q: 1.2, len: 1.52 }] },
-  pulse_hit: { n: 1, len: 1.3, db: -16, gen: () => [
+  pulse_hit: { n: 1, len: 1.3, db: -16, tail: 0.6, body: 2.9, gen: () => [
+    ...knock(220, 0.55, 0.1),
     { src: 'sin', f: 95, f1: 32, sw: 0.4, a: 0.002, d: 0.22, lvl: 1 },
     { src: 'saw', f: 1300, f1: 90, sw: 0.25, a: 0.002, d: 0.12, lvl: 0.35, lp: 2600, lp1: 300, fsw: 0.3 },
     { src: 'noise', a: 0.001, d: 0.1, lvl: 0.8, lp: 2400, lp1: 250, fsw: 0.5 },
@@ -449,7 +493,8 @@ const SND = {
     { src: 'saw', f: 70 * j, f1: 175 * j, sw: 0.6, a: 0.08, d: 0.3, lvl: 0.4, lp: 600, lp1: 1500, fsw: 0.6 },
     { src: 'noise', a: 0.1, d: 0.3, lvl: 0.8, bp: 500, bp1: 2000, fsw: 0.7, q: 0.9 },
     { src: 'sin', f: 55, f1: 80, sw: 0.5, a: 0.1, d: 0.3, lvl: 0.5 }] },
-  drop_land: { n: 2, len: 1.1, db: -16, gen: (r, j) => [
+  drop_land: { n: 2, len: 1.1, db: -16, tail: 0.7, body: 3.3, gen: (r, j) => [
+    ...knock(215, 0.6, 0.07),
     { src: 'sin', f: 75 * j, f1: 30, sw: 0.35, a: 0.002, d: 0.18, lvl: 1 },
     { src: 'noise', a: 0.002, d: 0.12, lvl: 0.9, lp: 700, lp1: 200, fsw: 0.3 },
     ...metal([235 * j, 610 * j, 1020 * j], [0.18, 0.1, 0.07], [0.3, 0.18, 0.1], 0.04),
@@ -468,11 +513,15 @@ const SND = {
     { src: 'sin', f: 95, f1: 45, sw: 0.12, a: 0.001, d: 0.12, lvl: 0.7 },
     { src: 'noise', at: 0.01, a: 0.001, d: 0.05, lvl: 0.35, bp: 3000, bp1: 900, fsw: 0.1, q: 2 },
     { src: 'sin', at: 0.02, f: 2600, fm: 1.5, fmI: 0.3, fmD: 0.05, a: 0.001, d: 0.06, lvl: 0.12 }] },
-  spike_hit: { n: 2, len: 1.0, db: -15, gen: (r, j) => [
-    { src: 'noise', a: 0.0005, d: 0.03, lvl: 0.9, hp: 800, lp: 5000 },
-    { src: 'sin', f: 140 * j, f1: 40, sw: 0.25, a: 0.001, d: 0.14, lvl: 1 },
-    ...[1760, 2637, 3520].map((f, k) => ({ src: 'sin', f: f * j, fm: 1.41, fmI: 0.5, fmD: 0.1, a: 0.001, d: 0.25 - k * 0.05, lvl: 0.18 })),
-    { src: 'crackle', at: 0.02, dens: 400, ck: 0.4, a: 0.002, d: 0.2, lvl: 0.4, bp: 2500, q: 0.7 }] },
+  spike_hit: { n: 2, len: 1.7, db: -12, tail: 0.6, body: 3.1, gen: (r, j) => [
+    ...knock(265, 0.7, 0.1),
+    { src: 'noise', a: 0.0005, d: 0.035, lvl: 1, hp: 700, lp: 6000 },
+    { src: 'sin', f: 150 * j, f1: 34, sw: 0.32, a: 0.001, d: 0.3, lvl: 1 },
+    { src: 'sin', f: 58 * j, f1: 30, sw: 0.5, a: 0.004, d: 0.5, lvl: 0.9 },
+    { src: 'saw', f: 320 * j, f1: 55, sw: 0.22, a: 0.001, d: 0.16, lvl: 0.5, lp: 1400, lp1: 200, fsw: 0.3 },
+    { src: 'noise', at: 0.015, a: 0.003, d: 0.38, lvl: 0.55, lp: 2400, lp1: 180, fsw: 0.5 },
+    ...[1760, 2637, 3520].map((f, k) => ({ src: 'sin', f: f * j, fm: 1.41, fmI: 0.5, fmD: 0.1, a: 0.001, d: 0.22 - k * 0.05, lvl: 0.12 })),
+    { src: 'crackle', at: 0.04, dens: 400, ck: 0.4, a: 0.002, d: 0.36, lvl: 0.42, bp: 2500, q: 0.7 }] },
   bc_beacon: { n: 1, len: 1.1, db: -18, gen: () => [
     { src: 'sin', f: 1400, f1: 420, sw: 0.32, a: 0.01, d: 0.2, lvl: 0.35, len: 0.34 },
     { src: 'noise', a: 0.08, d: 0.15, lvl: 0.3, bp: 1200, bp1: 500, fsw: 0.3, q: 1, len: 0.36 },
@@ -488,17 +537,22 @@ const SND = {
     { src: 'bits', range: [300, 1400], step: 0.025, a: 0.005, hold: 0.45, d: 0.05, lvl: 0.3, lp: 2600, len: 0.55, am: [40, 0.8] },
     { src: 'noise', a: 0.45, d: 0.05, lvl: 0.3, bp: 600, bp1: 2400, fsw: 0.5, q: 1.5, len: 0.55 },
     { src: 'sqr', at: 0.55, f: 784, a: 0.003, d: 0.12, lvl: 0.25, lp: 2400, len: 0.15 }, { src: 'sqr', at: 0.66, f: 1175, a: 0.003, d: 0.25, lvl: 0.25, lp: 2600 }] },
-  bc_blackout: { n: 1, len: 1.8, db: -14, gen: () => [
+  bc_blackout: { n: 1, len: 1.8, db: -14, tail: 0.6, body: 2.9, gen: () => [
+    ...knock(225, 0.6, 0.12),
     { src: 'sin', f: 60, f1: 28, sw: 0.6, a: 0.003, d: 0.35, lvl: 1 },
     { src: 'saw', f: 240, f1: 35, sw: 1.2, a: 0.004, d: 0.5, lvl: 0.45, lp: 1800, lp1: 150, fsw: 1.2 },
     { src: 'noise', a: 0.001, d: 0.1, lvl: 0.7, lp: 3000, lp1: 300, fsw: 0.4 },
     { src: 'crackle', at: 0.1, dens: 300, ck: 0.5, a: 0.05, d: 0.6, lvl: 0.4, bp: 1800, q: 0.7 }] },
-  bc_wave: { n: 1, len: 1.8, db: -14, gen: () => [
-    { src: 'saw', f: 110, a: 0.05, hold: 0.7, d: 0.35, lvl: 0.35, lp: 300, lp1: 2600, fsw: 0.5 },
-    { src: 'saw', f: 110.7, a: 0.05, hold: 0.7, d: 0.35, lvl: 0.35, lp: 300, lp1: 2600, fsw: 0.5 },
-    { src: 'saw', f: 165, a: 0.05, hold: 0.7, d: 0.35, lvl: 0.25, lp: 400, lp1: 2200, fsw: 0.5 },
-    { src: 'noise', a: 0.03, hold: 0.7, d: 0.3, lvl: 0.5, bp: 700, bp1: 1800, fsw: 0.8, q: 0.8 },
-    { src: 'sin', f: 55, a: 0.02, hold: 0.7, d: 0.4, lvl: 0.7 }] },
+  bc_wave: { n: 1, len: 0.9, db: -18, gen: () => [0, 1, 2, 3, 4, 5].flatMap(k => [
+    { src: 'noise', at: k * 0.09, a: 0.004, d: 0.06, lvl: 0.45, bp: 600 + k * 90, q: 1, len: 0.12 },
+    { src: 'sin', at: k * 0.09, f: 150 + k * 14, f1: 60, sw: 0.08, a: 0.001, d: 0.06, lvl: 0.55, len: 0.11 }]) },
+  bar_whistle: { n: 3, len: 0.75, db: -30, gen: (r, j) => [
+    { src: 'sin', f: 2250 * j, f1: 1350 * j, sw: 0.62, a: 0.1, hold: 0.3, d: 0.1, lvl: 0.5, vib: [9, 0.012], len: 0.64 },
+    { src: 'noise', a: 0.12, d: 0.2, lvl: 0.05, bp: 3000, bp1: 1600, fsw: 0.6, q: 3, len: 0.62 }] },
+  bar_pop: { n: 4, len: 0.6, db: -22, tail: 0.8, gen: (r, j) => [
+    { src: 'noise', a: 0.0005, d: 0.035, lvl: 0.7, bp: 1400 * j, q: 0.8 },
+    { src: 'sin', f: 190 * j, f1: 70, sw: 0.1, a: 0.001, d: 0.07, lvl: 0.6 },
+    { src: 'crackle', at: 0.06, dens: 260, ck: 0.5, a: 0.005, d: 0.26, lvl: 0.35, bp: 3600 * j, q: 0.9 }] },
   // ---- squad skills
   charge: { n: 1, len: 0.35, db: -24, gen: () => notesL([1175, 1175], 0.12, { src: 'sin', a: 0.002, hold: 0.05, d: 0.02, lvl: 0.4, len: 0.09 }) },
   suppress: { n: 1, len: 0.6, db: -21, gen: r => {
@@ -545,8 +599,9 @@ const SND = {
   click: { n: 3, len: 0.06, db: -33, gen: (r, j) => [
     { src: 'sin', f: 1150 * j, f1: 700 * j, sw: 0.025, a: 0.0005, d: 0.012, lvl: 0.6 },
     { src: 'noise', a: 0.0003, d: 0.004, lvl: 0.3, bp: 2500, q: 1.2 }] },
-  tab: { n: 2, len: 0.09, db: -35, gen: (r, j) => [
-    { src: 'sin', f: 640 * j, f1: 540 * j, sw: 0.04, a: 0.001, d: 0.02, lvl: 0.7 }, { src: 'tri', f: 1280 * j, a: 0.001, d: 0.01, lvl: 0.15 }] },
+  tab: { n: 2, len: 0.17, db: -33, gen: (r, j) => [   // a screen or a card sliding in: a soft swish with a tick on it
+    { src: 'noise', a: 0.045, d: 0.03, lvl: 0.55, bp: 900 * j, bp1: 3200 * j, fsw: 0.11, q: 1.3 },
+    { src: 'sin', f: 640 * j, f1: 540 * j, sw: 0.04, a: 0.001, d: 0.02, lvl: 0.55 }, { src: 'tri', f: 1280 * j, a: 0.001, d: 0.01, lvl: 0.12 }] },
   buy: { n: 1, len: 0.45, db: -27, gen: () => [
     { src: 'sin', f: 1318.5, fm: 4, fmI: 1.2, fmD: 0.03, a: 0.001, d: 0.12, lvl: 0.7 },
     { src: 'sin', f: 2637, a: 0.001, d: 0.04, lvl: 0.12 }] },
@@ -600,6 +655,84 @@ const SND = {
     { src: 'tri', f: 330, a: 0.01, hold: 0.12, d: 0.1, lvl: 0.4, lp: 1800, len: 0.3 },
     { src: 'tri', at: 0.2, f: 247, f1: 233, sw: 0.4, a: 0.01, d: 0.3, lvl: 0.4, lp: 1500 },
     { src: 'sin', at: 0.2, f: 62, a: 0.01, d: 0.3, lvl: 0.3 }] },
+  // ---- the things that used to be silent or borrowed another sound
+  deny: { n: 1, len: 0.3, db: -25, gen: () => [
+    { src: 'sqr', f: 208, a: 0.004, hold: 0.05, d: 0.025, lvl: 0.4, lp: 1100, len: 0.1 },
+    { src: 'sqr', at: 0.11, f: 156, a: 0.004, hold: 0.07, d: 0.04, lvl: 0.4, lp: 900 }] },
+  ready: { n: 1, len: 0.5, db: -31, gen: () => [
+    { src: 'sin', f: 1175, a: 0.004, d: 0.09, lvl: 0.45 }, { src: 'sin', at: 0.09, f: 1568, a: 0.004, d: 0.18, lvl: 0.4 }] },
+  count: { n: 1, len: 0.22, db: -23, gen: () => [
+    { src: 'sin', f: 880, a: 0.001, d: 0.05, lvl: 0.7 }, { src: 'tri', f: 1760, a: 0.001, d: 0.025, lvl: 0.2 },
+    { src: 'noise', a: 0.0003, d: 0.004, lvl: 0.3, bp: 2600, q: 1.5 }] },
+  press: { n: 3, len: 0.11, db: -28, gen: (r, j) => [
+    { src: 'sin', f: 520 * j, f1: 330 * j, sw: 0.035, a: 0.0008, d: 0.025, lvl: 0.7, drive: 1.8 },
+    { src: 'sin', at: 0.012, f: 1560 * j, a: 0.001, d: 0.022, lvl: 0.22 },
+    { src: 'noise', a: 0.0003, d: 0.005, lvl: 0.45, bp: 3000, q: 1.2 }] },
+  trained: { n: 2, len: 0.4, db: -26, gen: (r, j) => [
+    { src: 'sin', f: 290 * j, f1: 720 * j, sw: 0.05, a: 0.002, d: 0.05, lvl: 0.65, drive: 1.5 },
+    { src: 'tri', at: 0.07, f: 880 * j, a: 0.003, d: 0.07, lvl: 0.3 }, { src: 'tri', at: 0.14, f: 1320 * j, a: 0.003, d: 0.1, lvl: 0.25 }] },
+  stamp: { n: 1, len: 0.6, db: -18, tail: 0.5, body: 1.8, gen: () => [...knock(230, 0.8, 0.07),
+    { src: 'sin', f: 90, f1: 45, sw: 0.1, a: 0.001, d: 0.1, lvl: 0.7, drive: 2 },
+    { src: 'noise', a: 0.0005, d: 0.03, lvl: 0.7, lp: 2600 }, ...metal([520, 1340], [0.09, 0.06], [0.2, 0.1], 0.012)] },
+  rollback: { n: 1, len: 2.2, db: -18, gen: () => [
+    { src: 'saw', f: 660, f1: 70, sw: 1.5, a: 0.02, hold: 0.6, d: 0.4, lvl: 0.3, lp: 3000, lp1: 250, fsw: 1.6, vib: [9, 0.02] },
+    { src: 'noise', a: 0.9, d: 0.15, lvl: 0.45, bp: 2600, bp1: 300, fsw: 1.2, q: 1.1, len: 1.3 },
+    { src: 'sin', at: 1.25, f: 73, f1: 36, sw: 0.5, a: 0.003, d: 0.3, lvl: 0.9, drive: 2 }, ...knock(200, 0.5, 0.1, 1.25),
+    ...chordL([62, 69, 74], { src: 'tri', at: 1.3, a: 0.02, d: 0.45, lvl: 0.16, lp: 2400 })] },
+  away_open: { n: 1, len: 1.1, db: -25, gen: () => [
+    { src: 'bits', range: [700, 2600], step: 0.028, a: 0.01, hold: 0.18, d: 0.05, lvl: 0.1, lp: 3200, len: 0.32 },
+    ...notesL([659, 880, 988, 1319], 0.085, { src: 'sin', at: 0.12, fm: 2, fmI: 0.5, fmD: 0.1, a: 0.004, d: 0.26, lvl: 0.32 })] },
+  // ---- your own troops
+  squad_hit: { n: 3, len: 0.2, db: -29, gen: (r, j) => [
+    { src: 'sin', f: 190 * j, f1: 90, sw: 0.06, a: 0.001, d: 0.045, lvl: 0.7, drive: 2.4, lp: 1400 },
+    { src: 'noise', a: 0.0005, d: 0.02, lvl: 0.55, lp: 1700 },
+    { src: 'noise', at: 0.05, a: 0.002, d: 0.035, lvl: 0.22, bp: 2400 * j, q: 2 }] },
+  squad_down: { n: 1, len: 1.0, db: -20, gen: () => [
+    { src: 'noise', a: 0.0006, d: 0.05, lvl: 0.55, bp: 2200, q: 0.8 },
+    { src: 'sqr', at: 0.03, f: 740, a: 0.004, hold: 0.1, d: 0.04, lvl: 0.28, lp: 2200, len: 0.18 },
+    { src: 'sqr', at: 0.2, f: 494, f1: 370, sw: 0.3, a: 0.004, hold: 0.14, d: 0.12, lvl: 0.3, lp: 1800 },
+    { src: 'crackle', at: 0.34, dens: 420, ck: 0.5, a: 0.01, d: 0.18, lvl: 0.3, bp: 1900, q: 0.9 }] },
+  // ---- base defense
+  def_alarm: { n: 1, len: 0.9, db: -19, gen: () => [0, 0.36].flatMap(at => [
+    { src: 'saw', at, f: 622, a: 0.008, hold: 0.12, d: 0.03, lvl: 0.3, lp: 2400, len: 0.18 },
+    { src: 'saw', at: at + 0.17, f: 466, a: 0.008, hold: 0.12, d: 0.04, lvl: 0.3, lp: 2000, len: 0.2 }]) },
+  def_win: { n: 1, len: 2.0, db: -18, gen: () => [...knock(220, 0.6, 0.08),
+    ...notesL([50, 57, 62, 66].map(mtof), 0.11, { src: 'saw', a: 0.01, hold: 0.1, d: 0.22, lvl: 0.16, lp: 2600 }),
+    ...chordL([62, 66, 69, 74], { src: 'saw', at: 0.45, a: 0.02, hold: 0.35, d: 0.5, lvl: 0.1, lp: 2400 }),
+    ...notesL([1175, 1480, 1760, 2349], 0.07, { src: 'sin', at: 0.5, a: 0.003, d: 0.3, lvl: 0.13 })] },
+  def_lost: { n: 1, len: 2.0, db: -20, body: 1.8, gen: () => [
+    { src: 'sin', f: 98, f1: 49, sw: 0.9, a: 0.01, d: 0.6, lvl: 0.55, drive: 2.4 },
+    ...chordL([57, 60], { src: 'saw', a: 0.03, hold: 0.25, d: 0.15, lvl: 0.14, lp: 1400, len: 0.5 }),
+    ...chordL([55, 58], { src: 'saw', at: 0.45, a: 0.03, hold: 0.25, d: 0.15, lvl: 0.14, lp: 1200, len: 0.5 }),
+    ...chordL([50, 53, 57], { src: 'saw', at: 0.9, a: 0.05, hold: 0.3, d: 0.45, lvl: 0.12, lp: 1100, lp1: 500, fsw: 0.9 })] },
+  // ---- the base at work: Riggers, Cell Runners, and the odd sound of the place
+  drill: { n: 3, len: 0.5, db: -30, gen: (r, j) => [
+    { src: 'sqr', f: 118 * j, f1: 132 * j, sw: 0.3, a: 0.04, hold: 0.28, d: 0.04, lvl: 0.3, lp: 1500, am: [34, 0.7], drive: 2 },
+    { src: 'noise', a: 0.05, hold: 0.25, d: 0.05, lvl: 0.7, bp: 1500 * j, q: 1.4, am: [34, 0.85] },
+    { src: 'crackle', dens: 130, ck: 0.5, a: 0.05, d: 0.2, lvl: 0.35, bp: 2600, q: 1 }] },
+  deposit: { n: 3, len: 0.45, db: -27, gen: (r, j) => [
+    { src: 'sin', f: 300 * j, f1: 190 * j, sw: 0.08, a: 0.001, d: 0.05, lvl: 0.7, drive: 2 },
+    { src: 'noise', a: 0.0005, d: 0.02, lvl: 0.6, lp: 2200 },
+    ...metal([640 * j, 1490 * j], [0.08, 0.05], [0.22, 0.12], 0.015),
+    { src: 'sin', at: 0.09, f: 1319 * j, a: 0.004, d: 0.1, lvl: 0.18 }] },
+  cell_take: { n: 2, len: 0.3, db: -30, gen: (r, j) => [
+    { src: 'sin', f: 480 * j, f1: 1400 * j, sw: 0.11, a: 0.006, d: 0.07, lvl: 0.45 },
+    { src: 'crackle', dens: 700, ck: 0.5, a: 0.002, d: 0.06, lvl: 0.45, bp: 3000, q: 1 }] },
+  radio_far: { n: 4, len: 0.8, db: -37, gen: (r, j, vi) => {
+    const L = [{ src: 'noise', a: 0.02, hold: 0.5, d: 0.06, lvl: 0.25, bp: 1800, q: 0.8, len: 0.7 }];
+    for (let k = 0, at = 0.05; k < 4 + vi; k++, at += 0.055 + 0.05 * r()) L.push({ src: 'tri', at, f: (420 + 380 * r()) * j, f1: (420 + 380 * r()) * j, sw: 0.04, a: 0.005, hold: 0.02, d: 0.012, lvl: 0.5, bp: 1300, q: 1.2, len: 0.06 });
+    L.push({ src: 'sin', at: 0.68, f: 1500, a: 0.002, hold: 0.03, d: 0.01, lvl: 0.3, len: 0.06 });
+    return L; } },
+  gust: { n: 2, len: 3.0, db: -34, gen: (r, j) => [
+    { src: 'pink', a: 1.3, hold: 0.2, d: 0.5, lvl: 1, bp: 320 * j, bp1: 780 * j, fsw: 1.5, q: 0.9 },
+    { src: 'noise', a: 1.5, d: 0.4, lvl: 0.12, bp: 1400 * j, bp1: 2200 * j, fsw: 1.6, q: 3 }] },
+  clank: { n: 3, len: 0.6, db: -36, tail: 1, gen: (r, j) => [
+    ...metal([340 * j * (0.9 + 0.2 * r()), 910 * j, 1720 * j], [0.14, 0.09, 0.05], [0.45, 0.3, 0.15]),
+    { src: 'noise', a: 0.0005, d: 0.015, lvl: 0.4, lp: 1600 }] },
+  fizzle: { n: 1, len: 0.9, db: -22, gen: () => [
+    { src: 'sin', f: 920, f1: 170, sw: 0.45, a: 0.004, d: 0.18, lvl: 0.4, am: [26, 0.7] },
+    { src: 'crackle', dens: 900, ck: 0.55, a: 0.002, d: 0.22, lvl: 0.6, bp: 2400, q: 0.8 },
+    { src: 'sqr', at: 0.3, f: 150, f1: 90, sw: 0.25, a: 0.01, hold: 0.08, d: 0.1, lvl: 0.3, lp: 900 }] },
 };
 // Ambient beds and loops (16 kHz is plenty under 2 kHz). loop = crossfade seconds.
 const AMB = {
@@ -639,7 +772,8 @@ const INS = {
     { src: 'sin', f: f * 2, a: 1.2, d: 3, lvl: 0.08 }] },
   bass:  { refs: [33, 45], sr: 16000, len: 1.2, pk: 0.85, sus: 1, rel: 0.07, gen: f => [
     { src: 'saw', f, a: 0.004, hold: 0.08, d: 0.35, lvl: 0.55, lp: f * 14, lp1: f * 4, fsw: 0.3, q: 1.4 },
-    { src: 'sin', f, a: 0.004, hold: 0.2, d: 0.5, lvl: 0.6 }] },
+    { src: 'sin', f, a: 0.004, hold: 0.2, d: 0.5, lvl: 0.6, drive: 2.2 },
+    { src: 'tri', f: f * 4, a: 0.004, hold: 0.05, d: 0.18, lvl: 0.13, lp: 1400 }] },
   sub:   { refs: [33], sr: 16000, len: 2.4, pk: 0.85, sus: 1, rel: 0.3, gen: f => [{ src: 'sin', f, a: 0.02, hold: 0.6, d: 0.8, lvl: 1 }] },
   pluck: { refs: [57, 69], len: 1.4, pk: 0.8, gen: f => [
     { src: 'sin', f, fm: 3.99, fmI: 1.4, fmD: 0.05, a: 0.002, d: 0.35, lvl: 0.8 },
@@ -653,7 +787,8 @@ const INS = {
   brass: { refs: [57], sr: 16000, len: 2.4, pk: 0.8, sus: 1, rel: 0.45, gen: f => [
     ...[0.995, 1, 1.005].map(d => ({ src: 'saw', f: f * d, a: 0.03, hold: 0.5, d: 0.8, lvl: 0.3, lp: f * 2, lp1: f * 9, fsw: 0.08, q: 0.9 }))] },
   kick:  { refs: [60], len: 0.5, pk: 0.9, gen: () => [
-    { src: 'sin', f: 135, f1: 46, sw: 0.09, a: 0.0015, d: 0.17, lvl: 1 }, { src: 'noise', a: 0.0005, d: 0.004, lvl: 0.35, lp: 3000 }] },
+    { src: 'sin', f: 135, f1: 46, sw: 0.09, a: 0.0015, d: 0.17, lvl: 1, drive: 2 }, { src: 'noise', a: 0.0005, d: 0.004, lvl: 0.55, lp: 3000 },
+    { src: 'sin', f: 330, f1: 130, sw: 0.035, a: 0.001, d: 0.035, lvl: 0.55, drive: 3, lp: 2200 }] },
   snare: { refs: [60], len: 0.35, pk: 0.9, gen: () => [
     { src: 'noise', a: 0.001, d: 0.09, lvl: 0.7, bp: 1900, q: 0.8 }, { src: 'tri', f: 190, f1: 160, sw: 0.05, a: 0.001, d: 0.05, lvl: 0.5 },
     { src: 'noise', a: 0.001, d: 0.03, lvl: 0.25, hp: 3500, lp: 7000 }] },
@@ -802,13 +937,14 @@ function Engine(ac) {
   const E = { ac, n: 0 };
   const G = v => { const g = ac.createGain(); g.gain.value = v; return g; };
   E.G = G;
-  const shelf = ac.createBiquadFilter(); shelf.type = 'highshelf'; shelf.frequency.value = 4500; shelf.gain.value = -4;
+  const shelf = ac.createBiquadFilter(); shelf.type = 'highshelf'; shelf.frequency.value = 5200; shelf.gain.value = -2.5;
+  const low = ac.createBiquadFilter(); low.type = 'highpass'; low.frequency.value = 32; low.Q.value = 0.7;   // nothing plays it; it only eats headroom
   const comp = ac.createDynamicsCompressor();
   comp.threshold.value = -14; comp.knee.value = 10; comp.ratio.value = 6; comp.attack.value = 0.004; comp.release.value = 0.25;
   const clip = ac.createWaveShaper(); clip.curve = CLIP; clip.oversample = 'none';
   E.comp = comp;
   E.mix = G(1); E.master = G(0);
-  E.mix.connect(shelf); shelf.connect(comp); comp.connect(E.master); E.master.connect(clip); clip.connect(ac.destination);
+  E.mix.connect(low); low.connect(shelf); shelf.connect(comp); comp.connect(E.master); E.master.connect(clip); clip.connect(ac.destination);
   E.tap = clip;
   E.sfx = G(1); E.sfxV = G(0); E.sfx.connect(E.sfxV); E.sfxV.connect(E.mix);
   E.ui = G(1); E.ui.connect(E.sfxV);
@@ -817,6 +953,14 @@ function Engine(ac) {
   E.rev = ac.createConvolver(); E.rev.buffer = makeIR(ac);
   E.revRet = G(REV_RET); E.rev.connect(E.revRet); E.revRet.connect(E.mix);
   E.musSend = G(0.32); E.musV.connect(E.musSend); E.musSend.connect(E.rev);
+  // a ping-pong echo in time with the music, for the plucked, rung and sung lines: left, right, left, each duller
+  E.echo = G(1);
+  const dl = ac.createDelay(1.5), dr = ac.createDelay(1.5), fl = ac.createBiquadFilter(), fr = ac.createBiquadFilter();
+  const pl = ac.createStereoPanner(), pr = ac.createStereoPanner(), fbl = G(0.42), fbr = G(0.42);
+  fl.type = fr.type = 'lowpass'; fl.frequency.value = fr.frequency.value = 2600; pl.pan.value = -0.7; pr.pan.value = 0.7;
+  E.echo.connect(dl); dl.connect(fl); fl.connect(pl); pl.connect(E.duck); fl.connect(fbl); fbl.connect(dr);
+  dr.connect(fr); fr.connect(pr); pr.connect(E.duck); fr.connect(fbr); fbr.connect(dl);
+  E.echoTime = function (beat, t) { dl.delayTime.setTargetAtTime(beat * 0.75, t, 0.05); dr.delayTime.setTargetAtTime(beat * 0.5, t, 0.05); };
   E.sfxRev = G(1); E.sfxRevV = G(0); E.sfxRev.connect(E.sfxRevV); E.sfxRevV.connect(E.rev);
   E.vols = function (on, master, music, fx, t) {
     const s = (p, v) => { p.cancelScheduledValues(t); p.setTargetAtTime(v, t, 0.04); };
@@ -835,7 +979,8 @@ function Engine(ac) {
     if (rate !== 1) src.playbackRate.value = rate;
     if (o.loop) src.loop = true;
     const g = G(o.g);
-    src.connect(g);
+    if (o.lp) { const f = ac.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = o.lp; src.connect(f); f.connect(g); }
+    else src.connect(g);
     let out = g, pn = null;
     if (o.pan && (o.pan > 0.02 || o.pan < -0.02)) { pn = ac.createStereoPanner(); pn.pan.value = clamp(o.pan, -1, 1); g.connect(pn); out = pn; }
     out.connect(o.to || E.sfx);
@@ -924,12 +1069,14 @@ const CUES = {
   drop_land: { cd: 0.1, max: 3, p: 3, rv: 0.12, sp: 1 },
   steps: { cd: 0.15, max: 3, p: 1, sp: 1 },
   bc_spike: { cd: 0.1, max: 2, p: 3, rv: 0.2, sp: 1 },
-  spike_hit: { cd: 0.1, max: 2, p: 3, rv: 0.25, sp: 1, duck: 0.8 },
+  spike_hit: { cd: 0.1, max: 2, p: 3, rv: 0.3, sp: 1, duck: 0.65 },
   bc_beacon: { cd: 0.2, max: 2, p: 3, rv: 0.2, sp: 1 },
   bc_surge: { cd: 0.2, max: 2, p: 3, rv: 0.2, sp: 1 },
   bc_hijack: { cd: 0.2, max: 2, p: 3, rv: 0.15, sp: 1 },
   bc_blackout: { cd: 0.2, max: 2, p: 3, rv: 0.3, sp: 1, duck: 0.6 },
-  bc_wave: { cd: 0.3, max: 1, p: 3, rv: 0.3, duck: 0.6 },
+  bc_wave: { cd: 0.3, max: 1, p: 3, rv: 0.2, sp: 1 },
+  bar_whistle: { cd: 0.2, max: 3, p: 1, rv: 0.2, sp: 1 },
+  bar_pop: { cd: 0.07, max: 4, p: 2, rv: 0.2, sp: 1 },
   feedback: { b: 'coil', r: 0.75, g: 0.9, cd: 0.3, max: 2, p: 3, sp: 1 },
   stun: { b: 'coil', r: 0.65, g: 0.8, cd: 0.3, max: 2, p: 2, sp: 1 },
   charge: { cd: 0.2, max: 2, p: 3, sp: 1 },
@@ -948,14 +1095,15 @@ const CUES = {
   buy: { cd: 0.06, max: 3, ui: 1 },
   buy2: { b: 'buy', cd: 0.06, max: 2, ui: 1 },
   toast: { cd: 1.2, max: 1, ui: 1 },
-  talk: { cd: 0.09, max: 2, ui: 1, rj: 0.03, sync: 1 },   // Caret's voice, a phrase at a time (ui.js limits it too)
+  talk: { cd: 0.09, max: 2, ui: 1, rj: 0.03, sync: 1, duck: 0.72 },   // the music steps back while Caret speaks
+    // Caret's voice, a phrase at a time (ui.js limits it too)
   // sync: rendered on the spot if the worker hasn't got to it (these can come with the very first tap)
   begin: { cd: 2, max: 1, ui: 1, rv: 0.25, sync: 1 },
   unlock: { cd: 1, max: 1, ui: 1, rv: 0.25, sync: 1 },
   result_win: { cd: 1, max: 1, ui: 1, rv: 0.2, sync: 1 },
   result_lose: { cd: 1, max: 1, ui: 1, rv: 0.2, sync: 1 },
   squad_order: { cd: 0.06, max: 2, ui: 1 },
-  radio_order: { cd: 0.05, max: 2, ui: 1, rj: 0.03 },
+  radio_order: { cd: 0.05, max: 2, ui: 1, rj: 0.03, duck: 0.7 },
   launch: { cd: 0.15, max: 2, p: 3 },
   land: { b: 'drop_land', g: 0.8, cd: 0.15, max: 2, p: 3 },
   build_place: { cd: 0.1, max: 2, ui: 1 },
@@ -966,9 +1114,30 @@ const CUES = {
   sweep_warn: { b: 'klaxon', r: 1.1, g: 0.8, cd: 0.5, max: 1, ui: 1 },
   sweep_win: { cd: 0.4, max: 1, ui: 1 },
   loss: { cd: 0.5, max: 1, ui: 1 },
+  strike: { b: 'hq_laser', cd: 0.2, max: 2, p: 3, rv: 0.2 },   // Fortify's laser asked for this and nothing answered
+  deny: { cd: 0.25, max: 1, ui: 1, sync: 1 },
+  ready: { cd: 2, max: 1, ui: 1 },
+  count: { cd: 0.2, max: 2, ui: 1, sync: 1 },
+  press: { cd: 0.03, max: 2, ui: 1, rj: 0.03, sync: 1 },
+  trained: { cd: 4, max: 1, ui: 1, rj: 0.04 },
+  stamp: { cd: 1, max: 1, ui: 1, rv: 0.2 },
+  rollback: { cd: 2, max: 1, ui: 1, rv: 0.35, duck: 0.35 },
+  away_open: { cd: 2, max: 1, ui: 1, rv: 0.2 },
+  squad_hit: { cd: 1.2, max: 1, p: 1, rj: 0.06, sp: 1 },
+  squad_down: { cd: 0.8, max: 1, p: 3, rv: 0.15, duck: 0.6 },
+  def_alarm: { cd: 2, max: 1, p: 3, rv: 0.15, duck: 0.5 },
+  def_win: { cd: 2, max: 1, ui: 1, rv: 0.3, duck: 0.25, sync: 1 },
+  def_lost: { cd: 2, max: 1, ui: 1, rv: 0.3, duck: 0.25, sync: 1 },
+  drill: { g: 0.7, cd: 1.6, max: 1, p: 0.5, rj: 0.1, sp: 1 },   // work sounds stay well apart: a base with twelve Riggers must not buzz
+  deposit: { g: 0.8, cd: 0.7, max: 2, p: 0.5, rj: 0.1, sp: 1 },
+  cell_take: { g: 0.7, cd: 1.3, max: 1, p: 0.5, rj: 0.1, sp: 1 },
+  radio_far: { cd: 5, max: 1, p: 0.5, rv: 0.4, rj: 0.05 },
+  gust: { cd: 6, max: 1, p: 0.5, rj: 0.1 },
+  clank: { cd: 3, max: 1, p: 0.5, rv: 0.35, rj: 0.12, sp: 1 },
+  fizzle: { cd: 0.2, max: 2, p: 3, rv: 0.2, sp: 1 },
 };
 // Rendered first after the first tap, in this order: the interface, then the commonest raid sounds
-const WARM_FIRST = ['click', 'tab', 'buy', 'toast', 'squad_order', 'radio_order', 'gun_b', 'gun_r', 'turret', 'melee_b', 'die_b', 'die_r', 'boom_s', 'boom_r', 'drop_land', 'drop_go', 'steps', 'rocket', 'bc_spike', 'spike_hit'];
+const WARM_FIRST = ['click', 'press', 'tab', 'buy', 'toast', 'deny', 'squad_order', 'radio_order', 'gun_b', 'gun_r', 'turret', 'melee_b', 'die_b', 'die_r', 'boom_s', 'boom_r', 'drop_land', 'drop_go', 'steps', 'rocket', 'bc_spike', 'spike_hit'];
 
 // ---------------------------------------------------------------- music
 // Chords: b = bass note, p = pad voicing (MIDI). Keys: base D major, raid E minor (with a phrygian F), Star Chart C lydian.
@@ -1015,6 +1184,7 @@ const PENTA_D = [74, 76, 78, 81, 83, 86, 88, 90];
 const THEME = {
   base: { bpm: 80, mix: { pad: 1, arp: 1, bass: 1, mel: 1, perc: 1, blip: 1 }, need: ['pad', 'pluck', 'bell', 'sub', 'bass', 'kick', 'shaker'] },
   raid: { bpm: 124, mix: { pad: 1, pulse: 1, hat: 1, kick: 1, bass: 1, snare: 1, arp: 1, lead: 1, fx: 1 }, need: ['pad', 'sub', 'bass', 'kick', 'snare', 'hat', 'pluck', 'lead', 'tom', 'swell', 'crash'] },
+  defense: { bpm: 108, mix: { pad: 1, pulse: 1, hat: 1, kick: 1, bass: 1, snare: 1, arp: 1, lead: 1, fx: 1 }, need: ['pad', 'sub', 'bass', 'kick', 'snare', 'hat', 'pluck', 'lead', 'tom', 'swell', 'crash'] },   // the raid's music, held back: you are the one dug in
   galaxy: { bpm: 64, mix: { pad: 1, bell: 1, sub: 1, fx: 1 }, need: ['pad', 'bell', 'sub', 'swell'] },
 };
 const insNames = ins => INS[ins].refs.map(r => ins + '@' + r);
@@ -1090,8 +1260,12 @@ function Mixer(E, opt) {
     const t = M.now(), st = stat(name);
     st.req += o.n || 1;
     if (t - (M.last[name] == null ? -1e9 : M.last[name]) < (C.cd || 0.05)) { st.cool++; M.stats.cooled++; return null; }
-    let pan = o.pan || 0, g = (C.g == null ? 1 : C.g) * (o.g == null ? 1 : o.g);
-    if (C.sp && o.x != null) { const s = spatial(o.x, o.z); pan = s[0]; g *= s[1]; }
+    let pan = o.pan || 0, g = (C.g == null ? 1 : C.g) * (o.g == null ? 1 : o.g), lp = 0;
+    if (C.sp && o.x != null) {
+      const s = spatial(o.x, o.z); pan = s[0]; g *= s[1];
+      if (s[1] < 0.66) lp = 700 + 14000 * s[1] * s[1];             // distant or off screen: duller, not only quieter
+      g *= 0.92 + Math.random() * 0.16;                              // no two shots quite alike
+    }
     if (o.n > 1) g *= 1 + Math.min(0.35, Math.log2(o.n) * 0.08);   // a crowd of one sound reads a little louder
     if (g < 0.04) { st.drop++; M.stats.quiet++; return null; }
     const pool = C.ui ? M.uiv : M.voices, cap = C.ui ? UI_MAX : VOICE_MAX, pr = C.p || 1;
@@ -1103,7 +1277,7 @@ function Mixer(E, opt) {
     const rate = (C.r || 1) * (o.rate || 1) * (C.rj ? 1 + (Math.random() * 2 - 1) * C.rj : 1);
     const b = C.b || name;
     // an interface sound not rendered yet renders now (they are tiny); anything else waits for the worker
-    const v = E.voice({ b, vi: o.vi != null ? o.vi : (Math.random() * 8) | 0, t: t + (o.delay || 0), g, pan, rate, to: C.ui ? E.ui : E.sfx, send: C.rv || 0, sync: !!C.sync || (!!C.ui && DEFS[b].len <= 0.5) });
+    const v = E.voice({ b, vi: o.vi != null ? o.vi : (Math.random() * 8) | 0, t: t + (o.delay || 0), g, pan, rate, to: C.ui ? E.ui : E.sfx, send: C.rv || 0, lp, sync: !!C.sync || (!!C.ui && DEFS[b].len <= 0.5) });
     if (!v) { st.drop++; return null; }
     M.last[name] = t;
     v.cue = name; v.p = pr;
@@ -1174,6 +1348,7 @@ function Mixer(E, opt) {
   function shellCue(sh) {
     if (sh.kind === 'mortar') cand('mortar', sh.x1, sh.y1);
     else if (sh.kind === 'spike') cand('bc_spike', sh.x2, sh.y2);
+    else if (sh.kind === 'barrage') cand('bar_whistle', sh.x2, sh.y2);
     else if (sh.kind === 'injunction') cand('injunct', sh.x1, sh.y1);
     else if (sh.kind === 'pulse') cand('pulse_chg', sh.x1, sh.y1);
     else cand(sh.color === '#2ad4ff' ? 'mortar_h' : 'rocket', sh.x1, sh.y1);
@@ -1186,6 +1361,8 @@ function Mixer(E, opt) {
       case 'fire': cand(c === '#ff4d6a' ? 'boom_r' : 'boom_s', fx.x, fx.y); return;
       case 'boom': if (tx === 'BREACH!') cand('breach', fx.x, fx.y); else if (fx.small) cand('boom_s', fx.x, fx.y); return;
       case 'spike': cand('spike_hit', fx.x, fx.y); return;
+      case 'barrage_zone': cand('bc_wave', fx.x, fx.y); return;
+      case 'burst': if (!fx.fizzle) cand('bar_pop', fx.x, fx.y); return;
       case 'collapse': cand('mast_down', fx.x, fx.y); return;
       case 'convert': cand(/PLATING/.test(tx) ? 'shatter' : /HIJACK/.test(tx) ? 'bc_hijack' : 'convert', fx.x, fx.y); return;
       case 'overwrite': cand('overwrite', fx.x, fx.y); return;
@@ -1221,28 +1398,43 @@ function Mixer(E, opt) {
       case 'shieldbreak': cand('shieldbreak', fx.x, fx.y); return;
       case 'shieldfade': cand('shield_fade', fx.x, fx.y); return;
       case 'coalition': cand('coalition_strike', fx.x, fx.y); return;
-      case 'jam': cand('jam', fx.x, fx.y); return;
+      case 'jam': cand(/NO EFFECT/.test(tx) ? 'fizzle' : 'jam', fx.x, fx.y); return;
     }
   }
   function markSeen(R) {
-    for (const k of ['fx', 'shots', 'shells', 'waves']) for (const o of (R[k] || [])) M.seen.add(o);
+    for (const k of ['fx', 'shots', 'shells']) for (const o of (R[k] || [])) M.seen.add(o);
   }
   function scanRaid(R) {
     const seen = M.seen;
     for (const fx of (R.fx || [])) { if (seen.has(fx)) continue; seen.add(fx); fxCue(fx); }
     for (const sh of (R.shots || [])) { if (seen.has(sh)) continue; seen.add(sh); shotCue(sh, R); }
     for (const sh of (R.shells || [])) { if (seen.has(sh) || sh.delay > 0) continue; seen.add(sh); shellCue(sh); }
-    for (const w of (R.waves || [])) { if (seen.has(w)) continue; seen.add(w); cand('bc_wave', w.x2, w.y2); }
   }
   // ---- raid: watch the state for what the effects list doesn't say
   const crackLv = b => { const f = b.maxHp > 0 ? b.hp / b.maxHp : 1; return f < 0.34 ? 2 : f < 0.67 ? 1 : 0; };
   function raidBegin(R) {
     const rs = M.rs = { R, crack: new WeakMap(), gone: new WeakSet(), uplink: !!R.uplink, status: R.status, stage: R.stage, tick: -1, alarmAt: -1,
-      sps: 0, bmap: new Map((R.buildings || []).map(b => [b.id, b])), bmapMiss: new Set(), ended: R.status !== 'active', mastN: 0, mastDown: 0, mastAt: -1 };
+      sps: 0, bmap: new Map((R.buildings || []).map(b => [b.id, b])), bmapMiss: new Set(), ended: R.status !== 'active', mastN: 0, mastDown: 0, mastAt: -1,
+      sq: new Map() };
+    watchSquads(R);   // a first look, so nothing sounds for what was already so
     for (const b of (R.buildings || [])) { if (b.destroyed) rs.gone.add(b); rs.crack.set(b, crackLv(b)); }
     markSeen(R);
     // a raid straight after another (no trip through the base): bring the raid track back in
     if (R.status === 'active' && M.mood === 'raid' && M.music && (!M.theme || M.theme.ended)) M.startTheme('raid');
+  }
+  // your own squads: a hit is heard, and a squad lost has a sound of its own
+  function watchSquads(R) {
+    const rs = M.rs;
+    for (const q of (R.squads || [])) {
+      let hp = 0, x = 0, z = 0, n = 0;
+      for (const m of (q.members || [])) if (m.hp > 0) { hp += m.hp; x += m.x || 0; z += m.y || 0; n++; }
+      const was = rs.sq.get(q.id);
+      if (was && R.status === 'active') {
+        if (q.state === 'wiped' && was.state !== 'wiped') M.cue('squad_down');
+        else if (hp < was.hp - 0.5 && n) cand('squad_hit', x / n, z / n);
+      }
+      rs.sq.set(q.id, { hp, state: q.state });
+    }
   }
   function monitor(R, dt) {
     const rs = M.rs, t = R.t || 0, active = R.status === 'active';
@@ -1295,6 +1487,7 @@ function Mixer(E, opt) {
       if (s !== rs.tick) { rs.tick = s; M.cue('tick', { rate: 1 + (20 - s) * 0.025, g: 0.45 + (20 - s) * 0.03 }); }
     }
     if (R.status !== rs.status) { const was = rs.status; rs.status = R.status; if (was === 'active') raidEnd(R.status); }
+    watchSquads(R);
     // fighting density: shots a second, smoothed; it drives the distant-battle bed and the music
     rs.sps += (M.gunN / Math.max(0.004, dt) - rs.sps) * Math.min(1, dt * 1.5);
     M.gunN = 0;
@@ -1366,10 +1559,94 @@ function Mixer(E, opt) {
       }
       for (const fx of (sk.fx || [])) { if (seen.has(fx)) continue; seen.add(fx); if (fx.kind === 'spark' && !fx.melee) cand('ping', fx.x, fx.z); }
       fight = !!((sk.raiders && sk.raiders.length) || sk.sweepActive);
-      flush();
     }
-    M.intensity(fight ? 0.75 : 0.35, dt);
+    flush();   // skirmish fire, and whatever the Riggers and Cell Runners were up to this frame
+    if (M.mood !== 'defense') {
+      M.intensity(fight ? 0.75 : 0.35, dt);
+      if (M.mood === 'base' && !fight) lifeSounds(dt);
+    }
     M.stats.cpuMs += wall() - w0;
+  };
+
+  // the odd sound of a working outpost, now and then: a far radio, the wind, metal settling
+  function lifeSounds(dt) {
+    M.lifeIn = (M.lifeIn == null ? 3 + Math.random() * 4 : M.lifeIn) - dt;
+    if (M.lifeIn > 0) return;
+    M.lifeIn = 5 + Math.random() * 9;
+    const k = Math.random();
+    if (k < 0.34) M.cue('radio_far', { pan: Math.random() * 1.2 - 0.6 });
+    else if (k < 0.67) M.cue('gust', { pan: Math.random() * 1.2 - 0.6 });
+    else M.cue('clank', { x: M.lookX + (Math.random() * 16 - 8), z: M.lookZ + (Math.random() * 12 - 6) });
+  }
+  // a sound from something in the base (world3d: a Rigger drilling or handing over, a Cell Runner taking a cell)
+  M.world = function (name, x, z) { if (CUES[name]) cand(name, x, z); };
+  // ---- the live Base Defense (world3d calls this once a frame with the save's basedef)
+  M.defenseFrame = function (bd, cam, dt) {
+    const phase = bd && bd.phase, on = phase === 'prep' || phase === 'live', live = on ? bd.live : null;
+    dt = clamp(dt || 0.016, 0.001, 0.25);
+    if (!on || !live) { M.df = null; return; }
+    listen(cam);
+    M.arena = 22;
+    let D = M.df;
+    if (!D || D.live !== live) {
+      D = M.df = { live, ev: (live.events || []).length, shots: {}, cd: {}, dead: {}, hq: 1, tick: -1, squads: 0 };
+      const hq = live.structures && live.structures.hq; if (hq && hq.maxHp) D.hq = hq.hp / hq.maxHp;
+      for (const id in (live.structures || {})) D.shots[id] = live.structures[id].shotCount || 0;
+    }
+    if (phase === 'prep') {   // five rising ticks before the siege
+      const n = Math.ceil(bd.prepT || 0);
+      if (n !== D.tick && n > 0 && n <= 5) { D.tick = n; M.cue('count', { rate: 1 + (5 - n) * 0.09, g: 0.8 + (5 - n) * 0.08 }); }
+    }
+    const byId = id => (live.enemies || []).find(e => e.id === id);
+    for (; D.ev < (live.events || []).length; D.ev++) {
+      const e = live.events[D.ev];
+      if (e.kind === 'wave_spawn') { M.cue('klaxon'); M.cue('drop_land', { delay: 0.35 }); }
+      else if (e.kind === 'enemy_kill') { const en = byId(e.id); if (en) cand('die_r', en.x, en.z); }
+      else if (e.kind === 'broadcast') {
+        const k = { spike: 'spike_hit', blackout: 'bc_blackout', surge: 'bc_surge', beacon: 'bc_beacon', hijack: 'bc_hijack' }[e.broadcast];
+        if (k) cand(k, e.x, e.z);
+      } else if (e.kind === 'ability') { if (e.ability === 'overcharge') M.cue('bc_surge'); else if (e.ability === 'decoy') cand('bc_beacon', e.x, e.z); }
+      else if (e.kind === 'scramble') M.cue('drop_go');
+      else if (e.kind === 'barricade_breached') M.cue('collapse_s');
+      else if (e.kind === 'turret_disabled') { const t = live.structures[e.id]; cand('feedback', t ? t.x : 0, t ? t.z : 0); }
+      else if (e.kind === 'signal_surge') M.cue('pulse_hit');
+    }
+    let near = 0;
+    for (const id in (live.structures || {})) {
+      const t = live.structures[id];
+      if (t.kind !== 'turret') continue;
+      const n = t.shotCount || 0;
+      if (n > (D.shots[id] || 0) && t.role !== 'repair') cand(t.role === 'rail' ? 'snipe_b' : t.role === 'arc' ? 'arc' : 'turret_s', t.x, t.z);
+      D.shots[id] = n;
+    }
+    for (const e of (live.enemies || [])) {
+      if (e.dead) continue;
+      near++;
+      const was = D.cd[e.id];
+      if (was != null && e.cd > was + 0.05) cand(e.range > 3 ? 'gun_r' : 'melee_r', e.x, e.z);
+      D.cd[e.id] = e.cd || 0;
+    }
+    let up = 0;
+    for (const q of (live.squads || [])) {
+      if (q.dead) { if (D.dead[q.id] === false) cand('die_b', q.x, q.z); D.dead[q.id] = true; continue; }
+      if (q.retreated) continue;
+      up++; D.dead[q.id] = false;
+      const was = D.cd[q.id];
+      if (was != null && q.cd > was + 0.05) cand(q.range > 3 ? 'gun_b' : 'melee_b', q.x, q.z);
+      D.cd[q.id] = q.cd || 0;
+    }
+    if (D.squads > 0 && !up && (live.squads || []).some(q => q.dead)) M.cue('squad_down');
+    D.squads = up;
+    const hq = live.structures && live.structures.hq;
+    if (hq && hq.maxHp) {   // the alarm at three quarters, half and a quarter, each higher
+      const f = hq.hp / hq.maxHp;
+      [0.75, 0.5, 0.25].forEach((th, k) => { if (D.hq > th && f <= th) M.cue('def_alarm', { rate: [1, 1.12, 1.25][k] }); });
+      D.hq = f;
+    }
+    flush();
+    const hqLost = hq && hq.maxHp ? 1 - clamp(hq.hp / hq.maxHp, 0, 1) : 0;
+    M.intensity(phase === 'prep' ? 0.3 : clamp((near ? 0.62 : 0.45) + 0.4 * hqLost, 0, 1), dt);
+    M.climax = hqLost > 0.6;
   };
 
   // ---- beds: ambience per screen, the distant battle, the uplink drone
@@ -1463,13 +1740,15 @@ function Mixer(E, opt) {
     for (const v of th.vs) if (v.t > t + 0.005) { try { v.src.stop(t); } catch (e) { /* never started */ } }
     th.vs = [];
   }
+  const ECHOED = { arp: 1, mel: 1, blip: 1, bell: 1, lead: 1 };
   function mkTheme(key) {
     const D = THEME[key];
     const th = { key, D, bus: E.G(0), L: Object.create(null), on: Object.create(null), bar: 0, secKey: null, sec: null, secBar: 0, pass: 0, next: 0,
       beat: 60 / D.bpm, rng: lcg(hashStr(key) + 99), ended: false, prog: null, vs: [] };
     th.barDur = th.beat * 4;
     th.bus.connect(E.mus);
-    for (const ln in D.mix) { const g = E.G(0); g.connect(th.bus); th.L[ln] = g; }
+    th.send = E.G(0.3); th.send.connect(E.echo);
+    for (const ln in D.mix) { const g = E.G(0); g.connect(th.bus); th.L[ln] = g; if (ECHOED[ln]) g.connect(th.send); }
     return th;
   }
   function lay(th, name, want, t0) {
@@ -1483,6 +1762,7 @@ function Mixer(E, opt) {
     const t = M.now();
     th.bus.gain.cancelScheduledValues(t);
     th.bus.gain.setTargetAtTime(0, t, sec / 3);
+    th.send.gain.cancelScheduledValues(t); th.send.gain.setTargetAtTime(0, t, sec / 3);
     th.ended = true;
     dropAhead(th, t);
   }
@@ -1495,6 +1775,8 @@ function Mixer(E, opt) {
     dropAhead(th, t);
     th.bus.gain.cancelScheduledValues(t);
     th.bus.gain.setTargetAtTime(1, t + 0.2, 0.8);
+    th.send.gain.cancelScheduledValues(t); th.send.gain.setTargetAtTime(0.3, t + 0.2, 0.8);
+    E.echoTime(th.beat, t);
     th.next = 0; th.ended = false; th.sec = null; th.secBar = 0;
     for (const ln in th.on) th.on[ln] = false;
     M.theme = th;
@@ -1597,7 +1879,7 @@ function Mixer(E, opt) {
     }
     if (lay(th, 'fx', true, t0) && b % 6 === 5) note('swell', 60, t0 + th.barDur - 2.0, 0, 0.07, 0, th.L.fx);
   }
-  const WRITE = { base: baseBar, raid: raidBar, galaxy: galaxyBar };
+  const WRITE = { base: baseBar, raid: raidBar, galaxy: galaxyBar, defense: raidBar };
   M.musicTick = function () {
     const th = M.theme;
     if (!th || th.ended) return;
@@ -1619,7 +1901,7 @@ function Mixer(E, opt) {
     const t = M.now() + 0.08;
     if (t - M.motifAt < 4) return;
     M.motifAt = t;
-    const key = M.theme && !M.theme.ended ? M.theme.key : M.mood, tr = key === 'base' ? -2 : key === 'galaxy' ? -4 : 0;
+    const at = M.theme && !M.theme.ended ? M.theme.key : M.mood, key = at === 'defense' ? 'raid' : at, tr = key === 'base' ? -2 : key === 'galaxy' ? -4 : 0;
     if (M.theme && M.theme.key === 'raid') fadeTheme(M.theme, 0.6);
     else if (M.theme) M.duck(0.35, kind === 'win' ? 1.6 : 2.4);
     if (!M.music || !insNames('brass').every(isReady)) { M.cue(kind === 'win' ? 'result_win' : 'result_lose'); return; }
@@ -1646,8 +1928,9 @@ function Mixer(E, opt) {
   M.setMood = function (mood) {
     if (mood === M.mood) return;
     M.mood = mood;
-    setAmb(mood === 'raid' ? 'amb_raid' : mood === 'galaxy' ? 'amb_space' : 'amb_base');
+    setAmb(mood === 'raid' || mood === 'defense' ? 'amb_raid' : mood === 'galaxy' ? 'amb_space' : 'amb_base');
     if (mood !== 'raid') { din(0); swell(0, 0); M.uplinkTension(0); M.rs = null; }
+    if (mood !== 'defense') M.df = null;
     if (M.music) M.startTheme(mood); else M.stopMusic();
   };
   M.setMusic = function (on) { M.music = on; if (on && M.mood) M.startTheme(M.mood); else M.stopMusic(); };
@@ -1723,7 +2006,7 @@ const ready = () => enabled && live && !focusLost && !(HAS_DOC && document.hidde
 // Interface taps: a click, tab or toast sound waits for the end of the tap's handler, and gives way to anything more
 // specific the tap set off (a purchase beats a toast, which beats the click; a launch or an order beats all three).
 // Purchases are sized by the share of the bank they spent.
-const UI_RANK = { click: 0, tab: 0, toast: 1, buy: 2 };
+const UI_RANK = { click: 0, tab: 0, press: 0.5, toast: 1, buy: 2 };
 function uiDefer(kind, arg) {
   if (kind === 'buy') { if (!uiPend || uiPend.k !== 'buy' || (arg || 0) > (uiPend.a || 0)) uiPend = { k: 'buy', a: arg }; }
   else if (!uiPend || UI_RANK[kind] > UI_RANK[uiPend.k]) uiPend = { k: kind };
@@ -1774,7 +2057,7 @@ function spent(S) {
 function play(cue, arg) {
   if (!ready()) return;
   try {
-    if (cue === 'click' || cue === 'tab') { if (arg && typeof arg === 'object' && arg.res) preRes = snapRes(arg); uiDefer(cue); return; }
+    if (cue === 'click' || cue === 'tab' || cue === 'press') { if (arg && typeof arg === 'object' && arg.res) preRes = snapRes(arg); uiDefer(cue); return; }
     if (cue === 'toast') { uiDefer('toast'); return; }
     if (cue === 'buy') { uiDefer('buy', typeof arg === 'number' ? arg : 0.03); return; }
     if (uiQueued) uiOther = true;
@@ -1805,6 +2088,10 @@ function play(cue, arg) {
 function later(fn, ms) { setTimeout(() => { if (ready()) try { fn(); } catch (e) { /* audio optional */ } }, ms); }
 function raidFrame(R, camera, dt) { if (ready()) try { live.raidFrame(R, camera, dt); } catch (e) { /* audio optional */ } }
 function baseFrame(s, camera, dt) { if (ready()) try { live.baseFrame(s, camera, dt); } catch (e) { /* audio optional */ } }
+function defenseFrame(bd, camera, dt) { if (ready()) try { live.defenseFrame(bd, camera, dt); } catch (e) { /* audio optional */ } }
+function world(name, x, z) { if (ready()) try { live.world(name, x, z); } catch (e) { /* audio optional */ } }
+// the order chirps (sfx_comms.js) play through this mix, so the volume sliders and the limiter apply to them too
+function output() { return ctx && live ? { ctx, node: live.E.ui } : null; }
 function uplinkTension(pct) { if (ready() && live && live.uplinkTension) try { live.uplinkTension(pct); } catch (e) { /* audio optional */ } }
 function setEnabled(on) {
   enabled = !!on;
@@ -1989,7 +2276,7 @@ const QA = {
 };
 
 return {
-  buyStep, buyCue, unlock, focus, play, spent, raidFrame, baseFrame, uplinkTension, setEnabled, setMusicEnabled, setMood, setVolume, setMusicVolume, setFxVolume,
+  buyStep, buyCue, unlock, focus, play, spent, raidFrame, baseFrame, defenseFrame, world, output, uplinkTension, setEnabled, setMusicEnabled, setMood, setVolume, setMusicVolume, setFxVolume,
   get enabled() { return enabled; }, get musicEnabled() { return musicOn; }, get volume() { return volume; },
   get musicVolume() { return musicVol; }, get fxVolume() { return fxVol; },
   __qa: QA,

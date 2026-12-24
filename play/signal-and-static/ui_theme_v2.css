@@ -896,6 +896,25 @@ body {
   padding: 0 8px 4px;
 }
 
+/* the larger text sizes need a taller deck than 24vh in a low window, or its top row is cut off */
+@media (min-width: 761px) and (min-height: 501px) {
+  html:is([data-textsize="115"], [data-textsize="130"], [data-textsize="150"]) #console.in-raid,
+  html:is([data-textsize="115"], [data-textsize="130"], [data-textsize="150"]) #console.in-raid .ops-deck {
+    max-height: max(24vh, calc(176px * var(--ts, 1)));
+  }
+}
+
+/* A low window (1280x720) has 24% = 173px for a deck of 184: the row of trooper marks goes, the card's own "3/6" says the same */
+@media (min-width: 761px) and (min-height: 501px) and (max-height: 790px) {
+  #console.in-raid .sq-pips {
+    display: none;
+  }
+
+  #console.in-raid .center-console {
+    padding-block: 6px;
+  }
+}
+
 /* Mobile landscape: ultra-compact 36px #raidhud & <= 32% phone combat chrome */
 @media (max-height: 500px), (max-width: 920px) and (orientation: landscape) {
   #raidhud {
@@ -1004,25 +1023,30 @@ body {
    name takes whatever the stage chips leave (it shortens with an ellipsis) so the chips never wrap to a second row
    when the centre column is wide: that made the title four rows and pushed the hint out of the strip. */
 @media (max-height: 500px), (max-width: 920px) and (orientation: landscape) {
-  #raidhud .rh-title > .rh-bar {
-    height: 2px;
-    margin-top: 1px;
+  /* item 98: the name whole on its own line, under it the steps, the present one with its word and its count. A warning takes
+     the steps' place while it stands. The bar went: the count says the same. */
+  #raidhud .rh-title {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 1px;
   }
 
-  #raidhud .rh-title > b {
-    flex: 1 1 0;
-    min-width: 56px;
-  }
-
-  /* the tier ("Mk.2") steps aside on a phone: with three loot chips the name column is about 113px and the tier is what got cut
-     ("Ashgrave Depot Mk.2" 126 > 113 on a clean save); the tier is still in the mission pill and the result card */
-  #raidhud .rh-title .rh-mk {
+  #raidhud .rh-title > .rh-bar,
+  #raidhud .rh-title > .rh-hint:not(.warn),
+  #raidhud .rh-title:has(.rh-hint.warn) > .ob-steps,
+  #raidhud .rh-title .rh-mk,
+  #raidhud .rh-pow.nofee,
+  #raidhud .ob-step:not(.on) .ob-n {
     display: none;
   }
 
   #raidhud .rh-title > .ob-steps {
-    flex: 0 0 auto;
     flex-wrap: nowrap;
+    line-height: 1.15;
+  }
+
+  #raidhud .ob-step:not(.on) {
+    font-size: calc(11px * var(--ts, 1));
   }
 
   /* The squad deck used to be cut off at its top edge (the Squads row and the Signal header were out of view): the
@@ -1070,14 +1094,88 @@ body {
 
 /* Mobile portrait combat chrome budget <= 32% */
 @media (max-width: 760px) and (orientation: portrait) {
+  /* two short rows (24 Dec 2026): the name with the steps, then the clock, the share down and the buttons. The strip was cut at
+     56px, so Pull Out was out of sight, and the deck at 26%, so the broadcasts were. */
   #raidhud {
     min-height: 44px;
-    max-height: 56px;
+    max-height: none;
     height: auto;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 3px 8px;
+    padding: 4px 8px;
+    align-items: center;
   }
 
-  #console.in-raid {
-    max-height: 26vh;
+  #raidhud > .rh-side:first-child {
+    grid-column: 1 / -1;
+  }
+
+  #raidhud .rh-title {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    max-width: none;
+  }
+
+  #raidhud .rh-title > .ob-steps {
+    flex: none;
+    flex-wrap: nowrap;
+    margin: 0;
+  }
+
+  #raidhud .rh-title > .rh-bar,
+  #raidhud .rh-title > .rh-hint:not(.warn),
+  #raidhud .rh-title:has(.rh-hint.warn) > .ob-steps,
+  #raidhud .rh-title .rh-mk,
+  #raidhud .rh-group,
+  #raidhud .rh-prog,
+  #raidhud .rh-rate .pips,
+  #raidhud .rh-rate .mute,
+  #raidhud .rh-center > .rh-group-health,
+  #raidhud .ob-step:not(.on) .ob-n {
+    display: none;
+  }
+
+  #raidhud .rh-center {
+    display: grid;
+    grid-template-columns: auto minmax(0, auto);
+    column-gap: 8px;
+    align-items: center;
+    justify-items: start;
+    justify-content: start;
+    text-align: left;
+    max-width: none;
+  }
+
+  #raidhud .rh-center > .raidclock {
+    grid-row: 1 / span 4;
+  }
+
+  #raidhud .rh-center > :not(.raidclock) {
+    grid-column: 2;
+  }
+
+  #raidhud .rh-center > .rh-resp {
+    grid-column: 1 / -1;
+  }
+
+  #raidhud .rh-center:has(> .raidclock.scout) > .rh-rate {
+    display: none;
+  }
+
+  #raidhud .rh-right {
+    grid-column: auto;
+    flex-wrap: nowrap;
+  }
+
+  #console.in-raid,
+  #console.in-raid .ops-deck {
+    max-height: max(30vh, 262px);
+  }
+
+  #console.in-raid .sqcard:not(.allcard) .sqtgt {
+    display: none;
   }
 }
 
