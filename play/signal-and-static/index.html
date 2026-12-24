@@ -1318,6 +1318,15 @@ body.placing .console-dock:not(.in-raid) .ops-deck,body.placing .console-dock:no
   /* #795 #7: Step 0 portrait console always stretches full-width (100%, never shrinking to 65%) */
   .ops-deck>.base-left-cluster,.ops-deck .center-console{flex:1 1 100%;width:100%}
 }
+/* The same on a computer: the panel's corner folds it, the handle stands at its place; the fleet card stays */
+.ctx-recenter.ctx-hide{display:none;margin-left:6px}
+@media (min-width:761px) and (min-height:501px){
+  .ctx-recenter.ctx-hide{display:inline-grid}
+  #console.drawer-collapsed:not(.in-raid) .ops-deck>.base-left-cluster{display:none}
+  #console.drawer-collapsed:not(.in-raid) .right-console{margin-left:auto}
+  #console.drawer-collapsed:not(.in-raid):not(.camp-view)>#drawertoggle:not([hidden]){display:inline-flex;align-items:center;gap:8px;min-height:36px;position:absolute;left:12px;bottom:calc(var(--tabs-h,48px) + 10px);margin:0;z-index:2}
+  #drawertoggle kbd{font:700 var(--fs-1) "Chakra Petch",sans-serif;border:1px solid currentColor;padding:0 4px;border-radius:2px;opacity:.75}
+}
 
 /* Celebratory Screen Pulse & Faction Relics */
 .fx-flash{position:fixed;inset:0;z-index:var(--z-reward);pointer-events:none;opacity:0;background:radial-gradient(ellipse at center,transparent 42%,rgba(255,210,58,.32) 100%)}
@@ -3183,7 +3192,7 @@ body.clock-on #raidtip{display:none!important}
 <div id="modal"></div>
 <div id="rotategate" role="dialog" aria-modal="true" aria-labelledby="rg-title" hidden></div>
 
-<script>window.SNS_VERSION = '0.9.0-beta.46'; // the one version number: title screen corner, Settings, Help; tools/build_release.py names the zip and butler --userversion from it
+<script>window.SNS_VERSION = '0.9.0-beta.47'; // the one version number: title screen corner, Settings, Help; tools/build_release.py names the zip and butler --userversion from it
 window.SNS_RELEASE = true; // tools/build_release.py sets this to true in dist/: dev URL hooks are ignored, Time Lapse and Developer Tools are hidden
 if (!window.SNS_RELEASE && /[?&]hud=0(?:&|$)/.test(location.search)) document.documentElement.classList.add('hud-off');   // store-art capture mode (R268/run:825): the 3D scene alone, no interface; source builds only
 window.SNS_GA = {"key": "760a1688bff15b009274dd2e0d2b4bcb", "secret": "e4b88e31570b27232497f1637a22500ad28e81c9"}; // tools/build_release.py fills this from tools/ga_keys.json (git-ignored): anonymous opt-in stats, release builds only
@@ -3228,6 +3237,6 @@ window.SNS_PRIVACY_URL = 'https://kelvarion.github.io/signal-and-static/privacy/
 <script src="crew_text.js?v=4"></script>
 <script src="comms_media.js?v=8"></script>
 <script src="comms.js?v=6"></script>
-<script src="ui.js?v=352"></script>
+<script src="ui.js?v=353"></script>
 </body>
 </html>

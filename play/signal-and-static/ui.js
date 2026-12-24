@@ -4113,7 +4113,8 @@ function ctxTabsHtml() {
     const act = t.link ? `data-act="screen" data-s="${t.link}"` : `data-act="focus_base" data-id="${t.id}"`;
     return `<button class="ctx-tab${t.link ? ' link' : ''}${selBase === t.id ? ' on' : ''}${questFocus === t.id && selBase !== t.id ? ' quest' : ''}" ${act} data-bt="${t.id}" title="${esc((CTX_TIP[t.id] ? CTX_TIP[t.id] + ' ' : '') + t.sub() + '.')}">
     ${art(t.id, t.icon)}<b>${t.name}${t.link ? '<i class="lnk" aria-hidden="true"> ↗</i>' : ''}</b>${bd ? `<em>${bd}</em>` : ''}${chip ? `<em class="idle" title="${esc(chip.tip)}">${chip.txt}</em>` : ''}${t.link ? `<span class="sr-only">opens Grow, ${dest}</span>` : ''}</button>`; }).join('')}
-    <button class="ctx-recenter" data-act="recenter_cam" title="Recenter the camera" aria-label="Recenter the camera">⌖</button></div>`;
+    <button class="ctx-recenter" data-act="recenter_cam" title="Recenter the camera" aria-label="Recenter the camera">⌖</button>
+    <button class="ctx-recenter ctx-hide" data-act="toggle_drawer" title="Hide this panel (C)" aria-label="Hide this panel">▾</button></div>`;
 }
 
 // The site switcher (beta.20 item 0, Part A): one chip in the top bar, a list under it, number keys 1 to 9 on a desktop.
@@ -7758,7 +7759,7 @@ const HELP = [
     <tr><td>Broadcast</td><td>Q–Y (or click), then left click target</td><td>Tap broadcast, then tap target</td></tr>
     <tr><td>Cancel broadcast</td><td>Right click or Esc</td><td>Tap the broadcast again</td></tr>
     <tr><td>Squads</td><td>1–8 select · A all · F squad skill</td><td>Tap squad cards · tap the skill</td></tr>
-    <tr><td>Base actions</td><td>Q, W, E, R, T, Y or 1 to 6 (the action row of the open building tab; on Extraction, Research and Dome the keys open the linked Grow page) · arrow keys pan · M World Map · 1–9 switch site (with letter keys chosen)</td><td>Tap buttons</td></tr>
+    <tr><td>Base actions</td><td>Q, W, E, R, T, Y or 1 to 6 (the action row of the open building tab; on Extraction, Research and Dome the keys open the linked Grow page) · arrow keys pan · C hides or shows the panel · M World Map · 1–9 switch site (with letter keys chosen)</td><td>Tap buttons</td></tr>
     <tr><td>Tabs</td><td>Tap a tab; tap the open one to scroll it to the top. The bottom bar is the way back to Base</td><td>Same</td></tr></table>` },
   { k: 'beta', icon: 'help', t: 'Version & feedback', b: () => `
     <p>This is <b>Signal and Static ${esc(VERSION_TAG)}</b>, a test build. Thank you for playing it.</p>
@@ -10549,6 +10550,7 @@ function focusBaseBuilding(id) {
     return;
   }
   screen = 'base';
+  if (DESK_MQ.matches && $('console').classList.contains('drawer-collapsed')) setConsole(false);
   const shipTabs = ['barracks', 'hangar'], keepShip = shipTabs.includes(selBase) && shipTabs.includes(id);   // the picked ship follows you between the two
   selBase = id;
   if (!keepShip) selShipSlot = null;
@@ -10556,6 +10558,19 @@ function focusBaseBuilding(id) {
   if (window.World && World.focusBuilding) { if (SIDE_MQ.matches && S && SNS.guideRun(S)) World.recenter(); else World.focusBuilding(id); }   // the guide's picture shows the whole base
 }
 
+// The base's panel, folded away or open (24 Dec 2026, Founder: "Is there a way to collapse this"). Phones had the handle; on a
+// computer the panel's corner folds it (or C), a handle stands where it was, and the choice is kept. A click on a building opens it.
+const DESK_MQ = matchMedia('(min-width: 761px) and (min-height: 501px)');
+function setConsole(collapsed) {
+  const dockEl = $('console'), btn = $('drawertoggle'); if (!dockEl || !btn) return;
+  const had = dockEl.contains(document.activeElement);
+  dockEl.classList.toggle('drawer-collapsed', collapsed);
+  btn.setAttribute('aria-expanded', String(!collapsed));
+  btn.innerHTML = collapsed ? '▴ Show Console <kbd>C</kbd>' : '▾ Hide Console';
+  if (DESK_MQ.matches) { try { localStorage.setItem('sns_console', collapsed ? '0' : '1'); } catch (_) { /* private mode */ } }
+  renderTopBar(); updateLayoutInsets();
+  if (had && DESK_MQ.matches) (collapsed ? btn : document.querySelector('#console .ctx-hide'))?.focus({ preventScroll: true });   // the pressed button is gone: the keyboard goes to its partner
+}
 function act(a, d) {
   if (d && d.close === '1' && $('modal').innerHTML) { ledgerKind = null; modal(''); }
   if (a === 'site_menu') { sitePopOpen = !sitePopOpen; renderSiteChip(); return; }
@@ -11755,17 +11770,7 @@ function act(a, d) {
       SNST.setConsent(d.v === 'on');
       { const el = $('sp-consent'); if (el) el.outerHTML = splashConsentHtml(); }
       return;
-    case 'toggle_drawer': {
-      const dockEl = $('console');
-      const btn = $('drawertoggle');
-      if (dockEl && btn) {
-        const collapsed = dockEl.classList.toggle('drawer-collapsed');
-        btn.setAttribute('aria-expanded', String(!collapsed));
-        btn.textContent = collapsed ? '▴ Show Console' : '▾ Hide Console';
-        renderTopBar();
-      }
-      return;
-    }
+    case 'toggle_drawer': setConsole(!$('console').classList.contains('drawer-collapsed')); return;
     case 'reset': confirmProgressReset(); return;
     case 'reset_confirm': resetProgress(); return;
     case 'ledger': showLedger(d.k); break;
@@ -12156,6 +12161,7 @@ document.addEventListener('keydown', e => {
   if (screen === 'base' && !$('modal').innerHTML) {
     let k = e.key.toUpperCase();
     if (k === 'M' && !e.ctrlKey && !e.metaKey && !e.altKey && SNS.isHomeBuilt(S, 'hangar')) { if (moveMode || buildMode) exitBuildMode(); act('screen', { s: 'world' }); return; }
+    if (k === 'C' && !e.ctrlKey && !e.metaKey && !e.altKey && !e.repeat && DESK_MQ.matches && !$('drawertoggle').hidden && !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || '')) { act('toggle_drawer', {}); return; }
     if (keyMode === 'numbers') k = /^[1-6]$/.test(e.key) ? GRID_KEYS[+e.key - 1] : '';   // with numbers chosen, no letter fires a building action
     const cmd = k && currentCmds.find(x => x.hk === k && (x.enabled || x.open));
     if (cmd) act(cmd.actName, cmd.dataObj || {});
@@ -12841,6 +12847,7 @@ function start(hotData) {
   if (getBillingPlugin()) refreshBillingProducts();
   if (window.claude && window.claude.hot && window.claude.hot.snapshot) window.claude.hot.snapshot(() => S && { ...S, resetStamp: saveStamp });
   debugRaidHook();
+  if (saved && DESK_MQ.matches) { let v = null; try { v = localStorage.getItem('sns_console'); } catch (_) { /* private mode */ } if (v === '0') setConsole(true); }   // folded away last time
   renderAll();
   residueMovedNotice();   // once, for a save that still banked Static Residue (the away digest may have said it already)
   setInterval(save, 10000);
