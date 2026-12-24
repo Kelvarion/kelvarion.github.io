@@ -7,6 +7,21 @@
 <title>Cancel The Subscription</title>
 <meta name="description" content="A small, dry web toy. You pay $4.99 a month for CloudFluff Basic. Cancelling should take one click. It takes fourteen stages.">
 <meta name="theme-color" content="#fbf8f1">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Kelvarion">
+<meta property="og:title" content="Cancel The Subscription">
+<meta property="og:description" content="You pay $4.99 a month for CloudFluff Basic. Cancelling should take one click. It takes fourteen stages.">
+<meta property="og:url" content="https://kelvarionworks.com/play/cancel-the-subscription/">
+<meta property="og:image" content="https://kelvarionworks.com/play/cancel-the-subscription/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Cancel The Subscription. It takes fourteen stages. Beside the title, the first screen of the game: a $4.99 a month plan with a large Keep my plan button and a small End membership link.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Cancel The Subscription">
+<meta name="twitter:description" content="You pay $4.99 a month for CloudFluff Basic. Cancelling should take one click. It takes fourteen stages.">
+<meta name="twitter:image" content="https://kelvarionworks.com/play/cancel-the-subscription/og.png">
+<meta name="twitter:image:alt" content="Cancel The Subscription. It takes fourteen stages.">
+<meta name="cts-more" content="https://kelvarionworks.com/games/?utm_source=cancel-the-subscription">
 <style>
 /* Crisp daylight editorial. Paper, ink, one blue, one green. No emoji, no gradients on type. */
 :root {
@@ -30,6 +45,10 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 .plan { font-size: 13px; color: var(--ink-3); border: 1px solid var(--rule); border-radius: 999px; padding: 2px 9px; white-space: nowrap; }
 .text-btn { white-space: nowrap; min-height: 40px; padding: 0 10px; font-size: 14px; font-weight: 600; color: var(--blue-d); border-radius: 8px; text-decoration: underline; text-underline-offset: 3px; }
 .text-btn:active { background: #2f6bff14; }
+.morerow { margin-top: 10px; text-align: center; }
+.more { display: inline-flex; align-items: center; min-height: 40px; padding: 0 10px; font-size: 13px; color: var(--ink-3); text-decoration: underline; text-underline-offset: 3px; border-radius: 8px; }
+.more:active { background: #16130f0d; }
+.more:focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
 
 #stage { flex: 1; overflow-y: auto; padding: 18px 16px 12px; outline: none; -webkit-overflow-scrolling: touch; }
 .kicker { font-size: 12px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--ink-3); }
@@ -351,7 +370,7 @@ pre.receipt { font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, mono
   function holdStep(progress, dt, holding) { return Math.max(0, Math.min(HOLD_NEED, progress + (holding ? dt : -dt * 0.5))); }
 
   /* ---- the receipt ---- */
-  var URL_SHARE = 'kelvarionworks.com/play/cancel-the-subscription/';
+  var URL_SHARE = 'https://kelvarionworks.com/play/cancel-the-subscription/';
   function fmtTime(sec) { sec = Math.max(0, Math.round(sec)); var m = Math.floor(sec / 60), s = sec % 60; return m + ':' + (s < 10 ? '0' : '') + s; }
   function verdict(st) {
     if (st.hints >= 5) return 'Free at last, with supervision.';
@@ -363,8 +382,9 @@ pre.receipt { font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, mono
   function receipt(st, total) {
     total = total || 14; var done = Math.max(0, Math.min(total, st.cleared)), bar = '';
     for (var i = 0; i < total; i++) bar += i < done ? '█' : '░';
-    return ['Cancel The Subscription', 'CloudFluff Basic, $4.99/mo', '', 'Stages  ' + bar + ' ' + done + '/' + total,
-      'Time    ' + fmtTime(st.seconds), 'Wrong taps  ' + st.misses, 'Hints  ' + st.hints, '', verdict(st), '', URL_SHARE].join('\n');
+    // Read by people who never saw the game: what it is, three numbers, a verdict, the full address last.
+    return ['Cancel The Subscription', 'Cancelling CloudFluff Basic ($4.99/mo) took me:', '', 'Stages  ' + bar + ' ' + done + '/' + total,
+      'Time    ' + fmtTime(st.seconds), 'Hints   ' + st.hints, '', verdict(st), '', URL_SHARE].join('\n');
   }
 
   var API = { NEGATIVES: NEGATIVES, checkNegatives: checkNegatives, REASON_RULES: REASON_RULES, checkReason: checkReason, AUTO_REASON: AUTO_REASON,
@@ -1005,6 +1025,9 @@ pre.receipt { font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, mono
       h('button', { class: 'btn', type: 'button', id: 'btnCopy', onclick: copyReceipt, text: 'Copy receipt' }),
       h('button', { class: 'btn alt', type: 'button', id: 'btnAgain', onclick: function () { S.seconds = 0; showIntro(); }, text: 'Play again' }),
       h('button', { class: 'text-btn', type: 'button', onclick: function () { showCredits('final'); }, text: 'Sound credits' })));
+    // A quiet way on to our other games. The address comes from the page head; a build without the tag shows no line.
+    var mm = document.querySelector('meta[name="cts-more"]'), more = mm && mm.getAttribute('content');
+    if (more) { var a = h('a', { class: 'more', id: 'lnkMore', href: more, text: 'More small games' }); if (window.top !== window.self) { a.target = '_blank'; a.rel = 'noopener'; } stageEl.appendChild(h('p', { class: 'morerow' }, a)); }
   }
   function copyReceipt() {
     var t = receiptText(), ok = function () { sfx('clear'); say('Copied. Paste it anywhere.', 'good'); }, bad = function () {
