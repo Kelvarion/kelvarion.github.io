@@ -12381,7 +12381,7 @@ let commsAt = 0, commsBusy = 0, commsPlace = '', awayNow = 0;   // awayNow: seco
 const splashUp = () => { const sp = $('splash'), tip = $('tipsheet'); return !!((sp && !sp.hidden) || (tip && !tip.hidden)); };
 function defenseOnScreen() {
   if (!S || S.raid || screen !== 'base' || (S.activeBase || 'hq') !== 'hq' || document.hidden || turnGate) return false;
-  if ($('modal').innerHTML.trim() || commsUp()) return false;
+  if ($('modal').innerHTML.trim() || commsUp() || World.covered()) return false;
   const sp = $('splash'), tip = $('tipsheet');
   return !(sp && !sp.hidden) && !(tip && !tip.hidden);
 }
@@ -12441,7 +12441,7 @@ function frame(ts) {
 
       if (S.raid) {
         const raidDt = typeof SNS.setRaidSpeed === 'function' ? fdt : fdt * (S.raid.speedScale != null ? S.raid.speedScale : 1);
-        if (!$('modal').innerHTML && !turnGate && !window.__freeze) SNS.tickRaid(S, raidDt);
+        if (!$('modal').innerHTML && !turnGate && !window.__freeze && !World.covered()) SNS.tickRaid(S, raidDt);   // a raid waits until it can be seen
         const raid = S.raid;
         if (window.SNSTouch) SNSTouch.raid(raid);
         if (raid.status === 'active' || raidBlame.R !== raid) trackRaidDamage(raid);

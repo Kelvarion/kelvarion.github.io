@@ -63,11 +63,13 @@
     // the Power Station's card (beta.22, ruling 88): shown the first time its tag is tapped, and again on every tap
     vent: { name: 'Power Station', line: 'Cell Runners carry charged power cells from here to your relay', free: 'nothing: it never runs dry', gives: 'Power for every Cell Runner you hire' },
     // what changed, shown once per version to a returning player (item 65). A new id shows it again
-    news: { id: 'beta.50', title: 'What’s new', close: 'Close', lines: [
+    news: { id: 'beta.51', title: 'What’s new', close: 'Close', lines: [
       'Attacks on your base come in three waves. Every fifth attack brings a boss.',
       'Red rings show where heavy shots will land.',
       'Tap an attacker: all your turrets turn on it.',
-      'One button, Place for me, sets your walls.'
+      'One button, Place for me, sets your walls.',
+      'Raid buttons can no longer disappear on a phone. A raid waits until you can see it, and the uplink’s tone stops when you open a window.',
+      'On a computer, Enter no longer answers a call before you have read the answers.'
     ] },
     // the Lantern is the capital ship (item 13): named once as such wherever it first appears; the name never changes
     lantern: { header: 'Lantern · capital ship', tip: 'The Lantern, your capital ship, fires broadcasts in raids.', card: 'Broadcasts fire from the Lantern, your capital ship.',

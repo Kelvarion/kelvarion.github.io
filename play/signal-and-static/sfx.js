@@ -1483,7 +1483,9 @@ function Mixer(E, opt) {
     }
     // the uplink hold: a drone that climbs with progress while troopers stand in the ring,
     // plus a rising harmonic tension tone across the final 80% -> 100% stretch
-    if (up && active) {
+    // (a raid behind an open window stands still: no tone holds on, the next moving frame brings it back)
+    rs.still = t === rs.wasT ? (rs.still || 0) + dt : 0; rs.wasT = t;
+    if (up && active && rs.still < 0.3) {
       const U = R.uplink, f = clamp(U.progress / (U.need || 1), 0, 1);
       swell(U.holders > 0 ? 0.3 + 0.7 * f : 0.12 * f, f);
       M.uplinkTension(U.holders > 0 ? f : 0);

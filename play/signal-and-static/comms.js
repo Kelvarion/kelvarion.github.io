@@ -523,7 +523,7 @@
     facts = o.facts || '';
     const f = facts ? `<div class="cm-facts">${facts}</div>` : '';
     Q.list.innerHTML = f + '<div class="cm-answers">' + list.map((a, i) => `<button class="cm-ans${a.off ? ' off' : ''}${a.dim ? ' dim' : ''}${a.cls ? ' ' + a.cls : ''}" data-cm="ans" data-i="${i}" style="--i:${i}"${a.off && !a.anyway ? ' aria-disabled="true"' : ''}>
-      <kbd>${i + 1}</kbd><span class="cm-line">${esc(a.say)}${a.off ? `<small>${esc(a.off)}</small>` : ''}</span>${a.tag && !a.off ? `<span class="cm-tag${a.tagCls ? ' ' + a.tagCls : ''}">${a.tag}</span>` : ''}</button>`).join('') + '</div>';
+      <kbd>${i + 1}</kbd><span class="cm-line">${esc(a.say)}${a.off ? `<small${a.wait ? ' data-wait' : ''}>${esc(a.off)}</small>` : ''}</span>${a.tag && !a.off ? `<span class="cm-tag${a.tagCls ? ' ' + a.tagCls : ''}">${a.tag}</span>` : ''}</button>`).join('') + '</div>';
     Q.list.scrollTop = 0;
     Q.list.classList.add('in');
     more();
@@ -626,7 +626,7 @@
       const d = deliverable(q2), done = relTag(D().reqRel);
       const names = d.give.map(x => `${api.fmt(x[1])} ${api.res(x[0])}`).join(' and ');
       answers([
-        q2.accepted ? null : { say: sig('accept'), tag: `${done.tag} when done`, tagCls: done.tagCls, go: a => { if (!SNSx().acceptRequest(s, fid).ok) { hub(); return; } keep(); say(pool(key + '.accept', T.accept), { you: a.say }, () => { result('Accepted. Deeds count from now on.'); hub(); }); } },
+        q2.accepted ? null : { say: sig('accept'), tag: /\d/.test(done.tag) ? `${done.tag} when done` : done.tag, tagCls: done.tagCls, go: a => { if (!SNSx().acceptRequest(s, fid).ok) { hub(); return; } keep(); say(pool(key + '.accept', T.accept), { you: a.say }, () => { result('Accepted. Deeds count from now on.'); hub(); }); } },
         d.R.length ? { say: d.full || !d.give.length ? sig('give') : sig('givePart'), tag: `Give ${esc(names)}${d.full ? ` · ${done.tag}` : ''}`, tagCls: d.full ? done.tagCls : '', off: d.give.length ? '' : `You have no ${d.R.map(k => api.res(k)).join(' or ')} yet`, sound: 'buy', go: a => give(a, T, key) } : null,
         Object.assign({ say: sig('decline'), go: a => { const r0 = E().rel; if (!SNSx().declineRequest(s, fid).ok) { hub(); return; } keep(); say(pool(key + '.decline', T.decline), { you: a.say }, () => { moved(r0); hub(); }); } }, relTag(D().declineRel)),
         { say: sig('think'), tag: 'No change', cls: 'last', go: () => { you0(''); hub(); } },
@@ -725,11 +725,12 @@
   }
 
   // ---- topics
+  const partIn = secs => `The next part in ${api.time(secs)}`;
   function topicState(t) {
     const e = E(), c = C(), asked = !!(c.topics[fid] && c.topics[fid][t.id]);
     if (!SNSx().commsNeeds(api.S(), fid, t.needs)) return null;
     const need = BAND_AT[t.min] || BAND_AT.neutral, r = Math.floor(e.rel), wait = !asked && t.tale && t.tale[0] > 1 ? SNSx().commsTaleWait(api.S(), fid) : 0;
-    return { t, asked, off: asked ? '' : r < need[0] ? `Needs ${need[1]} (${need[0]}), now ${r}` : wait ? `The next part in ${api.time(wait)}` : '' };
+    return { t, asked, off: asked ? '' : r < need[0] ? `Needs ${need[1]} (${need[0]}), now ${r}` : wait ? partIn(wait) : '', wait: wait > 0 && r >= need[0] };
   }
   // what is new comes first, and the next part of a story before everything else
   const topics = () => { const all = X().topics.map(topicState).filter(Boolean), open = all.filter(x => !x.asked && !x.off); return [...open.filter(x => x.t.tale), ...open.filter(x => !x.t.tale), ...all.filter(x => x.off), ...all.filter(x => x.asked)]; };
@@ -739,7 +740,7 @@
     const all = topics(), per = all.length <= 4 ? 4 : 3, pages = Math.ceil(all.length / per);
     if (talkPage >= pages) talkPage = 0;
     const part = all.slice(talkPage * per, talkPage * per + per);
-    answers([...part.map(x => Object.assign({ say: x.t.ask, off: x.off, dim: x.asked, go: () => topic(x.t) }, x.asked ? { tag: 'Asked' } : x.t.tale ? { tag: `Part ${x.t.tale[0]} of ${x.t.tale[1]}`, tagCls: 'soft' } : relTag(SNSx().COMMS_TUNE.topicRel))),
+    answers([...part.map(x => Object.assign({ say: x.t.ask, off: x.off, wait: x.wait, dim: x.asked, go: () => topic(x.t) }, x.asked ? { tag: 'Asked' } : x.t.tale ? { tag: `Part ${x.t.tale[0]} of ${x.t.tale[1]}`, tagCls: 'soft' } : relTag(SNSx().COMMS_TUNE.topicRel))),
       pages > 1 ? { say: 'More questions', tag: `${talkPage + 1} of ${pages}`, go: () => { talkPage = (talkPage + 1) % pages; talk(); } } : null,
       { say: sig('back'), tag: 'Back', cls: 'last', go: () => { you0(''); hub(); } }]);
   }
@@ -952,6 +953,8 @@
     if (api.S().raid) { close(); return; }
     for (const e of el.querySelectorAll('[data-gtimer]')) { const v = api.time(api.timer(e.dataset.gtimer)); if (e.textContent !== v) e.textContent = v; }
     for (const e of el.querySelectorAll('[data-have]')) { const v = `(have ${api.fmt(SNSx().diploStock(api.S(), e.dataset.have))})`; if (e.textContent !== v) e.textContent = v; }
+    const part = el.querySelector('[data-wait]');           // the next part of a story: the time runs, and when it is up the subject opens
+    if (part) { const w = SNSx().commsTaleWait(api.S(), fid); if (w) { const v = partIn(w); if (part.textContent !== v) part.textContent = v; } else if (scene === 'talk' && t - inputAt > 1500) talk(); }
     relHtml(); chipsHtml();
     alarmBar();
     // a subject came or went while the hub is up: show it, never under a finger that is about to tap
@@ -972,11 +975,13 @@
     if (k === 'Enter' || k === ' ') {
       const f = document.activeElement, b = f && f !== el && el.contains(f) && f.closest('button');
       if (typing() || !b) { keyed = true; e.preventDefault(); if (!e.repeat) advance(); }
+      // an answer is final: the key that ended the text, still held or pressed a second time, must not give one unread
+      else if (b.dataset.cm === 'ans' && (e.repeat || now() - listAt < 400)) e.preventDefault();
       return true;                                          // on a button the browser's own click does it
     }
     if (k === 'ArrowDown' || k === 'ArrowUp') {
       const b = [...Q.list.querySelectorAll('.cm-ans')], i = b.indexOf(document.activeElement);
-      e.preventDefault(); keyed = true; if (b.length) b[i < 0 ? 0 : (i + (k === 'ArrowDown' ? 1 : -1) + b.length) % b.length].focus();
+      e.preventDefault(); keyed = true; listAt = 0; if (b.length) b[i < 0 ? 0 : (i + (k === 'ArrowDown' ? 1 : -1) + b.length) % b.length].focus();
       return true;
     }
     return true;                                            // no game key works behind an open channel
