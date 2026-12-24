@@ -3902,6 +3902,7 @@ const INSET_BOTTOM = ['opsdeck', 'centerconsole', 'rightconsole', 'baseres', 'do
 const INSET_BLOCKERS = ['topbar', 'nextline', 'raidhud', 'raidtip', 'raidfeed', 'raidcallout', 'sweepbanner', 'buildbanner', 'outpostbanner', 'worldbar', 'worldpanel',
   'overlay', 'transit', 'centerconsole', 'rightconsole', 'baseres', 'dock', 'drawertoggle', 'toast', 'caretdock'];
 const _insetVals = {};
+let insetScreen = '';
 let insetRaid = null;   // the raid the insets were last published for (renderAll re-measures when it changes)
 function shownBox(id) {
   const el = $(id);
@@ -3990,6 +3991,7 @@ function updateLayoutInsets() {
   const gb = !(S && S.raid) && coachEl && !coachEl.hidden && coachEl.querySelector('.co-bubble'), gr = gb && gb.getBoundingClientRect();
   if (gr && gr.width) blocks.push({ l: gr.left - vr.left, t: gr.top - vr.top, r: gr.right - vr.left, b: gr.bottom - vr.top + 4 });
   window.__uiBlocks = blocks;
+  window.__uiAway = !(S && S.raid) && screen !== 'base';   // the base's own panels are put away: world3d.js keeps the last sizes
 }
 
 // ---------------------------------------------------------------- SCREEN ORIENTATION
@@ -10535,7 +10537,8 @@ function renderAll() {
   if (S.siege) siegeLive();   // a siege card or strip that was just drawn shows its running count at once
   // A raid that just opened (or ended) publishes its HUD and deck insets now, not on the next 150 ms poll: the 3D view
   // reads them once to open the raid already framed (waiting for the poll made scouting start with a slide)
-  if ((S.raid || null) !== insetRaid) { insetRaid = S.raid || null; updateLayoutInsets(); }
+  // The same on every change of screen: the base came back with the panel not yet measured and slid sideways (24 Dec 2026, Founder)
+  if ((S.raid || null) !== insetRaid || screen !== insetScreen) { insetRaid = S.raid || null; insetScreen = screen; updateLayoutInsets(); window.__uiInsetRev = (window.__uiInsetRev || 0) + 1; }
 }
 
 // ---------------------------------------------------------------- building focus & actions

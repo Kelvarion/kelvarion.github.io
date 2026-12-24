@@ -109,6 +109,7 @@ function setGuideFrame(on) {   // off: the camera stays where the player has it;
 }
 let cam = { az: -0.60, pol: HOME_FRAME.land.pol, dist: HOME_FRAME.land.dist, target: new THREE.Vector3(HOME_FRAME.land.x, 0, HOME_FRAME.land.z) };
 let baseLift = 0;   // the base view's vertical lift in px on a phone (8 Dec 2026), set each frame in the camera update
+let baseSnap = false;   // the next base picture takes its shift at once
 let baseShift = 0;  // and its sideways shift when the console is a column on the right (a sideways phone, 9 Dec 2026)
 // `cam` is where input wants the camera; `view` is what is drawn. The view eases toward cam every frame, and a
 // released drag keeps gliding (panGlide), so the base and raid cameras feel weighted rather than glued to the finger.
@@ -11233,7 +11234,7 @@ let raidFrame = null, raidAutoDist = 0, raidOffY = 0;
 const RAID_REFIT_S = 0.35;
 const raidEase = { t: 1, y0: 0, y1: 0, d0: 0, d1: 0, dist: false };
 const _rfCam = new THREE.PerspectiveCamera(40, 1, 0.5, 360), _rfV = new THREE.Vector3();
-let cachedHudB = 0, cachedBotInset = 0, cachedSideInset = 0, cachedDeskInset = 0, insetAt = 0;
+let cachedHudB = 0, cachedBotInset = 0, cachedSideInset = 0, cachedDeskInset = 0, insetAt = 0, insetRev = 0;
 // ---- beta.44 item 12: the live defense in the picture.
 // The fight's camera is fitted, not hand-placed: Forward Command and the attackers' entry point (with the width the wave spawns on)
 // are projected through a stand-in camera and the nearest distance is taken at which both lie inside the free part of the view, which
@@ -11337,8 +11338,8 @@ function defViewTick(s, wantMode) {
   defCam.fit = fit; camGoal = Object.assign({}, fit);
 }
 function readInsets(now) {
-  if (now - insetAt < 250 && insetAt > 0) return;
-  insetAt = now;
+  if (insetAt > 0 && (window.__uiAway || (now - insetAt < 250 && insetRev === window.__uiInsetRev))) return;   // on another screen the panel is not there: the base keeps the place it had
+  insetAt = now; insetRev = window.__uiInsetRev;
   const st = document.documentElement.style;
   const t = parseFloat(st.getPropertyValue('--hud-b')), b = parseFloat(st.getPropertyValue('--bot-inset'));
   cachedHudB = isFinite(t) ? t : 0;
@@ -11564,7 +11565,7 @@ function drawFrame(s, selInfo, c, ts) {
     paceSettle(1500);   // a new scene builds and compiles: its first frames say nothing about the settings
     container.classList.toggle('world-view', wantMode === 'world');
     worldLayout = null;
-    baseLift = 0; baseShift = 0;
+    baseLift = 0; baseShift = 0; baseSnap = wantMode === 'base';   // coming back, the base stands in its place in the first picture (24 Dec 2026, Founder: the camera slid on every return)
     if (wantMode !== 'world' && camera.view?.enabled) camera.clearViewOffset();
     if (sectorGroup) sectorGroup.visible = (wantMode === 'base');
     if (hq) hq.visible = (wantMode === 'base');
@@ -11748,8 +11749,9 @@ function drawFrame(s, selInfo, c, ts) {
     }
     if (TITLE.k > 0) lift = Math.round(lift * (1 - TITLE.k) + viewH * (TITLE_POSE[homeKind] || TITLE_POSE.land).lift * TITLE.k);
     const goal = TITLE.k * viewW * (TITLE_POSE[homeKind] || TITLE_POSE.land).shift + (1 - TITLE.k) * baseShiftRest();
-    let shift = TITLE.k > 0 ? goal : baseShift + (goal - baseShift) * Math.min(1, dt * 9);
+    let shift = TITLE.k > 0 || baseSnap ? goal : baseShift + (goal - baseShift) * Math.min(1, dt * 9);
     if (Math.abs(goal - shift) < 0.5) shift = goal;
+    baseSnap = false;
     const v = camera.view, on = !!(lift || shift);
     const fv = 40 + ((TITLE_POSE[homeKind] || TITLE_POSE.land).fov || 40) * TITLE.k - 40 * TITLE.k;
     if (Math.abs(camera.fov - fv) > 0.01) { camera.fov = fv; camera.updateProjectionMatrix(); }   // an upright screen looks through a wider lens on the title
@@ -11832,8 +11834,16 @@ function layoutWorldCamera() {
   const top = Math.max(55, bar.bottom - origin.top + 5);
   const available = Math.max(100, Math.min(right, bottom - top));
   if (LOOK) {
-    // the globe stands a quarter taller than the free space: its crown in view, its foot behind the bars
-    const free = Math.max(100, bottom - top), rad = Math.min(free * 0.625, right * 0.485), cy = top + 10 + rad;
+    // The globe stands in the middle of the free space at every zoom (24 Dec 2026, Founder: "The planet is off center in this screen
+    // now"; item 121 had hung it from its crown, so zoomed out it sat low). Where it clears the map's bar in the corner, that space
+    // begins at the top rail and not under the bar.
+    const railB = Math.max(46, document.getElementById('topbar').getBoundingClientRect().bottom - origin.top) + 5;
+    let free = Math.max(100, bottom - top), cy = (top + bottom) / 2;
+    if (!compact && railB < top) {
+      const f = bottom - railB, y = (railB + bottom) / 2, r = Math.min(f * 0.48, right * 0.485);
+      if (Math.hypot(Math.max(0, right / 2 - (bar.right - origin.left)), Math.max(0, y - (bar.bottom - origin.top))) > r + 8) { free = f; cy = y; }
+    }
+    const rad = Math.min(free * 0.48, right * 0.485);
     const a = Math.atan(rad / (h / 2) * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)));
     camera.setViewOffset(w, h, (w - right) / 2, h / 2 - cy, w, h);
     worldLayout = { fit: PLANET_R / Math.sin(a) / WORLD_HOME.dist, w, h, right, top, bottom, stacked, compact };
