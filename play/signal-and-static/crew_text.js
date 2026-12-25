@@ -74,7 +74,7 @@
         { id: 'fear', ask: "What are you afraid of?",
           lines: ["Geese. | 'There are no geese on Kerros.'", "That's what they want you to think."] },
         { id: 'after', ask: "What will you do when this is over?",
-          lines: ["Is it going to be over?", "I'd like to build something. And then stand next to it, and it's still there."] },
+          lines: ["Is it going to be over?", "I'd like to build something. And then stand next to it, ~and it's still there.~"] },
         { id: 'notes', ask: "Have you ever read the safety notes?",
           lines: ["There are notes? | 'There were.'"] },
       ],
@@ -204,7 +204,7 @@
       lines: [
         "(A desk. Everything on it lies at right angles. So does the woman behind it.)",
         "Ilse Brandt. I kept the Ledger's books for eleven years. Now I keep yours. You do not have books. You have a heap. | Entered under: heap.",
-        "I did the math on this uprising the night before I joined it. We lose.",
+        "I did the math on this uprising the night before I joined it.^ We lose.",
       ],
       options: [
         { say: "Then why did you join?",
@@ -219,7 +219,7 @@
       lines: [
         "(An old man, washing his hands. He takes his time over it.)",
         "Amadi Vance. They call me Doc. I trained on goats. People complain more and heal slower.",
-        "After every raid you show a number. Loot, stars, minutes. I keep the other one. The ones who did not come back.",
+        "After every raid you show a number. Loot, stars, minutes. I keep the other one.^ The ones who did not come back.",
       ],
       options: [
         { say: "How many are there?",
@@ -265,7 +265,7 @@
     { id: 'forest', who: 'wren', when: 'metBrood',
       lines: [
         "So you've been talking to a forest. Brandt put it in the minutes. We all sat there and looked at the minutes.",
-        "My grandmother was a resin farmer. On Verdant-9. I'm not asking you to ask them. I just wanted somebody to know.",
+        "My grandmother was a resin farmer.^ On Verdant-9. I'm not asking you to ask them. I just wanted somebody to know.",
       ],
       options: [
         { say: "What was her name?",
@@ -279,7 +279,7 @@
     { id: 'morning', who: 'wren', when: 'metNull',
       lines: [
         "You called me this morning. You said: good morning, Wren, how are the socks. That was nice.",
-        "You didn't call me this morning, did you.",
+        "You didn't call me this morning,^ did you.",
       ],
       options: [
         { say: "No. I did not.",
@@ -308,7 +308,7 @@
       lines: [
         "(Doc is not in his infirmary. There is ice behind him, and a door in the ice.)",
         "Your machines found this. It says AUTOMATA FOUNDRY. It made soldiers who do not get tired, do not bleed and never had a mother.",
-        "I am asking you not to open it.",
+        "I am asking you ~not to open it.~",
       ],
       options: [
         { say: "It stays shut.",

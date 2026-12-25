@@ -900,6 +900,12 @@ body {
   display: none;
 }
 
+/* the objective's bar fits the 44 px strip at every step (it stood 3 px over its lower edge from the Firewall on) */
+#raidhud .rh-title > .rh-bar {
+  height: 4px;
+  margin-top: 1px;
+}
+
 #raidhud .raidclock {
   font-size: calc(16px * var(--ts, 1));
   line-height: 1.1;

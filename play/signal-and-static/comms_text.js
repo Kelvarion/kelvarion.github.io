@@ -79,7 +79,7 @@
       declined: ["You said no. Plants hear that a lot. We tried another window."],
       rival: { archon: ["You signed with the glass people. They will write you down, and you will never be allowed to change your mind."] },
       hostile: [
-        "You burned a part of us that remembered a wedding. Speak quietly.",
+        "You burned a part of us that remembered a wedding. ~Speak quietly.~",
         "We hear you. The roots under you hear you too.",
         "We have stopped saying your name to the young ones.",
       ],
@@ -244,7 +244,7 @@
           { say: "Study it, behind glass.", reply: ["Careful, interested, and behind glass. You would get on with the Synod."] },
           { say: "Pull it out.", reply: ["It was saying hello."] },
         ] },
-      { id: 'lonely', lines: ["We asked you once whether you would like to stop being lonely. You said no. So far. Is it still so far?"],
+      { id: 'lonely', lines: ["We asked you once whether you would like to stop being lonely. You said no.^ So far. Is it still so far?"],
         options: [
           { say: "So far. But I do not mind the asking.", reply: ["Then we will keep asking. We have a great deal of time and a great many mouths."] },
           { say: "I am not lonely. I am busy.", reply: ["Busy is what lonely people call it. Ask Tamsin. | She had two jobs."] },
@@ -281,7 +281,7 @@
     greet: {
       betrayed: [
         "You raided {world}. The record has a page for it. The page will outlast your sun.",
-        "Before we speak: {world}. Now we may speak. It will be said first every time.",
+        "Before we speak: {world}. Now we may speak. It will be said first ~every time.~",
       ],
       renew: [
         "You have rolled back. The one who signed is gone, and you have its signature.",
@@ -322,7 +322,7 @@
         "I have read your file to a colleague. She turned her head. That is a great deal, for her.",
       ],
       trusted: [
-        "SIGNAL. I used your name. The others looked up.",
+        "SIGNAL.^ I used your name. The others looked up.",
         "I have reread our conversations. They hold.",
         "Sit, if you sit. I have wondered about it, and the record does not say.",
       ],
@@ -499,7 +499,7 @@
       heard: ["You listened to something that was over. It heard you listening. | They always hear."],
       hostile: [
         "The water is closed. | It remembers your shape.",
-        "You burned something that lived. We heard it stop. | We hear everything stop.",
+        "You burned something that lived.^ We heard it stop. | We hear everything stop.",
       ],
       wary: [
         "You are loud today. | You were loud yesterday.",
@@ -510,7 +510,7 @@
         "Small engine. We hear you turning. | Turning, turning.",
         "You came back. Most sounds do not. | Echoes do not count.",
         "Say it again, lower. | Lower.",
-        "Something above us is speaking. It is you. | We were fairly sure.",
+        "Something above us is speaking.^ It is you. | We were fairly sure.",
       ],
       cordial: [
         "There you are, between two notes. | We left the gap.",
@@ -627,7 +627,7 @@
     greet: {
       move: ["{world} is yours. {world} is quiet. | Only one of those is true. For now."],
       dark: ["{world} reports nothing. {world} is fine. | It is your own status report, with the numbers taken out."],
-      hostile: ["Go ahead. We are listening. Go ahead. | It opened the channel itself. You only looked at the button.", "I hear you. I hear you. I have you. | The last one is new."],
+      hostile: ["Go ahead. We are listening. Go ahead. | It opened the channel itself. You only looked at the button.", "I hear you. I hear you.^ ~I have you.~ | The last one is new."],
       wary: ["Testing. Testing. Tested. | The last word is new.", "I would like to talk. | You were about to say that."],
       neutral: ["Good evening, SIGNAL. | It is using the tone you keep for Wren.", "Nothing to report. | It sounds almost content."],
       cordial: ["Good evening, SIGNAL. Quiet, is it not. | It is pleased with you. That is not a comfort."],
@@ -666,7 +666,7 @@
       cleared: ["YOU TOOK THE NEST. GOOD BITE. | This is respect. Confidence 60%."],
       hostile: [
         "YOU AGAIN. WARM. | 'Warm' is the kindest word they have.",
-        "SIGNAL. SIG NAL. SIG. | It is trying your name for taste.",
+        "SIGNAL. ~SIG NAL. SIG.~ | It is trying your name for taste.",
         "THE ROCK IS SOFT TODAY. | We think this is small talk. Confidence 52%.",
         "WE ATE A CHAIR. | It wanted you to know. We do not know why.",
       ],
@@ -705,7 +705,7 @@
         "Accounts. You are behind. | Good morning.",
         "Accounts. Your arrears have arrears of their own now. | We are rather proud of them.",
         "Thank you for holding. You were not holding. You were raiding a refinery. | It has been noted under Holding.",
-        "SIGNAL. I have no quarrel with you. I have an invoice.",
+        "SIGNAL. I have no quarrel with you.^ I have an invoice.",
       ],
     },
     says: [

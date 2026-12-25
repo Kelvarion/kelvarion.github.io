@@ -63,8 +63,8 @@
     // the Power Station's card (beta.22, ruling 88): shown the first time its tag is tapped, and again on every tap
     vent: { name: 'Power Station', line: 'Cell Runners carry charged power cells from here to your relay', free: 'nothing: it never runs dry', gives: 'Power for every Cell Runner you hire' },
     // what changed, shown once per version to a returning player (item 65). A new id shows it again
-    news: { id: 'beta.53', title: 'What’s new', close: 'Close', lines: [
-      'In calls, every answer is now typed out and spoken. Text speed is in the settings.',
+    news: { id: 'beta.54', title: 'What’s new', close: 'Close', lines: [
+      'In calls, every answer is typed out and spoken. New: a log of the call, and text speed in the settings.',
       'A faction you have a treaty with no longer attacks your base.',
       'Tank shells and rockets now fly where the barrel points.',
       'New in the Workshop: Signal Reserve raises your maximum Signal in raids.',
