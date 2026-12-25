@@ -26,7 +26,7 @@
 			"step": "installPlugin",
 			"pluginData": {
 				"resource": "url",
-				"url": "https://kelvarionworks.com/downloads/kelvarion-contractor-quote-block-lite-v1.0.1.zip"
+				"url": "https://kelvarionworks.com/downloads/kelvarion-contractor-quote-block-lite-v1.0.4.zip"
 			},
 			"options": {
 				"activate": true,
