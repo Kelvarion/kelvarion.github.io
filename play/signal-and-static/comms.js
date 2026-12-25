@@ -16,6 +16,7 @@
 })(typeof window !== 'undefined' ? window : (typeof globalThis !== 'undefined' ? globalThis : this), function (root) {
   'use strict';
   const HAS_DOC = typeof document !== 'undefined';
+  const press = () => (HAS_DOC && document.documentElement.classList && !document.documentElement.classList.contains('is-touch') ? 'Click' : 'Tap');
   const words = () => root.SNS_COMMS_TEXT;
   const cast = () => root.SNS_CREW_TEXT;
   const media = fid => { const M = root.SNS_COMMS_MEDIA; return (M && M.files && M.files[fid]) || {}; };
@@ -331,7 +332,7 @@
             <div class="cm-you" hidden></div>
             <div class="cm-words"></div><div class="cm-sr" aria-live="polite" aria-atomic="true"></div>
             <div class="cm-res" hidden></div>
-            <div class="cm-go" aria-hidden="true">Tap to go on</div>
+            <div class="cm-go" aria-hidden="true">${press()} to go on</div>
           </div>
           <div class="cm-list"></div>
         </section>
@@ -391,7 +392,7 @@
     Q.voice.innerHTML = voiceOn
       ? '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5zM15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a7.8 7.8 0 0 1 0 11"/></svg>'
       : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5zM16 9.5l5 5M21 9.5l-5 5"/></svg>';
-    const t = voiceOn ? 'Voices on. Tap to turn them off.' : 'Voices off. Tap to turn them on.';
+    const t = voiceOn ? `Voices on. ${press()} to turn them off.` : `Voices off. ${press()} to turn them on.`;
     Q.voice.title = t; Q.voice.setAttribute('aria-label', t); Q.voice.setAttribute('aria-pressed', String(voiceOn));
   }
 
@@ -1143,8 +1144,11 @@
     lineEl.innerHTML = `<button data-act="comms_open" data-f="${f}" style="--fc:${color(f)}" title="${esc(nm)}"><span class="cm-face">${M.chip ? `<img src="${M.chip}" alt="" onerror="this.remove()">` : ''}<b>${esc(initial(f))}</b></span><span>${esc(who)} ${crew ? 'is calling' : 'would like a word'}</span></button>`;
     lineEl.hidden = false; lineEl.dataset.f = f;
     let top = 0;                                            // under whatever already holds the strip below the top bar
-    for (const e of [document.querySelector('.top-rail'), ...['worldbar', 'nextline', 'buildbanner'].map(i => document.getElementById(i))]) { const r = e && !e.hidden ? e.getBoundingClientRect() : null; if (r && r.width > 2 && r.top < 150) top = Math.max(top, r.bottom); }
+    for (const e of [document.querySelector('.top-rail'), ...document.querySelectorAll('#overlay .grp-strip, #overlay .scr-bar'), ...['worldbar', 'nextline', 'buildbanner'].map(i => document.getElementById(i))]) { const r = e && !e.hidden ? e.getBoundingClientRect() : null; if (r && r.width > 2 && r.top < 150) top = Math.max(top, r.bottom); }
     lineEl.style.top = Math.round(top + 6) + 'px';
+    // a list on an upright phone starts right under the tabs: there the sign lies on the goal row and covers no card
+    const goal = innerWidth <= 560 && document.querySelector('#overlay .grp-strip') && !document.querySelector('#overlay .gal-map') && document.querySelector('.tr-guide'), gr = goal && goal.getBoundingClientRect();
+    lineEl.classList.toggle('on-goal', !!(gr && gr.width > 2)); if (gr && gr.width > 2) lineEl.style.top = Math.max(0, Math.round(gr.bottom - lineEl.firstChild.offsetHeight)) + 'px';
     const cb = document.querySelector('#coach:not([hidden]) .co-bubble'), a = cb && cb.getBoundingClientRect(), z = lineEl.firstChild.getBoundingClientRect();   // and never under the guide's card
     if (a && a.width && a.left < z.right && a.right > z.left && a.top < z.bottom + 6 && a.bottom > z.top - 6) lineEl.style.top = Math.round(a.bottom + 8) + 'px';
     sfx('toast');

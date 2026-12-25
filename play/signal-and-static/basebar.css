@@ -1,0 +1,120 @@
+/* The base without a panel (24 December 2026, ruling 350): the row for a chosen building, the round Build button, the bubbles
+   over the buildings and the one window. Sizes, corners and colours come from the set at the top of ui_theme_v2.css. */
+.basebar { position: absolute; left: var(--rail-inset, 0px); right: 0; bottom: var(--tabs-h); z-index: 12; padding: 0 8px 8px; display: flex; flex-direction: column; align-items: center; gap: 6px; pointer-events: none; }
+.basebar[hidden] { display: none; }
+.bb-head { display: flex; flex-direction: column; align-items: center; gap: 3px; max-width: 100%; }
+.bb-head b, .bb-head span { max-width: 100%; border-radius: var(--r-1); background: rgba(9, 16, 28, .88); color: var(--ui-ink); text-align: center; }
+.bb-head b { padding: 3px 14px; font: 700 var(--fs-4)/1.2 "Chakra Petch", Inter, sans-serif; }
+.bb-head span { padding: 3px 12px; font: 600 var(--fs-2)/1.25 "Chakra Petch", Inter, sans-serif; color: var(--ui-ink-2); }
+.bb-row { display: flex; justify-content: center; align-items: stretch; gap: 8px; max-width: 100%; }
+.bb-btn { position: relative; flex: 0 1 132px; width: 132px; min-width: 0; min-height: 88px; padding: 8px 6px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; pointer-events: auto; cursor: pointer;
+  border: 1.5px solid var(--ui-line-strong); border-radius: var(--r-3); background: linear-gradient(180deg, #22375a, var(--ui-card)); color: var(--ui-ink); box-shadow: 0 4px 0 #060c16, 0 8px 18px rgba(0, 0, 0, .45); font: 700 var(--fs-2)/1.15 "Chakra Petch", Inter, sans-serif; text-align: center; }
+.bb-btn:hover:not([disabled]) { filter: brightness(1.14); }
+.bb-btn:active:not([disabled]) { box-shadow: 0 1px 0 #060c16; }   /* how far it goes down: the one rule for the press in ui_theme_v2.css */
+.bb-btn.main { border-color: #6ee7b7; background: linear-gradient(180deg, #1c8560, #146349); }
+.bb-btn.hot { border-color: var(--ui-danger); }
+.bb-btn.cue { box-shadow: 0 0 0 2px var(--ui-reward), 0 4px 0 #060c16; }
+.bb-btn.building { border-color: var(--ui-action); }
+.bb-btn .art { width: 30px; height: 30px; flex: none; }
+.bb-btn .art.glyph { border: 0; background: none; box-shadow: none; }
+.bb-btn .art.glyph .ico { width: 24px; height: 24px; color: currentColor; }
+.bb-p { font: 600 var(--fs-1)/1 "Chakra Petch", Inter, sans-serif; color: inherit; opacity: .9; }
+.bb-l { max-width: 100%; }   /* a word is never broken apart */
+.bb-s { max-width: 100%; display: flex; flex-wrap: wrap; justify-content: center; gap: 1px 7px; font: 600 var(--fs-1)/1.2 "Chakra Petch", Inter, sans-serif; color: var(--ui-ink-2); }
+.bb-btn.main .bb-s { color: #e7fff5; }
+.bb-s.good { color: #6ee7b7; }
+.bb-s .rc { white-space: nowrap; }
+.bb-btn.main .rc.data { color: #d3a6ff; }   /* the Data price on a green button: 4.2 to 1 was too weak */
+.bb-s .rc.short, .bb-pay .rc.short { color: #ffb3bf; text-decoration: underline; }   /* what is missing: red and underlined */
+.bb-btn[disabled] { opacity: 1; cursor: not-allowed; background: #131d2e; border-style: dashed; color: var(--ui-mute); box-shadow: none; }
+.bb-btn[disabled] .art { filter: grayscale(.7) brightness(.85); }
+.bb-btn kbd { position: absolute; left: 6px; top: 5px; padding: 0 4px; border: 1px solid var(--ui-line-strong); border-radius: var(--r-1); font: 600 12px/1.3 "Chakra Petch", Inter, sans-serif; color: var(--ui-ink-2); background: rgba(6, 12, 22, .5); }
+.bb-btn em, .bb-build em { position: absolute; right: -5px; top: -7px; padding: 1px 7px; border-radius: 999px; background: var(--ui-reward); color: #221a02; font: 700 var(--fs-1)/1.4 "Chakra Petch", Inter, sans-serif; }
+.basebar .buy-mul-bar { pointer-events: auto; align-self: stretch; margin: 0; }   /* as high and as bright as the buttons beside it */
+.basebar .buy-mul-bar .bm-btn.bm-cycle { flex-direction: column; gap: 5px; min-width: 60px; height: 100%; padding: 0 6px; border: 1.5px solid var(--ui-line-strong); border-radius: var(--r-3); background: linear-gradient(180deg, #22375a, var(--ui-card)); box-shadow: 0 4px 0 #060c16, 0 8px 18px rgba(0, 0, 0, .45); font-weight: 700; }
+.basebar .buy-mul-bar .bm-btn small { margin: 0; color: var(--ui-ink); font: inherit; }
+.bb-win .bt .ico { width: 13px; height: 13px; margin-right: 4px; vertical-align: -2px; }
+.bb-build { position: relative; align-self: flex-end; width: 84px; height: 84px; border-radius: 50%; display: grid; place-content: center; justify-items: center; gap: 2px; pointer-events: auto; cursor: pointer; border: 2px solid #6ee7b7; background: linear-gradient(180deg, #1c8560, #146349); color: #fff; box-shadow: 0 4px 0 #060c16, 0 8px 18px rgba(0, 0, 0, .5); font: 700 var(--fs-2)/1 "Chakra Petch", Inter, sans-serif; }
+.bb-build .ico { width: 28px; height: 28px; }
+.bb-build em { right: 2px; top: -2px; }
+html.is-touch .bb-btn kbd { display: none; }
+@media (pointer: coarse) { .bb-btn kbd { display: none; } }
+
+/* a bubble: light, so it reads as speech and not as a name plate; its small tail points at the building */
+.labels .tag.basebldg.bub { flex-direction: row; gap: 6px; min-height: 36px; padding: 4px 12px 4px 8px; border: 2px solid #fff; border-radius: 999px; background: #fff7e0; color: #26200f; box-shadow: 0 4px 12px rgba(0, 0, 0, .45); font: 700 var(--fs-2)/1.1 "Chakra Petch", Inter, sans-serif; animation: none; }
+.labels .tag.basebldg.bub::after { content: ""; position: absolute; left: 50%; bottom: -9px; margin-left: -7px; border: 7px solid transparent; border-bottom: 0; border-top-color: #fff7e0; }
+.labels .tag.basebldg.bub .ico { width: 18px; height: 18px; color: #26200f; }
+.labels .tag.basebldg.bub.bad { background: #ffd9de; border-color: var(--ui-danger); color: #4a0713; }
+.labels .tag.basebldg.bub.bad::after { border-top-color: #ffd9de; }
+.labels .tag.basebldg.bub.bad .ico { color: #4a0713; }
+
+/* the window; the base stays visible behind it */
+.modal:has(> .box.bb-win) { background: rgba(5, 8, 14, .4); }
+.modal .box.bb-win { display: flex; flex-direction: column; width: min(calc(720px * var(--ts, 1)), 100%); padding: 0; overflow: hidden; }
+.modal .box.bb-win.win-info, .modal .box.bb-win.win-defense { width: min(calc(540px * var(--ts, 1)), 100%); }
+.modal .box.bb-win > .m-head { flex: none; position: static; margin: 0; padding: 10px 12px 10px 18px; border-bottom: 1px solid var(--ui-line); background: var(--ui-panel); }
+.bb-x { background: #a3263a !important; border-color: #ff9aa9 !important; color: #fff !important; font-size: var(--fs-3); }
+.bb-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 12px 18px 16px; }
+.bb-body > * + * { margin-top: 10px; }
+.bb-body .sq-roles { margin-top: 10px; display: grid; gap: 4px; }
+.bb-body > p { margin: 0; font-size: var(--fs-2); line-height: 1.45; color: var(--ui-ink-2); }
+.bb-foot { flex: none; display: flex; justify-content: center; align-items: center; gap: 10px; padding: 10px 18px 14px; border-top: 1px solid var(--ui-line); background: var(--ui-panel); }
+.bb-foot .btn { min-height: 48px; min-width: min(260px, 100%); display: inline-flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 10px; font-size: var(--fs-2); }
+.bb-line { margin-top: 10px; }
+.bb-line .btn { min-height: var(--tap); display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.bb-facts { display: grid; gap: 1px; border-radius: var(--r-2); overflow: hidden; background: var(--ui-line); font-size: var(--fs-2); }
+.bb-facts > div { display: flex; justify-content: space-between; gap: 12px; padding: 8px 12px; background: var(--ui-card); color: var(--ui-ink-2); }
+.bb-facts + p { margin-top: 10px; }
+.bb-facts b { display: inline-flex; flex-wrap: wrap; justify-content: flex-end; gap: 2px 10px; color: var(--ui-ink); text-align: right; font-variant-numeric: tabular-nums; }
+.bb-win .cc-meters { display: grid; gap: 6px; margin-top: 10px; }
+.bb-win .meter { display: grid; height: auto; min-height: 20px; }   /* its words may take a second line (large text on a narrow phone) */
+.bb-win .meter > i { grid-area: 1 / 1; height: auto; align-self: stretch; }
+.bb-win .meter > .meter-txt { grid-area: 1 / 1; position: relative; inset: auto; white-space: normal; text-align: center; line-height: 1.15; padding: 2px 8px; }
+.bb-win .build-tray.bb-tray { display: grid; grid-template-columns: repeat(auto-fill, minmax(calc(128px * var(--ts, 1)), 1fr)); gap: 10px; overflow: visible; padding: 2px; }
+.bb-win .build-tray.bb-tray .build-card { width: auto; min-height: 150px; }
+.bb-win .fleetcards { grid-template-columns: repeat(auto-fill, minmax(calc(150px * var(--ts, 1)), 1fr)); gap: 8px; }
+.bb-win .sqtypes { margin-top: 12px; }
+.bb-win .finish-btn { margin-top: 10px; width: 100%; }
+
+@media (min-width: 1500px) and (min-height: 740px) {   /* a wide window: --ts already starts higher there, so text is 14 px or more and prices 16; the windows are a third wider */
+  .modal .box.bb-win { width: min(calc(820px * var(--ts, 1)), 100%); }
+  .modal .box.bb-win.win-info, .modal .box.bb-win.win-defense { width: min(calc(620px * var(--ts, 1)), 100%); }
+  .bb-win :is(.rc, .rc b, .cost, .bt, .cy, .bb-facts b) { font-size: var(--fs-2); }
+  .bb-win .build-tray.bb-tray { grid-template-columns: repeat(auto-fill, minmax(calc(150px * var(--ts, 1)), 1fr)); }
+  .bb-win .build-tray.bb-tray .build-card { min-height: 176px; }
+  .bb-win .fleetcards { grid-template-columns: repeat(auto-fill, minmax(calc(180px * var(--ts, 1)), 1fr)); }
+  .bb-win .meter { min-height: 22px; }
+  .bb-btn { flex-basis: 150px; width: 150px; }
+}
+@media (max-width: 760px) {
+  .basebar { padding: 0 6px 6px; }
+  .bb-row { gap: 5px; width: 100%; }
+  .bb-btn { flex: 1 1 0; width: auto; min-height: 76px; padding: 6px 2px; border-radius: var(--r-2); font-size: 12px; font-size: max(12px, calc(12.5px * min(var(--ts, 1), 1.1))); }
+  .bb-btn .art { width: 26px; height: 26px; }
+  .bb-s { font-size: 12px; gap: 0 4px; }
+  .bb-s .rc .ico, .bb-s .rc .art { width: 12px; height: 12px; }
+  .bb-s .rc { gap: 1px; letter-spacing: -.02em; }
+  .bb-head b { font-size: var(--fs-3); }
+  .bb-build { width: 72px; height: 72px; }
+  .bb-body { padding: 10px 12px 14px; }
+  .bb-win .ds-row { flex-wrap: wrap; row-gap: 6px; }   /* the ship on its own line, its buttons below: side by side the name and the seats were cut */
+  .bb-win .ds-row :is(.ds-main, .ds-acts) { flex: 1 1 100%; }
+  .bb-win .ds-row .ds-buy { flex: 1 1 0; min-width: 0; min-height: var(--tap); }
+  .basebar .buy-mul-bar .bm-btn.bm-cycle { min-width: 44px; padding: 0 4px; border-radius: var(--r-2); }
+  /* large text: five buttons need the whole width, so "Buy" stands above the row, beside the name */
+  html:is([data-textsize="130"], [data-textsize="150"]) .bb-row { position: relative; }
+  html:is([data-textsize="130"], [data-textsize="150"]) .bb-row .buy-mul-bar { position: absolute; right: 0; bottom: calc(100% + 6px); height: var(--tap); }
+  html:is([data-textsize="130"], [data-textsize="150"]) .bb-row .buy-mul-bar .bm-btn.bm-cycle { flex-direction: row; }
+  html:is([data-textsize="130"], [data-textsize="150"]) .bb-win .sk-call { flex-direction: column; align-items: flex-start; }
+  html:is([data-textsize="130"], [data-textsize="150"]) .basebar:has(.buy-mul-bar) .bb-head { margin-right: 72px; }
+}
+@media (max-height: 500px) and (min-width: 561px) {   /* a phone held sideways: the main tabs stand at the left, the row may use the whole foot */
+  .basebar { bottom: 0; padding-bottom: calc(6px + var(--sa-b, 0px)); }
+  .bb-head { flex-direction: row; gap: 6px; }
+  .bb-head b { font-size: var(--fs-2); }
+  .bb-btn { flex: 0 1 118px; width: 118px; min-height: 68px; padding: 4px; gap: 2px; }
+  .bb-btn .art { width: 24px; height: 24px; }
+  .modal .box.bb-win { max-height: calc(100dvh - 12px); }
+  .modal .box.bb-win > .m-head { padding-block: 4px; }
+  .bb-foot { padding-block: 6px; }
+}

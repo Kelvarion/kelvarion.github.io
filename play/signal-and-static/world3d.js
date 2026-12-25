@@ -96,7 +96,7 @@ let hangarShip = null, hangarLiftoffT = 0, lastLiftoffSeen = 0;
 // a little toward it: it keeps every lode on screen at 1280x720, 1920x1080 and a 412 px phone (checked with World.projectGround).
 // Item 115: closer and lower. `short` is a sideways phone (its distance is multiplied by 1.18 further down), `land` a desktop.
 const HOME_FRAME = LOOK
-  ? { land: { x: 0, z: 9, dist: 37, pol: 0.98 }, short: { x: -2.5, z: 8, dist: 30.5, pol: 1.0 }, port: { x: -1, z: 13, dist: 30, pol: 0.94 } }
+  ? { land: { x: -2, z: 7.6, dist: 37, pol: 0.98 }, short: { x: -0.3, z: 4.7, dist: 30.5, pol: 1.0 }, port: { x: -4.2, z: 10.8, dist: 30, pol: 0.94 } }
   : { land: { x: 0, z: 10.5, dist: 36, pol: 0.90 }, short: { x: 0, z: 10.5, dist: 36, pol: 0.90 }, port: { x: 0, z: 14, dist: 30, pol: 0.90 } };
 let homePortrait = false, homeKind = 'land';
 // While the guide's card stands in the picture on a sideways phone (its first minutes), Forward Command stands lower, free of the card.
@@ -118,6 +118,12 @@ const panGlide = { x: 0, z: 0 };
 let lastPanAt = 0, pointerHeld = false;
 let camGoal = null;
 let transitStart = null, labelEls = {}, activeMode = 'base';
+// A raid drives the same camera as the base. What the base's camera showed is put away when a raid opens and brought back when it ends
+// (24 Dec 2026: every raid left the base turned round, near and off its middle). A move that was still under way counts as made.
+let homeCam = null, homeLand = null, baseHeld = false, snapUntil = 0;
+function camPose() { const g = camGoal || { x: cam.target.x, z: cam.target.z, dist: cam.dist, pol: cam.pol, az: cam.az }; return { x: g.x, z: g.z, dist: g.dist, pol: g.pol, az: g.az }; }
+function camSet(p) { cam.target.set(p.x, 0, p.z); cam.dist = p.dist; cam.pol = p.pol; cam.az = p.az; camGoal = null; panGlide.x = panGlide.z = 0; view.mode = ''; }
+function camHome() { const f = homeFrame(); return { x: f.x, z: f.z, dist: f.dist, pol: f.pol, az: -0.60 }; }
 
 // Base defense skirmish, Haulers & landed Dropship Strip 3D objects
 let _dbgDeathN = 0, dbgDeathSlow = 1;   // dev (__dbgVis.deathTest, deathSlow): kill a dummy unit; slow every death for screenshots
@@ -1005,20 +1011,52 @@ function* paintPlanet(w, h, anchors, look) {
 }
 
 // ---------------------------------------------------------------- material helpers
-function b64ToBuf(b64) {
-  const bin = atob(b64); const u = new Uint8Array(bin.length);
-  for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
-  return u.buffer;
-}
-function loadModels() {
-  const loader = new THREE.GLTFLoader();
-  const names = Object.keys(window.SNS_MODELS || {});
-  return Promise.all(names.map(n => new Promise(res => {
-    loader.parse(b64ToBuf(window.SNS_MODELS[n]), '', g => {
+// The base models come in two files (24 Dec 2026, night-start): Forward Command first, the other four buildings and the breach
+// charge second (tools/pack_base_models.py; modelpack.js opens them). A new game starts as soon as Forward Command is there:
+// none of the others stands yet, so empty places keep their seats until KIT.wait ends. Any other game waits for both.
+const KIT = { wait: false };
+const HQ_FILE = 'base_hq.js', KIT_FILE = 'base_rest.js';
+function readModel(n) {
+  const pack = window.SNS_PACK && window.SNS_PACK[n];
+  if (!pack || models[n]) return Promise.resolve();
+  return new Promise(res => {
+    new THREE.GLTFLoader().parse(SNSModelPack.toGlb(pack), '', g => {
       g.scene.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
-      models[n] = markTreeShared(g.scene); res();
+      models[n] = markTreeShared(g.scene); delete window.SNS_PACK[n]; res();
     }, err => { console.error('model', n, err); res(); });
-  })));
+  });
+}
+const modelFile = f => window.SNSBoot ? SNSBoot.file(f) : Promise.resolve();
+const slice = () => new Promise(r => setTimeout(r, 0));   // the page breathes between two models
+async function readKit() {
+  await modelFile(KIT_FILE);
+  for (const n in window.SNS_PACK || {}) if (n !== 'hq') { await slice(); await readModel(n); }
+}
+async function loadModels(all) {
+  await modelFile(HQ_FILE); await readModel('hq');
+  if (all) { await readKit(); prepNewModels(); return; }
+  KIT.wait = true;
+  prepNewModels();
+  const end = () => { KIT.wait = false; };
+  readKit().then(async () => { await bootOver; prepNewModels(); await seatKit(); }).then(end, e => { console.error('models', e); end(); });
+}
+// an empty place for a building whose model is still on its way
+function kitSeat(id) {
+  const g = new THREE.Group(), hit = new THREE.Mesh(new THREE.CylinderGeometry(3.4, 3.4, 4.6, 8), new THREE.MeshBasicMaterial({ visible: false }));
+  hit.position.y = 2.0; hit.userData.baseId = id; g.add(hit);
+  return { g, hit, accentMat: null, seat: true };
+}
+async function seatKit() {
+  todLastAt = -1e9; todLastH = -1;   // the lamps of the new models take the hour's light
+  for (const id in NEW_BASE) {
+    await slice();
+    const old = baseObjs[id]; if (!old || !old.seat) continue;
+    const neu = makeBaseBuildingMesh(id);
+    neu.g.position.copy(old.g.position); neu.g.visible = old.g.visible;
+    for (const c of old.g.children.slice()) if (c !== old.hit) neu.g.add(c);   // its soft shadow
+    old.g.parent.add(neu.g); old.g.parent.remove(old.g); old.hit.geometry.dispose(); old.hit.material.dispose();
+    baseObjs[id] = neu;
+  }
 }
 function clone(name, owner) {
   const src = models[name];
@@ -1059,7 +1097,7 @@ function tintBlueTeam(g) {
 // ---------------------------------------------------------------- new Blender base models (game/assets/models_base.js)
 // The alpha keeps its camera, UI and gameplay; only these meshes are swapped when the new models are loaded.
 const NEW_BASE = { barracks: 'barracks', hangar: 'pad', refinery: 'hub', lab: 'spire' };
-const hasNewModels = () => !!(models.hub && models.seam_a);
+const hasNewModels = () => !!models.hq;
 // ---------------------------------------------------------------- key light (lighting pass, 7 Dec 2026)
 // One sun in one place for the home base, outposts and raids: in the west, a touch north, 45 degrees up (azimuth as
 // cam.az: 0 = +Z, the raid camera's side). Both default cameras see it on their left, so cast shadows run off to the
@@ -1242,7 +1280,7 @@ function frameTitle(dt, t) {   // sets the asked-for and the drawn view together
   const set = p => { cam.target.set(p.x, 0, p.z); cam.dist = p.dist; cam.pol = p.pol; cam.az = p.az; Object.assign(view, { x: p.x, z: p.z, dist: p.dist, pol: p.pol, az: p.az }); camGoal = null; panGlide.x = panGlide.z = 0; };
   if (TITLE.on) {
     const p = TITLE_POSE[homeKind] || TITLE_POSE.land, still = reducedMotionQ && reducedMotionQ.matches;
-    TITLE.t += dt;
+    if (!BOOT.on) TITLE.t += dt;   // the still of index.html is the picture before the drift begins
     set({ x: p.x, z: p.z, dist: p.dist, pol: p.pol, az: -0.50 + (still ? 0 : Math.sin(TITLE.t * 0.035) * 0.25) });   // half a degree a second at most, and back
     return;
   }
@@ -1414,6 +1452,8 @@ function syncTodLights() {
   if (!scene) return;
   // Only keep night PointLights in the scene when dusk/night is active: idle PointLights at noon still run per-fragment PBR loops.
   const n = (activeMode !== 'world' && todCur.night > 0.02) ? (Q().todLights || 0) : 0;
+  if (n !== todLights.length && nightWait(n)) return;
+  NIGHT.tier = qualityMode; NIGHT.seen.add(qualityMode + n);
   while (todLights.length > n) scene.remove(todLights.pop());
   while (todLights.length < n) { const l = new THREE.PointLight(0xffe6c2, 0, 23, 2); scene.add(l); todLights.push(l); }
 }
@@ -2035,7 +2075,6 @@ function paintMat(m) {
 function prepNewModels() {
   if (!hasNewModels()) return;
   skyEnvTex();
-  todModelEmissives = [];
   const seenE = new Set(), seenT = new Set();
   const maxTex = qualityMode === 'low' ? 512 : qualityMode === 'medium' ? 1024 : 0;
   const aniso = qualityMode === 'low' ? 1 : qualityMode === 'medium' ? 4 : 8;
@@ -2053,8 +2092,9 @@ function prepNewModels() {
     cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
     tex.image = cv; tex.needsUpdate = true;
   };
-  for (const n of ['hq', 'hub', 'depot', 'barracks', 'pad', 'spire', 'works', 'seam_a', 'seam_b', 'well_a']) {
-    if (!models[n]) continue;
+  for (const n of ['hq', 'hub', 'barracks', 'pad', 'spire']) {
+    if (!models[n] || models[n].userData.prepped) continue;
+    models[n].userData.prepped = true;
     models[n].traverse(o => {
       if (!o.isMesh || !o.material) return;
       const m = o.material;
@@ -2987,7 +3027,7 @@ function detailSignalBuilding(g, id, accent) {
 }
 
 function makeBaseBuildingMesh(id) {
-  if (hasNewModels() && NEW_BASE[id]) return makeNewBaseBuilding(id);
+  if (models[NEW_BASE[id]]) return makeNewBaseBuilding(id);
   const g = new THREE.Group();
   const bluePanel = matArmor(TEAM.armor, TEAM.trim);
   const darkPanel = matArmor(TEAM.navy);
@@ -7374,7 +7414,7 @@ function autoAdjust(ts, eff, busy) {
 }
 
 // ---------------------------------------------------------------- init & controls
-function init(el, pickCb) {
+function init(el, pickCb, opt) {   // opt.fresh: a new game, nothing but Forward Command stands
   container = el; onPick = pickCb;
   msaaActive = Q().msaa;
   renderer = new THREE.WebGLRenderer({ antialias: msaaActive, powerPreference: qualityMode === 'low' ? 'low-power' : 'high-performance' });
@@ -7433,8 +7473,7 @@ function init(el, pickCb) {
   }
   window.addEventListener('resize', resize);
   resize();
-  return loadModels().then(() => {
-    prepNewModels();
+  return loadModels(!(opt && opt.fresh)).then(() => {
     hq = clone('hq', 'signal');
     if (!hasNewModels()) tintBlueTeam(hq);   // the new HQ is already painted; tinting would muddy its textures
     if (hasNewModels()) detailSignalBuilding(hq, 'hq', matColor(TEAM.pale, TEAM.glow, 0.9));
@@ -7451,6 +7490,7 @@ function init(el, pickCb) {
     homeHq = baseObjs.hq;
     scene.add(hq);
     ready = true;
+    if (!BOOT.on) BOOT.over(); else { const end = () => { if (document.hidden) setTimeout(end, 1000); else bootEnd(); }; setTimeout(end, BOOT.max + 2000); }   // whatever happens, the cover goes
     paceSettle(3000);   // first draws compile shaders and upload textures: no frame-rate verdicts yet
   });
 }
@@ -7470,7 +7510,11 @@ function resize() {
   const portrait = w / h < 0.9;
   cam.fit = portrait ? 2.6 : 1;
   const kind = portrait ? 'port' : h <= 500 && w > h ? 'short' : 'land', was = homeKind; homeKind = kind; const hf = homeFrame();   // the guide's frame too, when it is on
-  if (kind !== was) { homePortrait = portrait; if (activeMode !== 'raid' && activeMode !== 'world') { cam.target.x = hf.x; cam.target.z = hf.z; cam.dist = hf.dist; cam.pol = hf.pol; } }
+  insetAt = 0; snapUntil = performance.now() + 400;   // the panels are read again and the base stands beside them at once
+  if (was === 'land' && kind !== 'land') homeLand = activeMode === 'raid' ? homeCam : camPose();   // a browser window made narrow and wide again: the view comes back as it was
+  if (kind !== was && activeMode === 'raid') homeCam = kind === 'land' && homeLand ? homeLand : camHome();
+  else if (kind === 'land' && was !== 'land' && homeLand) { homePortrait = portrait; camSet(homeLand); homeLand = null; }
+  else if (kind !== was) { homePortrait = portrait; if (activeMode !== 'raid') { cam.target.x = hf.x; cam.target.z = hf.z; cam.dist = hf.dist; cam.pol = hf.pol; } }
   else if (portrait && !defCam) cam.target.z = hf.z;
   if (defCam && defCam.key && (defCam.key.w !== w || defCam.key.h !== h)) defCam.key = null;   // the defense view is fitted again for a new shape (beta.44 item 12), not when only the picture quality steps
   camera.updateProjectionMatrix();
@@ -7483,15 +7527,16 @@ function bindControls(el) {
   let dragged = false, pinch0 = 0, dist0 = 0;
   const raidLabel = target => activeMode === 'raid' && target.closest('[data-raid-building]');
   const worldLabel = target => activeMode === 'world' && target.closest('[data-world-pin]');
+  const baseTag = e => activeMode === 'base' && e.target !== canvas && !!e.target.closest && !!e.target.closest('.tag');   // a mouse may take hold of the ground through a name (24 Dec 2026): a press is still the name's own
   el.addEventListener('pointerdown', e => {
     const label = raidLabel(e.target);
-    const pin = worldLabel(e.target);
-    if (e.target !== canvas && !label && !pin) return;
+    const pin = worldLabel(e.target), tag = e.pointerType === 'mouse' && baseTag(e);
+    if (e.target !== canvas && !label && !pin && !tag) return;
     if (e.button < 0 || e.button > 2) return;
     if (!pts.size) dragged = false;
     pointerHeld = true; warmTouchAt = performance.now(); panGlide.x = panGlide.z = 0;
     if (e.button === 1) e.preventDefault();
-    el.setPointerCapture(e.pointerId);
+    if (!tag) el.setPointerCapture(e.pointerId);   // held by the view only once it is a drag, else the name would lose its click
     let dragGhost = false;
     if (activeMode === 'base' && buildGhost && e.pointerType !== 'mouse' && e.button === 0 && pts.size === 0) {
       aimRay(e.clientX, e.clientY);
@@ -7499,7 +7544,7 @@ function bindControls(el) {
       if (pt && Math.hypot(pt.x - buildGhost.x, pt.z - buildGhost.z) <= 3.6) dragGhost = true;
     }
     pts.set(e.pointerId, {
-      x: e.clientX, y: e.clientY, button: e.button, mode: activeMode, dragGhost,
+      x: e.clientX, y: e.clientY, button: e.button, mode: activeMode, dragGhost, tag,
       buildingId: label ? label.dataset.raidBuilding : null,
       worldPinId: pin ? pin.dataset.worldPin : null,
     });
@@ -7542,7 +7587,9 @@ function bindControls(el) {
       return;
     }
     const dx = e.clientX - p.x, dy = e.clientY - p.y;
+    if (p.tag && !(e.buttons & 7)) { pts.delete(e.pointerId); if (!pts.size) pointerHeld = false; return; }   // let go outside the window
     if (!dragged && Math.hypot(dx, dy) < 6) return;
+    if (p.tag && !dragged) try { el.setPointerCapture(e.pointerId); } catch (_) { /* gone already */ }
     dragged = true;
     el.classList.add(activeMode === 'world' ? 'world-dragging' : 'raid-dragging');
     const prevX = p.x, prevY = p.y;
@@ -7593,6 +7640,7 @@ function bindControls(el) {
     }
     if (pts.size < 2) { if (pinch0) panGlide.x = panGlide.z = 0; pinch0 = 0; }
     if (!pts.size) el.classList.remove('raid-dragging', 'world-dragging');
+    if (p.tag && click) return;   // the name answers its click itself
     if (click && p.button === 0 && p.worldPinId) selectWorldPin(p.worldPinId);
     else if (click && (p.button === 0 || ((activeMode === 'raid' || (activeMode === 'base' && buildGhost)) && p.button === 2))) pick(e, p);
   };
@@ -7600,7 +7648,7 @@ function bindControls(el) {
   el.addEventListener('pointercancel', end);
   el.addEventListener('lostpointercapture', end);
   el.addEventListener('wheel', e => {
-    if (e.target !== canvas && !raidLabel(e.target) && !worldLabel(e.target)) return;
+    if (e.target !== canvas && !raidLabel(e.target) && !worldLabel(e.target) && !baseTag(e)) return;
     e.preventDefault();
     if (activeMode === 'world') {
       if (worldLocked) return;
@@ -7612,13 +7660,14 @@ function bindControls(el) {
       const pixels = e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? el.clientHeight : 1);
       const f = Math.exp(THREE.MathUtils.clamp(pixels, -240, 240) * 0.0011);
       const nd = Math.max(camMinDist(), Math.min(camMaxDist(), cam.dist * f));
-      // zoom toward the point under the cursor
+      // The ground under the mouse stays under it, in and out: seen from the drawn camera it lies `off` distances from the middle of
+      // the view, whatever the zoom. (Out again used to leave the base beside the middle.)
       aimRay(e.clientX, e.clientY);
       const pt = ray.ray.intersectPlane(groundPlane, new THREE.Vector3());
-      if (pt && nd < cam.dist) {
-        const k = 1 - nd / cam.dist;
-        cam.target.x += (pt.x - cam.target.x) * k * 0.9;
-        cam.target.z += (pt.z - cam.target.z) * k * 0.9;
+      if (pt && nd !== cam.dist) {
+        const k = (cam.dist - nd) / Math.max(1, view.dist);
+        cam.target.x += (pt.x - view.x) * k;
+        cam.target.z += (pt.z - view.z) * k;
         clampTarget(cam.target);
       }
       cam.dist = nd;
@@ -7724,6 +7773,7 @@ const BC_AT_POINTER = { beacon: 1, overclock: 1 };
 // a touch also tries a few points round the tap, so a finger beside a thin mast still finds it
 const TAP_RING = [[0, 0], [0, -10], [0, 10], [-10, 0], [10, 0]];
 // Defence turrets (base mode): a click within 12 px of a turret picks it before the building behind it
+const BLDG_RING = [[0, 0]].concat([10, 20, 30].flatMap(r => Array.from({ length: 8 }, (_, i) => [Math.round(r * Math.cos(i * Math.PI / 4)), Math.round(r * Math.sin(i * Math.PI / 4))])));
 const TURRET_RING = [[0, 0], [12, 0], [-12, 0], [0, 12], [0, -12], [8, 8], [-8, 8], [8, -8], [-8, -8]];
 // Soldiers (squad picks): a mouse also tries a few points a few pixels round the pointer, so a near miss still picks the
 // nearest trooper (8 Dec 2026: the mouse missed ~18% of a trooper's body; a touch uses TAP_RING)
@@ -7941,12 +7991,12 @@ function pick(e, pointer) {
   const baseHits = [];
   for (const id in baseObjs) if (baseObjs[id].hit && baseObjs[id].g.visible) baseHits.push(baseObjs[id].hit);
   for (const k in padObjs) if (padObjs[k].hit && padObjs[k].g.visible) baseHits.push(padObjs[k].hit);
-  const bh = ray.intersectObjects(baseHits, false)[0];
+  const bh = e.pointerType === 'mouse' ? ray.intersectObjects(baseHits, false)[0] : ringHit(baseHits, e.clientX, e.clientY, BLDG_RING);   // a finger takes the nearest building within 30 px
   if (bh) {
     if (bh.object.userData.shipSlot != null) {
       const sl = bh.object.userData.shipSlot;
       const pad = padObjs[sl];
-      if (pad) padFocus(pad);
+      if (pad && !standsClear(pad.g.position)) padFocus(pad);
       onPick({ kind: 'dropship_slot', slot: sl });
       return;
     }
@@ -7959,7 +8009,7 @@ function pick(e, pointer) {
   if (sh) {
     const sid = sh.object.userData.siteId;
     const pos = siteObjs[sid].g.position;
-    camGoal = { x: pos.x, z: pos.z, dist: cam.dist, pol: cam.pol, az: cam.az };
+    if (!standsClear(pos)) camGoal = { x: pos.x, z: pos.z, dist: cam.dist, pol: cam.pol, az: cam.az };
     onPick({ kind: 'site', id: sid });
   } else onPick(null);
 }
@@ -7968,14 +8018,15 @@ function pick(e, pointer) {
 // camera the player set (cam), so it holds while the view still eases, and from the map too.
 let _scCam = null;
 function standsClear(pos) {
-  if (homeKind !== 'land' || !viewW || !viewH || TITLE.on || TITLE.k > 0) return false;
+  if (!viewW || !viewH || TITLE.on || TITLE.k > 0) return false;
   if (activeMode === 'base') readInsets(performance.now());
   const c = _scCam || (_scCam = new THREE.PerspectiveCamera(40, 1, 0.1, 1000)), t = camGoal || { x: cam.target.x, z: cam.target.z, dist: cam.dist, pol: cam.pol, az: cam.az };
   c.aspect = viewW / viewH;
-  c.position.set(t.x + t.dist * Math.sin(t.pol) * Math.sin(t.az), t.dist * Math.cos(t.pol), t.z + t.dist * Math.sin(t.pol) * Math.cos(t.az));
+  const D = t.dist * (cam.fit || 1) * (viewH <= 500 && viewW > viewH ? 1.18 : 1);   // the same factors as the drawn picture
+  c.position.set(t.x + D * Math.sin(t.pol) * Math.sin(t.az), D * Math.cos(t.pol), t.z + D * Math.sin(t.pol) * Math.cos(t.az));
   c.lookAt(t.x, 0, t.z); c.setViewOffset(viewW, viewH, baseShiftRest(), baseLiftRest(), viewW, viewH); c.updateMatrixWorld(true);
   const v = new THREE.Vector3(pos.x, 1, pos.z).project(c), x = (v.x + 1) / 2 * viewW, y = (1 - v.y) / 2 * viewH;
-  return v.z < 1 && x > 2 * cachedDeskInset + 40 && x < viewW - 60 && y > Math.max(cachedHudB, 46) + 50 && y < viewH - 90;
+  return v.z < 1 && x > (homeKind === 'land' ? 2 * cachedDeskInset + 40 : cachedRailInset + 14) && x < viewW - (homeKind === 'land' ? 60 : 14) && y > Math.max(cachedHudB, 46) + (homeKind === 'short' ? 10 : 50) && y < viewH - (homeKind === 'short' ? 40 : 90);
 }
 function focusBuilding(id) {
   const B = window.SNS && SNS.BASE_BUILDINGS && SNS.BASE_BUILDINGS[id];
@@ -8024,7 +8075,7 @@ function getPreload() {
 }
 const homeEdge = () => !(lastBaseState && SNS.activeOutpost(lastBaseState));
 function setBuildPreview(id, initPos, opts) {
-  const pre = getPreload();
+  const pre = KIT.wait ? null : getPreload();   // a hologram is kept for good: none is made before the models are here
   if (buildGhost && buildGhost.cached) { if (pre) pre.releaseBuildPreview(); }
   else if (buildGhost && buildGhost.g) disposeTree(buildGhost.g);
   if (buildGhost && buildGhost.origin) { disposeTree(buildGhost.origin); disposeTree(buildGhost.tether); }
@@ -8106,8 +8157,17 @@ function setBuildPreview(id, initPos, opts) {
   moveBuildGhost(sx, sz);
 }
 
+// With a mouse the building follows the pointer, also on the way to its Build button: there it lay on the Lodes, red, and the
+// button went dead under the hand (25 Dec 2026, a new game played by mouse). It goes back to where it last stood still and green.
+function ghostRest() {
+  const g = buildGhost; if (!g) return;
+  if (g.ok && performance.now() - (g.at || 0) > 250) return;   // it stands still and may stand there
+  if (g.rest) moveBuildGhost(g.rest[0], g.rest[1]);
+}
 function moveBuildGhost(x, z) {
   if (!buildGhost) return;
+  const now = performance.now(); if (buildGhost.ok && now - (buildGhost.at || 0) > 250) buildGhost.rest = [buildGhost.x, buildGhost.z];
+  buildGhost.at = now;
   const sx = Math.round(x * 2) / 2, sz = Math.round(z * 2) / 2;
   buildGhost.x = sx; buildGhost.z = sz;
   if (!buildGhost.cached) buildGhost.g.position.set(sx, 0.08, sz);
@@ -8139,7 +8199,8 @@ function getBuildPreview() {
 function focusPoint(x, z, dist, wide) {   // wide: the live base defence frames the whole approach, past the base-footprint zoom limit (never in a raid or the world view)
   // beta.44 item 12: a wide call hands the camera to the defense view (defViewTick fits Forward Command and the attackers' entry point
   // into the free part of the picture and holds it there); any other call, recenter() or the fight's end takes it back
-  if (wide && activeMode === 'base') { if (!defCam) defCam = { key: null, fit: null, at: 0 }; if (defCam.fit) { camGoal = Object.assign({}, defCam.fit); return; } } else defCam = null;
+  if (wide && activeMode === 'base') { if (!defCam) { keepView(); defCam = { key: null, fit: null, at: 0 }; } if (defCam.fit) { camGoal = Object.assign({}, defCam.fit); return; } } else { if (defCam) keptView = null; defCam = null; }
+  if (!wide && !(dist > 0) && activeMode === 'base' && standsClear({ x: x || 0, z: z || 0 })) return;   // a pad, a new building's place, a Dropship: in plain view already, the picture stays the player's (24 Dec 2026)
   const d = dist > 0 ? Math.max(camMinDist(), Math.min(wide && activeMode === 'base' ? Math.max(camMaxDist(), 66) : camMaxDist(), dist)) : cam.dist;
   camGoal = { x: x || 0, z: z || 0, dist: d, pol: cam.pol, az: cam.az };
 }
@@ -8150,8 +8211,20 @@ function zoomWorld(factor) {
   if (worldLocked) return;
   worldCamGoal.dist = THREE.MathUtils.clamp(worldCamGoal.dist * factor, 19, 48);
 }
-function recenter() {
-  defCam = null;
+// A look that ends (the camp of a siege, a fight on the base) gives the player's own picture back, not the home frame (24 Dec 2026)
+let keptView = null;
+function keepView() { if (activeMode === 'base' && !keptView) keptView = camPose(); }
+function backView() {
+  const v = keptView, held = defCam && defCam.fit, far = held && Math.hypot(held.x - cam.target.x, held.z - cam.target.z) + Math.abs(held.dist - cam.dist) > 1.5 && !camGoal;   // moved by hand meanwhile: that picture stays
+  keptView = null; defCam = null;
+  if (homeKind !== 'land') { recenter(); return; }
+  if (!v) return;   // given back already
+  if (activeMode !== 'base') { if (activeMode === 'raid') homeCam = v; else camSet(v); return; }
+  if (!far) camGoal = v;
+}
+function recenter(now) {   // now: the base is about to be shown, or shown anew (another site): it stands there at once
+  defCam = null; keptView = null;
+  if (now) { if (activeMode === 'raid') homeCam = camHome(); else camSet(camHome()); return; }
   if (activeMode === 'world') { Object.assign(worldCamGoal, WORLD_HOME); worldCamRate = 7; return; }
   const hf = homeFrame(), raid = activeMode === 'raid';
   if (LOOK && raid) { camGoal = { x: 0, z: 2.4, dist: raidAutoDist || 42, pol: RAID_POL, az: 0 }; return; }
@@ -8191,15 +8264,26 @@ function addWorldLabel(id, style, name, detail) {
   worldLabelEls[id] = label;
 }
 
+// On a computer the globe turns only for a base that cannot be seen well: over the edge, or outside the free part of the picture
+function pinStandsClear(p) {
+  if (homeKind !== 'land' || worldLocked) return false;
+  const c = worldCam, dx = Math.sin(c.pol) * Math.sin(c.az), dy = Math.cos(c.pol), dz = Math.sin(c.pol) * Math.cos(c.az), l = p.pos.length() || 1;
+  if ((p.pos.x * dx + p.pos.y * dy + p.pos.z * dz) / l < 0.72) return false;
+  if (activeMode !== 'world' || !viewW) return true;
+  const v = p.pos.clone().project(camera), x = (v.x + 1) / 2 * viewW, y = (1 - v.y) / 2 * viewH, pan = document.getElementById('worldpanel'), r = pan && !pan.hidden && pan.offsetWidth ? pan.offsetLeft : viewW;
+  return x > 60 && x < r - 60 && y > 110 && y < viewH - 110;
+}
 function focusWorldBase(id) {
   if (worldLocked && id !== worldLockId) return;
   const p = worldPinObjs[id];
   if (!p) { pendingWorldFocus = id; return; }
   pendingWorldFocus = null;
+  if (pinStandsClear(p)) return;
   const lat = p.lat * Math.PI / 180;
   const lon = p.lon * Math.PI / 180;
   worldCamRate = 7;
   Object.assign(worldCamGoal, { az: lon, pol: Math.max(0.28, Math.min(Math.PI - 0.28, Math.PI / 2 - lat)) });
+  if (homeKind === 'land' && activeMode !== 'world') Object.assign(worldCam, worldCamGoal);   // asked for on another screen: the map opens there
 }
 
 // The globe is built in steps (globeSteps yields between them): in quiet moments at the base, or behind the still of the
@@ -8571,17 +8655,18 @@ function shadeByHeight(g, lo, hi) {
   for (let i = 0; i < p.count; i++) { const k = lo + (hi - lo) * (p.getY(i) - y0) / h; c.setXYZ(i, c.getX(i) * k, c.getY(i) * k, c.getZ(i) * k); }
   return g;
 }
-// The height a straight ray down would find on a raid's floor (a square PlaneGeometry, laid flat): the same two triangles a
+// The height a straight ray down would find on a raid's floor or a base's ground (a square PlaneGeometry, laid flat): the same two triangles a
 // cell, looked up instead of tested one by one. The rays over 4,608 triangles were 0.5 s of the first raid opening at a
-// four times slower CPU.
+// four times slower CPU, and a third of building the base at the start (23,328 triangles).
 function gridFloorY(floor, g, x, z) {
   const p = floor.geometry.attributes.position, N = g.seg, fx = (x + g.size / 2) / g.size * N, fz = (z + g.size / 2) / g.size * N;
   if (!(fx >= 0 && fz >= 0 && fx <= N && fz <= N)) return 0;
   const i = Math.min(N - 1, Math.floor(fx)), j = Math.min(N - 1, Math.floor(fz)), u = fx - i, v = fz - j, row = N + 1;
-  const b = p.getZ((j + 1) * row + i), d = p.getZ(j * row + i + 1);
+  const at = k => g.turned ? p.getY(k) : p.getZ(k);   // turned: the points themselves were laid flat, not the mesh
+  const b = at((j + 1) * row + i), d = at(j * row + i + 1);
   let y;
-  if (u + v <= 1) { const a = p.getZ(j * row + i); y = a + (d - a) * u + (b - a) * v; }
-  else { const c = p.getZ((j + 1) * row + i + 1); y = c + (b - c) * (1 - u) + (d - c) * (1 - v); }
+  if (u + v <= 1) { const a = at(j * row + i); y = a + (d - a) * u + (b - a) * v; }
+  else { const c = at((j + 1) * row + i + 1); y = c + (b - c) * (1 - u) + (d - c) * (1 - v); }
   return y + floor.position.y || 0;
 }
 function addLandscape(parent, surface, biome, seed, clearRadius, reservations = [], dryLand = () => true, groves = null) {
@@ -9114,6 +9199,7 @@ function buildSector(s) {
     metalness: sec.biome === 'glass' ? 0.22 : 0.05,
   });
   ground = new THREE.Mesh(geo, groundMat);
+  ground.userData.gridFloor = { size: 116, seg: 108, turned: true };
   ground.receiveShadow = true;
   sectorGroup.add(ground);
   let groves = null;
@@ -9176,14 +9262,14 @@ function buildSector(s) {
   // Base Buildings around HQ
   for (const id of ['barracks', 'hangar', 'refinery', 'lab', 'dome']) {
     const B = SNS.BASE_BUILDINGS[id];
-    const built = makeBaseBuildingMesh(id);
+    const built = KIT.wait && NEW_BASE[id] ? kitSeat(id) : makeBaseBuildingMesh(id);
     if (occupier) paintOutpost(built.g, occupier);
     built.g.position.set(B.wx, 0.08, B.wz);
     sectorGroup.add(built.g);
     baseObjs[id] = built;
     const lab = mkLabel('basebldg', true);
-    lab.addEventListener('click', ev => { ev.stopPropagation(); focusBuilding(id); if (onPick) onPick({ kind: 'base', id }); });
-    labelEls['base_' + id] = lab;
+    lab.addEventListener('click', ev => { ev.stopPropagation(); focusBuilding(id); if (onPick) onPick({ kind: 'base', id, bubble: true }); });
+    lab.dataset.spot = id; labelEls['base_' + id] = lab;
   }
   // Ruling 301: a soft contact shadow grounds each structure on the deck
   const aoMat = new THREE.MeshBasicMaterial({ map: blobTex(), color: 0x000000, transparent: true, opacity: 0.55, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
@@ -9193,8 +9279,8 @@ function buildSector(s) {
     ao.position.y = y; ao.raycast = () => {}; parent.add(ao);
   }
   const hqLab = mkLabel('hq basebldg', true);
-  hqLab.addEventListener('click', ev => { ev.stopPropagation(); focusBuilding('hq'); if (onPick) onPick({ kind: 'base', id: 'hq' }); });
-  labelEls.hq = hqLab;
+  hqLab.addEventListener('click', ev => { ev.stopPropagation(); focusBuilding('hq'); if (onPick) onPick({ kind: 'base', id: 'hq', bubble: true }); });
+  hqLab.dataset.spot = 'hq'; labelEls.hq = hqLab;
 
   // Player-placed Defense Turrets are synced dynamically in frameBase() from s.baseLayout!
 
@@ -9276,7 +9362,7 @@ function buildSector(s) {
     hit.position.set(0, PAD_HIT_H / 2, 0.2); hit.userData.shipSlot = pd.slot; pg.add(hit);
     shipStripGroup.add(pg);
     const lab = mkLabel('basebldg b-cyan', true);
-    lab.addEventListener('click', ev => { ev.stopPropagation(); padFocus(pd); if (onPick) onPick({ kind: 'dropship_slot', slot: pd.slot }); });
+    lab.addEventListener('click', ev => { ev.stopPropagation(); if (!standsClear(pg.position)) padFocus(padObjs[pd.slot]); if (onPick) onPick({ kind: 'dropship_slot', slot: pd.slot }); });
     labelEls['pad_' + pd.slot] = lab;
     padObjs[pd.slot] = { g: pg, slab, ring, hit, ship: null, lvl: 0, x: pd.x, z: pd.z, a: pd.a || 0 };
   }
@@ -11253,7 +11339,7 @@ let raidFrame = null, raidAutoDist = 0, raidOffY = 0;
 const RAID_REFIT_S = 0.35;
 const raidEase = { t: 1, y0: 0, y1: 0, d0: 0, d1: 0, dist: false };
 const _rfCam = new THREE.PerspectiveCamera(40, 1, 0.5, 360), _rfV = new THREE.Vector3();
-let cachedHudB = 0, cachedBotInset = 0, cachedSideInset = 0, cachedDeskInset = 0, insetAt = 0, insetRev = 0;
+let cachedHudB = 0, cachedBotInset = 0, cachedSideInset = 0, cachedDeskInset = 0, cachedRailInset = 0, insetAt = 0, insetRev = 0;
 // ---- beta.44 item 12: the live defense in the picture.
 // The fight's camera is fitted, not hand-placed: Forward Command and the attackers' entry point (with the width the wave spawns on)
 // are projected through a stand-in camera and the nearest distance is taken at which both lie inside the free part of the view, which
@@ -11291,7 +11377,7 @@ function defViewFree(now) {
     const r = btns.getBoundingClientRect(), tag = btns.querySelector('.df-tag'), y = r.top - renderer.domElement.getBoundingClientRect().top - (tag && tag.hidden ? 18 : 0);
     if (r.height > 0 && y - top > 200) bot = Math.min(bot, y);
   }
-  return { l: 2 * cachedDeskInset + DEF_CAM_PAD, t: top + DEF_CAM_PAD, r: viewW - cachedSideInset - DEF_CAM_PAD, b: bot - DEF_CAM_PAD };
+  return { l: 2 * cachedDeskInset + cachedRailInset + DEF_CAM_PAD, t: top + DEF_CAM_PAD, r: viewW - cachedSideInset - DEF_CAM_PAD, b: bot - DEF_CAM_PAD };
 }
 function defViewFit(flank, hq, F) {
   if (!camera || !viewW || !viewH || F.r - F.l < 40 || F.b - F.t < 40) return null;
@@ -11343,10 +11429,9 @@ function defViewFit(flank, hq, F) {
 function baseLiftRest() {
   const lift = viewW / Math.max(1, viewH) < 0.9 ? Math.round(viewH * 0.12) : 0;
   if (!LOOK || !lift) return lift;
-  const top = cachedHudB, bot = viewH - cachedBotInset, open = cachedBotInset > viewH * 0.45 && bot - top > 40;   // an upright phone with the console open: Forward Command stands in the strip above it
-  return open ? lift + Math.max(0, Math.round(viewH * 0.275 - (bot + 2))) : -Math.round(viewH * 0.05);   // console away: the base comes to the middle of the screen
+  return -Math.round(viewH * 0.11);   // no panel (ruling 350): the base stands in the middle of what is between the top line and the tabs
 }
-function baseShiftRest() { return LOOK && homeKind === 'land' ? -cachedDeskInset : Math.min(viewW * 0.3, cachedSideInset / 2); }   // a desktop console covers the left: the base moves right of it
+function baseShiftRest() { return LOOK && homeKind === 'land' ? -cachedDeskInset : Math.min(viewW * 0.3, (cachedSideInset - cachedRailInset) / 2); }   // a desktop console covers the left: the base moves right of it
 // once a frame: who owns the base camera, and whether the economy's tags are put away (place() reads defFightOn)
 function defViewTick(s, wantMode) {
   const bd = s && s.basedef, phase = bd ? bd.phase : 'idle', home = wantMode === 'base' && !(s && s.activeBase && s.activeBase !== 'hq');
@@ -11354,9 +11439,9 @@ function defViewTick(s, wantMode) {
   // a fight takes the camera once by itself, however it was started (from the briefing on another screen, after a reload); when the
   // player takes it back (Recenter, a tap that looks elsewhere) it is theirs for the rest of that fight
   const fight = bd && (phase === 'prep' || phase === 'live') ? bd.live : null;
-  if (fight && home && activeMode === 'base') { if (!defCam && defCamFor !== fight) defCam = { key: null, fit: null, at: 0 }; defCamFor = fight; } else if (!fight) defCamFor = null;
+  if (fight && home && activeMode === 'base') { if (!defCam && defCamFor !== fight) { keepView(); defCam = { key: null, fit: null, at: 0 }; } defCamFor = fight; } else if (!fight) defCamFor = null;
   if (!defCam) return;
-  if (!bd || phase === 'idle') { defCam = null; if (activeMode === 'base') recenter(); return; }
+  if (!bd || phase === 'idle') { if (activeMode === 'base') backView(); defCam = null; return; }
   if (!home || activeMode !== 'base') { defCam.key = null; return; }
   const now = performance.now();
   if (defCam.key && now - defCam.at < 200) return;
@@ -11366,22 +11451,33 @@ function defViewTick(s, wantMode) {
   if (k && k.flank === flank && k.w === viewW && k.h === viewH && k.hx === hq.x && k.hz === hq.z && Math.abs(k.side - cachedSideInset) < 1
     && Math.abs(k.F.l - F.l) <= DEF_CAM_TOL && Math.abs(k.F.t - F.t) <= DEF_CAM_TOL && Math.abs(k.F.r - F.r) <= DEF_CAM_TOL && Math.abs(k.F.b - F.b) <= DEF_CAM_TOL) return;
   if (pointerHeld) return;
+  // on a computer the fight is framed once: not at all when Forward Command and the side they come from are in plain view, and what
+  // opens or closes on the screen later does not move it again
+  if (homeKind === 'land') {
+    if (k && k.flank === flank && k.w === viewW && k.h === viewH && now - defCam.first > 1200) return;
+    if (!k) { const was = defCam; defCam = null; const seen = standsClear(hq) && standsClear(defViewEntry(flank)); defCam = was; defCam.first = now; if (seen) { defCam.still = true; defCam.fit = camPose(); } }
+    if (defCam.still) { defCam.key = { flank, w: viewW, h: viewH, hx: hq.x, hz: hq.z, side: cachedSideInset, F }; return; }
+  }
   const fit = defViewFit(flank, hq, F); if (!fit) return;
   defCam.key = { flank, w: viewW, h: viewH, hx: hq.x, hz: hq.z, side: cachedSideInset, F };
   defCam.fit = fit; camGoal = Object.assign({}, fit);
 }
+let insetAway = false;
 function readInsets(now) {
+  if (window.__uiAway) insetAway = true;
   if (insetAt > 0 && (window.__uiAway || (now - insetAt < 250 && insetRev === window.__uiInsetRev))) return;   // on another screen the panel is not there: the base keeps the place it had
-  insetAt = now; insetRev = window.__uiInsetRev;
+  if (insetAway && !window.__uiAway && homeKind === 'land') snapUntil = now + 400;   // back at the base in a window of another size: it stands there, it does not slide there
+  insetAway = !!window.__uiAway; insetAt = now; insetRev = window.__uiInsetRev;
   const st = document.documentElement.style;
   const t = parseFloat(st.getPropertyValue('--hud-b')), b = parseFloat(st.getPropertyValue('--bot-inset'));
   cachedHudB = isFinite(t) ? t : 0;
   cachedBotInset = isFinite(b) ? b : 0;
   cachedSideInset = parseFloat(st.getPropertyValue('--side-inset')) || 0;
+  cachedRailInset = parseFloat(st.getPropertyValue('--rail-inset')) || 0;   // the main tabs of a phone held sideways
   // a desktop console stands at the lower left (ui.js publishes its right edge, the same whether it is open or folded away): half of what it takes off the view
   cachedDeskInset = 0;
   const deskR = window.__uiDeskR || 0;
-  if (LOOK && homeKind === 'land' && deskR > viewW * 0.25 && deskR < viewW * 0.7) cachedDeskInset = Math.round(Math.min(deskR / 2, viewW * 0.24));
+  if (LOOK && homeKind === 'land' && deskR > Math.min(viewW * 0.25, 360) && deskR < viewW * 0.7) cachedDeskInset = Math.round(Math.min(deskR / 2, viewW * 0.24));
 }
 function fitRaidFrame(R) {
   const w = viewW, h = viewH;
@@ -11544,11 +11640,12 @@ function swapShot(from, to, plain) {
       }
       g.fillStyle = 'rgba(4,10,20,.2)'; for (let y = 0; y < h; y += 4) g.fillRect(0, y, w, 1);
     }
-    el.className = 'swap-still'; el.style.setProperty('--sw', still ? 1 : plain ? 1 : to === 'world' ? 0.86 : from === 'world' ? 1.28 : 1.07);
+    el.className = 'swap-still'; el.style.setProperty('--sw', still || homeKind === 'land' ? 1 : plain ? 1 : to === 'world' ? 0.86 : from === 'world' ? 1.28 : 1.07);
     if (el.parentNode !== container) container.insertBefore(el, renderer.domElement.nextSibling);
     el.style.display = ''; SWAP.live = 1; SWAP.wait = 2; SWAP.at = performance.now(); SWAP.turn = 0; swapNote(plain ? '' : to); if (!plain) container.classList.add('swapping');
   } catch (e) { SWAP.live = 0; if (SWAP.note) SWAP.note.hidden = true; }
   if (plain) return;
+  if (homeKind === 'land') return;   // on a computer a tab changes the picture and does not move it (24 Dec 2026, Founder)
   if (to === 'base' && !still) SWAP.arr = 0;
   if (to === 'world' && !still) worldCam.dist = worldCamGoal.dist * 1.3;
 }
@@ -11576,14 +11673,19 @@ function swapArrive(dt) {
 }
 function drawFrame(s, selInfo, c, ts) {
   if (!ready) return false;
-  lastWarmS = s; if (!warmStarted) warmWorldStart();
+  if (BOOT.on && !BOOT.at) BOOT.at = performance.now();
+  lastWarmS = s; if (!warmStarted && !BOOT.on && !KIT.wait) warmWorldStart();
   if (tierNext && !SWAP.live) tierStep(); else warmWatch(s, selInfo);
   // Opaque full-screen panels (Pipeline, Research, Star Chart...) hide the 3D view: draw one frame under them, then hold.
   if (!overlayEl) overlayEl = document.getElementById('overlay');
   if (overlayEl && !overlayEl.hidden && !s.raid) {
+    if (BOOT.on && ++BOOT.n > 2) bootEnd();   // a full page lies over the view: nobody waits for the picture under it
     if (overlayHeld) { lastT = performance.now(); return false; }
     overlayHeld = true;
-  } else overlayHeld = false;
+  } else {
+    if (overlayHeld && activeMode === 'base') baseHeld = true;
+    overlayHeld = false;
+  }
   if (!paceShouldDraw(ts)) return false;   // Battery Saver / low battery: only every n-th display frame
   const now = performance.now();
   paceDrawn(ts);
@@ -11601,6 +11703,9 @@ function drawFrame(s, selInfo, c, ts) {
   SWAP.next = null;
   if (wantMode !== activeMode) {
     swapShot(activeMode, wantMode);
+    if (wantMode === 'raid') homeCam = camPose();
+    else if (activeMode === 'raid') { camSet(homeCam || camHome()); homeCam = null; }
+    if (wantMode === 'base' && camGoal && !defCam) camSet(camPose());   // asked for on another screen: the base opens there, it does not travel there
     activeMode = wantMode;
     for (const m of MOMENT) { m.t1 = -1; m.el.style.display = 'none'; }   // a building's "Level 1" tag does not follow into a raid
     paceSettle(1500);   // a new scene builds and compiles: its first frames say nothing about the settings
@@ -11612,13 +11717,14 @@ function drawFrame(s, selInfo, c, ts) {
     if (hq) hq.visible = (wantMode === 'base');
     if (ringSel) ringSel.visible = false;
     if (worldGroup) worldGroup.visible = (wantMode === 'world');
-    if (wantMode !== 'base') { setVis(labelEls, false); setVis(skFxEls, false); for (const m of MOMENT) { m.t1 = 0; m.el.style.display = 'none'; } }
+    if (wantMode !== 'base') { chosenBox = null; setVis(labelEls, false); setVis(skFxEls, false); for (const m of MOMENT) { m.t1 = 0; m.el.style.display = 'none'; } }
     if (wantMode !== 'world') setVis(worldLabelEls, false);
     if (wantMode !== 'base') defHideLayer();
     if (wantMode !== 'raid') {
       if (raidJob) raidPump(raidJob.R, Infinity);
       if (raidGroup) removeRaidScene();
       clearLabels(raidLabelEls); clearLabels(raidFxEls); clearLabels(raidSurgeEls); clearLabels(raidSqBadges);
+      lanternMarkerHide(); lanternTagHide();   // the ship's name and arrow do not stay over the base
       for (const p of raidDmgPops) p.el.remove(); raidDmgPops = [];
       for (const p of raidCallouts) p.el.remove(); raidCallouts.length = 0;
       for (const k in raidSqState) delete raidSqState[k];
@@ -11659,6 +11765,8 @@ function drawFrame(s, selInfo, c, ts) {
   }
 
   lastFrameState = s; defViewTick(s, wantMode);
+  // the first picture after a full page: whatever was asked for meanwhile (another building, a smaller window) is already so
+  if (baseHeld) { baseHeld = false; if (wantMode === 'base') { baseSnap = true; if (!defCam) camSet(camPose()); } }
   // Smooth camera glide (base / raid)
   if (camGoal) {
     const k = Math.min(1, dt * 6.5);
@@ -11788,11 +11896,11 @@ function drawFrame(s, selInfo, c, ts) {
     let lift = baseLiftRest();
     if (LOOK && lift) {
       const lg = lift;
-      lift = Math.abs(lg - baseLift) < 1 || !baseLift ? lg : Math.round(baseLift + (lg - baseLift) * Math.min(1, dt * 9) + Math.sign(lg - baseLift) * 0.5);
+      lift = Math.abs(lg - baseLift) < 1 || !baseLift || baseSnap ? lg : Math.round(baseLift + (lg - baseLift) * Math.min(1, dt * 9) + Math.sign(lg - baseLift) * 0.5);
     }
     if (TITLE.k > 0) lift = Math.round(lift * (1 - TITLE.k) + viewH * (TITLE_POSE[homeKind] || TITLE_POSE.land).lift * TITLE.k);
     const goal = TITLE.k * viewW * (TITLE_POSE[homeKind] || TITLE_POSE.land).shift + (1 - TITLE.k) * baseShiftRest();
-    let shift = TITLE.k > 0 || baseSnap ? goal : baseShift + (goal - baseShift) * Math.min(1, dt * 9);
+    let shift = TITLE.k > 0 || baseSnap || performance.now() < snapUntil ? goal : baseShift + (goal - baseShift) * Math.min(1, dt * 9);
     if (Math.abs(goal - shift) < 0.5) shift = goal;
     baseSnap = false;
     const v = camera.view, on = !!(lift || shift);
@@ -11816,14 +11924,14 @@ function drawFrame(s, selInfo, c, ts) {
   tickTod(now, s, t);
   if (LOOK && !allStill()) LAND_T.value = t;
   if (wantMode === 'raid') { frameRaid(s, simDt, t); ambRaid(s.raid, simDt, t); }
-  else { frameThreatPill(); frameBase(s, selInfo, c, simDt, t); ambBase(s, simDt, t); frameDefenseLayer(s, simDt, t); frameRoleTurrets(s, simDt, t); }
+  else { setChosenBox(window.__uiNames ? null : selInfo && selInfo.base); frameThreatPill(); frameBase(s, selInfo, c, simDt, t); ambBase(s, simDt, t); frameDefenseLayer(s, simDt, t); frameRoleTurrets(s, simDt, t); }
   updateContactShadows(wantMode);
   hpBarsEnd(wantMode === 'raid' ? raidHpBars : baseHpBars);
   if (wantMode === 'raid') updateRaidDiscs();
   if (now - lastDietAt >= 1500) { lastDietAt = now; shadowDiet(wantMode === 'raid' ? raidGroup : sectorGroup); if (wantMode !== 'raid' && hq) shadowDiet(hq); }
 
-  drawScene(!!SWAP.live || wantMode === 'raid');
-  swapTick();
+  drawScene(!!SWAP.live || wantMode === 'raid' || BOOT.on);
+  bootTick(); swapTick();
   return true;
 }
 
@@ -11873,7 +11981,8 @@ function layoutWorldCamera() {
   const bar = document.getElementById('worldbar').getBoundingClientRect();
   const stacked = panel.width > w * 0.55, compact = stacked || (LOOK && h < 480);
   const right = stacked || !panel.width ? w : panel.left - origin.left - 8;
-  const bottom = stacked ? panel.top - origin.top - 6 : h - 53;
+  const tabs = document.getElementById('dock').getBoundingClientRect(), side = LOOK && tabs.height > tabs.width, left = side ? tabs.right - origin.left : 0;   // sideways on a phone the main tabs stand at the left
+  const bottom = stacked ? panel.top - origin.top - 6 : side ? h - 6 : h - Math.max(53, homeKind === 'land' ? tabs.height + 4 : 0);
   const top = Math.max(55, bar.bottom - origin.top + 5);
   const available = Math.max(100, Math.min(right, bottom - top));
   if (LOOK) {
@@ -11886,9 +11995,9 @@ function layoutWorldCamera() {
       const f = bottom - railB, y = (railB + bottom) / 2, r = Math.min(f * 0.48, right * 0.485);
       if (Math.hypot(Math.max(0, right / 2 - (bar.right - origin.left)), Math.max(0, y - (bar.bottom - origin.top))) > r + 8) { free = f; cy = y; }
     }
-    const rad = Math.min(free * 0.48, right * 0.485);
+    const rad = Math.min(free * 0.48, (right - left) * 0.485);
     const a = Math.atan(rad / (h / 2) * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)));
-    camera.setViewOffset(w, h, (w - right) / 2, h / 2 - cy, w, h);
+    camera.setViewOffset(w, h, (w - right - left) / 2, h / 2 - cy, w, h);
     worldLayout = { fit: PLANET_R / Math.sin(a) / WORLD_HOME.dist, w, h, right, top, bottom, stacked, compact };
     return worldLayout;
   }
@@ -11924,8 +12033,8 @@ function lateInit() {
     if (!LATE.on && !LATE.wait.size) return draw(cam, sc, geo, mat, obj, group);
     // behind the still nobody sees the parts come in: what was never drawn before (its buffers and textures go up now) is
     // left for the next frame once this one has had 50 ms
-    if (LATE.on && SWAP.live && !LATE.drawn.has(geo) && performance.now() - LATE.at > 50) { LATE.skipped++; return; }
-    if (LATE.on && LATE.links >= 6) {   // six new programs a frame are enough
+    if (LATE.on && (SWAP.live || BOOT.on) && !LATE.drawn.has(geo) && performance.now() - LATE.at > (BOOT.on ? 40 : 50)) { LATE.skipped++; return; }
+    if (LATE.on && LATE.links >= (BOOT.on ? 20 : 6)) {   // six new programs a frame are enough
       const P = renderer.properties.get(mat);
       if (!P.currentProgram || P.__version !== mat.version) { LATE.skipped++; return; }
     }
@@ -11959,6 +12068,25 @@ function lateTick(ms) {
   }
 }
 // one picture; late: objects whose program is not ready are left out of it
+// ---------------------------------------------------------------- the first picture (24 Dec 2026, night-start)
+// The start used to link some thirty programs in one breath and to wait for each: up to 5 seconds without a single frame in
+// a cold browser. While the title picture of index.html (#loading, boot.js) still covers the view, the first pictures are
+// drawn like those behind a still: every program is only started, a frame takes what fits into 40 ms, and the cover goes when
+// nothing is missing any more.
+const BOOT = { on: !!window.SNSBoot, n: 0, at: 0, max: 8000, over: null };
+const bootOver = new Promise(r => { BOOT.over = r; });
+function bootEnd() {
+  if (!BOOT.on) return;
+  BOOT.on = false; lastT = performance.now();
+  paceSettle(1500);
+  SNSBoot.done(); BOOT.over();
+}
+COVERS.push(() => BOOT.on);   // no fight goes on under the title picture
+function bootTick() {   // after a drawn frame
+  if (!BOOT.on) return;
+  if (LATE.gl && (LATE.skipped || LATE.wait.size) && performance.now() - BOOT.at < BOOT.max) return;
+  if (++BOOT.n >= 2) bootEnd();
+}
 function drawScene(late) {
   LATE.skipped = LATE.links = 0;
   if (LATE.wait.size) lateTick(6);
@@ -12067,6 +12195,24 @@ function warmWatch(s, selInfo) {
   if (!s.raid) WARM.raid = null;
   if (WARM.jobs.length) warmPump(s);
 }
+// Dusk and dawn change the number of lamps over the base, and with it every shader program in the picture: that was one long
+// stop at some moment of the evening (24 Dec 2026, night-start). The lamps are almost dark at that hour, so they wait for
+// their programs, a minute at most. Not at the start, behind a still, on the way back from the map or after a quality step.
+const NIGHT = { tier: '', seen: new Set(), n: -1, at: 0 };
+function nightWait(n) {
+  if (!LATE.gl || BOOT.on || SWAP.live || activeMode !== 'base' || !warmStarted || NIGHT.tier !== qualityMode || NIGHT.seen.has(qualityMode + n)) return false;
+  if (NIGHT.n !== n) {
+    NIGHT.n = n; NIGHT.at = performance.now();
+    WARM.jobs.unshift({ name: 'night lamps', when: () => activeMode === 'base', run: nightJob });
+  }
+  return performance.now() - NIGHT.at < 60000;
+}
+function* nightJob() {
+  const n = NIGHT.n, tier = qualityMode;
+  yield* warmTree(scene, 'base');
+  while (LATE.wait.size) yield 1;
+  if (tier === qualityMode && n === NIGHT.n) { NIGHT.seen.add(tier + n); syncTodLights(); }
+}
 function warmWorldStart() {
   if (warmStarted) return;
   warmStarted = true;
@@ -12080,7 +12226,7 @@ function warmWorldStart() {
       : ['ghost programs', () => { const p = getPreload(); if (p && sectorGroup) { p.precompileShaders(); } WARM.jobs.push({ name: 'globe', when: () => activeMode === 'base', run: warmGlobe }); }],
     // Build-card art: ui.js asks for these portraits when the build deck first draws (the first build click re-draws it), and a cold
     // portrait render is a shader compile plus a pixel read-back. Rendering them here puts the cost before the first click.
-    ...['turret', 'refinery'].concat(Object.keys(SNS.BASE_BUILDINGS || {}).filter(id => id !== 'refinery')).map(id => ['portrait ' + id, () => { portrait(id); }]),
+    ...['turret', 'refinery'].concat(Object.keys(SNS.BASE_BUILDINGS || {}).filter(id => id !== 'refinery')).map(id => ['portrait ' + id, () => { if (!portraitReady(id)) return 'again'; portrait(id); }]),
   ];
   let k = 0;
   const go = () => {
@@ -12091,7 +12237,7 @@ function warmWorldStart() {
     const [name, fn] = steps[k++];
     const t0 = performance.now();
     let ms;
-    try { if (lastWarmS) fn(); ms = +(performance.now() - t0).toFixed(1); } catch (e) { ms = 'error: ' + e.message; }
+    try { if (lastWarmS && fn() === 'again') { k--; setTimeout(go, 30); return; } ms = +(performance.now() - t0).toFixed(1); } catch (e) { ms = 'error: ' + e.message; }
     warmLog.push([name, ms]);
     if (k < steps.length) go();
   };
@@ -12758,7 +12904,7 @@ function frameVanguard(s, L, t) {
   let el = labelEls.defThreat;
   if (!el || !el.isConnected) { el = labelEls.defThreat = mkLabel('threat-tag', true); el.dataset.act = 'def_focus'; el.setAttribute('role', 'button'); el.tabIndex = 0; el._html = ''; }
   if (defVan.n == null) { const BDn = window.SNS_BASEDEF; defVan.n = BDn && BDn.fullTeam ? BDn.fullTeam(al).reduce((a, e) => a + e.count, 0) : al.roster.totalUnits || 0; }   // all waves (item 169)
-  const n = defVan.n, html = `<b>⚠ Attack: ${al.factionName} (${n})</b><span>From the ${al.flankLabel} · Defend live or place walls</span>`;
+  const n = defVan.n, html = `<b>⚠ ${n} attacker${n === 1 ? '' : 's'}: ${al.factionName}</b>${viewH <= 500 && viewW > viewH ? '' : `<span>From the ${al.flankLabel} · Defend live or place walls</span>`}`;   // a phone held sideways: one line, the picture is only 340 px high
   if (el._html !== html) { el._html = html; el.innerHTML = html; el.__sig = null; el.__sz = null; }
 }
 // The pill never hides for want of room: off screen or under the console it slides toward Forward Command until it is
@@ -12772,12 +12918,19 @@ function placeThreat(el, p) {
   const cx = v => Math.min(Math.max(v, hw + 6), viewW - hw - 6), cy = v => Math.min(Math.max(v, sz.h + 6), viewH - 6);
   const sx = q.front ? q.x : 2 * h.x - q.x, sy = q.front ? q.y : 2 * h.y - q.y;
   let at = null;
+  // Forward Command and the turrets have to stay in sight and under the finger: the pill keeps off them while there is room elsewhere
+  const own = placedBoxes.length;
+  { const f = defScreen(0, 0, 0), k = defScreen(0, 6, 0), w2 = (f.y - k.y) * 0.9; if (f.front) placedBoxes.push({ l: f.x - w2, t: k.y, r: f.x + w2, b: f.y }); }
+  for (const id in baseTurretObjs) { const o = baseTurretObjs[id].position, f = defScreen(o.x, o.y, o.z), k = defScreen(o.x, o.y + 2.4, o.z), w2 = Math.max(16, (f.y - k.y) * 0.5); if (f.front && baseTurretObjs[id].visible) placedBoxes.push({ l: f.x - w2, t: k.y, r: f.x + w2, b: f.y }); }
+  // on the line to Forward Command only as long as it stays by the scouts: further in it would lie over the base itself
   for (let i = 0; i <= 40 && !at; i++) {
     const x = cx(sx + (h.x - sx) * i / 40), y = cy(sy + (h.y - sy) * i / 40);
+    if (q.front && sx > 0 && sx < viewW && sy > 0 && sy < viewH && Math.hypot(x - sx, y - sy) > 70) break;
     for (const dy of [0, -(sz.h + 4), sz.h + 4, -2 * (sz.h + 4), 2 * (sz.h + 4)]) if (defBoxFree(x, y + dy, hw, sz.h)) { at = { x, y: y + dy }; break; }
   }
   // nothing clear on that line (a narrow strip of field): look anywhere in the view, nearest the scouts first
-  if (!at) { let best = Infinity; for (let y = sz.h + 6; y < viewH - 6; y += 4) for (let x = hw + 4; x <= viewW - hw - 4; x += 8) { const d = (x - sx) ** 2 + (y - sy) ** 2; if (d < best && defBoxFree(x, y, hw, sz.h)) { best = d; at = { x, y }; } } }
+  if (!at) { let best = Infinity; for (let y = sz.h + 6; y < viewH - 6; y += 6) for (let x = hw + 4; x <= viewW - hw - 4; x += 12) { const d = Math.max(0, Math.abs(x - sx) - hw) ** 2 + Math.max(0, Math.abs(y - sz.h / 2 - sy) - sz.h / 2) ** 2; if (d < best && defBoxFree(x, y, hw, sz.h)) { best = d; at = { x, y }; } } }
+  placedBoxes.length = own;   // other plates mind the turrets in their own way
   if (!at) { el.style.display = 'none'; return; }
   defPillAt = at;
   placedBoxes.push({ l: at.x - hw, t: at.y - sz.h, r: at.x + hw, b: at.y });
@@ -14005,11 +14158,12 @@ function frameBase(s, selInfo, c, dt, t) {
       const B = SNS.BASE_BUILDINGS[id];
       const rigs = op?.rigs || s.rigs;
       const sub = !isBuilt ? `${op?.offline ? 'Paused' : 'Building'} ${Math.round((entry.progress || 0) * 100)}%` : op?.offline ? 'Occupied' : id === 'refinery' ? `${rigs.harv} Hauler${rigs.harv === 1 ? '' : 's'}` : id === 'barracks' ? (s.queue.length ? `Training (${s.queue.length})` : 'Train squads') : id === 'hangar' ? `${s.dropships.length}/${SNS.MAX_DROPSHIPS} Dropships` : id === 'dome' ? `${s.dome ? s.dome.beds.length : 1} bed${s.dome && s.dome.beds.length > 1 ? 's' : ''} · ${Math.floor(s.dome ? s.dome.biomass : 0)} Biomass` : `${Math.floor(s.res.data)} Data`;
-      const cls = `tag basebldg b-${B.kind}${selBase === id ? ' sel' : ''}${questFocus === id ? ' quest' : ''}`;
+      const bub = isBuilt && !op ? tagBubble(id) : null;
+      const cls = `tag basebldg b-${B.kind}${bub ? ' bub ' + (bub.cls || '') : ''}${selBase === id ? ' sel' : ''}${questFocus === id ? ' quest' : ''}`;
       const bh = op ? 1 : s.skirmish?.bhp?.[id];
       const hpPct = Math.round((bh == null ? 1 : bh) * 100);
       const bPct = Math.round((entry.progress || 0) * 100);
-      const sig = B.name + '|' + sub + '|' + cls + '|' + (isBuilt ? hpPct : 'b' + bPct);
+      const sig = B.name + '|' + (bub ? bub.txt : sub) + '|' + cls + '|' + (isBuilt ? hpPct : 'b' + bPct);
       if (lab.dataset.sig !== sig) {
         lab.dataset.sig = sig; lab.className = cls;
         const barHtml = !isBuilt
@@ -14017,9 +14171,9 @@ function frameBase(s, selInfo, c, dt, t) {
           : (hpPct < 100 ? `<div class="rb-hp" style="margin-top:3px"><i style="width:${hpPct}%;background:${hpPct < 50 ? '#f97316' : '#34d399'}"></i></div>` : '');
         // the status line only when it matters: selected, under construction, damaged or occupied
         const showSub = !isBuilt || op?.offline || selBase === id || hpPct < 100;
-        lab.innerHTML = `<b>${B.name}</b>${showSub ? `<span>${sub}</span>` : ''}${barHtml}`;
+        lab.innerHTML = bub ? `${bub.ico}<b>${bub.txt}</b>` : `<b>${B.name}</b>${showSub ? `<span>${sub}</span>` : ''}${barHtml}`;
       }
-      place(lab, obj.g.position, id === 'refinery' ? 5.6 : 4.0);   // the Hub's tag rides above its smokestack, so the plume is seen leaving the chimney
+      if (tagShown(id, selBase, bub, !isBuilt || !!op?.offline || hpPct < 100)) place(lab, obj.g.position, id === 'refinery' && !bub ? 5.6 : 4.0); else if (lab.style.display !== 'none') lab.style.display = 'none';   // the Hub's tag rides above its smokestack, so the plume is seen leaving the chimney
       if (LOOK && momentOn(id, t)) lab.style.display = 'none';
       lab.classList.toggle('moving', !!entry.move);
     }
@@ -14106,7 +14260,7 @@ function frameBase(s, selInfo, c, dt, t) {
           lab.dataset.sig = sig; lab.className = cls;
           lab.innerHTML = `<b>${call} · Lv.${ds.lvl}</b><span>${sub}</span>${bar}`;
         }
-        place(lab, po.g.position, po.ship.userData.roofY + 0.28);
+        if (J || plateFor(selBase, 'hangar', 'barracks')) place(lab, po.g.position, po.ship.userData.roofY + 0.28); else if (lab.style.display !== 'none') lab.style.display = 'none';
         // Seated troops are only built and drawn while the camera can see into the open rear bay
         const paxSeen = paxVisible(po);
         if (paxSeen) syncPassengers(po, ds, visCnt);
@@ -14126,7 +14280,7 @@ function frameBase(s, selInfo, c, dt, t) {
           lab.dataset.sig = sig; lab.className = cls;
           lab.innerHTML = `<b>+ Pad ${sl + 1}</b><span>${SNS.stripInfo(s).busy ? 'Queue Dropship' : 'Build Dropship'}</span>`;
         }
-        place(lab, po.g.position, 1.8);
+        if (plateFor(selBase, 'hangar')) place(lab, po.g.position, 1.8); else if (lab.style.display !== 'none') lab.style.display = 'none';
       }
     }
   }
@@ -14203,17 +14357,19 @@ function frameBase(s, selInfo, c, dt, t) {
   endEffectFrame(boardingFxGroup);
   // At home the tag rides above the signal-seeking dish: at 6.6, the dish's own height on the full-size HQ, it hid the
   // dish and its hunting. Zoomed in so far that the higher tag would leave the view, it drops back to 6.6.
-  if (op || !place(labelEls.hq, hq.position, 9.0)) place(labelEls.hq, hq.position, 6.6);
+  const hqBub = tagBubble('hq');
+  if (!tagShown('hq', selBase, hqBub, !!op?.offline)) { if (labelEls.hq.style.display !== 'none') labelEls.hq.style.display = 'none'; }
+  else if (op || !place(labelEls.hq, hq.position, 9.0)) place(labelEls.hq, hq.position, 6.6);
   const hqNodes = SNS.liberationCount ? SNS.liberationCount(s) : 0;
   const hqName = op?.name || 'Forward Command';
   const hqSub = op ? (op.offline ? 'STATIC occupation' : 'SIGNAL relay') : `Kerros · ${hqNodes} Signal Node${hqNodes === 1 ? '' : 's'}`;
-  const hqCls = `tag hq basebldg${selBase === 'hq' ? ' sel' : ''}`;
-  const hqSig = hqName + '|' + hqSub + '|' + hqCls;
+  const hqCls = `tag hq basebldg${hqBub ? ' bub ' + (hqBub.cls || '') : ''}${selBase === 'hq' ? ' sel' : ''}`;
+  const hqSig = hqName + '|' + (hqBub ? hqBub.txt : hqSub) + '|' + hqCls;
   if (labelEls.hq.dataset.sig !== hqSig) {
     labelEls.hq.dataset.sig = hqSig;
     labelEls.hq.className = hqCls;
-    labelEls.hq.innerHTML = op?.offline || selBase === 'hq' ? `<b></b><span>${hqSub}</span>` : '<b></b>';
-    labelEls.hq.firstChild.textContent = hqName;
+    if (hqBub) labelEls.hq.innerHTML = `${hqBub.ico}<b>${hqBub.txt}</b>`;
+    else { labelEls.hq.innerHTML = op?.offline ? `<b></b><span>${hqSub}</span>` : '<b></b>'; labelEls.hq.firstChild.textContent = hqName; }
   }
 
   // Alloy Lodes and Haulers, Updraft Vents and Ion Kites, all drawn from the hired counts
@@ -14231,17 +14387,17 @@ function frameBase(s, selInfo, c, dt, t) {
         labelEls.mineral_line._k = mKey;
         labelEls.mineral_line.textContent = `Alloy Lodes · ${nHarv}/${cap} Hauler${cap === 1 ? '' : 's'}${cap && nHarv >= cap ? ' · Saturated' : ''}${paused ? ' · paused' : ''}`;
       }
-      place(labelEls.mineral_line, lodeObj.labelAt, 0.9);
+      if (plateFor(selBase, 'hq', 'refinery')) place(labelEls.mineral_line, lodeObj.labelAt, 0.9); else if (labelEls.mineral_line.style.display !== 'none') labelEls.mineral_line.style.display = 'none';
     }
   }
   {
     const vents = geyserList, vLen = vents.length;
     const nRun = Math.min(vLen * 5, Math.floor(rigsNow?.tap || 0));
     const RB = nRun > 0 ? ensureRunnerBatch(Math.max(20, vLen * 5)) : runnerBatch;
-    // Founder #797: Well Pumps + Power Capacitor + Grid levels visibly quicken the Cell Runners and the stations' charge cycle
+    // Founder #797: Well Pumps + Power Capacitor + bases online visibly quicken the Cell Runners and the stations' charge cycle
     const pumpLvl = (s.workshop && s.workshop.pumps) || 0;
     const gridEngLvl = (s.engines && s.engines.grid && s.engines.grid.lvl) || 0;
-    const gridLvl = Math.max(0, (s.grid || 1) - 1);
+    const gridLvl = Math.max(SNS.nodeIncome(SNS.nodesPaid(s)), SNS.gridIncome(s)) / 0.08;   // the bases' share of Power, on the old grid's scale
     const powerRateMul = 1 + Math.min(1.35, pumpLvl * 0.075 + gridEngLvl * 0.055 + gridLvl * 0.04);
     let ri = 0, ci = 0;
     // the first frame, or a different set of stations (another base): the runners are already out on their rounds
@@ -14363,7 +14519,7 @@ function frameBase(s, selInfo, c, dt, t) {
       const lab = labelEls['geyser_' + o.key];
       if (lab) {
         // item 76: one name at a time, on the station the next Cell Runner goes to, and only when one can be hired now
-        if (vi !== (nRun % vLen) || !canHire) { if (lab.style.display !== 'none') lab.style.display = 'none'; }
+        if (vi !== (nRun % vLen) || !canHire || !plateFor(selBase, 'hq', 'refinery')) { if (lab.style.display !== 'none') lab.style.display = 'none'; }
         else {
           const gTxt = want ? `Power Station · ${want}` : 'Power Station';
           if (lab.textContent !== gTxt) lab.textContent = gTxt;
@@ -14381,9 +14537,9 @@ function frameBase(s, selInfo, c, dt, t) {
     }
   }
 
-  const selObj = (selBase && baseObjs[selBase]) ? baseObjs[selBase].g : null;
+  const selObj = selBase ? (baseObjs[selBase] ? baseObjs[selBase].g : baseTurretObjs[selBase] || null) : null;
   ringSel.visible = !!selObj && s.transit <= 0;
-  if (selObj) { ringSel.position.set(selObj.position.x, 0.2, selObj.position.z); ringSel.rotation.z = t * 0.9; ringSel.scale.setScalar(selBase === 'hq' ? 1.55 : 1.18); }
+  if (selObj) { ringSel.position.set(selObj.position.x, 0.2, selObj.position.z); ringSel.rotation.z = t * 0.9; ringSel.scale.setScalar(selBase === 'hq' ? 2.2 : baseObjs[selBase] ? 1.18 : 0.6); }
 
   // Ruling 249 Part B: Interactive 3D Orbital Supply Pods (renders ALL S.supplyPods parachuting onto the base plateau!)
   const podsList = Array.isArray(s.supplyPods) ? s.supplyPods : (s.supplyPod ? [s.supplyPod] : []);
@@ -14477,9 +14633,9 @@ function frameBase(s, selInfo, c, dt, t) {
       po.cyanBeam.material.opacity = (0.18 + Math.cos(t * 5.2 + pi) * 0.10) * (landed ? 1 : 0.5);
       const plab = labelEls[po.labKey];
       if (plab) {
-        const pTxt = `★ Supply Pod${podsList.length > 1 ? ' #' + (pi + 1) : ''}`;
+        const pTxt = homeKind !== 'land' ? '★ Collect' : `★ Supply Pod${podsList.length > 1 ? ' #' + (pi + 1) : ''}`;   // on a phone one word: what a tap does
         if (plab.textContent !== pTxt) plab.textContent = pTxt;
-        place(plab, po.g.position, 2.8 + po.bodyGrp.position.y * 0.35);
+        if (pi < 3) place(plab, po.g.position, 2.8 + po.bodyGrp.position.y * 0.35); else if (plab.style.display !== 'none') plab.style.display = 'none';
       }
     }
   }
@@ -21098,7 +21254,18 @@ function labelSize(el, free) {
   if (_lblRO ? changed && el.style.display === 'none' : changed || performance.now() - sz.at > 5000) queueLabel(el);
   return sz;
 }
+// the chosen building on the screen (ruling 350): no plate and no bubble stands over it
+let chosenBox = null;   // only at the base: frameBase sets it, leaving the base clears it
+function setChosenBox(id) {
+  const o = id && (baseObjs[id] || (baseTurretObjs[id] ? { g: baseTurretObjs[id] } : null)), g = o && o.g;
+  if (!g || !g.visible) { chosenBox = null; return; }
+  const r = id === 'hq' ? 4.6 : baseObjs[id] ? 2.6 : 1.3, hgt = id === 'hq' ? 7 : baseObjs[id] ? 3.6 : 2.4, a = cam.az, rx = Math.cos(a) * r, rz = -Math.sin(a) * r, q = g.position, v = tmp;
+  const at = (x, y, z) => { v.set(x, y, z).project(camera); return [(v.x + 1) / 2 * viewW, (1 - v.y) / 2 * viewH]; };
+  const L = at(q.x - rx, q.y, q.z - rz), R = at(q.x + rx, q.y, q.z + rz), T = at(q.x, q.y + hgt, q.z), B = at(q.x + Math.sin(a) * r * 0.7, q.y, q.z + Math.cos(a) * r * 0.7);
+  chosenBox = { l: Math.min(L[0], R[0]), r: Math.max(L[0], R[0]), t: T[1], b: B[1] };
+}
 function uiBlocked(l, t, r, b) {
+  if (chosenBox && l < chosenBox.r && r > chosenBox.l && t < chosenBox.b && b > chosenBox.t) return true;
   const blocks = window.__uiBlocks;
   if (!blocks) return false;
   for (let i = 0; i < blocks.length; i++) {
@@ -21166,6 +21333,12 @@ function placePop(el, p) {
   return vis;
 }
 const POP_STEPS = [0, -1, -2, 1, -3, 2, -4];
+// The base without a panel (ruling 350): a building shows its name while the guide runs or something is being placed, its state while it
+// is being built or hurt, and otherwise only a bubble when something waits there (ui.js, basebar.js decide what)
+function tagBubble(id) { const b = window.__uiBubbles && window.__uiBubbles[id]; return b && b.ico ? b : null; }
+function tagShown(id, sel, bub, must) { return must || !!bub || (!!window.__uiNames && sel !== id); }
+// the plates of pads, lodes and power stations: with the building they belong to, and while the guide names things
+function plateFor(sel, ...ids) { return !!window.__uiNames || ids.includes(sel); }
 function place(el, p, yOff, free) {
   if (placedFrame !== renderFrameNo) { placedFrame = renderFrameNo; placedBoxes.length = 0; }
   // beta.44 item 12: building names, lode, vent and pad tags stand over the fighters, so they wait until the fight is over
@@ -21267,6 +21440,30 @@ function portraitObject(key) {
   return null;
 }
 const PORTRAIT_VIEW = { hq: [1, 0.75, 1.25], dropship: [1.2, 0.8, 1], kite: [0.2, 0.15, 1], vent: [0.6, 1.1, 1] };
+// A portrait needs programs of its own (other lights, no shadows, another target). It is drawn here the late way until no part
+// is missing: every new program is only started (LATE), beside the page. true means: portrait(key) now draws it without
+// waiting for the graphics driver. ui.js and the warm-up ask again until then.
+const PORTS = new Map();
+const portraitDir = key => PORTRAIT_VIEW[key] || (key.startsWith('unit:') ? [0.7, 0.35, 1] : [1, 0.85, 1.15]);
+function portraitReady(key) {
+  if (!ready || BOOT.on || KIT.wait || (TITLE.k > 0 && !TITLE.on)) return false;   // not while the camera comes down from the title
+  if (!LATE.gl || portraitCache[key + '@160'] !== undefined) return true;
+  let p = PORTS.get(key);
+  if (!p) PORTS.set(key, p = { obj: null, wait: [], turn: 0 });
+  else if (p.done) return true;
+  if (p.wait.length) lateTick(3);   // no picture may be drawn just now (a full page over the view)
+  p.wait = p.wait.filter(x => LATE.wait.has(x));
+  if (p.wait.length) return false;
+  try {
+    if (!p.obj) { p.obj = portraitObject(key); if (!p.obj) return p.done = true; }
+    const skipped = LATE.skipped, links = LATE.links;
+    LATE.skipped = LATE.links = 0; LATE.on = true; renderer.debug.checkShaderErrors = false;
+    try { renderPortrait(p.obj, 160, portraitDir(key), true); } finally { p.miss = LATE.skipped; LATE.on = false; LATE.skipped = skipped; LATE.links = links; renderer.debug.checkShaderErrors = true; }
+    p.wait = p.miss ? [...LATE.wait.keys()] : [];
+    p.done = !p.miss || ++p.turn > 40;
+  } catch (e) { p.done = true; }   // portrait() then says what is wrong
+  return !!p.done;
+}
 function portrait(key, px) {
   px = px || 160;
   const ck = key + '@' + px;
@@ -21274,13 +21471,14 @@ function portrait(key, px) {
   if (!ready || !renderer) return null;
   let url = null;
   try {
-    const obj = portraitObject(key);
-    if (obj) url = renderPortrait(obj, px, PORTRAIT_VIEW[key] || (key.startsWith('unit:') ? [0.7, 0.35, 1] : [1, 0.85, 1.15]));
+    const made = PORTS.get(key), obj = made && made.obj || portraitObject(key);
+    if (made) made.obj = null;
+    if (obj) url = renderPortrait(obj, px, portraitDir(key));
   } catch (e) { console.warn('portrait', key, e); }
   portraitCache[ck] = url;
   return url;
 }
-function renderPortrait(obj, px, dir) {
+function portraitStage(px) {
   if (!portraitScene) {
     portraitScene = new THREE.Scene();
     portraitScene.environment = skyEnvTex();
@@ -21295,6 +21493,9 @@ function renderPortrait(obj, px, dir) {
     portraitRT = new THREE.WebGLRenderTarget(px, px, { samples: 4 });
     portraitRT.texture.encoding = THREE.sRGBEncoding;
   }
+}
+function renderPortrait(obj, px, dir, late) {   // late: only drawn, nothing is read (portraitReady)
+  portraitStage(px);
   // invisible hit volumes would inflate the framing
   const drop = [], envRestore = [];
   obj.traverse(o => {
@@ -21329,8 +21530,8 @@ function renderPortrait(obj, px, dir) {
   renderer.setClearColor(0x000000, 0);
   renderer.clear();
   renderer.render(portraitScene, portraitCam);
-  const buf = new Uint8Array(px * px * 4);
-  renderer.readRenderTargetPixels(portraitRT, 0, 0, px, px, buf);
+  const buf = late ? null : new Uint8Array(px * px * 4);
+  if (buf) renderer.readRenderTargetPixels(portraitRT, 0, 0, px, px, buf);
   renderer.setRenderTarget(prevRT);
   renderer.setClearColor(prevCol, prevA);
   renderer.shadowMap.enabled = prevSh;
@@ -21338,6 +21539,7 @@ function renderPortrait(obj, px, dir) {
   TOD_U.env.value = prevTE; TOD_U.glow.value = prevTG; TOD_U.lift.value = prevTL;
   for (const [m, v] of envRestore) m.envMapIntensity = v;
   portraitScene.remove(obj);
+  if (late) return null;
   portraitCanvas.width = px; portraitCanvas.height = px;
   const c2 = portraitCanvas.getContext('2d'), img = c2.createImageData(px, px);
   for (let y = 0; y < px; y++) img.data.set(buf.subarray((px - 1 - y) * px * 4, (px - y) * px * 4), y * px * 4);
@@ -22036,5 +22238,5 @@ function ambRaid(R, dt, t) {
   ambWildlife(st, dt, t);
 }
 
-window.World = { defenseView() { const s = lastFrameState, bd = s && s.basedef, fl = bd ? defViewFlank(bd) : ''; return { on: !!defCam, fit: defCam && defCam.fit, free: defCam && defCam.key ? defCam.key.F : null, flank: fl, hq: s ? defViewHq(s) : null, entry: fl ? defViewEntry(fl) : null, tagsHidden: defFightOn, bodies: defLayer && defLayer.foeN || 0, calls: renderer.info.render.calls, bars: defLayer ? defLayer.barKind.slice() : [], shots: defLayer && defLayer.shots ? defLayer.shots.n : 0, gliding: !!camGoal }; }, raidSees(x, z) { if (!LOOK || activeMode !== 'raid') return false; _dmgV.set(x, 1, z).project(camera); const y = (1 - _dmgV.y) / 2 * viewH; return Math.abs(_dmgV.x) < 0.94 && y > cachedHudB && y < viewH - cachedBotInset; }, showDropZone, raidBarOn(id) { const o = raidUnitObjs[id] || raidDefObjs[id]; return o ? !!o.userData.barOn : null; }, flashDropZones() { raidDzFlashAt = performance.now(); }, dropZoneMarks() { return raidDropZoneMats ? { rim: raidDropZoneMats.validRim.color.getHex(), fill: raidDropZoneMats.validFill.opacity, closed: raidDropZoneMats.invalidX.color.getHex() } : null; }, get defLayer() { return defLayer; }, foeScreen() { const l = defLayer && defLayer.state && defLayer.state.basedef && defLayer.state.basedef.live; return l ? l.enemies.filter(e => !e.dead).map(e => { const o = defFoeAt(e); return { id: e.id, ...defScreen(o.x, groundAt(o.x, o.z) + defFoeTop(e) * 0.5, o.z) }; }) : []; }, defenseMarks() { return { chevrons: defLayer && defLayer.group.visible ? defLayer.arrow.count : 0, rings: defLayer && defLayer.group.visible ? defLayer.entry.count : 0, scouts: defVan ? defVan.units.map(u => ({ x: u.position.x, z: u.position.z, screen: defScreen(u.position.x, u.position.y + 1, u.position.z) })) : [] }; }, keyPan, FOE, PAINTS, setFoe(k) { if (FOE_SCHEMES[k]) { Object.assign(FOE, FOE_SCHEMES[k]); GLOW.static = FOE.light; for (const c in portraitCache) delete portraitCache[c]; } }, setPaint, get paint() { return paintKey; }, triggerHitStop, portrait, portraitCached(key, px) { return portraitCache[key + '@' + (px || 160)]; }, init, frame, covered, resize, recenter, setGuideFrame, holdHour, titleScene, titleSkip, focusBuilding, focusPoint, focusWorldBase, zoomWorld, setWorldLock, setBuildPreview, getBuildPreview, setMovePick, clearRaidUi, getCameraInfo, projectGround, panTo, getNodePos, getLanternPos, setQuality, getQuality, getQualityInfo, setAmbient, getAmbient, setTimeOfDay, getTimeOfDay, getTimeOfDayInfo, setShake, getShake, raidStageFlash, lanternCast, get ready() { return ready; } };
+window.World = { ghostRest, keepView, backView, defenseView() { const s = lastFrameState, bd = s && s.basedef, fl = bd ? defViewFlank(bd) : ''; return { on: !!defCam, fit: defCam && defCam.fit, free: defCam && defCam.key ? defCam.key.F : null, flank: fl, hq: s ? defViewHq(s) : null, entry: fl ? defViewEntry(fl) : null, tagsHidden: defFightOn, bodies: defLayer && defLayer.foeN || 0, calls: renderer.info.render.calls, bars: defLayer ? defLayer.barKind.slice() : [], shots: defLayer && defLayer.shots ? defLayer.shots.n : 0, gliding: !!camGoal }; }, raidSees(x, z) { if (!LOOK || activeMode !== 'raid') return false; _dmgV.set(x, 1, z).project(camera); const y = (1 - _dmgV.y) / 2 * viewH; return Math.abs(_dmgV.x) < 0.94 && y > cachedHudB && y < viewH - cachedBotInset; }, showDropZone, raidBarOn(id) { const o = raidUnitObjs[id] || raidDefObjs[id]; return o ? !!o.userData.barOn : null; }, flashDropZones() { raidDzFlashAt = performance.now(); }, dropZoneMarks() { return raidDropZoneMats ? { rim: raidDropZoneMats.validRim.color.getHex(), fill: raidDropZoneMats.validFill.opacity, closed: raidDropZoneMats.invalidX.color.getHex() } : null; }, get defLayer() { return defLayer; }, foeScreen() { const l = defLayer && defLayer.state && defLayer.state.basedef && defLayer.state.basedef.live; return l ? l.enemies.filter(e => !e.dead).map(e => { const o = defFoeAt(e); return { id: e.id, ...defScreen(o.x, groundAt(o.x, o.z) + defFoeTop(e) * 0.5, o.z) }; }) : []; }, defenseMarks() { return { chevrons: defLayer && defLayer.group.visible ? defLayer.arrow.count : 0, rings: defLayer && defLayer.group.visible ? defLayer.entry.count : 0, scouts: defVan ? defVan.units.map(u => ({ x: u.position.x, z: u.position.z, screen: defScreen(u.position.x, u.position.y + 1, u.position.z) })) : [] }; }, keyPan, FOE, PAINTS, setFoe(k) { if (FOE_SCHEMES[k]) { Object.assign(FOE, FOE_SCHEMES[k]); GLOW.static = FOE.light; for (const c in portraitCache) delete portraitCache[c]; } }, setPaint, get paint() { return paintKey; }, triggerHitStop, portrait, portraitCached(key, px) { return portraitCache[key + '@' + (px || 160)]; }, init, frame, covered, resize, recenter, setGuideFrame, holdHour, titleScene, titleSkip, focusBuilding, focusPoint, focusWorldBase, zoomWorld, setWorldLock, setBuildPreview, getBuildPreview, setMovePick, clearRaidUi, getCameraInfo, projectGround, panTo, getNodePos, getLanternPos, setQuality, getQuality, getQualityInfo, setAmbient, getAmbient, setTimeOfDay, getTimeOfDay, getTimeOfDayInfo, setShake, getShake, raidStageFlash, lanternCast, get ready() { return ready; } };
 })();

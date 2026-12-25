@@ -39,7 +39,7 @@ function isPaintOwned(p) {
   if (p.free || cosm.owned.includes(p.id)) return true;
   const ent = S && S.entitlements;
   if (ent && ((p.packId && (ent[p.packId] || ent['paint_' + p.packId])) || (p.sku && ent[p.sku]) || ent.paint_bundle || ent.sns_paint_bundle || ent.commanders_convenience || ent.sns_commanders_convenience)) return true;
-  return !STORE_LIVE && !(typeof billingState !== 'undefined' && billingState.available && p.sku && billingState.entitlements && billingState.entitlements.some(e => e.productId === p.sku));
+  return !STORE_LIVE && !getBillingPlugin();   // the web beta wears them all; on the phone only what was bought (kept above, so it holds without a network)
 }
 function loadCosmetics() {
   try {
@@ -50,7 +50,8 @@ function loadCosmetics() {
       const owned = Array.isArray(c.owned) ? c.owned.filter(id => PAINT_OPTS.some(p => p.id === id)) : [];
       if (!owned.includes('teal')) owned.unshift('teal');
       const validPaint = PAINT_OPTS.some(p => p.id === c.paint);
-      cosm = { paint: (owned.includes(c.paint) || (!STORE_LIVE && validPaint)) ? c.paint : 'teal', owned };
+      cosm = { paint: 'teal', owned };
+      if (validPaint && isPaintOwned(PAINT_OPTS.find(p => p.id === c.paint))) cosm.paint = c.paint;
     }
   } catch (_) { /* unreadable storage: fall back to the free default */ }
   return cosm;
@@ -67,7 +68,7 @@ function paintRowHtml() {
   return `<div class="paint-row">${PAINT_OPTS.map(p => {
     const own = isPaintOwned(p), on = cosm.paint === p.id;
     const liveSku = p.sku && typeof billingState !== 'undefined' && billingState.entitlements ? billingState.entitlements.find(e => e.productId === p.sku) : null;
-    const sub = on ? 'On' : own ? (p.free ? 'Free' : 'Owned') : (liveSku && liveSku.price ? liveSku.price : 'Store');
+    const sub = on ? 'On' : own ? (p.free ? 'Free' : 'Owned') : (liveSku && liveSku.price ? liveSku.price : 'Not available');
     return `<button class="paint-sw${on ? ' on' : ''}${own ? '' : ' locked'}" data-act="paint" data-v="${p.id}" aria-pressed="${on}" title="${esc(p.name)}${own ? '' : (liveSku && liveSku.price ? ' · ' + esc(liveSku.price) : '')}">
       <i style="--sw:${p.sw}"></i><b>${esc(p.name)}</b><em>${esc(sub)}</em></button>`;
   }).join('')}</div>`;
@@ -81,7 +82,7 @@ function showPaintOffer(id) {
     <div class="paint-offer"><i style="--sw:${p.sw}"></i><div>Recolours your buildings, troops and dropships.<br><span class="mute small">Cosmetic only. Yours to keep, even after a reset.</span></div></div>
     ${canBuyLive
       ? `<button class="btn primary" data-act="buy_store_sku" data-sku="${esc(p.sku)}" style="width:100%">Unlock via Google Play · ${esc(liveSku.price)}</button>`
-      : `<div class="small mute" style="margin-top:8px;text-align:center">Available as an optional cosmetic in the Google Play Store build.</div>`}`, 'debug-box');
+      : `<div class="small mute" style="margin-top:8px;text-align:center">Not available right now: Google Play gives no price for it. Try again with a connection.</div>`}`, 'debug-box');
   const dialog = $('modal').querySelector('.debug-box');
   dialog.setAttribute('role', 'dialog'); dialog.setAttribute('aria-modal', 'true'); dialog.setAttribute('aria-labelledby', 'paint-title');
 }
@@ -104,7 +105,7 @@ function buyMulBar() {
   if (!mulOpen()) return '';
   const opts = [['1', '×1'], ['5', '×5'], ['10', '×10'], ['25', '×25'], ['100', '×100'], ['max', 'MAX']];
   const at = Math.max(0, opts.findIndex(o => o[0] === wsMode)), nx = opts[(at + 1) % opts.length];
-  return `<div class="buy-mul-bar" role="group" aria-label="How many to buy per press" title="How many to buy per press"><button class="bm-btn on bm-cycle" data-act="ws_mode" data-v="${nx[0]}" aria-label="Buying ${opts[at][1]} per press. Tap for ${nx[1]}">${opts[at][1]}</button>${opts.map(([v, l]) => `<button class="bm-btn${wsMode === v ? ' on' : ''}" data-act="ws_mode" data-v="${v}">${l}</button>`).join('')}</div>`;
+  return `<div class="buy-mul-bar" role="group" aria-label="How many to buy per press" title="How many to buy per press"><button class="bm-btn on bm-cycle" data-act="ws_mode" data-v="${nx[0]}" aria-label="Buying ${opts[at][1]} per press. Tap for ${nx[1]}"><small>Buy</small>${opts[at][1]}</button></div>`;   // one button that steps (item 141)
 }
 // Item 73: the ×1 to MAX bar waits until the player owns ten of something (or has rolled back once); until then a press buys one
 function mulOpen() {
@@ -155,6 +156,9 @@ window.addEventListener('pointerdown', e => {
   }
 }, true);
 const tapWord = cap => raidUsesTouch ? (cap ? 'Tap' : 'tap') : (cap ? 'Click' : 'click');
+// With a mouse in the hand every sentence says click (24 Dec 2026). Only the word in a sentence: never an attribute's value, a class or --tap; the Help table keeps its two columns.
+const TAP_RE = /(^|[\s>("'·])([Tt])ap(?=(?: [a-z0-9<+A-Z]|[.,:]))/g;
+const mouseWords = t => raidUsesTouch || !t || (t.indexOf('tap') < 0 && t.indexOf('Tap') < 0) || t.indexOf('help-tbl') >= 0 ? t : t.replace(TAP_RE, (m, a, b) => a + (b === 'T' ? 'Click' : 'click'));
 
 const $ = id => document.getElementById(id);
 const esc = v => String(v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -179,11 +183,13 @@ function fmt(n) {
   if (v >= 1000) { const e = Math.floor(Math.log10(a)); return (n < 0 ? '-' : '') + (a / Math.pow(10, e)).toFixed(2) + 'e' + e; }
   return (n < 0 ? '-' : '') + (v < 10 ? v.toFixed(2) : v < 100 ? v.toFixed(1) : Math.floor(v)) + u[i];
 }
+const fmtFull = n => Math.abs(n) >= 1e4 && Math.abs(n) < 1e15 ? Math.floor(n).toLocaleString('en-US') : fmt(n);   // the whole number, in the window behind a counter (item 145)
 window.SNSFmt = fmt;   // touch.js writes "+40" the way the game does
-// The top rail's counters: short from one million up (9.0M), so a seven-digit stock never wraps or pushes a tile over its neighbour
+// The top rail's counters: short from 100,000 up (125K, 9.0M), so a long stock never wraps or pushes a tile over its neighbour (item 145)
 function fmtRail(n) {
   const a = Math.abs(n || 0);
-  if (!isFinite(a) || a < 1e6 || a >= 1e9) return fmt(n);
+  if (!isFinite(a) || a < 1e5 || a >= 1e9) return fmt(n);
+  if (a < 1e6) return (n < 0 ? '-' : '') + Math.floor(a / 1e3) + 'K';
   return (n < 0 ? '-' : '') + (a < 1e8 ? (Math.floor(a / 1e5) / 10).toFixed(1) : String(Math.floor(a / 1e6))) + 'M';
 }
 // An upright phone: with large text the resource bar shows three figures instead of four, and a figure too long for its
@@ -195,6 +201,7 @@ function fmtHud(n) {
   if (a < 1e4 || a >= 1e6 || !uprightPhone() || (textPct() === 100 && innerWidth >= 380) || (a < 1e5 && !(textPct() >= 150 && innerWidth < 380))) return fmtRail(n);
   return (n < 0 ? '-' : '') + Math.floor(a / 1e3) + 'K';
 }
+const fmtBtn = n => phoneLayout() && n >= 1e4 && n < 1e5 ? Math.floor(n / 1e3) + 'K' : fmtRail(n);   // a price on an action button: a phone's four buttons are 80 px each
 function fmtT(sec) {
   sec = Math.max(0, Math.round(sec));
   const h = Math.floor(sec / 3600), m = Math.floor(sec % 3600 / 60), s = sec % 60;
@@ -279,15 +286,20 @@ const GLYPH = {
   compass: '<circle cx="12" cy="12" r="9.5" fill="none" stroke="currentColor" stroke-width="2"/><polygon fill="currentColor" points="12,5 15,12 12,19 9,12"/><circle cx="12" cy="12" r="1.8" fill="#1f1302"/>',
   pipe: '<path fill="currentColor" d="M2 9h6v6H2V9zm14 0h6v6h-6V9zM9 10.5h6v3H9v-3zM10.5 4h3v6.5h-3V4zm0 9.5h3V20h-3v-6.5z"/>',
   base: '<path fill="currentColor" d="M12 3L2 10h3v10h5v-6h4v6h5V10h3L12 3z"/>',
+  // the house means the Base and nothing else (24 Dec 2026, a fresh reader): Build, Move and the place have signs of their own
+  hammer: '<path fill="currentColor" d="M4.5 3.5h9.2c2.7 0 4.9 1.5 6 4.2l-4.2-.4v2.9H4.5z"/><path fill="currentColor" d="M7.4 11.6h4.2V21H7.4z"/>',
+  pin: '<path fill="currentColor" fill-rule="evenodd" d="M12 2a7.2 7.2 0 0 0-7.2 7.2C4.8 14.6 12 22 12 22s7.2-7.4 7.2-12.8A7.2 7.2 0 0 0 12 2zm0 10.2a3 3 0 1 1 0-6 3 3 0 0 1 0 6z"/>',
+  move: '<path fill="currentColor" d="M12 1.5l3.8 4.2h-2.5v5h5V8.2l4.2 3.8-4.2 3.8v-2.5h-5v5h2.5L12 22.5l-3.8-4.2h2.5v-5h-5v2.5L1.5 12l4.2-3.8v2.5h5v-5H8.2z"/>',
+  turretmove: '<path fill="currentColor" d="M7.5 5.5h6V4h6v2.6h-4.4v3.9H7.5zM9 11.8h5l1.6 3.7H7.4zM6.2 17v1.8h11.6V17l4.2 3-4.2 3v-1.8H6.2V23L2 20z"/>',
 };
 const rv = k => SNS.revealed(S, k);   // beta.23 item 16: is this part of the screen shown yet? (always true for a save that is not revealing)
 const RES_NAME = { alloy: 'Alloy', power: 'Power', data: 'Data', salvage: 'Salvage', keys: 'Beryl', isotopes: 'Isotopes', dp: 'Doctrine Points', residue: 'Wreckage', medal: 'Commendations', credits: 'Relay Credits', biomass: 'Biomass', genome: 'Genome' };
 const RESEARCH_KIND = {
   drills: 'strike', unlock_sniper: 'sniper', triage: 'medic', unlock_rocket: 'rocket', charges: 'scrapper', unlock_bul: 'bulwark', rangefind: 'sniper', unlock_how: 'howitzer',
-  bandwidth: 'supply', uplink: 'data', lines: 'foundry', thread: 'data', templates: 'foundry', salvager: 'salvage', labs: 'time',
+  bandwidth: 'foundry', uplink: 'data', lines: 'foundry', thread: 'data', templates: 'foundry', salvager: 'salvage', labs: 'time',
   recon: 'recon', broadcast: 'mast', reconslot: 'recon', decrypt: 'mast', unlock_wisp: 'wisp', subslot: 'sub', emp: 'emp', dampers: 'cyan', jammer: 'threat',
 };
-const DOCTRINE_KIND = { quartermaster: 'pipe', hardened: 'hp', miners: 'alloy', rapid: 'foundry', archive: 'data', bandwidth: 'supply', memory: 'grid', momentum: 'drone', watch: 'time' };
+const DOCTRINE_KIND = { quartermaster: 'pipe', hardened: 'hp', miners: 'alloy', rapid: 'foundry', archive: 'data', bandwidth: 'scrapper', memory: 'alloy', momentum: 'drone', watch: 'time' };
 const SLOT_KIND = { extraction: 'alloy', foundry: 'foundry', strike: 'strike', recon: 'recon', research: 'data', lantern: 'mast' };
 const BUILD_KIND = { baseline: 'cyan', siege: 'strike', logistics: 'alloy', swarm: 'scrapper', choir: 'mast', sigint: 'data' };
 const WORK_KIND = { treads: 'alloy', pumps: 'power', sorting: 'salvage', scrubbers: 'data', jigs: 'foundry', rifling: 'dmg', lamina: 'hp', rails: 'drone', antenna: 'mast', reserve: 'mast', emitters: 'mast', relays: 'cyan', codecs: 'data', window: 'time', servos: 'grid', autofeed: 'pipe', scheduler: 'time', autodecode: 'sub', orders: 'strike' };
@@ -320,7 +332,14 @@ function artRule(key, url) {
 // Until it lands the tile keeps its place as a pending placeholder, and the finished rule fills every tile already on screen.
 function artPumpRun() {
   artPump = 0;
-  const key = artQueue.shift();
+  // the first of the next four whose shader programs are ready (World.portraitReady starts them); none: ask again shortly
+  let i = 0;
+  if (window.World && World.portraitReady) {
+    const t0 = performance.now(), n = Math.min(4, artQueue.length);
+    while (i < n && !World.portraitReady(artQueue[i])) i = performance.now() - t0 > 6 ? n : i + 1;
+    if (n && i >= n) { artPump = setTimeout(artPumpRun, 30); return; }
+  }
+  const key = artQueue.splice(i, 1)[0];
   if (key) {
     let url = null; try { url = World.portrait(key); } catch (e) { /* the tile stays a placeholder */ }
     artPending.delete(key);
@@ -345,9 +364,9 @@ function art(key, glyph, cls) {
 }
 function tok(name, extra) { return `<span class="tok ${name}${extra ? ' ' + extra : ''}">${ico(name)}</span>`; }
 function rc(kind, text, need) { return `<span class="rc ${kind}"${need ? ` data-need="${kind}:${+(+need).toPrecision(12)}"` : ''} title="${esc(RES_NAME[kind] || kind)}">${ico(kind)}<b>${text}</b></span>`; }
-const costStr = c => Object.entries(c || {}).filter(([, v]) => v).map(([k, v]) => rc(k, fmt(v), v)).join('');
+const costStr = (c, f = fmt) => Object.entries(c || {}).filter(([, v]) => v).map(([k, v]) => rc(k, f(v), v)).join('');
 // r3: a price with the resource you are short of in red, so a greyed button says what is missing
-const costNeed = c => Object.entries(c || {}).filter(([, v]) => v).map(([k, v]) => (S.res[k] || 0) + 1e-9 < v ? rc(k, fmt(v), v).replace('class="rc ', 'class="rc short ') : rc(k, fmt(v), v)).join('');
+const costNeed = (c, f = fmt) => Object.entries(c || {}).filter(([, v]) => v).map(([k, v]) => (S.res[k] || 0) + 1e-9 < v ? rc(k, f(v), v).replace('class="rc ', 'class="rc short ') : rc(k, f(v), v)).join('');
 // Where Salvage comes from, for a price it blocks: re-raid an online node, or press Alloy at the Scrap Compactor
 const SALVAGE_HINT = 'Salvage comes from raids (re-raiding an online node pays it again) and from the Scrap Compactor, which presses Alloy into Salvage: tap Salvage in the top bar';
 // A dropship's Alloy and Power price is a stretch of your income (the rules' DROPSHIP_PRICE_SECS): say it as time
@@ -389,7 +408,7 @@ function crewCostEst(ds, seats) {
 // What switching a ship to squad type `preset` would train, priced now (reserve troopers board free), for the picker
 function switchBill(ds, preset) {
   try {
-    const r = SNS.squadCost(S, Object.assign({}, ds, { loadout: { preset, mix: {} } }), SNS.ctx(S));
+    const r = SNS.switchCost(S, ds, preset, SNS.ctx(S));
     return r.missing > 0 && costPlain(r.cost) ? r.cost : null;
   } catch (_) { return null; }
 }
@@ -398,17 +417,7 @@ function refitBillTxt(sum) {
   const b = sum && sum.refitBill;
   if (!b || !b.n || !costPlain(b.cost)) return 'Refit the losses at the Barracks.';
   const t = incomeTxt(b.cost);
-  return `Replacing the ${b.n} trooper${b.n === 1 ? '' : 's'} lost costs ${costStr(b.cost)}${t ? ` (${t})` : ''}: ${S.autoRefit ? 'Auto-retrain pays it as the bank allows' : 'train them at the Barracks'}.`;
-}
-// Bandwidth caps the troops in the field (Command Bandwidth research raises it): a ship it cannot crew is no step up.
-// The rules may say so themselves (reason: 'bandwidth'); otherwise the UI reads the cap.
-function bandwidthInfo() {
-  try { const used = SNS.supplyUsed(S), cap = SNS.ctx(S).A('supply'); return { used, cap, free: Math.max(0, cap - used) }; } catch (_) { return null; }
-}
-function bandwidthNote(force) {
-  const B = bandwidthInfo();
-  if (!B || (!force && B.free >= 3)) return '';
-  return `Bandwidth is full (${fmt(B.used)}/${fmt(B.cap)}): research Command Bandwidth to crew more troops.`;
+  return `Replacing the ${b.n} trooper${b.n === 1 ? '' : 's'} lost costs ${costStr(b.cost)}${t ? ` (${t})` : ''}: ${S.autoRefit ? 'Auto-fill pays it as the bank allows' : 'train them at the Barracks'}.`;
 }
 // The rules' biggest measured step for a base (SNS.leverOptions, best first), cached for a few seconds: it scores
 // every option on a copy of the save, too much for every frame
@@ -418,28 +427,12 @@ function topLever(base) {
   const key = `${base.id}|${(S.dropships || []).length}|${(S.dropships || []).map(d => d.lvl || 1).join(',')}`, now = performance.now();
   if (leverCache.key === key && now - leverCache.t < 4000) return leverCache.v;
   let v = null, arr = null;
-  // levers Bandwidth can't crew are flagged blocked (round 3): they are no step until Command Bandwidth is researched
-  try { arr = SNS.leverOptions(S, base); v = Array.isArray(arr) ? arr.find(o => o && o.label && o.kind !== 'research' && !o.blocked) || null : null; } catch (_) {}
+  try { arr = SNS.leverOptions(S, base); v = Array.isArray(arr) ? arr.find(o => o && o.label && o.kind !== 'research') || null : null; } catch (_) {}
   Object.assign(leverCache, { key, t: now, v, arr });
   return v;
 }
 // the share of a price already in the bank (the scarcest resource decides)
 function costFill(cost) { let f = 1; for (const [k, v] of Object.entries(cost || {})) if (v > 0) f = Math.min(f, (S.res[k] || 0) / v); return Math.max(0, Math.min(1, f)); }
-function dropshipTimeHtml(cost) {
-  const m = priceMinutes(cost), f = costFill(cost);
-  return `<span class="ds-time">${m != null && m >= 1 ? `≈ ${minTxt(m)} of income` : `${Math.floor(f * 100)}% saved`}</span><span class="ds-fill"><i style="width:${(f * 100).toFixed(0)}%"></i></span>`;
-}
-// the tap-to-explain: what is missing, why the price moves, and where a short Salvage comes from
-function dropshipTip(cost, missing) {
-  const m = priceMinutes(cost);
-  const parts = [missing.length ? `Need ${missing.join(' and ')}.` : 'Build another Dropship on the next pad.'];
-  if (m != null && m >= 1) parts.push(`Its Alloy and Power price is about ${minTxt(m)} of your current income, so the number rises as your income grows; the time it takes to save stays about the same.`);
-  if ((S.res.salvage || 0) < (cost.salvage || 0)) parts.push(SALVAGE_HINT + '.');
-  const seats = (SNS.SHIP_SEATS && SNS.SHIP_SEATS[1]) || 6, crew = S.dropships[0] ? crewCostEst(S.dropships[0], seats) : null;
-  if (crew) parts.push(`Crewing its ${seats} seats costs about ${costPlain(crew)} more at the Barracks.`);
-  return parts.join(' ');
-}
-
 // What Beryl would cover of a price you are short of, as a line of its own on the card (item 61)
 function berylFill(cost) {
   if (SNS.canAfford(S, cost) || SNS.revealOn(S)) return '';   // the guide's first hour offers no Beryl (item 69)
@@ -457,9 +450,8 @@ function trainingShortage(u, c) {
   const unit = SNS.UNITS[u];
   if (!SNS.unitUnlocked(S, u)) return `${unit.name} is locked.`;
   const missing = missingResources(SNS.unitCost(S, c, u));
-  const used = SNS.supplyUsed(S), cap = c.A('supply');
-  const free = Math.max(0, cap - used);
-  if (free < unit.supply) missing.push(`${unit.supply - free} more Bandwidth (${used}/${cap} used, ${unit.supply} needed for this unit)`);
+  const short = SNS.unitSeats(u) - SNS.fleetSeats(S).free;
+  if (short > 0) missing.push(`${short} more seat${short === 1 ? '' : 's'}`);
   return `${unit.name} needs ${missing.join(' and ')}.`;
 }
 function head(kind, title, aside) { return `<div class="hd">${tok(kind)}<h3>${title}</h3>${aside ? `<span class="aside">${aside}</span>` : ''}</div>`; }
@@ -578,61 +570,25 @@ function synergyBadgesHtml(arg, compact) {
     return `<span class="syn-badge ${cls}" title="${esc(x.desc || x.effect || x.name)}">${ico(icon)}${esc(x.name || x.label || id)}</span>`;
   }).join('')}${compact ? '' : ''}</div>`;
 }
-// Ruling 249: Daily Sector Contract summary (reads SNS.dailyContract if exported, else deterministic UTC schedule)
-const DAILY_MODS_FALLBACK = [
-  { name: 'Low Orbit Ion',   desc: 'The Lantern charges faster; turrets cycle quicker.' },
-  { name: 'Heavy Plating',   desc: 'Fortified defenses; explosives & melee hit harder.' },
-  { name: 'Rapid Print',     desc: 'Reprint Bays warm quickly; bonus Data on overwrite.' },
-  { name: 'Dust Storm',      desc: 'Shortened turret optics; close-range squads excel.' },
-  { name: 'Overcharged Bus', desc: 'High voltage grid; bonus Beryl & Salvage payout.' },
-  { name: 'Silent Relay',    desc: 'Jamming masts amplified; Blackout deals extra stun.' },
-  { name: 'Scrap Windfall',  desc: 'Rich ore silos; +35% Salvage on victory.' },
-];
+// Ruling 249: Daily Sector Contract summary, from the rules (24 Dec 2026: the card had named a contract of its own, never the one that starts)
 function dailyContractInfo() {
-  try {
-    if (typeof SNS.dailyContract === 'function') {
-      const r = SNS.dailyContract(S);
-      if (r && typeof r === 'object') {
-        return {
-          num: r.dailyNumber || r.number || r.num || 1,
-          modName: r.modifierName || (r.modifier && r.modifier.name) || r.modName || 'Sector Modifier',
-          modDesc: r.modifierDesc || (r.modifier && r.modifier.desc) || r.modDesc || '',
-          streak: Math.max(0, Number(r.streak) || 0),
-          cleared: !!(r.cleared || r.doneToday || r.wonToday),
-          bestSecs: r.bestSecs || r.secs || 0,
-          razed: r.razed || 0,
-          lost: r.lost || 0,
-          dayStr: r.dayKey || new Date().toISOString().slice(0, 10),
-        };
-      }
-    }
-  } catch (_) {}
-  const now = new Date();
-  const epochDays = Math.floor(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()) / 86400000);
-  const num = Math.max(1, epochDays - 20800);
-  const mod = DAILY_MODS_FALLBACK[Math.abs(epochDays) % DAILY_MODS_FALLBACK.length];
-  const dayStr = now.toISOString().slice(0, 10);
-  const ds = (S && S.dailyContract) || {};
-  return {
-    num,
-    modName: mod.name,
-    modDesc: mod.desc,
-    streak: Math.max(0, Number(ds.streak) || 0),
-    cleared: ds.lastDay === dayStr,
-    bestSecs: ds.bestSecs || 0,
-    razed: ds.razed || 0,
-    lost: ds.lost || 0,
-    dayStr,
-  };
+  const d = SNS.dailyStatus(S), c = d.contract;
+  return { num: c.number, modName: c.modifier.name, modDesc: c.modifier.desc, streak: d.streak, cleared: d.cleared, dayStr: c.date, pay: n => SNS.dailyPay(c, n) };
 }
+const dailyShareText = dc => `SIGNAL AND STATIC\nDaily Contract #${dc.num}: ${dc.cleared ? 'won today' : 'open today'} (${dc.modName})\nStreak ${dc.streak} day${dc.streak === 1 ? '' : 's'}\nKelvarion Works`;
 // the contract changes at midnight UTC: say it as time left, to the nearest five minutes so the card does not redraw each minute
 function dailyLeft() { const n = new Date(), m = Math.ceil((86400 - (n.getUTCHours() * 3600 + n.getUTCMinutes() * 60 + n.getUTCSeconds())) / 300) * 5; return m >= 60 ? `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ''}` : `${m} min`; }
+// The seven days the streak row shows (after day 7 the next seven), which of them pay more, and that in words
+function dailyWeek(dc) {
+  const from = Math.floor(dc.streak / 7) * 7, days = [1, 2, 3, 4, 5, 6, 7].map(d => from + d), base = dc.pay(1), more = days.filter(d => dc.pay(d) > base);
+  return { days, more, text: `Every day you win pays ${base} Beryl.${more.map((d, i) => `${i ? ', day' : ' Day'} ${d} pays ${dc.pay(d)}`).join('')}.` };
+}
 function dailyContractCardHtml(readyCount, compact) {
   if (!S || (SNS.mapTutorialLock && SNS.mapTutorialLock(S))) return '';
   const dc = dailyContractInfo();
-  const pips = [1, 2, 3, 4, 5, 6, 7].map(d => {
-    const on = dc.streak >= d, mile = d === 3 || d === 7;
-    return `<span class="daily-pip${on ? ' on' : ''}${mile ? ' mile' : ''}" title="${mile ? `Day ${d} pays Beryl` : `Day ${d}`}">${on ? '✓' : mile ? ico('keys') + d : d}</span>`;
+  const week = dailyWeek(dc), pips = week.days.map(d => {
+    const on = dc.streak >= d, mile = week.more.includes(d);
+    return `<span class="daily-pip${on ? ' on' : ''}${mile ? ' mile' : ''}" title="Day ${d} pays ${dc.pay(d)} Beryl">${on ? '✓' : mile ? ico('keys') + d : d}</span>`;
   }).join('');
   if (compact) {
     return `<div class="daily-card" style="margin-bottom:8px"><div class="daily-top"><b>${ico('keys')} Daily #${dc.num} · ${esc(dc.modName)}</b><div class="daily-acts"><button class="btn sm" data-act="daily_launch" ${readyCount ? '' : 'disabled'}>${dc.cleared ? 'Replay' : 'Launch Daily'}</button><button class="btn sm" data-act="share_daily">Share #${dc.num}</button></div></div></div>`;
@@ -640,7 +596,7 @@ function dailyContractCardHtml(readyCount, compact) {
   return `<div class="daily-card">
     <div class="daily-top"><b>${ico('keys')} Daily Contract #${dc.num}</b><span class="chip ${dc.cleared ? 'gd' : 'or'}">${dc.cleared ? '✓ Done today' : `New in ${dailyLeft()}`}</span></div>
     <div class="daily-mod"><b>${esc(dc.modName)}:</b> ${esc(dc.modDesc)}</div>
-    <div class="daily-pips" aria-label="Daily streak">${pips}<span class="small mute">Day 3 and day 7 pay Beryl</span></div>
+    <div class="daily-pips" aria-label="Daily streak">${pips}<span class="small mute">${week.text}</span></div>
     <div class="daily-acts">
       <button class="btn sm" data-act="daily_launch" style="flex:1" ${readyCount ? '' : 'disabled'}>${ico('strike')} ${dc.cleared ? 'Replay Daily' : readyCount ? 'Launch Daily' : 'Fill a ship first'}</button>
       <button class="btn sm" data-act="share_daily" style="min-height:var(--tap)" title="Copy Daily Contract #${dc.num} share card">Share #${dc.num}</button>
@@ -649,8 +605,9 @@ function dailyContractCardHtml(readyCount, compact) {
 }
 
 // ---------------------------------------------------------------- save / load
+let beforeBegin = false;   // a new game stands at its title: nothing is saved yet, or the next load would skip the title
 function save() {
-  if (!S || tabPaused || saveHeld) return false;
+  if (!S || tabPaused || saveHeld || beforeBegin) return false;
   if (!document.hidden) S.last = Date.now();
   S.lastHi = Math.max(S.lastHi || 0, S.last || 0);   // 8 Dec 2026 (P7): the high-water mark of the clock; it never goes down
   try {
@@ -665,7 +622,7 @@ function storageFail() {
     if (document.getElementById('storage-banner')) return;
     const b = document.createElement('div');
     b.id = 'storage-banner'; b.setAttribute('role', 'alert');
-    b.style.cssText = 'position:fixed;left:8px;right:8px;top:8px;z-index:9999;background:#7c2d12;color:#fff;padding:8px 12px;border-radius:8px;font:calc(13px*var(--ts,1))/1.35 system-ui,sans-serif;box-shadow:0 2px 10px rgba(0,0,0,.4)';
+    b.style.cssText = 'position:fixed;left:8px;right:8px;top:8px;z-index:9999;background:#7c2d12;color:#fff;padding:8px 12px;border-radius:var(--r-2);font:var(--fs-2)/1.35 system-ui,sans-serif;box-shadow:0 2px 10px rgba(0,0,0,.4)';
     b.textContent = "This browser isn't letting the game save. Progress will be lost when you close it. Use a normal window, or Settings › Export Save often.";
     (document.body || document.documentElement).appendChild(b);
   } catch (e) { }
@@ -698,10 +655,10 @@ function pauseTab() {
   try {
     const b = document.createElement('div');
     b.id = 'tab-banner'; b.setAttribute('role', 'alert');
-    b.style.cssText = 'position:fixed;left:8px;right:8px;top:8px;z-index:9999;background:#1e3a5f;color:#fff;padding:8px 12px;border-radius:8px;font:calc(13px*var(--ts,1))/1.35 system-ui,sans-serif;display:flex;gap:10px;align-items:center;justify-content:space-between';
+    b.style.cssText = 'position:fixed;left:8px;right:8px;top:8px;z-index:9999;background:#1e3a5f;color:#fff;padding:8px 12px;border-radius:var(--r-2);font:var(--fs-2)/1.35 system-ui,sans-serif;display:flex;gap:10px;align-items:center;justify-content:space-between';
     b.innerHTML = '<span>Signal and Static is open in another tab.</span>';
     const btn = document.createElement('button');
-    btn.textContent = 'Play here'; btn.style.cssText = 'font:inherit;padding:4px 10px;border-radius:6px;border:0;cursor:pointer';
+    btn.textContent = 'Play here'; btn.style.cssText = 'font:inherit;padding:4px 10px;border-radius:var(--r-1);border:0;cursor:pointer';
     btn.addEventListener('click', () => location.reload());
     b.appendChild(btn);
     (document.body || document.documentElement).appendChild(b);
@@ -735,18 +692,42 @@ function keepUnreadable(raw) {
   try {
     const b = document.createElement('div');
     b.id = 'unreadable-banner'; b.setAttribute('role', 'alert');
-    b.style.cssText = 'position:fixed;left:8px;right:8px;top:8px;z-index:9999;background:#7c2d12;color:#fff;padding:8px 12px;border-radius:8px;font:calc(13px*var(--ts,1))/1.35 system-ui,sans-serif;display:flex;gap:10px;align-items:center;justify-content:space-between';
+    b.style.cssText = 'position:fixed;left:8px;right:8px;top:8px;z-index:9999;background:#7c2d12;color:#fff;padding:8px 12px;border-radius:var(--r-2);font:var(--fs-2)/1.35 system-ui,sans-serif;display:flex;gap:10px;align-items:center;justify-content:space-between';
     const t = document.createElement('span');
     t.textContent = kept ? 'Your saved game could not be read, so a new one has started. The old save is kept on this device.'
       : 'Your saved game could not be read. It has been left as it is, so this new game will not be saved.';
     const x = document.createElement('button');
-    x.textContent = 'Close'; x.style.cssText = 'font:inherit;padding:4px 10px;border-radius:6px;border:0;cursor:pointer';
+    x.textContent = 'Close'; x.style.cssText = 'font:inherit;padding:4px 10px;border-radius:var(--r-1);border:0;cursor:pointer';
     x.addEventListener('click', () => b.remove());
     b.appendChild(t); b.appendChild(x);
     (document.body || document.documentElement).appendChild(b);
   } catch (e) { }
 }
 
+// The saves put aside above: [{ key, raw, when }]. Settings offers each one again, for a later version may read what this one could not
+function keptSaves() {
+  const out = [], keys = [1, 2, 3, 4, 5].map(i => KEY + ':unreadable' + i);
+  if (saveHeld) keys.push(KEY);   // no room for a copy: the text is still in the save's own place
+  for (const key of keys) {
+    let raw = null; try { raw = localStorage.getItem(key); } catch (e) { /* blocked */ }
+    if (!raw) continue;
+    const m = /"last":(\d{12,14})[,}]/.exec(raw);   // by its text: it may not be whole
+    let when = ''; if (m) { try { when = new Date(+m[1]).toLocaleDateString([], { dateStyle: 'medium' }); } catch (e) { /* no date */ } }
+    out.push({ key, raw, when });
+  }
+  return out;
+}
+function keptSavesHtml() {
+  return keptSaves().map(k => `<div class="set-kept" style="padding:6px 0"><div class="small mute">A save${k.when ? ' from ' + esc(k.when) : ''} could not be read. It is kept here.</div>
+        <div class="set-btns"><button class="btn" data-act="kept_try" data-k="${esc(k.key)}">Try again</button><button class="btn" data-act="kept_copy" data-k="${esc(k.key)}">Copy</button></div></div>`).join('');
+}
+function tryKeptSave(key) {
+  const k = keptSaves().find(x => x.key === key); if (!k) return;
+  const res = window.SNSSaveCode ? window.SNSSaveCode.load(k.raw, SNS) : { ok: false };
+  if (!res.ok) { toast('It still cannot be read. It stays here, and your campaign was not changed.'); return; }
+  pendingImport = { state: res.state, kept: key };
+  showImportConfirm();
+}
 // ---------------------------------------------------------------- currency ledger, system intros
 // Every currency sits on a tier, so its numbers mean something: bulk (thousands), refined (hundreds), scarce (tens),
 // rare (single digits). Clicking a resource opens its ledger: where it comes from, what it is for, which converter
@@ -757,7 +738,7 @@ const CURRENCY_INFO = {
   salvage:  { tier: 'Refined', tierTip: 'counted in hundreds', scr: 'workshop', earn: ['Raid loot', 'Base defense and clicked scouts', 'Scrap Compactor ← Alloy'], spend: ['Workshop refits and automation', 'Scrap Press fuel', 'Armory overhauls', 'Calibration Still → Chamber fill'] },
   data:     { tier: 'Scarce', tierTip: 'counted in tens: 100 Data is a lot', scr: 'research', earn: ['Raid loot (Static Masts, Ledger Archives, the Quota Core)', 'Archive Relay research and Signal Nodes', 'Clicked scouts and Supply Pods', 'Decrypt Cycles ← Power'], spend: ['Research', 'Signal Decoder fuel', 'Dropships 3 to 6', 'Diplomatic gifts'] },
   isotopes: { tier: 'Exotic', tierTip: 'mined off-world', scr: 'galaxy', earn: ['Worlds you own (more at higher terraform levels)', 'Trade routes'], spend: ['Terraforming', 'Colony Packs'] },
-  keys:     { tier: 'Rare', tierTip: 'single digits', scr: 'command', earn: ['Quota Cores and Ledger Archives', 'Every third snipe in a streak', 'The Voltaic Archive node', 'All of Kerros online (once a run)', 'Six tasks, each paid once (first build, first raid win, 10 Dropship launches, 10 Lantern casts, first research, all five Forward Command structures)'], spend: ['Overclock (jump ahead in time)', 'Rushing research', 'Finishing a build now (1 per 1.5 min left)', 'Covering a resource shortfall (1 per 20 units)'], note: 'Beryl is never sold for troops or raid wins. Store packs are placeholders until launch.' },
+  keys:     { tier: 'Rare', tierTip: 'single digits', scr: 'command', earn: ['Quota Cores and Ledger Archives', 'Every third snipe in a streak', 'The Voltaic Archive node', 'All of Kerros online (once a run)', 'Six tasks, each paid once (first build, first raid win, 10 Dropship launches, 10 Lantern casts, first research, all five Forward Command structures)'], spend: ['Overclock (jump ahead in time)', 'Rushing research', 'Finishing a build now (long waits cost less per minute)', 'Covering a resource shortfall (large gaps cost less per unit)'], note: 'Beryl is never sold for troops or raid wins. Store packs are placeholders until launch.' },
 };
 const STAT_LEDGER = { dmg: 'Squad damage', hp: 'Squad HP', loot: 'Raid loot', signal: 'Lantern charge per second' };
 function mulRows(c, k) {
@@ -780,7 +761,7 @@ function converterCard(k) {
   if (!X || !SNS.convertOpen(S, k)) return '';
   const q1 = SNS.convertQuote(S, k, 1), q10 = SNS.convertQuote(S, k, 10), mx = SNS.convertMax(S, k), qm = SNS.convertQuote(S, k, mx);
   const heat = SNS.convertUnit(S, k) / SNS.convertQuote(S, k, 0).unit;
-  const pressure = (S.convert && S.convert[k]) ? `<span class="chip">price ×${Math.pow(X.g, S.convert[k]).toFixed(2)} from recent use · eases over 10 min</span>` : '';
+  const pressure = (S.convert && S.convert[k]) ? `<span class="chip">price ×${Math.pow(X.g, S.convert[k]).toFixed(2)} from recent use · half of it is gone after 10 min</span>` : '';
   // the Calibration Still (6 Dec 2026, was the Residue Still): each unit is RESIDUE_XP fill straight into the focused chamber
   const still = k === 'residue', per = still ? (SNS.RESIDUE_XP || 15) : 1, name = still ? 'Chamber fill' : RES_NAME[k];
   const into = still && SNS.CHAMBERS ? SNS.CHAMBERS[S.chamberFocus] || SNS.CHAMBERS.assault : null;
@@ -812,8 +793,8 @@ function showLedger(k) {
   const rate = S.rate && S.rate[k];
   const feeds = Object.values(SNS.CONVERTERS).filter(X => X.from === k && SNS.convertOpen(S, X.id));
   modal(`<div class="row sp"><h2>${ico(k)} ${esc(RES_NAME[k])} <span class="chip lg-tier t-${info.tier.toLowerCase()}" title="${esc(info.tierTip)}">${info.tier}</span></h2><button class="btn" data-act="closemodal">Close</button></div>
-    <div class="row" style="gap:14px;margin:4px 0 10px"><div><div class="small mute">Stock</div><b class="num" style="font-size:calc(20px*var(--ts,1))">${fmt(stock)}</b></div>
-      ${rate ? `<div><div class="small mute">Income</div><b class="num" style="font-size:calc(20px*var(--ts,1))">+${fmt(rate)}/s</b></div>` : ''}
+    <div class="row" style="gap:14px;margin:4px 0 10px"><div><div class="small mute">Stock</div><b class="num" style="font-size:var(--fs-4)">${fmtFull(stock)}</b></div>
+      ${rate ? `<div><div class="small mute">Income</div><b class="num" style="font-size:var(--fs-4)">+${fmt(rate)}/s</b></div>` : ''}
       <div class="small mute" style="align-self:end">${esc(info.tierTip)}</div></div>
     <div class="lg-grid">
       <div><h4>Comes from</h4><ul class="lg-list">${info.earn.map(x => `<li>${esc(x)}</li>`).join('')}</ul></div>
@@ -1460,7 +1441,7 @@ function caretNodeHtml(sum) {
   if (!base) return '';
   caretMark('node');
   const nb = SNS.NODE_BONUS && SNS.NODE_BONUS[base.key], bonus = nb && nb.text;
-  const wide = !window.matchMedia('(max-width:520px)').matches;
+  const wide = !window.matchMedia('(max-width:560px)').matches;
   if (!caretOn()) return `<div class="rs-sect s-cyan rs-node"><div class="small"><b>Signal Node:</b> you don't build them. Every STATIC base you overwrite comes online as one${bonus ? `; this one pays <b>${esc(bonus)}</b> for good` : ''}. New systems and broadcasts open as nodes add up${wide ? '; back at base the count sits top left' : ''}.</div></div>`;
   const lines = caretMode === 'brief'
     ? [`*Signal Node* online${bonus ? `: ${bonus} for good` : ''}. Every base you overwrite becomes one; new systems open as they add up.`]
@@ -1658,11 +1639,11 @@ function pumpCards(now) {
 // It holds until the step is done (S.stage moves on). All text comes from guidetext.js.
 const COACH_SEL = {
   0: ['[data-act="build_start"][data-id="refinery"]'],
-  1: ['[data-act="rig"][data-k="harv"]', '[data-act="focus_base"][data-id="hq"]'],
+  1: ['[data-act="rig"][data-k="harv"]', '.labels .tag[data-spot="hq"]'],
   2: () => { const e = n => SNS.homeBuildingEntry && SNS.homeBuildingEntry(S, n); return [e('barracks') ? '[data-act="build_start"][data-id="hangar"]' : '[data-act="build_start"][data-id="barracks"]']; },
-  3: ['[data-act="refit_fleet"]', '[data-act="focus_base"][data-id="barracks"]'],
+  3: ['[data-act="refit_fleet"]', '.labels .tag[data-spot="barracks"]'],
   4: ['[data-act="raid_launch"]', '[data-act="jump_unlock"][data-s="world"]'],
-  5: () => [SNS.isHomeBuilt(S, 'lab') ? '[data-act="research"]' : '[data-act="build_start"][data-id="lab"]', SNS.isHomeBuilt(S, 'lab') ? '.ctx-tab[data-bt="lab"]' : '[data-act="focus_base"][data-id="hq"]'],
+  5: () => [SNS.isHomeBuilt(S, 'lab') ? '[data-act="research"]' : '[data-act="build_start"][data-id="lab"]', `.labels .tag[data-spot="${SNS.isHomeBuilt(S, 'lab') ? 'lab' : 'hq'}"]`],
 };
 COACH_SEL.p0 = ['[data-act="pick_pipe"][data-id="workers"]', '[data-act="pick_pipe"]'];
 COACH_SEL.p1 = ['[data-act="boost_eng"]', '[data-act="fuel_all"]', '[data-act="pick_pipe"]'];
@@ -1673,7 +1654,7 @@ let pipeBeat = 0, menuBeat = 0, menuBeatId = '';
 // once per menu, and one tap on Skip marks a menu done. A finished coach counts toward its chapter (sim CHAPTERS, menu_<id>).
 const upIs = id => screen === 'upgrades' && upTabNow() === id;
 const MENU_COACH = {
-  base: { due: () => screen === 'base' && !!document.querySelector('.ctx-tabs'), sel: [['.ctx-tabs'], ['.act-row'], ['#dock-tabs']] },
+  base: { due: () => screen === 'base' && !!document.querySelector('.bb-build, .bb-row'), sel: [['.labels .tag[data-spot]'], ['.bb-row', '.bb-build'], ['#dock-tabs']] },
   world: { due: () => screen === 'world', sel: [['.wp-list'], ['.wp-rec .btn', '.wp-rec'], ['.wp-fleet']] },
   proving: { due: () => screen === 'world' && !!wpDetOpen.__proving, sel: [['.wp-prov .wp-list', '.wp-prov summary'], ['.wp-prov summary'], ['[data-act="sim_gen"]']] },
   galaxy: { due: () => screen === 'galaxy', sel: [['.gal-bar'], ['.gal-bar .fchips'], ['.gal-bar']] },
@@ -1824,7 +1805,7 @@ function raidBeatCur() {
     const q = live[0], t = turret(), nDone = ['select', 'move', 'attack', 'all'].filter(k => seen[k]).length;
     if (!seen.select) return mk('select', nDone + 1, ['.sqcard[data-act="raid_squad"] .sqh', '.sqcard[data-act="raid_squad"]'], null);   // the name row: the card's middle is the Breach Charge button
     // a spot the camera is not showing: bring it into view (once a second and a half), then ring it
-    const spotRect = (x, y, h, sz) => { const r = worldRect(x, h, y, sz, sz); if (!r && window.World && World.focusPoint && performance.now() - rbFocusAt > 1500) { rbFocusAt = performance.now(); World.focusPoint(x, y, 34); } return r; };
+    const spotRect = (x, y, h, sz) => { const r = worldRect(x, h, y, sz, sz); if (!r && window.World && World.focusPoint && performance.now() - rbFocusAt > 1500) { rbFocusAt = performance.now(); World.focusPoint(x, y, DESK_MQ.matches ? 0 : 34); } return r; };
     if (!seen.move) return mk('move', nDone + 1, [], () => t ? spotRect(q.x + (t.x - q.x) * 0.42, q.y + (t.y - q.y) * 0.42, 0, 74) : null);
     if (!seen.attack) return mk('attack', nDone + 1, [], () => t ? spotRect(t.x, t.y, 1.3, 82) : null);
     if (!seen.all) return mk('all', nDone + 1, ['[data-act="raid_all"]'], null);
@@ -1847,7 +1828,7 @@ function scoutLook() {
   const R = (sk.raiders || []).filter(r => r.probe && r.hp > 0); if (!R.length) return;
   scoutLooked = true;
   if ((S.stats && S.stats.probesSeen) || SNS.activeOutpost(S)) return;
-  if (window.World && World.focusPoint) World.focusPoint(R.reduce((a, r) => a + r.x, 0) / R.length * 0.7, R.reduce((a, r) => a + r.z, 0) / R.length * 0.7, 44);
+  if (window.World && World.focusPoint) World.focusPoint(R.reduce((a, r) => a + r.x, 0) / R.length * 0.7, R.reduce((a, r) => a + r.z, 0) / R.length * 0.7, DESK_MQ.matches ? 0 : 44);
 }
 function scoutCard() {
   const GT = window.SNS_GUIDE_TEXT, f = SNS.firstScoutInfo(S);
@@ -1855,7 +1836,7 @@ function scoutCard() {
   if (BERYL_BANNER.cur) return null;   // a payout is on screen for a few seconds: one message at a time
   const ents = SNS.turretEntries(S), built = ents.some(t => t.status === 'built'), have = ents.length > 0;
   const line = (built ? GT.scout.ready : have ? GT.scout.built : GT.scout.warn).replace('{t}', Math.max(0, Math.ceil(f.left)));
-  const cmdTab = '[data-act="focus_base"][data-id="hq"]';
+  const cmdTab = '.labels .tag[data-spot="hq"]';
   const sels = have ? [] : ['[data-act="build_start"][data-id="turret"]'];
   if (!have && selBase !== 'hq' && !coachFind(sels) && coachFind([cmdTab])) return { g: { kind: 'scout', line: GT.state.cmdTab, sels: [cmdTab], bold: '', tip: '' } };
   return { g: { kind: 'scout', line, sels, bold: GT.scout.bold, tip: '', wait: have ? 1 : 0 } };
@@ -1921,15 +1902,15 @@ function guideState(id) {
   const lack = k => { const pl = SNS.BUILDING_PLANS[k], c = pl && pl.cost; return c && !SNS.canAfford(S, c) ? Math.ceil(Math.max(0, (c.alloy || 0) - (S.res.alloy || 0))) : 0; };
   const earn = (k, b) => ({ line: G.earn.replace('{n}', lack(k)).replace('{b}', b), sels: [], tip: '', wait: 1 });
   const left = k => { const e = SNS.homeBuildingEntry(S, k); return e && e.status === 'building' ? SNS.buildSecsLeft(e) : -1; };
-  const tile = k => `.build-card.building[data-id="${k}"]`, buy = k => `[data-act="build_start"][data-id="${k}"]`;
+  const tile = k => `.bb-btn.building[data-id="${k}"]`, buy = k => `[data-act="build_start"][data-id="${k}"]`;
   const early = (S.t || 0) < 3600;   // item 69: the first hour never points at a button that costs Beryl
   const berylB = k => { if (early) return ''; const q = SNS.finishNowQuote && SNS.finishNowQuote(S, k); return q && q.ok ? T(G.berylBuild, null, q.price) : ''; };
-  const cmdTab = '[data-act="focus_base"][data-id="hq"]', onBase = screen === 'base' && (S.activeBase || 'hq') === 'hq';
+  const cmdTab = '.labels .tag[data-spot="hq"]', onBase = screen === 'base' && (S.activeBase || 'hq') === 'hq';
   const act = (line, sels, bold, tip) => ({ line, sels, bold, tip: tip || '' });
   // R221 F6: while the tip offers Beryl, the ring goes to the "Finish ... Beryl" button that works, not the inert building tile
   const wait = (k, extra) => ({ line: T(G.build[k], left(k)), sels: early ? [tile(k)] : [`[data-act="finish_now"][data-id="${k}"]:not([disabled])`, tile(k)], tip: extra || berylB(k), wait: 1 });
   const tipFor = () => (SNS.revealOn(S) && (id === 0 || id === 1)) ? '' : id === 4 ? GT.lantern.tip : (GT.tips && GT.tips[raidUsesTouch && COACH_TIP[id] === 'build' ? 'buildTouch' : COACH_TIP[id]]) || '';
-  // a control that lives on the Command tab: when another tab hides it, the card points at the tab
+  // a control of Forward Command: when it is not chosen, the card points at the building
   const viaCmd = (line, sels, bold, tip) => {
     if (onBase && selBase !== 'hq' && !coachFind(sels) && coachFind([cmdTab])) return act(GT.state.cmdTab, [cmdTab], null, '');
     return act(line, sels, bold, tip);
@@ -1957,7 +1938,7 @@ function guideState(id) {
       if (btn && btn.disabled) return act(G.fillShort, [], null, '');
       return act(G.fillGo, ['[data-act="refit_fleet"]:not([disabled])'], dk, id === 3 ? tipFor() : '');
     }
-    return act(G.fillTab, ['[data-act="focus_base"][data-id="barracks"]'], 'Barracks', '');
+    return act(G.fillTab, ['.labels .tag[data-spot="barracks"]'], 'Barracks', '');
   }
   if (id === 4) {
     if (screen === 'world') {
@@ -1975,7 +1956,7 @@ function guideState(id) {
   if ((S.lab || []).length) return { line: T(G.decrypting, Math.ceil(S.lab[0].left)), sels: [], tip: '', wait: 1 };
   if (screen === 'research') return act(GT.research[0], ['[data-act="research"]:not([disabled])', '[data-act="res_info"]'], null, '');
   if (onBase && selBase === 'lab') return act(G.spireUpgrade, ['[data-act="research"]:not([disabled])'], null, '');
-  return act(G.spireBuilt, ['.ctx-tab[data-bt="lab"]'], 'Research', '');   // beta.20: the Spire tab is a link to Grow > Research
+  return act(G.spireBuilt, ['.labels .tag[data-spot="lab"]'], 'Spire', '');
 }
 let coachCur = null, coachLine = '', coachTipTxt = null, coachAimKey = '', coachRaf = 0;
 // Android timer notifications (ruling 318, notify.js). The settings rows and the one-time card exist only in the app.
@@ -2075,8 +2056,6 @@ function coachTick(now) {
   if (stepNote && !rb && !sc && !pc && !mc) g = Object.assign({}, g, { tip: stepNote.text });
   // item 16: the "New: ..." line of a reveal rides in the card's second line (a reveal is never a second card)
   if (rvNote && rvNote.text && !g.wait && !rb && !sc && !pc && !mc && !g.tip) { g = Object.assign({}, g, { tip: rvNote.text }); rvNote.shown = true; }
-  // a hidden console takes the controls with it: the card points at its Show Console button first
-  if (!co && !g.wait && screen === 'base' && $('console').classList.contains('drawer-collapsed') && !coachFind(g.sels) && coachFind(['#drawertoggle'])) g = { line: GT.state.showConsole, sels: ['#drawertoggle'], bold: 'Show Console', tip: '' };
   coachCur = g;
   coachEl.classList.toggle('over', !!(mc && mc.id === 'settings'));   // this one explains a window, so it stands above it
   if (!co && !g.wait && !['base', 'world'].includes(screen)) { const k = screen + '|' + g.line; if (k !== coachScrolled) { coachScrolled = k; coachScrollTo(g.sels); } }   // a guide step's control below the fold: once per line, so a player can still scroll
@@ -2152,8 +2131,8 @@ function coachFollow() {
   for (const e of document.querySelectorAll('[data-act="finish_now"],[data-act="finish_training"]')) { if (e.closest('#coach')) continue; const r = e.getBoundingClientRect(); if (r.width && r.height && r.bottom > 0 && r.top < H) avoid.push(r); }
   // the Build button the card talks about stays visible and tappable (beta.19 polish 2, D6)
   { const bs = typeof coachCur.sels === 'function' ? coachCur.sels() : coachCur.sels; for (const q of bs || []) { if (q.indexOf('build_start') < 0) continue; for (const e of document.querySelectorAll(q)) { if (e.closest('#coach')) continue; const r = coachVisible(e); if (r) avoid.push(r); } } }
-  // the base tabs (Command, Barracks, ...) stay tappable under a card that waits
-  { let l = 1e9, tp = 1e9, rt = -1, bt = -1; for (const e of document.querySelectorAll('[data-act="focus_base"], .ctx-tab')) { if (e.closest('#coach')) continue; const r = e.getBoundingClientRect(); if (r.width && r.height && r.bottom > 0 && r.top < H) { l = Math.min(l, r.left); tp = Math.min(tp, r.top); rt = Math.max(rt, r.right); bt = Math.max(bt, r.bottom); } } if (rt > 0) avoid.push({ left: l, top: tp - 2, right: rt, bottom: bt + 2 }); }
+  // the chosen building's row stays tappable under a card that waits
+  { let l = 1e9, tp = 1e9, rt = -1, bt = -1; for (const e of document.querySelectorAll('#basebar .bb-row, .bb-build')) { if (e.closest('#coach')) continue; const r = e.getBoundingClientRect(); if (r.width && r.height && r.bottom > 0 && r.top < H) { l = Math.min(l, r.left); tp = Math.min(tp, r.top); rt = Math.max(rt, r.right); bt = Math.max(bt, r.bottom); } } if (rt > 0) avoid.push({ left: l, top: tp - 2, right: rt, bottom: bt + 2 }); }
   const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
   const cands = [];
   // big polish pass, item 68: outside a raid the guide has one place, under the top bar and beside the console. It moves
@@ -2282,8 +2261,9 @@ function meetTick() {
     meetQEl.addEventListener('click', () => { meetOpen = meetCurrent() || ''; meetKey = ''; });
   }
   const cur = meetCurrent(), busy = !!$('modal').innerHTML.trim() || (coachEl && !coachEl.hidden) || buildMode || moveMode || liveFight();
+  // a chosen building has its Info button: no second question mark in the picture (ruling 350)
   // #795 #5: on Pipeline the ? coach button lives inside the Pipeline card header so it never overlaps the CREW sub-tab
-  meetQEl.hidden = !cur || busy || !!meetOpen || screen === 'pipeline';
+  meetQEl.hidden = !cur || cur[0] === 'b' || busy || !!meetOpen || screen === 'pipeline';
   S.coachSeen = S.coachSeen || {}; S.coachSeen.meet = S.coachSeen.meet || {};
   if (cur && !ventMeet && caretOn() && SNS.revealOn(S)) S.coachSeen.meet[cur] = 1;   // the guide just explained it: no card for it afterwards
   if (!cur || busy) { meetEl.hidden = true; return; }
@@ -2381,6 +2361,7 @@ function welcomeNeeded() {
 function dismissSplash(replay) {
   if (typeof SFX !== 'undefined' && SFX.unlock) SFX.unlock();
   if (typeof SFX !== 'undefined' && SFX.play) SFX.play('begin');   // Begin Transmission (in the base theme's key)
+  beforeBegin = false;
   const el = $('splash');
   if (el) { el.classList.add('out'); setTimeout(() => el.remove(), 380); }
   const H = document.documentElement;
@@ -2399,6 +2380,7 @@ function dismissSplash(replay) {
     S.splashSeen = true;
     if (!replay && welcomeNeeded()) showWelcome();
     else save();
+    if (!replay && getBillingPlugin()) restoreBillingPending();   // from here on the game is saved: a pack this phone's journal still holds is added now
   }
 }
 function showAbout() {
@@ -2432,8 +2414,8 @@ function showWelcome() {
   // (a dev page with a #hook keeps the card, which the picture tools know how to clear)
   const called = !!((RELEASE || location.hash.length < 2) && window.SNSComms && window.SNS_CREW_TEXT && welcomeNeeded() && SNS.crewDue(S) === 'boot' && SNSComms.open('wren', { first: true }));
   if (!called) modal(`
-      <div class="big" style="margin:4px 0 14px;font-size:calc(18px*var(--ts,1));line-height:1.35">${esc(GT.welcome.line)}</div>
-      <button class="btn primary" data-act="closemodal" style="width:100%;font-size:calc(16px*var(--ts,1))">${esc(GT.welcome.button)}</button>
+      <div class="big" style="margin:4px 0 14px;font-size:var(--fs-3);line-height:1.35">${esc(GT.welcome.line)}</div>
+      <button class="btn primary" data-act="closemodal" style="width:100%;font-size:var(--fs-3)">${esc(GT.welcome.button)}</button>
       <button class="btn ghost" data-act="hints_off" style="width:100%;margin-top:8px">${esc(GT.welcome.off)}</button>
       <div class="small mute" style="margin-top:6px;text-align:center">${esc(GT.welcome.offNote)}</div>`);
   if (caretMode === 'brief') caretState().seen.hello = 1;
@@ -2455,7 +2437,7 @@ const HELP_FOR = { base: 'start', pipeline: 'economy', world: 'world', research:
   intercepts: 'intercepts', dome: 'dome', record: 'record', command: 'command', galaxy: 'galaxy', help: 'controls' };
 const PI_BTN = '<button class="pi" type="button" aria-label="What is this?" title="">i</button>';
 let lpHold = null, lpSwallowUntil = 0, lastPiScan = 0;
-function tipOf(el) { const t = el.getAttribute('title') || ''; return (raidUsesTouch ? stripKeys(t) : t).replace(/\s+/g, ' ').trim(); }
+function tipOf(el) { const t = el.getAttribute('title') || ''; return (raidUsesTouch ? stripKeys(t) : mouseWords(t)).replace(/\s+/g, ' ').trim(); }
 // the words a person reads on a control: no hotkey letters, ⓘ buttons, cost chips or badge counts
 const SKIP_TXT = '.pi, .hk, kbd, .sqkey, .cmini, .cost, .rc, .rd-n';
 const trimSep = t => String(t).replace(/\s+/g, ' ').replace(/^[\s·|:,]+|[\s·|:,]+$/g, '').trim();   // a skipped chip can leave a dangling "·"
@@ -2512,7 +2494,7 @@ function explainControl(el) {
 }
 // The ⓘ explains its whole panel: the screen's own summary, then every control in it that carries a tooltip
 function explainPanel(btn) {
-  const panel = btn.closest('.scr-bar, .card, .center-console, .lantern-deck, .cmd-grid-box, .fleet-card, .world-panel, .box') || document.body;
+  const panel = (btn.classList.contains('pi-scr') && document.querySelector('#overlay .scr-bar:not(.gal-bar)')) || btn.closest('.scr-bar, .card, .center-console, .lantern-deck, .cmd-grid-box, .fleet-card, .world-panel, .box') || document.body;
   const scope = panel.classList.contains('scr-bar') ? ($('overlay') || panel) : panel.classList.contains('center-console') ? ($('opsdeck') || panel) : panel;
   const hEl = panel.querySelector('h2, h3, .cc-title, .rd-ttl');
   const title = trimSep(hEl ? textOf(hEl).join(' ') : '') || 'This panel';
@@ -2535,6 +2517,12 @@ function addInfoButtons() {
   if (!raidUsesTouch) return;
   for (const h of document.querySelectorAll('#overlay .scr-bar > h2, #overlay .hd > h3, #centerconsole .cc-title, #centerconsole .rd-ttl, #rightconsole .rd-ttl, #worldpanel .hd > h3'))
     if (!h.querySelector('.pi')) h.insertAdjacentHTML('beforeend', PI_BTN);
+  // An upright phone hides a screen's head where it only repeats the tab (item 135). Its sign then stands at the first heading below.
+  const bar = document.querySelector('#overlay .grp-strip + .scr-bar');
+  if (!bar || bar.getClientRects().length || !SYSTEM_INTRO[screen] || screen === 'intercepts' || document.querySelector('#overlay .pi-scr')) return;
+  const h = document.querySelector('#overlay .scr-body :is(.sec-h, .hd > h3, .small.mute)'); if (!h) return;
+  if (!h.querySelector('.pi')) (h.querySelector(':scope > span:not(.mute)') || h).insertAdjacentHTML('beforeend', PI_BTN);
+  h.querySelector('.pi').classList.add('pi-scr');
 }
 document.addEventListener('pointerdown', e => {
   if (e.pointerType === 'mouse') return;
@@ -2580,7 +2568,7 @@ const phoneLayout = () => window.matchMedia('(max-width: 760px), (max-height: 50
 const toastQ = [];
 let toastNextAt = 0;
 function toast(text) {
-  text = fmtNums(text);
+  text = mouseWords(fmtNums(text));
   if (raidUsesTouch) text = stripKeys(text);
   if (S?.raid) {
     const blocked = text === 'Drop inside the green highlighted zone';
@@ -2639,7 +2627,7 @@ document.addEventListener('pointerup', e => {
 }, true);
 // Where the notice stands: under the top bar, at the first height where it lies on no button, no guide card, no goal line
 // and no defense card. When the whole screen is buttons it takes the place that covers least (item 53).
-const TOAST_KEEP = '.lack,.def-dock.dd-live,#beryl-banner .bb-card,#coach .co-bubble,#meet,#nextline,#sweepbanner,#buildbanner,.def-card,.siege-card,.scr-bar h2,.offer-card';
+const TOAST_KEEP = '.lack,#worldbar,#worldpanel,.def-dock.dd-live,#beryl-banner .bb-card,#coach .co-bubble,#meet,#nextline,#sweepbanner,#buildbanner,.def-card,.siege-card,.scr-bar h2,.offer-card';
 function fitToasts() {
   const t = $('toast'); if (!t || !t.children.length) return;
   t.style.top = t.style.left = '';
@@ -2655,7 +2643,9 @@ function fitToasts() {
   }
   const area = (x, y) => { let a = 0; for (const q of boxes) { const ox = Math.min(x + w, q.right) - Math.max(x, q.left) + 2, oy = Math.min(y + hh, q.bottom) - Math.max(y, q.top) + 2; if (ox > 2 && oy > 2) a += ox * oy; } return a; };
   const y0 = Math.round(rb + 6), yMax = Math.max(y0, Math.min(innerHeight * 0.62, innerHeight - hh - 6));
-  const mid = (innerWidth - w) / 2, xs = [mid, 10, innerWidth - w - 10];
+  // beside the rail and the column of a phone held sideways: the middle of the free part, not of the glass
+  const rootCs = getComputedStyle(document.documentElement), freeL = parseFloat(rootCs.getPropertyValue('--rail-inset')) || 0, freeR = innerWidth - (parseFloat(rootCs.getPropertyValue('--strip-r')) || 0);
+  const mid = Math.max(freeL + 6, (freeL + freeR - w) / 2), xs = [mid, freeL + 10, innerWidth - w - 10];
   let best = null, low = Infinity;
   outer: for (let y = y0; y <= yMax; y += 8) for (const x of xs) {
     const a = area(x, y) + (x === mid ? 0 : 0.5);
@@ -2699,6 +2689,7 @@ document.addEventListener('click', e => {
   if (x || m.querySelector(':scope > .box.away-box, :scope > .box.res-box, :scope > .box.ledger-box, :scope > .box.fill-box')) act('closemodal', {});
 });
 function modal(html, cls) {
+  html = mouseWords(html);
   const root = $('modal');
   const prevBox = root.querySelector('.box');
   const again = !!(html && prevBox && prevBox.className === 'box' + (cls ? ' ' + cls : '')), at = again ? prevBox.scrollTop : 0;
@@ -2726,7 +2717,7 @@ let modalFrom = '';
 // what had the focus, as words that still find it after a redraw
 function focusKey(el) {
   if (!el || !el.dataset || !el.dataset.act) return '';
-  return Object.entries(el.dataset).filter(([k]) => /^(act|s|k|id|g|tab|v)$/.test(k)).map(([k, v]) => `[data-${k}="${CSS.escape(v)}"]`).join('');
+  return Object.entries(el.dataset).filter(([k]) => /^(act|s|k|id|g|tab|v|bt|u|o|m)$/.test(k)).map(([k, v]) => `[data-${k}="${CSS.escape(v)}"]`).join('');
 }
 function isDebugEnabled() {
   if (RELEASE) return false;   // the beta build has no Developer Tools, whatever the address says
@@ -2799,6 +2790,7 @@ function showSettingsMenu() {
     ${berylStoreHtml()}
     ${sec('Save', `
       <div class="set-btns"><button class="btn" data-act="export_save">Export Save</button><button class="btn" data-act="import_save">Import Save</button></div>
+      ${keptSavesHtml()}
       ${isDebugEnabled() ? '<div class="set-btns"><button class="btn" data-act="debug">Developer Tools…</button></div>' : ''}
       <div class="set-btns"><button class="btn danger" data-act="reset">Reset all progress</button></div>`)}`, 'debug-box set-box');
   const dialog = $('modal').querySelector('.debug-box');
@@ -2957,24 +2949,28 @@ function showSaveImport() {
 function showImportConfirm() {
   modal(`
     <div class="row sp"><h2 id="import-title">Replace your campaign?</h2></div>
-    <div class="small" style="margin:10px 0 6px"><b>The code holds:</b> ${esc(describeSave(pendingImport.state))}</div>
+    <div class="small" style="margin:10px 0 6px"><b>${pendingImport.kept ? 'The kept save holds' : 'The code holds'}:</b> ${esc(describeSave(pendingImport.state))}</div>
     <div class="small mute" style="margin-bottom:10px"><b>This browser has:</b> ${esc(describeSave(S))}</div>
     <div class="small mute" style="margin-bottom:12px">Importing replaces the campaign in this browser and reloads the game. A copy of the current campaign is kept, and Import Save can put it back.</div>
     <div class="row" style="gap:8px">
-      <button class="btn" data-act="import_save" style="flex:1">Back</button>
+      <button class="btn" data-act="${pendingImport.kept ? 'settings' : 'import_save'}" style="flex:1">Back</button>
       <button class="btn danger" data-act="import_confirm" style="flex:1">Replace and reload</button>
     </div>`, 'debug-box');
 }
 // Write a decoded campaign as the save (a fresh reset stamp makes other open tabs reload) and restart through loadSaved()
 function replaceCampaign(state, keepBackup) {
+  let kept = null, cur = null;
   try {
+    kept = localStorage.getItem(SAVE_BACKUP_KEY);
     if (keepBackup) {
       save();
-      const cur = localStorage.getItem(KEY);
+      cur = localStorage.getItem(KEY);
       if (cur) localStorage.setItem(SAVE_BACKUP_KEY, cur);
     }
     localStorage.setItem(KEY, SNS.encodeCampaignSave(state, `${state.seed}:${Date.now()}:${Math.random()}`));
   } catch (_) {
+    // the kept copy was written over before the second write failed: put it back, or "Nothing was changed" is not so (24 Dec 2026)
+    try { if (kept != null) localStorage.setItem(SAVE_BACKUP_KEY, kept); else if (cur) localStorage.removeItem(SAVE_BACKUP_KEY); } catch (e) { /* the store takes nothing at all */ }
     toast('The browser could not store the save (storage full or blocked). Nothing was changed.');
     return false;
   }
@@ -3128,7 +3124,7 @@ function autoSpenders() {
   const W = S.workshop || {}, out = [];
   if (W.autofeed) out.push('Auto-Feeder fuel');
   if (Object.keys(W).some(k => /sched/i.test(k) && W[k] > 0)) out.push('Lab Scheduler research');
-  if (S.autoRefit) out.push('Auto-retrain troops');
+  if (S.autoRefit) out.push('Auto-fill troops');
   if (W.servos) out.push('Workshop servos');
   return out.length ? out.join(', ') : 'Pipeline fuel, research, troops and refits';
 }
@@ -3220,7 +3216,7 @@ function awayReport(rep, title, extra = {}) {
   if (ups.length) hl.push(['pipe', 'Pipeline', ups.map(id => `${SNS.BASE_ENGINES[id].name} Lv.${b.engines[id]}→${a.engines[id]}`).join(' · ')]);
   if (life('trained') > 0) {
     const paid = costStr({ alloy: Math.max(0, life('trainAlloy')), power: Math.max(0, life('trainPower')) });
-    hl.push(['scrapper', 'Barracks', `${fmt(life('trained'))} troop${life('trained') === 1 ? '' : 's'} trained${S.autoRefit ? ' by Auto-retrain' : ''}${paid ? ` · paid ${paid}` : ''}`]);
+    hl.push(['scrapper', 'Barracks', `${fmt(life('trained'))} troop${life('trained') === 1 ? '' : 's'} trained${S.autoRefit ? ' by Auto-fill' : ''}${paid ? ` · paid ${paid}` : ''}`]);
   }
   if (s0.life && s1.research > (s0.research || 0)) hl.push(['data', 'Research', `${fmt(s1.research - s0.research)} project level${s1.research - s0.research === 1 ? '' : 's'} finished`]);
   if (life('refits') > 0) hl.push(['salvage', 'Workshop', `${fmt(life('refits'))} refit level${life('refits') === 1 ? '' : 's'} bought by automation`]);
@@ -3266,14 +3262,11 @@ function awayReport(rep, title, extra = {}) {
   if (rep.tailSecs > 0) st.push(`Only the first ${fmtT(rep.fullSecs || 0)} counted in full: ${offlineRuleText()}`);
   if (SNS.isHomeBuilt(S, 'lab') && labIdle() && SNS.RESEARCH.some(r => canResearch(r.id))) st.push(s1.research > (s0.research || 0) ? 'The research queue ran dry: a thread is idle now.' : 'Research sat idle the whole time: nothing was queued.');
   const fl = SNS.fleetRefitCost(S, c);
-  // r3: the real block. The rules may say (fl.reason / rep.refitReason: 'bandwidth' | 'cost'); otherwise a full
-  // Bandwidth cap is the block before cost is ("could not afford" with 139M Alloy banked misled a tester)
+  // r3: the real block, from the rules (fl.reason: 'cost' or null)
   if (fl.missing > 0 && !S.queue.length) {
-    const seats = `${fl.missing} troop seat${fl.missing === 1 ? '' : 's'}`, bw = fl.bandwidth || bandwidthInfo();
-    const why = 'reason' in fl ? fl.reason : (bw && bw.free < 1 ? 'bandwidth' : missingResources(fl.cost).length ? 'cost' : '');
-    if (!S.autoRefit) st.push(`${seats} empty: Auto-retrain is off.`);
-    else if (why === 'bandwidth') st.push(`${seats} still empty: Bandwidth is full${bw ? ` (${fmt(bw.used)}/${fmt(bw.cap)})` : ''}. Research Command Bandwidth to crew them.`);
-    else if (why === 'cost') st.push(`${seats} still empty: Auto-retrain could not afford ${missingResources(fl.cost).join(' and ') || 'them'}.`);
+    const seats = `${fl.missing} troop seat${fl.missing === 1 ? '' : 's'}`;
+    if (!S.autoRefit) st.push(`${seats} empty: Auto-fill is off.`);
+    else if (fl.reason === 'cost') st.push(`${seats} still empty: Auto-fill could not afford ${missingResources(fl.cost).join(' and ') || 'them'}.`);
     // reason null: nothing blocks them, Auto-Refit fills them next
   }
   // 1-3 next steps, decisions first: a siege, a raid the squads now win, then the long tasks left idle
@@ -3285,7 +3278,7 @@ function awayReport(rep, title, extra = {}) {
   if (SNS.expedOpen(S) && E && typeof SNS.expedSlots === 'function' && E.runs.length < SNS.expedSlots(S)) next.push([life('expeditions') > 0 ? 'Relaunch expedition' : 'Send an expedition', 'data-act="screen" data-s="exped"']);
   if (SNS.isHomeBuilt(S, 'lab') && labIdle() && SNS.RESEARCH.some(r => canResearch(r.id) && S.res.data >= SNS.researchCost(S, r.id))) next.push(['Queue research', 'data-act="screen" data-s="research"']);
   if (domeAlert()) next.push(['Spend Biomass in the Dome', 'data-act="screen" data-s="dome"']);
-  if (fl.missing > 0 && !S.queue.length) next.push([S.autoRefit ? 'Refill the squads' : 'Turn on Auto-retrain', S.autoRefit || !SNS.autoRefitUnlocked(S) ? 'data-act="jump_unlock" data-b="barracks"' : 'data-act="auto_refit"']);
+  if (fl.missing > 0 && !S.queue.length) next.push([S.autoRefit ? 'Refill the squads' : 'Turn on Auto-fill', S.autoRefit || !SNS.autoRefitUnlocked(S) ? 'data-act="jump_unlock" data-b="barracks"' : 'data-act="auto_refit"']);
   const g = !SNS.STAGES[S.stage] ? nextGoal() : null;
   if (g && !g.siege && !win && !eb) { const m = /data-act="[^"]+"(?: data-[a-z]+="[^"]*")*/.exec(g.btn); if (m && !/collect_pod/.test(m[0])) next.push([g.label, m[0]]); }
   // every Next up button closes the report first, then lands on its target
@@ -3318,7 +3311,7 @@ function awayReport(rep, title, extra = {}) {
     ${st.length ? `<div class="card s-threat away-stall">${head('threat', 'Stalled', `${st.length}`)}${st.map(x => `<div class="small" style="margin:3px 0">${x}</div>`).join('')}</div>` : ''}
     ${realAway && standingOrderHtml('away') ? `<div class="card s-cyan away-order">${head('time', 'Standing Order', 'for your next absence')}${caretStandingAside()}${standingOrderHtml('away')}</div>` : ''}
     <div class="away-next">${nextHtml && !nextTop ? `<span class="small mute">Next up</span><div class="an-btns">${nextHtml}</div>` : ''}
-      <button class="btn${nextHtml ? '' : ' primary'}" data-act="closemodal" style="width:100%">Back to the console</button></div>`, 'away-box');
+      <button class="btn${nextHtml ? '' : ' primary'}" data-act="closemodal" style="width:100%">Back to the base</button></div>`, 'away-box');
   if (S.siege) lastSiegePosted = S.siege.postedT;
 }
 function triggerFxFlash() {
@@ -3396,14 +3389,14 @@ function lootRulesHtml(sum) {
 function pullOutText(fin) {
   const PO = fin.pullOut, keys = (PO.left && PO.left.keys) || 0;
   const got = ['alloy', 'power', 'data', 'salvage'].filter(k => (fin.gained[k] || 0) > 0).map(k => `+${fmt(fin.gained[k])} ${RES_NAME[k]}`).join(' · ');
-  return `Pulled out of ${fin.name} · kept ${Math.round(PO.keep * 100)}% of the loot${got ? `: ${got}` : ''}${keys ? ` · ${keys} Beryl${keys === 1 ? '' : 's'} left behind` : ''}.`;
+  return `Pulled out of ${fin.name} · kept ${Math.round(PO.keep * 100)}% of the loot${got ? `: ${got}` : ''}${keys ? ` · ${keys} Beryl left behind` : ''}.`;
 }
 // Big polish pass, items 71 and 79: what this win opens, in one row on the result card (the same counts finishRaid uses)
 const UNLOCK_NAMES = { research: 'Research', workshop: 'Workshop', dome: 'Dome', command: 'Rollback', intercepts: 'Intercepts', subs: 'Crew', record: 'Record', chambers: 'Calibration Chambers', exped: 'Expeditions', galaxy: 'Star Chart' };
 function raidUnlocks(sum) {
   if (!sum || !sum.won || sum.active || sum.test || sum.reclaimId) return [];
   const R = S.raid, base = R && (S.worldBases || []).find(b => b.id === R.baseId), out = [];
-  if (!SNS.autoRefitUnlocked(S)) out.push('Auto-retrain');
+  if (!SNS.autoRefitUnlocked(S)) out.push('Auto-fill');
   if (base && !base.cleared) {
     for (const k of Object.keys(UNLOCK_NAMES)) { const need = unlockNeed(k), i = unlockInfo(k); if (need && i.have === need - 1) out.push(UNLOCK_NAMES[k]); }
     const have = unlockInfo().have;
@@ -3428,6 +3421,9 @@ function showRaidResultModal(sum) {
       : sum.planetId ? `${esc(sum.name)} runs SIGNAL's code now · ${sum.convertedCount} structure${sum.convertedCount === 1 ? '' : 's'} changed sides`
       : `${esc(sum.name)} is online as a Signal Node · ${sum.convertedCount} structure${sum.convertedCount === 1 ? '' : 's'} changed sides`)
     : `${sum.destroyedCount} / ${sum.totalBuildings} structures destroyed`;
+  // a base or a system taken for the first time: what it adds (SNS.nodeText); a base raided again adds nothing
+  const wonAt = sum.won && !sum.reclaimId && !sum.razed && S.raid && (S.raid.planetId ? SNS.galaxyWorld(S, S.raid.planetId) : (S.worldBases || []).find(b => b.id === S.raid.baseId));
+  const gainTxt = wonAt && !sum.active && !sum.test && !S.raid.containment && !S.raid.repo && !wonAt.cleared && !wonAt.owned ? SNS.nodeText(S) : '';
   const tone = sum.won ? 'won' : sum.extracted ? 'out' : 'lost';
   const el = sum.elapsed || 0, mmss = `${Math.floor(el / 60)}:${String(el % 60).padStart(2, '0')}`;
   const instant = !!sum.active || lessMotion();
@@ -3487,7 +3483,7 @@ function showRaidResultModal(sum) {
     <div class="rs-banner rs-${sum.active ? 'pause' : tone}">
       <div class="rs-kicker">${sim ? 'Proving Grounds simulation' : esc(sum.name)}</div>
       <div class="rs-title">${title}</div>
-      <div class="rs-big">${sim ? `${esc(sum.name)} · ${sum.destroyedCount} / ${sum.totalBuildings} razed` : big}</div>
+      <div class="rs-big">${sim ? `${esc(sum.name)} · ${sum.destroyedCount} / ${sum.totalBuildings} razed` : big}</div>${gainTxt ? `<div class="small rs-gain">${esc(gainTxt)}</div>` : ''}
     </div>
     ${loss || why}
     ${sim ? `<div class="rs-stats">
@@ -3670,16 +3666,15 @@ function nextGoal() {
           for (const k of ['alloy', 'power']) if (cost[k] > (S.res[k] || 0) && rt[k] > 0) left = Math.max(left, (cost[k] - (S.res[k] || 0)) / rt[k]);
           const salvShort = (S.res.salvage || 0) < (cost.salvage || 0), dataShort = (S.res.data || 0) < (cost.data || 0);
           const after = LA.bandAfter && BAND_SHORT[LA.bandAfter] ? ` It reads ${BAND_SHORT[LA.bandAfter]} after.` : '';
-          const bw = bandwidthNote();
           return { label: `Dropship ${(S.dropships || []).length + 1}${ok ? ' · ready' : left > 0 ? ` · ${minTxt(left / 60)}` : ''}`,
-            sub: `${target.name} is ${tb === 'out' ? 'out of reach' : 'above your fleet'}: one more ship is the biggest step.${after}${salvShort ? ' Short on Salvage: re-raid an online node, or press Alloy into Salvage at the Scrap Compactor (tap Salvage up top).' : dataShort ? ' Short on Data: research and raids pay it.' : left > 0 ? ` Its price is about ${minTxt(priceMinutes(cost))} of income.` : ''}${bw ? ' ' + bw : ''}`,
+            sub: `${target.name} is ${tb === 'out' ? 'out of reach' : 'above your fleet'}: one more ship is the biggest step.${after}${salvShort ? ' Short on Salvage: re-raid an online node, or press Alloy into Salvage at the Scrap Compactor (tap Salvage up top).' : dataShort ? ' Short on Data: research and raids pay it.' : left > 0 ? ` Its price is about ${minTxt(priceMinutes(cost))} of income.` : ''}`,
             pct: 100 * f, status: ok ? 'Ready' : `${Math.floor(100 * f)}%`,
             btn: ok ? go('Build', 'data-act="buy_dropship"') : salvShort ? go(`${ico('salvage')} Salvage`, 'data-act="ledger" data-k="salvage"') : go('Go', 'data-act="jump_unlock" data-b="hangar"'), cue: 'buy_dropship' };
         }
-        // no single step turns it (the rules hand over the gap): say how far, and Bandwidth when that is the wall
+        // no single step turns it (the rules hand over the gap): say how far
         const gap = !LO && leverCache.arr && leverCache.arr.gap;
-        if (gap && gap.text) return { label: `${target.name} needs ${gap.needAbout || `about ${gap.needText || gap.need}×`} your fleet`, sub: `${gap.bandwidthFull ? bandwidthNote(true) : 'More ships, seats and refits close it; the Pipeline grows them while you wait.'}`,
-          pct: 100 * cleared / total, status: `${gap.needText || gap.need}×`, btn: gap.bandwidthFull ? go('Research', 'data-act="screen" data-s="research"') : go('Go', 'data-act="jump_unlock" data-b="hangar"') };
+        if (gap && gap.text) return { label: `${target.name} needs ${gap.needAbout || `about ${gap.needText || gap.need}×`} your fleet`, sub: 'More ships, seats and refits close it; the Pipeline grows them while you wait.',
+          pct: 100 * cleared / total, status: `${gap.needText || gap.need}×`, btn: go('Go', 'data-act="jump_unlock" data-b="hangar"') };
         const L = bestLever(), ok = L && SNS.canAfford(S, L.cost);
         if (L) return { label: `${L.name} · ${costPlain(L.cost)}`, sub: `${target.name} is ${tb === 'out' ? 'out of reach' : 'above your fleet'} ${playBandKnown(target) ? 'even with skills and broadcasts' : 'on autopilot'}. ${L.sub}`,
           pct: 100 * Math.min(1, costFrac(L.cost)), status: ok ? 'Ready' : `${Math.floor(100 * Math.min(1, costFrac(L.cost)))}%`, btn: go(ok ? L.verb : 'Go', ok ? L.buy : L.go) };
@@ -3776,7 +3771,7 @@ function renderMission() {
   const action = next ? podBtn + dimNavBtn(next.btn)
     : stage
       ? `${podBtn}${stage.id === GSTEP.raid
-          ? dimNavBtn(`<button class="btn buy-keys" data-act="jump_unlock" data-s="world">${ico('compass')} Map</button>`)
+          ? dimNavBtn(`<button class="btn primary" data-act="jump_unlock" data-s="world">${ico('compass')} Map</button>`)
           : `<button class="btn primary" data-act="jump_unlock" data-b="${stage.id === GSTEP.lab && SNS.isHomeBuilt(S, 'lab') ? 'lab' : stage.focus}">Go</button>`}
         <button class="g-skip" data-act="skip_tut" title="Build the Hub, Barracks and Dropship Strip and crew Dropship Alpha now. Other systems still open with Signal Nodes.">Skip guide</button>`
       : podBtn;
@@ -3876,7 +3871,7 @@ function renderTopBar() {
   const camp = S.siege;
   const notice = $('siegenotice');
   const reviewing = screen === 'base' && (S.activeBase || 'hq') === camp?.target && (SNS.activeOutpost(S) || selBase === 'hq')
-    && !$('console').classList.contains('drawer-collapsed');
+    && BB.win === 'defense';
   notice.hidden = !camp || !!reviewing || !SNS.STAGES[S.stage];   // after the guide the goal bar carries the siege
   $('topbar').classList.toggle('has-siege-notice', !notice.hidden);
   if (!notice.hidden) {
@@ -3942,9 +3937,9 @@ function renderTopBar() {
 // building labels that would land underneath a panel. Mostly matters on phones, where panels fill most of the screen.
 const INSET_TOP_HUD = ['topbar', 'raidhud'];
 const INSET_TOP_EXTRA = ['nextline', 'sweepbanner', 'buildbanner', 'outpostbanner', 'raidtip', 'worldbar', 'transit'];
-const INSET_BOTTOM = ['opsdeck', 'centerconsole', 'rightconsole', 'baseres', 'dock', 'drawertoggle'];
+const INSET_BOTTOM = ['opsdeck', 'centerconsole', 'rightconsole', 'baseres', 'dock'];   // not 'basebar': the row for a chosen building never moves the picture
 const INSET_BLOCKERS = ['topbar', 'nextline', 'raidhud', 'raidtip', 'raidfeed', 'raidcallout', 'sweepbanner', 'buildbanner', 'outpostbanner', 'worldbar', 'worldpanel',
-  'overlay', 'transit', 'centerconsole', 'rightconsole', 'baseres', 'dock', 'drawertoggle', 'toast', 'caretdock'];
+  'overlay', 'transit', 'centerconsole', 'rightconsole', 'baseres', 'dock', 'basebar', 'toast', 'caretdock', 'meetq'];
 const _insetVals = {};
 let insetScreen = '';
 let insetRaid = null;   // the raid the insets were last published for (renderAll re-measures when it changes)
@@ -3984,24 +3979,9 @@ function fitRail() {
   r.classList.remove(...RAIL_STEPS);
   for (const c of RAIL_STEPS) { if (fits()) break; r.classList.add(c); }
 }
-// The right edge of the base's panel on a computer. The picture stands clear of it, and it does not change when the panel is folded
-// away or shows a shorter tab: folding only uncovers the ground, the camera stays (24 Dec 2026, Founder: "jerks the screen to the side").
-const deskPanel = { r: 0, key: '' };
-function deskPanelRight(vr) {
-  if (!DESK_MQ.matches || document.documentElement.classList.contains('def-field')) return 0;
-  const con = $('console'), key = innerWidth + 'x' + innerHeight, folded = con.classList.contains('drawer-collapsed');
-  if (folded && deskPanel.key === key) return deskPanel.r;
-  if (folded) con.classList.remove('drawer-collapsed');   // folded since before the first look, or the window changed: measured open, put back before anything is drawn
-  const b = shownBox('centerconsole');
-  if (folded) con.classList.add('drawer-collapsed');
-  if (!b || b.left - vr.left > vr.width * 0.1 || !$('centerconsole').querySelector('.ctx-tabs')) return 0;   // not filled yet: look again
-  if (!folded && SNS.guideRun(S) && b.height <= vr.height * 0.4) return 0;   // the guide's first, low panel leaves the base in the middle
-  deskPanel.r = Math.max(deskPanel.key === key ? deskPanel.r : 0, b.right - vr.left); deskPanel.key = key;   // the widest tab counts: a narrower one does not pull the picture over
-  return deskPanel.r;
-}
-function updateLayoutInsets() {
+function updateLayoutInsets(now) {
   const view = $('view');
-  if (!view) return;
+  if (!view || (!now && moveAnims.some(a => a.playState === 'running'))) return;   // a screen that still comes in stands 14 px too low: read when it has arrived
   fitRail();
   // the guide bar re-renders between full renders and can grow (44 px touch buttons): keep the rail height current
   const tb = $('topbar');
@@ -4015,7 +3995,10 @@ function updateLayoutInsets() {
   for (const id of INSET_TOP_EXTRA) { const r = shownBox(id); if (r && r.top - vr.top < vr.height * 0.45) top = Math.max(top, r.bottom - vr.top); }
   // a sideways phone's base console is a column on the right: it takes width, not height
   const side = !(S && S.raid) && SIDE_MQ.matches;
-  for (const id of INSET_BOTTOM) { if (side && id !== 'dock') continue; const r = shownBox(id); if (r && r.bottom - vr.top > vr.height * 0.5) { bot = Math.min(bot, r.top - vr.top); if (id === 'rightconsole' || id === 'dock') deskBot = Math.min(deskBot, r.top - vr.top); } }
+  // held sideways the main tabs are a rail down the left (item 133): they take width too
+  const dk = shownBox('dock'), rail = dk && dk.height > dk.width ? dk.right - vr.left : 0;
+  setInsetVar('--rail-inset', rail);
+  for (const id of INSET_BOTTOM) { if (side && (id !== 'dock' || rail)) continue; const r = shownBox(id); if (r && r.bottom - vr.top > vr.height * 0.5) { bot = Math.min(bot, r.top - vr.top); if (id === 'rightconsole' || id === 'dock') deskBot = Math.min(deskBot, r.top - vr.top); } }
   window.__uiDeskBot = Math.max(0, vr.height - deskBot);   // without the panel on the left: the attack's view stands beside it and must not be fitted anew each time it folds
   const col = side ? shownBox('centerconsole') : null;   // null when the player has hidden the column
   setInsetVar('--side-inset', col ? Math.max(0, vr.right - col.left) : 0);
@@ -4031,11 +4014,12 @@ function updateLayoutInsets() {
   // a phone toast sits just above whatever fills the bottom: the console, the world panel or the tab bar
   let toastB = Math.max(0, vr.height - bot);
   const wpB = shownBox('worldpanel');
+  const rowB = shownBox('basebar'); if (rowB && $('basebar').classList.contains('open')) toastB = Math.max(toastB, vr.bottom - rowB.top);
   if (wpB && !SIDE_MQ.matches && wpB.bottom - vr.top > vr.height * 0.5) toastB = Math.max(toastB, vr.bottom - wpB.top);
   setInsetVar('--toast-b', toastB);
   // Height the ops deck may use: everything between the top HUD (plus banners) and the tab bar / drawer toggle.
   let below = 0;
-  for (const id of ['dock', 'drawertoggle']) { const r = shownBox(id); if (r) below += r.height + 6; }
+  for (const id of ['dock']) { const r = id === 'dock' && rail ? null : shownBox(id); if (r) below += r.height + 6; }
   const camp = document.querySelector('#console .camp-close'); if (camp && camp.offsetHeight) below += camp.offsetHeight + 6;
   // The deck cap only counts the persistent top HUD and banners (not raid tips or callouts that come and go), and
   // moves in 24px steps, so the console does not bob up and down as notices change height.
@@ -4045,13 +4029,13 @@ function updateLayoutInsets() {
   const blocks = [];
   for (const id of INSET_BLOCKERS) {
     const r = shownBox(id);
-    if (r) blocks.push({ l: r.left - vr.left, t: r.top - vr.top, r: r.right - vr.left, b: r.bottom - vr.top });
+    if (r) blocks.push({ id, l: r.left - vr.left, t: r.top - vr.top, r: r.right - vr.left, b: r.bottom - vr.top });
   }
   // building names step aside for the guide's card (not in a raid, where the bays read these boxes too)
   const gb = !(S && S.raid) && coachEl && !coachEl.hidden && coachEl.querySelector('.co-bubble'), gr = gb && gb.getBoundingClientRect();
   if (gr && gr.width) blocks.push({ l: gr.left - vr.left, t: gr.top - vr.top, r: gr.right - vr.left, b: gr.bottom - vr.top + 4 });
   window.__uiBlocks = blocks;
-  window.__uiDeskR = S && !S.raid && screen === 'base' ? deskPanelRight(vr) : 0;
+  window.__uiDeskR = 0;   // nothing covers a side of the base any more
   window.__uiAway = !(S && S.raid) && screen !== 'base';   // the base's own panels are put away: world3d.js keeps the last sizes
 }
 
@@ -4107,34 +4091,17 @@ updateTurnGate();
 
 // ---------------------------------------------------------------- BOTTOM: context panel + fleet card / incursion decks
 let lastMusicMood = '';
-// Ruling 305-C: while the same deck stays up, its buttons keep their nodes (prices and bars are written in place), so a card
-// under the pointer never re-mounts. Another building, site or screen still draws fresh.
-function setDeck(id, html) {
-  const el = $(id);
-  if (!el) return;
-  const key = `${screen}|${selBase}|${S.activeBase || 'hq'}|${moveMode ? 1 : 0}`;
-  const same = el._deck === key && !!el._deckHead && el._deckHead === el.firstElementChild;
-  setHtml(id, html, false, false, same);
-  el._deck = key; el._deckHead = el.firstElementChild;
-}
+const DESK_MQ = matchMedia('(min-width: 761px) and (min-height: 501px)');
+// The base has no console since 24 Dec 2026 (ruling 350): basebar.js draws the row for the building that is chosen. The deck here is the raid's.
 function renderBottomConsole() {
-  const inRaid = !!S.raid;
-  const deck = $('opsdeck');
-  const dtog = $('drawertoggle');
-  const ob = $('outpostbanner');
-  const activeOp = (!inRaid && screen === 'base' && SNS.activeOutpost) ? SNS.activeOutpost(S) : null;
+  const inRaid = !!S.raid, ob = $('outpostbanner');
   if (ob) ob.hidden = true;   // retired: the site chip's list has the way home (beta.20 item 0, Part A)
-  // The deck shows over the 3D base and during incursions; a system screen covers it
   $('console').classList.toggle('in-raid', inRaid);
-  deck.hidden = !inRaid && screen !== 'base';
-  if (dtog) dtog.hidden = deck.hidden || inRaid || !!buildMode || !!moveMode;
-  if (!deck.hidden) {
-    if (inRaid) {
-      renderRaidBottomDeck();
-    } else {
-      renderBaseBottomDeck();
-    }
-  }
+  $('opsdeck').hidden = !inRaid;
+  if (inRaid) renderRaidBottomDeck();
+  else if (deckRaid) { setHtml('centerconsole', ''); setHtml('rightconsole', ''); }   // a raid's deck does not stay behind it
+  deckRaid = inRaid;
+  BB.render();
   const siegeOn = !inRaid && screen === 'base' && !!S.basedef && (S.basedef.phase === 'prep' || S.basedef.phase === 'live');
   const wantMood = inRaid ? 'raid' : screen === 'galaxy' ? 'galaxy' : siegeOn ? 'defense' : 'base';
   if (wantMood !== lastMusicMood) {
@@ -4143,42 +4110,19 @@ function renderBottomConsole() {
   }
   renderTabBar();
 }
+let deckRaid = false;
 
-// Building tabs along the top of the context panel (replaces clicking around for buildings)
-const CTX_TABS = [
-  { id: 'hq',       icon: 'keys',    name: 'Command',    sub: () => { const n = SNS.BUILD_ORDER.filter(id => SNS.buildingAvailable(S, id)).length; return n ? `${n} to build` : 'Forward Command'; }, badge: () => SNS.BUILD_ORDER.filter(id => SNS.buildingAvailable(S, id)).length },
-  { id: 'refinery', icon: 'alloy',   name: 'Hub', link: 'pipeline', sub: () => `${Math.floor(S.rigs.harv)} Haulers · ${Math.floor(S.rigs.tap)} runners` },
-  { id: 'barracks', icon: 'foundry', name: 'Barracks',   sub: () => S.queue.length ? `Training ${S.queue.length}` : `Drill Lv.${S.engines.drill.lvl}`, badge: () => S.queue.length },
-  { id: 'hangar',   icon: 'drone',   name: 'Dropships',  sub: () => `${SNS.readyDropships(S).length}/${S.dropships.length} ready` },
-  { id: 'lab',      icon: 'data',    name: 'Research',   link: 'research', sub: () => `Decoder Lv.${S.engines.decoder.lvl}` },
-  { id: 'dome',     icon: 'leaf',    name: 'Dome',       link: 'dome', sub: () => { const D = SNS.ensureDome(S); return `${D.beds.length} bed${D.beds.length === 1 ? '' : 's'} · ${fmt(D.biomass)} Biomass`; } },
-];
-// One sentence per console tab, for hover and for the long-press sheet on phones
+// One sentence per building: its Info window, and the first-meeting card
 const CTX_TIP = {
-  hq: 'Forward Command: build new structures, set your Visibility, and move turrets.',
-  refinery: 'Extraction Hub: opens Grow > Pipeline. The Hub smelts ore hauled from the Alloy Lodes into Alloy and runs the Cell Runners for Power; every engine and its fuel live in the Pipeline.',
-  barracks: 'Barracks: train troops into dropship squads and refit the losses after a raid. Troops cost Alloy and Power, and a replacement for one lost in a raid costs more.',
-  hangar: 'Dropship Strip: pick a ship, set its squad and launch it at a STATIC base.',
-  lab: 'Research Spire: opens Grow > Research. Spend Data on new units and rule changes; projects keep running offline.',
-  dome: 'Reclamation Dome: opens Grow > Dome. Grow strains in beds for Biomass and stat bonuses.',
+  hq: 'Everything starts here. Build, hire Haulers and Cell Runners, and defend the base.',
+  refinery: 'Smelts the ore your Haulers bring into Alloy. Every engine and its fuel stand in the Pipeline.',
+  barracks: 'Trains the troopers for your Dropships. A trooper lost in a raid costs more to replace.',
+  hangar: 'Builds and upgrades your Dropships. Each ship carries one squad into a raid.',
+  lab: 'Turns Data into new units and new rules. Projects go on while you are away.',
+  dome: 'Grows strains in beds for Biomass and lasting bonuses.',
+  turret: 'Guards the base. Its role is set in Defense.',
+  op: 'This outpost sends its Alloy and Power to all your bases.',
 };
-function ctxTabsHtml() {
-  const st = S.stage != null ? S.stage : 4;
-  const questFocus = st < SNS.STAGES.length ? SNS.STAGES[st].focus : null;
-  const CHIP = {
-    refinery: () => { const n = enginesToFuel(); return n ? { txt: String(n), tip: `${n} engine${n === 1 ? '' : 's'} ready to fuel` } : null; },
-    lab: () => researchStartable() ? { txt: 'idle', tip: 'Research idle' } : null,
-    dome: () => domeAlert() ? { txt: 'ready', tip: 'Dome upgrade ready' } : null,
-  };
-  return `<div class="ctx-tabs">${CTX_TABS.filter(t => bldgUnlocked(t.id)).map(t => {
-    const bd = t.badge ? t.badge() : 0, chip = CHIP[t.id] ? CHIP[t.id]() : null;
-    const dest = t.link ? SYS_LABEL[t.link][0] : '';
-    const act = t.link ? `data-act="screen" data-s="${t.link}"` : `data-act="focus_base" data-id="${t.id}"`;
-    return `<button class="ctx-tab${t.link ? ' link' : ''}${selBase === t.id ? ' on' : ''}${questFocus === t.id && selBase !== t.id ? ' quest' : ''}" ${act} data-bt="${t.id}" title="${esc((CTX_TIP[t.id] ? CTX_TIP[t.id] + ' ' : '') + t.sub() + '.')}">
-    ${art(t.id, t.icon)}<b>${t.name}${t.link ? '<i class="lnk" aria-hidden="true"> ↗</i>' : ''}</b>${bd ? `<em>${bd}</em>` : ''}${chip ? `<em class="idle" title="${esc(chip.tip)}">${chip.txt}</em>` : ''}${t.link ? `<span class="sr-only">opens Grow, ${dest}</span>` : ''}</button>`; }).join('')}
-    <button class="ctx-recenter" data-act="recenter_cam" title="Recenter the camera" aria-label="Recenter the camera">⌖</button>
-    <button class="ctx-recenter ctx-hide" data-act="toggle_drawer" title="Hide this panel (C)" aria-label="Hide this panel">▾</button></div>`;
-}
 
 // The site switcher (beta.20 item 0, Part A): one chip in the top bar, a list under it, number keys 1 to 9 on a desktop.
 // It replaces the pill row that sat on top of the building tabs and the "Return to Home Base" banner.
@@ -4198,7 +4142,7 @@ function renderSiteChip() {
   const cur = S.activeBase || 'hq', here = list.find(o => o.id === cur) || list[0];
   const sieged = !!S.siege && list.some(o => o.id === S.siege.target);
   el.hidden = false;
-  setHtml('sitechip', `<button class="site-chip${cur !== 'hq' ? ' away' : ''}${sieged ? ' sieged' : ''}" data-act="site_menu" aria-haspopup="listbox" aria-expanded="${sitePopOpen ? 'true' : 'false'}" aria-label="Switch site: ${esc(here.name)}" title="Switch site (keys 1 to ${Math.min(9, list.length)})">${sieged ? ico('threat') : ico('base')}<b>${esc(here.name).replace(/^((?:The )?\S+)( .+)$/, '$1<i>$2</i>')}</b><span class="sc-caret" aria-hidden="true">▾</span></button>`);
+  setHtml('sitechip', `<button class="site-chip${cur !== 'hq' ? ' away' : ''}${sieged ? ' sieged' : ''}" data-act="site_menu" aria-haspopup="listbox" aria-expanded="${sitePopOpen ? 'true' : 'false'}" aria-label="Switch site: ${esc(here.name)}" title="Switch site">${sieged ? ico('threat') : ico('pin')}<b>${here.name === 'Forward Command' ? '<i>Forward </i>Command' : esc(here.name).replace(/^((?:The )?\S+)( .+)$/, '$1<i>$2</i>')}</b><span class="sc-caret" aria-hidden="true">▾</span></button>`);
   pop.hidden = !sitePopOpen;
   if (!sitePopOpen) return;
   const popAt = pop.scrollTop;
@@ -4211,209 +4155,86 @@ function renderSiteChip() {
   pop.style.top = Math.round(r.bottom + 4) + 'px';
   pop.style.left = Math.max(6, Math.min(Math.round(r.left), innerWidth - pop.offsetWidth - 6)) + 'px';
 }
-function outpostBarHtml() {
-  return '';   // retired: the site chip in the top bar (renderSiteChip) replaces the pill row
-  const list = SNS.outpostList ? SNS.outpostList(S) : [];
-  if (list.length <= 1) return '';
-  const cur = S.activeBase || 'hq';
-  return `<div class="outpost-bar" aria-label="Base and Outpost switcher">${list.map(o =>
-    `<button class="op-pill${cur === o.id ? ' on' : ''}${o.kind === 'planet' ? ' planet' : ''}${S.siege && S.siege.target === o.id ? ' sieged' : ''}" data-act="visit_base" data-id="${esc(o.id)}" ${S.siege && S.siege.target === o.id ? 'title="Under siege: STATIC is jamming a quarter of its output until you act"' : ''}>${ico(S.siege && S.siege.target === o.id ? 'threat' : o.kind === 'planet' ? 'compass' : o.kind === 'home' ? 'keys' : 'mast')}${esc(o.name)}</button>`
-  ).join('')}</div>`;
-}
-
 // Base console engine bars: the engine, its level and what it gives. Progress shows in the bar itself.
 const ENGINE_GIVES = { smelter: 'Alloy', grid: 'Power', drill: 'HP & DMG', decoder: 'Loot & Data' };
 function engineBarText(id, eng) { return `${SNS.BASE_ENGINES[id].name} Lv.${eng.lvl} · +${Math.round(SNS.enginePer(S, id) * eng.lvl * 100)}% ${ENGINE_GIVES[id] || ''}`; }
 const SHORT_NAME = { refinery: 'Hub', barracks: 'Barracks', hangar: 'Dropships', lab: 'Spire', dome: 'Dome' };
-function renderBaseBottomDeck() {
-  const c = SNS.ctx(S);
-  const st = S.stage != null ? S.stage : 4;
-  const op = SNS.activeOutpost ? SNS.activeOutpost(S) : null;
-  // Action buttons: model art (or a glyph tile), a short label and the cost. One of them is the highlighted next step.
-  const cmds = [];
-  const mkCmd = (hk, icon, lbl, costObj, actName, dataObj, enabled, cls, tip, artKey, extra, open, eff) => {
-    cmds.push({ hk, actName, dataObj, enabled, open: !!open });
-    const dataAttrs = Object.entries(dataObj || {}).map(([k, v]) => `data-${k}="${esc(v)}"`).join(' ');
-    const cHtml = costObj ? `<span class="cmini">${enabled ? costStr(costObj) : costNeed(costObj)}</span>` : '';
-    const lack = !enabled && !open && costObj ? missingResources(costObj) : [];
-    const eHtml = lack.length ? `<span class="ae why">Needs ${esc(lack[0])}</span>` : eff ? `<span class="ae">${esc(eff)}</span>` : '';
-    const tAttr = (tip ? ` title="${esc(tip)}"` : '') + (lack.length ? ` data-why="Needs ${esc(lack.join(' and '))}"` : '');
-    const rvKey = actName === 'rig' || actName === 'outpost_rig' ? (dataObj && dataObj.k === 'tap' ? 'kite' : 'hauler') : '';
-    return `<button class="act-btn ${enabled ? (cls || '') : ''}%%F${hk}%%" ${rvKey ? `data-rv="${rvKey}" ` : ''}data-act="${actName}" ${dataAttrs}${tAttr} ${enabled || open ? '' : 'disabled'}><kbd>${hkLabel(hk)}</kbd>${art(artKey, icon)}<span class="al">${lbl}</span>${eHtml}${cHtml}${extra || ''}</button>`;
-  };
-  const NAV = new Set(['focus_base', 'armory', 'squad_custom', 'auto_refit', 'visit_base']);
-  const finishRow = html => {
-    // 20 Dec 2026: when the goal bar asks for an action this row holds ("Build Dropship 2"), that card pulses. Before,
-    // the pulse always went to the row's first action, so Go on that goal landed on a console pulsing "World Map"
-    const f = (goalCue && cmds.find(x => x.enabled && x.actName === goalCue)) || cmds.find(x => x.enabled && !NAV.has(x.actName) && (x.actName !== 'screen' || x.dataObj.s === 'world'));
-    currentCmds = cmds;
-    return html.replace(/%%F(\w)%%/g, (m, hk) => (f && f.hk === hk ? ' focus' : ''));
-  };
-  const BUILD_EFF = { refinery: '+30% Alloy', barracks: 'Trains raid squads', hangar: 'Launches squads', lab: 'Unlocks Research', dome: 'Grows stat flora', turret: 'Base defense gun' };
-  const buildCard = (id, artKey, glyph, name, costHtml, opts = {}) => `<button class="build-card${opts.building ? ' building' : ''}${buildMode === id ? ' active' : ''}${opts.focus ? ' focus' : ''}${opts.move ? ' move' : ''}" data-rv="${id}" data-act="${opts.move ? 'move_start' : 'build_start'}"${opts.move ? '' : ` data-id="${id}"`} ${opts.disabled ? 'disabled' : ''}${opts.why ? ` data-why="${esc(opts.why)}"` : ''} title="${esc(opts.tip || name)}">
+// ---- what basebar.js needs from here
+const BB = window.SNSBaseBar;
+const BUILD_EFF = { refinery: '+30% Alloy', barracks: 'Trains raid squads', hangar: 'Launches squads', lab: 'Unlocks Research', dome: 'Plants with bonuses', turret: 'Base defense gun' };
+function bbBuildCards() {
+  const buildCard = (id, artKey, glyph, name, costHtml, opts = {}) => `<button class="build-card${opts.building ? ' building' : ''}${opts.focus ? ' focus' : ''}${opts.move ? ' move' : ''}" data-rv="${id}" data-act="${opts.move ? 'move_start' : 'build_start'}"${opts.move ? '' : ` data-id="${id}"`} ${opts.disabled ? 'disabled' : ''}${opts.why ? ` data-why="${esc(opts.why)}"` : ''} title="${esc(opts.tip || name)}">
       ${opts.badge ? `<em>${opts.badge}</em>` : ''}${art(artKey, glyph)}<span class="bc-n">${esc(name)}</span>${opts.eff ? `<span class="bc-eff">${esc(opts.eff)}</span>` : ''}<span class="bc-c">${costHtml}</span></button>`;
-  const moveCard = () => buildCard('move', null, 'base', 'Move', '<span class="mute">Free</span>', { move: true, tip: 'Pick up a building or turret and set it down somewhere else. Free. (V)' });
-  const head = (artKey, glyph, title, tip, stat, extra) => `<div class="cc-head">${art(artKey, glyph, 'lg')}<div class="cc-ttl"><div class="cc-title" title="${esc(tip || '')}">${esc(title)}</div>${stat ? `<div class="cc-stat">${stat}</div>` : ''}</div>${extra || ''}</div>`;
-
-  if (op?.offline) {
-    const ready = SNS.readyDropships(S).length;
-    currentCmds = [];
-    setDeck('centerconsole', `${outpostBarHtml()}${head(null, 'threat', `${op.name} · Occupied`, '', `<span class="mute">${ready ? 'Land a squad to take it back' : 'Load a squad at Forward Command'}</span>`,
-      `<button class="btn primary focus" data-act="raid_start" data-id="reclaim:${esc(op.id)}" ${ready ? '' : 'disabled'}>Reclaim</button>`)}`);
-    setHtml('rightconsole', '');
-    return;
+  const op = SNS.activeOutpost ? SNS.activeOutpost(S) : null, ids = op ? ['refinery'] : SNS.BUILD_ORDER;
+  const nextB = op ? null : ids.find(id => SNS.buildingAvailable(S, id) && rv(id));
+  const cards = ids.filter(id => !SNS.isBuilt(S, id) && rv(id)).map(id => {
+    const plan = SNS.BUILDING_PLANS[id], bMeta = SNS.BASE_BUILDINGS[id], entry = SNS.buildingEntry(S, id), constructing = entry && entry.status === 'building';
+    const avail = op ? true : SNS.buildingAvailable(S, id), afford = avail && (SNS.canAfford(S, plan.cost) || (!op && SNS.shortfallQuote(S, plan.cost).ok));   // a shortfall Beryl covers is still buildable
+    const reqName = planReqName(plan);
+    return buildCard(id, id, bMeta.kind, bMeta.name,
+      constructing ? `<span class="cy">${fmtSecs(SNS.buildSecsLeft(entry))} left</span>` : !avail ? `${ico('lock')}<span class="mute">Needs ${esc(reqName.replace(nodeSrc(false), ''))}</span>` : `${costNeed(plan.cost)}<span class="bt">${ico('time')}${fmtSecs(SNS.guideBuildSecs(S, id, plan.time))}</span>${op ? '' : berylFill(plan.cost)}`,
+      { building: constructing, disabled: constructing || !afford, focus: id === nextB && afford,
+        eff: BUILD_EFF[id] || '', why: constructing ? 'A Rigger is building this' : !avail ? `Needs ${reqName}` : afford ? '' : `Needs ${missingResources(plan.cost).join(' and ')}`,
+        tip: constructing ? 'A Rigger is building this' : !avail ? `Needs ${reqName}` : plan.line ? `${bMeta.name} · ${plan.line}` : `${bMeta.name} · unlocks ${plan.unlocks}` });
+  });
+  const tCost = SNS.turretCost(S), tCount = SNS.turretCount(S), short = tCost && !op ? !SNS.shortfallQuote(S, tCost).ok : true;
+  if (tCost && rv('turret')) cards.push(buildCard('turret', 'turret', 'strike', 'Turret', `${costNeed(tCost)}<span class="bt">${ico('time')}${fmtSecs(SNS.turretBuildSecs(S) < 60 ? SNS.turretBuildSecs(S) : 120)}</span>${op ? '' : berylFill(tCost)}`, { why: missingResources(tCost).length ? `Needs ${missingResources(tCost).join(' and ')}` : '', disabled: !SNS.canAfford(S, tCost) && short, badge: `${tCount}/${SNS.MAX_BASE_TURRETS}`, eff: BUILD_EFF.turret, tip: op ? `Guards ${op.name} against STATIC sieges` : 'A Defense Turret against attacks and STATIC sieges' }));
+  if (op || (tCount > 0 && rv('turret'))) cards.push(buildCard('move', null, op ? 'move' : 'turretmove', op ? 'Move' : 'Move Turret', '<span class="mute">Free</span>', { move: true, tip: 'Pick up a building or turret and set it down somewhere else. Free. (V)' }));
+  return cards.join('');
+}
+function bbFillTip(fl) {
+  const c = SNS.ctx(S), LT = SNS.LOSS_TUNE || { price: 1.5 }, bill = costPlain(fl.cost) ? `${costPlain(fl.cost)}${incomeTxt(fl.cost) ? ` (${incomeTxt(fl.cost)})` : ''}` : 'free, from the reserve';
+  return `Trains every missing trooper: ${bill}.${fl.replacements ? ` ${fl.replacements} of them replace troopers lost in raids, at ${LT.price}x the price.` : ''}${fl.reason === 'cost' ? ` The bank needs ${missingResources(fl.cost).join(' and ')}.` : ''}`;
+}
+function bbInfo(id, op) {
+  const c = SNS.ctx(S), rows = []; let html = '';
+  const link = (s, t, b) => `<div class="bb-line"><button class="btn sm" data-act="${b ? 'bb_go' : 'screen'}" ${b ? `data-id="${b}"` : `data-s="${s}"`}>${t}</button></div>`;
+  const eng = (k, bar) => `<div class="cc-meters">${meter(k === 'drill' ? 'good' : 'data', S.engines[k].xp / SNS.engineNeed(k, S.engines[k].lvl), engineBarText(k, S.engines[k]), bar, true)}</div>`;
+  if (/^turret/.test(id)) {
+    const e = SNS.activeLayout(S)[id]; rows.push(['State', e && e.status === 'built' ? 'Online' : 'Under construction'], ['Turrets here', `${SNS.turretCount(S)} of ${SNS.MAX_BASE_TURRETS}`]);
+    return { text: CTX_TIP.turret, rows, html };
   }
   if (op) {
-    // Outpost: local Haulers, Ion Kites, Extraction Hub and turrets
-    const tCost = SNS.turretCost(S), tCount = SNS.turretCount(S);
-    const refBuilt = SNS.isBuilt(S, 'refinery'), refBuilding = SNS.isBuilding(S, 'refinery');
-    const refPlan = SNS.BUILDING_PLANS.refinery;
-    const hvV = rigView('harv', op), tpV = rigView('tap', op);
-    const cards = [];
-    if (!refBuilt) cards.push(buildCard('refinery', 'refinery', 'alloy', 'Extraction Hub', refBuilding ? '<span class="cy">Building…</span>' : costStr(refPlan.cost),
-      { building: refBuilding, disabled: refBuilding || !SNS.canAfford(S, refPlan.cost), tip: '+30% local outpost yield' }));
-    if (tCost) cards.push(buildCard('turret', 'turret', 'strike', 'Turret', costStr(tCost), { disabled: !SNS.canAfford(S, tCost), badge: `${tCount}/${SNS.MAX_BASE_TURRETS}`, tip: `Guards ${op.name} against STATIC sieges` }));
-    cards.push(moveCard());
-    const opHq = (op.haulerQueue || 0) > 0 ? ` (+${op.haulerQueue} building)` : '';
-    const rowHtml = [
-      mkCmd('Q', 'alloy', hvV.full ? `Haulers ${hvV.have}/${hvV.cap}` : `+${hvV.n} Hauler`, hvV.cost, 'outpost_rig', { k: 'harv', n: hvV.n }, hvV.can, 'hi', hvV.full ? `Site Saturated (${hvV.cap}/${hvV.cap}). Upgrade the Workshop or expand to a new Outpost` : 'Queue a local Hauler for this outpost’s Alloy Lodes (short build time)', 'hauler', '', false, (op.haulerQueue || 0) > 0 ? `${op.haulerQueue} queued · ${Math.max(1, Math.ceil(op.haulerBuildT || 0))}s` : `${Math.round(SNS.haulerBuildSecs ? SNS.haulerBuildSecs(S, c) : 3)}s build` || (hvV.full ? 'Saturated' : `${hvV.have + hvV.queued}/${hvV.cap}`)),
-      mkCmd('W', 'power', tpV.full ? `Runners ${tpV.have}/${tpV.cap}` : `+${tpV.n} Cell Runner`, tpV.cost, 'outpost_rig', { k: 'tap', n: tpV.n }, tpV.can, 'hi', tpV.full ? `Site Saturated (${tpV.cap}/${tpV.cap}). Upgrade the Workshop or expand to a new Outpost` : 'Hire a Cell Runner to carry cells from this outpost’s Power Stations', 'kite', '', false, tpV.full ? 'Saturated' : `${tpV.have}/${tpV.cap}`),
-      mkCmd('E', 'strike', tCost ? 'Turret' : 'Turrets max', tCost, 'build_start', { id: 'turret' }, !!(tCost && SNS.canAfford(S, tCost)), 'hi-blue', 'Place a Defense Turret', 'turret'),
-    ].join('');
-    const stat = `<span>${art('hauler', 'alloy', 'xs')}${hvV.have}/${hvV.cap}${opHq}</span><span>${art('kite', 'power', 'xs')}${tpV.have}/${tpV.cap}</span>${refBuilt ? '<span class="good">+30% Hub</span>' : ''}`;
-    setDeck('centerconsole', `${outpostBarHtml()}${head(null, 'mast', op.name, 'Local expansion feeding your global stockpile', stat, buyMulBar())}<div class="build-tray">${cards.join('')}</div>${S.siege && S.siege.target === op.id ? siegeCardHtml() : ''}<div class="act-row">${finishRow(rowHtml)}</div>${saturatedNote(hvV, tpV)}`);
-    setHtml('rightconsole', '');
-    return;
+    const h = rigView('harv', op), t = rigView('tap', op); rows.push(['Haulers', `${h.have} of ${h.cap}`], ['Cell Runners', `${t.have} of ${t.cap}`], ['Turrets', `${SNS.turretCount(S)} of ${SNS.MAX_BASE_TURRETS}`], ['Extraction Hub', SNS.isBuilt(S, 'refinery') ? '+30% yield' : 'Not built']);
+    return { text: CTX_TIP.op, rows, html: saturatedNote(h, t) };
   }
-  if (!SNS.BASE_BUILDINGS[selBase] || !bldgUnlocked(selBase)) selBase = 'hq';
-  const B = SNS.BASE_BUILDINGS[selBase];
-  const loadDs = SNS.loadingDropship(S);
-  const ready = SNS.readyDropships(S);
-
-  // --- body: the selected building's live state, kept short ---
-  let body = '', stat = '', rowHtml = '', showBuyMul = false;
-  if (B.id === 'refinery') {
-    stat = `<span>${art('hauler', 'alloy', 'xs')}${Math.floor(S.rigs.harv)}/${SNS.rigCap(false, 'harv')} Haulers</span><span>${art('kite', 'power', 'xs')}${Math.floor(S.rigs.tap)}/${SNS.rigCap(false, 'tap')} Runners</span>`;
-    body = `<div class="cc-link small">Engines &amp; fuel live in <b>Grow ↗ Pipeline</b>.</div>`;
-    const fn = enginesToFuel();
-    rowHtml = [
-      mkCmd('Q', 'pipe', fn ? `Pipeline · ${fn} to fuel` : 'Open Pipeline', null, 'screen', { s: 'pipeline' }, SNS.systemOpen ? !!SNS.systemOpen(S, 'pipeline') : true, 'hi-gold', 'Opens Grow > Pipeline: every engine, its fuel and Fuel all'),
-      mkCmd('W', 'alloy', 'Command', null, 'focus_base', { id: 'hq' }, true, '', 'Back to Forward Command: build, Haulers and Cell Runners'),
-    ].join('');
-  } else if (B.id === 'barracks') {
-    const dr = S.engines.drill, dn = SNS.engineNeed('drill', dr.lvl);
-    const ship = barracksShip();
-    const synHtml = synergyBadgesHtml({ squads: S.dropships }, true);
-    body = `${synHtml}${fleetCardsHtml(true, ship)}${squadTypeHtml(ship)}
-      <div class="cc-meters">${trainingBarHtml(c, true)}
-        ${meter('good', dr.xp / dn, engineBarText('drill', S.engines.drill), 'eng_drill', true)}
-        <div class="cc-link small"><button class="lnkbtn" data-act="screen" data-s="pipeline">Fuel Drill in Pipeline ↗</button></div></div>`;
-    showBuyMul = true;
-    const fl = SNS.fleetRefitCost(S, c);
-    const gcost = SNS.gridCost(S);   // Grid Relay (+2 Bandwidth) lives here now: Bandwidth is what limits troops
-    const arOk = SNS.autoRefitUnlocked(S);
-    const fillLbl = fl.missing ? `Train squads (${fl.missing})` : (S.queue.length ? 'All queued' : 'Ships full');
-    // troop prices (rules TRAIN_TUNE / LOSS_TUNE): what a seat costs now, what is owed, and why seats stay empty
-    const tp = troopPriceInfo(c), LT = SNS.LOSS_TUNE || { price: 1.5 }, TT = SNS.TRAIN_TUNE || { alloySecs: 2 };
-    const billTxt = costPlain(fl.cost) ? `${costPlain(fl.cost)}${incomeTxt(fl.cost) ? ` (${incomeTxt(fl.cost)})` : ''}` : 'free, from the reserve';
-    const whyTxt = fl.reason === 'bandwidth' ? ` ${bandwidthNote(true)}` : fl.reason === 'cost' ? ` The bank needs ${missingResources(fl.cost).join(' and ')}.` : '';
-    const fillTip = fl.missing ? `Queue every missing troop across all Dropships: ${billTxt}.${fl.replacements ? ` ${fl.replacements} of them replace troopers lost in raids, at ${LT.price}x a fresh trooper's price.` : ''}${whyTxt}` : 'Every seat is filled or in training.';
-    const arTip = !arOk ? 'Unlocks after your first raid win' : `Automatically refill Dropship squads when you can afford it (offline too), at the same prices as Train squads${fl.missing ? `: ${billTxt} for the ${fl.missing} empty seat${fl.missing === 1 ? '' : 's'} now` : ''}.${whyTxt}`;
-    if (tp) stat = `<span title="${esc(`The cheapest trooper (a Breaker) costs ${costPlain(tp.fresh)}${incomeTxt(tp.fresh) ? ` (${incomeTxt(tp.fresh)})` : ''}.${tp.floor ? ` From your first Signal Node on, a trooper's Alloy price is at least ${TT.alloySecs} s of your Alloy income for each seat, so troops never become free.` : ''} A replacement for one lost in a raid costs ${costPlain(tp.rep)}.`)}">${ico('scrapper')} Trooper from ${costStr(tp.fresh)}</span>${tp.owed ? `<span class="warn" title="${esc(`${tp.owed} trooper${tp.owed === 1 ? '' : 's'} lost in raids still to replace, at ${LT.price}x the price (Train squads pays them first)`)}">${tp.owed} to replace · ×${LT.price}</span>` : ''}`;
-    rowHtml = [
-      mkCmd('Q', 'scrapper', fillLbl, fl.missing ? fl.cost : null, 'refit_fleet', {}, fl.missing > 0, 'hi-blue', fillTip, 'unit:lancer', '', false, fl.missing ? 'Crews empty seats' : 'Ready for raids'),
-      mkCmd('W', 'foundry', !arOk ? 'Auto-retrain' : S.autoRefit ? 'Auto-retrain on' : 'Auto-retrain off', null, 'auto_refit', {}, arOk, S.autoRefit ? 'hi' : '', arTip, null, '', false, arOk ? 'Auto-trains losses' : 'Win 1 raid'),
-      mkCmd('E', 'grid', 'Grid Relay', gcost, 'grid', {}, SNS.canAfford(S, gcost), 'hi-blue', 'Upgrade the Grid Relay: +2 Bandwidth (troop capacity) and faster power distribution', null, '', false, '+2 Bandwidth'),
-      mkCmd('R', 'grid', squadCustom ? 'Done' : 'Customize', null, 'squad_custom', {}, true, '', 'Set your own mix of troops for this ship'),
-    ].join('');
-  } else if (B.id === 'hangar') {
-    // 7 Dec 2026 redesign: one list of ships (shipListHtml), each with its seats now, what the next level gives and one
-    // Upgrade button; the command row holds what acts on the whole fleet: Build, Upgrade all, and the squads (Barracks)
-    const count = S.dropships.length;
-    const stripI = SNS.stripInfo(S), pendB = SNS.stripPendingBuilds(S), stripFull = stripI.busy && stripI.room <= 0;
-    const cost = count + pendB >= SNS.MAX_DROPSHIPS ? null : SNS.newDropshipCost(S);
-    const missing = cost ? missingResources(cost) : [];
-    stat = `<span>${art('dropship', 'drone', 'xs')}${count}/${SNS.MAX_DROPSHIPS}</span><span class="good">${ready.length} ready</span>`;
-    const plan = shipUpPlan();
-    body = `${shipListHtml()}${reconHtml(c)}`;
-    rowHtml = [
-      mkCmd('Q', 'compass', 'World Map', null, 'screen', { s: 'world' }, st >= GSTEP.fill, 'hi-gold', st >= GSTEP.fill ? 'Open the Kerros World Map to launch raids' : 'Fill your first Dropship to unlock the World Map'),
-      mkCmd('W', 'drone', cost ? `${stripI.busy ? 'Queue' : 'Build'} Dropship ${count + pendB + 1}` : 'All pads full', cost, 'buy_dropship', {}, !!cost && (stripI.busy ? !stripFull : !missing.length), 'hi', cost ? dropshipTip(cost, missing) + ` It takes ${SNS.fmtSecs(SNS.stripBuildSecs(S))} on the strip${stripI.busy ? ', after the job there now; it is paid when it starts' : ''}.` : `All ${SNS.MAX_DROPSHIPS} landing pads have a ship`, 'dropship', cost ? dropshipTimeHtml(cost) : '', !!cost, cost ? '+1 Raid squad' : ''),
-      // one level on each ship, cheapest first, while the money lasts: the label and price say how many that buys now
-      plan.all > 1 ? mkCmd('E', 'drone', plan.n && plan.n < plan.all ? `Upgrade ${plan.n} of ${plan.all}` : `Upgrade all ${plan.all}`, plan.n ? plan.cost : plan.total, 'ship_upgrade_all', {}, plan.n > 0, 'hi-gold',
-        `One level on each ship that can take one, cheapest first, while the money lasts: ${plan.n ? `${plan.n} of ${plan.all} now` : 'none yet'}. Each level adds seats.`, 'dropship', '', false, '+Seats per ship') : '',
-      mkCmd('R', 'scrapper', 'Squads', null, 'focus_base', { id: 'barracks' }, true, '', 'Pick each ship\'s squad and train it at the Barracks', 'unit:lancer'),
-    ].join('');
-  } else if (B.id === 'lab') {
-    const dc = S.engines.decoder, dcn = SNS.engineNeed('decoder', dc.lvl);
-    stat = `${rc('data', fmt(S.res.data))}`;
-    const RS = researchStartable();
-    body = `<div class="cc-meters">${meter('data', dc.xp / dcn, engineBarText('decoder', S.engines.decoder), 'eng_decoder', true)}</div>
-      <div class="cc-link small">${RS ? `<b>Idle · Next: ${esc(RS.name)}</b>` : 'Projects &amp; Crew in <b>Grow ↗ Research</b>.'}</div>`;
-    rowHtml = [
-      mkCmd('Q', 'data', RS ? `Start ${RS.name}` : 'Open Research', RS ? { data: RS.cost } : null, RS ? 'research' : 'screen', RS ? { id: RS.id } : { s: 'research' }, true, 'hi-purp', RS ? 'Start the recommended project' : 'Opens Grow > Research: every project'),
-      RS ? mkCmd('W', 'data', 'Open Research', null, 'screen', { s: 'research' }, true, 'hi-purp', 'Opens Grow > Research') : '',
-    ].join('');
-  } else if (B.id === 'dome') {
-    const D = SNS.ensureDome(S);
-    stat = `${rc('biomass', fmt(D.biomass))}${D.genomeTotal ? rc('genome', String(D.genome)) : ''}<span class="mute">${SNS.totalRanks(S)} strain levels</span>`;
-    body = `<div class="cc-meters">${D.beds.slice(0, 3).map((b, i) => { const St = SNS.STRAINS[b.strain]; return meter('salvage', b.t / St.time, `${esc(St.name)} · Lv.${D.ranks[b.strain].rank}`, 'bed_' + i, true); }).join('')}</div>
-      <div class="cc-link small">Manage beds in <b>Grow ↗ Dome</b>.</div>`;
-    rowHtml = [mkCmd('Q', 'leaf', domeAlert() ? 'Dome · upgrade ready' : 'Open Dome', null, 'screen', { s: 'dome' }, true, 'hi', 'Opens Grow > Dome: tend beds, splice strains, Lamps and Feed')].join('');
-  } else {
-    // Forward Command: what to build next, plus the STATIC watch
-    const unbuilt = SNS.BUILD_ORDER.filter(id => !SNS.isBuilt(S, id) && rv(id));
-    const tCost = SNS.turretCost(S), tCount = SNS.turretCount(S);
-    const nextB = SNS.BUILD_ORDER.find(id => SNS.buildingAvailable(S, id) && rv(id));
-    const cards = unbuilt.map(id => {
-      const plan = SNS.BUILDING_PLANS[id], bMeta = SNS.BASE_BUILDINGS[id];
-      const entry = SNS.buildingEntry(S, id);
-      const constructing = entry && entry.status === 'building';
-      const avail = SNS.buildingAvailable(S, id);
-      const afford = avail && (SNS.canAfford(S, plan.cost) || SNS.shortfallQuote(S, plan.cost).ok);   // a shortfall Beryl covers is still buildable
-      const reqName = planReqName(plan);
-      return buildCard(id, id, bMeta.kind, SHORT_NAME[id] || bMeta.name,
-        constructing ? `<span class="cy">${fmtSecs(SNS.buildSecsLeft(entry))} left</span>` : !avail ? `${ico('lock')}<span class="mute">Needs ${esc(reqName.replace(nodeSrc(false), ''))}</span>` : `${costNeed(plan.cost)}<span class="bt">${fmtSecs(SNS.guideBuildSecs(S, id, plan.time))}</span>${berylFill(plan.cost)}`,
-        { building: constructing, disabled: constructing || !afford, focus: id === nextB && afford,
-          eff: BUILD_EFF[id] || '', why: constructing ? 'A Rigger is building this' : !avail ? `Needs ${reqName}` : afford ? '' : `Needs ${missingResources(plan.cost).join(' and ')}`,
-          tip: constructing ? 'A Rigger is building this' : !avail ? `Needs ${reqName}` : plan.line ? `${bMeta.name} · ${plan.line}` : `${bMeta.name} · unlocks ${plan.unlocks}` });
-    });
-    if (tCost && rv('turret')) cards.push(buildCard('turret', 'turret', 'strike', 'Turret', `${costNeed(tCost)}<span class="bt">${fmtSecs(SNS.turretBuildSecs(S) < 60 ? SNS.turretBuildSecs(S) : 120)}</span>${berylFill(tCost)}`, { why: missingResources(tCost).length ? `Needs ${missingResources(tCost).join(' and ')}` : '', disabled: !(SNS.canAfford(S, tCost) || SNS.shortfallQuote(S, tCost).ok), badge: `${tCount}/${SNS.MAX_BASE_TURRETS}`, eff: BUILD_EFF.turret, tip: 'A perimeter Defense Turret against attacks and STATIC sieges' }));
-    // buildings carry their own Move button in their tabs; turrets have no tab, so they keep a card here
-    if (tCount > 0 && rv('turret')) cards.push(buildCard('move', null, 'strike', 'Move Turret', '<span class="mute">Free</span>', { move: true, tip: 'Pick up a turret and set it down somewhere else. Free. (V)' }));
-    body = `<div class="build-tray">${cards.join('')}</div>${finishRowHtml()}${staticWatchHtml()}`;
-    const hvV = rigView('harv'), tpV = rigView('tap'), hvN = hvV.n, tpN = tpV.n;
-    showBuyMul = true;
-    const hvQueue = (S.haulerQueue || 0) > 0;
-    const hvAt = `${hvV.have + hvV.queued}/${hvV.cap}`;
-    const hvLine = S.haulerQueue > 1 ? `1 building, ${S.haulerQueue - 1} in line` : '1 building';   // item 72: the button says it, so no notice does
-    const hvGain = hvV.full ? (hvQueue ? hvLine : 'Saturated') : hvQueue ? `${hvAt} · ${hvLine}` : `${hvAt} · +${fmt(hvN * 1.0 * c.P('alloy'))}/s`;
-    const tpGain = `+${fmt(tpN * 0.4 * c.P('power'))} Power/s`;
-    const hvCmd = k => mkCmd(k, 'alloy', hvV.full ? `Haulers ${hvV.have}/${hvV.cap}` : `+${hvN} Hauler`, hvV.cost, 'rig', { k: 'harv', n: hvN }, hvV.can, 'hi', hvV.full ? `Site Saturated (${hvV.cap}/${hvV.cap}). Upgrade the Workshop or expand to a new Outpost` : `Queue Haulers (${Math.round(SNS.haulerBuildSecs ? SNS.haulerBuildSecs(S, c) : 3)}s each, unlimited queue) to bring Alloy in from the Alloy Lodes.${haulerPriceNote() ? ' ' + haulerPriceNote() : ''}`, 'hauler', '', false, hvGain);
-    const kiteCmd = k => SNS.isHomeBuilt(S, 'refinery') ? mkCmd(k, 'power', tpV.full ? `Runners ${tpV.have}/${tpV.cap}` : `+${tpN} Cell Runner`, tpV.cost, 'rig', { k: 'tap', n: tpN }, tpV.can, 'hi', tpV.full ? `Site Saturated (${tpV.cap}/${tpV.cap}). Upgrade the Workshop or expand to a new Outpost` : 'Hire Cell Runners to carry cells from the Power Stations', 'kite', '', false, tpV.full ? 'Saturated' : `${tpV.have}/${tpV.cap} · ${tpGain}`) : '';
-    const hvC = k => rv('hauler') ? hvCmd(k) : '', kiteC = k => rv('kite') ? kiteCmd(k) : '';   // beta.23 item 16
-    // #795 #10: Keep Forward Command bottom row strictly economy units (+Hauler / +Cell Runner) — no duplicate Build Hub / Build Dome button!
-    rowHtml = [hvC('Q'), kiteC('W')].filter(Boolean).join('');
-    body += saturatedNote(hvV, tpV);
+  if (id === 'hq') {
+    const h = rigView('harv'), t = rigView('tap'); rows.push(['Haulers', `${h.have} of ${h.cap}`], ['Cell Runners', `${t.have} of ${t.cap}`], ['Alloy from a Hauler', `+${fmt(c.P('alloy'))}/s`], ['Power from a Runner', `+${fmt(0.4 * c.P('power'))}/s`]);
+    html = (haulerPriceNote() ? `<p class="mute">${haulerPriceNote()}</p>` : '') + saturatedNote(h, t);
+  } else if (id === 'refinery') { rows.push(['Engines to fuel', enginesToFuel()]); html = link('pipeline', 'Open the Pipeline'); }
+  else if (id === 'barracks') {
+    const tp = troopPriceInfo(c), LT = SNS.LOSS_TUNE || { price: 1.5 }; if (tp) { rows.push(['A trooper costs from', costStr(tp.fresh)]); if (tp.owed) rows.push(['Lost, to replace', `${tp.owed}, at ${LT.price}x the price`]); }
+    html = eng('drill', 'eng_drill') + link('pipeline', 'Fuel Drill in the Pipeline');
+  } else if (id === 'hangar') {
+    rows.push(['Ships', `${S.dropships.length} of ${SNS.MAX_DROPSHIPS}`], ['Ready', SNS.readyDropships(S).length]);
+    const next = S.dropships.length + SNS.stripPendingBuilds(S) < SNS.MAX_DROPSHIPS ? SNS.newDropshipCost(S) : null;
+    if (next) {   // what the old tip of "Build Dropship" said: how long to save, and why the price moves
+      const t = incomeTxt(next); if (t) rows.push(['Next ship costs', t]);
+      html = `<p class="mute">Its price grows as your income grows.</p>${(S.res.salvage || 0) < (next.salvage || 0) ? '<p class="mute">Short of Salvage? Raid, or press Alloy into Salvage.</p>' : ''}`;
+    }
   }
-
-  // every building but Forward Command carries its own Move button (the HQ is anchored to the relay)
-  const mvChk = B.id !== 'hq' ? SNS.canMoveBuilding(S, B.id) : null;
-  const moveBtn = mvChk ? `<button class="btn mv-btn${moveId === B.id ? ' active' : ''}" data-act="move_building" data-id="${B.id}" ${mvChk.ok ? '' : 'disabled'} title="${esc(mvChk.ok ? `Pick up the ${B.name} and set it down somewhere else. Free.` : mvChk.reason)}">${ico('base')} Move</button>` : '';
-  const center = `${outpostBarHtml()}${ctxTabsHtml()}${head(B.id, B.kind, B.name, B.desc, stat, (showBuyMul && rv('mult') ? buyMulBar() : '') + moveBtn)}${B.id === 'hq' && defenseAlertUp() ? defenseCardHtml() : ''}${body}${B.id === 'hq' && !defenseAlertUp() ? defenseCardHtml() : ''}${rowHtml ? `<div class="act-row">${finishRow(rowHtml)}</div>` : ''}`;
-  setDeck('centerconsole', center);
-
-  // Fleet card: ships, readiness and the way to the World Map
-  // Owner (9 Dec 2026): a Beryl button right above the Fleet card finishes every queued troop at once
-  const tq = SNS.troopFinishQuote(S);
-  const trainBtn = tq ? `<button class="btn finish-btn ${tq.ok ? 'buy' : ''}" data-act="finish_training" ${tq.ok ? '' : 'disabled'} title="Finish all ${tq.count} troop${tq.count === 1 ? '' : 's'} in training now for ${tq.price} Beryl, or let the barracks finish them free.">Finish all training · ${ico('keys')}${tq.price} Beryl <span class="mute">(${fmtSecs(guideTrainSecs())} left)</span></button>` : '';
-  const fleet = (SNS.isHomeBuilt(S, 'hangar') ? `<div class="fleet-card">
-      <div class="fc-top">${art('dropship', 'drone', 'md')}<div><b>Fleet</b><span>${ready.length}/${S.dropships.length} ready</span></div></div>
-      <div class="fc-ships">${S.dropships.map(d => { const n = SNS.seatsOf(d.units), capN = SNS.shipCap(d); return `<i class="${d.status === 'ready' ? 'rdy' : n ? 'part' : ''}" title="${esc(d.name)}: ${n}/${capN} aboard"></i>`; }).join('')}</div>
-      <button class="btn ${ready.length ? 'primary' : ''}" data-act="screen" data-s="world">${ico('compass')} World Map <kbd>M</kbd></button>
-    </div>` : '');
-  setDeck('rightconsole', (trainBtn ? `<div class="train-wrap">${trainBtn}</div>` : '') + fleet);
+  else if (id === 'lab') { rows.push(['Data', fmt(S.res.data)]); html = eng('decoder', 'eng_decoder') + link('crew', 'Open Crew'); }
+  else if (id === 'dome') {
+    const D = SNS.ensureDome(S); rows.push(['Biomass', fmt(D.biomass)], ['Strain levels', SNS.totalRanks(S)]); if (D.genomeTotal) rows.push(['Genome', D.genome]);
+    html = `<div class="cc-meters">${D.beds.slice(0, 3).map((b, i) => { const St = SNS.STRAINS[b.strain]; return meter('salvage', b.t / St.time, `${esc(St.name)} · Lv.${D.ranks[b.strain].rank}`, 'bed_' + i, true); }).join('')}</div>`;
+  }
+  return { text: CTX_TIP[id], rows, html };
 }
+const afterGuide = () => S.stage == null || S.stage >= SNS.STAGES.length;
+function bbChoose(id) {   // choosing never moves the picture; only a building outside it is brought in, once (World.focusBuilding looks first)
+  const ships = ['barracks', 'hangar']; if (!(ships.includes(selBase) && ships.includes(id))) selShipSlot = null;
+  selBase = id; sel = null; SFX.play('click');
+  if (id && !/^turret/.test(id) && window.World && World.focusBuilding) World.focusBuilding(id);
+  renderAll();
+}
+function bbAttach() { BB.attach({
+  S: () => S, fmtBtn, ctx: () => SNS.ctx(S), sel: () => selBase, screen: () => screen, choose: bbChoose, esc, art, ico, fmt, fmtSecs, costNeed, costStr, costPlain, rv, rigView, modal, setHtml, enginesToFuel, researchStartable, domeAlert, shipUpPlan, haulerPriceNote,
+  morph: (el, html) => morphChildren(el, htmlFragment(html)), canAfford: c => !!c && SNS.canAfford(S, c), hkLabel, shortName: id => SHORT_NAME[id] || id, guide: () => !afterGuide(), canMap: () => S.stage == null || S.stage >= GSTEP.fill, numbers: () => keyMode === 'numbers',
+  placing: () => !!buildMode || !!moveMode || !!moveId, fighting: () => $('console').classList.contains('camp-view') || document.documentElement.classList.contains('def-field'), held: () => uiPressHeld(), defenseAlert: defenseAlertUp, setCmds: c => { currentCmds = c; },
+  mulBar: buyMulBar, fillTip: bbFillTip, trainSecs: guideTrainSecs, buildCards: bbBuildCards, finishRow: finishRowHtml, defenseCard: defenseCardHtml, staticWatch: staticWatchHtml, siegeCard: siegeCardHtml,
+  synergies: () => synergyBadgesHtml({ squads: S.dropships }, true), ship: barracksShip, fleetCards: ship => fleetCardsHtml(true, ship), squadTypes: squadTypeHtml, custom: () => squadCustom, training: () => trainingBarHtml(SNS.ctx(S), true), shipList: shipListHtml, recon: () => reconHtml(SNS.ctx(S)), infoOf: bbInfo, cue: () => goalCue,
+}); }
+window.__uiBubbles = {};   // world3d.js hangs these over the buildings
 
 // ---------------------------------------------------------------- INCURSION HUD, SQUAD DECK & LANTERN DECK
 function raidClock(R) {
@@ -4854,18 +4675,20 @@ function renderRaidHud() {
       : `${activeAb.name} armed · ${raidUsesTouch ? 'tap' : 'click'} to fire · ${raidUsesTouch ? 'tap it again' : 'right-click'} to cancel`)
     : raidMoveArm && ordSquads(R).length ? `Move armed · ${raidUsesTouch ? 'tap' : 'click'} ground to move directly · ${raidUsesTouch ? 'tap Move again' : 'right-click or Esc'} to cancel`
     : R.selAll || activeSq?.state === 'deployed'
-      ? `${R.selAll ? 'All deployed squads' : activeSq.name} selected · Tap/right-click ground to move · tap/click a building to focus fire${ordersOn() && !raidUsesTouch ? ' · H hold · X retreat' : ''}`
-    : activeSq?.state === 'orbit' ? (dropZoneActive(R) ? 'Restricted landing: drop inside the green zone' : phoneLayout() ? `Press Launch on a squad card, or tap the outer ring` : `Press Launch on a squad card, or ${raidUsesTouch ? 'tap' : 'click'} the outer ring${R.beacons && R.beacons.some(b => b.hp > 0) ? ' or a Relay Beacon bubble' : ''} to land ${activeSq.name} yourself (${orbitLeft} ship${orbitLeft === 1 ? '' : 's'} ready)`)
+      ? `${R.selAll ? 'All deployed squads' : activeSq.name} selected · ${raidUsesTouch ? 'Tap ground to move · tap a building to focus fire' : 'Right-click ground to move, or a building to focus fire'}${ordersOn() && !raidUsesTouch ? ' · H hold · X retreat' : ''}`
+    : activeSq?.state === 'orbit' ? (dropZoneActive(R) ? 'Restricted landing: drop inside the green zone' : phoneLayout() ? `Press Launch on a squad card, or tap the outer ring` : raidUsesTouch ? `Press Launch on a squad card, or tap the outer ring${R.beacons && R.beacons.some(b => b.hp > 0) ? ' or a Relay Beacon bubble' : ''} to land ${activeSq.name} yourself (${orbitLeft} ship${orbitLeft === 1 ? '' : 's'} ready)` : `Press Launch on a squad card, or click the ring${R.beacons && R.beacons.some(b => b.hp > 0) ? ' or a Relay Beacon bubble' : ''} to land ${activeSq.name}`)
     : activeSq?.state === 'dropping' ? `${activeSq.name} inbound…`
     : 'Select a squad below';
   const cameraControls = raidUsesTouch ? 'Drag to pan · Pinch to zoom' : 'Drag to pan · Scroll to zoom';
   const controls = raidUsesTouch ? cameraControls
-    : `${activeAb ? '' : 'Left click to select or inspect · '}A selects all deployed squads · ${cameraControls}`;
+    : cameraControls;   // the keys are in Help: this line is read at a glance
   const phone = phoneLayout();
-  const scout = !R.clockOn ? (phone ? ' · the clock starts on launch' : ' · The clock starts on your first launch or broadcast') : '';
+  const scout = !R.clockOn ? (phone ? ' · the clock starts on launch' : raidUsesTouch ? ' · The clock starts on your first launch or broadcast' : ' · The clock starts with your first launch') : '';
   // camera and hotkey help only while scouting, before the clock starts (it is all in Help too); a phone keeps one short line
-  const tipTxt = R.status === 'active' ? `${phone && !R.clockOn ? 'Scouting · ' : ''}${tip}${scout}${R.clockOn || phone ? '' : ' · ' + controls}` : tip;
+  const tipTxt = R.status === 'active' ? `${phone && !R.clockOn ? 'Scouting · ' : ''}${tip}${scout}${R.clockOn || phone ? '' : ' · ' + controls}` : mouseWords(tip);
   // on a phone the line steps aside once the fight is under way, unless a broadcast is armed
+  // the first raid's guide card already says "Launch": one line for one step
+  tipEl.classList.toggle('told', document.body.classList.contains('coach-raid') && activeSq?.state === 'orbit' && !activeAb && !dropZoneActive(R));
   tipEl.classList.toggle('quiet', phone && R.clockOn && !activeAb && !raidMoveArm && R.status === 'active');
   if (tipEl.textContent !== tipTxt) { tipEl.textContent = tipTxt; raidFx.tipAt = performance.now(); }
   renderRaidFeed(R);
@@ -5278,13 +5101,12 @@ function defeatHtml(R, sum) {
       const arr = SNS.leverOptions(S, lvBase);
       if (Array.isArray(arr) && arr.length && arr[0] && arr[0].label) LO = arr[0];
       const payable = o => !o.cost || !Object.keys(o.cost).length || SNS.canAfford(S, o.cost);
-      if (LO && !payable(LO)) LA = arr.find(o => o && o !== LO && o.label && o.kind !== 'research' && !o.blocked && o.gain >= 0.05 && payable(o)) || null;
+      if (LO && !payable(LO)) LA = arr.find(o => o && o !== LO && o.label && o.kind !== 'research' && o.gain >= 0.05 && payable(o)) || null;
       GAP = arr && arr.gap && arr.gap.text ? arr.gap : null;   // round 3: a base that reads Out gets the gap, not +3% levers
     } catch (_) {}
   }
   if (GAP && !LO) {
-    lines.push(`<b>The gap:</b> ${esc(GAP.text)}${GAP.bandwidthFull ? ` ${esc(bandwidthNote(true))}` : ' More ships, seats and the Pipeline close it over time.'}`);
-    if (GAP.bandwidthFull) btns.push(`<button class="btn buy" data-act="defeat_lever" data-l="screen" data-s="research">${ico('data')} Research Command Bandwidth</button>`);
+    lines.push(`<b>The gap:</b> ${esc(GAP.text)} More ships, seats and the Pipeline close it over time.`);
   }
   const isLever = k => (LO && LO.kind === k) || (LA && LA.kind === k);
   if (shipCost && ships < 2 && !isLever('ship')) btns.push(`<button class="btn buy" data-act="defeat_ship">${ico('drone')} <span class="lv-lbl">Build Dropship ${ships + 1}</span><span class="lv-cost">${costStr(shipCost)}</span></button>`);
@@ -5325,13 +5147,6 @@ function defeatHtml(R, sum) {
     const b = leverBtn(LO, LA ? 'btn' : 'btn buy');
     if (b) btns.unshift(b);
     if (LA) { const a = leverBtn(LA, 'btn buy'); if (a) btns.unshift(a); }
-  }
-  // r3: a ship or seat the Bandwidth cap cannot crew is no step up (the rules may flag it: reason 'bandwidth')
-  const bwNow = bandwidthInfo();
-  const bwBlock = !R.test && LO && (LO.reason === 'bandwidth' || ((LO.kind === 'ship' || LO.kind === 'seat') && bwNow && bwNow.free < (LO.kind === 'ship' ? 6 : 1)));
-  if (bwBlock) {
-    lines.push(`<b>Bandwidth first:</b> ${esc(bandwidthNote(true))} A new ${LO.kind === 'ship' ? 'ship' : 'seat'} would sit empty until then.`);
-    btns.unshift(`<button class="btn buy" data-act="defeat_lever" data-l="screen" data-s="research">${ico('data')} Research Command Bandwidth</button>`);
   }
   // the losses' replacement bill (the rules' raidRefitBill) rides on the Refit buttons
   const refitCost = sum && sum.refitBill && costPlain(sum.refitBill.cost) ? `<span class="lv-cost">${costStr(sum.refitBill.cost)}</span>` : '';
@@ -5682,6 +5497,7 @@ const LIVE_TXT_RE = /(data-(?:gtimer|ago|bartxt|isotope|isorate|have)="[^"]*"[^>
 function setHtml(id, html, resetScroll, live, morph) {
   const el = $(id);
   if (!el) return false;
+  html = mouseWords(html);
   // pulsePhase() differs on every render, but what is already on screen pulses in phase: that alone is no reason to rebuild
   let key = html.indexOf('animation-delay:-') >= 0 ? html.replace(PHASE_RE, '') : html;
   if (live) key = key.replace(LIVE_TXT_RE, '$1').replace(LIVE_BAR_RE, '$1');
@@ -5694,12 +5510,14 @@ function setHtml(id, html, resetScroll, live, morph) {
     }
   }
   el._html = key;
+  const kept = !resetScroll && S && !S.raid && el.contains(document.activeElement) ? focusKey(document.activeElement) : '';
   if (morph && !resetScroll && el.firstChild) morphChildren(el, htmlFragment(html));
   else el.innerHTML = html;
   for (const [sel, st, sl] of saved) {
     const node = el.querySelector(sel);
     if (node) { node.scrollTop = st; node.scrollLeft = sl; node.__scrolled = true; }
   }
+  if (kept && !el.contains(document.activeElement)) { const b = el.querySelector(kept); if (b && !b.disabled) b.focus({ preventScroll: true }); }   // the redraw took the button the keyboard stood on: it stands on the new one
   return true;
 }
 
@@ -5712,7 +5530,7 @@ function morphChildren(a, b) {
   const an = [...a.childNodes], bn = [...b.childNodes];
   for (let i = 0; i < Math.max(an.length, bn.length); i++) {
     const x = an[i], y = bn[i];
-    if (!y) { x.remove(); continue; }
+    if (!y) { if (!(x.classList && x.classList.contains('pi'))) x.remove(); continue; }   // the i on a heading stays where it stands
     if (!x) { a.appendChild(y); continue; }
     if (x.nodeType !== y.nodeType || x.nodeName !== y.nodeName) { a.replaceChild(y, x); continue; }
     if (x.nodeType !== 1) { if (x.nodeValue !== y.nodeValue) x.nodeValue = y.nodeValue; continue; }
@@ -5804,18 +5622,24 @@ function groupStrip() {
   setTimeout(stripView, 0);
   return `<div class="grp-strip" role="tablist" aria-label="${GROUPS.find(g => g.id === gid).label}"><button class="gs-more l" data-act="strip_more" data-v="l" aria-label="Earlier tabs" tabindex="-1">‹</button>${list.map(tab).join('')}${more}${door}<button class="gs-more r" data-act="strip_more" data-v="r" aria-label="More tabs" tabindex="-1">›</button></div>`;
 }
-let stripAll = false, stripShown = '';
+let stripAll = false, stripShown = '', stripWide = 0;
 // the open tab is in view when a screen opens, and an arrow stands at each edge the row goes on past (item 44)
 function stripView() {
   for (const st of document.querySelectorAll('.grp-strip')) {
     if (!st.clientWidth) continue;
     const on = st.querySelector('.gs-tab.on'), key = on ? on.dataset.s + (on.dataset.tab || '') : '';
-    if (on && key !== stripShown) { stripShown = key; st.scrollLeft = Math.max(0, on.offsetLeft - (st.clientWidth - on.offsetWidth) / 2); }
+    const out = on && st.clientWidth !== stripWide && (on.offsetLeft < st.scrollLeft + 24 || on.offsetLeft + on.offsetWidth > st.scrollLeft + st.clientWidth - 24);   // the screen's own controls took some of the row
+    stripWide = st.clientWidth;
+    if (on && (key !== stripShown || out)) { stripShown = key; st.scrollLeft = Math.max(0, on.offsetLeft - (st.clientWidth - on.offsetWidth) / 2); }
     st.classList.toggle('more-l', st.scrollLeft > 6);
     st.classList.toggle('more-r', st.scrollLeft + st.clientWidth < st.scrollWidth - 6);
   }
 }
-document.addEventListener('scroll', e => { if (e.target && e.target.classList && e.target.classList.contains('grp-strip')) stripView(); }, true);
+// Item 143: whatever goes on below its lower edge fades out there; at the end of it the fade is gone
+const SCROLLERS = '#overlay .scr-body, #overlay .crew-page, #overlay .grow-hub, #overlay .scr-side, #worldpanel .wp-content, #centerconsole, #modal .box, #modal .bf-mid, #tipsheet .ts-box';
+function scrollCue(el) { const more = el.scrollHeight - el.clientHeight - el.scrollTop > 6 && /auto|scroll/.test(getComputedStyle(el).overflowY); if (el.classList.contains('sc-more') !== more) el.classList.toggle('sc-more', more); }
+function scrollCues() { for (const el of document.querySelectorAll(SCROLLERS)) if (el.clientHeight) scrollCue(el); }
+document.addEventListener('scroll', e => { const t = e.target; if (!t || !t.matches) return; if (t.classList.contains('grp-strip')) stripView(); else if (t.matches(SCROLLERS)) scrollCue(t); }, { capture: true, passive: true });
 addEventListener('resize', () => stripView());
 const PRIMARY_TABS = ['base', 'world', 'research', 'pipeline', 'workshop'];
 let moreOpen = false;
@@ -5921,7 +5745,7 @@ function screenMove() {
   if (key === moveKey) return;
   const first = moveKey == null; moveKey = key;
   if (first || lessMotion() || $('modal').innerHTML) return;
-  const ids = S.raid ? ['raidhud', 'console'] : screen === 'base' ? ['console'] : screen === 'world' ? ['worldbar', 'worldpanel'] : ['overlay'];
+  const ids = S.raid ? ['raidhud', 'console'] : screen === 'base' ? ['opsdeck'] : screen === 'world' ? ['worldbar', 'worldpanel'] : ['overlay'];
   moveAnims = ids.map(i => $(i)).filter(e => e && !e.hidden && e.animate).map(e => e.animate([{ opacity: 0.25, translate: '0px 14px' }, { opacity: 1, translate: '0px 0px' }], { duration: 160, easing: 'cubic-bezier(.2,.8,.3,1)' }));
 }
 document.addEventListener('pointerdown', () => { for (const a of moveAnims) try { a.finish(); } catch (_) { /* over already */ } moveAnims = []; }, true);
@@ -6051,7 +5875,7 @@ function reconHtml(c) {
   const slots = Math.round(c.A('reconSlots'));
   const active = S.recon.map(m => `<div class="small" style="display:flex;gap:6px;align-items:center"><span style="min-width:70px">${esc(SNS.RECON[m.type].name)}</span><div class="rh-bar" style="flex:1;margin:0"><i style="width:${(100 * (1 - m.left / m.dur)).toFixed(1)}%;background:linear-gradient(90deg,#38bdf8,#2ad4ff)"></i></div><span class="mute">${Math.ceil(m.left / 60)}m</span></div>`).join('');
   const free = slots - S.recon.length;
-  const btns = Object.entries(SNS.RECON).map(([k, r]) => `<button class="btn" data-act="recon_launch" data-k="${k}" ${free > 0 ? '' : 'disabled'} style="min-height:var(--tap);padding:2px 10px;font-size:var(--fs-1)" title="${r.data} Data, ${r.salvage} Salvage${r.keys ? `, ${Math.round(r.keyChance * 100)}% for ${r.keys} Keys` : ''}">${ico('recon')} ${esc(r.name)} · ${r.dur >= 3600 ? r.dur / 3600 + 'h' : r.dur / 60 + 'm'}</button>`).join('');
+  const btns = Object.entries(SNS.RECON).map(([k, r]) => `<button class="btn" data-act="recon_launch" data-k="${k}" ${free > 0 ? '' : 'disabled'} style="min-height:var(--tap);padding:2px 10px;font-size:var(--fs-1)" title="${r.data} Data, ${r.salvage} Salvage${r.keys ? `, ${Math.round(r.keyChance * 100)}% for ${r.keys} Beryl` : ''}">${ico('recon')} ${esc(r.name)} · ${r.dur >= 3600 ? r.dur / 3600 + 'h' : r.dur / 60 + 'm'}</button>`).join('');
   return `<div style="margin-top:6px;border-top:1px solid rgba(255,255,255,.08);padding-top:5px">
     <div class="row sp small"><b>Recon drones ${S.recon.length}/${slots}</b><span class="mute">Drones relaunch automatically</span></div>
     ${active}
@@ -6114,7 +5938,7 @@ function shipListHtml() {
     const refitSecs = up ? fmtT(SNS.stripRefitSecs(S, ds)) : '';
     return `<div class="ds-row${ds === on ? ' on' : ''}${ok ? ' afford' : ''}${up ? '' : ' maxed'}">
       <div class="ds-main"><div class="ds-top"><b>${esc(shortShip(ds))}</b>${vetHtml(shipVetOf(ds), true)}<span class="ds-lv">Lv.${lv}</span></div>
-        <div class="ds-eff">${up ? `<b>${cap}</b><span class="ds-to"> → ${next} seats</span>` : `<b>${cap} seats</b> · max level`}<span class="mute"> · ${filled} aboard</span></div></div>
+        <div class="ds-eff">${up ? `<b>${cap}</b><span class="ds-to"> → ${next} seats</span>` : `<b>${cap} seats</b> · max level`}<span class="mute ds-ab"> · ${filled} aboard</span></div></div>
       ${qIdx >= 0 ? `<button class="btn ds-buy" data-act="strip_cancel_q" data-i="${qIdx}" title="Waiting on the strip. It is paid when it starts. Tap to take it off the queue.">Queued<span class="cost">tap to cancel</span></button>`
         : up ? `<div class="ds-acts"><button class="btn ${ok ? 'buy' : ''} ds-buy" data-act="ship_upgrade" data-id="${esc(ds.id)}" title="${esc(tip + ' Takes ' + SNS.fmtSecs(SNS.stripRefitSecs(S, ds)) + ' on the strip.')}">Upgrade Lv.${lv + 1}<span class="cost">${ok ? costStr(up) : costNeed(up)} · ${esc(refitSecs)}</span></button>${hasFill ? `<button class="btn ds-buy ds-fill" data-act="ship_upgrade" data-id="${esc(ds.id)}" title="${esc(`Cover missing resources with ${fmt(fillQ.beryl)} Beryl to upgrade ${ds.name} to Lv.${lv + 1} (${cap} → ${next} seats). Paid only when you confirm.`)}">Fill<span class="cost">${ico('keys')}${fmt(fillQ.beryl)}</span></button>` : showDirectBeryl ? `<button class="btn ds-buy ds-fill" data-act="ship_upgrade_beryl" data-id="${esc(ds.id)}" title="${esc(`Upgrade ${ds.name} to Lv.${lv + 1} using ${fmt(dq.directBeryl)} Beryl directly without spending Alloy or Power.`)}">Beryl<span class="cost">${ico('keys')}${fmt(dq.directBeryl)}</span></button>` : ''}</div>`
         : `<span class="chip gd ds-max" title="${esc(tip)}">✓ Max</span>`}
@@ -6122,7 +5946,7 @@ function shipListHtml() {
   }).join('');
   const per = Math.round(((SNS.VET_TUNE || {}).per || 0.04) * 100);
   const note = `Upgrade ships for more troop seats${typeof SNS.shipVet === 'function' ? `. ★ adds +${per}% HP & DMG per clean win` : ''}. A build or refit takes that ship out of service until done. Pick squad loadouts in Barracks.`;
-  return `<div class="ds-hd"><span>Dropships</span>${uiTipHtml('Capacity & veterancy', esc(note))}</div>${stripPanelHtml()}<div class="ds-list">${rows}</div>`;
+  return `<div class="ds-hd">${uiTipHtml('Capacity & veterancy', esc(note))}</div>${stripPanelHtml()}<div class="ds-list">${rows}</div>`;
 }
 // What "Upgrade all" buys with the money on hand, in the order the action buys (cheapest first, skipping what is short)
 function shipUpPlan() {
@@ -6195,7 +6019,7 @@ function squadTypeHtml(ship) {
   let custom = '';
   if (squadCustom) {
     const mix = SNS.loadoutMix(S, ship);
-    custom = `<div class="row small" style="gap:5px;margin-top:4px;flex-wrap:wrap">${SNS.UNIT_ORDER.filter(u => SNS.unitUnlocked(S, u) && SNS.UNITS[u].supply < 4).map(u => {
+    custom = `<div class="row small" style="gap:5px;margin-top:4px;flex-wrap:wrap">${SNS.UNIT_ORDER.filter(u => SNS.unitUnlocked(S, u)).map(u => {
       const w = mix[u] || 0, nm = SNS.UNITS[u].name;
       return `<span class="sq-unit ${w ? '' : 'off'}" title="${esc(nm)}">
         <button data-act="squad_adj" data-id="${ship.id}" data-u="${u}" data-d="-1" aria-label="Remove ${esc(nm)}" ${w ? '' : 'disabled'}>−</button>${ico(u)}<span class="small">${esc(nm.split(' ')[0])}</span><b>${w}</b>
@@ -6224,8 +6048,8 @@ function trainingLabel(c) {
   const fl = SNS.fleetRefitCost(S, c);
   if (!fl.missing) return 'Squads full';
   const seats = `${fl.missing} seat${fl.missing === 1 ? '' : 's'} empty`;
-  const why = fl.reason === 'bandwidth' ? 'Bandwidth full' : fl.reason === 'cost' ? `need ${missingResources(fl.cost).join(' and ')}` : costPlain(fl.cost) ? `refit ${costPlain(fl.cost)}` : 'reserve can fill';
-  return S.autoRefit ? `Auto-retrain waits · ${seats} · ${why}` : `${seats} · ${why}`;
+  const why = fl.reason === 'cost' ? `need ${missingResources(fl.cost).join(' and ')}` : costPlain(fl.cost) ? `refit ${costPlain(fl.cost)}` : 'reserve can fill';
+  return S.autoRefit ? `Auto-fill waits · ${seats} · ${why}` : `${seats} · ${why}`;
 }
 
 // The target card names the stages this base will run (rules 6 Dec 2026) and the one thing to know about them
@@ -6282,13 +6106,13 @@ function renderWorldPanel(c) {
   wb.hidden = false;
   setHtml('worldbar', `
     ${tok('mast', 'sm')}
-    <b class="num" style="font-size:calc(14px*var(--ts,1))" title="${esc(KL.done ? "Every base on Kerros is online, and it stays SIGNAL's: STATIC prints no new ones. Raid them again for loot; the Star Chart is next." : "Bring every STATIC base on Kerros online. Each one stays SIGNAL's for the rest of the run.")}">Kerros · ${KL.done ? "SIGNAL's" : `${KL.on}/${KL.of} online`}</b>
+    <b class="num" style="font-size:var(--fs-2)" title="${esc(KL.done ? "Every base on Kerros is online, and it stays SIGNAL's: STATIC prints no new ones. Raid them again for loot; the Star Chart is next." : "Bring every STATIC base on Kerros online. Each one stays SIGNAL's for the rest of the run.")}">Kerros · ${KL.done ? "SIGNAL's" : `${KL.on}/${KL.of} online`}</b>
     ${lockBase ? `<span class="whint"><b>Overwrite Rustwall Outpost first.</b> The rest of the map opens once it is online.</span>` : `<span class="whint"><span class="world-pointer-hint">Drag to rotate · Scroll to zoom</span><span class="world-touch-hint">Drag to rotate · Pinch to zoom</span></span>
     <div class="world-zoom" role="group" aria-label="Globe zoom">
       <button class="btn" data-act="world_zoom" data-v="out" aria-label="Zoom out" title="Zoom out">−</button>
       <button class="btn" data-act="world_zoom" data-v="in" aria-label="Zoom in" title="Zoom in">+</button>
     </div>
-    <button class="btn" data-act="world_hq_focus">${ico('base')} Home</button>`}`);
+    <button class="btn" data-act="world_hq_focus" aria-label="Home">${ico('base')} Home</button>`}`);
 
   wp.hidden = false;
   const prof = x => {
@@ -6307,11 +6131,12 @@ function renderWorldPanel(c) {
     ${lockBase ? '' : dailyContractCardHtml(ready.length, false)}
     ${`<div class="card s-cyan" style="margin-bottom:0">
       ${head('compass', 'STATIC Bases', `${bases.filter(x => x.cleared).length}/${bases.length} online</span><span class="wp-stars" title="Stars earned on every Kerros base">★ ${SNS.kerrosMarks ? SNS.kerrosMarks(S) : 0}/${3 * bases.length}`)}
+      <div class="small mute wp-gain-all" style="margin:0 0 6px">${esc(SNS.nodeTotalText(S))}</div>
       <div class="wp-list">
         ${bases.map(x => { const p = prof(x); const held = lockBase && x.id !== lockBase.id; return `<button class="wp-item${x.id === selWorldBase ? ' sel' : ''}${x.cleared ? ' cleared' : ''}${held ? ' locked' : ''}" ${held ? 'disabled aria-disabled="true"' : `data-act="pick_world" data-id="${x.id}"`} style="min-height:var(--tap)${held ? ';opacity:.4' : ''}" title="${held ? 'Locked until Rustwall Outpost is online. ' : ''}"${esc(`${p.def} defense${p.def === 1 ? '' : 's'} · ${p.masts} mast${p.masts === 1 ? '' : 's'} · ${x.region}`)}">
           ${tok(x.cleared ? 'good' : 'threat', 'sm')}
           <div style="flex:1;min-width:0">
-            <div style="font:700 calc(12px*var(--ts,1)) 'Chakra Petch',sans-serif;color:#fff;overflow-wrap:anywhere">${x.cleared ? '✓ ' : ''}${esc(x.name)}</div>
+            <div style="font:700 var(--fs-1) 'Chakra Petch',sans-serif;color:#fff;overflow-wrap:anywhere">${x.cleared ? '✓ ' : ''}${esc(x.name)}</div>
             ${(() => { const E = echoNow(), qIdx = E && E.queued ? E.queued.findIndex(q => q.baseId === x.id) : -1; const t = E && E.baseId === x.id ? `<b class="echo-tag er-tag">Echo ${Math.ceil(E.left)}s${E.queued?.length ? ` (+${E.queued.length} queued)` : ''}</b>` : qIdx >= 0 ? `<b class="echo-tag">Echo queued #${qIdx + 1}</b>` : canEchoBase(x) ? '<b class="echo-tag">Echo ready</b>' : ''; return t ? `<div class="small mute" style="font-size:var(--fs-1)">${t}</div>` : ''; })()}
           </div>
           ${heldPips(x)}
@@ -6328,6 +6153,7 @@ function renderWorldPanel(c) {
         ${raidScoutButton(b, ready, loadCnt, 'top', !!rec && rec.id === b.id)}
         ${b.test ? '' : `<div class="wp-loot" title="Inside (+25% for every structure overwritten intact)"><span class="small mute">Inside</span><div class="chips">${Object.entries(SNS.raidLootPreview(S, b)).filter(([, v]) => v > 0).map(([k, v]) => `<span class="chip">${rc(k, '+' + fmt(v))}</span>`).join('')}</div></div>`}
         ${nb ? `<div class="small wp-node" title="${esc(nb.text)}"><b style="color:#6ee7b7">Signal Node:</b> ${esc(nb.text)}</div>` : ''}
+        ${b.test || b.cleared ? '' : `<div class="small wp-gain">${esc(SNS.nodeText(S))}</div>`}
         <details class="wp-details" data-wpd="${esc(b.id)}"${wpDetOpen[b.id] ? ' open' : ''}>
           <summary>Details <span class="mute" aria-hidden="true">▾</span></summary>
           ${!b.test && !b.cleared && wasHeld(b) ? `<div class="small echo-held" title="SIGNAL brought this base online in an earlier run, so its wall stays broken: it keeps its Mk without the extra wall HP and damage.">${ico('good')} Wall broken: SIGNAL held this base before</div>` : ''}
@@ -6359,7 +6185,7 @@ function renderWorldPanel(c) {
       ${sims.length ? `<div class="wp-list">${sims.map(x => { const p = prof(x); return `<button class="wp-item${x.id === selWorldBase ? ' sel' : ''}" data-act="pick_world" data-id="${x.id}">
           ${tok('strike', 'sm')}
           <div style="flex:1;min-width:0">
-            <div style="font:700 calc(12px*var(--ts,1)) 'Chakra Petch',sans-serif;color:#fff;overflow-wrap:anywhere">${x.cleared ? '✓ ' : ''}${esc(x.name)}</div>
+            <div style="font:700 var(--fs-1) 'Chakra Petch',sans-serif;color:#fff;overflow-wrap:anywhere">${x.cleared ? '✓ ' : ''}${esc(x.name)}</div>
             <div class="small mute" style="font-size:var(--fs-1)">${p.def} defenses · ${p.masts} masts · ${p.bays} bays · Mk ${p.lmin}–${p.lmax}</div>
           </div>
           <span class="chip or">Mk ${x.tier}</span>
@@ -6609,13 +6435,13 @@ function sPipeline(c) {
       ${head('drone', 'Troop training', `<span class="chip gd">${readyCnt} ship${readyCnt === 1 ? '' : 's'} ready</span>`)}
       ${fleetCardsHtml(false)}
       <div style="margin:7px 0">${trainingBarHtml(c, false)}</div>
-      <div class="small mute">Bandwidth ${SNS.supplyUsed(S)}/${c.A('supply')} used · includes troops in training</div>
-      ${fl.missing ? `<div class="small ${fl.reason ? 'warn' : 'mute'}" style="margin-top:3px">${fl.reason === 'bandwidth' ? esc(bandwidthNote(true)) : fl.reason === 'cost' ? `${fl.missing} seat${fl.missing === 1 ? '' : 's'} stay empty until the bank has ${esc(missingResources(fl.cost).join(' and '))}.` : costPlain(fl.cost) ? `Filling the ${fl.missing} empty seat${fl.missing === 1 ? '' : 's'} costs ${costStr(fl.cost)}${incomeTxt(fl.cost) ? ` (${incomeTxt(fl.cost)})` : ''}.` : ''}${S.autoRefit && arOk ? ' Auto-retrain pays it as the bank allows.' : ''}</div>` : ''}
+      <div class="small mute">${Math.min(SNS.fleetSeats(S).used, SNS.fleetSeats(S).cap)} of ${SNS.fleetSeats(S).cap} seats filled · includes troops in training</div>
+      ${fl.missing ? `<div class="small ${fl.reason ? 'warn' : 'mute'}" style="margin-top:3px">${fl.reason === 'cost' ? `${fl.missing} seat${fl.missing === 1 ? '' : 's'} stay empty until the bank has ${esc(missingResources(fl.cost).join(' and '))}.` : costPlain(fl.cost) ? `Filling the ${fl.missing} empty seat${fl.missing === 1 ? '' : 's'} costs ${costStr(fl.cost)}${incomeTxt(fl.cost) ? ` (${incomeTxt(fl.cost)})` : ''}.` : ''}${S.autoRefit && arOk ? ' Auto-retrain pays it as the bank allows.' : ''}</div>` : ''}
       <div class="row" style="margin-top:8px;flex-wrap:wrap">
         <button class="btn primary" data-act="refit_fleet" ${fl.missing ? '' : 'disabled'}>${ico('scrapper')} ${fl.missing ? `Train squads (${fl.missing})` : (S.queue.length ? 'All queued' : 'All squads full')} <span class="cost">${fl.missing ? costStr(fl.cost) : ''}</span></button>
         <button class="btn" data-act="focus_base" data-id="barracks">${ico('foundry')} Squad types</button>
-        <span class="chip ${S.autoRefit ? 'gd' : 'mute'}">${!arOk ? 'Auto-retrain unlocks with your first win' : S.autoRefit ? 'Auto-retrain ON' : 'Auto-retrain OFF'}</span>
-        ${st >= GSTEP.fill ? `<button class="btn buy-keys" data-act="screen" data-s="world" style="margin-left:auto">${ico('compass')} World Map</button>` : ''}
+        <span class="chip ${S.autoRefit ? 'gd' : 'mute'}">${!arOk ? 'Auto-fill unlocks with your first win' : S.autoRefit ? 'Auto-fill ON' : 'Auto-fill OFF'}</span>
+        ${st >= GSTEP.fill ? `<button class="btn" data-act="screen" data-s="world" style="margin-left:auto">${ico('compass')} World Map</button>` : ''}
       </div>
     </div>`; })() : '';
     return `${btn}${train}<div class="card s-cyan">
@@ -6688,7 +6514,7 @@ function resRow(r, next, lab, threads, c, pin) {
   const canStart = st === 'open' && !full && !trial && S.res.data >= cost;
   const reqs = (r.req || []).map(q => `<span class="chip ${(S.research[q] || 0) > 0 ? 'gd' : 'red'}">${esc(SNS.RESEARCH_BY_ID[q].name)}</span>`).join(' ');
   const tags = `${pin ? '<span class="chip gd">Recommended</span>' : next === r.id ? '<span class="chip gd">Next</span>' : ''}${SNS.researchIsNew(S, r.id) ? '<span class="chip cy">NEW</span>' : ''}${r.excl ? '<span class="chip">Fork</span>' : ''}`;
-  const descTxt = r.id === 'bandwidth' ? `${r.desc} · lets you crew more troops & extra Dropships` : r.desc;
+  const descTxt = r.desc;
   const fillQ = st === 'open' && !trial && !full && !canStart && S.res.data < cost ? SNS.shortfallQuote(S, { data: cost }) : null;
   let right = '', line2 = `<div class="res-d">${esc(descTxt)}</div>`, meta = '';
   if (st === 'open') {
@@ -6716,7 +6542,7 @@ function sResearchGrid(c) {
   const idleLine = trial ? '<div class="res-idle card s-threat small"><b>Trial: Blind Run.</b> The Research Spire is offline for this run.</div>'
     : running === 0 ? `<div class="res-idle idle"><b>Research idle</b> · ${free} free thread${free === 1 ? '' : 's'} · ${fmt(S.res.data)} Data</div>`
     : free > 0 ? `<div class="res-idle idle"><b>Research running</b> · ${running}/${threads} (${free} free thread${free === 1 ? '' : 's'}) · ${fmt(S.res.data)} Data</div>`
-    : `<div class="res-idle"><b>Research running</b> · ${running}/${threads} thread${threads === 1 ? '' : 's'} · ${fmt(S.res.data)} Data</div>`;
+    : '';   // all threads busy: the workbench below says it
   let pinHtml = '<div class="res-next small mute">Nothing to start now. Earn more Data, or finish what is running.</div>';
   if (nextR) pinHtml = resRow(nextR, next, lab, threads, c, true);
   // every project you can start now, cheapest first, across all branches (the recommended one is pinned above)
@@ -6779,7 +6605,7 @@ function sResearchGrid(c) {
       <div class="sec-h">All projects</div>
       <div class="res-branches">${branches}</div>
       ${uiTipHtml('How Research works', 'Projects run in real time, offline too. In a <b>Fork</b> pair, starting one seals the other. Tap any project name for details.')}
-      ${uiTipHtml('Lab Scheduler & rushing', `${S.workshop && S.workshop.scheduler ? '<b>Lab Scheduler</b> active: auto-starts the cheapest idle project.' : 'Install Workshop <b>Lab Scheduler</b> to auto-start idle projects.'} Rushing costs 1 Beryl per 5m left.`)}
+      ${uiTipHtml('Lab Scheduler & rushing', `${S.workshop && S.workshop.scheduler ? '<b>Lab Scheduler</b> active: auto-starts the cheapest idle project.' : 'Install Workshop <b>Lab Scheduler</b> to auto-start idle projects.'} Rushing costs 1 Beryl per 30 minutes left.`)}
     </div>
   </div>`;
 }
@@ -6801,13 +6627,18 @@ function researchTabs() { return ''; }
 function sCrew(c) {
   const owned = Object.keys(S.subs.owned).length, ex = SNS.expedOpen(S), out = S.exped?.runs?.length || 0;
   return `<div class="crew-page">
-    ${owned ? `<div class="sec-h crew-sec" id="crew-subs">${tok('sub', 'sm')} Subroutines (${owned})</div>${sSubs(c)}` : ''}
+    ${owned ? `<div class="crew-top"><div class="sec-h crew-sec" id="crew-subs">${tok('sub', 'sm')} Subroutines (${owned})</div>${subsTip(c)}</div>${sSubs(c)}` : ''}
     ${ex ? `<div class="sec-h crew-sec" id="crew-exped">${tok('route', 'sm')} Expeditions${out ? ` (${out} out)` : ''}</div>${sExped(c)}` : ''}
   </div>`;
 }
 
 // 3. Subroutines: Ruling 249-B smooth both-ways click-to-slot UX (Pick slot -> pick Subroutine OR Pick Subroutine -> pick slot)
 let selectedSubId = null, openSubSlotSys = null;
+function subsTip(c) {
+  const slotsN = Math.round(c.A('subSlots')), used = Object.values(S.subs.assign).filter(Boolean).length;
+  const explainTxt = `Slot a Subroutine into a system for XP and bonuses (full rate in its <b>home system ★</b>, half rate elsewhere).${slotsN < 5 ? ' Research Subroutine Bus for more slots.' : ''}${SNS.milestoneOn(S, 3) ? ' Levels survive Rollback.' : ' Rollback trims levels until Rollback 3.'}`;
+  return uiTipHtml(`Slots <b>${used}/${slotsN}</b> · Tap a slot to assign`, explainTxt);
+}
 function sSubs(c) {
   const owned = Object.keys(S.subs.owned);
   if (selectedSubId && (!S.subs.owned[selectedSubId] || SNS.onExpedition(S, selectedSubId))) selectedSubId = null;
@@ -6873,13 +6704,11 @@ function sSubs(c) {
       <div class="row sp small" style="margin-top:5px"><span class="mute">${onExp ? '<b style="color:var(--power)">On expedition</b>' : at ? 'In ' + esc(SNS.SLOTS[at].name) : 'Idle · tap card to arm'}</span><div class="seg slot-seg">${opts}</div></div>
     </div>`;
   }).join('') : `<div class="small mute">None yet. Raids and recon flights recover Subroutines.</div>`;
-  const explainTxt = `Slot a Subroutine into a system for XP and bonuses (full rate in its <b>home system ★</b>, half rate elsewhere).${slotsN < 5 ? ' Research Subroutine Bus for more slots.' : ''}${SNS.milestoneOn(S, 3) ? ' Levels survive Rollback.' : ' Rollback trims levels until Rollback 3.'}`;
-  const introBox = uiTipHtml(`Slots: <b>${used}/${slotsN}</b> · Tap any slot or Subroutine to assign`, explainTxt);
   const armedBanner = armedX ? `<div class="sub-armed-bar"><span><b>${esc(armedX.name)}</b> armed — tap any system slot on the left to drop in.</span><button class="btn sm" data-act="sub_arm" data-id="">Cancel</button></div>` : '';
   return `${researchTabs('subs')}
   <div class="scr-body">
     <div class="scr-main">
-      ${introBox}${armedBanner}
+      ${armedBanner}
       <div class="slot-grid">${sysCards}</div>
     </div>
     <div class="scr-side">${head('sub', 'Recovered', `${owned.length}/${Object.keys(SNS.SUBS).length}`)}${list}</div>
@@ -6929,7 +6758,7 @@ function sWorkshop(c) {
   </div>
   <div class="scr-body ws-scr">
     <div class="scr-main">
-      <div class="sec-h">Refits <span class="mute">no level cap · +35% every ${SNS.WS_TIER} levels · reset on Rollback</span></div>
+      <div class="sec-h ws-refits"><span>Refits <span class="mute">no level cap · +35% every ${SNS.WS_TIER} levels · reset on Rollback</span></span><span class="sec-amt">${buyMulBar()}</span></div>
       <div class="bench parts">${refits.map(benchRow).join('')}</div>
       <div class="grid2" style="margin-top:14px;align-items:start">
         <div><div class="sec-h">Fittings <span class="mute">capped · reset on Rollback</span></div><div class="bench mods">${fits.map(benchRow).join('')}</div></div>
@@ -7123,7 +6952,7 @@ function sDome(c) {
   }).join('');
   const gain = SNS.compostGain(S), tr = SNS.totalRanks(S);
   return `<div class="scr-bar">
-    <h2>${tok('leaf')} Reclamation Dome</h2>
+    <h2>${tok('leaf')}<span class="bar-t">Reclamation Dome</span></h2>
   </div>
   <div class="scr-body dome-scr">
     <div class="scr-main">
@@ -7138,7 +6967,7 @@ function sDome(c) {
     </div>
     <div class="scr-side">
       ${head('leaf', 'Dome upgrades', rc('biomass', fmt(D.biomass)))}
-      ${buyMulBar()}
+      <div class="row" style="margin:0 0 8px">${buyMulBar()}</div>
       <div class="bench">${ups}</div>
       ${head('genome', 'Compost', `${D.composts} so far`)}
       <p class="small">Compost the Dome to bank its strains as <b>Genome</b>: strain levels, Biomass and Dome upgrades reset, beds stay. You need ${SNS.COMPOST_MIN_RANKS || 30} strain levels to start; more levels pay more.</p>
@@ -7388,7 +7217,7 @@ function sRecord(c) {
   const mainBody = recordTab === 'archive' ? sArchiveHtml()
     : recordTab === 'leads' ? sSideLeadsHtml()
     : `<div class="small mute" style="margin-bottom:8px">Lifetime milestones · Bronze / Silver / Gold pay 1 / 2 / 4 Commendations · ${earned} earned.</div><div class="recgrid">${recs}</div>`;
-  return `<div class="scr-bar"><h2>${tok('medal')} Service Record</h2></div>
+  return `<div class="scr-bar"><h2>${tok('medal')}<span class="bar-t">Service Record</span></h2></div>
   <div class="scr-body wide">
     <div class="scr-main">
       ${tabs}
@@ -7451,7 +7280,7 @@ function sUpgrades() {
     </div>`).join('');
   return `  <div class="scr-body one up-body">
     <div class="scr-main">
-      <div class="up-head">${tok(T.kind)}<div class="uh-txt"><b>${esc(T.name)} <span class="mute">· bought once, kept forever</span> · ${rc(T.kind, fmt(upHeld(cur)) + ' ' + esc(RES_NAME[T.kind]))}</b><small>${esc(T.from)} Everything here survives Rollback.</small></div><button class="btn sm" data-act="screen" data-s="${T.src[0]}" data-keep="1">${esc(T.src[1])}</button></div>
+      <div class="up-head">${tok(T.kind)}<div class="uh-txt"><b>${esc(T.name)} ${rc(T.kind, fmt(upHeld(cur)) + ' ' + esc(RES_NAME[T.kind]))}</b><small>${esc(T.from)} Bought once, kept through every Rollback.</small></div><button class="btn sm" data-act="screen" data-s="${T.src[0]}" data-keep="1">${esc(T.src[1])}</button></div>
       <div class="bench">${rows}</div>
     </div>
   </div>`;
@@ -7479,7 +7308,7 @@ function sPatchbay() {
   }).join('');
   const mods = v.mods.length ? v.mods.map(m => `<span class="chip gd">${m.pct >= 0 ? '+' : ''}${m.pct}% ${esc(m.label)}</span>`).join(' ') : '<span class="mute small">Nothing installed yet: pick a socket, then a chip.</span>';
   const presets = v.presets.map(p => `<div class="pb-preset${p.active ? ' on' : ''}"><b>${esc(p.name)}</b><button class="btn sm" data-act="pb_preset" data-do="load" data-id="${p.id}">Load</button><button class="btn sm ghost" data-act="pb_preset" data-do="save" data-id="${p.id}" title="Save the rack as it is now">Save</button></div>`).join('');
-  return `<div class="scr-bar"><h2>${tok('sub')} Patchbay</h2><div class="row"><span class="chip">${v.owned}/${v.total} chips</span><span class="chip">${v.sockets.econ + v.sockets.combat} of ${v.sockets.max} sockets open</span></div></div>
+  return `<div class="scr-bar"><h2>${tok('sub')}<span class="bar-t">Patchbay</span></h2><div class="row"><span class="chip">${v.owned}/${v.total} chips</span><span class="chip">${v.sockets.econ + v.sockets.combat} of ${v.sockets.max} sockets open</span></div></div>
   <div class="scr-body one"><div class="scr-main">
     <div class="card s-data small">Each socket holds one chip. A chip works best on its own bus (off-bus chips run at 65%). An Amplifier boosts the chip right after it; a Splitter copies the chip before it onto the other bus. A chip sits in one socket at a time. More sockets come from Deep-Band Sweeps (Band 10 and 25) and Sector Handovers. New chips come from Base Defense wins${v.nextChipPct ? ` (next chip ${v.nextChipPct}% charged)` : ''}.</div>
     <h3 class="pb-h">Economy bus</h3><div class="pb-bus">${pbSocketHtml(v, 'econ')}</div>
@@ -7539,7 +7368,7 @@ function sDeepBand() {
     : `<div class="card s-threat db-res"><b>Band ${dbResult.band}: pushed back.</b> ${esc(dbResult.reason)} Nothing was lost. Upgrade the squad or pick a different focus and try again.</div>`) : '';
   const live = v.active ? `<div id="dbLive">${dbLiveHtml(v)}</div><div class="act-row"><button class="btn sm ghost" data-act="db_abandon">Abandon this sweep</button></div>` : '';
   const begin = v.active ? '' : `<button class="btn primary focus" data-act="db_start">${v.resumed ? 'Resume' : 'Begin'} Band ${v.band} sweep</button>`;
-  return `<div class="scr-bar"><h2>${tok('route')} Deep-Band Sweeps</h2><div class="row"><span class="chip">Deepest ${v.highest}</span><span class="chip gd">Harmonic ${v.harmonic} (+${v.harmonicPct}%)</span><span class="chip">${v.sockets} sockets</span></div></div>
+  return `<div class="scr-bar"><h2>${tok('route')}<span class="bar-t">Deep-Band Sweeps</span></h2><div class="row"><span class="chip">Deepest ${v.highest}</span><span class="chip gd">Harmonic ${v.harmonic} (+${v.harmonicPct}%)</span><span class="chip">${v.sockets} sockets</span></div></div>
   <div class="scr-body one"><div class="scr-main">
     <div class="card s-data small">Three tactical encounters per band, one after the other, played here. A win pays Harmonic Tuning for good (+2% squad damage and hull each), resources, and opens Patchbay sockets at Band 10 and 25. A loss costs nothing. Leaving this screen pauses the sweep.</div>
     ${result}
@@ -7562,7 +7391,7 @@ function sHandover() {
   const done = hoDone ? `<div class="card s-good db-res"><b>Handover ${hoDone.handovers} complete.</b> ${hoDone.beaconsGained} Relay Beacons gained. Relay Dividends ${mulTxt(hoDone.relayDividendMul)} on Alloy, Power, Data and Salvage, Rollback Doctrine Points ${mulTxt(hoDone.dpRollbackMul)}.${hoDone.newlyUnlockedLaws && hoDone.newlyUnlockedLaws.length ? ' <b>A Broadcast Law unlocked: see Carrier Lock.</b>' : ''}</div>` : '';
   const warn = hoConfirm ? `<div class="card s-threat ho-warn" role="alert"><b>Hand over the Cluster?</b> Your Cluster relays go back to 0 (${v.loses.liberated} liberated systems, ${v.loses.worlds} taken worlds besides Kerros and your federated ones). Your next Rollback's Doctrine Points will count only what you take again. This cannot be undone.<div class="act-row"><button class="btn primary" data-act="ho_do">Yes, hand over</button><button class="btn ghost" data-act="ho_cancel">Not yet</button></div></div>` : '';
   const btn = v.eligible ? (hoConfirm ? '' : '<button class="btn primary focus" data-act="ho_ask">Begin Sector Handover</button>') : `<button class="btn" disabled>Begin Sector Handover</button><div class="small mute">${esc(v.reason || '')}</div>`;
-  return `<div class="scr-bar"><h2>${tok('compass')} Sector Handover</h2><div class="row"><span class="chip">${v.handovers} done</span><span class="chip">${v.beacons.now} Relay Beacons</span></div></div>
+  return `<div class="scr-bar"><h2>${tok('compass')}<span class="bar-t">Sector Handover</span></h2><div class="row"><span class="chip">${v.handovers} done</span><span class="chip">${v.beacons.now} Relay Beacons</span></div></div>
   <div class="scr-body one"><div class="scr-main">
     <div class="card s-data small">Hand the stabilised Cluster to automated SIGNAL beacons and start the sector over. You keep everything permanent: Doctrine, Locker, firmware, Patchbay, Deep-Band progress, Harmonic Tuning and Beryl. The Cluster relays you held (${v.relays} now, ${v.minRelays} needed) reset, and each Handover pays Relay Beacons for good: a bigger Relay Dividend on every resource, more Doctrine Points on every Rollback, and Patchbay sockets for the first two.</div>
     ${done}
@@ -7589,7 +7418,7 @@ function sCarrier() {
   const top = v.laws[v.laws.length - 1].minDb, pct = Math.max(0, Math.min(100, Math.round(v.db / top * 100)));
   const laws = v.laws.map(L => `<div class="brow wrap law${L.unlocked ? ' on' : ''}"><div class="b-main"><div class="b-top"><b>${esc(L.name)}</b><span class="chip${L.unlocked ? ' gd' : ''}">${L.unlocked ? 'Unlocked' : L.minDb + ' dB'}</span></div><div class="b-eff mute">${esc(L.desc)}</div>${L.id === 'dual_firmware' && L.unlocked ? dualCoreHtml(v) : ''}</div>${L.id === 'auto_low_bands' && L.unlocked ? (v.autoSweep.band < 1 ? '<span class="small mute">Clear Band 2 first</span>' : `<button class="btn sm" data-act="cl_sweep" ${v.autoSweep.wait > 0 || v.autoSweep.active ? 'disabled' : ''}>${v.autoSweep.wait > 0 ? 'Recharging ' + fmtSecs(v.autoSweep.wait) : 'Auto-sweep Band ' + v.autoSweep.band}</button>`) : ''}</div>`).join('');
   const recs = v.records.map(r => `<div class="cl-rec"><span>${esc(r.label)}</span><b>${fmt(r.value)}</b></div>`).join('');
-  return `<div class="scr-bar"><h2>${tok('mast')} Carrier Lock</h2><div class="row"><span class="chip gd">${(Math.round(v.db * 10) / 10)} dB</span><span class="chip">Output ${mulTxt(v.mul)}</span></div></div>
+  return `<div class="scr-bar"><h2>${tok('mast')}<span class="bar-t">Carrier Lock</span></h2><div class="row"><span class="chip gd">${(Math.round(v.db * 10) / 10)} dB</span><span class="chip">Output ${mulTxt(v.mul)}</span></div></div>
   <div class="scr-body one"><div class="scr-main">
     <div class="card s-data small">Carrier Amplitude is a lifetime record of what you have built, and it never goes down, whatever you roll back or hand over. It multiplies Alloy, Power, Data and squad damage and hull, and unlocks Broadcast Laws.${v.next ? ` Next law: <b>${esc(v.next.name)}</b> at ${v.next.minDb} dB (${v.next.toGo} to go).` : ' Every Broadcast Law is unlocked.'}</div>
     <div class="cl-meter" role="img" aria-label="Carrier Amplitude ${Math.round(v.db)} dB"><u style="width:${pct}%"></u></div>
@@ -7637,13 +7466,13 @@ function sIntercepts(c) {
     <div class="rx-bars">${SNS.INTERCEPT_ORDER.map(id => { const n = I.decoded[id] || 0; return `<span>${esc(SNS.INTERCEPTS[id].name)}<em>${n}/${SNS.MAX_DECODE}</em><i style="--st:${STAT_TINT[SNS.INTERCEPTS[id].stat]};--w:${100 * n / SNS.MAX_DECODE}%"></i></span>`; }).join('')}</div>
   </div>`;
   return `<div class="scr-bar">
-    <h2>${tok('sub')} Intercepts</h2>
+    <h2>${tok('sub')}<span class="bar-t">Intercepts</span></h2>
     <div class="row"><span class="chip pu">${ico('sub')} ${I.charges || 0} Decode Charge${I.charges === 1 ? '' : 's'}</span></div>
   </div>
   <div class="scr-body one int-scr">
     <div class="scr-main">
       ${desk}
-      <div class="card s-data small">Intercepts come from Ledger Archives, from every base you overwrite (each region broadcasts on its own channel) and from long recon flights. Each copy you hold adds a little to its stat for this run, with diminishing returns. A <b>Decode Charge</b> (one per overwrite${SNS.milestoneOn(S, 5) ? ', two since Rollback 5' : ''}) burns copies to make a level <b>permanent</b>: decoded levels survive Rollback${SNS.milestoneOn(S, 8) ? ', and so do your copies since Rollback 8' : ''}.${S.workshop && S.workshop.autodecode ? ' The <b>Auto-Decoder</b> spends charges for you.' : ''}</div>
+      ${uiTipHtml('Decode a copy and its level stays for good', `Intercepts come from Ledger Archives, from every base you overwrite (each region broadcasts on its own channel) and from long recon flights. Each copy you hold adds a little to its stat for this run, with diminishing returns. A <b>Decode Charge</b> (one per overwrite${SNS.milestoneOn(S, 5) ? ', two since Rollback 5' : ''}) burns copies to make a level <b>permanent</b>: decoded levels survive Rollback${SNS.milestoneOn(S, 8) ? ', and so do your copies since Rollback 8' : ''}.${S.workshop && S.workshop.autodecode ? ' The <b>Auto-Decoder</b> spends charges for you.' : ''}`)}
       <div class="int-rows">${cards}</div>
     </div>
   </div>`;
@@ -7684,16 +7513,16 @@ const HELP = [
   { k: 'squads', icon: 'scrapper', t: 'Barracks & squads', b: () => `
     <p>Every Dropship carries <b>one squad</b>. The Barracks shows a card for each ship: its seats, its squad type and whether it is <b>READY</b>, <b>TRAINING</b> or <b>NEEDS</b> troops.</p>
     <ol><li><b>Pick a squad type</b> for a ship (Assault, Fire Team, Field Team and more as you unlock units). It starts training right away. The type also decides the squad's <b>skill</b> in a raid.</li>
-    <li><b>Train squads</b> (Q) trains everything every ship is missing, for example after a raid.</li>
-    <li><b>Auto-retrain</b> unlocks with your first raid win and switches itself on. From then on the Barracks refills every squad on its own whenever you can afford it, offline too (toggle with W).</li></ol>
-    <p><b>Prices</b>: every trooper costs Alloy and Power. From your first Signal Node on, a trooper's Alloy price is at least ${SNS.TRAIN_TUNE ? SNS.TRAIN_TUNE.alloySecs : 2} seconds of your Alloy income for each seat it takes, so troops cost about the same share of your income all game. A replacement for a trooper lost in a raid costs ${SNS.LOSS_TUNE ? SNS.LOSS_TUNE.price : 1.5}x as much, and at least ${SNS.LOSS_TUNE ? SNS.LOSS_TUNE.floor : 5} seconds of income. Auto-retrain pays the same prices, offline too, and only spends what the bank has. Each ship card at the Barracks shows its own bill.</p>
-    <p>Want your own mix? <b>Customize squad</b> (R) adds + / − per troop. Troops who no longer fit step into the <b>reserve</b> and board the next ship that needs them. <b>Bandwidth</b> caps how many troops SIGNAL can run at once.</p>` },
+    <li><b>Fill</b> (Q) trains everything every ship is missing, for example after a raid.</li>
+    <li><b>Auto-fill</b> unlocks with your first raid win and switches itself on. From then on the Barracks refills every squad on its own whenever you can afford it, offline too (toggle with W).</li></ol>
+    <p><b>Prices</b>: every trooper costs Alloy and Power. From your first Signal Node on, a trooper's Alloy price is at least ${SNS.TRAIN_TUNE ? SNS.TRAIN_TUNE.alloySecs : 2} seconds of your Alloy income for each seat it takes, so troops cost about the same share of your income all game. A replacement for a trooper lost in a raid costs ${SNS.LOSS_TUNE ? SNS.LOSS_TUNE.price : 1.5}x as much, and at least ${SNS.LOSS_TUNE ? SNS.LOSS_TUNE.floor : 5} seconds of income. Auto-fill pays the same prices, offline too, and only spends what the bank has. Each ship card at the Barracks shows its own bill.</p>
+    <p>Want your own mix? <b>Customize squad</b> (R) adds + / − per troop. Troops who no longer fit step into the <b>reserve</b> and board the next ship that needs them. Every trooper needs a <b>seat</b>. Upgrade a Dropship or build another one for more.</p>` },
   { k: 'dropships', icon: 'drone', t: 'Dropships & recon', b: () => `
     <p>Build more Dropships at the <b>Dropship Strip</b> (up to 8) and upgrade each one for more seats (6 at Lv.1, up to 14 at Lv.8; Bulwarks take 2 seats and Howitzer Walkers 3). Every ship with troops aboard joins your next raid.</p>
     <p><b>Recon drones</b> (research Recon Drones) also fly from the Strip: Sweep (5 min), Patrol (30 min) or Deep Scan (2 h). They bring back Data and Salvage, and the longer flights find Beryl, Intercepts and Subroutines. They relaunch on their own.</p>` },
   { k: 'raids', icon: 'strike', t: 'Raids', b: () => `
     <p>Every STATIC base can be raided from the start: there are no timers on attacking, only Power, troops, Signal and difficulty. Raids on bases you already hold pay their loot again, but no Beryl.</p>
-    <p>Past six bases, STATIC answers every base you take: the ones still standing grow tougher. The Pipeline and chamber bars run in <b>work cycles</b>; the thin line under each is the real progress.</p>
+    <p>The Pipeline and chamber bars run in <b>work cycles</b>; the thin line under each is the real progress.</p>
     <p>Open the <b>World Map</b>, pick a STATIC base and press <b>Scout</b>. Scouting is free and the clock is paused: left click structures to read their range, damage and jamming fields.</p>
     <ol>${SNS.RAID_STAGES ? `<li><b>Topple the Static Masts.</b> The <b>Quota Core</b> is sealed while any mast stands: nothing hurts it. Each mast you topple cracks its firewall ${crackPct()}% and clears its red static.</li>
     <li><b>Break the firewall.</b> Shoot the Quota Core down to 0%. The last mast's fall locks the base down: a lockdown team leaves the core${SNS.STAGE_TUNE && SNS.STAGE_TUNE.pulse ? `, and from Mk ${SNS.STAGE_TUNE.pulse.from} the core's purge pulse hits every trooper at its foot after a red warning ring (run them out with Move; Brace halves it; a Blackout on the core holds it)` : ''}. A base with no mast starts here.</li>` : '<li><b>Break the firewall.</b> Shoot the <b>Quota Core</b> down to 0%. Every <b>Static Mast</b> you topple cracks it by 15% and clears its red static.</li>'}
@@ -7716,12 +7545,13 @@ const HELP = [
     <p>Red static blocks every broadcast${bcOpen('blackout') ? ' except Blackout' : ''}. ${bcOpen('beacon') ? 'Plant a Relay Beacon at the edge of a field to eat into it, or topple' : 'Topple'} the mast to clear it.</p>` },
   { k: 'world', icon: 'compass', t: 'Signal Nodes & the World Map', b: () => `
     <p>Each STATIC base you overwrite comes <b>online as a Signal Node</b> and pays a <b>permanent bonus</b> (shown on its briefing card): more Alloy, cheaper troops, extra Data and Beryl, stronger squads and more.</p>
+    <p>Your first base online <b>doubles Alloy and Power</b>. Each further base or Star Chart system adds +${Math.round(SNS.NODE_INCOME.per * 100)}%. Past ${SNS.NODE_INCOME.full} it is +${Math.round(SNS.NODE_INCOME.per * SNS.NODE_INCOME.rest * 100)}%. A Rollback starts the count again.</p>
     <p>Kerros has ${SNS.KERROS_BASES} STATIC bases. Each one you bring online <b>stays SIGNAL's</b> for the rest of the run, as an outpost you can visit and build on: STATIC prints no new ones. A higher Mk means a tougher garrison. Raid a base you hold again for its loot; it is a calmer fight than the first (no stage teams, no purge pulse).</p>
     <p>With all ${SNS.KERROS_BASES} online, Kerros is done: <b>+5 Beryl</b> (once a run) and the <b>Star Chart</b> opens. Every Star Chart system you take is one more Signal Node toward the Rollback (${SNS.ROLLBACK_MIN} in all). A Rollback resets Kerros: the next run starts with all ${SNS.KERROS_BASES} bases in STATIC's hands again.</p>
-    <p>After your first overwrite, crewed dropships hit STATIC supply convoys while you are away. Each Signal Node you bring online on Kerros lets sorties run more often.</p>` },
+    <p>After your first overwrite, crewed dropships hit STATIC supply convoys while you are away. Your first six Signal Nodes make sorties run more often.</p>` },
   { k: 'research', icon: 'data', t: 'Research Lattice & Subroutines', b: () => `
     <p><b>Research</b> decides <b>what</b> you can do: new units, rule changes (Field Triage, Shaped Charges, Rangefinders, Static Dampers, Reprint Jammer...) and a few small capped boosts. Three branches: <b>Arsenal</b>, <b>Logistics</b> and <b>Spectrum</b>, each with three sub-branches you can collapse. A project opens once the projects it grows from are done. In a <b>Fork</b> pair, starting one seals the other. A <b>NEW</b> tag marks the projects added on 8 Dec 2026, until you tap them.</p>
-    <p>Starting a project pays its <b>Data</b> up front, then it takes real time on a <b>research thread</b> (offline too). You get one thread; <b>Second Thread</b> adds another. Up to three more projects wait in line. <b>Rush</b> finishes a running project for 1 Beryl per 5 minutes left; <b>Cancel</b> refunds it. The Workshop's <b>Lab Scheduler</b> starts projects for you.</p>
+    <p>Starting a project pays its <b>Data</b> up front, then it takes real time on a <b>research thread</b> (offline too). You get one thread; <b>Second Thread</b> adds another. Up to three more projects wait in line. <b>Rush</b> finishes a running project for 1 Beryl per 30 minutes left; <b>Cancel</b> refunds it. The Workshop's <b>Lab Scheduler</b> starts projects for you.</p>
     <p><b>Subroutines</b> (Grow › Crew) are fragments of SIGNAL's old crew. Slot one into a system (Extraction, Foundry, Strike, Recon, Research or Lantern) and it earns XP every second it stays there. Each level raises that system's stat, at full rate in its home system ★. The Subroutine Bus research adds slots.</p>` },
   { k: 'workshop', icon: 'salvage', t: 'Workshop (Salvage Bench)', b: () => `
     <p>The Workshop decides <b>how much</b>. It spends <b>Salvage</b> on instant <b>refits</b> with <b>no level cap</b>: Alloy, Power, Salvage, Data, training speed, squad damage, squad HP and Lantern charging. Every <b>${SNS.WS_TIER} levels adds +${Math.round((SNS.wsTierMul(SNS.WS_TIER) - 1) * 100)}%</b> to a refit's whole effect (×${SNS.wsTierMul(SNS.WS_TIER)}, then ${mulTxt(SNS.wsTierMul(SNS.WS_TIER * 2))}, ${mulTxt(SNS.wsTierMul(SNS.WS_TIER * 3))} and so on). Buy ×1, ×10 or MAX at a time.</p>
@@ -7735,10 +7565,10 @@ const HELP = [
     <p>Spend Commendations in the <b>Commendation Locker</b> (Legacy › Locker) on permanent upgrades, including <b>Head Start</b> (every refit begins each run a few levels up).</p>
     <p><b>Trials</b> (Command screen, after your first Rollback) restart the campaign under a handicap. Overwrite the required number of STATIC bases to clear one: the handicap lifts and you keep a permanent reward plus 3 Commendations.</p>` },
   { k: 'armory', icon: 'gear', t: 'Armory (hardware)', b: () => `
-    <p>Every raid you win strips <b>hardware</b> out of the STATIC base: one piece plus one per two Mk. A loss still has a chance at one. Pieces go in five slots (Barrel, Plate, Optic, Servo, Core), each raising one stat, and better <b>grades</b> (Scrap, Issued, Certified, Audited, Sealed, Ledger Prime) are stronger and carry extra properties.</p>
+    <p>Every raid you win strips <b>hardware</b> out of the STATIC base: one piece plus one per three Mk, six at most. A loss still has a chance at one. Pieces go in five slots (Barrel, Plate, Optic, Servo, Core), each raising one stat, and better <b>grades</b> (Scrap, Issued, Certified, Audited, Sealed, Ledger Prime) are stronger and carry extra properties.</p>
     <p>Find it on the <b>Workshop</b> screen under <b>Armory</b>. Equip the best piece per slot, <b>overhaul</b> it with Salvage, and scrap spares back into Salvage. Auto-scrap clears low grades as they drop. The Armory is kept through Rollback.</p>` },
   { k: 'exped', icon: 'route', t: 'Expeditions', b: () => `
-    <p>On the Research screen, <b>Expeditions</b> send a crew of recovered Subroutines down the old relay roads for a few minutes to an hour. While away they leave their system slots. Crew Lv is their levels added up, +15% for each different home system; below a zone's rating the odds fall, and a failed run still brings back 30%.</p>
+    <p>On the Research screen, <b>Expeditions</b> send a crew of recovered Subroutines down the old relay roads for 15 minutes to 4 hours. While away they leave their system slots. Crew Lv is their levels added up, +15% for each different home system; below a zone's rating the odds fall, and a failed run still brings back 30%.</p>
     <p>Crews bring back Subroutine XP, <b>Relay Credits</b>, wreckage for the Calibration Chambers, hardware, Biomass for the Dome, Intercepts, Beryl and even lost Subroutines, depending on the zone. Spend credits at the <b>Relay Exchange</b> (Legacy › Exchange) on more berths and bunks, crew power, better finds, rack space and the <b>Standing Route</b> (crews go straight back out). All of it is kept through Rollback.</p>` },
   { k: 'dome', icon: 'leaf', t: 'Reclamation Dome', b: () => `
     <p>The <b>Reclamation Dome</b> is built behind Forward Command. ${esc(gateText('dome', 'It opens'))}. Its beds grow native Kerros strains on a cycle. Each harvest pays <b>Biomass</b> and levels that strain up, and every level raises one stat (Ashroot: Alloy, Voltvine: Power, Glowcap: Data, Siltbloom: Salvage, Ironmoss: squad HP, Choir Lily: Lantern charging). More beds open more strains.</p>
@@ -7820,7 +7650,7 @@ const HELP = [
     <p><b>What you win.</b> A bounty of Alloy, Power and Salvage, and a <b>Victory boost</b>: output +15% for 30 minutes, and turrets that fire 20% faster in your next defense.</p>
     <p><b>What you lose.</b> Nothing is destroyed. Nothing is taken. Buildings and walls come back after every fight. A loss only cuts output by 15% for 5 minutes.</p>
     <p><b>Turret roles.</b> Each Defense Turret can be set to ${roles}. Change them any time under Defense details.</p>
-    <p><b>Where to find it.</b> While an attack waits, the red chip on the Base screen and the Base Defense card on the Command tab open the briefing.</p>
+    <p><b>Where to find it.</b> While an attack waits, the red bubble over Forward Command and its Defense button open the briefing.</p>
     <p><button class="btn" data-act="def_explain">Hear Caret explain the briefing again</button></p>`;
   } },
   { k: 'defence', icon: 'garrison', t: 'Scouts and sieges', b: () => `
@@ -7830,7 +7660,7 @@ const HELP = [
     <p>In a siege fight the <b>Precision Laser</b> does ${SNS.ASSAULT_SNIPE_DMG} damage a click; a Breacher takes three. Click an attacker before the ${SNS.RAIDER_LOCK_TIME || 5}-second turret IFF lock finishes for <b>all the salvage</b> (turret kills recover <b>half the salvage</b>). If the Breach meter fills, Forward Command is never occupied and your stock is not touched: STATIC leaves, and Forward Command runs 25% short of output for ${Math.round(SNS.SIEGE_AFTER_SECS / 60)} more minutes. An outpost that falls is occupied until a squad reclaims it. Closing the game mid-fight pauses it.</p>
     <p><b>Visibility</b> on Forward Command: <b>Dark</b> stops scouts and new sieges (an open one stays) for 25% of your Data income. <b>Loud</b> makes SIGNAL a priority: sieges about every 10 hours, one more attacker, payouts ×1.25, Data +25%. Switching takes the relay ten minutes. <b>Call the siege now</b> (at STATIC attention Medium or High) starts the next siege fight at once, at its current strength, so it moves a fight to when you are ready and never adds one.</p>` },
   { k: 'offline', icon: 'time', t: 'Offline progress', b: () => `
-    <p>While you are away, Haulers, Cell Runners, the Pipeline, training queues, Auto-retrain, recon drones, Subroutine XP, Workshop automation and fleet sorties keep running. Scouts only come while you are online. STATIC's ledger keeps filling while you are away, so you may come back to a siege: it waits for you, with no timer.</p>
+    <p>While you are away, Haulers, Cell Runners, the Pipeline, training queues, Auto-fill, recon drones, Subroutine XP, Workshop automation and fleet sorties keep running. Scouts only come while you are online. STATIC's ledger keeps filling while you are away, so you may come back to a siege: it waits for you, with no timer.</p>
     <p>${offlineRuleText()} A report shows what happened when you return.</p>` },
   { k: 'command', icon: 'dp', t: 'Rollback & Doctrine', b: () => `
     <p><b>Firmware Rollback</b> (once ${SNS.ROLLBACK_MIN} Signal Nodes have been brought online: the ${SNS.KERROS_BASES} bases on Kerros, then Star Chart systems you take) restarts the campaign for <b>Doctrine Points</b>, which buy permanent Doctrine upgrades (Legacy › Doctrine). Each Rollback also adds <b>+${Math.round(SNS.ROLLBACK_PER * 100)}% Alloy, Power and Data</b> for good, and some Rollback counts unlock milestones (skip the guide, keep Subroutine levels, extra Decode Charges, keep Intercepts, keep unit unlocks).</p>
@@ -7845,7 +7675,12 @@ const HELP = [
     <tr><td>Broadcast</td><td>Q–Y (or click), then left click target</td><td>Tap broadcast, then tap target</td></tr>
     <tr><td>Cancel broadcast</td><td>Right click or Esc</td><td>Tap the broadcast again</td></tr>
     <tr><td>Squads</td><td>1–8 select · A all · F squad skill</td><td>Tap squad cards · tap the skill</td></tr>
-    <tr><td>Base actions</td><td>Q, W, E, R, T, Y or 1 to 6 (the action row of the open building tab; on Extraction, Research and Dome the keys open the linked Grow page) · arrow keys pan · C hides or shows the panel · M World Map · 1–9 switch site (with letter keys chosen)</td><td>Tap buttons</td></tr>
+    <tr><td>Orders in a raid</td><td>V move · H hold · X retreat</td><td>Tap the order</td></tr>
+    <tr><td>Choose a building</td><td>1 to 6 · B opens Build</td><td>Tap the building</td></tr>
+    <tr><td>Its buttons</td><td>Q W E R T from left to right, or 1 to 5 (choose in Settings)</td><td>Tap buttons</td></tr>
+    <tr><td>Base view</td><td>V moves buildings · arrow keys pan</td><td>Drag</td></tr>
+    <tr><td>Go places</td><td>M World Map</td><td>Tap Raid</td></tr>
+    <tr><td>Close, let go</td><td>Esc</td><td>Tap Close, or the ground</td></tr>
     <tr><td>Tabs</td><td>Tap a tab; tap the open one to scroll it to the top. The bottom bar is the way back to Base</td><td>Same</td></tr></table>` },
   { k: 'beta', icon: 'help', t: 'Version & feedback', b: () => `
     <p>This is <b>Signal and Static ${esc(VERSION_TAG)}</b>, a test build. Thank you for playing it.</p>
@@ -7879,7 +7714,7 @@ function helpFor() {
 }
 function sHelp(c) {
   const cur = HELP.find(h => h.k === helpTopic) || HELP[0];
-  return `<div class="scr-bar"><h2>${tok('help')} Help</h2><div class="row" style="gap:8px"><button class="btn" data-act="feedback" data-from="help" title="${esc(VERSION_TAG)}">Send feedback</button><button class="btn primary" data-act="screen" data-s="base">${ico('base')} Back to Base</button></div></div>
+  return `<div class="scr-bar"><h2>${tok('help')}<span class="bar-t">Help</span></h2><div class="row" style="gap:8px"><button class="btn" data-act="feedback" data-from="help" title="${esc(VERSION_TAG)}">Send feedback</button><button class="btn primary" data-act="screen" data-s="base">${ico('base')} Back to Base</button></div></div>
   <div class="scr-body help-body">
     <div class="scr-side help-nav">${HELP.map(h => `<button class="help-topic ${h.k === cur.k ? 'on' : ''}" data-act="help_topic" data-k="${h.k}">${ico(h.icon)}<span>${esc(h.t)}</span></button>`).join('')}</div>
     <div class="scr-main"><div class="card help-card">${head(cur.icon, esc(cur.t))}<div class="help-text">${touchCopy(cur.b())}</div></div></div>
@@ -7893,7 +7728,7 @@ function trialsCard() {
     const T = SNS.TRIALS[id], done = (S.trialsDone || {})[id], run = S.trial === id;
     const btn = done ? '<span class="chip gd">✓ Cleared</span>'
       : run ? `<span class="chip am">${S.trialWins || 0}/${T.goal} overwrites</span> <button class="btn sm" data-act="trial_abandon">${confirm === 'trial_abandon' ? 'Tap again' : 'Abandon'}</button>`
-      : `<button class="btn sm ${S.trial ? '' : 'buy-keys'}" data-act="trial_start" data-id="${id}" ${S.trial ? 'disabled' : ''}>${confirm === 'trial_' + id ? 'Tap again: restart now' : 'Start (restarts the run)'}</button>`;
+      : `<button class="btn sm" data-act="trial_start" data-id="${id}" ${S.trial ? 'disabled' : ''}>${confirm === 'trial_' + id ? 'Tap again: restart now' : 'Start (restarts the run)'}</button>`;
     return `<div class="trow${done ? ' done' : ''}${run ? ' run' : ''}">
       <div><b>${esc(T.name)}</b> <span class="small mute">· overwrite ${T.goal}</span><div class="small">${esc(T.rule_text)}</div><div class="small" style="color:var(--good)">Reward: ${esc(T.reward_text)} (+3 Commendations)</div></div>
       <div class="trow-b">${btn}</div>
@@ -7913,14 +7748,14 @@ function sCommand(c) {
       ${tok(BUILD_KIND[id] || 'cyan', 'sm')}<div><b class="small">${esc(B.name)}${S.build === id ? ' <span class="chip">this run</span>' : ''}</b><div class="small mute">${esc(B.desc)}</div></div>
     </div>`).join('');
   const ms = SNS.ROLLBACK_MILESTONES.map(m => `<div class="mstone ${rb >= m.n ? 'on' : ''}"><b>${rb >= m.n ? '✓' : ''} #${m.n}</b><span>${esc(m.text)}</span></div>`).join('');
-  return `<div class="scr-bar"><h2>${tok('dp')} Rollback</h2></div>
+  return `<div class="scr-bar"><h2>${tok('dp')}<span class="bar-t">Rollback</span></h2></div>
   <div class="scr-body">
     <div class="scr-main">
-      ${standingOrderHtml('cmd') ? `<div class="card s-cyan so-card">${head('time', 'Standing Order', 'for long absences')}${caretStandingAside()}${standingOrderHtml('cmd')}</div>` : ''}
       <div class="grid2">
         <div class="card s-keys">
           ${head('dp', 'Firmware Rollback', rc('dp', fmt(S.dp) + ' DP'))}
-          ${meter('dp', Math.min(1, SNS.nodeRecord(S) / SNS.ROLLBACK_MIN), SNS.nodeRecord(S) < SNS.ROLLBACK_MIN ? `Signal Nodes brought online ${SNS.nodeRecord(S)}/${SNS.ROLLBACK_MIN}` : `+${gain} DP ready`)}
+          <div class="rb-steps"><span>${SNS.nodeRecord(S) < SNS.ROLLBACK_MIN ? 'Signal Nodes brought online' : 'Rollback is ready'}</span>${meter('dp', Math.min(1, SNS.nodeRecord(S) / SNS.ROLLBACK_MIN), '', '', true)}<b>${SNS.nodeRecord(S) < SNS.ROLLBACK_MIN ? `${SNS.nodeRecord(S)}/${SNS.ROLLBACK_MIN}` : `+${gain} DP`}</b></div>
+          <button class="btn ${gain ? 'primary' : ''}" style="width:100%;margin-top:8px" data-act="rollback" ${gain ? '' : 'disabled'}>${confirm === 'rollback' ? 'Tap again to roll back' : `Roll back (+${gain} DP)`}</button>
           <div class="small mute" style="margin:6px 0">Next run firmware: <b style="color:var(--keys)">${esc(SNS.BUILDS[next].name)}</b>.</div>
           ${uiTipHtml('What carries over', 'Kept through Rollback: Doctrine, DP, Beryl, decoded Intercepts, Decode Charges, Workshop automation, Subroutines, Service Record, Commendations, Calibration Chambers, and Archive logs.')}
           ${(() => {
@@ -7936,7 +7771,6 @@ function sCommand(c) {
               <div class="small mute">Kerros holds ${SNS.KERROS_BASES} Signal Nodes; each Star Chart system you take is one more. Every node past ${need} adds more DP.</div>
             </div>`;
           })()}
-          <button class="btn ${gain ? 'buy-keys' : ''}" style="width:100%" data-act="rollback" ${gain ? '' : 'disabled'}>${confirm === 'rollback' ? 'Tap again to roll back' : `Roll back (+${gain} DP)`}</button>
         </div>
         ${rb ? `<div class="card s-keys">
           ${head('dp', 'Rollback milestones', `Rollback ${rb}`)}
@@ -7944,6 +7778,7 @@ function sCommand(c) {
           ${ms}
         </div>` : ''}
       </div>
+      ${standingOrderHtml('cmd') ? `<div class="card s-cyan so-card">${head('time', 'Standing Order', 'for long absences')}${caretStandingAside()}${standingOrderHtml('cmd')}</div>` : ''}
       ${trialsCard()}
       ${showFirmware ? `<div class="card s-cyan">
         ${head('cyan', 'Firmware for the next run', 'one specialization per run')}
@@ -8511,6 +8346,7 @@ function galGives(w) {
   const op = S.outposts && S.outposts[w.id], idle = mine && (w.dark > 0 || (op && op.offline));
   const li = (ic, t) => `<li>${ico(ic)}<span>${t}</span></li>`;
   const rows = [li('alloy', `<b>+${pc(Y.alloy)}% Alloy · +${pc(Y.data)}% Data · +${pc(Y.dmg)}% squad damage</b> in the Cluster bonus${Y.half ? ' (an outer world counts half)' : ''}`)];
+  if (!mine) rows.push(li('power', esc(SNS.nodeText(S))));   // one more Signal Node
   if (Y.iso > 0) rows.push(li('isotopes', `<b>+${fmt(Y.iso)} Isotopes/s</b> · ${esc(Y.isoName)}`));
   const heldTrait = t => t.split(/(?<=\.)\s+/).filter(x => !/^(Take it|Raid it|Terraform|Then claim|Federate|Gets a colony|Contested)/.test(x)).join(' ');
   const trait = w.owned || w.landing ? heldTrait(trTxt) : w.surveyed ? trTxt : null;
@@ -8598,7 +8434,7 @@ const callsWaiting = () => (window.SNSComms && S ? SNSComms.waiting() : 0);
 function galCommsBtn() {
   if (!window.SNSComms) return '';
   const n = SNSComms.waiting();
-  return `<button class="btn sm gal-comms${n ? ' primary' : ''}" data-act="comms_open" title="${n ? `${n} ${n === 1 ? 'matter waits' : 'matters wait'} for an answer` : 'Talk to the powers of the Cluster'}">${ico('envoy')} Channels${n ? `<i class="cm-n">${n}</i>` : ''}</button>`;
+  return `<button class="btn sm gal-comms" data-act="comms_open" title="${n ? `${n} ${n === 1 ? 'matter waits' : 'matters wait'} for an answer` : 'Talk to the powers of the Cluster'}">${ico('envoy')} Channels${n ? `<i class="cm-n">${n}</i>` : ''}</button>`;
 }
 // Its faction in one line, and the way to the Faction tab (diplomacy is the other way to take a world)
 function galFacStrip(fid, E) {
@@ -8607,7 +8443,7 @@ function galFacStrip(fid, E) {
   if (fid === 'static') return `<div class="gfstrip" style="--fc:${F.color}"><span><b>STATIC</b> · Signs no treaties</span>${call}</div>`;
   const st = E.broken ? 'Broken' : unally ? 'No alliance' : E.treaty >= 3 ? 'Federated' : !E.met ? 'Not met yet' : `${SNS.relationBand(E.rel)} · ${SNS.TREATIES[E.treaty]}`;
   const peace = E.broken || E.treaty >= 3 ? ''
-    : unally ? `<div class="why">Un-allyable threat: only military containment or destroying their capital stops them.</div>`
+    : unally ? `<div class="why">No alliance. Hold them back or destroy their capital.</div>`
     : `<div class="why">Or without a fight: a Federation with the ${galShortName(fid)} brings their worlds to SIGNAL.</div>`;
   return `<div class="gfstrip" style="--fc:${F.color}"><span><b>${esc(F.name)}</b> · ${esc(st)}</span>${call}<button class="btn sm ghost" data-act="sel_galaxy_faction" data-f="${fid}">${unally ? 'Containment ›' : 'Diplomacy ›'}</button></div>${peace}`;
 }
@@ -9046,7 +8882,7 @@ function sGalaxy(c) {
     return `<div class="card s-cyan">${head('medal', 'Faction Relics', `${rel.slotted.length}/${SNS.MAX_RELIC_SLOTS} slotted · kept through Rollback`)}<div class="relic-grid">${cards}</div></div>`;
   })();
   return `<div class="scr-bar gal-bar">
-    <h2>${tok('route')} ${Math.abs(galVx - GAL_VX0) > GAL_W / 2 || Math.abs(galVz) > 9 ? 'Receivership Frontier' : 'Meridian Cluster'} · Star Chart</h2>${galCommsBtn()}
+    <h2>${tok('route')}<span class="bar-t">${Math.abs(galVx - GAL_VX0) > GAL_W / 2 || Math.abs(galVz) > 9 ? 'Receivership Frontier' : 'Meridian Cluster'} · Star Chart</span></h2>${galCommsBtn()}
     <div class="fchips">${chips}</div>
     <div class="row">${fo ? `<span class="chip cy gdepth" title="How many systems out from the Cluster SIGNAL holds the frontier, and the deepest it ever held. Best depth is kept through Rollback: +${+(SNS.FRONTIER_TUNE.bestPer * 100).toFixed(1)}% Alloy and Data per step of depth, up to +${Math.round(SNS.FRONTIER_TUNE.bestMax * 100)}% (now +${+(SNS.frontBestBonus(S) * 100).toFixed(1)}%).">${ico('depth')} Depth ${galDepth()} · best ${Math.max(S.frontBest || 0, galDepth())}</span>` : ''}<span class="chip gd gb-chip" title="The Cluster bonus: every system you hold or trade with">+${Math.round((gb.alloyMul - 1) * 100)}% Alloy · +${Math.round((gb.dataMul - 1) * 100)}% Data · +${Math.round((gb.dmgMul - 1) * 100)}% DMG</span></div>
   </div>
@@ -9339,7 +9175,6 @@ function structKey() {
     S.res.data > 15, S.res.salvage > 0, S.res.keys > 0,
     ...SNS.BUILD_ORDER.map(id => screen === 'base' && SNS.canAfford(S, SNS.BUILDING_PLANS[id].cost)),
     turretCost && SNS.canAfford(S, turretCost),
-    SNS.canAfford(S, SNS.gridCost(S)),
     SNS.canAfford(S, SNS.engineFuelCost(S, 'smelter')),
     SNS.canAfford(S, SNS.engineFuelCost(S, 'grid')),
     SNS.canAfford(S, SNS.engineFuelCost(S, 'drill')),
@@ -9353,7 +9188,7 @@ function structKey() {
   const shipCost = screen === 'base' && selBase === 'hangar' ? SNS.newDropshipCost(S) : null;
   const shipShortage = shipCost ? missingResources(shipCost).join(',') : '';
   const shipUpSig = screen === 'base' && selBase === 'hangar' ? S.dropships.map(d => { const up = SNS.dropshipUpgradeCost(d); return Number(!!up && SNS.canAfford(S, up)); }).join('') : '';
-  const supplySig = screen === 'pipeline' ? `${SNS.supplyUsed(S)}/${c.A('supply')}` : '';
+  const supplySig = screen === 'pipeline' ? `${SNS.fleetSeats(S).used}/${SNS.fleetSeats(S).cap}` : '';
   const rSig = S.raid ? `${S.raid.status}:${S.raid.destroyedCount}:${S.raid.selectedSquadId}:${S.raid.selAll}:${S.raid.coalitionUsed ? 1 : 0}` : '0';
   const I = S.intercepts || {};
   const sysSig = [
@@ -9396,7 +9231,7 @@ function structKey() {
   }
   const homeSig = SNS.BUILD_ORDER.map(id => Number(SNS.isHomeBuilt(S, id))).join('');
   const occupationSig = Object.values(S.outposts || {}).filter(site => site.offline).map(site => site.id).join(',');
-  return `${S.stage}|${screen}|${S.activeBase || 'hq'}|${S.pipeFocus || 'alloy'}|${selBase}|${buildMode || ''}${moveMode ? 'M' : ''}|${layoutSig}|${homeSig}|${occupationSig}|${galSig}|${selPipe}${screen === 'pipeline' && pipeInline() ? 'i' : ''}|${selResearch}|${selWorldBase}|${S.rigs.harv},${S.rigs.tap},${S.grid}|${eLvls}|${qSig}|${dsSig}|${rSig}|${aff}|${rigAff}|${fuelAff}|${shipShortage}|${shipUpSig}|${supplySig}|${sysSig}|${S.siege ? S.siege.target + (SNS.siegePreview(S).holds ? 'h' : 'f') : ''}${SNS.staticAttention(S).key}${SNS.broadcastMode(S)}${SNS.spoofCheck(S).reason || 1}${Math.ceil(SNS.radioSilenceWait(S) / 60)}${SNS.homeTurretCount(S)}|${S.echo ? S.echo.baseId : ''}`;
+  return `${S.stage}|${screen}|${S.activeBase || 'hq'}|${S.pipeFocus || 'alloy'}|${selBase}|${buildMode || ''}${moveMode ? 'M' : ''}|${layoutSig}|${homeSig}|${occupationSig}|${galSig}|${selPipe}${screen === 'pipeline' && pipeInline() ? 'i' : ''}|${selResearch}|${selWorldBase}|${S.rigs.harv},${S.rigs.tap},${SNS.fleetSeats(S).aboard}|${eLvls}|${qSig}|${dsSig}|${rSig}|${aff}|${rigAff}|${fuelAff}|${shipShortage}|${shipUpSig}|${supplySig}|${sysSig}|${S.siege ? S.siege.target + (SNS.siegePreview(S).holds ? 'h' : 'f') : ''}${SNS.staticAttention(S).key}${SNS.broadcastMode(S)}${SNS.spoofCheck(S).reason || 1}${Math.ceil(SNS.radioSilenceWait(S) / 60)}${SNS.homeTurretCount(S)}|${S.echo ? S.echo.baseId : ''}`;
 }
 
 // Forward Command's read on STATIC: how close an assault is (in words, not numbers), how many turrets would hold
@@ -9510,11 +9345,11 @@ function staticWatchHtml() {
   const strength = Math.round(Math.min(1, ((sk && sk.heat) || 0) / 100) * 100);
   const spLine = sp.ok ? `Starts the next siege fight now, at its current strength (${strength}%).` : sp.reason;
   const holdTip = mode === 'dark' || S.siege ? '' : ` Turrets to hold a siege on their own: ${have}/${need}.`;
-  // While a team is on the radar (any faction) the chip speaks of that attack, not of STATIC's attention, which is a
-  // separate system with nothing on the map yet. The turret count is for STATIC sieges only.
+  // While a team is on the radar (any faction) nothing is said of STATIC's attention, which is a separate system with
+  // nothing on the map yet. The turret count is for STATIC sieges only.
   const radar = defenseAlertUp() && !busy ? SNS.defenseView(S).alert : null;
   const chip = radar
-    ? `<button type="button" class="chip red" data-act="def_focus" title="${esc(`${radar.factionName} waits on the radar. Tap to open the briefing. No timer.`)}">${ico('threat')} ${esc(radar.factionName)} attack from the ${esc(radar.flankLabel)}</button>`
+    ? ''   // the card right above names that attack and opens it (the window has no room for the same line twice)
     : `<button type="button" class="chip ${cls}" data-act="static_tip" title="${esc(att.tip + holdTip)}">${ico('threat')} ${esc(att.text)}${mode === 'dark' || S.siege ? '' : ` <i class="${have >= need ? 'good' : 'mute'}">${ico('strike')}${Math.min(have, need)}/${need} turrets</i>`}</button>`;
   return `${siegeCardHtml()}<div class="sk-watch">
     ${chip}
@@ -9691,7 +9526,8 @@ function entitlementOwned(meta) {
   const canon = findEntitlementMeta(meta.productId, meta.packId) || meta;
   if (ent[canon.packId] || ent[canon.productId] || ent[meta.packId] || ent[meta.productId]) return true;
   if (Array.isArray(canon.aliases) && canon.aliases.some(a => ent[a])) return true;
-  if (Array.isArray(canon.paintIds) && canon.paintIds.length && canon.paintIds.every(pid => cosm.owned.includes(pid))) return true;
+  // all of its paints owned is the whole of a paint pack, and only a part of Commander's Convenience (24 Dec 2026)
+  if (canon.packId !== 'commanders_convenience' && Array.isArray(canon.paintIds) && canon.paintIds.length && canon.paintIds.every(pid => cosm.owned.includes(pid))) return true;
   return false;
 }
 function unlockPaintIds(paintIds) {
@@ -9731,6 +9567,7 @@ function reconcileGrantJournal(plugin) {
     const out = { ok: false, added: 0, failedSave: false, journalError: false, skipped: 0 };
     const P = plugin || getBillingPlugin();
     if (!S || !P || typeof P.getGrantJournal !== 'function') { out.journalError = true; return out; }
+    if (beforeBegin) return out;   // a new game at its title is not saved yet: the pack waits for Begin (dismissSplash) instead of "Could not save"
     let res = null;
     try { res = await P.getGrantJournal(); } catch (_) { res = null; }
     if (!res || res.ok !== true || !Array.isArray(res.entries)) { out.journalError = true; return out; }
@@ -9864,8 +9701,8 @@ async function refreshBillingProducts() {
       } else {
         billingState.queryFailed = true;
       }
-      restoreBillingPending(false);
     }
+    restoreBillingPending(false);   // without a network too: a pack that is in the journal of this phone already is added from there
   } catch (_) {
     billingState.queryFailed = true;
   } finally {
@@ -9912,7 +9749,7 @@ function berylStoreHtml() {
   const liveEnt = billingState.available && billingState.entitlements.length > 0;
   const busy = !!billingState.buyingId || !!billingState.restoring;
   const restoreRow = billingState.available
-    ? `<div class="store-restore-row"><span class="small mute">Switched devices or reinstalled?</span><button class="btn sm" data-act="restore_purchases" ${busy ? 'disabled' : ''}>${billingState.restoring ? 'Restoring…' : 'Restore Purchases'}</button></div>`
+    ? `<div class="store-restore-row"><span class="small mute">New phone or reinstalled? Restore brings back paints and Commander's Convenience. Beryl lives in your save: bring it with Export Save.</span><button class="btn sm" data-act="restore_purchases" ${busy ? 'disabled' : ''}>${billingState.restoring ? 'Restoring…' : 'Restore Purchases'}</button></div>`
     : '';
   if (liveBeryl || liveEnt) {
     const berylHtml = liveBeryl ? `<div class="beryl-packs">${billingState.products.map(p => {
@@ -9924,12 +9761,12 @@ function berylStoreHtml() {
         return `<button class="ent-pack${owned ? ' owned' : ''}" data-act="buy_store_sku" data-sku="${esc(e.productId)}" ${busy || owned ? 'disabled' : ''}><b>${esc(e.name)}</b><small>${esc(e.desc)}</small><span class="ep-foot"><span>${owned ? '✓ Owned' : isBuying ? 'Processing…' : esc(e.price)}</span></span></button>`;
       }).join('')}</div></div>` : '';
     return `<div class="beryl-store"><div class="beryl-head">${ico('keys')}<b>Optional Store</b><span class="small mute">You have ${bal} Beryl · via Google Play</span></div>
-      <div class="small mute">Beryl is earned free by playing. Optional packs &amp; cosmetics never buy stronger troops or raid wins.</div>
+      <div class="small mute">Beryl is earned free by playing. It ends waits early and pays what you are short of, upgrades for squads and ships included. Paints are looks only.</div>
       ${entHtml}${berylHtml}${restoreRow}</div>`;
   }
   const sub = billingState.available && billingState.queryFailed ? 'Store unavailable right now · Beryl is earned by playing' : 'Beryl is earned by playing';
   return `<div class="beryl-store"><div class="beryl-head">${ico('keys')}<b>Beryl</b><span class="small mute">You have ${bal} · ${sub}</span></div>
-    <div class="small mute">Beryl finishes a structure early, covers a shortfall when you confirm, and comes from tasks. Never buys combat power.</div>${restoreRow}</div>`;
+    <div class="small mute">Beryl ends waits early and pays what you are short of, upgrades for squads and ships included, only when you confirm. It is earned by playing.</div>${restoreRow}</div>`;
 }
 function renderBuildBanner() {
   const el = $('buildbanner');
@@ -9937,12 +9774,13 @@ function renderBuildBanner() {
   // beta.19: on a phone the panel steps aside while a spot is picked, so the plateau is tappable at any text size (D1)
   document.body.classList.toggle('placing', !!((buildMode || moveMode) && !S.raid && screen === 'base'));
   if ((!buildMode && !moveMode) || S.raid || screen !== 'base') { el.hidden = true; return; }
+  if (!el.__rest) { el.__rest = 1; el.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse' && window.World && World.ghostRest) World.ghostRest(); }); }   // the building waits where it stood
   if (moveMode && !buildMode) {
     el.hidden = false;
     el.classList.remove('bad');
     setHtml('buildbanner', `
     <div class="bb-txt">
-      <b>${ico('base')} Move buildings</b>
+      <b>${ico('move')} Move buildings</b>
       <span>${raidUsesTouch ? 'Tap a building to pick it up' : 'Click a building to pick it up · Esc when done'}</span>
     </div>
     <button class="btn" data-act="move_done">✓ Done</button>`);
@@ -10109,7 +9947,7 @@ function defensePanelHtml() {
   const rows = v.turrets.length ? v.turrets.map(t => `<div class="df-turret"><b>${esc(t.label)}${defStars(t)}</b>${roleCardsHtml(v, t)}</div>`).join('')
     : '<p class="small mute">Build a Defense Turret at Forward Command first.</p>';
   const state = v.alert ? `${esc(v.alert.factionName)} attacks from the ${esc(v.alert.flankLabel)}. Answer it on the Base screen.` : `Quiet. Next attack in about ${defMins(v.nextAlertIn)} minutes of play.`;
-  return `<h2>Base Defense</h2>
+  return `<div class="row sp"><h2>Base Defense</h2><button class="btn" data-act="def_close">Close</button></div>
     <p class="small mute">Radar: ${state} An attack has no timer, destroys no building and takes nothing from your stock. Win for a bounty, a 30 minute Victory boost and faster turrets in your next defense; lose and output is 15% lower for 5 minutes.</p>
     <div class="fill-line"><span>Defense rating</span><b>${fmt(v.power)}</b></div>
     ${defPartsRows((SNS.w5call('defenseBrief', S) || {}).parts).map(([k, n]) => `<div class="fill-line df-part"><span>${esc(k)}</span><b>${esc(n)}</b></div>`).join('')}
@@ -10117,8 +9955,7 @@ function defensePanelHtml() {
     <div class="fill-line"><span>Held / pushed back</span><b>${v.stats.wins} / ${v.stats.losses}</b></div><div class="fill-line"><span>Held in a row</span><b>${v.row}${v.row >= v.bannerAt ? " · banner up" : ""}</b></div>
     <div class="fill-line"><span>Walls</span><b>${v.barricades}</b></div>
     <h3>Turret roles</h3><p class="small mute df-tap">Tap a card to set that turret's role. It costs nothing.</p><div class="df-turrets">${rows}</div>
-    ${v.last ? `<p class="small">${esc(v.last.coachLine || '')}</p>` : ''}
-    <button class="btn fill-go" data-act="def_close">Close</button>`;
+    ${v.last ? `<p class="small">${esc(v.last.coachLine || '')}</p>` : ''}`;
 }
 // item 11: with cards the panel is taller than a phone screen, so a tap on a card keeps the panel scrolled where it was
 function defenseRefreshPanel() {
@@ -10140,13 +9977,13 @@ function defenseNotice() {
   if (!id) { return; }
   if (id === defNoticedId) return;
   defNoticedId = id;
-  if (screen === 'base' && (S.activeBase || 'hq') === 'hq' && selBase === 'hq' && !$('console').classList.contains('drawer-collapsed')) return;   // Command is open: its card and the red pill say it
-  toast(`${v.alert.factionName} attacks from the ${v.alert.flankLabel}. Open Command to answer. No timer.`);
+  if (screen === 'base' && (S.activeBase || 'hq') === 'hq' && BB.win === 'defense') return;   // its card is open: it says so itself
+  toast(`${v.alert.factionName} attacks from the ${v.alert.flankLabel}. Tap Forward Command to answer. No timer.`);
 }
 
 // ---- beta.44 (24 Dec 2026): the attack briefing (items 2, 3, 4, 6, 24) ----
 // One full screen that answers a waiting attack: who comes, from where, the verdict of the eight test fights, what a win
-// gives, what a loss costs and three buttons. openDefBrief() is the one way in (action 'def_focus': the chip, the card and
+// gives, what a loss costs and three buttons. openDefBrief() is the one way in (action 'def_focus': the top line, the card and
 // the pill in the world all call it). It is a modal, so Escape, Close and the phone's Back button close it.
 let defBriefSig = '', defPartsOpen = false, defCoach = null;
 const DEF_PARTS_NOTE = 'Troopers are not counted. They help only when you send them in a live fight.';
@@ -10368,7 +10205,7 @@ function liveDockHtml(v) {
 }
 // Every new thing in a fight is explained once, in one line under the strip, one line at a time
 let defLines = [], defLineEnd = 0;
-function defFirst(key, text) { const seen = caretState().seen, k = 'fight:' + key; if (seen[k]) return; seen[k] = 1; defLines.push(text); }
+function defFirst(key, text) { const seen = caretState().seen, k = 'fight:' + key; if (seen[k]) return; seen[k] = 1; defLines.push(mouseWords(text)); }
 function defLinePatch(el) {
   if (!el) return;
   const now = performance.now();
@@ -10385,7 +10222,7 @@ function liveButtonsHtml(v) {
 }
 function defDockHtml(v) {
   if (!v) return '';
-  if (v.phase === 'alert' && fortOpen) return fortifyHtml(v);
+  if (v.phase === 'alert' && fortOpen) return mouseWords(fortifyHtml(v));
   if (v.phase === 'prep') return `<div class="dd-h"><b>Brace</b><span class="dd-cue" data-k="prep"></span></div><div class="small mute">The team lands from the ${esc(v.alert ? v.alert.flankLabel : '')} when the count ends.</div>`;
   if (v.phase === 'live') return liveDockHtml(v);
   return '';
@@ -10408,7 +10245,7 @@ function defDockPatch(el, v) {
   const hq = q('hq'); if (hq && L.hq) hq.style.width = Math.round(100 * L.hq.hp / L.hq.maxHp) + '%';
   const hn = q('hqn'), ht = L.hq ? Math.max(L.hq.hp > 0 ? 1 : 0, Math.round(100 * L.hq.hp / L.hq.maxHp)) + '%' : ''; if (hn && hn.textContent !== ht) hn.textContent = ht;
   const sg = q('surge'); if (sg) sg.hidden = !(L.surgeT > 0);
-  { const fb = q('fall'), arm = performance.now() < defFallArm, txt = arm ? 'Tap again: counts as a loss' : 'Fall back';
+  { const fb = q('fall'), arm = performance.now() < defFallArm, txt = arm ? tapWord(1) + ' again: counts as a loss' : 'Fall back';
     if (fb) { if (fb.textContent !== txt) fb.textContent = txt; fb.classList.toggle('armed', arm); fb.disabled = !L.spawned; } }
   const fx = $('deffight'); if (!fx) return;
   const fq = k => fx.querySelector(`[data-k="${k}"]`), set = (e, t) => { if (e && e.textContent !== t) e.textContent = t; };
@@ -10450,7 +10287,7 @@ function renderDefDock() {
   if (v && v.phase !== 'alert' && fortOpen) fortOpen = false;
   // The Command console covers most of the base view: hide it while the field matters (Fortify, prep, live) and bring it back after (html.def-field).
   { const want = !!(v && (fortOpen || v.phase === 'prep' || v.phase === 'live'));
-    if (want !== defHidCons) { defHidCons = want; document.documentElement.classList.toggle('def-field', want); if (want) defCamWide(); else { try { if (window.World && World.recenter) World.recenter(); } catch (_) { /* no 3D view yet */ } } } }
+    if (want !== defHidCons) { defHidCons = want; document.documentElement.classList.toggle('def-field', want); if (want) defCamWide(); else { try { if (window.World && World.backView) World.backView(); } catch (_) { /* no 3D view yet */ } } } }
   const html = defDockHtml(v);
   renderDefFight(html ? v : null);
   if (!html) { if (el) { el.hidden = true; el.dataset.struct = ''; } return; }
@@ -10654,14 +10491,13 @@ function commitBuild(id, x, z, opts) {
 })();
 
 function renderAll() {
-  if (!S.siege || S.raid || screen !== 'base' || S.siege.target !== (S.activeBase || 'hq')) $('console').classList.remove('camp-view');
+  if ($('console').classList.contains('camp-view') && (!S.siege || S.raid || screen !== 'base' || S.siege.target !== (S.activeBase || 'hq'))) { $('console').classList.remove('camp-view'); if (window.World && World.backView && DESK_MQ.matches) World.backView(); }
   if ((buildMode || moveMode) && SNS.activeOutpost(S)?.offline) exitBuildMode();
   if (moveId && !SNS.canMoveBuilding(S, moveId).ok) cancelMovePlacement();
   lastStructSig = structKey();
   renderTopBar();
   renderBottomConsole();
   renderOverlay();
-  screenMove();
   document.body.classList.toggle('ov-open', !$('overlay').hidden);   // desktop toasts drop to the bottom, clear of screen titles
   renderSweepBanner();
   renderBuildBanner();
@@ -10673,7 +10509,8 @@ function renderAll() {
   // A raid that just opened (or ended) publishes its HUD and deck insets now, not on the next 150 ms poll: the 3D view
   // reads them once to open the raid already framed (waiting for the poll made scouting start with a slide)
   // The same on every change of screen: the base came back with the panel not yet measured and slid sideways (24 Dec 2026, Founder)
-  if ((S.raid || null) !== insetRaid || screen !== insetScreen) { insetRaid = S.raid || null; insetScreen = screen; updateLayoutInsets(); window.__uiInsetRev = (window.__uiInsetRev || 0) + 1; }
+  if ((S.raid || null) !== insetRaid || screen !== insetScreen) { insetRaid = S.raid || null; insetScreen = screen; updateLayoutInsets(true); window.__uiInsetRev = (window.__uiInsetRev || 0) + 1; nextLineTick(); }
+  screenMove();   // after the panels are measured: it moves them for a moment
 }
 
 // ---------------------------------------------------------------- building focus & actions
@@ -10688,27 +10525,13 @@ function focusBaseBuilding(id) {
     return;
   }
   screen = 'base';
-  if (DESK_MQ.matches && $('console').classList.contains('drawer-collapsed')) setConsole(false);
-  const shipTabs = ['barracks', 'hangar'], keepShip = shipTabs.includes(selBase) && shipTabs.includes(id);   // the picked ship follows you between the two
+    const shipTabs = ['barracks', 'hangar'], keepShip = shipTabs.includes(selBase) && shipTabs.includes(id);   // the picked ship follows you between the two
   selBase = id;
   if (!keepShip) selShipSlot = null;
   sel = null;
-  if (window.World && World.focusBuilding) { if (SIDE_MQ.matches && S && SNS.guideRun(S)) World.recenter(); else World.focusBuilding(id); }   // the guide's picture shows the whole base
+  if (window.World && World.focusBuilding) World.focusBuilding(id);   // only a building outside the picture is brought in
 }
 
-// The base's panel, folded away or open (24 Dec 2026, Founder: "Is there a way to collapse this"). Phones had the handle; on a
-// computer the panel's corner folds it (or C), a handle stands where it was, and the choice is kept. A click on a building opens it.
-const DESK_MQ = matchMedia('(min-width: 761px) and (min-height: 501px)');
-function setConsole(collapsed) {
-  const dockEl = $('console'), btn = $('drawertoggle'); if (!dockEl || !btn) return;
-  const had = dockEl.contains(document.activeElement);
-  dockEl.classList.toggle('drawer-collapsed', collapsed);
-  btn.setAttribute('aria-expanded', String(!collapsed));
-  btn.innerHTML = collapsed ? '▴ Show Console <kbd>C</kbd>' : '▾ Hide Console';
-  if (DESK_MQ.matches) { try { localStorage.setItem('sns_console', collapsed ? '0' : '1'); } catch (_) { /* private mode */ } }
-  renderTopBar(); updateLayoutInsets();
-  if (had && DESK_MQ.matches) (collapsed ? btn : document.querySelector('#console .ctx-hide'))?.focus({ preventScroll: true });   // the pressed button is gone: the keyboard goes to its partner
-}
 function act(a, d) {
   if (d && d.close === '1' && $('modal').innerHTML) { ledgerKind = null; modal(''); }
   if (a === 'site_menu') { sitePopOpen = !sitePopOpen; renderSiteChip(); return; }
@@ -10732,6 +10555,7 @@ function act(a, d) {
       }
       const t = d.g === 'base' || (SCREEN_GROUP[screen] === d.g && !(d.g === 'raid' && screen === 'world' && kerrosHeld())) ? 'base' : groupTarget(d.g);
       if (!t) return;
+      if (t === 'base' && screen === 'base' && selBase) { selBase = null; renderAll(); return; }   // the Base tab at the base lets the building go
       d = { s: t, keep: '1' };
     }
     // falls through
@@ -10829,13 +10653,13 @@ function act(a, d) {
     case 'sweep_jump': {
       exitBuildMode();
       const same = (S.activeBase || 'hq') === d.id;
-      if (same || SNS.visitBase(S, d.id)) { screen = 'base'; selBase = 'hq'; SFX.play('click'); if (window.World && World.recenter) { if (same) World.focusBuilding('hq'); else World.recenter(); } }
+      if (same || SNS.visitBase(S, d.id)) { screen = 'base'; selBase = 'hq'; SFX.play('click'); if (window.World && World.recenter) { if (same) World.focusBuilding('hq'); else World.recenter(true); } }
       break;
     }
     case 'visit_base': {
       exitBuildMode();
       const same = (S.activeBase || 'hq') === d.id;   // the site the player is at: its middle comes into view if it is not, else the picture stays
-      if (SNS.visitBase(S, d.id)) { screen = 'base'; selBase = 'hq'; SFX.play('click'); if (window.World && World.recenter) { if (same) World.focusBuilding('hq'); else World.recenter(); } }
+      if (SNS.visitBase(S, d.id)) { screen = 'base'; selBase = 'hq'; SFX.play('click'); if (window.World && World.recenter) { if (same) World.focusBuilding('hq'); else World.recenter(true); } }
       break;
     }
     case 'outpost_rig': {
@@ -11478,7 +11302,7 @@ function act(a, d) {
           const n = Object.values(fin.intercepts || {}).reduce((a, b) => a + b, 0);
           // big polish pass, item 71: one line. The card showed the loot; everything new is named here and waits on its tab
           const gx = fin.galaxy, fresh = [];
-          if (fin.autoRefitOn) fresh.push('Auto-retrain');
+          if (fin.autoRefitOn) fresh.push('Auto-fill');
           if (!hadIntercepts && interceptsOpen()) fresh.push('Intercepts');
           if (!hadDome && SNS.domeOpen(S)) fresh.push('Dome');
           if (!hadExpeditions && SNS.expedOpen(S)) fresh.push('Expeditions');
@@ -11544,9 +11368,7 @@ function act(a, d) {
     }
     case 'share_daily': {
       const dc = dailyContractInfo();
-      const text = typeof SNS.shareCard === 'function'
-        ? SNS.shareCard({ n: dc.num, dailyNumber: dc.num, name: `Daily Contract ${dc.num}`, outcome: dc.cleared ? 'won' : 'out', secs: dc.bestSecs || 0, razed: dc.razed || 0, lost: dc.lost || 0, offworld: false })
-        : `SIGNAL AND STATIC\nDaily Contract #${dc.num}: ${dc.cleared ? 'Cleared' : 'Active'} (${dc.modName})\nStreak ${dc.streak}d\nKelvarion Works`;
+      const text = dailyShareText(dc);   // no raid result here: the result card of the raid shares its own
       const ta = document.createElement('textarea');
       ta.value = text; ta.setAttribute('readonly', ''); ta.style.cssText = 'position:fixed;left:-9999px;top:0;opacity:0';
       document.body.appendChild(ta);
@@ -11607,7 +11429,7 @@ function act(a, d) {
       SNS.checkStage(S);
       break;
     }
-    case 'auto_refit': if (!SNS.autoRefitUnlocked(S)) { toast('Auto-retrain unlocks with your first raid win.'); break; } S.autoRefit = !S.autoRefit; toast(S.autoRefit ? 'Auto-retrain ON: the Barracks keeps every squad topped up when you can afford it (offline too), at the same prices as Train squads.' : 'Auto-retrain OFF'); break;
+    case 'auto_refit': if (!SNS.autoRefitUnlocked(S)) { toast('Auto-fill unlocks with your first raid win.'); break; } S.autoRefit = !S.autoRefit; toast(S.autoRefit ? 'Auto-fill ON: the Barracks keeps every squad topped up when you can afford it (offline too), at the same prices.' : 'Auto-fill OFF'); break;
     case 'recon_launch': if (!SNS.launchRecon(S, d.k)) toast('Every recon drone is out. Wait for one to land.'); break;
     case 'rig': {
       if (d.k === 'harv' && SNS.revealOn(S) && S.stage === 1 && haulersDue() <= 0) { toast('Four Haulers are enough for now.'); break; }
@@ -11620,7 +11442,6 @@ function act(a, d) {
       SNS.checkStage(S);
       break;
     }
-    case 'grid': SNS.upgradeGrid(S); break;
     case 'build': {
       const requested = Number(d.n);
       const queued = SNS.enqueue(S, d.u, requested, c);
@@ -11645,7 +11466,7 @@ function act(a, d) {
       toast(`${R.name}: ${R.desc}${why ? ' (' + why + ')' : ''}`);
       break;
     }
-    case 'lab_rush': { const r = SNS.rushResearch(S, +d.i); toast(r.ok ? `Rushed for ${r.keys} Beryl${r.keys > 1 ? 's' : ''}.` : r.msg); SNS.checkStage(S); break; }
+    case 'lab_rush': { const r = SNS.rushResearch(S, +d.i); toast(r.ok ? `Rushed for ${r.keys} Beryl.` : r.msg); SNS.checkStage(S); break; }
     case 'lab_cancel': if (SNS.cancelResearch(S, +d.i)) toast('Project cancelled. Data refunded.'); break;
     case 'ws_mode': wsMode = d.v; try { localStorage.setItem('sns_buymul', wsMode); } catch (_) {} break;
     case 'ws_tab': if (d.v === 'bench' || armoryOpen()) wsTab = d.v; break;
@@ -11758,6 +11579,7 @@ function act(a, d) {
       break;
     }
     case 'begin_splash':
+      if (window.SNSBoot && !SNSBoot.over) return;   // a key pressed under the title picture: the game cannot start yet
       dismissSplash(!!d.replay);
       return;
     case 'replay_splash':
@@ -11893,8 +11715,18 @@ function act(a, d) {
     }
     case 'import_confirm':
       if (!pendingImport) { showSaveImport(); return; }
-      replaceCampaign(pendingImport.state, true);
+      // a kept save that is the campaign again needs no row any more; the campaign it replaced is under Import Save
+      if (replaceCampaign(pendingImport.state, true) && pendingImport.kept && pendingImport.kept !== KEY) { try { localStorage.removeItem(pendingImport.kept); } catch (_) { /* it stays */ } }
       return;
+    case 'kept_try': tryKeptSave(d.k); return;
+    case 'kept_copy': {
+      const k = keptSaves().find(x => x.key === d.k); if (!k) return;
+      const ta = document.createElement('textarea'); ta.value = k.raw; ta.setAttribute('readonly', ''); ta.style.cssText = 'position:fixed;left:-9999px;top:0;opacity:0';
+      document.body.appendChild(ta);
+      copyText(k.raw, ta, { set textContent(m) { toast(/^Copied/.test(m) ? m : 'This device would not copy it.'); } }, 'Copied. This is the text of the save that could not be read.');
+      setTimeout(() => ta.remove(), 500);
+      return;
+    }
     case 'import_undo': {   // swap back: the imported campaign becomes the kept copy, so this can be undone too
       const bak = importBackup();
       if (!bak) { showSaveImport(); return; }
@@ -11919,7 +11751,9 @@ function act(a, d) {
       SNST.setConsent(d.v === 'on');
       { const el = $('sp-consent'); if (el) el.outerHTML = splashConsentHtml(); }
       return;
-    case 'toggle_drawer': setConsole(!$('console').classList.contains('drawer-collapsed')); return;
+    case 'bb_win': BB.openWin(d.w); renderAll(); return;
+    case 'bb_close': BB.closeWin(); renderAll(); return;
+    case 'bb_go': { const w = d.w; BB.closeWin(); focusBaseBuilding(d.id); if (w) BB.openWin(w); break; }
     case 'reset': confirmProgressReset(); return;
     case 'reset_confirm': resetProgress(); return;
     case 'ledger': showLedger(d.k); break;
@@ -11935,7 +11769,7 @@ function act(a, d) {
       if (!sg) break;
       if ((S.activeBase || 'hq') !== sg.target) {
         if (!SNS.visitBase(S, sg.target)) { toast(`Cannot reach ${sg.name}.`); break; }
-        if (window.World && World.recenter) World.recenter();
+        if (window.World && World.recenter) World.recenter(true);
       }
       screen = 'base'; selBase = 'hq';
       const r = SNS.breakSiege(S);
@@ -11946,10 +11780,11 @@ function act(a, d) {
       const sg = S.siege;
       if (!sg) break;
       exitBuildMode();
+      const moved = (S.activeBase || 'hq') !== sg.target;
       if (!SNS.visitBase(S, sg.target)) { toast(`Cannot reach ${sg.name}.`); break; }
       screen = 'base'; selBase = 'hq';
-      if ($('console').classList.contains('drawer-collapsed')) act('toggle_drawer', {});
-      if (window.World && World.recenter) World.recenter();
+      BB.openWin('defense');
+      if (window.World && World.recenter) { if (!moved) World.focusBuilding('hq'); else World.recenter(moved); }
       break;
     }
     case 'siege_camp': {
@@ -11958,6 +11793,7 @@ function act(a, d) {
       $('console').classList.add('camp-view');
       // 7 Dec 2026: framed wide enough to take in the camp and the drain it runs from the base's Haulers and Kites
       const ci = World.getCameraInfo ? World.getCameraInfo() : null, far = phoneLayout() ? 52 : 50;
+      if (World.keepView) World.keepView();
       World.focusPoint(camp.x * 0.6, camp.z * 0.6, Math.max((ci && ci.dist) || 33, far));
       break;
     }
@@ -11970,7 +11806,7 @@ function act(a, d) {
     }
     case 'siege_camp_close':
       $('console').classList.remove('camp-view');
-      World.recenter();
+      if (World.backView) World.backView(); else World.recenter();
       break;
     case 'pb_sel': pbSel.bus = d.bus === 'combat' ? 'combat' : 'econ'; pbSel.slot = Math.max(0, parseInt(d.slot, 10) || 0); break;
     case 'pb_clear': { const r = SNS.w5call('patchbayInstall', S, d.bus, parseInt(d.slot, 10) || 0, null); if (r && r.ok) save(); else toast((r && r.msg) || 'Could not change the rack.'); break; }
@@ -12026,7 +11862,7 @@ function act(a, d) {
       renderDefDock(); break;
     }
     case 'def_open': modal(defensePanelHtml(), 'def-box'); break;
-    case 'def_focus': openDefBrief(); break;   // item 2: the chip, the card and the pill in the world open the attack briefing
+    case 'def_focus': openDefBrief(); break;   // item 2: the top line, the card and the pill in the world open the attack briefing
     case 'def_help': modal(''); exitBuildMode(); helpTopic = 'basedef'; screen = 'help'; renderAll(); { const c = document.querySelector('.help-card'); if (c) c.scrollIntoView({ block: 'start', behavior: 'instant' }); } break;   // a phone lists the topics first: go to the page itself
     case 'def_parts': if (defBriefOpen()) { defPartsOpen = !defPartsOpen; defBriefDraw(); } else modal(defensePanelHtml(), 'def-box'); break;
     case 'bf_next': if (defCoach && defCoach.i + 1 < defCoach.steps.length) { defCoach.i++; defBriefDraw(); } else defCoachEnd(); break;
@@ -12107,12 +11943,13 @@ function act(a, d) {
       break;
     }
     case 'closemodal': {
-      const debug = $('modal').querySelector('.debug-box');
+      const debug = $('modal').querySelector('.debug-box'), opening = !!$('modal').querySelector('[data-act="hints_off"]');
       ledgerKind = null;
       modal('');
       if (debug) $('dock').querySelector('[data-act="settings"]')?.focus();
       // the opening card hands the camera to the first building; a card closed in a raid or on another screen never moves it (Ruling 298-B)
-      if (!debug && !S.raid && screen === 'base' && (S.stage || 0) === 0 && window.World && World.focusBuilding) { if (SIDE_MQ.matches) World.recenter(); else World.focusBuilding('refinery'); }   // sideways phone: the picture stays clear of the guide's card
+      // nor does any other window closed in the first minutes: the view jumped to the first building each time (24 Dec 2026)
+      if (opening && !S.raid && screen === 'base' && (S.stage || 0) === 0 && window.World && World.focusBuilding) { if (SIDE_MQ.matches) World.recenter(); else World.focusBuilding('refinery'); }   // sideways phone: the picture stays clear of the guide's card
       break;
     }
   }
@@ -12232,6 +12069,7 @@ window.__snsBack = function () {
     if (moveId) { cancelMovePlacement(); renderAll(); return true; }
     if (buildMode || moveMode) { exitBuildMode(); renderAll(); return true; }
     if (screen !== 'base') { act('screen', { s: 'base' }); return true; }
+    if (selBase) { selBase = null; renderAll(); return true; }
   } catch (err) { /* a failed Back must never trap the player: fall through to the app's own exit */ }
   return false;
 };
@@ -12258,15 +12096,20 @@ document.addEventListener('keydown', e => {
     // mid-raid "Pull out now?" card has Keep Fighting for that)
     if ($('modal').querySelector('.box.rs-box')) { if (S.raid && S.raid.activeAbility) S.raid.activeAbility = null; return; }
     if ($('modal').innerHTML) { act('closemodal', {}); return; }
+    // an open list is the topmost thing: Esc closed the screen under it, or nothing
+    if (sitePopOpen) { sitePopOpen = false; renderSiteChip(); $('sitechip').querySelector('button')?.focus({ preventScroll: true }); return; }
+    if (moreOpen) { moreOpen = false; renderTabBar(); return; }
     if ($('console').classList.contains('camp-view')) { act('siege_camp_close', {}); return; }
     if (moveId) { cancelMovePlacement(); renderAll(); return; }
     if (buildMode || moveMode) { exitBuildMode(); renderAll(); return; }
     if (!S.raid && screen !== 'base') { act('screen', { s: 'base' }); return; }
+    if (!S.raid && selBase) { selBase = null; renderAll(); return; }
   }
+  if (screen === 'base' && !S.raid && !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || '') && BB.key(e)) { e.preventDefault(); renderAll(); return; }
   if ($('modal').firstChild || $('console').classList.contains('camp-view')) return;
   { const dir = panKeyDir(e); if (dir && !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || '') && (S.raid || screen === 'base' || screen === 'world')) { heldPan.add(e.key.toLowerCase()); e.preventDefault(); return; } }
   // number keys 1 to 9 switch sites on a desktop: one keypress (beta.20 item 0, Part A). Not with "numbers" chosen: there 1 to 6 are the action keys (beta.19)
-  if (!S.raid && keyMode !== 'numbers' && /^[1-9]$/.test(e.key) && !e.ctrlKey && !e.metaKey && !e.altKey && !e.repeat && !phoneLayout()
+  if (!S.raid && sitePopOpen && /^[1-9]$/.test(e.key) && !e.ctrlKey && !e.metaKey && !e.altKey && !e.repeat && !phoneLayout()
     && !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || '')) {
     const sites = SNS.outpostList ? SNS.outpostList(S) : [], to = sites[Number(e.key) - 1];
     if (sites.length > 1 && to && to.id !== (S.activeBase || 'hq')) { act('visit_base', { id: to.id }); return; }
@@ -12315,7 +12158,6 @@ document.addEventListener('keydown', e => {
   if (screen === 'base' && !$('modal').innerHTML) {
     let k = e.key.toUpperCase();
     if (k === 'M' && !e.ctrlKey && !e.metaKey && !e.altKey && SNS.isHomeBuilt(S, 'hangar')) { if (moveMode || buildMode) exitBuildMode(); act('screen', { s: 'world' }); return; }
-    if (k === 'C' && !e.ctrlKey && !e.metaKey && !e.altKey && !e.repeat && DESK_MQ.matches && ['drawertoggle', 'centerconsole'].some(id => $(id).checkVisibility({ visibilityProperty: true })) && !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || '')) { act('toggle_drawer', {}); return; }
     if (keyMode === 'numbers') k = /^[1-6]$/.test(e.key) ? GRID_KEYS[+e.key - 1] : '';   // with numbers chosen, no letter fires a building action
     const cmd = k && currentCmds.find(x => x.hk === k && (x.enabled || x.open));
     if (cmd) act(cmd.actName, cmd.dataObj || {});
@@ -12367,8 +12209,8 @@ function laserHeatTxt() {
 function catchUpOffline() {
   const now = Date.now();
   // 8 Dec 2026 (P7, clock bounce): time is counted from the later of the last save and the high-water mark, so a clock set back earns nothing until real time passes it
-  S.lastHi = Math.max(S.lastHi || 0, S.last || 0);
-  const away = (now - (S.lastHi || now)) / 1000;
+  // (a mark more than a day ahead is a clock that was wrong: SNS.awaySeconds)
+  const away = SNS.awaySeconds(S, now);
   const capHours = SNS.offlineCapHours(S);
   if (away > 0) {
     const cap = capHours * 3600;
@@ -12383,7 +12225,7 @@ function catchUpOffline() {
   return away;
 }
 
-let lastUiSync = 0;
+let lastUiSync = 0, bbAt = -1e9;
 function countBuilt(layout) {
   let n = 0;
   for (const k in layout) { const v = layout[k]; if (v && v.status === 'built') n++; }
@@ -12509,6 +12351,7 @@ function frame(ts) {
       if (now - lastUiSync >= 55) {
         lastUiSync = now;
         updateLiveBars();
+        if (!S.raid && screen === 'base' && now - bbAt > 400) { bbAt = now; window.__uiBubbles = BB.bubbles(); window.__uiNames = !afterGuide() || !!moveMode || !!buildMode; BB.render(); }
         const sig = structKey();
         if (sig !== lastStructSig && !document.querySelector('select:focus') && !uiPressHeld()) {
           renderAll();
@@ -12530,7 +12373,7 @@ function frame(ts) {
       pumpCards(now);
       coachTick(now);
       pumpToasts();
-      if (raidUsesTouch && now - lastPiScan > 250) { lastPiScan = now; addInfoButtons(); }
+      if (now - lastPiScan > 250) { lastPiScan = now; if (raidUsesTouch) addInfoButtons(); if (!S.raid || $('modal').firstChild) scrollCues(); }
       if (now - lastQline > 500) { lastQline = now; const ql = document.getElementById('qline'); if (ql) { const t = qualLine(World.getQualityInfo()); if (ql.textContent !== t) ql.textContent = t; } }
       // the raid frame never reads the base modifiers, so a raid skips building them every frame (7 Dec 2026)
       if (S.raid) raidFxText(S.raid, now);
@@ -12542,7 +12385,7 @@ function frame(ts) {
 }
 
 function onWorldPick(pick) {
-  if (!pick) { sel = null; renderAll(); return; }
+  if (!pick) { sel = null; if (screen === 'base' && !S.raid) selBase = null; renderAll(); return; }   // the ground: the building is let go
   if (pick.kind === 'build_hover') {
     buildHover = { x: pick.x, z: pick.z, ok: pick.ok, reason: pick.reason || '' };
     renderBuildBanner();
@@ -12578,7 +12421,7 @@ function onWorldPick(pick) {
     // a defence turret: move mode relocates it; otherwise its status (the Command panel has its Move button)
     if (moveMode && !buildMode) { pickMoveTarget(pick.id); return; }
     const te = SNS.activeLayout(S)[pick.id];
-    if (te) toast(`Defense Turret: ${te.status === 'built' ? 'online' : 'under construction'}. Move it from this base's Command panel.`);
+    if (te) bbChoose(pick.id === selBase ? null : pick.id);
     return;
   }
   if (pick.kind === 'def_enemy') {   // item 175: tap an attacker in the live fight, the turrets aim at it
@@ -12613,7 +12456,15 @@ function onWorldPick(pick) {
     }
     return;
   }
-  if (pick.kind === 'base') { focusBaseBuilding(pick.id); renderAll(); return; }
+  // the chosen building once more lets it go (its bubble does not: that opens something)
+  if (!S.raid && !pick.bubble && ((pick.kind === 'base' && pick.id === selBase) || (pick.kind === 'dropship_slot' && selBase === 'hangar' && selShipSlot === pick.slot))) { selBase = null; selShipSlot = null; sel = null; renderAll(); return; }
+  if (pick.kind === 'base') {
+    const b = pick.bubble && window.__uiBubbles[pick.id], was = selBase;
+    if (SNS.activeOutpost(S)) selBase = pick.id; else focusBaseBuilding(pick.id);
+    if (selBase !== was) SFX.play('click');
+    if (b && b.w) BB.openWin(b.w);   // a bubble that names one thing opens it; it never spends anything
+    renderAll(); return;
+  }
   if (pick.kind === 'dropship_slot' && bldgUnlocked('hangar')) {
     screen = 'base';
     selBase = 'hangar';
@@ -12767,7 +12618,7 @@ function onRaidPick(pick) {
 function debugRaidHook() {
   if (RELEASE) return;   // release builds: no dev hooks and no __dbgState (index.html also drops the #hash)
   if (/[#&](raid|skirm|screen|seed|move|front|strip|comms)=/.test(location.hash)) window.__dbgState = () => S; // dev hooks only
-  if (window.__dbgState) window.__dbgW3 = { bestLanding, landingThreat, sideName, raidBlame, nextGoal, squadTally, introQ, toastQ, kerrosLine, gateText, landingFor, defeatHtml, raidLevers, bestLever, echoBase, act };
+  if (window.__dbgState) window.__dbgW3 = { bestLanding, landingThreat, sideName, raidBlame, nextGoal, squadTally, introQ, toastQ, kerrosLine, gateText, landingFor, defeatHtml, raidLevers, bestLever, echoBase, act, pick: onWorldPick };
   // #seed=1: a mid-game state for looking at the system screens (Workshop, Intercepts, Subroutines, Command)
   if (/[#&]seed=1(?!\d)/.test(location.hash)) {
     $('modal').innerHTML = '';
@@ -12996,9 +12847,19 @@ function start(hotData) {
   SNS.crewState(S);   // the first look, before time away is added: is this save older than the crew's calls?
   const forceSplash = !RELEASE && /[#&]splash=1/.test(location.hash);
   const devHookActive = !RELEASE && /[#&](seed|raid|skirm|siege|sweep|screen|ledger|intro|move|front|comms)=/.test(location.hash);
-  const firstRun = !saved && !S.splashSeen && !devHookActive;
-  const away = awayNow = catchUpOffline();
+  let firstRun = !saved && !S.splashSeen && !devHookActive, away = 0;
+  try { away = awayNow = catchUpOffline(); }
+  catch (e) {
+    // the save opens but the game cannot go on with it: that was a loading screen without end, on every start (24 Dec 2026).
+    // Its text is put aside like one that will not open, and a new campaign starts.
+    if (!saved) throw e;
+    let raw = null; try { raw = localStorage.getItem(KEY); } catch (_) { /* blocked */ }
+    keepUnreadable(raw || '');
+    S = SNS.newGame(); saveStamp = undefined; away = awayNow = 0; firstRun = true;
+    caretState(true); SNS.ensureOutposts(S); S.newLore = S.newLore || []; S.newStage = S.newStage || []; SNS.crewState(S);
+  }
   if (forceSplash || firstRun) {
+    beforeBegin = firstRun;
     showSplash(forceSplash && !firstRun);
   } else if (away > 60) {
     S.newLore = [];
@@ -13008,7 +12869,7 @@ function start(hotData) {
   if (getBillingPlugin()) refreshBillingProducts();
   if (window.claude && window.claude.hot && window.claude.hot.snapshot) window.claude.hot.snapshot(() => S && { ...S, resetStamp: saveStamp });
   debugRaidHook();
-  if (saved && DESK_MQ.matches) { let v = null; try { v = localStorage.getItem('sns_console'); } catch (_) { /* private mode */ } if (v === '0') setConsole(true); }   // folded away last time
+  if (afterGuide()) selBase = null;   // nothing is chosen until the player taps; in the guide Forward Command is
   renderAll();
   residueMovedNotice();   // once, for a save that still banked Static Residue (the away digest may have said it already)
   setInterval(save, 10000);
@@ -13040,12 +12901,14 @@ function start(hotData) {
   window.addEventListener('pagehide', save);
   window.addEventListener('resize', renderTopBar);
   loadCosmetics(); applyPaint();
-  World.init($('view'), onWorldPick).then(() => {
-    $('loading').remove();
-    if ((S.stage || 0) === 0 && !SIDE_MQ.matches) World.focusBuilding('refinery');
+  // the title picture (#loading) goes when the first 3D picture is whole: World calls SNSBoot.done()
+  World.init($('view'), onWorldPick, { fresh: !saved && !canRestoreHot && !devHookActive }).then(() => {
+    if (!window.SNSBoot) $('loading').remove();
+    if ((S.stage || 0) === 0 && !SIDE_MQ.matches && !DESK_MQ.matches) World.focusBuilding('refinery');   // a computer shows the whole base, the first building in it
     requestAnimationFrame(frame);
-  }).catch(e => { $('loading').textContent = '3D view failed to start: ' + e.message; });
+  }).catch(e => { const m = '3D view failed to start: ' + e.message; if (window.SNSBoot) SNSBoot.fail(m); else $('loading').textContent = m; });
 }
+bbAttach();
 if (window.claude && window.claude.hot && window.claude.hot.ready) window.claude.hot.ready(start);
 else start(window.claude && window.claude.hot ? window.claude.hot.data : null);
 }

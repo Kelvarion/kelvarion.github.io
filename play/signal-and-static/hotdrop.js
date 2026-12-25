@@ -44,7 +44,7 @@
       startSec: 14,
       endSec: 26,
       title: 'Beat 1 · Toss Rally Flare',
-      prompt: 'Tap a safe flank to drop 1 Boom Beach Flare and pull Riflemen out of the mortar cone!',
+      prompt: 'Tap a safe flank to drop 1 Rally Flare and pull Gunners out of the mortar cone!',
       radio: 'Wren: "Drop a Flare on the flank — move the squad before that shell lands!"',
       interactive: true,
       action: 'flare',

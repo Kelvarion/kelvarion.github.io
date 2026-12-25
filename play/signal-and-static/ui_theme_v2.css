@@ -38,7 +38,7 @@
   --ui-warn: #ffb020;       /* caution, short of something */
   --ui-danger: #ff7f93;     /* enemy, damage: as text */
   --ui-own: #2dd4bf;
-  --ui-on: #0f766e; --ui-on-ink: #ffffff;   /* the chosen one of a row: 5.5 */
+  --ui-on: #17507a; --ui-on-ink: #ffffff;   /* the chosen one of a row: 8.5 */
   --ui-focus: #ffffff;
   /* layers, lowest first: world, bars, panels, sheets, banners, notices, guide, windows, rewards, system */
   --z-hud: 10; --z-panel: 20; --z-sheet: 30; --z-banner: 40; --z-toast: 50; --z-guide: 60; --z-dialog: 70; --z-reward: 80; --z-system: 100;
@@ -277,7 +277,6 @@ body {
 .ds-row,
 .slotcard,
 .btn,
-.act-btn,
 .rtile {
   border-color: var(--v2-border);
 }
@@ -296,15 +295,6 @@ body {
 /* item 36: under the mouse a button gets a brighter edge and keeps its own colour */
 @media (hover: hover) {
   .btn:hover:not([disabled]) { border-color: var(--ui-action); }
-}
-
-.act-btn {
-  background: linear-gradient(180deg, var(--v2-surface-2), var(--v2-surface-1));
-  border-color: var(--v2-border);
-}
-
-.act-btn:hover:not([disabled]) {
-  border-color: var(--v2-border-active);
 }
 
 .rtile {
@@ -334,20 +324,20 @@ body {
 .jbar,
 .brow .b-tbar {
   background: var(--v2-bar-track);
-  border: 1px solid rgba(148, 163, 184, 0.22);
+  border: 1px solid var(--ui-line);
   box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.8), inset 0 -1px 0 rgba(255, 255, 255, 0.06);
 }
 
 .v2-bar {
   position: relative;
   height: 18px;
-  border-radius: 6px;
+  border-radius: var(--r-1);
   overflow: hidden;
 }
 
 .v2-bar.sm {
   height: 10px;
-  border-radius: 4px;
+  border-radius: var(--r-1);
 }
 
 .v2-bar > i {
@@ -454,7 +444,7 @@ body {
   min-width: 72px;
   min-height: 86px;
   padding: 8px 6px 7px;
-  border-radius: 10px;
+  border-radius: var(--r-2);
   border: 1.5px solid var(--v2-border);
   background: linear-gradient(180deg, var(--v2-surface-2), var(--v2-surface-1));
   color: var(--v2-ink);
@@ -500,7 +490,6 @@ body {
   border-color: rgba(16, 185, 129, 0.35);
 }
 
-
 .v2-tile-lbl {
   font: 700 var(--fs-1)/1.15 "Chakra Petch", Inter, sans-serif;
   color: var(--v2-ink);
@@ -527,7 +516,7 @@ body {
   flex-direction: column;
   gap: 10px;
   padding: 12px 14px;
-  border-radius: 12px;
+  border-radius: var(--r-3);
   border: 1px solid var(--v2-border-strong);
   border-top: 2px solid var(--sys-accent);
   background: linear-gradient(180deg, var(--v2-surface-2), var(--v2-bg-1));
@@ -545,7 +534,7 @@ body {
 .v2-insp-title {
   flex: 1;
   min-width: 0;
-  font: 700 calc(15px * var(--ts, 1))/1.15 "Chakra Petch", Inter, sans-serif;
+  font: 700 var(--fs-3)/1.15 "Chakra Petch", Inter, sans-serif;
   color: var(--v2-ink);
 }
 
@@ -559,7 +548,7 @@ body {
   flex: none;
   width: var(--tap);
   height: var(--tap);
-  border-radius: 8px;
+  border-radius: var(--r-2);
   border: 1px solid var(--v2-border-strong);
   background: var(--v2-bg-0);
   color: var(--v2-ink);
@@ -633,7 +622,7 @@ body {
   place-items: center;
   width: 42px;
   height: 42px;
-  border-radius: 10px;
+  border-radius: var(--r-2);
   border: 1.5px solid color-mix(in srgb, var(--cb-c) 65%, transparent);
   background: radial-gradient(circle at 32% 26%, color-mix(in srgb, var(--cb-c) 24%, transparent), var(--v2-bar-track) 78%);
   color: var(--cb-c);
@@ -661,7 +650,7 @@ body {
   place-items: center;
   width: 20px;
   height: 20px;
-  border-radius: 6px;
+  border-radius: var(--r-1);
   border: 1.5px solid var(--cb-c);
   background: var(--v2-bg-0);
   color: var(--v2-ink);
@@ -680,7 +669,7 @@ body {
   flex-wrap: wrap;
   gap: 8px;
   padding: 7px 9px;
-  border-radius: 8px;
+  border-radius: var(--r-2);
   border: 1px solid var(--v2-border);
   background: var(--v2-bar-track);
   font: 700 var(--fs-1)/1.2 "Chakra Petch", Inter, sans-serif;
@@ -714,7 +703,7 @@ body {
   justify-content: center;
   width: 24px;
   height: 24px;
-  border-radius: 6px;
+  border-radius: var(--r-1);
   border: 1px solid var(--v2-border-strong);
   background: var(--v2-surface-1);
   color: var(--fc-c, var(--v2-ink));
@@ -739,7 +728,7 @@ body {
   flex-wrap: wrap;
   gap: 8px;
   padding: 7px 10px;
-  border-radius: 9px;
+  border-radius: var(--r-2);
   border: 1px solid var(--v2-border);
   background: var(--v2-bar-track);
 }
@@ -795,7 +784,7 @@ body {
   gap: 4px;
   min-height: 26px;
   padding: 2px 7px;
-  border-radius: 7px;
+  border-radius: var(--r-1);
   border: 1px solid var(--v2-border-strong);
   background: var(--v2-surface-2);
   color: var(--cc-c, var(--v2-ink));
@@ -822,7 +811,7 @@ body {
   flex: none;
   width: 52px;
   height: 52px;
-  border-radius: 14px;
+  border-radius: var(--r-3);
   display: inline-grid;
   place-items: center;
   border: 2px solid var(--med-c);
@@ -834,7 +823,7 @@ body {
 .unlock-medallion-ring {
   position: absolute;
   inset: -5px;
-  border-radius: 18px;
+  border-radius: 999px;
   border: 1.5px solid color-mix(in srgb, var(--med-c) 58%, transparent);
   box-shadow: 0 0 14px color-mix(in srgb, var(--med-c) 35%, transparent);
   pointer-events: none;
@@ -851,7 +840,7 @@ body {
 }
 
 .unlock-medallion-label {
-  font: 700 calc(14px * var(--ts, 1))/1.2 "Chakra Petch", Inter, sans-serif;
+  font: 700 var(--fs-2)/1.2 "Chakra Petch", Inter, sans-serif;
   color: var(--v2-ink);
 }
 
@@ -884,7 +873,7 @@ body {
   padding: 3px 10px;
   gap: 10px;
   overflow: hidden;
-  border-radius: 10px;
+  border-radius: var(--r-2);
   border: 1.5px solid color-mix(in srgb, var(--sys-world) 68%, transparent);
   background: linear-gradient(180deg, rgba(14, 23, 38, 0.94), rgba(9, 16, 28, 0.96));
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.55);
@@ -892,7 +881,7 @@ body {
 }
 
 #raidhud .rh-title b {
-  font-size: calc(13px * var(--ts, 1));
+  font-size: var(--fs-2);
   line-height: 1.1;
 }
 
@@ -900,14 +889,8 @@ body {
   display: none;
 }
 
-/* the objective's bar fits the 44 px strip at every step (it stood 3 px over its lower edge from the Firewall on) */
-#raidhud .rh-title > .rh-bar {
-  height: 4px;
-  margin-top: 1px;
-}
-
 #raidhud .raidclock {
-  font-size: calc(16px * var(--ts, 1));
+  font-size: var(--fs-3);
   line-height: 1.1;
   padding: 2px 10px;
   min-width: 68px;
@@ -966,7 +949,7 @@ body {
   }
 
   #raidhud .raidclock {
-    font-size: calc(14px * var(--ts, 1));
+    font-size: var(--fs-2);
     padding: 1px 8px;
     min-width: 58px;
   }
@@ -999,7 +982,7 @@ body {
     flex-wrap: wrap;
     align-items: center;
     column-gap: 6px;
-    row-gap: 2px;
+    row-gap: 0;   /* when the loot counter takes room the name and the steps stand on two lines: with 2 px between them the bar left the strip */
     max-width: none;
     min-width: 0;
     overflow: hidden;
@@ -1313,10 +1296,8 @@ body {
 :is(.btn, .act-btn, .build-card)[disabled]:not(.building) .art { filter: grayscale(0.8) brightness(0.8); }
 .btn[disabled] .cost { background: transparent; padding-inline: 0; }
 .rc.short b { color: var(--ui-danger) !important; }   /* beats the colour each resource gives its own number */
-.act-btn .ae.why { color: var(--ui-warn); }
 
 /* a price is never the reason a buy fades: Doctrine, Locker, Seedbank, Exchange */
-.act-btn kbd { opacity: 1; color: var(--ui-ink-2); border-color: var(--ui-line-strong); }
 
 /* one sign per tab: a number, or NEW, or a dot */
 .tab:has(.tab-n, .sys-new) .dot,
@@ -1380,7 +1361,7 @@ html.calm *, html.calm *::before, html.calm *::after {
 .set-btns .btn { flex: 1 1 150px; }
 /* a switch: a knob that is left or right, and the word */
 .sw { position: relative; flex: none; display: inline-flex; align-items: center; gap: 8px; min-width: 92px; min-height: var(--tap); padding: 0 4px; border: 0; background: none; color: var(--ui-ink); font: 700 var(--fs-2) Inter, sans-serif; justify-content: flex-end; cursor: pointer; }
-.sw::after { content: ""; order: 2; width: 48px; height: 28px; border-radius: 14px; border: 2px solid var(--ui-line-strong); box-sizing: border-box; background: radial-gradient(circle at 12px 50%, #cbd5e1 0 8px, transparent 9px), var(--ui-bg); }
+.sw::after { content: ""; order: 2; width: 48px; height: 28px; border-radius: var(--r-3); border: 2px solid var(--ui-line-strong); box-sizing: border-box; background: radial-gradient(circle at 12px 50%, var(--ui-ink-2) 0 8px, transparent 9px), var(--ui-bg); }
 .sw[aria-checked="true"]::after { border-color: #5eead4; background: radial-gradient(circle at 32px 50%, #fff 0 8px, transparent 9px), var(--ui-on); }
 
 /* Comfort switches (html classes set by ui.js): no flashes, colour patterns */
@@ -1425,7 +1406,7 @@ body.node-look #worldpanel, body.node-look #worldbar, body.node-look #nextline {
 .world-panel .hd .aside, .world-panel .hd .aside * { white-space: nowrap; }
 .world-panel .hd { flex-wrap: wrap; }
 /* one highlighted next step at a time: none while the guide rings a control, and a card's before a row button's (item 48) */
-body:has(#coach.co-aim:not([hidden])) #opsdeck .focus, #opsdeck:has(.build-card.focus) .act-btn.focus { border-color: var(--ui-line-strong); box-shadow: 0 3px 0 #07101e; animation: none; }
+body:has(#coach.co-aim:not([hidden])) #opsdeck .focus{ border-color: var(--ui-line-strong); box-shadow: 0 3px 0 #07101e; animation: none; }
 
 /* the raid rating is drawn as stars wherever it shows (item 81) */
 :is(.rr-head, .mk-held, .rh-rate) .pips { display: inline-flex; gap: 2px; }
@@ -1436,14 +1417,11 @@ body:has(#coach.co-aim:not([hidden])) #opsdeck .focus, #opsdeck:has(.build-card.
 .news { margin: 8px 0 0; padding-left: 20px; font-size: var(--fs-2); line-height: 1.5; }
 .news li { margin: 6px 0; }
 
-.lnkbtn { min-height: var(--tap); padding: 0 4px; }
 .star-node.prime b, .star-node.prime small { color: var(--ui-ink-2); }
 .star-node { min-width: 44px; min-height: 44px; }
 .star-node.prime:not(.lit) { opacity: 1; filter: none; }
 .star-node.prime:not(.lit) .so { opacity: 0.45; filter: grayscale(0.7); }
-.ctx-tab .lnk { opacity: 1; }
 .fchip, .seg button { min-height: var(--tap); min-width: 44px; }
-#console:not(.in-raid) .ctx-tab { min-width: 44px; }
 .gal-map .star-node { min-width: calc(46px * var(--gk, 1)); min-height: calc(46px * var(--gk, 1)); }
 
 /* the console's action row stays in view at every size: what a player presses most is never under the fold */
@@ -1459,7 +1437,6 @@ body:has(#coach.co-aim:not([hidden])) #opsdeck .focus, #opsdeck:has(.build-card.
 @media (max-width: 560px) { #console:not(.in-raid) .act-row:has(> :nth-child(4)):not(:has(> :nth-child(5))) { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 /* room for the gold ring of the card that stands out: the row's own edge used to cut it */
 #console:not(.in-raid) .build-tray { margin: 0 -5px; padding: 4px 5px; }
-.ctx-recenter { font-size: 22px; line-height: 1; }
 @media (max-width: 760px) {
   .tag.wpin:not(.sel):not(.hqpin) { max-width: calc(200px * var(--tsx, 1)); }
   .world-bar > b { font-size: var(--fs-2); white-space: nowrap; min-width: 0; margin-right: auto; }
@@ -1685,11 +1662,390 @@ html.calm :is(button, [role="button"], .sqcard, summary) { scale: none !importan
 @media (prefers-reduced-motion: reduce) { :is(button, [role="button"], .sqcard, summary) { scale: none !important; translate: none !important; } }
 
 /* "Not enough": the short resource lights up in the top bar, and what is missing stands under it */
-.lack-ring { position: fixed; z-index: var(--z-reward); pointer-events: none; box-sizing: border-box; border-radius: 9px; border: 2px solid #ff8a8a; background: rgba(255, 107, 107, .16); box-shadow: 0 0 16px rgba(255, 107, 107, .7); }
-.lack { position: fixed; z-index: var(--z-reward); pointer-events: none; padding: 2px 7px; border-radius: 6px; border: 1.5px solid #ff6b6b; background: #2a0f18; color: #ffd0d0; font: 700 var(--fs-3)/1.2 "Chakra Petch", Inter, sans-serif; white-space: nowrap; }
+.lack-ring { position: fixed; z-index: var(--z-reward); pointer-events: none; box-sizing: border-box; border-radius: var(--r-2); border: 2px solid #ff8a8a; background: rgba(255, 107, 107, .16); box-shadow: 0 0 16px rgba(255, 107, 107, .7); }
+.lack { position: fixed; z-index: var(--z-reward); pointer-events: none; padding: 2px 7px; border-radius: var(--r-1); border: 1.5px solid #ff6b6b; background: #2a0f18; color: #ffd0d0; font: 700 var(--fs-3)/1.2 "Chakra Petch", Inter, sans-serif; white-space: nowrap; }
 
 /* The grade lands like a stamp (item 160): it hits the card 260 ms after the loot, with its sound */
 @keyframes rgStamp { 0% { opacity: 0; transform: scale(1.9); } 66% { opacity: 1; transform: scale(.92); } 100% { opacity: 1; transform: none; } }
 .rs-grade .rg-letter { animation: rgStamp .24s calc(100ms + var(--loot, 0ms)) ease-in backwards; }
 .counted .rs-grade .rg-letter { animation: none; }
 @media (prefers-reduced-motion: reduce) { .rs-grade .rg-letter { animation: none; } }
+
+/* ==========================================================================
+   12. THE PARTS (items 137 to 140 and 142). One look for each thing, wherever it stands: button, card, tab, chip, badge,
+   bar, window. Sizes and colours come from the set at the top of this file. What a rule further up or in index.html says
+   about the colour, frame or shadow of one of these is overruled here.
+   ========================================================================== */
+:root {
+  /* old names point at the set */
+  --cyan: var(--ui-action); --good: var(--ui-ok); --keys: var(--ui-reward); --amber: var(--ui-warn);
+  --pnl-edge: var(--ui-line); --pnl-hi: transparent; --line: var(--ui-line); --line2: var(--ui-line-strong);
+  /* what can be bought now, and the one soft shadow of a panel */
+  --ui-ready: #17423a; --ui-ready-line: rgba(52, 211, 153, 0.62); --ui-shade: 0 6px 20px rgba(2, 6, 14, 0.45);
+}
+
+/* -- panels: one quiet frame, no brackets, no second frame inside -- */
+.center-console, .res-ledger, .fleet-card, .cmd-grid-box, .scr-side, .world-panel, .more-pop, .modal .box, .v2-inspector {
+  background: var(--ui-panel); border: 1px solid var(--ui-line); border-radius: var(--r-3); box-shadow: var(--ui-shade); backdrop-filter: none;
+}
+:is(.center-console, .res-ledger, .cmd-grid-box, .fleet-card, .scr-side, .world-panel, .modal .box)::before,
+:is(.center-console, .res-ledger, .cmd-grid-box, .fleet-card, .scr-side, .world-panel, .modal .box)::after { content: none; }
+.modal .box { border-color: var(--ui-line-strong); box-shadow: 0 18px 60px rgba(0, 0, 0, 0.6); }
+
+/* -- cards: a flat, slightly lighter field. Only a state gives one an edge -- */
+.card, .icard, .rec, .xzone, .op-net-card, .rs-sect, .rs-stat, .gh-card, .arch-entry, .lead-card, .brow, .brow.wrap, .gear, .slotcard, .ds-row, .wp-item,
+.rl-row, .ra-row, .fwopt, .relic-card, .pb-sock, .def-card, .sub-info, .ui-tip,
+.crew-page .slotcard, .int-scr .irow, .ws-scr .bench.parts .brow, .ws-scr .mods .brow {
+  background: var(--ui-card); border: 1px solid transparent; border-radius: var(--r-2); box-shadow: none;
+}
+:is(.scr-side, .world-panel, .modal .box, .center-console) :is(.card, .brow, .def-card, .rl-row, .ds-row) { background: var(--ui-card); }
+.card :is(.card, .ui-tip, .rs-stat, .brow, .fwopt), .slotcard :is(.gear, .card) { background: rgba(9, 16, 28, 0.42); }
+.card.s-threat, .def-card.alert { border-color: rgba(255, 127, 147, 0.55); }
+:is(.brow, .slotcard, .irow, .icard, .bed, .gear).empty, .slotcard:not(.on) { border-color: var(--ui-line); }
+.brow.afford, .int-scr .irow.ready, .ws-scr .bench.parts .brow.afford { border-color: var(--ui-line-strong); box-shadow: none; }
+.fwopt.on, .relic-card.on, .crew-page .slotcard.on, .crew-page .slotcard.on.home { border-color: var(--ui-action); box-shadow: none; }
+
+/* cards that had a frame, a grid or a colour of their own: the picture and the icon carry the colour, not the frame */
+.bay, .bed, .res-row, .res-scr .res-row.cmp, .rx, .qchip, .pipe-lane, .pipe-node, .rtile, .int-scr .irow, .sock, .crew-page .slotcard, .ws-scr .bench.parts .brow, .ws-scr .mods .brow { border: 1px solid transparent; border-radius: var(--r-2); background: var(--ui-card); box-shadow: none; }
+.bay.run, .res-pin .res-row.cmp.pin, .res-row.next, .pipe-lane.focused { border-color: var(--ui-line-strong); box-shadow: none; }
+.bay.locked, .bed.add, .bed.locked, .pipe-lane.locked, .pipe-node.off, .sock:not(.lit), .int-scr .irow.empty { border: 1px dashed var(--ui-line-strong); }
+.pipe-node { background: rgba(9, 16, 28, 0.5); }
+.pipe-node:is(.n-alloy, .n-power, .n-cyan, .n-data, .n-good, .n-salvage) { border-color: transparent; }
+.pipe-next { padding: 8px 10px; border: 0; border-radius: var(--r-2); background: var(--ui-card); }
+.daily-card { border: 1px solid transparent; border-radius: var(--r-2); background: var(--ui-card); }
+.slotcard .sc-h .tok { margin-left: 0; }
+.wp-item.sel { border-color: var(--ui-action); background: var(--ui-on); }
+.tag.wpin.sel { border-color: var(--ui-action); background: var(--ui-on); box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.35); }
+.tag.wpin.sel span { color: #fff; }
+.brow .b-tier { min-width: 0; }
+.brow .b-tier .b-tbar { flex: 1 1 30px; width: auto; min-width: 0; }
+.b-tier > span { flex: none; white-space: nowrap; }
+.sc-type { color: #b4c4dc; }
+.rs-sect:is(.s-alloy, .s-data, .s-cyan, .rs-node) { border-left-color: transparent; }
+.rs-grade { border: 1px solid transparent; background: var(--ui-card); }
+.crew-top { display: flex; align-items: center; gap: 12px; padding: 8px 12px 0; }
+.crew-page .crew-top > .crew-sec { flex: none; margin: 0; padding: 0; }
+.crew-top > .ui-tip { flex: 1 1 0; min-width: 0; margin: 0; }
+.dome-scr .bed .bed-seg:has(> :nth-child(4):last-child) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.df-stars i, .vet i { color: #9aa9c0; }
+.qchip small { font-size: var(--fs-1); }
+.pipe-q { min-width: 44px; min-height: var(--tap); }
+.btn.primary :is(.cost, .rc, .rc b, .rc .ico, .mute) { color: var(--ui-action-ink); }
+.def-box .df-rc { border: 1px solid var(--ui-line); background: var(--ui-card); }
+.def-box .df-rc.on { border-color: var(--ui-action); background: var(--ui-on); box-shadow: none; }
+.def-box .df-rc.on :is(span, em, i) { color: #dcebfb; }
+.sec-amt { display: none; }
+.pipe-node.sel, .rtile.sel { border-color: var(--ui-action); box-shadow: none; }
+.pipe-lane.gal { border-color: transparent; }
+.bay .bp, .bed .gb, .ir-wave { border-color: transparent; }
+.world-bar, .site-pop, .tipsheet .ts-box { background: var(--ui-panel); border: 1px solid var(--ui-line); border-radius: var(--r-3); box-shadow: var(--ui-shade); backdrop-filter: none; }
+.toast div { border: 1px solid var(--ui-line-strong); border-radius: var(--r-2); background: var(--ui-panel); box-shadow: var(--ui-shade); }
+.fchip { border-color: var(--ui-line-strong); }
+.res-ic, .part { border-color: transparent; }
+
+/* -- buttons: quiet, main (blue: do this), ready (green: you can pay for it), danger -- */
+.btn {
+  border: 1px solid var(--ui-line-strong); border-radius: var(--r-2); background: var(--ui-raised); color: var(--ui-ink);
+  font-size: var(--fs-2); line-height: 1.15; padding: 6px 14px; min-height: var(--tap); box-shadow: none;
+}
+.btn.sm { padding: 4px 12px; font-size: var(--fs-1); min-height: var(--tap); }
+.btn.ghost { background: transparent; border-color: var(--ui-line); }
+.btn.primary { background: linear-gradient(180deg, #5accfb, #2fb0f0); border-color: var(--ui-action-hi); color: var(--ui-action-ink); }
+:is(.btn, .act-btn, .cmd-btn):is(.buy, .buy-data, .buy-keys, .buy-salvage, .hi, .hi-blue, .hi-purp, .hi-sv), .build-card {
+  background: var(--ui-ready); border: 1px solid var(--ui-ready-line); color: #eafff6;
+}
+.btn.danger { background: #5b1a2b; border-color: var(--ui-danger); color: #fff0f3; }
+.btn.warn { background: #4a3408; border-color: var(--ui-warn); color: #ffe9b8; }
+.btn .cost { background: none; padding: 0; }
+.cmd-btn.hi-gold { background: var(--ui-raised); border: 1px solid var(--ui-line-strong); }   /* a way to go, nothing to pay */
+.build-card { border-radius: var(--r-2); box-shadow: none; }
+.build-card:hover:not([disabled]) { box-shadow: none; }
+.build-card.building { background: #15324a; border-color: var(--ui-action); }
+.build-card.move { background: var(--ui-raised); border-color: var(--ui-line-strong); }
+.build-card .bc-eff { color: var(--ui-ink-2); }
+.build-card.focus { border-color: var(--ui-reward); }
+/* icon buttons */
+.rd-ico, .rd.rd-more, .bm-btn.bm-cycle, .pipe-q { border: 1px solid transparent; border-radius: var(--r-2); background: transparent; color: var(--ui-ink-2); box-shadow: none; }
+:is(.rd-ico, .rd.rd-more, .ctx-recenter, .pipe-q):hover { background: var(--ui-raised); color: var(--ui-ink); }
+
+/* -- the chosen one of a row: a segment, a sub-tab, a filter, a type -- */
+.seg { border: 1px solid var(--ui-line); border-radius: var(--r-2); background: var(--ui-bg); padding: 2px; gap: 2px; overflow: visible; }
+.seg button { border: 1px solid transparent; border-radius: var(--r-2); color: var(--ui-mute); font: 700 var(--fs-1) Inter, sans-serif; }
+.sqtype, .fchip, .shipcard, .paint-sw, .so-opt, .bd-opt, .slot-opt, .rec-tabs button, .help-topic, .buy-mul-bar {
+  border: 1px solid var(--ui-line); border-radius: var(--r-2); background: var(--ui-raised); color: var(--ui-ink-2); box-shadow: none;
+}
+.help-topic { min-height: max(40px, var(--tap)); background: transparent; border-color: transparent; }
+.buy-mul-bar { background: var(--ui-bg); padding: 2px; gap: 2px; }
+.bm-btn { border-radius: var(--r-2); color: var(--ui-mute); font-size: var(--fs-1); }
+.bdial .bd-opt { border: 1px solid transparent; }
+.bdial .bd-opt.on, :is(.seg button, .sqtype, .fchip, .shipcard, .paint-sw, .so-opt, .bd-opt, .slot-opt, .rec-tabs button, .help-topic, .bm-btn):is(.on, .sel, [aria-selected="true"], [aria-checked="true"]) {
+  background: var(--ui-on); border-color: var(--ui-action); color: #fff; box-shadow: none;
+}
+
+/* -- tabs: words on the bar, the open one underlined in the colour of its screen -- */
+.grp-strip { padding: 0 8px; gap: 0; border-bottom: 1px solid var(--ui-line); background: var(--ui-panel); }
+.gs-tab { min-width: 46px; min-height: 44px; justify-content: center; padding: 0 12px; border: 0; border-bottom: 3px solid transparent; border-top: 3px solid transparent; border-radius: 0; background: none; color: var(--ui-mute); letter-spacing: 0.03em; }
+.gs-tab:hover { color: var(--ui-ink); }
+.gs-tab.on { background: none; color: var(--ui-ink); border-color: transparent transparent var(--sys-accent); box-shadow: none; }
+.gs-tab.on .ico { color: var(--sys-accent-ink, var(--sys-accent)); }
+.gs-more.l { background: linear-gradient(90deg, var(--ui-panel) 60%, transparent); left: -8px; }
+.gs-more.r { background: linear-gradient(270deg, var(--ui-panel) 60%, transparent); right: -8px; }
+.ctx-tabs { background: none; border-bottom: 1px solid var(--ui-line); }
+.tab-bar { background: var(--ui-panel); border-top: 1px solid var(--ui-line); box-shadow: none; }
+.tab { font-size: var(--fs-1); letter-spacing: 0.03em; color: var(--ui-mute); }
+.tab, .gs-tab, .more-pop .tab { text-transform: none; letter-spacing: 0; }
+.tab.on { background: color-mix(in srgb, var(--sys-accent) 14%, transparent); color: var(--ui-ink); }
+
+/* -- chip and badge -- */
+.chip { min-height: 24px; padding: 2px 9px; border: 0; border-radius: 999px; background: var(--ui-raised); color: var(--ui-ink-2); font-size: var(--fs-1); }
+.card .chip, .brow .chip { background: rgba(148, 163, 184, 0.16); }
+.chip.gd, .card .chip.gd, .brow .chip.gd { background: rgba(52, 211, 153, 0.18); color: #b5f5dc; }
+.chip.am, .card .chip.am, .brow .chip.am { background: rgba(255, 176, 32, 0.18); color: #ffe0a3; }
+.chip.red, .card .chip.red, .brow .chip.red { background: rgba(255, 107, 129, 0.2); color: #ffd3da; }
+.chip.cy, .card .chip.cy, .brow .chip.cy { background: rgba(56, 189, 248, 0.18); color: #c9ecff; }
+.gs-chip, .tab-n, .rd-n { border: 0; border-radius: 999px; font: 700 var(--fs-1)/18px "Chakra Petch", Inter, sans-serif; font-style: normal; box-shadow: none; }
+.gs-chip { padding: 0 7px; background: rgba(255, 176, 32, 0.18); color: #ffe0a3; text-transform: none; letter-spacing: 0; }
+.tab-n{ min-width: 18px; height: 18px; padding: 0 5px; background: var(--ui-warn); color: #1f1503; text-align: center; }
+
+/* -- bars -- */
+.meter, .v2-bar, .jbar, .brow .b-tbar { background: var(--v2-bar-track); border: 0; border-radius: var(--r-1); box-shadow: none; }
+.meter { height: 22px; }
+.meter.sm { height: 16px; }
+.meter i, .v2-bar > i { border-radius: inherit; box-shadow: none; }
+
+/* -- words: a heading is a heading everywhere -- */
+.scr-bar h2, .modal .box h2 { font-size: var(--fs-4); letter-spacing: 0; }
+.hd h3, .cc-title { font: 700 var(--fs-3)/1.2 "Chakra Petch", Inter, sans-serif; letter-spacing: 0; text-shadow: none; color: var(--ui-ink); }
+.sec-h { font: 700 var(--fs-3)/1.2 "Chakra Petch", Inter, sans-serif; letter-spacing: 0; text-transform: none; color: var(--ui-ink); }
+.sec-h .mute, .hd .aside { font: 500 var(--fs-1)/1.35 Inter, sans-serif; color: var(--ui-mute); }
+/* numbers line up (item 145) */
+.rd b, .rl-row b, .ra-row b, .kv span:last-child, .cost, .rc b, .meter-txt, .b-lv { font-variant-numeric: tabular-nums; }
+
+/* a screen has the light of its own colour at its top, then plain dark: calm, not grey */
+.screen-overlay { border-top: 0; background: radial-gradient(90% 320px at 50% 0, color-mix(in srgb, var(--sys-accent) 13%, transparent), transparent) no-repeat, var(--ui-bg); }
+.scr-bar { background: none; border-bottom: 1px solid var(--ui-line); box-shadow: none; }
+/* the top bar: one dark band, its numbers stand free */
+.top-rail { background: var(--ui-panel); border-bottom: 1px solid var(--ui-line); box-shadow: none; }
+.top-rail::after { content: none; }
+.rd, .rd:hover { background: none; border: 0; border-radius: var(--r-2); }
+.rd:hover { background: var(--ui-raised); }
+.tr-guide { border-left: 0; background: none; }
+.tr-guide .g-bar i { box-shadow: none; }
+.bm-cycle small { margin-right: 5px; font: 600 var(--fs-1)/1 Inter, sans-serif; color: var(--ui-mute); }
+.buy-mul-bar .bm-btn.bm-cycle { display: inline-flex; align-items: center; justify-content: center; min-width: 84px; min-height: var(--tap); padding: 0 10px; border: 1px solid var(--ui-line-strong); border-radius: var(--r-2); background: var(--ui-raised); color: var(--ui-ink); font-size: var(--fs-2); font-variant-numeric: tabular-nums; }
+.buy-mul-bar { padding: 0; border: 0; background: none; overflow: visible; }
+
+/* ==========================================================================
+   13. THE LAYOUT (items 133 to 136, 141 and 143)
+   ========================================================================== */
+/* -- a phone held sideways: the main tabs are a rail on the left, the page's own tabs and its title share one row -- */
+@media (max-height: 500px) and (min-width: 561px) {
+  :root { --rail-min-h: 48px; --tabs-h: 0px; --rail-w: calc(56px + var(--sa-l)); }
+  .top-rail { padding-inline: max(8px, var(--sa-l)) max(8px, var(--sa-r)); gap: 10px; }
+  .tab-bar { position: absolute; left: 0; top: -4px; bottom: 0; width: var(--rail-w); height: auto; flex-direction: column; justify-content: flex-start; gap: 0; padding: 0 0 var(--sa-b) var(--sa-l); overflow: hidden auto; border-top: 0; border-right: 1px solid var(--ui-line); z-index: 1; }
+  #console.in-raid .tab-bar { display: none; }
+  #console.camp-view { top: calc(var(--rail-h) + 4px); max-height: none; justify-content: flex-end; }
+  .tab-bar > .dock-section:empty { display: none; }
+  #dock .tab { flex: 1 1 0; min-height: 44px; max-height: 86px; flex-direction: column; justify-content: center; gap: 4px; padding: 0; border: 0; border-left: 3px solid transparent; letter-spacing: 0; text-transform: none; }
+  #dock .tab .ico { width: 20px; height: 20px; }
+  #dock .tab.on { border-left-color: var(--sys-accent); }
+  #dock .tab .tab-n, #dock .tab .sys-new { position: absolute; top: 5px; left: auto; right: 3px; margin: 0; }
+  #dock .tab .dot { top: 9px; right: 9px; }
+  /* what stands at the left edge begins beside the rail */
+  .screen-overlay { left: var(--rail-w); }
+  .world-bar { left: calc(var(--rail-w) + 8px); }
+  .outpost-banner, .offer-card { left: calc(var(--rail-w) + 8px); margin-left: 0; }
+  .caret-dock { left: calc(var(--rail-inset, 0px) + 10px); }
+  .toast { left: calc(50% + (var(--rail-inset, 0px) - var(--strip-r, 0px)) / 2); max-width: min(440px, calc(100vw - var(--rail-inset, 0px) - var(--strip-r, 0px) - 16px)); }
+  .top-rail .tr-guide { padding-block: 0; }
+  /* the handle of the console: a small door at its edge; it says its name when the console is away */
+  #console:not(.in-raid) .buy-mul-bar .bm-btn.bm-cycle { display: inline-flex; min-width: 78px; white-space: nowrap; padding: 0 8px; }
+  .gal-map .star-node:not(.sel) small { display: none; }
+  /* the Star Chart: the map left, the chosen system and its one button right, everything about it below */
+  .scr-body.wide:has(> .scr-main > .gal-pick) > .scr-main { display: grid; grid-template-columns: minmax(0, 1fr) 272px; gap: 10px; align-items: start; }
+  .scr-body.wide > .scr-main > * { grid-column: 1 / -1; }
+  .scr-body.wide > .scr-main > .gal-map { grid-column: 1; height: calc(100dvh - var(--rail-h) - 66px); min-height: 0; aspect-ratio: auto; }
+  .scr-body.wide > .scr-main > .gal-pick { grid-column: 2; margin: 0; }
+  #nextline, #notify-offer, .build-banner, .sweep-banner, body #comms-line { left: var(--rail-inset, 0px); }
+  .def-dock { left: calc(50% + var(--rail-inset, 0px) / 2); width: min(560px, calc(100% - var(--side-inset, 0px) - var(--rail-inset, 0px) - 24px)); }
+
+  .screen-overlay > .scr-body { padding: 10px 12px; }
+  .screen-overlay > .scr-bar { padding: 0 12px; min-height: 44px; }
+  .ws-scr .bench.parts { grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); }
+  .grp-strip { padding-block: 0; }
+}
+
+/* -- a phone held upright: one row of stock, one row with the goal, a dock of 56 px; a screen's title gives way to its tab -- */
+@media (max-width: 560px) {
+  :root { --rail-min-h: 48px; --tabs-h: calc(56px + var(--sa-b)); }
+  .top-rail { padding: calc(2px + var(--sa-t)) 6px 2px; gap: 0 4px; }
+  .top-rail .tr-guide { padding: 0 2px 0 6px; min-height: 44px; }
+  .tr-guide .g-bar { margin-top: 3px; }
+  .rd { padding: 2px 4px; }
+  .tab .ico { width: 20px; height: 20px; }
+  .tab { letter-spacing: 0; text-transform: none; }
+  .grp-strip + .scr-bar { padding: 0 10px; min-height: 45px; box-sizing: border-box; flex-wrap: nowrap; gap: 8px; }
+  .grp-strip + .scr-bar > h2 { flex: 1 1 auto; font-size: var(--fs-3); }
+  .grp-strip + .scr-bar > h2 > :is(.tok, .ico), .grp-strip + .scr-bar h2.ws-h .ws-t { display: none; }
+  .grp-strip + .scr-bar:is(:not(:has(.row, .fchips)), :has(+ .int-scr)) { display: none; }   /* only a name the tab says already */
+  .scr-body { padding: 10px; }
+  .scr-bar:not(.grp-strip + .scr-bar) { flex-wrap: nowrap; padding: 2px 10px; }
+  .scr-bar:not(.grp-strip + .scr-bar) > h2 { flex: 1 0 auto; }   /* the name whole at every text size, the buttons beside it break their words */
+  .scr-bar:not(.grp-strip + .scr-bar) > .row { flex: 0 1 auto; min-width: 0; flex-wrap: nowrap; }
+  .scr-bar:not(.grp-strip + .scr-bar) > .row .btn { min-width: 0; padding-inline: 9px; white-space: normal; line-height: 1.15; }
+  .scr-bar:not(.grp-strip + .scr-bar) > h2 > :is(.tok, .ico), .scr-bar:not(.grp-strip + .scr-bar) > .row .btn .ico { display: none; }
+  /* the Workshop: its amount button stands in the row of the first heading, its stock is in the top bar */
+  .ws-refits { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .ws-refits .sec-amt { display: block; flex: none; }
+  .grp-strip + .scr-bar:has(.ws-h) { display: none; }
+  .ds-ab { display: none; }   /* the ship's card in the Barracks says it */
+  #worldbar .btn[data-act="world_hq_focus"] { flex: none; width: var(--tap); padding: 0; gap: 0; font-size: 0; }   /* the house says it */
+  .scr-bar:not(.grp-strip + .scr-bar) > h2 .pi { display: none; }
+  .help-nav { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 6px; padding: 8px; }
+  .help-topic { width: 100%; min-width: 0; padding: 4px 6px; line-height: 1.2; text-align: left; }
+  .dome-scr .bed > .row.sp { flex-direction: column; align-items: flex-start; gap: 0; }
+  .scr-bar.gal-bar { overflow-x: auto; scrollbar-width: none; justify-content: flex-start; }
+  .scr-bar.gal-bar > h2 { display: none; }
+  .gal-bar .fchips { order: 0; flex: none; flex-wrap: nowrap; }
+  .gal-bar .fchip { flex: none; flex-direction: row; gap: 5px; white-space: nowrap; padding: 3px 10px; }
+}
+
+/* -- a screen's head everywhere else: tabs left, the screen's own controls right, one row -- */
+@media (min-width: 561px) {
+  .screen-overlay:not([hidden]) { display: grid; grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) auto; }
+  .screen-overlay > * { grid-column: 1 / -1; min-width: 0; }
+  .screen-overlay > .scr-body { min-height: 0; height: 100%; box-sizing: border-box; }
+  .screen-overlay > .grp-strip { grid-area: 1 / 1; }
+  .screen-overlay > .grp-strip:not(:has(+ .scr-bar)) { grid-column: 1 / -1; }
+  .screen-overlay > .grp-strip + .scr-bar { grid-area: 1 / 2; padding: 0 12px 0 8px; gap: 10px; flex-wrap: nowrap; background: var(--ui-panel); max-width: 56vw; }
+  .screen-overlay > .grp-strip + .gal-bar { max-width: 82vw; }   /* two tabs beside it: with every power met its signs lay on each other */
+  .gal-bar .fchip { flex: none; }
+  .screen-overlay > .grp-strip + .scr-bar > h2 { font-size: var(--fs-3); gap: 6px; }
+  .screen-overlay > .grp-strip + .scr-bar > h2 > :is(.tok, .ico), .grp-strip + .scr-bar h2.ws-h .ws-t { display: none; }
+}
+.scr-bar h2 .bar-t { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.screen-overlay > .scr-bar:not(.grp-strip + .scr-bar) h2 .bar-t { position: static; width: auto; height: auto; clip-path: none; }
+
+/* -- the building console has three heights when the phone stands upright: peek, half, full, with a handle (item 135) -- */
+@media (max-width: 560px) and (min-height: 501px) {
+  #console:not(.in-raid) .ops-deck { padding: 0; }
+  #console:not(.in-raid) .center-console { border-width: 1px 0 0; border-radius: var(--r-3) var(--r-3) 0 0; box-shadow: none; }
+  #console:not(.in-raid, .con-full) .center-console { max-height: min(calc(var(--deck-max, 100vh) - 10px), 45dvh); }
+  /* peek: which building, and what can be bought there */
+}
+
+/* -- a wide screen: the console is a column of a third, the base stands in the free part (item 136) -- */
+@media (min-width: 1000px) and (min-height: 501px) {
+  #console:not(.in-raid) .base-left-cluster { flex: none; width: clamp(400px, 32vw, 560px); }
+  #console:not(.in-raid) .center-console { flex: 1 1 100%; }
+  #console:not(.in-raid) .act-row { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+  #console:not(.in-raid) .act-row > :is(:only-child, :nth-child(3):last-child) { grid-column: 1 / -1; }
+}
+/* the Star Chart's head stays one row: the bonus of the chosen side is told on its card too */
+@media (min-width: 561px) and (max-width: 1500px) { .gal-bar .gb-chip { display: none; } .gal-bar, .gal-bar .fchips { flex-wrap: nowrap; } .gal-bar .fchip { white-space: nowrap; } }
+
+/* -- what scrolls shows it (item 143): the last lines fade, and a mouse gets a slim bar -- */
+.sc-more:not(.center-console, .rs-box, :has(> .row:nth-last-child(-n + 2) > .btn.primary)) { -webkit-mask-image: linear-gradient(#000 calc(100% - 34px), rgba(0, 0, 0, .12)); mask-image: linear-gradient(#000 calc(100% - 34px), rgba(0, 0, 0, .12)); }
+#console:not(.in-raid) .center-console > .act-row { background: var(--ui-panel); }
+@media (max-width: 1000px) {   /* the row that sticks reaches the very foot, no words shine through under it */
+  #console:not(.in-raid) .center-console:has(> .act-row) { padding-bottom: 0; }
+  #console:not(.in-raid) .center-console > .act-row { position: sticky; bottom: 0; z-index: 2; margin-bottom: 0; padding-bottom: 6px; }
+}
+/* the panel's handle on a computer looks like every quiet button */
+.b-lv { flex: none; white-space: nowrap; }
+/* the card for all squads stays readable while nobody is on the ground */
+.sqcard.allcard.wiped { opacity: .8; }
+/* a call that waits stands under the head of a screen, on every size */
+body #comms-line { top: calc(var(--rail-h) + 52px); }
+#console:not(.in-raid) .center-console.sc-more > .act-row { box-shadow: 0 -14px 12px -2px var(--ui-panel); }
+.center-console.sc-more:not(:has(> .act-row)) { -webkit-mask-image: linear-gradient(#000 calc(100% - 34px), rgba(0, 0, 0, .12)); mask-image: linear-gradient(#000 calc(100% - 34px), rgba(0, 0, 0, .12)); }
+@media (pointer: fine) {
+  :is(.scr-body, .crew-page, .wp-content, .center-console, .modal .box) { scrollbar-width: thin; scrollbar-color: var(--ui-line-strong) transparent; }
+}
+
+/* item 144: rows that cannot get wider or taller grow a little less than the rest */
+.slotcard .sc-h { flex-wrap: wrap; }
+.hd > h3 { min-width: 0; }
+.hd > .aside { flex: none; max-width: 55%; }
+@media (max-height: 500px) and (min-width: 561px) { .gal-bar .fchips { gap: 4px; } .gal-bar .fchip { padding-inline: 7px; } }
+@media (max-height: 500px) and (min-width: 561px) { .top-rail:not(.rf-tight), #dock .tab, #console:not(.in-raid) :is(.act-row, .build-tray, .ctx-tabs) { --ts: min(var(--tsu, 1), 1.12); --fs-1: max(12px, calc(12px * var(--ts, 1))); --fs-2: max(14px, calc(14px * var(--ts, 1))); --fs-3: max(16px, calc(16px * var(--ts, 1))); } }
+@media (max-width: 560px) { #console:not(.in-raid) :is(.act-row, .ctx-tabs), .bed-seg { --ts: min(var(--tsu, 1), 1.12); --fs-1: max(12px, calc(12px * var(--ts, 1))); --fs-2: max(14px, calc(14px * var(--ts, 1))); --fs-3: max(16px, calc(16px * var(--ts, 1))); } }
+
+/* where a crowded corner caps the player's text size (--ts), the five sizes are worked out again from the cap */
+.def-fight, .def-dock.dd-live, .tag.raidbldg, .top-rail.rf-tight, .rd small.rd-nm, .cm.alarm, #console.in-raid, #console.in-raid .sqcard.allcard {
+  --fs-1: max(12px, calc(12px * var(--ts, 1))); --fs-2: max(14px, calc(14px * var(--ts, 1))); --fs-3: max(16px, calc(16px * var(--ts, 1))); --fs-4: max(20px, calc(20px * var(--ts, 1))); --fs-5: max(28px, calc(28px * var(--ts, 1)));
+}
+
+/* seen on the pictures of 24 Dec: the locked tuning row had thick dashes at its sides, a heading stuck to the card above it, a word lay on the wave */
+.tune-row.locked { border-style: dashed none none; }
+.res-scr * + .sec-h { margin-top: 12px; }
+.ir-wave span { opacity: 1; padding: 0 5px; border-radius: var(--r-1); background: #060b16; }
+/* a window whose main button stands still at its foot: the button stays at full strength, a shadow above it says "more below" */
+.modal .box.sc-more > .row:nth-last-child(-n + 2):has(> .btn.primary):not(:has(h2)), .rs-box.sc-more > .row:last-child { box-shadow: 0 -14px 12px -2px var(--ui-panel); }
+@media (max-width: 860px) { .scr-body.sc-more:has(.gal-pick) { -webkit-mask-image: none; mask-image: none; } }
+/* a window lies on the game: a see-through foot let the tabs behind it show between its lines. Its foot goes dark instead. */
+.modal .box.sc-more { -webkit-mask-image: none; mask-image: none; }
+.modal .box.sc-more:not(.rs-box, .brief-box, :has(> .row:nth-last-child(-n + 2) > .btn.primary))::after {
+  content: ""; display: block; position: sticky; right: auto; bottom: -18px; z-index: 2; width: auto; height: 34px; border: 0; margin: -34px -18px 0; pointer-events: none;
+  background: linear-gradient(transparent, var(--ui-panel) 85%);
+}
+/* a desktop's raid strip has two lines and holds everything in them: the warnings stand beside the count, the loot stays in one row */
+@media (min-width: 761px) and (min-height: 501px) {
+  #raidhud .rh-center > .rh-resp { grid-row: 1 / span 2; grid-column: auto; }
+  #raidhud .rh-center > .rh-resp .rr-long { display: none; }
+  #raidhud .rh-center > .rh-resp .rr-short { display: inline; }
+  #raidhud .rh-right, #raidhud .rh-right .rh-group { flex-wrap: nowrap; }
+}
+@media (min-width: 761px) and (max-width: 1400px) and (min-height: 501px) { #raidhud .rh-group > .rh-lbl { display: none; } }
+/* the line of signs on the Star Chart has the panel's ground and lies over the names */
+.gal-key { z-index: 4; padding: 3px 8px; border-radius: var(--r-2); background: var(--ui-panel); }
+/* a broadcast's name takes two lines before it is cut */
+@media (min-width: 761px) and (min-height: 501px) { .lantern-deck .bc-btn .lbl { white-space: normal; overflow: visible; text-overflow: clip; line-height: 1.1; text-align: center; } }
+/* Rollback: the words above the bar, the number at its end */
+.rb-steps { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 5px 10px; align-items: center; font-size: var(--fs-2); color: var(--ui-ink-2); }
+.rb-steps > span { grid-column: 1 / -1; }
+.rb-steps > b { color: var(--ui-ink); font-variant-numeric: tabular-nums; white-space: nowrap; }
+/* the largest text upright: the name and its sign need the room of the building's picture (the tab above shows it) */
+/* ==== a big screen on a desk (24 Dec 2026, lane D): it is read from further away, so the player's 100% starts higher (--tsb),
+   nothing is under 14 px, and what holds text is as much wider. Phones, tablets and small windows keep --tsb: 1. ==== */
+@media (min-width: 1500px) and (min-height: 740px) { :root { --tsb: 1.17; --tabs-h: 54px; --tap: 40px; } }
+@media (min-width: 2200px) and (min-height: 1100px) { :root { --tsb: 1.36; --tabs-h: 62px; --tap: 46px; } }
+@media (min-width: 1500px) and (min-height: 740px) {
+  .modal .box { width: min(calc(540px * var(--ts)), 100%); }
+  .modal .box:is(.rs-win, .notice-box, .defres-box) { width: min(calc(460px * var(--ts)), 100%); }
+  .modal .box.away-box { width: min(calc(620px * var(--ts)), 100%); }
+  .modal .box.ledger-box { width: min(calc(560px * var(--ts)), 100%); }
+  .modal .box.intro-box { width: min(calc(480px * var(--ts)), 100%); }
+  .world-panel { width: min(calc(338px * var(--ts)), calc(100% - 28px)); }
+  .toast { width: min(calc(360px * var(--ts)), 80vw); }
+  .site-pop { max-width: calc(340px * var(--ts)); }
+  .more-pop { width: calc(330px * var(--ts)); }
+  /* the shops of Legacy: their rows stand side by side */
+  .up-body .scr-main { max-width: calc(1180px * var(--tsb)); }
+  .up-body .bench { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 10px; }
+  /* a screen's head keeps one row: it may use all the room beside its tabs */
+  .screen-overlay > .grp-strip + .scr-bar { max-width: none; }
+  .gal-bar .fchips { flex-wrap: nowrap; }
+  .tr-guide { max-width: calc(560px * var(--tsb)); }
+  .gal-side > .btn { display: flex; margin-inline: auto; }
+  /* a raid: every name of a broadcast and of a squad in full */
+  #console.in-raid .lantern-deck { width: clamp(292px, 48vw, calc(var(--n) * 108px * var(--tsb) + 14px)); }
+  #console.in-raid .squad-row:not(.many) .sqcard:not(.allcard) { flex: 1 0 calc(190px * var(--tsb)); min-width: calc(190px * var(--tsb)); max-width: calc(230px * var(--tsb)); }
+  .sqcard .sq-hp { height: calc(16px * var(--tsb)); }
+  .raid-notices .raidtip { max-width: min(calc(100% - 24px), 66ch); border-radius: var(--r-3); }
+  .def-dock:not(.dd-live) { width: min(calc(720px * var(--tsb)), calc(100% - 24px)); }
+  /* buttons end at 420 px; eight parts are two rows of four; a bay with nothing in it is one line */
+  :is(.scr-body, .modal .box) :is(.btn, .so-opt) { max-width: 420px; }
+  .modal .box .btn[style*="width:100%"] { display: flex; justify-content: center; margin-inline: auto; }
+  .bays { align-items: start; }
+  .ws-scr .bench.parts { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .bay:is(.idle, .locked) .bp { display: none; }
+  /* a line to read ends after about 75 signs */
+  :is(.scr-body, .crew-page, .modal .box) :is(p, li), .help-text p { max-width: 68ch; }
+}
+/* what a mouse can press answers it: the hand and a little more light, unless its own rule says more */
+@media (hover: hover) {
+  .set-row input { cursor: pointer; }
+  :where(button, summary, [role="button"], a[href], [data-act]):where(:not(:disabled, [aria-disabled="true"])) { cursor: pointer; }
+  :where(button, summary, [role="button"], .it[data-act]):where(:not(:disabled, [aria-disabled="true"])):hover { filter: brightness(1.14); }
+}

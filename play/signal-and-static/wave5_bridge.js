@@ -534,8 +534,10 @@
   }
 
   // ---------------------------------------------------------------- Patchbay panel (Wave 5 slice 2b)
-  var MOD_LABEL = { alloy: 'Alloy', power: 'Power', data: 'Data', salvage: 'Salvage', signal: 'Lantern Signal', build: 'Build speed', dmg: 'Squad damage', hp: 'Squad hull',
-    loot: 'Raid loot', labSpeed: 'Research speed', gearLuck: 'Gear luck', garrison: 'Garrison', dpMul: 'Doctrine Points' };
+  var MOD_LABEL = { alloy: 'Alloy', power: 'Power', data: 'Data', salvage: 'Salvage', signal: 'Lantern charge speed', signalCap: 'maximum Signal', dataFlat: 'Data/s', build: 'troop and Hauler speed', dmg: 'Squad damage', hp: 'Squad hull',
+    loot: 'Raid loot', labSpeed: 'Research speed', gearLuck: 'Gear luck' };
+  // Chip numbers that no rule of the game reads (24 Dec 2026): the panel shows none of them, so nobody tunes a chip for nothing.
+  var MOD_UNREAD = { alienDmg: 1, counterDmg: 1, ttk: 1, berylPace: 1, dpMul: 1, garrison: 1 };
   // Every siege the player holds pays Patchbay chip progress (basedef_v2 counts whole chips in patchbayChips.unlocked). Each whole chip is turned
   // into one Transponder Chip here, in a fixed order: the next chip the player does not own yet, then copies once all 16 are owned.
   function settleChips(s) {
@@ -555,11 +557,11 @@
     }, null);
     return n;
   }
-  function chipEffectLine(id, lvl) {
+  function chipEffectLine(id, lvl, s) {
     var EG = dep('ENDGAME'), def = EG && EG.PATCHBAY_CHIPS[id]; if (!def) return '';
-    var e = null; try { e = def.effect(lvl); } catch (x) { e = null; }
+    var e = null; try { e = def.effect(lvl, s); } catch (x) { e = null; }
     var bits = [];
-    if (e && e.mul) for (var k in e.mul) bits.push('+' + Math.round(e.mul[k] * 100) + '% ' + (MOD_LABEL[k] || k));
+    if (e && e.mul) for (var k in e.mul) if (!MOD_UNREAD[k]) bits.push('+' + Math.round(e.mul[k] * 100) + '% ' + (MOD_LABEL[k] || k));
     if (e && e.add) for (var a in e.add) bits.push('+' + Math.round(e.add[a] * 100) / 100 + ' ' + (MOD_LABEL[a] || a));
     return bits.join(' · ');
   }
@@ -575,11 +577,11 @@
       var chips = Object.keys(pb.chips).map(function (id) {
         var d = EG.PATCHBAY_CHIPS[id], c = pb.chips[id], cost = EG.chipTuneCost(id, c.lvl), ok = true;
         for (var k in cost) if (num(s.res && s.res[k], 0) < cost[k]) ok = false;
-        return { id: id, name: d.name, cat: d.cat, bus: d.bus, desc: d.desc, lvl: c.lvl, copies: c.copies || 0, effect: chipEffectLine(id, c.lvl), tuneCost: cost, canTune: ok, at: where[id] || null };
+        return { id: id, name: d.name, cat: d.cat, bus: d.bus, desc: d.desc, lvl: c.lvl, copies: c.copies || 0, effect: chipEffectLine(id, c.lvl, s), tuneCost: cost, canTune: ok, at: where[id] || null };
       }).sort(function (a, b) { return EG.PATCHBAY_CHIP_IDS.indexOf(a.id) - EG.PATCHBAY_CHIP_IDS.indexOf(b.id); });
       var name = function (id) { return id && EG.PATCHBAY_CHIPS[id] ? EG.PATCHBAY_CHIPS[id].name : null; };
       var pm = EG.computePatchbayMods(s), mods = [];
-      Object.keys(pm.mul || {}).forEach(function (k) { var f = 1; pm.mul[k].forEach(function (r) { f *= r[1]; }); if (f !== 1) mods.push({ key: k, label: MOD_LABEL[k] || k, pct: Math.round((f - 1) * 1000) / 10 }); });
+      Object.keys(pm.mul || {}).forEach(function (k) { var f = 1; pm.mul[k].forEach(function (r) { f *= r[1]; }); if (f !== 1 && !MOD_UNREAD[k]) mods.push({ key: k, label: MOD_LABEL[k] || k, pct: Math.round((f - 1) * 1000) / 10 }); });
       return { sockets: { econ: caps.econ, combat: caps.combat, max: caps.maxTotal },
         econBus: pb.econBus.map(function (c) { return c ? { id: c, name: name(c) } : null; }), combatBus: pb.combatBus.map(function (c) { return c ? { id: c, name: name(c) } : null; }),
         chips: chips, owned: chips.length, total: EG.PATCHBAY_CHIP_IDS.length, mods: mods, links: (pm.links || []).length,

@@ -33,7 +33,7 @@
                  first: 'A kiosk mends the structures near it. Break it first, or burst targets down faster.',
                  flavor: 'Three weld-arms and a ceramic patch hopper billed straight to sector maintenance.' },
     notary:    { tag: 'Mast seal', threat: 'control', punishes: 'damage to Static Masts', weak: 'topple it, Wisps, Blackout',
-                 first: 'The pylon seals every mast: they take 60% less. Topple it first.',
+                 first: 'The pylon seals every mast: they take 40% less. Topple it first.',
                  flavor: 'Timestamps every pad handshake so the masts drop their locks once it falls.' },
     mast:      { tag: 'Jammer: blocks the Lantern', threat: 'control', punishes: 'the Lantern, squad fire', weak: 'Spotters, Blackout, toppling it',
                  first: 'A mast jams broadcasts and slows fire. Blackout is the one cast that works inside.',
@@ -137,7 +137,7 @@
       overpressure: "Hotter loads, shorter barrel life. The armourer wrote the trade-off on the wall.",
       lightframe: "Strip every bracket the manual calls optional. Then strip two more.",
       unlock_how: "The walker was a mine tender until Wren removed the mine.",
-      bandwidth: "Four squads on one channel. Crosstalk is part of the briefing.",
+      bandwidth: "The whole day on one sheet. Breakfast is written in pencil.",
       lines: "Two presses, one operator. She has learned to hear which one jams.",
       templates: "Stored shapes for parts that used to be cut by hand.",
       bulkfab: "Orders by the hundred. The press stamps a date on each batch.",
@@ -168,7 +168,7 @@
       miners: "Routes drawn on a napkin and then, for once, followed.",
       rapid: "The presses start warm. Nobody will say why they stay warm.",
       archive: "Everything the colony ever said, indexed by who was embarrassed.",
-      bandwidth: "More lanes on the same road. Same potholes.",
+      bandwidth: "Two hands went up. Then the whole canteen.",
       memory: "Remembers the date. Remembers who asked for it. Remembers why.",
       watch: "Eleven hours on shift, a flask of tea, and a perfect log."
     },
@@ -310,7 +310,7 @@
   };
   // the hardened variants add one line to the tag's chips and the scout card
   T.bldgHard = {
-    plate: 'Hardened plating: every hit loses {n} damage. Rocketeers, Bulwarks, Howitzers and a Spike pass through.',
+    plate: 'Hardened plating: every hit loses {n} damage. Spotters, Wisps and a Spike ignore it.',
     plateChip: 'Plated {n}: small hits blocked',
     emHard: 'EMP-hardened: a Blackout cannot stun it. Hijack a gun or break it with Gunners.',
     emHardChip: 'EMP-hardened',

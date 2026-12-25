@@ -10,17 +10,17 @@
     welcome: { line: 'Caret here. Build an Extraction Hub to wake the base.', button: 'Start', off: 'Turn hints off', offNote: 'You can change this later in Settings, under Caret hints.', offDone: 'Hints off. Settings, Caret hints, brings them back.' },
     // STAGES hints, by step id: one line, the exact button named
     hint: {
-      0: 'Tap Hub. Shortens every Hauler trip: +30% Alloy.',
-      1: 'Tap +1 Hauler until you have four.',
-      2: 'Tap Barracks, then Dropships, and place each one.',
-      3: 'Tap Barracks, then Train squads.',
+      0: 'Tap Build Hub. Shortens every Hauler trip: +30% Alloy.',
+      1: 'Tap Hauler until you have four.',
+      2: 'Tap Build Barracks, then Build Dropships.',
+      3: 'Tap the Barracks, then Fill.',
       4: 'Tap Raid, then pick Rustwall Outpost.',
-      5: 'Tap Spire to build it, then decrypt one upgrade.'
+      5: 'Tap Build Spire, then decrypt one upgrade.'
     },
     // the three paragraphs of the old welcome card, each now said once, when its system first appears
     tips: {
-      build: 'Actions: Q, W, E, R, T, Y, or 1 to 6 (Settings).',
-      buildTouch: 'Pick a building. Its actions sit in one row.',
+      build: 'Keys: Q, W, E, R and T are these buttons.',
+      buildTouch: 'Tap a building. Its buttons appear below.',
       earn: 'Haulers and Cell Runners earn. Workers and research speed things up.',
       raid: 'Fill a dropship, then raid a STATIC base.'
     },
@@ -39,7 +39,7 @@
     coachNext: 'Next',
     coachName: { base: 'Base', world: 'World Map', proving: 'Proving Grounds', galaxy: 'Star Chart', pipeline: 'Pipeline', workshop: 'Workshop', research: 'Research', crew: 'Crew', intercepts: 'Intercepts', dome: 'Dome', command: 'Rollback', record: 'Record', doctrine: 'Doctrine', locker: 'Locker', seedbank: 'Seedbank', exchange: 'Exchange', settings: 'Settings' },
     coach: {
-      base: ['These tabs pick a building.', 'Each building keeps its actions in one row.', 'The bottom bar moves between Base, Raid, Grow and Legacy.'],
+      base: ['Tap a building to choose it.', 'Its buttons stand here. Tap the ground to let go.', 'The bottom bar moves between Base, Raid, Grow and Legacy.'],
       world: ['Pick a STATIC base from this list.', 'Raid sends your ready dropships at the recommended base.', 'Fleet shows ready ships. Manage ships opens the Strip.'],
       proving: ['Test bases are tougher than anything on Kerros.', 'Raids here cost nothing and lose nothing.', 'Generate makes a fresh set.'],
       galaxy: ['Each system is a world you can take.', 'Every system you hold raises your income.', 'Tabs above switch between Systems and Factions.'],
@@ -63,13 +63,11 @@
     // the Power Station's card (beta.22, ruling 88): shown the first time its tag is tapped, and again on every tap
     vent: { name: 'Power Station', line: 'Cell Runners carry charged power cells from here to your relay', free: 'nothing: it never runs dry', gives: 'Power for every Cell Runner you hire' },
     // what changed, shown once per version to a returning player (item 65). A new id shows it again
-    news: { id: 'beta.54', title: 'What’s new', close: 'Close', lines: [
-      'In calls, every answer is typed out and spoken. New: a log of the call, and text speed in the settings.',
-      'A faction you have a treaty with no longer attacks your base.',
-      'Tank shells and rockets now fly where the barrel points.',
-      'New in the Workshop: Signal Reserve raises your maximum Signal in raids.',
-      'The sign over a Surge stands still. Supply Pods no longer land inside buildings.',
-      'Attacks on your base come in waves: two at first, then three. Every fifth attack brings a boss.'
+    news: { id: 'beta.55', title: 'What’s new', close: 'Close', lines: [
+      'The big panel on the base is gone. Tap a building and its buttons appear.',
+      'Troops need only a seat in a Dropship now. Bandwidth and the Grid Relay are gone.',
+      'Your first base online doubles Alloy and Power. Each further one adds 8%.',
+      'If you built a Grid Relay, its bonus stays until your next Rollback.'
     ] },
     // the Lantern is the capital ship (item 13): named once as such wherever it first appears; the name never changes
     lantern: { header: 'Lantern · capital ship', tip: 'The Lantern, your capital ship, fires broadcasts in raids.', card: 'Broadcasts fire from the Lantern, your capital ship.',
@@ -84,19 +82,18 @@
       build: { refinery: 'The Rigger is building the Hub. {t} left.', barracks: 'The Rigger is building the Barracks. {t} left.', hangar: 'The Rigger is building the Dropship Strip. {t} left.', lab: 'The Rigger is building the Spire. {t} left.' },
       haulWait: 'Haulers are building. {n} of 4 ready.',
       earn: 'Your Haulers earn it: {n} more Alloy for the {b}.',
-      cmdTab: 'Tap the Command tab first.',
-      showConsole: 'Tap Show Console first.',
+      cmdTab: 'Tap Forward Command first.',
       barracksNext: 'Dropships unlock when the Barracks is done.',
-      hangar: 'Tap Dropships, then place it inside the base area.',
-      fillTab: 'Tap the Barracks tab, then Train squads.',
-      fillGo: 'Tap Train squads.',
+      hangar: 'Tap Build Dropships, then place it inside the base area.',
+      fillTab: 'Tap the Barracks, then Fill.',
+      fillGo: 'Tap Fill.',
       fillWait: 'Squads are training, {t} left. The next step starts by itself.',
-      fillShort: 'Earn more Alloy or Power, then tap Train squads.',
+      fillShort: 'Earn more Alloy or Power, then tap Fill.',
       beryl: 'Optional: Finish all training now for {n} Beryl.',
       berylBuild: 'Optional: Finish it now for {n} Beryl.',
       mapPick: 'Tap Rustwall Outpost.',
       mapPlan: 'Tap Raid on Rustwall Outpost.',
-      spireBuilt: 'The Spire is built. Tap the Research tab.',
+      spireBuilt: 'The Spire is built. Tap it.',
       spireUpgrade: 'Tap an upgrade to decrypt it.',
       decrypting: 'Decrypting an upgrade. {t} left.'
     },
@@ -132,7 +129,7 @@
     step: '{n} of {total}',
     skip: 'Skip guide',
     // pointer labels per step (what to press), shown in bold in the bubble
-    do: { 0: 'Hub', 1: '+1 Hauler', 2: 'Barracks', 3: 'Train squads', 4: 'Raid', 5: 'Spire' }
+    do: { 0: 'Build Hub', 1: 'Hauler', 2: 'Build Barracks', 3: 'Fill', 4: 'Raid', 5: 'Build Spire' }
   };
   root.SNS_GUIDE_TEXT = T;
 })(typeof globalThis !== 'undefined' ? globalThis : window);

@@ -133,27 +133,23 @@
       name: 'Phase Coupler Splitter',
       cat: 'splitter',
       bus: 'any',
-      desc: 'Jumper-copies 70% of upstream output to the opposite bus and speeds squad training.',
+      desc: 'Jumper-copies 70% (+1%/lvl above Lv.1, max 95%) of upstream output to the opposite bus and speeds squad training.',
       baseCost: { alloy: 200, power: 85, salvage: 36, data: 6 },
       splitBase: SPLITTER_BASE_RATIO,
       splitPerLvl: SPLITTER_PER_LVL,
       effect: lvl => ({ mul: { build: 0.05 + 0.015 * lvl }, add: {} }),
     },
 
-    // --- Heat Sink (converts STATIC heat into squad armor)
+    // --- Heat Sink (24 Dec 2026, ruling 348-B: squad hull, half of the Aegis Hull Buffer at 0 attention, all of it at 100)
     thermal_sink: {
       id: 'thermal_sink',
       name: 'STATIC Heat Sink',
       cat: 'heatsink',
       bus: 'combat',
-      desc: 'Converts STATIC ledger heat (0-100) into squad armor plating.',
+      desc: 'Raises squad hull. More STATIC attention, more hull.',
       baseCost: { alloy: 130, power: 60, salvage: 28, data: 4 },
       effect: (lvl, s) => {
-        const heat = readStaticHeat(s);
-        // Baseline +4% armor + heat-driven conversion (at heat=100, Lv.1 => +39% armor; scales cleanly at deep Lv)
-        const perHeat = 0.0030 + 0.0005 * lvl;
-        const armorBonus = clamp(0.04 + heat * perHeat, 0, MAX_SAFE_MUL);
-        return { mul: { armor: armorBonus }, add: {} };
+        return { mul: { hp: PATCHBAY_CHIPS.aegis_buffer.effect(lvl).mul.hp * (0.5 + readStaticHeat(s) / 200) }, add: {} };
       },
     },
 
@@ -163,7 +159,7 @@
       name: 'Phase Inverter',
       cat: 'inverter',
       bus: 'combat',
-      desc: 'Inverts alien harmonic shielding to amplify alien counter-damage and squad firepower.',
+      desc: 'Raises squad damage.',
       baseCost: { alloy: 150, power: 65, salvage: 30, data: 5 },
       effect: lvl => ({
         mul: {
@@ -211,7 +207,7 @@
       name: 'Salvage Rectifier',
       cat: 'salvage',
       bus: 'econ',
-      desc: 'Increases Salvage recovery from raids, sweeps, and wreckage.',
+      desc: 'Raises Salvage from raids and wreckage.',
       baseCost: { alloy: 115, power: 45, salvage: 24, data: 3 },
       effect: lvl => ({ mul: { salvage: 0.20 + 0.05 * lvl }, add: {} }),
     },
@@ -220,7 +216,7 @@
       name: 'Beryl Pace Resonator',
       cat: 'beryl',
       bus: 'econ',
-      desc: 'Accelerates Beryl vault & drop cadence and raises raid loot yield.',
+      desc: 'Raises raid loot. It brings no extra Beryl.',
       baseCost: { alloy: 175, power: 80, salvage: 35, data: 6 },
       effect: lvl => ({
         mul: {
@@ -252,7 +248,7 @@
       name: 'TTK Pulse Clock',
       cat: 'ttk',
       bus: 'combat',
-      desc: 'Shortens Time-To-Kill with fire-rate cadence and burst weapon damage.',
+      desc: 'Raises squad damage. The fire rate stays the same.',
       baseCost: { alloy: 145, power: 60, salvage: 28, data: 5 },
       effect: lvl => ({
         mul: {
@@ -267,7 +263,7 @@
       name: 'Aegis Hull Buffer',
       cat: 'combat',
       bus: 'combat',
-      desc: 'Reinforces squad hull integrity and garrison defense resilience.',
+      desc: 'Raises squad hull.',
       baseCost: { alloy: 130, power: 50, salvage: 26, data: 4 },
       effect: lvl => ({
         mul: {
@@ -282,7 +278,7 @@
       name: 'Rollback DP Condenser',
       cat: 'meta',
       bus: 'econ',
-      desc: 'Stores carrier resonance to multiply Rollback Doctrine Points and Research speed.',
+      desc: 'Raises Research speed. It brings no extra Doctrine Points.',
       baseCost: { alloy: 165, power: 75, salvage: 32, data: 6 },
       effect: lvl => ({
         mul: {
@@ -759,7 +755,7 @@
     solar_flare: {
       id: 'solar_flare',
       name: 'Solar Flare',
-      desc: 'Periodic coronal surge raises energy damage (+20%) and boosts salvage & harmonic tuning (+15%).',
+      desc: 'Enemies hit 20% harder. Loot and Harmonic Tuning pay 15% more.',
       enemyDmgMul: 1.20,
       hazardDmgMul: 1.15,
       accuracyMul: 1.0,
@@ -772,7 +768,7 @@
     static_whiteout: {
       id: 'static_whiteout',
       name: 'Static Whiteout',
-      desc: 'Dense electromagnetic snow cuts weapon accuracy (-15%) while boosting Lantern charging (+20%) & Data yield (+15%).',
+      desc: 'Your squad deals 15% less damage. Loot pays 15% more.',
       enemyDmgMul: 1.0,
       hazardDmgMul: 1.0,
       accuracyMul: 0.85,
@@ -785,7 +781,7 @@
     cross_band_ambush: {
       id: 'cross_band_ambush',
       name: 'Cross-Band Ambush',
-      desc: 'Flankers deploy 20% faster with reinforced escorts (+15%), paying +20% salvage & alloy.',
+      desc: 'Enemies hit 10% harder and bring more escorts. Loot pays 20% more.',
       enemyDmgMul: 1.10,
       hazardDmgMul: 1.0,
       accuracyMul: 1.0,
@@ -798,7 +794,7 @@
     ion_drift: {
       id: 'ion_drift',
       name: 'Ion Drift',
-      desc: 'Heavy ionized winds slow transit (-12%), widen hazard telegraphs (+0.2s), and pay +25% Harmonic Tuning.',
+      desc: 'Everyone but your squad moves 12% slower. Harmonic Tuning pays 25% more.',
       enemyDmgMul: 1.0,
       hazardDmgMul: 0.95,
       accuracyMul: 0.95,
@@ -1552,13 +1548,13 @@
       id: 'extra_jumper',
       name: 'Auxiliary Cross-Bus Jumper',
       minDb: 55,
-      desc: 'Adds a permanent 25% Econ->Combat bridge and boosts Splitter copy ratio by +10% (max 95%).',
+      desc: 'Your last Economy chip counts 25% more. Splitters copy 10% more (max 95%).',
     },
     uncapped_overdrive: {
       id: 'uncapped_overdrive',
       name: 'Uncapped Overdrive',
       minDb: 80,
-      desc: 'Scales Overdrive Carrier Coil and endgame multiplier continuously with Carrier Amplitude (dB) above 80 dB.',
+      desc: 'Carrier Amplitude raises output faster. The Overdrive Coil gains 1% per dB above 80.',
     },
   };
   const BROADCAST_LAW_IDS = Object.keys(BROADCAST_LAWS);
