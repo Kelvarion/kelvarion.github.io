@@ -2016,7 +2016,7 @@ function signTreaty(s, fid) {
   }
   if (step === 1) {
     syncTrade(G);
-    log(s, 'win', `Trade Pact signed with the ${F.name}: trade routes to all their worlds, and their lanes count for jump range.`);
+    log(s, 'win', `Trade Pact signed with the ${F.name}: trade routes to all their worlds, their lanes count for jump range, and they do not attack your base.`);
     galaxyNews(s, fid, `SIGNAL and the ${FACTION_SHORT[fid]} signed a Trade Pact.`);
     pushJuice(s, 'milestone', `🤝 Trade Pact signed with the ${F.name}`);
   } else if (step === 2) {
@@ -3560,7 +3560,7 @@ const BASE_ENGINES = {
   drill:   { id: 'drill',   name: 'Squad Drill Sim', kind: 'cyan',    minStage: 1, fuelName: 'Add Training Gear',    feeds: 'Squad HP & DMG (+4.5%/Lv)',                baseNeed: 24, growth: 1.74 },
   decoder: { id: 'decoder', name: 'Signal Decoder',  kind: 'data',    minStage: 1, fuelName: 'Inject Data Pack',     feeds: 'Raid Loot & Data/s (+12%/Lv)',             baseNeed: 28, growth: 1.72 },
   press:   { id: 'press',   name: 'Scrap Press',     kind: 'salvage', minStage: 1, fuelName: 'Feed Scrap Bales',     feeds: 'Salvage (+12%/Lv) & Lantern Array speed',  baseNeed: 30, growth: 1.72 },
-  array:   { id: 'array',   name: 'Lantern Array',   kind: 'cyan',    minStage: 1, fuelName: 'Tune Emitter Coils',   feeds: 'Lantern charging (+4%/Lv), +1 max Lantern charge every 5 Lv', baseNeed: 32, growth: 1.74 },
+  array:   { id: 'array',   name: 'Lantern Array',   kind: 'cyan',    minStage: 1, fuelName: 'Tune Emitter Coils',   feeds: 'Lantern charging (+4%/Lv), +1 maximum Signal every 5 Lv', baseNeed: 32, growth: 1.74 },
 };
 // Which engines run (the owner's order, 7 Dec 2026). minStage is a GUIDE step: the Alloy and Power lanes open with the
 // Extraction Hub, together with the Pipeline screen. The Salvage lane (Scrap Press, Lantern Array) shows but waits for
@@ -3753,7 +3753,7 @@ const BUILDS = {
   siege:     { name: 'Siege', desc: '+30% squad damage. −15% training speed.', eff: M => { M('dmg', 1.3); M('build', 0.85); } },
   logistics: { name: 'Logistics', desc: '+35% Alloy and Power. −20% Salvage.', eff: M => { M('alloy', 1.35); M('power', 1.35); M('salvage', 0.8); } },
   swarm:     { name: 'Swarm', desc: 'Breakers and Wisps cost 40% less. −20% squad HP.', eff: M => { M('cost_scrapper', 0.6); M('cost_wisp', 0.6); M('hp', 0.8); } },
-  choir:     { name: 'Choir', desc: '+40% Lantern charging and +4 max Lantern charge. −15% squad HP.', eff: (M, A) => { M('signal', 1.4); A('signalCap', 4); M('hp', 0.85); } },
+  choir:     { name: 'Choir', desc: '+40% Lantern charging and +4 maximum Signal. −15% squad HP.', eff: (M, A) => { M('signal', 1.4); A('signalCap', 4); M('hp', 0.85); } },
   sigint:    { name: 'SIGINT', desc: '+50% Data, recon 30% faster, +1 Intercept from every overwrite. −15% squad damage.', eff: M => { M('data', 1.5); M('reconTime', 0.7); M('recon', 1.3); M('dmg', 0.85); } },
 };
 
@@ -6375,7 +6375,10 @@ const WORKSHOP = [
   { id: 'lamina',   group: 'refit', name: 'Lamination',     stat: 'hp',      per: 0.03, text: 'squad HP',       base: 80, g: 1.20 },
   { id: 'emitters', group: 'refit', name: 'Lantern Emitters', stat: 'signal', per: 0.04, text: 'Lantern charging',  base: 70, g: 1.20 },
   { id: 'rails',    group: 'fit', name: 'Launch Rails',     desc: '−8% Dropship launch Power per level',          max: 8,  cost: l => 60 * Math.pow(1.7, l),  eff: (M, A, l) => M('launch', Math.pow(0.92, l)) },
-  { id: 'antenna',  group: 'fit', name: 'Lantern Antenna',  desc: '+2 starting and max charge per level',         max: 6,  cost: l => 80 * Math.pow(1.9, l),  eff: (M, A, l) => A('signalCap', 2 * l) },
+  { id: 'antenna',  group: 'fit', name: 'Lantern Antenna',  desc: '+2 starting and maximum Signal per level',      max: 6,  cost: l => 80 * Math.pow(1.9, l),  eff: (M, A, l) => A('signalCap', 2 * l) },
+  // Founder, 24 Dec 2026: "I think the maximum amount of signal should also be upgradable". The ceiling alone: a raid neither
+  // starts with more nor fills faster, so it only pays a player who saves up for two broadcasts at once.
+  { id: 'reserve',  group: 'fit', name: 'Signal Reserve',   desc: '+3 maximum Signal in a raid per level',        max: 8,  cost: l => 120 * Math.pow(1.9, l), eff: (M, A, l) => A('signalMax', 3 * l) },
   { id: 'relays',   group: 'fit', name: 'Hardened Relays',  desc: '+15% Relay Beacon HP per level',               max: 10, cost: l => 50 * Math.pow(1.7, l),  eff: (M, A, l) => M('beacon', 1 + 0.15 * l) },
   { id: 'codecs',   group: 'fit', name: 'Uplink Codecs',    desc: '−6% time to overwrite a Quota Core per level', max: 8,  cost: l => 90 * Math.pow(1.8, l),  eff: (M, A, l) => M('uplink', Math.pow(0.94, l)) },
   { id: 'window',   group: 'fit', name: 'Extended Window',  desc: '+10s on the raid clock per level',        max: 6,  cost: l => 70 * Math.pow(1.9, l),  eff: (M, A, l) => A('clock', 10 * l) },
@@ -6844,13 +6847,19 @@ const defenseSetRole = (s, id, role) => { const b = W5(); return b && b.defenseS
 function tick(s, dt, { coarse = dt >= 0.4, overclock = false } = {}) {
   s.t += dt;
   const w5b = W5();
-  if (w5b) w5b.tickWave5(s, dt, {
+  const w5t = w5b && w5b.tickWave5(s, dt, {
     inRaid: !!s.raid, homeDefense: homeDefenseOn(s),   // Wave 5 slice 2: the siege radar runs once the guide is done and a turret stands
     holdFight: defenseHeld || !!s._offline, holdFirst: firstAttackHeld || !!s._offline,   // time away: the first attack waits for the player's return
     unlockArchive: (st, id) => unlockArchive(st, id),
     factions: s.galaxy && s.galaxy.empires ? Object.keys(s.galaxy.empires).filter(k => s.galaxy.empires[k] && s.galaxy.empires[k].met) : [],
     worldTaken: (st, id) => !!(st.galaxy && st.galaxy.worlds && st.galaxy.worlds[id] && (st.galaxy.worlds[id].owned || st.galaxy.worlds[id].surveyed)),
   });
+  const off = w5t && w5t.radar && w5t.radar.calledOff;
+  if (off) {
+    const T = s.galaxy.empires[off.faction].treaty, by = (FACTIONS[off.faction] && FACTIONS[off.faction].name) || off.name, pact = T === 3 ? 'they are in your Federation' : T === 2 ? 'you have an Accord' : 'you have a Trade Pact';
+    log(s, 'sys', `The ${by} called off their attack: ${pact}.${off.baited ? ' Your broadcast drew somebody else.' : ''}`);
+    pushJuice(s, 'milestone', `The ${by} called off their attack: ${pact}`);
+  }
   payDefenseGear(s);
   checkBerylTasks(s);   // Beryl task rewards: each paid once (8 Dec 2026)
   // The displayed site uses its animated Haulers. Other sites build in the background.
@@ -7518,7 +7527,7 @@ const LOCKER = [
   { id: 'contracts', name: 'Supply Contracts', icon: 'alloy',   desc: '+12% Alloy and Power per level',                  max: 10, cost: l => 1 + l, eff: (M, A, l) => { M('alloy', 1 + 0.12 * l); M('power', 1 + 0.12 * l); } },
   { id: 'archive',   name: 'Archive Access',   icon: 'data',    desc: '+12% Data per level',                             max: 10, cost: l => 1 + l, eff: (M, A, l) => M('data', 1 + 0.12 * l) },
   { id: 'scrap',     name: 'Scrap Rights',     icon: 'salvage', desc: '+12% Salvage per level',                          max: 10, cost: l => 1 + l, eff: (M, A, l) => M('salvage', 1 + 0.12 * l) },
-  { id: 'choir',     name: 'Lantern Choir',    icon: 'mast',    desc: '+1 starting and max charge per level',            max: 5,  cost: l => 2 + l, eff: (M, A, l) => A('signalCap', l) },
+  { id: 'choir',     name: 'Lantern Choir',    icon: 'mast',    desc: '+1 starting and maximum Signal per level',       max: 5,  cost: l => 2 + l, eff: (M, A, l) => A('signalCap', l) },
   { id: 'labs',      name: 'Grant Funding',    icon: 'time',    desc: 'Research runs 10% faster per level',              max: 5,  cost: l => 2 + l, eff: (M, A, l) => M('labSpeed', 1 + 0.1 * l) },
   { id: 'calib',     name: 'Chamber Seals',    icon: 'chamber', desc: 'Calibration Chambers fill 15% faster per level',  max: 5,  cost: l => 2 + l, eff: (M, A, l) => M('calib', 1 + 0.15 * l) },
   { id: 'headstart', name: 'Head Start',       icon: 'grid',    desc: 'Every Workshop refit starts each run 5 levels up per level', max: 4, cost: l => 3 + 2 * l },
@@ -7597,7 +7606,7 @@ function pourResidue(s, id, amount) {
 // reward is yours for good. Opens after your first Rollback; each trial can be cleared once.
 const TRIALS = {
   silent:   { name: 'Silent Lantern', goal: 5, rule_text: 'Broadcasts cost double and Lantern charging is halved.',
-              reward_text: '+15% Lantern charging and +2 max Lantern charge', rule: M => { M('bcCost', 2); M('signal', 0.5); }, reward: (M, A) => { M('signal', 1.15); A('signalCap', 2); } },
+              reward_text: '+15% Lantern charging and +2 maximum Signal', rule: M => { M('bcCost', 2); M('signal', 0.5); }, reward: (M, A) => { M('signal', 1.15); A('signalCap', 2); } },
   skeleton: { name: 'Skeleton Crew',  goal: 5, rule_text: 'Squads have 40% less HP and train 40% slower.',
               reward_text: '+10% squad damage and HP', rule: M => { M('hp', 0.6); M('build', 0.6); }, reward: M => { M('dmg', 1.1); M('hp', 1.1); } },
   lean:     { name: 'Lean Ledger',    goal: 5, rule_text: 'Alloy and Power income is cut by 60%.',
@@ -10129,7 +10138,7 @@ function startRaid(s, baseId) {
   const lantern = {
     // Holds station off the left flank, hull parallel to the base edge, so it never covers the battlefield
     x: -(arenaR + 6), y: 7.5, z: 0, baseX: -(arenaR + 6), baseZ: 0, rot: Math.PI, phase: 0,
-    signal: SIGNAL_TUNE.start + c.A('signalCap'), maxSignal: SIGNAL_TUNE.max + c.A('signalCap'),
+    signal: SIGNAL_TUNE.start + c.A('signalCap'), maxSignal: SIGNAL_TUNE.max + c.A('signalCap') + c.A('signalMax'),
     regenMul: c.P('signal'), cds: {}, uses: {},
   };
   const squads = ships.map((ds, i) => ({
@@ -10954,10 +10963,8 @@ function useBroadcast(s, abId, wx, wz, bldgId) {
       break;
     case 'overclock':
       if (jam) { dud(); break; }
-      R.fields.push({ x: tx, y: tz, radius: ab.radius, t: 7, maxT: 7 });
+      R.fields.push({ x: tx, y: tz, radius: ab.radius, t: 7, maxT: 7 });   // world3d.js writes FIRING FASTER on its rim, once, for as long as it lasts
       R.fx.push({ kind: 'order', x: tx, y: tz, text: 'SURGE', color: '#34d399', t: 1.0, maxT: 1.0 });
-      for (const q of R.squads) if (q.state === 'deployed' && q.members.some(m => m.hp > 0 && Math.hypot(m.x - tx, m.y - tz) <= ab.radius))
-        R.fx.push({ kind: 'order', x: q.x, y: q.y, text: 'FIRING FASTER', color: '#a3e635', t: 1.6, maxT: 1.6 });
       break;
     case 'hijack': {
       const b = (aimed.bldgId && R.buildings.find(x => x.id === aimed.bldgId)) || raidBuildingAt(R, tx, tz, 1.4);
@@ -12314,7 +12321,7 @@ function tickRaid(s, dt) {
           if (m.splash > 0) {
             const fl = clamp(d / 15, 0.25, 0.7);
             const bonus = (m.siege > 1 || m.vsArmored > 1) ? { siege: m.siege || 1, vsArmored: m.vsArmored || 1 } : null;
-            R.shells.push({ side: 'blue', kind: 'rocket', delay: 0, x1: m.x, y1: m.y, h1: 1.15, x2: hx, y2: hy, t: fl, maxT: fl, dmg: m.dmg * synMul, dt: m.dt, radius: m.splash, color: '#ffb020', bonus });
+            R.shells.push({ side: 'blue', kind: 'rocket', delay: 0, x1: m.x, y1: m.y, h1: 1.15, x2: hx, y2: hy, t: fl, maxT: fl, dmg: m.dmg * synMul, dt: m.dt, radius: m.splash, color: '#ffb020', bonus, src: m.id, gun: m.type });   // gun: world3d.js lets it leave along the barrel
           } else {
             const hitSrc = m.melee ? 'melee' : m.dt === 'emp' ? 'emp' : m.sniper ? 'sniper' : 'troop';
             if (isBldg) hitBuilding(s, R, aim, dmg, hitSrc);
@@ -15301,6 +15308,35 @@ function ensurePods(s) {
   s.supplyPod = s.supplyPods[0] || null;
   return s.supplyPods;
 }
+// Where a pod may stand (Founder, 24 Dec 2026: "supply pods have a tendency to spawn inside of buildings"). The distances come from the
+// drawn models (tools/qa/pod_spots.cjs): a building reaches up to 3.8 from its centre, a turret 2.0, a Power Station's ring 2.6, a wall 2.2,
+// Forward Command 6.0; the pod's own body 1.4. Finished or under construction makes no difference, and a building in flight blocks both ends.
+const POD_CLEAR = { hq: 7.6, bldg: 5.4, turret: 3.6, vent: 4.4, bank: 2.0, wall: 3.7, strip: 2.2, pod: 3 }, POD_RING = [11.2, 15], POD_FAR = 21.5, POD_RETRY = 20;
+function podBlocked(s, x, z) {   // by something that stands: a waiting pod steps aside for it
+  const L = activeLayout(s), near = (a, b, d) => Math.hypot(a - x, b - z) < d;
+  for (const id in L) {
+    const o = L[id]; if (!o || !Number.isFinite(o.x) || !Number.isFinite(o.z)) continue;
+    const d = id === 'hq' ? POD_CLEAR.hq : o.kind === 'turret' ? POD_CLEAR.turret : POD_CLEAR.bldg;
+    if (near(o.x, o.z, d) || (o.move && near(o.move.fx, o.move.fz, d))) return true;
+  }
+  for (const g of activeGeysers(s)) { const b = ventBank(g); if (near(g.x, g.z, POD_CLEAR.vent) || near(b.x, b.z, b.r + POD_CLEAR.bank)) return true; }
+  if (activeOutpost(s)) return false;
+  for (const w of (s.basedef && s.basedef.barricades) || []) if (near(w.x, w.z, POD_CLEAR.wall)) return true;
+  return stripDist(x, z, true) < POD_CLEAR.strip;
+}
+// A clear spot: anywhere on the pods' ring first, then further out on the plateau. With `from`, the clear spot nearest to it. Null when there is none.
+function podSpot(s, pods, from) {
+  const mins = activeMinerals(s), clear = (x, z) => !podBlocked(s, x, z) && !pods.some(p => p !== from && Math.hypot(p.x - x, p.z - z) < POD_CLEAR.pod) && !mins.some(m => Math.hypot(m.x - x, m.z - z) < (m.r || 0.6) + 1.8);
+  const at = (a, d) => ({ x: +(Math.cos(a) * d).toFixed(1), z: +(Math.sin(a) * d).toFixed(1) });
+  if (!from) for (let k = 0; k < 24; k++) { const q = at(Math.random() * Math.PI * 2, POD_RING[0] + Math.random() * (POD_RING[1] - POD_RING[0])); if (clear(q.x, q.z)) return q; }
+  const turn = from ? 0 : Math.random() * Math.PI * 2; let best = null, bd = Infinity;
+  for (let d = from ? 8 : POD_RING[0]; d <= POD_FAR; d += 0.7) for (let k = 0; k < 48; k++) {
+    const q = at(turn + k / 48 * Math.PI * 2, d); if (!clear(q.x, q.z)) continue;
+    if (!from) return q;
+    const far = Math.hypot(q.x - from.x, q.z - from.z); if (far < bd) { bd = far; best = q; }
+  }
+  return best;
+}
 function tickSupplyPod(s, dt) {
   if (!s) return;
   if ((s.overclockT || 0) > 0) s.overclockT = Math.max(0, s.overclockT - dt);
@@ -15309,22 +15345,18 @@ function tickSupplyPod(s, dt) {
   if (revealOn(s)) return;   // beta.23 item 16: a new save meets its first Supply Pod after the guide
   const pods = ensurePods(s);
   if (s.nextPodT == null) s.nextPodT = 75;
+  // something was built, moved or placed onto a waiting pod (or an older save brings one along inside a building): the pod steps aside
+  for (const p of pods) if (podBlocked(s, p.x, p.z)) {
+    if ((p.wait || 0) > 0) { p.wait -= dt; continue; }
+    const q = podSpot(s, pods, p);
+    if (q) { p.x = q.x; p.z = q.z; delete p.wait; } else p.wait = POD_RETRY;   // no room at all: it stays claimable where it is and looks again
+  }
   if (pods.length < MAX_PODS && !(s._offline && pods.length >= 1)) {
     s.nextPodT -= dt;
-    if (s.nextPodT <= 0) {
-      let x = 0, z = 0;
-      const clear = (px, pz) => !pods.some(p => Math.hypot(p.x - px, p.z - pz) < 3) && !activeMinerals(s).some(m => Math.hypot(m.x - px, m.z - pz) < (m.r || 0.6) + 1.8) && stripDist(px, pz, true) >= 2.2;
-      let ok = false;
-      for (let k = 0; k < 24 && !ok; k++) {
-        const ang = Math.random() * Math.PI * 2, dist = 11.2 + Math.random() * 3.8;
-        x = +(Math.cos(ang) * dist).toFixed(1); z = +(Math.sin(ang) * dist).toFixed(1);
-        ok = clear(x, z);
-      }
-      for (let k = 0; k < 32 && !ok; k++) {
-        const ang = k / 32 * Math.PI * 2;
-        x = +(Math.cos(ang) * 12.6).toFixed(1); z = +(Math.sin(ang) * 12.6).toFixed(1);
-        ok = clear(x, z);
-      }
+    const spot = s.nextPodT <= 0 ? podSpot(s, pods) : null;
+    if (s.nextPodT <= 0 && !spot) s.nextPodT = POD_RETRY;   // no clear ground: it waits in orbit
+    if (spot) {
+      const { x, z } = spot;
       const roll = Math.random();
       const c = ctx(s);
       const kind = roll < 0.12 ? 'beryl' : roll < 0.42 ? 'data' : 'alloy';
@@ -15855,7 +15887,7 @@ root.SNS = {
   galaxyMkAt, mkLabel, isoRawOf, FRONTIER_TUNE, RECEIVERSHIP, FRONT_ROWS, isFrontId, frontIdx, frontId, frontLanes, lanesOf, frontierWorld, frontSeed, galaxyWorld, touchWorld, frontWindow, frontArea, cellOf, cellIdx, lienRing, WEB_RIM,
   frontDepth, frontHeld, noteFrontDepth, frontBestBonus, frontierOpen, worldTrait, packGalaxy, LIEN_TRAITS, GALAXY_DR, dimRet, galaxyBonusRaw, isotopeRaw, CAP_SALVAGE_SECS, GEAR_WIN_MAX,
   REPO_TUNE, repoState, repoTargets, repoNotice, postRepo, resolveRepo, tickRepo, repoSettleCost, settleRepo, repoRaidBlock, startRepoRaid, heldNeighbours,
-  FACTION_RELICS, MAX_RELIC_SLOTS, ensureRelics, relicActive, toggleRelic, engineMilestoneMul, COMBAT_SOFT, combatSoft, tuneDesc, fuelPerNext, tickSupplyPod, tickSupplyPods: tickSupplyPod, collectSupplyPod, claimSupplyPod: collectSupplyPod, nextUnlock, pushJuice,
+  FACTION_RELICS, MAX_RELIC_SLOTS, ensureRelics, relicActive, toggleRelic, engineMilestoneMul, COMBAT_SOFT, combatSoft, tuneDesc, fuelPerNext, tickSupplyPod, podBlocked, POD_CLEAR, tickSupplyPods: tickSupplyPod, collectSupplyPod, claimSupplyPod: collectSupplyPod, nextUnlock, pushJuice,
   ENTITLEMENT_CATALOG, ensureEntitlements, hasEntitlement, grantEntitlement,
   SQUAD_SYNERGIES, raidSynergies, DAILY_MODIFIERS, dailyContract, startDailyContract, ensureDailyState,
   FACTION_INTEL, ALIEN_UNITS, pickAlienTarget, pickAlienSupportTarget, linkedSolarLens, mkDefender, hurtDefender,

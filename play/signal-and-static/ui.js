@@ -290,7 +290,7 @@ const RESEARCH_KIND = {
 const DOCTRINE_KIND = { quartermaster: 'pipe', hardened: 'hp', miners: 'alloy', rapid: 'foundry', archive: 'data', bandwidth: 'supply', memory: 'grid', momentum: 'drone', watch: 'time' };
 const SLOT_KIND = { extraction: 'alloy', foundry: 'foundry', strike: 'strike', recon: 'recon', research: 'data', lantern: 'mast' };
 const BUILD_KIND = { baseline: 'cyan', siege: 'strike', logistics: 'alloy', swarm: 'scrapper', choir: 'mast', sigint: 'data' };
-const WORK_KIND = { treads: 'alloy', pumps: 'power', sorting: 'salvage', scrubbers: 'data', jigs: 'foundry', rifling: 'dmg', lamina: 'hp', rails: 'drone', antenna: 'mast', emitters: 'mast', relays: 'cyan', codecs: 'data', window: 'time', servos: 'grid', autofeed: 'pipe', scheduler: 'time', autodecode: 'sub', orders: 'strike' };
+const WORK_KIND = { treads: 'alloy', pumps: 'power', sorting: 'salvage', scrubbers: 'data', jigs: 'foundry', rifling: 'dmg', lamina: 'hp', rails: 'drone', antenna: 'mast', reserve: 'mast', emitters: 'mast', relays: 'cyan', codecs: 'data', window: 'time', servos: 'grid', autofeed: 'pipe', scheduler: 'time', autodecode: 'sub', orders: 'strike' };
 function dur(sec) {
   sec = Math.max(0, Math.ceil(sec));
   if (sec < 60) return sec + 's';
@@ -5510,8 +5510,9 @@ function renderRaidBottomDeck() {
   const info = bcInfo();
   bcFlags();
   for (const id in (L.uses || {})) if (L.uses[id] > 0 && !S.bcUsed[id]) S.bcUsed[id] = 1;
-  const cells = Array.from({ length: maxSig }, (_, i) => {
-    const f = Math.floor(Math.max(0, Math.min(1, sig - i)) * 10) / 10;   // tenths: fewer redraws while it fills
+  const per = maxSig > 40 ? 2 : 1;   // past 40 a cell stands for two Signal, so the cells stay wide enough to count
+  const cells = Array.from({ length: Math.ceil(maxSig / per) }, (_, i) => {
+    const f = Math.floor(Math.max(0, Math.min(1, (sig - i * per) / Math.min(per, maxSig - i * per))) * 10) / 10;   // tenths: fewer redraws while it fills
     return `<i class="${f >= 1 ? 'on' : ''}"${f > 0 && f < 1 ? ` style="--f:${f.toFixed(1)}"` : ''}></i>`;
   }).join('');
   const readyIds = info.unlocked.filter(id => SNS.broadcastCooldown(R, id) <= 0 && sig >= bcCost(R, id) && R.status === 'active');
@@ -5570,7 +5571,7 @@ function renderRaidBottomDeck() {
       <span class="ln-sig"><b>${Math.floor(sig)}</b>/${maxSig}<small> Signal</small></span>
       <span class="ln-right">${cue ? `<span class="ln-cue k-${cue.kind}" style="${ago(now - cue.at)}">${esc(cue.text)}</span>` : `<span class="ln-regen">+${regen.toFixed(2)}/s</span>`}</span>
     </div>
-    <div class="sigmeter" title="Signal refills over time: faster for every Static Mast down${bcOpen('beacon') ? ' and every Relay Beacon standing' : ''}. It glows while a broadcast is affordable." style="${pulsePhase()}">${cells}${armedAb && bcCost(R, armedAb.id) <= maxSig ? `<b class="sig-cost${sig < bcCost(R, armedAb.id) ? ' short' : ''}" style="left:${(100 * bcCost(R, armedAb.id) / maxSig).toFixed(2)}%${sig < bcCost(R, armedAb.id) ? `;animation-delay:-${((performance.now() % 1000) / 1000).toFixed(2)}s` : ''}" title="${esc(`${armedAb.name} costs ${bcCost(R, armedAb.id)} Signal`)}"></b>` : ''}</div>
+    <div class="sigmeter" title="Signal refills over time: faster for every Static Mast down${bcOpen('beacon') ? ' and every Relay Beacon standing' : ''}. It glows while a broadcast is affordable. Raise the maximum in the Workshop: Signal Reserve and Lantern Antenna." style="${pulsePhase()}">${cells}${armedAb && bcCost(R, armedAb.id) <= maxSig ? `<b class="sig-cost${sig < bcCost(R, armedAb.id) ? ' short' : ''}" style="left:${(100 * bcCost(R, armedAb.id) / maxSig).toFixed(2)}%${sig < bcCost(R, armedAb.id) ? `;animation-delay:-${((performance.now() % 1000) / 1000).toFixed(2)}s` : ''}" title="${esc(`${armedAb.name} costs ${bcCost(R, armedAb.id)} Signal`)}"></b>` : ''}</div>
     <div class="bc-grid">${bcBtns}${nextSlot}</div>
     ${now - lnCue.t0 < 2600 ? `<i class="ln-flash" style="${ago(now - lnCue.t0)}"></i>` : ''}
   </div>`);
@@ -6387,7 +6388,7 @@ const PIPE_WHAT = {
   grid: 'More Power and more Data',
   decoder: 'More raid loot and Data',
   press: 'More Salvage, a faster Lantern Array',
-  array: 'Faster charging, more max Lantern charge',
+  array: 'Faster charging, more maximum Signal',
 };
 const PIPE_LANE = {
   alloy: ['alloy', 'Alloy → stronger squads', 'Haulers → Smelter → Squad Drill'],
@@ -6405,7 +6406,7 @@ function engGives(id) {
     case 'drill': return `+${pc}% squad HP & damage`;
     case 'decoder': return `+${pc}% raid loot & Data`;
     case 'press': return `+${pc}% Salvage`;
-    case 'array': return `+${pc}% Lantern charging · +${Math.floor(l / 5)} max Lantern charge`;
+    case 'array': return `+${pc}% Lantern charging · +${Math.floor(l / 5)} maximum Signal`;
   }
   return '';
 }
@@ -6551,7 +6552,7 @@ function sPipeline(c) {
       <div class="pipe-tube p-cyan"></div>
       ${engNode('array', 'cyan', 'mast')}
       <div class="pipe-tube p-cyan"></div>
-      ${outNode('cyan', 'mast', 'The Lantern', `×${c.P('signal').toFixed(2)}`, '#7dd3fc', `Lantern charging · ${SNS.SIGNAL_TUNE.max + c.A('signalCap')} max Lantern charge`, 'data-act="screen" data-s="workshop"', 'Signal pays for Lantern broadcasts in raids.', on ? '' : ' off')}
+      ${outNode('cyan', 'mast', 'The Lantern', `×${c.P('signal').toFixed(2)}`, '#7dd3fc', `Lantern charging · ${SNS.SIGNAL_TUNE.max + c.A('signalCap') + c.A('signalMax')} maximum Signal`, 'data-act="screen" data-s="workshop"', 'Signal pays for Lantern broadcasts in raids.', on ? '' : ' off')}
     </div>`;
   })();
 
@@ -7674,7 +7675,7 @@ const HELP = [
     <li><b>Squad Drill</b>: +4.5% squad HP & damage per level.</li>
     <li><b>Signal Decoder</b>: +12% raid loot & Data per level.</li>
     <li><b>Scrap Press</b> (fed by the Squad Drill and Decoder levels): +12% Salvage per level.</li>
-    <li><b>Lantern Array</b> (fed by the Scrap Press): +4% Lantern charging per level and +1 max Lantern charge every 5 levels.</li></ul>
+    <li><b>Lantern Array</b> (fed by the Scrap Press): +4% Lantern charging per level and +1 maximum Signal every 5 levels.</li></ul>
     <p><b>Tuning</b>: pick an engine on the Pipeline screen to upgrade it. <b>Throughput</b> (from Lv.3) fills it faster, <b>Catalysis</b> (Lv.5) strengthens every fuel boost, and <b>Amplifier</b> (Lv.10) raises the bonus each level gives. Tuning resets on Rollback.</p>
     <p><b>Fuel</b> (Catalyst, Coolant, Training Gear, Data Pack) gives an <b>instant permanent bonus</b> and fills its engine faster. The Workshop's <b>Auto-Feeder</b> adds fuel for you.</p>` },
   { k: 'squads', icon: 'scrapper', t: 'Barracks & squads', b: () => `
@@ -8249,7 +8250,7 @@ function galRelBar(fid, E) {
 }
 function galTreatyNext(fid, E) {
   const T = SNS.DIPLO_TUNE, step = E.treaty + 1;
-  if (step === 1) return `trade routes to their worlds, their lanes count for jump range, +${T.tradePerH} relation an hour, cap ${T.caps[1]}.`;
+  if (step === 1) return `trade routes to their worlds, they do not attack your base, their lanes count for jump range, +${T.tradePerH} relation an hour, cap ${T.caps[1]}.`;
   if (step === 2) return `${(SNS.ACCORD_PERK && SNS.ACCORD_PERK[fid]) || 'their faction perk'}, their relic${S.galaxy.envoys.length < T.envoysAfterAccord ? ', a second envoy' : ''}, cap ${T.caps[2]}. They stop moving on systems in your range.`;
   return 'their worlds join you and count fully in the Cluster bonus.';
 }
@@ -8354,6 +8355,7 @@ function galFactionTab(fid) {
   }
   const ladder = `<div class="tladder">${SNS.TREATIES.map((n, i) => `<span class="${i <= E.treaty ? 'on' : i <= (E.pastTreaty || 0) ? 'dormant' : ''}">${i === 2 ? ((SNS.ACCORD_NAME && SNS.ACCORD_NAME[fid]) || sh) + ' Accord' : n}</span>`).join('<i>›</i>')}</div>`;
   h += galRelBar(fid, E) + ladder;
+  if (E.treaty >= 1) h += `<div class="small">${ico('shield')} They do not attack your base while this treaty stands. A raid on one of their worlds ends it.</div>`;
   if (E.treaty >= 3) return h + `<div class="small">Federated: their worlds are yours, and their envoy post is closed.</div>${sec('Last changes', `<div class="ghist">${hist}</div>`)}</div>`;
   // Treaty: the next step, what it gives, why it is not signable yet, and what it costs with their rivals
   const nm = E.treaty === 1 ? `${(SNS.ACCORD_NAME && SNS.ACCORD_NAME[fid]) || sh} Accord` : SNS.TREATIES[E.treaty + 1];

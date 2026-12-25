@@ -6894,7 +6894,7 @@ function makeUnitMeshRaw(type, enemyRed, faction, opts) {
   const brake = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.14, 0.21, 8, 1, true), navy);
   brake.rotation.x = barrel.rotation.x; brake.position.set(0, 3.03, 1.565); g.add(brake);
   gunParts.push(brake);
-  const htip = new THREE.Object3D(); htip.name = 'muzzle'; htip.position.set(0, 3.1, 1.7); g.add(htip);
+  const htip = new THREE.Object3D(); htip.name = 'muzzle'; htip.position.set(0, 3.1, 1.7); htip.rotation.x = -0.45; g.add(htip);   // looks along the raised barrel
   gunParts.push(htip);
   const chassis = new THREE.Group(); chassis.name = 'transportChassis';
   for (const part of [...g.children]) {
@@ -10801,7 +10801,7 @@ function buildRaidScene(R) { raidPump(R, Infinity); }
 function* raidSteps(R) {
   if (raidGroup) removeRaidScene();
   clearLabels(raidLabelEls);
-  clearLabels(raidFxEls);
+  clearLabels(raidFxEls); clearLabels(raidSurgeEls);
   raidBldgObjs = {}; raidUnitObjs = {}; raidDefObjs = {}; raidShipObjs = {};
   raidFieldObjs = {}; raidBeaconMeshes = {}; raidLantern = null; raidUplinkObj = null; lanternUses = 0; lanternPulse = 0;
   raidLanternPing = null; lanternReadyK = 0; lanternBloom = null;
@@ -11618,7 +11618,7 @@ function drawFrame(s, selInfo, c, ts) {
     if (wantMode !== 'raid') {
       if (raidJob) raidPump(raidJob.R, Infinity);
       if (raidGroup) removeRaidScene();
-      clearLabels(raidLabelEls); clearLabels(raidFxEls); clearLabels(raidSqBadges);
+      clearLabels(raidLabelEls); clearLabels(raidFxEls); clearLabels(raidSurgeEls); clearLabels(raidSqBadges);
       for (const p of raidDmgPops) p.el.remove(); raidDmgPops = [];
       for (const p of raidCallouts) p.el.remove(); raidCallouts.length = 0;
       for (const k in raidSqState) delete raidSqState[k];
@@ -11759,11 +11759,13 @@ function drawFrame(s, selInfo, c, ts) {
   followSunShadow(view.x, view.z, dist);
   if (skyDome) { skyDome.visible = true; skyDome.position.copy(camera.position); }
   let shx = 0, shy = 0, shz = 0;
+  calm.on = false;
   if (pointerHeld) camShake = 0;   // never shake under a finger or a held button
   if (wantMode === 'raid' && camShake > 0.002) {
     // scaled by the camera distance, so a phone (framed further back) shakes as many pixels as a desktop
     const a = camShake * camShake * 0.9 * THREE.MathUtils.clamp(dist / 45, 0.7, 1.8);
     shx = (Math.sin(t * 71) + Math.sin(t * 43.7)) * a; shy = Math.sin(t * 59.3) * a * 0.7; shz = (Math.cos(t * 67) + Math.sin(t * 31.1)) * a;
+    calm.on = true; calm.pos.copy(camera.position); calm.look.set(view.x, ty, view.z);
     camera.position.x += shx; camera.position.y += shy; camera.position.z += shz;
     // Codex R2 Low #10: Resample terrainHeightAt at the ACTUAL final shaken (x, z) + 4 tight perimeter points
     // so camera shake can NEVER drop clearance below 2.0 units on steep hills!
@@ -14437,6 +14439,10 @@ function frameBase(s, selInfo, c, dt, t) {
         po = supplyPodObjs[pod.id] = { id: pod.id, g: pg, bodyGrp, chute, canopy, hit, band, beam, cyanBeam, ring, ringIn, labKey, dropT: 0, landed: false };
       }
       po.g.visible = true;
+      if (Math.abs(po.g.position.x - pod.x) + Math.abs(po.g.position.z - pod.z) > 0.05) {   // sim.js moved it off a building: it comes down again beside it
+        po.g.position.set(pod.x, groundAt(pod.x, pod.z), pod.z);
+        po.dropT = 0.45; po.landed = false;
+      }
       po.dropT = Math.min(1, po.dropT + dt / 2.2);
       const landed = po.dropT >= 1;
       if (!landed) {
@@ -18289,6 +18295,13 @@ function vfxScan(R) {
     if (vfx.shots.has(sh) || sh.delay > 0) continue;
     vfx.shots.add(sh);
     if (sh.kind === 'pulse') continue;   // the purge pulse charges at the core's foot (drawPulseCharge)
+    if (sh.gun && raidUnitObjs[sh.src]) {   // a squad's own cannon: flash at its muzzle, and the barrel kicks
+      const o = raidUnitObjs[sh.src], g = gunPath(sh), dx = sh.x2 - g.x, dz = sh.y2 - g.z, l = Math.hypot(dx, dz) || 1;
+      o.userData.recoil = 1; o.userData.fired = (o.userData.fired || 0) + 1;
+      if (LOOK) muzzleStar(_mv1.set(g.x, g.y, g.z), _mv2.set(g.x + dx / l * 1.3, g.y + (g.flat ? 0 : g.up * 1.3), g.z + dz / l * 1.3), 1.3, 0xffb020, 0xffffff);
+      vfxEmit({ x: g.x, y: g.y, z: g.z, life: 0.1, s0: 1.4, s1: 0.5, c0: 0xffffff, c1: 0xffb020 });
+      continue;
+    }
     if ((sh.kind === 'spike' || sh.kind === 'dud') && sh.side === 'blue') { lanternCast(sh.x2, sh.y2, 0x7dd3fc, false); continue; }   // the shell is the bolt
     if (sh.kind === 'barrage') { lanternLens(_mv1); vfxEmit({ x: _mv1.x, y: _mv1.y, z: _mv1.z, life: 0.16, s0: 1.8, s1: 0.4, c0: 0xffffff, c1: hexOf(sh.color, 0xffd23a) }); continue; }
     if (sh.src && raidBldgObjs[sh.src]) { raidBldgObjs[sh.src].recoil = 1; vfxEmit({ x: sh.x1, y: (sh.h1 || 2) + 0.4, z: sh.y1, life: 0.12, s0: 2.2, s1: 1, c0: 0xffffff, c1: FOE.light }); vfxSmoke(sh.x1, sh.h1 || 2, sh.y1, 2, false, 0.5, 1.5); }
@@ -18308,6 +18321,21 @@ function shotOrigin(sh, out) {
   }
   shotStarts.set(sh, out.clone());
   return out;
+}
+// How a squad's own shell flies (Founder, 24 Dec 2026: "The tank's cannons face forward, but they're lobbing shots in an arc").
+// It leaves the muzzle in the direction the barrel points: a Bulwark's level cannon and a Rocketeer's level tube shoot flat, a
+// Howitzer's raised barrel lobs. Where it lands, when, and what it does stay the sim's. Worked out once per shell.
+const gunPaths = new WeakMap(), _gpD = new THREE.Vector3();
+function gunPath(sh) {
+  let g = gunPaths.get(sh);
+  if (g) return g;
+  const o = raidUnitObjs[sh.src], from = shotOrigin(sh, new THREE.Vector3()), mz = o && o.userData.muzzle, d = Math.max(0.6, Math.hypot(sh.x2 - from.x, sh.y2 - from.z));
+  let up = 0;
+  if (mz) { mz.getWorldDirection(_gpD); up = _gpD.y / Math.max(0.2, Math.hypot(_gpD.x, _gpD.z)); }
+  const flat = up < 0.2, y2 = flat ? Math.min(from.y, Math.max(0.9, from.y - d * 0.08)) : 0.4;   // a flat shot hits the wall in front of it, not the ground
+  g = { x: from.x, y: from.y, z: from.z, y2, up, flat, arc: flat ? 0 : Math.min(4, Math.max(0, (up * d + from.y - y2) / Math.PI)) };
+  gunPaths.set(sh, g);
+  return g;
 }
 // Dropship portal: a vertical ring of light with a dark swirling core, facing the drop point (+Z).
 function drawPortal(P, a, t, opening, toX, toZ) {
@@ -20320,15 +20348,17 @@ function frameRaid(s, dt, t) {
     }
     }
     if (sh.kind === 'pulse') { drawPulseCharge(sh, p, t); continue; }   // the core's purge pulse charges at its foot
-    const arc = sh.kind === 'mortar' ? 7 : sh.kind === 'rocket' ? 1.6 : 0;
+    const gp = sh.gun && sh.src ? gunPath(sh) : null, lofted = sh.kind === 'mortar' || sh.kind === 'rocket';
+    const arc = gp ? gp.arc : sh.kind === 'mortar' ? 7 : sh.kind === 'rocket' ? 1.6 : 0, y2 = gp ? gp.y2 : 0.4;
     // a Spike leaves the Lantern where it is drawn (lanternOff: the fly-in or the phone peek) and lands where the sim says
     const fromL = (sh.kind === 'spike' || sh.kind === 'dud') && !red;
-    const sx1 = sh.x1 + (fromL ? lanternOff.x : 0), sh1 = sh.h1 + (fromL ? lanternOff.y : 0), sz1 = sh.y1 + (fromL ? lanternOff.z : 0);
+    const sx1 = gp ? gp.x : sh.x1 + (fromL ? lanternOff.x : 0), sh1 = gp ? gp.y : sh.h1 + (fromL ? lanternOff.y : 0), sz1 = gp ? gp.z : sh.y1 + (fromL ? lanternOff.z : 0);
     const x = sx1 + (sh.x2 - sx1) * p, z = sz1 + (sh.y2 - sz1) * p;
-    const y = sh1 + (0.4 - sh1) * p + Math.sin(p * Math.PI) * arc;
+    const y = sh1 + (y2 - sh1) * p + Math.sin(p * Math.PI) * arc;
+    if (gp) { gp.now = p; gp.nx = x; gp.ny = y; gp.nz = z; }
     const orb = effectMesh(raidBurnGroup, 'Sphere', [sh.kind === 'rocket' ? 0.22 : 0.36, 8, 6], { color: col });
     orb.position.set(x, y, z);
-    if (arc > 0 && Math.random() < 0.7) {
+    if (lofted && Math.random() < 0.7) {
       vfxEmit({ smoke: true, x, y, z, vy: 0.3, drag: 0.9, life: 0.7, s0: 0.35, s1: 1.1, c0: 0x9ca3af, c1: 0x4b5563, a: 0.45 });
       vfxEmit({ x, y, z, life: 0.18, s0: 0.7, s1: 0.2, c0: 0xffffff, c1: col });
     }
@@ -20337,7 +20367,7 @@ function frameRaid(s, dt, t) {
     // beta.21 item 6: the shell's side edge, SIGNAL cyan or STATIC red, so a lofted shell tells whose it is at a glance
     const sedge = effectMesh(raidBurnGroup, 'Sphere', [sh.kind === 'rocket' ? 0.6 : 1.0, 8, 6], { color: red ? EDGE_FOE : EDGE_FRIEND, transparent: true, opacity: 0.22, depthWrite: false });
     sedge.position.copy(orb.position);
-    if (arc === 0) {
+    if (!lofted) {
       // straight broadcast: a bright streak back toward the Lantern
       const k = Math.max(0, p - 0.35);
       _mv3.set(sx1 + (sh.x2 - sx1) * k, sh1 + (0.4 - sh1) * k, sz1 + (sh.y2 - sz1) * k);
@@ -20347,7 +20377,7 @@ function frameRaid(s, dt, t) {
       for (let ti = 1; ti <= 6; ti++) {
         const pp = Math.max(0, p - ti * 0.028);
         const bead = effectMesh(raidBurnGroup, 'Sphere', [0.3 - ti * 0.03, 6, 5], { color: ti < 3 ? 0xffffff : col, transparent: true, opacity: 0.62 - ti * 0.09, depthWrite: false });
-        bead.position.set(sx1 + (sh.x2 - sx1) * pp, sh1 + (0.4 - sh1) * pp + Math.sin(pp * Math.PI) * arc, sz1 + (sh.y2 - sz1) * pp);
+        bead.position.set(sx1 + (sh.x2 - sx1) * pp, sh1 + (y2 - sh1) * pp + Math.sin(pp * Math.PI) * arc, sz1 + (sh.y2 - sz1) * pp);
       }
     }
   }
@@ -20938,19 +20968,22 @@ function frameRaid(s, dt, t) {
       const mesh = effectMesh(raidFxGroup, 'Ring', [r, r + 0.3, 24], { color: fx.color || '#2ad4ff', transparent: true, opacity: inv, side: THREE.DoubleSide });
       mesh.rotation.x = -Math.PI / 2; mesh.position.set(fx.x, 0.16, fx.y);
     }
-    if (fx.text && !(LOOK && FX_ONCE.has(fx.text) && R.fx.findIndex(q => q.text === fx.text) !== idx)) {   // item 92: three charges at once say BREACH! once
-      const k = 'fx_' + idx; activeFxKeys.add(k);
+    if (fx.text && !(fx.text === 'SURGE' && fx.kind === 'order') && !(LOOK && FX_ONCE.has(fx.text) && R.fx.findIndex(q => q.text === fx.text) !== idx)) {   // item 92: three charges at once say BREACH! once
+      // each word keeps an element of its own: counted by place in the list, all of them changed places whenever one ran out
+      let id = fxIds.get(fx); if (!id) fxIds.set(fx, id = ++fxSeq);
+      const k = 'fx_' + id; activeFxKeys.add(k);
       if (!raidFxEls[k]) raidFxEls[k] = mkLabel('fxpop');
       const el = raidFxEls[k];
       // write only what changed (7 Dec 2026): a text write replaces the label's text node, and every pop was rewritten each frame
       const col = LOOK && (fx.text === 'BREACH!' || fx.text === 'CHARGE PLANTED') ? '#ffa64d' : fx.color || '#3ee08f', op = String(Math.max(0, 1 - p * 0.85));
-      if (el.__txt !== fx.text) { el.__txt = fx.text; el.textContent = fx.text; el.classList.toggle('fxcue', fx.kind === 'blocked' || fx.text === 'EMP' || fx.text === 'FIRING FASTER' || fx.text === 'STATIC: HALF AS LONG' || /^JAMMED ·/.test(fx.text)); }   // beta.21 polish: the two cue words get a plate so they read in a still
+      if (el.__txt !== fx.text) { el.__txt = fx.text; el.textContent = fx.text; el.classList.toggle('fxcue', fx.kind === 'blocked' || fx.text === 'EMP' || fx.text === 'STATIC: HALF AS LONG' || /^JAMMED ·/.test(fx.text)); }   // beta.21 polish: the two cue words get a plate so they read in a still
       if (el.__col !== col) { el.__col = col; el.style.color = col; }
       if (el.__op !== op) { el.__op = op; el.style.opacity = op; }
       placePop(el, _fxPopV.set(fx.x, 2.2 + p * 3.4, fx.y));
     }
   });
   for (const k in raidFxEls) if (!activeFxKeys.has(k)) { raidFxEls[k].remove(); delete raidFxEls[k]; }
+  surgeTags(R);
   frameSeal(R, t, dt);     // the core's seal and mast tethers; stage changes flash (raidStageFlash)
   tickCasts(dt);           // broadcast bolts from the Lantern's lens
   tickCapture(R, dt);      // the capture wave and the uplink's beat
@@ -20973,6 +21006,45 @@ const placedBoxes = [];
 // that shrank can come back. Every placed label writes its text through textContent or innerHTML, which replace its
 // first child, so that child's identity is the content check. Without ResizeObserver, every label is re-read that way
 // when its content or class changes, and every 5 s.
+// FIRING FASTER over a Surge (Founder, 24 Dec 2026: "The firing faster label with surge jumps around a little much. It shouldn't
+// jump around at all"). It was one word over every squad that rose, dodged the other words and shook with the camera. Now it is
+// one plate at the field's far rim, tied to one point of the ground for as long as the Surge lasts: it moves only when the
+// player moves the view. The screen shake is taken out of its place.
+let fxSeq = 0; const fxIds = new WeakMap();
+const surgeAt = new WeakMap(), _suV = new THREE.Vector3(), calm = { on: false, pos: new THREE.Vector3(), look: new THREE.Vector3(), cam: null };
+let raidSurgeEls = {};
+function surgeTags(R) {
+  const live = new Set();
+  let cam = null;
+  for (const f of (R.fields || [])) {
+    let g = surgeAt.get(f);
+    if (!g) {
+      const ax = calm.on ? calm.pos.x : camera.position.x, az = calm.on ? calm.pos.z : camera.position.z, dx = f.x - ax, dz = f.y - az, l = Math.hypot(dx, dz) || 1;
+      surgeAt.set(f, g = { k: 'su_' + (++fxSeq), x: f.x + dx / l * f.radius, z: f.y + dz / l * f.radius });
+    }
+    if ((R.fields || []).some(q => q !== f && surgeAt.has(q) && R.fields.indexOf(q) < R.fields.indexOf(f) && Math.hypot(q.x - f.x, q.y - f.y) < f.radius)) continue;   // two on one spot: the first one's plate speaks for both
+    if (!cam) {
+      cam = camera;
+      if (calm.on) { cam = calm.cam || (calm.cam = camera.clone()); cam.copy(camera, false); cam.position.copy(calm.pos); cam.lookAt(calm.look); cam.updateMatrixWorld(true); }
+    }
+    live.add(g.k);
+    let el = raidSurgeEls[g.k];
+    if (!el) { el = raidSurgeEls[g.k] = mkLabel('fxpop'); el.classList.add('fxcue', 'surge'); el.textContent = 'FIRING FASTER'; el.style.color = '#a3e635'; }
+    _suV.set(g.x, 0.3, g.z).project(cam);
+    const w = viewW, h = viewH, sz = labelSize(el, true), hw = sz.w / 2;
+    let px = (_suV.x + 1) / 2 * w, py = (1 - _suV.y) / 2 * h;
+    const vis = _suV.z < 1 && px >= 0 && px <= w && py >= 0 && py <= h - cachedBotInset;
+    if (vis) {
+      px = Math.min(Math.max(px, hw + 4), w - hw - 4); py = Math.max(py, cachedHudB + sz.h + 6);
+      const tf = `translate3d(${(Math.round(px * 2) * 0.5).toFixed(1)}px, ${(Math.round(py * 2) * 0.5).toFixed(1)}px, 0) translate(-50%, -100%)`, op = f.t < 0.5 ? (Math.max(0, f.t) * 2).toFixed(2) : '1';
+      if (el.__tf !== tf) { el.__tf = tf; el.style.transform = tf; }
+      if (el.__op !== op) { el.__op = op; el.style.opacity = op; }
+    }
+    const disp = vis ? '' : 'none';
+    if (el.style.display !== disp) el.style.display = disp;
+  }
+  for (const k in raidSurgeEls) if (!live.has(k)) { raidSurgeEls[k].remove(); delete raidSurgeEls[k]; }
+}
 const _lblQ = new Set();
 let _lblQOn = false, _lblHidAt = 0, _lblRO;   // _lblRO: undefined until the first label, null without ResizeObserver
 const LABEL_SZ0 = { w: 60, h: 18 };
@@ -21131,7 +21203,7 @@ function place(el, p, yOff, free) {
 function clearRaidUi() {
   lanternMarkerHide();
   clearLabels(raidLabelEls);
-  clearLabels(raidFxEls);
+  clearLabels(raidFxEls); clearLabels(raidSurgeEls);
   clearLabels(raidSqBadges);
   for (const p of raidDmgPops) p.el.remove();
   raidDmgPops = [];

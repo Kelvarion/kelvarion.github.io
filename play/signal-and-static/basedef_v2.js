@@ -1450,13 +1450,22 @@
     return 1;
   }
 
-  function pickFactionForEra(bd, era, forcedFaction) {
-    if (forcedFaction && FACTION_META[forcedFaction]) return forcedFaction;
+  // A faction with a standing treaty (Trade Pact, Accord, Federation) never attacks the base (Founder, 24 Dec 2026: "I have a
+  // trade pact with the Mycelia brood, but for some reason they're still sieging me"). A raid on their worlds ends the treaty,
+  // a Rollback puts it to sleep: from then on they may come again. STATIC signs nothing, so somebody can always attack.
+  function atPeace(s, fid) {
+    var E = s && s.galaxy && s.galaxy.empires && s.galaxy.empires[fid];
+    return !!(E && !E.broken && (E.treaty || 0) >= 1);
+  }
+
+  function pickFactionForEra(bd, era, forcedFaction, s) {
+    if (forcedFaction && FACTION_META[forcedFaction] && !atPeace(s, forcedFaction)) return forcedFaction;
     var pool = ['static'];
     if (era >= 2) pool.push('mycelia');
     if (era >= 3) pool.push('archon');
     if (era >= 4) pool.push('vex');
     if (era >= 5) pool.push('null');
+    pool = pool.filter(function (f) { return !atPeace(s, f); });
     // Bias toward newer era factions while keeping variety
     if (era >= 2 && nextRand(bd) < 0.65) {
       return pool[pool.length - 1];
@@ -1530,7 +1539,7 @@
     var opening = (bd.siegeSeq || 0) <= OPENING_TUNE.attacks;
     var cap = Math.floor(estimateDefensePower(s) * OPENING_TUNE.maxShare);
     if (era >= a.era && !(opening && a.attackerPower > cap)) return;
-    var faction = FACTION_META[a.faction].minEra <= era ? a.faction : pickFactionForEra(bd, era);
+    var faction = FACTION_META[a.faction].minEra <= era ? a.faction : pickFactionForEra(bd, era, null, s);
     var roster = buildCombinedArmsRoster(bd, faction, era);
     if (opening) trimRoster(roster, cap);
     a.era = era;
@@ -1705,7 +1714,7 @@
     var bd = ensureDefenseState(s);
     opts = opts || {};
     var era = Number.isFinite(opts.era) ? clamp(Math.floor(opts.era), 1, 5) : detectEra(s);
-    var faction = pickFactionForEra(bd, era, opts.faction);
+    var faction = pickFactionForEra(bd, era, opts.faction, s);
     var flank = (opts.flank && FLANK_LABELS[opts.flank])
       ? opts.flank
       : FLANK_ORDER[Math.floor(nextRand(bd) * FLANK_ORDER.length)];
@@ -1741,6 +1750,15 @@
     return bd.alert;
   }
 
+  // An attack that waits while its faction signs a treaty (or that an older save brings along) is called off. The one the
+  // player called himself still comes, from somebody else.
+  function callOff(s, bd) {
+    var a = bd.alert, by = a.faction;
+    if (a.baited) { queueRadarAlert(s, { baited: true, flank: a.flank, era: a.era }); }
+    else { bd.alert = null; bd.phase = 'idle'; scheduleNextAlert(bd); }
+    return { phase: bd.phase, alert: bd.alert, nextAlertIn: bd.nextAlertIn, calledOff: { faction: by, name: a.factionName, baited: !!a.baited } };
+  }
+
   // opts.holdFight: the player cannot see the field, so a fight stands still (the timers below still run)
   // opts.holdFirst: the first attack of a game is not called while the player cannot see the field (a card, another
   // screen): it comes the moment they can (item 35). Later attacks are announced in the top bar on every screen.
@@ -1768,6 +1786,7 @@
     }
 
     if (bd.phase === 'alert') {
+      if (bd.alert && atPeace(s, bd.alert.faction)) return callOff(s, bd);
       // Zero-Anxiety Guarantee: wait INDEFINITELY without auto-starting or auto-failing!
       if (bd.alert) bd.alert.waitingSecs = (bd.alert.waitingSecs || 0) + dt;
       return { phase: 'alert', alert: bd.alert };
