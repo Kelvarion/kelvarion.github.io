@@ -1,7 +1,7 @@
 """Daily site health check run by GitHub Actions (no local machine needed). Exit 1 on any problem.
 Checks: robots.txt, every sitemap URL answers 200 with its own canonical tag and no noindex robots tag,
-the IndexNow key file, and zero dead internal links or missing anchors in the repository's pages."""
-import re, sys, pathlib, urllib.request, urllib.parse as u, concurrent.futures as cf
+the IndexNow key file, Roblox prices against the store, and zero dead internal links or missing anchors in the repository's pages."""
+import html, json, re, sys, time, pathlib, urllib.request, urllib.parse as u, concurrent.futures as cf
 HOST = 'https://kelvarionworks.com'
 UA = {'User-Agent': 'kelvarion-site-health/1.0'}
 R = pathlib.Path(__file__).resolve().parent.parent
@@ -53,6 +53,51 @@ for p in pages:
         elif t.fragment and f.suffix == '.html' and 'id="%s"' % t.fragment not in f.read_text(encoding='utf-8', errors='replace') and not t.fragment.startswith('page='):
             dead.append('%s -> %s (missing anchor)' % (p.relative_to(R).as_posix(), h))
 if dead: problems.append('%d dead internal links, first: %s' % (len(dead), '; '.join(dead[:10])))
+# Roblox Creator Store: every price shown beside a product equals the store's price, and an item the
+# store does not offer says so right after its link. One public request per id in a run (order webhub-42).
+def plain(x): return re.sub(r'\s+', ' ', html.unescape(re.sub(r'<[^>]+>', ' ', x))).strip()
+def store(asset):
+    for attempt in range(3):
+        st, _, body = get('https://apis.roblox.com/toolbox-service/v1/items/details?assetIds=' + asset)
+        if st in (200, 404): break
+        time.sleep(5)
+    if st == 404: return False, None
+    if st != 200: return None, None
+    data = json.loads(body).get('data') or []
+    fiat = (data[0].get('fiatProduct') or {}) if data else {}
+    q = (fiat.get('purchasePrice') or {}).get('quantity') or {}
+    price = '%.2f' % (int(q.get('significand', 0)) * 10 ** int(q.get('exponent', 0))) if q else None
+    return bool(fiat.get('purchasable')), price
+LINK = re.compile(r'(?s)<a\b[^>]*href="https://create\.roblox\.com/store/asset/(\d+)[^"]*"[^>]*>(.*?)</a>')
+shop, faults = {}, []
+for p in pages:
+    s = re.sub(r'(?s)<script.*?</script>|<style.*?</style>', ' ', p.read_text(encoding='utf-8', errors='replace'))
+    name = p.relative_to(R).as_posix()
+    links = list(LINK.finditer(s))
+    for m in links:
+        a = m.group(1)
+        if a not in shop:
+            shop[a] = store(a); time.sleep(0.7)
+        offered, price = shop[a]
+        if offered is None: continue
+        if not offered:
+            if not re.search(r'(?i)not (on sale|available) at the moment', plain(m.group(2) + s[m.end():m.end() + 120])):
+                faults.append('%s: item %s is not offered by the store and the link does not say so' % (name, a))
+        else:
+            for f in re.findall(r'\$(\d+(?:\.\d\d)?)', plain(m.group(2))):
+                if '%.2f' % float(f) != price: faults.append('%s: link to %s says $%s, store charges $%s' % (name, a, f, price))
+    for block in re.findall(r'(?s)<(?:article|aside)\b.*?</(?:article|aside)>', s):
+        ids = {m.group(1) for m in LINK.finditer(block)}
+        if len(ids) != 1: continue
+        offered, price = shop.get(min(ids), (None, None))
+        if not offered: continue
+        for f in re.findall(r'\$(\d+(?:\.\d\d)?)', plain(block)):
+            if '%.2f' % float(f) != price: faults.append('%s: box for %s says $%s, store charges $%s' % (name, min(ids), f, price))
+unread = sorted(a for a, v in shop.items() if v[0] is None)
+if unread: problems.append('Roblox store could not be read for ids %s' % ', '.join(unread))
+faults = sorted(set(faults))
+if faults: problems.append('%d Roblox price faults, first: %s' % (len(faults), '; '.join(faults[:10])))
+print('roblox items', len(shop), '| price faults', len(faults))
 print('sitemap urls', len(urls), '| html pages', len(pages), '| dead links', len(dead), '| problems', len(problems))
 for x in problems[:60]: print(' -', x)
 sys.exit(1 if problems else 0)
