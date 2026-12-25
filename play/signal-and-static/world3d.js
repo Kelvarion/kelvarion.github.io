@@ -11814,7 +11814,7 @@ function drawFrame(s, selInfo, c, ts) {
   }
   WIND.a.value = windStrength(); if (WIND.a.value > 0) WIND.t.value = t;
   tickTod(now, s, t);
-  if (LOOK && !(reducedMotionQ && reducedMotionQ.matches)) LAND_T.value = t;
+  if (LOOK && !allStill()) LAND_T.value = t;
   if (wantMode === 'raid') { frameRaid(s, simDt, t); ambRaid(s.raid, simDt, t); }
   else { frameThreatPill(); frameBase(s, selInfo, c, simDt, t); ambBase(s, simDt, t); frameDefenseLayer(s, simDt, t); frameRoleTurrets(s, simDt, t); }
   updateContactShadows(wantMode);
@@ -12127,7 +12127,7 @@ function frameWorld(s, selInfo, dt, t) {
 
   if (LOOK) {
     planetU.sun.value.copy(_sunV);
-    planetU.off.value = reducedMotionQ && reducedMotionQ.matches ? 0 : (t * 0.0005) % 1;
+    planetU.off.value = allStill() ? 0 : (t * 0.0005) % 1;
     // a base behind the planet is not drawn at all
     const see = Math.cos(Math.acos(Math.min(1, PLANET_R / d)) + 0.6);
     for (const id in worldPinObjs) { const p = worldPinObjs[id]; p.g.visible = p.pos.dot(camera.position) > see * d * p.pos.length(); }
@@ -12752,7 +12752,7 @@ function frameVanguard(s, L, t) {
     L.group.add(group);
     defVan = { key, group, glow, units, spot, anchor: new THREE.Vector3(spot.x, groundAt(spot.x, spot.z) + 3.6, spot.z) };
   }
-  const still = !!(reducedMotionQ && reducedMotionQ.matches);
+  const still = allStill();
   defVan.units.forEach((u, i) => { u.position.y = u.userData.y0 + (still ? 0 : 0.09 * (1 + Math.sin(t * 2.6 + i * 2))); });
   defVan.glow.material.opacity = still ? 0.6 : 0.52 + 0.16 * Math.sin(t * 3);
   let el = labelEls.defThreat;
@@ -12875,7 +12875,7 @@ function frameDefenseLayer(s, dt, t) {
     L.stars.count = n; L.stars.visible = n > 0; L.stars.instanceMatrix.needsUpdate = true;
     const hq = layout.hq || { x: 0, z: 0 }, B = L.banner; B.visible = bd.row >= 5;
     if (B.visible) { B.position.set((hq.x || 0) - 2.6, gy(hq.x || 0, hq.z || 0) + 3.4, (hq.z || 0) - 1.6);
-      if (!(reducedMotionQ && reducedMotionQ.matches)) { const P = B.userData.flag.geometry.attributes.position, x0 = B.userData.x0; for (let i = 0; i < P.count; i++) P.setZ(i, 0.24 * (x0[i * 3] / 2.6) * Math.sin(t * 5 - x0[i * 3] * 2.4)); P.needsUpdate = true; } } }
+      if (!allStill()) { const P = B.userData.flag.geometry.attributes.position, x0 = B.userData.x0; for (let i = 0; i < P.count; i++) P.setZ(i, 0.24 * (x0[i * 3] / 2.6) * Math.sin(t * 5 - x0[i * 3] * 2.4)); P.needsUpdate = true; } } }
   // ---- Forward Command's roof gun: an orange tracer each time its shot counter moves
   {
     const n = live && live.hqShots || 0, h = live && live.structures && live.structures.hq;
@@ -13928,8 +13928,9 @@ function frameHomeLantern(show, dt, t) {
   const H = homeLantern; if (!H) return;
   H.g.visible = show;
   if (!show) return;
-  if (reducedMotionQ && reducedMotionQ.matches) return;
-  H.ship.position.y = HOME_LANTERN.y + Math.sin(t * 0.9) * 0.18;
+  // it hangs in the air as it does in battle (Founder, 24 Dec 2026), also when the device asks for less motion; only "Reduced" stops it
+  if (allStill()) return;
+  H.ship.position.y = HOME_LANTERN.y + Math.sin(t * 0.9) * 0.36;
   H.ship.rotation.z = Math.sin(t * 1.1) * 0.04;
   for (const ch of H.parts) {
     if (ch.name === 'halo') ch.rotation.z += dt * 1.1;
@@ -16678,7 +16679,9 @@ let ruinSmokers = [];
 // the Spike and Blackout), never while a finger or mouse button is down on the view, and never with reduced motion
 // (the OS setting, or World.setShake(false), saved as sns_shake).
 let shakePref = lsGet('sns_shake') !== 'off';
-const reducedMotionQ = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : null;
+// motion.js decides (the setting "Motion"): `matches` is for the big movements, allStill() for the small life of the world as well
+const reducedMotionQ = { get matches() { return !!(window.SNSMotion && window.SNSMotion.less()); } };
+function allStill() { return !!(window.SNSMotion && window.SNSMotion.still()); }
 const htmlHas = c => typeof document !== 'undefined' && document.documentElement.classList.contains(c);   // the Comfort switches: calm (less movement), no-flash
 function shakeAllowed() { return shakePref && !(reducedMotionQ && reducedMotionQ.matches) && !htmlHas('calm'); }
 function shake(a) { if (!shakeAllowed() || pointerHeld) return; camShake = Math.min(1, Math.max(camShake, a)); }

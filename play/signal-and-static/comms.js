@@ -108,11 +108,11 @@
   // ================================================================ VOICES
   // Each voice: cps = letters a second, per = letters to a syllable, step = seconds before the next one may start, then a
   // recipe for the sound kit of sfx.js (n variants, len seconds, db loudness, gen -> layers). Interface clicks are -33 on
-  // that loudness scale; these sit well under them. Numbers: node tests/comms_voice_numbers.cjs.
+  // that loudness scale; these sit clearly under them, and over the music, which steps back while somebody speaks. Numbers: PRINT=1 node tests/comms_test.cjs.
   const pent = [0, 2, 4, 7, 9];                            // a five-note scale, in semitones
   const st = n => Math.pow(2, n / 12);
   const VOICES = {
-    mycelia: { cps: 32, per: [3, 4], step: 0.13, n: 6, len: 0.3, db: -43, gen: (r, j, vi) => {   // three hummed vowels, a little apart
+    mycelia: { cps: 32, per: [3, 4], step: 0.13, n: 6, len: 0.3, db: -37, gen: (r, j, vi) => {   // three hummed vowels, a little apart
       const f = 165 * st([0, 3, 5, 7, 3, -2][vi % 6]), L = [];
       [[0, 1, 1], [0.022, 1.189, 0.6], [0.041, 0.749, 0.7]].forEach(([at, m, lvl], k) => {
         const f0 = f * m * (1 + 0.012 * (r() - 0.5));
@@ -120,44 +120,44 @@
           { src: 'sin', at, f: f0 * 2, a: 0.04, hold: 0.02, d: 0.05, lvl: 0.16 * lvl, len: 0.24 });
       });
       return L; } },
-    archon: { cps: 30, per: [4, 4], step: 0.15, n: 5, len: 0.34, db: -45, gen: (r, j, vi) => {    // struck glass, five notes
+    archon: { cps: 30, per: [4, 4], step: 0.15, n: 5, len: 0.34, db: -39, gen: (r, j, vi) => {    // struck glass, five notes
       const f = 988 * st(pent[vi % 5]);
       return [{ src: 'sin', f, a: 0.0012, d: 0.075, lvl: 0.7 }, { src: 'sin', f: f * 2.76, a: 0.0008, d: 0.018, lvl: 0.1 }, { src: 'noise', a: 0.0004, d: 0.003, lvl: 0.06, bp: 5200, q: 1 }]; } },
-    abyssal: { cps: 24, per: [10, 13], step: 0.5, fade: 0.16, n: 4, len: 1.1, db: -42, gen: (r, j, vi) => {   // two slow glides a fifth apart
+    abyssal: { cps: 24, per: [10, 13], step: 0.5, fade: 0.16, n: 4, len: 1.1, db: -36, gen: (r, j, vi) => {   // two slow glides a fifth apart
       const f = [98, 110, 123.5, 92.5][vi % 4], g = vi % 2 ? 0.89 : 1.12;
       return [
         { src: 'sin', f, f1: f * g, sw: 0.7, a: 0.12, hold: 0.12, d: 0.24, lvl: 0.55 },
         { src: 'sin', at: 0.06, f: f * 1.5, f1: f * 1.5 * g, sw: 0.7, a: 0.14, hold: 0.1, d: 0.24, lvl: 0.36 },
         { src: 'sin', f: f * 2, f1: f * 2 * g, sw: 0.7, a: 0.12, hold: 0.1, d: 0.2, lvl: 0.3 },
         { src: 'sin', at: 0.06, f: f * 3, f1: f * 3 * g, sw: 0.7, a: 0.14, hold: 0.06, d: 0.18, lvl: 0.13 }]; } },
-    null: { cps: 30, per: [3, 5], step: 0.12, rest: 0.3, n: 3, db: -45, back: 'click' },         // the player's own click, backwards, with gaps
-    vex: { cps: 34, per: [3, 5], step: 0.16, n: 6, len: 0.24, db: -44, gen: (r, j, vi) => {      // dry clicks over a low growl
+    null: { cps: 30, per: [3, 5], step: 0.12, rest: 0.3, n: 3, db: -39, back: 'click' },         // the player's own click, backwards, with gaps
+    vex: { cps: 34, per: [3, 5], step: 0.16, n: 6, len: 0.24, db: -38, gen: (r, j, vi) => {      // dry clicks over a low growl
       const L = [{ src: 'saw', f: 74 + 9 * (vi % 3), f1: 62, sw: 0.18, a: 0.02, hold: 0.05, d: 0.06, lvl: 0.3, lp: 420, am: [27, 0.7], drive: 1.6, len: 0.22 }], n = 2 + vi % 4;
       for (let k = 0; k < n; k++) L.push({ src: 'noise', at: 0.004 + k * (0.019 + 0.007 * r()), a: 0.0003, d: 0.0028, lvl: 0.75 - 0.1 * k, bp: 2100 + 900 * r(), q: 2.4, len: 0.02 });
       return L; } },
-    static: { cps: 32, per: [3, 4], step: 0.13, pre: 0.42, n: 3, len: 0.16, db: -45, gen: (r, j, vi) => [   // a telephone line: one flat note
+    static: { cps: 32, per: [3, 4], step: 0.13, pre: 0.42, n: 3, len: 0.16, db: -39, gen: (r, j, vi) => [   // a telephone line: one flat note
       { src: 'sqr', f: 233, a: 0.006, hold: 0.045 + 0.012 * vi, d: 0.014, lvl: 0.34, lp: 3400, hp: 300, len: 0.13 },
       { src: 'sqr', f: 699, a: 0.006, hold: 0.04 + 0.012 * vi, d: 0.012, lvl: 0.12, lp: 3400, hp: 300, len: 0.12 },
       { src: 'noise', a: 0.004, hold: 0.05, d: 0.02, lvl: 0.05, lp: 3000, hp: 400, len: 0.13 }] },
     // the crew: four short voices, under the others. A soft reed on one or two vowels each.
-    wren: { cps: 34, per: [3, 4], step: 0.12, n: 5, len: 0.2, db: -46, gen: (r, j, vi) => {      // warm, a little breath, falling at the end
+    wren: { cps: 34, per: [3, 4], step: 0.12, n: 5, len: 0.2, db: -40, gen: (r, j, vi) => {      // warm, a little breath, falling at the end
       const f = 176 * st([0, 2, 4, -1, 2][vi % 5]);
       return [{ src: 'saw', f, f1: f * 0.94, sw: 0.1, a: 0.014, hold: 0.03, d: 0.045, lvl: 0.4, lp: [820, 700, 940][vi % 3], q: 1.2, len: 0.16 },
         { src: 'sin', f: f * 2, f1: f * 1.9, sw: 0.1, a: 0.014, hold: 0.02, d: 0.04, lvl: 0.2, len: 0.15 },
         { src: 'noise', a: 0.012, hold: 0.02, d: 0.05, lvl: 0.07, bp: 1700, q: 0.8, len: 0.14 }]; } },
-    pike: { cps: 38, per: [2, 4], step: 0.1, n: 6, len: 0.16, db: -46, gen: (r, j, vi) => {      // higher, jumping, quick
+    pike: { cps: 38, per: [2, 4], step: 0.1, n: 6, len: 0.16, db: -40, gen: (r, j, vi) => {      // higher, jumping, quick
       const f = 247 * st([0, 5, 2, 7, 4, 9][vi % 6]);
       return [{ src: 'tri', f, f1: f * (vi % 2 ? 1.12 : 0.93), sw: 0.07, a: 0.007, hold: 0.025, d: 0.035, lvl: 0.55, lp: 1700, len: 0.13 },
         { src: 'saw', f, f1: f * (vi % 2 ? 1.12 : 0.93), sw: 0.07, a: 0.007, hold: 0.02, d: 0.03, lvl: 0.16, lp: 1250, q: 1.4, len: 0.12 }]; } },
-    doc: { cps: 26, per: [4, 5], step: 0.18, n: 4, len: 0.3, db: -46, gen: (r, j, vi) => {       // low, slow, soft
+    doc: { cps: 26, per: [4, 5], step: 0.18, n: 4, len: 0.3, db: -40, gen: (r, j, vi) => {       // low, slow, soft
       const f = 110 * st([0, -2, 2, -4][vi % 4]);
       return [{ src: 'saw', f, f1: f * 0.96, sw: 0.18, a: 0.04, hold: 0.05, d: 0.07, lvl: 0.42, lp: [520, 610][vi % 2], q: 1.1, len: 0.25 },
         { src: 'sin', f: f * 2, f1: f * 1.92, sw: 0.18, a: 0.04, hold: 0.04, d: 0.07, lvl: 0.26, len: 0.25 }]; } },
-    brandt: { cps: 32, per: [3, 4], step: 0.13, n: 3, len: 0.13, db: -47, gen: (r, j, vi) => [   // dry, even, no melody
+    brandt: { cps: 32, per: [3, 4], step: 0.13, n: 3, len: 0.13, db: -41, gen: (r, j, vi) => [   // dry, even, no melody
       { src: 'saw', f: 208, a: 0.005, hold: 0.03 + 0.006 * vi, d: 0.02, lvl: 0.4, lp: 1050, q: 1.6, len: 0.1 },
       { src: 'sin', f: 416, a: 0.005, hold: 0.025, d: 0.02, lvl: 0.16, len: 0.09 }] },
     // the two tones before STATIC's first word
-    static_tone: { n: 2, len: 0.16, db: -45, gen: (r, j, vi) => [{ src: 'sin', f: vi ? 1400 : 950, a: 0.006, hold: 0.085, d: 0.012, lvl: 0.5, lp: 3400, hp: 300, len: 0.14 }] },
+    static_tone: { n: 2, len: 0.16, db: -39, gen: (r, j, vi) => [{ src: 'sin', f: vi ? 1400 : 950, a: 0.006, hold: 0.085, d: 0.012, lvl: 0.5, lp: 3400, hp: 300, len: 0.14 }] },
   };
   // One variant as samples, through sfx.js's own kit (the same renderer and loudness rule as every other sound)
   function renderVoice(SFX, name, vi) {
@@ -207,6 +207,9 @@
   const lsGet = k => { try { return root.localStorage ? root.localStorage.getItem(k) : null; } catch (e) { return null; } };
   const lsSet = (k, v) => { try { if (root.localStorage) root.localStorage.setItem(k, v); } catch (e) { /* this session only */ } };
   voiceOn = lsGet('sns_comms_voice') !== 'off';
+  // "Text speed" (Settings, Comfort): how fast a speaker's letters come. Instant shows a page whole; one short phrase of the voice still plays.
+  const SPEED = { slow: 0.6, normal: 1, fast: 1.8, instant: Infinity }, PHRASE = 0.75;
+  const speed = () => SPEED[lsGet('sns_textspeed')] || 1;
   function voiceBuf(ctx, name, vi) {
     const key = name + '#' + vi;
     if (bufs.has(key)) return bufs.get(key);
@@ -234,6 +237,7 @@
     hush(out.ctx, (VOICES[name].fade || 0.03));            // never two at once
     const src = out.ctx.createBufferSource(), g = out.ctx.createGain();
     src.buffer = b; src.connect(g); g.connect(out.node); src.start(); spoken++;
+    if (out.duck) out.duck(0.6, 0.6);
     const me = now0 = { src, g };
     src.onended = () => { try { g.disconnect(); } catch (e) { /* gone */ } if (now0 === me) now0 = null; };
   }
@@ -243,6 +247,8 @@
   let api = null, el = null, Q = {};                       // el = #comms; Q = its parts
   let open = false, closing = 0, fid = null, scene = '', speaking = false;
   let page = null, after = null, list = [], listAt = 0, hubSig = '', heard = new Set(), youSaid = '', firstPage = true, facts = '';
+  let pageAt = 0, pickAt = -1e9, phrase = null;                           // when this page began (a press meant for the answer before it does not end it); the voice under a page shown whole
+  const PAGE_GUARD = 350, FRAME_MAX = 0.1;                // ms; and the most of the clock one drawn picture may take, in seconds: 2 to 4 letters
   let talkPage = 0, downAt = 0, inputAt = 0, keyed = false, waveLvl = 0, waveOn = false, tickAt = 0, giftLine = 0, moveAsked = false, notReadyShown = false, justMet = '', firstCall = false, callOpt = null;
   const ACT = { S: null };
   const SNSx = () => root.SNS;
@@ -304,7 +310,7 @@
     const b = e.target.closest('[data-cm]');
     if (!b) {
       if (!Q.why.hidden) { Q.why.hidden = true; relHtml(); return; }
-      if (e.target.closest('.cm-view,.cm-right,.cm-in')) advance();
+      if (e.target.closest('.cm-view,.cm-right,.cm-in')) advance(true);
       return;
     }
     const k = b.dataset.cm;
@@ -314,7 +320,7 @@
     if (k === 'rel') { sfx('click'); Q.why.hidden = !Q.why.hidden; relHtml(); return; }
     if (k === 'chip') { if (isCrew(b.dataset.f) && !reached(b.dataset.f)) { sfx('deny'); result(`${esc(short(b.dataset.f))} has not called yet.`); return; } if (b.dataset.f !== fid) { sfx('tab'); openChannel(b.dataset.f, { from: 'chip' }); } return; }
     if (k === 'ans') {
-      if (e.detail > 0 && downAt < listAt + 60) return;    // a tap that was already on its way when the answers appeared
+      if (e.detail > 0 && downAt < Math.max(listAt + 60, pickAt + PAGE_GUARD)) return;    // a tap that was already on its way when the answers appeared, or the second half of a double click
       choose(+b.dataset.i);
     }
   }
@@ -451,17 +457,19 @@
     Q.words.innerHTML = queue.map(p => `<div class="cm-page cm-sizer" aria-hidden="true"><p class="cm-main${p.act ? ' act' : ''}">${esc(p.main)}</p>${p.under ? `<p class="cm-under">${esc(p.under)}</p>` : ''}</div>`).join('') + '<div class="cm-page cm-live"></div>';
     Q.live = Q.words.lastChild;
     Q.words.scrollTop = 0;
-    showPage(o.word || '', !!o.instant || api.calm());
+    showPage(o.word || '', !!o.instant);
   }
   function showPage(word, instant) {
     const p = queue[qi], plan = planSpeech(fid, p.main, { first: firstPage, silent: p.act });
     if (!p.act) firstPage = false;
     let w0 = -1, w1 = -1;
     if (word) { const re = new RegExp('\\b' + word + '\\b', 'g'); let m; while ((m = re.exec(p.main))) { w0 = m.index; w1 = w0 + word.length; } }
-    page = { p, plan, t0: now(), n: -1, si: 0, w0, w1, late: w0 < 0, done: false };
+    page = { p, plan, x: 0, seen: 0, n: -1, si: 0, w0, w1, late: w0 < 0, done: false };
     layPage();
+    pageAt = now(); phrase = null;
     el.classList.remove('waiting');
-    if (instant) finishPage(); else { setTalk(!p.act); paint(0); }
+    if (!instant && speed() === Infinity) { if (plan.syl.length) phrase = { syl: plan.syl.filter(s => s.t < PHRASE + (VOICES[fid] && VOICES[fid].pre || 0)), si: 0, t0: 0 }; finishPage(); }
+    else if (instant) finishPage(); else { setTalk(!p.act); paint(0); }
   }
   // the page is built once: each stretch of text is a shown and an unseen part, and a letter moves from one to the other
   function layPage() {
@@ -497,8 +505,10 @@
   }
   function finishSay() { const f = after; after = null; el.classList.remove('waiting'); setTalk(false); if (f) f(); }
   // a tap or Enter: the first finishes the typing, the next goes on
-  function advance() {
+  // (by hand: the second half of a double click, or a key pressed twice, was meant for what stood there before this page)
+  function advance(hand) {
     inputAt = now();
+    if (hand && page && inputAt - pageAt < PAGE_GUARD) return true;
     if (page && !page.done) { quiet(); finishPage(); return true; }
     if (page && qi < queue.length - 1) { qi++; showPage(''); return true; }
     if (scene === 'bye') { close(); return true; }
@@ -541,6 +551,7 @@
       return;
     }
     sfx(a.sound || 'click');
+    pickAt = now();
     a.go(a);
   }
 
@@ -614,12 +625,11 @@
     const met = k => (q.prog[k] || 0) + ((give.find(x => x[0] === k) || [0, 0])[1]) >= q.need[k];
     return { R, give, full: q.any ? Object.keys(q.need).some(met) : Object.keys(q.need).every(met) };
   }
-  function request() {
-    const s = api.S(), e = E(), q = e.req, you = youFrom(arguments[0]);
+  function request(a, again) {
+    const s = api.S(), e = E(), q = e.req, you = youFrom(a);
     if (!q) { hub(); return; }
     scene = 'request';
-    const T = X().req[q.renew ? 'renew' : q.kind] || X().req.renew, id = 'req:' + q.id, known = heard.has(id) || q.accepted, key = 'req.' + (q.renew ? 'renew' : q.kind);
-    heard.add(id);
+    const T = X().req[q.renew ? 'renew' : q.kind] || X().req.renew, key = 'req.' + (q.renew ? 'renew' : q.kind);
     const show = () => {
       const q2 = E().req;
       if (!q2) { hub(); return; }
@@ -632,7 +642,8 @@
         { say: sig('think'), tag: 'No change', cls: 'last', go: () => { you0(''); hub(); } },
       ], { facts: api.reqFacts(fid, E()) });
     };
-    say(pool(key + '.ask', T.ask), { you, instant: known }, show);
+    if (again) { you0(you); show(); return; }               // after a part delivery their last words stay; the facts and answers are new
+    say(pool(key + '.ask', T.ask), { you }, show);
   }
   function give(a, T, key) {
     const s = api.S(), r0 = E().rel, q = E().req, reward = q && q.reward ? Object.assign({}, q.reward) : null, t0 = E().treaty;
@@ -640,10 +651,8 @@
     if (!r.ok) { result(esc(r.msg)); request(a); return; }
     keep();
     if (r.done) say(pool(key + '.done', T.done), { you: a.say }, () => { moved(r0, [reward ? '+' + Object.keys(reward).map(k => `${api.fmt(reward[k])} ${api.res(k)}`).join(', +') : '', E().treaty > t0 ? treatyName(fid) + ' restored' : ''].filter(Boolean).join(' · ')); hub(); });
-    else say(pool(key + '.part', T.part), { you: a.say }, () => { result('Delivered what you had.'); if (E().req) { heard.add('req:' + E().req.id); requestAgain(); } else hub(); });
+    else say(pool(key + '.part', T.part), { you: a.say }, () => { result('Delivered what you had.'); if (E().req) request({ say: youSaid }, true); else hub(); });
   }
-  // the same request again after a part delivery: their last words stay, the facts and answers are new
-  function requestAgain() { const w = Q.words.innerHTML, r = Q.res.innerHTML; request({ say: youSaid }); Q.words.innerHTML = w; Q.live = Q.words.lastChild; result(r); }
   const youFrom = a => (a && a.say) || '';
   const you0 = t => { youSaid = t; Q.you.hidden = !t; };
 
@@ -652,9 +661,8 @@
     const s = api.S(), e = E(), step = e.treaty + 1, T = X().treaty[step], b = T ? SNSx().treatyBlock(s, fid) : 'x';
     if (!T) { hub(); return; }
     scene = 'treaty';
-    const id = `treaty:${fid}:${step}:${b ? 0 : 1}`, known = heard.has(id), nm = nextTreaty(), key = `treaty.${step}.`;
-    heard.add(id);
-    say(pool(key + (b ? 'notyet' : 'ready'), b ? T.notyet : T.ready, { treaty: nm }), { you: youFrom(a), instant: known }, () => answers([
+    const nm = nextTreaty(), key = `treaty.${step}.`;
+    say(pool(key + (b ? 'notyet' : 'ready'), b ? T.notyet : T.ready, { treaty: nm }), { you: youFrom(a) }, () => answers([
       { say: sig('sign'), tag: `Sign the ${esc(nm)}`, tagCls: 'up', off: b ? b.replace(/\.$/, '') : '', sound: 'victory', go: x => {
         const r = SNSx().signTreaty(api.S(), fid);
         if (!r.ok) { result(esc(r.msg)); return; }
@@ -670,8 +678,8 @@
     const s = api.S(), e = E(), I = e.intent;
     if (!I) { hub(); return; }
     scene = 'move';
-    const vars = { world: worldName(I.target), time: api.time(api.timer('intent:' + fid)) }, id = `move:${fid}:${I.target}`, known = heard.has(id), M = X().move, K = SNSx().INTENTS[I.kind];
-    heard.add(id); moveAsked = false;
+    const vars = { world: worldName(I.target), time: api.time(api.timer('intent:' + fid)) }, M = X().move, K = SNSx().INTENTS[I.kind];
+    moveAsked = false;
     const deed = (fn, k, x) => { const r0 = E().rel, r = SNSx()[fn](api.S(), fid); if (!r.ok) { result(esc(r.msg)); return; } keep(); say(pool('move.' + k, M[k], vars), { you: x.say }, () => { moved(r0); hub(); }); };
     const off = b => b ? b.replace(/\.$/, '') : '';
     const show = () => {
@@ -684,7 +692,7 @@
         { say: sig('undecided'), tag: 'No change', cls: 'last', go: () => { you0(''); hub(); } },
       ], { facts: api.moveFacts(fid, E()) });
     };
-    say(pool('move.tell', M.tell, vars), { you: youFrom(a), instant: known }, show);
+    say(pool('move.tell', M.tell, vars), { you: youFrom(a) }, show);
   }
 
   // ---- gift and envoy, one group
@@ -933,17 +941,27 @@
     if (api.closed) api.closed(fid);
   }
   // called once per display frame by ui.js while a channel is open, in place of the 3D world
-  let framed = 0, idleT = 0;
+  let framed = 0, idleT = 0, sylAt = 0;
   function frame() {
     if (!open) return;
     const t = framed = now();
-    if (el.classList.contains('opening')) warm();
+    warm();
     if (page && !page.done) {
-      const g = page, x = (t - g.t0) / 1000, at = g.plan.at;
-      while (g.si < g.plan.syl.length && g.plan.syl[g.si].t <= x) { const s = g.plan.syl[g.si++]; if (x - s.t < 0.12) syllable(s.v, s.vi); waveLvl = 1; }
+      // the page's own clock: it starts with the first picture that shows it, and a slow moment (saving, loading) holds it instead of
+      // swallowing the first letters and syllables
+      const g = page, k = speed(), at = g.plan.at;
+      if (g.seen) g.x += Math.min(FRAME_MAX, Math.max(0, (t - g.seen) / 1000)) * (k === Infinity ? 4 : k);
+      g.seen = t;
+      const x = g.x;
+      while (g.si < g.plan.syl.length && g.plan.syl[g.si].t <= x) { const s = g.plan.syl[g.si++]; if (k <= 1 || t - sylAt >= (VOICES[fid] || VOICES.static).step * 900) { syllable(s.v, s.vi); sylAt = t; } waveLvl = 1; }
       let n = Math.max(0, g.n); while (n < at.length && at[n] <= x) n++;
       if (!g.late && x >= at[g.w0] + 0.5) { g.late = true; g.dirty = true; }
       if (n >= at.length && g.late && x >= g.plan.end && (g.w0 < 0 || x >= at[g.w0] + 1.3)) finishPage(); else paint(n);
+    }
+    if (phrase) {
+      if (!phrase.t0) phrase.t0 = t;
+      while (phrase.si < phrase.syl.length && phrase.syl[phrase.si].t <= (t - phrase.t0) / 1000) { const s = phrase.syl[phrase.si++]; syllable(s.v, s.vi); waveLvl = 1; waveOn = true; }
+      if (phrase.si >= phrase.syl.length) phrase = null;
     }
     waveLvl *= speaking ? 0.955 : 0.88;
     drawWave(t / 1000);
@@ -974,7 +992,7 @@
     if (/^[1-9]$/.test(k)) { if (!e.repeat && list[+k - 1]) { keyed = true; choose(+k - 1); } e.preventDefault(); return true; }
     if (k === 'Enter' || k === ' ') {
       const f = document.activeElement, b = f && f !== el && el.contains(f) && f.closest('button');
-      if (typing() || !b) { keyed = true; e.preventDefault(); if (!e.repeat) advance(); }
+      if (typing() || !b) { keyed = true; e.preventDefault(); if (!e.repeat) advance(true); }
       // an answer is final: the key that ended the text, still held or pressed a second time, must not give one unread
       else if (b.dataset.cm === 'ans' && (e.repeat || now() - listAt < 400)) e.preventDefault();
       return true;                                          // on a button the browser's own click does it

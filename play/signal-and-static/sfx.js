@@ -2134,7 +2134,7 @@ function baseFrame(s, camera, dt) { if (ready()) try { live.baseFrame(s, camera,
 function defenseFrame(bd, camera, dt) { if (ready()) try { live.defenseFrame(bd, camera, dt); } catch (e) { /* audio optional */ } }
 function world(name, x, z) { if (ready()) try { live.world(name, x, z); } catch (e) { /* audio optional */ } }
 // the order chirps (sfx_comms.js) play through this mix, so the volume sliders and the limiter apply to them too
-function output() { return ctx && live ? { ctx, node: live.E.ui } : null; }
+function output() { return ctx && live ? { ctx, node: live.E.ui, duck: live.duck } : null; }
 function uplinkTension(pct) { if (ready() && live && live.uplinkTension) try { live.uplinkTension(pct); } catch (e) { /* audio optional */ } }
 function setEnabled(on) {
   enabled = !!on;

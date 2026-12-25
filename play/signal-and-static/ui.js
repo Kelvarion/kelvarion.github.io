@@ -495,7 +495,7 @@ function cycleWork(key) {
   if (!ch) return null;
   return { need: SNS.chamberNeed(ch.lvl), have: ch.xp, rate: SNS.chamberRate(S, key.slice(3), SNS.ctx(S)), speed: S.chamberFocus === key.slice(3) ? 1.5 : 1, pop: true };
 }
-const calmBars = () => !!(window.matchMedia && matchMedia('(prefers-reduced-motion:reduce)').matches);
+const calmBars = () => !!(window.SNSMotion && SNSMotion.less());
 // one step of a cycle per frame; returns the fill's width as a fraction, or null for a bar that shows real progress
 function cycleStep(key, W, now) {
   const C = cycles[key] || (cycles[key] = { ph: (key.length * 0.37) % 1, at: now, on: false, wraps: 0 });
@@ -1014,7 +1014,10 @@ function setCaretMode(m) {
 }
 const caretOn = () => caretMode !== 'off';
 const caretLegacy = () => caretMode === 'full' || caretMode === 'brief';
-const calmMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+// how fast spoken text types (Settings, Comfort): the channels and Caret. Letters appearing in place are no movement, so reduced motion does not end them.
+const TEXT_SPEED = 'sns_textspeed', TEXT_SPEEDS = { slow: 0.6, normal: 1, fast: 1.8, instant: Infinity };
+const textSpeed = () => { try { const v = localStorage.getItem(TEXT_SPEED); return TEXT_SPEEDS[v] ? v : 'normal'; } catch (_) { return 'normal'; } };
+const calmMotion = () => !!(window.SNSMotion && SNSMotion.less());   // motion.js: the setting "Motion", which follows the device unless the player chose
 // The seen list. A save without one comes from before Caret, so what it has already met counts as heard: anyone who
 // has raided has met the stages, the turret, melee slots, jamming and the orders; two wins (or a Rollback) the purge
 // pulse; each base already online its bay puzzle. Rollback rebuilds the state without the list, and this rebuilds it
@@ -1096,7 +1099,7 @@ function caretType(root, lines, o = {}) {
     paint();
     if (T.n >= T.total) { finish(); return; }
     const c = T.text[T.n - 1];
-    T.timer = setTimeout(tick, /[.?!]/.test(c) ? 220 : /[:;]/.test(c) ? 140 : c === ',' ? 70 : 16);
+    T.timer = setTimeout(tick, (/[.?!]/.test(c) ? 220 : /[:;]/.test(c) ? 140 : c === ',' ? 70 : 16) / (TEXT_SPEEDS[textSpeed()] || 1));
   };
   T.show = li => {
     clearTimeout(T.timer);
@@ -1104,7 +1107,7 @@ function caretType(root, lines, o = {}) {
     root.classList.remove('done');
     root.classList.toggle('more', li < lines.length - 1);
     if (step) step.textContent = `${li + 1}/${lines.length}`;
-    if (caretMode !== 'brief' && !calmMotion()) { T.n = 0; paint(); T.timer = setTimeout(() => { talk(true); tick(); }, li ? 0 : o.delay || 0); }
+    if (caretMode !== 'brief' && textSpeed() !== 'instant') { T.n = 0; paint(); T.timer = setTimeout(() => { talk(true); tick(); }, li ? 0 : o.delay || 0); }
     else { caretVoice(0); finish(); }
   };
   T.tap = () => {
@@ -1121,8 +1124,7 @@ let caretCardT = null;   // the open card's typer (a system or broadcast card, t
 function caretSayHtml(lines, o = {}) {
   const L0 = (lines || []).filter(Boolean);
   if (!L0.length || !caretOn()) return '';
-  // Reduced Motion: every line at once, as one paragraph
-  const L = calmMotion() && L0.length > 1 ? [L0.join(' ')] : L0, typed = caretMode !== 'brief' && !calmMotion();
+  const L = L0, typed = caretMode !== 'brief' && textSpeed() !== 'instant';
   // each line is laid out unseen in the same grid cell, so the bubble is as tall as its longest line from the start
   const sizers = L.length > 1 ? L.map(l => `<span class="cs-sizer" aria-hidden="true">${caretInline(l)}</span>`).join('') : '';
   return `<div class="caret-say${o.cls ? ' ' + o.cls : ''}${L.length > 1 ? ' more' : ''}" data-act="caret_tap" role="button" tabindex="0" data-lines="${esc(JSON.stringify(L))}"${o.dismiss ? ' data-dismiss="1"' : ''}${o.intro && caretMode !== 'brief' ? ' data-intro="1"' : ''}${o.delay ? ` data-delay="${o.delay}"` : ''} aria-label="${esc('Caret: ' + L.map(caretPlain).join(' '))}">`
@@ -1748,7 +1750,7 @@ function flyReward(gives, sid) {
   if (!gives || typeof document === 'undefined') return;
   setTimeout(() => flyRewardNow(gives, sid), 220);   // a counter this step reveals is drawn on the next frames: aim at it once it is there
 }
-const lessMotion = () => { try { return document.documentElement.classList.contains('calm') || matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (_) { return false; } };
+const lessMotion = calmMotion;
 function flyRewardNow(gives, sid) {
   const keys = Object.keys(gives).filter(k => gives[k] > 0), W = innerWidth, H = innerHeight;
   const cb = coachEl && !coachEl.hidden ? coachEl.querySelector('.co-bubble') : null, cr = cb && cb.getBoundingClientRect();
@@ -2746,11 +2748,11 @@ function qualLine(qi) {
 }
 let lastQline = 0;
 // Comfort (item 59): kept on this device, not in the save. A missing value is the default: flashes on, the others off.
-const COMFORT = { flash: ['sns_flash', true], calm: ['sns_calm', false], patterns: ['sns_patterns', false] };
+const COMFORT = { flash: ['sns_flash', true], patterns: ['sns_patterns', false] };
 function comfortOn(k) { const [key, def] = COMFORT[k]; try { const v = localStorage.getItem(key); return v == null ? def : v === '1'; } catch (_) { return def; } }
 function comfortApply() {
   const c = document.documentElement.classList;
-  c.toggle('no-flash', !comfortOn('flash')); c.toggle('calm', comfortOn('calm')); c.toggle('patterns', comfortOn('patterns'));
+  c.toggle('no-flash', !comfortOn('flash')); c.toggle('patterns', comfortOn('patterns'));
 }
 comfortApply();
 function showSettingsMenu() {
@@ -2780,10 +2782,11 @@ function showSettingsMenu() {
       <div class="set-row"><span>Paint</span>${paintRowHtml()}</div>`)}
     ${sec('Comfort', `
       ${row('Text size', '', seg('textsize', window.SNSTextSize ? window.SNSTextSize.get() : 100, (window.SNSTextSize ? window.SNSTextSize.STEPS : [100]).map(p => [p, p + '%'])))}
+      ${row('Text speed', 'When somebody speaks to you.', seg('textspeed', textSpeed(), [['slow', 'Slow'], ['normal', 'Normal'], ['fast', 'Fast'], ['instant', 'Instant']]))}
       ${window.World && World.setShake ? row('Camera shake', '', sw('comfort', 'shake', World.getShake())) : ''}
       ${window.SNSTouch && SNSTouch.able() ? row('Vibration', 'Short ticks for presses, hits and alerts.', sw('comfort', 'buzz', SNSTouch.on)) : ''}
       ${row('Flashes', 'Light bursts at the edge of the screen.', sw('comfort', 'flash', comfortOn('flash')))}
-      ${row('Less movement', 'Panels and rewards stop moving.', sw('comfort', 'calm', comfortOn('calm')))}
+      ${row('Motion', 'Reduced: panels, rewards and the camera stop moving.', seg('motion', window.SNSMotion ? SNSMotion.get() : 'system', [['system', 'Follow system'], ['full', 'Full'], ['reduced', 'Reduced']]))}
       ${row('Colour patterns', 'Stripes and lines beside red and green.', sw('comfort', 'patterns', comfortOn('patterns')))}`)}
     ${sec('Game', `
       ${row(`<span class="set-caret">${caretFace('xs')}Hints from Caret</span>`, '', seg('caret', caretMode, [['adaptive', 'When needed'], ['full', 'All, with voice'], ['brief', 'Short'], ['off', 'Off']]))}
@@ -3319,7 +3322,7 @@ function awayReport(rep, title, extra = {}) {
   if (S.siege) lastSiegePosted = S.siege.postedT;
 }
 function triggerFxFlash() {
-  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  if (calmMotion()) return;
   const el = $('fxflash');
   if (!el) return;
   el.classList.remove('go');
@@ -4602,7 +4605,7 @@ function raidFxText(R, now) {
       fx.text = '';
     }
   }
-  if (!lootFly.q.length || now - lootFly.at < 160 || matchMedia('(prefers-reduced-motion:reduce)').matches) { if (R.status !== 'active' && !R.fx.length) lootFly.q.length = 0; return; }
+  if (!lootFly.q.length || now - lootFly.at < 160) { if (R.status !== 'active' && !R.fx.length) lootFly.q.length = 0; return; }
   lootFly.at = now;
   const it = lootFly.q.shift(), view = $('view'), p = World.projectGround(it.x, it.y, 1);
   const goal = document.querySelector('#raidhud .rh-loot') || document.querySelector('#raidhud .rh-center');
@@ -4612,8 +4615,8 @@ function raidFxText(R, now) {
   el.innerHTML = it.parts.map(t => { const m = /^(\+\S+) (.+)$/.exec(t), k = m && LOOT_WORD[m[2]]; return k ? rc(k, esc(m[1])) : `<b>${esc(t)}</b>`; }).join('');
   view.appendChild(el);
   const at = (x, y, s) => `translate(${Math.round(x)}px,${Math.round(y)}px) translate(-50%,-50%) scale(${s})`;
-  const a = at(p.x - vr.left, p.y - vr.top, 1), b = at(g.left + g.width / 2 - vr.left, g.top + g.height / 2 - vr.top, 0.7);
-  const an = el.animate([{ transform: a, opacity: 1 }, { transform: a, opacity: 1, offset: 0.2 }, { transform: b, opacity: 1, offset: 0.92 }, { transform: b, opacity: 0 }], { duration: 750, easing: 'ease-in' });
+  const a = at(p.x - vr.left, p.y - vr.top, 1), b = at(g.left + g.width / 2 - vr.left, g.top + g.height / 2 - vr.top, 0.7), still = lessMotion();   // less movement: the amount stands where it was won and fades
+  const an = el.animate([{ transform: a, opacity: 1 }, { transform: a, opacity: 1, offset: 0.2 }, { transform: still ? a : b, opacity: 1, offset: 0.92 }, { transform: still ? a : b, opacity: 0 }], { duration: 750, easing: 'ease-in' });
   an.onfinish = an.oncancel = () => el.remove();
 }
 // ---------------------------------------------------------------- marks over the field while a raid runs (24 Dec 2026)
@@ -9195,7 +9198,7 @@ function berylBannerShow(p) {
   el.classList.remove('show'); void el.offsetWidth; el.classList.add('show');   // restart the entrance
   const calm = calmMotion();
   const now = performance.now();
-  BERYL_BANNER.until = now + (calm ? 2200 : 3500);
+  BERYL_BANNER.until = now + 3500;   // read as long with less movement
   BERYL_BANNER.outAt = BERYL_BANNER.until - 400;
   BERYL_BANNER.flashUntil = now + 1200;
   berylChipFlash(true);
@@ -11840,6 +11843,14 @@ function act(a, d) {
       if (window.World && World.setTimeOfDay) World.setTimeOfDay(d.v);
       showSettingsMenu();
       $('modal').querySelector(`[data-act="tod"][data-v="${d.v}"]`)?.focus();
+      return;
+    case 'motion':
+      if (window.SNSMotion) SNSMotion.set(d.v);
+      if ($('modal').querySelector('#settings-title')) { showSettingsMenu(); $('modal').querySelector(`[data-act="motion"][data-v="${d.v}"]`)?.focus(); }
+      return;
+    case 'textspeed':
+      if (TEXT_SPEEDS[d.v]) try { localStorage.setItem(TEXT_SPEED, d.v); } catch (_) { /* this session only */ }
+      if ($('modal').querySelector('#settings-title')) { showSettingsMenu(); $('modal').querySelector(`[data-act="textspeed"][data-v="${textSpeed()}"]`)?.focus(); }
       return;
     case 'textsize':
       if (window.SNSTextSize) window.SNSTextSize.set(d.v);

@@ -65,7 +65,7 @@
 
   // ---- the page's own buzzer
   const mq = q => { try { return !!(root.matchMedia && root.matchMedia(q).matches); } catch (_) { return false; } };
-  const calm = () => (doc && doc.documentElement.classList.contains('calm')) || mq('(prefers-reduced-motion: reduce)');
+  const calm = () => (root.SNSMotion ? root.SNSMotion.less() : mq('(prefers-reduced-motion: reduce)'));
   const low = () => { try { return !!(root.World && root.World.getQuality && root.World.getQuality() === 'low'); } catch (_) { return false; } };
   // a phone or a tablet: the finger is the main pointer. A desktop browser has navigator.vibrate too, and must stay still.
   const able = () => !!(root.navigator && typeof root.navigator.vibrate === 'function') && mq('(pointer: coarse)');
