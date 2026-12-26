@@ -24,6 +24,7 @@
 .fx-steps li::before{content:counter(fx);display:flex;align-items:center;justify-content:center;width:32px;height:32px;margin-bottom:10px;border:1px solid var(--ink);font:700 15px/1 var(--mono)}
 .fx-steps b{display:block;font:700 17px/1.3 var(--serif)}
 .fx-steps span{display:block;margin-top:4px;color:var(--muted);font-size:14.5px;line-height:1.5}
+.fx-real{margin:0 0 22px}
 .fx-case{border:1px solid var(--line2);background:#fff;margin:0 0 22px}
 .fx-case>header{padding:16px 18px;border-bottom:1px solid var(--line)}
 .fx-case>header p{margin:0 0 4px;font:600 12.5px/1.3 var(--sans);letter-spacing:.07em;text-transform:uppercase;color:var(--warm)}
