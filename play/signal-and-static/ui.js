@@ -11,7 +11,7 @@ const SFX = (() => {
   const quiet = { enabled: false, musicEnabled: false, volume: 0, fxVolume: 0, musicVolume: 0 };
   return new Proxy(quiet, { get: (t, k) => (k in t ? t[k] : () => {}) });
 })();
-const KEY = 'sns_alpha_v2';
+const KEY = window.SNS_SAVE_KEY || 'sns_alpha_v2';   // a test page that plays on its own save names it before this file loads
 // Closed beta (7 Dec 2026). index.html holds the version, the release flag and the two outside links; the release
 // build (tools/build_release.py) flips SNS_RELEASE, which ignores every dev hook and hides Time Lapse and Developer
 // Tools. The source folder keeps all of them. SNST is telemetry.js (opt-in stats, a no-op here); SNSSaveCode is
@@ -126,13 +126,33 @@ function rigView(kind, op) {
   const have = Math.floor(t.rigs?.[kind] || 0), queued = cap - room - have;
   const max = op ? SNS.maxOutpostRigs(S, op, kind) : SNS.maxRigs(S, kind);
   const n = room ? pickBuyN(max, room) : 0;
-  const cost = !room ? null : op ? SNS.outpostRigCost(op, kind, n) : SNS.rigCost(S, kind, n);
+  const cost = !room ? null : op ? SNS.outpostRigCost(op, kind, n, S) : SNS.rigCost(S, kind, n);
   return { cap, room, have, queued, max, n, cost, full: !room, can: !!cost && SNS.canAfford(S, cost) };
 }
-function saturatedNote(...views) {
-  const v = views.filter(x => x.full);
-  return v.length ? `<div class="cc-link small">Site Saturated (${v.map(x => `${x.cap}/${x.cap}`).join(' · ')}). Upgrade the Workshop or expand to a new Outpost</div>` : '';
+// Ruling 360-A: a full line points to where the next worker pays back soonest (sim rigSites), and when every site is full to the
+// next base to take. { act, data, name, short, have, cap }, or null when there is nowhere to go yet.
+const siteShort = n => /^(The )?\S+/.exec(String(n || ''))[0];
+function siteJump(kind, here) {
+  const best = SNS.rigSites(S, kind).find(x => x.id !== here);
+  if (best) return { act: 'visit_base', data: { id: best.id }, name: best.name, short: best.id === 'hq' ? 'Command' : siteShort(best.name), have: best.have, cap: best.cap, secs: best.secs };
+  if (!(S.stage == null || S.stage >= GSTEP.fill)) return null;
+  const nb = beatableBase() || (S.worldBases || []).find(b => !b.cleared);
+  if (nb) return { act: 'next_base', data: { id: nb.id }, name: nb.name, short: 'Next base' };
+  return SNS.galaxyOpen(S) ? { act: 'screen', data: { s: 'galaxy' }, name: 'the Star Chart', short: 'Star Chart' } : null;
 }
+// another site whose next Hauler pays back at least three times sooner than the one here
+function siteSooner(here) {
+  const L = SNS.rigSites(S, 'harv'), me = L.find(x => x.id === here), best = L[0];
+  return me && best && best.id !== here && best.secs * 3 <= me.secs ? siteJump('harv', here) : null;
+}
+const dataAttrs = d => Object.entries(d).map(([k, v]) => ` data-${k}="${esc(v)}"`).join('');
+function siteFullNote(kind, op, cls) {
+  const v = rigView(kind, op); if (!v.full) return '';
+  const what = kind === 'harv' ? 'Haulers' : 'Cell Runners', j = siteJump(kind, op ? op.id : 'hq');
+  const go = !j ? '' : ` <button class="btn sm" data-act="${j.act}"${dataAttrs(j.data)}>${j.act === 'visit_base' ? `${esc(j.name)}: ${j.have}/${j.cap}` : j.act === 'next_base' ? `Take ${esc(j.name)}` : 'Open the Star Chart'}</button>`;
+  return `<div class="${cls || 'cc-link small'} site-full"><span>All ${v.cap} ${what} work here. More places wait at ${j && j.act === 'visit_base' ? 'another site.' : 'the next base you take.'}</span>${go}</div>`;
+}
+const saturatedNote = op => siteFullNote('harv', op) + siteFullNote('tap', op);
 let confirm = null, lastHudText = 0, lastRaidHud = 0, raidEndedShown = false, lastStructSig = '';
 let currentCmds = [];
 let goalCue = '';   // the console action the goal bar is asking for right now (renderMission sets it): that card takes the pulse
@@ -140,11 +160,13 @@ let goalCue = '';   // the console action the goal bar is asking for right now (
 let raidUsesTouch = (() => {
   try {
     const mq = q => window.matchMedia(q).matches;
-    return navigator.maxTouchPoints > 0 || ('ontouchstart' in window)
-      || mq('(pointer: coarse)') || mq('(hover: none)')
+    return mq('(pointer: coarse)') || (navigator.maxTouchPoints > 0 && mq('(hover: none)'))
       || !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
   } catch (_) { return false; }
 })();
+// 25 Dec 2026: the device decides, not the last movement. A phone (no fine pointer) always says "tap", a computer without a
+// touch screen always says "click"; only a device that has both follows the player's last press.
+const bothPointers = () => { try { return navigator.maxTouchPoints > 0 && matchMedia('(any-pointer: fine)').matches && matchMedia('(any-pointer: coarse)').matches; } catch (_) { return false; } };
 function syncTouchClass() {
   try { document.documentElement.classList.toggle('is-touch', !!raidUsesTouch); } catch (_) {}
 }
@@ -152,12 +174,12 @@ syncTouchClass();
 window.addEventListener('pointerdown', e => {
   if (e.pointerType) {
     const next = e.pointerType !== 'mouse';
-    if (next !== raidUsesTouch) { raidUsesTouch = next; syncTouchClass(); }
+    if (next !== raidUsesTouch && bothPointers()) { raidUsesTouch = next; syncTouchClass(); }
   }
 }, true);
 const tapWord = cap => raidUsesTouch ? (cap ? 'Tap' : 'tap') : (cap ? 'Click' : 'click');
 // With a mouse in the hand every sentence says click (24 Dec 2026). Only the word in a sentence: never an attribute's value, a class or --tap; the Help table keeps its two columns.
-const TAP_RE = /(^|[\s>("'·])([Tt])ap(?=(?: [a-z0-9<+A-Z]|[.,:]))/g;
+const TAP_RE = /(^|[\s>("'·])([Tt])ap(?=s?(?: [a-z0-9<+A-Z]|[.,:]))/g;
 const mouseWords = t => raidUsesTouch || !t || (t.indexOf('tap') < 0 && t.indexOf('Tap') < 0) || t.indexOf('help-tbl') >= 0 ? t : t.replace(TAP_RE, (m, a, b) => a + (b === 'T' ? 'Click' : 'click'));
 
 const $ = id => document.getElementById(id);
@@ -430,6 +452,146 @@ function topLever(base) {
   try { arr = SNS.leverOptions(S, base); v = Array.isArray(arr) ? arr.find(o => o && o.label && o.kind !== 'research') || null : null; } catch (_) {}
   Object.assign(leverCache, { key, t: now, v, arr });
   return v;
+}
+// The one step that makes the squads tougher today (25 Dec 2026, the first hour). A player who lost his second raid read "make
+// your squads stronger first" and nothing showed how. Each step is scored on a copy of the save with the rules' own read of the
+// base (raidBandInfo): what can be paid now with the most gain wins; `later` is a clearly bigger step that is still too dear.
+const toughCache = new Map();
+const nextBase = () => (S.worldBases || []).filter(b => !b.cleared && !b.test).sort((a, b) => (a.tier || 1) - (b.tier || 1))[0] || null;
+function toughStep(base) {
+  base = base || nextBase();
+  if (!base || !Array.isArray(base.buildings) || typeof SNS.raidBandInfo !== 'function') return null;
+  const key = base.id + '|' + S.dropships.length + '|' + S.queue.length + '|' + (S.engines.drill || {}).fuel, now = performance.now();
+  const old = toughCache.get(key); if (old && now - old.t < 1500) return old.v;
+  let v = null; try { v = toughStepNow(base); } catch (_) { v = null; }
+  if (toughCache.size > 24) toughCache.clear();
+  toughCache.set(key, { t: now, v });
+  return v;
+}
+function toughStepNow(base) {
+  const F = Object.assign({}, S, { dropships: SNS.fleetFull(S) }), T = SNS.BAND_TUNE, out = [];
+  // a base with a Reprint Bay prints a team as strong as the squads: there the autopilot's read never moves, however tough they get.
+  // The step is measured with the bay broken, which is the read the map gives a player who steers (raidBand abilityBand).
+  const read = x => { const I = SNS.raidBandInfo(x, base); return I && I.troops ? Math.exp((T.even - I.ifBroken.score) / 2) : 99; }, n0 = read(F);
+  const add = (k, cost, x, o) => { const n = read(x), gain = n0 / Math.max(1e-6, n); if (gain > 1.004) out.push(Object.assign({ k, cost, need: n, gain, ok: SNS.canAfford(S, cost) }, o)); };
+  const fl = SNS.fleetRefitCost ? SNS.fleetRefitCost(S, SNS.ctx(S)) : null;
+  if (fl && fl.missing > 0 && !S.queue.length && !S.autoRefit && SNS.canAfford(S, fl.cost)) return { step: { k: 'fill', cost: fl.cost, need: n0, gain: 1, ok: true, base: base.id }, later: null, now: n0 };
+  const free = !SNS.stripInfo(S).busy;   // the strip builds or refits one ship at a time
+  const sc = free && SNS.newDropshipCost(S), lead = F.dropships.find(d => SNS.total(d.units) > 0);
+  if (sc && lead) add('ship', sc, Object.assign({}, F, { dropships: F.dropships.concat([{ id: 'ds_next', name: 'Next', lvl: 1, units: SNS.loadoutMix(S, Object.assign({}, lead, { lvl: 1 })) }]) }), { i: S.dropships.length + 1, n: `Dropship ${S.dropships.length + 1}` });
+  const up = free && S.dropships.filter(d => !SNS.shipRefitBlock(S, d) && SNS.dropshipUpgradeCost(d)).sort((a, b) => costSum(SNS.dropshipUpgradeCost(a)) - costSum(SNS.dropshipUpgradeCost(b)))[0];
+  if (up) add('seat', SNS.dropshipUpgradeCost(up), Object.assign({}, F, { dropships: F.dropships.map(d => d.id === up.id ? Object.assign({}, d, { lvl: (up.lvl || 1) + 1, units: SNS.loadoutMix(S, Object.assign({}, up, { lvl: (up.lvl || 1) + 1 })) }) : d) }), { id: up.id, n: shortShip(up) });
+  const D = S.engines && S.engines.drill;
+  if (D && engOn('drill') && S.trial !== 'dry') { const fed = n => Object.assign({}, F, { engines: Object.assign({}, F.engines, { drill: Object.assign({}, D, { fuel: (D.fuel || 0) + n }) }) });
+    let n = Math.min(12, Math.max(1, SNS.maxEngineFuel(S, 'drill'))); if (read(fed(n)) <= 1) { let i = 1; while (i < n && read(fed(i)) > 1) i++; n = i; }
+    add('fuel', SNS.engineFuelCost(S, 'drill'), fed(n), { n: 'Squad Drill', taps: n }); }
+  if (SNS.isHomeBuilt(S, 'lab') && labIdle()) for (const r of SNS.RESEARCH) if (r.branch === 'arsenal' && canResearch(r.id)) add('research', { data: SNS.researchCost(S, r.id) }, Object.assign({}, F, { research: Object.assign({}, F.research, { [r.id]: ((F.research || {})[r.id] || 0) + 1 }) }), { id: r.id, n: r.name });
+  if (wsOpen()) for (const id of ['rifling', 'lamina']) add('refit', { salvage: SNS.workshopCost(S, id, 1) }, Object.assign({}, F, { workshop: Object.assign({}, F.workshop, { [id]: ((F.workshop || {})[id] || 0) + 1 }) }), { id, n: SNS.WORKSHOP_BY_ID[id].name });
+  out.sort((a, b) => b.gain - a.gain);
+  const step = out.find(o => o.ok) || out.slice().sort((a, b) => costFill(b.cost) - costFill(a.cost))[0] || null;
+  if (!step) return null;
+  step.base = base.id;
+  return { step, later: out.find(o => o !== step && !o.ok && o.gain > step.gain * 1.08 && step.ok) || null, now: n0 };
+}
+const TOUGH = () => window.SNS_GUIDE_TEXT.tough;
+// what is missing; Power alone is what a first hour runs out of, so the line says who brings it
+const toughMiss = cost => { const m = missingResources(cost); return (m.length === 1 && / Power$/.test(m[0]) ? TOUGH().missPower : TOUGH().miss).replace('{m}', m.join(' and ')); };
+// the rules never say less than 1.5 of a base that is too strong (fleetNeed): one number on every screen
+const times = n => n >= 10 ? 'over 10' : (n > 1.19 && n < 1.5 ? 1.5 : Math.round(n * 10) / 10).toFixed(1);
+// what the step does, what it costs or what is missing, and what it changes for this base
+function toughSay(q) {
+  const T = TOUGH(), s = q.step, fill = t => t.replace('{n}', s.n || '').replace('{i}', s.i || '');
+  return { does: fill(T.say[s.k]), cost: s.ok ? (s.taps > 1 ? T.costTap : T.cost).replace('{c}', costPlain(s.cost).replace(/ · /g, ', ')) : toughMiss(s.cost),
+    gain: q.now <= 1.05 || s.k === 'fill' ? '' : s.need <= 1 ? (s.taps > 1 ? T.fairTaps.replace('{t}', s.taps) : T.fair) : times(q.now) !== times(s.need) ? (s.taps > 1 ? T.gainTaps.replace('{t}', s.taps) : T.gain).replace('{a}', times(q.now)).replace('{b}', times(s.need)) : '',
+    later: q.later ? T.later.replace('{n}', q.later.n).replace('{m}', missingResources(q.later.cost).join(' and ')) : '' };
+}
+const toughBtn = (id, cls) => `<button class="${cls || 'btn primary'}" data-act="tough_go" data-id="${esc(id || '')}">${ico('scrapper')} ${esc(TOUGH().btn)}</button>`;
+// "Needs about 3x your squads" stands where "Out of reach" stood (the same number as the rules' leverGap)
+function bandShort(b, k) {
+  if (k !== 'out') return BAND_SHORT[k];
+  let g = null; try { g = SNS.leverGap(S, b); } catch (_) {}
+  const q = toughStep(b); if (q && q.now <= 1.19) return TOUGH().hard;   // full squads would do better than the crews aboard now
+  const n = q ? +times(q.now).replace('over ', '') : g && g.need; return !n ? BAND_SHORT.out : n >= 10 ? TOUGH().needsBig : TOUGH().needs.replace('{n}', n.toFixed(1).replace(/\.0$/, ''));
+}
+let toughCue = null;
+// Power alone is missing, the wait is over a minute and a Cell Runner can be paid: the seconds to wait, else 0. The way then leads to the Runner button first.
+function powerWait(cost) {
+  const m = missingResources(cost); if (m.length !== 1 || !(cost.power > S.res.power)) return 0;
+  const w = (cost.power - S.res.power) / Math.max(0.01, (S.rate && S.rate.power) || 0);
+  return w > 60 && SNS.rigRoom(S, false, 'tap') > 0 && SNS.canAfford(S, SNS.rigCost(S, 'tap', 1)) && rv('kite') ? w : 0;
+}
+// the map's card for a next target that is still too strong: the sentence, the price and the button
+function toughRowHtml(b) {
+  const q = toughStep(b), t = q && toughSay(q);
+  if (S.queue.length && q && q.now <= 1.19) {   // after a lost raid the seats fill by themselves: how long that takes, and the step for the time until then
+    const f = SNS.troopFinishQuote(S), T = TOUGH();
+    return `<div class="wp-tough"><div class="small">${esc(T.trainLeft.replace('{t}', fmtSecs(guideTrainSecs())))}</div>${firstLossTxt(firstLossWait())}${f && f.ok ? `<div class="small mute">${esc(T.trainNow.replace('{n}', f.price))}</div>` : ''}<div class="wp-two">${toughBtn(b.id)}<button class="btn" data-act="defeat_lever" data-l="jump_unlock" data-b="barracks">${esc(T.trainBtn)}</button></div></div>`;
+  }
+  if (q && q.now <= 1.19) return `<div class="wp-tough"><div class="small">${esc(TOUGH().fillFirst)}</div><button class="btn primary" data-act="defeat_lever" data-l="jump_unlock" data-b="barracks">${ico('scrapper')} ${esc(TOUGH().fillBtn)}</button></div>`;   // 1.19 is where the read of a player who steers turns even: only the crews are missing
+  return `<div class="wp-tough">${t ? `<div class="small">${esc(t.does)}</div><div class="small mute">${esc(t.cost)}</div>` : ''}${S.queue.length && guideTrainSecs() > 60 ? `<div class="small mute">${esc(TOUGH().trainLeft.replace('{t}', fmtSecs(guideTrainSecs())))}</div>${firstLossTxt(firstLossWait())}` : ''}${toughBtn(b.id)}</div>`;
+}
+function toughGo(id) {
+  const base = (S.worldBases || []).find(b => b.id === id) || nextBase(), q = toughStep(base);
+  if (S.raid) act('raid_finish', {});
+  if ($('modal').innerHTML.trim()) modal('');
+  exitBuildMode();
+  const s = q && q.step;
+  if (!s) { SNS.visitBase(S, 'hq'); focusBaseBuilding('barracks'); return; }
+  if (powerWait(s.cost)) { toughCue = { k: 'runner', at: performance.now(), was: 0, cost: s.cost }; SNS.visitBase(S, 'hq'); focusBaseBuilding('hq'); return; }
+  toughCue = Object.assign({ at: performance.now(), was: toughMark(s) }, s, { q });
+  if (s.k === 'ship' || s.k === 'seat') { SNS.visitBase(S, 'hq'); focusBaseBuilding('hangar'); if (s.k === 'seat') { BB.openWin('ships'); renderAll(); } }
+  else if (s.k === 'fill') { SNS.visitBase(S, 'hq'); focusBaseBuilding('barracks'); }
+  else if (s.k === 'fuel') { pipeTab = 'engines'; selPipe = 'drill'; pipeFold = false; act('screen', { s: 'pipeline' }); }
+  else if (s.k === 'research') act('screen', { s: 'research' });
+  else act('ws_row', { id: s.id });
+}
+// a number that changes when the step is done
+function toughMark(s) {
+  switch (s.k) {
+    case 'ship': return S.dropships.length + SNS.stripPendingBuilds(S);
+    case 'seat': return S.dropships.reduce((a, d) => a + (d.lvl || 1) + (d.job ? 1 : 0), 0);
+    case 'fill': return S.queue.length;
+    case 'fuel': return S.engines.drill.fuel || 0;
+    case 'runner': return 0;
+    case 'research': return (S.lab || []).length + ((S.research || {})[s.id] || 0) * 10;
+    default: return (S.workshop || {})[s.id] || 0;
+  }
+}
+const TOUGH_SEL = { fill: () => ['[data-act="refit_fleet"]'], ship: () => ['[data-act="buy_dropship"]'], seat: s => [`[data-act="ship_upgrade"][data-id="${s.id}"]`, '#basebar [data-act="bb_win"][data-w="ships"]'],
+  fuel: () => { const b = '[data-act="boost_eng"][data-id="drill"]'; return [document.querySelector(b) ? b : '[data-act="pick_pipe"][data-id="drill"]']; }, research: s => [`[data-act="research"][data-id="${s.id}"]`], refit: s => [`[data-act="ws_buy"][data-id="${s.id}"]`] };
+const TOUGH_AT = { runner: 'base', fill: 'base', ship: 'base', seat: 'base', fuel: 'pipeline', research: 'research', refit: 'workshop' };
+// the card that stands at the marked button until the step is done, closed or left
+function toughCard(now) {
+  // the Pipeline's first visit after the first raid won: what fuel is, one engine to tap, and what the tap gave
+  if (!toughCue && screen === 'pipeline' && !S.raid && S.stats.raidsWon > 0 && !coachesOpen() && S.stage >= SNS.STAGES.length && engOn('drill') && S.trial !== 'dry') {
+    const C = S.coachSeen = S.coachSeen || {};
+    if (!C.fuel1) { C.fuel1 = 1; if (!(S.engines.drill.fuel > 0)) { pipeTab = 'engines'; selPipe = 'drill'; pipeFold = false; renderAll(); toughCue = { k: 'fuel', first: 1, at: now, was: S.engines.drill.fuel || 0, cost: SNS.engineFuelCost(S, 'drill') }; } }
+  }
+  const s = toughCue; if (!s) return null;
+  if (S.raid || now - s.at > 240000) { toughCue = null; return null; }
+  if (screen !== TOUGH_AT[s.k]) { if (s.there) toughCue = null; return null; }   // he went elsewhere: it does not follow him
+  s.there = 1;
+  const T = TOUGH(), did = toughMark(s) - s.was, fill = t => t.replace('{n}', s.n || '').replace('{i}', s.i || '');
+  if (did > 0 && s.k !== 'fuel') { toughCue = null; if (T.done[s.k]) toast(T.done[s.k]); return null; }
+  if (s.k === 'runner') {
+    const w = powerWait(s.cost);
+    if (!w) { toughCue = null; const left = (s.cost.power - S.res.power) / Math.max(0.01, S.rate.power); if (left > 1) toast(T.runnerEnd.replace('{t}', dur(left))); return null; }
+    const hq = selBase === 'hq';
+    return { g: { kind: 'tough', line: hq ? T.runner : window.SNS_GUIDE_TEXT.state.cmdTab, bold: hq ? T.runnerBold : '', sels: [hq ? '[data-act="rig"][data-k="tap"]' : '.labels .tag[data-spot="hq"]'], tip: T.runnerTip.replace('{m}', missingResources(s.cost).join(' and ')).replace('{t}', dur(w)), tag: T.tag } };
+  }
+  let cost = s.cost, tip, win = false;
+  if (s.k === 'fuel') { cost = SNS.engineFuelCost(S, 'drill'); if (did > 0) { const q = toughStep(); const strong = !!q && q.now <= 1.05; win = strong && !S.queue.length; tip = (!q ? T.fueledAny : win ? T.fueledWin : strong ? T.winTrain.replace('{t}', fmtSecs(guideTrainSecs())) : T.fueled.replace('{a}', times(q.now))).replace('{p}', Math.round(SNS.fuelBonus(S, 'drill') * 1000) / 10); } if (did > 0 && !SNS.canAfford(S, cost)) { if (!s.end) s.end = now; if (now - s.end > (win ? 30000 : 5000)) { toughCue = null; return null; } } }
+  // two taps are in and the next would take more than a quarter of what is left: the card says so and lets go (25 Dec 2026: seven taps
+  // took nearly all the Power, and nothing said when to stop)
+  if (s.k === 'fuel' && !win && did >= 2 && (s.enough || Object.entries(cost).some(([k, v]) => v * 4 > (S.res[k] || 0)))) {
+    if (!s.enough) s.enough = now;
+    if (now - s.enough > 7000) { toughCue = null; return null; }
+    return { g: { kind: 'tough', line: T.enough, bold: '', sels: [], tip, wait: 1, tag: s.first ? T.firstTag : T.tag } };
+  }
+  const ok = SNS.canAfford(S, cost);
+  tip = tip || (ok ? T.cost.replace('{c}', costPlain(cost).replace(/ · /g, ', ')) : toughMiss(cost));
+  if (win) return { g: { kind: 'tough', line: T.winLine, bold: T.winBold, sels: ['[data-act="group"][data-g="raid"]'], tip, tag: s.first ? T.firstTag : T.tag } };   // strong enough: the frame goes from the button to the Raid tab
+  return { g: { kind: 'tough', line: fill(s.first ? T.first : T.go[s.k]), bold: fill(T.bold[s.k]), sels: TOUGH_SEL[s.k](s), tip, tag: s.first ? T.firstTag : T.tag } };
 }
 // the share of a price already in the bank (the scarcest resource decides)
 function costFill(cost) { let f = 1; for (const [k, v] of Object.entries(cost || {})) if (v > 0) f = Math.min(f, (S.res[k] || 0) / v); return Math.max(0, Math.min(1, f)); }
@@ -1309,7 +1471,28 @@ function caretDockPlace() {
   const vr = $('view').getBoundingClientRect();
   let top = Infinity;
   for (const id of ['opsdeck', 'centerconsole', 'rightconsole']) { const r = shownBox(id); if (r && r.bottom - vr.top > vr.height * 0.5) top = Math.min(top, r.top); }
-  el.style.bottom = Number.isFinite(top) ? Math.max(6, Math.round(vr.bottom - top + 8)) + 'px' : '';
+  if (!Number.isFinite(top)) el.style.bottom = '';
+  const D = caretDock, R = S && S.raid, base = Number.isFinite(top) ? Math.max(6, Math.round(vr.bottom - top + 8)) : Math.max(6, parseFloat(getComputedStyle(el).bottom) || 6);
+  if (D.at !== D.cur || D.base !== base) { D.at = D.cur; D.base = base; D.lift = 0; el.style.maxWidth = ''; }   // a new line starts at its own place; while it is up it only gives way
+  // 25 Dec 2026: the line that explains the pulse stood on "Step out", the button that decides the raid. The dock steps over every
+  // button that lies in the picture, and keeps the place of "Step out" free from the first pulse on. Where the picture is too low for
+  // that (a phone on its side) it stays down and ends before the button.
+  if (R) {
+    const box = q => { const r = q.getBoundingClientRect(); return r.width > 2 && r.height > 2 && !q.closest('[hidden]') ? r : null; };
+    const no = [...document.querySelectorAll('#raidmarks button:not([hidden]),.bay-arrow,.ln-edge,#raidhud button')].map(box).filter(Boolean);
+    const I = typeof SNS.raidStageInfo === 'function' ? SNS.raidStageInfo(R) : null;
+    if (I && I.pulse) { const B = rmBox(performance.now()), x = B.l + B.w / 2, y = B.t + B.bot - 34; no.push({ left: x - 76, right: x + 76, top: y - 24, bottom: y + 24 }); }
+    const w = () => ({ l: vr.left + el.offsetLeft, w: el.offsetWidth, h: el.offsetHeight }), roof = ($('raidhud') ? $('raidhud').getBoundingClientRect().bottom : vr.top) + 4;
+    const hit = (b, z) => no.find(r => r.left < z.l + z.w + 4 && r.right > z.l - 4 && r.top < vr.bottom - b + 4 && r.bottom > vr.bottom - b - z.h - 4);
+    let z = w(), b = base + D.lift, r = null;
+    for (let i = 0; i < 8 && (r = hit(b, z)); i++) b = Math.round(vr.bottom - r.top + 8);
+    if (vr.bottom - b - z.h < roof || hit(b, z)) {
+      const near = Math.min(...no.filter(q => q.top < vr.bottom - base + 4 && q.bottom > vr.bottom - base - z.h - 60 && q.left > z.l + 40).map(q => q.left), Infinity);
+      b = base; if (near - 8 - z.l >= 150 && near - 8 < z.l + z.w) { el.style.maxWidth = Math.floor(near - 8 - z.l) + 'px'; z = w(); if (vr.bottom - b - z.h < roof) b = base; }
+    }
+    D.lift = b - base;
+  }
+  el.style.bottom = base + (R ? D.lift : 0) + 'px';
 }
 // every raid HUD render (about 8 a second); null when there is no raid
 function caretRaidTick(R) {
@@ -1336,12 +1519,13 @@ function caretRaidTick(R) {
 // the first Hold, Retreat or Auto: the order's own line (ORDERS[o].told, kept here as `was`), said by Caret in the corner
 const CARET_ORD = {
   hold: { was: 'Holding: the squad stays put and fights only what comes into range.', say: 'Holding. They stay put and fight only what comes into range.' },
-  retreat: { was: 'Retreating to the nearest Relay Beacon or the landing point, without stopping to fight.', say: 'Retreating to the nearest Relay Beacon or the landing point, without stopping to fight.' },
+  retreat: { was: 'Retreating to its ship or the nearest Relay Beacon.', say: 'Retreating to its ship or the nearest Relay Beacon.' },
   auto: { was: 'Auto: the squad picks its own targets again.', say: 'Auto. They pick their own targets again.' },
 };
 const caretOrdLine = (o, told) => { const C = CARET_ORD[o]; return C && C.was === told ? C.say : told; };
 // The raid lessons, each from what the fight shows right now. Facts as Help › Incursions and the raid HUD state them.
 function caretRaidLessons(R, now) {
+  if (R.pullOut) return;
   const D = caretDock, B = R.buildings || [], adaptive = caretMode === 'adaptive';
   if (adaptive && !R.test && !D.retryChecked && now >= D.nextAt) {
     D.retryChecked = true;
@@ -1566,16 +1750,18 @@ function introCard(id, here) {
   if (qi >= 0) introQ.splice(qi, 1);
   if (here !== 'replay' && typeof SFX !== 'undefined') SFX.play('unlock');
   const med = SYS_MEDALLION[id] || { icon: 'cyan', color: '#2ad4ff' };
+  // the first hour: one or two plain sentences. What feeds what comes with the third base, and stands under Help all the time
+  const early = here !== 'replay' && !coachesOpen(), plain = early && window.SNS_GUIDE_TEXT.early[id];
   modal(`<div class="kicker" style="color:${med.color};font-weight:700;letter-spacing:.12em;font-size:var(--fs-1)">${here === 'replay' ? 'INTRO CARD' : 'NEW SYSTEM ONLINE'}</div>
     <div class="unlock-splash-head">
       ${unlockMedallionHtml(med.icon, med.color)}
       <div class="unlock-splash-ttl"><h2>${esc(I.name)}</h2></div>
     </div>
-    ${caretOn() ? caretSayHtml(caretCardLines(caretSysLines(id)), { dismiss: true, intro: SNS.caretIntroDue(caretState().seen, caretMode === 'brief') }) : `<p style="margin:0 0 10px">${esc(I.what)}</p>`}
-    ${I.lines ? `<ul class="intro-lines">${I.lines.map(([k, t]) => `<li><b>${esc(k)}:</b> ${esc(t)}</li>`).join('')}</ul>` : ''}
-    <div class="kv"><span>Fed by</span><b>${esc(I.fed)}</b></div>
+    ${caretOn() ? caretSayHtml(plain ? [plain] : caretCardLines(caretSysLines(id)), { dismiss: true, intro: SNS.caretIntroDue(caretState().seen, caretMode === 'brief') }) : `<p style="margin:0 0 10px">${esc(plain || I.what)}</p>`}
+    ${I.lines && !plain ? `<ul class="intro-lines">${I.lines.map(([k, t]) => `<li><b>${esc(k)}:</b> ${esc(t)}</li>`).join('')}</ul>` : ''}
+    ${early ? '' : `<div class="kv"><span>Fed by</span><b>${esc(I.fed)}</b></div>
     <div class="kv"><span>Feeds</span><b>${esc(I.feeds)}</b></div>
-    ${w5LinkStrip(id)}
+    ${w5LinkStrip(id)}`}
     <div class="row" style="gap:8px">${here === true
       ? '<button class="btn primary" data-act="intro_ok">Got it</button>'
       : `<button class="btn primary" data-act="intro_open" data-s="${id}">Open ${esc(I.name)}</button><button class="btn" data-act="closemodal">${here === 'replay' ? 'Close' : 'Later'}</button>`}</div>
@@ -1658,7 +1844,7 @@ let pipeBeat = 0, menuBeat = 0, menuBeatId = '';
 // once per menu, and one tap on Skip marks a menu done. A finished coach counts toward its chapter (sim CHAPTERS, menu_<id>).
 const upIs = id => screen === 'upgrades' && upTabNow() === id;
 const MENU_COACH = {
-  base: { due: () => screen === 'base' && !!document.querySelector('.bb-build, .bb-row'), sel: [['.labels .tag[data-spot]'], ['.bb-row', '.bb-build'], ['#dock-tabs']] },
+  base: { due: () => screen === 'base' && !!document.querySelector('.bb-build, .bb-row'), sel: [['.labels .tag[data-spot]:not(.bub)'], ['.bb-row', '.bb-build'], ['#dock-tabs']] },
   world: { due: () => screen === 'world', sel: [['.wp-list'], ['.wp-rec .btn', '.wp-rec'], ['.wp-fleet']] },
   proving: { due: () => screen === 'world' && !!wpDetOpen.__proving, sel: [['.wp-prov .wp-list', '.wp-prov summary'], ['.wp-prov summary'], ['[data-act="sim_gen"]']] },
   galaxy: { due: () => screen === 'galaxy', sel: [['.gal-bar'], ['.gal-bar .fchips'], ['.gal-bar']] },
@@ -1730,6 +1916,24 @@ function revealTick(now) {
   rvNote = { text: lineKey != null && lineKey !== rvSaid ? L[lineKey] : '', at: lineKey, until: now + 4800, toastAt: now + 700, shown: lineKey != null && lineKey === rvSaid, keys };
   if (SNS.revealOn(S) || keys.includes('turret')) { window.__rvLog = window.__rvLog || []; window.__rvLog.push({ t: S.t, stage: S.stage, keys, text: rvNote.text }); }
 }
+// 25 Dec 2026, the first hour: a resource says once what it is, where it comes from and what it is for. The line rides in the
+// guide's card, or stands as a notice. A save that already holds a resource knows it (S.coachSeen.res, an additive field).
+let resNote = null, resNext = 0;
+function resTick(now) {
+  if (!S || !caretOn()) return;
+  const C = S.coachSeen = S.coachSeen || {}, T = window.SNS_GUIDE_TEXT.res;
+  if (!C.res) { C.res = {}; if ((S.stats && S.stats.raidsWon) || S.rollbacks || S.t > 600) for (const [k, v] of allRes()) if (v > 0) C.res[k] = 1; if (kerrosOnline() >= 2 || S.rollbacks) C.pipeNew = 1; }
+  if (resNote && now > resNote.until) resNote = null;
+  if (resNote || now < resNext || beforeBegin || S.raid || $('modal').innerHTML.trim() || toughCue || rvNote || (window.SNSComms && (SNSComms.isOpen() || SNSComms.ringing())) || (S.t || 0) < 6 || (stepNote && now < stepNote.until && SNS.revealOn(S)) || (SNS.guideRun(S) && (!coachEl || coachEl.hidden || screen === 'help'))) return;   // in the guide the line rides in its card, never as a second box
+  const own = SCREEN_EXTRA_RES[screen] || [], main = ['alloy', 'power', 'data', 'salvage', 'keys', 'isotopes'];   // the others wait for the screen that spends them
+  let text = '', k = '';
+  for (const [q, v] of allRes()) if (v > 0 && !C.res[q] && T[q] && (main.includes(q) || own.includes(q)) && (!S.reveal || q === 'alloy' || SNS.revealed(S, q)) && (q !== 'data' || v >= 2 || !SNS.revealOn(S))) { k = q; text = T[q]; C.res[q] = 1; break; }
+  if (!text && !C.pipeNew && !SNS.revealOn(S) && S.stats.raidsWon > 0 && screen !== 'pipeline') { C.pipeNew = 1; text = window.SNS_GUIDE_TEXT.pipeNew; }
+  if (!text) return;
+  resNote = { text, k, until: now + 7000 }; resNext = now + 10000;
+  const chip = k && document.querySelector(`.top-rail [data-rv="${k}"]`); if (chip && !(coachEl && !coachEl.hidden && coachEl.classList.contains('co-aim'))) { chip.classList.add('rv-new'); setTimeout(() => chip.classList.remove('rv-new'), 5000); }
+  if (!(coachEl && !coachEl.hidden)) { toast(text); resNote = null; }
+}
 // Item 17: the step's pay flies from the card into each counter, with a sound; the counter pops as it lands
 function flyReward(gives, sid) {
   if (!gives || typeof document === 'undefined') return;
@@ -1760,7 +1964,8 @@ function flyRewardNow(gives, sid) {
 }
 // Item 25: commanding units in the first raid. One beat at a time, each waiting for the player to do it.
 const rbSeen = () => { S.coachSeen = S.coachSeen || {}; return (S.coachSeen.rb = S.coachSeen.rb || {}); };
-let rbLate = null, rbFocusAt = 0;
+let rbLate = null;
+let rbAim = null;   // the one thing the box names in this step: { raid, beat, x, y, id, at, cam }
 let rbRet = null, rbBack = null;   // ruling 316: the fading Retreat tip and the how-to-send-them-back cue (this raid only)
 function rbDone(beat) {
   if (!S || !S.raid) return;
@@ -1780,7 +1985,7 @@ function sqFrac(q) { let hp = 0, mx = 0; for (const m of q.members || []) { hp +
 const sqInCover = q => !!(q.retreating && q.movePos && Math.hypot(q.movePos.x - q.x, q.movePos.y - q.y) < 1.8);
 function raidBeatCur() {
   const GT = window.SNS_GUIDE_TEXT, R = S && S.raid;
-  if (!GT || !GT.raidBeat || !R || R.status !== 'active' || R.test || R.reclaimId || $('modal').innerHTML.trim()) { rbLate = null; return null; }
+  if (!GT || !GT.raidBeat || !R || R.status !== 'active' || R.pullOut || R.test || R.reclaimId || $('modal').innerHTML.trim()) { rbLate = null; return null; }
   const B = GT.raidBeat, T = raidUsesTouch ? 'touch' : 'mouse', seen = rbSeen(), first = !!R.firstRaid;
   const live = R.squads.filter(q => q.state === 'deployed' && (q.members || []).some(m => m.hp > 0));
   const turret = () => R.buildings.find(b => b.dmg > 0 && !b.isCore && !b.destroyed && !b.converted) || R.buildings.find(b => b.isCore && !b.destroyed);
@@ -1806,12 +2011,30 @@ function raidBeatCur() {
   if (first) {
     if (!R.squads.some(q => q.state !== 'orbit')) return mk('launch', 0, ['[data-act="raid_launch"]'], null);
     if (!live.length) return null;
-    const q = live[0], t = turret(), nDone = ['select', 'move', 'attack', 'all'].filter(k => seen[k]).length;
+    // 25 Dec 2026: a step the squad already does is over. One squad that is already chosen needs no "tap a squad" and no
+    // "select all"; a squad that already shoots does not have to walk; a squad that already fires at the marked building has the order.
+    const q = live.find(x => x.id === R.selectedSquadId) || live[0], nw = performance.now(), fights = R.t > 4 && q.members.some(m => m.hp > 0 && m.cd > 0 && R.buildings.some(b => !b.destroyed && Math.hypot(b.x - m.x, b.y - m.y) < (m.range || 6) + 2));   // it shoots
+    if (!seen.select && live.length === 1 && R.selectedSquadId === q.id) seen.select = 1;
+    if (!seen.all && live.length < 2 && R.squads.length < 2) seen.all = 1;
+    const beat = !seen.select ? 'select' : !seen.move ? 'move' : !seen.attack ? 'attack' : 'all';
+    if (!rbAim || rbAim.raid !== R || rbAim.beat !== beat) {
+      const t = turret(); rbAim = { raid: R, beat, at: nw, cam: 0, id: t && t.id, x: t ? t.x : 0, y: t ? t.y : 0 };
+      if (beat === 'move' && t) {   // open ground on the way, clear of every building
+        const free = (x, y) => R.buildings.every(b => b.destroyed || Math.hypot(b.x - x, b.y - y) > 7), d = Math.max(1, Math.hypot(t.x - q.x, t.y - q.y)), ux = (t.x - q.x) / d, uy = (t.y - q.y) / d;
+        let s = null; for (const [f, o] of [[.4, 0], [.3, 5], [.3, -5], [.5, 7], [.5, -7], [.2, 0], [.15, 8], [.15, -8]]) { const x = q.x + ux * d * f - uy * o, y = q.y + uy * d * f + ux * o; if (free(x, y)) { s = { x, y }; break; } }
+        if (s) { rbAim.x = s.x; rbAim.y = s.y; } else seen.move = 1;
+      }
+      if (!t) seen.move = seen.attack = 1;
+    }
+    const mark = R.buildings.find(b => b.id === rbAim.id), up = nw - rbAim.at;
+    if (beat === 'move' && up > 1500 && (fights || (q.movePos && Math.hypot(q.x - rbAim.x, q.y - rbAim.y) < 6))) { seen.move = 1; return null; }
+    if (beat === 'attack' && (!mark || mark.destroyed || mark.converted || (up > 3500 && (q.targetId === mark.id || mark.hp < mark.maxHp * 0.75)))) { seen.attack = 1; return null; }
+    const nDone = ['select', 'move', 'attack', 'all'].filter(k => seen[k]).length;
     if (!seen.select) return mk('select', nDone + 1, ['.sqcard[data-act="raid_squad"] .sqh', '.sqcard[data-act="raid_squad"]'], null);   // the name row: the card's middle is the Breach Charge button
-    // a spot the camera is not showing: bring it into view (once a second and a half), then ring it
-    const spotRect = (x, y, h, sz) => { const r = worldRect(x, h, y, sz, sz); if (!r && window.World && World.focusPoint && performance.now() - rbFocusAt > 1500) { rbFocusAt = performance.now(); World.focusPoint(x, y, DESK_MQ.matches ? 0 : 34); } return r; };
-    if (!seen.move) return mk('move', nDone + 1, [], () => t ? spotRect(q.x + (t.x - q.x) * 0.42, q.y + (t.y - q.y) * 0.42, 0, 74) : null);
-    if (!seen.attack) return mk('attack', nDone + 1, [], () => t ? spotRect(t.x, t.y, 1.3, 82) : null);
+    // a spot the camera does not show is brought in once a step and softly (rule 13: after that the camera is the player's), then ringed
+    const spotRect = (x, y, h, sz) => { const r = worldRect(x, h, y, sz, sz); if (!r && !rbAim.cam && performance.now() - rbAim.at > 400 && window.World && World.focusPoint) { rbAim.cam = 1; World.focusPoint(x, y, DESK_MQ.matches ? 0 : 34); } return r; };
+    if (!seen.move) return mk('move', nDone + 1, [], () => spotRect(rbAim.x, rbAim.y, 0, 74));
+    if (!seen.attack) return mk('attack', nDone + 1, [], () => spotRect(rbAim.x, rbAim.y, 1.3, 82));
     if (!seen.all) return mk('all', nDone + 1, ['[data-act="raid_all"]'], null);
     return null;
   }
@@ -1825,14 +2048,15 @@ function raidBeatCur() {
   return rbLate ? mk(rbLate.beat, 0, [`[data-act="raid_order"][data-o="${rbLate.beat}"]`], null, { late: true }) : null;
 }
 // Item 18: the first raiders' warning, with the Turret pointed at
-let scoutLooked = false;
+let scoutLooked = false, scoutCam = false;
 function scoutLook() {
   const sk = S && S.skirmish, f = SNS.firstScoutInfo(S);
+  if (scoutCam && !(sk && sk.probing)) { scoutCam = false; if (window.World && World.backView) World.backView(); }   // the scouts are gone: the player's own picture comes back
   if (scoutLooked || !f || S.raid || screen !== 'base' || !sk || !sk.probing || buildMode || moveMode || $('modal').innerHTML.trim()) return;
   const R = (sk.raiders || []).filter(r => r.probe && r.hp > 0); if (!R.length) return;
   scoutLooked = true;
   if ((S.stats && S.stats.probesSeen) || SNS.activeOutpost(S)) return;
-  if (window.World && World.focusPoint) World.focusPoint(R.reduce((a, r) => a + r.x, 0) / R.length * 0.7, R.reduce((a, r) => a + r.z, 0) / R.length * 0.7, DESK_MQ.matches ? 0 : 44);
+  if (window.World && World.lookOnce) scoutCam = true, World.lookOnce(R.reduce((a, r) => a + r.x, 0) / R.length * 0.7, R.reduce((a, r) => a + r.z, 0) / R.length * 0.7, DESK_MQ.matches ? 0 : 44);
 }
 function scoutCard() {
   const GT = window.SNS_GUIDE_TEXT, f = SNS.firstScoutInfo(S);
@@ -1841,11 +2065,13 @@ function scoutCard() {
   const ents = SNS.turretEntries(S), built = ents.some(t => t.status === 'built'), have = ents.length > 0;
   const line = (built ? GT.scout.ready : have ? GT.scout.built : GT.scout.warn).replace('{t}', Math.max(0, Math.ceil(f.left)));
   const cmdTab = '.labels .tag[data-spot="hq"]';
-  const sels = have ? [] : ['[data-act="build_start"][data-id="turret"]'];
+  // the Turret's own button, or the Build tile that leads to it: "Build a Turret here" stood there and pointed at nothing (25 Dec 2026)
+  const tur = '[data-act="build_start"][data-id="turret"]', sels = have ? [] : [tur, '#basebar [data-act="bb_win"][data-w="build"]', '.bb-build[data-w="build"]'];
   if (!have && selBase !== 'hq' && !coachFind(sels) && coachFind([cmdTab])) return { g: { kind: 'scout', line: GT.state.cmdTab, sels: [cmdTab], bold: '', tip: '' } };
   return { g: { kind: 'scout', line, sels, bold: GT.scout.bold, tip: '', wait: have ? 1 : 0 } };
 }
 
+let coachPlc = '', coachPlcAt = -1e9;   // the place on the screen and when it came: the frame waits until the old picture has faded
 let coachEl = null, coachAt = 0, coachKey = '', stepNote = null;   // stepNote: what the last guide step paid and opened
 let coachMovedAt = -1e9, coachBx = -1e4, coachBy = -1e4;   // when the guide card last jumped, and where it stands (coachFollow)
 // The control must be on screen: not scrolled out of its panel, not under a card or the placing bar (beta.19 fix, D2).
@@ -1893,13 +2119,29 @@ function coachScrollTo(sels) {
 }
 // Seconds until the training queue is empty: each troop's work left, the slower rate of a replacement, the foundry's speed.
 function guideTrainSecs() {
-  const c = SNS.ctx(S), LT = SNS.LOSS_TUNE || { time: 1 }, rate = Math.max(0.01, c.P('build') * Math.max(1, Math.round(c.A('lines'))) * SNS.guideTrainBoost(S));
-  return Math.ceil((S.queue || []).reduce((a, j) => a + Math.max(0, +j.left || 0) * (j.rep ? LT.time : 1), 0) / rate);
+  return SNS.trainSecsLeft(S);
 }
 const haulersDue = () => 4 - Math.floor(S.rigs.harv || 0) - (S.haulerQueue || 0);   // item 73: the guide's purchase stops at the four it asked for
 // What the card says and rings now, from the save and the screen, never from the last tap (beta.19 fix, D3, D4, D5):
 // { line, sels (the controls to ring, first one on screen wins), bold (the button named), tip (a second line), wait }.
+// 25 Dec 2026 (first hour, from the title on a computer): a player who had opened Grow or Help at step 3 read "Build Barracks" for
+// two minutes with no such button on the screen and no frame. The card now names the way back first: the Base tab, then Build.
 function guideState(id) {
+  const g = guideStep(id), q = typeof g.sels === 'function' ? g.sels() : g.sels || [], W = window.SNS_GUIDE_TEXT.state;
+  if (g.wait || !q.length || (S && S.raid) || coachFind(q)) return g;
+  const home = q.some(x => /build_start|refit_fleet|"rig"|^\.labels/.test(x)); if (!home) return g;
+  if (screen !== 'base') return { line: W.toBase, sels: ['[data-act="group"][data-g="base"]'], bold: 'Base', tip: '' };
+  if (now_() - coachPlcAt < 1500) return g;   // the labels of the base come with its picture
+  if (q.some(x => /build_start/.test(x))) return { line: W.toBuild.replace('{b}', g.bold || 'Build'), sels: ['.bb-build[data-w="build"]'], bold: g.bold || 'Build', tip: g.tip };
+  if (id === 1) return { line: W.toHub, sels: ['.labels .tag[data-spot="refinery"]'], bold: 'Extraction Hub', tip: g.tip, point: () => bldgPoint('refinery') };
+  // the name of the building has no room (at 1280x720 the Spire stood right behind this card, name and all): the frame goes round
+  // the building itself, and the card moves off its own frame
+  const m = /^\.labels .*data-spot="(\w+)"/.exec(q.find(x => /^\.labels/.test(x)) || ''); if (m) g.point = () => bldgPoint(m[1]);
+  return g;
+}
+const now_ = () => performance.now();
+function bldgPoint(id) { const p = SNS.buildingPos(S, id); return p && worldRect(p.x, 2.2, p.z, 96, 96); }
+function guideStep(id) {
   const GT = window.SNS_GUIDE_TEXT, G = GT.state, H = (GT.hint || {})[id] || '', st = SNS.STAGES[id];
   const T = (s, secs, n) => s.replace('{t}', secs == null ? '' : fmtSecs(secs)).replace('{n}', n == null ? '' : n);
   // a building the bank cannot pay for yet: the Alloy still missing, or 0
@@ -2022,18 +2264,20 @@ function coachTick(now) {
   if ($('toast').firstChild) fitToasts();
   jobTick();
   revealTick(now);
+  resTick(now);
   scoutLook();
   const GT = window.SNS_GUIDE_TEXT, st0 = S && SNS.STAGES[S.stage];
   window.__lanternTag = S && S.raid && GT && GT.lantern && ((S.life && S.life.bcast) || 0) < 3 ? GT.lantern.tag : '';   // item 13: the Lantern's model tag, until three broadcasts
   // beta.23 item 19: one card at a time. The raid beats and the raiders' warning come ahead of the guide card; a first-meeting panel that is up holds the guide back.
-  const rb = GT && S ? raidBeatCur() : null, sc = !rb && GT && S ? scoutCard() : null;
+  const rb = GT && S ? raidBeatCur() : null, sc = !rb && GT && S ? toughCard(now) || scoutCard() : null;
   if (rb && (caretDock.cur || (caretDock.el && !caretDock.el.hidden))) caretDockHide(true);   // item 19: one card at a time: Caret's corner line steps aside the frame a beat card appears
   const dk = GT && !rb && !sc ? coachDueKey() : '', pc = !!dk && !$('modal').innerHTML.trim();
   // one coach per menu: the Pipeline and Research coaches of beta.19 (shared S.coachSeen keys) come first; a menu coach (beta.20) never doubles them
   const mc = !pc && !rb && !sc && GT ? menuCoachCur() : null;
-  const st = rb ? { id: 'rb_' + rb.beat } : sc ? { id: 'sc' } : pc ? { id: dk[0] + pipeBeat, hint: coachLines(dk)[pipeBeat] } : mc ? { id: 'm_' + mc.id + mc.beat, hint: GT.coach[mc.id][mc.beat] } : st0;
+  const st = rb ? { id: 'rb_' + rb.beat } : sc ? { id: sc.g.kind === 'tough' ? 'tough' : 'sc' } : pc ? { id: dk[0] + pipeBeat, hint: coachLines(dk)[pipeBeat] } : mc ? { id: 'm_' + mc.id + mc.beat, hint: GT.coach[mc.id][mc.beat] } : st0;
+  const plc = screen + (S && S.raid ? 'R' : '') + (S && S.activeBase || ''); if (plc !== coachPlc) { coachPlc = plc; coachPlcAt = now; if (screen === 'base' && !selBase && S && !S.raid && S.stage < 3 && SNS.guideRun(S)) { selBase = 'hq'; renderAll(); } }   // back at the base in the guide: Forward Command is chosen again, its Build buttons show
   const splashUp = !!($('splash') && !$('splash').hidden);
-  const off = !st || !GT || !caretOn() || splashUp || (S.raid && !rb) || ($('modal').innerHTML.trim() && !(mc && mc.id === 'settings')) || buildMode || moveMode || screen === 'help' || document.body.classList.contains('node-look') || (meetEl && !meetEl.hidden && !sc);
+  const off = !st || !GT || (now - coachPlcAt < 1100 && !rb && screen === 'base') || (!caretOn() && !(sc && sc.g.kind === 'tough')) || splashUp || (S.raid && !rb) || ($('modal').innerHTML.trim() && !(mc && mc.id === 'settings') && !(sc && sc.g.kind === 'tough' && coachFind(sc.g.sels))) || buildMode || moveMode || screen === 'help' || document.body.classList.contains('node-look') || (meetEl && !meetEl.hidden && !sc);
   if (off) { if (coachEl) coachEl.hidden = true; coachCur = null; document.body.classList.remove('coach-raid'); if (rvNote && !rvNote.shown && now > rvNote.toastAt && rvNote.text && !S.raid && !$('modal').innerHTML.trim()) { rvNote.shown = true; toast(rvNote.text); } return; }
   if (!coachEl) {
     coachEl = document.createElement('div');
@@ -2048,6 +2292,7 @@ function coachTick(now) {
       const b = e.target.closest('[data-coach]'); if (!b) return;
       const cc = coachCur;
       if (cc && cc.kind === 'rb') { if (b.dataset.coach === 'skip') { const sn = rbSeen(); if (cc.late) { sn[cc.beat] = 1; rbRet = rbBack = null; } else for (const k of ['launch', 'select', 'move', 'attack', 'all']) sn[k] = sn[k] || 1; if (rbLate) { sn[rbLate.beat] = 1; rbLate = null; } coachKey = ''; } return; }
+      if (cc && cc.kind === 'tough') { toughCue = null; coachKey = ''; return; }
       if (cc && cc.kind === 'scout') { if (b.dataset.coach === 'skip' && S.firstScout) { S.firstScout.hide = 1; coachKey = ''; } return; }
       if (cc && cc.kind === 'menu') { if (b.dataset.coach === 'skip' || cc.beat >= cc.total - 1) menuCoachDone(cc.id); else { menuBeat++; coachKey = ''; } return; }
       if (b.dataset.coach === 'skip' || pipeBeat >= coachLines(coachDueKey() || 'pipeline').length - 1) pipeCoachDone(); else { pipeBeat++; coachKey = ''; }
@@ -2060,27 +2305,29 @@ function coachTick(now) {
   if (stepNote && !rb && !sc && !pc && !mc) g = Object.assign({}, g, { tip: stepNote.text });
   // item 16: the "New: ..." line of a reveal rides in the card's second line (a reveal is never a second card)
   if (rvNote && rvNote.text && !g.wait && !rb && !sc && !pc && !mc && !g.tip) { g = Object.assign({}, g, { tip: rvNote.text }); rvNote.shown = true; }
+  if (resNote && !rb && !sc && !pc && !mc && !stepNote && (!rvNote || g.tip !== rvNote.text)) g = Object.assign({}, g, { tip: resNote.text });
   if (!raidUsesTouch) g = Object.assign({}, g, { line: mouseWords(g.line), tip: mouseWords(g.tip) });   // with a mouse in the hand the guide says click, as everything else does
   coachCur = g;
-  coachEl.classList.toggle('over', !!(mc && mc.id === 'settings'));   // this one explains a window, so it stands above it
+  coachEl.classList.toggle('over', !!(mc && mc.id === 'settings') || !!(sc && sc.g.kind === 'tough' && $('modal').innerHTML.trim()));   // this one explains a window, so it stands above it
   if (!co && !g.wait && !['base', 'world'].includes(screen)) { const k = screen + '|' + g.line; if (k !== coachScrolled) { coachScrolled = k; coachScrollTo(g.sels); } }   // a guide step's control below the fold: once per line, so a player can still scroll
-  if (mc) coachScrollTo(g.sels);   // a menu coach target below the fold is brought into view once per tick
-  const key = id + '|' + ts_() + '|' + (pc ? pipeBeat : '') + (g.pick ? '|pick' : '');
+  if (mc) coachScrollTo(g.sels);
+  else if (g.kind === 'tough' && toughCue && (toughCue.scr || 0) < 8 && !coachFind(g.sels)) { toughCue.scr = (toughCue.scr || 0) + 1; const e = document.querySelector((g.sels || [])[0]); if (e && e.offsetParent) try { e.scrollIntoView({ block: 'center' }); } catch (_) {} }   // a menu coach target below the fold is brought into view once per tick
+  const key = id + '|' + ts_() + '|' + (pc ? pipeBeat : '') + (g.pick ? '|pick' : '') + (g.tag || '');
   if (key !== coachKey) {
     coachKey = key; coachLine = ''; coachTipTxt = null;
-    coachEl.innerHTML = `<div class="co-ring"></div><div class="co-bubble" role="status"><div class="co-top"><span class="co-n">${mc ? esc((GT.coachName || {})[mc.id] || '') + ' · ' : ''}${rb ? esc(rb.n ? GT.raidBeat.n.replace('{n}', rb.n) : (GT.raidBeat[rb.beat] && rb.g.late ? 'Tip' : 'Launch')) : sc ? esc(GT.scout.tag || 'Scouts') : esc(GT.step.replace('{n}', (pc ? pipeBeat + 1 : mc ? mc.beat + 1 : id + 1)).replace('{total}', total))}</span>${co ? `<button type="button" class="co-skip" data-coach="skip">${esc(GT.pipeSkip)}</button>` : `<button type="button" class="co-skip" data-act="skip_tut">${esc(GT.skip)}</button>`}</div><div class="co-line"></div><div class="co-tip" hidden></div>${co && !rb && !sc ? `<button type="button" class="btn primary co-next" data-coach="next">${esc(pc || (mc && mc.beat >= mc.total - 1) ? GT.pipeNext : GT.coachNext)}</button>` : ''}</div>`;
+    coachEl.innerHTML = `<div class="co-ring"></div><div class="co-bubble" role="status"><div class="co-top"><span class="co-n">${mc ? esc((GT.coachName || {})[mc.id] || '') + ' · ' : ''}${rb ? esc(rb.n ? GT.raidBeat.n.replace('{n}', rb.n) : (GT.raidBeat[rb.beat] && rb.g.late ? 'Tip' : 'Launch')) : sc ? esc(sc.g.tag || GT.scout.tag || 'Scouts') : esc(GT.step.replace('{n}', (pc ? pipeBeat + 1 : mc ? mc.beat + 1 : id + 1)).replace('{total}', total))}</span>${co ? `<button type="button" class="co-skip" data-coach="skip">${esc(GT.pipeSkip)}</button>` : `<button type="button" class="co-skip" data-act="skip_tut">${esc(GT.skip)}</button>`}</div><div class="co-line"></div><div class="co-tip" hidden></div>${co && !rb && !sc ? `<button type="button" class="btn primary co-next" data-coach="next">${esc(pc || (mc && mc.beat >= mc.total - 1) ? GT.pipeNext : GT.coachNext)}</button>` : ''}</div>`;
   }
   // the words change in place (a countdown ticks every second), so the ring does not restart its pulse
   const lineKey = g.line + '|' + (g.bold || '');
   if (lineKey !== coachLine) {
     coachLine = lineKey;
-    let html = esc(g.line);
+    let html = esc(mouseWords(g.line));
     if (g.bold) html = html.replace(esc(g.bold), m => '<b>' + m + '</b>');
     coachEl.querySelector('.co-line').innerHTML = html;
   }
   if (g.tip !== coachTipTxt) {
     coachTipTxt = g.tip;
-    const te = coachEl.querySelector('.co-tip'); te.textContent = g.tip || ''; te.hidden = !g.tip;
+    const te = coachEl.querySelector('.co-tip'); te.textContent = mouseWords(g.tip || ''); te.hidden = !g.tip;
   }
   coachEl.classList.toggle('co-wait', !!g.wait);
   if (coachEl.hidden) { coachBx = -1e4; if (nextEl && !g.kind) nextEl.hidden = true; while ($('toast').firstChild) $('toast').firstChild.remove(); }   // shown again: where it lands is not a jump; a notice makes room for it
@@ -2107,7 +2354,7 @@ function coachFollow() {
   if (!coachEl || coachEl.hidden || !coachCur) return;
   const ring = coachEl.querySelector('.co-ring'), bub = coachEl.querySelector('.co-bubble');
   if (!ring || !bub) return;
-  const W = innerWidth, H = innerHeight, pad = 6;
+  const W = innerWidth, H = innerHeight, pad = coachCur.kind === 'rb' ? 3 : 6;   // in a raid the frame stays off the health bar above the button
   const tgt = coachFind(coachCur.sels) || (coachCur.point ? coachCur.point() : null);
   coachEl.classList.toggle('co-aim', !!tgt);
   const ctl = tgt ? (tgt.el ? (tgt.el.dataset.act || tgt.el.className || tgt.el.tagName) + (tgt.el.dataset.id ? ':' + tgt.el.dataset.id : '') : 'point:' + coachCur.beat) : '';
@@ -2132,6 +2379,7 @@ function coachFollow() {
   let topY = 8;
   for (const q of ['#nextline', '#buildbanner', '.world-bar', '.world-panel', '.grp-strip', '.top-rail', '#raidhud', '#raidtip', '#console.in-raid']) { const e = document.querySelector(q); if (e && !e.hidden) { const r = e.getBoundingClientRect(); if (r.width && r.height) { avoid.push({ left: r.left, top: r.top, right: r.right, bottom: r.bottom, w: q === '#nextline' ? 40 : 1 }); if (r.bottom + 8 < H * 0.45) topY = Math.max(topY, r.bottom + 8); } } }
   if (rr) avoid.push({ left: rr.l, top: rr.t, right: rr.l + rr.w, bottom: rr.t + rr.h });
+  if (coachCur.id === 'settings') for (const e of document.querySelectorAll('#modal .set-row')) if (e.querySelector('[data-act="sound"],[data-act="music"]')) { const r = e.getBoundingClientRect(); if (r.width) avoid.push({ left: r.left, top: r.top, right: r.right, bottom: r.bottom, w: 3 }); }   // the switches it explains
   // the Beryl buttons a waiting card talks about stay visible, too
   for (const e of document.querySelectorAll('[data-act="finish_now"],[data-act="finish_training"]')) { if (e.closest('#coach')) continue; const r = e.getBoundingClientRect(); if (r.width && r.height && r.bottom > 0 && r.top < H) avoid.push(r); }
   // the Build button the card talks about stays visible and tappable (beta.19 polish 2, D6)
@@ -2148,6 +2396,11 @@ function coachFollow() {
     cands.push([cx, rr.t - bh - 8], [cx, rr.t + rr.h + 8], [rr.l - bw - 8, cy], [rr.l + rr.w + 8, cy]);
   }
   if (rbShort) cands.unshift([W - bw - 8, topY]);
+  else if (S.raid) {   // a raid's card keeps to the edge of the field: under the clock, else right above the squads. Never over the middle
+    const dk = $('opsdeck') && !$('opsdeck').hidden ? $('opsdeck').getBoundingClientRect() : null, by = (dk && dk.height && dk.top > H * 0.4 ? dk.top : H) - bh - 8;
+    cands.length = 0; cands.push([(W - bw) / 2, topY], [(W - bw) / 2, by], [8, topY], [W - bw - 8, topY]);
+    avoid.push({ left: W * 0.15, right: W * 0.85, top: Math.max(topY + bh + 4, H * 0.3), bottom: Math.min(by - 4, H * 0.62) });
+  }
   cands.push([(W - bw) / 2, topY]);
   for (let y = topY + 36; y < H - bh; y += 36) cands.push([(W - bw) / 2, y]);
   if (rr) { const cx = clamp(rr.l + rr.w / 2 - bw / 2, 8, W - bw - 8); cands.push([cx, rr.t - bh - 8], [cx, rr.t + rr.h + 8]); }
@@ -2173,14 +2426,17 @@ function coachFollow() {
 // takes the player to the control, like the goal bar's Go button. It is the goal line, never a second card.
 let nextEl = null, nextKey = '';
 const words8 = t => String(t || '').replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').trim().split(' ').slice(0, 8).join(' ');
+// what a Rollback is, in one line, under the headings that name it, until the first one is done
+const rollbackSay = () => (S.rollbacks || 0) > 0 ? '' : `<div class="small mute rb-say">${esc(window.SNS_GUIDE_TEXT.rollback)}</div>`;
+const stripNoteUp = () => !!(S.stripNote && S.t - S.stripNote.t < 5 && S.t >= S.stripNote.t);
 function nextLineTick() {
   const GT = window.SNS_GUIDE_TEXT;
   if (!S || !GT) return;
-  let txt = '';
+  let txt = '', note = false;
   const st = SNS.STAGES[S.stage];
   try {
     if (S.raid) txt = S.raid.status === 'active' ? GT.nextRaid : '';
-    else if (S.stripNote && S.t - S.stripNote.t < 90 && S.t >= S.stripNote.t) txt = S.stripNote.text;   // Dropship ready / Refit done (beta.20 items 15, 16)
+    else if (stripNoteUp()) { txt = S.stripNote.text; note = true; }   // Dropship ready / Refit done (beta.20 items 15, 16): what happened, no next step, so without "Next:" and gone after five seconds
     else if (st) txt = (GT.next || {})[st.id] || '';
     else { const g = nextGoal(); txt = g ? words8(g.label) : ''; }
   } catch (_) { txt = ''; }
@@ -2189,7 +2445,7 @@ function nextLineTick() {
   // line there, so it waits until the fight is settled (20 Dec 2026). One thing at a time.
   // #780/#785/#802: hide redundant #nextline during active raids and whenever the top bar (#missionpill) already displays the same goal.
   const sb = $('sweepbanner'), sk = S.skirmish, fight = !!(sb && !sb.hidden && sk && (sk.sweepActive || sk.warnT > 0));
-  const mp = $('missionpill'), hasStripNote = !!(S.stripNote && S.t - S.stripNote.t < 90 && S.t >= S.stripNote.t);
+  const mp = $('missionpill'), hasStripNote = stripNoteUp();
   const topShowsGoal = !!(mp && !mp.hidden && !hasStripNote);
   const guideUp = !!(coachEl && !coachEl.hidden && coachCur && !coachCur.kind);   // item 71: the guide's bar is the goal line
   const hide = !txt || !!S.raid || guideUp || (S.t || 0) < 3 || topShowsGoal || !!$('modal').innerHTML.trim() || !['base', 'world'].includes(screen) || buildMode || moveMode || fight;
@@ -2207,8 +2463,8 @@ function nextLineTick() {
   const rh = S.raid ? $('raidhud') : null, hr = rh && !rh.hidden ? rh.getBoundingClientRect() : null;
   const topPx = Math.round(Math.max(rrect && rrect.height ? rrect.bottom : 0, wr && wr.height ? wr.bottom : 0, hr && hr.height ? hr.bottom : 0) + 4) + 'px';
   if (nextEl.style.top !== topPx) nextEl.style.top = topPx;
-  const key = hide ? '' : GT.nextLabel + ' ' + words8(txt);
-  if (key !== nextKey) { nextKey = key; nextEl.innerHTML = key ? `<span>${esc(GT.nextLabel)}</span> ${esc(words8(txt))}` : ''; }
+  const key = hide ? '' : (note ? '' : GT.nextLabel) + ' ' + words8(txt);
+  if (key !== nextKey) { nextKey = key; nextEl.innerHTML = key ? `${note ? '' : `<span>${esc(GT.nextLabel)}</span> `}${esc(words8(txt))}` : ''; }
   // the quieter notes that share the strip (scouts at the fence, how the last assault ended) sit just under the goal
   // line, and on the World Map the banner sits under the map's own bar, which is two rows tall on an upright phone
   if (sb) placeSweepBanner();
@@ -2241,7 +2497,7 @@ function meetCard(kind, id) {
   if (kind === 'b') {
     const b = SNS.BASE_BUILDINGS[id], pl = SNS.BUILDING_PLANS && SNS.BUILDING_PLANS[id];
     if (!b || !pl) return null;
-    return { name: b.name, lines: [firstSentence(b.desc), `${GT.cost}: ${fmtCost(pl.cost)}`, `${GT.gives}: ${pl.unlocks}`], sel: `[data-act="focus_base"][data-id="${id}"], [data-act="build_start"][data-id="${id}"]` };
+    return { name: b.name, lines: [firstSentence(b.desc), SNS.isHomeBuilt(S, id) ? '' : `${GT.cost}: ${fmtCost(pl.cost)}`, `${GT.gives}: ${pl.unlocks}`].filter(Boolean), sel: `[data-act="focus_base"][data-id="${id}"], [data-act="build_start"][data-id="${id}"]` };
   }
   const e = SNS.BASE_ENGINES[id];
   if (!e) return null;
@@ -2265,7 +2521,7 @@ function meetTick() {
     meetEl.addEventListener('click', e => { if (e.target.closest('[data-meet="ok"]')) { meetOpen = ''; meetKey = ''; ventMeet = false; } });
     meetQEl.addEventListener('click', () => { meetOpen = meetCurrent() || ''; meetKey = ''; });
   }
-  const cur = meetCurrent(), busy = !!$('modal').innerHTML.trim() || (coachEl && !coachEl.hidden) || buildMode || moveMode || liveFight();
+  const cur = meetCurrent(), busy = !!toughCue || !!$('modal').innerHTML.trim() || (coachEl && !coachEl.hidden) || buildMode || moveMode || liveFight();
   // a chosen building has its Info button: no second question mark in the picture (ruling 350)
   // #795 #5: on Pipeline the ? coach button lives inside the Pipeline card header so it never overlaps the CREW sub-tab
   meetQEl.hidden = !cur || cur[0] === 'b' || busy || !!meetOpen || screen === 'pipeline';
@@ -2310,6 +2566,7 @@ function showSplash(replay) {
       <h1 class="sp-logo" id="sp-title" aria-label="Signal and Static">${titleLogoSvg()}</h1>
       <p class="sp-line">Rebuild Forward Command, break STATIC's jamming grid, and unite the Cluster.</p>
       <button class="btn primary sp-go" data-act="begin_splash" data-replay="${replay ? '1' : ''}">${replay ? 'Return to Command' : 'Begin Transmission'}</button>
+      <p class="sp-turn">Upright works. Sideways shows more of the base.</p>
     </div>
     ${splashConsentHtml()}
     <div class="sp-ver" id="sp-ver">${esc(VERSION_TAG)}</div>
@@ -2356,7 +2613,8 @@ function splashConsentHtml() {
   const c = SNST.consent();
   const priv = PRIVACY_URL ? ` <a href="${esc(PRIVACY_URL)}" target="_blank" rel="noopener">Privacy policy</a>` : '';
   if (c != null) return `<div class="sp-consent" id="sp-consent">${c ? 'Thanks! Anonymous play stats are on.' : 'Anonymous play stats are off.'} You can change this any time in Settings.${priv}</div>`;
-  return `<div class="sp-consent" id="sp-consent"><b>Help balance the beta?</b> Share anonymous play stats: raid wins and losses, which screens you open, where you stop playing, and error reports. No names, emails or ads. Nothing is sent unless you say yes.${priv}
+  return `<div class="sp-consent" id="sp-consent"><b>Share anonymous play stats?</b> No names, no emails, no ads.
+      <details><summary>What is sent</summary>Raid wins and losses, which screens you open, where you stop playing, and error reports. They help balance the beta. Nothing is sent unless you say yes.${priv}</details>
       <div class="sp-cbtns"><button class="btn" data-act="stats_splash" data-v="on">Share stats</button><button class="btn" data-act="stats_splash" data-v="off">No thanks</button></div></div>`;
 }
 function welcomeNeeded() {
@@ -2367,8 +2625,10 @@ function dismissSplash(replay) {
   if (typeof SFX !== 'undefined' && SFX.unlock) SFX.unlock();
   if (typeof SFX !== 'undefined' && SFX.play) SFX.play('begin');   // Begin Transmission (in the base theme's key)
   beforeBegin = false;
+  let asked = 1; try { asked = localStorage.getItem(ORIENT_KEY); } catch (_) {}
+  if (!asked && TOUCH_MQ.matches && UPRIGHT_MQ.matches) setOrientPref('portrait');
   const el = $('splash');
-  if (el) { el.classList.add('out'); setTimeout(() => el.remove(), 380); }
+  if (el) { el.classList.add('out'); setTimeout(() => { el.remove(); updateTurnGate(); }, 380); }
   const H = document.documentElement;
   if (H.classList.contains('title-on')) {   // item 118: the camera comes down, then the interface arrives; any tap or key skips
     const moving = !!(window.World && World.titleScene && World.titleScene(false));
@@ -2680,7 +2940,7 @@ function pumpToasts() {
   if (window.SNSComms && SNSComms.ringing()) return;   // somebody is calling: five seconds without a notice over it
   if (commsUp()) { const t = $('toast'), at = performance.now(); toastQ.unshift(...[...t.children].map(x => ({ text: x.textContent, at }))); t.textContent = ''; for (const q of toastQ) q.at = at; toastNextAt = 0; return; }   // they wait for the end of the talk, and none lapses meanwhile
   const now = performance.now();
-  for (let i = toastQ.length - 1; i >= 0; i--) if (now - toastQ[i].at > 20000 || (toastQ[i].text === window.SNS_GUIDE_TEXT?.reveal?.line?.scout && S && SNS.turretEntries(S).length)) toastQ.splice(i, 1);   // stale, or the player has built it meanwhile
+  for (let i = toastQ.length - 1; i >= 0; i--) if (now - toastQ[i].at > (/still under construction/.test(toastQ[i].text) ? 3000 : 20000) || (toastQ[i].text === window.SNS_GUIDE_TEXT?.reveal?.line?.scout && S && SNS.turretEntries(S).length)) toastQ.splice(i, 1);   // stale, or the player has built it meanwhile
   if (!toastQ.length || now < toastNextAt || toastWaits()) return;
   const ms = toastQ.length > 1 ? 2800 : 3400;   // a backlog moves a little faster
   showToast(toastQ.shift().text, ms);
@@ -3105,14 +3365,14 @@ function askHopeless(id) {
   if (hopelessAsked.has(key) || !SNS.readyDropships(S).length) return false;
   let r = null, g = null;
   try { r = SNS.raidBand(S, b); g = SNS.leverGap(S, b); } catch (_) { return false; }
-  if (!r || !g || r.band !== 'out' || (r.abilityBand || r.band) !== 'out' || !(g.need >= 2)) return false;
+  if (!r || !g || r.band !== 'out' || (r.abilityBand || r.band) !== 'out' || !(g.need >= 1.5)) return false;
   hopelessAsked.add(key);
-  const alt = beatableBase(), n = g.need >= 10 ? 'more than 10' : `about ${Math.round(g.need)}`;
-  modal(`<h2>${esc(b.name)} is out of reach</h2>
+  const alt = beatableBase(), n = g.need >= 10 ? 'more than 10' : `about ${times(g.need).replace(/\.0$/, '')}`, q = alt ? null : toughStep(b), t = q && toughSay(q);
+  modal(`<h2>${esc(b.name)} is too strong for now</h2>
     <p class="hl-need">This needs ${n} times your squads.</p>
-    <p class="mute">${alt ? 'Send anyway, or see a better target?' : 'Send anyway, or make your squads stronger first?'}</p>
+    <p class="mute">${alt ? 'Send anyway, or see a better target?' : t ? `${esc(t.does)} ${esc(t.cost)}` : 'Send anyway, or make your squads tougher first?'}</p>
     <div class="row hl-acts"><button class="btn" data-act="hopeless_go" data-id="${esc(id)}">Send anyway</button>
-    ${alt ? `<button class="btn primary" data-act="hopeless_alt" data-id="${esc(alt.id)}">${ico('strike')} See a better target</button>` : '<button class="btn primary" data-act="hopeless_alt">Train squads</button>'}</div>`, 'hl-box');
+    ${alt ? `<button class="btn primary" data-act="hopeless_alt" data-id="${esc(alt.id)}">${ico('strike')} See a better target</button>` : toughBtn(b.id)}</div>`, 'hl-box');
   return true;
 }
 function beatableBase() {
@@ -3134,12 +3394,12 @@ function autoSpenders() {
   if (W.servos) out.push('Workshop servos');
   return out.length ? out.join(', ') : 'Pipeline fuel, research, troops and refits';
 }
-// Early Alloy (RIG_TUNE.harv, rules 6 Dec 2026): past the first `from` Haulers the next one costs at least `floor` seconds
-// of Alloy income. Said only while that floor is what sets the price (the old curve can still be higher).
-function haulerPriceNote() {
-  const T = SNS.RIG_TUNE && SNS.RIG_TUNE.harv, have = (S.rigs && S.rigs.harv) || 0;
-  if (!T || !(T.floor > 0) || have < (T.from || 0)) return '';
-  return SNS.rigCost(S, 'harv', 1).alloy > Math.ceil(T.base * Math.pow(T.g, have)) ? `Priced at ${T.floor} s of your Alloy income (past the first ${T.from} Haulers).` : '';
+// Hauler prices (RIG_TUNE.harv, rules 26 Dec 2026): past the first `from` at a site the price follows what one Hauler earns there.
+// Said only while that is what sets the price (the old curve can still be higher).
+function haulerPriceNote(op) {
+  const T = SNS.RIG_TUNE.harv, v = rigView('harv', op || null), have = v.have + v.queued;
+  if (v.full || have < T.from) return '';
+  return (op ? SNS.outpostRigCost(op, 'harv', 1, S) : SNS.rigCost(S, 'harv', 1)).alloy > Math.ceil(op ? 24 * Math.pow(1.16, have) : T.base * Math.pow(T.g, have)) ? `Past the first ${T.from} Haulers the price grows with what a Hauler earns here.` : '';
 }
 // ---------------------------------------------------------------- Standing Orders (rules, 6 Dec 2026)
 // One decision for a long absence, set from Command or the away digest. It takes hold only after ORDER_TUNE.after (1 h)
@@ -3388,8 +3648,14 @@ function lootRulesHtml(sum) {
       : `<b>${sum.timeout ? 'Out of time' : 'Pulled out'} · kept ${pct(PO.keep)} of the loot</b> and no Beryl${left ? `. Left behind: ${left}` : ''}. Win the raid to keep it all.`}</span></div>`);
   }
   if (C.orbit && C.orbit.n) out.push(`<div class="small rs-cut">${ico('strike')}<span>${C.orbit.n} structure${C.orbit.n === 1 ? '' : 's'} broken before any squad landed ${past ? 'paid' : 'pay'} ${pct(C.orbit.share)} of ${C.orbit.n === 1 ? 'its' : 'their'} loot.</span></div>`);
-  if (C.recent) out.push(`<div class="small rs-cut">${ico('time')}<span>Raided ${(C.recent.ago || 0) < 60 ? 'under a minute' : `${Math.round(C.recent.ago / 60)} min`} before: this raid ${past ? 'paid' : 'pays'} ${pct(C.recent.share)} of its loot. A base raided in the last ${Math.round(T.recentSecs / 60)} minutes pays ${pct(T.recent)}.</span></div>`);
+  if (C.recent) out.push(`<div class="small rs-cut">${ico('time')}<span>Raided ${(C.recent.ago || 0) < 60 ? 'under a minute' : `${Math.round(C.recent.ago / 60)} min`} before: this raid ${past ? 'paid' : 'pays'} ${pct(C.recent.share)} of its loot. A lost raid does not count.</span></div>`);
   return out.join('');
+}
+// the Retreat screen: what stays on the field, as chips under what was kept
+function leftHtml(sum) {
+  const PO = sum.pullOut; if (!PO) return '';
+  const L = ['alloy', 'power', 'data', 'salvage', 'keys'].filter(k => ((PO.left || {})[k] || 0) > 0);
+  return L.length ? `<div class="rs-left"><b>Left behind</b><div class="chips">${L.map(k => `<span class="chip">${rc(k, `${fmt(PO.left[k])} ${RES_NAME[k]}`)}</span>`).join('')}</div></div>` : '';
 }
 // After a pull-out (sim RAID_LOOT_TUNE.pullOut): the toast that says what came home and what stayed behind
 function pullOutText(fin) {
@@ -3411,13 +3677,25 @@ function raidUnlocks(sum) {
   return out;
 }
 const raidUnlocksHtml = sum => { const L = raidUnlocks(sum); return L.length ? `<div class="rs-unlock"><b>Unlocked</b>${L.map(n => `<span class="chip or">${esc(n)}</span>`).join('')}</div>` : ''; };
+// Ruling 357 (25 Dec 2026): pulling out is a run to the ships that stand on the ground
+const pullRun = R => !!(R && R.pullOut && R.status === 'active');
+const canRun = R => !!R && R.status === 'active' && !R.pullOut && typeof SNS.startPullOut === 'function' && R.squads.some(q => q.state === 'dropping' || (q.state === 'deployed' && q.members.some(m => m.hp > 0)));
+// who is still running and who is in a ship
+function runCount(R) { let run = 0, aboard = 0; for (const q of R.squads) if (q.state !== 'orbit') for (const m of q.members) if (m.hp > 0) { if (m.aboard) aboard++; else run++; } return { run, aboard, lost: Math.max(0, (R.pullOut.n || 0) - run - aboard) }; }
+// the Retreat screen: every kind of trooper with how many came home and how many are lost
+function troopTableHtml(rt) {
+  const kinds = (SNS.UNIT_ORDER || Object.keys(SNS.UNITS)).filter(u => rt.home[u] || rt.lost[u]);
+  return `<div class="rs-troops" role="table" aria-label="Troops home and lost"><div role="row" class="hd"><span role="columnheader">Troops</span><span role="columnheader">Home</span><span role="columnheader">Lost</span></div>${kinds.map(u =>
+    `<div role="row"><span role="cell">${ico(u)} ${esc(SNS.UNITS[u].name)}</span><b role="cell" class="hm">${rt.home[u] || 0}</b><b role="cell" class="${rt.lost[u] ? 'ls' : 'no'}">${rt.lost[u] || 0}</b></div>`).join('')}</div>`;
+}
 function showRaidResultModal(sum) {
   if (!sum.active && sum.won) triggerFxFlash();
   if (!sum.active && typeof SFX !== 'undefined') SFX.play(sum.won ? 'result_win' : 'result_lose');   // skipped inside 4 s of the victory/defeat motif
   // Score screen shown while still at the STATIC base. "Return to Base" is what actually heads home.
   // the core that fell by its own name (7 Dec 2026, playtests: "QUOTA CORE OVERWRITTEN" at the Null Terminus)
   const coreNm = String((((S.raid && S.raid.buildings) || []).find(b => b.isCore) || {}).name || 'Quota Core');
-  const title = sum.active ? 'PULL OUT NOW?' : sum.won ? (sum.reclaimId ? 'OUTPOST RECLAIMED' : sum.razed ? `${esc(coreNm.toUpperCase())} DESTROYED` : `${esc(coreNm.toUpperCase())} OVERWRITTEN`) : sum.timeout ? 'THE CLOCK RAN OUT' : sum.extracted ? 'SQUADS PULLED OUT' : 'SQUADS WIPED OUT';
+  const title = sum.active ? 'PULL OUT NOW?' : sum.won ? (sum.reclaimId ? 'OUTPOST RECLAIMED' : sum.razed ? `${esc(coreNm.toUpperCase())} DESTROYED` : `${esc(coreNm.toUpperCase())} OVERWRITTEN`) : sum.timeout ? 'THE CLOCK RAN OUT' : sum.retreat && sum.extracted ? 'RETREAT' : sum.extracted ? 'SQUADS PULLED OUT' : 'SQUADS WIPED OUT';
+  const ran = !sum.active && sum.extracted && !sum.timeout ? sum.retreat : null, ask = !!sum.active && canRun(S.raid);   // Ruling 357: the run is over; the question before it
   const kind = sum.won ? 'good' : sum.extracted ? 'cyan' : 'threat';
   const lootRows = Object.entries(sum.gained).filter(([, v]) => v > 0);
   const ints = Object.entries(sum.intercepts || {}).filter(([, v]) => v > 0);
@@ -3426,11 +3704,12 @@ function showRaidResultModal(sum) {
       : sum.razed ? `${esc(sum.name)} withers · ${sum.witheredCount || 0} structure${sum.witheredCount === 1 ? '' : 's'} died with its heart`
       : sum.planetId ? `${esc(sum.name)} runs SIGNAL's code now · ${sum.convertedCount} structure${sum.convertedCount === 1 ? '' : 's'} changed sides`
       : `${esc(sum.name)} is online as a Signal Node · ${sum.convertedCount} structure${sum.convertedCount === 1 ? '' : 's'} changed sides`)
+    : ran ? `${sum.survivedTotal != null ? sum.survivedTotal : squadTally(S.raid).home} came home · ${sum.lostTotal || 0} lost`
     : `${sum.destroyedCount} / ${sum.totalBuildings} structures destroyed`;
   // a base or a system taken for the first time: what it adds (SNS.nodeText); a base raided again adds nothing
   const wonAt = sum.won && !sum.reclaimId && !sum.razed && S.raid && (S.raid.planetId ? SNS.galaxyWorld(S, S.raid.planetId) : (S.worldBases || []).find(b => b.id === S.raid.baseId));
   const gainTxt = wonAt && !sum.active && !sum.test && !S.raid.containment && !S.raid.repo && !wonAt.cleared && !wonAt.owned ? SNS.nodeText(S) : '';
-  const tone = sum.won ? 'won' : sum.extracted ? 'out' : 'lost';
+  const tone = sum.won ? 'won' : ran ? 'ran' : sum.extracted ? 'out' : 'lost';
   const el = sum.elapsed || 0, mmss = `${Math.floor(el / 60)}:${String(el % 60).padStart(2, '0')}`;
   const instant = !!sum.active || lessMotion();
   const lootMs = instant ? 0 : 200 + lootRows.length * Math.min(150, 900 / Math.max(1, lootRows.length)) + 100;   // item 159: the chips land first, then the stars and the grade
@@ -3441,7 +3720,7 @@ function showRaidResultModal(sum) {
   const tallyTxt = `${tl.home} ${sum.active ? 'on the ground' : 'came home'} · ${tl.lost} lost${tl.idleShips ? ` · ${tl.idle} never launched` : ''}`;
   // a lost raid's card leads with why it went wrong, right under the four numbers (20 Dec 2026): it stood last, under
   // Loot and the squad tally, which on a sideways phone is two screens down, behind the Return to Base bar
-  const beaten = !sum.won && !sum.active && !sim && S.raid && (sum.lost || sum.timeout || tl.lost > 0);
+  const beaten = !sum.won && !sum.active && !sim && S.raid && (sum.lost || sum.timeout || ran || tl.lost > 0);
   const why = beaten ? defeatHtml(S.raid, sum) : '';
   const loss = beaten && !caretLegacy() ? lossHtml(S.raid, sum) : '';   // Caret's full card (caretLegacy) says all of it at length already
   // the Quota response, as it went (sum.response = { f, printed, stopped, pending })
@@ -3463,12 +3742,16 @@ function showRaidResultModal(sum) {
   // item 81: what the stars are, said once, on the first result that shows them
   const starTxt = rt && !sum.active && !(S.coachSeen && S.coachSeen.stars) ? '<div class="small rs-starnote">More stars, more loot. Try for three on the next base.</div>' : '';
   // item 111: the stars stand under the loot, one after another, then the grade, then Caret; everything else follows
+  // 25 Dec 2026: a wiped raid earns no stars, and its card said "Half the base destroyed" was not reached, beside "100% destroyed" and
+  // after "Star 1 of 3" in the fight. What was reached is ticked, and one line says why it does not count.
+  const wipedHalf = !!rt && !!sum.lost && !sum.active && rt.pct >= SNS.RATING_TUNE.half - 1e-9;
   const ratingMore = !rt ? '' : `<div class="rs-rating-more">
-    <ul class="rr-marks">${MARK_NAMES.map((n, i) => `<li class="${rt.marks[i] ? 'on' : ''}">${rt.marks[i] ? '✔' : '○'} ${esc(n)}${rt.marks[i] && rt.isNew && rt.isNew[i] ? ' <b class="gd">new</b>' : ''}</li>`).join('')}</ul>
+    <ul class="rr-marks">${MARK_NAMES.map((n, i) => `<li class="${rt.marks[i] ? 'on' : ''}">${rt.marks[i] || (wipedHalf && !i) ? '✔' : '○'} ${esc(n)}${wipedHalf && !i ? ' <span class="mute">(does not count)</span>' : ''}${rt.marks[i] && rt.isNew && rt.isNew[i] ? ' <b class="gd">new</b>' : ''}</li>`).join('')}</ul>
     ${sum.active ? '' : `<div class="small">${rt.lootMul > 1 ? `Loot ×${rt.lootMul} for ${rt.n} star${rt.n === 1 ? '' : 's'}. ` : ''}${rt.newMarks ? `First time on ${esc(sum.name)}: <b>+${fmt(rt.bonus.alloy)} Alloy · +${fmt(rt.bonus.data)} Data</b>. ` : ''}${sum.baseMarks != null ? `Best on this base: ${Math.max(sum.baseMarks, rt.n)} of 3 stars.` : ''}</div>`}
   </div>`;
   const ratingTxt = !rt ? '' : `<div class="rs-rating${rtAll ? ' all' : ''}">
-    <div class="rr-head"><span class="rs-stars" role="img" aria-label="${rt.n} of 3 stars">${[0, 1, 2].map(i => `<i class="${i < rt.n ? 'on' : ''}" style="--i:${i}">★</i>`).join('')}</span><span class="mute">${firstWin ? `${rt.n} of 3 stars` : `${Math.round(rt.pct * 100)}% destroyed · ${fmt(rt.score)} pts`}</span></div>
+    <div class="rr-head"><span class="rs-stars" role="img" aria-label="${rt.n} of 3 stars">${[0, 1, 2].map(i => `<i class="${i < rt.n ? 'on' : ''}" style="--i:${i}">★</i>`).join('')}</span><span class="mute">${firstWin ? `${rt.n} of 3 stars` : `${sum.won ? `${Math.round(rt.pct * 100)}% destroyed` : `${sum.destroyedCount} of ${sum.totalBuildings} destroyed`} · ${fmt(rt.score)} pts`}</span></div>
+    ${wipedHalf ? `<div class="small rs-nocount">${esc(window.SNS_GUIDE_TEXT.star.wiped)}</div>` : ''}
   </div>`;
   const vch = !sim && Array.isArray(sum.vetChanges) ? sum.vetChanges.filter(v => v && v.to !== v.from) : [];
   const vetTxt = vch.length && typeof SNS.shipVet === 'function' ? `<div class="rs-vet">${vch.map(v => {
@@ -3479,7 +3762,7 @@ function showRaidResultModal(sum) {
   // wreckage (6 Dec 2026, replaces Static Residue in the loot): fill for the focused Calibration Chamber, paid on return
   const wk = !sim && sum.wreckage, wkC = wk && SNS.CHAMBERS && SNS.CHAMBERS[wk.chamber];
   const wkTxt = wk && wk.fill > 0 && !firstWin ? `<div class="small rs-wreck">${ico('chamber')}<span>Wreckage → <b>+${fmt(wk.fill)} fill</b> to the ${esc(wkC ? wkC.name : 'focused chamber')}${SNS.chambersOpen(S) ? '' : ' · waiting for the Chambers'}</span></div>` : '';
-  const cutTxt = sim ? '' : lootRulesHtml(sum);   // the raid loot rules (sim RAID_LOOT_TUNE): pull-out share, orbit cut, 10-minute rule
+  const cutTxt = sim ? '' : lootRulesHtml(ran ? Object.assign({}, sum, { pullOut: null }) : sum);   // the raid loot rules (sim RAID_LOOT_TUNE): pull-out share, orbit cut, 10-minute rule
   // item 160: the grade lands like a stamp after the loot (.rg-letter hits the card at this moment); a tap that skips the loot lands it at once
   let stampDue = 0;
   const stampNow = () => { stampDue = 0; if ($('modal').querySelector('.rs-grade')) SFX.play('stamp'); };
@@ -3489,19 +3772,21 @@ function showRaidResultModal(sum) {
     <div class="rs-banner rs-${sum.active ? 'pause' : tone}">
       <div class="rs-kicker">${sim ? 'Proving Grounds simulation' : esc(sum.name)}</div>
       <div class="rs-title">${title}</div>
-      <div class="rs-big">${sim ? `${esc(sum.name)} · ${sum.destroyedCount} / ${sum.totalBuildings} razed` : big}</div>${gainTxt ? `<div class="small rs-gain">${esc(gainTxt)}</div>` : ''}
+      <div class="rs-big">${sim && !ran ? `${esc(sum.name)} · ${sum.destroyedCount} / ${sum.totalBuildings} razed` : big}</div>${gainTxt ? `<div class="small rs-gain">${esc(gainTxt)}</div>` : ''}
     </div>
+    ${ask ? `<div class="rs-ask">${ico('threat')}<b>Only troops that reach a ship come home.</b></div>` : ''}
+    ${ran ? `<div class="rs-sect rs-ranbox">${troopTableHtml(ran)}${ran.way ? `<div class="small mute">${ran.way} fell on the way to the ships.</div>` : ''}</div>` : ''}
     ${loss || why}
     ${sim ? `<div class="rs-stats">
       <div class="rs-stat"><b class="num">${mmss}</b><span>Time</span></div>
       ${stat(sum.destroyedCount || 0, 'Razed', '#ffb020')}
       ${sum.raze ? stat(sum.witheredCount || 0, 'Withered', '#a3e635') : stat(sum.convertedCount || 0, 'Converted', '#2ad4ff')}
-      ${stat(sum.lostTotal || 0, sim ? 'Sim losses' : 'Troops lost', sum.lostTotal ? '#ff6b6b' : '', true)}
+      ${stat(sum.lostTotal || 0, ask ? 'Lost so far' : 'Sim losses', sum.lostTotal ? '#ff6b6b' : '', true)}
     </div>${grade}<div class="rs-sect"><div class="small mute">A simulation pays no loot and costs nothing: every trooper is back aboard their dropship, exactly as they left.</div></div>` : `
     <div class="rs-sect s-alloy">
       <div class="rs-h"><b>${ico('alloy')} ${sum.active ? (sum.pullOut ? 'Kept if you pull out now' : 'Loot so far') : sum.lost ? 'Loot' : sum.pullOut ? 'Loot kept' : 'Loot secured'}</b><span>${sum.lost ? (lootRows.length ? `Wiped out: only ${Math.round(SNS.RAID_DEFEAT_SALVAGE * 100)}% of the Salvage made it home` : 'Wiped out: nothing came home') : sum.won ? (sum.razed ? 'Withered structures pay +25%' : 'Converted structures pay +25%') : sum.pullOut ? `${sum.active ? 'A pull-out keeps' : sum.timeout ? 'Out of time · kept' : 'Pulled out · kept'} ${Math.round(sum.pullOut.keep * 100)}% of the loot` : sum.active ? `A wipe-out keeps only ${Math.round(SNS.RAID_DEFEAT_SALVAGE * 100)}% of the Salvage` : 'Hauled home on return'}</span></div>
       ${lootRows.length ? `<div class="chips">${lootRows.map(([k, v]) => `<span class="chip gd">${rc(k, `+${instant ? fmt(v) : `<span data-count="${v}">0</span>`} ${RES_NAME[k]}`)}</span>`).join('')}</div>` : `<div class="small mute">${sum.lost ? `The squads fell before they carried anything out. A wipe-out keeps ${Math.round(SNS.RAID_DEFEAT_SALVAGE * 100)}% of any Salvage taken, and these squads had taken none.` : sum.active ? 'Nothing taken yet.' : 'Nothing taken.'}</div>`}
-      ${ratingTxt}${starTxt}
+      ${ran ? leftHtml(sum) : ''}${ratingTxt}${starTxt}
     </div>
     ${raidUnlocksHtml(sum)}
     ${firstWin ? caretNodeHtml(sum) : `${grade}
@@ -3509,8 +3794,8 @@ function showRaidResultModal(sum) {
     <div class="rs-stats">
       <div class="rs-stat"><b class="num">${mmss}</b><span>Time</span></div>
       ${stat(sum.destroyedCount || 0, 'Razed', '#ffb020')}
-      ${sum.raze ? stat(sum.witheredCount || 0, 'Withered', '#a3e635') : stat(sum.convertedCount || 0, 'Converted', '#2ad4ff')}
-      ${stat(sum.lostTotal || 0, sim ? 'Sim losses' : 'Troops lost', sum.lostTotal ? '#ff6b6b' : '', true)}
+      ${ran ? `<div class="rs-stat"><b class="num" style="color:#2ad4ff">${Math.round(100 * ran.uplink)}%</b><span>Overwritten</span></div>` : sum.raze ? stat(sum.witheredCount || 0, 'Withered', '#a3e635') : stat(sum.convertedCount || 0, 'Converted', '#2ad4ff')}
+      ${stat(sum.lostTotal || 0, ask ? 'Lost so far' : 'Troops lost', sum.lostTotal ? '#ff6b6b' : '', true)}
     </div>
     <div class="rs-sect rs-more">
       ${ratingMore}${cleanTxt}${wkTxt}${cutTxt}
@@ -3522,14 +3807,14 @@ function showRaidResultModal(sum) {
     </div>` : ''}
     <div class="rs-sect s-cyan">
       <div class="rs-h"><b>${ico('drone')} Dropship squads</b><span>${tallyTxt}</span></div>
-      <div class="small mute">Survivors fly home with their dropships.${tl.idleShips ? ` ${tl.idleShips} ship${tl.idleShips === 1 ? '' : 's'} stayed aboard the Lantern.` : ''}${tl.lost ? ` ${refitBillTxt(sum)}` : ''}</div>
+      <div class="small mute">${ask ? 'Troops lost are counted up to now.' : sum.active || ran || sum.lost ? '' : 'Survivors fly home with their dropships.'}${tl.idleShips ? ` ${tl.idleShips} ship${tl.idleShips === 1 ? '' : 's'} stayed aboard the Lantern.` : ''}${tl.lost ? ` ${refitBillTxt(sum)}` : ''}</div>
       ${respTxt ? `<div class="small rs-resp ${rsp.stopped ? 'ok' : ''}">${ico(rsp.stopped ? 'good' : 'threat')} ${esc(respTxt)}</div>` : ''}
       ${vetTxt}${easeTxt}
     </div>`}`}
     ${!sim && !sum.active && sum.won && sum.planetId ? galResultHtml(sum) : ''}
     <div class="row" style="gap:8px">
-      ${sum.active ? '<button class="btn" data-act="closemodal" style="flex:1">Keep Fighting</button>' : ''}
-      ${!sim && !sum.active && !firstWin ? '<button class="btn" data-act="share_result" style="flex:none" title="Copy a short result card to paste anywhere">Copy result</button>' : ''}<button class="btn primary" data-act="raid_finish" style="flex:1">${ico('drone')} Return to Base</button>${!sim && !sum.active && sum.won && sum.planetId ? `<button class="btn" data-act="raid_finish" data-gal="1" style="flex:1">${ico('route')} ${sum.razed ? 'Watch the landing' : 'Open the Star Chart'}</button>` : ''}
+      ${sum.active ? '<button class="btn" data-act="closemodal" style="flex:1">Keep Fighting</button>' : ''}${ask ? `<button class="btn primary" data-act="raid_run" style="flex:1">${ico('drone')} Back to the Ships</button>` : ''}
+      ${!sim && !sum.active && !firstWin ? '<button class="btn" data-act="share_result" style="flex:none" title="Copy a short result card to paste anywhere">Copy result</button>' : ''}${ask ? '' : `<button class="btn primary" data-act="raid_finish" style="flex:1">${ico('drone')} Return to Base</button>`}${!sim && !sum.active && sum.won && sum.planetId ? `<button class="btn" data-act="raid_finish" data-gal="1" style="flex:1">${ico('route')} ${sum.razed ? 'Watch the landing' : 'Open the Star Chart'}</button>` : ''}
     </div>`, `rs-box${!sum.active && sum.won ? ' rs-win' : ''}`);
   if (!instant) { countUp($('modal'), stampSkip); $('modal').style.setProperty('--loot', lootMs + 'ms'); lootIn('.rs-sect.s-alloy', '.chips > .chip'); }
   caretPlayIn($('modal'));   // Caret's lesson on a defeat card (defeatHtml), or what a Signal Node is after the first win
@@ -3631,10 +3916,10 @@ function nextGoal() {
     // Helios and up want two squads: point at Dropship 2 before the raid, not after the loss
     if (ships.length < 2 && shipCost && (target.tier || 1) >= 2) {
       const miss = missingResources(shipCost);
-      return { label: `Build Dropship ${ships.length + 1} for ${target.name}`, sub: `${target.name} (Mk ${target.tier}) needs 2 squads. ${miss.length ? 'Need ' + miss.join(' and ') : 'You can afford it now'}.`,
+      return { label: `Build Dropship ${ships.length + 1}`, sub: `${target.name} (Mk ${target.tier}) needs 2 squads. ${miss.length ? 'Need ' + miss.join(' and ') : 'You can afford it now'}.`,
         pct: 100 * Math.min(1, ...Object.entries(shipCost).map(([k, v]) => (S.res[k] || 0) / v)), status: 'Fleet', btn: go('Go', 'data-act="jump_unlock" data-b="hangar"'), cue: 'buy_dropship' };
     }
-    if (!ready) return { label: `Fill your dropships for ${target.name}`, sub: 'Every ship needs its squad aboard before it can launch.', pct: 100 * cleared / total, status: `Mk ${target.tier}`, btn: go('Go', 'data-act="jump_unlock" data-b="barracks"') };
+    if (!ready) return { label: 'Fill your Dropships', sub: 'Every ship needs its squad aboard before it can launch.', pct: 100 * cleared / total, status: `Mk ${target.tier}`, btn: go('Go', 'data-act="jump_unlock" data-b="barracks"') };
     // obey the band chip: point at a base only when it reads Even or Below, or an echo can retake one
     const tb = playBandOf(target);
     if (tb === 'above' || tb === 'out') {
@@ -3650,7 +3935,7 @@ function nextGoal() {
         // it waits until the fleet is whole (and the words promise no more than that: the base is measured again then).
         // The label holds still; the clock is in the status.
         const onStrip = ships.find(d => d.job && d.job.kind === 'build');
-        const far = tb === 'out' ? 'out of reach' : 'above your fleet';
+        const far = tb === 'out' ? 'too strong' : 'hard';
         if (onStrip) {
           return { label: `Dropship ${ships.indexOf(onStrip) + 1} is being built`, sub: `${target.name} (Mk ${target.tier}) is ${far} for now. The Barracks trains the new ship's squad by itself; the bar measures the base again once it is aboard.`,
             pct: 100 * SNS.jobFrac(onStrip), status: fmtSecs(Math.ceil(SNS.jobSecsLeft(onStrip))), btn: go('Go', 'data-act="jump_unlock" data-b="hangar"') };
@@ -3659,7 +3944,7 @@ function nextGoal() {
           const n = S.queue.length;
           let seats = 0, aboard = 0;
           for (const d of ships) { seats += SNS.dropCap(S, d); for (const u in d.units || {}) aboard += (d.units[u] || 0) * SNS.unitSeats(u); }
-          return { label: `Training squads for ${target.name}`, sub: `${n} troop${n === 1 ? ' is' : 's are'} still in training at the Barracks and board${n === 1 ? 's' : ''} by ${n === 1 ? 'itself' : 'themselves'}. ${target.name} (Mk ${target.tier}) is ${far} for now; the bar measures it again once ${n === 1 ? 'it is' : 'they are'} aboard.`,
+          return { label: 'Training squads', sub: `${n} troop${n === 1 ? ' is' : 's are'} still in training at the Barracks and board${n === 1 ? 's' : ''} by ${n === 1 ? 'itself' : 'themselves'}. ${target.name} (Mk ${target.tier}) is ${far} for now; the bar measures it again once ${n === 1 ? 'it is' : 'they are'} aboard.`,
             pct: seats ? 100 * Math.min(1, aboard / seats) : 0, status: fmtSecs(Math.ceil(guideTrainSecs())), btn: go('Go', 'data-act="jump_unlock" data-b="barracks"') };
         }
         // r3: the main path, not the cheapest refit. The rules' biggest measured step for this base (usually the next
@@ -3673,16 +3958,19 @@ function nextGoal() {
           const salvShort = (S.res.salvage || 0) < (cost.salvage || 0), dataShort = (S.res.data || 0) < (cost.data || 0);
           const after = LA.bandAfter && BAND_SHORT[LA.bandAfter] ? ` It reads ${BAND_SHORT[LA.bandAfter]} after.` : '';
           return { label: `Dropship ${(S.dropships || []).length + 1}${ok ? ' · ready' : left > 0 ? ` · ${minTxt(left / 60)}` : ''}`,
-            sub: `${target.name} is ${tb === 'out' ? 'out of reach' : 'above your fleet'}: one more ship is the biggest step.${after}${salvShort ? ' Short on Salvage: raid any base, or press Alloy into Salvage at the Scrap Compactor (tap Salvage up top).' : dataShort ? ' Short on Data: research and raids pay it.' : left > 0 ? ` Its price is about ${minTxt(priceMinutes(cost))} of income.` : ''}`,
+            sub: `${target.name} is ${far} for now: one more ship is the biggest step.${after}${salvShort ? ' Short on Salvage: raid any base, or press Alloy into Salvage at the Scrap Compactor (tap Salvage up top).' : dataShort ? ' Short on Data: research and raids pay it.' : left > 0 ? ` Its price is about ${minTxt(priceMinutes(cost))} of income.` : ''}`,
             pct: 100 * f, status: ok ? 'Ready' : `${Math.floor(100 * f)}%`,
             btn: ok ? go('Build', 'data-act="buy_dropship"') : salvShort ? go(`${ico('salvage')} Salvage`, 'data-act="ledger" data-k="salvage"') : go('Go', 'data-act="jump_unlock" data-b="hangar"'), cue: 'buy_dropship' };
         }
         // no single step turns it (the rules hand over the gap): say how far
         const gap = !LO && leverCache.arr && leverCache.arr.gap;
-        if (gap && gap.text) return { label: `${target.name} needs ${gap.needAbout || `about ${gap.needText || gap.need}×`} your fleet`, sub: 'More ships, seats and refits close it; the Pipeline grows them while you wait.',
-          pct: 100 * cleared / total, status: `${gap.needText || gap.need}×`, btn: go('Go', 'data-act="jump_unlock" data-b="hangar"') };
+        if (gap && gap.text) {   // the next step to tougher squads, the same one the defeat card and the map name
+          const q = toughStep(target), t = q && toughSay(q);
+          return { label: TOUGH().tag, sub: `${target.name} needs ${gap.needAbout || `about ${gap.needText || gap.need}×`} your squads. ${t ? `${t.does} ${t.cost}` : 'More ships, seats and refits close it.'}`,
+            pct: q ? 100 * costFill(q.step.cost) : 100 * cleared / total, status: q && q.step.ok ? 'Ready' : `${gap.needText || gap.need}×`, btn: go('Go', `data-act="tough_go" data-id="${esc(target.id)}"`) };
+        }
         const L = bestLever(), ok = L && SNS.canAfford(S, L.cost);
-        if (L) return { label: `${L.name} · ${costPlain(L.cost)}`, sub: `${target.name} is ${tb === 'out' ? 'out of reach' : 'above your fleet'} ${playBandKnown(target) ? 'even with skills and broadcasts' : 'on autopilot'}. ${L.sub}`,
+        if (L) return { label: `${L.name} · ${costPlain(L.cost)}`, sub: `${target.name} is ${far} ${playBandKnown(target) ? 'even with skills and broadcasts' : 'on autopilot'}. ${L.sub}`,
           pct: 100 * Math.min(1, costFrac(L.cost)), status: ok ? 'Ready' : `${Math.floor(100 * Math.min(1, costFrac(L.cost)))}%`, btn: go(ok ? L.verb : 'Go', ok ? L.buy : L.go) };
       }
     }
@@ -3694,7 +3982,7 @@ function nextGoal() {
   const KL = kerrosLine();
   if (!bases.length && KL.done && SNS.galaxyOpen(S) && SNS.dpGain(S) <= 0) {
     const more = Math.max(1, KL.need - KL.nodes);
-    return { label: `Kerros is SIGNAL's · take the Star Chart`, sub: `Every base on Kerros is online for good. Each Star Chart system you take is one more Signal Node: ${more} more open${more === 1 ? 's' : ''} the Rollback.`,
+    return { label: 'Take the Star Chart', sub: `Every base on Kerros is online. Each Star Chart system you take is one more Signal Node: ${more} more open${more === 1 ? 's' : ''} the Rollback.`,
       pct: 100 * Math.min(1, KL.nodes / KL.need), status: `${KL.nodes}/${KL.need}`, btn: go(`${ico('route')} Star Chart`, 'data-act="screen" data-s="galaxy"') };
   }
   // engines you can fuel now, once no raid is waiting to be launched (beta.20 item 0, Part A)
@@ -3807,10 +4095,10 @@ function allRes() {
 function showAllRes() {
   const rows = allRes().filter(([k, v]) => v > 0 || k === 'alloy' || k === 'power');
   modal(`<div class="row sp"><h2>Resources</h2><button class="btn" data-act="closemodal">Close</button></div>
-    <div class="small mute" style="margin:2px 0 8px">Everything you hold, with its income. Rows with a ledger list every source.</div>
+    <div class="small mute" style="margin:2px 0 8px">Everything you hold, with its income. ${tapWord(true)} a row for every source.</div>
     <div class="res-all">${rows.map(([k, v, rate]) => {
       const tag = CURRENCY_INFO[k] ? `button data-act="ledger" data-k="${k}"` : 'div';
-      return `<${tag} class="ra-row ${k}">${ico(k)}<span>${esc(RES_NAME[k] || k)}</span><b class="num">${fmt(v)}</b><small>${rate ? '+' + fmt(rate) + '/s' : ''}</small></${tag.split(' ')[0]}>`;
+      return `<${tag} class="ra-row ${k}">${ico(k)}<span>${esc(RES_NAME[k] || k)}<i class="ra-what">${esc(window.SNS_GUIDE_TEXT.res[k] || '')}</i></span><b class="num">${fmt(v)}</b><small>${rate ? '+' + fmt(rate) + '/s' : ''}</small></${tag.split(' ')[0]}>`;
     }).join('')}</div>`, 'res-box');
 }
 // #780/#785/#802: Keep core top-bar currency slots consistent across every screen (Alloy, Power, Data, Salvage, Beryl)
@@ -4076,6 +4364,7 @@ let orientPref = (() => { try { return localStorage.getItem(ORIENT_KEY) === 'por
 // a small picture of the base for that screen: the pad, the Hub, the Barracks, the relay dish and the ore ridge
 const ART_BASE_TURN = `<svg viewBox="0 0 240 120" role="presentation"><defs><linearGradient id="rgs" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0c1b33"/><stop offset=".62" stop-color="#7a4a3a"/><stop offset=".63" stop-color="#1d2a22"/><stop offset="1" stop-color="#121a16"/></linearGradient></defs><rect width="240" height="120" rx="12" fill="url(#rgs)"/><path d="M0 75l34-20 22 14 30-24 34 26 28-16 40 22 28-14 24 12v18H0z" fill="#2a2433"/><path d="M46 92l74-20 78 20-78 22z" fill="#3d4d5e" stroke="#7dd3fc" stroke-opacity=".5"/><path d="M106 82V56l14-8 14 8v26l-14 6z" fill="#8fa7bd"/><path d="M120 48v40l14-6V56z" fill="#5f7a94"/><path d="M120 48V34M112 36q8 8 16 0" stroke="#7dd3fc" stroke-width="2.4" fill="none" stroke-linecap="round"/><path d="M72 92V76l14-5 14 5v16l-14 5z" fill="#caa35a"/><path d="M86 71v26l14-5V76z" fill="#96742f"/><path d="M142 92V78l15-5 15 5v14l-15 5z" fill="#5fae9d"/><path d="M157 73v24l15-5V78z" fill="#37796c"/><path d="M20 104l8-12 7 9 6-7 8 12z" fill="#f2a93b"/><g fill="#ffd9a0"><rect x="110" y="62" width="4" height="4"/><rect x="110" y="70" width="4" height="4"/><rect x="78" y="80" width="4" height="4"/><rect x="148" y="82" width="4" height="4"/></g></svg>`;
 let turnGate = false;   // the turn-your-phone screen is up; a live raid waits under it
+let bootDone = false;   // 25 Dec 2026: a new player sees the game's title first, never this question. Begin on an upright phone means "play upright".
 const TOUCH_MQ = matchMedia('(pointer: coarse)'), UPRIGHT_MQ = matchMedia('(orientation: portrait)');
 const canLockOrient = () => !!(document.documentElement.requestFullscreen && window.screen.orientation && window.screen.orientation.lock);
 function lockOrient() {   // takes effect only in full screen; elsewhere it rejects quietly
@@ -4093,7 +4382,7 @@ function setOrientPref(v) {
 function updateTurnGate() {
   const el = $('rotategate');
   if (!el) return;
-  const show = orientPref === 'landscape' && TOUCH_MQ.matches && UPRIGHT_MQ.matches;
+  const show = orientPref === 'landscape' && TOUCH_MQ.matches && UPRIGHT_MQ.matches && bootDone && !($('splash') && !$('splash').hidden);
   if (show === turnGate && !el.hidden === show) return;
   turnGate = show;
   el.hidden = !show;
@@ -4160,6 +4449,12 @@ function siteState(o) {
   if (o.offline) return { word: 'Occupied', bad: true };
   return { word: 'Online', bad: false };
 }
+// Haulers and Cell Runners of a site, out of its places: gold when the line is full
+function siteCrew(o) {
+  const op = o.id === 'hq' ? null : S.outposts[o.id]; if (o.id !== 'hq' && (!op || op.offline)) return '';
+  const part = k => { const v = rigView(k, op); return `<i${v.full ? ' class="full"' : ''}>${v.cap - v.room}/${v.cap}</i>`; };
+  return `<span class="sr-w" title="Haulers · Cell Runners">${part('harv')} · ${part('tap')}</span>`;
+}
 function renderSiteChip() {
   const el = $('sitechip'), pop = $('sitepop');
   if (!el || !pop) return;
@@ -4175,7 +4470,7 @@ function renderSiteChip() {
   const popAt = pop.scrollTop;
   setHtml('sitepop', list.map((o, i) => {   // every site (the list scrolls); keys 1 to 9 reach the first nine
     const st = siteState(o);
-    return `<button class="site-row${o.id === cur ? ' on' : ''}" role="option" aria-selected="${o.id === cur}" data-act="visit_base" data-id="${esc(o.id)}"><span class="sr-n">${i < 9 ? `<kbd>${i + 1}</kbd>` : ''}${esc(o.name)}</span><span class="sr-k${st.bad ? ' bad' : ''}">${esc(st.word)}</span></button>`;
+    return `<button class="site-row${o.id === cur ? ' on' : ''}" role="option" aria-selected="${o.id === cur}" data-act="visit_base" data-id="${esc(o.id)}"><span class="sr-n">${i < 9 ? `<kbd>${i + 1}</kbd>` : ''}${esc(o.name)}</span>${siteCrew(o)}<span class="sr-k${st.bad ? ' bad' : ''}">${esc(st.word)}</span></button>`;
   }).join(''));
   pop.scrollTop = popAt;
   const r = el.getBoundingClientRect();
@@ -4209,10 +4504,15 @@ function bbBuildCards() {
   if (op || (tCount > 0 && rv('turret'))) cards.push(buildCard('move', null, op ? 'move' : 'turretmove', op ? 'Move' : 'Move Turret', '<span class="mute">Free</span>', { move: true, tip: 'Pick up a building or turret and set it down somewhere else. Free. (V)' }));
   return cards.join('');
 }
+// troopers in the reserve whose ship is on the strip (fleetRefitCost.dock): why nothing can be filled, and for how long
+function dockWhy(fl) { return `${fl.dockKind === 'build' ? 'A ship is being built' : 'Your ships are in refit'}, ${fmtSecs(fl.dockSecs)} left. Then ${fl.dock === 1 ? 'the last seat fills' : `${fl.dock} seats fill`} by itself.`.replace('fill by itself', 'fill by themselves'); }
 function bbFillTip(fl) {
   const c = SNS.ctx(S), LT = SNS.LOSS_TUNE || { price: 1.5 }, bill = costPlain(fl.cost) ? `${costPlain(fl.cost)}${incomeTxt(fl.cost) ? ` (${incomeTxt(fl.cost)})` : ''}` : 'free, from the reserve';
   return `Trains every missing trooper: ${bill}.${fl.replacements ? ` ${fl.replacements} of them replace troopers lost in raids, at ${LT.price}x the price.` : ''}${fl.reason === 'cost' ? ` The bank needs ${missingResources(fl.cost).join(' and ')}.` : ''}`;
 }
+// what one more worker here really adds a second (sim rigGain: with the Extraction Hub, a siege and everything else)
+const gainTxt = (op, kind) => `+${rateTxt(SNS.rigGain(S, op || S, !!op, kind, true))}/s`;
+const rateTxt = v => v < 100 ? String(+v.toFixed(2)) : fmt(v);
 function bbInfo(id, op) {
   const c = SNS.ctx(S), rows = []; let html = '';
   const link = (s, t, b) => `<div class="bb-line"><button class="btn sm" data-act="${b ? 'bb_go' : 'screen'}" ${b ? `data-id="${b}"` : `data-s="${s}"`}>${t}</button></div>`;
@@ -4222,12 +4522,12 @@ function bbInfo(id, op) {
     return { text: CTX_TIP.turret, rows, html };
   }
   if (op) {
-    const h = rigView('harv', op), t = rigView('tap', op); rows.push(['Haulers', `${h.have} of ${h.cap}`], ['Cell Runners', `${t.have} of ${t.cap}`], ['Turrets', `${SNS.turretCount(S)} of ${SNS.MAX_BASE_TURRETS}`], ['Extraction Hub', SNS.isBuilt(S, 'refinery') ? '+30% yield' : 'Not built']);
-    return { text: CTX_TIP.op, rows, html: saturatedNote(h, t) };
+    const h = rigView('harv', op), t = rigView('tap', op); rows.push(['Haulers', `${h.have} of ${h.cap}`], ['Cell Runners', `${t.have} of ${t.cap}`], ['Alloy from a Hauler', gainTxt(op, 'harv')], ['Power from a Runner', gainTxt(op, 'tap')], ['Turrets', `${SNS.turretCount(S)} of ${SNS.MAX_BASE_TURRETS}`], ['Extraction Hub', SNS.isBuilt(S, 'refinery') ? '+30% yield' : 'Not built']);
+    return { text: CTX_TIP.op, rows, html: (haulerPriceNote(op) ? `<p class="mute">${haulerPriceNote(op)}</p>` : '') + saturatedNote(op) };
   }
   if (id === 'hq') {
-    const h = rigView('harv'), t = rigView('tap'); rows.push(['Haulers', `${h.have} of ${h.cap}`], ['Cell Runners', `${t.have} of ${t.cap}`], ['Alloy from a Hauler', `+${fmt(c.P('alloy'))}/s`], ['Power from a Runner', `+${fmt(0.4 * c.P('power'))}/s`]);
-    html = (haulerPriceNote() ? `<p class="mute">${haulerPriceNote()}</p>` : '') + saturatedNote(h, t);
+    const h = rigView('harv'), t = rigView('tap'); rows.push(['Haulers', `${h.have} of ${h.cap}`], ['Cell Runners', `${t.have} of ${t.cap}`], ['Alloy from a Hauler', gainTxt(null, 'harv')], ['Power from a Runner', gainTxt(null, 'tap')]);
+    html = (haulerPriceNote() ? `<p class="mute">${haulerPriceNote()}</p>` : '') + saturatedNote(null);
   } else if (id === 'refinery') { rows.push(['Engines to fuel', enginesToFuel()]); html = link('pipeline', 'Open the Pipeline'); }
   else if (id === 'barracks') {
     const tp = troopPriceInfo(c), LT = SNS.LOSS_TUNE || { price: 1.5 }; if (tp) { rows.push(['A trooper costs from', costStr(tp.fresh)]); if (tp.owed) rows.push(['Lost, to replace', `${tp.owed}, at ${LT.price}x the price`]); }
@@ -4255,10 +4555,10 @@ function bbChoose(id) {   // choosing never moves the picture; only a building o
   renderAll();
 }
 function bbAttach() { BB.attach({
-  S: () => S, fmtBtn, ctx: () => SNS.ctx(S), sel: () => selBase, screen: () => screen, choose: bbChoose, esc, art, ico, fmt, fmtSecs, costNeed, costStr, costPlain, rv, rigView, modal, setHtml, enginesToFuel, researchStartable, domeAlert, shipUpPlan, haulerPriceNote,
+  S: () => S, fmtBtn, ctx: () => SNS.ctx(S), sel: () => selBase, screen: () => screen, choose: bbChoose, esc, art, ico, fmt, fmtSecs, costNeed, costStr, costPlain, rv, rigView, modal, setHtml, enginesToFuel, researchStartable, domeAlert, shipUpPlan, haulerPriceNote, siteJump, siteSooner,
   morph: (el, html) => morphChildren(el, htmlFragment(html)), canAfford: c => !!c && SNS.canAfford(S, c), hkLabel, shortName: id => SHORT_NAME[id] || id, guide: () => !afterGuide(), canMap: () => S.stage == null || S.stage >= GSTEP.fill, numbers: () => keyMode === 'numbers',
-  placing: () => !!buildMode || !!moveMode || !!moveId, fighting: () => $('console').classList.contains('camp-view') || document.documentElement.classList.contains('def-field'), held: () => uiPressHeld(), defenseAlert: defenseAlertUp, setCmds: c => { currentCmds = c; },
-  mulBar: buyMulBar, fillTip: bbFillTip, trainSecs: guideTrainSecs, buildCards: bbBuildCards, finishRow: finishRowHtml, defenseCard: defenseCardHtml, staticWatch: staticWatchHtml, siegeCard: siegeCardHtml,
+  placing: () => !!buildMode || !!moveMode || !!moveId, fighting: () => $('console').classList.contains('camp-view') || document.documentElement.classList.contains('def-field'), held: () => uiPressHeld(), defenseAlert: defenseAlertUp, wallsUp: () => { const l = SNS.w5call('barricadeList', S); return !l || l.items.length > 0; }, setCmds: c => { currentCmds = c; },
+  mulBar: buyMulBar, fillTip: bbFillTip, dockWhy, trainSecs: guideTrainSecs, buildCards: bbBuildCards, finishRow: finishRowHtml, defenseCard: defenseCardHtml, staticWatch: staticWatchHtml, siegeCard: siegeCardHtml,
   synergies: () => synergyBadgesHtml({ squads: S.dropships }, true), ship: barracksShip, fleetCards: ship => fleetCardsHtml(true, ship), squadTypes: squadTypeHtml, custom: () => squadCustom, training: () => trainingBarHtml(SNS.ctx(S), true), shipList: shipListHtml, recon: () => reconHtml(SNS.ctx(S)), infoOf: bbInfo, cue: () => goalCue,
 }); }
 window.__uiBubbles = {};   // world3d.js hangs these over the buildings
@@ -4323,7 +4623,7 @@ function phaseShiftChip(R) {
 }
 const COALITION_FIDS = ['archon', 'synod', 'mycelia', 'brood', 'abyssal'];
 function coalitionAllyInfo(R) {
-  if (!R || R.status !== 'active' || R.coalitionUsed) return null;
+  if (!R || R.status !== 'active' || R.pullOut || R.coalitionUsed) return null;
   if (typeof SNS.coalitionAlly === 'function') {
     const a = SNS.coalitionAlly(S, R);
     if (a) return typeof a === 'string' ? { fid: a, name: galShortName(a), color: galFacColor(a) } : a;
@@ -4352,6 +4652,10 @@ function raidObjective(R) {
   // a living world (sim R.raze, 7 Dec 2026): its heart dies, the rest withers, and SIGNAL's colony ships land after the battle
   if (R.razed) return Object.assign(base, { step: steps.length + 1, title: `${target} destroyed`, sub: `${R.witheredCount || 0} structures withered · SIGNAL's colony ships land after the battle`, frac: 1, cls: 'won', short: `${galCap1(coreW)} destroyed` });
   if (R.overwritten || R.status === 'victory') return Object.assign(base, { step: I ? steps.length + 1 : 3, title: R.reclaimId ? 'Outpost reclaimed' : 'Signal Node online', sub: `${R.convertedCount || 0} structures changed sides`, frac: 1, cls: 'won', short: I ? (R.reclaimId ? 'Outpost reclaimed' : 'Node online') : '' });
+  if (pullRun(R)) {   // Ruling 357: the run to the ships
+    const c = runCount(R), n = c.run + c.aboard;
+    return Object.assign(base, { step: 0, title: c.run ? `Retreat · ${c.run} running` : 'Retreat · ships lift off', sub: `${c.aboard} aboard${c.lost ? ` · ${c.lost} lost on the way` : ''}`, frac: n ? c.aboard / n : 0, cls: 'up', short: `${c.aboard} aboard${c.lost ? ` · ${c.lost} lost` : ''}` });
+  }
   if (R.uplink) {
     const U = R.uplink, f = Math.min(1, U.progress / U.need);
     // contested (sim UPLINK_TUNE.contest, 7 Dec 2026): awake STATIC troops in the ring stall the uplink, so the line says how
@@ -4412,7 +4716,7 @@ function raidObjective(R) {
 }
 // The count that stands in the bright step of the raid header: masts down, cores down, or the share left or held
 function raidStepCount(R, obj) {
-  if (R.status !== 'active' || R.uplink) return '';   // the last hold has its count in the middle of the picture (item 112)
+  if (R.status !== 'active' || R.uplink || R.pullOut) return '';   // the last hold has its count in the middle of the picture (item 112)
   const I = typeof SNS.raidStageInfo === 'function' ? SNS.raidStageInfo(R) : null;
   if (I && I.id === 'masts') return `${I.mastsDown || 0}/${R.totalMasts || 0}`;
   const mc = !R.uplink && multiCoreInfo(R);
@@ -4441,9 +4745,36 @@ function ratingLine(R) {
 // One text per place in a fight. The points only count in the header. A charge that goes off shows its damage number, not the
 // word on top of it. What a structure pays is not written over the rubble: it flies to the loot in the header, one after another.
 const LOOT_WORD = { Alloy: 'alloy', Power: 'power', Data: 'data', Salvage: 'salvage', Beryl: 'keys' };
-const lootFly = { q: [], at: 0 };
+const lootFly = { q: [], at: 0 }, sigFly = { q: [], at: 0 };
+// Kill salvage (Ruling 360-A): the Signal a fallen gun, mast or bay pays flies to the Signal bar as one light, and the bar beats
+// once as it lands. With less movement only the bar beats. The amount is written beside the light: "+1 Signal" is the lesson.
+function sigBeat() {
+  const bar = document.querySelector('#rightconsole .sigmeter'), el = bar && bar.getBoundingClientRect().width > 4 ? bar : document.querySelector('#rightconsole .ln-sig');
+  if (el && el.animate) el.animate([{ filter: 'brightness(1)' }, { filter: 'brightness(1.9)', offset: 0.3 }, { filter: 'brightness(1)' }], { duration: 420, easing: 'ease-out' });
+}
+function sigFlight(R, now) {
+  for (const fx of R.fx) if (fx.kind === 'salvage' && !fx.uiSeen) { fx.uiSeen = true; if (R.status === 'active' && sigFly.q.length < 6) sigFly.q.push({ x: fx.x, y: fx.y, n: fx.n }); }
+  if (!sigFly.q.length || now - sigFly.at < 160) return;
+  sigFly.at = now;
+  const it = sigFly.q.shift(), view = $('view'), p = World.projectGround(it.x, it.y, 1.4);
+  const bar = document.querySelector('#rightconsole .sigmeter'), goal = bar && bar.getBoundingClientRect().width > 4 ? bar : document.querySelector('#rightconsole .ln-sig');
+  if (!view || !goal || !goal.getBoundingClientRect().width) return;
+  if (lessMotion() || !p || !p.front) { sigBeat(); return; }
+  const g = goal.getBoundingClientRect(), el = document.createElement('div');
+  el.className = 'sigfly'; el.setAttribute('aria-hidden', 'true');
+  el.innerHTML = `<i></i><b>+${Math.round(it.n * 10) / 10}</b>`;
+  document.body.appendChild(el);   // the bar is outside the 3D view, so the light flies over the whole page
+  // it lands on the lit end of the bar
+  const f = goal === bar && R.lantern ? Math.min(1, R.lantern.signal / Math.max(1, R.lantern.maxSignal)) : 0.5;
+  const at = (x, y, s) => `translate(${Math.round(x)}px,${Math.round(y)}px) translate(-50%,-50%) scale(${s})`;
+  const a = at(p.x, p.y, 1), b = at(g.left + g.width * f, g.top + g.height / 2, 0.8);
+  const an = el.animate([{ transform: a, opacity: 1 }, { transform: a, opacity: 1, offset: 0.25 }, { transform: b, opacity: 1, offset: 0.94 }, { transform: b, opacity: 0 }], { duration: 820, easing: 'ease-in' });
+  an.onfinish = () => { el.remove(); sigBeat(); };
+  an.oncancel = () => el.remove();
+}
 function raidFxText(R, now) {
   if (!R || !R.fx || !window.World || !World.projectGround) return;
+  sigFlight(R, now);
   for (const fx of R.fx) {
     if (fx.uiSeen || !fx.text) continue;
     fx.uiSeen = true;
@@ -4533,7 +4864,7 @@ function stepOut() {
 function stepOutTick(R, P) {
   const T = RM.step;
   if (!T) return;
-  if (T.R !== R || R.status !== 'active') { RM.step = null; return; }
+  if (T.R !== R || R.status !== 'active' || R.pullOut) { RM.step = null; return; }
   const gone = !P || (!P.charging && P.next > RM_STEP_S + 0.5) || (R.t || 0) - T.at > 8;
   for (const q of R.squads) {
     const w = T.was[q.id];
@@ -4543,6 +4874,20 @@ function stepOutTick(R, P) {
     if (!w.target || !SNS.orderSquadTarget(S, q.id, w.target)) SNS.orderSquadAuto(S, q.id);
   }
   if (gone) RM.step = null;
+}
+// 25 Dec 2026: on a phone the scouts at the fence are a few pixels among trees, and "Tap them" pointed at nobody. A ring stands on each
+// of them; past the edge of the picture it stands at the edge and a tap looks there. The ring is a finger wide and fires like a tap on the scout.
+const scoutsToRing = () => { const k = S && !S.raid && screen === 'base' && phoneLayout() && !SNS.activeOutpost(S) && !buildMode && !moveMode && !$('modal').firstChild && S.skirmish; return k && k.probing ? (k.raiders || []).filter(r => r.probe && !r.leaving && r.hp > 0) : []; };
+function scoutMarks(list, now) {
+  const v = $('view').getBoundingClientRect(), box = id => { const e = $(id), r = e && !e.hidden ? e.getBoundingClientRect() : null; return r && r.height > 4 ? r : null; };
+  if (!RM.sb || now - RM.sbAt > 250) { RM.sbAt = now; const up = [document.querySelector('.top-rail')?.getBoundingClientRect(), box('sweepbanner')].filter(Boolean), dn = [box('basebar'), box('dock')].filter(r => r && r.top > v.top + v.height * 0.4); RM.sb = { top: Math.max(v.top, ...up.map(r => r.bottom)) - v.top + 26, bot: Math.min(v.bottom, ...dn.map(r => r.top)) - v.top - 26 }; }
+  for (const r of list) {
+    const p = World.projectGround(r.x, r.z, 1); if (!p) continue;
+    const x = p.x - v.left, y = p.y - v.top, X = Math.max(26, Math.min(v.width - 26, p.front ? x : v.width - x)), Y = Math.max(RM.sb.top, Math.min(RM.sb.bot, p.front ? y : v.height - y)), edge = !p.front || Math.abs(X - x) + Math.abs(Y - y) > 4;
+    const n = rmNode('scout:' + r.id, 'rm-scout' + (edge ? ' edge' : ''), 'button');
+    if (!n.__on) { n.__on = 1; n.setAttribute('aria-label', 'Scout'); n.addEventListener('click', e => { e.stopPropagation(); if (n.__edge) World.panTo(n.__r.x * 0.7, n.__r.z * 0.7); else onWorldPick({ kind: 'base_raider', id: n.__r.id }); }); }
+    n.__r = r; n.__edge = edge; rmHtml(n, edge ? '<b>!</b>' : ''); rmAt(n, X, Y);
+  }
 }
 function raidMarks(R, now) {
   if (!window.World || !World.projectGround) return;
@@ -4566,7 +4911,7 @@ function raidMarks(R, now) {
       rmAt(n, c.x, c.y);
     }
     // 112: the last hold, in one place: how far, how long, and what blocks it
-    if (R.uplink) {
+    if (R.uplink && !R.pullOut) {
       const U = R.uplink, f = Math.max(0, Math.min(1, U.progress / U.need)), foes = U.holders ? (U.foes || 0) : 0, rate = U.rate || SNS.uplinkRate(U.holders), left = Math.max(1, Math.ceil((U.need - U.progress) / Math.max(0.05, rate)));
       const n = rmNode('hold', `rm-hold${foes ? ' bad' : U.holders ? '' : ' none'}`);
       const say = foes ? `${foes} defender${foes === 1 ? '' : 's'} in the ring` : U.holders ? `${U.quick ? 'Combo: 25% faster' : 'Hold the ring'} · ${left} s` : 'Get troopers into the ring';
@@ -4581,7 +4926,7 @@ function raidMarks(R, now) {
     // 100: one press takes every squad out of the pulse's ring
     const I = typeof SNS.raidStageInfo === 'function' ? SNS.raidStageInfo(R) : null, P = I && I.pulse, core = rmCore(R);
     stepOutTick(R, P);
-    if (P && core && !P.held && !RM.step && (P.charging || P.next <= RM_STEP_S) && pulseSquads(R, core).length) {
+    if (P && core && !R.pullOut && !P.held && !RM.step && (P.charging || P.next <= RM_STEP_S) && pulseSquads(R, core).length) {
       const n = rmNode('step', `btn rm-step${P.charging ? ' hot' : ''}`, 'button');
       if (!n.__on) { n.__on = 1; n.dataset.act = 'raid_stepout'; n.title = 'Every squad runs out of the red ring, waits there, then goes back to its target'; }
       rmHtml(n, `${ico('drone')} Step out${raidUsesTouch ? '' : ' <kbd>G</kbd>'}`);
@@ -4589,6 +4934,7 @@ function raidMarks(R, now) {
     }
     raidArrows(R, B, at);
   }
+  if (!R) scoutMarks(RM.scouts = scoutsToRing(), now);
   for (const k in RM.pool) { const n = RM.pool[k]; if (!n.__live && !n.hidden) n.hidden = true; }
 }
 // 106: at the edge of the picture, an arrow for each squad outside it (its colour and number; a tap looks there) and one for
@@ -4614,8 +4960,9 @@ function raidArrows(R, B, at) {
     if (n.__a !== a) { n.__a = a; n.firstChild.style.transform = `rotate(${a}deg)`; }
     rmAt(n, ax, ay);
   };
-  R.squads.forEach((q, i) => { if (q.state === 'deployed') put('sq:' + q.id, 'c' + i % 3, String(q.num), q.x, q.y, `Squad ${q.num} is outside the picture: look there`); });
-  const sq = R.squads.filter(q => q.state === 'deployed');
+  const out = q => q.state === 'deployed' && (!R.pullOut || q.members.some(m => m.hp > 0 && !m.aboard));   // a squad in its ship needs no arrow
+  R.squads.forEach((q, i) => { if (out(q)) put('sq:' + q.id, 'c' + i % 3, String(q.num), q.x, q.y, `Squad ${q.num} is outside the picture: look there`); });
+  const sq = R.squads.filter(out);
   let n = 0, sx = 0, sz = 0;
   for (const d of R.defenders || []) {
     if (!(d.hp > 0) || !sq.some(q => Math.hypot(q.x - d.x, q.y - d.y) < (d.range || 7) + 4)) continue;
@@ -4638,10 +4985,10 @@ function renderRaidHud() {
   const stepCnt = raidStepCount(R, obj);   // item 98: the present step is bright and carries its count, the others stay small
   // a phone held sideways has room for the step that counts now, in whole words: "1 of 3 · Masts 1 of 2"
   const side = sidePhone();
-  const steps = side ? (obj.step > obj.steps.length ? `<span class="ob-one">All ${obj.steps.length} steps done</span>` : `<span class="ob-one"><i>${obj.step} of ${obj.steps.length}</i> · ${esc(obj.steps[obj.step - 1])}${stepCnt ? ` <em>${stepCnt.replace('/', ' of ')}</em>` : ''}</span>`)
+  const steps = R.pullOut ? (c => `<span class="ob-step on">${R.status === 'active' ? 'Retreat' : 'Raid over'} <em>${c.run ? `${c.run} running · ` : ''}${c.aboard} ${R.status === 'active' ? 'aboard' : 'home'}</em></span>`)(runCount(R)) : side ? (obj.step > obj.steps.length ? `<span class="ob-one">All ${obj.steps.length} steps done</span>` : `<span class="ob-one"><i>${obj.step} of ${obj.steps.length}</i> · ${esc(obj.steps[obj.step - 1])}${stepCnt ? ` <em>${stepCnt.replace('/', ' of ')}</em>` : ''}</span>`)
     : obj.steps.map((n, i) => obj.skip.includes(i) ? `<span class="ob-step skip" title="No Static Masts at this base">${i + 1} <span class="ob-n">${n}</span></span>`
     : `<span class="ob-step ${obj.step === i + 1 ? 'on' : obj.step > i + 1 ? 'done' : ''}" title="${esc(n)}">${i + 1} <span class="ob-n">${n}</span>${obj.step === i + 1 && stepCnt ? ` <em>${stepCnt}</em>` : ''}</span>`).join('<i class="ob-sep">›</i>');
-  const nextShip = R.squads.find(q => q.state === 'orbit');
+  const nextShip = pullRun(R) ? null : R.squads.find(q => q.state === 'orbit');
   // sideways the Power stands in the strip only when it is too little for the next launch: the step needs the room
   const fee0 = nextShip ? SNS.launchCost(S, R, nextShip) : 0, fee = side && (S.res.power || 0) >= fee0 ? 0 : fee0;
   const group = R.selAll ? R.squads.filter(q => q.state === 'deployed') : [];
@@ -4665,9 +5012,11 @@ function renderRaidHud() {
       : '';
   const exitBtnHtml = R.status === 'victory'
     ? `<button class="btn primary" data-act="raid_extract">${ico('drone')} Head Home</button>`
+    : pullRun(R) ? `<button class="btn warn" disabled>${ico('drone')} ${runCount(R).run ? 'Running' : 'Lift-off'}</button>`
+    : R.pullOut ? `<button class="btn primary" data-act="raid_extract">${ico('drone')} Head Home</button>`
     : scoutingFree
       ? `<button class="btn" data-act="raid_back_free" title="No squads launched yet — return to the Map for free">${ico('compass')} Back to Map (free)</button>`
-      : `<button class="btn warn" data-act="raid_extract"${R.status === 'active' && SNS.RAID_LOOT_TUNE ? ` title="${esc(`Pull out now: you keep ${lootPct('pullOut')} of the loot so far and no Beryl. Win the raid to keep it all.`)}"` : ''}>${ico('drone')} Pull Out${R.status === 'active' && SNS.RAID_LOOT_TUNE ? `<span class="po-keep">keep ${lootPct('pullOut')}</span>` : ''}</button>`;
+      : `<button class="btn warn" data-act="raid_extract"${R.status === 'active' && SNS.RAID_LOOT_TUNE ? ` title="${esc(`Everyone runs back to the ships. You keep ${lootPct('pullOut')} of the loot and no Beryl.`)}"` : ''}>${ico('drone')} Pull Out${R.status === 'active' && SNS.RAID_LOOT_TUNE ? `<span class="po-keep">keep ${lootPct('pullOut')}</span>` : ''}</button>`;
   const slowOn = (R.speedScale != null ? R.speedScale : 1) < 0.99;
   const speedBtnHtml = R.status === 'active'
     ? `<button class="raid-speed-btn${slowOn ? ' on' : ''}" data-act="raid_speed" aria-pressed="${slowOn}" title="${slowOn ? 'Tactical Slow active (0.5×) — tap to return to 1×' : 'Switch to 0.5× Tactical Slow for precise micro-control'}">${slowOn ? '0.5×' : '1×'}</button>`
@@ -4681,7 +5030,7 @@ function renderRaidHud() {
         <div class="ob-steps">${steps}</div>
         <div class="rh-sub">${esc(obj.title)} · ${esc(obj.sub)}</div>
         <div class="rh-bar ob-${obj.cls}"><i style="width:${Math.round(obj.frac * 100)}%"></i></div>
-        ${obj.short && !R.uplink ? `<div class="rh-hint${(obj.pulse && obj.pulse.charging) || obj.purge || obj.contest ? ' warn' : ''}">${esc(obj.short)}</div>` : ''}
+        ${obj.short && (!R.uplink || R.pullOut) ? `<div class="rh-hint${(obj.pulse && obj.pulse.charging) || obj.purge || obj.contest ? ' warn' : ''}">${esc(obj.short)}</div>` : ''}
       </div>
     </div>
     <div class="rh-center">
@@ -4699,25 +5048,26 @@ function renderRaidHud() {
     </div>`, true);
   const tipEl = $('raidtip');
 
-  const orbitLeft = R.squads.filter(q => q.state === 'orbit').length;
   const activeAb = R.activeAbility && SNS.BROADCASTS[R.activeAbility];
-  const tip = R.status !== 'active' ? (R.overwritten ? 'Node online · Keep raiding for 3 stars, or tap Head Home' : R.razed ? 'Heart destroyed · Tap Head Home (colony ships inbound)' : 'Raid over')
+  const tip = pullRun(R) ? 'Everyone runs for the ships. No other orders now.' : R.status !== 'active' ? (R.overwritten ? window.SNS_GUIDE_TEXT.star.node : R.razed ? window.SNS_GUIDE_TEXT.star.razed : 'Raid over')
     : activeAb ? (R.lantern && R.lantern.signal < bcCost(R, activeAb.id)
       ? `${activeAb.name} armed · charging ${Math.floor(R.lantern.signal)}/${bcCost(R, activeAb.id)} Signal · ${raidUsesTouch ? 'tap' : 'click'} to fire once it fills · ${raidUsesTouch ? 'tap it again' : 'right-click'} to cancel`
       : `${activeAb.name} armed · ${raidUsesTouch ? 'tap' : 'click'} to fire · ${raidUsesTouch ? 'tap it again' : 'right-click'} to cancel`)
     : raidMoveArm && ordSquads(R).length ? `Move armed · ${raidUsesTouch ? 'tap' : 'click'} ground to move directly · ${raidUsesTouch ? 'tap Move again' : 'right-click or Esc'} to cancel`
     : R.selAll || activeSq?.state === 'deployed'
       ? `${R.selAll ? 'All deployed squads' : activeSq.name} selected · ${raidUsesTouch ? 'Tap ground to move · tap a building to focus fire' : 'Right-click ground to move, or a building to focus fire'}${ordersOn() && !raidUsesTouch ? ' · H hold · X retreat' : ''}`
-    : activeSq?.state === 'orbit' ? (dropZoneActive(R) ? 'Restricted landing: drop inside the green zone' : phoneLayout() ? `Press Launch on a squad card, or tap the outer ring` : raidUsesTouch ? `Press Launch on a squad card, or tap the outer ring${R.beacons && R.beacons.some(b => b.hp > 0) ? ' or a Relay Beacon bubble' : ''} to land ${activeSq.name} yourself (${orbitLeft} ship${orbitLeft === 1 ? '' : 's'} ready)` : `Press Launch on a squad card, or click the ring${R.beacons && R.beacons.some(b => b.hp > 0) ? ' or a Relay Beacon bubble' : ''} to land ${activeSq.name}`)
+    : activeSq?.state === 'orbit' ? (dropZoneActive(R) ? 'Restricted landing: drop inside the green zone' : (S.res.power || 0) < SNS.launchCost(S, R, activeSq) ? `This landing costs ${fmt(SNS.launchCost(S, R, activeSq))} Power. You have ${fmt(S.res.power || 0)}` : `Press Launch, or ${raidUsesTouch ? 'tap' : 'click'} the ring where ${activeSq.name.replace('Dropship ', '')} should land`)
     : activeSq?.state === 'dropping' ? `${activeSq.name} inbound…`
     : 'Select a squad below';
   const cameraControls = raidUsesTouch ? 'Drag to pan · Pinch to zoom' : 'Drag to pan · Scroll to zoom';
   const controls = raidUsesTouch ? cameraControls
     : cameraControls;   // the keys are in Help: this line is read at a glance
   const phone = phoneLayout();
-  const scout = !R.clockOn ? (phone ? ' · the clock starts on launch' : raidUsesTouch ? ' · The clock starts on your first launch or broadcast' : ' · The clock starts with your first launch') : '';
+  // where the bay's green arc is on the ground (world3d frameBayArcs), the line says what it means; the clock's start is common knowledge by then
+  const arcOn = !R.clockOn && !R.firstRaid && activeSq?.state === 'orbit' && !activeAb && SNS.LAND_TUNE && SNS.printBays(R).some(b => SNS.bayArcs(R, b, (R.arenaR || 14) + 1, SNS.LAND_TUNE.near).length);
+  const scout = arcOn ? (dropZoneActive(R) ? ' · Bright green: next to the Reprint Bay' : ' · Green: next to the Reprint Bay') : !R.clockOn ? (phone ? ' · the clock starts then' : ' · The clock starts then') : '';
   // camera and hotkey help only while scouting, before the clock starts (it is all in Help too); a phone keeps one short line
-  const tipTxt = R.status === 'active' ? `${phone && !R.clockOn ? 'Scouting · ' : ''}${tip}${scout}${R.clockOn || phone ? '' : ' · ' + controls}` : mouseWords(tip);
+  const tipTxt = R.status === 'active' ? `${phone && !R.clockOn ? 'Scouting · ' : ''}${tip}${scout}${R.clockOn || phone || S.stats.raidsWon > 0 ? '' : ' · ' + controls}` : mouseWords(tip);
   // on a phone the line steps aside once the fight is under way, unless a broadcast is armed
   // the first raid's guide card already says "Launch": one line for one step
   tipEl.classList.toggle('told', document.body.classList.contains('coach-raid') && activeSq?.state === 'orbit' && !activeAb && !dropZoneActive(R));
@@ -4805,6 +5155,7 @@ function renderRaidFeed(R) {
       raidCallout({ kind: 'milestone', kicker: st >= 0 ? `Stage ${st + 1} · ${RS[st].name}` : 'Next stage', text: e.text, sub: e.sub });
     }
   }
+  star3Rule(R);
   const step = R.uplink ? Math.floor(4 * R.uplink.progress / R.uplink.need) : 0;
   if (step > raidFx.uplink && step < 4 && R.status === 'active') SFX.play('uplink', step);
   raidFx.uplink = step;
@@ -4816,6 +5167,15 @@ function renderRaidFeed(R) {
     const age = now - e.t;
     $('raidfeed').children[i].style.opacity = Math.min(1, (9 - age) / 3).toFixed(2);
   });
+}
+// The rule of the third star, once a save, in one of the raids after the first: a few seconds after the landing, while the core still
+// stands and everything can still be destroyed (25 Dec 2026: it was named only when the core had fallen, and then it was too late).
+function star3Rule(R) {
+  const C = S.coachSeen = S.coachSeen || {}, won = (S.stats && S.stats.raidsWon) || 0;
+  if (C.star3 || won < 1 || won > 5 || R.status !== 'active' || !R.clockOn || R.uplink || R.firstLandT == null || (R.t || 0) < R.firstLandT + 4) return;
+  if (raidFx.showing || raidFx.queue.length || !SNS.ratingApplies(S, R)) return;
+  C.star3 = 1;
+  raidCallout({ kind: 'milestone', text: window.SNS_GUIDE_TEXT.star.third, hold: 4500 });
 }
 function raidCallout(e) {
   // the end of the battle cuts the queue: a stage banner still up must not tell a won (or lost) fight to keep going
@@ -4841,14 +5201,14 @@ function nextCallout() {
   el.className = `raidcallout rc-${e.kind}`;
   el.innerHTML = `${e.kicker ? `<i class="rc-kick">${esc(e.kicker)}</i>` : ''}<b>${esc(fmtNums(e.text))}</b>`;
   el.title = e.sub ? fmtNums(e.sub) : '';
-  el.style.fontSize = '';
+  el.style.fontSize = ''; el.style.animationDuration = e.hold ? e.hold + 'ms' : '';
   const room = ($('view') || document.body).clientWidth - 24;
   if (el.scrollWidth > room || el.offsetWidth > room) el.classList.add('nokick');
   if (el.offsetWidth > room) el.style.fontSize = Math.max(13, Math.floor(parseFloat(getComputedStyle(el).fontSize) * room / el.offsetWidth)) + 'px';
   el.classList.toggle('two', el.offsetWidth > room + 1);   // a long line on an upright phone: two lines, never out of the window
   placeCallout(); calloutBlock();
   void el.offsetWidth; el.classList.add('go');
-  raidFx.timer = setTimeout(nextCallout, 1600);
+  raidFx.timer = setTimeout(nextCallout, e.hold || 1600);
 }
 // the flying words of a raid keep off this strip from its first moment (the other panels are read again only now and then)
 function calloutBlock() {
@@ -4909,6 +5269,11 @@ function focusLandBay(R, sq, spot) {
   if (!spot || !spot.bay || typeof SNS.orderSquadTarget !== 'function') return;
   const open = b => !(typeof SNS.bayGuard === 'function' && SNS.bayGuard(R, b));
   const bay = respBaysLive(R).filter(open).sort((a, b) => Math.hypot(a.x - spot.x, a.y - spot.z) - Math.hypot(b.x - spot.x, b.y - spot.z))[0];
+  if (bay) SNS.orderSquadTarget(S, sq.id, bay.id);
+}
+// the same for a landing the player chose on the field: a ship set down in the green arc (sim landingBay) sends its squad at the bay
+function focusHandLanding(R, sq) {
+  const bay = sq && SNS.landingBay ? SNS.landingBay(R, sq.dropX, sq.dropY) : null;
   if (bay) SNS.orderSquadTarget(S, sq.id, bay.id);
 }
 function landingFor(R) {
@@ -5057,23 +5422,47 @@ function hurtName(R, k) {
 }
 // Item 105: a loss explains itself in two lines and one button: what beat you, one thing to do, and the way there.
 // The cause is the rules' own tally of the damage (hurtBy); the one thing comes from that cause, never from a list.
+// 25 Dec 2026: "Try again" led into the base with 2 of 20 seats and eleven minutes to wait, unsaid. The card, the button and the
+// Barracks now name one time (sim refillPlan, once for each raid that is over); "Try again" stands only where a raid can start.
+const lossPlans = new WeakMap();
+function lossPlan(R) {
+  if (!R || R.test) return null;
+  let p = lossPlans.get(R);
+  if (!p) { try { p = SNS.refillPlan(S); } catch (_) { p = { ready: true, secs: 0, finish: null }; } lossPlans.set(R, p); }
+  return p;
+}
+const finishNowBtn = (R, p) => p && p.finish ? `<button class="btn" data-act="defeat_finish" data-id="${esc(R.baseId || '')}" data-n="${p.finish}">${ico('keys')} ${esc(TOUGH().finish.replace('{n}', p.finish))}</button>` : '';
+function retryActs(R, again, cls) {
+  const p = lossPlan(R), T = TOUGH(), wait = p && !p.ready;
+  return `<button class="${cls || 'btn buy'}" data-act="defeat_retry" data-id="${esc(R.baseId || '')}">${ico(wait ? 'scrapper' : 'strike')} ${esc(wait ? (p.secs ? T.refill.replace('{t}', fmtSecs(p.secs)) : T.fillBtn) : again)}</button>`;
+}
+function lossWaitHtml(R) {
+  const p = lossPlan(R), T = TOUGH(); if (!p || p.ready) return '';
+  const lack = p.cost ? missingResources(p.cost).join(' and ') : '';
+  const line = p.secs ? T.firstWait.replace('{t}', fmtSecs(p.secs)) : lack ? T.short.replace('{m}', lack) : ''; if (!line) return '';
+  return `<div class="rl-line rl-wait"><span>${esc(T.squads)}</span><b>${esc(line)}${p.half ? ` ${esc(T.firstLoss)}` : ''}</b></div>`;
+}
 function lossHtml(R, sum) {
   const H = sum && sum.hurtBy && Object.keys(sum.hurtBy).length ? sum : R, top = typeof SNS.raidHurtTop === 'function' ? SNS.raidHurtTop(H)[0] : null;
   const base = (S.worldBases || []).find(x => x.id === R.baseId) || null, core = (R.buildings || []).find(b => b.isCore);
   const left = core && core.maxHp ? Math.max(1, Math.round(100 * Math.max(0, core.hp) / core.maxHp)) : 0;
   const cause = sum.timeout ? (R.uplink ? 'The clock ran out during the last hold.' : `The clock ran out with ${left}% of the ${core ? core.name : 'core'} left.`)
-    : top ? `${hurtName(R, top.key)}: ${Math.round(top.share * 100)}% of the damage to your squads.` : 'Your squads fell before the core did.';
+    : top ? `${hurtName(R, top.key)}: ${Math.round(top.share * 100)}% of the damage to your squads.` : sum.retreat && sum.extracted ? 'You left before the core fell.' : 'Your squads fell before the core did.';
   let gap = null, lever = null;
   if (base) try { gap = SNS.leverGap(S, base); lever = (SNS.leverOptions(S, base) || []).find(o => o && !o.blocked && (!o.cost || SNS.canAfford(S, o.cost))) || null; } catch (_) {}
-  const retry = t => `<button class="btn buy" data-act="defeat_retry" data-id="${esc(R.baseId || '')}">${ico('strike')} ${t}</button>`;
+  const retry = t => retryActs(R, t);
   const key = top && !sum.timeout ? top.key : '', bay = R.resp && R.resp.printed;
   let say = '', btn = '';
-  if (gap && gap.need >= 2) {
-    const alt = beatableBase(), n = gap.need >= 10 ? 'more than 10' : `about ${Math.round(gap.need)}`;
-    say = `This base needs ${n} times your squads.${alt ? ` ${alt.name} is a fair fight.` : ' Make your squads stronger first.'}`;
-    btn = alt ? `<button class="btn buy" data-act="defeat_lever" data-l="pick_target" data-id="${esc(alt.id)}">${ico('strike')} Go to ${esc(alt.name)}</button>` : `<button class="btn buy" data-act="defeat_lever" data-l="jump_unlock" data-b="barracks">${ico('scrapper')} Train squads</button>`;
+  const tq = base && !SNS.firstRaidBase(S, base) && !(key === 'pulse' && !gap) ? toughStep(base) : null, ts = tq && toughSay(tq);
+  let more = '', after = '', br = null;
+  try { br = base && !SNS.firstRaidBase(S, base) ? SNS.raidBand(S, base) : null; } catch (_) {}
+  const printer = !!(br && br.response), fit = printer && ['even', 'below'].includes(br.abilityBand);   // strong enough: the bay is what beat him
+  if (ts && !fit && (gap || !lever)) {   // the way to tougher squads: what it does, what it costs, one button that leads there
+    say = ts.does; btn = toughBtn(base.id, 'btn buy');
+    more = `<div class="rl-line rl-more"><span></span><b>${esc(ts.cost)}</b></div>`;
+    after = [gap ? ts.gain : '', printer ? TOUGH().bay : ts.later].filter(Boolean).map(x => `<div class="small mute" style="margin-top:6px">${esc(x)}</div>`).join('');
   } else if (key === 'pulse') { say = 'Press Step out when the core charges its red ring.'; btn = retry('Try again'); }
-  else if (key === 'resp' || (bay && !lever)) { say = bcOpen('blackout') ? 'Break the Reprint Bay first, or Blackout it as its ring turns purple.' : 'Land beside the Reprint Bay and break it before its ring is empty.'; btn = retry('Try again'); }
+  else if (fit || key === 'resp' || (bay && !lever)) { say = bcOpen('blackout') ? 'Break the Reprint Bay first, or Blackout it as its ring turns purple.' : 'Land beside the Reprint Bay and break it before its ring is empty.'; btn = retry('Try again'); }
   else if (key === 'purge' || key === 'lock') { say = 'Keep your squads together when the core is about to break.'; btn = retry('Try again'); }
   else if (lever) {
     say = `${lever.label}. It is the biggest step you can pay for now.`;
@@ -5081,15 +5470,15 @@ function lossHtml(R, sum) {
     btn = lever.kind === 'preset' ? `<button class="btn buy" data-act="defeat_preset" data-p="${esc(lever.id)}">${ico('scrapper')} ${lb}</button>`
       : lever.kind === 'ship' ? `<button class="btn buy" data-act="defeat_ship">${ico('drone')} ${lb}${cost}</button>`
       : `<button class="btn buy" data-act="defeat_lever" data-l="${lever.kind === 'seat' ? 'ship_upgrade' : 'ws_row'}" data-id="${esc(lever.id || '')}"${lever.kind === 'seat' ? ' data-any="1"' : ''}>${ico(lever.kind === 'seat' ? 'drone' : 'salvage')} ${lb}${cost}</button>`;
-  } else { say = 'Fill every seat in your Dropships, then go again.'; btn = `<button class="btn buy" data-act="defeat_lever" data-l="jump_unlock" data-b="barracks">${ico('scrapper')} Train squads</button>`; }
-  return `<div class="rs-sect s-threat rs-loss"><div class="rl-line"><span>What beat you</span><b>${esc(cause)}</b></div><div class="rl-line"><span>Do this</span><b>${esc(say)}</b></div><div class="defeat-acts">${btn}</div></div>`;
+  } else { say = 'Fill every seat in your Dropships, then go again.'; btn = retry('Try again'); }
+  return `<div class="rs-sect s-threat rs-loss"><div class="rl-line"><span>${sum.retreat && sum.extracted ? 'What hit you' : 'What beat you'}</span><b>${esc(cause)}</b></div><div class="rl-line"><span>Do this</span><b>${esc(say)}</b></div>${more}${lossWaitHtml(R)}<div class="defeat-acts">${btn}${finishNowBtn(R, lossPlan(R))}</div>${after}</div>`;
 }
 function defeatHtml(R, sum) {
   if (!caretOn()) return '';
   if (caretMode === 'adaptive') {
     const help = SNS.struggleOf(S, R.baseId);
     if (help.outcome !== 'loss' || (!help.firstLoss && !help.struggling) || help.canWin == null) return '';
-    const line = help.canWin ? help.tip : help.beyond ? 'Without that tactic, this base is beyond your squads for now.' : 'This base is beyond your squads for now. Grow your economy or try another target.';
+    const line = help.canWin ? help.tip : help.beyond ? 'Too strong without that tactic. The step above helps.' : 'Too strong for now. The step above helps.';
     return '<div class="rs-sect s-threat defeat-why">' + caretSayHtml([line], { cls: 'cs-sm', delay: 700 }) + '</div>';
   }
   const B = raidBlame.R === R ? raidBlame : { by: {}, landed: {} };
@@ -5147,7 +5536,7 @@ function defeatHtml(R, sum) {
   }
   const isLever = k => (LO && LO.kind === k) || (LA && LA.kind === k);
   if (shipCost && ships < 2 && !isLever('ship')) btns.push(`<button class="btn buy" data-act="defeat_ship">${ico('drone')} <span class="lv-lbl">Build Dropship ${ships + 1}</span><span class="lv-cost">${costStr(shipCost)}</span></button>`);
-  if (sideBetter && !R.test) btns.push(`<button class="btn" data-act="defeat_retry" data-id="${esc(R.baseId || '')}">${ico('strike')} Try again ${best.bay ? 'beside the Reprint Bay' : `from the ${esc(best.side)}`}</button>`);
+  if (sideBetter && !R.test) btns.push(retryActs(R, `Try again ${best.bay ? 'beside the Reprint Bay' : `from the ${best.side}`}`, 'btn'));
   // Squad-type advice is one answer per base (r3 fix: Voltaic said Assault, then Field Team): the base's posture first,
   // else the first answer given for this base this session. A response team's damage never picks it (its answer is the bay).
   const killer = (top.find(([k]) => k !== 'Response team') || [])[0];
@@ -5223,7 +5612,7 @@ function defeatHtml(R, sum) {
 }
 function launchAllHtml(R, side) {
   const aboard = R.squads.filter(q => q.state === 'orbit');
-  if (R.status !== 'active' || aboard.length < 2) return '';
+  if (R.status !== 'active' || R.pullOut || aboard.length < 2) return '';
   const p = landingFor(R);
   return `<button class="btn sq-launch-all" data-act="raid_launch_all" title="Lands all ${aboard.length} squads still aboard together ${p.bay ? `beside the Reprint Bay (${esc(p.side)}), so they can break it before it prints` : `on the ${esc(p.side)}, the quietest landing`}. Each launch burns its usual Power.">${ico('drone')} ${side ? `<span>Launch all ${aboard.length}</span>` : `Launch all ${aboard.length} · ${esc(landShort(p))}`}</button>`;
 }
@@ -5240,7 +5629,7 @@ function ordSquads(R) {
 const ORDERS = {
   move: { key: 'V', icon: 'drone', label: 'Move', tip: 'Direct Move: tap or right-click ground to move immediately without stopping to fight.' },
   hold: { key: 'H', icon: 'hp', label: 'Hold', tip: 'Hold: the squad stays where it stands and fights only what comes into range, until its next order.', told: 'Holding: the squad stays put and fights only what comes into range.' },
-  retreat: { key: 'X', icon: 'base', label: 'Retreat', tip: 'Retreat: the squad runs back to the nearest Relay Beacon or its landing point without stopping to fight.', told: 'Retreating to the nearest Relay Beacon or the landing point, without stopping to fight.' },
+  retreat: { key: 'X', icon: 'base', label: 'Retreat', tip: 'Retreat: the squad runs back to its ship or a Relay Beacon, whichever is nearer. It does not stop to fight.', told: 'Retreating to its ship or the nearest Relay Beacon.' },
   auto: { key: '', icon: 'strike', label: 'Auto', tip: 'Auto: drop the order. The squad picks its own targets again.', told: 'Auto: the squad picks its own targets again.' },
 };
 // the first Hold, Retreat or Auto of a session says what it does in one line (Move's own hint line does that)
@@ -5270,7 +5659,7 @@ function comboTell(R) {
   for (const id of Object.keys(R.combos)) if (COMBO_LINES[id] && !seen['combo:' + id]) { seen['combo:' + id] = 1; toast(COMBO_LINES[id]); break; }
 }
 function raidOrdersHtml(R) {
-  if (!ordersOn() || R.status !== 'active') { raidMoveArm = false; return ''; }
+  if (!ordersOn() || R.status !== 'active' || R.pullOut) { raidMoveArm = false; return ''; }
   const list = ordSquads(R);
   if (!list.length) { raidMoveArm = false; return ''; }
   const busy = list.some(q => q.moveMode || q.targetId || q.retreating);
@@ -5285,7 +5674,7 @@ function raidOrdersHtml(R) {
   return `<div class="ord-strip" role="group" aria-label="Orders for the selected squads">${btn('hold', list.every(q => q.moveMode === 'hold'))}${btn('retreat', list.every(q => q.retreating || (q.moveMode === 'rush' && retreatIds.has(q.id))))}${busy ? btn('auto', false, list.some(q => q.retreating) ? ' cue' : '') : ''}</div>`;
 }
 // a card too narrow for the state's word shows its sign in the health bar: crosshair fighting, shield in cover
-const SQ_SIGN = { Ready: '•', Holding: '■', Landing: '▼', Moving: '»', 'Pulling back': '«', Down: '×' };
+const SQ_SIGN = { Running: '«', Aboard: '▲', Home: '▲', Ready: '•', Holding: '■', Landing: '▼', Moving: '»', 'Pulling back': '«', Down: '×' };
 function renderRaidBottomDeck() {
   const R = S.raid;
   if (!R) return;
@@ -5332,9 +5721,9 @@ function renderRaidBottomDeck() {
     const launch = sq.state === 'orbit' ? SNS.launchCost(S, R, sq) : 0;
     // item 89: one state word on the card; what it is doing exactly stays in the tooltip
     const cover = sqInCover(sq), away = sq.retreating || (sq.moveMode === 'rush' && sq.movePos && retreatIds.has(sq.id));
-    const word = sq.state === 'orbit' ? 'Ready' : sq.state === 'dropping' ? 'Landing' : sq.state === 'wiped' || !liveM ? 'Down' : R.status !== 'active' ? 'Ready'
+    const word = sq.state === 'orbit' ? 'Ready' : sq.state === 'dropping' && !R.pullOut ? 'Landing' : sq.state === 'wiped' || !liveM ? 'Down' : R.pullOut ? (liveList.some(m => !m.aboard) ? 'Running' : R.status === 'retreat' ? 'Home' : 'Aboard') : R.status !== 'active' ? 'Ready'
       : cover ? 'In cover' : away ? 'Pulling back' : side && sq.moveMode === 'hold' ? 'Holding' : sq.movePos && sq.moveMode !== 'hold' ? 'Moving' : 'Fighting';
-    const statusTxt = sq.state === 'orbit' ? 'Aboard the Lantern'
+    const statusTxt = R.pullOut ? word : sq.state === 'orbit' ? 'Aboard the Lantern'
       : sq.state === 'dropping' ? 'Landing'
       : sq.state === 'wiped' ? 'Down'
       : sq.dashT > 0 ? 'Dashing'
@@ -5342,22 +5731,22 @@ function renderRaidBottomDeck() {
     if (!sq.retreating && sq.moveMode !== 'rush') retreatIds.delete(sq.id);
     const ab = SNS.SQUAD_ABILITIES[sq.ability];
     const cdLeft = Math.max(0, sq.abCd || 0);
-    const skillOk = ab && sq.state === 'deployed' && liveM > 0 && cdLeft <= 0 && R.status === 'active';
+    const skillOk = ab && sq.state === 'deployed' && liveM > 0 && cdLeft <= 0 && R.status === 'active' && !R.pullOut;
     const skill = ab && sq.state !== 'wiped' ? `<button class="sq-skill ${skillOk ? 'ready' : ''}${cdLeft > 0 && sq.state === 'deployed' ? ' cool' : ''}" data-act="squad_skill" data-id="${sq.id}" ${skillOk ? '' : 'disabled'} title="${esc(ab.name + ': ' + ab.desc)}" style="--cd:${ab.cd ? (cdLeft / ab.cd).toFixed(3) : 0};${pulsePhase()}">
-        ${ico(ab.icon)}<span>${esc(ab.name)}</span><b>${sq.state !== 'deployed' ? '' : cdLeft > 0 ? Math.ceil(cdLeft) + 's' : (isSel && !raidUsesTouch ? 'F' : 'READY')}</b>
+        ${ico(ab.icon)}<span>${esc(ab.name).replace('Suppressing', 'Suppress&shy;ing')}</span><b>${sq.state !== 'deployed' ? '' : cdLeft > 0 ? Math.ceil(cdLeft) + 's' : (isSel && !raidUsesTouch ? 'F' : 'READY')}</b>
       </button>` : '';
     // the squad's own auto-skill switch (7 Dec 2026, playtests: Breach Charges went on a turret and a mast before the core)
     const autoOn = sq.autoSkill !== false;
     if (ab) readyPing('sq' + sq.id, sq.state === 'deployed' && cdLeft > 0, skillOk && (isSel || inAll || !autoOn));   // a squad that casts by itself needs no ping
-    const autoBtn = ab && sq.state !== 'wiped' && sq.state !== 'orbit' && R.status === 'active' && typeof SNS.setSquadAutoSkill === 'function' && R.autoSkills !== false
+    const autoBtn = ab && sq.state !== 'wiped' && sq.state !== 'orbit' && R.status === 'active' && !R.pullOut && typeof SNS.setSquadAutoSkill === 'function' && R.autoSkills !== false
       ? `<button class="sq-auto${autoOn ? ' on' : ''}" data-act="squad_autoskill" data-id="${sq.id}" aria-pressed="${autoOn}" title="${esc(autoOn ? `Auto skill on: when nobody steers it, this squad casts ${ab.name} itself a few seconds after it is ready. Click to keep it for your own call.` : `Auto skill off: this squad casts ${ab.name} only when you press it. Click to let it cast on its own again.`)}">AUTO</button>` : '';
     // aboard the Lantern: one tap lands the squad where the least defence points at the outer ring
-    const land = sq.state === 'orbit' && R.status === 'active' ? landingFor(R) : null;
+    const land = sq.state === 'orbit' && R.status === 'active' && !R.pullOut ? landingFor(R) : null;
     const canPay = !launch || (S.res.power || 0) >= launch;
     // veteran stars as the squad launched (sq.vet); a phone's narrow card shows them in its health bar's label instead
     const sv = typeof SNS.shipVet !== 'function' ? 0 : typeof sq.vet === 'number' ? Math.min(3, Math.floor(sq.vet)) : shipVetOf(S.dropships.find(d => d.id === sq.id));
     // beta.21 item 28: a tiny pip when the squad's Breakers can dash again (the dash is automatic: it fires at a foe 4 to 14 m off)
-    const dashPip = sq.state === 'deployed' && R.status === 'active' && !(sq.dashT > 0) && !(sq.dashCd > 0) && sq.members.some(m => m.hp > 0 && m.melee) ? '<i class="dashpip" title="Dash ready: the Breakers of this squad burst toward the next foe 4 to 14 m away, and the first hit lands harder">»</i>' : '';
+    const dashPip = sq.state === 'deployed' && R.status === 'active' && !R.pullOut && !(sq.dashT > 0) && !(sq.dashCd > 0) && sq.members.some(m => m.hp > 0 && m.melee) ? '<i class="dashpip" title="Dash ready: the Breakers of this squad burst toward the next foe 4 to 14 m away, and the first hit lands harder">»</i>' : '';
     const launchBtn = land ? `<button class="sq-launch" data-act="raid_launch" data-id="${sq.id}" ${canPay ? '' : 'disabled'} title="Lands ${esc(sq.name)} ${land.bay ? `beside the Reprint Bay (${esc(land.side)}), so the squad can break it before it prints` : `on the ${esc(land.side)}, where the least defense reaches the outer ring`}${launch ? ` · burns ${fmt(launch)} Power` : ''}">${ico('drone')}<span>Launch</span><small><span class="sl-how">${raidUsesTouch ? 'Tap' : 'Click'} ${dropZoneActive(R) ? 'green zone' : 'ring'} or Launch${launch ? ' ·&nbsp;' : ''}</span>${launch ? `${fmt(launch)}⚡` : ''}</small></button>` : '';
     return `<div class="sqcard ${sq.state === 'orbit' ? 'orbit' : ''} ${sq.state === 'wiped' ? 'wiped' : ''} ${jammed ? 'jammed' : ''} ${hurt ? 'hurt' : ''} ${underFire ? 'under-fire' : ''} ${isSel || inAll ? 'on' : ''} tint${R.squads.indexOf(sq) % 3}" data-act="raid_squad" data-id="${sq.id}">
       <div class="sqh"><span class="row" style="gap:5px"><span class="sqkey">${sq.num}</span><span>${esc(sq.name.replace('Dropship ', ''))}${vetHtml(sv)}</span>${dashPip}</span><span class="num" style="color:${liveM ? 'var(--good)' : 'var(--threat)'}">${liveM}<i>/${sq.initialCount}</i></span></div>
@@ -5375,7 +5764,7 @@ function renderRaidBottomDeck() {
     <div class="squad-row${side ? ` side n${Math.min(R.squads.length, 6)}` : ''}${R.squads.length >= 4 ? ` many${R.squads.length >= 5 ? ' many5' : ''}${R.squads.length >= 7 ? ' many7' : ''}` : ''}">${allCard}${cards}</div>`);
 
   const activeSq = R.squads.find(q => q.id === R.selectedSquadId);
-  const nextOrbit = side ? null : R.squads.find(q => q.state === 'orbit');   // sideways the ship that waits is launched from its own card
+  const nextOrbit = side || R.pullOut ? null : R.squads.find(q => q.state === 'orbit');   // sideways the ship that waits is launched from its own card
   // The Lantern's console (6 Dec 2026): beside the squads, named, with the ship's silhouette. Only the open broadcasts are
   // buttons, plus one slot for the next to open. The Signal meter glows while something is affordable, and one short
   // cue names the moment: the launch, a counter that's ready, Signal full, a broadcast ready mid-fight.
@@ -5391,7 +5780,7 @@ function renderRaidBottomDeck() {
     const f = Math.floor(Math.max(0, Math.min(1, (sig - i * per) / Math.min(per, maxSig - i * per))) * 10) / 10;   // tenths: fewer redraws while it fills
     return `<i class="${f >= 1 ? 'on' : ''}"${f > 0 && f < 1 ? ` style="--f:${f.toFixed(1)}"` : ''}></i>`;
   }).join('');
-  const readyIds = info.unlocked.filter(id => SNS.broadcastCooldown(R, id) <= 0 && sig >= bcCost(R, id) && R.status === 'active');
+  const readyIds = info.unlocked.filter(id => SNS.broadcastCooldown(R, id) <= 0 && sig >= bcCost(R, id) && R.status === 'active' && !R.pullOut);
   let cue = lanternCue(R, info, readyIds, sig, maxSig, now);
   // the armed broadcast's name stays in the cue line until it is fired or cancelled (r3: a phone misfire went unnoticed)
   const armedAb = R.status === 'active' && R.activeAbility && SNS.BROADCASTS[R.activeAbility];
@@ -5875,8 +6264,9 @@ function bandRead(base) {
   try { return SNS.raidBand(S, base) || null; } catch (_) { return null; }
 }
 // the first sentence of the read's why, in plain words: "Needs about 1.5x your fleet."
-function shortWhy(r) {
-  const w = String(r.why || '').split(/(?<=\.)\s/)[0].replace(/^Out of reach today:\s*/, '').replace(/^it needs/, 'Needs');
+function shortWhy(r, b) {
+  if (b && r.band === 'out' && !r.response && /needs about|crew your empty seats/.test(r.why || '')) { const q = toughStep(b); if (q) return (q.now <= 1.19 ? TOUGH().hardWhy : TOUGH().needWhy).replace('{n}', times(q.now).replace(/\.0$/, '')); }   // the number of the defeat card and of the Squad Drill
+  const w = String(r.why || '').split(/(?<=\.)\s/)[0].replace(/^Out of reach[^:]*:\s*/, '').replace(/^it needs/, 'Needs').replace('your fleet', 'your squads').replace('with every seat crewed', 'with every seat filled');
   return w.replace(/^./, ch => ch.toUpperCase());
 }
 // The player's own read (skills and broadcasts) when it beats autopilot's, else null. 20 Dec 2026 (playtest): the goal bar
@@ -5908,8 +6298,8 @@ function hardHtml(b) {
 function wpRead(b) {
   const r = b.test ? null : bandRead(SNS.hardBase && !b.cleared ? SNS.hardBase(b, raidHard, S) : b), B = r && BAND_TXT[r.band];
   if (!B) return '';
-  const ab = steerBand(r);
-  return `<div class="wp-read"><span class="chip ${B[1]}" title="${esc(BAND_AUTO[r.band])}">${BAND_SHORT[r.band]}</span><span class="small wp-why">${esc(shortWhy(r))}</span></div>${ab ? `<div class="small wp-steer">${steerLine(b, r, ab, true)}</div>` : ''}`;
+  const ab = steerBand(r), why = shortWhy(r, raidHard.length ? null : b), empty = why === TOUGH().hardWhy;
+  return `<div class="wp-read"><span class="chip ${empty ? 'or' : B[1]}" title="${esc(BAND_AUTO[r.band])}">${empty ? esc(TOUGH().seatsEmpty) : BAND_SHORT[r.band]}</span><span class="small wp-why">${esc(why)}</span></div>${ab ? `<div class="small wp-steer">${steerLine(b, r, ab, true)}</div>` : ''}`;
 }
 const wsOpen = () => SNS.systemOpen(S, 'workshop');
 // The Plan raid block of a base card. part 'top' is the button (and an echo in progress); part 'info' is the scouting
@@ -6015,7 +6405,7 @@ function shipListHtml() {
 function shipUpPlan() {
   const left = Object.assign({}, S.res), cost = {}, total = {};
   let n = 0, all = 0;
-  const ups = S.dropships.map(d => SNS.dropshipUpgradeCost(d)).filter(Boolean).sort((a, b) => costSum(a) - costSum(b));
+  const ups = S.dropships.filter(d => !SNS.shipRefitBlock(S, d)).map(d => SNS.dropshipUpgradeCost(d)).filter(Boolean).sort((a, b) => costSum(a) - costSum(b));
   for (const c of ups) {
     all++;
     for (const [k, v] of Object.entries(c)) total[k] = (total[k] || 0) + v;
@@ -6046,7 +6436,7 @@ function seatIconsHtml(ds) {
     const st = have[u] > 0 ? (have[u]--, 'on') : q[u] > 0 ? (q[u]--, 'q') : 'off';
     out.push(`<i class="si ${st} ${u}${SNS.unitSeats(u) > 1 ? ' w' + SNS.unitSeats(u) : ''}" title="${esc(SNS.UNITS[u].name)}${st === 'on' ? ' · aboard' : st === 'q' ? ' · training' : ' · to train'}">${ico(u)}</i>`);
   }
-  for (let i = SNS.seatsOf(mix); i < SNS.shipCap(ds); i++) out.push('<i class="si off"></i>');
+  if (!SNS.isFull(S, ds)) for (let i = SNS.seatsOf(mix); i < SNS.shipCap(ds); i++) out.push('<i class="si off"></i>');   // a full squad shows no empty dot beside READY
   return out.join('');
 }
 function presetLabel(ds) {
@@ -6094,11 +6484,14 @@ function squadTypeHtml(ship) {
   return `<div class="sqtypes">${types}${lo.preset === 'custom' ? '<button class="sqtype on" disabled>Custom</button>' : ''}</div>${custom}<div class="sq-roles">${roles}</div>`;
 }
 // The training queue in one bar, with what it is training and for which ship
+// "First losses train twice as fast.": under every wait that has troopers of the first two lost raids in it
+const firstLossTxt = on => on ? `<div class="small mute first-loss">${esc(TOUGH().firstLoss)}</div>` : '';
+const firstLossWait = () => (S.queue || []).some(q => q.half);
 function trainingBarHtml(c, small) {
   const q = S.queue[0];
   if (q) {
     const ds = S.dropships.find(d => d.id === q.shipId);
-    return `<div class="row sp" style="gap:6px"><div style="flex:1" data-guide="train">${meter('cyan', 1 - q.left / SNS.UNITS[q.u].time, trainingLabel(c), 'queue_0', small)}</div><button class="btn" data-act="cancel" data-i="0" style="min-height:20px;padding:1px 7px;font-size:var(--fs-1)" title="Cancel this troop (refunded)">✕</button></div>`;
+    return `<div class="row sp" style="gap:6px"><div style="flex:1" data-guide="train">${meter('cyan', 1 - q.left / SNS.UNITS[q.u].time, trainingLabel(c), 'queue_0', small)}</div><button class="btn" data-act="cancel" data-i="0" style="min-height:20px;padding:1px 7px;font-size:var(--fs-1)" title="Cancel this troop (refunded)">✕</button></div>${firstLossTxt(firstLossWait())}`;
   }
   return meter('cyan', 0, trainingLabel(c), 'queue_0', small);
 }
@@ -6106,10 +6499,10 @@ function trainingLabel(c) {
   const q = S.queue[0];
   if (q) {
     const ds = S.dropships.find(d => d.id === q.shipId);
-    return `Training ${SNS.UNITS[q.u].name}${ds ? ' for ' + shortShip(ds) : ''} · ${Math.max(0, q.left / c.P('build')).toFixed(1)}s${S.queue.length > 1 ? ` · ${S.queue.length - 1} more queued` : ''}`;
+    return `Training ${SNS.UNITS[q.u].name}${ds ? ' for ' + shortShip(ds) : ''} · ${S.queue.length > 1 ? `${S.queue.length} left, ` : ''}${fmtSecs(guideTrainSecs())}`;   // the same time the guide counts
   }
   const fl = SNS.fleetRefitCost(S, c);
-  if (!fl.missing) return 'Squads full';
+  if (!fl.missing) return fl.dock ? `${fl.dock} wait for ${fl.dockKind === 'build' ? 'a new ship' : 'the refit'} · ${fmtSecs(fl.dockSecs)} left` : 'Squads full';
   const seats = `${fl.missing} seat${fl.missing === 1 ? '' : 's'} empty`;
   const why = fl.reason === 'cost' ? `need ${missingResources(fl.cost).join(' and ')}` : costPlain(fl.cost) ? `refit ${costPlain(fl.cost)}` : 'reserve can fill';
   return S.autoRefit ? `Auto-fill waits · ${seats} · ${why}` : `${seats} · ${why}`;
@@ -6160,7 +6553,10 @@ function renderWorldPanel(c) {
   // beatableBase), so the two could name different bases on one screen. Same rule here now, on the same read (with
   // skills). Rare in a first run: 36 campaign-bot runs never met the case. The tutorial lock keeps Rustwall.
   let rec = bases.find(x => !x.cleared) || null;
-  if (rec && !lockBase) { const rb = playBandOf(rec); if (rb === 'above' || rb === 'out') rec = beatableBase() || rec; }
+  // 25 Dec 2026: a base too strong for the squads is never "recommended". It is the next target, and the main button leads to
+  // what makes the squads tougher; a raid can still be sent.
+  let tooHard = false;
+  if (rec && !lockBase) { const rb = playBandOf(rec); if (rb === 'above' || rb === 'out') { const bt = beatableBase(); rec = bt || rec; tooHard = !bt; } }
   const ready = SNS.readyDropships(S);
   const loadDs = SNS.loadingDropship(S), loadCnt = SNS.total(loadDs.units);
 
@@ -6190,7 +6586,7 @@ function renderWorldPanel(c) {
   const shownTab = wp.dataset.tab;
   setHtml('worldpanel', `${groupStrip()}
     <div class="wp-content">
-    ${rec ? `<div class="card s-threat wp-rec" style="margin-bottom:0"><div class="wp-rec-row"><div class="wp-rec-txt"><div class="small mute">Recommended target</div><b>${esc(rec.name)}</b> <span class="chip red">Mk ${rec.tier}</span>${(() => { const r = bandRead(rec), ab = steerBand(r), k = r && (ab || r.band), B = k && BAND_TXT[k]; return B ? ` <span class="chip ${B[1]}" title="${esc(ab ? `Steering it yourself: ${BAND_SHORT[ab]}. ${BAND_AUTO[r.band]}.` : BAND_AUTO[k])}">${BAND_SHORT[k]}${ab ? ' if you steer' : ''}</span>` : ''; })()}</div><button class="btn ${ready.length && (!b || b.cleared || b.id === rec.id) ? 'primary' : ''}" data-act="raid_start" data-id="${rec.id}" ${ready.length ? '' : 'disabled'} title="${esc(ready.length ? `Plan a raid on ${rec.name}` : 'Fill a Dropship first')}">${ico('strike')} Raid</button></div></div>` : ''}
+    ${rec ? `<div class="card s-threat wp-rec" style="margin-bottom:0"><div class="wp-rec-row"><div class="wp-rec-txt"><div class="small mute">${tooHard ? 'Next target' : 'Recommended target'}</div><b>${esc(rec.name)}</b> <span class="chip red">Mk ${rec.tier}</span>${(() => { const r = bandRead(rec), ab = steerBand(r), k = r && (ab || r.band), B = k && BAND_TXT[k]; return B ? ` <span class="chip ${B[1]}" title="${esc(ab ? `Steering it yourself: ${BAND_SHORT[ab]}. ${BAND_AUTO[r.band]}.` : BAND_AUTO[k])}">${bandShort(rec, k)}${ab ? ' if you steer' : ''}</span>` : ''; })()}</div>${tooHard ? '' : `<button class="btn ${ready.length && (!b || b.id === rec.id || b.cleared) ? 'primary' : ''}" data-act="raid_start" data-id="${rec.id}" ${ready.length ? '' : 'disabled'} title="${esc(ready.length ? `Plan a raid on ${rec.name}` : 'Fill a Dropship first')}">${ico('strike')} Raid</button>`}</div>${tooHard ? toughRowHtml(rec) : ''}</div>` : ''}
     ${lockBase ? '' : dailyContractCardHtml(ready.length, false)}
     ${`<div class="card s-cyan" style="margin-bottom:0">
       ${head('compass', 'STATIC Bases', `${bases.filter(x => x.cleared).length}/${bases.length} online</span><span class="wp-stars" title="Stars earned on every Kerros base">★ ${SNS.kerrosMarks ? SNS.kerrosMarks(S) : 0}/${3 * bases.length}`)}
@@ -6362,7 +6758,7 @@ function sPipeline(c) {
       <p class="small mute">Every Hauler also feeds <b>+1.0/s</b> into the <b>Ore Smelter</b>.${haulerPriceNote() ? ` ${esc(haulerPriceNote())}` : ''}</p>
       <div class="card s-alloy"><div class="kv"><span>Alloy/s now</span><span style="color:var(--alloy)">+${fmt(S.rate.alloy)}/s</span></div><div class="kv"><span>Smelter feed</span><span>+${fmt(SNS.rigOutput(S, 'harv'))}/s</span></div></div>
       <div class="row sp" style="margin:6px 0">${buyMulBar()}</div>
-      <div class="row">${hvV.full ? `<div class="small mute">Site Saturated (${hvV.cap}/${hvV.cap}). Upgrade the Workshop or expand to a new Outpost</div>` : `<button class="btn ${hvV.can ? 'buy' : ''}" style="flex:1" data-act="rig" data-k="harv" data-n="${hvN}" ${hvV.can ? '' : 'disabled'}>+${hvN} Hauler${hvN === 1 ? '' : 's'} <span class="cost">${costStr(hv)}</span></button>`}<button class="btn" data-act="rig" data-k="harv" data-n="max" ${hvV.max ? '' : 'disabled'}>Max +${hvV.max}</button></div>`;
+      <div class="row">${hvV.full ? siteFullNote('harv', null, 'small mute') : `<button class="btn ${hvV.can ? 'buy' : ''}" style="flex:1" data-act="rig" data-k="harv" data-n="${hvN}" ${hvV.can ? '' : 'disabled'}>+${hvN} Hauler${hvN === 1 ? '' : 's'} <span class="cost">${costStr(hv)}</span></button>`}<button class="btn" data-act="rig" data-k="harv" data-n="max" ${hvV.max ? '' : 'disabled'}>Max +${hvV.max}</button></div>`;
   } else if (selPipe === 'taps') {
     const tpV = rigView('tap'), tpN = tpV.n, tp = tpV.cost;
     insp = `<div class="pi-top">${head('power', 'Cell Runners', `${tpV.have}/${tpV.cap}`)}
@@ -6370,7 +6766,7 @@ function sPipeline(c) {
       <p class="small mute">Every Cell Runner also feeds <b>+1.15/s</b> into the <b>Power Capacitor</b>.</p>
       <div class="card s-power"><div class="kv"><span>Power/s now</span><span style="color:var(--power)">+${fmt(S.rate.power)}/s</span></div><div class="kv"><span>Capacitor feed</span><span>+${fmt(SNS.rigOutput(S, 'tap') * 1.15)}/s</span></div></div>
       <div class="row sp" style="margin:6px 0">${buyMulBar()}</div>
-      <div class="row">${tpV.full ? `<div class="small mute">Site Saturated (${tpV.cap}/${tpV.cap}). Upgrade the Workshop or expand to a new Outpost</div>` : `<button class="btn ${tpV.can ? 'buy' : ''}" style="flex:1" data-act="rig" data-k="tap" data-n="${tpN}" ${tpV.can ? '' : 'disabled'}>+${tpN} Cell Runner${tpN === 1 ? '' : 's'} <span class="cost">${costStr(tp)}</span></button>`}<button class="btn" data-act="rig" data-k="tap" data-n="max" ${tpV.max ? '' : 'disabled'}>Max +${tpV.max}</button></div>`;
+      <div class="row">${tpV.full ? siteFullNote('tap', null, 'small mute') : `<button class="btn ${tpV.can ? 'buy' : ''}" style="flex:1" data-act="rig" data-k="tap" data-n="${tpN}" ${tpV.can ? '' : 'disabled'}>+${tpN} Cell Runner${tpN === 1 ? '' : 's'} <span class="cost">${costStr(tp)}</span></button>`}<button class="btn" data-act="rig" data-k="tap" data-n="max" ${tpV.max ? '' : 'disabled'}>Max +${tpV.max}</button></div>`;
   } else {
     const id = SNS.BASE_ENGINES[selPipe] ? selPipe : 'smelter';
     const E = SNS.BASE_ENGINES[id], eng = S.engines[id];
@@ -6390,7 +6786,7 @@ function sPipeline(c) {
       </div>
       <div class="row sp" style="margin:6px 0">${buyMulBar()}</div>
       <button class="btn ${ok ? (E.kind === 'data' ? 'buy-data' : 'buy') : ''}" style="width:100%" data-act="boost_eng" data-id="${id}" data-n="${fN}" ${ok ? '' : 'disabled'}>${esc(E.fuelName)}${fN > 1 ? ` ×${fN}` : ''} <span class="cost">${costStr(cost)}</span></button>
-      <div class="sec-h" style="margin-top:12px">${ico('grid')} Tuning <span class="mute" style="font-weight:600">· resets on Rollback</span></div>
+      <div class="sec-h" style="margin-top:12px">${ico('grid')} Tuning <span class="mute" style="font-weight:600">· resets on Rollback</span></div>${rollbackSay()}
       ${SNS.TUNING_ORDER.map(k => {
         const T = SNS.TUNING[k], l = SNS.tuneLvl(S, id, k), rem = T.max - l, maxed = rem <= 0, open = SNS.tuneUnlocked(S, id, k);
         const tN = maxed ? 1 : pickBuyN(SNS.maxTune(S, id, k), rem);
@@ -6502,7 +6898,7 @@ function sPipeline(c) {
       <div class="small mute">${Math.min(SNS.fleetSeats(S).used, SNS.fleetSeats(S).cap)} of ${SNS.fleetSeats(S).cap} seats filled · includes troops in training</div>
       ${fl.missing ? `<div class="small ${fl.reason ? 'warn' : 'mute'}" style="margin-top:3px">${fl.reason === 'cost' ? `${fl.missing} seat${fl.missing === 1 ? '' : 's'} stay empty until the bank has ${esc(missingResources(fl.cost).join(' and '))}.` : costPlain(fl.cost) ? `Filling the ${fl.missing} empty seat${fl.missing === 1 ? '' : 's'} costs ${costStr(fl.cost)}${incomeTxt(fl.cost) ? ` (${incomeTxt(fl.cost)})` : ''}.` : ''}${S.autoRefit && arOk ? ' Auto-retrain pays it as the bank allows.' : ''}</div>` : ''}
       <div class="row" style="margin-top:8px;flex-wrap:wrap">
-        <button class="btn primary" data-act="refit_fleet" ${fl.missing ? '' : 'disabled'}>${ico('scrapper')} ${fl.missing ? `Train squads (${fl.missing})` : (S.queue.length ? 'All queued' : 'All squads full')} <span class="cost">${fl.missing ? costStr(fl.cost) : ''}</span></button>
+        <button class="btn primary" data-act="refit_fleet" ${fl.missing ? '' : 'disabled'}>${ico('scrapper')} ${fl.missing ? `Train squads (${fl.missing})` : (fl.dock ? 'Ships in refit' : S.queue.length ? 'All queued' : 'All squads full')} <span class="cost">${fl.missing ? costStr(fl.cost) : ''}</span></button>
         <button class="btn" data-act="focus_base" data-id="barracks">${ico('foundry')} Squad types</button>
         <span class="chip ${S.autoRefit ? 'gd' : 'mute'}">${!arOk ? 'Auto-fill unlocks with your first win' : S.autoRefit ? 'Auto-fill ON' : 'Auto-fill OFF'}</span>
         ${st >= GSTEP.fill ? `<button class="btn" data-act="screen" data-s="world" style="margin-left:auto">${ico('compass')} World Map</button>` : ''}
@@ -6822,7 +7218,7 @@ function sWorkshop(c) {
   </div>
   <div class="scr-body ws-scr">
     <div class="scr-main">
-      <div class="sec-h ws-refits"><span>Refits <span class="mute">no level cap · +35% every ${SNS.WS_TIER} levels · reset on Rollback</span></span><span class="sec-amt">${buyMulBar()}</span></div>
+      <div class="sec-h ws-refits"><span>Refits <span class="mute">no level cap · +35% every ${SNS.WS_TIER} levels · reset on Rollback</span></span><span class="sec-amt">${buyMulBar()}</span></div>${rollbackSay()}
       <div class="bench parts">${refits.map(benchRow).join('')}</div>
       <div class="grid2" style="margin-top:14px;align-items:start">
         <div><div class="sec-h">Fittings <span class="mute">capped · reset on Rollback</span></div><div class="bench mods">${fits.map(benchRow).join('')}</div></div>
@@ -7145,6 +7541,7 @@ function crewCallsHtml() {
     const L = SNS.LORE.find(x => x.id === CALL_LORE[id]), P = window.SNS_CREW_TEXT.people[SNS.crewWho(id)];
     return `<div class="row sp" style="gap:10px;margin:6px 0"><span class="small"><b>${esc(L.title)}</b> <span class="mute">${esc(P.name)}</span></span><button class="btn sm" style="min-height:44px" data-act="comms_open" data-f="${SNS.crewWho(id)}" data-call="${id}">Hear it again</button></div>`;
   });
+  if (SNS.sevWay && SNS.sevWay(S)) rows.push(`<div class="row sp" style="gap:10px;margin:6px 0"><span class="small"><b>The Severance</b> <span class="mute">${esc(window.SNS_CREW_TEXT.people.brandt.name)}</span></span><button class="btn sm" style="min-height:44px" data-act="comms_open" data-f="brandt" data-call="sever">Hear it again</button></div>`);
   return rows.length ? `<div class="card s-cyan" style="margin-bottom:10px"><div class="small mute">Told by the crew</div>${rows.join('')}</div>` : '';
 }
 function sArchiveHtml() {
@@ -7559,7 +7956,7 @@ const HELP = [
     <li><b>The Pipeline turns that into multipliers.</b> ${NUM_WORD[Object.keys(SNS.BASE_ENGINES).length] || Object.keys(SNS.BASE_ENGINES).length} engines fill and level up by themselves; fuel makes them faster.</li>
     <li><b>Raids take STATIC bases.</b> Fill a dropship, open the World Map and overwrite a base. Every base you bring online as a <b>Signal Node</b> pays a permanent bonus.</li>
     <li><b>Loot feeds the long game:</b> Salvage for the Workshop, Intercepts to decode, Subroutines to level, and eventually a Firmware Rollback.</li></ol>
-    <p>The guide in the top rail walks you through the first steps. The tabs on the building panel switch buildings${raidUsesTouch ? '. Touch and hold any button, or tap a panel’s ⓘ, to read what it does.' : '; every action in its row has a key (Q, W, E, R, T and Y, or 1 to 6 in Settings).'}</p>` },
+    <p>The guide's card walks you through the first steps. ${raidUsesTouch ? 'Tap a building to see its buttons. Touch and hold a button to read what it does.' : 'Click a building to see its buttons. Each button has a key (Q, W, E, R, T and Y, or 1 to 6 in Settings).'}</p>` },
   { k: 'economy', icon: 'alloy', t: 'Economy & Pipeline', b: () => `
     <p><b>Alloy</b> comes from Haulers working the Alloy Lodes and carrying ore to the Extraction Hub, which smelts it and sends ingots on to Forward Command (and the relay at outposts). <b>Power</b> comes from Cell Runners carrying cells out of the Power Stations, plus a reactor trickle. The lodes and the stations never run dry.</p>
     <p><b>Currencies come in tiers</b>, so the numbers mean something: <b>Alloy</b> and <b>Power</b> are bulk (thousands), <b>Salvage</b> is refined (hundreds), <b>Data</b> is scarce (tens: 100 Data is a lot), and Decode Charges and <b>Beryl</b> are rare. Click any resource for its ledger: where it comes from, what it is for, and every multiplier behind its rate.</p>
@@ -7574,12 +7971,13 @@ const HELP = [
     <li><b>Lantern Array</b> (fed by the Scrap Press): +4% Lantern charging per level and +1 maximum Signal every 5 levels.</li></ul>
     <p><b>Tuning</b>: pick an engine on the Pipeline screen to upgrade it. <b>Throughput</b> (from Lv.3) fills it faster, <b>Catalysis</b> (Lv.5) strengthens every fuel boost, and <b>Amplifier</b> (Lv.10) raises the bonus each level gives. Tuning resets on Rollback.</p>
     <p><b>Fuel</b> (Catalyst, Coolant, Training Gear, Data Pack) gives an <b>instant permanent bonus</b> and fills its engine faster. The Workshop's <b>Auto-Feeder</b> adds fuel for you.</p>` },
+  { k: 'resources', icon: 'alloy', t: 'What each resource is', b: () => `<ul class="help-res">${Object.entries(window.SNS_GUIDE_TEXT.res).map(([k, t]) => `<li>${ico(k)} ${esc(t)}</li>`).join('')}</ul>` },
   { k: 'squads', icon: 'scrapper', t: 'Barracks & squads', b: () => `
     <p>Every Dropship carries <b>one squad</b>. The Barracks shows a card for each ship: its seats, its squad type and whether it is <b>READY</b>, <b>TRAINING</b> or <b>NEEDS</b> troops.</p>
     <ol><li><b>Pick a squad type</b> for a ship (Assault, Fire Team, Field Team and more as you unlock units). It starts training right away. The type also decides the squad's <b>skill</b> in a raid.</li>
     <li><b>Fill</b> (Q) trains everything every ship is missing, for example after a raid.</li>
     <li><b>Auto-fill</b> unlocks with your first raid win and switches itself on. From then on the Barracks refills every squad on its own whenever you can afford it, offline too (toggle with W).</li></ol>
-    <p><b>Prices</b>: every trooper costs Alloy and Power. From your first Signal Node on, a trooper's Alloy price is at least ${SNS.TRAIN_TUNE ? SNS.TRAIN_TUNE.alloySecs : 2} seconds of your Alloy income for each seat it takes, so troops cost about the same share of your income all game. A replacement for a trooper lost in a raid costs ${SNS.LOSS_TUNE ? SNS.LOSS_TUNE.price : 1.5}x as much, and at least ${SNS.LOSS_TUNE ? SNS.LOSS_TUNE.floor : 5} seconds of income. Auto-fill pays the same prices, offline too, and only spends what the bank has. Each ship card at the Barracks shows its own bill.</p>
+    <p><b>Prices</b>: every trooper costs Alloy and Power. From your first Signal Node on, a trooper's Alloy price is at least ${SNS.TRAIN_TUNE ? SNS.TRAIN_TUNE.alloySecs : 2} seconds of your Alloy income for each seat it takes, so troops cost about the same share of your income all game. A replacement for a trooper lost in a raid costs ${SNS.LOSS_TUNE ? SNS.LOSS_TUNE.price : 1.5}x as much, and at least ${SNS.LOSS_TUNE ? SNS.LOSS_TUNE.floor : 5} seconds of income. What you lose in your first two lost raids trains in half the time. Auto-fill pays the same prices, offline too, and only spends what the bank has. Each ship card at the Barracks shows its own bill.</p>
     <p>Want your own mix? <b>Customize squad</b> (R) adds + / − per troop. Troops who no longer fit step into the <b>reserve</b> and board the next ship that needs them. Every trooper needs a <b>seat</b>. Upgrade a Dropship or build another one for more.</p>` },
   { k: 'dropships', icon: 'drone', t: 'Dropships & recon', b: () => `
     <p>Build more Dropships at the <b>Dropship Strip</b> (up to 8) and upgrade each one for more seats (6 at Lv.1, up to 14 at Lv.8; Bulwarks take 2 seats and Howitzer Walkers 3). Every ship with troops aboard joins your next raid.</p>
@@ -7595,12 +7993,12 @@ const HELP = [
     <li><b>Hold the uplink.</b> When the firewall drops, a cyan ring opens round the core${SNS.RAID_STAGES ? ' and a purge team lands on the far side and rushes into it' : ''}. Hold it for about ${Math.round((SNS.UPLINK_TUNE && SNS.UPLINK_TUNE.base) || 10)} seconds: 4 troops in the ring is full speed, and every extra trooper adds 5%, up to 160%. While a STATIC trooper stands in the ring the uplink stalls (the ring turns amber), so clear them out; a stunned one doesn't count, so a Blackout unstalls it. Troops spread round the ring facing out and fight anything that comes into it or close to its edge. A trooper that is shot shoots back: rifles step up to ${(SNS.UPLINK_TUNE && SNS.UPLINK_TUNE.answer) || 3} m out of the ring to reach the gun, and troops that can't reach it move to a part of the ring it can't hit. An empty ring slips back.</li>
     <li><b>Node online.</b> At 100% SIGNAL overwrites the core and every structure still standing changes sides intact (+25% loot each). The base becomes a permanent <b>Signal Node</b>.</li></ol>
     <ul><li><b>Launching:</b> press <b>Launch</b> on a squad card to land on the side with the least defense, or select the card and ${raidUsesTouch ? 'tap' : 'click'} the outer ring${bcOpen('beacon') ? " (or inside a Relay Beacon's bubble)" : ''} to pick the spot yourself. Your first launch or broadcast starts the ${Math.floor(SNS.RAID_CLOCK / 60)}:00 clock. After your first win each launch burns a little Power.</li>
-    <li><b>Command:</b> squads fight on their own. Right click (or tap) ground to attack-move, or a structure to focus it. A selects every squad.${ordersOn() ? ` The orders above the squad cards: <b>Move</b>${raidUsesTouch ? '' : ' (V)'} runs a squad to a spot without stopping to fight, <b>Hold</b>${raidUsesTouch ? '' : ' (H)'} keeps it where it stands, <b>Retreat</b>${raidUsesTouch ? '' : ' (X)'} runs it back to a Relay Beacon or its landing point, and <b>Auto</b> lets it pick its own targets again.` : ''}</li>
+    <li><b>Command:</b> squads fight on their own. Right click (or tap) ground to attack-move, or a structure to focus it. A selects every squad.${ordersOn() ? ` The orders above the squad cards: <b>Move</b>${raidUsesTouch ? '' : ' (V)'} runs a squad to a spot without stopping to fight, <b>Hold</b>${raidUsesTouch ? '' : ' (H)'} keeps it where it stands, <b>Retreat</b>${raidUsesTouch ? '' : ' (X)'} runs it back to its ship or a Relay Beacon, whichever is nearer, and <b>Auto</b> lets it pick its own targets again.` : ''}</li>
     <li><b>Squad skills:</b> each squad has one skill from its loadout (Breach Charge, Suppressing Fire, Triage, Mark Target, Rocket Salvo, Brace, Feedback). ${raidUsesTouch ? 'Tap the skill button on its card.' : 'Press <b>F</b> or the button on its card.'}</li>
     <li><b>Combos:</b> stun a target with Blackout, then plant a Breach Charge on it: 50% more damage. Mark a target, then Spike it: the Spike jumps twice. Put a Surge over your squads in the uplink ring: the hold runs 25% faster.</li>
     <li><b>Static:</b> troops standing in a jamming field fire 25% slower, and a Lantern broadcast sent into it is spent for nothing. A structure that sticks out of the field can be hit on the part outside.</li>
     <li><b>Quota response:</b> when your fleet out-guns a base, each standing Reprint Bay prints a <b>response team</b> of heavies sized to your fleet a few seconds after your first drop or your first broadcast. The target card warns you, and the raid header counts it down. Break the bay first: ${bcOpen('spike') ? `land beside it and Spike it (until a squad lands it takes ${bcPct('bayOrbit')} from broadcasts)` : 'land beside it'}${bcOpen('blackout') ? '. Blackout holds the print while the bay sleeps (5 s), so fire it in the last seconds of the countdown and finish the bay' : ''}.</li>
-    <li><b>Pull out</b> any time, but a pull-out keeps only ${lootPct('pullOut')} of the loot and no Beryl (so does a raid whose clock runs out). Structures broken before any squad has landed pay ${lootPct('orbit')} of their loot, and a base raided in the last ${lootMins()} minutes pays ${lootPct('recent')}. Fallen troops must be refitted at the Barracks.</li></ul>` },
+    <li><b>Pull out</b> any time. Your dropships stay on the ground: everyone runs back to them under fire, and only troops that reach a ship come home. A pull-out keeps only ${lootPct('pullOut')} of the loot and no Beryl (so does a raid whose clock runs out). Structures broken before any squad has landed pay ${lootPct('orbit')} of their loot, and a base you won or left in the last ${lootMins()} minutes pays ${lootPct('recent')}. After a lost raid the next try pays in full. Fallen troops must be refitted at the Barracks.</li></ul>` },
   { k: 'lantern', icon: 'mast', t: 'The Lantern & broadcasts', b: () => `
     <p><b>The Lantern</b> is SIGNAL's capital ship, its broadcast ship. It holds station off the edge of the battlefield and spends <b>Signal</b>, shown as the bars on its deck. Signal refills on its own once the clock is running, faster for every Static Mast down${bcOpen('beacon') ? ' and every Relay Beacon standing' : ''}. Each broadcast has a Signal price, and every time you use the same one again in a raid its price goes up (▲ on its card). Once the price passes what the Lantern holds, that broadcast is spent for the raid. Upgrades to Signal refill and capacity buy you more uses.</p>
     <ol><li><b>Click a broadcast once</b> to arm it (it glows gold).</li>
@@ -7670,7 +8068,7 @@ const HELP = [
       ['Signal Node', "a STATIC base you overwrote in a raid (you don't build them; the World Map lists the bases), or a Star Chart system you hold. Each Kerros node pays a permanent bonus, and new systems and broadcasts open as they add up."],
       ['Lantern · Signal · broadcast', `your relay in orbit; the charge it builds; an ability it fires${raidUsesTouch ? '' : bcInfo().unlocked.length ? ` (${bcInfo().unlocked.map(id => SNS.BROADCASTS[id].hk).join(' ')} on a keyboard)` : ''}. Broadcasts open one at a time.`],
       ['Squad skill', "a squad's own ability, on its card."],
-      ['Power band', 'how hard a base is for your squads today: Easy, Even fight, Hard, or Out of reach. The chip is the autopilot estimate (your squads fighting on their own); the line under it is your own read, steering with squad skills and broadcasts. "Needs about N× your fleet" counts every seat crewed, so it is the same on every screen.'],
+      ['Power band', 'how hard a base is for your squads today: Easy, Even fight, Hard, or Too strong now. The chip is the autopilot estimate (your squads fighting on their own); the line under it is your own read, steering with squad skills and broadcasts. "Needs about 3× your squads" counts every seat filled, so it is the same on every screen. The button Make squads tougher leads to the next step.'],
       ['Posture', "a base's stance, with the counter that beats it."],
       ['Scout · Siege', 'STATIC visitors at your base; a STATIC team camped outside one.'],
       ['Attack', 'a team on the radar that you answer at Forward Command. It waits for you: no timer.'],
@@ -7824,7 +8222,7 @@ function sCommand(c) {
   return `<div class="scr-bar"><h2>${tok('dp')}<span class="bar-t">Rollback</span></h2></div>
   <div class="scr-body">
     <div class="scr-main">
-      <div class="grid2">
+      <div class="ms-stack">
         <div class="card s-keys">
           ${head('dp', 'Firmware Rollback', rc('dp', fmt(S.dp) + ' DP'))}
           <div class="rb-steps"><span>${SNS.nodeRecord(S) < SNS.ROLLBACK_MIN ? 'Signal Nodes brought online' : 'Rollback is ready'}</span>${meter('dp', Math.min(1, SNS.nodeRecord(S) / SNS.ROLLBACK_MIN), '', '', true)}<b>${SNS.nodeRecord(S) < SNS.ROLLBACK_MIN ? `${SNS.nodeRecord(S)}/${SNS.ROLLBACK_MIN}` : `+${gain} DP`}</b></div>
@@ -7848,7 +8246,7 @@ function sCommand(c) {
         ${rb ? `<div class="card s-keys">
           ${head('dp', 'Rollback milestones', `Rollback ${rb}`)}
           <div class="kv small"><span>Every Rollback</span><span style="color:var(--good)">+${Math.round(SNS.ROLLBACK_PER * 100)}% Alloy, Power, Data (now +${Math.round(SNS.ROLLBACK_PER * rb * 100)}%)</span></div>
-          ${ms}
+          <div class="ms-grid">${ms}</div>
         </div>` : ''}
       </div>
       ${standingOrderHtml('cmd') ? `<div class="card s-cyan so-card">${head('time', 'Standing Order', 'for long absences')}${caretStandingAside()}${standingOrderHtml('cmd')}</div>` : ''}
@@ -8572,11 +8970,12 @@ function galRepoBlock(w) {
   </div>`;
 }
 // The rules' power band for a target (SNS.raidBand, which may land after this): a chip, with the reason beneath it
-// 7 Dec 2026 (playtests): plain words, "Below you" read as bad news. Easy / Even fight / Hard / Out of reach
-const BAND_TXT = { below: ['Easy', 'gd'], even: ['Even fight', 'cy'], above: ['Hard', 'or'], out: ['Out of reach today', 'red'] };
+// 7 Dec 2026 (playtests): plain words, "Below you" read as bad news. Easy / Even fight / Hard / Too strong now (25 Dec: was "Out of reach", which
+// told nobody what to do; the chip beside it says "Needs about 3x your squads")
+const BAND_TXT = { below: ['Easy', 'gd'], even: ['Even fight', 'cy'], above: ['Hard', 'or'], out: ['Too strong now', 'red'] };
 // The band is fitted to autopilot (squads fighting on their own); players who use skills and broadcasts do better
-const BAND_AUTO = { below: 'Autopilot estimate: Easy', even: 'Autopilot estimate: Even fight', above: 'Autopilot estimate: Hard', out: 'Autopilot estimate: Out of reach' };
-const BAND_SHORT = { below: 'Easy', even: 'Even fight', above: 'Hard', out: 'Out of reach' };
+const BAND_AUTO = { below: 'Autopilot estimate: Easy', even: 'Autopilot estimate: Even fight', above: 'Autopilot estimate: Hard', out: 'Autopilot estimate: Too strong now' };
+const BAND_SHORT = { below: 'Easy', even: 'Even fight', above: 'Hard', out: 'Too strong now' };
 // Bay puzzles (rules: BAY_VARIANTS, 6 Dec 2026): { name, hint, counter } for a variant key, plus `short`, the hint's last
 // clause ("focus it with your squads") for tight spots. null until the rules carry them.
 function bayVariantInfo(key) {
@@ -8602,7 +9001,7 @@ function bandHtml(base) {
   if (!B) return '';
   // the bay puzzle gets its own row (name and counter) under the response row; its short "Name: hint." leaves the why
   const BV = r.response ? bayVariantInfo(r.bayVariant !== undefined ? r.bayVariant : base.bayVariant) : null;
-  let why = String(r.why || '').replace(/^Out of reach today:\s*/, '').replace(/^./, ch => ch.toUpperCase());
+  let why = String(r.why || '').replace(/^Out of reach[^:]*:\s*/, '').replace(/^it needs (.{1,16}) your fleet/, 'it needs $1 your squads').replace(/^./, ch => ch.toUpperCase());
   if (BV) why = why.replace(` ${BV.name}: ${BV.hint}.`, '');
   const ab = r.abilityBand && BAND_TXT[r.abilityBand] ? r.abilityBand : null;
   // 7 Dec 2026 (playtests: "Out of reach" sat beside "With skills and broadcasts: Below you" with nothing between them):
@@ -9022,6 +9421,48 @@ function tickHudRates() {
     if (v != null) setHudNum(er, '+' + (er.closest('#hud') ? fmtHud : fmt)(v) + '/s');
   }
 }
+// Ruling 360-A: the moment a worker starts to count, the Alloy or Power counter beats and shows for 1.2 seconds exactly how much more
+// comes in: "+3.25/s". On a phone this is the only place that says it (the rate has no room there). It lies over the counter's second
+// line and takes no room of its own. Silent on load, on a Rollback, while in transit and when a base comes back after an attack.
+const incPop = { S: null, rb: 0, off: '', n: { harv: 0, tap: 0 }, rate: { alloy: 0, power: 0 }, t: 0, wait: null, el: {} };
+function incomeCount() {
+  const n = { harv: Math.floor(S.rigs?.harv || 0), tap: Math.floor(S.rigs?.tap || 0) }; let off = S.siege && S.siege.surfaced ? 's' + S.siege.target : '';
+  for (const id in S.outposts || {}) { const op = S.outposts[id]; if (!op) continue; if (op.offline) off += '|' + id; else { n.harv += Math.floor(op.rigs?.harv || 0); n.tap += Math.floor(op.rigs?.tap || 0); } }
+  return { n, off };
+}
+function tickIncomePop() {
+  if (!S || !S.rate) return;
+  const P = incPop, c = incomeCount(), rb = S.rollbacks || 0, snap = () => { P.S = S; P.rb = rb; P.off = c.off; P.n = c.n; P.rate = { alloy: S.rate.alloy || 0, power: S.rate.power || 0 }; P.t = S.t; P.wait = null; };
+  if (P.S !== S || P.rb !== rb || P.off !== c.off || !(S.rate.alloy > 0) || S.t - P.t > 5 || S.t < P.t) return snap();
+  if (c.n.harv > P.n.harv || c.n.tap > P.n.tap) {
+    if (!P.wait) P.wait = { from: P.rate, at: S.t, harv: false, tap: false };
+    if (c.n.harv > P.n.harv) P.wait.harv = true; if (c.n.tap > P.n.tap) P.wait.tap = true;
+    P.wait.at = S.t;
+  }
+  P.n = c.n; P.t = S.t;
+  if (P.wait) {   // the income of the next step of the rules counts the new worker
+    if (S.t <= P.wait.at) return;
+    const w = P.wait; P.wait = null;
+    if (w.harv) showIncomePop('alloy', S.rate.alloy - w.from.alloy);
+    if (w.tap) showIncomePop('power', S.rate.power - w.from.power);
+  }
+  P.rate = { alloy: S.rate.alloy, power: S.rate.power };
+}
+function showIncomePop(k, gain) {
+  if (!(gain > 0.004) || S.raid) return;
+  const rd = document.querySelector(`#hud .rd.${k}`), box = rd && rd.getBoundingClientRect(); if (!box || !box.width || !rd.checkVisibility()) return;
+  const old = incPop.el[k], sum = gain + (old && old.isConnected ? old.__sum : 0);   // two in one breath are one number
+  if (old) old.remove();
+  const el = incPop.el[k] = document.createElement('div'); el.__sum = sum; el.className = 'inc-pop ' + k; el.textContent = `+${rateTxt(sum)}/s`; el.setAttribute('aria-hidden', 'true');
+  document.body.appendChild(el);
+  const line = [...rd.querySelectorAll('small')].map(e => e.getBoundingClientRect()).find(r => r.width > 0 && r.height > 0), h = el.offsetHeight, w = el.offsetWidth;
+  const s = Math.min(1, (box.width - 2) / w), hs = h * s / 2, num = rd.querySelector('b')?.getBoundingClientRect();
+  const mid = Math.max(line ? line.top + line.height / 2 : box.bottom - hs - 1, num && num.height ? num.bottom - 2 + hs : 0);   // the number above stays free
+  const cx = Math.max(box.left + w * s / 2, Math.min(box.right - w * s / 2, line ? line.left + line.width / 2 : box.left + box.width / 2));
+  el.style.left = Math.round(cx) + 'px'; el.style.top = Math.round(mid) + 'px'; el.style.setProperty('--s', s.toFixed(3)); el.style.minWidth = Math.round((line ? Math.min(line.width, box.width - 2) : 0) / s) + 'px';
+  if (!calmMotion()) { el.classList.add('go'); rd.classList.remove('rv-pop'); void rd.offsetWidth; rd.classList.add('rv-pop'); setTimeout(() => rd.classList.remove('rv-pop'), 520); }
+  setTimeout(() => el.remove(), 1200);
+}
 function tickHudCounters(fdt) {
   if (!S) return;
   if (S !== hudS || (S.rollbacks || 0) !== hudRb) { hudDisp = {}; hudS = S; hudRb = S.rollbacks || 0; }
@@ -9195,6 +9636,7 @@ function updateLiveBars() {
     }
     tickHudRates();
   }
+  tickIncomePop();
 
   // Pipeline engine meters (context panel and Pipeline screen)
   for (const id in SNS.BASE_ENGINES) {
@@ -9522,7 +9964,7 @@ function renderSweepBanner() {
 
 // Beryl (8 Dec 2026, design section 15): build times, the shortfall line and the Finish row. Beryl is never spent here
 // without a button press: a shortfall is shown first, and "Fill and build" is the confirm.
-const fmtSecs = secs => `${Math.floor(secs / 60)}:${String(Math.round(secs) % 60).padStart(2, '0')}`;
+const fmtSecs = secs => { const n = Math.max(0, Math.ceil(secs - 1e-6)); return `${Math.floor(n / 60)}:${String(n % 60).padStart(2, '0')}`; };
 function shortfallLine(cost) {
   const q = cost ? SNS.shortfallQuote(S, cost) : null;
   if (!q || !Object.keys(q.missing).length) return '';
@@ -10673,6 +11115,7 @@ function focusBaseBuilding(id) {
   if (!bldgUnlocked(id)) {
     const entry = SNS.homeBuildingEntry(S, id);
     if (entry && entry.status === 'building') {
+      toastPressAt = performance.now();   // the answer to this tap: at once or not at all (it stood in the next raid)
       toast(`${SNS.BASE_BUILDINGS[id].name} is still under construction (${Math.round((entry.progress || 0) * 100)}%).`);
     } else {
       toast(`Build ${SNS.BASE_BUILDINGS[id]?.name || id} from Forward Command first.`);
@@ -10725,6 +11168,7 @@ function act(a, d) {
       exitBuildMode();
       if (d.s === 'base' && screen === 'base' && S.activeBase && S.activeBase !== 'hq') SNS.visitBase(S, 'hq');
       if (d.s === 'help' && screen !== 'help') helpTopic = helpFor();
+      if (d.s === 'world' && screen !== 'world') setTimeout(() => { const e = document.querySelector('#worldpanel .wp-content'); if (e) e.scrollTop = 0; }, 60);   // the map opens on its first card, not where the panel stood last time
       screen = (screen === d.s && d.s !== 'base' && !d.keep) ? 'base' : d.s;
       if (screen === 'pipeline' && d.ptab && (d.ptab !== 'calib' || SNS.chambersOpen(S))) { pipeTab = d.ptab; selPipe = selPipe || 'smelter'; if (d.ptab === 'calib') jump = 'calib-sec'; }   // e.g. the Calibration Chambers
       if (screen === 'upgrades' && d.tab) upTab = d.tab;   // r4: a shop's link or currency chip lands on its tab
@@ -10818,6 +11262,9 @@ function act(a, d) {
       if (SNS.visitBase(S, d.id)) { screen = 'base'; selBase = 'hq'; SFX.play('click'); if (window.World && World.recenter) { if (same) World.focusBuilding('hq'); else World.recenter(true); } }
       break;
     }
+    case 'next_base':   // every site is full: the map, with the next base to take picked
+      act('screen', { s: 'world' }); if (screen === 'world') act('pick_world', { id: d.id });
+      break;
     case 'outpost_rig': {
       const n = d.n === 'max' ? 'max' : (+d.n || 1);
       if (SNS.buyOutpostRig(S, d.k, n)) SFX.play('buy');
@@ -11122,7 +11569,7 @@ function act(a, d) {
       let n = 0;
       for (const ds of S.dropships.slice().sort((a, b) => costSum(SNS.dropshipUpgradeCost(a)) - costSum(SNS.dropshipUpgradeCost(b)))) if (SNS.dropshipUpgradeCost(ds) && !SNS.shipRefitBlock(S, ds) && SNS.upgradeDropship(S, ds.id)) n++;
       if (n) SFX.play('click');
-      toast(n ? `${n} refit${n === 1 ? '' : 's'} started or queued on the strip. A ship cannot launch while it refits.` : 'Nothing could be refitted: the strip is full or the cost is short.');
+      toast(n ? n === 1 ? 'The upgrade runs. That ship can raid again when it is done.' : `${n} upgrades run one by one. Each ship can raid again when it is done.` : (() => { const c = S.dropships.filter(x => SNS.dropshipUpgradeCost(x) && !SNS.shipRefitBlock(S, x)).map(x => SNS.dropshipUpgradeCost(x)).sort((a, b) => costSum(a) - costSum(b))[0], m = c ? missingResources(c) : []; return m.length ? `Needs ${m.join(' and ')}.` : 'The strip is busy. Wait until the ship is done.'; })());
       break;
     }
     case 'ship_upgrade': {
@@ -11209,10 +11656,12 @@ function act(a, d) {
       const engine = SNS.BASE_ENGINES[d.id];
       if (!engine) break;
       const n = d.n === 'max' ? 'max' : (+d.n || 1);
-      if (SNS.boostEngine(S, d.id, n)) { const fb = SNS.FUEL_BONUS[d.id]; toast(`${engine.name} fueled${n > 1 ? ` ×${n}` : ''} (total +${Math.round(SNS.fuelBonus(S, d.id) * 100)}% ${fb.text}).`); }
+      const had = SNS.fuelBonus(S, d.id), pct = x => Math.round(x * 1000) / 10;
+      if (SNS.boostEngine(S, d.id, n)) { const all = SNS.fuelBonus(S, d.id); if (!(toughCue && toughCue.k === 'fuel' && d.id === 'drill')) toast(`${engine.name.replace(' Sim', '')}: +${pct(all - had)}% ${SNS.FUEL_BONUS[d.id].text.replace('squad HP & damage', 'squad health and damage')}.${had > 0 ? ` Fuel gives +${pct(all)}% in all.` : ''}`); }
       else toast(`${engine.fuelName} needs ${missingResources(SNS.engineFuelCost(S, d.id, n === 'max' ? 1 : n)).join(' and ')}.`);
       break;
     }
+    case 'tough_go': toughGo(d.id); break;
     case 'hopeless_go': modal(''); act('raid_start', { id: d.id, sure: 1 }); break;
     case 'hopeless_alt':
       modal('');
@@ -11298,6 +11747,16 @@ function act(a, d) {
       else toast(`${w.name} needs ${fmt(Math.max(0, SNS.workshopCost(S, d.id, 1) - S.res.salvage))} more Salvage.`);
       break;
     }
+    case 'defeat_finish': {   // the loss card's Beryl: refill, end the wait, and on to the base on the map. Never more than the card said
+      const baseId = d.id;
+      if (S.raid) act('raid_finish', {});
+      SNS.refitFleet(S, SNS.ctx(S));
+      const q = SNS.troopFinishQuote(S), r = q && q.ok && q.price <= +d.n ? SNS.troopFinishNow(S) : null;
+      if (r && r.ok) { if (baseId) act('goal_base', { id: baseId }); toast(TOUGH().finished.replace('{n}', r.price)); }
+      else { SNS.visitBase(S, 'hq'); focusBaseBuilding('barracks'); if (S.queue.length) toast(TOUGH().filling.replace('{t}', fmtSecs(guideTrainSecs()))); }
+      renderAll();
+      break;
+    }
     case 'defeat_ship': case 'defeat_retry': case 'defeat_preset': {
       const baseId = d.id;
       if (a === 'defeat_retry' && S.raid) { const p = landPick.get(S.raid); if (p) retryLand = { baseId: S.raid.baseId, x: p.x, z: p.z, side: p.side, bay: !!p.bay }; }
@@ -11312,9 +11771,12 @@ function act(a, d) {
         SNS.visitBase(S, 'hq'); focusBaseBuilding('barracks');
         toast(n ? `${n} squad${n === 1 ? '' : 's'} switched to ${SNS.LOADOUT_PRESETS[d.p].name}. Training starts as soon as you can afford it.` : 'Your squads already use that type.');
       } else {
-        const ready = SNS.readyDropships(S).length;
-        if (ready >= Math.min(2, S.dropships.length) && baseId) act('raid_start', { id: baseId });
-        else { SNS.visitBase(S, 'hq'); focusBaseBuilding('barracks'); toast('Train squads at the Barracks first, then try again from the World Map.'); }
+        if (SNS.squadsReady(S) && baseId) act('raid_start', { id: baseId });
+        else {   // the button said "Refill squads" and the time: it does that, and the Barracks shows the same time
+          const r = SNS.refitFleet(S, SNS.ctx(S)); SNS.visitBase(S, 'hq'); focusBaseBuilding('barracks');
+          const fl = S.queue.length ? null : SNS.fleetRefitCost(S, SNS.ctx(S));
+          if (S.queue.length) toast(TOUGH().filling.replace('{t}', fmtSecs(guideTrainSecs()))); else if (fl.dock) toast(dockWhy(fl)); else if (r.blocked) toast(trainingShortage(r.blocked, SNS.ctx(S)));
+        }
       }
       break;
     }
@@ -11439,14 +11901,24 @@ function act(a, d) {
         showRaidResultModal(SNS.raidSummary(S));
       }
       break;
+    case 'raid_run': {   // Ruling 357: everyone runs for the ships; with nobody on the ground the raid is simply left
+      const R = S.raid;
+      if (!R || R.status !== 'active' || R.pullOut) break;
+      if (!SNS.startPullOut(S).run) { act('raid_finish', {}); break; }
+      $('modal').innerHTML = ''; raidMoveArm = false; coachKey = ''; caretDockHide(true);
+      SFX.play('radio_order'); save();
+      renderRaidHud(); renderRaidBottomDeck();
+      break;
+    }
     case 'raid_extract':
+      if (pullRun(S.raid)) break;
       if (S.raid) showRaidResultModal(SNS.raidSummary(S));
       break;
     case 'raid_finish':
       if (S.raid) {
         const hadIntercepts = interceptsOpen(), hadExpeditions = SNS.expedOpen(S), hadDome = SNS.domeOpen(S);
         const endR = S.raid;   // opt-in stats: victory, defeat, timeout, or extract (left while it was still on)
-        if (!endR.test) SNST.raidEnd(raidStatTag(endR), endR.wave, endR.status === 'active' ? 'extract' : endR.status, endR.t);
+        if (!endR.test) SNST.raidEnd(raidStatTag(endR), endR.wave, endR.status === 'active' || endR.status === 'retreat' ? 'extract' : endR.status, endR.t);
         const firstWin = !((S.stats && S.stats.raidsWon) || 0) && !(S.rollbacks || 0);
         let nodeB = null;
         const fin = SNS.finishRaid(S);
@@ -11586,7 +12058,7 @@ function act(a, d) {
       const did = r.pulled + r.queued, paid = costPlain(resPaid(before));
       if (r.blocked) toast(`${did ? `${did} on the way${paid ? ` for ${paid}` : ''}. ` : ''}${trainingShortage(r.blocked, c)}`);
       else if (SNS.revealOn(S) && caretOn() && did) {}   // the guide's bar counts the training down
-      else toast(did ? `Filling the fleet: ${r.queued} training${r.pulled ? `, ${r.pulled} from reserve` : ''}${paid ? ` · paid ${paid}` : ''}.` : 'Every squad is already full.');
+      else toast(did ? `Filling the fleet: ${r.queued} training${r.pulled ? `, ${r.pulled} from reserve` : ''}${paid ? ` · paid ${paid}` : ''}.` : (fl => fl.dock ? dockWhy(fl) : 'Every squad is already full.')(SNS.fleetRefitCost(S, c)));
       SNS.checkStage(S);
       break;
     }
@@ -11675,7 +12147,8 @@ function act(a, d) {
       if (confirm !== 'trial_abandon') { confirm = 'trial_abandon'; break; }
       confirm = null; SNS.abandonTrial(S); toast('Trial abandoned. The handicap is lifted.');
       break;
-    case 'help_topic': helpTopic = d.k; break;
+    // on a phone the list fills the screen and the text stood below it: a tap seemed to do nothing. The text comes into view.
+    case 'help_topic': helpTopic = d.k; setTimeout(() => { const m = screen === 'help' && document.querySelector('.help-body .scr-main'); if (m && m.getBoundingClientRect().top > innerHeight * .5) m.scrollIntoView({ block: 'start' }); }, 60); break;
     case 'overclock': { const t = tallied(() => SNS.overclock(S, +d.h, dayKey())), r = t.out; if (!r.ok) toast(r.msg); else awayReport(r.report, 'Overclock complete', Object.assign(t.extra, { lore: takeLore(t.extra.loreBefore) })); break; }
     case 'rollback':
       if (confirm === 'rollback') {
@@ -12158,7 +12631,7 @@ function drainStageToasts() {
       // big polish pass, item 71: the step's pay and what it opens are one line, so the reveal says nothing of its own
       const RL = SNS.revealOn(S) && WT ? (window.SNS_GUIDE_TEXT.reveal.line || {})[sid + 1] : '';
       if (RL) { rvSaid = sid + 1; if (rvNote && rvNote.at === rvSaid) { rvNote.text = ''; rvNote.shown = true; } }
-      if (caretOn() && SNS.revealOn(S) && WT) stepNote = { text: RL || gain, until: performance.now() + 9000 };   // one place, one message: the guide's own second line
+      if (caretOn() && SNS.revealOn(S) && WT) stepNote = { text: RL || 'You get ' + gain.replace(/\+/g, '') + '.', until: performance.now() + 9000 };   // one place, one message: the guide's own second line
       else toast(WT ? WT.toast.replace('{n}', sid + 1).replace('{gain}', gain) + (RL ? `. ${RL}` : '') : `★ ${st.title} complete! ${st.rewardText}`);   // item 17: short on a new save, the numbers fly instead
       flyReward(st.gives, sid);
     }
@@ -12427,7 +12900,8 @@ function frame(ts) {
       const researched = S.life?.researched || 0;
       const prevUnitRes = {};
       for (const k in UNIT_UNLOCK_MAP) prevUnitRes[k] = (S.research && S.research[k]) || 0;
-      let dt = window.__freeze ? 0 : fdt * (S.devSpeed || 1);
+      const sceneOn = commsUp() && SNSComms.holds();         // a scene in the channel: the game's clock stands still, so nothing attacks into it
+      let dt = window.__freeze || sceneOn ? 0 : fdt * (S.devSpeed || 1);
       const prevQueued = (S.queue || []).length, prevJobs = (S.dropships || []).filter(d => d.job).length;
       const stepSz = Math.max(2, dt / 20);
       const defSeen = defenseOnScreen();
@@ -12490,7 +12964,7 @@ function frame(ts) {
           save();
           renderRaidHud(); renderRaidBottomDeck();
           const endedRaid = S.raid;
-          const endDelay = endedRaid.status === 'victory' ? 2600 : 1200;
+          const endDelay = endedRaid.status === 'victory' ? 2600 : endedRaid.status === 'retreat' ? 500 : 1200;
           setTimeout(() => {
             if (S?.raid === endedRaid) { S.raid.activeAbility = null; showRaidResultModal(SNS.raidSummary(S)); }
           }, endDelay);
@@ -12501,8 +12975,8 @@ function frame(ts) {
         const prevWarn = S.skirmish ? (S.skirmish.warnT || 0) : 0;
         const prevSweep = S.skirmish ? !!S.skirmish.sweepActive : false;
         // a held defense holds its whole field, turrets and laser heat included
-        if (defSeen || !SNS.defenseFighting(S) || (S.activeBase || 'hq') !== 'hq') SNS.tickBaseSkirmish(S, fdt);
-        SNS.tickWorkers(S, fdt);
+        if (!sceneOn && (defSeen || !SNS.defenseFighting(S) || (S.activeBase || 'hq') !== 'hq')) SNS.tickBaseSkirmish(S, fdt);
+        if (!sceneOn) SNS.tickWorkers(S, fdt);
         const nowBuilt = countBuilt(lay);
         if (nowBuilt > prevBuilt) SFX.play('build_done');
         const skN = S.skirmish;
@@ -12542,7 +13016,7 @@ function frame(ts) {
         if (!calm || (at !== commsPlace && !up)) { commsBusy = now; commsPlace = at; }
         calm = calm && (up || now - commsBusy > 3500);
         const guide = !!(coachEl && !coachEl.hidden), points = guide && coachEl.classList.contains('co-aim') && !coachEl.classList.contains('co-wait');
-        SNSComms.watch(calm && !SNS.revealOn(S) && !guide, screen === 'galaxy', calm && (up || !points));   // the crew may call while the guide only waits, not while it points at something
+        SNSComms.watch(calm && !SNS.revealOn(S) && !guide, screen === 'galaxy', calm && (up || !points), !S.raid && screen === 'base' && !cardBlocked() && !turnGate && !splashUp() && !commsAlarm() && !buildMode && !moveMode);   // the crew may call while the guide only waits, not while it points at something
       }
       pumpCards(now);
       coachTick(now);
@@ -12551,7 +13025,7 @@ function frame(ts) {
       if (now - lastQline > 500) { lastQline = now; const ql = document.getElementById('qline'); if (ql) { const t = qualLine(World.getQualityInfo()); if (ql.textContent !== t) ql.textContent = t; } }
       // the raid frame never reads the base modifiers, so a raid skips building them every frame (7 Dec 2026)
       if (S.raid) raidFxText(S.raid, now);
-      if (S.raid || RM.R) { raidMarks(S.raid, now); if (!S.raid) RM.R = null; }
+      if (S.raid || RM.R || (RM.scouts && RM.scouts.length) || (S.skirmish && S.skirmish.probing)) { raidMarks(S.raid, now); if (!S.raid) RM.R = null; }
       World.frame(S, { base: selBase, site: sel, shipSlot: selShipSlot, mode: screen === 'world' ? 'world' : 'base', worldBase: selWorldBase }, S.raid ? null : SNS.ctx(S), ts);
     }
   } catch (e) { console.error(e); }
@@ -12559,6 +13033,8 @@ function frame(ts) {
 }
 
 function onWorldPick(pick) {
+  // three buildings chosen by the player's own hand: the lesson "Tap a building to choose it" has nothing left to teach (25 Dec 2026)
+  if (pick && !S.raid && !buildMode && !moveMode && (pick.kind === 'base' || pick.kind === 'base_turret' || pick.kind === 'dropship_slot')) { const C = S.coachSeen = S.coachSeen || {}; if (!C.base) { C.picks = (C.picks || 0) + 1; if (C.picks >= 3 && menuBeatId !== 'base') C.base = 1; } }
   if (!pick) { sel = null; if (screen === 'base' && !S.raid) selBase = null; renderAll(); return; }   // the ground: the building is let go
   if (pick.kind === 'build_hover') {
     buildHover = { x: pick.x, z: pick.z, ok: pick.ok, reason: pick.reason || '' };
@@ -12753,7 +13229,9 @@ function onRaidPick(pick) {
         : RP && b.respSent ? ' Its response team is on the field.' : '';
       const facBldgFlav = window.SNS_GUIDE_TEXT?.factionBldg?.[R.faction]?.[b.isCore ? 'core' : b.type];
       const flavTxt = facBldgFlav ? ` — ${facBldgFlav}` : bRole && bRole.flavor ? ` — ${bRole.flavor}` : '';
-      toast(lvTxt + (b.dmg > 0
+      // while scouting, the tag over the structure already shows its role, reach and counter: only a bay's print time is still said here
+      if (!R.clockOn && bRole) { if (respTxt) toast(`${b.name}:${respTxt}`); }
+      else toast(lvTxt + (b.dmg > 0
         ? `${b.name}: range ${b.range}${b.minRange ? ` (blind inside ${b.minRange})` : ''} · ${Math.round(b.dmg)} ${b.dt} damage every ${b.cd}s${b.splash ? ' · splash' : ''}${b.chain ? ` · arcs to ${b.chain} more` : ''}`
         : b.type === 'mast' ? `${b.name}: jamming field ${b.field.toFixed(1)} wide. ${def.desc || ''}`
         : b.type === 'reprint' ? `${b.name}: prints a ${SNS.rosterOf && SNS.rosterOf(R) ? SNS.defName(R, 'conscript') : 'conscript'} every ${b.reprint.toFixed(1)}s.${respTxt} ${def.desc || ''}`
@@ -12767,6 +13245,7 @@ function onRaidPick(pick) {
   if (orbitPick && (!b || !squads.length)) {
     const res = SNS.deployDropship(S, selected.id, b ? b.x : pick.x, b ? b.y : pick.z);
     if (res.ok) {
+      focusHandLanding(R, res.squad);
       SFX.play('radio_order');
       save();
       renderAll();
@@ -13017,6 +13496,7 @@ function start(hotData) {
   screen = 'base';
   if (window.SNSComms) SNSComms.init({
     S: () => S, save, fmt, time: fmtT, timer: galTimer, calm: calmMotion, res: k => RES_NAME[k] || k,
+    keepCopy: tag => { try { localStorage.setItem(KEY + '_' + tag, SNS.encodeCampaignSave(S, saveStamp)); return true; } catch (_) { return false; } },   // the save as it is now, beside the save
     blip: () => { if (caretOn()) SFX.play('talk', 0); }, hintsOff: () => act('hints_off', {}), away: () => awayNow,
     reqFacts: galRequestFacts, treatyFacts: galTreatyFacts, moveFacts: galIntentFacts, closed: () => { modalClosedAt = commsBusy = performance.now(); renderAll(); },   // a breath before the next card or caller
     alarm: commsAlarm, toAlarm: () => { const a = commsAlarm(); if (a && a.act === 'def_focus') { openDefBrief(); return; } act('sweep_jump', { id: (a && a.id) || 'hq' }); renderAll(); },
@@ -13043,6 +13523,7 @@ function start(hotData) {
   } else if (welcomeNeeded()) {
     showWelcome();
   }
+  bootDone = true; updateTurnGate();
   if (getBillingPlugin()) refreshBillingProducts();
   if (window.claude && window.claude.hot && window.claude.hot.snapshot) window.claude.hot.snapshot(() => S && { ...S, resetStamp: saveStamp });
   debugRaidHook();

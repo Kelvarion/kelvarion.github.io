@@ -1567,6 +1567,7 @@ html.def-field .labels .tag.site, html.def-field .labels .tag.basebldg, html.def
 }
 /* the state in the health bar of a phone's squad card: the whole word where it fits, else its sign alone, never a cut word */
 .sq-hp .hp-s { display: none; line-height: 1; }
+@media (min-width: 761px) and (min-height: 501px) { #console.in-raid .sqcard.orbit .sq-hp .hp-n { display: none; } }   /* the line below says Ready already */
 .sq-hp .hp-s .ico { width: 11px; height: 11px; display: block; }
 @media (max-width: 760px), (max-height: 500px) {
   #console.in-raid .sq-hp { height: 16px; font-size: var(--fs-1); container-type: inline-size; }
@@ -1783,6 +1784,7 @@ html.calm :is(button, [role="button"], .sqcard, summary) { scale: none !importan
 .daily-card { border: 1px solid transparent; border-radius: var(--r-2); background: var(--ui-card); }
 .slotcard .sc-h .tok { margin-left: 0; }
 .wp-item.sel { border-color: var(--ui-action); background: var(--ui-on); }
+.wp-item.sel.cleared { opacity: 1; } .wp-item.sel .chip.gd { background: #0b3b2b; color: #ccffe3; }   /* an online base chosen in the list: "Online" stood pale on the bright row */
 .tag.wpin.sel { border-color: var(--ui-action); background: var(--ui-on); box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.35); }
 .tag.wpin.sel span { color: #fff; }
 .brow .b-tier { min-width: 0; }
@@ -2057,6 +2059,16 @@ body #comms-line { top: calc(var(--rail-h) + 52px); }
   content: ""; display: block; position: sticky; right: auto; bottom: -18px; z-index: 2; width: auto; height: 34px; border: 0; margin: -34px -18px 0; pointer-events: none;
   background: linear-gradient(transparent, var(--ui-panel) 85%);
 }
+/* A phone held sideways has a strip of 36 px, so two lines beside the clock. A third (the Reprint Bay's countdown, a warded heart)
+   was cut at the strip's foot, and a fourth pushed the whole strip out of its middle. A warning takes the count's line, two take the
+   stars' line as well. The line above the field names the green zone. */
+@media (max-height: 500px) and (min-width: 561px) {
+  #raidhud .rh-center > .rr-dropzone { display: none; }
+  #raidhud .rh-center:has(> .rh-resp:not(.rr-dropzone)) > .rh-prog { display: none; }
+  #raidhud .rh-center:has(> .rh-resp:not(.rr-dropzone) ~ .rh-resp:not(.rr-dropzone)) > .rh-rate { display: none; }
+  #raidhud .rh-center > .rh-resp:not(.rr-dropzone) ~ .rh-resp ~ .rh-resp { display: none; }
+  #raidhud .rh-center > .rh-resp { padding: 0 7px; line-height: 15px; }
+}
 /* a desktop's raid strip has two lines and holds everything in them: the warnings stand beside the count, the loot stays in one row */
 @media (min-width: 761px) and (min-height: 501px) {
   #raidhud .rh-center > .rh-resp { grid-row: 1 / span 2; grid-column: auto; }
@@ -2100,7 +2112,7 @@ body #comms-line { top: calc(var(--rail-h) + 52px); }
   #console.in-raid .lantern-deck { width: clamp(292px, 48vw, calc(var(--n) * 108px * var(--tsb) + 14px)); }
   #console.in-raid .squad-row:not(.many) .sqcard:not(.allcard) { flex: 1 0 calc(190px * var(--tsb)); min-width: calc(190px * var(--tsb)); max-width: calc(230px * var(--tsb)); }
   .sqcard .sq-hp { height: calc(16px * var(--tsb)); }
-  .raid-notices .raidtip { max-width: min(calc(100% - 24px), 66ch); border-radius: var(--r-3); }
+  .raid-notices .raidtip { max-width: min(calc(100% - 24px), 96ch); border-radius: var(--r-3); text-wrap: balance; }
   .def-dock:not(.dd-live) { width: min(calc(720px * var(--tsb)), calc(100% - 24px)); }
   /* buttons end at 420 px; eight parts are two rows of four; a bay with nothing in it is one line */
   :is(.scr-body, .modal .box) :is(.btn, .so-opt) { max-width: 420px; }

@@ -968,6 +968,7 @@ function Engine(ac) {
     s(E.sfxV.gain, fx * FX_TRIM); s(E.sfxRevV.gain, fx * FX_TRIM);
     s(E.ambV.gain, fx * AMB_TRIM);
   };
+  E.hushAmb = function (t) { E.ambV.gain.cancelScheduledValues(t); E.ambV.gain.setTargetAtTime(0, t, 0.02); };
   // One voice: buffer source -> gain (-> panner) -> bus, plus an optional reverb send.
   // o: { b, vi, t, g, pan, rate, to, send, dur, rel, loop, off, sync }
   E.voice = function (o) {
@@ -1981,7 +1982,10 @@ const micro = typeof queueMicrotask === 'function' ? queueMicrotask : fn => Prom
 // explicit 'gain' clears focusLost, restores full volume, and resumes when visible;
 // 'duck' clears focusLost, drops gain to 0.33, and resumes when visible.
 let duckMul = 1, focusLost = false;
-function applyVols() { if (live && ctx) live.E.vols(enabled && !focusLost, volume * duckMul, musicOn ? musicVol : 0, fxVol, ctx.currentTime); }
+function applyVols() { if (!live || !ctx) return; live.E.vols(enabled && !focusLost, volume * duckMul, musicOn && !still ? musicVol : 0, fxVol, ctx.currentTime); if (still) live.E.hushAmb(ctx.currentTime); }
+// A scene in the channel can ask for real silence: music and the base's own sounds stop, the settings stay as they are
+let still = false;
+function setStill(on) { still = !!on; applyVols(); }
 function focus(state) {
   if (state === 'loss' || state === 'loss_transient' || state === 'denied') {
     focusLost = true;
@@ -2321,7 +2325,7 @@ const QA = {
 };
 
 return {
-  buyStep, buyCue, unlock, focus, play, spent, speak, raidFrame, baseFrame, defenseFrame, world, output, uplinkTension, setEnabled, setMusicEnabled, setMood, setVolume, setMusicVolume, setFxVolume,
+  buyStep, buyCue, unlock, focus, play, spent, speak, raidFrame, baseFrame, defenseFrame, world, output, uplinkTension, setStill, setEnabled, setMusicEnabled, setMood, setVolume, setMusicVolume, setFxVolume,
   get enabled() { return enabled; }, get musicEnabled() { return musicOn; }, get volume() { return volume; },
   get musicVolume() { return musicVol; }, get fxVolume() { return fxVol; },
   __qa: QA,

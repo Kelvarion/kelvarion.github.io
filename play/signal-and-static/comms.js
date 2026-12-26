@@ -24,7 +24,7 @@
   const LISTENERS = ['mycelia', 'archon', 'abyssal'];     // the three who can be moved by words
   // the four of the colony (crew_text.js): no relation, no treaty, a quiet line in their place
   const CREW = {
-    wren: { short: 'Wren', color: '#5eead4', line: 'Forward Command, line 2' }, pike: { short: 'Pike', color: '#fb923c', line: 'Drop bay' },
+    wren: { short: 'Wren', color: '#5eead4', line: 'Calling from your base' }, pike: { short: 'Pike', color: '#fb923c', line: 'Drop bay' },
     doc: { short: 'Doc', color: '#fde68a', line: 'Infirmary' }, brandt: { short: 'Brandt', color: '#cbd5e1', line: 'Stores' },
   };
   const CREW_IDS = Object.keys(CREW), isCrew = f => !!CREW[f] && !!cast();
@@ -45,9 +45,20 @@
     }
     return { text, slow, hold };
   }
+  // One sentence, one line (the Founder, 25 Dec 2026): every sentence of a page begins on a line of its own, the very short
+  // ones too, and a line breaks nowhere else unless large text makes it. lineStarts says where each line begins; the text
+  // is not changed. "..." is a breath inside a sentence, not its end.
+  function lineStarts(t) {
+    const at = [0], end = /([.?!]+)['"\u2019\u201d)\]]* +(?=(?:\.\.\.)?['"\u2018\u201c(]?[A-Z0-9])/g;
+    for (let m; (m = end.exec(t));) if (!/^\.{2,}$/.test(m[1])) at.push(m.index + m[0].length);
+    return at;
+  }
+  // [from, to] of each line; the space between two lines stays with the first, so the text reads the same as ever
+  const lineSpans = (t, at) => (at || lineStarts(t)).map((a, k, all) => [a, k + 1 < all.length ? all[k + 1] : t.length]);
+  const linesHtml = t => lineSpans(t).map(([a, b]) => `<span class="cm-ln">${esc(t.slice(a, b))}</span>`).join('');
   function splitPage(page) {
     const i = page.indexOf('|'), m = marks((i < 0 ? page : page.slice(0, i)).trim()), under = i < 0 ? '' : marks(page.slice(i + 1).trim()).text;
-    return { main: m.text, under, act: isAct(m.text), slow: m.slow, hold: m.hold };
+    return { main: m.text, under, act: isAct(m.text), slow: m.slow, hold: m.hold, lines: lineStarts(m.text) };
   }
   const fill = (t, vars) => t.replace(/\{(world|time|treaty)\}/g, (m, k) => (vars && vars[k] != null ? vars[k] : m));
   const pagesOf = (alt, vars) => (Array.isArray(alt) ? alt : [alt]).filter(p => typeof p === 'string').map(p => fill(p, vars));
@@ -106,6 +117,8 @@
     } else if (fid === 'static') {
       if (S.siege) add('siege', null, 'siege:' + Math.round(S.siege.postedT || 0));
       if (N.freed > 0) add('freed');
+      const sev = SNS.sevWay && SNS.sevWay(S);             // after The Severance: named once
+      if (sev && !SNS.commsState(S).used['static.greet.sev_' + sev]) add('sev_' + sev);
       if (SNS.frontierOpen(S) && !SNS.commsState(S).used['static.greet.lien']) add('lien');
       quietNews(); soon();
     }
@@ -155,7 +168,7 @@
       { src: 'noise', a: 0.004, hold: 0.05, d: 0.02, lvl: 0.05, lp: 3000, hp: 400, len: 0.11 }] },
     // the crew: four short voices, under the others. A soft reed on one or two vowels each.
     wren: { cps: 34, per: [3, 4], step: 0.12, n: 5, len: 0.102, db: -39.3, gen: (r, j, vi) => {      // warm, a little breath, falling at the end
-      const f = 176 * st([0, 2, 4, -1, 2][vi % 5]);
+      const f = 208 * st([0, 2, 4, -1, 2][vi % 5]);
       return [{ src: 'saw', f, f1: f * 0.94, sw: 0.08, a: 0.012, hold: 0.026, d: 0.018, lvl: 0.4, lp: [820, 700, 940][vi % 3], q: 1.2, len: 0.1 },
         { src: 'sin', f: f * 2, f1: f * 1.9, sw: 0.08, a: 0.012, hold: 0.02, d: 0.018, lvl: 0.2, len: 0.1 },
         { src: 'noise', a: 0.01, hold: 0.018, d: 0.02, lvl: 0.07, bp: 1700, q: 0.8, len: 0.1 }]; } },
@@ -190,7 +203,8 @@
     return { data: job.out, sr: job.sr };
   }
   // When each letter shows and each syllable starts. The screen plays this plan and the offline check renders the same one.
-  // o: { first: the first page of a call, silent: no voice (what happens is not spoken), slow, hold: the marks of the page }.
+  // o: { first: the first page of a call, silent: no voice (what happens is not spoken), slow, hold: the marks of the page,
+  // lines: where its lines begin (a short breath before each) }.
   // The last syllable is over when the last letter stands, so that nothing has to be cut off there.
   function planSpeech(fid, text, o) {
     o = o || {};
@@ -200,9 +214,10 @@
     let t = 0, letters = 0, need = 0, free = 0, last = -1;
     if (!o.silent && o.first && V.pre) { syl.push({ t: 0, v: fid + '_tone', vi: 0 }, { t: 0.17, v: fid + '_tone', vi: 1 }); t = V.pre; }
     const dt = 1 / (o.silent ? 42 : V.cps);
-    const slow = o.slow || [], hold = o.hold || [], dur = V.dur || V.len;
+    const slow = o.slow || [], hold = o.hold || [], lines = o.lines || [], dur = V.dur || V.len;
     for (let i = 0; i < text.length; i++) {
       for (const h of hold) if (h[0] === i && i) { t += h[1]; letters = need; }
+      if (i && lines.includes(i)) t += 0.06;
       at[i] = t;
       const c = text[i];
       if (/[A-Za-z0-9]/.test(c)) {
@@ -217,7 +232,8 @@
         letters++;
       }
       t += slow.some(x => i >= x[0] && i < x[1]) ? dt * 2 : dt;
-      if (/[,;:]/.test(c)) { t += 0.12; letters = need; } else if (/[.?]/.test(c) && i < text.length - 1) { t += 0.24; letters = need; }
+      // a breath after the mark: a colon or semicolon takes longer than a comma, shorter than a full stop
+      if (/[,;:]/.test(c)) { t += c === ',' ? 0.12 : 0.18; letters = need; } else if (/[.?]/.test(c) && i < text.length - 1) { t += 0.24; letters = need; }
     }
     const own = () => syl.filter(x => x.v === fid).length;
     while (own() > 1 && syl[syl.length - 1].t + dur > t) syl.pop();
@@ -353,16 +369,18 @@
     if (!Q.log.hidden && !(b && b.dataset.cm === 'alarm')) { if (!e.target.closest('.cm-logp') || (b && b.dataset.cm === 'logx')) { sfx('click'); logClose(); } return; }
     if (!b) {
       if (!Q.why.hidden) { Q.why.hidden = true; relHtml(); return; }
+      if (stage && stage.click(e, null)) return;
       if (e.target.closest('.cm-view,.cm-right,.cm-in')) advance(true);
       return;
     }
     const k = b.dataset.cm;
+    if (stage && stage.click(e, b)) return;
     if (k === 'alarm') { toAlarm(); return; }
     if (k === 'close' || k === 'skip') { sfx('click'); close(); return; }
     if (k === 'voice') { voiceOn = !voiceOn; lsSet('sns_comms_voice', voiceOn ? 'on' : 'off'); if (!voiceOn) quiet(); voiceBtn(); sfx('click'); return; }
     if (k === 'log') { sfx('click'); logOpen(); return; }
     if (k === 'rel') { sfx('click'); Q.why.hidden = !Q.why.hidden; relHtml(); return; }
-    if (k === 'chip') { if (isCrew(b.dataset.f) && !reached(b.dataset.f)) { sfx('deny'); result(`${esc(short(b.dataset.f))} has not called yet.`); return; } if (b.dataset.f !== fid) { sfx('tab'); openChannel(b.dataset.f, { from: 'chip' }); } return; }
+    if (k === 'chip') { if (isCrew(b.dataset.f) && !reached(b.dataset.f)) { sfx('deny'); result(gone(b.dataset.f) ? `${esc(short(b.dataset.f))} went home.` : `${esc(short(b.dataset.f))} has not called yet.`); return; } if (b.dataset.f !== fid) { sfx('tab'); openChannel(b.dataset.f, { from: 'chip' }); } return; }
     if (k === 'ans') {
       if (e.detail > 0 && downAt < Math.max(listAt + 60, pickAt + PAGE_GUARD)) return;    // a tap that was already on its way when the answers appeared, or the second half of a double click
       choose(+b.dataset.i);
@@ -375,8 +393,8 @@
     logAt = now(); quiet(); phrase = null; setTalk(false);
     let who = '';
     Q.logs.innerHTML = said.map(x => {
-      const nm = x.me ? 'SIGNAL' : x.act ? '' : X().name, head = nm && nm !== who ? `<b>${esc(nm)}</b>` : ''; who = x.act ? '' : nm;
-      return `<div class="cm-l${x.me ? ' me' : ''}${x.act ? ' act' : ''}">${head}<p>${esc(x.t)}</p>${x.under ? `<p class="u">${esc(x.under)}</p>` : ''}</div>`;
+      const nm = x.me ? 'SIGNAL' : x.act ? '' : x.by || X().name, head = nm && nm !== who ? `<b>${esc(nm)}</b>` : ''; who = x.act ? '' : nm;
+      return `<div class="cm-l${x.me ? ' me' : ''}${x.act ? ' act' : ''}">${head}<p>${linesHtml(x.t)}</p>${x.under ? `<p class="u">${linesHtml(x.under)}</p>` : ''}</div>`;
     }).join('') || '<div class="cm-l act"><p>Nothing has been said yet.</p></div>';
     Q.log.hidden = false; Q.logs.scrollTop = Q.logs.scrollHeight; Q.logs.focus({ preventScroll: true });
   }
@@ -487,7 +505,8 @@
     if (e.rel < 0 && D.hostilePerH) per.push([`+${D.hostilePerH}`, 'an hour, until it is back at 0']);
     Q.why.innerHTML = `<h4>Why ${Math.floor(e.rel)}</h4>${rows.join('') || '<div class="mute">Nothing has moved it yet.</div>'}${per.map(p => `<div><b class="up">${p[0]}</b><span>${p[1]}</span></div>`).join('')}${listens() && e.treaty < 3 ? `<div class="mute">${e.rel >= cap ? 'It is at the most' : 'The most'} this treaty allows${e.rel >= cap ? '' : ` is ${cap}`}.</div>` : ''}`;
   }
-  const reached = f => isCrew(f) ? SNSx().crewMet(api.S(), f) || (open && f === fid) || crewWaits() === f : f === 'static' || (open && f === fid) || !!C().met[f] || !!(E(f) && E(f).met && !(f === 'null' || f === 'vex')) || ((f === 'null' || f === 'vex') && !!(E(f) && E(f).met));
+  const gone = f => isCrew(f) && !!SNSx().crewGone && SNSx().crewGone(api.S(), f);   // went home, and does not call any more
+  const reached = f => isCrew(f) ? !gone(f) && SNSx().crewMet(api.S(), f) || (open && f === fid) || crewWaits() === f : f === 'static' || (open && f === fid) || !!C().met[f] || !!(E(f) && E(f).met && !(f === 'null' || f === 'vex')) || ((f === 'null' || f === 'vex') && !!(E(f) && E(f).met));
   let chipSig = '';
   function chipsHtml() {
     if (firstCall) { if (Q.chips.innerHTML) Q.chips.innerHTML = ''; return; }   // the very first talk: nobody else is there yet
@@ -497,7 +516,7 @@
     chipSig = s;
     const chip = f => {
       const M = media(f), ok = reached(f), n = matters(f).length, nm = ok || isCrew(f) ? short(f) : 'Not met';
-      return `<button class="cm-chip${f === fid ? ' on' : ''}${ok ? '' : ' off'}" data-cm="chip" data-f="${f}" style="--fc:${color(f)}" title="${esc(X(f).name)}, ${esc(isCrew(f) ? X(f).title : short(f))}${ok ? '' : ': ' + esc(isCrew(f) ? 'Has not called yet' : words().NO_CONTACT)}"${f === fid ? ' aria-current="true"' : ''}>
+      return `<button class="cm-chip${f === fid ? ' on' : ''}${ok ? '' : ' off'}${gone(f) ? ' gone' : ''}" data-cm="chip" data-f="${f}" style="--fc:${color(f)}" title="${esc(X(f).name)}, ${esc(isCrew(f) ? X(f).title : short(f))}${ok ? '' : ': ' + esc(gone(f) ? 'Went home' : isCrew(f) ? 'Has not called yet' : words().NO_CONTACT)}"${f === fid ? ' aria-current="true"' : ''}>
         <span class="cm-face">${M.chip ? `<img src="${M.chip}" alt="" decoding="async" onerror="this.remove()">` : ''}<b>${esc(initial(f))}</b></span>${n ? '<i class="cm-dot"></i>' : ''}<small>${esc(nm)}</small></button>`;
     };
     Q.chips.innerHTML = (near.length ? `<div class="cm-row" role="group" aria-label="Crew"><h5>Crew</h5>${near.map(chip).join('')}</div>` : '') + (far ? `<div class="cm-row" role="group" aria-label="Far away">${near.length ? '<h5>Far away</h5>' : ''}${FIDS.map(chip).join('')}</div>` : '');
@@ -515,16 +534,16 @@
     clearList();
     if (o.you !== undefined) { youSaid = o.you || ''; if (youSaid) said.push({ me: 1, t: youSaid }); }
     Q.you.hidden = !youSaid;
-    if (youSaid) Q.you.innerHTML = `<b>SIGNAL</b><span>${esc(youSaid)}</span>`;
+    if (youSaid) Q.you.innerHTML = `<b>SIGNAL</b><span>${linesHtml(youSaid)}</span>`;
     result('');
     if (!queue.length) { finishSay(); return; }
-    Q.words.innerHTML = queue.map(p => `<div class="cm-page cm-sizer" aria-hidden="true"><p class="cm-main${p.act ? ' act' : ''}">${esc(p.main)}</p>${p.under ? `<p class="cm-under">${esc(p.under)}</p>` : ''}</div>`).join('') + '<div class="cm-page cm-live"></div>';
+    Q.words.innerHTML = queue.map(p => `<div class="cm-page cm-sizer" aria-hidden="true"><p class="cm-main${p.act ? ' act' : ''}">${linesHtml(p.main)}</p>${p.under ? `<p class="cm-under">${linesHtml(p.under)}</p>` : ''}</div>`).join('') + '<div class="cm-page cm-live"></div>';
     Q.live = Q.words.lastChild;
     Q.words.scrollTop = 0;
     showPage(o.word || '', !!o.instant);
   }
   function showPage(word, instant) {
-    const p = queue[qi], plan = planSpeech(fid, p.main, { first: firstPage, silent: p.act, slow: p.slow, hold: p.hold });
+    const p = queue[qi], plan = planSpeech(fid, p.main, { first: firstPage, silent: p.act, slow: p.slow, hold: p.hold, lines: p.lines });
     if (!p.act) firstPage = false;
     let w0 = -1, w1 = -1;
     if (word) { const re = new RegExp('\\b' + word + '\\b', 'g'); let m; while ((m = re.exec(p.main))) { w0 = m.index; w1 = w0 + word.length; } }
@@ -535,15 +554,18 @@
     if (!instant && speed() === Infinity) { if (plan.syl.length) phrase = { syl: plan.syl.filter(s => s.t < PHRASE + (VOICES[fid] && VOICES[fid].pre || 0)), si: 0, t0: 0 }; finishPage(); }
     else if (instant) finishPage(); else { setTalk(!p.act); paint(0); }
   }
-  // the page is built once: each stretch of text is a shown and an unseen part, and a letter moves from one to the other
+  // the page is built once, line by line: each stretch of text is a shown and an unseen part, and a letter moves from one to the other
   function layPage() {
     const g = page, t = g.p.main, P = document.createElement('p');
     P.className = 'cm-main' + (g.p.act ? ' act' : '');
     g.segs = [];
-    const seg = (a, b) => { if (b <= a) return; const on = document.createTextNode(''), off = document.createElement('span'); off.className = 'cm-off'; off.textContent = t.slice(a, b); P.append(on, off); g.segs.push({ a, b, on, off, n: a }); };
-    if (g.w0 >= 0) { seg(0, g.w0); g.word = document.createElement('em'); g.word.className = 'cm-off'; g.word.textContent = t.slice(g.w0, g.w1); P.append(g.word); seg(g.w1, t.length); } else seg(0, t.length);
+    const seg = (row, a, b) => { if (b <= a) return; const on = document.createTextNode(''), off = document.createElement('span'); off.className = 'cm-off'; off.textContent = t.slice(a, b); row.append(on, off); g.segs.push({ a, b, on, off, n: a }); };
+    for (const [a, b] of lineSpans(t, g.p.lines)) {
+      const row = document.createElement('span'); row.className = 'cm-ln'; P.append(row);
+      if (g.w0 >= a && g.w0 < b) { seg(row, a, g.w0); g.word = document.createElement('em'); g.word.className = 'cm-off'; g.word.textContent = t.slice(g.w0, g.w1); row.append(g.word); seg(row, g.w1, b); } else seg(row, a, b);
+    }
     Q.live.replaceChildren(P);
-    if (g.p.under) { g.under = document.createElement('p'); g.under.className = 'cm-under'; g.under.textContent = g.p.under; Q.live.append(g.under); }
+    if (g.p.under) { g.under = document.createElement('p'); g.under.className = 'cm-under'; if (/^I am Caret/.test(g.p.under)) g.under.dataset.say = '1'; g.under.innerHTML = linesHtml(g.p.under); Q.live.append(g.under); }
   }
   function paint(n) {
     const g = page, t = g.p.main;
@@ -564,10 +586,10 @@
     g.done = true; g.late = true; g.dirty = true;
     paint(g.p.main.length);
     if (!phrase) quiet();                                   // silent the moment the text ends
-    said.push({ t: g.p.main, under: g.p.under, act: g.p.act });
+    said.push({ t: g.p.main, under: g.p.under, act: g.p.act, by: stage ? Q.plate.children[0].textContent : '' });   // in a scene more than one can be on the line
     Q.sr.textContent = (g.p.act ? '' : X().name + ': ') + g.p.main + (g.p.under ? ' ' + g.p.under : '');   // a screen reader hears the line once, whole
     setTalk(false);
-    if (g.p.under && fid === 'wren' && voiceOn && api.blip) api.blip();   // Caret, who talks into his sentences
+    if (g.p.under && fid === 'wren' && voiceOn && api.blip) api.blip();   // Caret, who talks into her sentences
     if (qi < queue.length - 1) el.classList.add('waiting'); else finishSay();
   }
   function finishSay() { const f = after; after = null; el.classList.remove('waiting'); setTalk(false); if (f) f(); }
@@ -645,6 +667,7 @@
     const e = E(), c = C();
     c.calls[fid] = (c.calls[fid] || 0) + 1;
     if (e && e.broken) { say([words().EMPTY], { you: '' }, () => answers([{ say: sig('bye'), tag: 'Close', go: () => close() }])); return; }
+    if (fid === 'static' && SNSx().sevWay && SNSx().sevWay(s)) c.met[fid] = 1;   // after The Severance they have spoken
     if (!c.met[fid]) { firstWords(); return; }
     const g = greeting(SNSx(), s, fid);
     const extra = g.state ? { k: g.state } : undefined;
@@ -903,6 +926,7 @@
   }
   const awayTold = new Set();                              // who has already said how long the player was away, this time
   function crewGreet() {
+    if (X().greetOpen && SNSx().sevWay && SNSx().sevWay(api.S()) === 'open') return pool('greet.open', X().greetOpen);   // the others went home: nothing that speaks of them
     const S = api.S(), P = X().greet, W = SNSx().crewNews(S, fid), away = api.away ? api.away() : 0;
     const k = S.siege && W.siege !== Math.round(S.siege.postedT || 0) ? 'siege' : W.lost ? 'lost' : W.won ? 'won' : away > SNSx().CREW_TUNE.away && !awayTold.has(fid) ? 'away' : 'usual';
     if (k === 'away') awayTold.add(fid);
@@ -911,12 +935,15 @@
   }
   // One call. o: { replay: with the answer that was given, nothing stored }
   function call(id, o) {
-    const S = api.S(), T = crewCall(id), seen = SNSx().crewState(S).seen, lines = T.lines.slice();
+    if (scenes[id]) { scene = 'scene'; stage = scenes[id]; stage.begin(host, o); return; }
+    const S = api.S(), T = crewCall(id), seen = SNSx().crewState(S).seen, lines = (T.open && SNSx().sevWay(S) === 'open' ? T.open : T.lines).slice();
     scene = 'call';
     const was = T.recall ? seen[T.recall[0]] : -1;
     if (was >= 0) lines.splice(1, 0, T.recall[was + 1]);
     const over = a => answers([{ say: sig('talk'), go: () => { you0(''); crewHub(); } }, { say: sig('bye'), tag: 'Close', cls: 'last', go: goodbye }]);
+    if (o.replay && !T.options) { say(lines, { you: '' }, over); return; }
     if (o.replay) { const x = T.options[seen[id]] || T.options[0]; say(lines, { you: '' }, () => say(x.reply, { you: x.say }, over)); return; }
+    if (!T.options) { SNSx().crewAnswer(S, id, 0); SNSx().crewNote(S, fid); keep(); chipSig = ''; say(lines, { you: '' }, over); return; }   // something to hear, nothing to decide
     say(lines, { you: '' }, () => answers(T.options.map((x, i) => ({
       say: x.say,
       go: () => {
@@ -927,6 +954,19 @@
       },
     }))));
   }
+  // A scene of its own (a call that takes the whole screen over, with its own pictures and buttons): scenes[id] = { begin(host, o), end(),
+  // later(), frame(t), key(e), click(e, button), busy() }. It uses the same words, letters, voices, log and keys as every call.
+  const scenes = {};
+  let stage = null;
+  const host = {
+    say, answers, clearList, typing: () => typing(), advance, now, esc, media, color, sfx, quiet, keep, relHtml, close: () => close(),
+    get el() { return el; }, get Q() { return Q; }, get api() { return api; }, get fid() { return fid; }, get page() { return page; }, get speaking() { return speaking; },
+    note: (t, act) => { said.push(act ? { act: 1, t } : { me: 1, t }); },
+    you: t => { youSaid = t; if (t) said.push({ me: 1, t }); Q.you.hidden = !t; Q.you.innerHTML = t ? `<b>SIGNAL</b><span>${linesHtml(t)}</span>` : ''; },
+    wipe: () => { quiet(); page = null; queue = []; qi = 0; after = null; youSaid = ''; phrase = null; el.classList.remove('waiting'); Q.you.hidden = true; Q.words.innerHTML = ''; result(''); clearList(); setTalk(false); },
+    // somebody else is on the line. pic: false leaves the window as it is
+    speaker: (f, o) => { o = o || {}; fid = f; firstPage = !o.on; el.style.setProperty('--fc', color(f)); Q.plate.children[0].textContent = o.name || X(f).name; Q.plate.children[1].textContent = o.title == null ? X(f).title : o.title; if (o.pic !== false) { setMedia(f); pace(); } waveOn = true; },
+  };
   // the first call ends in the base: with the guide, or without
   function firstEnd() {
     scene = 'firstend';
@@ -952,6 +992,7 @@
     if (!isCrew(f)) SNSx().ensureGalaxy(S);
     build();
     const was = open;
+    if (stage) { const s = stage; stage = null; s.end(); }
     if (was) endCall();
     fid = f; open = true; closing = 0; firstCall = !!(o && o.first); callOpt = o && o.call ? o : null; page = null; queue = []; after = null; youSaid = ''; speaking = false; chipSig = '';
     lineHide();
@@ -1007,6 +1048,7 @@
   }
   function close() {
     if (!open) return;
+    if (stage) { const s = stage; stage = null; s.end(); }
     endCall();
     document.body.classList.remove('in-channel');
     clearInterval(idleT);
@@ -1055,6 +1097,7 @@
     waveLvl *= speaking ? 0.955 : 0.88;
     drawWave(t / 1000);
     if (closing && t > closing) { close(); return; }
+    if (stage) { stage.frame(t); return; }                  // no contacts, no alert and no other matter during a scene
     if (t - tickAt < 250) return;
     tickAt = t;
     if (api.S().raid) { close(); return; }
@@ -1078,6 +1121,7 @@
     }
     if (root.SFX) root.SFX.unlock();
     if (!Q.log.hidden) { if (k === 'Escape') { e.preventDefault(); sfx('click'); logClose(); } return true; }   // the arrows scroll it
+    if (stage && stage.key(e)) { keyed = true; return true; }
     if (k === 'Escape') { e.preventDefault(); inputAt = now(); if (!Q.why.hidden) { Q.why.hidden = true; relHtml(); } else if (typing() || ['hub', 'first', 'start', 'bye', 'survey', 'call', 'firstend', 'crew'].includes(scene) || !list.length) close(); else { sfx('click'); you0(''); hub(); } return true; }
     if (/^[1-9]$/.test(k)) { if (!e.repeat && list[+k - 1]) { keyed = true; choose(+k - 1); } e.preventDefault(); return true; }
     if (k === 'Enter' || k === ' ') {
@@ -1094,7 +1138,7 @@
     }
     return true;                                            // no game key works behind an open channel
   }
-  const back = () => { if (!open) return false; if (!Q.log.hidden) logClose(); else close(); return true; };
+  const back = () => { if (!open) return false; if (!Q.log.hidden) logClose(); else if (stage) stage.back(); else close(); return true; };
 
   // ================================================================ DOORS
   // What waits with a faction: a request not answered, a treaty ready to sign, a move that hits the player, a question
@@ -1119,7 +1163,7 @@
     const c = C(), who = crewWaits(), f = (home && who) || FIDS.find(x => matters(x).length) || who;
     if (f) return f;
     if (home && cast()) {                                  // the door in the base: the crew first
-      const L = SNSx().crewState(api.S()).last, k = CREW_IDS.filter(x => L[x] && SNSx().crewMet(api.S(), x)).sort((a, b) => (L[b].t || 0) - (L[a].t || 0))[0];
+      const L = SNSx().crewState(api.S()).last, k = CREW_IDS.filter(x => L[x] && !gone(x) && SNSx().crewMet(api.S(), x)).sort((a, b) => (L[b].t || 0) - (L[a].t || 0))[0];
       if (k || !SNSx().galaxyOpen(api.S())) return k || 'wren';
     }
     const last = Object.keys(c.last).sort((a, b) => (c.last[b].t || 0) - (c.last[a].t || 0))[0];
@@ -1133,48 +1177,83 @@
       <div class="cm-cbody"><b>${esc(F.name)}</b><span>${esc(F.title)}</span><small>${esc(mood)}</small><button class="btn ${n ? 'primary' : ''}" data-act="comms_open" data-f="${f}">${met || (e && e.broken) ? 'Open channel' : 'Hail them'}${n ? `<i class="cm-n">${n}</i>` : ''}</button></div></div>`;
   }
 
-  // ---- the small line: somebody would like a word. Five seconds, at most once in 20 minutes, never into a fight, a dialog
-  // or the first ten minutes of a new game. Missing it costs nothing.
-  const LINE_MS = 5000, LINE_GAP = 1200, LINE_FIRST = 600, LINE_CREW = 300;   // the crew may ring again after five minutes, once for each call
+  // ---- the small line: somebody would like a word. At most once in 20 minutes, never into a fight, a dialog or the first ten
+  // minutes of a new game. 25 Dec 2026: a call nobody took is not lost. After a few seconds the line folds into the caller's
+  // small picture at the right edge of the base; it stays there until the call is taken or closed with the ×.
+  const LINE_MS = 8000, LINE_GAP = 1200, LINE_FIRST = 600, LINE_CREW = 300;   // the crew may ring again after five minutes, once for each call
   let lineEl = null, lineT = 0, lineP = 0, known = null, lineAt = -Infinity, checkAt = 0;
-  function lineHide() { clearTimeout(lineT); clearInterval(lineP); if (lineEl) lineEl.hidden = true; }
-  function lineShow(f) {
-    if (!lineEl) { lineEl = document.createElement('div'); lineEl.id = 'comms-line'; lineEl.hidden = true; document.body.appendChild(lineEl); }
+  let sign = null, shut = {};                              // sign: the faction whose sign waits and for what; shut: what the player closed
+  function lineHide() { clearTimeout(lineT); clearInterval(lineP); if (lineEl) lineEl.hidden = true; lineBox(); }
+  // where the plate stands, for the bubbles of the base: they step out from under it (world3d.js callAside)
+  function lineBox() {
+    const v = document.getElementById('view'), o = v ? v.getBoundingClientRect() : { left: 0, top: 0 };
+    const b = lineEl && !lineEl.hidden ? [...lineEl.children].map(e => e.getBoundingClientRect()).filter(r => r.width > 2) : [];
+    root.__uiCall = b.length ? { l: Math.min(...b.map(r => r.left)) - o.left - 4, t: Math.min(...b.map(r => r.top)) - o.top - 4, r: Math.max(...b.map(r => r.right)) - o.left + 4, b: Math.max(...b.map(r => r.bottom)) - o.top + 4 } : null;
+  }
+  const lineMini = () => !!(lineEl && lineEl.classList.contains('mini'));
+  function signNow() {                                      // who still waits after the line has folded
+    const S = api.S(), who = crewWaits(), id = who && SNSx().crewDue(S), rung = who && SNSx().crewState(S).rung[id];
+    if (who && rung === 1) return who;
+    if (sign && !shut[sign.k] && matters(sign.f).includes(sign.k)) return sign.f;
+    sign = null; return null;
+  }
+  function signShut() {
+    const S = api.S(), f = lineEl && lineEl.dataset.f, id = isCrew(f) && SNSx().crewDue(S);
+    if (id) SNSx().crewState(S).rung[id] = 2; else if (sign) shut[sign.k] = 1;
+    lineHide();
+  }
+  function miniTick(ok) {
+    const f = ok ? signNow() : null;
+    if (!f) { if (lineMini()) lineHide(); return; }
+    if (lineEl && !lineEl.hidden && (!lineMini() || lineEl.dataset.f === f)) { if (lineMini()) linePlace(); return; }
+    lineShow(f, true);
+  }
+  // o.stay: a scene rings until it is answered, and says "Not now" in place of the cross (o.not: what that does)
+  function lineShow(f, mini, o) {
+    if (!lineEl) { lineEl = document.createElement('div'); lineEl.id = 'comms-line'; lineEl.hidden = true; document.body.appendChild(lineEl); lineEl.addEventListener('click', e => { if (e.target.closest('.cl-x')) { e.stopPropagation(); signShut(); } }); }
     const M = media(f), crew = isCrew(f), nm = crew ? X(f).name : SNSx().FACTIONS[f].name.replace(/^The /, ''), who = crew ? short(f) : f === 'static' ? 'STATIC' : 'The ' + short(f);
-    lineEl.innerHTML = `<button data-act="comms_open" data-f="${f}" style="--fc:${color(f)}" title="${esc(nm)}"><span class="cm-face">${M.chip ? `<img src="${M.chip}" alt="" onerror="this.remove()">` : ''}<b>${esc(initial(f))}</b></span><span>${esc(who)} ${crew ? 'is calling' : 'would like a word'}</span></button>`;
-    lineEl.hidden = false; lineEl.dataset.f = f;
-    linePlace(); clearInterval(lineP); lineP = setInterval(linePlace, 200);   // the guide's card may grow a line meanwhile
+    lineEl.innerHTML = `<button data-act="comms_open" data-f="${f}" style="--fc:${color(f)}" title="${esc(nm)}"><span class="cm-face">${M.chip ? `<img src="${M.chip}" alt="" onerror="this.remove()">` : ''}<b>${esc(initial(f))}</b></span><span class="cl-t">${esc(who)}<i> ${crew ? 'is calling' : 'would like a word'}</i></span></button>${o && o.stay ? '<button class="cm-notnow" type="button">Not now</button>' : `<button class="cl-x" type="button" style="--fc:${color(f)}" aria-label="Close this call" title="Not now">✕</button>`}`;
+    if (o && o.stay) lineEl.lastChild.addEventListener('click', e => { e.stopPropagation(); sfx('click'); lineHide(); o.not(); });
+    lineEl.firstChild.setAttribute('aria-label', `${who} ${crew ? 'called' : 'would like a word'}. Take the call`);
+    lineEl.hidden = false; lineEl.dataset.f = f; lineEl.classList.toggle('mini', !!mini);
+    linePlace(); clearInterval(lineP);
+    if (mini) return;
+    lineP = setInterval(linePlace, 200);   // the guide's card may grow a line meanwhile
     sfx('toast');
-    clearTimeout(lineT); lineT = setTimeout(lineHide, LINE_MS);
+    clearTimeout(lineT); if (!(o && o.stay)) lineT = setTimeout(() => { clearInterval(lineP); if (lineEl && !lineEl.hidden) { lineEl.classList.add('mini'); linePlace(); } }, LINE_MS);
   }
   function linePlace() {
     let top = 0;                                            // under whatever already holds the strip below the top bar
     for (const e of [document.querySelector('.top-rail'), ...document.querySelectorAll('#overlay .grp-strip, #overlay .scr-bar'), ...['worldbar', 'nextline', 'buildbanner'].map(i => document.getElementById(i))]) { const r = e && !e.hidden ? e.getBoundingClientRect() : null; if (r && r.width > 2 && r.top < 150) top = Math.max(top, r.bottom); }
     lineEl.style.top = Math.round(top + 6) + 'px';
     // a list on an upright phone starts right under the tabs: there the sign lies on the goal row and covers no card
-    const goal = innerWidth <= 560 && document.querySelector('#overlay .grp-strip') && !document.querySelector('#overlay .gal-map') && document.querySelector('.tr-guide'), gr = goal && goal.getBoundingClientRect();
+    const strip = document.querySelector('#overlay .grp-strip'), goal = innerWidth <= 560 && !lineMini() && strip && strip.getClientRects().length && !document.querySelector('#overlay .gal-map') && document.querySelector('.tr-guide'), gr = goal && goal.getBoundingClientRect();
     lineEl.classList.toggle('on-goal', !!(gr && gr.width > 2)); if (gr && gr.width > 2) lineEl.style.top = Math.max(0, Math.round(gr.bottom - lineEl.firstChild.offsetHeight)) + 'px';
     const cb = document.querySelector('#coach:not([hidden]) .co-bubble'), a = cb && cb.getBoundingClientRect(), z = lineEl.firstChild.getBoundingClientRect();   // and never under the guide's card
     if (a && a.width && a.left < z.right && a.right > z.left && a.top < z.bottom + 6 && a.bottom > z.top - 6) lineEl.style.top = Math.round(a.bottom + 8) + 'px';
+    lineBox();
   }
   // ui.js calls this now and then while no channel is open; free = no raid, fight, dialog, guide card or title screen is up
   // (crewFree: the same for the crew, who may also call while the guide is up)
-  function watch(free, onChart, crewFree) {
+  function watch(free, onChart, crewFree, mini) {
     const t = now();
     if (open || t - checkAt < 1000 || !api || !api.S()) return;
     checkAt = t;
+    if (lineMini() || !lineEl || lineEl.hidden) miniTick(mini);
+    const ringing = !!(lineEl && !lineEl.hidden && !lineMini());
     const S = api.S(), who = crewWaits(), rung = who && SNSx().crewState(S).rung, id = who && SNSx().crewDue(S);
-    if (lineEl && !lineEl.hidden && isCrew(lineEl.dataset.f)) { if (!crewFree) { lineHide(); lineAt = -Infinity; if (who) delete rung[id]; } return; }   // cut short: it rings again later
+    if (ringing && isCrew(lineEl.dataset.f)) { if (!crewFree) { lineHide(); lineAt = -Infinity; if (who) delete rung[id]; } return; }   // cut short: it rings again later
+    if (id && scenes[id]) { if (crewFree) lineShow(who, false, { stay: true, not: () => scenes[id].later() }); return; }   // a scene rings until it is answered
     if (who && crewFree && !rung[id] && !(S.t >= lineAt && S.t - lineAt < LINE_CREW)) { rung[id] = 1; lineAt = S.t; lineShow(who); return; }
     if (!SNSx().galaxyOpen(S) || !S.galaxy) { known = null; return; }
     const cur = FIDS.flatMap(f => matters(f).map(k => [f, k]));
-    if (!known || onChart) { known = new Set(cur.map(x => x[1])); lineHide(); return; }   // what already waited at the start is no news, and the Star Chart shows the count itself
-    if (!free) { if (lineEl && !lineEl.hidden) lineHide(); return; }
+    if (!known || onChart) { known = new Set(cur.map(x => x[1])); if (ringing || onChart) lineHide(); return; }   // what already waited at the start is no news, and the Star Chart shows the count itself
+    if (!free) { if (ringing) lineHide(); return; }
     if (S.t < LINE_FIRST && !(S.rollbacks > 0)) return;
     if (S.t - lineAt < LINE_GAP && S.t >= lineAt) return;
     const next = cur.find(x => !known.has(x[1]));
     if (!next) { known = new Set(cur.map(x => x[1])); return; }
-    known = new Set(cur.map(x => x[1])); lineAt = S.t;
+    known = new Set(cur.map(x => x[1])); lineAt = S.t; sign = { f: next[0], k: next[1] };
     lineShow(next[0]);
   }
 
@@ -1215,8 +1294,10 @@
   function init(a) { api = a; }
   return {
     init, open: openChannel, close, back, key, frame, watch, matters, waiting, best, card,
-    isOpen: () => open, ringing: () => !!(lineEl && !lineEl.hidden),
+    // the page adds a scene; holds(): the game's clock stands still while one plays
+    addScene: (id, s) => { scenes[id] = s; }, holds: () => !!stage, lineHide, S: () => (api ? api.S() : null),
+    isOpen: () => open, ringing: () => !!(lineEl && !lineEl.hidden && !lineMini()),
     get faction() { return fid; }, get scene() { return scene; },
-    __qa: { marks, CREW_IDS, crewCall, crewWaits, splitPage, fill, pagesOf, greetKey, greeting, planSpeech, renderVoice, VOICES, FIDS, LISTENERS, devState, devScene, advance, typing, lineShow, effRel, choose, show: p => { scene = 'topic'; say([p], { you: '', instant: true }, null); }, speak: p => { scene = 'topic'; say([].concat(p), { you: '' }, null); }, state: () => ({ fid, scene, open, n: list.length, typing: typing(), voiceOn, spoken, cuts, bed: !!bed0, sounding: !!now0, said: said.slice(), video: !!vid, list: list.map(a => ({ say: a.say, tag: a.tag || '', off: a.off || '' })) }) },
+    __qa: { marks, CREW_IDS, crewCall, crewWaits, lineStarts, splitPage, fill, pagesOf, greetKey, greeting, planSpeech, renderVoice, VOICES, FIDS, LISTENERS, devState, devScene, advance, typing, lineShow, effRel, choose, show: p => { scene = 'topic'; say([p], { you: '', instant: true }, null); }, speak: p => { scene = 'topic'; say([].concat(p), { you: '' }, null); }, state: () => ({ fid, scene, open, n: list.length, typing: typing(), voiceOn, spoken, cuts, bed: !!bed0, sounding: !!now0, said: said.slice(), video: !!vid, list: list.map(a => ({ say: a.say, tag: a.tag || '', off: a.off || '' })) }) },
   };
 });

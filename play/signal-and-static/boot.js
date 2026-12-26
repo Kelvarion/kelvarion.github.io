@@ -8,7 +8,7 @@
 // Nothing here waits for effect: the picture goes as soon as the game can be played.
 (function () {
   'use strict';
-  var KEY = 'sns_alpha_v2';   // the save, as in ui.js
+  var KEY = window.SNS_SAVE_KEY || 'sns_alpha_v2';   // the save, as in ui.js
   var doc = document, el = doc.getElementById('loading'), bar = doc.getElementById('bt-bar'), say = doc.getElementById('bt-say'), again = doc.getElementById('bt-again');
   var fresh = true, got = {}, over = false, dead = false, shown = 0;
   var CALM = 20000, moved = Date.now(), wait = CALM, why = '';   // how long nothing may arrive before the page says so

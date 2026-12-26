@@ -15,8 +15,42 @@
       2: 'Tap Build Barracks, then Build Dropships.',
       3: 'Tap the Barracks, then Fill.',
       4: 'Tap Raid, then pick Rustwall Outpost.',
-      5: 'Tap Build Spire, then decrypt one upgrade.'
+      5: 'Tap Build Spire, then start one research.'
     },
+    // 25 Dec 2026, the first hour: after a lost raid and at a base that is too strong, one button leads to the step that makes
+    // the squads tougher today (ui.js toughStep measures it with the rules' own read). Every line has 12 words or fewer.
+    tough: { btn: 'Make squads tougher', tag: 'Tougher squads', cost: 'Cost: {c}.', miss: 'Missing: {m}.', missPower: 'Missing: {m}. More Cell Runners bring it faster.', runner: 'Tap Runner. Each Cell Runner brings more Power.', runnerBold: 'Runner', runnerTip: 'Missing: {m}. That is {t} of waiting.', runnerEnd: 'Power comes faster now. The rest takes {t}.', seatsEmpty: 'Seats empty',
+      gain: 'This base needs {a} times your squads. After it: {b}.', fair: 'After this step you can win here.', costTap: 'First tap: {c}.', gainTaps: 'This base needs {a} times your squads. After {t} taps: {b}.', fairTaps: 'After {t} taps you can win here.', later: 'Bigger step: {n}. Missing: {m}.',
+      say: { fill: 'Fill the empty seats. Full squads fight better.', ship: '{n} brings one more squad to every raid.', seat: 'More seats carry more troops in every raid.',
+        fuel: 'Squad Drill gives every squad more health and damage.', research: 'Research {n}: every squad fights better.', refit: '{n} makes every squad stronger.' },
+      go: { fill: 'Tap Fill. Full squads fight better.', ship: 'Tap Build ship {i}. It brings one more squad.', seat: 'Tap Upgrade. More seats carry more troops.',
+        fuel: 'Tap Add Training Gear. Every squad gets tougher.', research: 'Tap Start. Every squad fights better after it.', refit: 'Tap +1. Every squad gets stronger.' },
+      bold: { fill: 'Fill', ship: 'Build ship {i}', seat: 'Upgrade', fuel: 'Add Training Gear', research: 'Start', refit: '+1' },
+      first: 'Tap Add Training Gear. Fuel is a boost that stays.', firstTag: 'Pipeline',
+      fueled: 'Now +{p}%. The next base needs {a} times your squads.', fueledWin: 'Now +{p}% health and damage.', winLine: 'Your squads can win the next base. Tap Raid.', winBold: 'Raid', fueledAny: 'Now +{p}% health and damage for every squad.', enough: 'Enough for now. Keep the rest for your squads.',
+      done: { fill: 'Your squads are filling up.', ship: '', seat: 'More seats are on the way.', fuel: '', research: 'Research runs. It goes on while you play.', refit: 'Done. Every squad is stronger.' },
+      bay: 'In the raid: break the Reprint Bay first. It makes troops.',
+      needs: 'Needs about {n}x your squads', needsBig: 'Needs far more squads', hard: 'Even fight with full squads', hardWhy: 'Fill every seat first. Then it is an even fight.', fillFirst: 'Your squads can win this once every seat is filled.', fillBtn: 'Fill squads', trainLeft: 'New squads are training: {t} left.', firstLoss: 'First losses train twice as fast.', firstWait: 'New squads need {t}.', squads: 'Your squads', refill: 'Refill squads, {t}', finish: 'Finish now, {n} Beryl', filling: 'Your squads fill up: {t}. Then tap Raid.', short: 'New squads need more {m}.', finished: 'Squads ready for {n} Beryl. Tap Raid.', trainNow: 'The Barracks can finish them now for {n} Beryl.', trainBtn: 'Barracks', winTrain: 'Now +{p}%. Strong enough once your squads are trained: {t}.', needWhy: 'Needs about {n}x your squads with every seat filled.' },
+    // the stars of a raid (25 Dec 2026): why a wiped raid has none, the rule of the third before the core falls, and the end of a won raid
+    star: { wiped: 'Star 1 was reached. Stars count only if a squad comes home.', third: 'Star 3: destroy everything before the core falls', node: 'Node online · Your squads head home', razed: 'Heart destroyed · Your squads head home' },
+    rollback: 'A Rollback restarts the campaign for lasting bonuses. You choose when.',
+    // what each resource is, where it comes from and what for: said once when it first comes in, and kept under Help
+    res: {
+      alloy: 'Alloy is metal. Haulers bring it. Buildings and squads cost it.',
+      power: 'Power comes from Cell Runners. Squads and raids use it.',
+      data: 'Data is knowledge. Raids pay it. Research costs it.',
+      salvage: 'Salvage is scrap from raids. It buys better gear.',
+      keys: 'Beryl is rare. Raids and tasks pay it. It ends waits.',
+      isotopes: 'Isotopes come from worlds you own. They make worlds richer.',
+      dp: 'Doctrine Points come from a Rollback. They buy upgrades that stay.',
+      medal: 'Commendations come from the Record. The Locker takes them for upgrades.',
+      credits: 'Relay Credits come home with expeditions. They help your crews.',
+      biomass: 'Biomass grows in the Dome. The Dome uses it to grow more.',
+      genome: 'Genome comes from composting the Dome. It buys Dome upgrades that stay.'
+    },
+    // the first visit to a screen before the third base is online
+    early: { pipeline: 'These engines work alone, day and night. Fuel makes them stronger for good.', world: 'Pick a base, press Raid, then land your squad.', research: 'Data buys research. Each project makes you stronger for good.', workshop: 'Salvage buys better gear here. It lasts until a Rollback.' },
+    pipeNew: 'New: the Pipeline, under Grow. Fuel makes your squads tougher.',
     // the three paragraphs of the old welcome card, each now said once, when its system first appears
     tips: {
       build: 'Keys: Q, W, E, R and T are these buttons.',
@@ -26,13 +60,13 @@
     },
     // the one "Next:" line (item 23): 8 words or fewer, by guide step; after the guide it shows the open goal's own label
     nextLabel: 'Next:',
-    next: { 0: 'build the Extraction Hub', 1: 'add Haulers to four', 2: 'build Barracks and Dropships', 3: 'train squads for Dropship Alpha', 4: 'raid Rustwall Outpost', 5: 'build the Spire, decrypt one upgrade' },
+    next: { 0: 'build the Extraction Hub', 1: 'add Haulers to four', 2: 'build Barracks and Dropships', 3: 'train squads for Dropship Alpha', 4: 'raid Rustwall Outpost', 5: 'build the Spire, start one research' },
     nextRaid: 'win this raid',
     // the Pipeline coach (item 3): three beats of one line each, each pointing at its control; shown the first time the
     // Pipeline opens on a save that has not seen it (new saves, and old saves that are past the guide: item 5)
     pipe: ['Left side: where this engine gets its resource.', 'Press the fill bar on the right to feed it.', 'This engine boosts troop damage.'],
     // Research coach (item 5): one beat, the first time Research opens on a save that never started a project
-    research: ['Pick an upgrade, then press Decrypt to start it.'],
+    research: ['Pick a project, then tap Start.'],
     replay: { label: 'Replay guide', done: 'Guide coaches and first-meeting panels will show again.' },
     // beta.20 item 7: a first-visit coach for every menu. Each is at most three one-line beats of 12 words or fewer, each
     // pointing at its control. Shown once per menu after the guide (S.coachSeen[id]); one tap skips it and marks it done.
@@ -63,11 +97,11 @@
     // the Power Station's card (beta.22, ruling 88): shown the first time its tag is tapped, and again on every tap
     vent: { name: 'Power Station', line: 'Cell Runners carry charged power cells from here to your relay', free: 'nothing: it never runs dry', gives: 'Power for every Cell Runner you hire' },
     // what changed, shown once per version to a returning player (item 65). A new id shows it again
-    news: { id: 'beta.56', title: 'What’s new', close: 'Close', lines: [
-      'Elite attackers with a mark and a trick: the Commander, the Shielded, the Splitter.',
-      'Hold an attack, then choose one of two rewards. Each one held in a row brings 2% more attackers and 2% more reward, up to 24%.',
-      'Phone held sideways: every waiting ship has its own Launch button.',
-      'The Star Chart is open while all 16 Kerros bases are online. After a Rollback it opens again when you hold them all.'
+    news: { id: 'beta.57', title: 'What’s new', close: 'Close', lines: [
+      'After a lost raid, “Make squads tougher” leads you to the upgrade that helps most.',
+      'Pulling out is a retreat now. Your ships wait on the ground, and only troops that reach one come home.',
+      'Guns, Static Masts and Reprint Bays your squads destroy give Signal. A green arc shows where you land next to a bay.',
+      'Veins and Power Stations fill one after another, and a load shows what it brought. Haulers from the 16th on cost much less.'
     ] },
     // the Lantern is the capital ship (item 13): named once as such wherever it first appears; the name never changes
     lantern: { header: 'Lantern · capital ship', tip: 'The Lantern, your capital ship, fires broadcasts in raids.', card: 'Broadcasts fire from the Lantern, your capital ship.',
@@ -83,6 +117,9 @@
       haulWait: 'Haulers are building. {n} of 4 ready.',
       earn: 'Your Haulers earn it: {n} more Alloy for the {b}.',
       cmdTab: 'Tap Forward Command first.',
+      toBase: 'Tap Base. The next step is there.',
+      toBuild: 'Tap Build, then {b}.',
+      toHub: 'Tap the Extraction Hub, then Hauler.',
       barracksNext: 'Dropships unlock when the Barracks is done.',
       hangar: 'Tap Build Dropships, then place it inside the base area.',
       fillTab: 'Tap the Barracks, then Fill.',
@@ -94,8 +131,8 @@
       mapPick: 'Tap Rustwall Outpost.',
       mapPlan: 'Tap Raid on Rustwall Outpost.',
       spireBuilt: 'The Spire is built. Tap it.',
-      spireUpgrade: 'Tap an upgrade to decrypt it.',
-      decrypting: 'Decrypting an upgrade. {t} left.'
+      spireUpgrade: 'Tap Start. The research runs while you play.',
+      decrypting: 'Your research runs. {t} left.'
     },
     // the placing bar (D7, D9): where a building may go, said in the same words as the error
     place: { touch: 'Tap in the base area, then Build', mouse: 'Click in the base area · Esc to cancel', blocked: 'Blocked: {reason}' },
@@ -105,7 +142,7 @@
     replayTips: { label: 'Show tips again', done: 'Tips will show again.', note: 'The six guide steps run once, on a new save.' },
     // beta.23 (ruling 105, wave B). Every line is 12 words or fewer (HINT_MAX_WORDS).
     // item 16: what a new save reveals, one line per guide step done (the key is the number of steps done), shown once with a glow
-    reveal: { line: { 1: 'New: Haulers and the Pipeline', 2: 'New: Barracks, Dropships, Cell Runners', 4: 'New: Data, spent on Research', 5: 'New: Salvage and the Research Spire', scout: 'New: Turret' } },
+    reveal: { line: { 1: 'New: Haulers. They bring the ore home.', 2: 'New: Barracks, Dropships, Cell Runners', 4: 'New: Data, spent on Research', 5: 'New: Salvage and the Research Spire', scout: 'New: Turret' } },
     // item 17: the step's pay, said at once as the numbers fly into their counters; {n} is the step number, {gain} the list
     win: { toast: 'Step {n} done: {gain}', next: 'Next up' },
     // item 18: the first raiders' warning, with a pointer on the Turret; {t} is the seconds left
@@ -115,16 +152,16 @@
     raidBeat: {
       launch: { touch: 'Tap Launch to land your squad.', mouse: 'Click Launch to land your squad.', bold: 'Launch' },
       select: { touch: 'Tap a squad to select it.', mouse: 'Click a squad to select it.', key: 'Key: 1', bold: 'squad' },
-      move: { touch: 'Tap ground to move directly.', mouse: 'Right-click ground to move directly.', key: 'Right-click ground', bold: 'ground' },
-      attack: { touch: 'Tap a building to focus fire.', mouse: 'Right-click a building to focus fire.', key: '', bold: 'building' },
+      move: { touch: 'Tap the ground here. Your squad walks there.', mouse: 'Right-click the ground here. Your squad walks there.', key: 'Right-click ground', bold: 'ground' },
+      attack: { touch: 'Tap this building. Your whole squad shoots at it.', mouse: 'Right-click this building. Your whole squad shoots at it.', key: '', bold: 'building' },
       all: { touch: 'Select all squads', mouse: 'Select all squads', key: 'Key: A', bold: 'Select all squads' },
       // ruling 316: an optional, fading tip, never a step. No "pull": that word belongs to the raid's Pull Out button
-      retreat: { touch: 'Retreat sends a hurt squad to cover. Tap Auto or a target to send it back in.', mouse: 'Retreat sends a hurt squad to cover. Click Auto or right-click a target to send it back in.', key: 'Key: X', bold: 'Retreat' },
+      retreat: { touch: 'Retreat sends a hurt squad back to its ship. Tap Auto or a target to send it back in.', mouse: 'Retreat sends a hurt squad back to its ship. Click Auto or right-click a target to send it back in.', key: 'Key: X', bold: 'Retreat' },
       retreatPick: { touch: 'Select the hurt squad to retreat just that one.', mouse: 'Select the hurt squad to retreat just that one.', bold: 'hurt squad' },
       autoBack: { touch: 'Tap Auto or a target to send the squad back in.', mouse: 'Click Auto or right-click a target to send the squad back in.', bold: 'Auto' },
       hold: { touch: 'Hold keeps a squad where it stands.', mouse: 'Hold keeps a squad where it stands.', key: 'Key: H', bold: 'Hold' },
       auto: { touch: 'Auto lets a squad pick its own targets.', mouse: 'Auto lets a squad pick its own targets.', bold: 'Auto' },
-      n: '{n} of 4'
+      n: 'Your squad'
     },
     step: '{n} of {total}',
     skip: 'Skip guide',

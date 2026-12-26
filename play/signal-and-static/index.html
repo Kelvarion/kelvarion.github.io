@@ -56,6 +56,10 @@ button,select{font:inherit;color:inherit}
 .tag.moment{z-index:6;text-align:center;border-color:var(--cyan,#2ad4ff);background:rgba(8,26,44,.94);color:#eafaff;pointer-events:none;box-shadow:0 0 14px rgba(42,212,255,.35)}.tag.moment b{display:block;font-size:var(--fs-2)}.tag.moment span{display:block;font-size:var(--fs-1);color:#9fdcf2}.tag.moment span:empty{display:none}
 .tag.node{font-size:var(--fs-1);color:#2a1604;background:var(--alloy);border-color:#ffe0b2;display:inline-flex;align-items:center;gap:3px}
 .tag.node.power{color:#04202c;background:var(--power);border-color:#d7f4ff}
+/* a vein or a Power Station that has just filled: two seconds in gold */
+.tag.node.gold{color:#241600;background:var(--ui-reward,#ffd23a);border-color:#fff6d0;box-shadow:0 0 0 3px rgba(255,210,58,.35),0 3px 14px rgba(0,0,0,.5);animation:goldPlate .32s cubic-bezier(.2,1.6,.4,1)}
+@keyframes goldPlate{from{scale:.7}to{scale:1}}
+@media (prefers-reduced-motion:reduce){.tag.node.gold{animation:none}}
 .tag.drop-zone{background:rgba(2,44,34,.94);border-color:var(--ui-ok);color:#d1fae5;letter-spacing:.1em;pointer-events:none}
 .tag.threat-tag{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:40px;padding:5px 12px;cursor:pointer;background:rgba(68,14,24,.95);border-color:var(--threat);color:#ffe4e8;z-index:3}
 .tag.threat-tag b{font-size:var(--fs-1)}
@@ -210,7 +214,7 @@ body.coach-raid #nextline{display:none}
 #meetq{position:fixed;right:10px;top:calc(var(--rail-h) + 4px);z-index:12;width:var(--tap);height:var(--tap);border-radius:50%;border:1.5px solid var(--cyan,var(--ui-action));background:rgba(8,14,26,.92);color:#fff;font:700 var(--fs-3)/1 "Chakra Petch",sans-serif;cursor:pointer;padding:0}
 /* beta.23 (ruling 105, wave B): reveal glow, flying rewards, the Lantern tag */
 @keyframes rvglow{0%,100%{box-shadow:0 0 0 0 rgba(255,210,58,0)}40%{box-shadow:0 0 0 3px rgba(255,210,58,.9),0 0 22px 6px rgba(255,210,58,.65)}}
-html[data-rvg~="power"] [data-rv="power"],html[data-rvg~="hauler"] [data-rv="hauler"],html[data-rvg~="kite"] [data-rv="kite"],html[data-rvg~="pipeline"] [data-rv="pipeline"],html[data-rvg~="barracks"] [data-rv="barracks"],html[data-rvg~="hangar"] [data-rv="hangar"],html[data-rvg~="help"] [data-rv="help"],html[data-rvg~="data"] [data-rv="data"],html[data-rvg~="salvage"] [data-rv="salvage"],html[data-rvg~="lab"] [data-rv="lab"],html[data-rvg~="turret"] [data-rv="turret"],html[data-rvg~="keys"] [data-rv="keys"]{animation:rvglow 1.2s ease-in-out 4;border-radius:var(--r-2)}
+.rd.rv-new,html[data-rvg~="power"] [data-rv="power"],html[data-rvg~="hauler"] [data-rv="hauler"],html[data-rvg~="kite"] [data-rv="kite"],html[data-rvg~="pipeline"] [data-rv="pipeline"],html[data-rvg~="barracks"] [data-rv="barracks"],html[data-rvg~="hangar"] [data-rv="hangar"],html[data-rvg~="help"] [data-rv="help"],html[data-rvg~="data"] [data-rv="data"],html[data-rvg~="salvage"] [data-rv="salvage"],html[data-rvg~="lab"] [data-rv="lab"],html[data-rvg~="turret"] [data-rv="turret"],html[data-rvg~="keys"] [data-rv="keys"]{animation:rvglow 1.2s ease-in-out 4;border-radius:var(--r-2)}
 .rv-fly{position:fixed;z-index:var(--z-reward);pointer-events:none;font:700 var(--fs-4)/1 "Chakra Petch",sans-serif;color:var(--ui-reward);text-shadow:0 0 8px rgba(255,210,58,.8),0 2px 3px #000;white-space:nowrap;transform:translate(-50%,-50%)}
 .rv-fly.power{color:var(--ui-action)}.rv-fly.data{color:#c084fc}.rv-fly.salvage{color:#fb923c}
 .rd.rv-pop{animation:rvpop .5s ease-out}
@@ -311,6 +315,10 @@ html.hud-off .tr-fx{display:none !important}
 .calib-how{margin:8px 0}
 .wp-rec-row{display:flex;align-items:center;justify-content:space-between;gap:10px}
 .wp-rec-txt{min-width:0}
+.ms-stack{display:grid;gap:10px;grid-template-columns:minmax(0,1fr)}.ms-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));column-gap:18px}
+.wp-tough{display:grid;gap:4px;margin-top:8px}
+.wp-two{display:grid;grid-template-columns:1fr auto;gap:8px}.wp-tough .wp-two .btn{width:auto}.wp-tough .btn{width:100%}
+.rl-more b{font-weight:500;color:#cbd5e1}
 .wp-rec .btn{min-height:var(--tap);min-width:78px;scroll-margin:48px 0 12px}   /* when the map tour scrolls up to this button, the card's "Recommended target" line comes with it (it was cut in half on a sideways phone) */
 .wp-fleet{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 2px}
 .wp-prov{margin:0}
@@ -338,6 +346,8 @@ body:has(.box.rs-win) :is(#raidhud,#console.in-raid,#raidtip,#raidfeed){visibili
 .pips i{width:var(--fs-1);height:var(--fs-1);transform:rotate(45deg);border:1.5px solid #64748b;border-radius:var(--r-1);background:transparent;display:inline-block}
 .pips i.on{background:#fbbf24;border-color:#fde68a;box-shadow:0 0 6px rgba(251,191,36,.7)}
 .pips i.had{border-color:#a7f3d0;background:rgba(167,243,208,.25)}
+.sigfly{position:fixed;left:0;top:0;z-index:40;display:flex;gap:4px;align-items:center;pointer-events:none;font:800 var(--fs-2) "Chakra Petch",sans-serif;color:#e0f7ff;text-shadow:0 1px 3px #02101c,0 0 2px #02101c}
+.sigfly i{width:14px;height:14px;border-radius:50%;background:radial-gradient(circle,#fff 0 22%,#7be6ff 45%,rgba(42,212,255,.55) 70%,rgba(42,212,255,0) 100%);box-shadow:0 0 10px rgba(42,212,255,.8)}
 .lootfly{position:absolute;left:0;top:0;z-index:10;display:flex;gap:6px;pointer-events:none;padding:2px 8px;border-radius:var(--r-2);background:rgba(8,14,26,.88);font:800 var(--fs-2) "Chakra Petch",sans-serif;color:#fff;white-space:nowrap}
 .rh-group{display:flex;align-items:center;gap:6px;padding:3px 8px;border-radius:var(--r-2);background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08);min-width:0;flex-wrap:wrap}
 .rh-lbl{font:700 var(--fs-1) Inter,sans-serif;letter-spacing:.8px;text-transform:uppercase;color:#64748b}
@@ -450,6 +460,13 @@ body:has(.box.rs-win) :is(#raidhud,#console.in-raid,#raidtip,#raidfeed){visibili
 .site-row:hover,.site-row:focus-visible{background:rgba(42,212,255,.16);outline:none}
 .site-row.on{background:rgba(42,212,255,.2);color:#fff}
 .site-row .sr-n{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.site-row .sr-w{flex:none;margin-left:auto;font:600 var(--fs-1) Inter,sans-serif;color:var(--ui-ink-2);white-space:nowrap}.site-row .sr-w i{font-style:normal}.site-row .sr-w i.full{color:var(--ui-reward)}
+.site-full{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+/* the gain of a worker that starts to count: over the counter's second line, no room of its own (ui.js showIncomePop) */
+.inc-pop{position:fixed;z-index:var(--z-reward);pointer-events:none;box-sizing:border-box;padding:0 5px;border-radius:var(--r-2);background:#0b1626;border:1px solid currentColor;font:700 var(--fs-2)/1.12 "Chakra Petch",sans-serif;text-align:center;white-space:nowrap;transform:translate(-50%,-50%) scale(var(--s,1))}
+.inc-pop.alloy{color:#ffc266}.inc-pop.power{color:var(--ui-action-hi)}
+.inc-pop.go{animation:incpop 1.2s ease-out both}
+@keyframes incpop{0%{opacity:0;transform:translate(-50%,-20%) scale(calc(var(--s,1)*.8))}12%{opacity:1;transform:translate(-50%,-50%) scale(var(--s,1))}85%{opacity:1;transform:translate(-50%,-50%) scale(var(--s,1))}100%{opacity:0;transform:translate(-50%,-50%) scale(var(--s,1))}}
 .site-row .sr-k{flex:none;font:600 var(--fs-1) Inter,sans-serif;color:#94a3b8}
 .site-row .sr-k.bad{color:#fecdd3}
 .site-row kbd{margin-right:6px;font:600 var(--fs-1) Inter,sans-serif;color:var(--ui-action-hi);border:1px solid #2c4366;border-radius:var(--r-1);padding:0 4px}
@@ -1213,7 +1230,7 @@ button.shipcard{cursor:pointer}button.shipcard:hover{border-color:var(--ui-actio
 .sq-pips i.on{background:var(--ui-ok);border-color:#6ee7b7}.sq-pips i.on.low{background:#fbbf24;border-color:#fde68a}
 .sq-pips i.dead{background:#3f1520;border-color:#7f1d1d;opacity:.7}
 .sqcard.orbit .sq-pips i.on{background:var(--keys);border-color:#fde68a}
-.sq-hp{position:relative;height:13px;margin-top:4px;border-radius:var(--r-1);background:#070c18;overflow:hidden;border:1px solid #23324d}
+.sq-hp{position:relative;height:16px;margin-top:4px;border-radius:var(--r-1);background:#070c18;overflow:hidden;border:1px solid #23324d}
 .sq-hp i{position:absolute;left:0;top:0;bottom:0}
 .sq-hp .gh{background:#5a2433}   /* the part just lost: a quiet dark red, so the number on it reads */
 .sq-hp .fl{transition:width .12s}
@@ -1234,6 +1251,12 @@ button.shipcard{cursor:pointer}button.shipcard:hover{border-color:var(--ui-actio
 .rs-out{background:radial-gradient(ellipse at top,#1d3557,#0d1a30);border:2px solid #60a5fa}
 .rs-lost{background:radial-gradient(ellipse at top,#5a1020,#24080f);border:2px solid var(--threat);box-shadow:0 0 24px rgba(255,77,106,.3)}
 .rs-pause{background:#1a2234;border:2px solid #fbbf24}
+.rs-ran{background:radial-gradient(ellipse at top,#5a3208,#221205);border:2px solid #fb923c}
+.rs-ask{display:flex;align-items:center;justify-content:center;gap:7px;margin-bottom:8px;padding:8px 10px;border:1px solid #fb923c;border-radius:var(--r-2);background:#2a1708;color:#fed7aa;font-size:var(--fs-2)}.rs-ask .ico{width:16px;height:16px;flex:none}
+.rs-troops>div{display:grid;grid-template-columns:minmax(0,1fr) 56px 56px;align-items:center;gap:4px;padding:3px 0;border-top:1px solid #1c2a42}.rs-troops>.hd{border-top:0;padding-top:0}
+.rs-troops .hd span{font:600 var(--fs-1) Inter,sans-serif;color:#94a3b8}.rs-troops span:first-child{display:flex;align-items:center;gap:6px;text-align:left;color:#e2e8f0;font-size:var(--fs-2)}.rs-troops .ico{width:16px;height:16px}
+.rs-troops b,.rs-troops .hd span+span{text-align:right}.rs-troops b{font-size:var(--fs-3);color:#94a3b8}.rs-troops .hm{color:#86efac}.rs-troops .ls{color:#fca5a5}.rs-ranbox>.small{margin-top:4px}
+.rs-left{margin-top:7px}.rs-left>b{display:block;margin-bottom:4px;font:600 var(--fs-1) Inter,sans-serif;color:#94a3b8}.rs-left .chip{opacity:.85}
 .rs-kicker{font:700 var(--fs-1) "Chakra Petch",sans-serif;letter-spacing:2px;text-transform:uppercase;color:#94a3b8}
 .rs-title{font:800 calc(clamp(19px,3vw,26px)*var(--ts,1))/1.1 "Chakra Petch",sans-serif;letter-spacing:1.5px;color:#fff;margin:4px 0;text-shadow:0 0 14px rgba(255,255,255,.25)}
 .rs-big{font:600 var(--fs-2) Inter,sans-serif;color:#e2e8f0}
@@ -1354,7 +1377,7 @@ body.placing .console-dock:not(.in-raid) .ops-deck,body.placing .console-dock:no
 .bf-parts{position:absolute;left:0;right:0;top:0;z-index:2;display:flex;flex-direction:column;gap:4px;padding:10px 12px;border-radius:var(--r-2);border:1.5px solid var(--ui-action);background:#0c1830;color:#f4f8ff;font:inherit;text-align:left;cursor:pointer;box-shadow:0 10px 30px rgba(0,0,0,.6)}
 .bf-parts span{display:flex;justify-content:space-between;gap:12px}.bf-parts i{font-style:normal}.bf-parts .sum{border-top:1px solid #3e5a88;padding-top:4px;font-weight:700}
 .bf-parts small{font-size:var(--b12);color:#c5d4ea}
-.bf-stakes{margin:0;padding:6px 12px;border-top:1px solid #2d4266;background:#0c1628}
+.modal .brief .bf-stakes{max-width:none}.bf-stakes{margin:0;padding:6px 12px;border-top:1px solid #2d4266;background:#0c1628}
 .bf-stakes b{font-weight:700}.bf-stakes .win{color:var(--ui-reward)}
 .bf-btns{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;padding:8px 12px calc(8px + env(safe-area-inset-bottom,0px));background:#0c1628}
 .bf-btn{display:flex;flex-direction:column;justify-content:center;gap:2px;min-height:64px;padding:4px 12px;border-radius:var(--r-2);border:1.5px solid #3e5a88;background:#132038;color:#f4f8ff;text-align:left;cursor:pointer;font:inherit;overflow:hidden}
@@ -1767,8 +1790,8 @@ body:has(#coach:not([hidden])) .offer-card{display:none}   /* never next to a co
 .bc-newtag{position:absolute;right:3px;top:3px;font:800 var(--fs-1)/1.2 "Chakra Petch",sans-serif;letter-spacing:.06em;color:#2e2208;background:var(--keys);padding:1px 4px;border-radius:var(--r-1)}
 .bc-btn.bc-cue{outline:2px solid #fff;outline-offset:1px}
 .bc-next{position:relative;flex:1 0 138px;display:flex;flex-direction:column;justify-content:center;gap:3px;min-height:62px;padding:5px 8px;border:1.5px dashed #3d5478;border-radius:var(--r-2);background:rgba(10,18,34,.55);color:#94a3b8;font:600 var(--fs-1) Inter,sans-serif;cursor:help}
-.bc-next .hk{position:absolute;right:5px;top:4px;font:700 var(--fs-1) "Chakra Petch",sans-serif;color:#64748b;border:1px solid #334155;padding:0 4px;border-radius:var(--r-1)}
-.bc-next .bn-top{display:flex;align-items:center;gap:4px;font:700 var(--fs-1) "Chakra Petch",sans-serif;color:var(--ui-ink-2);padding-right:16px;min-width:0}
+.bc-next .hk{display:none}/* no key yet: it stood on the last letter of Blackout (26 Dec 2026) */
+.bc-next .bn-top{display:flex;align-items:center;gap:4px;font:700 var(--fs-1) "Chakra Petch",sans-serif;color:var(--ui-ink-2);min-width:0}
 .bc-next .bn-top b{line-height:1.1;text-align:left}
 .bc-next .bn-top .ico{width:12px;height:12px;flex:none;color:#94a3b8}
 .bc-next .bn-short{display:none}
@@ -1838,6 +1861,8 @@ body:has(#coach:not([hidden])) .offer-card{display:none}   /* never next to a co
 .rm-hold>span{padding:3px 10px;border-radius:var(--r-1);background:rgba(6,13,26,.82);color:#fff;font:700 var(--fs-2) "Chakra Petch",sans-serif;white-space:nowrap}
 .btn.rm-step{pointer-events:auto;min-height:44px;min-width:128px;justify-content:center;font-size:var(--fs-3);border-color:#ff5a4f;background:#4a1420;color:#fff;box-shadow:0 0 0 2px rgba(255,90,79,.35)}
 .btn.rm-step.hot{background:#b3202c}
+.rm-scout{pointer-events:auto;display:grid;place-items:center;width:46px;height:46px;padding:0;border:3px solid #ffd23a;border-radius:50%;background:none;box-shadow:0 0 0 2px rgba(6,13,26,.8),inset 0 0 0 2px rgba(6,13,26,.8);cursor:pointer}.rm-scout.edge{background:rgba(6,13,26,.86)}.rm-scout b{font:700 var(--fs-4) "Chakra Petch",sans-serif;color:#ffd23a}
+.rb-say{margin:2px 0 6px}
 .rm-arrow{pointer-events:auto;display:grid;place-items:center;width:40px;height:40px;padding:0;border:2px solid currentColor;border-radius:50%;background:rgba(6,13,26,.82);cursor:pointer}
 .rm-arrow i{position:absolute;inset:-9px}
 .rm-arrow::after{content:"";position:absolute;inset:-4px;border-radius:50%}   /* a finger's 44 px */
@@ -2028,6 +2053,7 @@ body:has(#coach:not([hidden])) .offer-card{display:none}   /* never next to a co
 .res-all{display:flex;flex-direction:column;gap:4px}
 .ra-row{display:grid;grid-template-columns:22px 1fr auto 74px;align-items:center;gap:8px;min-height:var(--tap);padding:4px 10px;border-radius:var(--r-2);border:1px solid rgba(255,255,255,.07);background:rgba(12,22,40,.85);color:#e2e8f0;text-align:left;font:600 var(--fs-2) Inter,sans-serif}
 button.ra-row{cursor:pointer}
+.ra-what{display:block;font:500 var(--fs-1)/1.3 Inter,sans-serif;color:#a9b8cd}.help-res{list-style:none;padding:0;display:grid;gap:8px}.help-res li{display:flex;gap:8px;align-items:flex-start}.help-res .ic{flex:none}
 .ra-row b{font:700 var(--fs-2) "Chakra Petch",sans-serif;color:#fff;text-align:right}
 .ra-row small{color:#86efac;font-size:var(--fs-1);text-align:right}
 .band-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 8px}
@@ -2256,6 +2282,8 @@ html.title-in .labels,html.title-in #topbar,html.title-in #console,html.title-in
 /* closed beta (ui.js): the version in the title screen's corner, the stats question, the Settings footer, feedback */
 .sp-ver{position:absolute;right:max(12px,env(safe-area-inset-right));bottom:max(10px,env(safe-area-inset-bottom));font:600 var(--fs-1)/1.2 "Chakra Petch",sans-serif;letter-spacing:.06em;color:rgba(154,176,206,.72);pointer-events:none}
 .sp-consent{margin-top:14px;padding:10px 12px;border-radius:var(--r-2);border:1px solid rgba(42,212,255,.22);background:rgba(42,212,255,.05);text-align:left;font:500 var(--fs-1)/1.45 Inter,sans-serif;color:var(--mute)}
+.sp-consent summary{min-height:28px;display:flex;align-items:center;cursor:pointer;color:var(--team-hi);text-decoration:underline}@media (pointer:coarse){.sp-consent summary{min-height:var(--tap)}}
+.sp-turn{display:none;margin:12px 0 0;font:500 var(--fs-1)/1.35 Inter,sans-serif;color:#e4edf8;text-shadow:0 1px 3px #000}@media (pointer:coarse) and (orientation:portrait){.sp-turn{display:block}}
 .sp-consent b{color:#e2ecf8}.sp-consent a{color:var(--team-hi)}
 .sp-cbtns{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:8px}.sp-cbtns .btn{flex:1 1 120px;min-height:var(--tap)}
 /* 20 Dec 2026: the title moves. The card rises in, the emblem sends its signal out as two slow rings, the network
@@ -2621,7 +2649,8 @@ html.turn-on #rotategate .rg-logo{display:block;position:absolute;top:max(26px,c
 html.turn-on #rotategate p{color:#d5e1ef}
 html.turn-on #splash,html.turn-on #app .labels,html.turn-on #topbar,html.turn-on #console,html.turn-on #caretdock,html.turn-on #coach,html.turn-on #nextline,html.turn-on #modal,html.turn-on #offercard,html.turn-on #toast,html.turn-on #tipsheet{opacity:0 !important}
 #rotategate[hidden]{display:none}
-#rotategate .rg-phone{width:46px;height:82px;border:3px solid var(--cyan);border-radius:var(--r-2);box-shadow:0 0 18px rgba(42,212,255,.45);margin-bottom:10px;animation:rgturn 2.6s ease-in-out infinite}
+#rotategate .rg-phone::before{content:"";position:absolute;left:50%;top:4px;width:12px;height:2px;margin-left:-6px;border-radius:2px;background:var(--cyan)}#rotategate .rg-phone::after{content:"";position:absolute;inset:10px 3px 9px;border-radius:3px;background:linear-gradient(180deg,#0c2440 0%,#7a4a3a 58%,#24352b 59%,#162019 100%)}
+#rotategate .rg-phone{position:relative;box-sizing:border-box;background:#0a1322;width:46px;height:82px;border:3px solid var(--cyan);border-radius:var(--r-2);box-shadow:0 0 18px rgba(42,212,255,.45);margin-bottom:10px;animation:rgturn 2.6s ease-in-out infinite}
 @keyframes rgturn{0%,18%{transform:rotate(0)}55%,82%{transform:rotate(-90deg)}100%{transform:rotate(0)}}
 #rotategate h2{margin:0;font:700 var(--fs-4) "Chakra Petch",sans-serif;color:#fff}
 #rotategate p{margin:0;max-width:300px;font-size:var(--fs-2);color:var(--mute);line-height:1.45}
@@ -3038,9 +3067,9 @@ body.clock-on #raidtip{display:none!important}
 .top-rail.rf-tight{gap:6px;--ts:calc(min(var(--tsu,1),1.1)*var(--tsb))}.top-rail.rf-tight #hud .rd:not(.rd-more)>svg{display:none}.top-rail.rf-tight #hud{gap:4px}
 .gal-world .star-node.nolabel b,.gal-world .star-node.nolabel small,.gal-world .star-node.nochip small{visibility:hidden}
 </style>
-<link rel="stylesheet" href="ui_theme_v2.css?v=46">
-<link rel="stylesheet" href="comms.css?v=21">
-<link rel="stylesheet" href="basebar.css?v=14">
+<link rel="stylesheet" href="ui_theme_v2.css?v=48">
+<link rel="stylesheet" href="comms.css?v=28">
+<link rel="stylesheet" href="basebar.css?v=15">
 <script src="textsize.js?v=2"></script>
 <script src="motion.js?v=1"></script>
 </head>
@@ -3059,7 +3088,7 @@ body.clock-on #raidtip{display:none!important}
     <button class="btn bt-again" id="bt-again" type="button" hidden>Try again</button>
   </div>
 </div>
-<script src="boot.js?v=1"></script>
+<script src="boot.js?v=2"></script>
 <div id="app">
   <div id="view">
     <div class="top-rail" id="topbar">
@@ -3110,7 +3139,7 @@ body.clock-on #raidtip{display:none!important}
 <div id="modal"></div>
 <div id="rotategate" role="dialog" aria-modal="true" aria-labelledby="rg-title" hidden></div>
 
-<script>window.SNS_VERSION = '0.9.0-beta.56'; // the one version number: title screen corner, Settings, Help; tools/build_release.py names the zip and butler --userversion from it
+<script>window.SNS_VERSION = '0.9.0-beta.57'; // the one version number: title screen corner, Settings, Help; tools/build_release.py names the zip and butler --userversion from it
 window.SNS_RELEASE = true; // tools/build_release.py sets this to true in dist/: dev URL hooks are ignored, Time Lapse and Developer Tools are hidden
 if (!window.SNS_RELEASE && /[?&]hud=0(?:&|$)/.test(location.search)) document.documentElement.classList.add('hud-off');   // store-art capture mode (R268/run:825): the 3D scene alone, no interface; source builds only
 window.SNS_GA = {"key": "760a1688bff15b009274dd2e0d2b4bcb", "secret": "e4b88e31570b27232497f1637a22500ad28e81c9"}; // tools/build_release.py fills this from tools/ga_keys.json (git-ignored): anonymous opt-in stats, release builds only
@@ -3134,7 +3163,7 @@ window.SNS_PRIVACY_URL = 'https://kelvarion.github.io/signal-and-static/privacy/
 <script defer src="domeart.js?v=2" data-kb="6"></script>
 <script defer src="labart.js?v=1" data-kb="2"></script>
 <script defer src="roomart.js?v=1" data-kb="4"></script>
-<script defer src="guidetext.js?v=34" data-kb="5"></script>
+<script defer src="guidetext.js?v=51" data-kb="7"></script>
 <script defer src="bldgtext.js?v=7" data-kb="13"></script>
 <script defer src="ui_theme_v2.js?v=2" data-kb="6"></script>
 <script defer src="sfx_comms.js?v=6" data-kb="5"></script>
@@ -3144,23 +3173,23 @@ window.SNS_PRIVACY_URL = 'https://kelvarion.github.io/signal-and-static/privacy/
 <script defer src="hotdrop.js?v=2" data-kb="5"></script>
 <script defer src="flexcard.js?v=1" data-kb="7"></script>
 <script defer src="wave5_bridge.js?v=25" data-kb="20"></script>
-<script defer src="sim.js?v=248" data-kb="355"></script>
+<script defer src="sim.js?v=257" data-kb="368"></script>
 <script defer src="touch.js?v=10" data-kb="7"></script>
-<script defer src="sfx.js?v=30" data-kb="45"></script>
+<script defer src="sfx.js?v=31" data-kb="45"></script>
 <script defer src="world3d_preload.js?v=1" data-kb="14"></script>
-<script defer src="world3d.js?v=298" data-kb="450"></script>
+<script defer src="world3d.js?v=304" data-kb="467"></script>
 <script defer src="aliens3d.js?v=7" data-kb="31"></script>
 <script defer src="telemetry.js?v=3" data-kb="4"></script>
 <script defer src="savecode.js?v=2" data-kb="2"></script>
 <script defer src="notify.js?v=1" data-kb="3"></script>
-<script defer src="comms_text.js?v=6" data-kb="17"></script>
-<script defer src="crew_text.js?v=5" data-kb="8"></script>
-<script defer src="comms_text2.js?v=1" data-kb="20"></script>
-<script defer src="comms_media.js?v=8" data-kb="1"></script>
-<script defer src="comms.js?v=15" data-kb="29"></script>
-<script defer src="basebar.js?v=11" data-kb="8"></script>
-<script defer src="ui.js?v=386" data-kb="355"></script>
+<script defer src="comms_text.js?v=8" data-kb="16"></script>
+<script defer src="crew_text.js?v=8" data-kb="7"></script>
+<script defer src="comms_text2.js?v=3" data-kb="18"></script>
+<script defer src="comms_media.js?v=9" data-kb="1"></script>
+<script defer src="comms.js?v=25" data-kb="32"></script>
+<script defer src="basebar.js?v=17" data-kb="8"></script>
+<script defer src="ui.js?v=419" data-kb="375"></script>
 <script type="sns/model" data-src="assets/base_hq.js?v=1" data-kb="1001"></script>
-<script type="sns/model" data-src="assets/base_rest.js?v=1" data-later data-kb="1179"></script>
+<script type="sns/model" data-src="assets/base_rest.js?v=2" data-later data-kb="1703"></script>
 </body>
 </html>

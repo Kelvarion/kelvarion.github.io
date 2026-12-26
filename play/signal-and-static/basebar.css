@@ -14,7 +14,7 @@
 .bb-btn.main { border-color: #6ee7b7; background: linear-gradient(180deg, #1c8560, #146349); }
 .bb-btn.hot { border-color: var(--ui-danger); }
 .bb-btn.cue { box-shadow: 0 0 0 2px var(--ui-reward), 0 4px 0 #060c16; }
-.bb-btn.building { border-color: var(--ui-action); }
+.bb-btn.building, .bb-btn.jump { border-color: var(--ui-action); }
 .bb-btn .art { width: 30px; height: 30px; flex: none; }
 .bb-btn .art.glyph { border: 0; background: none; box-shadow: none; }
 .bb-btn .art.glyph .ico { width: 24px; height: 24px; color: currentColor; }

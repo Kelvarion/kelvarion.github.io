@@ -538,7 +538,7 @@ function troopFinishQuote(s) {
     if (typeof t !== 'number' || !Number.isFinite(t) || !(t > 0)) {
       return { count: q.length, secs: 0, price: 0, have, ok: false, invalid: true };
     }
-    secs += t;
+    secs += t * (j.half ? FIRST_LOSS.time : 1);   // half the time, half the Beryl's work
   }
   if (!Number.isFinite(secs) || !(secs > 0)) {
     return { count: q.length, secs: 0, price: 0, have, ok: false, invalid: true };
@@ -803,6 +803,9 @@ function activeGeysers(s) {
   return op.geysers;
 }
 
+// A base just taken comes with a crew (Ruling 360-A, 26 Dec 2026): 6 Haulers and a Cell Runner step off the ship, so the first look
+// at it is a yard at work. A base held before that keeps the crew it has.
+const OUTPOST_CREW = { harv: 6, tap: 1 };
 function ensureOutposts(s) {
   if (!s.outposts) s.outposts = {};
   if (!s.activeBase) s.activeBase = 'hq';
@@ -814,7 +817,7 @@ function ensureOutposts(s) {
       const T = WORLD_TEMPLATES.find(w => w.key === key);
       s.outposts[key] = {
         id: key, name: T ? T.name : key, biome: T ? T.biome : 'ash', kind: 'region',
-        rigs: { harv: 1, tap: 0 }, turretSeq: 0, offline: false,
+        rigs: { harv: OUTPOST_CREW.harv, tap: OUTPOST_CREW.tap }, turretSeq: 0, offline: false,
         layout: { hq: { x: 0, z: 0, status: 'built', progress: 1, isOutpost: true } },
       };
     }
@@ -829,7 +832,7 @@ function ensureOutposts(s) {
       const kept = s.lostColonies && s.lostColonies[wid];   // repossessed and since retaken: as it was left
       s.outposts[wid] = kept ? Object.assign(kept, { offline: false }) : {
         id: wid, name: w.name + ' Colony', biome: w.biome || (w.kind === 'lien' ? 'ash' : 'cryo'), kind: 'planet',
-        rigs: { harv: 2, tap: 1 }, turretSeq: 0, offline: false,
+        rigs: { harv: OUTPOST_CREW.harv, tap: OUTPOST_CREW.tap }, turretSeq: 0, offline: false,
         layout: { hq: { x: 0, z: 0, status: 'built', progress: 1, isOutpost: true } },
       };
       if (kept) delete s.lostColonies[wid];
@@ -906,21 +909,21 @@ function saturateAllRigs(s) {
   saturateRigs(s, false);
   for (const id in s.outposts || {}) saturateRigs(s.outposts[id], true);
 }
-function outpostRigCost(op, kind, n) {
+function outpostRigCost(op, kind, n, s) {   // s: the whole save, for the price from the 16th Hauler on (haulerOutput)
   const q = kind === 'harv' ? Math.max(0, Math.floor((op && op.haulerQueue) || 0)) : 0;
   const have = ((op && op.rigs && op.rigs[kind]) || 0) + q;
   const cnt = Math.min(Math.max(1, Math.floor(n || 1)), Math.max(0, rigCap(true, kind) - have));
   if (cnt <= 0) return { alloy: Infinity };   // saturated: nothing to sell
   let tot = 0;
-  const base = kind === 'harv' ? 24 : 30;
-  for (let i = 0; i < cnt; i++) tot += Math.ceil(base * Math.pow(1.16, have + i));
+  const base = kind === 'harv' ? 24 : 30, out = kind === 'harv' && s && have + cnt > RIG_TUNE.harv.from ? haulerOutput(s, op, true) : 0;
+  for (let i = 0; i < cnt; i++) tot += Math.ceil(Math.max(haulerStep(out, have + i), base * Math.pow(1.16, have + i)));
   return { alloy: tot };
 }
 function maxOutpostRigs(s, op, kind) {
   if (op?.offline) return 0;
   const lim = rigRoom(op, true, kind);
   let n = 0;
-  while (n < lim && canAfford(s, outpostRigCost(op, kind, n + 1))) n++;
+  while (n < lim && canAfford(s, outpostRigCost(op, kind, n + 1, s))) n++;
   return n;
 }
 function buyOutpostRig(s, kind, n, opts) {
@@ -932,7 +935,7 @@ function buyOutpostRig(s, kind, n, opts) {
   saturateRigs(op, true);
   const buy = Math.min(cnt, rigRoom(op, true, kind));
   if (buy <= 0) return false;
-  const cost = outpostRigCost(op, kind, buy);
+  const cost = outpostRigCost(op, kind, buy, s);
   if (!canAfford(s, cost)) return false;
   pay(s, cost);
   if (kind === 'harv' && !(opts && opts.instant)) {
@@ -2619,6 +2622,36 @@ const CREW_CALLS = [
   ['doc1', 'doc', 'nodes3'], ['rollback1', 'wren', 'rollback1'], ['citadel', 'wren', 'citadel'], ['forest', 'wren', 'metBrood'], ['morning', 'wren', 'metNull'],
   ['letter', 'brandt', 'star2'], ['door', 'doc', 'kestrel'], ['lamp', 'pike', 'afterDoor'], ['wish', 'doc', 'terminus'], ['quiet', 'wren', 'cluster'],
 ];
+// ---- The Severance (25 Dec 2026, a scene that is tried out): Brandt's call after which SIGNAL opens the Foundry or leaves it dark.
+// Off everywhere, unless the page sets SNS_SEVERANCE before this file loads. The decision is an answer like the others
+// (seen.sever: 0 opened, 1 left dark), so it survives a Rollback and needs no new field.
+const SEV_ON = typeof globalThis !== 'undefined' && globalThis.SNS_SEVERANCE === true;
+const SEV_TUNE = { hp: 1.15, dmg: 1.15, alloy: 1.2, power: 1.2, train: 1.2, wait: 3600, day: 20 * 3600, first: 20, instead: 'lancer' };
+const sevSeen = s => { const C = SEV_ON && s && s.comms && s.comms.crew; return C && C.seen ? C.seen.sever : undefined; };
+const sevWay = s => { const a = sevSeen(s); return a === 0 ? 'open' : a === 1 ? 'dark' : null; };
+if (SEV_ON) CREW_CALLS.splice(CREW_CALLS.findIndex(c => c[0] === 'wish'), 0, ['sever', 'brandt', 'sever'], ['tidy', 'wren', 'sevOpen'], ['ashamed', 'doc', 'sevDark'], ['kept', 'wren', 'sevRollback']);
+// who does not call any more: the three went home when the Foundry was opened
+const crewGone = (s, who) => sevWay(s) === 'open' && who !== 'wren';
+// "Not now": Brandt rings again the next day (of the game's own clock, the time away included)
+function sevLater(s) { crewState(s).later = Math.floor(s.t || 0); }
+// Nothing of an attack is on: nobody rings into that, and nothing attacks into the scene
+const sevCalm = s => !s.raid && !s.siege && !(s.basedef && s.basedef.phase && s.basedef.phase !== 'idle') && !(s.skirmish && (s.skirmish.warnT > 0 || s.skirmish.sweepActive));
+// The decision. Opened: the Patch Medics leave ships, plans, reserve and queue; Gunners take their seats, free of charge.
+function sevDecide(s, way) {
+  const r = SEV_ON ? crewAnswer(s, 'sever', way === 'open' ? 0 : way === 'dark' ? 1 : -1) : { ok: false };
+  if (!r.ok) return r;
+  crewState(s).sevRb = s.rollbacks || 0;
+  return { ok: true, seats: way === 'open' ? medicsLeave(s) : 0 };
+}
+function medicsLeave(s) {
+  const to = SEV_TUNE.instead; let n = 0;
+  const swap = u => { const k = u && u.medic; if (!(k > 0)) { if (u) delete u.medic; return 0; } u[to] = (u[to] || 0) + k; delete u.medic; return k; };
+  n += swap(s.army);
+  for (const d of s.dropships || []) { n += swap(d.units); if (d.loadout && d.loadout.mix) swap(d.loadout.mix); }
+  for (const j of s.queue || []) if (j.u === 'medic') { j.u = to; j.left = Math.min(j.left, UNITS[to].time); n++; }
+  if (s.replace) swap(s.replace);
+  return n;
+}
 const crewLore = id => s => { const L = LORE.find(x => x.id === id); try { return !!(L && L.when(s)); } catch (_) { return false; } };
 const CREW_WHEN = {
   new: (s, C) => !C.old, old: (s, C) => !!C.old,
@@ -2630,6 +2663,10 @@ const CREW_WHEN = {
   star2: s => offworldNodes(s) >= 2, kestrel: crewLore('kestrel'), terminus: crewLore('terminus'), decode3: crewLore('decode3'),
   afterDoor: (s, C) => C.seen.door >= 0 && (s.t || 0) - (C.at.door || 0) >= CREW_TUNE.door,
   cluster: s => galaxyComplete(s),
+  // after Brandt's letter, Doc's door and Pike's lamp, and one more hour of play
+  sever: (s, C) => SEV_ON && C.seen.letter >= 0 && C.seen.door >= 0 && C.seen.lamp >= 0 && (s.t || 0) - (C.at.lamp || 0) >= SEV_TUNE.wait && !(C.later != null && (s.t || 0) >= C.later && (s.t || 0) - C.later < SEV_TUNE.day),
+  sevOpen: s => sevWay(s) === 'open', sevDark: s => sevWay(s) === 'dark',
+  sevRollback: (s, C) => !!sevWay(s) && (s.rollbacks || 0) > (C.sevRb || 0),
 };
 // The first look decides whether the save is older than these calls; for such a save 'boot' and 'node1' are long past
 function crewState(s) {
@@ -2646,8 +2683,10 @@ function crewState(s) {
 const crewWhen = (s, when) => !when || !!(CREW_WHEN[when] && CREW_WHEN[when](s, crewState(s)));
 // The call that waits now: the first one that is true and not yet answered, five minutes of play after the last
 function crewDue(s) {
-  const C = crewState(s), t = s.t || 0, c = CREW_CALLS.find(x => !(x[0] in C.seen) && crewWhen(s, x[2]));
+  const C = crewState(s), t = s.t || 0, c = CREW_CALLS.find(x => !(x[0] in C.seen) && !crewGone(s, x[1]) && crewWhen(s, x[2]));
   if (!c) return null;
+  if (c[0] === 'sever') return sevCalm(s) ? c[0] : null;
+  if (c[0] === 'tidy' || c[0] === 'ashamed') return t - (C.at.sever || 0) >= SEV_TUNE.first ? c[0] : null;   // the same evening
   const busy = Object.values(C.at).some(a => t >= a && t - a < CREW_TUNE.gap);   // (a clock that ran backwards never blocks)
   return c[0] === 'boot' || !busy ? c[0] : null;
 }
@@ -3924,7 +3963,7 @@ function newState(seed) {
     ],
     // a new state's ships are already landed-ship shaped: the old-save migration in ensureRaidState must not run on a
     // fresh run (it re-ran after every Rollback and undid milestone #2's head start)
-    landedShipsV1: true, ms2FixV1: true, meleeSlotsV1: true, vetV1: true, firstRaidLosses: 0,
+    landedShipsV1: true, ms2FixV1: true, meleeSlotsV1: true, vetV1: true, firstRaidLosses: 0, firstLosses: 0,
     dropshipSeq: 1,
     liftoffFx: 0,
     lastLiftoffName: '',
@@ -4023,7 +4062,7 @@ const STAGES = [
     rewardText: '+80 Alloy, +40 Power, +4 Data, +50 Salvage · Opens Research: place the Research Spire',
     gives: { alloy: 80, power: 40, data: 4, salvage: 50 }, reward: s => giveRes(s, { alloy: 80, power: 40, data: 4, salvage: 50 }) },
   { id: 5, title: 'Step 6 · Build Research Spire & Decrypt', focus: 'hq',
-    hint: GH(5, 'Tap Spire to build it, then decrypt one upgrade.'),
+    hint: GH(5, 'Tap Spire to build it, then start one research.'),
     goalText: s => !isHomeBuilt(s, 'lab') ? 'Place Research Spire' : `Upgrades decrypted: ${Math.min(1, Object.values(s.research).reduce((a, b) => a + b, 0))} / 1`,
     frac: s => (!isHomeBuilt(s, 'lab') ? 0.5 * homeBuildingProgress(s, 'lab') : 0.5 + 0.5 * Math.min(1, Object.values(s.research).reduce((a, b) => a + b, 0))),
     done: s => isHomeBuilt(s, 'lab') && Object.values(s.research).reduce((a, b) => a + b, 0) >= 1,
@@ -4074,7 +4113,7 @@ const CHAPTERS = [
   { id: 'barracks', step: true, name: 'Barracks and Dropship Strip', next: 'Build the Barracks and the Dropship Strip', done: s => (s.stage || 0) > GUIDE.base },
   { id: 'fill', step: true, name: 'Dropship Alpha crewed', next: 'Fill Dropship Alpha', done: s => (s.stage || 0) > GUIDE.fill },
   { id: 'first_base', step: true, name: 'First base online', next: 'Overwrite a STATIC base', done: s => (s.stage || 0) > GUIDE.raid },
-  { id: 'research', step: true, name: 'Research Spire decrypting', next: 'Build the Research Spire and decrypt one upgrade', done: s => (s.stage || 0) > GUIDE.lab },
+  { id: 'research', step: true, name: 'Research Spire decrypting', next: 'Build the Research Spire and start one research', done: s => (s.stage || 0) > GUIDE.lab },
   { id: 'bases_4', name: 'Four bases online', next: 'Bring four STATIC bases online', done: s => kerrosBases(s).filter(b => b.cleared).length >= 4 },
   { id: 'three_marks', name: 'First three-star raid', next: 'Win a raid with all three stars', done: s => ((s.stats && s.stats.threeMarks) || 0) >= 1 },
   { id: 'kerros', name: 'Kerros online', next: 'Bring every STATIC base on Kerros online', done: s => { const k = kerrosBases(s); return k.length > 0 && k.every(b => b.cleared); } },
@@ -4256,6 +4295,8 @@ function ensureRaidState(s) {
   if (s.replace && typeof s.replace !== 'object') s.replace = {};
   for (const d of s.dropships) { const v = shipVet(d); if (d.vet !== v) d.vet = v; }
   if (!(s.firstRaidLosses >= 0)) s.firstRaidLosses = 0;
+  if (!(s.firstLosses >= 0)) s.firstLosses = firstLossesOf(s);
+  if (s.replaceHalf && typeof s.replaceHalf !== 'object') s.replaceHalf = {};
   if (s.dropships.length > MAX_DROPSHIPS) {
     for (const d of s.dropships.slice(MAX_DROPSHIPS)) addTo(s.army, d.units);
     s.dropships = s.dropships.slice(0, MAX_DROPSHIPS);
@@ -4505,7 +4546,7 @@ function waveDropBeryl(s, wave) {
 // Alloy, Power, Data or the clock as null was refused as unreadable, others stopped the first tick, the rest went on as text or null.
 // Good saves pass through unchanged. What is not a number's fault (a missing part, text where Alloy was) is still refused by decode.
 const MEND_COUNTS = ['res', 'rigs', 'army', 'research', 'doctrine', 'workshop', 'stats', 'rate', 'life', 'lifeTier', 'liberated', 'built'];
-const MEND_NUMBERS = { haulerQueue: 0, haulerBuildT: 0, haulerBuildDur: 3, grid: 0, autoIdx: 0, firstRaidLosses: 0, worldWave: 1, dp: 0, rollbacks: 0, bestRecord: 0,
+const MEND_NUMBERS = { haulerQueue: 0, haulerBuildT: 0, haulerBuildDur: 3, grid: 0, autoIdx: 0, firstRaidLosses: 0, firstLosses: 2, worldWave: 1, dp: 0, rollbacks: 0, bestRecord: 0,
   comm: 0, trialWins: 0, depth: 1, record: 0, transit: 0, strikeFrac: 1, garrisonPct: 0.3, acT: 20, frontSeq: 0, raidT: 600, liftoffFx: 0, dropshipSeq: 0 };
 const MEND_MAX = 1e300, MEND_MAX_COUNT = 1e15;   // more Haulers than this and one step's Alloy is no number any more
 function mendSave(s) {
@@ -4753,6 +4794,31 @@ function readyDropships(s) {
   // During Step 2 onboarding, wait until the starter ship is completely filled; afterwards EVERY loaded ship joins raids!
   if ((s.stage != null ? s.stage : 99) < GUIDE.fill) return s.dropships.filter(d => !d.job && isFull(s, d));
   return s.dropships.filter(d => !d.job && total(d.units) > 0);
+}
+// After a lost raid (25 Dec 2026): can the squads go again now? Two ships (or the only one) with a crew, and four of five seats taken.
+const READY_SHARE = 0.8;
+function squadsReady(s) {
+  const up = (s.dropships || []).filter(d => !d.job), cap = up.reduce((a, d) => a + shipCap(d), 0), on = up.reduce((a, d) => a + seatsOf(d.units), 0);
+  return up.length > 0 && readyDropships(s).length >= Math.min(2, up.length) && on >= cap * READY_SHARE;
+}
+// Seconds until the training queue is empty: each troop's work left, the slower rate of a replacement, the foundry's speed
+function trainSecsLeft(s) {
+  const c = ctx(s), rate = Math.max(0.01, c.P('build') * Math.max(1, Math.round(c.A('lines'))) * guideTrainBoost(s));
+  return Math.ceil((s.queue || []).reduce((a, j) => a + Math.max(0, +j.left || 0) * trainSlow(j), 0) / rate);
+}
+// What the loss card may promise: the raid is closed and the squads are refilled on a copy, by the same rules the tap uses.
+// { ready, secs: the wait the Barracks will show, half, finish: the Beryl that ends it (only when he holds it and the squads can
+// go then), have, cost: what the empty seats cost, blocked: nothing can be trained }
+function refillPlan(s) {
+  const t = JSON.parse(JSON.stringify(Object.assign({}, s, { workers: null }))); if (t.raid) finishRaid(t);
+  const out = { ready: squadsReady(t), secs: 0, half: false, finish: null, have: berylBalance(t), cost: null, blocked: false };
+  if (out.ready) return out;
+  out.cost = fleetRefitCost(t).cost; refitFleet(t);
+  const dock = Math.ceil(t.dropships.reduce((a, d) => Math.max(a, d.job ? d.job.left : 0), 0));
+  out.secs = t.queue.length ? trainSecsLeft(t) : dock; out.half = t.queue.some(j => j.half); out.blocked = !out.secs;
+  const q = troopFinishQuote(t);
+  if (q && q.ok && troopFinishNow(t).ok && squadsReady(t)) out.finish = q.price;
+  return out;
 }
 function dropshipUpgradeCost(ds) {
   if (!ds || (ds.lvl || 1) >= MAX_SHIP_LVL) return null;
@@ -5393,7 +5459,11 @@ function ensureLoadout(s, ds) {
 // The squad this ship should carry, at its current seat count
 function loadoutMix(s, ds) {
   const lo = ensureLoadout(s, ds), cap = shipCap(ds);
-  if (lo.preset !== 'custom' && LOADOUT_PRESETS[lo.preset]) return scaleMix(LOADOUT_PRESETS[lo.preset].mix, cap);
+  if (lo.preset !== 'custom' && LOADOUT_PRESETS[lo.preset]) {
+    const mix = LOADOUT_PRESETS[lo.preset].mix;
+    if (mix.medic && sevWay(s) === 'open') { const m = Object.assign({}, mix), to = SEV_TUNE.instead; m[to] = (m[to] || 0) + m.medic; delete m.medic; return scaleMix(m, cap); }
+    return scaleMix(mix, cap);
+  }
   const out = {}; let left = cap;
   for (const u of UNIT_ORDER) { const n = Math.min(Math.floor(left / unitSeats(u)), lo.mix[u] || 0); if (n > 0) { out[u] = n; left -= n * unitSeats(u); } }
   return out;
@@ -5418,8 +5488,8 @@ function squadMissing(s, ds) {
   }
   return out;
 }
-// pool: owed replacements still unclaimed (fleetRefitCost passes one, so two ships don't both count the same replacement)
-function squadCost(s, ds, c, pool) {
+// pool: owed replacements still unclaimed (fleetRefitCost passes one, so two ships don't both count the same replacement); halves: the part of it at half time
+function squadCost(s, ds, c, pool, halves) {
   c = c || ctx(s);
   const miss = squadMissing(s, ds), cost = {};
   let secs = 0, reps = 0;
@@ -5428,7 +5498,9 @@ function squadCost(s, ds, c, pool) {
     if (n <= 0) continue;
     const o = Math.min(n, pool ? (pool[u] || 0) : replaceOwed(s, u));
     if (pool && o) pool[u] -= o;
-    const b = trainBill(s, c, u, n, o);
+    const h = Math.min(o, halves ? (halves[u] || 0) : halfOwed(s, u));
+    if (halves && h) halves[u] -= h;
+    const b = trainBill(s, c, u, n, o, h);
     for (const k in b.cost) cost[k] = (cost[k] || 0) + b.cost[k];
     secs += b.secs; reps += b.reps;
   }
@@ -5441,13 +5513,22 @@ function switchCost(s, ds, preset, c) {
   const queue = s.queue.filter(j => j.shipId !== ds.id || (left[j.u] || 0) > 0 && left[j.u]-- > 0);
   return squadCost(Object.assign({}, s, { queue }), to, c);
 }
+// missing: what can be filled now. dock: troopers in the reserve whose ship is still on the strip (squadMissing counts them, trainSquad
+// leaves them to board when the job is done); dockSecs and dockKind say how long and what the strip does (25 Dec 2026)
 function fleetRefitCost(s, c) {
   c = c || ctx(s);
-  const cost = {}, pool = Object.assign({}, s.replace || {}), ships = {}; let secs = 0, missing = 0, reps = 0;
-  for (const ds of s.dropships) { const r = squadCost(s, ds, c, pool); ships[ds.id] = { cost: r.cost, missing: r.missing, replacements: r.replacements }; for (const k in r.cost) cost[k] = (cost[k] || 0) + r.cost[k]; secs += r.secs; missing += r.missing; reps += r.replacements; }
+  const cost = {}, pool = Object.assign({}, s.replace || {}), halves = Object.assign({}, s.replaceHalf || {}), ships = {}; let secs = 0, missing = 0, reps = 0;
+  for (const ds of s.dropships) { const r = squadCost(s, ds, c, pool, halves); ships[ds.id] = { cost: r.cost, missing: r.missing, replacements: r.replacements }; for (const k in r.cost) cost[k] = (cost[k] || 0) + r.cost[k]; secs += r.secs; missing += r.missing; reps += r.replacements; }
+  const left = Object.assign({}, s.army || {}); let dock = 0, dockSecs = 0, dockKind = null;
+  for (const ds of s.dropships.slice().sort((a, b) => !!a.job - !!b.job)) {   // a ship in service takes from the reserve first
+    const miss = squadMissing(s, ds); let n = 0;
+    for (const u in miss) { const k = Math.min(miss[u], left[u] || 0); if (k > 0) { left[u] -= k; n += k; } }
+    if (ds.job && n > 0) { dock += n; if (ds.job.left > dockSecs) { dockSecs = ds.job.left; dockKind = ds.job.kind; } }
+  }
+  missing -= dock;
   // Round 3 (6 Dec 2026): why seats stay empty. 'cost' when the bank can't pay, null when nothing blocks
   const reason = missing && !canAfford(s, cost) ? 'cost' : null;
-  return { cost, secs, missing, reason, replacements: reps, ships };
+  return { cost, secs, missing, reason, replacements: reps, ships, dock, dockSecs, dockKind };
 }
 function addUnitToShip(s, ds, u, walk) {
   if (ds.job) { s.army[u] = (s.army[u] || 0) + 1; return; }   // a ship on the strip takes no troops: they wait in the reserve
@@ -5722,7 +5803,13 @@ function computeMods(s) {
   if (s.radioSilence) { label = 'Visibility: Dark'; M('data', RADIO_SILENCE_DATA); }
   else if (s.loud) { label = 'Visibility: Loud'; M('data', LOUD_DATA); }
   if (s.research.recon) { /* reconSlots handled by research eff */ }
-  return softenCombat(w5Mods(s, { mul, add }));
+  return sevMods(s, softenCombat(w5Mods(s, { mul, add })));
+}
+function sevMods(s, m) {
+  const way = sevWay(s); if (!way) return m;
+  const T = SEV_TUNE, L = way === 'open' ? 'The Foundry, opened' : 'The Foundry, left dark', mul = Object.assign({}, m.mul);
+  for (const [k, f] of way === 'open' ? [['hp', T.hp], ['dmg', T.dmg]] : [['alloy', T.alloy], ['power', T.power], ['build', 1 / T.train]]) mul[k] = (mul[k] || []).concat([[L, f]]);
+  return Object.assign({}, m, { mul });
 }
 function applySite(M, A, type, fr, depth) {
   switch (type) {
@@ -5860,6 +5947,22 @@ function threat(s) { return threatOf(s, s.depth, s.sector ? s.sector.sites.filte
 // or offline, pays the same prices. Measured in the concept doc, section 12 (8 Dec 2026).
 const TRAIN_TUNE = { alloySecs: 2, fromNodes: 1 };
 const LOSS_TUNE = { price: 1.5, time: 1.6, floor: 5 };
+// The first two lost raids of a save (Founder, 25 Dec 2026): what fell in them trains in half the time. s.firstLosses counts them,
+// up to `raids`, and goes through a Rollback; s.replaceHalf[type] is the part of s.replace that is owed at half. Prices stay.
+const FIRST_LOSS = { raids: 2, time: 0.5, pastWins: 4, pastHours: 3 };
+function halfOwed(s, u) { return Math.min(replaceOwed(s, u), (s && s.replaceHalf && s.replaceHalf[u]) || 0); }
+// does the raid that ends now count as one of them? Lost is what the game files as a loss: wiped out, or out of time
+function firstLossNow(s, R) { return raidAttemptOutcome(R) === 'loss' && (s.firstLosses || 0) < FIRST_LOSS.raids; }
+// a save from before the count: a Rollback or two losses on file are past it. Losses on the clock were never counted, so a player
+// with several nodes is past it too, and so is an old save without any count.
+function firstLossesOf(s) {
+  const st = s.stats || {}, C = (s.caret && s.caret.struggle) || {}, sum = Object.values(C.byBase || {}).reduce((a, e) => a + ((e && e.losses) || 0), 0);
+  const filed = Math.max(st.lost || 0, sum, (C.recent || []).filter(x => x === 'loss').length);
+  if ((s.rollbacks || 0) > 0 || (st.raidsWon || 0) >= FIRST_LOSS.pastWins || (!Number.isFinite(st.lost) && (s.t || 0) >= FIRST_LOSS.pastHours * 3600)) return FIRST_LOSS.raids;
+  return Math.min(FIRST_LOSS.raids, filed);
+}
+// how much Barracks work a trooper in the queue takes, times its own unit seconds
+function trainSlow(j) { return j && j.rep ? LOSS_TUNE.time * (j.half ? FIRST_LOSS.time : 1) : 1; }
 function replaceOwed(s, u) { return (s && s.replace && s.replace[u]) || 0; }
 function oweReplacement(s, u, n) { if (!(n > 0) || !UNITS[u]) return; s.replace = s.replace || {}; s.replace[u] = (s.replace[u] || 0) + n; }
 // Whether the TRAIN_TUNE floor prices troopers now (the UI asks too)
@@ -5890,15 +5993,16 @@ function replaceCost(s, c, u) {
 // the price of the next trooper of this type: a replacement's while any are owed
 function unitCost(s, c, u) { return replaceOwed(s, u) > 0 ? replaceCost(s, c, u) : unitCostBase(s, c, u); }
 // price and Barracks seconds (before build speed and lines) of training n troopers of type u, the first `owed` replacements
-function trainBill(s, c, u, n, owed) {
+function trainBill(s, c, u, n, owed, half) {
   const o = Math.max(0, Math.min(n, owed == null ? replaceOwed(s, u) : owed)), cost = {};
   if (n - o > 0) { const b = unitCostBase(s, c, u); for (const k in b) cost[k] = b[k] * (n - o); }
   if (o > 0) { const r = replaceCost(s, c, u); for (const k in r) cost[k] = (cost[k] || 0) + r[k] * o; }
-  return { cost, secs: UNITS[u].time * (n - o + o * LOSS_TUNE.time), reps: o };
+  const h = Math.max(0, Math.min(o, half == null ? halfOwed(s, u) : half));
+  return { cost, secs: UNITS[u].time * (n - o + (o - h + h * FIRST_LOSS.time) * LOSS_TUNE.time), reps: o, half: h };
 }
-// What a raid's fallen troopers cost to replace at today's prices (LOSS_TUNE on TRAIN_TUNE): { n, cost }, or null when
+// What a raid's fallen troopers cost to replace at today's prices (LOSS_TUNE on TRAIN_TUNE): { n, cost, secs, half }, or null when
 // nobody fell (or in a simulation). The result card shows it before Return to Base, and finishRaid's summary carries it.
-function raidRefitBill(s, R) {
+function raidRefitBill(s, R, first) {
   if (!R || R.test) return null;
   const by = {}; let n = 0;
   for (const sq of R.squads || []) {
@@ -5906,9 +6010,9 @@ function raidRefitBill(s, R) {
     for (const m of sq.members || []) if (!(m.hp > 0) && UNITS[m.type]) { by[m.type] = (by[m.type] || 0) + 1; n++; }
   }
   if (!n) return null;
-  const c = ctx(s), cost = {};
-  for (const u in by) { const b = trainBill(s, c, u, by[u], by[u]); for (const k in b.cost) cost[k] = (cost[k] || 0) + b.cost[k]; }
-  return { n, cost };
+  const c = ctx(s), cost = {}, half = first == null ? firstLossNow(s, R) : first; let secs = 0;
+  for (const u in by) { const b = trainBill(s, c, u, by[u], by[u], half ? by[u] : 0); for (const k in b.cost) cost[k] = (cost[k] || 0) + b.cost[k]; secs += b.secs; }
+  return { n, cost, secs: secs / (c.P('build') * Math.max(1, Math.round(c.A('lines'))) * guideTrainBoost(s)), half: half ? n : 0 };
 }
 const canAfford = (s, cost) => !!cost && typeof cost === 'object' && !Array.isArray(cost) && Object.keys(cost).every(k => typeof cost[k] === 'number' && Number.isFinite(cost[k]) && cost[k] >= 0 && (s.res[k] || 0) >= cost[k] - 1e-9);
 const pay = (s, cost) => {
@@ -5989,21 +6093,46 @@ function tickHaulers(s, dt, c) {
   }
   return built;
 }
-// Home rig prices: base x g^n, and from the `from`-th rig on never less than `floor` seconds of your own Alloy income
-// (RIG_TUNE, economy batch, 6 Dec 2026). The early Alloy flood: 11.6K banked at the first raid while a Siphon (since
-// 7 Dec 2026 a Hauler, at the same price) cost 48. The first 15 Haulers keep the old curve (the whole opening ramp to
-// the first raid; a floor from the 11th made the bot's first raid 30 s later); after that a Hauler costs at least 40 s of
-// Alloy income, so a bank holds a few Haulers, not dozens, and raid loot counts again. Kites keep their curve: they are
-// the Power supply, and Power is what gates troops.
-const RIG_TUNE = { harv: { base: 20, g: 1.13, floor: 40, from: 15 }, tap: { base: 25, g: 1.14, floor: 0, from: 0 } };
+// Home rig prices: base x g^n. From the 16th Hauler on, at home and at every outpost alike, never less than `pay` seconds of what
+// one Hauler brings in at that site for each Hauler past the 15th (Ruling 360-A, 26 Dec 2026). Until then the floor was 40 s of the
+// player's whole income (economy batch, 6 Dec 2026, against 11.6K banked at the first raid): the 16th cost 18 to 69 times the 15th,
+// and the line at home stood a quarter full for the rest of the first hour. The first 15 keep the old curve, the whole opening ramp.
+// Cell Runners keep theirs: they are the Power supply, and Power is what gates troops.
+const RIG_TUNE = { harv: { base: 20, g: 1.13, pay: 25, from: 15 }, tap: { base: 25, g: 1.14 } };
+// what one more worker at this site brings a second: Alloy for a Hauler, Power for a Runner. `live` also counts what holds the site
+// back at the moment (a siege, a repossession), so it is the change of the income a player sees; a price must not move with those.
+function rigGain(s, t, isOp, kind, live) {
+  const y = workerYield(s), L = isOp ? t.layout : null, hv = kind === 'harv';
+  const hub = isOp ? !!(L && L.refinery && L.refinery.status === 'built') : hv && isHomeBuilt(s, 'refinery');
+  const now = live ? siegeMul(s, isOp ? t.id : 'hq') * (isOp ? repoMul(s, t.id) : 1) * ((t.legacyRigMul && t.legacyRigMul[kind]) || 1) : 1;
+  return (hv ? y.alloy : y.power) * (hub ? HUB_HAUL_MUL : 1) * now;
+}
+// what all the workers of this kind at the site you look at bring in a second, as counted at this moment (the "+N" over a drop-off is a share of it)
+function crewOutput(s, op, kind) { const t = op || s; return Math.max(0, (t.rigs && t.rigs[kind]) || 0) * rigGain(s, t, !!op, kind, true); }
+function haulerOutput(s, t, isOp) { return rigGain(s, t, isOp, 'harv', false); }
+function haulerStep(out, have) { return out * RIG_TUNE.harv.pay * Math.max(0, have + 1 - RIG_TUNE.harv.from); }
+// Every site where one more worker of this kind can be bought, the soonest paid back first: { id, name, have, cap, price, gain, secs }.
+// A site STATIC occupies is not among them.
+function rigSites(s, kind) {
+  const out = [], put = (id, name, t, isOp) => {
+    if (isOp && t.offline) return;
+    const cap = rigCap(isOp, kind), room = rigRoom(t, isOp, kind), gain = rigGain(s, t, isOp, kind, true);
+    if (!room || !(gain > 0)) return;
+    const price = (isOp ? outpostRigCost(t, kind, 1, s) : rigCost(s, kind, 1)).alloy;
+    out.push({ id, name, have: cap - room, cap, price, gain, secs: price / gain });
+  };
+  put('hq', 'Forward Command', s, false);
+  for (const op of Object.values(ensureOutposts(s))) if (op) put(op.id, op.name, op, true);
+  return out.sort((a, b) => a.secs - b.secs);
+}
 function rigCost(s, kind, n) {
   const q = kind === 'harv' ? Math.max(0, Math.floor((s && s.haulerQueue) || 0)) : 0;
   const have = ((s && s.rigs && s.rigs[kind]) || 0) + q, T = RIG_TUNE[kind === 'harv' ? 'harv' : 'tap'];
-  const fl = T.floor > 0 && s.res ? T.floor * (steadyIncome(s).alloy || 0) : 0;
   let a = 0;
   const cnt = Math.min(Math.max(0, Math.floor(n || 0)), Math.max(0, rigCap(false, kind) - have));
   if (have >= rigCap(false, kind)) return { alloy: Infinity };   // saturated: nothing to sell
-  for (let i = 0; i < cnt; i++) a += Math.max(have + i >= (T.from || 0) ? fl : 0, T.base * Math.pow(T.g, have + i));
+  const out = kind === 'harv' && s.res && have + cnt > T.from ? haulerOutput(s, s, false) : 0;
+  for (let i = 0; i < cnt; i++) a += Math.max(kind === 'harv' ? haulerStep(out, have + i) : 0, T.base * Math.pow(T.g, have + i));
   return { alloy: Math.ceil(a) };
 }
 // Levels already paid for (finished + queued) decide the next project's cost and time
@@ -6131,7 +6260,7 @@ function migrateResearch(s) {
   s.researchSeen = s.researchSeen || {};
   s.researchGen = 6;
 }
-function unitUnlocked(s, u) { const q = UNITS[u].req; return !q || !!s.research[q]; }
+function unitUnlocked(s, u) { if (u === 'medic' && sevWay(s) === 'open') return false; const q = UNITS[u].req; return !q || !!s.research[q]; }
 function reachableNodes(s, c) {
   const k = Math.round(c.A('reach'));
   return s.sector.nodes.slice(0, k);
@@ -6659,13 +6788,14 @@ function enqueue(s, u, n, c, shipId) {
   let done = 0;
   let room = fleetSeats(s).free;
   for (let i = 0; i < n; i++) {
-    const rep = replaceOwed(s, u) > 0, cost = unitCost(s, c, u);
+    const rep = replaceOwed(s, u) > 0, half = rep && halfOwed(s, u) > 0, cost = unitCost(s, c, u);
     if (room < unitSeats(u) || !canAfford(s, cost)) break;
     room -= unitSeats(u);
     // a replacement (LOSS_TUNE) trains at 1 / LOSS_TUNE.time speed: `left` stays in unit seconds, so progress bars still read
-    pay(s, cost); s.queue.push(rep ? { u, left: UNITS[u].time, cost, shipId: shipId || null, rep: true } : { u, left: UNITS[u].time, cost, shipId: shipId || null });
+    pay(s, cost); s.queue.push(rep ? { u, left: UNITS[u].time, cost, shipId: shipId || null, rep: true, ...(half ? { half: true } : {}) } : { u, left: UNITS[u].time, cost, shipId: shipId || null });
     noteTrainSpend(s, cost, 1);
     if (rep) s.replace[u]--;
+    if (half) s.replaceHalf[u]--;
     s.built[u] = (s.built[u] || 0) + 1; done++;
   }
   if (done) bumpLife(s, 'trained', done);
@@ -6676,6 +6806,7 @@ function cancelQueue(s, idx) {
   for (const k in q.cost) s.res[k] += q.cost[k];
   noteTrainSpend(s, q.cost, -1);
   if (q.rep) oweReplacement(s, q.u, 1); // a cancelled replacement is still owed
+  if (q.half) { s.replaceHalf = s.replaceHalf || {}; s.replaceHalf[q.u] = (s.replaceHalf[q.u] || 0) + 1; }
   s.queue.splice(idx, 1);
 }
 function launchRecon(s, type, c) {
@@ -6705,7 +6836,7 @@ function rollback(s, build, trialId) {
   const trial = trialId && TRIALS[trialId] && trialUnlocked(s) && !(s.trialsDone || {})[trialId] ? trialId : null;
   if (gain <= 0 && !trial) return false;
   const keep = {
-    doctrine: s.doctrine, dp: s.dp + Math.max(0, gain), rollbacks: s.rollbacks + 1, bestRecord: Math.max(s.bestRecord, nodeRecord(s)),
+    firstLosses: s.firstLosses || 0, doctrine: s.doctrine, dp: s.dp + Math.max(0, gain), rollbacks: s.rollbacks + 1, bestRecord: Math.max(s.bestRecord, nodeRecord(s)),
     keys: s.res.keys, subs: s.subs, lore: s.lore, flags: s.flags, thermal: s.thermal, stats: s.stats, review: s.review,
     log: s.log, logSeq: s.logSeq, devSpeed: s.devSpeed, t: s.t, auto: s.auto, autoRefit: s.autoRefit, autoRefitIntro: s.autoRefitIntro,
     // FAPI layer kept forever: lifetime counters, commendations, the locker, chambers, trials, refit switches
@@ -6839,7 +6970,7 @@ function rigTotals(s) {
   return { harvTot, tapTot };
 }
 // Steady income per second (what the economy makes when not in transit), cached per game tick
-let _incomeCache = { s: null, t: -1, v: null };
+let _incomeCache = { s: null, t: -1, v: null, one: null };
 // ---- Converters: common currencies feed rare ones. Each converter's price has a fixed floor and a floor worth some
 // seconds of your own income, so it stays a real trade at every stage (late on, 1 Salvage can cost tens of thousands of
 // Alloy). Every unit bought pushes the price up a little; the pressure halves every 10 minutes, so dumping a stockpile
@@ -6898,9 +7029,11 @@ function steadyIncome(s, cc) {
   const { harvTot, tapTot } = rigTotals(s);
   const gb = s.galaxy ? galaxyBonus(s) : { alloyMul: 1, dataMul: 1 };
   const v = { alloy: harvTot * c.P('alloy') * gb.alloyMul, power: tapTot * 0.4 * c.P('power') + 0.5, data: dGain(c.A('dataFlat') * c.P('data')) * gb.dataMul };
-  _incomeCache = { s, t: s.t, v };
+  _incomeCache = { s, t: s.t, v, one: { alloy: c.P('alloy') * gb.alloyMul, power: 0.4 * c.P('power') } };
   return v;
 }
+// one worker's own share of it, before what its site adds (rigGain): kept with the income, so it is right in the moment of a purchase too
+function workerYield(s) { steadyIncome(s); return _incomeCache.one; }
 // ---- Yield scaling. Loot tables are fixed per base, but the economy keeps growing, so every reward has a floor
 // worth a set number of seconds of the player's own income. Early on the fixed tables win; later the floor does,
 // so a raid or a clicked raider is always worth the trouble. Salvage and Keys never scale: they come only from the
@@ -7047,7 +7180,7 @@ function tick(s, dt, { coarse = dt >= 0.4, overclock = false } = {}) {
   // foundry
   let work = dt * c.P('build') * Math.round(c.A('lines')) * guideTrainBoost(s);
   while (work > 0 && s.queue.length) {
-    const j = s.queue[0], sl = j.rep ? LOSS_TUNE.time : 1, take = Math.min(work / sl, j.left);
+    const j = s.queue[0], sl = trainSlow(j), take = Math.min(work / sl, j.left);
     j.left -= take; work -= take * sl;
     if (j.left <= 1e-9) {
       s.queue.shift();
@@ -9216,7 +9349,7 @@ function purgeGates(R, core) {
 function purgeGate(R, core) { return purgeGates(R, core)[0]; }
 function squadCentroid(R) {
   let cx = 0, cy = 0, k = 0;
-  for (const sq of R.squads) if (sq.state === 'deployed') for (const m of sq.members) if (m.hp > 0) { cx += m.x; cy += m.y; k++; }
+  for (const sq of R.squads) if (sq.state === 'deployed') for (const m of sq.members) if (m.hp > 0 && !m.aboard) { cx += m.x; cy += m.y; k++; }
   return k ? { x: cx / k, y: cy / k, n: k } : null;
 }
 // Move the raid to its next stage and let the base answer (see STAGE_TUNE)
@@ -9823,9 +9956,10 @@ function pickAlienTarget(R, d, visible) {
   const T = DEF_TYPES[d.kind] || DEF_TYPES.conscript;
   const ringCall = R && R.uplink && !T.holdPost;
   const alert = d.alertT > 0 ? d.alertPoint : null;
-  const aggro = (d.post && !ringCall ? T.aggro : 15) + (alert ? 4 : 0);
+  const hunt = R && R.pullOut;   // the garrison leaves its posts and runs after a fleet that pulls out (Ruling 357)
+  const aggro = hunt ? Infinity : (d.post && !ringCall ? T.aggro : 15) + (alert ? 4 : 0);
   const ax = alert?.x ?? d.homeX, ay = alert?.y ?? d.homeY;
-  const leash = d.post && !ringCall ? T.leash + (alert ? 3 : 0) : Infinity;
+  const leash = d.post && !ringCall && !hunt ? T.leash + (alert ? 3 : 0) : Infinity;
   const inRing = m => R && R.uplink && Math.hypot(m.x - R.uplink.x, m.y - R.uplink.y) <= R.uplink.radius;
   const uid = d.alienUnit || alienUnitIdFor(R, d);
   const isFlanker = uid === 'sicklekin' || uid === 'censor' || uid === 'afterimage' || uid === 'vex_burrower' || uid === 'abyss_manta';
@@ -10446,20 +10580,74 @@ function startRaid(s, baseId, opts) {
 
 // ---- Dropship flight: an arc around the base perimeter (never straight through the defences),
 // climb to cruise, bank into the turn, then flare and settle. Longer trips take a bit longer.
-const PORTAL_OPEN = 0.4, PORTAL_FLY = 1.25, PORTAL_UNLOAD = 0.55, PORTAL_RETURN = 1.0, PORTAL_CLOSE = 0.35;
+const PORTAL_OPEN = 0.4, PORTAL_FLY = 1.25, PORTAL_UNLOAD = 0.55, PORTAL_RETURN = 1.0, PORTAL_CLOSE = 0.35, SHIP_SHUT = 0.4;
 const smooth01 = u => u * u * (3 - 2 * u);
-// Portal legs of a drop. Ship faces +Z (from the portal toward the drop point) on the way in.
+// ---- Ruling 357 (25 Dec 2026, the Founder): a landed ship stays on the ground until the fight is over, and pulling out is a
+// run back to it under fire. The ship stands behind the landing point with its tail to the base, so its ramp ends where the
+// squad got off (sq.stand: its middle and the way its nose points; the ramp's foot is dropX/dropY). It takes no damage, does
+// not shoot, and troops walk round it. No randomness here: autopilot fights settled without a picture come out as before.
+// speed: the run, as a share of walking speed. guns: STATIC's guns and troops reach that much
+// further while it lasts, and the garrison leaves its posts and gives chase (measured: tools/qa/fight/retreat.cjs). every: seconds between two troopers on one
+// ramp. board: seconds from the ramp's foot into the hold. foot: how near the ramp counts as there. The run ends at the latest
+// after the longest way across the field at the slowest trooper's running speed plus `spare`; then whoever is within `reach`
+// of a ramp is taken aboard and the rest are lost. lift: the wait between two ships that leave empty.
+const RETREAT_TUNE = { speed: 1.1, guns: 1.5, every: 0.12, board: 0.55, foot: 1.1, spare: 1 / 3, reach: 6, lift: 0.18 };
+const SHIP_TAIL = 2.25, SHIP_RAMP = 1.35, SHIP_NOSE = 3.3, SHIP_R = 1.5;   // the hull (world3d.js makeDropshipMesh), longer by 3% a level
+const shipLong = sq => 1 + (Math.max(1, Math.min(8, sq.lvl || 1)) - 1) * 0.03;
+// is the ship of this squad on the ground?
+const shipDown = q => !!(q && q.stand && q.leg === 'ground' && (q.state === 'deployed' || q.state === 'wiped'));
+function shipStand(R, sq, dx, dz) {
+  const L = SHIP_TAIL * shipLong(sq) + SHIP_RAMP, d0 = Math.hypot(dx, dz), a0 = d0 > 0.5 ? Math.atan2(dz, dx) : -Math.PI / 2;
+  let first = null;
+  for (const k of [0, 0.35, -0.35, 0.7, -0.7, 1.1, -1.1, 1.5, -1.5, 2, -2, 2.5, -2.5, Math.PI]) {
+    const ux = Math.cos(a0 + k), uy = Math.sin(a0 + k), x = dx + ux * L, y = dz + uy * L, st = { x, y, ux, uy, rot: Math.atan2(ux, uy) };
+    if (!first) first = st;
+    if (pointInObstacle(R, x, y, 1.9) || pointInObstacle(R, x + ux * 2, y + uy * 2, 1)) continue;
+    if ((R.buildings || []).some(b => !b.destroyed && Math.hypot(b.x - x, b.y - y) < b.r + 2.4)) continue;
+    if ((R.beacons || []).some(b => b.hp > 0 && Math.hypot(b.x - x, b.y - y) < 2.4)) continue;
+    if (R.squads.some(q => q !== sq && q.stand && (q.state === 'dropping' || shipDown(q)) && Math.hypot(q.stand.x - x, q.stand.y - y) < 4.4)) continue;
+    return st;
+  }
+  return first;
+}
+// A raid saved before this rule: the ship of every squad that has landed stands at its landing point again
+function shipsRepair(R) {
+  for (const sq of R.squads || []) {
+    if (sq.state === 'orbit' || sq.stand || !Number.isFinite(sq.dropX) || !Number.isFinite(sq.dropY)) continue;
+    sq.stand = shipStand(R, sq, sq.dropX, sq.dropY);
+    if (sq.state !== 'dropping') setDown(sq);
+  }
+}
+const shipPortal = sq => ({ x: sq.stand.x + sq.stand.ux * 4.4, y: 4.2, z: sq.stand.y + sq.stand.uy * 4.4 });
+function setDown(sq) {
+  sq.departing = false; sq.leg = 'ground'; sq.ramp = 1; sq.baySlide = false; sq.dockScale = 1;
+  sq.shipX = sq.stand.x; sq.shipY = 0.02; sq.shipZ = sq.stand.y; sq.shipRot = sq.stand.rot;
+  sq.shipPitch = 0; sq.shipRoll = 0; sq.shipThrust = 0.06; sq.shipHover = 0.1;
+}
+// ships are solid: a trooper inside one is moved out sideways, a few centimetres a frame, so it walks round
+function resolveShips(ships, u, dt) {
+  for (const q of ships) {
+    const st = q.stand, k = shipLong(q), rx = u.x - st.x, ry = u.y - st.y;
+    const along = clamp(rx * st.ux + ry * st.uy, -(SHIP_TAIL * k - SHIP_R), SHIP_NOSE * k - SHIP_R);
+    const ox = rx - st.ux * along, oy = ry - st.uy * along, d = Math.hypot(ox, oy), need = SHIP_R + UNIT_R * 0.6;
+    if (d >= need) continue;
+    const s = d > 0.02 ? 1 / d : 0, nx = s ? ox * s : -st.uy, ny = s ? oy * s : st.ux, by = Math.min(need - d, 7 * dt);
+    u.x += nx * by; u.y += ny * by;
+  }
+}
+// Portal legs of a drop. The ship comes out of the portal nose first, swings round on its flare and sets down tail to the base.
 function portalArrive(sq, dt) {
   sq.portalT += dt;
-  const T = sq.portalT, P = sq.portal;
+  const T = sq.portalT, P = sq.portal, G = sq.stand || { x: sq.dropX, y: sq.dropY };
   sq.portalA = clamp(T / PORTAL_OPEN, 0, 1);
   if (T < PORTAL_OPEN) { sq.dockScale = 0.04; sq.shipX = P.x; sq.shipY = P.y; sq.shipZ = P.z; return false; }
   const u = clamp((T - PORTAL_OPEN) / PORTAL_FLY, 0, 1), e = smooth01(u);
   sq.dockScale = clamp(u / 0.2, 0.04, 1);
-  sq.shipX = P.x + (sq.dropX - P.x) * e;
-  sq.shipZ = P.z + (sq.dropY - P.z) * e;
-  sq.shipY = P.y + (0.65 - P.y) * e + Math.sin(Math.PI * e) * 0.6;
-  sq.shipRot = Math.atan2(sq.dropX - P.x, sq.dropY - P.z);
+  sq.shipX = P.x + (G.x - P.x) * e;
+  sq.shipZ = P.z + (G.y - P.z) * e;
+  sq.shipY = P.y + (0.02 - P.y) * e + Math.sin(Math.PI * e) * 0.6;
+  sq.shipRot = Math.atan2(G.x - P.x, G.y - P.z) + (sq.stand ? ((sq.num || 1) % 2 ? 1 : -1) * Math.PI * smooth01(clamp((u - 0.25) / 0.6, 0, 1)) : 0);
+  sq.ramp = clamp((u - 0.8) / 0.2, 0, 1);
   sq.shipPitch = 0.16 * (1 - u) - (u > 0.78 ? 0.22 * Math.sin((u - 0.78) / 0.22 * Math.PI) : 0);
   sq.shipRoll = 0;
   sq.shipThrust = 1 - u * 0.75;
@@ -10468,17 +10656,19 @@ function portalArrive(sq, dt) {
 }
 function portalReturn(sq, dt) {
   sq.portalT += dt;
-  const T = sq.portalT, P = sq.portal;
+  const T = sq.portalT, P = sq.portal, G = sq.stand || { x: sq.dropX, y: sq.dropY };
   if (T < PORTAL_UNLOAD) {
-    sq.shipX = sq.dropX; sq.shipY = 0.65; sq.shipZ = sq.dropY; sq.shipThrust = 0.1; sq.shipHover = 0.6; sq.dockScale = 1; sq.portalA = 1;
+    const k = clamp(1 - (PORTAL_UNLOAD - T) / SHIP_SHUT, 0, 1);   // the ramp comes up, the engines rise, the portal opens
+    sq.shipX = G.x; sq.shipY = 0.02 + 0.25 * k * k; sq.shipZ = G.y; sq.shipThrust = 0.1 + 0.2 * k; sq.shipHover = 0.1 + 0.9 * k; sq.dockScale = 1; sq.portalA = k; sq.ramp = 1 - k;
     return false;
   }
+  sq.ramp = 0;
   const u = clamp((T - PORTAL_UNLOAD) / PORTAL_RETURN, 0, 1), e = smooth01(u);
-  sq.shipX = sq.dropX + (P.x - sq.dropX) * e;
-  sq.shipZ = sq.dropY + (P.z - sq.dropY) * e;
-  sq.shipY = 0.65 + (P.y - 0.65) * e + Math.sin(Math.PI * e) * 0.8;
-  // swing round to face the portal while lifting off
-  const face = Math.atan2(P.x - sq.dropX, P.z - sq.dropY), from = Math.atan2(sq.dropX - P.x, sq.dropY - P.z);
+  sq.shipX = G.x + (P.x - G.x) * e;
+  sq.shipZ = G.y + (P.z - G.y) * e;
+  sq.shipY = 0.27 + (P.y - 0.27) * e + Math.sin(Math.PI * e) * 0.8;
+  // the nose points at the portal already
+  const face = Math.atan2(P.x - G.x, P.z - G.y), from = sq.stand ? sq.stand.rot : face;
   let dA = face - from; dA = Math.atan2(Math.sin(dA), Math.cos(dA));
   sq.shipRot = from + dA * smooth01(clamp(u / 0.45, 0, 1));
   sq.shipPitch = -0.14 * Math.sin(Math.PI * clamp(u / 0.5, 0, 1));
@@ -10924,7 +11114,21 @@ function hitBuilding(s, R, b, dmg, src, vsShield, at) {
     return;
   }
   b.hp = Math.max(0, b.hp - dmg);
-  if (b.hp <= 0) destroyRaidBuilding(s, R, b);
+  if (b.hp <= 0) { destroyRaidBuilding(s, R, b); signalSalvage(R, b, src); }
+}
+// Kill salvage (Ruling 360-A, 26 Dec 2026): a gun, a Static Mast or a Reprint Bay the squads bring down pays a little Signal at
+// once, so a good push buys the next broadcast. The Lantern's own kills (broadcasts, hijacked guns) pay nothing and neither does
+// anything before the first landing: a raid is not won from orbit.
+const SALVAGE_TUNE = { gun: 1, mast: 2, bay: 2 };
+function signalSalvage(R, b, src) {
+  const L = R.lantern;
+  if (!L || !b.destroyed || src === 'lantern' || src === 'hijack' || !raidLanded(R)) return 0;
+  const g = b.type === 'mast' ? SALVAGE_TUNE.mast : b.type === 'reprint' ? SALVAGE_TUNE.bay : b.dmg > 0 ? SALVAGE_TUNE.gun : 0;
+  const n = Math.min(g, L.maxSignal - L.signal);
+  if (!(n > 0)) return 0;
+  L.signal += n;
+  R.fx.push({ kind: 'salvage', x: b.x, y: b.y, n, text: '', t: 0.8, maxT: 0.8 });   // ui.js flies it to the Signal bar
+  return n;
 }
 // BROADCAST_TUNE.team: lockdown and purge team members (d.team; every faction's: spore runners, solar wardens, phase
 // stalkers) take `team` of a broadcast's damage. The feed says so the first time a broadcast hits one.
@@ -11149,6 +11353,7 @@ function blackoutAffectsBuilding(b) {
 function useBroadcast(s, abId, wx, wz, bldgId) {
   const R = s.raid;
   if (!R || R.status !== 'active' || !R.lantern) return { ok: false, msg: 'No active raid.' };
+  if (R.pullOut) return { ok: false, msg: OUT_MSG };
   const ab = BROADCASTS[abId];
   if (!ab) return { ok: false, msg: 'Unknown broadcast.' };
   if (!broadcastUnlocked(s, abId)) return { ok: false, msg: `${ab.name} opens at ${ab.unlock} Signal Node${ab.unlock === 1 ? '' : 's'} (${unlockProgress(s)}/${ab.unlock}).` };
@@ -11250,6 +11455,7 @@ function useBroadcast(s, abId, wx, wz, bldgId) {
 function useSquadAbility(s, squadId) {
   const R = s.raid;
   if (!R || R.status !== 'active') return { ok: false, msg: 'No active raid.' };
+  if (R.pullOut) return { ok: false, msg: OUT_MSG };
   const sq = R.squads.find(q => q.id === squadId);
   if (!sq || sq.state !== 'deployed') return { ok: false, msg: 'That squad is not on the ground yet.' };
   const ab = SQUAD_ABILITIES[sq.ability];
@@ -11325,11 +11531,78 @@ function comboMade(R, id, x, y, text) {
   R.fx.push({ kind: 'order', x, y, text: text && 'COMBO \u00b7 ' + text, color: '#ffd23a', t: 1.6, maxT: 1.6 });
 }
 
+// A squad stands in ranks with a front (Ruling 360-A): Breakers and Bulwarks first, Gunners, Rocketeers and Wisps behind them,
+// Medics, Spotters and Howitzers last. Five to a rank, 1.1 m apart, 1.5 m between ranks. (ux, uy) is the way they look. The
+// average is taken off the places, because "arrived" is judged by the squad's middle.
+const RANK = { bulwark: 0, scrapper: 0, lancer: 1, wisp: 1, rocket: 1, medic: 2, sniper: 2, howitzer: 2 };
+function faceSquad(sq, ux, uy) {
+  const d = Math.hypot(ux, uy), L = (sq.members || []).filter(m => m.hp > 0);
+  if (!(d > 0.05) || !L.length) return;
+  ux /= d; uy /= d;
+  const ranks = [[], [], []];
+  for (const m of L) ranks[RANK[m.type] || 0].push(m);
+  let f = 0, mx = 0, my = 0;
+  for (const r of ranks) for (let i = 0; i < r.length; i += 5) {
+    const line = r.slice(i, i + 5);
+    line.forEach((m, k) => {
+      const side = (k - (line.length - 1) / 2) * 1.1;
+      m.ox = ux * f - uy * side; m.oy = uy * f + ux * side;
+      mx += m.ox; my += m.oy;
+    });
+    f -= 1.5;
+  }
+  mx /= L.length; my /= L.length;
+  for (const m of L) { m.ox -= mx; m.oy -= my; }
+}
+// what a squad standing at (x, y) has to look at: the nearest live gun, or with `troops` also the nearest enemy trooper
+function facingFoe(R, x, y, troops) {
+  let g = null, bd = Infinity;
+  const see = o => { const d = Math.hypot(o.x - x, o.y - y); if (d < bd) { bd = d; g = o; } };
+  for (const b of R.buildings || []) if (!b.destroyed && !b.converted && b.dmg > 0 && !b.isCore) see(b);
+  if (troops) for (const e of R.defenders || []) if (e.hp > 0) see(e);
+  return g || { x: 0, y: 0 };   // no gun left: the core
+}
+
+// Where a landing reaches a Reprint Bay before its response team steps out (Ruling 360-A; measured: up to 10 m from the ship to
+// the bay's edge 63% wins, to 16 m 53%, further 6%). World3d.js paints it on the ring, ui.js gives such a hand landing the bay.
+const LAND_TUNE = { near: 10, far: 16 };
+function bayGap(b, x, y) { return Math.hypot(b.x - x, b.y - y) - (b.r || 0); }
+// the bays that will still print a response team
+function printBays(R) {
+  if (!R || !R.resp || R.resp.done) return [];
+  return (R.buildings || []).filter(b => b.type === 'reprint' && !b.destroyed && !b.converted && !b.respSent);
+}
+// the bay a ship set down at (x, y) goes for first: the nearest live one in reach that no Static Mast wards. None in the first raid.
+function landingBay(R, x, y) {
+  if (!R || R.firstRaid) return null;
+  return printBays(R).filter(b => !bayGuard(R, b) && bayGap(b, x, y) <= LAND_TUNE.near).sort((a, b) => bayGap(a, x, y) - bayGap(b, x, y))[0] || null;
+}
+// The parts of a ring of radius r from which a bay's edge is within `reach` metres, cut to the open drop zones: [[a0, a1], …]
+// in atan2(y, x) angles, a0 < a1.
+function bayArcs(R, b, r, reach) {
+  const d = Math.hypot(b.x, b.y), D = reach + (b.r || 0), TAU = Math.PI * 2;
+  let half;
+  if (d < 1e-6) half = r <= D ? Math.PI : 0;
+  else { const c = (r * r + d * d - D * D) / (2 * r * d); half = c <= -1 ? Math.PI : c >= 1 ? 0 : Math.acos(c); }
+  if (!(half > 0)) return [];
+  const mid = Math.atan2(b.y, b.x), a0 = mid - half, a1 = mid + half, Z = (R.dropZones || []).filter(z => z && z.a0 != null && z.a1 != null);
+  if (!Z.length) return [[a0, a1]];
+  const out = [];
+  for (const z of Z) {
+    let z0 = z.a0, z1 = z.a1;
+    while (z1 <= z0) z1 += TAU;
+    if (z1 - z0 >= TAU - 1e-4) return [[a0, a1]];
+    for (let k = -3; k <= 3; k++) { const lo = Math.max(a0, z0 + k * TAU), hi = Math.min(a1, z1 + k * TAU); if (hi - lo > 1e-4) out.push([lo, hi]); }
+  }
+  return out.sort((p, q) => p[0] - q[0]);
+}
+
 function deployDropship(s, squadId, wx, wz, opts) {
   const R = s.raid;
   if (!R || R.status !== 'active') return { ok: false, msg: 'No active raid.' };
   const sq = R.squads.find(x => x.id === squadId);
   if (!sq || sq.state !== 'orbit') return { ok: false, msg: 'Squad is not waiting aboard the Lantern.' };
+  if (R.pullOut) return { ok: false, msg: OUT_MSG };
   const cost = launchCost(s, R, sq);
   if (cost > 0 && (s.res.power || 0) < cost) return { ok: false, msg: `Launching ${sq.name} burns ${cost} Power. You have ${Math.floor(s.res.power || 0)}.` };
   const arenaR = R.arenaR || 14;
@@ -11371,9 +11644,9 @@ function deployDropship(s, squadId, wx, wz, opts) {
   // Keep drop spot clear of impassable arena obstacles
   const clearDrop = clearSpot(R, dx, dz, 0.8);
   dx = clamp(clearDrop.x, -maxB, maxB); dz = clamp(clearDrop.y, -maxB, maxB);
-  // another ship still coming in or on the ground there: set down beside it (spreadLanding)
+  // another ship still coming in or standing there: set down beside it (spreadLanding)
   const taken = [];
-  for (const q of R.squads) if (q !== sq && (q.state === 'dropping' || (q.state === 'deployed' && q.departing && q.leg !== 'bay'))) taken.push({ x: q.dropX, y: q.dropY });
+  for (const q of R.squads) if (q !== sq && (q.state === 'dropping' || shipDown(q) || (q.state === 'deployed' && q.departing && q.leg !== 'bay'))) taken.push({ x: q.dropX, y: q.dropY });
   if (taken.length) { const p = spreadLanding(arenaR, R.buildings, R.beacons, taken, dx, dz); dx = p.x; dz = p.y; }
   if (cost > 0) { s.res.power -= cost; R.launchSpent = (R.launchSpent || 0) + cost; }
   bumpLife(s, 'launches', 1);   // Beryl task: launch 10 Dropships (8 Dec 2026)
@@ -11392,8 +11665,8 @@ function deployDropship(s, squadId, wx, wz, opts) {
   sq.portalT = 0;
   // The portal opens on the outer side of the drop point, facing inward, so the ship always flies toward the
   // base. A drop at the very centre falls back to opening on the far side.
-  const dOut = Math.hypot(dx, dz), ox = dOut > 0.5 ? dx / dOut : 0, oz = dOut > 0.5 ? dz / dOut : -1;
-  sq.portal = { x: dx + ox * 4.8, y: 4.2, z: dz + oz * 4.8 };
+  sq.stand = shipStand(R, sq, dx, dz); sq.ramp = 0;
+  sq.portal = shipPortal(sq);
   sq.portalA = 0;
   sq.dropSpeedMul = R.stagingBonus ? WORLD_SPECS.staging.dropSpeedMul : 1;
   sq.dropDur = (PORTAL_OPEN + PORTAL_FLY) / sq.dropSpeedMul;
@@ -11437,6 +11710,8 @@ function deployDropship(s, squadId, wx, wz, opts) {
       idx++;
     }
   }
+  faceSquad(sq, -dx, -dz);   // they step off the ramp with the front rank toward the core
+  for (const m of sq.members) { m.x = dx + m.ox; m.y = dz + m.oy; }
   const nextOrbit = R.squads.find(x => x.state === 'orbit');
   R.selectedSquadId = nextOrbit ? nextOrbit.id : sq.id;
   R.selAll = false;
@@ -11453,7 +11728,7 @@ function firstRaidCommanded(R) {
 }
 function orderSquadTarget(s, squadId, buildingId) {
   const R = s.raid;
-  if (!R || R.status !== 'active') return false;
+  if (!R || R.status !== 'active' || R.pullOut) return false;
   const sq = R.squads.find(x => x.id === squadId);
   const b = R.buildings.find(x => x.id === buildingId && raidFoeable(x));
   // a squad still dropping takes the order for when it lands (7 Dec 2026, playtests: focus taps were refused until then)
@@ -11473,7 +11748,7 @@ function orderSquadTarget(s, squadId, buildingId) {
 // heal), to get out of a pulse ring or across open ground. Both end when the squad arrives and it picks its own target.
 function orderSquadMove(s, squadId, wx, wz, mode) {
   const R = s.raid;
-  if (!R || R.status !== 'active') return false;
+  if (!R || R.status !== 'active' || R.pullOut) return false;
   const sq = R.squads.find(x => x.id === squadId);
   if (!sq || (sq.state !== 'deployed' && sq.state !== 'dropping')) return false;
   const maxB = (R.arenaR || 14) + 5.5;
@@ -11482,6 +11757,7 @@ function orderSquadMove(s, squadId, wx, wz, mode) {
   sq.moveMode = mode === 'rush' ? 'rush' : 'attack';
   sq.targetId = null;
   sq.retreating = false; sq.retreatBeaconId = null;
+  const foe = facingFoe(R, mx, mz, false); faceSquad(sq, foe.x - mx, foe.y - mz);   // where they end up, the front rank looks at the nearest gun
   firstRaidCommanded(R);
   R.fx.push({ kind: 'move', x: mx, y: mz, text: mode === 'rush' ? 'RUSH' : '', color: '#38e8b0', t: 0.85, maxT: 0.85 });
   return true;
@@ -11489,7 +11765,7 @@ function orderSquadMove(s, squadId, wx, wz, mode) {
 // Auto: drop the focus and any move/retreat order; the squad picks its own targets again (troops near it first)
 function orderSquadAuto(s, squadId) {
   const R = s.raid;
-  if (!R || R.status !== 'active') return false;
+  if (!R || R.status !== 'active' || R.pullOut) return false;
   const sq = R.squads.find(x => x.id === squadId);
   if (!sq || (sq.state !== 'deployed' && sq.state !== 'dropping')) return false;
   sq.targetId = null; sq.movePos = null; sq.moveMode = null; sq.retreating = false; sq.retreatBeaconId = null;
@@ -11498,17 +11774,19 @@ function orderSquadAuto(s, squadId) {
 // Hold: the squad stays where it stands and fights only what comes into weapon range, until it gets another order
 function orderSquadHold(s, squadId) {
   const R = s.raid;
-  if (!R || R.status !== 'active') return false;
+  if (!R || R.status !== 'active' || R.pullOut) return false;
   const sq = R.squads.find(x => x.id === squadId);
   if (!sq || (sq.state !== 'deployed' && sq.state !== 'dropping') || !sq.members.some(m => m.hp > 0)) return false;
   sq.movePos = { x: sq.x, y: sq.y };
   sq.moveMode = 'hold';
   sq.targetId = null;
   sq.retreating = false; sq.retreatBeaconId = null;
+  const foe = facingFoe(R, sq.x, sq.y, true); faceSquad(sq, foe.x - sq.x, foe.y - sq.y);
   R.fx.push({ kind: 'move', x: sq.x, y: sq.y, text: 'HOLD', color: '#38e8b0', t: 0.85, maxT: 0.85 });
   return true;
 }
-// Retreat (Founder #786): rush back to the nearest live Relay Beacon bubble or the squad's landing/extraction point,
+// Retreat (Founder #786): rush back to the nearest live Relay Beacon bubble or the squad's ship (Ruling 357: it stands at the
+// landing point, dropX/dropY is the foot of its ramp),
 // whichever is closer, and STAY locked in retreat until extracted or explicitly given a new player order — never
 // auto-acquiring or walking back toward combat targets.
 function retreatDestination(R, sq) {
@@ -11522,7 +11800,7 @@ function retreatDestination(R, sq) {
 }
 function orderSquadRetreat(s, squadId) {
   const R = s.raid;
-  if (!R || R.status !== 'active') return false;
+  if (!R || R.status !== 'active' || R.pullOut) return false;
   const sq = R.squads.find(x => x.id === squadId);
   if (!sq || (sq.state !== 'deployed' && sq.state !== 'dropping') || !sq.members.some(m => m.hp > 0)) return false;
   const to = retreatDestination(R, sq);
@@ -11546,6 +11824,120 @@ function setSquadAutoSkill(s, squadId, on) {
   const ds = (s.dropships || []).find(d => d.id === squadId);
   if (ds) { if (on) delete ds.autoSkill; else ds.autoSkill = false; }
   return true;
+}
+
+// ---- The run to the ships (Ruling 357). startPullOut: every trooper on the ground gets a ship (its own first; if that one is
+// gone, the nearest with free seats) and runs for its ramp. Nothing else can be ordered. Squads still in the air come home
+// unhurt. { ok, run }: run false when nobody is on the ground (the raid is simply left, as before).
+const OUT_MSG = 'Everyone is running for the ships.';
+const running = m => m.hp > 0 && !m.aboard;
+function startPullOut(s) {
+  const R = s.raid;
+  if (!R || R.status !== 'active') return { ok: false, run: false };
+  if (R.pullOut) return { ok: true, run: true };
+  shipsRepair(R);
+  const out = R.squads.filter(q => q.state === 'dropping' || (q.state === 'deployed' && q.members.some(m => m.hp > 0)));
+  if (!out.length) return { ok: true, run: false };
+  const seats = new Map(R.squads.filter(shipDown).map(q => [q, q.initialCount || q.members.length]));
+  for (const q of out) if (seats.has(q)) seats.set(q, seats.get(q) - q.members.filter(m => m.hp > 0).length);
+  let n = 0, slow = Infinity;
+  for (const q of out) {
+    q.targetId = null; q.movePos = null; q.moveMode = null; q.retreating = true; q.retreatBeaconId = null; q.dashT = 0; q.suppressT = 0;
+    for (const m of q.members) if (m.hp > 0) {
+      m.slot = null; m.spotK = null; m.waiting = null; m.holdSet = false;
+      if (q.state === 'dropping') { m.aboard = true; m.boardT = RETREAT_TUNE.board; continue; }
+      let to = shipDown(q) ? q : null;
+      if (!to) { let bd = Infinity; for (const [p, free] of seats) { const d = Math.hypot(p.dropX - m.x, p.dropY - m.y); if (free > 0 && d < bd) { bd = d; to = p; } } if (to) seats.set(to, seats.get(to) - 1); }
+      m.shipId = to ? to.id : q.id; n++; slow = Math.min(slow, m.speed);
+    }
+  }
+  const way = 2 * Math.SQRT2 * ((R.arenaR || 14) + 5.5), U = R.uplink;   // from one corner a ship can land in to the other
+  R.pullOut = { t: 0, n, limit: n ? way / (slow * RETREAT_TUNE.speed) * (1 + RETREAT_TUNE.spare) : 1, uplink: U && U.need ? clamp(U.progress / U.need, 0, 1) : 0, lost: R.squads.reduce((a, q) => a + (q.members || []).filter(m => !(m.hp > 0)).length, 0) };
+  for (const b of R.buildings) if (b.range > 0) b.range *= RETREAT_TUNE.guns;
+  for (const d of R.defenders) if (d.range > 0) d.range *= RETREAT_TUNE.guns;
+  R.activeAbility = null; R.selAll = true; if (U) { U.holders = 0; U.foes = 0; }
+  raidEvent(R, 'warn', 'Everyone runs for the ships', { out: true });
+  return { ok: true, run: true };
+}
+// The way to a ramp round everything solid: a map of the field in cells of WAY m, each with its distance to the ramp's foot. Made once a
+// ship and thrown away with the raid (never saved); it is made again when a structure falls. Straight runs ended in the pocket between
+// two buildings: 60 troopers in the test that runs every field.
+const WAY = 0.8, ways = new WeakMap();
+function wayHome(R, ship) {
+  let W = ways.get(R); const sig = R.buildings.reduce((n, b) => n + (b.destroyed ? 1 : 0), 0);
+  if (!W || W.sig !== sig) ways.set(R, W = { sig, by: {} });
+  if (W.by[ship.id]) return W.by[ship.id];
+  if (W.t === R.t) return null; W.t = R.t;   // one map a frame; until it is there the squad runs straight
+  const half = (R.arenaR || 14) + 9, n = Math.ceil(2 * half / WAY), D = new Float32Array(n * n).fill(Infinity), shut = new Uint8Array(n * n), at = i => (i + 0.5) * WAY - half, cell = v => clamp(Math.floor((v + half) / WAY), 0, n - 1);
+  const close = (x, y, r, f) => { for (let j = cell(y - r); j <= cell(y + r); j++) for (let i = cell(x - r); i <= cell(x + r); i++) if (f(at(i), at(j))) shut[j * n + i] = 1; };
+  for (const b of R.buildings) if (!b.destroyed) close(b.x, b.y, b.r + UNIT_R, (x, y) => Math.hypot(x - b.x, y - b.y) < b.r + UNIT_R + 0.1);
+  for (const o of R.obstacles || []) if (o) close(o.x, o.y, Math.max(o.w || 0, o.h || 0, 2 * (o.r || 0)) / 2 + 1, (x, y) => !!pointInObstacle({ obstacles: [o] }, x, y, UNIT_R + 0.1));
+  for (const q of R.squads) if (shipDown(q)) { const st = q.stand; close(st.x, st.y, 5, (x, y) => { const rx = x - st.x, ry = y - st.y, a = rx * st.ux + ry * st.uy, c = Math.abs(ry * st.ux - rx * st.uy); return a > -SHIP_TAIL * shipLong(q) && a < SHIP_NOSE * shipLong(q) && c < SHIP_R + 0.3; }); }
+  const c0 = cell(ship.dropY) * n + cell(ship.dropX), Q = [[c0]]; D[c0] = 0; shut[c0] = 0;   // Q: cells by distance in tenths of a cell
+  for (let k = 0; k < Q.length; k++) { const L = Q[k]; if (!L) continue; for (const c of L) { if (D[c] !== k) continue; const cx = c % n, cy = (c - cx) / n;
+    for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) { if (!i && !j) continue; const x = cx + i, y = cy + j; if (x < 0 || y < 0 || x >= n || y >= n) continue; const e = y * n + x; if (shut[e] || (i && j && (shut[cy * n + x] || shut[y * n + cx]))) continue; const d = k + (i && j ? 14 : 10); if (d < D[e]) { D[e] = d; (Q[d] || (Q[d] = [])).push(e); } } } }
+  return W.by[ship.id] = { D, n, at, cell, shut };
+}
+// where to run next: straight at the ramp when nothing is in between, else the furthest cell of the way that can be seen from here
+function nextStep(G, m, gx, gy) {
+  if (!G) return { x: gx, y: gy };
+  const open = (x1, y1) => { const d = Math.hypot(x1 - m.x, y1 - m.y), k = Math.ceil(d / 0.4); for (let i = 1; i < k; i++) if (G.shut[G.cell(m.y + (y1 - m.y) * i / k) * G.n + G.cell(m.x + (x1 - m.x) * i / k)]) return false; return true; };
+  if (open(gx, gy)) return { x: gx, y: gy };
+  let c = G.cell(m.y) * G.n + G.cell(m.x), best = null;
+  if (!Number.isFinite(G.D[c])) { let bd = Infinity; const cx = c % G.n, cy = (c - cx) / G.n; for (let j = -3; j <= 3; j++) for (let i = -3; i <= 3; i++) { const x = cx + i, y = cy + j; if (x < 0 || y < 0 || x >= G.n || y >= G.n) continue; const e = y * G.n + x, d = G.D[e] + 12 * Math.hypot(i, j); if (d < bd) { bd = d; best = e; } } if (best == null) return { x: gx, y: gy }; return { x: G.at(best % G.n), y: G.at((best - best % G.n) / G.n) }; }
+  for (let k = 0; k < 12 && G.D[c] > 0; k++) {
+    let nx = c, nd = G.D[c]; const cx = c % G.n, cy = (c - cx) / G.n;
+    for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) { const x = cx + i, y = cy + j; if (x < 0 || y < 0 || x >= G.n || y >= G.n || (i && j && (G.shut[cy * G.n + x] || G.shut[y * G.n + cx]))) continue; const e = y * G.n + x; if (G.D[e] < nd) { nd = G.D[e]; nx = e; } }
+    if (nx === c) break; c = nx; const p = { x: G.at(c % G.n), y: G.at((c - c % G.n) / G.n) }; if (k && !open(p.x, p.y)) break; best = p;
+  }
+  return best || { x: gx, y: gy };
+}
+// one frame of the run for one squad
+function runHome(R, sq, liveM, dt) {
+  const T = RETREAT_TUNE;
+  for (let i = 0; i < liveM.length; i++) {
+    const m = liveM[i], ship = R.squads.find(q => q.id === m.shipId) || sq;
+    if (m.cd > 0) m.cd -= dt;
+    if (m.swingT > 0) m.swingT = Math.max(0, m.swingT - dt);
+    m.moving = false;
+    if (m.stunT > 0) { m.stunT = Math.max(0, m.stunT - dt); continue; }
+    const dx = ship.dropX - m.x, dy = ship.dropY - m.y, d = Math.hypot(dx, dy);
+    if (d <= T.foot && shipDown(ship) && !(ship.boardCd > 0)) { ship.boardCd = T.every; goAboard(m, ship); continue; }
+    if (m.rootT > 0 || d < 0.05) continue;
+    const boosted = m.surged = inZone(R.fields, m.x, m.y), step = Math.min(d, m.speed * T.speed * (boosted ? 1.25 : 1) * (m.slowT > 0 ? 0.72 : 1) * dt);
+    const to = nextStep(wayHome(R, ship), m, ship.dropX, ship.dropY), ex = to.x - m.x, ey = to.y - m.y, el = Math.hypot(ex, ey) || 1;
+    m.x += ex / el * step; m.y += ey / el * step;
+    m.rot = m.travelRot = Math.atan2(ex, ey); m.moving = true;
+    m.walkT = (m.walkT || 0) + dt * m.speed * 2.4;
+    for (let j = i + 1; j < liveM.length; j++) {
+      const o = liveM[j], sx = m.x - o.x, sy = m.y - o.y, sd = Math.hypot(sx, sy);
+      if (sd > 0.001 && sd < 0.8) { const p = (0.8 - sd) * 0.3; m.x += sx / sd * p; m.y += sy / sd * p; o.x -= sx / sd * p; o.y -= sy / sd * p; }
+    }
+  }
+}
+function goAboard(m, ship) { m.aboard = true; m.boardT = 0; m.shipId = ship.id; m.bx = m.x; m.by = m.y; m.stunT = 0; m.jammed = false; m.hitFlash = 0; }
+// after everything else in a frame: who is aboard, which ship leaves, and when it is over
+function pullOutTick(R, dt) {
+  const P = R.pullOut, T = RETREAT_TUNE;
+  P.t += dt;
+  const all = [];
+  for (const q of R.squads) { if (q.boardCd > 0) q.boardCd = Math.max(0, q.boardCd - dt); for (const m of q.members || []) if (m.hp > 0) { all.push(m); if (m.aboard) { m.boardT = (m.boardT || 0) + dt; m.moving = m.boardT < T.board; m.walkT = (m.walkT || 0) + dt * m.speed * 2.4; } } }
+  if (P.t >= P.limit) for (const m of all) if (!m.aboard) {
+    let to = null, bd = T.reach;
+    for (const q of R.squads) if (shipDown(q)) { const d = Math.hypot(q.dropX - m.x, q.dropY - m.y); if (d < bd) { bd = d; to = q; } }
+    if (to) goAboard(m, to); else { m.hp = 0; m.left = true; }
+  }
+  if (!all.some(m => m.hp > 0)) { R.status = 'defeat'; raidEvent(R, 'defeat', 'Squads lost', { sub: 'Nobody reached a ship' }); return; }
+  let gone = true, k = 0;
+  for (const q of R.squads) {
+    if (q.state === 'orbit' || !q.stand) continue;
+    if (shipDown(q)) {
+      const busy = all.some(m => m.shipId === q.id && m.hp > 0 && (!m.aboard || m.boardT < T.board));
+      if (!busy && P.t >= 0.5 + T.lift * k++) { q.departing = true; q.leg = 'portalBack'; q.portalT = PORTAL_UNLOAD - SHIP_SHUT; q.departT = 0; q.portal = shipPortal(q); q.portalA = 0; R.fx.push({ kind: 'drop', cue: 'lift', x: q.stand.x, y: q.stand.y, text: '', color: '#60a5fa', t: 0.6, maxT: 0.6 }); }
+    }
+    if (q.leg !== 'bay') gone = false;
+  }
+  if (gone) { R.status = 'retreat'; raidEvent(R, 'defeat', 'Retreat', { sub: `${all.filter(m => m.hp > 0).length} came home` }); }
 }
 
 // Auto-target: nearest structure, with armed defences and masts pulled forward. Once the firewall is
@@ -11677,6 +12069,7 @@ function tickRaid(s, dt) {
     }
   }
   if (R.status !== 'active') return;
+  shipsRepair(R);
   R.t += dt;
   ratingKills(R); ratingWatch(R);
   const L = R.lantern;
@@ -11684,7 +12077,8 @@ function tickRaid(s, dt) {
   if (L.signal == null) { L.signal = SIGNAL_TUNE.start; L.maxSignal = SIGNAL_TUNE.max; }
   if (R.clockOn) {
     R.timeLeft -= dt;
-    if (R.timeLeft <= 0) { R.timeLeft = 0; R.status = 'timeout'; raidEvent(R, 'defeat', 'Out of time', { sub: 'STATIC holds the base' }); return; }
+    if (R.timeLeft <= 0 && R.pullOut) R.timeLeft = 0;   // the run has its own end (pullOutTick)
+    else if (R.timeLeft <= 0) { R.timeLeft = 0; R.status = 'timeout'; raidEvent(R, 'defeat', 'Out of time', { sub: 'STATIC holds the base' }); return; }
     // Signal only flows once the incursion is committed (Null Monoliths tax each broadcast instead: broadcastCost)
     L.signal = Math.min(L.maxSignal, L.signal + Math.max(0.05, signalRegen(R)) * dt);
   }
@@ -11724,7 +12118,7 @@ function tickRaid(s, dt) {
   }
 
   const allUnits = [];
-  for (const sq of R.squads) if (sq.state === 'deployed') for (const m of sq.members) if (m.hp > 0) {
+  for (const sq of R.squads) if (sq.state === 'deployed') for (const m of sq.members) if (m.hp > 0 && !m.aboard) {
     if (m.hitFlash > 0) m.hitFlash = Math.max(0, m.hitFlash - dt);
     if (m.rootT > 0) m.rootT = Math.max(0, m.rootT - dt);
     if (m.slowT > 0) m.slowT = Math.max(0, m.slowT - dt);
@@ -11913,7 +12307,7 @@ function tickRaid(s, dt) {
 
   // The uplink: progress while SIGNAL troops stand in the ring, drains when they don't
   const core = R.buildings.find(b => b.isCore);
-  if (R.uplink && core) {
+  if (R.uplink && core && !R.pullOut) {   // during a pull-out the hold stands still: nobody is holding it
     const U = R.uplink;
     let n = 0, quick = false;
     for (const m of allUnits) if (Math.hypot(m.x - U.x, m.y - U.y) <= U.radius) { n++; if (!quick && inZone(R.fields, m.x, m.y)) quick = true; }
@@ -12063,7 +12457,7 @@ function tickRaid(s, dt) {
   // Reinforcements (6 Dec 2026): 40 s after the alarm (the first mast or core hit), or from 75 s at the latest, the
   // base calls in conscripts from the core, more each time,
   // so a stalled raid gets harder and the clock matters. They come for the squads.
-  if (R.clockOn && !R.test) {
+  if (R.clockOn && !R.test && !R.pullOut) {
     const elapsed = (R.clockMax ?? RAID_CLOCK) - R.timeLeft, RT = REINFORCE_TUNE;
     if (elapsed >= Math.min(RT.after, R.alarmAt != null ? R.alarmAt + RT.alarm : Infinity)) {
       R.reinfT = (R.reinfT == null ? 0 : R.reinfT) - dt;
@@ -12172,6 +12566,8 @@ function tickRaid(s, dt) {
   let spotTaken = R.uplink ? new Map() : null;
   if (spotTaken) for (const m of allUnits) if (m.spotK != null) { if (spotTaken.has(m.spotK)) m.spotK = null; else spotTaken.set(m.spotK, m.id); }
   for (const sq of R.squads) {
+    if (sq.leg === 'ground' && sq.portal) { sq.portalA = Math.max(0, (sq.portalA || 0) - dt / PORTAL_CLOSE); if (!sq.portalA) sq.portal = null; }   // the portal closes behind a ship that has landed
+    if (sq.state === 'wiped' && sq.departing && sq.leg === 'portalBack' && portalReturn(sq, dt)) { sq.departing = false; sq.leg = 'bay'; sq.portal = null; sq.portalA = 0; }
     if (sq.state === 'orbit' || sq.state === 'wiped') continue;
     if (sq.state === 'dropping') {
       const dMul = sq.dropSpeedMul || 1;
@@ -12180,8 +12576,7 @@ function tickRaid(s, dt) {
         if (portalArrive(sq, dt * dMul)) {
           sq.state = 'deployed';
           if (R.firstLandT == null) R.firstLandT = R.t; // raidLanded: broadcasts and razing pay in full from here
-          sq.departing = true; sq.leg = 'portalBack'; sq.portalT = 0; sq.departT = 0;
-          sq.shipX = sq.dropX; sq.shipY = 0.65; sq.shipZ = sq.dropY;
+          setDown(sq); sq.portalT = 0; sq.departT = 0;   // the ship stays (Ruling 357)
           R.fx.push({ kind: 'drop', cue: 'land', troops: sq.members.length, x: sq.dropX, y: sq.dropY, text: '', color: '#60a5fa', t: 0.6, maxT: 0.6 });
         }
         continue;
@@ -12205,11 +12600,7 @@ function tickRaid(s, dt) {
         if (u >= 1) {
           sq.state = 'deployed';
           if (R.firstLandT == null) R.firstLandT = R.t;
-          sq.departing = true; sq.leg = 'cruise'; sq.cruiseT = 0; sq.departT = 0;
-          sq.shipX = sq.dropX; sq.shipY = 0.65; sq.shipZ = sq.dropY;
-          sq.dockScale = 1; sq.baySlide = false;
-          const home = lanternGate(L, sq);
-          sq.path = flightPath(R, sq.dropX, 0.65, sq.dropY, home.x, home.y, home.z);
+          setDown(sq); sq.departT = 0;
           R.fx.push({ kind: 'drop', cue: 'land', troops: sq.members.length, x: sq.dropX, y: sq.dropY, text: '', color: '#60a5fa', t: 0.6, maxT: 0.6 });
         }
       }
@@ -12247,13 +12638,15 @@ function tickRaid(s, dt) {
       sq.shipPitch = 0; sq.shipRoll = 0; sq.shipThrust = 0; sq.shipHover = 0.15;
     }
 
-    const liveM = sq.members.filter(m => m.hp > 0);
+    const liveM = sq.members.filter(running);
+    if (R.pullOut && !liveM.length && sq.members.some(m => m.hp > 0)) continue;   // all aboard
     if (!liveM.length) { sq.state = 'wiped'; raidEvent(R, 'loss', `${String(sq.name).replace(/^Dropship /, '')} is down`); continue; }
 
     let cx = 0, cy = 0;
     for (const m of liveM) { cx += m.x; cy += m.y; }
     sq.x = cx / liveM.length; sq.y = cy / liveM.length;
     if (sq.dashCd == null) sq.dashCd = 0;
+    if (R.pullOut) { runHome(R, sq, liveM, dt); continue; }
     // Founder #786: keep retreating squads locked onto their safe rally/extraction point (if a target beacon falls,
     // fall back to the nearest surviving beacon or the landing point), and never dash or auto-acquire targets!
     if (sq.retreating) {
@@ -12624,7 +13017,7 @@ function tickRaid(s, dt) {
       }
     }
   }
-  const visible = allUnits.filter(m => m.hp > 0).concat(liveBeacons);
+  const visible = allUnits.filter(running).concat(liveBeacons);
   const inRing = m => R.uplink && Math.hypot(m.x - R.uplink.x, m.y - R.uplink.y) <= R.uplink.radius;
 
   // Mobile defenders investigate the last reported impact and return to their posts or routes when it goes quiet.
@@ -12885,11 +13278,12 @@ function tickRaid(s, dt) {
     }
   }
   for (const d of liveD) resolveSolid(R, d);
-  for (const m of allUnits) resolveSolid(R, m);
+  for (const m of allUnits) if (!m.aboard) resolveSolid(R, m);
+  if (!s._offline) { const ships = R.squads.filter(shipDown); if (ships.length) { for (const m of allUnits) if (!m.aboard) resolveShips(ships, m, dt); for (const d of liveD) resolveShips(ships, d, dt); } }
   // Pulse dodge (7 Dec 2026, playtests): while the purge pulse charges, a trooper that stood outside its ring does not
   // step into it on its own (a squad moved out of it walked straight back in on auto-engage and took the hit). A Move or
   // Rush order into the ring still goes; once the pulse fires they close in again.
-  const pz = R.shells.find(sh => sh.kind === 'pulse' && sh.side === 'red');
+  const pz = R.pullOut ? null : R.shells.find(sh => sh.kind === 'pulse' && sh.side === 'red');   // on the run nobody waits outside the ring
   if (pz) for (const m of allUnits) {
     const sq = R.squads.find(q => q.id === m.sqId);
     if (sq && sq.movePos && sq.moveMode !== 'hold') continue;
@@ -12976,6 +13370,7 @@ function tickRaid(s, dt) {
     }
   }
 
+  if (R.pullOut) { if (R.status === 'active') pullOutTick(R, dt); return; }
   const anyOrbit = R.squads.some(sq => sq.state === 'orbit' || sq.state === 'dropping');
   const anyAlive = R.squads.some(sq => sq.state === 'deployed' && sq.members.some(m => m.hp > 0));
   if (!anyOrbit && !anyAlive && R.status === 'active') { R.status = 'defeat'; raidEvent(R, 'defeat', 'Squads lost', { sub: 'Every squad is down' }); }
@@ -13017,7 +13412,8 @@ const RAID_DEFEAT_SALVAGE = 0.2;
 // every pull-out kept its Beryl). pullOut: the share of the loot a pull-out keeps (leaving before the overwrite, or
 // the clock running out), and it keeps no Beryl; orbit: the share a structure pays when it falls before any squad
 // has landed; recent: the share a raid pays when it starts within recentSecs of the end of the last raid on the same base
-// (any raid that started its clock; echo reclaims count and pay it too, offline sorties pay it). Keys round down.
+// (a raid that was won, pulled out of or ran out of time; echo reclaims count and pay it too, offline sorties pay it). A raid that
+// was wiped out does not start it (25 Dec 2026): it brought next to nothing home, so the next try pays in full. Keys round down.
 // Wreckage takes the same shares. A won raid keeps the clean-win bonus on top.
 // Retry-loot penalty (8 Dec 2026): a raid within recentSecs of the last one at the same base pays `recent` of its loot. PENDING REVIEW
 // (beta audit P1-3); left unchanged by the owner's decision, not tuned in this pass.
@@ -13028,9 +13424,10 @@ function raidLanded(R) {
   if (R.firstLandT == null && (R.squads || []).some(q => q.state === 'deployed' || q.state === 'wiped')) R.firstLandT = R.firstDropT != null ? R.firstDropT : (R.t || 0);
   return R.firstLandT != null;
 }
-// A pull-out: the raid ends neither won nor wiped out (the player leaves, or the clock runs out). Simulations pay nothing.
+// A pull-out: the raid ends neither won nor wiped out (the player leaves, 'retreat' since Ruling 357, or the clock runs out). Simulations pay nothing.
+// A retreat is not a lost raid (raidAttemptOutcome gives null): it does not use up one of the two halved trainings (FIRST_LOSS), and its dead train at full time.
 function raidPulledOut(R) { return !!R && !R.test && R.status !== 'victory' && R.status !== 'defeat'; }
-// The 10-minute rule (RAID_LOOT_TUNE.recent): s.raidedAt[baseId] is the game time (s.t) the last raid there ended
+// The 10-minute rule (RAID_LOOT_TUNE.recent): s.raidedAt[baseId] is the game time (s.t) the last raid there ended (a wipe is not noted)
 function raidedAgo(s, baseId) { const t = s && s.raidedAt && baseId != null ? s.raidedAt[baseId] : null; return t != null && Number.isFinite(t) ? Math.max(0, (s.t || 0) - t) : null; }
 // { ago, left } (seconds) while a raid on this base would pay RAID_LOOT_TUNE.recent, else null
 function recentRaid(s, baseId) { const a = raidedAgo(s, baseId); return a != null && a < RAID_LOOT_TUNE.recentSecs ? { ago: Math.round(a), left: Math.ceil(RAID_LOOT_TUNE.recentSecs - a) } : null; }
@@ -13172,6 +13569,13 @@ function raidVetChanges(s, R) {
   }
   return out;
 }
+// The run to the ships, for the Retreat screen: who came home and who is lost by troop, the lost ones on the way, the share of the hold
+function retreatInfo(R) {
+  if (!R || !R.pullOut || R.status === 'active') return null;
+  const home = {}, lost = {}; let nl = 0;
+  for (const q of R.squads) if (q.state !== 'orbit') for (const m of q.members || []) { const o = m.hp > 0 ? home : lost; o[m.type] = (o[m.type] || 0) + 1; if (!(m.hp > 0)) nl++; }
+  return { home, lost, way: Math.max(0, nl - (R.pullOut.lost || 0)), ran: R.pullOut.n || 0, uplink: R.pullOut.uplink || 0, secs: Math.round(R.pullOut.t || 0) };
+}
 // Read-only score screen data (shown at the enemy base before the player heads home)
 function raidSummary(s) {
   const R = s.raid; if (!R) return null;
@@ -13181,9 +13585,9 @@ function raidSummary(s) {
     for (const sq of R.squads) { if (sq.state === 'orbit') { survivedTotal += sq.initialCount; continue; } const live = sq.members.filter(m => m.hp > 0).length; survivedTotal += live; lostTotal += sq.initialCount - live; }
     return { name: R.name, won: R.status === 'victory', lost: R.status === 'defeat', extracted: R.status !== 'victory' && R.status !== 'defeat', timeout: R.status === 'timeout', active: R.status === 'active',
       overwritten: !!R.overwritten, test: true, launchPower: 0, destroyedCount: R.destroyedCount, convertedCount: R.convertedCount || 0, totalBuildings: R.totalBuildings,
-      survivedTotal, lostTotal, gained: {}, intercepts: {}, elapsed, tier: R.tier || 1, lesson: raidLesson(R), response: raidResponseInfo(R), objectives: raidObjectives(R), hurtBy: Object.assign({}, R.hurtBy || {}) };
+      survivedTotal, lostTotal, gained: {}, intercepts: {}, elapsed, tier: R.tier || 1, retreat: retreatInfo(R), lesson: raidLesson(R), response: raidResponseInfo(R), objectives: raidObjectives(R), hurtBy: Object.assign({}, R.hurtBy || {}) };
   }
-  const won = R.status === 'victory', lost = R.status === 'defeat';
+  const won = R.status === 'victory', lost = R.status === 'defeat';   // a run that ended in 'retreat' is neither
   const { gained, residue, clean, pullOut, cuts, rateMul, rateExtra } = raidPayout(R, s);
   let survivedTotal = 0, lostTotal = 0;
   for (const sq of R.squads) {
@@ -13221,7 +13625,7 @@ function raidSummary(s) {
     clean, vetChanges: raidVetChanges(s, R), lessonEase: raidLessonEase(R, (s.firstRaidLosses || 0) + 1), bayVariant: R.bayVariant || null,
     // the loot rules (RAID_LOOT_TUNE): on a pull-out, or the card that offers one, the share kept and what stays behind
     // (pullOut: { keep, left }); the orbit cut and the 10-minute rule (cuts: { orbit, recent })
-    pullOut, cuts, lootFull: Object.assign({}, R.loot),
+    pullOut, cuts, lootFull: Object.assign({}, R.loot), retreat: retreatInfo(R),
     rating: ratingApplies(s, R) ? ratingPreview(s, R) : null, rateMul, rateExtra, baseMarks: ratingApplies(s, R) ? baseMarks(s, R.baseId) : null,
     // what the troopers lost so far cost to replace (raidRefitBill: { n, cost } or null), for the squads section
     refitBill: raidRefitBill(s, R),
@@ -13624,6 +14028,8 @@ function finishRaid(s) {
   if (s.reveal && R.status === 'victory' && !s.firstScout && !R.reclaimId) { const sk = ensureSkirmish(s); sk.probeT = GUIDE_TUNE.scoutAfter; }
   const won = R.status === 'victory';
   const lost = R.status === 'defeat';
+  const firstLoss = firstLossNow(s, R);
+  if (firstLoss) s.firstLosses = (s.firstLosses || 0) + 1;
   const reviewDue = reviewNoteRaid(s, won);
   if (won && !R.reclaimId) offerNoteRaid(s, true, reviewDue, ((s.stats && s.stats.raidsWon) || 0) + 1);   // R268: raidsWon is bumped further down, so this win is added here; a return that asks for the review never also raises the offer
   // Leaving before the conversion wave has finished still hands over every structure it was going to reach
@@ -13673,7 +14079,7 @@ function finishRaid(s) {
       survivedTotal += live.length;
       lostTotal += (sq.initialCount - live.length);
       bumpLife(s, 'fallen', sq.initialCount - live.length);
-      for (const m of sq.members) if (!(m.hp > 0)) oweReplacement(s, m.type, 1); // LOSS_TUNE: the Barracks owes a replacement
+      for (const m of sq.members) if (!(m.hp > 0)) { oweReplacement(s, m.type, 1); if (firstLoss) { s.replaceHalf = s.replaceHalf || {}; s.replaceHalf[m.type] = (s.replaceHalf[m.type] || 0) + 1; } } // LOSS_TUNE: the Barracks owes a replacement (FIRST_LOSS: at half the time)
       if (ds) {
         // Barracks training can fill spare seats while the original squad is deployed.
         const recruited = ds.units;
@@ -13782,7 +14188,7 @@ function finishRaid(s) {
     s.stats.lost++;
     log(s, 'loss', `Raid at ${R.name} wiped out. Emergency pods recovered scrap only: +${gained.salvage || 0} Salvage (${Math.round(RAID_DEFEAT_SALVAGE * 100)}% of the Salvage taken).`);
   } else {
-    log(s, 'jump', `${R.status === 'timeout' ? 'The clock ran out at' : 'Extracted from'} ${R.name} with ${survivedTotal} surviving units and ${R.destroyedCount} structures destroyed. A pull-out keeps ${Math.round(RAID_LOOT_TUNE.pullOut * 100)}% of the loot and no Beryl.`);
+    log(s, 'jump', `${R.status === 'timeout' ? 'The clock ran out at' : R.status === 'retreat' ? 'Retreated from' : 'Extracted from'} ${R.name} with ${survivedTotal} surviving units and ${R.destroyedCount} structures destroyed. A pull-out keeps ${Math.round(RAID_LOOT_TUNE.pullOut * 100)}% of the loot and no Beryl.`);
   }
 
   diploRaidDone(s, R, won);
@@ -13794,8 +14200,9 @@ function finishRaid(s) {
     bcUsed: R.bcUsed || 0, clean: !!(pay.clean && pay.clean.ok), lostTotal,
     defsKilled: (R.defenders || []).filter(d => d.hp <= 0 && !d.stoodDown).length,
   });
-  // the 10-minute rule (RAID_LOOT_TUNE.recent): a raid that started its clock counts as a raid on this base, whatever its end
-  if (R.clockOn) markRaided(s, R.baseId);
+  // the 10-minute rule (RAID_LOOT_TUNE.recent): a raid that started its clock counts as a raid on this base,
+  // unless it was wiped out: that raid leaves the ten minutes as they were
+  if (R.clockOn && !lost) markRaided(s, R.baseId);
   const finClaim = !!R.repo;
   const finLanding = !!(galaxyTake && galaxyTake.how === 'landing');
   const finColony = !!(galaxyTake && galaxyTake.how === 'overwrite' && galaxyTake.colony);
@@ -13818,7 +14225,7 @@ function finishRaid(s) {
   checkLore(s);
   // What this raid's replacements cost at today's prices (raidRefitBill). Priced last, once the win's node and rewards
   // are in (steadyIncome caches by s.t)
-  if (lostTotal > 0) summary.refitBill = raidRefitBill(s, R);
+  if (lostTotal > 0) summary.refitBill = raidRefitBill(s, R, firstLoss);
   return summary;
 }
 
@@ -15295,6 +15702,8 @@ function fleetFull(s) {
     const units = Object.assign({}, d.units), q = queuedFor(s, d.id), miss = squadMissing(s, d);
     for (const u in q) units[u] = (units[u] || 0) + q[u];
     for (const u in miss) units[u] = (units[u] || 0) + miss[u];
+    // a ship on the strip for a refit is back in seconds: without it "needs 1.5x" jumped to 2.4x and back with every upgrade
+    if (d.job && d.job.kind === 'refit') return Object.assign({}, d, { units, job: null });
     return Object.assign({}, d, { units: d.job ? {} : units });
   });
 }
@@ -16146,7 +16555,7 @@ root.SNS = {
   ARENA_BY_FACTION, isDropZoneValid, clampToDropZone, pointInObstacle, steerAroundObstacles, resolveObstacles, configureAlienArena, relocatePhaseCore, eligibleCoalitionAlly, callCoalitionSupport, distToHazard,
   acceptRequest, fulfilRequest, declineRequest, askToWait, startSurvey, surveyBlock, surveyCost, chooseAnomaly, claimSystem, claimBlock, claimCost, colonizeBlock, terraformBlock, raidSystemBlock,
   inJumpRange, relationBand, relationCap, tickDiplomacy, offerRequest, intentTarget, syncTrade, RANGE_MSG, intentHitsYou, rollbackGalaxy, diploRaidDone, salvageWorth, archiveMk, checkGalaxyComplete, takeSystem,
-  COMMS_TUNE, COMMS_FACTIONS, COMMS_FIDS, COMMS_ASK, commsState, commsHail, commsAskDue, commsAnswer, commsTopic, commsMore, commsTaleWait, commsNeeds, commsPick, commsNews, commsNote, CREW_TUNE, CREW_CALLS, CREW_WHEN, crewState, crewWhen, crewDue, crewWho, crewAnswer, crewMet, crewTopic, crewNews, crewNote,
+  COMMS_TUNE, COMMS_FACTIONS, COMMS_FIDS, COMMS_ASK, commsState, commsHail, commsAskDue, commsAnswer, commsTopic, commsMore, commsTaleWait, commsNeeds, commsPick, commsNews, commsNote, SEV_ON, SEV_TUNE, sevWay, sevDecide, sevLater, sevCalm, crewGone, CREW_TUNE, CREW_CALLS, CREW_WHEN, crewState, crewWhen, crewDue, crewWho, crewAnswer, crewMet, crewTopic, crewNews, crewNote,
   allowIntent, denyIntent, answerBlock, waitBlock, envoyBlock, renewDue, bestTierWon, countingTier, latticeCharts, surveyTime, alienStrength, genCapitalBase, NO_INTENT, intentValid,
   isotopeRate, REQ_UNIT, REQ_DELIVER, diploStock, FACTION_NATURE, GALAXY_TAKE, isBioFaction, CAPITAL_COLONIES, colonyWorld, startLanding, finishLanding, landingBlock, thornDome, takenGuess, GALAXY_TIER, galaxyMk, forcedTakes, heldYield,
   galaxyMkAt, mkLabel, isoRawOf, FRONTIER_TUNE, RECEIVERSHIP, FRONT_ROWS, isFrontId, frontIdx, frontId, frontLanes, lanesOf, frontierWorld, frontSeed, galaxyWorld, touchWorld, frontWindow, frontArea, cellOf, cellIdx, lienRing, WEB_RIM,
@@ -16164,7 +16573,7 @@ root.SNS = {
   BASE_PLATEAU_R, SKIRM_TUNE, skirmRing, siegeCampSpot,
   BASE_TURRETS, BASE_MINERALS, BASE_GEYSERS, ventBank, ventBlock, VENT_RING_R, VENT_BANK_OFF, VENT_BANK_R, VENT_GUARD, seededOutpostNodes, LODE_TUNE, LODE_V, lodeSpine, LODE_APRON, LODE_CUT, LODE_REACH, lodeField, outpostLodes, yardBlock, UNIT_COMBAT, BROADCASTS, RAID_BUILDINGS, STAGES, BASE_ENGINES,
   genTestBases, findBase, TEST_LADDER,
-  KERROS_BASES: WORLD_TEMPLATES.length, WORLD_TEMPLATES, mapTutorialLock, GALAXY_DMG_CAP, AUTOPILOT_TRIALS, autopilotRaid, autopilotOdds, sortiePick, FACTION_RAID, FACTION_AURA, ALIEN_POSTURE, initFactionRaid, tickShields, taxMonoliths, pickAutoTarget, ringAuraMasts, overchargeNull, scaleMix, leverOptions, bandOdds, bandOf, fmtAmt, lootText, raiseAlarm, REINFORCE_TUNE, DROP_TUNE, jamDrop, BAND_TUNE, raidBandInfo, raidBand, ECHO_TUNE, BAND_ORDER, WALL_TUNE, echoKey, echoBlock, canEcho, startEcho, echoState, echoDuration, bringNodeOnline, SQUAD_ABILITIES, DASH_TUNE, dashTrigger, AUTO_SKILL, REINFORCE_TUNE, autoSkillFits, PRESET_ABILITY, UNIT_ABILITY, squadAbilityFor, POSTURES, hurtUnit, BASE_POSTURES, bldgRole, BLACKOUT_TUNE, BROADCASTS, BASE_SHIFT, BASE_MAST_AT, POSTURE_AT, BUDGET_FIX, BASE_PLATE, PLATE_TUNE, SEAL_TUNE, CLUMP_TUNE, clumpMul, plateAt, insuredBy, hitBuilding, SIGNAL_TUNE, UPLINK_TUNE, MAX_BEACONS, BEACON_BUBBLE, WORLD_GEN, BASE_STATIC,
+  KERROS_BASES: WORLD_TEMPLATES.length, WORLD_TEMPLATES, mapTutorialLock, GALAXY_DMG_CAP, AUTOPILOT_TRIALS, autopilotRaid, autopilotOdds, sortiePick, FACTION_RAID, FACTION_AURA, ALIEN_POSTURE, initFactionRaid, tickShields, taxMonoliths, pickAutoTarget, ringAuraMasts, overchargeNull, scaleMix, leverOptions, bandOdds, bandOf, fmtAmt, lootText, raiseAlarm, REINFORCE_TUNE, DROP_TUNE, jamDrop, BAND_TUNE, raidBandInfo, raidBand, ECHO_TUNE, BAND_ORDER, WALL_TUNE, echoKey, echoBlock, canEcho, startEcho, echoState, echoDuration, bringNodeOnline, SQUAD_ABILITIES, DASH_TUNE, dashTrigger, AUTO_SKILL, REINFORCE_TUNE, autoSkillFits, PRESET_ABILITY, UNIT_ABILITY, squadAbilityFor, POSTURES, hurtUnit, BASE_POSTURES, bldgRole, BLACKOUT_TUNE, BROADCASTS, BASE_SHIFT, BASE_MAST_AT, POSTURE_AT, BUDGET_FIX, BASE_PLATE, PLATE_TUNE, SEAL_TUNE, CLUMP_TUNE, clumpMul, plateAt, insuredBy, hitBuilding, SIGNAL_TUNE, SALVAGE_TUNE, signalSalvage, RANK, faceSquad, facingFoe, LAND_TUNE, bayGap, printBays, landingBay, bayArcs, UPLINK_TUNE, MAX_BEACONS, BEACON_BUBBLE, WORLD_GEN, BASE_STATIC,
   INTERCEPTS, INTERCEPT_ORDER, NODE_INTERCEPT, MAX_DECODE, interceptBonus, decodeNeed, decodeIntercept, grantIntercept, ensureIntercepts,
   WORKSHOP, WORKSHOP_BY_ID, workshopCost, workshopCostN, buyWorkshop, workshopAffordN, autoBench, WS_TIER, wsTierMul, wsEff,
   BRANCHES, RESEARCH_SUBS, researchNext, researchIsNew, markResearchSeen, researchSealed, researchCostMul, researchLevel, researchTime, researchReqMet, researchBlock, startResearch, rushResearch, rushCost, cancelResearch, labThreads, labQueueCap, tickLab, ensureLab, pipeDiagnose,
@@ -16181,16 +16590,16 @@ root.SNS = {
   SIEGE_FILL_H, SIEGE_GAP_H, LOUD_FILL_H, LOUD_GAP_H, SIEGE_OUTPUT, PING_TURRET, PING_ESCAPE, START_WARN, SIEGE_AFTER_SECS, holdDefense, holdFirstAttack, defenseFighting, ASSAULT_REWARD_SECS, TURRET_PAY, staticAttention, homeTurretCount, resolveUnattendedHQ, hqTurretsNeeded, planSweep,
   SWEEP_WARN_TIME, PROBE_FIRST, ASSAULT_SNIPE_DMG, HQ_HOLD_TURRETS, RADIO_SILENCE_DATA, RADIO_SILENCE_CD, ASSAULT_HEAT_PER_WIN, ensureWorkers, tickWorkers, tickBoarding,
   ALERT_TUNE, alertMul, raidDefense,
-  loadingDropship, readyDropships, dropshipUpgradeCost, dropshipBerylCost, dropshipUpgradeQuote, upgradeDropship, newDropshipCost, buyDropshipQuote, buyDropship, stripFinishQuote, stripFinishNow, CHAPTERS, MENU_CHAPTERS, ensureChapters, checkChapters, chapterList, RATING_TUNE, raidRating, ratingPreview, ratingApplies, ratingLootMul, baseHeld, baseMarks, kerrosMarks, bitCount, settleRating, ratingBonusFor, STRIP_TUNE, stripBuildSecs, stripRefitSecs, stripInfo, stripActive, stripFree, stripQueue, stripAdvance, stripLaunchNote, shipRefitBlock, stripPendingBuilds, cancelStripJob, cancelStripQueued, jobSecsLeft, jobFrac, fmtSecs, boardDropship, boardArmyToDropship, disbandDropship,
+  loadingDropship, readyDropships, squadsReady, trainSecsLeft, refillPlan, dropshipUpgradeCost, dropshipBerylCost, dropshipUpgradeQuote, upgradeDropship, newDropshipCost, buyDropshipQuote, buyDropship, stripFinishQuote, stripFinishNow, CHAPTERS, MENU_CHAPTERS, ensureChapters, checkChapters, chapterList, RATING_TUNE, raidRating, ratingPreview, ratingApplies, ratingLootMul, baseHeld, baseMarks, kerrosMarks, bitCount, settleRating, ratingBonusFor, STRIP_TUNE, stripBuildSecs, stripRefitSecs, stripInfo, stripActive, stripFree, stripQueue, stripAdvance, stripLaunchNote, shipRefitBlock, stripPendingBuilds, cancelStripJob, cancelStripQueued, jobSecsLeft, jobFrac, fmtSecs, boardDropship, boardArmyToDropship, disbandDropship,
   engineNeed, engineRate, engineFuelCost, maxEngineFuel, boostEngine, PIPE_LANES, setPipeFocus, fuelAllEngines,
   raidBetrayal, diploAttack, firstRaidBase, leverGap, MELEE_SLOT, meleeSlots, BAY_VARIANTS, BASE_BAY_VARIANT, BAY_TUNE, bayGuard, VET_TUNE, shipVet, vetMul, raidVetChanges, raidCleanInfo, raidLessonEase, firstRaidEase, raidPayout, checkStage, skipTutorial, genWorldBases, startRaid, raidEvent, LEVEL_TUNE, structureLevelRel, uplinkRate, uplinkNeed, uplinkFoes, uplinkRepair, ANSWER_TUNE, ringSpots, DEF_TYPES, planGarrison, clearSpot, UPLINK_TUNE, raidLaunchPower, launchCost, broadcastAimPoint, blackoutAffectsBuilding, useBroadcast, broadcastCost, broadcastUses, BARRAGE_TUNE, broadcastUnlocked, broadcastUnlockInfo, BROADCAST_ORDER, BROADCAST_OLD_UNLOCK, FIRST_RAID, RESPONSE_TUNE, responseBays, responseDelay, autopilotAim, dropPointFor, LAND_SPREAD, spreadLanding, exposedBays, raidLesson, raidResponseInfo, RAID_LESSONS, raidHurtTop, HURT_LESSONS, hurtCause, setSquadAutoSkill, PURGE_WARN, fleetNeed, fleetFull, broadcastCooldown, signalRegen, jammedAt, openSpot, inBubble, useSquadAbility, raidBuildingAt, RAID_CLOCK, RAID_TUNE, OFFLINE_SORTIE, deployDropship, orderSquadTarget, orderSquadMove, tickRaid, finishRaid, raidSummary,
-  STAGE_TUNE, RAID_STAGES, RAZE_STAGES, raidStageInfo, coreSealed, coreHpMul, enterStage, mastsStanding, stageTeamPlan, orderSquadHold, orderSquadRetreat, orderSquadAuto, BREACH_CORE,
+  STAGE_TUNE, RAID_STAGES, RAZE_STAGES, raidStageInfo, coreSealed, coreHpMul, enterStage, mastsStanding, stageTeamPlan, orderSquadHold, orderSquadRetreat, orderSquadAuto, startPullOut, RETREAT_TUNE, shipDown, shipStand, BREACH_CORE,
   stageClockBonus, mastHpMul, JOB_TUNE, UNIT_JOBS, NOTARY_TUNE, NOTARY_SPOT, notarySeal,
-  TRAIN_TUNE, TRAIN_TIME_MUL, trainFloorOn, LOSS_TUNE, replaceOwed, oweReplacement, replaceCost, unitCostBase, trainBill, raidRefitBill,
+  TRAIN_TUNE, TRAIN_TIME_MUL, trainFloorOn, LOSS_TUNE, FIRST_LOSS, halfOwed, trainSlow, replaceOwed, oweReplacement, replaceCost, unitCostBase, trainBill, raidRefitBill,
   FACTION_RESPONSE, raidObjectives, raidCoreMul, firstRaidScale, reRaidBase, noStageTeams, WARD_TUNE, wardedBase,
   RAID_LOOT_TUNE, BROADCAST_TUNE, raidLanded, raidPulledOut, raidedAgo, recentRaid, markRaided, raidLootCuts, purgeGates,
   ROSTER_TUNE, ROSTER_ROLES, FACTION_ROSTER, ROSTER_PRINT, rosterOf, defLook, defName, rosterRaid,
-  tick, simulate, ctx, computeMods, genSector, battle, predict, strike, threat, unitCost, rigCost, RIG_TUNE, HAULER_BUILD_TIME, haulerBuildSecs, activeHaulerQueue, tickHaulers, researchCost, unitUnlocked, FUEL_BONUS, fuelBonus, LOADOUT_PRESETS, LOADOUT_ORDER, presetUnlocked, loadoutMix, squadMissing,
+  tick, simulate, ctx, computeMods, genSector, battle, predict, strike, threat, unitCost, rigCost, RIG_TUNE, OUTPOST_CREW, rigGain, crewOutput, haulerOutput, rigSites, HAULER_BUILD_TIME, haulerBuildSecs, activeHaulerQueue, tickHaulers, researchCost, unitUnlocked, FUEL_BONUS, fuelBonus, LOADOUT_PRESETS, LOADOUT_ORDER, presetUnlocked, loadoutMix, squadMissing,
   squadCost, switchCost, fleetRefitCost, trainSquad, refitFleet, setLoadout, adjustLoadout, ensureLoadout, LIBERATION_BONUS, liberationCount, liberationFrac, reachableNodes, nodeFree, sectorRemaining, cargoCap, counterInterval, momentumActive, dpGain, awaySeconds, offlineCapHours, offlineFullHours,
   offlineCredit, OFFLINE_TUNE, offlineCredit, offlineTail, ORDER_TUNE, STANDING_ORDERS, STANDING_ORDER_IDS, standingOrder, standingOrderOpen, setStandingOrder, frontConnected, COMBO_TUNE, buyRig, maxRigs, RIG_CAP, rigCap, rigRoom, rigOutput, saturateAllRigs, buyResearch, enqueue, cancelQueue, launchRecon,
   overclock, fleetSeats, NODE_INCOME, nodesOnline, nodesPaid, nodeIncome, gridIncome, nodeText, nodeTotalText,

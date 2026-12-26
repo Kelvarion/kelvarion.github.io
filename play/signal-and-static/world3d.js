@@ -1057,6 +1057,12 @@ async function seatKit() {
     old.g.parent.add(neu.g); old.g.parent.remove(old.g); old.hit.geometry.dispose(); old.hit.material.dispose();
     baseObjs[id] = neu;
   }
+  for (const o of geyserList) {   // the Power Stations and their towers
+    if (!models.station || !o.mesh.userData.shell || !o.mesh.userData.shell.userData.seat) continue;
+    o.mesh.remove(o.mesh.userData.shell); o.mesh.add(o.mesh.userData.shell = clone('station'));
+    for (const c of o.cells) c.visible = true;
+    if (!o.bank.children.length && models.tower) o.bank.add(clone('tower'));
+  }
 }
 function clone(name, owner) {
   const src = models[name];
@@ -1378,7 +1384,7 @@ function todRealHour() {
   if (todMode === 'day') h = 12;
   else if (todMode === 'session') h = (todSessStartH + ((Date.now() - todSessStartMs) / TOD_TUNE.sessionCycleMs) * 24) % 24;
   else { const d = new Date(); h = heldHour(d.getHours() + d.getMinutes() / 60 + d.getSeconds() / 3600); }
-  h = ((h % 24) + 24) % 24;
+  h = ((eveHeld(h) % 24) + 24) % 24;
   if (reducedMotionQ && reducedMotionQ.matches && todMode !== 'day') return todSnappedHour(h);
   return h;
 }
@@ -1539,6 +1545,8 @@ function applyTod(force) {
     sun.color.lerp(_todC1.setHex(pMood.sun), pMood.mix || 0.14);
     hemi.color.lerp(_todC1.setHex(pMood.hemi), pMood.mix || 0.14);
   }
+  const eve = !B.raiding && activeMode === 'base' ? eveLook() : null;   // the evening after The Severance: steel blue, or amber
+  if (eve) { sun.color.lerp(_todC1.setHex(eve.sun), eve.mixS); hemi.color.lerp(_todC1.setHex(eve.hemi), eve.mixS); }
   hemi.groundColor.setHex(B.ground).multiplyScalar(0.68 - 0.40 * n).lerp(_todC1.setHex(0x0d1830), n * 0.60);
   rim.color.copy(hemi.color);
   sun.intensity = KEY.sun * B.key * T.sunK * sunG;
@@ -1546,7 +1554,7 @@ function applyTod(force) {
   rim.intensity = KEY.rim * B.fill * T.rimK;
   rim.position.set(-sunOff.x, 0, -sunOff.z).normalize().multiplyScalar(30);
   rim.position.y = 7;
-  if (renderer) renderer.toneMappingExposure = KEY.exposure * B.exp * T.expK * (pMood && !B.raiding && pMood.exp ? pMood.exp : 1);
+  if (renderer) renderer.toneMappingExposure = KEY.exposure * B.exp * T.expK * (pMood && !B.raiding && pMood.exp ? pMood.exp : 1) * (eve ? eve.exp : 1);
   if (renderer && renderer.shadowMap.enabled && Q().shadowMs > 0) renderer.shadowMap.needsUpdate = true;
   // Sky dome uniforms (horizon, zenith, halo, sun/moon disc, procedural stars)
   if (skyDome) {
@@ -1582,7 +1590,7 @@ function applyTod(force) {
     applyEnvScale(raidGroup, T.envK);
   }
   // Shared GLB lamps, glow materials, barracks windows
-  for (const r of todModelEmissives) r.m.emissiveIntensity = r.e0 * (1 + r.boost * n);
+  for (const r of todModelEmissives) r.m.emissiveIntensity = r.e0 * (1 + r.boost * n) * (eve && /^Lamp/.test(r.m.name) ? eve.win : 1);   // the lit windows of the evening after: nobody is home, or everybody
   for (const k in glowMats) if (k !== 'razed' && glowMats[k]) glowMats[k].emissiveIntensity = 2.3 * (1 + TOD_TUNE.baseGlow * n) * (LOOK && activeMode === 'base' ? dramaDim() : 1);
   if (todBarWinMat) {
     const wn = windowGlow(n);
@@ -1634,11 +1642,12 @@ function buildBaseNight(s, outpost, occupier) {
   const lampIm = new THREE.InstancedMesh(todLampGeo(), lampMat, Math.max(1, poles.length));
   lampIm.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(Math.max(1, poles.length) * 3), 3);
   const M = new THREE.Matrix4(), Q0 = new THREE.Quaternion(), P0 = new THREE.Vector3(), S0 = new THREE.Vector3(1, 1, 1), Y0 = new THREE.Vector3(0, 1, 0), C0 = new THREE.Color();
+  const tint = [];   // [mesh, index, colour, kind]: what takes the tint of The Severance (eveTint)
   poles.forEach((p, i) => {
     Q0.setFromAxisAngle(Y0, p.rot);
     M.compose(P0.set(p.x, 0.04, p.z), Q0, S0);
     poleIm.setMatrixAt(i, M); lampIm.setMatrixAt(i, M);
-    lampIm.setColorAt(i, C0.setHex(p.col));
+    lampIm.setColorAt(i, C0.setHex(occupier ? p.col : eveHex(p.col, 'lamp'))); if (!occupier) tint.push([lampIm, i, p.col, 'lamp']);
   });
   poleIm.count = lampIm.count = poles.length; poleIm.visible = lampIm.visible = poles.length > 0;
   poleIm.castShadow = qualityMode === 'high'; poleIm.receiveShadow = true; poleIm.userData.noCast = false; poleIm.userData.highShadowOnly = true;
@@ -1663,7 +1672,7 @@ function buildBaseNight(s, outpost, occupier) {
   poolIm.frustumCulled = false; poolIm.renderOrder = -1; poolIm.visible = false;
   staticPools.forEach((p, i) => {
     M.compose(P0.set(p.x, 0.14, p.z), Q0.identity(), S0.set(p.r, 1, p.r));
-    poolIm.setMatrixAt(i, M); poolIm.setColorAt(i, C0.setHex(p.col));
+    poolIm.setMatrixAt(i, M); poolIm.setColorAt(i, C0.setHex(occupier ? p.col : eveHex(p.col, 'pool'))); if (!occupier) tint.push([poolIm, i, p.col, 'pool']);
   });
   poolIm.count = staticPools.length; poolIm.instanceMatrix.needsUpdate = true; poolIm.instanceColor.needsUpdate = true;
   g.add(poolIm);
@@ -1682,7 +1691,7 @@ function buildBaseNight(s, outpost, occupier) {
     Q0.setFromAxisAngle(Y0, Math.PI);
     sxs.forEach((sx, i) => {
       M.compose(P0.set(sx, 0.08, sz), Q0, S0.set(1, 1, 1));
-      spIm.setMatrixAt(i, M); slIm.setMatrixAt(i, M); slIm.setColorAt(i, C0.setHex(0xd6f2ff));
+      spIm.setMatrixAt(i, M); slIm.setMatrixAt(i, M); slIm.setColorAt(i, C0.setHex(eveHex(0xd6f2ff, 'lamp'))); tint.push([slIm, i, 0xd6f2ff, 'lamp']);
     });
     spIm.castShadow = qualityMode === 'high'; spIm.receiveShadow = true; spIm.userData.highShadowOnly = true; spIm.instanceMatrix.needsUpdate = slIm.instanceMatrix.needsUpdate = true;
     slIm.instanceColor.needsUpdate = true;
@@ -1711,7 +1720,7 @@ function buildBaseNight(s, outpost, occupier) {
     let si = 0;
     for (const sx of sxs) {
       M.compose(P0.set(sx, 0.16, (ST.deck[0] + ST.deck[1]) * 0.5), Q0.identity(), S0.set(11.5, 1, 9.5));
-      sPoolIm.setMatrixAt(si, M); sPoolIm.setColorAt(si++, C0.setHex(0xcbeeff));
+      sPoolIm.setMatrixAt(si, M); tint.push([sPoolIm, si, 0xcbeeff, 'pool']); sPoolIm.setColorAt(si++, C0.setHex(eveHex(0xcbeeff, 'pool')));
     }
     for (const pd of pds) {
       const lx = (pd.x - ST.x) * Math.cos(ST.a || 0) - (pd.z - ST.z) * Math.sin(ST.a || 0);
@@ -1733,14 +1742,14 @@ function buildBaseNight(s, outpost, occupier) {
       extraMats.push(m);
     }
   });
-  baseNight = { g, lampMat, poolIm, poolMat, staticCount: staticPools.length, bldgIds, strip, extraMats, outpost: !!outpost, occupier, bldgSig: '', hqGlow: null };
+  baseNight = { g, lampMat, poolIm, poolMat, staticCount: staticPools.length, bldgIds, strip, extraMats, outpost: !!outpost, occupier, bldgSig: '', hqGlow: null, tint, poles };
   updateBaseNightVisuals(todCur.night);
 }
 // item 122: the windows come on from 16:00 and go out by 8, long before it is dark
 function windowGlow(n) {
   if (!LOOK) return n;
   const h = todLastH, k = h > 12 ? THREE.MathUtils.smoothstep(h, 15.6, 17) : 1 - THREE.MathUtils.smoothstep(h, 6.6, 8.2);
-  return Math.max(n, 0.62 * k) * dramaDim();
+  return Math.max(n, 0.62 * k) * dramaDim() * (EVE.way === 'open' ? 1 - EVE.k : 1);   // nobody is home, that one evening: The Severance
 }
 function updateBaseNightVisuals(n) {
   const bn = baseNight;
@@ -1766,14 +1775,14 @@ function updateBaseNightVisuals(n) {
   if (growS.winGlow) { growS.winGlow.visible = wn > 0.02 && !bn.outpost; growS.winGlow.material.opacity = 0.45 * wn * wn; }
   // Real PointLights (High: 2, Medium: 1, Low: 0) — tight quadratic falloff lights the apron/strip without washing outer hills
   if (todLights[0]) {
-    todLights[0].color.setHex(bn.occupier ? FOE.light : 0xffe4b8);
+    todLights[0].color.setHex(bn.occupier ? FOE.light : eveHex(0xffe4b8, 'light'));
     todLights[0].position.set(1.0, 7.5, 3.0);
     todLights[0].distance = 23;
-    todLights[0].intensity = (bn.outpost ? 3.2 : 3.6) * n * (LOOK ? dramaDim() : 1);
+    todLights[0].intensity = (bn.outpost ? 3.2 : 3.6) * n * (LOOK ? dramaDim() : 1) * (eveLook() ? eveLook().lightK : 1);
   }
   if (todLights[1]) {
     const stripOn = bn.strip && shipStripGroup && shipStripGroup.visible;
-    todLights[1].color.setHex(stripOn ? 0xcceeff : 0xffdfaa);
+    todLights[1].color.setHex(eveHex(stripOn ? 0xcceeff : 0xffdfaa, 'light'));
     todLights[1].position.set(stripOn ? bn.strip.cx : -5.5, 6.5, stripOn ? bn.strip.cz : 2.0);
     todLights[1].distance = 20;
     todLights[1].intensity = (stripOn ? 3.4 : 2.2) * n;
@@ -1797,7 +1806,7 @@ function syncBaseNight(s) {
     if (!e || !o || !o.g.visible) continue;
     const r = id === 'dome' ? 7.6 : 7.0;
     _nightM.compose(_nightP.set(o.g.position.x, 0.15, o.g.position.z), _nightQ, _nightS.set(r, 1, r));
-    bn.poolIm.setMatrixAt(idx, _nightM); bn.poolIm.setColorAt(idx++, _nightC.setHex(cols[id] || 0xffe6ba));
+    bn.poolIm.setMatrixAt(idx, _nightM); bn.poolIm.setColorAt(idx++, _nightC.setHex(eveHex(cols[id] || 0xffe6ba, 'pool')));
   }
   bn.poolIm.count = idx;
   bn.poolIm.instanceMatrix.needsUpdate = true;
@@ -2007,7 +2016,7 @@ function syncRaidNight(R, t) {
   if (todLights[1] && t - rn.lastSync >= 1.0) {
     rn.lastSync = t;
     let sx = 0, sz = 0, cnt = 0;
-    for (const q of R.squads) if (q.state === 'deployed') for (const m of q.members) if (m.hp > 0) { sx += m.x; sz += m.y; cnt++; }
+    for (const q of R.squads) if (q.state === 'deployed') for (const m of q.members) if (m.hp > 0 && !m.aboard) { sx += m.x; sz += m.y; cnt++; }
     if (cnt > 0) { rn.fx = sx / cnt; rn.fz = sz / cnt; todLights[1].position.set(rn.fx, 9.0, rn.fz); }
   }
 }
@@ -2092,7 +2101,7 @@ function prepNewModels() {
     cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
     tex.image = cv; tex.needsUpdate = true;
   };
-  for (const n of ['hq', 'hub', 'barracks', 'pad', 'spire']) {
+  for (const n of ['hq', 'hub', 'barracks', 'pad', 'spire', 'station', 'tower']) {
     if (!models[n] || models[n].userData.prepped) continue;
     models[n].userData.prepped = true;
     models[n].traverse(o => {
@@ -2689,7 +2698,7 @@ function shipFin(pts, t) {
   return geo;
 }
 
-function makeDropshipMesh(lvl, landed) {
+function makeDropshipMesh(lvl, landed, raid) {
   lvl = Math.max(1, Math.min(8, lvl || 1));
   const root = new THREE.Group();
   const g = new THREE.Group();
@@ -2931,6 +2940,14 @@ function makeDropshipMesh(lvl, landed) {
     for (const side of [-1, 1]) {
       const runner = techPart(root, new THREE.BoxGeometry(0.08, 0.08, ramp.geometry.parameters.depth), ivory, side * H.hb * 0.95, ramp.position.y + 0.06, ramp.position.z);
       runner.rotation.x = ramp.rotation.x;
+    }
+    // Ruling 357: a raid's ship raises and lowers it. k 1 = down; at 0 it stands in the opening, drawn in to the opening's height
+    if (raid) {
+      const hinge = new THREE.Group(), up = -Math.atan2(footZ - entryZ, footY - floorY);
+      hinge.position.set(0, floorY, entryZ); root.add(hinge);
+      for (const o of root.children.filter(c => c !== g && c !== hinge)) { o.position.sub(hinge.position); hinge.add(o); }
+      root.userData.setRamp = k => { if (root.userData.rampK === k) return; root.userData.rampK = k; hinge.rotation.x = (1 - k) * up; hinge.scale.setScalar(0.74 + 0.26 * k); };
+      root.userData.setRamp(0);
     }
   }
   // the tag and the Lantern's clearance read the top of the hull (fins, blade or ring)
@@ -4482,7 +4499,7 @@ function layLodeYard(Y, obs, refPos, routeObs) {
 // time that keeps its drop-off and face turns clear of every other Hauler's. Runs only when the yard is re-laid (~1 ms).
 function packHaulYard(Y) {
   const open = Y.open, n = open.length;
-  Y.slots = []; Y.room = 0;
+  Y.slots = []; Y.room = 0; Y.veins = [];
   if (!n) return;
   const fixed = HAUL_T.tip + 2 * HAUL_T.pivot, need = L => 2 * (fixed + 2 * L.tT0 + HAUL_OVERLAP);
   let slow = 0, nc = 1;
@@ -4516,12 +4533,46 @@ function packHaulYard(Y) {
     steps(L, pick, i => { chute[i]++; }); steps(L, pick + L.P / 2, i => { chute[i]++; });
     return pick;
   });
-  // hiring order: one Hauler per clump from the middle outward, then each clump's partner half a trip behind
+  // hiring order (Ruling 360-A, 26 Dec 2026): the field is a row of veins of about 14 Haulers, the middle one first, and one vein fills
+  // before the next is begun. In a vein: one Hauler per clump from the middle outward, then each clump's partner half a trip behind.
   const goal = Math.min(HAUL_CAP.high, Y.outpost ? HAUL_SHOW.outpost : HAUL_SHOW.home);
-  for (let k = 0; Y.slots.length < goal; k++)
-    for (let b = 0; b < n && Y.slots.length < goal; b++) Y.slots.push({ L: open[b], k, ph: start[b] + [0, 0.5, 0.25, 0.75][k % 4] * open[b].P });
+  const nv = Math.max(1, Math.min(n, Math.round(goal / 14))), veins = Array.from({ length: nv }, () => ({ b: [], cap: 0 }));
+  open.map((L, b) => b).sort((p, q) => (open[p].i ?? p) - (open[q].i ?? q)).forEach((b, r) => veins[Math.min(nv - 1, Math.floor(r * nv / n))].b.push(b));
+  let clumps = 0, given = 0;
+  for (const v of veins) { clumps += v.b.length; v.cap = 2 * Math.round(goal / 2 * clumps / n) - given; given += v.cap; }
+  for (const v of veins) { v.mid = open[v.b[v.b.length >> 1]]; v.b.sort((p, q) => p - q); }
+  veins.sort((p, q) => p.b[0] - q.b[0]);
+  for (const v of veins) for (let j = 0; j < v.cap; j++) {
+    const L = open[v.b[j % v.b.length]], k = Math.floor(j / v.b.length);
+    Y.slots.push({ L, k, ph: start[v.b[j % v.b.length]] + [0, 0.5, 0.25, 0.75][k % 4] * L.P });
+  }
+  Y.veins = veins.map(v => ({ cap: v.cap, at: v.mid && v.mid.m ? veinSpots(v.mid) : null }));
   Y.room = Y.slots.length;
 }
+// where a vein's plate may stand, the best place first: beyond the ore, on the open ground this side of it, over the drop-off at the Hub.
+// On a small screen the ore lies at the lower edge, and the buttons of a chosen building cover it on any.
+function veinSpots(L) {
+  const at = (d, y) => ({ x: L.m.x + L.ux * d, y, z: L.m.z + L.uz * d });
+  return [at(L.vr + 1, 0.9), at(-(L.vr + 3), 0.4), ...(L.dropSlot ? [{ x: L.dropSlot.ix, y: 3.4, z: L.dropSlot.iz }] : [])];
+}
+// Lines that fill one after another, the veins of the field and the Power Stations: which one is being filled, how far, how many are full
+function lineFill(n, caps) {
+  let i = 0, on = Math.max(0, n);
+  while (i < caps.length - 1 && on >= caps[i]) on -= caps[i++];
+  return { i, on: Math.min(on, caps[i] || 0), cap: caps[i] || 0, full: i + (caps.length && on >= caps[i] ? 1 : 0) };
+}
+// The line that has just filled holds its plate in gold for two seconds, with one chime for however many filled at once. Never on load,
+// on a visit to another base, after a time away or in a fight. Returns the line to show in gold, or -1.
+const LINE_GOLD = { hold: 2, gap: 2.5 };
+let lineChimeAt = -1e9;
+function lineGold(o, site, full, t, chime) {
+  const seen = o.site === site && t - o.t < 1.5;
+  if (!seen) o.till = 0;
+  else if (full > o.full && !defFightOn) { o.line = full - 1; o.till = t + LINE_GOLD.hold; if (t - lineChimeAt > LINE_GOLD.gap) { lineChimeAt = t; chime(); } }
+  o.site = site; o.full = full; o.t = t;
+  return t < o.till ? o.line : -1;
+}
+const veinLine = {}, stationLine = {}, lineChime = () => { if (window.SFX) SFX.play('milestone'); };
 // One Hauler's round trip, fixed on assignment: Hub (or relay) drop spot -> its clump's lane -> the staging point ->
 // straight onto the cutting spot on the clump's facing. A clump's trip takes L.P (a whole fraction of the yard's beat:
 // L.tT each way and L.cutT at the face) and the Hauler runs ph seconds ahead of the yard clock.
@@ -4743,7 +4794,8 @@ function syncLodeYard(Y, lay, t, nReal, paused, hidden, s) {
     Y.born.length = asg.length; Y.launch = Y.launch || []; Y.launch.length = asg.length;
     // a newly hired Hauler queues for the pad (QUEUE_GAP apart); the first sync shows the existing ones at once
     if (!fresh) for (let i = had; i < asg.length; i++) { const lt = Math.max(t, (Y.qLast ?? -1e9) + QUEUE_GAP); Y.qLast = lt; Y.launch[i] = lt; delete Y.phOv[i]; if (Y.lf) Y.lf[i] = 0; }
-    Y.asg = asg; Y.relaid = false;
+    Y.asg = asg; Y.relaid = false; Y.had = [];
+    Y.dropsPerSec = asg.reduce((a, A) => a + 1 / A.P, 0);
   }
   // Founder #797: Hauler Treads (s.workshop.treads) & Ore Smelter visibly drive faster Haulers, faster tread/cutter
   // cadence, and subtle dust/overdrive kick-up trails via a smooth accumulated yard clock (zero jumps on upgrade!).
@@ -4825,6 +4877,10 @@ function syncLodeYard(Y, lay, t, nReal, paused, hidden, s) {
     _hQ.setFromEuler(_hE.set(tr.pitch + nod + dumpTilt + squatPitch, tr.yaw, tr.roll));
     _hM.compose(_hP.set(tr.x + Math.sin(tr.yaw) * jab, by + squatY + gait.bob, tr.z + Math.cos(tr.yaw) * jab), _hQ, _hS.set(bk, bk, bk));
     if (tr.mode === 0 && !paused && tr.toss > 0 && tr.toss < 0.2) botSound('deposit', tr.x, tr.z);
+    // the ore has landed: what this trip is worth (the site's Alloy a second over the drop-offs a second, so the numbers add up to it)
+    const has = tr.cargo > 0.5;
+    if (Y.had[i] && !has && !paused) dropPop(0, A.L.dropSlot.ix, by + 1, A.L.dropSlot.iz, () => SNS.crewOutput(s, SNS.activeOutpost ? SNS.activeOutpost(s) : null, 'harv') / ((Y.dropsPerSec || 1) * haulSpeedMul));
+    Y.had[i] = has;
     // the drill spins while it cuts
     botPutLimbs(Y.legs, Y.drills, nb * 4, nb, gait, tr.x, by, tr.z, tr.yaw, bk, _hM, bite ? t * drumRate + A.seed : 0);
     Y.bodies.setMatrixAt(nb++, _hM);
@@ -4987,15 +5043,28 @@ function buildPowerStationShell() {
   }
   return g;
 }
+// Ruling 360-A (26 Dec 2026): station and tower are baked models of the base's own kit (blender/build_base.py: station, tower). The two
+// functions above stay for a page whose model file did not arrive. On a new game's first seconds the places stay empty (KIT.wait).
+function stationShell() {
+  if (models.station) return clone('station');
+  if (KIT.wait) { const seat = new THREE.Group(); seat.userData.seat = true; return seat; }
+  return resourceNodeTemplates.vent ? resourceNodeTemplates.vent.clone() : cacheResourceRig('vent', buildPowerStationShell());
+}
 function makePowerStationMesh() {
   const g = new THREE.Group();
-  g.add(resourceNodeTemplates.vent ? resourceNodeTemplates.vent.clone() : cacheResourceRig('vent', buildPowerStationShell()));
-  // five charge bars on the front, filling while Power flows (each station has its own material)
+  const shell = stationShell(); g.add(shell); g.userData.shell = shell;
+  // five charge bars, filling while Power flows (each station has its own material): on the front, and on the baked model on the back too
   const barGeo = new THREE.BoxGeometry(0.26, 1.6, 0.05).translate(0, 0.8, 0);
+  if (models.station || shell.userData.seat) {
+    const p = barGeo.attributes.position.array, ix = [...barGeo.index.array], q = new Float32Array(p.length * 2);
+    q.set(p); q.set(p.map((v, i) => i % 3 === 2 ? v - 1.62 : v), p.length);
+    barGeo.setAttribute('position', new THREE.BufferAttribute(q, 3)); barGeo.deleteAttribute('normal'); barGeo.deleteAttribute('uv');
+    barGeo.setIndex(ix.concat(ix.map(i => i + p.length / 3))); barGeo.clearGroups(); barGeo.computeBoundingSphere();
+  }
   const cells = [];
   for (let i = 0; i < 5; i++) {
     const bar = new THREE.Mesh(barGeo, new THREE.MeshBasicMaterial({ color: 0x67e8f9 }));
-    bar.position.set((i - 2) * 0.4, 0.98, 0.69); bar.scale.y = 0.3; g.add(bar); cells.push(bar);
+    bar.position.set((i - 2) * 0.4, 0.98, 0.69); bar.scale.y = 0.3; bar.visible = !shell.userData.seat; g.add(bar); cells.push(bar);
   }
   g.userData.cells = cells;
   return g;
@@ -5004,6 +5073,8 @@ function makePowerStationMesh() {
 // so the station stands at local z = -VENT_BANK_OFF and the feed pipe runs that way.
 function makeCoolingTowerMesh() {
   const g = new THREE.Group();
+  if (models.tower) { g.add(clone('tower')); return g; }
+  if (KIT.wait) return g;
   const shell = matColor(0xc4d2dc), steel = matColor(0xb8c6cf), seam = matColor(0x0b2a36, 0x22d3ee, 1.6), dark = matArmor(0x26303c);
   shell.side = THREE.DoubleSide;
   techPart(g, new THREE.CylinderGeometry(1.18, 1.2, 0.14, 16), dark, 0, 0.07, 0);
@@ -5014,13 +5085,63 @@ function makeCoolingTowerMesh() {
   for (const z of [-1.3, -2.8]) { const c = techPart(g, new THREE.TorusGeometry(0.19, 0.04, 6, 12), seam, 0, 0.5, z); c.rotation.x = 0; }
   return g;
 }
-// the "+Power" tick that floats up off a station while Power flows
-function powerTickTex() {
-  return makeCanvasTex('powerTick', 256, 64, (ctx, w, h) => {
-    ctx.font = '700 38px "Segoe UI", system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.lineWidth = 7; ctx.strokeStyle = 'rgba(4,22,34,0.92)'; ctx.lineJoin = 'round'; ctx.strokeText('+Power', w / 2, h / 2 + 2);
-    ctx.fillStyle = '#7ef0ff'; ctx.fillText('+Power', w / 2, h / 2 + 2);
-  });
+// The "+N" that rises where a worker's load lands, Alloy at the Hub and Power at the command post (Ruling 360-A, 26 Dec 2026; it replaces
+// the "+Power" over the stations, which gave no amount and stood in the wrong place). Eight at most, one draw call, one small picture of
+// two lines that is drawn again only when a number changes.
+const DROP_POP = { n: 8, life: 1.2, rise: 1.5, ink: ['#ffe0a0', '#c4f6ff'], edge: ['#2b1603', '#041622'] };
+let dropPops = null, dropOff = false;
+const dropTxt = n => n >= 1e15 ? (window.SNSFmt ? window.SNSFmt(n) : String(n)) : n < 9.95 ? String(Math.round(n * 10) / 10) : n < 999.5 ? String(Math.round(n))
+  : (() => { let i = 0, v = n; while (v >= 999.5 && i < 4) { v /= 1000; i++; } return (v < 9.995 ? v.toFixed(2) : v < 99.95 ? v.toFixed(1) : Math.round(v)) + ['', 'K', 'M', 'B', 'T'][i]; })();
+function makeDropPops() {
+  const cv = document.createElement('canvas'); cv.width = 256; cv.height = 128;
+  const tex = new THREE.CanvasTexture(cv); tex.encoding = THREE.sRGBEncoding; tex.generateMipmaps = false; tex.minFilter = THREE.LinearFilter;
+  const mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthTest: false, depthWrite: false, fog: false });
+  mat.onBeforeCompile = sh => {
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 aPop; varying float vPop;').replace('#include <uv_vertex>', '#include <uv_vertex>\nvUv.y = ( vUv.y + 1.0 - aPop.x ) * 0.5; vPop = aPop.y;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vPop;').replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.a *= vPop;');
+  };
+  const geo = new THREE.PlaneGeometry(1.5, 0.375), a = new THREE.InstancedBufferAttribute(new Float32Array(DROP_POP.n * 2), 2);
+  a.setUsage(THREE.DynamicDrawUsage); geo.setAttribute('aPop', a);
+  const im = new THREE.InstancedMesh(geo, mat, DROP_POP.n);
+  im.instanceMatrix.setUsage(THREE.DynamicDrawUsage); im.count = 0; im.visible = false; im.frustumCulled = false; im.renderOrder = 30; im.castShadow = false;
+  return { im, a, cv, tex, txt: ['', ''], live: [], drawn: 0, sum: [0, 0], fired: [0, 0] };
+}
+// kind 0 Alloy, 1 Power; amount is asked for only when it is going to be shown
+function dropPop(kind, x, y, z, amount) {
+  const D = dropPops; if (!D || dropOff) return;
+  const n = amount(); if (!(n > 0)) return;
+  D.sum[kind] += n; D.fired[kind]++;
+  const txt = '+' + dropTxt(n);
+  if (D.txt[kind] !== txt) {
+    D.txt[kind] = txt; D.drawn++;
+    const c = D.cv.getContext('2d'), y0 = kind * 64;
+    c.clearRect(0, y0, 256, 64);
+    c.font = '700 38px "Chakra Petch", "Segoe UI", system-ui, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.lineWidth = 11; c.lineJoin = 'round'; c.strokeStyle = DROP_POP.edge[kind]; c.strokeText(txt, 128, y0 + 34);
+    c.fillStyle = DROP_POP.ink[kind]; c.fillText(txt, 128, y0 + 34);
+    D.tex.needsUpdate = true;
+  }
+  if (D.live.length >= DROP_POP.n) D.live.shift();   // the oldest gives up its place
+  let near = 0; for (const p of D.live) if (p.kind === kind && p.t < 0.5 && Math.hypot(p.x - x, p.z - z) < 2) near++;   // two in one breath stand one above the other
+  D.live.push({ kind, x, y: y + 0.55 * Math.min(3, near), z, t: 0 });
+}
+function frameDropPops(dt, still) {
+  const D = dropPops; if (!D) return;
+  if (dropOff) D.live.length = 0;
+  let n = 0;
+  const unit = viewH / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)));
+  D.live = D.live.filter(p => (p.t += dt) < DROP_POP.life);
+  for (const p of D.live) {
+    const u = p.t / DROP_POP.life, up = still ? 0.6 : 1 - (1 - u) * (1 - u);
+    _hP.set(p.x, p.y + up * DROP_POP.rise, p.z);
+    // the letters stand at least 13 px high on a phone, 16 on a computer; where that takes too much room there are none
+    const need = (viewH < 500 || viewW < 600 ? 13 : 16) / Math.max(0.1, 0.223 * unit / camera.position.distanceTo(_hP)); if (need > 2.6) continue;
+    const k = Math.max(1, need) * (still ? 1 : 0.86 + 0.14 * Math.min(1, p.t / 0.12));
+    D.im.setMatrixAt(n, _hM2.compose(_hP, camera.quaternion, _hS.set(k, k, k)));
+    D.a.setXY(n++, p.kind, Math.min(1, p.t / 0.1, (DROP_POP.life - p.t) / 0.4));
+  }
+  D.im.count = n; D.im.visible = n > 0;
+  if (n) { D.im.instanceMatrix.needsUpdate = true; D.a.needsUpdate = true; }
 }
 // A Cell Runner is the same worker with a charged power cell in its cradle
 const RUNNER_V = 1.9, RUNNER_DROP = 0.7, RUNNER_INSIDE = 1.3;   // top pace, the hand-over, the pause indoors (seconds)
@@ -7534,6 +7655,7 @@ function bindControls(el) {
     if (e.target !== canvas && !label && !pin && !tag) return;
     if (e.button < 0 || e.button > 2) return;
     if (!pts.size) dragged = false;
+    if (e.pointerType !== 'mouse') raidHoverId = null;
     pointerHeld = true; warmTouchAt = performance.now(); panGlide.x = panGlide.z = 0;
     if (e.button === 1) e.preventDefault();
     if (!tag) el.setPointerCapture(e.pointerId);   // held by the view only once it is a drag, else the name would lose its click
@@ -7559,7 +7681,7 @@ function bindControls(el) {
     if (e.pointerType === 'mouse' && pts.size === 0 && activeMode === 'base' && e.target === canvas) hqEmHover(e.clientX, e.clientY);   // the laser's emitter turns to a raider under the mouse
     // Ruling 249 Part B: Pre-Raid Tactical Recon hover tracking (building range rings + landing approach path)
     const landingOpen = !!currentRaid && (!currentRaid.clockOn || (!!raidDropZoneMats && currentRaid.squads.some(q => q.state === 'orbit')));
-    if (e.pointerType === 'mouse' && pts.size === 0 && activeMode === 'raid' && e.target === canvas && currentRaid && currentRaid.status === 'active' && landingOpen) {
+    if (e.pointerType === 'mouse' && pts.size === 0 && activeMode === 'raid' && e.target === canvas && currentRaid && currentRaid.status === 'active' && !currentRaid.pullOut && landingOpen) {
       const mb = raidModelAt(e.clientX, e.clientY, false, false);
       raidHoverId = mb ? mb.id : null;
       aimRay(e.clientX, e.clientY);
@@ -7891,7 +8013,9 @@ function pick(e, pointer) {
     // 7 Dec 2026 (playtests): the structure whose MODEL is under the pointer decides, not the first of the big invisible
     // pick cylinders along the ray (a Spike aimed at a Monolith went to the Null Veil in front of it). For an order or a
     // broadcast a sealed core, or a broken one during the uplink, gives way to a structure behind it on the ray.
-    const mb = noLock ? null : raidModelAt(e.clientX, e.clientY, intent === 'tap', armed || intent !== 'select');
+    // a finger on the landing ring with a squad waiting aboard lands it there: only a structure right under the finger counts, not one beside it (26 Dec 2026)
+    const wait = pt && R && !armed && intent !== 'order' && !R.selAll && R.squads.find(q => q.id === R.selectedSquadId), onRing = !!wait && wait.state === 'orbit' && Math.abs(Math.hypot(pt.x, pt.z) - (R.arenaR || 14) - 1) < 1.5;
+    const mb = noLock ? null : raidModelAt(e.clientX, e.clientY, intent === 'tap' && !onRing, armed || intent !== 'select');
     // Owner (8 Dec 2026, #781): Blackout / no-lock abilities NEVER lock onto a building — they always land where the
     // pointer hits the ground (its own radius catches the units/systems under it).
     if (armed) aim = pt ? { x: pt.x, z: pt.z } : aim;
@@ -7916,7 +8040,7 @@ function pick(e, pointer) {
     // foot, so a click on open ground behind the core moves the squads instead of inspecting the core (7 Dec 2026)
     for (const id in raidBldgObjs) if (!raidBldgObjs[id].destroyed) hits.push(raidBldgObjs[id].hit);
     const pad = intent === 'tap' ? 1.4 : 0.5, bOf = h => R && R.buildings.find(x => x.id === h.object.userData.raidBldgId);
-    const feet = ray.intersectObjects(hits, false).filter(h => { const b = bOf(h); return !!b && (!pt || Math.hypot(pt.x - b.x, pt.z - b.y) <= (b.r || 1.5) + 0.9 + pad); });
+    const feet = onRing ? [] : ray.intersectObjects(hits, false).filter(h => { const b = bOf(h); return !!b && (!pt || Math.hypot(pt.x - b.x, pt.z - b.y) <= (b.r || 1.5) + 0.9 + pad); });
     const hit = ((armed || intent !== 'select') && feet.find(h => !raidCorePassive(R, bOf(h))) || feet[0])?.object.userData;
     if (hit?.raidBldgId && !armed) onPick({ kind: 'raid_building', id: hit.raidBldgId, intent, aim });
     else if (pt) {
@@ -8212,18 +8336,20 @@ function zoomWorld(factor) {
   worldCamGoal.dist = THREE.MathUtils.clamp(worldCamGoal.dist * factor, 19, 48);
 }
 // A look that ends (the camp of a siege, a fight on the base) gives the player's own picture back, not the home frame (24 Dec 2026)
-let keptView = null;
+let keptView = null, lookGoal = null;
+// one look at a place, with the way back: backView() returns the picture unless the player has moved it meanwhile
+function lookOnce(x, z, dist) { keepView(); focusPoint(x, z, dist); lookGoal = camGoal ? Object.assign({}, camGoal) : null; if (!lookGoal) keptView = null; }
 function keepView() { if (activeMode === 'base' && !keptView) keptView = camPose(); }
 function backView() {
-  const v = keptView, held = defCam && defCam.fit, far = held && Math.hypot(held.x - cam.target.x, held.z - cam.target.z) + Math.abs(held.dist - cam.dist) > 1.5 && !camGoal;   // moved by hand meanwhile: that picture stays
-  keptView = null; defCam = null;
+  const v = keptView, held = (defCam && defCam.fit) || lookGoal, far = held && Math.hypot(held.x - cam.target.x, held.z - cam.target.z) + Math.abs(held.dist - cam.dist) > 1.5 && !camGoal;   // moved by hand meanwhile: that picture stays
+  keptView = null; defCam = null; lookGoal = null;
   if (homeKind !== 'land') { recenter(); return; }
   if (!v) return;   // given back already
   if (activeMode !== 'base') { if (activeMode === 'raid') homeCam = v; else camSet(v); return; }
   if (!far) camGoal = v;
 }
 function recenter(now) {   // now: the base is about to be shown, or shown anew (another site): it stands there at once
-  defCam = null; keptView = null;
+  defCam = null; keptView = null; lookGoal = null;
   if (now) { if (activeMode === 'raid') homeCam = camHome(); else camSet(camHome()); return; }
   if (activeMode === 'world') { Object.assign(worldCamGoal, WORLD_HOME); worldCamRate = 7; return; }
   const hf = homeFrame(), raid = activeMode === 'raid';
@@ -9101,7 +9227,7 @@ function buildSector(s) {
   clearLabels(labelEls);
   clearLabels(skFxEls);
   siteObjs = {}; nodeObjs = {}; baseTurretObjs = {}; skRaiderObjs = {}; skCorpses.length = 0; skCrewObjs = {}; pickRings = {}; relocRigs = {}; skMel.clear();
-  mineralObjs = {}; geyserObjs = {}; geyserList = []; runnerBatch = null; baseHpBars = null; workerObjs = {}; padObjs = {}; boardingObjs = {}; drones = [];
+  mineralObjs = {}; geyserObjs = {}; geyserList = []; runnerBatch = null; dropPops = null; baseHpBars = null; workerObjs = {}; padObjs = {}; boardingObjs = {}; drones = [];
   for (const pid in supplyPodObjs) { disposeTree(supplyPodObjs[pid].g); delete supplyPodObjs[pid]; }
   supplyPodObj = null;
   baseObjs = { hq: homeHq };
@@ -9377,6 +9503,7 @@ function buildSector(s) {
   sectorGroup.add(lodeObj.g);
   for (const m of activeMins) { const g = new THREE.Group(); g.position.set(m.x, 0, m.z); mineralObjs[m.id] = { g }; }
   labelEls.mineral_line = mkLabel('node alloy');
+  dropPops = makeDropPops(); sectorGroup.add(dropPops.im);
 
   for (const gy of activeGeys) {
     const g = new THREE.Group();
@@ -9390,14 +9517,8 @@ function buildSector(s) {
     const vb = SNS.ventBank(gy), bank = makeCoolingTowerMesh();
     bank.position.set(vb.x - gy.x, 0.02, vb.z - gy.z); bank.rotation.y = vb.yaw;
     g.add(bank);
-    const ticks = [];
-    for (let i = 0; i < 3; i++) {
-      const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: powerTickTex(), transparent: true, depthTest: false, fog: false, opacity: 0 }));
-      sp.scale.set(1.5, 0.375, 1); sp.visible = false; sp.renderOrder = 30; sp.position.set(0, 2.8, 0); g.add(sp);
-      ticks.push(sp);
-    }
     sectorGroup.add(g);
-    const go = { key: gy.id, g, mesh, ring, bank, cells: mesh.userData.cells, ticks, bpos: vb, charge: 0, home: !outpost, routeSig: null, path: null };
+    const go = { key: gy.id, g, mesh, ring, bank, cells: mesh.userData.cells, bpos: vb, charge: 0, home: !outpost, routeSig: null, path: null };
     geyserObjs[gy.id] = go;
     geyserList.push(go);
     const vlab = labelEls['geyser_' + gy.id] = mkLabel('node power', true);
@@ -10206,6 +10327,50 @@ function buildRaidDropZones(R, ar) {
   return true;
 }
 
+// Which landings reach a Reprint Bay in time (Ruling 360-A), painted on the ground while a squad still waits in orbit: a broad green
+// arc where the ship stands within 10 m of the bay's edge, a thin amber one out to 16 m (sim LAND_TUNE, bayArcs). Cut to the open
+// drop zones, and gone when the bay breaks or prints. One mesh a colour and one dark bed under both: 3 draw calls, however many bays.
+const bayArcL = { R: null, key: '', grp: null };
+function bandsGeo(list) {   // [rIn, rOut, a0, a1] strips in one geometry
+  const pos = [], idx = [];
+  for (const [r0, r1, a0, a1] of list) {
+    const n = Math.max(2, Math.ceil((a1 - a0) * 22));
+    for (let i = 0; i <= n; i++) {
+      const a = a0 + (a1 - a0) * i / n, c = Math.cos(a), s = Math.sin(a), k = pos.length / 3;
+      pos.push(c * r0, 0, s * r0, c * r1, 0, s * r1);
+      if (i < n) idx.push(k, k + 2, k + 1, k + 1, k + 2, k + 3);
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pos), 3)); g.setIndex(idx); g.computeBoundingSphere();
+  return g;
+}
+function frameBayArcs(R) {
+  const T = SNS.LAND_TUNE;
+  if (!T) return;
+  const on = R.status === 'active' && !R.pullOut && !R.firstRaid && R.squads.some(q => q.state === 'orbit'), bays = on ? SNS.printBays(R) : [];
+  const key = bays.map(b => b.id).join();
+  if (bayArcL.R === R && bayArcL.key === key && (!key || (bayArcL.grp && bayArcL.grp.parent === raidGroup))) return;
+  if (bayArcL.grp) { bayArcL.grp.traverse(m => { if (m.isMesh) { m.geometry.dispose(); m.material.dispose(); } }); if (bayArcL.grp.parent) bayArcL.grp.parent.remove(bayArcL.grp); }
+  bayArcL.R = R; bayArcL.key = key; bayArcL.grp = null;
+  if (!key) return;
+  const ar = R.arenaR || 14, r = ar + 1, in0 = raidDropZoneMats ? ar + 2.45 : ar + 0.2;   // outside the drop zones' own rim, else on the landing ring
+  const near = bays.flatMap(b => SNS.bayArcs(R, b, r, T.near)), far = bays.flatMap(b => SNS.bayArcs(R, b, r, T.far));
+  const inNear = a => near.some(q => { for (const k of [-1, 0, 1]) { const x = a + k * Math.PI * 2; if (x >= q[0] && x <= q[1]) return true; } return false; });
+  const rest = [];   // the far arcs without what the near ones already cover, in 1 degree steps
+  for (const [a0, a1] of far) {
+    const n = Math.max(1, Math.round((a1 - a0) / 0.0175)); let from = null;
+    for (let i = 0; i <= n; i++) { const a = a0 + (a1 - a0) * i / n, free = !inNear(a); if (free && from == null) from = a; if (from != null && (!free || i === n)) { if (a - from > 0.02) rest.push([from, a]); from = null; } }
+  }
+  const G = new THREE.Group(); G.name = 'bayArcs';
+  const mesh = (list, col, op, y, order) => { if (!list.length) return; const m = new THREE.Mesh(bandsGeo(list), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: op, side: THREE.DoubleSide, depthWrite: false, toneMapped: false })); if (sigRaid()) m.material.color.convertSRGBToLinear(); m.position.y = y; m.renderOrder = order; G.add(m); };
+  const mid = in0 + 0.5;
+  mesh([...near.map(q => [in0 + 0.01, in0 + 0.99, q[0] - 0.008, q[1] + 0.008]), ...rest.map(q => [mid - 0.3, mid + 0.3, q[0], q[1]])], 0x04140d, 0.72, 0.084, 3);
+  mesh(near.map(q => [in0 + 0.12, in0 + 0.88, q[0], q[1]]), 0x4ade80, 0.8, 0.09, 4);
+  mesh(rest.map(q => [mid - 0.17, mid + 0.17, q[0], q[1]]), 0xffb020, 0.95, 0.09, 4);
+  raidGroup.add(G); bayArcL.grp = G;
+}
+
 // Parse any sim obstacle record into a normalized XZ primitive (box, circle, or polygon)
 function parseObstacle(ob) {
   if (!ob) return null;
@@ -10960,8 +11125,9 @@ function* raidSteps(R) {
     raidBldgObjs[b.id] = { g: built.g, hit: built.hit, destroyed: false, converted: false, collapsed: !!b.destroyed, lastHp: b.hp, lastX: b.x, lastY: b.y, dmgAcc: 0, dmgT: 0, hitAgo: 99, recoil: 0, smkT: Math.random(), fireT: 0, dmg: b.dmg || 0 };
     const lab = mkLabel('raidbldg', true);
     lab.dataset.raidBuilding = b.id;
-    lab.addEventListener('mouseenter', () => { raidHoverId = b.id; });
-    lab.addEventListener('mouseleave', () => { if (raidHoverId === b.id) raidHoverId = null; });
+    // a real mouse only: after a tap a browser sends mouse events too, and the card that had just opened under the finger counted as pointed at and stayed open over the landing ring (26 Dec 2026)
+    lab.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') raidHoverId = b.id; });
+    lab.addEventListener('pointerleave', () => { if (raidHoverId === b.id) raidHoverId = null; });
     raidLabelEls[b.id] = lab;
     if (b.field) {
       // the jamming field: a flattened dome of scrolling static, an edge ring and a faint floor tint
@@ -11924,7 +12090,7 @@ function drawFrame(s, selInfo, c, ts) {
   tickTod(now, s, t);
   if (LOOK && !allStill()) LAND_T.value = t;
   if (wantMode === 'raid') { frameRaid(s, simDt, t); ambRaid(s.raid, simDt, t); }
-  else { setChosenBox(window.__uiNames ? null : selInfo && selInfo.base); frameThreatPill(); frameBase(s, selInfo, c, simDt, t); ambBase(s, simDt, t); frameDefenseLayer(s, simDt, t); frameRoleTurrets(s, simDt, t); }
+  else { setChosenBox(window.__uiNames ? null : selInfo && selInfo.base); frameThreatPill(); frameBase(s, selInfo, c, simDt, t); ambBase(s, simDt, t); eveFrame(s, t); frameDefenseLayer(s, simDt, t); frameRoleTurrets(s, simDt, t); }
   updateContactShadows(wantMode);
   hpBarsEnd(wantMode === 'raid' ? raidHpBars : baseHpBars);
   if (wantMode === 'raid') updateRaidDiscs();
@@ -14438,19 +14604,23 @@ function frameBase(s, selInfo, c, dt, t) {
   // Alloy Lodes and Haulers, Updraft Vents and Ion Kites, all drawn from the hired counts
   const ws = s.workers;
   const rigsNow = SNS.activeRigs ? SNS.activeRigs(s) : s.rigs;
-  const paused = !!op?.offline || dbgYardFreeze;
+  const paused = !!op?.offline || dbgYardFreeze, siteId = op ? op.id : 'hq';
+  dropOff = paused || defFightOn || s.transit > 0 || !!(s.siege && s.siege.surfaced && s.siege.target === siteId);   // no numbers over a fight, a siege or a base that stands still
   if (lodeObj) {
     // the Haulers' trips are presentation: income counts every Hauler whether it's drawn or not
     const nHarv = Math.max(0, Math.floor(rigsNow?.harv || 0));
     syncLodeYard(lodeObj, SNS.activeLayout(s), t, nHarv, paused, s.transit > 0, s);
     if (labelEls.mineral_line) {
-      // the real count, even when the yard draws fewer Haulers than that (text rebuilt only when it changes)
-      const cap = SNS.rigCap ? SNS.rigCap(!!op, 'harv') : 0, mKey = `${nHarv}/${cap}${paused ? 'p' : ''}`;
-      if (labelEls.mineral_line._k !== mKey) {
-        labelEls.mineral_line._k = mKey;
-        labelEls.mineral_line.textContent = `Alloy Lodes · ${nHarv}/${cap} Hauler${cap === 1 ? '' : 's'}${cap && nHarv >= cap ? ' · Saturated' : ''}${paused ? ' · paused' : ''}`;
+      // the real count, one vein at a time (text rebuilt only when it changes); a vein that has just filled stands in gold for two seconds
+      const lab = labelEls.mineral_line, cap = SNS.rigCap ? SNS.rigCap(!!op, 'harv') : 0, V = lodeObj.veins || [], F = lineFill(nHarv, V.map(v => v.cap));
+      const gold = lineGold(veinLine, siteId, F.full, t, lineChime), all = !V.length || (gold < 0 && nHarv >= cap), v = all ? null : V[gold < 0 ? F.i : gold];
+      const mKey = `${all ? 'a' : gold < 0 ? F.i : 'g' + gold}|${nHarv}/${cap}${paused ? 'p' : ''}`;
+      if (lab._k !== mKey) {
+        lab._k = mKey;
+        lab.textContent = (all ? `Alloy Lodes · ${nHarv}/${cap}` : gold < 0 ? `Vein ${F.i + 1} · ${F.on}/${F.cap}` : `Vein ${gold + 1} · ${v.cap}/${v.cap}`) + ` Hauler${cap === 1 ? '' : 's'}${paused ? ' · paused' : ''}`;
+        lab.classList.toggle('gold', gold >= 0);
       }
-      if (plateFor(selBase, 'hq', 'refinery')) place(labelEls.mineral_line, lodeObj.labelAt, 0.9); else if (labelEls.mineral_line.style.display !== 'none') labelEls.mineral_line.style.display = 'none';
+      if (gold >= 0 || plateFor(selBase, 'hq', 'refinery')) { const V0 = v || V[0]; if (V0 && V0.at) placeFirst(lab, V0.at, t); else place(lab, lodeObj.labelAt, 0.9); } else if (lab.style.display !== 'none') lab.style.display = 'none';
     }
   }
   {
@@ -14470,9 +14640,13 @@ function frameBase(s, selInfo, c, dt, t) {
     const routeSig = lodeObj && lodeObj.fp ? lodeObj.sig : '';
     const canHire = op ? !op.offline && SNS.rigRoom(op, true, 'tap') > 0 && SNS.canAfford(s, SNS.outpostRigCost(op, 'tap', 1))
       : SNS.isHomeBuilt(s, 'refinery') && SNS.rigRoom(s, false, 'tap') > 0 && SNS.canAfford(s, SNS.rigCost(s, 'tap', 1));
+    // one station fills before the next is begun (Ruling 360-A): five Runners each at home, four at an outpost
+    const per = Math.max(1, Math.ceil((SNS.rigCap ? SNS.rigCap(!!op, 'tap') : vLen * 5) / Math.max(1, vLen))), sCaps = vents.map(() => per);
+    const SF = lineFill(nRun, sCaps), sGold = vLen ? lineGold(stationLine, siteId, SF.full, t, lineChime) : -1;
+    const runs = vents.reduce((a, o, vi) => { const n = Math.max(0, Math.min(per, nRun - vi * per)); return a + (n && o.path ? n / (2 * o.path.len / RUNNER_V + RUNNER_DROP + RUNNER_INSIDE) : 0); }, 0) * powerRateMul;
     for (let vi = 0; vi < vLen; vi++) {
       const o = vents[vi];
-      const want = Math.floor(nRun / vLen) + (vi < nRun % vLen ? 1 : 0);
+      const want = Math.max(0, Math.min(per, nRun - vi * per));
       o.runners = want;
       const dtv = Math.min(0.1, Math.max(0, t - (o.lt != null ? o.lt : t)));
       o.lt = t;
@@ -14513,6 +14687,8 @@ function frameBase(s, selInfo, c, dt, t) {
           _kM.compose(_kP.set(_rnP.x, y + w.bob, _rnP.z), _kQ, _kS.setScalar(fade));
           botPutLimbs(RB.legs, RB.drills, ri * 4, ri, w, _rnP.x, y, _rnP.z, yaw, fade, _kM, 0);
           RB.body.setMatrixAt(ri++, _kM);
+          if (w.had && !carry && !paused) { const r = Math.hypot(_rnP.x, _rnP.z) || 1; dropPop(1, _rnP.x * (1 - 1.3 / r), y + 1.6, _rnP.z * (1 - 1.3 / r), () => SNS.crewOutput(s, op, 'tap') / (runs || 1)); }
+          w.had = carry;
           if (carry) {
             if (give > 0 && give < 0.2 && !paused) botSound('deposit', _rnP.x, _rnP.z);
             if (give > 0) {
@@ -14564,28 +14740,16 @@ function frameBase(s, selInfo, c, dt, t) {
             Math.min(1, 0.72 + 0.28 * pu + surge * 0.5)
           );
         }
-        for (let s = 0; s < o.ticks.length; s++) {
-          const sp = o.ticks[s];
-          if (!flow || defFightOn) { sp.visible = false; continue; }   // no "+Power" ticks over the fighters (beta.44 item 12)
-          const u = (o.clock * 0.45 + s / o.ticks.length + vi * 0.17) % 1;
-          sp.visible = true; sp.material.opacity = Math.sin(Math.PI * u) * 0.95;
-          sp.position.set(Math.sin(t * 1.3 + s * 2.1) * 0.18, 2.8 + u * 2.1, 0);
-          let big = 0.85 + 0.25 * u;
-          if (LOOK) {   // the letters stand at least 13 px high; where that takes too much room there is none
-            const px = 0.223 * viewH / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * camera.position.distanceTo(o.g.position)), need = 13 / Math.max(0.1, px);
-            if (need > 2.2 || (need > 1.2 && s > 0)) { sp.visible = false; continue; }
-            big = Math.max(big, need);
-          }
-          sp.scale.set(1.5 * big, 0.375 * big, 1);
-        }
       }
       const lab = labelEls['geyser_' + o.key];
       if (lab) {
-        // item 76: one name at a time, on the station the next Cell Runner goes to, and only when one can be hired now
-        if (vi !== (nRun % vLen) || !canHire || !plateFor(selBase, 'hq', 'refinery')) { if (lab.style.display !== 'none') lab.style.display = 'none'; }
+        // item 76: one name at a time, on the station the next Cell Runner goes to, and only when one can be hired now; a station that has just
+        // filled stands in gold for two seconds first
+        if (sGold >= 0 ? vi !== sGold : vi !== SF.i || !canHire || !plateFor(selBase, 'hq', 'refinery')) { if (lab.style.display !== 'none') lab.style.display = 'none'; }
         else {
-          const gTxt = want ? `Power Station · ${want}` : 'Power Station';
+          const gTxt = `Power Station · ${want}/${per} Runners`;
           if (lab.textContent !== gTxt) lab.textContent = gTxt;
+          lab.classList.toggle('gold', sGold >= 0);
           place(lab, o.g.position, 2.2);
         }
       }
@@ -14599,6 +14763,7 @@ function frameBase(s, selInfo, c, dt, t) {
       if (ci > 0) RB.cell.instanceMatrix.needsUpdate = true;
     }
   }
+  frameDropPops(dt, !!(reducedMotionQ && reducedMotionQ.matches));
 
   const selObj = selBase ? (baseObjs[selBase] ? baseObjs[selBase].g : baseTurretObjs[selBase] || null) : null;
   ringSel.visible = !!selObj && s.transit <= 0;
@@ -17103,6 +17268,7 @@ function lanternTagUpdate(px, py, behind, topClear, feed) {
   } else lanternTag.style.transform = `translate(${tx.toFixed(1)}px,${(py - 30).toFixed(1)}px) translate(-50%,-100%)`;
   if (lanternTag.hidden) lanternTag.hidden = false;
 }
+const LM_STEPS = [0, 1, -1, 2, -2, 3, -3, 4, -4, 5, -5];
 function updateLanternMarker(R, L) {
   if (!raidLantern || !L || R.status !== 'active' || lanternIntro || !labelsEl) { lanternMarkerHide(); lanternTagHide(); return; }
   if (!lanternMarker) {
@@ -17144,8 +17310,12 @@ function updateLanternMarker(R, L) {
   const k = Math.min(hw / (Math.abs(dx) || 1e-6), hh / (Math.abs(dy) || 1e-6));
   const mx = cx + dx * k, my = cy + dy * k, ang = Math.atan2(dy, dx);
   const m = lanternMarker;
-  m.hidden = false;
-  m.style.transform = `translate(${mx.toFixed(1)}px,${my.toFixed(1)}px) translate(-50%,-50%)`;
+  // it slides along its edge past the tags of the buildings (on a phone it lay on the Reprint Bay's card), and stays where it went while that place is free
+  const side = Math.abs(Math.abs(mx - cx) - hw) < 1, free = k => { const x = side ? mx : mx + k * 44, y = side ? my + k * 32 : my; if (x < cx - hw - 1 || x > cx + hw + 1 || y < cy - hh - 1 || y > cy + hh + 1) return false; for (const q of tagBoxes) if (x - 38 < q.r && x + 38 > q.l && y - 14 < q.b && y + 14 > q.t) return false; return true; };
+  let at = m.__k || 0; if (!free(at) || at && free(0) && now - (m.__kt || 0) > 600) { at = LM_STEPS.find(free); m.__kt = now; }
+  if (at === undefined) { m.hidden = true; return; }
+  m.__k = at; m.hidden = false;
+  m.style.transform = `translate(${(side ? mx : mx + at * 44).toFixed(1)}px,${(side ? my + at * 32 : my).toFixed(1)}px) translate(-50%,-50%)`;
   m.firstChild.style.transform = `rotate(${ang.toFixed(3)}rad)`;
   const sig = Math.floor(L.signal || 0), ab = R.activeAbility && window.SNS && SNS.BROADCASTS && SNS.BROADCASTS[R.activeAbility];
   const cost = ab ? SNS.broadcastCost(R, R.activeAbility) : 0;
@@ -17352,9 +17522,21 @@ function deployHop(um, sq, idx, t) {
   if (age >= DEPLOY_HOP) return;
   if (age < 0) { um.visible = false; return; }
   const k = age / DEPLOY_HOP, e = 1 - (1 - k) * (1 - k);
-  um.position.x = sq.dropX + (um.position.x - sq.dropX) * e;
-  um.position.z = sq.dropY + (um.position.z - sq.dropY) * e;
-  um.position.y = Math.sin(k * Math.PI) * 0.85 + (1 - k) * 0.5;
+  const st = sq.stand, x0 = st ? st.x - st.ux * 2.5 : sq.dropX, z0 = st ? st.y - st.uy * 2.5 : sq.dropY;   // out of the hold (Ruling 357)
+  um.position.x = x0 + (um.position.x - x0) * e;
+  um.position.z = z0 + (um.position.z - z0) * e;
+  um.position.y = Math.sin(k * Math.PI) * (st ? 0.4 : 0.85) + (1 - k) * (st ? 0.66 : 0.5);
+}
+// Ruling 357: a trooper that has reached a ship runs up its ramp and into the hold (k 0..1), drawn a little smaller at the end so that
+// nobody's head goes through the roof. The rules have already taken it aboard (m.aboard).
+function boardWalk(um, m, k, R) {
+  const ship = R.squads.find(q => q.id === m.shipId), st = ship && ship.stand;
+  if (!st) return;
+  const lx = ship.dropX, lz = ship.dropY, a = Math.min(1, k / 0.25), b = Math.max(0, (k - 0.25) / 0.75);   // to the ramp's foot, then up
+  const hx = st.x - st.ux * 1.1, hz = st.y - st.uy * 1.1, x = m.bx + (lx - m.bx) * a, z = m.by + (lz - m.by) * a;
+  um.position.set(x + (hx - x) * b, 0.66 * Math.min(1, b / 0.5), z + (hz - z) * b);
+  um.rotation.y = Math.atan2(st.ux, st.uy);
+  const c = Math.min(1, b / 0.4), s = LOOK ? raidUnitK : 1; um.scale.setScalar(s + (0.56 - s) * c);   // small enough for the hold: heads stuck out of the roof
 }
 
 // ---- Melee swings (7 Dec 2026, presentation only: the rules, damage and cooldowns are untouched)
@@ -18216,7 +18398,7 @@ function emitNearestSquadCallout(R, x, z, text, color) {
   if (!R || !R.squads) return;
   let best = null, bd = Infinity;
   for (const q of R.squads) {
-    if (q.state !== 'deployed' || !q.members.some(m => m.hp > 0)) continue;
+    if (q.state !== 'deployed' || !q.members.some(m => m.hp > 0 && !m.aboard)) continue;
     const d = Math.hypot(q.x - x, q.y - z);
     if (d < bd) { bd = d; best = q; }
   }
@@ -18374,6 +18556,9 @@ function vfxScan(R) {
             const ta = ti / 8 * 6.283;
             vfxEmit({ x: fx.x + Math.cos(ta) * 0.75, y: 0.55, z: fx.y + Math.sin(ta) * 0.75, vx: Math.cos(ta) * 4.2, vy: 0.65, vz: Math.sin(ta) * 4.2, drag: 0.82, life: 0.36, s0: 0.65, s1: 0.12, c0: 0xffffff, c1: TEAM.trail || TEAM.glow, a: 0.9 });
           }
+        } else if (fx.cue === 'lift') {   // a ship leaves the ground (Ruling 357): dust under it, nothing else
+          vfxDustRing(fx.x, fx.y, 2.4, 14, 0x8a8172, 0.95);
+          vfxLight(fx.x, 1.2, fx.y, TEAM.trail || TEAM.glow, 3.5, 0.4);
         } else {
           // launch: the Lantern's bay lights up as the ship drops away (and a phone shows the Lantern for a moment)
           peekHold = Math.max(peekHold, 2.0);
@@ -18761,13 +18946,49 @@ function dashEnd() {
   dashIm.count = _dashN; dashIm.visible = _dashN > 0;
   if (_dashN) dashIm.instanceMatrix.needsUpdate = dashIm.instanceColor.needsUpdate = true;
 }
+// two jagged arcs over a stunned structure, from one side of it to the other (streaks of the shot layer: no draw call of their own)
+const stunSparks = { t: -1, n: 0 }, _ssA = new THREE.Vector3(), _ssB = new THREE.Vector3();
+function stunArcs(b, step) {
+  const rnd = k => { const s = Math.sin((step * 12.9898 + k * 78.233 + b.x * 3.1 + b.y * 7.7)) * 43758.5453; return s - Math.floor(s); };
+  const r = (b.r || 1.5) * 0.85, top = 1.5 + r * 0.45;
+  for (let a = 0; a < 2; a++) {
+    const yaw = rnd(a) * Math.PI + a * Math.PI / 2, cx = Math.cos(yaw), cz = Math.sin(yaw);
+    for (let i = 0; i <= 5; i++) {
+      const f = i / 5 * 2 - 1, j = i === 0 || i === 5 ? 0 : 0.42, k = 10 + a * 20 + i * 3;
+      _ssB.set(b.x + cx * f * r + (rnd(k) - 0.5) * j * 2, 0.7 + top * (1 - f * f) + (rnd(k + 1) - 0.5) * j * 1.6, b.y + cz * f * r + (rnd(k + 2) - 0.5) * j * 2);
+      if (i) { shotSeg(_ssA, _ssB, 0.2, 0xc084fc, 0.75, 2.4); shotSeg(_ssA, _ssB, 0.07, 0xf5e9ff, 0.95, 1.2); }
+      _ssA.copy(_ssB);
+    }
+  }
+}
 // Item 107: an order shows its line and its place for one second. After that only the chosen building keeps its one outline.
 const orderShown = new WeakMap();
+// Ruling 360-A: a run order's place keeps one small ring that empties as the squad nears it and is gone when it arrives. Squads sent
+// to the same place share the ring, and the one furthest away drives it. It never fills up again, also not on the way round a wall.
+const flareRings = new Map(), flareSeen = [], FLARE_THERE = 1.3;   // sim: a squad has arrived when its middle is this near
+function flareNote(om, to, dist, col) {
+  const left = Math.max(0, dist - FLARE_THERE);
+  if (om.d0 == null) om.d0 = Math.max(0.5, left);
+  om.f = Math.min(om.f == null ? 1 : om.f, left / om.d0);
+  const g = flareRings.get(om.key);
+  if (g) g.f = Math.max(g.f, om.f); else flareRings.set(om.key, { x: to.x, y: to.y, f: om.f, col });
+}
+function flareDraw() {
+  flareSeen.length = 0;
+  for (const g of flareRings.values()) {
+    flareSeen.push(g);
+    const bed = effectMesh(raidBurnGroup, 'Ring', [0.92, 1.3, 48], { color: 0x04121c, transparent: true, opacity: 0.62, side: THREE.DoubleSide, depthWrite: false });   // the dark bed: it reads on pale sand and shows how much is gone
+    bed.rotation.x = -Math.PI / 2; bed.position.set(g.x, 0.11, g.y); bed.renderOrder = 2;
+    if (g.f > 0.004) timerArc(g.x, g.y, 1.0, g.f, g.col);
+  }
+  flareRings.clear();
+}
 function frameOrder(i, sq, to, dist, target, isHold, seen, t) {
   const okey = target ? 'T:' + target.id : (isHold ? 'H' : `M:${to.x.toFixed(1)},${to.y.toFixed(1)}`);
   let om = orderShown.get(sq);
   if (!om || om.key !== okey) orderShown.set(sq, om = { key: okey, at: t });
   const age = t - om.at, line = age < 1 ? 1 : Math.max(0, 1 - (age - 1) / 0.25);
+  if (!target && !isHold) flareNote(om, to, dist, sqCol(i));
   if (!target && !line) return;
   const col = target ? 0xff3b5c : isHold ? 0x34d399 : sqCol(i), dx = (to.x - sq.x) / (dist || 1), dz = (to.y - sq.y) / (dist || 1), yaw = Math.atan2(dx, dz);
   const flat = (r0, r1, seg, o, y) => { const m = effectMesh(raidBurnGroup, 'Ring', [r0, r1, seg], { color: col, transparent: true, opacity: o, side: THREE.DoubleSide, depthWrite: false }); m.rotation.x = -Math.PI / 2; m.position.set(to.x, y, to.y); };
@@ -19419,6 +19640,7 @@ function bayZone() {
   const y0 = Math.max(topUI, Math.min(bot - 40, topUI + feed + 50));
   return { top, bot, topUI, y0, y1: Math.max(y0, bot - 34), ay0: Math.max(topUI, Math.min(bot - 22, topUI + feed)), ay1: Math.max(topUI, bot - 22) };
 }
+const arrowBoxes = [];   // where the arrows to a bay stand in this picture: the other tags keep off them (placeTags)
 function frameBays(R) {
   const w = viewW, h = viewH, bays = liveBaysW(R), memo = bayFrameSeen;
   const down = R.squads.some(q => q.state !== 'orbit'), armed = R.activeAbility || null;
@@ -19427,15 +19649,20 @@ function frameBays(R) {
   memo.down = down; memo.armed = armed;
   const z = bayZone();
   const live = new Set();
+  arrowBoxes.length = 0;
   if (bays.length && w > 1 && h > 1) {
     const pts = bays.map(b => ({ b, p: bayScreenAt(b) }));
     // Founder #793: Do not auto-pan the battle camera on troop launch or broadcast arming;
     // the clickable Reprint Bay edge arrow lets the player focus an off-screen bay explicitly on demand.
     // the edge arrow, for a live bay that cannot be seen: off screen, or under the HUD, the tips or the deck (its tag is hidden)
     for (const { b, p } of pts) {
-      const tag = raidLabelEls[b.id];
-      if (p.front && p.x >= 12 && p.x <= w - 12 && p.y >= z.topUI + 30 && p.y <= z.bot - 6 && !(tag && tag.style.display === 'none')) continue;
+      // its tag is missed only once it has been away for a moment, and one that stands in the picture needs no arrow (26 Dec 2026: at Helios the arrow lay on the tag)
+      const tag = raidLabelEls[b.id], gone = !!tag && tag.style.display === 'none', now = performance.now();
+      if (tag) tag.__gone = gone ? tag.__gone || now : 0;
+      const seen = !!tag && !gone && tag.isConnected;
+      if (p.front && p.x >= 12 && p.x <= w - 12 && p.y >= z.topUI + (seen ? 0 : 30) && p.y <= z.bot - 6 && !(gone && now - tag.__gone > 350)) continue;
       if (LOOK && p.front && R.resp && R.resp.at != null && p.x >= 12 && p.x <= w - 12 && p.y >= z.topUI + 4 && p.y <= z.bot - 6) continue;   // its fuse ring is in the picture (item 99): the arrow lay on top of it
+      if (inspBox && p.front && p.x >= 12 && p.x <= w - 12 && p.y >= z.topUI && p.y <= z.bot - 6) continue;   // in the picture, its tag only gives way to the card the player reads
       const key = 'bayArrow:' + b.id;
       live.add(key);
       let el = raidLabelEls[key];
@@ -19456,11 +19683,14 @@ function frameBays(R) {
       const s = Math.min(hx / Math.max(1e-3, Math.abs(dx)), hy / Math.max(1e-3, Math.abs(dy)));
       const ax = cx + dx * s;
       let ay = cy + dy * s;
-      // slide along the edge past any HUD card in the way
-      for (const off of [0, 36, -36, 72, -72, 108, -108]) {
+      // slide along the edge past any HUD card in the way; beside the card of a tapped building it waits when there is no room
+      let free = false;
+      for (const off of [0, 36, -36, 72, -72, 108, -108, 144, -144, 180, -180]) {
         const yy = THREE.MathUtils.clamp(ay + off, z.ay0, z.ay1);
-        if (!uiBlocked(ax - 58, yy - 16, ax + 58, yy + 16)) { ay = yy; break; }
+        if (!uiBlocked(ax - 58, yy - 16, ax + 58, yy + 16)) { ay = yy; free = true; break; }
       }
+      if (!free && inspBox) { live.delete(key); continue; }
+      arrowBoxes.push({ l: ax - 60, t: ay - 18, r: ax + 60, b: ay + 18 });
       const ang = Math.round(Math.atan2(dy, dx) * 180 / Math.PI);
       const cls = 'tag bay-arrow' + (BAY_FRAME_BC[armed] ? ' armed' : '');
       if (el.className !== cls) el.className = cls;
@@ -19666,7 +19896,7 @@ function showDropZone() {
 // Ruling 324-E: the open arc carries its name until every squad is down
 function frameDropTag(R) {
   let el = raidLabelEls.dropZone;
-  const open = raidDropZoneMats && R.status === 'active' && (!R.clockOn || R.squads.some(q => q.state === 'orbit'));
+  const open = raidDropZoneMats && R.status === 'active' && !R.pullOut && (!R.clockOn || R.squads.some(q => q.state === 'orbit'));
   if (!open) { if (el && el.style.display !== 'none') el.style.display = 'none'; return; }
   if (!el) { el = raidLabelEls.dropZone = mkLabel('drop-zone'); el.textContent = 'DROP ZONE'; }
   const ar = R.arenaR || 15, tau = Math.PI * 2;
@@ -19696,7 +19926,7 @@ function frameRaid(s, dt, t) {
   { const sfx = window.SFX; if (sfx && sfx.raidFrame) sfx.raidFrame(R, camera, dt); }
   // where every SIGNAL trooper stands this frame (aim lines read it)
   const unitPos = {};
-  for (const q of R.squads) if (q.state === 'deployed') for (const m of q.members) if (m.hp > 0) unitPos[m.id] = m;
+  for (const q of R.squads) if (q.state === 'deployed') for (const m of q.members) if (m.hp > 0 && !m.aboard) unitPos[m.id] = m;
 
   // Pain and triumph: a red vignette when the squads bleed, a white-cyan flash when the node falls
   {
@@ -19747,6 +19977,7 @@ function frameRaid(s, dt, t) {
     raidDropRing.material.opacity = wantDrop ? (0.48 + Math.sin(t * 5) * 0.24) : 0.14;
     sigSet(raidDropRing.material, R.activeAbility ? 0xffd23a : wantDrop ? 0x2ad4ff : 0x3b4d6b);
   }
+  frameBayArcs(R);
   frameBays(R);   // r3 follow-up: keep a live Reprint Bay findable (phone glide, edge arrow)
   frameSquads(R);  // 7 Dec 2026: a phone's view follows the squads on the ground
   frameDropTag(R);
@@ -19802,7 +20033,7 @@ function frameRaid(s, dt, t) {
   // Ruling 249 Part B + Ruling 251: Pre-Raid Tactical Recon — validates R.dropZones and shows dotted approach path (or red X on blocked sectors)
   // in a restricted raid the landing ring also follows the mouse while a squad still waits in orbit (ruling 324-E)
   const zoned = !!raidDropZoneMats, waiting = zoned && R.clockOn && R.squads.some(q => q.state === 'orbit');
-  const land = R.status !== 'active' ? null : !R.clockOn ? (raidScoutPt || (window.__raidLanding && window.__raidLanding.baseId === R.baseId ? window.__raidLanding : null)) : waiting ? raidMousePt : null;
+  const land = R.status !== 'active' || R.pullOut ? null : !R.clockOn ? (raidScoutPt || (window.__raidLanding && window.__raidLanding.baseId === R.baseId ? window.__raidLanding : null)) : waiting ? raidMousePt : null;
   if (land && isFinite(land.x) && isFinite(land.z)) {
     const ar = R.arenaR || 15;
     const lr = Math.hypot(land.x, land.z);
@@ -20275,6 +20506,7 @@ function frameRaid(s, dt, t) {
         // Ruling 249 Part B: Micro hit-stop + shake on Static Mast collapse & Quota Core break!
         if (b.isCore) triggerHitStop(0.055);   // the dial of the last hold and the big line say what happened (item 112)
         else if (b.type === 'mast') { triggerHitStop(0.046); emitNearestSquadCallout(R, b.x, b.y, 'Mast down!', '#7dd3fc'); }
+        else if (armed) triggerHitStop(0.035);   // a gun down is felt too; two at once are one stop
         vfxExplosion(b.x, b.y, sc, { debris: Math.round(10 + sc * 8), ring: 0xffd23a, shake: b.isCore ? 0.72 : Math.min(0.62, 0.42 + 0.03 * rr0) });
         setTimeout(() => { if (vfx) vfxExplosion(b.x + (Math.random() - 0.5) * 1.5, b.y + (Math.random() - 0.5) * 1.5, sc * 0.6, { decal: false }); }, 180);
         // Persistent charred scorch crater & jagged rubble under every destroyed enemy building!
@@ -20325,7 +20557,7 @@ function frameRaid(s, dt, t) {
       sh.rotation.x = -Math.PI / 2; sh.position.set(b.x, 0.1, b.y);
       const sig = `${b.name}|online`;
       if (lab.dataset.sig !== sig) { lab.dataset.sig = sig; lab.__sig = null; lab.className = 'tag raidbldg online'; lab.innerHTML = `<div class="rb-top"><b>${b.name}</b><span>ONLINE</span></div>`; }
-      queueTag(lab, o.g.position, b.isCore ? 4.8 : 3.4, 2);
+      queueTag(lab, o.g.position, b.isCore ? 4.8 : 3.4, 3);
       continue;
     }
 
@@ -20390,7 +20622,7 @@ function frameRaid(s, dt, t) {
         if (!dl) { dl = raidLabelEls[dk] = mkLabel('domerim'); dl.__pos = new THREE.Vector3(); dl.innerHTML = '<i class="dr-ic"></i><b>SHIELD DOME</b><span>absorbs shots</span>'; }
         dl.__pos.set(b.x + gr * 0.72, 0, b.y - gr * 0.72);
         if (dl.style.display) dl.style.display = '';
-        queueTag(dl, dl.__pos, 0.2, 2);
+        queueTag(dl, dl.__pos, 0.2, 3);
       } else if (raidLabelEls[dk] && raidLabelEls[dk].style.display !== 'none') {
         raidLabelEls[dk].style.display = 'none';
       }
@@ -20433,7 +20665,15 @@ function frameRaid(s, dt, t) {
         if (Math.random() < 0.3) vfxEmit({ x: tg.x + (Math.random() - 0.5) * tg.r, y: 1.2 + Math.random(), z: tg.y + (Math.random() - 0.5) * tg.r, vy: 1.2, life: 0.5, s0: 0.3, s1: 0.05, c0: 0xfff1c2, c1: 0xffb020 });
       }
     }
-    if (b.stunT > 0) {
+    // a shocked structure carries a clock that runs out as it wakes (in STATIC's field it lasts half as long: the same clock, twice as
+    // fast), and up to four at a time crackle: two short jagged arcs that change shape 8 times a second and keep one brightness
+    if (!(b.stunT > 0)) o.stunMax = 0;
+    else if (LOOK) {
+      o.stunMax = Math.max(o.stunMax || 0, b.stunT);
+      timerArc(b.x, b.y, b.r + 0.9, b.stunT / o.stunMax, 0xc084fc);
+      if (stunSparks.t !== t) { stunSparks.t = t; stunSparks.n = 0; }
+      if (stunSparks.n++ < 4 && shotOn(raidShotGroup)) stunArcs(b, reducedMotionQ && reducedMotionQ.matches ? 0 : Math.floor(t * 8));
+    } else {
       const halo = effectMesh(raidBurnGroup, 'Torus', [b.r + 0.3, 0.07, 6, 24], { color: 0xc084fc, transparent: true, opacity: 0.6 + Math.sin(t * 30) * 0.35 });
       halo.rotation.x = Math.PI / 2 + Math.sin(t * 9) * 0.25; halo.position.set(b.x, 2.4 + Math.sin(t * 13) * 0.3, b.y);
     }
@@ -20534,10 +20774,10 @@ function frameRaid(s, dt, t) {
       const lvRel = b.lvl != null && b.baseLvl != null ? b.lvl - b.baseLvl : 0;
       const lvHtml = showFullInfo && b.lvl != null ? `<i class="rb-lv${lvRel > 0 ? ' up' : lvRel < 0 ? ' dn' : ''}">Mk ${b.lvl}</i>` : '';
       const roleHtml = showFullInfo && role && expand ? `<div class="rb-role">${role.tag}</div>` : '';
-      const chips = showFullInfo && role && inspected ? `<div class="rb-chips"><i>${GH.punishes || 'Punishes:'} ${role.punishes}</i><i>${GH.weak || 'Weak to:'} ${role.weak}</i>${hard.map(h => `<i class="hard">${h}</i>`).join('')}</div>` : showFullInfo && hard.length && expand ? `<div class="rb-chips">${hard.map(h => `<i class="hard">${h}</i>`).join('')}</div>` : '';
+      const chips = showFullInfo && role && inspected ? `<div class="rb-chips">${b.dmg > 0 && b.range > 0 ? `<i class="rng">Reach ${Math.round(b.range * 10) / 10} m${b.minRange ? `, blind inside ${b.minRange} m` : ''}</i>` : ''}<i>${GH.punishes || 'Punishes:'} ${role.punishes}</i><i>${GH.weak || 'Weak to:'} ${role.weak}</i>${hard.map(h => `<i class="hard">${h}</i>`).join('')}</div>` : showFullInfo && hard.length && expand ? `<div class="rb-chips">${hard.map(h => `<i class="hard">${h}</i>`).join('')}</div>` : '';
       lab.innerHTML = `${roleHtml}<div class="rb-top">${lvHtml}<b>${isTargeted ? '◎ ' : ''}${b.name}</b><span>${right}</span></div><div class="rb-hp"><i style="width:${barPct}%"></i></div>${badgeHtml}${bv ? `<div class="rb-bv">${bv}</div>` : ''}${chips}`;
     }
-    queueTag(lab, o.g.position, b.isCore ? 4.8 : b.type === 'mast' ? 6.6 : 3.4, respBay || inspected ? 0 : b.isCore || isTargeted ? 1 : 2);
+    queueTag(lab, o.g.position, b.isCore ? 4.8 : b.type === 'mast' ? 6.6 : 3.4, inspected ? 0 : respBay ? 1 : b.isCore || isTargeted ? 2 : 3);
   }
   placeTags();
   tickDmgPops(dt);   // after the tags: a damage number keeps off them (placePop)
@@ -20619,17 +20859,17 @@ function frameRaid(s, dt, t) {
   }
 
   // SIGNAL squads: dropships, troops, braces, signal lag
-  _rfSeenUnits.clear();
+  _rfSeenUnits.clear(); _rfAwayUnits.clear();
   const seenUnits = _rfSeenUnits, queued = _rfQueued;
   queued.length = 0;
   for (const sq of R.squads) {
     // the frame a squad touches down starts its troopers' hop out of the ship (deployHop)
     const prevSt = raidSqPrev[sq.id];
     if (prevSt !== sq.state) { if (sq.state === 'deployed' && prevSt === 'dropping') sqLandAt[sq.id] = t; raidSqPrev[sq.id] = sq.state; }
-    const seated = sq.state === 'deployed' && !sq.departing && sq.leg === 'bay';
-    const showShip = sq.state === 'dropping' || (sq.state === 'deployed' && sq.departing) || seated;
+    const seated = sq.state === 'deployed' && !sq.departing && sq.leg === 'bay', down = SNS.shipDown(sq);
+    const showShip = sq.state === 'dropping' || ((sq.state === 'deployed' || sq.state === 'wiped') && sq.departing) || seated || down;
     if (showShip) {
-      if (!raidShipObjs[sq.id]) { const sm = makeDropshipMesh(sq.lvl || 1, false); raidGroup.add(sm); raidShipObjs[sq.id] = sm; }
+      if (!raidShipObjs[sq.id]) { const sm = makeDropshipMesh(sq.lvl || 1, true, true); raidGroup.add(sm); raidShipObjs[sq.id] = sm; }
       const sm = raidShipObjs[sq.id];
       sm.visible = true;
       const x = sq.shipX ?? sq.dropX, z = sq.shipZ ?? sq.dropY;
@@ -20638,7 +20878,8 @@ function frameRaid(s, dt, t) {
       // A bay recovery is already below the rings. Shoving it down would pull it back out of the cradle.
       const underCradle = sq.baySlide ? 0 : 1 - THREE.MathUtils.smoothstep(distance, 2.5, 9);
       // a ship at the Lantern moves with the Lantern as drawn (fly-in, phone peek); out on its flight it is the sim's
-      const withL = L ? 1 - THREE.MathUtils.smoothstep(distance, 3, 14) : 0;
+      // (and one that stands on the ground, or comes and goes by its own portal, does not drift with it: Ruling 357)
+      const withL = L && !(sq.stand && sq.leg !== 'bay') ? 1 - THREE.MathUtils.smoothstep(distance, 3, 14) : 0;
       sm.scale.setScalar(sq.dockScale > 0 ? sq.dockScale : 1);
       sm.position.set(x + lanternOff.x * withL, sq.shipY - clearance * underCradle + lanternOff.y * withL, z + lanternOff.z * withL);
       sm.rotation.y = sq.shipRot != null ? sq.shipRot : Math.atan2(-sq.dropX, -sq.dropY);
@@ -20646,6 +20887,7 @@ function frameRaid(s, dt, t) {
       sm.rotation.x = sq.shipPitch || 0;
       sm.rotation.z = sq.shipRoll || 0;
       const thr = sq.shipThrust || 0, hov = sq.shipHover || 0, sud = sm.userData;
+      if (sud.setRamp) sud.setRamp(sq.leg === 'bay' ? 0 : sq.ramp || 0);
       if (!sud.fxParts) { sud.fxParts = []; sm.traverse(ch => { if (ch.name === 'thrust' || ch.name === 'flame') sud.fxParts.push(ch); }); }
       for (let i = 0; i < sud.fxParts.length; i++) {
         const ch = sud.fxParts[i];
@@ -20687,6 +20929,8 @@ function frameRaid(s, dt, t) {
     for (const m of sq.members) {
       mi++;
       if (m.hp <= 0) continue;
+      const inK = m.aboard ? (m.boardT || 0) / SNS.RETREAT_TUNE.board : 0;
+      if (inK >= 1) { _rfAwayUnits.add(m.id); continue; }   // Ruling 357: in the hold, out of sight
       seenUnits.add(m.id);
       if (!raidUnitObjs[m.id]) {
         const um = makeUnitMesh(m.type, false, undefined, m.melee && m.type === 'scrapper' ? SW_TPL_OPTS : undefined);
@@ -20707,11 +20951,12 @@ function frameRaid(s, dt, t) {
       poseUnit(um, m, dt, ud.waitK > 0.5 ? 'wait' : (R.selAll || sq.id === R.selectedSquadId) ? 'sel' : 'blue');
       deployHop(um, sq, mi, t);   // just landed: hop out of the ship to its place, one after another (visual only)
       um.scale.setScalar(LOOK ? raidUnitK : m.hitFlash > 0 ? 1.06 : 1.0);
+      if (inK > 0 || m.aboard) boardWalk(um, m, inK, R);
       dashFx(um, m, sq, dt);
       {
         unitHurtBar(ud, m, dt); const sd = raidSqDmg[sq.id] || (raidSqDmg[sq.id] = { acc: 0, t: 0, x: 0, z: 0, max: 1 });
         if (ud.dmgAcc > 0) { sd.acc += ud.dmgAcc; sd.x = m.x; sd.z = m.y; sd.max = m.maxHp || 1; ud.dmgAcc = 0; }
-        hpBar(um, m.hp / (m.maxHp || 1), ud.barOn = stillHurt(m) || (LOOK && !R.selAll && sq.id === R.selectedSquadId), false, 1);   // ruling 325-B: a hurt unit keeps its bar until healed
+        hpBar(um, m.hp / (m.maxHp || 1), ud.barOn = !m.aboard && (stillHurt(m)) || (LOOK && !R.selAll && sq.id === R.selectedSquadId), false, 1);   // ruling 325-B: a hurt unit keeps its bar until healed
       }
       if (ud.waitK > 0) queued.push({ um, k: ud.waitK });
       if (m.stunT > 0) {
@@ -20743,12 +20988,12 @@ function frameRaid(s, dt, t) {
     }
     // Ruling 253: Clean squad perimeter ring + floating squad chevron/number badge ("1", "2", "ALL") + callouts on order change!
     let sn = 0, sx = 0, sz = 0;
-    for (const m of sq.members) if (m.hp > 0) { sn++; sx += m.x; sz += m.y; }
+    for (const m of sq.members) if (m.hp > 0 && !m.aboard) { sn++; sx += m.x; sz += m.y; }
     const sel = R.selAll || sq.id === R.selectedSquadId;
     if (sn > 0) {
       sx /= sn; sz /= sn;
       if (sn > 1 && (!LOOK || (sel && !R.selAll))) {
-        let rr = 0; for (const m of sq.members) if (m.hp > 0) rr = Math.max(rr, Math.hypot(m.x - sx, m.y - sz));
+        let rr = 0; for (const m of sq.members) if (m.hp > 0 && !m.aboard) rr = Math.max(rr, Math.hypot(m.x - sx, m.y - sz));
         rr = Math.min(9, rr + 1.1);
         const sqr = effectMesh(raidBurnGroup, 'Ring', [rr - (sel ? 0.14 : 0.08), rr, 56], { color: LOOK ? sqCol(R.squads.indexOf(sq)) : sel ? 0x5eeeff : TEAM.glow, transparent: true, opacity: LOOK ? 0.25 : sel ? 0.68 : 0.16, side: THREE.DoubleSide, depthWrite: false });
         sqr.rotation.x = -Math.PI / 2; sqr.position.set(sx, 0.07, sz);
@@ -20804,7 +21049,6 @@ function frameRaid(s, dt, t) {
     { const sd = raidSqDmg[sq.id]; if (sd) { sd.t += dt; if (sd.acc > 0 && sd.t > 0.5) { if (sn > 0) unitDmgPop(sx, 2.6, sz, sd.acc, true, sd.max); sd.acc = 0; sd.t = 0; } } }
   }
   tickSquadCallouts(dt);
-  _rfAwayUnits.clear();
   const awayUnits = _rfAwayUnits;
   for (const q of R.squads) if (q.state !== 'deployed') for (const m of q.members) if (m.hp > 0) awayUnits.add(m.id);
   tickFallen(raidUnitObjs, seenUnits, awayUnits, dt, false);
@@ -21019,7 +21263,7 @@ function frameRaid(s, dt, t) {
       pin.rotation.set(Math.PI, t * 2.5, 0); pin.position.set(to.x, 1.1 + Math.sin(t * 6) * 0.22, to.y);
     }
   }
-  if (LOOK) dashEnd();
+  if (LOOK) { dashEnd(); flareDraw(); }
   raidOrderLine.visible = vertex > 0;
   path.setDrawRange(0, vertex);
   if (vertex) positions.needsUpdate = colors.needsUpdate = true;
@@ -21065,6 +21309,7 @@ function frameRaid(s, dt, t) {
     placePop(el, _fxPopV.set(fx.x, 2.2 + p * 3.4, fx.y));
   };
   R.fx.forEach((fx, idx) => {
+    if (fx.kind === 'salvage') return;   // ui.js flies it to the Signal bar
     const p = 1 - fx.t / fx.maxT;
     const inv = Math.max(0, 1 - p);
     if (fx.kind === 'hit' || fx.kind === 'blocked' || fx.kind === 'poof' || fx.kind === 'boom' || fx.kind === 'fire' || fx.kind === 'drop' || fx.kind === 'pulse') {
@@ -21351,6 +21596,7 @@ function setChosenBox(id) {
   chosenBox = { l: Math.min(L[0], R[0]), r: Math.max(L[0], R[0]), t: T[1], b: B[1] };
 }
 function uiBlocked(l, t, r, b) {
+  if (inspBox && l < inspBox.r && r > inspBox.l && t < inspBox.b && b > inspBox.t) return true;
   if (chosenBox && l < chosenBox.r && r > chosenBox.l && t < chosenBox.b && b > chosenBox.t) return true;
   const blocks = window.__uiBlocks;
   if (!blocks) return false;
@@ -21359,6 +21605,13 @@ function uiBlocked(l, t, r, b) {
     if (l < q.r && r > q.l && t < q.b && b > q.t) return true;
   }
   return false;
+}
+// the plate of a call (comms.js lineBox) over a tag of the base: the tag goes to the nearer free side of it, just above or just
+// below; null when neither has room (25 Dec 2026: "Brandt is calling" lay on the Lab's "Start research")
+function callAside(px, py, hw, h) {
+  const q = window.__uiCall; if (!q || !(px - hw < q.r && px + hw > q.l && py - h < q.b && py > q.t)) return py;
+  for (const y of [q.b + h + 2, q.t - 2].sort((a, b) => Math.abs(a - py) - Math.abs(b - py))) if (y - h >= 4 && y <= viewH - 8 && !uiBlocked(px - hw, y - h, px + hw, y) && !labelCollides(px - hw, y - h, px + hw, y)) return y;
+  return null;
 }
 // the foot of a word moved out from under the panels: below one at the top of the screen, above one at the bottom
 function offPanels(px, py, hw, hh) {
@@ -21379,15 +21632,50 @@ function labelCollides(l, t, r, b) {
 }
 // A raid's structure tags wait until every structure is drawn, then go down by priority (7 Dec 2026, playtests: on
 // Voltaic the Reprint Bay's tag was pushed two lines up, over the core, and a Blackout aimed at it missed):
-// 0 a live Reprint Bay, 1 the core and what is targeted or inspected, 2 the rest. Records are reused, no garbage.
+// 0 the card of what the player looks at, 1 a live Reprint Bay, 2 the core and what is targeted, 3 the rest. Records are reused, no garbage.
 const _tagQ = [];
 let _tagN = 0;
+// That card always finds a place: over its building, else beside or under it, the nearest free one, off the building itself if it can.
+// (26 Dec 2026: on a phone held sideways the tip and the feed stood where it wanted to be, and a tapped gun showed no card at all;
+// on an upright one the bay's card and the Lantern's arrow lay on it.) Tags, words and arrows keep off it: uiBlocked knows its box.
+let inspBox = null;
+const CARD_DX = [0, 50, -50, 100, -100, 150, -150, 200, -200, 250, -250, 300, -300];
+function placeCard(el, p, yOff) {
+  tmp.set(p.x, p.y + yOff, p.z).project(camera);
+  const w = viewW, h = viewH, x0 = (tmp.x + 1) / 2 * w, top = (1 - tmp.y) / 2 * h, front = tmp.z < 1;
+  tmp.set(p.x, p.y, p.z).project(camera);
+  const foot = (1 - tmp.y) / 2 * h, sz = labelSize(el), hw = sz.w / 2, mid = (top + foot) / 2;
+  if (!front || x0 < 16 || x0 > w - 16 || foot < 8 || top > h - 8 || hw * 2 + 4 > w) return place(el, p, yOff);
+  let best = null, bc = 1e9;
+  for (let j = 0; j < 7; j++) for (const dx of CARD_DX) {
+    const x = Math.min(Math.max(x0 + dx, hw + 2), w - hw - 2), y = j < 3 ? top - j * 30 : foot + 16 + sz.h + (j - 3) * 30 - (j > 4 ? 120 : 0);
+    if (y - sz.h < 4 || y > h - 4) continue;
+    const l = x - hw, r = x + hw, t = y - sz.h, over = l < x0 + 26 && r > x0 - 26 && t < foot && y > top + 6;
+    const c = Math.abs(x - x0) + Math.abs(y - top) * 0.8 + (over ? 400 : 0) - (el.__cx === dx && el.__cj === j ? 24 : 0);
+    if (c < bc && !uiBlocked(l, t, r, y)) { bc = c; best = { l, t, r, b: y, x, dx, j }; }
+  }
+  if (!best) return place(el, p, yOff);
+  el.__cx = best.dx; el.__cj = best.j;
+  inspBox = best; placedBoxes.push(best);
+  if (el.style.display !== '') el.style.display = '';
+  const tf = `translate3d(${(Math.round(best.x * 2) * 0.5).toFixed(1)}px, ${(Math.round(best.b * 2) * 0.5).toFixed(1)}px, 0) translate(-50%, -100%)`;
+  if (el.__tf !== tf) { el.__tf = tf; el.style.transform = tf; }
+  return true;
+}
 function queueTag(lab, pos, y, pri) {
   const q = _tagQ[_tagN] || (_tagQ[_tagN] = {});
   q.lab = lab; q.pos = pos; q.y = y; q.pri = pri; _tagN++;
 }
+let tagBoxes = [], _tagHide = false, _tagLow = false;   // the boxes of the last picture's tags: the Lantern's arrow keeps off them
 function placeTags() {
-  for (let p = 0; p < 3; p++) for (let i = 0; i < _tagN; i++) { const q = _tagQ[i]; if (q.pri === p) place(q.lab, q.pos, q.y); }
+  if (placedFrame !== renderFrameNo) { placedFrame = renderFrameNo; placedBoxes.length = 0; }   // the first of this picture: left to place(), it threw the open card's box away and the Lantern's arrow lay on the card
+  inspBox = null; const n0 = placedBoxes.length, scouting = !!currentRaid && !currentRaid.clockOn;
+  for (let p = 0; p < 4; p++) {
+    if (p === 2) for (const q of arrowBoxes) placedBoxes.push(q);
+    _tagHide = scouting && p > 1; _tagLow = p === 1 || p === 2;
+    for (let i = 0; i < _tagN; i++) { const q = _tagQ[i]; if (q.pri !== p) continue; if (p || inspBox) place(q.lab, q.pos, q.y); else placeCard(q.lab, q.pos, q.y); }
+  }
+  _tagHide = _tagLow = false; tagBoxes = placedBoxes.slice(n0);
   for (let i = 0; i < _tagN; i++) { _tagQ[i].lab = null; _tagQ[i].pos = null; }
   _tagN = 0;
 }
@@ -21432,6 +21720,11 @@ function tagBubble(id) { const b = window.__uiBubbles && window.__uiBubbles[id];
 function tagShown(id, sel, bub, must) { return must || !!bub || (!!window.__uiNames && sel !== id); }
 // the plates of pads, lodes and power stations: with the building they belong to, and while the guide names things
 function plateFor(sel, ...ids) { return !!window.__uiNames || ids.includes(sel); }
+// a tag with several places takes the first that is free, and looks for a better one again once a second
+function placeFirst(el, spots, t) {
+  for (let i = el.__sp && t < el.__spT ? el.__sp : 0; i < spots.length; i++) if (place(el, spots[i], 0)) { if (i !== el.__sp || t >= el.__spT) { el.__sp = i; el.__spT = t + 1; } return true; }
+  el.__sp = 0; return false;
+}
 function place(el, p, yOff, free) {
   if (placedFrame !== renderFrameNo) { placedFrame = renderFrameNo; placedBoxes.length = 0; }
   // beta.44 item 12: building names, lode, vent and pad tags stand over the fighters, so they wait until the fight is over
@@ -21446,16 +21739,22 @@ function place(el, p, yOff, free) {
     // keep a tag whose anchor is on screen fully inside the view (a wide tag near the edge slides in, 6 Dec 2026)
     if (hw * 2 + 4 < w) px = Math.min(Math.max(px, hw + 2), w - hw - 2);
     let ok = false;
-    for (let k = 0; k < 3 && !ok; k++) {
+    const aside = free ? py : callAside(px, py, hw, sz.h); if (aside !== null) py = aside;
+    const under = inspBox && px - hw < inspBox.r && px + hw > inspBox.l && py - sz.h < inspBox.b && py > inspBox.t;   // two lines up it hung far from its building
+    for (let k = 0; k < 3 && !ok && aside !== null && !under; k++) {
       const yy = py - k * (sz.h + 3);
       const l = px - hw, r = px + hw, t = yy - sz.h, b = yy;
       if (t < 4 || l < 2 || r > w - 2) break;
       if (uiBlocked(l, t, r, b)) continue;
+      if (!free && k && callAside(px, yy, hw, sz.h) !== yy) continue;
       if (!free && labelCollides(l, t, r, b)) { if (LOOK && momentCollides(l, t, r, b)) break; continue; }
       ok = true; py = yy;
       if (!free) placedBoxes.push({ l, t, r, b });
     }
-    if (!ok && el.classList.contains('raidbldg') && !uiBlocked(px - hw, py - sz.h, px + hw, py)) ok = true;
+    // the bay's and the core's tag under the tip line or the name of the base: lower down, over the building itself (at Helios the bay had no name at all, 26 Dec 2026)
+    if (!ok && _tagLow && aside !== null && !under) for (let d = 14; d <= 84 && !ok; d += 14) { const b = py + d, t = b - sz.h, l = px - hw, r = px + hw; if (b > h - 8) break; if (t < 4 || l < 2 || r > w - 2 || uiBlocked(l, t, r, b) || labelCollides(l, t, r, b)) continue; ok = true; py = b; placedBoxes.push({ l, t, r, b }); }
+    // no free place: in a fight the tag lies on its neighbour (its bar counts), while scouting it steps back, and so does one under the open card
+    if (!ok && !_tagHide && el.classList.contains('raidbldg') && !uiBlocked(px - hw, py - sz.h, px + hw, py)) { ok = true; placedBoxes.push({ l: px - hw, t: py - sz.h, r: px + hw, b: py }); }
     vis = ok;
   }
   // compare with the element's own inline display (a cheap read, no layout): other code hides labels directly too
@@ -21470,6 +21769,7 @@ function place(el, p, yOff, free) {
 }
 
 function clearRaidUi() {
+  inspBox = null; tagBoxes = [];
   lanternMarkerHide();
   clearLabels(raidLabelEls);
   clearLabels(raidFxEls); clearLabels(raidSurgeEls);
@@ -21751,6 +22051,17 @@ function ambTemplate(key, build, cast) {
   c.traverse(o => { if (o.isMesh && o.userData.unitPart) o.castShadow = cast && Q().unitShadows; });
   return c;
 }
+// one figure out of the pool that is not out: 'eng', or one of The Severance's ('foundry', 'coat0' ...)
+function ambWorker(st, kind) {
+  let w = st.workers.find(x => !x.m.visible && x.kind === kind);
+  if (!w) {
+    const m = kind === 'eng' ? ambMakeEngineer() : eveMakeFigure(kind);
+    m.scale.setScalar(BASE_PEOPLE_SCALE);   // on the instance: the merged template stays shared
+    w = { m, kind, armL: m.getObjectByName('ambArmL'), armR: m.getObjectByName('ambArmR'), head: m.getObjectByName('unitHead'), ll: m.getObjectByName('leftLeg'), rl: m.getObjectByName('rightLeg') };
+    st.root.add(m); st.workers.push(w);
+  }
+  return w;
+}
 function ambMakeEngineer() { return ambTemplate('eng|' + unitColourSig(), ambBuildEngineer, true); }
 function ambBuildEngineer() {
   const { g, s, headGrp, armor, steel, boot } = makeHumanBase(0.9, { whiteArmor: true });
@@ -21981,7 +22292,8 @@ function ambBase(s, dt, t) {
   if (dome) ambDome(st, dome, dt, t, full);
 
   // Engineers walk out of Forward Command to look over the buildings
-  if (!op && calm) ambWorkers(st, s, dt, t, full, built);
+  const alarm = !!EVE.way && !op && !(s.transit > 0) && (fight || eveQa.fight || !!(s.basedef && s.basedef.phase && s.basedef.phase !== 'idle'));   // after The Severance they run for the door
+  if (!op && (calm || alarm)) ambWorkers(st, s, dt, t, full, built, alarm);
   else for (const w of st.workers) w.m.visible = false;
 
   ambWildlife(st, dt, t);
@@ -22071,11 +22383,15 @@ function ambBuildingObstacles(s, targetId, targetPos) {
   }
   return obs;
 }
-function ambWorkers(st, s, dt, t, full, built) {
-  const cap = full ? 3 : 1;
+function ambWorkers(st, s, dt, t, full, built, alarm) {
+  const way = EVE.way, cap = alarm ? 0 : way ? (full && qualityMode !== 'low' ? 4 : 2) : full ? 3 : 1;   // way: after The Severance other people walk here (eveSend)
+  if ((st.way || null) !== way) { st.way = way; for (const w of st.workers) w.m.visible = false; if (way) st.nextWorker = 1.5; }
   st.nextWorker -= dt;
   const active = st.workers.filter(w => w.m.visible).length;
-  if (st.nextWorker <= 0 && active < cap) {
+  if (way) {
+    if (alarm) eveHome(st, s);
+    else if (st.nextWorker <= 0 && active < cap) st.nextWorker = eveSend(st, s, built, cap - active) ? 4 + Math.random() * 4 : 3;
+  } else if (st.nextWorker <= 0 && active < cap) {
     st.nextWorker = 7 + Math.random() * 9;
     const targets = [];
     for (const id of ['barracks', 'hangar', 'refinery', 'lab', 'dome']) { const o = built(id); if (o) targets.push({ id, x: o.g.position.x, z: o.g.position.z, r: 3.35 }); }
@@ -22083,13 +22399,7 @@ function ambWorkers(st, s, dt, t, full, built) {
     for (const id in baseTurretObjs) { const e = lay[id], tm = baseTurretObjs[id]; if (tm.visible && e && e.status === 'built' && !e.move) targets.push({ id, x: tm.position.x, z: tm.position.z, r: 1.75 }); }
     if (targets.length) {
       const tg = targets[Math.floor(Math.random() * targets.length)];
-      let w = st.workers.find(x => !x.m.visible);
-      if (!w) {
-        const m = ambMakeEngineer();
-        m.scale.setScalar(BASE_PEOPLE_SCALE);   // on the instance: the merged template stays shared
-        w = { m, armL: m.getObjectByName('ambArmL'), armR: m.getObjectByName('ambArmR'), head: m.getObjectByName('unitHead'), ll: m.getObjectByName('leftLeg'), rl: m.getObjectByName('rightLeg') };
-        st.root.add(m); st.workers.push(w);
-      }
+      const w = ambWorker(st, 'eng');
       const door = { x: 0.85, z: 4.55 };
       const doorOut = { x: 1.0, z: 5.2 };
       const obs = ambBuildingObstacles(s, tg.id, tg);
@@ -22105,7 +22415,7 @@ function ambWorkers(st, s, dt, t, full, built) {
       const routed = routeHaulPath(doorOut.x, doorOut.z, end.x, end.z, obs);
       const path = [door];
       for (const pt of routed) path.push({ x: pt[0], z: pt[1] });
-      Object.assign(w, { path, i: 1, x: door.x, z: door.z, rot: 0, state: 'out', hold: 4 + Math.random() * 4, walkT: 0, tg, ph: Math.random() * 6 });
+      Object.assign(w, { path, i: 1, x: door.x, z: door.z, rot: 0, state: 'out', hold: 4 + Math.random() * 4, walkT: 0, tg, ph: Math.random() * 6, stop: null, fy: 0 });
       w.m.visible = true;
     }
   }
@@ -22114,19 +22424,19 @@ function ambWorkers(st, s, dt, t, full, built) {
     if (!w.m.visible) continue;
     const { m, armL, armR, head, ll, rl } = w;
     if (w.state === 'out' || w.state === 'back') {
-      const p = w.path[w.i], dx = p.x - w.x, dz = p.z - w.z, d = Math.hypot(dx, dz), sp = 1.35 * BASE_PEOPLE_SCALE * dt;
+      const p = w.path[w.i], dx = p.x - w.x, dz = p.z - w.z, d = Math.hypot(dx, dz), sp = 1.35 * BASE_PEOPLE_SCALE * dt * (w.stop && alarm ? 2.6 : 1);
       let moved = 0;
       if (d <= sp) {
         moved = d;
         w.x = p.x; w.z = p.z; w.i++;
         if (w.i >= w.path.length) {
-          if (w.state === 'out') { w.state = 'inspect'; }
+          if (w.state === 'out') { w.state = 'inspect'; if (w.stop) eveArrive(w, st, s, built); }
           else { m.visible = false; continue; }
         }
       } else {
         let nx = w.x + dx / d * sp, nz = w.z + dz / d * sp;
         // Real-time obstacle-avoidance steering: if a building stands in the way (e.g. newly built/moved), slide cleanly around its radius
-        if (liveObs && w.i > 0 && w.i < w.path.length - 1) {
+        if (liveObs && w.i > (w.stop ? 1 : 0) && w.i < w.path.length - 1) {   // the first and the last steps of a stop close to a wall are its own
           for (let oi = 0; oi < liveObs.length; oi++) {
             const o = liveObs[oi], ox = nx - o[0], oz = nz - o[1], od = Math.hypot(ox, oz), minR = o[2] + 0.08;
             if (od < minR && od > 1e-4) {
@@ -22143,21 +22453,24 @@ function ambWorkers(st, s, dt, t, full, built) {
         w.x = nx; w.z = nz;
         if (mdx * mdx + mdz * mdz > 1e-7) {
           let dr = Math.atan2(mdx, mdz) - w.rot; dr = Math.atan2(Math.sin(dr), Math.cos(dr));
-          w.rot += dr * Math.min(1, dt * 8);
+          w.rot += dr * Math.min(1, dt * (w.kind === 'foundry' ? 14 : 8));
         }
       }
       // Ruling 249-C: Distance-locked alternating arm/leg stride (zero skating!)
-      w.walkT += moved * 13.5;
-      const sw = Math.sin(w.walkT) * 0.65;
+      const even = w.kind === 'foundry';   // the Foundry's soldiers keep step with each other, and nothing else of them moves
+      if (even && !alarm) w.walkT = t * 13.5 * 1.35 * BASE_PEOPLE_SCALE; else w.walkT += moved * 13.5;
+      const sw = Math.sin(w.walkT) * (even ? 0.56 : 0.65);
       if (ll && rl) { ll.rotation.x = sw; rl.rotation.x = -sw; }
-      if (armL) armL.rotation.x = 0.08 - sw * 0.52;
-      if (armR) armR.rotation.x = 0.08 + sw * 0.52;
-      if (head) head.rotation.set(0.05, 0, 0);
+      if (armL) armL.rotation.set(0.08 - sw * (even ? 0.34 : 0.52), 0, 0);
+      if (armR) armR.rotation.set(0.08 + sw * (even ? 0.34 : 0.52), 0, 0);
+      if (head) head.rotation.set(even ? 0 : 0.05, 0, 0);
       m.rotation.order = 'YXZ';
-      m.rotation.x = 0.07;
-      const gy = ambGroundY(w.x, w.z) + 0.08;
-      m.position.set(w.x, gy + Math.abs(Math.sin(w.walkT)) * 0.036 * BASE_PEOPLE_SCALE, w.z);
-    } else if (w.state === 'inspect') {
+      m.rotation.x = even ? 0.02 : 0.07;
+      if (w.fy) w.fy = Math.max(0, w.fy - dt * 0.5);
+      const gy = ambGroundY(w.x, w.z) + 0.08 + (w.fy || 0);
+      m.position.set(w.x, gy + (even ? 0 : Math.abs(Math.sin(w.walkT)) * 0.036 * BASE_PEOPLE_SCALE), w.z);
+    } else if (w.state === 'inspect' && w.stop) eveStand(w, s, dt, t, full, alarm, liveObs);
+    else if (w.state === 'inspect') {
       let dr = Math.atan2(w.tg.x - w.x, w.tg.z - w.z) - w.rot; dr = Math.atan2(Math.sin(dr), Math.cos(dr)); w.rot += dr * Math.min(1, dt * 5);
       // Crouching/leaning welding stance (legs slightly braced, torso leaned into the weld seam!)
       const relax = Math.min(1, dt * 8);
@@ -22331,5 +22644,280 @@ function ambRaid(R, dt, t) {
   ambWildlife(st, dt, t);
 }
 
-window.World = { ghostRest, keepView, backView, defenseView() { const s = lastFrameState, bd = s && s.basedef, fl = bd ? defViewFlank(bd) : ''; return { on: !!defCam, fit: defCam && defCam.fit, free: defCam && defCam.key ? defCam.key.F : null, flank: fl, hq: s ? defViewHq(s) : null, entry: fl ? defViewEntry(fl) : null, tagsHidden: defFightOn, bodies: defLayer && defLayer.foeN || 0, calls: renderer.info.render.calls, bars: defLayer ? defLayer.barKind.slice() : [], shots: defLayer && defLayer.shots ? defLayer.shots.n : 0, gliding: !!camGoal }; }, raidSees(x, z) { if (!LOOK || activeMode !== 'raid') return false; _dmgV.set(x, 1, z).project(camera); const y = (1 - _dmgV.y) / 2 * viewH; return Math.abs(_dmgV.x) < 0.94 && y > cachedHudB && y < viewH - cachedBotInset; }, showDropZone, raidBarOn(id) { const o = raidUnitObjs[id] || raidDefObjs[id]; return o ? !!o.userData.barOn : null; }, flashDropZones() { raidDzFlashAt = performance.now(); }, dropZoneMarks() { return raidDropZoneMats ? { rim: raidDropZoneMats.validRim.color.getHex(), fill: raidDropZoneMats.validFill.opacity, closed: raidDropZoneMats.invalidX.color.getHex() } : null; }, get defLayer() { return defLayer; }, foeScreen() { const l = defLayer && defLayer.state && defLayer.state.basedef && defLayer.state.basedef.live; return l ? l.enemies.filter(e => !e.dead).map(e => { const o = defFoeAt(e); return { id: e.id, ...defScreen(o.x, groundAt(o.x, o.z) + defFoeTop(e) * 0.5, o.z) }; }) : []; }, defenseMarks() { return { chevrons: defLayer && defLayer.group.visible ? defLayer.arrow.count : 0, rings: defLayer && defLayer.group.visible ? defLayer.entry.count : 0, scouts: defVan ? defVan.units.map(u => ({ x: u.position.x, z: u.position.z, screen: defScreen(u.position.x, u.position.y + 1, u.position.z) })) : [] }; }, keyPan, FOE, PAINTS, setFoe(k) { if (FOE_SCHEMES[k]) { Object.assign(FOE, FOE_SCHEMES[k]); GLOW.static = FOE.light; for (const c in portraitCache) delete portraitCache[c]; } }, setPaint, get paint() { return paintKey; }, triggerHitStop, portrait, portraitCached(key, px) { return portraitCache[key + '@' + (px || 160)]; }, init, frame, covered, resize, recenter, setGuideFrame, holdHour, titleScene, titleSkip, focusBuilding, focusPoint, focusWorldBase, zoomWorld, setWorldLock, setBuildPreview, getBuildPreview, setMovePick, clearRaidUi, getCameraInfo, projectGround, panTo, getNodePos, getLanternPos, setQuality, getQuality, getQualityInfo, setAmbient, getAmbient, setTimeOfDay, getTimeOfDay, getTimeOfDayInfo, setShake, getShake, raidStageFlash, lanternCast, get ready() { return ready; } };
+// ---------------------------------------------------------------- the base after The Severance (25 Dec 2026, tried out; SNS.sevWay(s) is null in every public build)
+// The choice shows in who walks (ambWorkers above sends them, eveSend picks who and where to). Opened: soldiers of the Foundry in closed
+// helmets look over the buildings, one after the other. Left dark: the engineers, and people of the colony with them. Never more than four.
+// The light: strong on that one evening (EVE.k 1), afterwards only the lamps are a little cooler or a little warmer (EVE.k 0).
+const EVE = { way: null, k: 0, q: '', h: null, out: 0, look: null };
+const EVE_LOOK = {   // [on that evening, ever after]. mix: lamps and their pools, mixL: the light round Forward Command, mixS: sun and sky, win: the lit windows
+  open: { lamp: 0xe6f1ff, pool: 0x9fc2ff, light: 0xbcd6ff, sun: 0x8fb4ff, hemi: 0x6f8ccc, mix: [0.94, 0.34], mixL: [1, 0.3], lightK: [1.05, 1], mixS: [0.78, 0], exp: [0.86, 1], win: [0.04, 1] },
+  dark: { lamp: 0xffc070, pool: 0xff9a3c, light: 0xffa850, sun: 0xffb27a, hemi: 0xc08a62, mix: [0.88, 0.3], mixL: [1, 0.3], lightK: [1.7, 1], mixS: [0.6, 0], exp: [1.06, 1], win: [1.35, 1] },
+};
+const eveLook = () => EVE.look;
+function eveStrength() {
+  const k = EVE.h == null ? 0 : EVE.out ? Math.max(0, 1 - (performance.now() - EVE.out) / 40000) : 1, L = EVE_LOOK[EVE.way];
+  EVE.k = k; EVE.look = null; if (!L) return;
+  const o = { lamp: L.lamp, pool: L.pool, light: L.light, sun: L.sun, hemi: L.hemi }; for (const n of ['mix', 'mixL', 'lightK', 'mixS', 'exp', 'win']) o[n] = L[n][1] + (L[n][0] - L[n][1]) * k;
+  EVE.look = o;
+}
+// a colour of the night rig with the tint of the choice. kind: 'lamp' (the bulb), 'pool' (its light on the ground) or 'light' (the lamp that lights the walls)
+function eveHex(hex, kind) { const L = EVE.look; return L ? _eveC.setHex(hex).lerp(_eveC1.setHex(L[kind]), kind === 'light' ? L.mixL : L.mix).getHex() : hex; }
+const _eveC = new THREE.Color(), _eveC1 = new THREE.Color();
+function eveTint() {
+  const b = baseNight; if (!b) return;
+  for (const [im, i, hex, kind] of b.tint) { im.setColorAt(i, _eveC.setHex(eveHex(hex, kind))); im.instanceColor.needsUpdate = true; }
+  b.bldgSig = ''; applyTod(true);   // syncBaseNight colours the buildings' own pools anew
+}
+// The hour stands at h while that evening is shown; null lets it run on to the real hour in forty seconds, the short way round
+function eveHour(h) { if (h == null) { if (EVE.h != null && !EVE.out) EVE.out = performance.now(); } else { EVE.h = h; EVE.out = 0; } todLastAt = -1e9; todLastH = -1; }
+function eveHeld(h) {
+  if (EVE.h == null) return h;
+  const u = EVE.out ? (performance.now() - EVE.out) / 40000 : 0;
+  if (u >= 1) { EVE.h = null; return h; }
+  let d = h - EVE.h; if (d > 12) d -= 24; if (d < -12) d += 24;
+  return (EVE.h + d * u + 24) % 24;
+}
+function eveFrame(s) {
+  EVE.way = SNS.sevWay ? SNS.sevWay(s) : null;
+  eveStrength();
+  const q = EVE.way ? EVE.way + Math.round(EVE.k * 12) : ''; if (q !== EVE.q) { EVE.q = q; if (baseNight && sectorGroup) eveTint(); }
+}
+
+// ---- the figures. The same limbs by the same names as the engineer's, so ambWorkers walks them all
+const EVE_COATS = [[0x2fb8a6, 0x3a2416, 0xe6ab82, 0], [0xe3c65a, 0xb9b4aa, 0xe9b78f, 0], [0xb0453a, 0x15110f, 0x8a5a3c, 0], [0x4f7fb8, 0xc7562a, 0xb97c50, 1]];   // coat, hair or cap, skin, a cap
+function eveMakeFigure(kind) { return ambTemplate(kind + '|' + unitColourSig(), () => (kind === 'foundry' ? eveBuildSoldier() : eveBuildCoat(EVE_COATS[+kind.slice(4)])), true); }
+// a soldier of the Foundry without a rifle: grey plate, the helmet closed, one lit slit
+function eveBuildSoldier() {
+  const { g, s, headGrp, armor, steel, boot } = makeHumanBase(0.96, { whiteArmor: true });
+  kitClosedHelm(headGrp, s, armor, steel, 0xd8ecff);
+  const slit = new THREE.Mesh(new THREE.CylinderGeometry(0.3 * s, 0.3 * s, 0.075 * s, 14, 1, true, -0.72, 1.44), new THREE.MeshBasicMaterial({ color: 0xe4f2ff }));
+  slit.position.set(0, 0.045 * s, 0.012 * s); headGrp.add(slit);
+  for (const [sx, name] of [[1, 'ambArmL'], [-1, 'ambArmR']]) {
+    const arm = new THREE.Group(); arm.position.set(sx * 0.31 * s, 1.08 * s, 0.03); arm.name = name; arm.rotation.x = 0.08;
+    arm.add(makeArm(0.52, armor, boot)); g.add(arm);
+  }
+  g.traverse(o => { if (o.isMesh) o.castShadow = true; });
+  return g;
+}
+// somebody of the colony: a long coat of their own colour, a scarf, a satchel, a bare face
+function eveBuildCoat([coat, hair, skin, cap]) {
+  const g = new THREE.Group(), mat = (hex, e) => new THREE.MeshStandardMaterial({ color: hex, roughness: 0.86, metalness: 0, emissive: hex, emissiveIntensity: e == null ? 0.1 : e });
+  const C = mat(coat), T = mat(0x2a3240), B = mat(0x3a2a20), S = mat(skin), H = mat(hair), W = mat(0xe8dcc4);
+  const put = (p, geo, m, x, y, z) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); p.add(o); return o; };
+  for (const [sx, name] of [[-1, 'leftLeg'], [1, 'rightLeg']]) {
+    const leg = new THREE.Group(); leg.name = name; leg.position.set(sx * 0.1, 0.56, 0); g.add(leg);
+    put(leg, new THREE.CylinderGeometry(0.085, 0.07, 0.48, 7), T, 0, -0.24, 0); put(leg, new THREE.BoxGeometry(0.13, 0.12, 0.25), B, 0, -0.5, 0.035);
+  }
+  put(g, new THREE.CylinderGeometry(0.2, 0.275, 0.66, 10).scale(1, 1, 0.78), C, 0, 0.86, 0);
+  put(g, new THREE.CylinderGeometry(0.232, 0.24, 0.05, 10).scale(1, 1, 0.8), B, 0, 0.86, 0);
+  put(g, new THREE.CylinderGeometry(0.13, 0.17, 0.11, 9), W, 0, 1.23, 0);
+  put(g, new THREE.BoxGeometry(0.1, 0.2, 0.24), B, 0.27, 0.72, 0);
+  for (const [sx, name] of [[1, 'ambArmL'], [-1, 'ambArmR']]) {
+    const arm = new THREE.Group(); arm.position.set(sx * 0.24, 1.13, 0); arm.name = name; arm.rotation.set(0.08, 0, 0); g.add(arm);
+    put(arm, new THREE.SphereGeometry(0.085, 7, 5), C, 0, 0, 0); put(arm, new THREE.CylinderGeometry(0.076, 0.066, 0.46, 7), C, sx * 0.02, -0.23, 0); put(arm, new THREE.SphereGeometry(0.066, 7, 5), S, sx * 0.03, -0.49, 0.01);
+  }
+  const head = new THREE.Group(); head.name = 'unitHead'; head.position.y = 1.4; g.add(head);
+  put(head, new THREE.SphereGeometry(0.16, 10, 8).scale(1, 1.12, 1), S, 0, 0.02, 0);
+  put(head, new THREE.SphereGeometry(0.18, 10, 5, 0, Math.PI * 2, 0, Math.PI * (cap ? 0.45 : 0.58)).rotateX(-0.35), H, 0, 0.04, -0.012);
+  if (cap) put(head, new THREE.BoxGeometry(0.2, 0.025, 0.14), H, 0, 0.1, 0.17);
+  g.traverse(o => { if (o.isMesh) o.castShadow = true; });
+  return g;
+}
+
+// ---- where they stop
+const EVE_IDS = ['barracks', 'hangar', 'refinery', 'lab', 'dome'], EVE_GAP = { lane: 1.0, pod: 2.7, door: 1.75 };
+const eveSegD = (x, z, ax, az, bx, bz) => { bx -= ax; bz -= az; const u = Math.max(0, Math.min(1, ((x - ax) * bx + (z - az) * bz) / (bx * bx + bz * bz || 1))); return Math.hypot(x - ax - bx * u, z - az - bz * u); };
+// how far (x, z) is from the nearest lane a Hauler drives
+function eveLaneD(s, x, z) {
+  let d = 99; const Y = lodeObj, rigs = SNS.activeRigs ? SNS.activeRigs(s) : s.rigs; if (!Y || !Y.slots) return d;
+  for (const { L } of Y.slots.slice(0, Math.max(0, Math.floor((rigs && rigs.harv) || 0)))) { const p = L.lane; if (p) for (let i = 1; i < p.length; i++) d = Math.min(d, eveSegD(x, z, p[i - 1][0], p[i - 1][1], p[i][0], p[i][1])); }
+  return d;
+}
+const evePods = s => (Array.isArray(s.supplyPods) ? s.supplyPods : s.supplyPod ? [s.supplyPod] : []).filter(p => p && Number.isFinite(p.x));
+// why nobody may stand at (x, z), or '' when they may
+function eveNo(s, x, z, skip) {
+  if (Math.abs(x - 0.9) < 2.3 && z > 0 && z < 8.5) return 'door';   // Forward Command's
+  const cx = Math.sin(cam.az), cz = Math.cos(cam.az);
+  for (const id of EVE_IDS) {
+    const o = baseObjs[id]; if (!o || !o.g || !o.g.visible) continue;
+    const dx = x - o.g.position.x, dz = z - o.g.position.z, hub = id === 'refinery';
+    if (dz > 0 && dz < (hub ? 9 : 5.6) && Math.abs(dx) < (hub ? 3.2 : EVE_GAP.door)) return hub ? 'front' : 'door';   // every building's door is on its south side
+    if (hub) { const along = dx * cx + dz * cz, off = Math.abs(dx * cz - dz * cx); if (along > 0 && along < 8 && off < 2.3) return 'front'; }   // between the camera and the Extraction Hub
+  }
+  if (eveLaneD(s, x, z) < EVE_GAP.lane) return 'lane';
+  for (const p of evePods(s)) if (Math.hypot(p.x - x, p.z - z) < EVE_GAP.pod) return 'pod';
+  if (SNS.stripDist && SNS.stripDist(x, z, false) < 0.25) return 'strip';
+  for (const o of ambBuildingObstacles(s)) if (o !== skip && Math.hypot(x - o[0], z - o[1]) < o[2] + 0.05 && !(skip && o[0] === skip.x && o[1] === skip.z)) return 'wall';
+  return '';
+}
+// the first wall of a building on the way from (x, z) to its middle: how far from the middle it is
+const _eveRay = new THREE.Raycaster();
+function eveSolid(g) { const L = []; g.traverseVisible(o => { if (o.isMesh && o.material && !Array.isArray(o.material) && o.material.visible !== false && !(o.material.transparent && o.material.opacity < 0.5)) L.push(o); }); return L; }
+function eveWall(g, x, z) {
+  const c = g.position, d = Math.hypot(x - c.x, z - c.z), list = eveSolid(g); let r = 0;
+  for (const y of [0.3, 0.55, 0.8]) { _eveRay.set(_ambV.set(x, ambGroundY(x, z) + y, z), _ambV2.set(c.x - x, 0, c.z - z).normalize()); _eveRay.far = d; const h = _eveRay.intersectObjects(list, false)[0]; if (h) r = Math.max(r, d - h.distance); }
+  return r;
+}
+// Forward Command is no circle: its corners reach further out than the 4.45 the engineers' way keeps. Small circles where it does, taken once per model
+let _eveHq = { sig: '', list: [] };
+function eveHqEdge() {
+  if (!hq) return [];
+  const sig = hq.uuid + eveSolid(hq).length; if (sig === _eveHq.sig) return _eveHq.list;
+  const list = [];
+  for (let i = 0; i < 96; i++) {
+    const a = i / 96 * Math.PI * 2, ux = Math.sin(a), uz = Math.cos(a), r = eveWall(hq, hq.position.x + ux * 6.9, hq.position.z + uz * 6.9), x = ux * (r - 0.35), z = uz * (r - 0.35);
+    if (r > 4.5 && eveSegD(x, z, EVE_DOOR.x, EVE_DOOR.z, EVE_OUT.x, EVE_OUT.z) > 0.95 && !list.some(o => Math.hypot(o[0] - x, o[1] - z) < 0.22)) list.push([x, z, 0.62]);
+  }
+  _eveHq = { sig, list }; return list;
+}
+// closed in by walls at (x, z): something stands over it, and from all four sides a wall comes first. Under a roof or a bridge is not inside
+function eveInside(x, z) {
+  if (eveOver(x, z) <= 0.45) return false; const y = ambGroundY(x, z) + 0.4;
+  return [...EVE_IDS.map(id => baseObjs[id] && baseObjs[id].g), ...Object.values(baseTurretObjs), hq].some(g => {
+    if (!g || !g.visible || Math.hypot(g.position.x - x, g.position.z - z) > 6.5) return false; const L = eveSolid(g);
+    return [[1, 0], [-1, 0], [0, 1], [0, -1]].every(([dx, dz]) => { _eveRay.set(_ambV.set(x + dx * 14, y, z + dz * 14), _ambV2.set(-dx, 0, -dz)); _eveRay.far = 14; return _eveRay.intersectObjects(L, false).length > 0; });
+  });
+}
+// the height of what stands over the ground at (x, z), a building or a turret: 0 on free ground
+function eveOver(x, z) {
+  let top = 0; const y0 = ambGroundY(x, z);
+  for (const g of [...EVE_IDS.map(id => baseObjs[id] && baseObjs[id].g), ...Object.values(baseTurretObjs), hq]) {
+    if (!g || !g.visible || Math.hypot(g.position.x - x, g.position.z - z) > 6.5) continue;
+    _eveRay.set(_ambV.set(x, 30, z), _ambV2.set(0, -1, 0)); _eveRay.far = 40; const h = _eveRay.intersectObjects(eveSolid(g), false)[0]; if (h) top = Math.max(top, h.point.y - y0);
+  }
+  return top;
+}
+const EVE_TASKS = { open: { refinery: ['pipe', 'panel'], bldg: ['panel', 'look'], turret: ['turret'], ship: ['ship'] }, eng: { refinery: ['pipe', 'weld'], bldg: ['panel', 'weld'], turret: ['weld'], ship: ['ship'] }, coat: { refinery: ['pipe', 'look'], bldg: ['point', 'lamp', 'look'], turret: ['look', 'point'], ship: ['ship'] } };
+// everything that can be looked over: where it stands, from how far one looks at it, what one does there
+function eveTargets(s, built) {
+  const T = []; for (const id of EVE_IDS) { const o = built(id); if (o) T.push({ id, sort: id === 'refinery' ? 'refinery' : 'bldg', x: o.g.position.x, z: o.g.position.z, r: 3.35, g: o.g }); }
+  const lay = SNS.activeLayout ? SNS.activeLayout(s) : {};
+  for (const id in baseTurretObjs) { const e = lay[id], tm = baseTurretObjs[id]; if (tm.visible && e && e.status === 'built' && !e.move) T.push({ id, sort: 'turret', x: tm.position.x, z: tm.position.z, r: 1.75, g: tm }); }
+  if (shipStripGroup && shipStripGroup.visible) for (const sl in padObjs) { const p = padObjs[sl]; if (p && p.ship && p.ship.visible && p.g.visible) T.push({ id: 'ship' + sl, sort: 'ship', x: p.x, z: p.z, r: 2.75, pad: p }); }
+  return T;
+}
+// A way from where w stands to a free spot at the target, round every building and off the Haulers' lanes. Null when there is none
+function eveRoute(s, from, end, lanes) {
+  const obs = ambBuildingObstacles(s).concat(eveHqEdge()); for (const p of evePods(s)) obs.push([p.x, p.z, 1.9]);
+  const list = routeHaulPath(from.x, from.z, end.x, end.z, obs).map(p => ({ x: p[0], z: p[1] }));
+  for (let i = 1; i < list.length; i++) {
+    const a = list[i - 1], b = list[i], n = Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / 0.35);
+    for (let k = 0; k <= n; k++) { const x = a.x + (b.x - a.x) * k / n, z = a.z + (b.z - a.z) * k / n; if ((lanes && eveLaneD(s, x, z) < 0.62) || obs.some(o => Math.hypot(x - o[0], z - o[1]) < o[2] - 0.12)) return null; }
+  }
+  return list;
+}
+const EVE_DOOR = { x: 0.85, z: 4.55 }, EVE_OUT = { x: 1.0, z: 5.2 };
+function eveStop(s, st, from, tg, task, mate) {
+  const cx = Math.sin(cam.az), cz = Math.cos(cam.az), spots = [], touch = task === 'panel' || task === 'pipe' || task === 'weld' && tg.g;
+  if (tg.pad) for (const side of [-2.1, 2.1, -2.45, 2.45]) { const p = SNS.padPoint(tg.pad, -(SNS.PAD_RAMP + 0.95), side); spots.push([p.x, p.z, p.x, p.z, 1]); }
+  else for (let i = 0; i < 24; i++) {
+    const a = i / 24 * Math.PI * 2 + 0.05, ux = Math.sin(a), uz = Math.cos(a), R = tg.r + 0.42;
+    spots.push([tg.x + ux * R, tg.z + uz * R, ux, uz, (ux * cx + uz * cz > -0.35 ? 1 : 0)]);
+  }
+  const others = st.workers.filter(w => w.m.visible && w.stop && w.state !== 'back').flatMap(w => [w.stop, w.next]).filter(o => o && o !== mate), taken = (x, z) => others.some(o => Math.hypot(o.x - x, o.z - z) < 1.7) || !!mate && Math.hypot(mate.x - x, mate.z - z) < 0.62;
+  const order = spots.map(p => [p, mate ? -Math.hypot(p[0] - mate.ax, p[1] - mate.az) : p[4] * 0.8 + Math.random()]).sort((a, b) => b[1] - a[1]).map(x => x[0]);
+  let tries = 0;
+  for (const [ax, az, ux, uz] of order) {
+    if (eveNo(s, ax, az, tg) || taken(ax, az)) continue;
+    let x = ax, z = az, near = false;
+    if (touch && tg.g) { const r = eveWall(tg.g, ax, az); if (r > 0.6 && r < tg.r + 0.2) { x = tg.x + ux * (r + 0.42); z = tg.z + uz * (r + 0.42); near = true; } if (eveNo(s, x, z, tg) || taken(x, z)) continue; }
+    if (eveOver(x, z) > 0.45) continue;
+    if (++tries > 5) return null;
+    const there = eveRoute(s, from, { x: ax, z: az }, true); if (!there) continue;
+    const home = eveRoute(s, { x: ax, z: az }, EVE_OUT, true); if (!home) continue;
+    return { tg, task, x, z, ax, az, near, there, home, look: Math.atan2(tg.x - x, tg.z - z) };
+  }
+  return null;
+}
+// the next thing to look at: near, not where another one is, and rather a task that was not seen lately
+function eveNext(s, st, w, from, built, mate) {
+  const T = EVE_TASKS[w.kind === 'foundry' ? 'open' : w.kind === 'eng' ? 'eng' : 'coat'], seen = st.eveSeen || (st.eveSeen = {});
+  if (mate) { const p = eveStop(s, st, from, mate.tg, mate.task === 'point' ? 'nod' : 'look', mate); return p; }
+  const busy = new Set(st.workers.filter(o => o !== w && o.m.visible && o.stop && o.state !== 'back').flatMap(o => [o.stop.tg.id, o.next && o.next.tg.id])), list = [];
+  for (const tg of eveTargets(s, built)) if (!busy.has(tg.id) && !(w.been || []).includes(tg.id)) for (const task of T[tg.sort]) list.push([tg, task, (seen[task] || 0) * 1.5 + Math.hypot(tg.x - from.x, tg.z - from.z) * 0.12 + Math.random() * 2]);
+  list.sort((a, b) => a[2] - b[2]);
+  for (const [tg, task] of list.slice(0, 5)) { const p = eveStop(s, st, from, tg, task); if (p) { seen[task] = (seen[task] || 0) + 1; return p; } }
+  return null;
+}
+function eveGo(w, stop, first) {   // first: out of the door
+  const last = stop.near ? [{ x: stop.x, z: stop.z }] : [], cur = { x: w.x, z: w.z };
+  w.path = first ? [EVE_DOOR, ...stop.there, ...last] : [cur, ...stop.there, ...last];
+  w.stop = stop; w.tg = stop.tg; w.i = 1; w.state = 'out'; (w.been = w.been || []).push(stop.tg.id);
+}
+// Who goes out now. Left dark: first an engineer, then people of the colony, often two together
+function eveSend(st, s, built, room) {
+  const out = st.workers.filter(w => w.m.visible), free = n => { const L = EVE_COATS.map((_, i) => 'coat' + i).filter(k => !out.some(w => w.kind === k)); return L.sort(() => Math.random() - 0.5).slice(0, n); };
+  const eng = out.filter(w => w.kind === 'eng').length, coats = out.length - eng;
+  const kinds = EVE.way === 'open' ? ['foundry'] : !eng || (coats >= 2 && eng < 2) ? ['eng'] : free(room >= 2 && Math.random() < 0.7 ? 2 : 1);
+  let lead = null;
+  for (const kind of kinds) {
+    const w = ambWorker(st, kind); w.been = []; w.mate = null; w.stop = null; w.x = EVE_DOOR.x; w.z = EVE_DOOR.z;
+    const stop = eveNext(s, st, w, EVE_OUT, built, lead && lead.stop); if (!stop) return !!lead;
+    Object.assign(w, { rot: 0.2, walkT: 0, ph: Math.random() * 6, fy: 0, hold: 0, left: 2 + Math.floor(Math.random() * 2) }); eveGo(w, stop, true);
+    if (lead) { w.mate = lead; lead.mate = w; w.left = lead.left; w.x -= 0.35; w.z -= 0.75; w.path[0] = { x: w.x, z: w.z }; w.path.splice(1, 0, EVE_DOOR); }
+    w.m.visible = true; lead = w;
+  }
+  return true;
+}
+// they stand before it: how long, and where to afterwards
+function eveArrive(w, st, s, built) {
+  const p = w.stop, y = p.near ? eveFoot(p) : 0;
+  w.dur = w.mate && w.mate.stop && w.mate.state === 'inspect' && w.mate.hold > 4 ? w.mate.hold : 4.4 + Math.random() * 3.4; w.hold = w.dur; w.up = y; w.press = 1; w.next = null; w.left--;
+  if (w.left > 0) w.next = eveNext(s, st, w, { x: p.ax, z: p.az }, built, w.mate && w.mate.next && w.mate.state === 'inspect' ? w.mate.next : null);
+}
+function eveFoot(p) { const g = p.tg.g; if (!g) return 0; _eveRay.set(_ambV.set(p.x, ambGroundY(p.x, p.z) + 0.5, p.z), _ambV2.set(0, -1, 0)); _eveRay.far = 0.5; const h = _eveRay.intersectObjects(eveSolid(g), false)[0]; return h ? Math.max(0, 0.42 - h.distance) : 0; }
+function eveLeave(w) {
+  const p = w.stop, back = p.near ? [{ x: p.ax, z: p.az }] : [];
+  if (w.next) { const n = w.next; n.there = back.concat(n.there); eveGo(w, n); w.next = null; return; }
+  w.path = [{ x: w.x, z: w.z }, ...back, ...p.home, EVE_DOOR]; w.i = 1; w.state = 'back'; w.mate = null;
+}
+// an attack: whoever is out runs for the door, the shortest way
+function eveHome(st, s) {
+  for (const w of st.workers) if (w.m.visible && w.stop && w.state !== 'back') {
+    const p = w.stop, close = Math.hypot(w.x - p.x, w.z - p.z) < 1.5 && p.near, from = close ? { x: p.ax, z: p.az } : { x: w.x, z: w.z }, way = eveRoute(s, from, EVE_OUT, false) || [from, EVE_OUT];
+    w.path = [{ x: w.x, z: w.z }, ...(close ? [from] : []), ...way, EVE_DOOR]; w.i = 1; w.state = 'back'; w.mate = null;
+  }
+}
+// ---- what they do there. u runs from 0 to 1 over the stop; every pose is reached softly
+function eveStand(w, s, dt, t, full, alarm, obs) {
+  const { m, armL, armR, head, ll, rl, stop: p } = w, u = 1 - w.hold / w.dur, soft = Math.min(1, dt * 7), F = w.kind === 'foundry';
+  const to = (o, x, y, z) => { if (!o) return; o.rotation.x += (x - o.rotation.x) * soft; o.rotation.y += ((y || 0) - o.rotation.y) * soft; o.rotation.z += ((z || 0) - o.rotation.z) * soft; };
+  let yaw = p.look, hx = 0, hy = 0, aR = 0.06, aRy = 0, aRz = 0, aL = 0.06, lean = 0, low = 0, step = 0;
+  const wob = F ? 0 : Math.sin(t * 1.1 + w.ph) * 0.05, tk = F && p.task === 'nod' ? 'look' : p.task;
+  if (tk === 'panel') { aR = -1.32 + (F ? 0 : 0.06 * Math.sin(t * 5 + w.ph)); hx = 0.12; hy = F ? 0 : -0.15; if (!F) aL = -0.55; w.press -= dt; if (w.press <= 0) { w.press = F ? 0.9 : 0.6 + Math.random() * 0.7; w.tip = 0.16; } if (w.tip > 0) { w.tip -= dt; aR -= 0.16; } }
+  else if (tk === 'pipe') { lean = 0.3; low = 0.05; step = 0.34; aR = -0.95; aL = -0.7; hx = 0.25; hy = Math.sin(u * Math.PI * 2) * 0.6; }   // bent over it, along the pipe and back
+  else if (tk === 'turret') { const hd = p.tg.g && p.tg.g.getObjectByName('turretHead'); hx = -0.42; aR = -0.85; if (hd) { let d = hd.rotation.y + p.tg.g.rotation.y - w.rot; d = Math.atan2(Math.sin(d), Math.cos(d)); hy = Math.max(-0.7, Math.min(0.7, d)); } }   // the slit goes with the barrel
+  else if (tk === 'ship') { yaw = p.look + (0.75 - 1.5 * Math.min(1, u * 1.25)) * (p.z < p.tg.z ? 1 : -1); hx = -0.12; if (!F) { aR = -1.25 + 0.15 * Math.sin(t * 2 + w.ph); aRy = 0.2; } }   // along the hull
+  else if (tk === 'weld') { lean = 0.2; low = 0.055; step = 0.2; aL = -0.35; aR = -1.12 + Math.sin(t * 7.5 + w.ph) * 0.14; aRy = Math.cos(t * 5.2 + w.ph) * 0.12; hx = 0.18; hy = Math.sin(t * 1.1 + w.ph) * 0.25; if (ambRate(full ? 1.6 : 0.7, dt)) eveSpark(w, armR); }
+  else if (tk === 'point') { aR = -1.72 + 0.07 * Math.sin(t * 3 + w.ph); hx = -0.2; if (w.mate && w.mate.m.visible && Math.sin(t * 0.9 + w.ph) > 0.35) { let d = Math.atan2(w.mate.x - w.x, w.mate.z - w.z) - w.rot; hy = Math.max(-1, Math.min(1, Math.atan2(Math.sin(d), Math.cos(d)))); hx = 0; } }
+  else if (tk === 'nod') { hx = -0.12 + 0.14 * Math.max(0, Math.sin(t * 2.6 + w.ph)); hy = wob * 3; aL = -0.35; }
+  else if (tk === 'lamp') { const L = baseNight && baseNight.poles, q = L && L.length ? L.reduce((a, b) => (Math.hypot(b.x - w.x, b.z - w.z) < Math.hypot(a.x - w.x, a.z - w.z) ? b : a)) : null; if (q) yaw = Math.atan2(q.x - w.x, q.z - w.z); hx = -0.5; aL = -0.12; }
+  else { hx = 0.34 - 0.86 * Math.min(1, u * 1.35); if (!F) { aR = u > 0.4 ? -2.35 : 0.06; aRz = u > 0.4 ? 0.35 : 0; hy = Math.sin(t * 0.8 + w.ph) * 0.3; } }   // from the bottom to the top
+  if (F && w.hold < 0.75) { const n = w.next ? w.next.there[Math.min(1, w.next.there.length - 1)] : p.home[Math.min(1, p.home.length - 1)], q = p.near ? { x: p.ax, z: p.az } : n; if (q) yaw = Math.atan2(q.x - w.x, q.z - w.z); hx = hy = 0; aR = aL = 0.06; lean = low = step = 0; }   // then a turn on the spot, and on
+  let dr = yaw - w.rot; dr = Math.atan2(Math.sin(dr), Math.cos(dr)); w.rot += dr * Math.min(1, dt * (F ? 7 : 4));
+  to(ll, -step); to(rl, step * 0.8); to(armL, aL); to(armR, aR, aRy, aRz); to(head, hx, hy, 0);
+  m.rotation.order = 'YXZ'; m.rotation.x += (lean + wob * 0.3 - m.rotation.x) * soft;
+  w.fy = (w.fy || 0) + ((w.up || 0) - (w.fy || 0)) * soft;
+  m.position.set(w.x, ambGroundY(w.x, w.z) + 0.08 + w.fy - low * BASE_PEOPLE_SCALE, w.z);
+  w.hold -= dt;
+  if (evePods(s).some(q => Math.hypot(q.x - w.x, q.z - w.z) < 2.2)) w.hold = Math.min(w.hold, 0);   // a Supply Pod comes down here: make room
+  if (w.hold <= 0) eveLeave(w);
+}
+function eveSpark(w, armR) {
+  armR.getWorldPosition(_ambV); const k = BASE_PEOPLE_SCALE, dx = Math.sin(w.rot), dz = Math.cos(w.rot), x = _ambV.x + dx * 0.7 * k, z = _ambV.z + dz * 0.7 * k, y = _ambV.y - 0.1 * k;
+  vfxEmit({ x, y, z, life: 0.14, s0: 0.3, s1: 0.06, c0: 0xe0f7ff, c1: 0x38bdf8, a: 0.95 });
+  for (let i = 0; i < 4; i++) vfxEmit({ x, y, z, vx: (Math.random() - 0.5) * 2, vy: 0.8 + Math.random() * 1.4, vz: (Math.random() - 0.5) * 2, g: 7.5, life: 0.36, s0: 0.11, s1: 0.03, c0: 0xfff1c2, c1: 0xf97316, floor: true });
+}
+// for the checks (tools/severance/walk.cjs): who is out, and a base that runs on without a picture
+const eveQa = {
+  men() {
+    const st = AMB.base, L = st ? st.workers.filter(w => w.m.visible) : [];
+    return { way: EVE.way, k: +EVE.k.toFixed(2), men: L.map(w => { _ambV.set(w.m.position.x, w.m.position.y + 0.4, w.m.position.z).project(camera); return { kind: w.kind, state: w.state, task: w.state === 'inspect' && w.stop ? w.stop.task : '', at: w.stop ? w.stop.tg.id : w.tg && w.tg.id, x: +w.x.toFixed(2), z: +w.z.toFixed(2), hold: +(w.hold || 0).toFixed(2), i: st.workers.indexOf(w), sx: (_ambV.x + 1) / 2 * viewW, sy: (1 - _ambV.y) / 2 * viewH }; }) };
+  },
+  step(sec, dt) { const s = lastFrameState, st = AMB.base; if (!s || !st) return; const built = id => { const o = baseObjs[id], e = SNS.buildingEntry(s, id); return o && o.g.visible && e && e.status === 'built' && !e.move ? o : null; }; eveQa.t = eveQa.t || 0; for (let u = 0; u < sec; u += dt) { eveQa.t += dt; ambWorkers(st, s, dt, eveQa.t, true, built, false); } },
+  // a tap where each of them walks, with them and without them: [what it finds, what it finds]
+  taps() { const st = AMB.base, keep = onPick, goal = camGoal, L = eveQa.men().men; try { return L.map(m => [true, false].map(v => { let got = null; st.workers[m.i].m.visible = v; onPick = p => { got = p; }; pick({ clientX: m.sx, clientY: m.sy, pointerType: 'mouse', button: 0 }, { button: 0, buildingId: null }); st.workers[m.i].m.visible = true; return JSON.stringify(got); })); } finally { onPick = keep; camGoal = goal; } },
+  fight: false, inside: eveInside, edge: eveHqEdge, lane: (x, z) => eveLaneD(lastFrameState, x, z), why: (x, z) => eveNo(lastFrameState, x, z),
+};
+window.World = { yardQa: () => ({ veins: lodeObj && lodeObj.veins, drops: dropPops && { sum: dropPops.sum, fired: dropPops.fired, drawn: dropPops.drawn, txt: dropPops.txt, live: dropPops.im.count }, chimeAt: lineChimeAt }), raidQa: () => ({ flares: flareSeen, arcs: bayArcL.grp ? bayArcL.grp.children.length : 0, hitStop: hitStopT }), eveHour, eveQa, ghostRest, keepView, backView, lookOnce, defenseView() { const s = lastFrameState, bd = s && s.basedef, fl = bd ? defViewFlank(bd) : ''; return { on: !!defCam, fit: defCam && defCam.fit, free: defCam && defCam.key ? defCam.key.F : null, flank: fl, hq: s ? defViewHq(s) : null, entry: fl ? defViewEntry(fl) : null, tagsHidden: defFightOn, bodies: defLayer && defLayer.foeN || 0, calls: renderer.info.render.calls, bars: defLayer ? defLayer.barKind.slice() : [], shots: defLayer && defLayer.shots ? defLayer.shots.n : 0, gliding: !!camGoal }; }, raidSees(x, z) { if (!LOOK || activeMode !== 'raid') return false; _dmgV.set(x, 1, z).project(camera); const y = (1 - _dmgV.y) / 2 * viewH; return Math.abs(_dmgV.x) < 0.94 && y > cachedHudB && y < viewH - cachedBotInset; }, showDropZone, raidBarOn(id) { const o = raidUnitObjs[id] || raidDefObjs[id]; return o ? !!o.userData.barOn : null; }, flashDropZones() { raidDzFlashAt = performance.now(); }, dropZoneMarks() { return raidDropZoneMats ? { rim: raidDropZoneMats.validRim.color.getHex(), fill: raidDropZoneMats.validFill.opacity, closed: raidDropZoneMats.invalidX.color.getHex() } : null; }, get defLayer() { return defLayer; }, foeScreen() { const l = defLayer && defLayer.state && defLayer.state.basedef && defLayer.state.basedef.live; return l ? l.enemies.filter(e => !e.dead).map(e => { const o = defFoeAt(e); return { id: e.id, ...defScreen(o.x, groundAt(o.x, o.z) + defFoeTop(e) * 0.5, o.z) }; }) : []; }, defenseMarks() { return { chevrons: defLayer && defLayer.group.visible ? defLayer.arrow.count : 0, rings: defLayer && defLayer.group.visible ? defLayer.entry.count : 0, scouts: defVan ? defVan.units.map(u => ({ x: u.position.x, z: u.position.z, screen: defScreen(u.position.x, u.position.y + 1, u.position.z) })) : [] }; }, keyPan, FOE, PAINTS, setFoe(k) { if (FOE_SCHEMES[k]) { Object.assign(FOE, FOE_SCHEMES[k]); GLOW.static = FOE.light; for (const c in portraitCache) delete portraitCache[c]; } }, setPaint, get paint() { return paintKey; }, triggerHitStop, portrait, portraitCached(key, px) { return portraitCache[key + '@' + (px || 160)]; }, init, frame, covered, resize, recenter, setGuideFrame, holdHour, titleScene, titleSkip, focusBuilding, focusPoint, focusWorldBase, zoomWorld, setWorldLock, setBuildPreview, getBuildPreview, setMovePick, clearRaidUi, getCameraInfo, projectGround, panTo, getNodePos, getLanternPos, setQuality, getQuality, getQualityInfo, setAmbient, getAmbient, setTimeOfDay, getTimeOfDay, getTimeOfDayInfo, setShake, getShake, raidStageFlash, lanternCast, get ready() { return ready; } };
 })();

@@ -81,6 +81,7 @@
 .cm-chip.on small{color:var(--ink)}
 .cm-chip.off .cm-face{filter:grayscale(1) brightness(.55)}
 .cm-chip.off small{color:#a9b9d0}
+.cm-chip.gone .cm-face img{opacity:.12}.cm-chip.gone .cm-face{filter:grayscale(1)}
 @media (max-width:999px){.cm-chip.off small{white-space:normal}}
 .cm-dot{position:absolute;top:-1px;left:calc(50% + 17px);width:12px;height:12px;border-radius:50%;background:#fbbf24;border:2px solid #070d18}
 
@@ -90,11 +91,14 @@
 .cm-you{display:flex;gap:8px;align-items:baseline;margin-bottom:8px;font-size:var(--fs-2);line-height:1.35;color:#b6c4d8;animation:cm-up .18s ease-out both}
 .cm-you[hidden]{display:none}
 .cm-you b{flex:0 0 auto;font:700 var(--fs-1)/1.35 "Chakra Petch",sans-serif;color:var(--team-hi)}
-.cm-words{display:grid;min-height:0;overflow-y:auto;max-width:60ch;scrollbar-width:thin}
+.cm-words{display:grid;min-height:0;overflow-y:auto;scrollbar-width:thin}
 .cm-page{grid-area:1/1;min-width:0}
 .cm-sizer{visibility:hidden}
 .cm-main,.cm-under{margin:0;overflow-wrap:break-word}
-.cm-main{font-size:var(--fs-3);line-height:1.5;font-weight:500;color:#f4f8ff}
+.cm-main{font-size:var(--fs-3);line-height:1.35;font-weight:500;color:#f4f8ff}
+/* one sentence, one line: a line that large text has to wrap hangs in and stays closer than two sentences do */
+.cm-ln{display:block;padding-left:1em;text-indent:-1em}
+.cm-ln+.cm-ln{margin-top:.3em}
 .cm-main.act{font-style:italic;font-weight:400;color:#c3d0e2}
 .cm-under{margin-top:6px;font-size:var(--fs-2);line-height:1.4;color:#a9b9d0;opacity:0}
 .cm-under.in{opacity:1;animation:cm-fade .3s ease-out both}
@@ -104,6 +108,7 @@
 @keyframes cm-up{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
 .cm-res{align-self:flex-start;margin-top:8px;padding:4px 10px;border:1px solid var(--line2);border-radius:var(--r-1);background:rgba(12,20,34,.9);font-size:var(--fs-2);line-height:1.35;color:#d5dfec;animation:cm-up .2s ease-out both}
 .cm-res[hidden]{display:none}
+.cm-under[data-say]{color:#ffe9a8}   /* Caret's first word is what to do next, not a caption */
 .cm-go{display:none;align-self:flex-start;padding:12px 0 6px;font:600 var(--fs-2)/1.2 "Chakra Petch",sans-serif;color:#b6c4d8}
 .waiting .cm-go{display:block;animation:cm-fade .3s .35s both}
 .waiting .cm-go::after{content:"";display:inline-block;margin-left:8px;border:5px solid transparent;border-left:8px solid var(--fc);border-right:0;vertical-align:-1px}
@@ -122,7 +127,7 @@
 .cm-l{max-width:60ch;margin:0 0 10px;overflow-wrap:break-word}
 .cm-l b{display:block;margin-top:6px;font:700 var(--fs-2)/1.35 "Chakra Petch",sans-serif;color:var(--fc)}
 .cm-l.me b{color:var(--team-hi)}
-.cm-l p{margin:0;font-size:var(--fs-3);line-height:1.5;color:#f4f8ff}
+.cm-l p{margin:0;font-size:var(--fs-3);line-height:1.35;color:#f4f8ff}
 .cm-l.me p{color:#c9d6e8}
 .cm-l.act p{font-style:italic;color:#c3d0e2}
 .cm-l .u{margin-top:2px;font-size:var(--fs-2);color:#a9b9d0}
@@ -188,6 +193,9 @@
   .cm-chip.off small{white-space:nowrap;letter-spacing:-.3px;font-size:calc(12px*min(var(--ts,1),1.08))}
 }
 @media (max-width:999px) and (orientation:portrait) and (max-height:760px){.cm-row .cm-face{width:46px;height:46px}.cm-chips{flex-direction:row;gap:2px;overflow-x:auto;scrollbar-width:none}.cm-row{display:contents}.cm-row h5{display:none}.cm-chip{flex:0 0 52px}}
+/* a line of 40 letters fits a narrow phone, on the screen and in the log */
+@media (max-width:999px){.cm-log{padding:6px}.cm-logs{padding-left:8px;padding-right:8px}.cm-logs .cm-ln{padding-left:.5em;text-indent:-.5em}}
+@media (max-width:389px){.cm-main{font-size:min(var(--fs-3),calc(4.25vw*max(1,var(--tsu,1))))}.cm-l p{font-size:min(var(--fs-3),calc(4.1vw*max(1,var(--tsu,1))))}}
 @media (max-width:999px) and (orientation:portrait) and (max-height:700px){.cm-view{min-height:128px}.cm-list{padding-top:8px}.cm-answers{gap:6px}.cm-ans{min-height:44px;padding:5px 12px}}
 /* ---- sideways phone */
 @media (max-width:999px) and (orientation:landscape){
@@ -218,13 +226,15 @@
   .cm-plate b{font-size:var(--fs-4)}.cm-plate span{font-size:var(--fs-3)}
   .cm-chips{margin-top:6px}
   .cm-right{max-height:calc(100vh - 48px)}
-  .cm-main{font-size:var(--fs-4)}.cm-under{font-size:var(--fs-3)}
+  /* a line of 40 letters fits the column; a player's larger text (--tsu) still grows it */
+  .cm-right{container-type:inline-size}
+  .cm-main{font-size:min(var(--fs-4),calc(4.6cqw*max(1,var(--tsu,1))))}.cm-under{font-size:var(--fs-3)}
   .cm-words{min-height:calc(112px*var(--ts,1))}
   .cm-list{margin-top:18px}
 }
 @media (min-width:1600px) and (min-height:860px){
   .cm-in{max-width:1480px;grid-template-columns:minmax(0,800px) minmax(400px,1fr);gap:44px}
-  .cm-main{font-size:var(--fs-4)}.cm-under{font-size:var(--fs-3)}.cm-you{font-size:var(--fs-3)}
+  .cm-under{font-size:var(--fs-3)}.cm-you{font-size:var(--fs-3)}
   .cm-words{min-height:calc(140px*var(--ts,1))}
   .cm-line{font-size:var(--fs-3)}.cm-tag{font-size:var(--fs-3)}.cm-ans{min-height:54px}
   .cm-facts,.cm-facts .small,.cm-facts .why,.cm-facts .kv,.cm-facts .gstat{font-size:var(--fs-3)}
@@ -236,7 +246,7 @@
    gives way first when many answers need it; the words begin at the same place on every page, so nothing jumps while they type. */
 @media (min-width:1200px) and (min-height:700px){
   .cm-right::before{content:"";flex:0 100000 12vh}
-  .cm-main{font-size:var(--fs-5);line-height:1.34}
+  .cm-main{font-size:min(var(--fs-5),calc(4.6cqw*max(1,var(--tsu,1))));line-height:1.25}
   .cm-words{min-height:calc(var(--fs-5)*1.34*5)}   /* room for five lines of the large words, the longest page: the answers under them stay where they are */
   .cm-under{font-size:var(--fs-4);margin-top:10px}
   .cm-go{font-size:var(--fs-4)}
@@ -267,6 +277,9 @@
 #comms-line[hidden]{display:none}
 #comms-line button{pointer-events:auto;display:flex;align-items:center;gap:12px;min-height:52px;padding:4px 18px 4px 4px;border:1px solid var(--fc);border-radius:var(--r-1);background:rgba(9,16,28,.96);color:var(--ink);font:600 var(--fs-3)/1.3 "Chakra Petch",sans-serif;box-shadow:0 6px 24px rgba(0,0,0,.55);cursor:pointer;animation:cm-up .25s ease-out both}
 #comms-line .cm-face{width:42px;height:42px}
+#comms-line .cl-x{min-width:44px;margin-left:-1px;padding:0 12px;justify-content:center;color:#cbd5e1;font-size:var(--fs-2)}
+#comms-line.mini{justify-content:flex-end;padding-right:8px}#comms-line.mini button{min-height:44px;animation:none}#comms-line.mini button:first-child{padding:3px 10px 3px 3px;gap:8px;font-size:var(--fs-2)}#comms-line .cl-t i{font-style:normal}#comms-line.mini .cl-t i{display:none}#comms-line.mini .cm-face{width:36px;height:36px}
+#comms-line .cm-notnow{padding:4px 16px;margin-left:8px;border-color:rgba(148,163,184,.5);color:#b6c4d8;font-size:var(--fs-2)}
 #comms-line.on-goal button{min-height:44px;padding-block:2px}#comms-line.on-goal .cm-face{width:36px;height:36px}
 
 html.calm #comms,html.calm .cm *,html.calm #comms-line button{animation:none!important;transition:none!important}
@@ -277,5 +290,5 @@ html.calm #comms,html.calm .cm *,html.calm #comms-line button{animation:none!imp
 /* The release tool ships what a linked style sheet names. This rule never matches anything: it is the list of the
    speakers' files, written by tools/qa/comms_media_sync.cjs together with comms_media.js. */
 /* media:start */
-#comms-files-never{background-image:url(assets/comms/mycelia_poster.jpg?v=2),url(assets/comms/mycelia_chip.jpg?v=2),url(assets/comms/mycelia_idle.mp4?v=2),url(assets/comms/mycelia_talk.mp4?v=2),url(assets/comms/archon_poster.jpg),url(assets/comms/archon_chip.jpg),url(assets/comms/archon_idle.mp4),url(assets/comms/archon_talk.mp4),url(assets/comms/abyssal_poster.jpg),url(assets/comms/abyssal_chip.jpg),url(assets/comms/abyssal_idle.mp4),url(assets/comms/abyssal_talk.mp4),url(assets/comms/null_poster.jpg),url(assets/comms/null_chip.jpg),url(assets/comms/null_idle.mp4),url(assets/comms/null_talk.mp4),url(assets/comms/vex_poster.jpg?v=2),url(assets/comms/vex_chip.jpg?v=2),url(assets/comms/vex_idle.mp4?v=2),url(assets/comms/vex_talk.mp4?v=2),url(assets/comms/static_poster.jpg),url(assets/comms/static_chip.jpg),url(assets/comms/static_idle.mp4),url(assets/comms/static_talk.mp4),url(assets/comms/wren_poster.jpg),url(assets/comms/wren_chip.jpg),url(assets/comms/wren_idle.mp4),url(assets/comms/wren_talk.mp4),url(assets/comms/pike_poster.jpg),url(assets/comms/pike_chip.jpg),url(assets/comms/pike_idle.mp4),url(assets/comms/pike_talk.mp4),url(assets/comms/doc_poster.jpg),url(assets/comms/doc_chip.jpg),url(assets/comms/doc_idle.mp4),url(assets/comms/doc_talk.mp4),url(assets/comms/brandt_poster.jpg),url(assets/comms/brandt_chip.jpg),url(assets/comms/brandt_idle.mp4),url(assets/comms/brandt_talk.mp4)}
+#comms-files-never{background-image:url(assets/comms/mycelia_poster.jpg?v=2),url(assets/comms/mycelia_chip.jpg?v=2),url(assets/comms/mycelia_idle.mp4?v=2),url(assets/comms/mycelia_talk.mp4?v=2),url(assets/comms/archon_poster.jpg),url(assets/comms/archon_chip.jpg),url(assets/comms/archon_idle.mp4),url(assets/comms/archon_talk.mp4),url(assets/comms/abyssal_poster.jpg),url(assets/comms/abyssal_chip.jpg),url(assets/comms/abyssal_idle.mp4),url(assets/comms/abyssal_talk.mp4),url(assets/comms/null_poster.jpg),url(assets/comms/null_chip.jpg),url(assets/comms/null_idle.mp4),url(assets/comms/null_talk.mp4),url(assets/comms/vex_poster.jpg?v=2),url(assets/comms/vex_chip.jpg?v=2),url(assets/comms/vex_idle.mp4?v=2),url(assets/comms/vex_talk.mp4?v=2),url(assets/comms/static_poster.jpg),url(assets/comms/static_chip.jpg),url(assets/comms/static_idle.mp4),url(assets/comms/static_talk.mp4),url(assets/comms/wren_poster.jpg?v=2),url(assets/comms/wren_chip.jpg?v=2),url(assets/comms/wren_idle.mp4?v=2),url(assets/comms/wren_talk.mp4?v=2),url(assets/comms/pike_poster.jpg),url(assets/comms/pike_chip.jpg),url(assets/comms/pike_idle.mp4),url(assets/comms/pike_talk.mp4),url(assets/comms/doc_poster.jpg),url(assets/comms/doc_chip.jpg),url(assets/comms/doc_idle.mp4),url(assets/comms/doc_talk.mp4),url(assets/comms/brandt_poster.jpg),url(assets/comms/brandt_chip.jpg),url(assets/comms/brandt_idle.mp4),url(assets/comms/brandt_talk.mp4)}
 /* media:end */
