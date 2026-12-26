@@ -4572,7 +4572,7 @@ function lineGold(o, site, full, t, chime) {
   o.site = site; o.full = full; o.t = t;
   return t < o.till ? o.line : -1;
 }
-const veinLine = {}, stationLine = {}, lineChime = () => { if (window.SFX) SFX.play('milestone'); };
+const veinLine = {}, stationLine = {}, lineChime = cue => { if (window.SFX && !(SFX.recorded && SFX.recorded(cue) !== null)) SFX.play('milestone'); };
 // One Hauler's round trip, fixed on assignment: Hub (or relay) drop spot -> its clump's lane -> the staging point ->
 // straight onto the cutting spot on the clump's facing. A clump's trip takes L.P (a whole fraction of the yard's beat:
 // L.tT each way and L.cutT at the face) and the Hauler runs ph seconds ahead of the yard clock.
@@ -14613,7 +14613,7 @@ function frameBase(s, selInfo, c, dt, t) {
     if (labelEls.mineral_line) {
       // the real count, one vein at a time (text rebuilt only when it changes); a vein that has just filled stands in gold for two seconds
       const lab = labelEls.mineral_line, cap = SNS.rigCap ? SNS.rigCap(!!op, 'harv') : 0, V = lodeObj.veins || [], F = lineFill(nHarv, V.map(v => v.cap));
-      const gold = lineGold(veinLine, siteId, F.full, t, lineChime), all = !V.length || (gold < 0 && nHarv >= cap), v = all ? null : V[gold < 0 ? F.i : gold];
+      const gold = lineGold(veinLine, siteId, F.full, t, () => lineChime('saturate_vein')), all = !V.length || (gold < 0 && nHarv >= cap), v = all ? null : V[gold < 0 ? F.i : gold];
       const mKey = `${all ? 'a' : gold < 0 ? F.i : 'g' + gold}|${nHarv}/${cap}${paused ? 'p' : ''}`;
       if (lab._k !== mKey) {
         lab._k = mKey;
@@ -14642,7 +14642,7 @@ function frameBase(s, selInfo, c, dt, t) {
       : SNS.isHomeBuilt(s, 'refinery') && SNS.rigRoom(s, false, 'tap') > 0 && SNS.canAfford(s, SNS.rigCost(s, 'tap', 1));
     // one station fills before the next is begun (Ruling 360-A): five Runners each at home, four at an outpost
     const per = Math.max(1, Math.ceil((SNS.rigCap ? SNS.rigCap(!!op, 'tap') : vLen * 5) / Math.max(1, vLen))), sCaps = vents.map(() => per);
-    const SF = lineFill(nRun, sCaps), sGold = vLen ? lineGold(stationLine, siteId, SF.full, t, lineChime) : -1;
+    const SF = lineFill(nRun, sCaps), sGold = vLen ? lineGold(stationLine, siteId, SF.full, t, () => lineChime('saturate_power')) : -1;
     const runs = vents.reduce((a, o, vi) => { const n = Math.max(0, Math.min(per, nRun - vi * per)); return a + (n && o.path ? n / (2 * o.path.len / RUNNER_V + RUNNER_DROP + RUNNER_INSIDE) : 0); }, 0) * powerRateMul;
     for (let vi = 0; vi < vLen; vi++) {
       const o = vents[vi];

@@ -97,11 +97,11 @@
     // the Power Station's card (beta.22, ruling 88): shown the first time its tag is tapped, and again on every tap
     vent: { name: 'Power Station', line: 'Cell Runners carry charged power cells from here to your relay', free: 'nothing: it never runs dry', gives: 'Power for every Cell Runner you hire' },
     // what changed, shown once per version to a returning player (item 65). A new id shows it again
-    news: { id: 'beta.57', title: 'What’s new', close: 'Close', lines: [
-      'After a lost raid, “Make squads tougher” leads you to the upgrade that helps most.',
-      'Pulling out is a retreat now. Your ships wait on the ground, and only troops that reach one come home.',
-      'Guns, Static Masts and Reprint Bays your squads destroy give Signal. A green arc shows where you land next to a bay.',
-      'Veins and Power Stations fill one after another, and a load shows what it brought. Haulers from the 16th on cost much less.'
+    news: { id: 'beta.58', title: 'What’s new', close: 'Close', lines: [
+      'The sound is new. Weapons, buildings, calls and music are made from real recordings now.',
+      'When a building of yours is hit in an attack, two notes over the radio tell you, from its side.',
+      'A vein or a Power Station that fills up has a sound of its own, and you hear a call open and close.',
+      'Settings, “About & Credits” names every recording.'
     ] },
     // the Lantern is the capital ship (item 13): named once as such wherever it first appears; the name never changes
     lantern: { header: 'Lantern · capital ship', tip: 'The Lantern, your capital ship, fires broadcasts in raids.', card: 'Broadcasts fire from the Lantern, your capital ship.',

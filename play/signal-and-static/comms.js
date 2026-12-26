@@ -3,8 +3,8 @@
 // effect on the right. The words are in comms_text.js and comms_text2.js (the second book), the rules in sim.js (comms*, and the diplomacy functions that
 // were there before), the pictures in assets/comms/ (comms_media.js lists the files that exist), the look in comms.css.
 //
-// Parts: TEXT (pages, placeholders, which greeting comes next), VOICES (six small synthesized babbles and the plan that
-// times letters and syllables together), SCREEN (the window, the typing, the answers), SCENES (first words, hub, request,
+// Parts: TEXT (pages, placeholders, which greeting comes next), VOICES (a babble of short sounds for each speaker, recorded or, where the
+// recordings do not come, made by the kit of sfx.js, and the plan that times letters and syllables together), SCREEN (the window, the typing, the answers), SCENES (first words, hub, request,
 // treaty, move, gifts and envoy, topics, questions, goodbye), and the DOORS (matters that wait, the card, the small line).
 // ui.js hands over what it owns through init(api) and calls frame() instead of the 3D world while a channel is open.
 // A new speaker is one entry in comms_text.js, one in VOICES, and four media files.
@@ -248,7 +248,18 @@
   // "Text speed" (Settings, Comfort): how fast a speaker's letters come. Instant shows a page whole; one short phrase of the voice still plays.
   const SPEED = { slow: 0.6, normal: 1, fast: 1.8, instant: Infinity }, PHRASE = 0.75;
   const speed = () => SPEED[lsGet('sns_textspeed')] || 1;
+  // A speaker's recordings (sfx.js, SFX.syllables) fit one for one: the same names, the same number of takes, none longer than the made one.
+  // A line uses them only if every one of this speaker is here, so a voice never changes halfway. mode: settled at the start of each line.
+  const RECS = f => ['', '_tone', '_bed'].map(p => f + p).filter(n => VOICES[n]), mode = {};
+  const recs = () => (root.SFX && root.SFX.syllables) || null;
+  const everyRec = (f, ok) => RECS(f).every(n => { for (let i = 0; i < VOICES[n].n; i++) if (!ok(n, i)) return false; return true; });
+  const settle = f => { const R = recs(); return (mode[f] = R && everyRec(f, (n, i) => R.get(n, i)) ? 'recorded' : 'made'); };
+  let askedAt = 0, askedFor = null;
   function voiceBuf(ctx, name, vi) {
+    if (mode[name.replace(/_(tone|bed)$/, '')] === 'recorded') return recs().get(name, vi);
+    return madeBuf(ctx, name, vi);
+  }
+  function madeBuf(ctx, name, vi) {
     const key = name + '#' + vi;
     if (bufs.has(key)) return bufs.get(key);
     let b = null;
@@ -256,11 +267,18 @@
     bufs.set(key, b);
     return b;
   }
-  // the syllables are rendered while the window is still dark, one a frame, so the first words never stutter
+  // the recordings are asked for while the window is still dark; if they are not here within a third of a second, the syllables are made,
+  // one a frame, so the first words never stutter
   function warm() {
     const SFX = root.SFX, out = voiceOn && SFX && SFX.enabled && SFX.output ? SFX.output() : null;
     if (!out || !fid) return;
-    for (const name of [fid, fid + '_tone', fid + '_bed']) for (let i = 0; VOICES[name] && i < VOICES[name].n; i++) if (!bufs.has(name + '#' + i)) { voiceBuf(out.ctx, name, i); return; }
+    const R = recs(), t = root.performance.now();
+    if (R) {
+      if (askedFor !== fid) { askedFor = fid; askedAt = t; for (const n of RECS(fid)) R.ask(n, VOICES[n].n); }
+      if (everyRec(fid, (n, i) => R.get(n, i))) return;
+      if (t - askedAt < 330 && !everyRec(fid, (n, i) => !R.coming(n, i))) return;
+    }
+    for (const name of [fid, fid + '_tone', fid + '_bed']) for (let i = 0; VOICES[name] && i < VOICES[name].n; i++) if (!bufs.has(name + '#' + i)) { madeBuf(out.ctx, name, i); return; }
   }
   function hush(ctx, sec) {
     if (!now0) return;
@@ -543,6 +561,7 @@
     showPage(o.word || '', !!o.instant);
   }
   function showPage(word, instant) {
+    settle(fid);
     const p = queue[qi], plan = planSpeech(fid, p.main, { first: firstPage, silent: p.act, slow: p.slow, hold: p.hold, lines: p.lines });
     if (!p.act) firstPage = false;
     let w0 = -1, w1 = -1;
@@ -1007,6 +1026,7 @@
     Q.words.innerHTML = ''; Q.you.hidden = true; result(''); clearList(); voiceBtn(); relHtml(); chipsHtml(); setMedia(f, !!(E() && E().broken)); relHtml(); pace();
     sizeWave(); waveLvl = 0; alarmBar();
     if (root.SNST) root.SNST.design('comms:open:' + f);
+    if (voiceOn && root.SFX && root.SFX.recorded) root.SFX.recorded('comms_open_' + (isCrew(f) ? 'crew' : f));   // the line opens
     if (!was) el.focus({ preventScroll: true });
     // the first call can come while the 3D world still loads and draws no frames: then this clock lets Wren speak
     clearInterval(idleT); idleT = setInterval(() => { if (!open) clearInterval(idleT); else if (now() - framed > 150) frame(); }, 40);
@@ -1055,6 +1075,7 @@
     open = false; closing = 0; page = null; after = null; list = []; scene = '';
     el.classList.add('closing');
     ACT.t = setTimeout(() => { if (open) return; el.hidden = true; el.classList.remove('closing', 'opening', 'waiting'); dropMedia(); Q.back.style.backgroundImage = ''; Q.words.innerHTML = ''; clearList(); }, api.calm() ? 0 : 200);
+    if (voiceOn && root.SFX && root.SFX.recorded) root.SFX.recorded('comms_close');
     if (api.closed) api.closed(fid);
   }
   // called once per display frame by ui.js while a channel is open, in place of the 3D world
@@ -1298,6 +1319,6 @@
     addScene: (id, s) => { scenes[id] = s; }, holds: () => !!stage, lineHide, S: () => (api ? api.S() : null),
     isOpen: () => open, ringing: () => !!(lineEl && !lineEl.hidden && !lineMini()),
     get faction() { return fid; }, get scene() { return scene; },
-    __qa: { marks, CREW_IDS, crewCall, crewWaits, lineStarts, splitPage, fill, pagesOf, greetKey, greeting, planSpeech, renderVoice, VOICES, FIDS, LISTENERS, devState, devScene, advance, typing, lineShow, effRel, choose, show: p => { scene = 'topic'; say([p], { you: '', instant: true }, null); }, speak: p => { scene = 'topic'; say([].concat(p), { you: '' }, null); }, state: () => ({ fid, scene, open, n: list.length, typing: typing(), voiceOn, spoken, cuts, bed: !!bed0, sounding: !!now0, said: said.slice(), video: !!vid, list: list.map(a => ({ say: a.say, tag: a.tag || '', off: a.off || '' })) }) },
+    __qa: { settleVoice: f => settle(f), marks, CREW_IDS, crewCall, crewWaits, lineStarts, splitPage, fill, pagesOf, greetKey, greeting, planSpeech, renderVoice, VOICES, FIDS, LISTENERS, devState, devScene, advance, typing, lineShow, effRel, choose, show: p => { scene = 'topic'; say([p], { you: '', instant: true }, null); }, speak: p => { scene = 'topic'; say([].concat(p), { you: '' }, null); }, state: () => ({ fid, scene, open, n: list.length, typing: typing(), voiceOn, spoken, cuts, bed: !!bed0, sounding: !!now0, said: said.slice(), video: !!vid, list: list.map(a => ({ say: a.say, tag: a.tag || '', off: a.off || '' })) }) },
   };
 });

@@ -1215,7 +1215,7 @@ function caretFace(cls) {
     + '<g class="cf-holo"><rect class="cf-plate" x="7" y="6" width="50" height="40" rx="8"/><path class="cf-brk" d="M7 18v-6a6 6 0 0 1 6-6h7M57 34v6a6 6 0 0 1-6 6h-7"/>'
     + `<g class="cf-eyes"><path d="M15 25.5l6-7 6 7"/><path d="M37 25.5l6-7 6 7"/></g><g class="cf-mouth">${bars}</g></g></svg></span>`;
 }
-// Its voice: one soft synthesized blip per phrase (sfx.js 'talk', on the Effects volume), never two within 110 ms
+// Its voice: one soft blip per phrase (sfx.js 'talk', on the Effects volume), never two within 110 ms
 let caretVoiceAt = 0;
 function caretVoice(i) {
   const now = performance.now();
@@ -2656,13 +2656,26 @@ function showAbout() {
       <div class="small"><b>Launch Highlights</b></div>
       <div class="small mute" style="margin-top:4px">• Three-stage tactical raids (Masts → Firewall → Uplink) with Move / Hold / Retreat / Auto squad orders</div>
       <div class="small mute" style="margin-top:3px">• Faction-specific Alien Capital responses (Spore Bloom, Prism Reflash, Carrier Bleed) &amp; Star Chart diplomacy</div>
-      <div class="small mute" style="margin-top:3px">• Full display refresh-rate rendering (60–240 Hz), adaptive resolution scaling, and synthesized soundtrack &amp; SFX</div>
+      <div class="small mute" style="margin-top:3px">• Full display refresh-rate rendering (60–240 Hz), adaptive resolution scaling, and a score that follows the fight</div>
       <div class="small mute" style="margin-top:3px">• Launch-tuned progression curve with queued Echo Reclaims and Standing Orders for offline play</div>
+    </div>
+    <div class="card s-cyan" style="margin:8px 0">
+      <div class="small"><b>Sound</b></div>
+      <div class="small mute" style="margin-top:4px">Real recordings, cut and tuned for the game: Freesound, Kenney, the Versilian Community Sample Library and VSCO 2 Community Edition. All of them are in the public domain (CC0). Thank you to everybody who recorded them.</div>
+      <button class="btn" data-act="sound_sources" style="margin-top:8px">All recordings</button>
     </div>
     <div class="row" style="gap:8px;margin-top:12px">
       <button class="btn" data-act="replay_splash" style="flex:1">Title Screen</button>
       <button class="btn primary" data-act="settings" style="flex:1">Done</button>
     </div>`, 'debug-box');
+}
+// Every recording by name: the list ships beside the sounds (assets/snd/sources.txt)
+function showSoundSources() {
+  modal(`
+    <div class="row sp"><h2 id="about-title">Recordings</h2><button class="btn" data-act="about">Back</button></div>
+    <div class="small mute" id="snd-src" style="margin:8px 0;white-space:pre-wrap;overflow-wrap:anywhere;user-select:text">Loading</div>`, 'debug-box');
+  const say = t => { const el = document.getElementById('snd-src'); if (el) el.textContent = t; };
+  fetch('assets/snd/sources.txt').then(r => (r.ok ? r.text() : Promise.reject(r.status))).then(say, () => say('The list did not load. Try again when you are online.'));
 }
 // The first-load opening card: Caret's one introduction (SNS.caretWelcomed); Help > Intro cards replays it without marking anything
 function showWelcome() {
@@ -12220,6 +12233,9 @@ function act(a, d) {
       modal('');
       showSplash(true);
       return;
+    case 'sound_sources':
+      showSoundSources();
+      break;
     case 'about':
       showAbout();
       return;

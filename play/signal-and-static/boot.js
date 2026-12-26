@@ -92,6 +92,7 @@
       if (over) return;
       over = true;
       if (again) again.hidden = true;   // or the words would stand higher than those of the title under them
+      file('base_rest.js').then(function () { if (window.SFX && SFX.fetchSounds) SFX.fetchSounds(); });   // the recorded sounds, last of all
       doc.documentElement.classList.add('boot-fade');   // the title under it stands still: same words, same place
       if (!el) { doc.documentElement.classList.remove('boot-fade'); return; }
       el.id = 'bootout'; el.classList.add('out'); el.setAttribute('aria-hidden', 'true');

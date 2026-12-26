@@ -1,0 +1,176 @@
+Recorded sounds in Signal and Static
+
+Every recording is in the public domain: Creative Commons Zero 1.0 (creativecommons.org/publicdomain/zero/1.0). They were cut, layered, tuned and set to level for the game. Thank you to everybody who recorded them.
+
+Kenney (kenney.nl): Impact Sounds, Interface Sounds, Digital Audio, RPG Audio
+Versilian Community Sample Library (github.com/sgossner/VCSL)
+VSCO 2 Community Edition (versilian-studios.com/vsco-community)
+
+Freesound (freesound.org), 166 clips:
+
+11 - coins on a table.wav by 14G_Panska_Vagnerova_Adela, freesound.org/s/419469
+Glass Shattering and Falling by 221Beimesche, freesound.org/s/336425
+Typewriter keys_fast_near_mono.wav by _stubb, freesound.org/s/406242
+Camera Flash_Crackle_Near_Mono.wav by _stubb, freesound.org/s/406614
+Body fall_04.wav by Adam_N, freesound.org/s/346692
+Body fall_03.wav by Adam_N, freesound.org/s/346693
+Body fall_02.wav by Adam_N, freesound.org/s/346694
+Body fall_01.wav by Adam_N, freesound.org/s/346695
+METAL SFX & FOLEY, Metal scrapes on sand paper .wav by Alexbuk, freesound.org/s/391752
+Mossberg 500A - 1  shot and echo by AnthonyChan0, freesound.org/s/159706
+shell crunch - wide 01.wav by Anthousai, freesound.org/s/336619
+shell crunch - wide 05.wav by Anthousai, freesound.org/s/336625
+Unknown Gun Firing by AugustSandberg, freesound.org/s/231247
+epson receipt printer4 by azumarill, freesound.org/s/345055
+epson receipt printer7 by azumarill, freesound.org/s/345057
+Bubbles 10032015_1.aif by bernalchaves, freesound.org/s/317656
+mechanical key medium.wav by bigmonmulgrew, freesound.org/s/378084
+mechanical key hard.wav by bigmonmulgrew, freesound.org/s/378085
+ohm.wav by bitsmart, freesound.org/s/26244
+Gunshot open area .wav by BlacklightKabuki, freesound.org/s/368805
+Match Ignite (No Strike) by brachern, freesound.org/s/398448
+glass-shattering_02.ogg by C_Rogers, freesound.org/s/203374
+glass-shattering_05.ogg by C_Rogers, freesound.org/s/203377
+record static 2.wav by Cambra, freesound.org/s/102697
+Ambience, air conditioning unit.aif by carroll27, freesound.org/s/151845
+.45 gunside.mp3 by cedarstudios, freesound.org/s/148832
+9mm target side metal.mp3 by cedarstudios, freesound.org/s/148838
+Cigarette Sizzle 01 by chaosportal, freesound.org/s/133448
+Glass Smash.wav by chewiesmissus, freesound.org/s/244238
+Ambient Wind 2 (White Noise).wav by columbia23, freesound.org/s/395684
+Explosion_004.mp3 by cydon, freesound.org/s/268554
+Explosion_003.mp3 by cydon, freesound.org/s/268555
+Explosion_001.mp3 by cydon, freesound.org/s/268557
+generator small 01 by DiscoveryME, freesound.org/s/367175
+big smash with glass break.wav by drewkelly, freesound.org/s/171996
+Jet_Fly_By.wav by DRFX, freesound.org/s/401255
+Ice Crack 8.wav by ecfike, freesound.org/s/177214
+wind_howling_03.wav by Fasolt, freesound.org/s/113175
+frase.wav by flogman, freesound.org/s/87681
+road flare ignite burns.wav by frankelmedico, freesound.org/s/348767
+Conquer the stars by Fynixx, freesound.org/s/400733
+Four_Voices_Whispering_5.wav by geoneo0, freesound.org/s/193808
+Four_Voices_Whispering_4.wav by geoneo0, freesound.org/s/193809
+Footstep_Metal_1.wav by GiocoSound, freesound.org/s/421134
+splat.ogg by gprosser, freesound.org/s/360942
+splat2.ogg by gprosser, freesound.org/s/361030
+bang.wav by harleto, freesound.org/s/415333
+Rocks in a bucket.wav by Hortilux, freesound.org/s/204110
+ahh.wav by hy96, freesound.org/s/48171
+Bubble bursting, popping by ianslattery, freesound.org/s/168861
+Bone break/crack 4 by ihitokage, freesound.org/s/395423
+whistlingrocket_2.wav by j1987, freesound.org/s/140723
+whistlingrocket_3.wav by j1987, freesound.org/s/140725
+Office Air-Con unit (Wind) by JaimeLopes, freesound.org/s/136251
+single firework.wav by johnnyguitar01, freesound.org/s/422079
+Ventilation shut down.wav by jokallset, freesound.org/s/395881
+357Mag.wav by Jon285, freesound.org/s/49512
+wind_gust.aif by joseph.larralde, freesound.org/s/352421
+Bones Crack.wav by Kane53126, freesound.org/s/257926
+Rotary Phone.wav by Kane53126, freesound.org/s/257949
+Nonsense sentence by kenders2000, freesound.org/s/175234
+ceramicCups3.wav by kikuchiyo, freesound.org/s/214191
+ceramicCups8.wav by kikuchiyo, freesound.org/s/214192
+ceramicCups7.wav by kikuchiyo, freesound.org/s/214193
+apartmentalert.aiff by klangfabrik, freesound.org/s/155717
+Explosion001.wav by klangfabrik, freesound.org/s/210613
+Explosion002.wav by klangfabrik, freesound.org/s/211436
+Explosion004.wav by klangfabrik, freesound.org/s/220062
+50 CAL Machine Gun.wav by klangfabrik, freesound.org/s/249146
+rpg launcher  three shots.wav by klangfabrik, freesound.org/s/249298
+Explosion006.wav by klangfabrik, freesound.org/s/265303
+Explosion008.wav by klangfabrik, freesound.org/s/337298
+Tape_Measure_Retracting.wav by kmyers1316, freesound.org/s/344596
+Forge - Adding coal shortest by ldezem, freesound.org/s/386145
+Gas furnace - Relaxed ignition by ldezem, freesound.org/s/386162
+Gas furnace - Ignition tight by ldezem, freesound.org/s/386163
+Chain pulley 750kg - Pulled up 1 short by ldezem, freesound.org/s/386172
+Steel - Angle iron drop small by ldezem, freesound.org/s/386214
+Steel - Angle iron drop big by ldezem, freesound.org/s/386215
+Pneumatic hammer - Atlas Copco r4n - Start 1 by ldezem, freesound.org/s/386306
+Riveting hammer - Ingersoll Rand - Start 1a by ldezem, freesound.org/s/386331
+Power hammer - Billeter Klunz 50kg - Exhaust vent end short by ldezem, freesound.org/s/386356
+Power hammer - Billeter Klunz 50kg - Suction vent end by ldezem, freesound.org/s/386360
+Power hammer - Billeter Klunz 50kg - Suction vent start long by ldezem, freesound.org/s/386370
+Power hammer - Billeter Klunz 50kg - Suction vent end long by ldezem, freesound.org/s/386371
+Torch - Ignite flame bang by ldezem, freesound.org/s/386380
+Torch - Gas flow by ldezem, freesound.org/s/386384
+Tool-case - Close by ldezem, freesound.org/s/386402
+Spring Loaded Metal Door Creak Open Close 02 by leonelmail, freesound.org/s/429130
+Single chime by LloydEvans09, freesound.org/s/185822
+Food mixer motor by LloydEvans09, freesound.org/s/185823
+splatter.wav by MattLeschuck, freesound.org/s/402402
+Click by michorvath, freesound.org/s/414763
+9mm pistol shot by michorvath, freesound.org/s/427592
+AR15 pistol shot by michorvath, freesound.org/s/427598
+Steel_Sheet_Hitting.wav by mickyman5000, freesound.org/s/340494
+Typewriter Button SLIDE 2B.wav by mincedbeats, freesound.org/s/433597
+Typewriter Button SLIDE 1B.wav by mincedbeats, freesound.org/s/433599
+Typewriter Button SLIDE 1A.wav by mincedbeats, freesound.org/s/433600
+dive.wav by mkjunker, freesound.org/s/156672
+Medium distance shotgun 1.wav by moosegravy, freesound.org/s/431825
+Sauer 404 close shot 3.wav by moosegravy, freesound.org/s/431831
+Single Firework.wav by morganpurkis, freesound.org/s/394174
+MECH-KEYBOARD-01.wav by newagesoup, freesound.org/s/348239
+Refridgerator hum.wav by NHumphrey, freesound.org/s/200979
+Water splash by nilbul, freesound.org/s/404829
+Click_02_single_2015-06-21.wav by PaulMorek, freesound.org/s/330075
+Cat purring by peridactyloptrix, freesound.org/s/213346
+Mozza the cat (purring close mic.) by pitchtwit, freesound.org/s/182854
+woman humming by PSsoundproject, freesound.org/s/183565
+Electricity 1 by PureAudioNinja, freesound.org/s/341609
+Electricity 4 by PureAudioNinja, freesound.org/s/341612
+Rubber Metal Wood Impact Collision Bang by qubodup, freesound.org/s/54850
+Swipe Whoosh by qubodup, freesound.org/s/60007
+whoosh 24 by qubodup, freesound.org/s/60011
+Clean Whoosh Sound by qubodup, freesound.org/s/60013
+Triple Whoosh! (potential Z for Zorro sound) by qubodup, freesound.org/s/60021
+m240h_machine_gun_burst_recorded_behind_glass_1.flac by qubodup, freesound.org/s/67573
+m242_chain_gun_quick_burst_1.flac by qubodup, freesound.org/s/67578
+Howitzer Artillery Gun Shot Sound Effect 02 by qubodup, freesound.org/s/161342
+Mk 46 30mm gun - single shot by qubodup, freesound.org/s/162258
+Launching/Shooting Propelled Grenade by qubodup, freesound.org/s/162361
+M16 Single Shot 2.flac by qubodup, freesound.org/s/162397
+M16 Single Shot 1.flac by qubodup, freesound.org/s/162398
+M16 Single Shot 5.flac by qubodup, freesound.org/s/162403
+Sniper Rifle Shot [FpR3Ni1LSBg].flac by qubodup, freesound.org/s/182051
+Explosive 1 v2 [DOD 130303].flac by qubodup, freesound.org/s/182431
+Space Ship Landing.flac by qubodup, freesound.org/s/183592
+50 Cal MG by qubodup, freesound.org/s/239138
+scifi_scare_b.aiff by realtheremin, freesound.org/s/119012
+Concrete and Glass breaking in dumpster by rodincoil, freesound.org/s/321143
+Whistle and Explosion Single_Firework by Rudmer_Rotteveel, freesound.org/s/336008
+Cell Phone Interference Noise 2.wav by RutgerMuller, freesound.org/s/50700
+Alto Recorder B4 by Samulis, freesound.org/s/242023
+Alto Recorder A4 by Samulis, freesound.org/s/242025
+Alto Recorder C5 by Samulis, freesound.org/s/242030
+Alto Recorder G4 by Samulis, freesound.org/s/242035
+Cello Section - tight pizzicato - D3 (pizzT_D2_v1_RR1.wav) by Samulis, freesound.org/s/372715
+Cello Section - tight pizzicato - C2 (pizzT_C1_v2_RR1.wav) by Samulis, freesound.org/s/372726
+Cello Section - tight pizzicato - D3 (pizzT_D2_v2_RR2.wav) by Samulis, freesound.org/s/372754
+Flute - non-vibrato sustain - A4 (LDFlute_susNV_A3_v1_1.wav) by Samulis, freesound.org/s/373270
+Flute - non-vibrato sustain - C5 (LDFlute_susNV_C4_v3_1.wav) by Samulis, freesound.org/s/373286
+Solo Violin - pizzicato - A5 (LLVln_Pizz_A5_f_RR2.wav) by Samulis, freesound.org/s/373898
+Solo Violin - pizzicato - E5 (LLVln_Pizz_E5_f_RR2.wav) by Samulis, freesound.org/s/373904
+Solo Violin - pizzicato - F#5 (LLVln_Pizz_G5_f_RR2.wav) by Samulis, freesound.org/s/373908
+Distant Thunder.wav by sarson, freesound.org/s/195522
+door_buzzzzer.aif by scarfield, freesound.org/s/52004
+Flashbulb heavy by schots, freesound.org/s/382732
+CrashingMetalAndGlass.wav by Sclolex, freesound.org/s/177959
+water bubbles by Sejebel, freesound.org/s/395280
+Natural Metal Coin Sound 4.wav by shnur_, freesound.org/s/400112
+Natural Metal Coin Sound 3.wav by shnur_, freesound.org/s/400113
+double hit with dust fall.aiff by SoundCollectah, freesound.org/s/109735
+hit with dust fall.aiff by SoundCollectah, freesound.org/s/109746
+Wine Glass Hit D6 by spectral9, freesound.org/s/255648
+Wine Glass Hit B4 by spectral9, freesound.org/s/255658
+Wine Glass Hit Bb4 by spectral9, freesound.org/s/255659
+Wine Glass Hit Eb5 by spectral9, freesound.org/s/255662
+Wine Glass Hit F6 by spectral9, freesound.org/s/255668
+light wind blowing.WAV by TaySwiftie13, freesound.org/s/165345
+Sound Of Strong Wind.mp3 by thearxx08, freesound.org/s/344887
+RAPHEL_Gabriel_2017_2018_bulleLacGrotte.wav by univ_lyon3, freesound.org/s/410792
+charger_port_insert.wav by vacuumfan7072, freesound.org/s/265755
+metal_clank.wav by vibe_crc, freesound.org/s/59317
+Welding_Electric Sparks.wav by weaveofkev, freesound.org/s/396240
+Large Rocket Engine by Zovex, freesound.org/s/237974

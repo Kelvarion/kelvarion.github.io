@@ -1,11 +1,12 @@
-// Signal and Static — Tactical Comms & Tension Web Audio Synthesizer
+// Signal and Static: the chirps of squad orders and the warning that a building is under fire: when each may play, and its sound.
+// The sound is a recording (SFX.recorded, beta.58); the oscillators below play only where there is none.
 // Implements:
 //   - Grok Ruling 254 C17: Brood War-style per-cue overlap-throttled order comms
 //     (ord_move, ord_focus, ord_hold, ord_retreat, ord_flare)
-//   - Ruling 249 Part B #4: Spatialized 2-note under-attack warning sting with 4s
+//   - Ruling 249 Part B #4: Spatialized 2-note under-attack warning sting with 7s
 //     quiet gate & Reprint Bay alarm non-overlap + rising uplink tension harmonic
 //     chord (0.80 -> 1.00)
-// Pure Web Audio zero-asset synthesizer. Standalone UMD/IIFE.
+// Standalone UMD/IIFE.
 
 (function (root, factory) {
   'use strict';
@@ -32,7 +33,7 @@
     ord_flare: 260,
   };
   const GLOBAL_ORDER_GAP_MS = 55;
-  const UNDER_ATTACK_COOLDOWN_MS = 4000; // 4s quiet gate
+  const UNDER_ATTACK_COOLDOWN_MS = 7000; // quiet gate (Ruling 362: 6 to 8 s)
   const UPLINK_STEP_COOLDOWN_MS = 320;
   const UPLINK_THRESHOLD = 0.80;
 
@@ -95,6 +96,11 @@
   // the game's own mix (sfx.js): playing through it means the volume sliders and the limiter apply here too
   function hostOut() {
     try { return root && root.SFX && typeof root.SFX.output === 'function' ? root.SFX.output() : null; } catch (_) { return null; }
+  }
+
+  // the recording, played by the game's own sound engine: true, false (something more urgent is speaking) or null (none here)
+  function recorded(name, pan) {
+    try { return root && root.SFX && typeof root.SFX.recorded === 'function' ? root.SFX.recorded(name, { pan: clamp(Number(pan) || 0, -1, 1) }) : null; } catch (_) { return null; }
   }
 
   function ensureContext(explicitCtx) {
@@ -238,6 +244,12 @@
     const prevCueAt = lastOrderAt[cue] != null ? lastOrderAt[cue] : -Infinity;
     if (!o.force && (now - prevCueAt < cueGap || now - lastAnyOrderAt < GLOBAL_ORDER_GAP_MS || activeOrderEnds.length >= MAX_ORDER_VOICES)) {
       return { played: false, reason: 'throttled', cue: cue };
+    }
+
+    const rec = o.ctx ? null : recorded(cue, o.pan);
+    if (rec !== null) {
+      if (rec) { lastOrderAt[cue] = now; lastAnyOrderAt = now; activeOrderEnds.push(now + 200); }
+      return { played: rec, reason: rec ? 'recorded' : 'lane', cue: cue, nodes: [] };
     }
 
     const ctx = ensureContext(o.ctx);
@@ -408,6 +420,11 @@
     }
     if (!o.force && now - lastUnderAttackAt < UNDER_ATTACK_COOLDOWN_MS) {
       return { played: false, reason: 'throttled', waitMs: Math.ceil(UNDER_ATTACK_COOLDOWN_MS - (now - lastUnderAttackAt)) };
+    }
+    const rec = o.ctx ? null : recorded('under_attack', pan);
+    if (rec !== null) {
+      if (rec) lastUnderAttackAt = now;
+      return { played: rec, reason: rec ? 'recorded' : 'lane', cue: 'under_attack', nodes: [] };
     }
 
     const ctx = ensureContext(o.ctx);

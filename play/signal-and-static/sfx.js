@@ -1,8 +1,10 @@
-// Signal and Static: sound. Every sound here is synthesized in the browser: no downloaded or recorded audio.
+// Signal and Static: sound. Effects, voices and the instruments of the score are recordings (all CC0 1.0; sfx_rec.js loads them,
+// sfx_index.js lists them, assets/snd/sources.txt says where they come from). The DSP kit below can still make every one of them
+// itself; it does so only where a recording does not come.
 //
 // How it works
-// - Effects are rendered once (on first use, the rest in idle time) by the small DSP kit below into short mono
-//   buffers, then each play is one buffer source + gain (+ panner). A pool caps the live voices (VOICE_MAX), every cue
+// - A sound is one or more short buffers: decoded from the packs, or rendered once by the kit in a worker. Each play is one buffer
+//   source + gain (+ panner). A pool caps the live voices (VOICE_MAX), every cue
 //   has a cooldown and its own concurrency cap, and sounds of one kind that arrive in the same frame merge into one
 //   voice placed at the instance nearest the middle of the view. A 60-trooper fight costs a dozen or so voices.
 // - Raids: world3d.js calls SFX.raidFrame(R, camera, dt) once a frame. It reads the sim's new shots, shells and
@@ -11,7 +13,7 @@
 //   SFX.baseFrame for skirmishes.
 //   SFX.defenseFrame(basedef, camera, dt) does the same for a live Base Defense, and SFX.world(cue, x, z) takes the
 //   base's own work sounds (hand-overs, cells).
-// - Music: a lookahead sequencer writes one bar at a time over rendered instruments. The raid track adds layers as
+// - Music: a lookahead sequencer writes one bar at a time over the recorded instruments. The raid track adds layers as
 //   the raid heats up (clock, stage, uplink, fighting, the last 45 s); the base and Star Chart themes walk through
 //   sections. Victory and defeat have short motifs. Ambience is a quiet looped bed per screen.
 // - Mix: effects, music and ambience have their own buses and volumes, then a gentle high shelf (-4 dB above
@@ -821,20 +823,54 @@ function toBuf(data, sr) {
   if (b) b.copyToChannel(data, 0);
   return b;
 }
+// ---- the recordings (sfx_rec.js, sfx_index.js). REC: effects, beds and voices; MUS: the instruments. null: only the kit below.
+// On a phone the effects are decoded at 24 kHz, the rate the kit renders at, and the raid's when a raid or a defense begins.
+const LEAN = (() => { try { return HAS_WIN && !!window.matchMedia && window.matchMedia('(pointer: coarse)').matches; } catch (e) { return false; } })();
+const RECORD = HAS_WIN && window.SNSRec && window.SNS_SOUND_INDEX && window.SNSRec.canDecode() ? window.SNSRec : null;
+const packs = RECORD ? RECORD.makePacks(window.SNS_SOUND_INDEX) : null;
+const voiceBufs = new Map();   // 'voice_wren#0' -> AudioBuffer: the syllables of the channel (comms.js)
+const madeHere = new Set();    // 'name#variant' the kit rendered although a recording may still come; the recording takes its place
+let recordedN = 0;
+const REC = RECORD ? RECORD.makeSampleBank(window.SNS_SOUND_INDEX, packs, {
+  rate: LEAN ? 24000 : 32000,
+  onReady(name, vi, b) {
+    recordedN++;
+    if (/^voice_/.test(name)) { voiceBufs.set(name + '#' + vi, b); return; }
+    pend.delete(name + '#' + vi); madeHere.delete(name + '#' + vi);
+    const arr = slot(name);
+    if (arr) arr[vi] = b;
+  },
+  onFail(name, vi) { if (!/^voice_/.test(name)) { pend.delete(name + '#' + vi); warm([name]); } },
+}) : null;
+const MUS = RECORD ? RECORD.makeMusicSampler(window.SNS_SOUND_INDEX, packs) : null;
+const lenOf = name => { const a = bufs.get(name), b = a && a.find(Boolean); return b ? b.duration : DEFS[name] ? DEFS[name].len : 0.3; };
+// After the first picture of the game: fetch the packs one behind the other, the base first, and decode what the first taps need. The rest
+// is decoded once the sound is on; a phone decodes the raid's when a raid begins. A pack that does not come holds up none of the others.
+let fetched = false;
+// Victory and defeat: their instruments, from the recordings or, where those cannot be had, from the kit
+const loadSting = () => MUS.load(STING, 'sting').then(() => { if (!MUS.ready('brass', 'sting')) warm(STING.flatMap(insNames)); });
+function decodePack(id) { if (live && (id === 'home' || (id === 'raid' && !LEAN))) warm(REC.names().filter(n => REC.pack(n) === id)); else if (live && id === 'score' && live.music) loadSting(); }
+function fetchSounds() {
+  if (!REC || fetched || !enabled) return;
+  fetched = true;
+  const next = id => packs.fetch(id).catch(() => { /* the kit plays */ }).then(() => { if (id === 'home') warm(WARM_FIRST); decodePack(id); });
+  ['home', 'music', 'voice', 'raid', 'score'].reduce((p, id) => p.then(() => next(id)), Promise.resolve());
+}
 function slot(name) {
   let arr = bufs.get(name);
-  if (!arr) { const d = DEFS[name]; if (!d) return null; arr = new Array(d.n || 1).fill(null); bufs.set(name, arr); }
+  if (!arr) { const n = DEFS[name] ? DEFS[name].n || 1 : REC ? REC.variants(name) : 0; if (!n) return null; arr = new Array(n).fill(null); bufs.set(name, arr); }
   return arr;
 }
 let renderMs = 0, renderedN = 0;
-// A buffer, or null while it renders. sync: render it here and now (QA, and tiny interface sounds on first use).
+// A buffer, or null while it is on its way. sync: render it here and now if it is not here (QA, and tiny interface sounds on first use).
 function bufFor(name, vi, sync) {
   const arr = slot(name);
   if (!arr) return null;
   const n = arr.length;
   vi = ((vi | 0) % n + n) % n;
   if (arr[vi]) return arr[vi];
-  if (!sync) { warm([name]); return null; }
+  if (!sync || !DEFS[name]) { warm([name]); return null; }
+  if (REC && REC.has(name, vi)) { madeHere.add(name + '#' + vi); REC.load(name, vi); }   // for this once; the recording takes its place
   const t0 = wall(), job = new Job(DEFS[name], name, vi);
   job.step(Infinity);
   arr[vi] = toBuf(job.out, job.sr);
@@ -847,7 +883,7 @@ const warmQ = [];
 let worker = null;             // null: not tried yet, false: unavailable (idle-time slices instead)
 let warmJob = null, warmPending = false;
 function landed(name, vi, data, sr) {
-  pend.delete(name + '#' + vi);
+  if (!(REC && REC.coming(name, vi))) pend.delete(name + '#' + vi);
   const arr = slot(name);
   if (arr && !arr[vi]) { arr[vi] = toBuf(data, sr); renderedN++; }
 }
@@ -872,16 +908,36 @@ function dropWorker(w) {
   if (worker !== w) return;
   worker = false;
   try { w.terminate(); } catch (e) { /* gone */ }
-  for (const key of pend) { const i = key.lastIndexOf('#'); warmQ.push([key.slice(0, i), +key.slice(i + 1)]); }
+  for (const key of pend) { const i = key.lastIndexOf('#'), nm = key.slice(0, i), v = +key.slice(i + 1); if (DEFS[nm] && (madeHere.has(key) || !(REC && REC.coming(nm, v)))) warmQ.push([nm, v]); }
   kickWarm();
 }
 function warm(names) {
   const add = [];
   for (const nm of names) {
-    if (!DEFS[nm]) continue;
     const arr = slot(nm);
-    for (let v = 0; v < arr.length; v++) { const key = nm + '#' + v; if (!arr[v] && !pend.has(key)) { pend.add(key); add.push([nm, v]); } }
+    if (!arr) continue;
+    for (let v = 0; v < arr.length; v++) {
+      const key = nm + '#' + v;
+      if (arr[v] || pend.has(key)) continue;
+      if (REC && REC.has(nm, v)) { pend.add(key); REC.load(nm, v); }                 // onReady or onFail takes it from here
+      else if (DEFS[nm]) { pend.add(key); add.push([nm, v]); }
+    }
   }
+  render(add);
+}
+// A slow line: what has been asked for and lies in a pack that is still on its way, the kit makes for the time being
+let meanAt = 0;
+function meanwhile() {
+  if (!REC || wall() - unlockAt < 5000 || wall() - meanAt < 3000) return;
+  meanAt = wall();
+  const add = [];
+  for (const key of pend) {
+    const i = key.lastIndexOf('#'), nm = key.slice(0, i), v = +key.slice(i + 1);
+    if (DEFS[nm] && REC.coming(nm, v) && !madeHere.has(key) && packs.state(REC.pack(nm)) !== 'here') { madeHere.add(key); add.push([nm, v]); }
+  }
+  render(add);
+}
+function render(add) {
   if (!add.length) return;
   if (worker === null) startWorker();
   if (worker) { try { worker.postMessage({ q: add }); return; } catch (e) { dropWorker(worker); return; } }
@@ -972,7 +1028,7 @@ function Engine(ac) {
   // One voice: buffer source -> gain (-> panner) -> bus, plus an optional reverb send.
   // o: { b, vi, t, g, pan, rate, to, send, dur, rel, loop, off, sync }
   E.voice = function (o) {
-    const buf = bufFor(o.b, o.vi, !!o.sync);
+    const buf = o.buf || bufFor(o.b, o.vi, !!o.sync);
     if (!buf) return null;
     const src = ac.createBufferSource(); src.buffer = buf;
     const rate = o.rate || 1;
@@ -1137,10 +1193,19 @@ const CUES = {
   gust: { cd: 6, max: 1, p: 0.5, rj: 0.1 },
   clank: { cd: 3, max: 1, p: 0.5, rv: 0.35, rj: 0.12, sp: 1 },
   fizzle: { cd: 0.2, max: 2, p: 3, rv: 0.2, sp: 1 },
+  // rec: there is a recording and no recipe; without it the caller plays what it played before (cue() answers null)
+  ord_move: { cd: 0.05, max: 2, ui: 1, rec: 1 }, ord_focus: { cd: 0.05, max: 2, ui: 1, rec: 1 }, ord_hold: { cd: 0.05, max: 2, ui: 1, rec: 1 }, ord_retreat: { cd: 0.05, max: 2, ui: 1, rec: 1 },
+  ord_flare: { cd: 0.05, max: 2, ui: 1, rv: 0.1, rec: 1 },
+  under_attack: { cd: 6, max: 1, p: 3, duck: 0.6, rec: 1 },
+  saturate_vein: { cd: 2, max: 1, ui: 1, rv: 0.12, rec: 1 }, saturate_power: { cd: 2, max: 1, ui: 1, rv: 0.12, rec: 1 },
+  comms_open_crew: { cd: 1, max: 1, ui: 1, rec: 1 }, comms_open_mycelia: { cd: 1, max: 1, ui: 1, rec: 1 }, comms_open_archon: { cd: 1, max: 1, ui: 1, rec: 1 }, comms_open_null: { cd: 1, max: 1, ui: 1, rec: 1 },
+  comms_open_vex: { cd: 1, max: 1, ui: 1, rec: 1 }, comms_open_abyssal: { cd: 1, max: 1, ui: 1, rec: 1 }, comms_open_static: { cd: 1, max: 1, ui: 1, rec: 1 }, comms_close: { cd: 0.5, max: 1, ui: 1, rec: 1 },
 };
+// Sounds heard in crowds: no two quite as loud as each other (1 dB up or down)
+const VARY = new Set(['gun_b', 'gun_e', 'gun_r', 'turret', 'boom_s', 'boom_r', 'melee_b', 'melee_r', 'ping', 'deposit', 'click', 'press']);
 // One voice at a time (item 165). An alert speaks over the squads, the squads over Caret, Caret over an order; an equal takes the
 // place of the last one. Whatever is lower while a higher one speaks is dropped, never queued: a late alarm is a wrong one.
-const LANE = { klaxon: 5, sweep_warn: 5, def_alarm: 5, squad_down: 4, talk: 3, radio_order: 2, squad_order: 2, ord: 2, ready: 1 };
+const LANE = { klaxon: 5, sweep_warn: 5, def_alarm: 5, under_attack: 4, squad_down: 4, talk: 3, radio_order: 2, squad_order: 2, ord: 2, ready: 1 };
 const VOICE_WEAK = 14;   // Battery Saver: fewer voices at once, the lightest give way
 let weakAt = -1e9, weakIs = false;
 function weakPhone() {
@@ -1149,6 +1214,8 @@ function weakPhone() {
   return weakIs;
 }
 // Rendered first after the first tap, in this order: the interface, then the commonest raid sounds
+const STING = ['brass', 'snare', 'bass', 'sub', 'bell', 'tom', 'kick', 'crash'];   // victory and defeat
+const raidNames = () => REC.names().filter(n => REC.pack(n) === 'raid');
 const WARM_FIRST = ['click', 'press', 'tab', 'buy', 'toast', 'deny', 'squad_order', 'radio_order', 'gun_b', 'gun_r', 'turret', 'melee_b', 'die_b', 'die_r', 'boom_s', 'boom_r', 'drop_land', 'drop_go', 'steps', 'rocket', 'bc_spike', 'spike_hit'];
 
 // ---------------------------------------------------------------- music
@@ -1222,6 +1289,8 @@ function Mixer(E, opt) {
     duckTill: -1, duckDepth: 1, motifAt: -99, buyAt: -9, buyRun: 0, gunN: 0, music: opt.music !== false,
   };
   let V3 = null, V3b = null;
+  const takes = Object.create(null);   // which take each sound played last: never the same one twice running
+  const nextTake = b => { const n = (slot(b) || [0]).length; return RECORD ? RECORD.nextVariant(takes, b, n) : (Math.random() * 8) | 0; };
   const stat = name => M.stats.cues[name] || (M.stats.cues[name] = { req: 0, play: 0, cool: 0, drop: 0 });
   const recent = (name, s) => M.now() - (M.last[name] == null ? -1e9 : M.last[name]) < s;
   M.recent = recent;
@@ -1298,9 +1367,11 @@ function Mixer(E, opt) {
     if (pool.length >= cap && !steal(pool, v => v.p < pr || (v.p === pr && t - v.t > 0.25), t)) { st.drop++; M.stats.dropped++; return null; }
     const rate = (C.r || 1) * (o.rate || 1) * (C.rj ? 1 + (Math.random() * 2 - 1) * C.rj : 1);
     const b = C.b || name;
-    if (LANE[name] != null && !M.speak(name, DEFS[b].len / rate)) { st.drop++; return null; }
+    if (C.rec && !isReady(b)) { warm([b]); st.drop++; return null; }
+    if (VARY.has(b)) g *= Math.pow(10, (Math.random() * 2 - 1) / 20);
+    if (LANE[name] != null && !M.speak(name, lenOf(b) / rate)) { st.drop++; return null; }
     // an interface sound not rendered yet renders now (they are tiny); anything else waits for the worker
-    const v = E.voice({ b, vi: o.vi != null ? o.vi : (Math.random() * 8) | 0, t: t + (o.delay || 0), g, pan, rate, to: C.ui ? E.ui : E.sfx, send: weakPhone() ? 0 : C.rv || 0, lp, sync: !!C.sync || (!!C.ui && DEFS[b].len <= 0.5) });
+    const v = E.voice({ b, vi: o.vi != null ? o.vi : nextTake(b), t: t + (o.delay || 0), g, pan, rate, to: C.ui ? E.ui : E.sfx, send: weakPhone() ? 0 : C.rv || 0, lp, sync: !!C.sync || (!!C.ui && !!DEFS[b] && DEFS[b].len <= 0.5) });
     if (!v) { if (LANE[name] != null) lane.till = -1; st.drop++; return null; }   // not rendered yet: a silent voice holds nobody back
     M.last[name] = t;
     v.cue = name; v.p = pr;
@@ -1615,7 +1686,7 @@ function Mixer(E, opt) {
     M.arena = 22;
     let D = M.df;
     if (!D || D.live !== live) {
-      D = M.df = { live, ev: (live.events || []).length, shots: {}, cd: {}, dead: {}, hq: 1, tick: -1, squads: 0 };
+      D = M.df = { live, ev: (live.events || []).length, shots: {}, hp: {}, cd: {}, dead: {}, hq: 1, tick: -1, squads: 0 };
       const hq = live.structures && live.structures.hq; if (hq && hq.maxHp) D.hq = hq.hp / hq.maxHp;
       for (const id in (live.structures || {})) D.shots[id] = live.structures[id].shotCount || 0;
     }
@@ -1644,8 +1715,11 @@ function Mixer(E, opt) {
       else if (e.kind === 'signal_surge') M.cue('pulse_hit');
     }
     let near = 0;
+    let hurt = null;
     for (const id in (live.structures || {})) {
-      const t = live.structures[id];
+      const t = live.structures[id], was = D.hp[id];
+      D.hp[id] = t.hp;
+      if (phase === 'live' && t.kind !== 'barricade' && was != null && t.hp < was - 0.01 && (!hurt || t.kind === 'hq')) hurt = t;   // a wall is there to be hit
       if (t.kind !== 'turret') continue;
       const n = t.shotCount || 0;
       if (n > (D.shots[id] || 0) && t.role !== 'repair') cand(t.role === 'rail' ? 'snipe_b' : t.role === 'arc' ? 'arc' : 'turret_s', t.x, t.z);
@@ -1676,6 +1750,8 @@ function Mixer(E, opt) {
       D.hq = f;
     }
     flush();
+    // your building under fire: two notes over the radio, from its side, at most every seven seconds (sfx_comms.js keeps the time)
+    if (hurt && !opt.clock && HAS_WIN && window.SNS_COMMS_SFX) window.SNS_COMMS_SFX.playUnderAttack(spatial(hurt.x, hurt.z)[0]);
     const hqLost = hq && hq.maxHp ? 1 - clamp(hq.hp / hq.maxHp, 0, 1) : 0;
     M.intensity(phase === 'prep' ? 0.3 : clamp((near ? 0.62 : 0.45) + 0.4 * hqLost, 0, 1), dt);
     M.climax = hqLost > 0.6;
@@ -1684,7 +1760,7 @@ function Mixer(E, opt) {
   // ---- beds: ambience per screen, the distant battle, the uplink drone
   function setAmb(name) {
     const t = M.now();
-    if (M.amb && M.amb.name === name) return;
+    if (M.amb && M.amb.name === name && M.amb.buf === bufFor(name, 0, false)) return;
     if (M.amb) { const a = M.amb; a.g.gain.cancelScheduledValues(t); a.g.gain.setTargetAtTime(0, t, 0.7); for (const v of a.vs) if (v) try { v.src.stop(t + 4); } catch (e) { /* */ } }
     M.amb = null; M.ambWant = name || null;
     if (!name || !isReady(name)) { if (name) warm([name]); return; }
@@ -1693,7 +1769,7 @@ function Mixer(E, opt) {
     g.connect(E.amb);
     const vs = [-0.55, 0.55].map((pan, k) => E.voice({ b: name, t, g: 1, pan, loop: true, to: g, off: k ? buf.duration * 0.47 : 0 }));
     g.gain.setValueAtTime(0, t); g.gain.setTargetAtTime(0.5, t + 0.1, 1.2);
-    M.amb = { name, g, vs };
+    M.amb = { name, g, vs, buf };
   }
   function din(lvl) {
     lvl = clamp(lvl, 0, 1);
@@ -1762,8 +1838,10 @@ function Mixer(E, opt) {
   function note(ins, midi, t, dur, vel, pan, to) {
     const I = INS[ins];
     if (!I) return;
-    const [b, rate] = insBuf(ins, midi);
-    const v = E.voice({ b, rate, t, g: vel, pan, to, dur: I.sus ? dur : null, rel: I.rel });
+    const s = MUS && (!writing || (writing.smp && writing.smp.has(ins))) ? MUS.pick(ins, midi, writing ? writing.key : 'sting', writing ? (t - writing.next) / writing.beat : null) : null;
+    const [b, rate] = s ? [null, s.rate] : insBuf(ins, midi);
+    const v = s ? E.voice({ buf: s.buf, rate, t: t + s.dt, g: vel * s.g, pan: s.pan == null ? pan : s.pan, to, dur: s.hold || (I.sus ? dur : null), rel: s.rel || I.rel })
+      : E.voice({ b, rate, t, g: vel, pan, to, dur: I.sus ? dur : null, rel: I.rel });
     if (!v) return;
     M.stats.notes++;
     if (writing) writing.vs.push(v);
@@ -1812,7 +1890,8 @@ function Mixer(E, opt) {
     th.next = 0; th.ended = false; th.sec = null; th.secBar = 0;
     for (const ln in th.on) th.on[ln] = false;
     M.theme = th;
-    warm(THEME[key].need.flatMap(insNames));
+    if (MUS) { MUS.load(THEME[key].need, key); if (key === 'raid' || key === 'defense' || packs.state('score') === 'here') loadSting(); }
+    warm(THEME[key].need.filter(ins => !(MUS && (MUS.ready(ins, key) || MUS.waiting([ins], key)))).flatMap(insNames));   // nothing that will not be heard
   };
   M.stopMusic = function () { if (M.theme) fadeTheme(M.theme, 1.2); M.theme = null; };
   function baseBar(th, t0) {
@@ -1915,7 +1994,10 @@ function Mixer(E, opt) {
   M.musicTick = function () {
     const th = M.theme;
     if (!th || th.ended) return;
-    if (!th.D.need.every(ins => insNames(ins).every(isReady))) { warm(th.D.need.flatMap(insNames)); return; }
+    // a theme starts as soon as each instrument has either its recordings or its synth; the choice is renewed every fourth bar
+    if (MUS && th.bar % 4 === 0 && th.next <= M.now() + 0.3) { if (!th.bar && MUS.waiting(th.D.need, th.key)) return; th.smp = MUS.latch(th.D.need, th.key); }
+    const lack = th.D.need.filter(ins => !(th.smp && th.smp.has(ins)) && !insNames(ins).every(isReady));
+    if (lack.length) { warm(lack.flatMap(insNames)); return; }
     const t = M.now();
     if (th.next < t + 0.02) th.next = t + 0.06;
     let guard = 0;
@@ -1936,7 +2018,7 @@ function Mixer(E, opt) {
     const at = M.theme && !M.theme.ended ? M.theme.key : M.mood, key = at === 'defense' ? 'raid' : at, tr = key === 'base' ? -2 : key === 'galaxy' ? -4 : 0;
     if (M.theme && M.theme.key === 'raid') fadeTheme(M.theme, 0.6);
     else if (M.theme) M.duck(0.35, kind === 'win' ? 1.6 : 2.4);
-    if (!M.music || !insNames('brass').every(isReady)) { M.cue(kind === 'win' ? 'result_win' : 'result_lose'); return; }
+    if (!M.music || (!(MUS && MUS.ready('brass', 'sting')) && !insNames('brass').every(isReady))) { M.cue(kind === 'win' ? 'result_win' : 'result_lose'); return; }
     if (!M.sting) { M.sting = E.G(0.9); M.sting.connect(E.mus); }
     const n = (ins, m, dt, dur, vel, pan) => note(ins, m + (TONAL[ins] ? tr : 0), t + dt, dur, vel, pan || 0, M.sting);
     if (kind === 'win') {
@@ -1963,12 +2045,14 @@ function Mixer(E, opt) {
     setAmb(mood === 'raid' || mood === 'defense' ? 'amb_raid' : mood === 'galaxy' ? 'amb_space' : 'amb_base');
     if (mood !== 'raid') { din(0); swell(0, 0); M.uplinkTension(0); M.rs = null; }
     if (mood !== 'defense') M.df = null;
+    if ((mood === 'raid' || mood === 'defense') && REC) warm(raidNames());
     if (M.music) M.startTheme(mood); else M.stopMusic();
   };
   M.setMusic = function (on) { M.music = on; if (on && M.mood) M.startTheme(M.mood); else M.stopMusic(); };
   // housekeeping, ~20 times a second
   M.tick = function () {
     if (M.ambWant && isReady(M.ambWant)) setAmb(M.ambWant);
+    else if (M.amb && M.amb.buf !== bufFor(M.amb.name, 0, false)) setAmb(M.amb.name);   // its recording has come
     if (M.music) M.musicTick();
   };
   return M;
@@ -2023,10 +2107,14 @@ function unlock() {
       mkBufCtx = ctx;
       live = Mixer(Engine(ctx), { music: musicOn });
       applyVols();
+      fetchSounds();
       warm(WARM_FIRST);
       live.setMood(mood);
-      warm(Object.keys(DEFS));
-      tickTimer = setInterval(() => { if (live && ctx.state === 'running') { try { live.tick(); } catch (e) { /* audio optional */ } } }, 50);
+      if (!REC) warm(Object.keys(DEFS));
+      else {
+        for (const id of ['home', 'raid', 'score']) if (packs.state(id) === 'here' || packs.state(id) === 'failed') decodePack(id);   // the others follow as they come
+      }
+      tickTimer = setInterval(() => { if (live && ctx.state === 'running') { try { live.tick(); meanwhile(); } catch (e) { /* audio optional */ } } }, 50);
     }
     if (ctx.state === 'suspended' && !focusLost && !(HAS_DOC && document.hidden)) { unlockAt = wall(); ctx.resume().catch(() => {}); }
   } catch (e) { /* audio optional */ }
@@ -2113,7 +2201,7 @@ function play(cue, arg) {
       case 'result_win': case 'result_lose': if (live.now() - live.motifAt < 4) return; live.cue(cue); return;
       case 'uplink': live.cue('uplink', { rate: Math.pow(2, ((arg || 1) - 1) * 4 / 12) }); return;   // each quarter a major third higher
       case 'loot_in': live.cue('loot_in', { rate: Math.pow(2, LOOT_STEP[Math.min(LOOT_STEP.length - 1, arg | 0)] / 12) }); return;   // each chip a tone higher
-      case 'talk': live.cue('talk', { vi: Math.floor(Math.random() * 6) }); return;   // Caret: any of its six contours
+      case 'talk': live.cue('talk'); return;   // Caret: any of its six contours, never the same one twice running
       case 'troop_run': live.cue('steps', { vi: arg > 9 ? 2 : arg > 5 ? 1 : 0 }); return;
       case 'collapse': live.cue(arg && arg.r >= 2.1 ? 'collapse_b' : 'collapse_m', arg && arg.x != null ? { x: arg.x, z: arg.y } : null); return;
       case 'shot': live.cue('gun_b'); return;
@@ -2134,6 +2222,20 @@ function speak(name, secs) {
   if (ok && uiQueued) uiOther = true;   // the chirp is the sound of this tap, not the click as well
   return ok;
 }
+// A sound that exists only as a recording (sfx_comms.js, comms.js, world3d.js). true: it plays; false: something more urgent is speaking or
+// it was just played; null: no recording here, the caller does what it did before
+function recorded(name, o) {
+  if (!REC || !ready() || !CUES[name]) return null;
+  if (!isReady(CUES[name].b || name)) { warm([CUES[name].b || name]); return null; }
+  if (uiQueued) uiOther = true;
+  try { return !!live.cue(name, o || null); } catch (e) { return null; }
+}
+// The syllables of a speaker (comms.js): ask for them; one of them, or null; is one still on its way?
+const syllables = {
+  ask(name, n) { if (REC && enabled) for (let i = 0; i < n; i++) if (!voiceBufs.has('voice_' + name + '#' + i) && REC.has('voice_' + name, i)) REC.load('voice_' + name, i); },
+  get: (name, vi) => voiceBufs.get('voice_' + name + '#' + vi) || null,
+  coming: (name, vi) => !!REC && REC.coming('voice_' + name, vi),
+};
 function later(fn, ms) { setTimeout(() => { if (ready()) try { fn(); } catch (e) { /* audio optional */ } }, ms); }
 function raidFrame(R, camera, dt) { if (ready()) try { live.raidFrame(R, camera, dt); } catch (e) { /* audio optional */ } }
 function baseFrame(s, camera, dt) { if (ready()) try { live.baseFrame(s, camera, dt); } catch (e) { /* audio optional */ } }
@@ -2233,7 +2335,22 @@ const QA = {
       started: s.started, stolen: s.stolen, dropped: s.dropped, cooled: s.cooled, tooQuiet: s.quiet, notes: s.notes, nodesMade: live.E.n,
       raidFrames: s.frames, cpuMsTotal: +s.cpuMs.toFixed(1), cpuMsPerFrame: s.frames ? +(s.cpuMs / s.frames).toFixed(3) : 0, renderMs: +renderMs.toFixed(0),
       buffers: bufs.size, rendered: renderedN, pending: pend.size, worker: worker ? 'on' : worker === false ? 'off (idle-time slices)' : 'not started',
-      warmQueue: warmQ.length, cues: s.cues };
+      warmQueue: warmQ.length, cues: s.cues,
+      recorded: REC ? { decoded: recordedN, instruments: MUS.loaded, missing: REC.missing.concat(MUS.missing), madeMeanwhile: [...madeHere], packs: Object.fromEntries(Object.keys(window.SNS_SOUND_INDEX.packs).map(k => [k, packs.state(k)])), phone: LEAN } : null };
+  },
+  // everything recorded, decoded and in place (or given up): for renders offline and for the checks
+  async allRecorded(ms) {
+    if (!REC) return null;
+    const t0 = wall(), names = REC.names(), voices = names.filter(n => /^voice_/.test(n));
+    warm(names.filter(n => !/^voice_/.test(n)));
+    for (const n of voices) syllables.ask(n.slice(6), REC.variants(n));
+    for (const k in THEME) MUS.load(THEME[k].need, k);
+    loadSting();
+    const busy = () => names.some(n => { for (let v = 0; v < REC.variants(n); v++) if (REC.coming(n, v)) return true; return false; }) || Object.keys(THEME).some(k => MUS.waiting(THEME[k].need, k));
+    while (busy() && wall() - t0 < (ms || 60000)) await new Promise(ok => setTimeout(ok, 50));
+    const out = {};
+    for (const n of names) { const a = /^voice_/.test(n) ? Array.from({ length: REC.variants(n) }, (_, i) => syllables.get(n.slice(6), i)) : bufs.get(n); out[n] = a.map((b, i) => (b ? { s: +b.duration.toFixed(3), sr: b.sampleRate, kb: Math.round(b.length * b.numberOfChannels / 256), made: madeHere.has(n + '#' + i), peak: +b.getChannelData(0).reduce((m, v) => Math.max(m, Math.abs(v)), 0).toFixed(3) } : null)); }
+    return { ms: Math.round(wall() - t0), cues: out, instruments: Object.fromEntries(Object.entries(MUS.buffers).map(([k, b]) => [k, Math.round(b.length * b.numberOfChannels / 256)])), missing: REC.missing.concat(MUS.missing) };
   },
   reset() { if (live) { const s = live.stats; Object.assign(s, { started: 0, dropped: 0, stolen: 0, cooled: 0, quiet: 0, peak: 0, peakUi: 0, notes: 0, cpuMs: 0, frames: 0, sumVoices: 0, cues: Object.create(null) }); } },
   // Live meter on the output (after the clipper): peak and loudest 400 ms RMS since it started
@@ -2325,7 +2442,7 @@ const QA = {
 };
 
 return {
-  buyStep, buyCue, unlock, focus, play, spent, speak, raidFrame, baseFrame, defenseFrame, world, output, uplinkTension, setStill, setEnabled, setMusicEnabled, setMood, setVolume, setMusicVolume, setFxVolume,
+  buyStep, buyCue, unlock, fetchSounds, recorded, syllables, focus, play, spent, speak, raidFrame, baseFrame, defenseFrame, world, output, uplinkTension, setStill, setEnabled, setMusicEnabled, setMood, setVolume, setMusicVolume, setFxVolume,
   get enabled() { return enabled; }, get musicEnabled() { return musicOn; }, get volume() { return volume; },
   get musicVolume() { return musicVol; }, get fxVolume() { return fxVol; },
   __qa: QA,
