@@ -53,6 +53,11 @@ for p in pages:
         elif t.fragment and f.suffix == '.html' and 'id="%s"' % t.fragment not in f.read_text(encoding='utf-8', errors='replace') and not t.fragment.startswith('page='):
             dead.append('%s -> %s (missing anchor)' % (p.relative_to(R).as_posix(), h))
 if dead: problems.append('%d dead internal links, first: %s' % (len(dead), '; '.join(dead[:10])))
+# Sound previews: a page with play buttons carries the script that plays them (the free-sounds page had none, W-494).
+for p in R.glob('assets/sound-previews/*/index.html'):
+    s = p.read_text(encoding='utf-8', errors='replace')
+    if re.search(r'<button[^>]*data-src=', s) and not any('new Audio(' in x for x in re.findall(r'(?s)<script\b[^>]*>(.*?)</script>', s)):
+        problems.append('%s has play buttons and no player script' % p.relative_to(R).as_posix())
 # Roblox Creator Store: every price shown beside a product equals the store's price, and an item the
 # store does not offer says so right after its link. One public request per id in a run (order webhub-42).
 def plain(x): return re.sub(r'\s+', ' ', html.unescape(re.sub(r'<[^>]+>', ' ', x))).strip()
