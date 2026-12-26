@@ -731,8 +731,26 @@
     bye: ["This call will appear on your statement.", "Is there anything else I can decline for you today?", "Goodbye, SIGNAL. Please return to sleep."],
   };
 
+  // ================================================================ Officer Tack (item 186): he leads some of STATIC's attacks
+  // himself. One line on the briefing, one on the result. first: they never met; beaten: you won the last time; proud: he did.
+  const OFFICER = {
+    name: 'Officer Tack', title: 'STATIC, Collections',
+    first: [{ before: "I am Officer Tack. You owe us a base. Sign here.", won: "That was my good lens. I have written down your name.", lost: "Paid in part. I shall praise myself in the report." }],
+    beaten: [
+      { before: "Remember my lens? I taped it. You pay for the tape.", won: "The tape held. Nothing else did.", lost: "The tape held. So did I. Please note both." },
+      { before: "I told everyone I let you win. Do not correct me.", won: "I let you win again. This is becoming a habit.", lost: "There. Now the story is true." },
+      { before: "I practiced on a wall. The wall was very afraid.", won: "The wall was easier. It never shoots back.", lost: "The wall and I thank you for your time." },
+      { before: "New scar, same officer. The scar has its own form.", won: "Another scar. I am running out of plate.", lost: "Put this one in your book. Page one, please." },
+    ],
+    proud: [
+      { before: "Me again. Last time I won. I had it framed.", won: "I am taking the frame down. It hung crooked anyway.", lost: "A second frame. I will need a longer wall." },
+      { before: "I kept your chair from last time. The small one.", won: "Keep the chair. I will stand. It is healthier.", lost: "The small chair again. I dusted it for you." },
+      { before: "My medal from last time is real. I made it myself.", won: "You may hold the medal. For one minute.", lost: "Two medals. I may need a bigger plate." },
+    ],
+  };
+
   const EMPTY = "(The channel opens. Nobody is there to close it.)";   // a faction whose capital fell
   const NO_CONTACT = "No contact yet";
 
-  return { SIGNAL, EMPTY, NO_CONTACT, mycelia, archon, abyssal, null: nul, vex, static: stat };
+  return { SIGNAL, OFFICER, EMPTY, NO_CONTACT, mycelia, archon, abyssal, null: nul, vex, static: stat };
 });

@@ -868,8 +868,7 @@ body {
 /* C18: Ultra-compact 44px desktop #raidhud & <= 28% total desktop combat chrome */
 #raidhud {
   min-height: 44px;
-  max-height: 44px;
-  height: 44px;
+  height: auto;   /* two lines of words need more than 44px at larger text sizes: a fixed height cut the lower one */
   padding: 3px 10px;
   gap: 10px;
   overflow: hidden;
@@ -1320,6 +1319,14 @@ body {
     scroll-behavior: auto !important;
   }
 }
+/* what flows along its own pipe or lane is small life, not movement across the screen: it goes on while the setting is
+   "Follow system" (see motion.js) and stops with "Reduced" */
+@media (prefers-reduced-motion: reduce) {
+  html:not(.calm) .pipe-tube::after { animation: pflow .75s linear infinite !important; }
+  html:not(.calm) .pipe-lane.focused .pipe-tube::after { animation-duration: .42s !important; }
+  html:not(.calm) .gal-flow { animation: galFlow 2.6s linear infinite !important; }
+  html:not(.calm) .star-node .ring.sv { animation: galSpin 6s linear infinite !important; }
+}
 html.calm *, html.calm *::before, html.calm *::after {
   animation-duration: 0.01ms !important;
   animation-iteration-count: 1 !important;
@@ -1541,6 +1548,7 @@ body:has(#coach.co-aim:not([hidden])) #opsdeck .focus{ border-color: var(--ui-li
 @media (max-width: 480px) {
   .def-dock.dd-live .df-top { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 10px; align-items: center; }
   .def-dock.dd-live .df-top > .dd-bar { grid-column: 1; }
+  .def-dock.dd-live .df-top > .dd-sig { grid-column: 1 / -1; }
   .def-dock.dd-live .df-top > .dd-cue { grid-column: 1; justify-self: start; }
   .def-dock.dd-live .df-top > .dd-fall { grid-column: 2; grid-row: 1 / span 2; margin: 0; }
 }
@@ -1607,6 +1615,66 @@ html.def-field .labels .tag.site, html.def-field .labels .tag.basebldg, html.def
 @media (max-width: 480px) and (orientation: portrait) {
   #console.in-raid .squad-row.many5:not(.many7) { gap: 3px; }
 }
+/* Every squad on a phone held sideways (25 Dec 2026): Hold and Retreat are two narrow buttons one over the other, the cards share the
+   rest, each button in them a finger wide (44 px). Where the cards do not fit, the row slides and the last one in sight is cut in half,
+   so it is plain that there are more. The ship that still waits has one green button, Launch, on its own card. */
+@media (max-height: 500px) and (min-width: 561px) {
+  #console#console.in-raid .lantern-deck { width: clamp(196px, max(37vw, min(289px, 44vw)), calc(var(--n) * 88px + 14px)); padding-inline: 5px; }
+  #console#console.in-raid .center-console { padding-inline: 4px; column-gap: 4px; }
+  #console#console.in-raid .center-console.sc-more:has(> .side) { -webkit-mask-image: none; mask-image: none; }   /* one row: nothing below it to hint at */
+  #console#console.in-raid .squad-row.side { grid-column: 1; grid-row: 1; }
+  #console#console.in-raid .center-console:has(> .side) { display: grid; grid-template-columns: minmax(0, 1fr) auto; width: 100%; flex: 1 1 0; }
+  #console#console.in-raid .ops-deck > .base-left-cluster { flex: 1 1 0; }
+  /* the loot on two lines: the step beside it keeps its words, on a phone with a notch too */
+  #raidhud#raidhud .rh-loot { display: grid; grid-template-rows: auto auto; grid-auto-flow: column; gap: 0 5px; padding: 1px 5px; }
+  /* up to three ships: no wider than its cards, so the ground shows between it and the Lantern */
+  #console#console.in-raid .center-console:has(> .n1) { max-width: 268px; }
+  #console#console.in-raid .center-console:has(> .n2) { max-width: 356px; }
+  #console#console.in-raid .center-console:has(> .n3) { max-width: 478px; }
+  #console#console.in-raid .sq-headrow.side { grid-column: 2; grid-row: 1; margin: 0 !important; display: grid; grid-template-columns: 46px; gap: 4px; }
+  #console#console.in-raid .sq-headrow.side > :is(.rd-ttl, .mute, .pi) { display: none; }
+  #console#console.in-raid .sq-headrow.side:not(.has-ord):not(:has(.sq-launch-all)) { display: none; }
+  #console#console.in-raid .sq-headrow.side .ord-strip { display: contents; }
+  #console#console.in-raid .side .ord-btn, #console#console.in-raid .sq-launch-all { width: 46px; min-width: 46px; min-height: 46px; padding: 0; flex-direction: column; justify-content: center; gap: 2px; font-size: 12px; line-height: 1.1; letter-spacing: -.03em; }
+  #console#console.in-raid .side .ord-btn .ico { width: 15px; height: 15px; }
+  #console#console.in-raid .sq-launch-all { display: inline-flex; align-items: center; height: 96px; white-space: normal; text-align: center; }
+  #console#console.in-raid .ord-btn.ends { border-color: var(--ui-reward); color: #fff; }
+  #console#console.in-raid .squad-row.side { gap: 3px; container-type: inline-size; min-width: 0; }
+  #console#console.in-raid .squad-row.side .sqcard:not(.allcard) { flex: 1 0 var(--cw); width: var(--cw); min-width: var(--cw); max-width: 180px; padding-inline: 1px; border-left-width: 4px; --cw: calc((100cqw - 47px) / 1.5 - 3px); }
+  #console#console.in-raid .squad-row.side .sqcard:not(.allcard) :is(.sqh, .sq-hp) { margin-inline: 2px; }
+  #console#console.in-raid .squad-row.side .sq-skillrow { flex-direction: row; gap: 2px; }
+  #console#console.in-raid .squad-row.side .sqh .num { display: inline; }
+  #console#console.in-raid .squad-row.side .sqh .row span:not(.sqkey) { display: inline; }
+  #console#console.in-raid .squad-row.side .sq-launch .ico { display: inline-block; }
+  #console#console.in-raid .squad-row.side .sq-skillrow > button { flex: 1 1 44px; min-width: 44px; padding-inline: 1px; letter-spacing: 0; }
+  #console#console.in-raid .squad-row.side .sq-launch { border-color: #4ade80; background: linear-gradient(180deg, #15803d, #0f5f2e); color: #fff; min-height: var(--tap); flex-wrap: nowrap; justify-content: center; }
+}
+@container (min-width: 297px) { #console#console.in-raid .squad-row.side .sqcard:not(.allcard) { --cw: calc((100cqw - 47px) / 2.5 - 3px); } }
+@container (min-width: 397px) { #console#console.in-raid .squad-row.side .sqcard:not(.allcard) { --cw: calc((100cqw - 47px) / 3.5 - 3px); } }
+@container (min-width: 497px) { #console#console.in-raid .squad-row.side .sqcard:not(.allcard) { --cw: calc((100cqw - 47px) / 4.5 - 3px); } }
+@container (min-width: 244px) { #console#console.in-raid .squad-row.side:is(.n1, .n2) .sqcard:not(.allcard) { --cw: 97px; } }
+@container (min-width: 344px) { #console#console.in-raid .squad-row.side.n3 .sqcard:not(.allcard) { --cw: 97px; } }
+@container (min-width: 444px) { #console#console.in-raid .squad-row.side.n4 .sqcard:not(.allcard) { --cw: 97px; } }
+@container (min-width: 544px) { #console#console.in-raid .squad-row.side.n5 .sqcard:not(.allcard) { --cw: 97px; } }
+/* a small phone held sideways (667 px): the broadcasts as narrow as their names, the strip on one row like its bigger sisters. "keep 35%"
+   stands in the question Pull Out asks, the stars' share is written beside them. */
+@media (max-height: 500px) and (min-width: 561px) and (max-width: 760px) {
+  #console#console.in-raid .lantern-deck { width: clamp(196px, 296px, calc(var(--n) * 88px + 14px)); padding-inline: 3px; }
+  #console#console.in-raid .ops-deck { padding-inline: 2px; gap: 4px; }
+  #console#console.in-raid .lantern-deck .bc-grid { gap: 2px; }
+  #console#console.in-raid .lantern-deck .bc-btn { padding-inline: 1px; }
+  #raidhud#raidhud { grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 6px; }
+  #raidhud#raidhud .rh-right { grid-column: auto; flex-wrap: nowrap; gap: 4px; }
+  #raidhud#raidhud .rh-title b { white-space: nowrap; }
+  #raidhud#raidhud :is(.po-keep, .rh-rate .pips, .rh-rate .mute) { display: none; }
+  #raidhud#raidhud .rh-center { display: grid; grid-template-columns: auto auto; column-gap: 6px; row-gap: 1px; align-items: center; justify-items: start; text-align: left; white-space: nowrap; }
+  #raidhud#raidhud .rh-center > .raidclock { grid-column: 1; grid-row: 1 / span 2; min-width: 0; }
+  #raidhud#raidhud .rh-center > :not(.raidclock) { grid-column: 2; white-space: nowrap; }
+}
+/* the strip of a sideways raid: one step, in whole words */
+#raidhud .ob-one { font: 700 var(--fs-1)/1.2 "Chakra Petch", sans-serif; letter-spacing: 0; text-transform: none; color: #e0f7ff; white-space: nowrap; }
+#raidhud .ob-one i { color: var(--cyan); font-style: normal; }
+#raidhud .ob-one em { font-style: normal; color: #fff; }
 /* a desktop's deck with four to eight squads: the head with Launch all and the orders stands inside the frame. The room comes from what
    the cards said twice: the tip above the field already names the ring, the health bar already says Ready, ALL counts the squads. */
 @media (min-width: 761px) and (min-height: 501px) {

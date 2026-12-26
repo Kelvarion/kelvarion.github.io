@@ -85,6 +85,31 @@
     breather: 12, gapSecs: 32,
   };
 
+  // Item 186, the officer of STATIC who remembers you: he leads a STATIC attack himself, first the from-th attack of a run,
+  // then every gap attacks (never two in a row, never a boss attack). Which of his lines he says follows from who won the last
+  // time (comms_text.js OFFICER). The first time he is beaten in a game he pays Beryl; after that never again.
+  var RIVAL_TUNE = { from: 3, gap: 4, beryl: 3, name: 'Officer Tack' };
+  function rivalDue(bd, opts) {
+    var seq = (bd.siegeSeq || 0) + 1, r = bd.rival;
+    if (opts.rival) return true;
+    return !opts.called && !opts.faction && seq >= RIVAL_TUNE.from && seq % BOSS_TUNE.every !== 0 && !(r && r.seq && seq - r.seq < RIVAL_TUNE.gap);
+  }
+  function rivalComes(s, bd, alert) {
+    var r = bd.rival || (bd.rival = { seq: 0, won: 0, lost: 0, last: '', n: {} });
+    var pool = r.last === 'won' ? 'beaten' : r.last === 'lost' ? 'proud' : s.stats && s.stats.rivalPaid ? 'beaten' : 'first', k = r.n[pool] || 0;
+    r.n[pool] = k + 1; r.seq = alert.seq;
+    alert.rival = { pool: pool, i: k, scar: r.won > 0 || pool === 'beaten', pays: s.stats && s.stats.rivalPaid ? 0 : RIVAL_TUNE.beryl };
+  }
+
+  // Item 180, "Call them now": the player starts the next attack themselves. It pays baitBountyMul times the Alloy, Power and
+  // Salvage and no Beryl; two calls in any hour of play, from the first answered attack on.
+  var CALL_TUNE = { perHour: 2, hour: 3600, from: 1 };
+
+  // Item 184: when a wave is beaten before the next one lands, the player picks one of three. The next wave waits for the
+  // pick, so there is no clock to beat; the pick only counts in this fight. The breather itself is as long as it was: what
+  // is left of it runs at once after the pick, so waiting heals nothing. From the second attack of a run on.
+  var CHOICE_TUNE = { from: 2, lead: 3, heal: 0.4, standUp: 0.4, longOver: 2, wallLevel: 2 };
+
   // Heavy shots (item 174): Mortar Walker, Gnomon, Siege-Spitter and Longwave (tag 'siege') stand still and aim for warn
   // seconds. A red ring lies where the shot will land. A stun, or the shooter's end, cancels it. At most maxRings at once.
   var HEAVY_TUNE = { tag: 'siege', warn: 1.2, maxRings: 3, squadShare: 0.6, r: { hq: 4.4, building: 3, turret: 2.2, barricade: 2.2, decoy: 2, squad: 2.4 } };
@@ -102,15 +127,57 @@
   };
   // No attacker stands under fire for ever: after secs seconds of being hit (a boss after bossSecs) its plating breaks.
   // Shield and armor are gone and every hit does mul times the damage until it falls.
-  var BREAK_TUNE = { secs: 8, bossSecs: 25, mul: 3, gap: 2, bossGap: 3 };   // gap: so long after its last hit an attacker still counts as under fire
+  var BREAK_TUNE = { secs: 8, bossSecs: 25, eliteSecs: 6, mul: 3, gap: 2, bossGap: 3 };   // gap: so long after its last hit an attacker still counts as under fire
   function wearPlating(live, e, dt) {
     if (e.broken || e.hitAt == null || live.elapsed - e.hitAt >= (e.boss ? BREAK_TUNE.bossGap : BREAK_TUNE.gap)) return;
     e.fireT = (e.fireT || 0) + dt;
-    if (e.fireT < (e.boss ? BREAK_TUNE.bossSecs : BREAK_TUNE.secs)) return;
-    e.broken = true; e.shield = 0; e.armor = 0;
+    if (e.fireT < (e.boss ? BREAK_TUNE.bossSecs : e.elite ? BREAK_TUNE.eliteSecs : BREAK_TUNE.secs)) return;
+    e.broken = true; e.shield = 0; e.armor = 0; e.ward = false;
     live.events.push({ t: live.elapsed, kind: 'plating_broken', id: e.id, x: e.x, z: e.z, boss: !!e.boss });
   }
   function bossOf(alert) { return alert && alert.seq > 0 && alert.seq % BOSS_TUNE.every === 0 && BOSS_TUNE.who[alert.faction] || null; }
+
+  // Item 182: from era 3 one attacker of the second wave is an elite with one mark and one trick. Not in the first attacks of
+  // a run, and not on a boss attack: one new thing in a fight. Its weight is part of the force the briefing shows.
+  //   shielded  takes shieldMul of all damage until a stun or the Command Laser breaks its shield (or its plating breaks)
+  //   commander the others hit cmdMul as hard while it stands
+  //   splitter  where it falls, two small ones of its kind stand up
+  var ELITE_TUNE = {
+    minEra: 3, wave: 2, order: ['shielded', 'commander', 'splitter'],
+    shielded: { hp: 1.3, shieldMul: 0.4, weight: 1.2 }, commander: { hp: 1.8, cmdMul: 1.15, weight: 1.6 }, splitter: { hp: 1.3, parts: 2, partHp: 0.45, partDmg: 0.5, weight: 1.6 },
+    name: { shielded: 'Shielded', commander: 'Commander', splitter: 'Splitter' },
+    // the mark, one shape each (24 x 24), the same on the briefing, in the strip and over its head: a shield, a crown, two halves
+    icon: { shielded: 'M12 2l8.5 3v7c0 5-3.6 8.5-8.5 10-4.9-1.5-8.5-5-8.5-10V5z', commander: 'M2.500 7.500l4.800 4L12 3.500l4.700 8 4.800-4-2 12.500h-15z', splitter: 'M10.500 3v18L1.500 12zM13.500 3v18l9-9z' },
+  };
+  // Marks an attack with an elite of this kind (its strongest unit that walks round walls), or takes the mark away
+  function setElite(alert, kind) {
+    if (alert.elite) { alert.attackerPower -= alert.elite.power; delete alert.elite; }
+    if (!ELITE_TUNE[kind] || !alert.roster || bossOf(alert)) return null;
+    var best = null;
+    alert.roster.entries.forEach(function (e) { if (e.count > 0 && !unitIgnoresWalls(e.type) && (!best || unitPower(e.type, 1) > unitPower(best, 1))) best = e.type; });
+    if (!best) return null;
+    alert.elite = { kind: kind, type: best, power: Math.round(unitPower(best, eraScale(alert.era)) * ELITE_TUNE[kind].weight / WAVE_TUNE.share[clamp(alert.era | 0, 1, 5)].reduce(function (a, b) { return a + b; }, 0)) };   // the force on the card is one team, not all waves
+    alert.attackerPower += alert.elite.power;
+    return alert.elite;
+  }
+  function eliteFor(alert) { return alert.era >= ELITE_TUNE.minEra && alert.seq > OPENING_TUNE.attacks ? setElite(alert, ELITE_TUNE.order[alert.seq % ELITE_TUNE.order.length]) : setElite(alert, null); }
+  function commanderUp(live) { return !!live.elites && live.enemies.some(function (o) { return o.elite === 'commander' && !o.dead && !(o.hijackT > 0); }); }
+  function breakWard(live, e) {
+    if (!e.ward) return;
+    e.ward = false;
+    live.events.push({ t: live.elapsed, kind: 'ward_broken', id: e.id, x: e.x, z: e.z });
+  }
+  function splitUp(live, e) {
+    var T = ELITE_TUNE.splitter;
+    for (var i = 0; i < T.parts; i++) {
+      var c = jsonCopy(e), side = i % 2 ? 1 : -1;
+      c.id = 'en_' + (++live.unitSeq); c.elite = null; c.small = true; c.dead = false; c.broken = false; c.fireT = 0; c.hitAt = null; c.aim = null;
+      c.hp = c.maxHp = Math.max(1, Math.round(e.maxHp / T.hp * T.partHp)); c.shield = 0; c.dmg = Math.round(e.dmg * T.partDmg * 10) / 10;
+      c.armor = ENEMY_UNITS[e.type].armor || 0; c.stunT = 0; c.x = e.x + side * 0.9; c.z = e.z + side * 0.5; c.cd = 1; c.bornT = live.elapsed;
+      live.enemies.push(c);
+    }
+    live.events.push({ t: live.elapsed, kind: 'split', id: e.id, x: e.x, z: e.z });
+  }
 
   // Item 177: a turret earns a star for every VET_TUNE.per attacks held while it stood, max at most; a star is worth step of
   // its damage, healing and health. Held attacks in a row are counted (bd.row): bannerAt puts the banner up, a loss halves it.
@@ -128,7 +195,31 @@
       }
       bd.row = (bd.row > 0 ? bd.row : 0) + 1;
     } else bd.row = Math.floor((bd.row > 0 ? bd.row : 0) / 2);
+    if (s.stats && bd.row > (s.stats.bestRow || 0)) s.stats.bestRow = bd.row;   // the best row ever, kept through a Rollback (optional save field)
+    outcome.next = Math.round(100 * rowShare(bd.row, detectEra(s), (bd.siegeSeq || 0) + 1));
     outcome.row = bd.row; outcome.newStars = stars; outcome.banner = won && bd.row === VET_TUNE.bannerAt;
+  }
+
+  // Item 189, the row raises the stakes: every attack held in a row brings per more attackers and per more Alloy, Power and
+  // Salvage, max at most; a loss halves the row, so it falls again by itself. More of them, light ones first, never tougher
+  // ones. The first attacks of a run and the first era count early of it. An attack that waits in an older save has no
+  // alert.raise and keeps its team. on: false switches the rule off. Measured with tools/qa/fight/row.cjs on 300 even bases with six walls
+  // by "Place for me": watching holds 91, 74 and 53 of 100 at a row of 0, 6 and 12, the three buttons 100, 97 and 90 (5% a step: 90, 50, 17).
+  var ROW_TUNE = { on: true, per: 0.02, max: 0.24, early: 0.5 };
+  function rowShare(row, era, seq) {
+    if (!ROW_TUNE.on || !(row > 0)) return 0;
+    return Math.min(ROW_TUNE.max, ROW_TUNE.per * row) * (era <= 1 || seq <= OPENING_TUNE.attacks ? ROW_TUNE.early : 1);
+  }
+  function planPower(alert) {
+    return wavePlan(alert).reduce(function (a, w) { return a + w.entries.reduce(function (b, e) { return b + (e.boss ? 0 : unitPower(e.type, 1) * e.count); }, 0); }, 0);
+  }
+  function teamSize(alert) { return wavePlan(alert).reduce(function (a, w) { return a + w.units; }, 0); }
+  function raiseByRow(alert, row) {
+    delete alert.raise;
+    var share = rowShare(row, alert.era, alert.seq), was = planPower(alert), n = teamSize(alert); if (!share || !(was > 0)) return;
+    alert.raise = { row: row, share: share };
+    alert.raise.more = teamSize(alert) - n;
+    alert.attackerPower = Math.round(alert.attackerPower * planPower(alert) / was);   // the force on the card is the raised team's
   }
 
   // Turrets and walls grow with the era exactly as the attackers do (item 171). A live fight carries the factor
@@ -309,6 +400,19 @@
     return best;
   }
 
+  // Item 188: the hint on the briefing. Of the whole team, how many have the tag the best role hits hardest, and by how much.
+  function counterHint(alert) {
+    var role = bestRoleAgainst(alert); if (!role) return null;
+    var spec = TURRET_ROLES[role], team = fullTeam(alert), all = 0, best = null;
+    team.forEach(function (e) { all += e.count; });
+    for (var tag in spec.bonusTags) {
+      var n = 0; team.forEach(function (e) { var d = ENEMY_UNITS[e.type]; if (d && d.tags.indexOf(tag) >= 0) n += e.count; });
+      var pct = Math.round((spec.bonusTags[tag] - 1) * 100), score = n * pct;
+      if (n > 0 && (!best || score > best.score)) best = { role: role, tag: tag, n: n, of: all, pct: pct, score: score };
+    }
+    return best;
+  }
+
   // Wall-ignoring unit types (tunneling / phase-blink)
   var WALL_BYPASS_IDS = {
     vex_burrower: true,
@@ -432,12 +536,38 @@
 
   // Lantern Broadcast Mirror (symmetric with offensive raids)
   var DEFENSE_BROADCASTS = {
-    spike:    { id: 'spike',    name: 'Signal Spike', cost: 5, cd: 4,  radius: 2.6, dmg: 130, arcDmg: 65, arcR: 4.8 },
-    blackout: { id: 'blackout', name: 'Blackout',     cost: 8, cd: 18, radius: 5.0, stunDur: 5.0, shieldStrip: 1.0 },
-    surge:    { id: 'surge',    name: 'Surge',        cost: 4, cd: 14, radius: 5.5, dur: 7.0, fireMul: 1.45, speedMul: 1.25 },
-    beacon:   { id: 'beacon',   name: 'Relay Beacon', cost: 4, cd: 6,  radius: 4.6, dur: 25.0, maxActive: 3, squadHeal: 12, structHeal: 9, signalRegen: 0.35 },
-    hijack:   { id: 'hijack',   name: 'Hijack',       cost: 7, cd: 22, radius: 2.8, dur: 9.0, dmgMul: 1.50 },
+    spike:    { id: 'spike',    name: 'Signal Spike', cost: 5, step: 3, cd: 4,  radius: 2.6, dmg: 130, arcDmg: 65, arcR: 4.8 },
+    blackout: { id: 'blackout', name: 'Blackout',     cost: 8, step: 5, cd: 18, radius: 5.0, stunDur: 5.0, shieldStrip: 1.0 },
+    surge:    { id: 'surge',    name: 'Surge',        cost: 4, step: 2, cd: 14, radius: 9, dur: 7.0, fireMul: 1.45, speedMul: 1.25 },
+    beacon:   { id: 'beacon',   name: 'Relay Beacon', cost: 4, step: 2, cd: 6,  radius: 4.6, dur: 25.0, maxActive: 3, squadHeal: 0, structHeal: 0, signalRegen: 0.35 },
+    hijack:   { id: 'hijack',   name: 'Hijack',       cost: 7, step: 5, cd: 22, radius: 2.8, dur: 9.0, dmgMul: 1.50 },
+    barrage:  { id: 'barrage',  name: 'Barrage',      cost: 9, step: 6, cd: 26, radius: 3.6, rockets: 14, dmg: 20, splash: 1.1, every: 0.12 },
   };
+  // Item 179: two places of the fight's buttons are the player's to fill (the Command Laser and the squads have theirs). A
+  // broadcast costs Signal and, as in a raid, each repeat costs step more; what costs more than the Lantern holds is spent.
+  // The Relay Beacon stays out: it heals nothing (the Founder's rule), and at home there is no static to clear and no ship to land.
+  var TOOLS = { base: ['overcharge', 'decoy'], air: ['spike', 'blackout', 'surge', 'hijack', 'barrage'], places: 2 };
+  function toolOpen(s, k) { if (TOOLS.base.indexOf(k) >= 0) return true; if (TOOLS.air.indexOf(k) < 0) return false; try { return !HOST.broadcastOpen || !!HOST.broadcastOpen(s, k); } catch (e) { return false; } }
+  function toolsOf(s) {
+    if (s.testCopy && s.tools) return s.tools;
+    var t = (ensureDefenseState(s).tools || []).filter(function (k, i, a) { return a.indexOf(k) === i && toolOpen(s, k); });
+    TOOLS.base.forEach(function (k) { if (t.length < TOOLS.places && t.indexOf(k) < 0) t.push(k); });
+    return t.slice(0, TOOLS.places);
+  }
+  // one tap takes a tool; the one that was taken first makes room
+  function pickTool(s, k) {
+    var bd = ensureDefenseState(s), t = toolsOf(s);
+    if (bd.phase === 'live' || bd.phase === 'prep') return { ok: false, reason: 'Pick your tools before the fight.' };
+    if (!toolOpen(s, k)) return { ok: false, reason: 'That broadcast is still locked.' };
+    if (t.indexOf(k) < 0) t = t.slice(1).concat(k);
+    bd.tools = t; return { ok: true, tools: t };
+  }
+  function broadcastCost(live, k) { var b = DEFENSE_BROADCASTS[k]; return b.cost + (b.step || 0) * ((live.casts && live.casts[k]) || 0); }
+  // whether a button of the fight can be pressed now
+  function toolReady(live, k) {
+    if (!DEFENSE_BROADCASTS[k]) return !(live.abilityCds[k === 'laser' ? 'hq_laser' : k] > 0);
+    return !(live.broadcastCds[k] > 0) && live.signal >= broadcastCost(live, k);
+  }
 
   // Dedicated Home-Base Defense Abilities
   var DEFENSE_ABILITIES = {
@@ -1506,11 +1636,22 @@
     var share = WAVE_TUNE.share[clamp(alert.era | 0, 1, 5)], out = [], before = 0;
     var kinds = roster.entries.filter(function (e) { return e.count > 0; });
     var all = kinds.reduce(function (a, e) { return a + e.count; }, 0), boss = bossOf(alert);
-    for (var w = 0; w < share.length; w++) {
+    // item 189: the extra attackers of a row, over all waves by their size, so that a small step is not rounded away
+    var more = [], raise = alert.raise && alert.raise.share > 0 ? alert.raise.share : 0;
+    var sizes = share.map(function (q, w) {
       var last = w === share.length - 1;
       var units = Math.max(1, Math.round(all * share[w] * (last && boss ? BOSS_TUNE.lastShare : 1)));
       if (last && !boss) units = Math.max(units, before + 1);
       before = Math.max(before, units);
+      return units;
+    });
+    if (raise) {
+      var sum = sizes.reduce(function (a, b) { return a + b; }, 0), extra = Math.max(1, Math.round(sum * raise)), given = 0, k;
+      for (k = sizes.length - 1; k >= 0; k--) { more[k] = Math.floor(sizes[k] * raise); given += more[k]; }
+      for (k = sizes.length - 1; given < extra; k = k > 0 ? k - 1 : sizes.length - 1) { more[k]++; given++; }   // what rounding left, the last wave first
+    }
+    for (var w = 0; w < share.length; w++) {
+      var last = w === share.length - 1, units = sizes[w];
       var rows = kinds.map(function (e, i) {
         var want = units * e.count / all, p = unitPower(e.type, 1);
         return { type: e.type, i: i, count: Math.floor(want + 1e-9), rest: want - Math.floor(want + 1e-9), p: p };
@@ -1518,15 +1659,21 @@
       var left = units - rows.reduce(function (a, r) { return a + r.count; }, 0);
       rows.slice().sort(function (a, b) { return (b.rest - a.rest > 1e-6 ? 1 : a.rest - b.rest > 1e-6 ? -1 : 0) || (last ? b.p - a.p : a.p - b.p) || a.i - b.i; })
         .slice(0, left).forEach(function (r) { r.count++; });
-      out.push({ n: w + 1, last: last, units: units + (last && boss ? 1 : 0), entries: (last && boss ? [{ type: boss.type, count: 1, boss: boss.name }] : []).concat(rows.filter(function (r) { return r.count > 0; }).map(function (r) { return { type: r.type, count: r.count }; })) });
+      for (var x = 0, light = rows.slice().sort(function (a, b) { return a.p - b.p || a.i - b.i; }); x < (more[w] || 0); x++) { light[x % light.length].count++; units++; }
+      if (alert.elite && w === ELITE_TUNE.wave - 1 && rows.some(function (r) { return r.count > 0; })) {
+        // the elite takes the place of one of its own kind, or of the largest group when that kind is not in this wave
+        var own = rows.filter(function (r) { return r.type === alert.elite.type && r.count > 0; })[0] || rows.reduce(function (a, r) { return r.count > a.count ? r : a; });
+        own.count--; rows.unshift({ type: alert.elite.type, count: 1, elite: alert.elite.kind });
+      }
+      out.push({ n: w + 1, last: last, units: units + (last && boss ? 1 : 0), entries: (last && boss ? [{ type: boss.type, count: 1, boss: boss.name }] : []).concat(rows.filter(function (r) { return r.count > 0; }).map(function (r) { return r.elite ? { type: r.type, count: 1, elite: r.elite } : { type: r.type, count: r.count }; })) });
     }
     return out;
   }
   // Everybody who comes in one attack, all waves together: what the briefing lists and the result card counts
   function fullTeam(alert) {
     var plan = wavePlan(alert), n = {}, boss = bossOf(alert);
-    plan.forEach(function (w) { w.entries.forEach(function (e) { if (!e.boss) n[e.type] = (n[e.type] || 0) + e.count; }); });
-    return (boss && plan.length ? [{ type: boss.type, name: boss.name, count: 1, boss: true }] : [])
+    plan.forEach(function (w) { w.entries.forEach(function (e) { if (!e.boss && !e.elite) n[e.type] = (n[e.type] || 0) + e.count; }); });
+    return (boss && plan.length ? [{ type: boss.type, name: boss.name, count: 1, boss: true }] : alert && alert.elite && plan.length >= ELITE_TUNE.wave ? [{ type: alert.elite.type, name: alert.rival && alert.elite.kind === 'commander' ? RIVAL_TUNE.name : ELITE_TUNE.name[alert.elite.kind] + ' ' + ENEMY_UNITS[alert.elite.type].name.replace(/^STATIC /, ''), count: 1, elite: alert.elite.kind }] : [])
       .concat((alert && alert.roster && alert.roster.entries || []).map(function (e) { return { type: e.type, name: e.name, count: n[e.type] || 0 }; }).filter(function (e) { return e.count > 0; }));
   }
   // A fight saved before there were waves has no plan of its own: its one team is all of it.
@@ -1547,6 +1694,8 @@
     a.factionName = roster.factionName;
     a.roster = roster;
     a.attackerPower = roster.power;
+    delete a.elite; eliteFor(a);
+    if (a.raise) raiseByRow(a, a.raise.row);
     a.bountyLive = computeBountyPreview(era, a.baited, true);
     a.bountyAuto = computeBountyPreview(era, a.baited, false);
   }
@@ -1663,8 +1812,11 @@
   function bountyFor(s, alert, isLive) {
     var b = computeBountyPreview(alert.era, alert.baited, isLive), inc = incomeOf(s);
     var secs = isLive ? REWARD_TUNE.liveSecs : REWARD_TUNE.autoSecs;
+    if (alert.called) { secs *= RADAR_TUNE.baitBountyMul; b.beryl = 0; }
+    if (alert.rival && alert.rival.pays && !(s.stats && s.stats.rivalPaid)) b.beryl += alert.rival.pays;
     b.alloy = Math.max(b.alloy, Math.round(inc.alloy * secs));
     b.power = Math.max(b.power, Math.round(inc.power * secs));
+    if (alert.raise) ['alloy', 'power', 'salvage'].forEach(function (k) { b[k] = Math.round(b[k] * (1 + alert.raise.share)); });   // item 189; Beryl stays as it is
     return b;
   }
 
@@ -1714,7 +1866,7 @@
     var bd = ensureDefenseState(s);
     opts = opts || {};
     var era = Number.isFinite(opts.era) ? clamp(Math.floor(opts.era), 1, 5) : detectEra(s);
-    var faction = pickFactionForEra(bd, era, opts.faction, s);
+    var rival = rivalDue(bd, opts), faction = pickFactionForEra(bd, era, rival ? 'static' : opts.faction, s);
     var flank = (opts.flank && FLANK_LABELS[opts.flank])
       ? opts.flank
       : FLANK_ORDER[Math.floor(nextRand(bd) * FLANK_ORDER.length)];
@@ -1724,7 +1876,7 @@
 
     bd.siegeSeq = (bd.siegeSeq || 0) + 1;
     // the attack counter starts again with each run (a Rollback rebuilds this state)
-    if (!baited && bd.siegeSeq <= OPENING_TUNE.attacks) trimRoster(roster, Math.floor(defPower * OPENING_TUNE.maxShare));
+    if ((!baited || opts.called) && bd.siegeSeq <= OPENING_TUNE.attacks) trimRoster(roster, Math.floor(defPower * OPENING_TUNE.maxShare));
     bd.phase = 'alert';
     bd.nextAlertIn = 0;
     bd.alert = {
@@ -1747,6 +1899,10 @@
       bountyAuto: computeBountyPreview(era, baited, false),
       choices: ['startLiveDefense', 'autoResolveDefense'],
     };
+    if (opts.called) bd.alert.called = true;
+    eliteFor(bd.alert);
+    if (rival) { rivalComes(s, bd, bd.alert); if (bd.alert.elite) setElite(bd.alert, 'commander'); }
+    raiseByRow(bd.alert, bd.row);
     return bd.alert;
   }
 
@@ -1766,6 +1922,7 @@
     var bd = ensureDefenseState(s);
     if (!Number.isFinite(dt) || dt <= 0) return { phase: bd.phase, alert: bd.alert };
 
+    if (bd.calls && bd.calls.length) bd.calls = bd.calls.map(function (t) { return t - dt; }).filter(function (t) { return t > 0; });
     // Tick active buffs/interference smoothly
     if (bd.fortified) {
       bd.fortified.remainingSecs = Math.max(0, bd.fortified.remainingSecs - dt);
@@ -1800,6 +1957,19 @@
     return { phase: bd.phase, alert: bd.alert };
   }
 
+  // Whether the next attack can be called now; wait: seconds of play until it can, when the calls of this hour are used up
+  function callState(s) {
+    var bd = ensureDefenseState(s), used = (bd.calls || []).length, left = Math.max(0, CALL_TUNE.perHour - used);
+    return { shown: bd.siegeSeq >= CALL_TUNE.from && bd.phase === 'idle', left: left, wait: left ? 0 : Math.min.apply(null, bd.calls), pct: Math.round((RADAR_TUNE.baitBountyMul - 1) * 100), perHour: CALL_TUNE.perHour };
+  }
+  function callAttack(s) {
+    var bd = ensureDefenseState(s), c = callState(s);
+    if (!c.shown) return { ok: false, reason: bd.phase === 'idle' ? 'Answer your first attack before you call one.' : 'An attack is already here.' };
+    if (!c.left) return { ok: false, reason: 'Next call in ' + Math.ceil(c.wait / 60) + ' min of play.' };
+    bd.calls = (bd.calls || []).concat(CALL_TUNE.hour);
+    return { ok: true, alert: queueRadarAlert(s, { baited: true, called: true }) };
+  }
+
   function baitStrike(s, opts) {
     var bd = ensureDefenseState(s);
     if (bd.phase === 'prep' || bd.phase === 'live') {
@@ -1811,6 +1981,7 @@
       flank: opts.flank,
       faction: opts.faction,
       era: opts.era,
+      rival: opts.rival,
     });
     return { ok: true, alert: alert, phase: bd.phase };
   }
@@ -1952,17 +2123,19 @@
       return 'The ' + flankLabel + ' side held against ' + topEnemyPlural + '. Bounty paid, Victory boost on.';
     }
 
+    var sendWhat = live && Object.keys(live.scrambledShips || {}).length ? 'send more troopers' : 'send ' + firstShipName;   // what was done already is no advice
+
     // Specific defeat diagnosis. A boss that still stood is the reason: the others hit harder beside it.
     if (live && live.enemies && live.enemies.some(function (e) { return e.boss && !e.dead; })) {
       return 'The ' + flankLabel + ' side broke with the boss still standing. Tap the boss: while it is marked, the others hit less hard.';
     }
     if (topEnemyType && unitIgnoresWalls(topEnemyType) && (ensureDefenseState(s).barricades || []).length) {
-      return 'The ' + flankLabel + ' side broke: ' + topEnemyPlural + ' get past walls. Set a turret to Arc, or send ' + firstShipName + '.';
+      return 'The ' + flankLabel + ' side broke: ' + topEnemyPlural + ' get past walls. Set a turret to Arc, or ' + sendWhat + '.';
     }
     if (live && live.signalSurgeCount > 0) {
       var firstLost = live.disabledBuildings && live.disabledBuildings[0];
       var bName = (firstLost && NON_DEFENSE_BUILDINGS[firstLost]) || 'a non-defense building';
-      return 'The ' + flankLabel + ' side broke after ' + bName + ' set off an Enemy rush. Wall it off, or send ' + firstShipName + '.';
+      return 'The ' + flankLabel + ' side broke: ' + bName + ' fell, and that made the attackers faster. Put walls in front of it, or ' + sendWhat + '.';
     }
     var turrets = getTurretIds(s);
     var hasRail = false, hasArc = false;
@@ -1972,15 +2145,15 @@
       if (r === 'arc') hasArc = true;
     }
     if (topEnemyType === 'st_mortar' || topEnemyType === 'sy_gnomon' || topEnemyType === 'vex_spitter' || topEnemyType === 'nu_longwave') {
-      return 'The ' + flankLabel + ' side broke to ' + topEnemyPlural + '. Move a Rail Tower ' + flankLabel.toLowerCase() + ', or send ' + firstShipName + '.';
+      return 'The ' + flankLabel + ' side broke to ' + topEnemyPlural + '. Move a Rail Tower ' + flankLabel.toLowerCase() + ', or ' + sendWhat + '.';
     }
     if (!hasArc) {
-      return 'The ' + flankLabel + ' side broke to ' + topEnemyPlural + '. Set a turret to Arc to slow and stun, or send ' + firstShipName + '.';
+      return 'The ' + flankLabel + ' side broke to ' + topEnemyPlural + '. Set a turret to Arc to slow and stun, or ' + sendWhat + '.';
     }
     if (!hasRail) {
-      return 'The ' + flankLabel + ' side broke to ' + topEnemyPlural + '. Set a turret to Rail for heavy units, or send ' + firstShipName + '.';
+      return 'The ' + flankLabel + ' side broke to ' + topEnemyPlural + '. Set a turret to Rail for heavy units, or ' + sendWhat + '.';
     }
-    return 'The ' + flankLabel + ' side broke to ' + topEnemyPlural + '. Add walls on their path, or send ' + firstShipName + '.';
+    return 'The ' + flankLabel + ' side broke to ' + topEnemyPlural + '. Add walls on their path, or ' + sendWhat + '.';
   }
 
   // What the result card says about a fight (item 15): its length, the attackers stopped and Forward Command's health
@@ -1992,6 +2165,15 @@
     var hq = live.structures && live.structures.hq;
     var pct = hq && hq.maxHp > 0 ? (hq.hp <= 0 ? 0 : Math.max(1, Math.round(100 * hq.hp / hq.maxHp))) : null;
     return { secs: Math.round(live.elapsed || 0), stopped: dead, total: total, hqPct: pct, wave: waveNow(live), waves: wavesOf(live) };
+  }
+
+  // The true reason of a loss against a much stronger attack stands first; what helps stays as it is.
+  var STRONGER = 0.8;
+  function defeatLine(s, alert, live, rated) {
+    var line = buildCoachLine(s, alert, 'loss', live), force = alert && alert.attackerPower || 0, cut = line.indexOf('. ');
+    if (!(rated > 0) || !(force > 0) || rated >= force * STRONGER || cut < 0 || /with the boss still standing/.test(line)) return line;   // a boss that stands is a reason of its own, and it can be helped
+    var n = function (v) { return String(Math.round(v)).replace(/\B(?=(\d{3})+$)/g, ','); };
+    return 'They were stronger: ' + n(force) + ' against your ' + n(rated) + line.slice(cut);
   }
 
   function scheduleNextAlert(bd) {
@@ -2017,7 +2199,7 @@
       mode = 'fallback';
     }
 
-    var outcome;
+    var outcome, rated = won ? 0 : estimateDefensePower(s);   // the figure of the briefing, before the boost is used up
     bd.turretBonus = false;
     if (won) {
       var bounty = grantDefenseBounty(s, alert, isLive);
@@ -2057,7 +2239,7 @@
         outpostsLost: 0,
         signalSurges: liveRef ? liveRef.signalSurgeCount : 0,
         allRestored: true,
-        coachLine: buildCoachLine(s, alert, 'loss', liveRef),
+        coachLine: defeatLine(s, alert, liveRef, rated),
       };
       if (fell) outcome.fellBack = true;
     }
@@ -2073,6 +2255,12 @@
     if (opts && opts.tests) outcome.tests = opts.tests;
 
     if (!s.testCopy) countHeld(s, bd, won, outcome);
+    if (alert && alert.rival && !s.testCopy) {
+      var rv = bd.rival || (bd.rival = { seq: alert.seq, won: 0, lost: 0, last: '', n: {} });
+      rv.last = won ? 'won' : 'lost'; rv[rv.last] = (rv[rv.last] || 0) + 1;
+      outcome.rival = { pool: alert.rival.pool, i: alert.rival.i, won: won, scar: alert.rival.scar || won, paid: won && alert.rival.pays && !s.stats.rivalPaid ? alert.rival.pays : 0 };
+      if (won) s.stats.rivalPaid = 1;
+    }
 
     bd.lastOutcome = outcome;
     bd.phase = 'idle';
@@ -2109,6 +2297,24 @@
       }
       return deployDecoyBeacon(s, tx, tz);
     }
+    if (DEFENSE_BROADCASTS[kind]) {
+      var up = live.enemies.filter(function (o) { return !o.dead && !(o.hijackT > 0); });
+      if (!up.length) return { ok: false, reason: 'No attacker to target.' };
+      if (kind === 'spike') { best = focusTarget(live) || up.reduce(function (a, o) { return hypot(o.x - hq.x, o.z - hq.z) < hypot(a.x - hq.x, a.z - hq.z) ? o : a; }); return castDefenseBroadcast(s, kind, best.x, best.z); }
+      if (kind === 'hijack') {   // the strongest one that has company; never the boss
+        var cand = up.filter(function (o) { return !o.boss; }), near = cand.filter(function (o) { return up.some(function (q) { return q !== o && dist2(q.x, q.z, o.x, o.z) <= 100; }); });
+        if (!near.length) return { ok: false, reason: 'Hijack needs two attackers close together.' };
+        best = near.reduce(function (a, o) { return o.hp + o.dmg * 4 > a.hp + a.dmg * 4 ? o : a; }); return castDefenseBroadcast(s, kind, best.x, best.z);
+      }
+      if (kind === 'surge') {    // round the turret that has most of the others beside it
+        var ts = Object.keys(live.structures).map(function (id) { return live.structures[id]; }).filter(function (o) { return o.kind === 'turret' && !o.disabled; }), at = hq, most = -1;
+        ts.forEach(function (o) { var n = 0; ts.concat(live.squads.filter(function (q) { return !q.dead && !q.retreated; })).forEach(function (q) { if (dist2(q.x, q.z, o.x, o.z) <= DEFENSE_BROADCASTS.surge.radius * DEFENSE_BROADCASTS.surge.radius) n++; }); if (n > most) { most = n; at = o; } });
+        return castDefenseBroadcast(s, kind, at.x, at.z);
+      }
+      var R2 = DEFENSE_BROADCASTS[kind].radius * DEFENSE_BROADCASTS[kind].radius, top = -1;   // where most of them stand
+      up.forEach(function (o) { var n = 0; up.forEach(function (q) { if (dist2(q.x, q.z, o.x, o.z) <= R2) n++; }); n -= hypot(o.x - hq.x, o.z - hq.z) / 100; if (n > top) { top = n; best = o; } });
+      return castDefenseBroadcast(s, kind, best.x, best.z);
+    }
     return { ok: false, reason: 'Unknown ability.' };
   }
 
@@ -2119,7 +2325,7 @@
   function runTestFight(s, withButtons, k, wantStats) {
     var bd = s.basedef;
     var t = {
-      testCopy: true, squadStats: withButtons ? squadStatsOf(s) : null,
+      testCopy: true, tools: toolsOf(s), squadStats: withButtons ? squadStatsOf(s) : null,
       seed: s.seed, res: {}, stats: {}, baseLayout: jsonCopy(getLayout(s)), dropships: jsonCopy(s.dropships || []),
       basedef: {
         v: 2, rng: 1, navRev: 1, barricadeSeq: 0, barricades: jsonCopy(bd.barricades), turretRoles: jsonCopy(bd.turretRoles), vets: jsonCopy(bd.vets || null),
@@ -2137,8 +2343,7 @@
     while (t.basedef.phase === 'live' && live.elapsed < TEST_TUNE.maxSecs) {
       if (withButtons) {
         if (!(live.abilityCds.hq_laser > 0)) castAimed(t, 'laser');
-        if (!(live.abilityCds.overcharge > 0)) castAimed(t, 'overcharge');
-        if (!(live.abilityCds.decoy > 0)) castAimed(t, 'decoy');
+        for (var ti = 0; ti < live.tools.length; ti++) if (toolReady(live, live.tools[ti])) castAimed(t, live.tools[ti]);
       }
       tickHomeDefense(t, TEST_TUNE.dt);
     }
@@ -2158,11 +2363,11 @@
       built.push([id, b.kind || '', b.x, b.z, bd.turretRoles[id] || '']);
     }
     var alone = JSON.stringify([
-      a.id, a.flank, a.roster.scale, a.roster.entries.map(function (e) { return [e.type, e.count]; }), built,
+      a.id, a.flank, a.raise ? a.raise.share : 0, a.elite ? a.elite.kind : '', a.roster.scale, a.roster.entries.map(function (e) { return [e.type, e.count]; }), built,
       bd.barricades.map(function (w) { return [w.x, w.z, w.angle, w.level]; }), turretBonusOn(bd),
     ]);
     var troops = [(s.dropships || []).map(function (d) { return d && d.units; }), squadStatsOf(s)];
-    return { alone: alone, fight: alone + JSON.stringify(troops) };
+    return { alone: alone, fight: alone + JSON.stringify(troops) + toolsOf(s).join() };
   }
 
   // The verdict on the waiting attack: how many of the test fights the turrets hold alone, and how many are held by
@@ -2416,7 +2621,7 @@
       eraMul: grow,
       waves: plan.length,      // how many waves come, how many are in, and when the next one lands (live.elapsed)
       wave: 0,
-      waveTotal: plan.reduce(function (a, w) { return a + w.units; }, 0),
+      waveTotal: plan.reduce(function (a, w) { return a + w.units; }, 0) + (alert.elite && alert.elite.kind === 'splitter' ? ELITE_TUNE.splitter.parts : 0),
       nextWaveT: 0,
       rest: false,             // true in the breather: the field is clear and another wave is on its way
       // the win bonus is read once, when the fight starts, so it cannot run out half-way through
@@ -2424,10 +2629,12 @@
       elapsed: 0,
       spawned: false,
       unitSeq: 0,
+      tools: toolsOf(s),       // the two buttons between the Command Laser and the squads
+      casts: {},
       signal: 12,
       maxSignal: 20,
       signalRegen: 0.9,
-      broadcastCds: { spike: 0, blackout: 0, surge: 0, beacon: 0, hijack: 0 },
+      broadcastCds: { spike: 0, blackout: 0, surge: 0, beacon: 0, hijack: 0, barrage: 0 },
       abilityCds: { hq_laser: 0, overcharge: 0, decoy: 0 },
       overchargeT: 0,
       signalSurgeT: 0,
@@ -2527,6 +2734,12 @@
           bornT: live.elapsed,
           dead: false,
         });
+        if (item.elite) {
+          var E = live.enemies[live.enemies.length - 1], ET = ELITE_TUNE[item.elite];
+          E.elite = item.elite; E.hp = E.maxHp = Math.round(maxHp * ET.hp); if (item.elite === 'shielded') E.ward = true;
+          live.elites = (live.elites || 0) + 1;
+          live.events.push({ t: live.elapsed, kind: 'elite_spawn', id: E.id, elite: item.elite });
+        }
         if (item.boss) {
           var B = live.enemies[live.enemies.length - 1];
           B.boss = item.boss; B.hp = B.maxHp = Math.round(maxHp * BOSS_TUNE.hp); B.shield = B.maxShield = Math.round(maxShield * BOSS_TUNE.shield);
@@ -2539,7 +2752,60 @@
     live.events.push({ t: live.elapsed, kind: 'wave_spawn', flank: alert.flank, count: slot, wave: waveNow(live), waves: wavesOf(live) });
   }
 
-  function startLiveDefense(s) {
+  // Item 184. What can be picked now, in the order of the cards.
+  function wallSpot(s, live) {
+    var g = getNavGrid(s), from = flankDropPoint(live.alert.flank, g.plateauR), r = computeUnitPath(g, 'st_raider', from.x, from.z, g.hq.x, g.hq.z), pts = (r && r.waypoints) || [];
+    if (pts.length < 2) return null;
+    for (var f = 0, at = [0.6, 0.5, 0.7, 0.4, 0.8, 0.3]; f < at.length; f++) {
+      var p = routeAt(pts, at[f]);
+      for (var k = 0, side = [0, 1.5, -1.5, 3, -3]; p && k < side.length; k++) {
+        var x = p.x - Math.sin(p.dir) * side[k], z = p.z + Math.cos(p.dir) * side[k];
+        if (!validateBarricadeSpot(s, x, z, null, g.plateauR).ok) continue;
+        if (live.barricades.some(function (w) { return dist2(w.x, w.z, x, z) < BARRICADE_TUNE.minSpacing * BARRICADE_TUNE.minSpacing; })) continue;
+        return { x: x, z: z, angle: p.dir - Math.PI / 2 };
+      }
+    }
+    return null;
+  }
+  function offerChoice(s, live) {
+    if (!live.choices || !(live.alert.seq >= CHOICE_TUNE.from)) return;
+    live.choice = { wave: waveNow(live), kinds: ['repair', 'recharge'].concat(wallSpot(s, live) ? ['wall'] : []) };
+  }
+  function pickChoice(s, kind) {
+    var bd = ensureDefenseState(s), live = bd.live, id, o;
+    if (bd.phase !== 'live' || !live || !live.choice || live.choice.kinds.indexOf(kind) < 0) return { ok: false, reason: 'Nothing to choose now.' };
+    live.choice = null;
+    var ev = { t: live.elapsed, kind: 'pick', pick: kind };
+    if (kind === 'repair') {
+      var back = function (q) {
+        if (q.disabled) { q.disabled = false; q.hp = Math.round(q.maxHp * CHOICE_TUNE.standUp); ev.up = (ev.up || 0) + 1; }
+        else q.hp = Math.min(q.maxHp, q.hp + q.maxHp * CHOICE_TUNE.heal);
+      };
+      for (id in live.structures) back(live.structures[id]);
+      live.barricades.forEach(back);
+      live.disabledBuildings = [];
+    } else if (kind === 'recharge') {
+      for (id in live.abilityCds) live.abilityCds[id] = 0;
+      for (id in live.broadcastCds) live.broadcastCds[id] = 0;
+      live.signal = live.maxSignal;
+      live.casts = {};   // prices back to the first one, else Barrage stays "spent" under "every button is ready"
+      live.longOver = true;
+    } else {
+      o = wallSpot(s, live);
+      var hp = Math.round(BARRICADE_TUNE.levels[CHOICE_TUNE.wallLevel].hp * BARRICADE_TUNE.liveHpMul * (live.eraMul || 1));
+      if (o) { o = { id: 'pick_wall_' + (++live.unitSeq), kind: 'barricade', x: o.x, z: o.z, angle: o.angle, length: BARRICADE_TUNE.length, thickness: BARRICADE_TUNE.thickness,
+        level: CHOICE_TUNE.wallLevel, hp: hp, maxHp: hp, armor: BARRICADE_TUNE.levels[CHOICE_TUNE.wallLevel].armor, disabled: false, extra: true }; live.barricades.push(o); ev.x = o.x; ev.z = o.z; }
+    }
+    invalidateNavGrid(s);
+    // what is left of the breather, at once; the wave lands a moment later
+    while (bd.phase === 'live' && live.elapsed + 0.1 < live.nextWaveT - CHOICE_TUNE.lead) stepLiveCombat(s, bd, live, 0.1);
+    ev.t = live.elapsed; live.events.push(ev);
+    live.picked = (live.picked || []).concat(kind);
+    return { ok: true, pick: kind, up: ev.up || 0 };
+  }
+
+  // opts.choices: somebody is there to choose between the waves (item 184)
+  function startLiveDefense(s, opts) {
     var bd = ensureDefenseState(s);
     if (bd.phase !== 'alert') {
       return { ok: false, reason: 'No attack is waiting.' };
@@ -2549,6 +2815,7 @@
     bd.prepT = RADAR_TUNE.prepSecs; // Crisp 5s prep beat
     bd.live = buildLiveRuntime(s, bd.alert);
     bd.live.jitter = (nextRand(bd) * 4294967296) | 0;
+    if (opts && opts.choices) bd.live.choices = true;
     bd.live.fallbackHolds = null;   // worked out during the brace (tickHomeDefense)
     invalidateNavGrid(s);
     return { ok: true, phase: 'prep', prepT: bd.prepT, alert: bd.alert };
@@ -2695,13 +2962,46 @@
     return { ok: true, order: normOrder, scope: isAll ? 'ALL' : shipIdOrAll, affected: affected };
   }
 
+  // Item 178: three orders for every squad at once. An attack comes from one side, so the order names the place itself:
+  // move = to meet them on their side (and then fight freely), hold = stand guard at Forward Command, aim = all at the
+  // attacker with the player's mark, else the boss, else the elite, else the toughest one, until it falls.
+  function squadOrder(s, order) {
+    var bd = ensureDefenseState(s), live = bd.live, i, e, best = null, bestV = -1;
+    if (bd.phase !== 'live' || !live || !live.spawned || live.choice) return { ok: false, reason: 'No fight now.' };
+    var men = live.squads.filter(function (q) { return !q.dead && !q.retreated; });
+    if (!men.length) return { ok: false, reason: 'Send your squads first.' };
+    var ev = { t: live.elapsed, kind: 'squad_order', order: order };
+    if (order === 'aim') {
+      for (i = 0; i < live.enemies.length; i++) {
+        e = live.enemies[i]; if (e.dead || e.hijackT > 0) continue;
+        var v = e.hp + (e.shield || 0) + (live.focus && live.focus.id === e.id ? 1e9 : e.boss ? 1e8 : e.elite ? 1e7 : 0);
+        if (v > bestV) { bestV = v; best = e; }
+      }
+      if (!best) return { ok: false, reason: 'No attacker to aim at yet.' };
+      men.forEach(function (q) { q.order = 'focus'; q.focusId = best.id; q.orderX = q.orderZ = null; });
+      ev.x = best.x; ev.z = best.z; ev.id = best.id;
+    } else if (order === 'move' || order === 'hold') {
+      var g = getNavGrid(s), from = flankDropPoint(live.alert.flank, g.plateauR), r = computeUnitPath(g, 'st_raider', from.x, from.z, g.hq.x, g.hq.z);
+      var p = (r && r.waypoints && r.waypoints.length > 1 && routeAt(r.waypoints, order === 'move' ? 0.3 : 0.85)) || { x: from.x * (order === 'move' ? 0.7 : 0.25), z: from.z * (order === 'move' ? 0.7 : 0.25), dir: 0 };
+      men.forEach(function (q, n) {   // three abreast across the way they come
+        var a = (n % 5 - 2) * 1.1, b = Math.floor(n / 5) * 1.1;
+        q.order = order; q.thenFree = order === 'move'; q.focusId = null; q.orderX = p.x - Math.sin(p.dir) * a + Math.cos(p.dir) * b; q.orderZ = p.z + Math.cos(p.dir) * a + Math.sin(p.dir) * b;
+      });
+      ev.x = p.x; ev.z = p.z;
+    } else return { ok: false, reason: 'Pick Move, Hold or Aim.' };
+    live.squadOrder = order;
+    live.events.push(ev);
+    return { ok: true, order: order, affected: men.length };
+  }
+
   // ---------------------------------------------------------------------------
   // 9. Lantern Broadcast Mirror & Home-Base Defense Abilities
   // ---------------------------------------------------------------------------
   function applyEnemyDamage(live, enemy, rawDmg, opts) {
     if (!enemy || enemy.dead) return 0;
     opts = opts || {};
-    var dmg = rawDmg * (enemy.broken ? BREAK_TUNE.mul : 1);
+    if (enemy.ward && opts.source === 'hq_laser') breakWard(live, enemy);
+    var dmg = rawDmg * (enemy.broken ? BREAK_TUNE.mul : 1) * (enemy.ward ? ELITE_TUNE.shielded.shieldMul : 1);
     if (enemy.boss || opts.source !== 'turret_arc_chain') enemy.hitAt = live.elapsed;   // a spark that jumps over is no aimed fire: Arc turrets would wear down a whole team at once
     var shieldMul = opts.shieldMul || 1.0;
     var armorPen = clamp(opts.armorPen || 0, 0, 1);
@@ -2724,6 +3024,7 @@
     if (enemy.hp <= 0) {
       enemy.dead = true;
       live.events.push({ t: live.elapsed, kind: 'enemy_kill', id: enemy.id, type: enemy.type, by: opts.source || 'defense' });
+      if (enemy.elite === 'splitter') splitUp(live, enemy);
     }
     return totalDealt;
   }
@@ -2743,13 +3044,14 @@
     if (cdLeft > 0 && !opts.ignoreCd) {
       return { ok: false, reason: spec.name + ' is on cooldown (' + Math.ceil(cdLeft) + 's).' };
     }
-    if (live.signal < spec.cost && !opts.free) {
-      return { ok: false, reason: 'Not enough Lantern charge (' + Math.floor(live.signal) + '/' + spec.cost + ').' };
+    var cost = broadcastCost(live, norm);
+    if (live.signal < cost && !opts.free) {
+      return { ok: false, reason: cost > live.maxSignal ? spec.name + ' is spent for this fight.' : 'Not enough Signal (' + Math.floor(live.signal) + ' of ' + cost + ').' };
     }
 
     var tx = Number.isFinite(x) ? x : 0;
     var tz = Number.isFinite(z) ? z : 0;
-    if (!opts.free) live.signal = Math.max(0, live.signal - spec.cost);
+    if (!opts.free) { live.signal = Math.max(0, live.signal - cost); live.casts = live.casts || {}; live.casts[norm] = (live.casts[norm] || 0) + 1; }
     live.broadcastCds[norm] = spec.cd;
 
     var hits = 0;
@@ -2833,9 +3135,13 @@
         detail.hijackedId = target.id;
         hits = 1;
       }
+    } else if (norm === 'barrage') {
+      live.barrages = live.barrages || [];
+      live.barrages.push({ x: tx, z: tz, r: spec.radius, left: spec.rockets, cd: 0.5 });
+      hits = 1;
     }
 
-    live.events.push({ t: live.elapsed, kind: 'broadcast', broadcast: norm, x: tx, z: tz, hits: hits });
+    live.events.push({ t: live.elapsed, kind: 'broadcast', broadcast: norm, x: tx, z: tz, hits: hits, id: detail.primaryId || detail.hijackedId });
     return { ok: true, broadcast: norm, signalLeft: live.signal, hits: hits, detail: detail };
   }
 
@@ -2872,7 +3178,8 @@
         hits = 1;
       }
     } else if (norm === 'overcharge') {
-      live.overchargeT = spec.dur;
+      live.overchargeT = spec.dur * (live.longOver ? CHOICE_TUNE.longOver : 1);
+      live.longOver = false;
       hits = 1;
     } else if (norm === 'decoy') {
       var decoy = {
@@ -3142,7 +3449,7 @@
     if (a.kind === 'barricade') { for (i = 0; i < live.barricades.length; i++) if (live.barricades[i].id === a.id) obj = live.barricades[i]; }
     else if (a.kind === 'decoy') { for (i = 0; i < live.decoys.length; i++) if (live.decoys[i].id === a.id) obj = live.decoys[i]; }
     else if (a.kind !== 'squad') obj = live.structures[a.id] || null;
-    var dmg = e.dmg * (!e.boss && bossDrives(live) ? BOSS_TUNE.drive : 1);
+    var dmg = e.dmg * (!e.boss && bossDrives(live) ? BOSS_TUNE.drive : 1) * (e.elite !== 'commander' && commanderUp(live) ? ELITE_TUNE.commander.cmdMul : 1);
     if (obj && a.kind === 'decoy') obj.hp = Math.max(0, obj.hp - dmg);
     else if (obj) damageStructureOrBarricade(s, live, obj, dmg, e);
     if (e.boss) {   // its blow hits everything in the ring
@@ -3202,6 +3509,7 @@
   }
 
   function stepLiveCombat(s, bd, live, dt) {
+    if (live.choice && live.elapsed + dt > live.nextWaveT - CHOICE_TUNE.lead) return;   // the next wave waits for the pick
     live.elapsed += dt;
 
     // Cooldowns & timers
@@ -3249,6 +3557,19 @@
     }
     live.signal = Math.min(live.maxSignal, live.signal + (live.signalRegen + extraRegen) * dt);
 
+    // Barrage: small rockets, one after the other; each comes down on somebody who is inside the circle
+    if (live.barrages) for (var ri = live.barrages.length - 1; ri >= 0; ri--) {
+      var rb = live.barrages[ri], bs = DEFENSE_BROADCASTS.barrage; rb.cd -= dt;
+      while (rb.left > 0 && rb.cd <= 0) {
+        rb.cd += bs.every; rb.left--;
+        var inC = live.enemies.filter(function (o) { return !o.dead && !(o.hijackT > 0) && dist2(o.x, o.z, rb.x, rb.z) <= rb.r * rb.r; });
+        var at = inC.length ? inC[(rb.left * 7) % inC.length] : null, ga = rb.left * 2.4, gr = at ? 0.4 : rb.r * Math.sqrt((rb.left + 0.5) / bs.rockets);
+        var hx = (at ? at.x : rb.x) + Math.cos(ga) * gr, hz = (at ? at.z : rb.z) + Math.sin(ga) * gr;
+        inC.forEach(function (o) { if (dist2(o.x, o.z, hx, hz) <= bs.splash * bs.splash) applyEnemyDamage(live, o, bs.dmg * (live.eraMul || 1), { armorPen: 0.35, source: 'barrage' }); });
+        live.events.push({ t: live.elapsed, kind: 'rocket', x: hx, z: hz });
+      }
+      if (rb.left <= 0) live.barrages.splice(ri, 1);
+    }
     if (live.focus) { live.focus.t -= dt; if (!focusTarget(live)) live.focus = null; }
 
     // 1) Base Turrets (4 specialized roles!)
@@ -3388,14 +3709,14 @@
       }
 
       // Move order (Flare): march toward flare waypoint
-      if (sq.order === 'move' && Number.isFinite(sq.orderX) && Number.isFinite(sq.orderZ)) {
+      if ((sq.order === 'move' || sq.order === 'hold') && Number.isFinite(sq.orderX) && Number.isFinite(sq.orderZ)) {
         var mdx = sq.orderX - sq.x, mdz = sq.orderZ - sq.z;
         var md = hypot(mdx, mdz);
         if (md > 0.5) {
           var mStep = Math.min(md, sq.speed * sqSpdMul * dt);
           sq.x += (mdx / md) * mStep;
           sq.z += (mdz / md) * mStep;
-        }
+        } else if (sq.thenFree) { sq.thenFree = false; sq.order = 'engage'; sq.orderX = sq.orderZ = null; }   // item 178: there, and now they fight freely
       }
 
       // Medic healing
@@ -3417,6 +3738,8 @@
             break;
           }
         }
+        if (sTarget && sTarget.hijackT > 0) sTarget = null;   // it fights for us just now: they take another one, the order stays
+        else if (!sTarget) { sq.order = 'engage'; sq.focusId = null; if (live.squadOrder === 'aim') live.squadOrder = ''; }   // it fell: every squad picks its own again
       }
       if (!sTarget) {
         var bestSD = INF;
@@ -3452,7 +3775,7 @@
     var grid = getNavGrid(s);
     var surgeSpdMul = live.signalSurgeT > 0 ? (1 + SIGNAL_SURGE_TUNE.speedBonus) : 1.0;
     var surgeRateMul = live.signalSurgeT > 0 ? (1 + SIGNAL_SURGE_TUNE.fireRateBonus) : 1.0;
-    var aliveEnemies = 0, bossUp = bossDrives(live);
+    var aliveEnemies = 0, bossUp = bossDrives(live), cmdUp = commanderUp(live);
 
     for (var ei2 = 0; ei2 < live.enemies.length; ei2++) {
       var e = live.enemies[ei2];
@@ -3473,6 +3796,7 @@
         e.stunT = Math.min(e.stunT, e.heldT);
       }
       if (e.stunT > 0) {
+        breakWard(live, e);
         if (e.aim) cancelAim(live, e, 'stun');
         e.stunT = Math.max(0, e.stunT - dt);
         continue;
@@ -3516,7 +3840,7 @@
             if (e.cd <= (e.boss ? BOSS_TUNE.warn : HEAVY_TUNE.warn) * effRate + 1e-9 && (e.boss || ringsOut(live) < HEAVY_TUNE.maxRings)) startAim(live, e, tgt);
           } else if (e.cd <= 1e-9) {
             e.cd = 1.0 - Math.min(eOver, 0.9);
-            var atkDmg = (bossUp && !e.boss ? BOSS_TUNE.drive : 1) * (e.hijackT > 0 ? e.dmg * DEFENSE_BROADCASTS.hijack.dmgMul : e.dmg);
+            var atkDmg = (bossUp && !e.boss ? BOSS_TUNE.drive : 1) * (cmdUp && e.elite !== 'commander' ? ELITE_TUNE.commander.cmdMul : 1) * (e.hijackT > 0 ? e.dmg * DEFENSE_BROADCASTS.hijack.dmgMul : e.dmg);
             if (tgt.kind === 'enemy') {
               applyEnemyDamage(live, tgt.obj, atkDmg, { source: 'hijacked_' + e.id });
             } else if (tgt.kind === 'squad') {
@@ -3568,6 +3892,7 @@
         live.rest = true;
         live.nextWaveT = Math.min(live.nextWaveT, live.elapsed + WAVE_TUNE.breather);
         live.events.push({ t: live.elapsed, kind: 'wave_clear', wave: waveNow(live), waves: wavesOf(live) });
+        if (live.nextWaveT > live.elapsed) offerChoice(s, live);
       }
       if (live.elapsed >= live.nextWaveT) spawnSiegeWave(s);
       return;
@@ -3595,6 +3920,7 @@
     TURRET_ROLE_ORDER: TURRET_ROLE_ORDER,
     roleScoresAgainst: roleScoresAgainst,
     bestRoleAgainst: bestRoleAgainst,
+    counterHint: counterHint,
     ENEMY_UNITS: ENEMY_UNITS,
     FACTION_META: FACTION_META,
     DEFENSE_BROADCASTS: DEFENSE_BROADCASTS,
@@ -3605,6 +3931,16 @@
     HEAVY_TUNE: HEAVY_TUNE,
     FOCUS_TUNE: FOCUS_TUNE,
     BOSS_TUNE: BOSS_TUNE,
+    ELITE_TUNE: ELITE_TUNE,
+    setElite: setElite,
+    CHOICE_TUNE: CHOICE_TUNE,
+    pickChoice: pickChoice,
+    TOOLS: TOOLS,
+    toolsOf: toolsOf,
+    toolOpen: toolOpen,
+    pickTool: pickTool,
+    toolReady: toolReady,
+    broadcastCost: broadcastCost,
     BREAK_TUNE: BREAK_TUNE,
     VET_TUNE: VET_TUNE,
     turretStars: turretStars,
@@ -3616,6 +3952,9 @@
     freeWalls: freeWalls,
     placeWallsForMe: placeWallsForMe,
     OPENING_TUNE: OPENING_TUNE,
+    ROW_TUNE: ROW_TUNE,
+    rowShare: rowShare,
+    raiseByRow: raiseByRow,
     REWARD_TUNE: REWARD_TUNE,
     setHost: setHost,
     bountyFor: bountyFor,
@@ -3648,6 +3987,10 @@
     defensePowerParts: defensePowerParts,
     tickSiegeRadar: tickSiegeRadar,
     baitStrike: baitStrike,
+    RIVAL_TUNE: RIVAL_TUNE,
+    callState: callState,
+    callAttack: callAttack,
+    CALL_TUNE: CALL_TUNE,
     startLiveDefense: startLiveDefense,
     autoResolveDefense: autoResolveDefense,
     fallBackDefense: fallBackDefense,
@@ -3658,7 +4001,7 @@
     // Symmetric Active Combat Engine
     tickHomeDefense: tickHomeDefense,
     scrambleDropship: scrambleDropship,
-    issueDefenseOrder: issueDefenseOrder,
+    issueDefenseOrder: issueDefenseOrder, squadOrder: squadOrder,
     castDefenseBroadcast: castDefenseBroadcast,
     castDefenseAbility: castDefenseAbility,
     castAimed: castAimed,

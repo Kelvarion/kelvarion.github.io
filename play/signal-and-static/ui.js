@@ -368,7 +368,7 @@ const costStr = (c, f = fmt) => Object.entries(c || {}).filter(([, v]) => v).map
 // r3: a price with the resource you are short of in red, so a greyed button says what is missing
 const costNeed = (c, f = fmt) => Object.entries(c || {}).filter(([, v]) => v).map(([k, v]) => (S.res[k] || 0) + 1e-9 < v ? rc(k, f(v), v).replace('class="rc ', 'class="rc short ') : rc(k, f(v), v)).join('');
 // Where Salvage comes from, for a price it blocks: re-raid an online node, or press Alloy at the Scrap Compactor
-const SALVAGE_HINT = 'Salvage comes from raids (re-raiding an online node pays it again) and from the Scrap Compactor, which presses Alloy into Salvage: tap Salvage in the top bar';
+const SALVAGE_HINT = 'Salvage comes from raids (every base pays some) and from the Scrap Compactor, which presses Alloy into Salvage: tap Salvage in the top bar';
 // A dropship's Alloy and Power price is a stretch of your income (the rules' DROPSHIP_PRICE_SECS): say it as time
 function priceMinutes(cost) {
   const rt = S.rate || {};
@@ -939,6 +939,12 @@ const kerrosLine = () => {
   return { on, of: B.length || 6, done: SNS.kerrosDone(S), nodes: SNS.nodeRecord(S), need: SNS.ROLLBACK_MIN };
 };
 const NUM_WORD = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten'];
+// The World Map says when the Star Chart opens, for as long as it is closed (26 Dec 2026): how many bases are still missing
+const chartLineHtml = () => {
+  if (SNS.galaxyOpen(S)) return '';
+  const n = SNS.kerrosLeft(S), held = SNS.offworldHeld(S), again = (S.rollbacks || 0) > 0 || held > 0;
+  return `<div class="small wp-chart" style="margin:0 0 6px">${ico('route')} The <b>Star Chart</b> opens ${again ? 'again ' : ''}when all ${SNS.KERROS_BASES} are online: <b class="num">${n}</b> to go.${held ? ` Your ${held} system${held === 1 ? '' : 's'} out there keep${held === 1 ? 's' : ''} paying.` : ''}</div>`;
+};
 const mulTxt = v => '×' + String(+(+v).toFixed(2));
 // The first time a system opens, one card says what it does, what feeds it and what it feeds
 const SYSTEM_INTRO = {
@@ -1169,10 +1175,8 @@ const CARET_SYS = {
   dome: () => ({ was: 'Grow Kerros flora in beds. Each strain levels up and boosts one stat; Compost resets the beds for a permanent Genome bonus.',
     full: ['The *Reclamation Dome* grows Kerros flora in beds. Each strain levels up and boosts one stat; Compost resets the beds for a permanent Genome bonus.'],
     brief: 'Each strain levels up and boosts one stat; Compost pays a permanent Genome bonus.' }),
-  galaxy: () => SNS.kerrosDone(S) ? ({ was: SYSTEM_INTRO.galaxy.what,
+  galaxy: () => ({ was: SYSTEM_INTRO.galaxy.what,
     full: ['Kerros is yours, and now you can hear past it. Three civilisations share the Meridian Cluster with you, and every system you hold adds to every income.'],
-    brief: 'Three civilisations share the Cluster. Every system you hold adds to every income.' }) : ({ was: SYSTEM_INTRO.galaxy.what,
-    full: ['You can hear past Kerros now, though STATIC still holds bases on it. Three civilisations share the Meridian Cluster with you, and every system you hold adds to every income.'],
     brief: 'Three civilisations share the Cluster. Every system you hold adds to every income.' }),
   command: () => {
     const n = (NUM_WORD[SNS.ROLLBACK_MIN] || String(SNS.ROLLBACK_MIN)).toLowerCase();
@@ -2056,6 +2060,7 @@ function coachTick(now) {
   if (stepNote && !rb && !sc && !pc && !mc) g = Object.assign({}, g, { tip: stepNote.text });
   // item 16: the "New: ..." line of a reveal rides in the card's second line (a reveal is never a second card)
   if (rvNote && rvNote.text && !g.wait && !rb && !sc && !pc && !mc && !g.tip) { g = Object.assign({}, g, { tip: rvNote.text }); rvNote.shown = true; }
+  if (!raidUsesTouch) g = Object.assign({}, g, { line: mouseWords(g.line), tip: mouseWords(g.tip) });   // with a mouse in the hand the guide says click, as everything else does
   coachCur = g;
   coachEl.classList.toggle('over', !!(mc && mc.id === 'settings'));   // this one explains a window, so it stands above it
   if (!co && !g.wait && !['base', 'world'].includes(screen)) { const k = screen + '|' + g.line; if (k !== coachScrolled) { coachScrolled = k; coachScrollTo(g.sels); } }   // a guide step's control below the fold: once per line, so a player can still scroll
@@ -2564,6 +2569,7 @@ function stripKeys(t) {
   return String(t).replace(/\s*\((?:[A-Z]|\d|Esc|[A-Z]–[A-Z]|\d–\d)\)/g, '').replace(/\s*·\s*\d–\d select · A all · F skill/g, '');
 }
 const phoneLayout = () => window.matchMedia('(max-width: 760px), (max-height: 500px)').matches;
+const sidePhoneQ = window.matchMedia('(max-height: 500px) and (min-width: 561px)'), sidePhone = () => sidePhoneQ.matches;   // a phone held sideways (the style sheet asks the same)
 // Toasts: up to three stacked on a desktop; on a phone one at a time, the rest queued
 const toastQ = [];
 let toastNextAt = 0;
@@ -3455,7 +3461,7 @@ function showRaidResultModal(sum) {
   // item 79: a new player's first win is one short card: loot, stars, what opened, one button
   const firstWin = !sim && !sum.active && sum.won && !((S.stats && S.stats.raidsWon) || 0) && !(S.rollbacks || 0);
   // item 81: what the stars are, said once, on the first result that shows them
-  const starTxt = rt && !sum.active && !(S.coachSeen && S.coachSeen.stars) ? '<div class="small rs-starnote">More stars, more loot. Raid a base again to earn the rest.</div>' : '';
+  const starTxt = rt && !sum.active && !(S.coachSeen && S.coachSeen.stars) ? '<div class="small rs-starnote">More stars, more loot. Try for three on the next base.</div>' : '';
   // item 111: the stars stand under the loot, one after another, then the grade, then Caret; everything else follows
   const ratingMore = !rt ? '' : `<div class="rs-rating-more">
     <ul class="rr-marks">${MARK_NAMES.map((n, i) => `<li class="${rt.marks[i] ? 'on' : ''}">${rt.marks[i] ? '✔' : '○'} ${esc(n)}${rt.marks[i] && rt.isNew && rt.isNew[i] ? ' <b class="gd">new</b>' : ''}</li>`).join('')}</ul>
@@ -3667,7 +3673,7 @@ function nextGoal() {
           const salvShort = (S.res.salvage || 0) < (cost.salvage || 0), dataShort = (S.res.data || 0) < (cost.data || 0);
           const after = LA.bandAfter && BAND_SHORT[LA.bandAfter] ? ` It reads ${BAND_SHORT[LA.bandAfter]} after.` : '';
           return { label: `Dropship ${(S.dropships || []).length + 1}${ok ? ' · ready' : left > 0 ? ` · ${minTxt(left / 60)}` : ''}`,
-            sub: `${target.name} is ${tb === 'out' ? 'out of reach' : 'above your fleet'}: one more ship is the biggest step.${after}${salvShort ? ' Short on Salvage: re-raid an online node, or press Alloy into Salvage at the Scrap Compactor (tap Salvage up top).' : dataShort ? ' Short on Data: research and raids pay it.' : left > 0 ? ` Its price is about ${minTxt(priceMinutes(cost))} of income.` : ''}`,
+            sub: `${target.name} is ${tb === 'out' ? 'out of reach' : 'above your fleet'}: one more ship is the biggest step.${after}${salvShort ? ' Short on Salvage: raid any base, or press Alloy into Salvage at the Scrap Compactor (tap Salvage up top).' : dataShort ? ' Short on Data: research and raids pay it.' : left > 0 ? ` Its price is about ${minTxt(priceMinutes(cost))} of income.` : ''}`,
             pct: 100 * f, status: ok ? 'Ready' : `${Math.floor(100 * f)}%`,
             btn: ok ? go('Build', 'data-act="buy_dropship"') : salvShort ? go(`${ico('salvage')} Salvage`, 'data-act="ledger" data-k="salvage"') : go('Go', 'data-act="jump_unlock" data-b="hangar"'), cue: 'buy_dropship' };
         }
@@ -3818,7 +3824,12 @@ function berylHintActive() {
   if (coachTipTxt && /Beryl/i.test(coachTipTxt)) return true;
   return false;
 }
-function railItems(st) {
+// A wide window (26 Dec 2026, the Founder: "+5 more" beside an empty bar): after the core row stands everything else that is held, in one
+// fixed order, as many as leave the goal its room (fitRail measures it: railRoom). Narrower windows and phones keep their caps.
+const RAIL_REST = ['isotopes', 'dp', 'medal', 'credits', 'biomass', 'genome'], RAIL_CORE = 5;
+const wideRail = () => innerWidth >= 1440 && !phoneLayout();
+let railRoom = 0, railHud = null;
+function railItems(st, wide) {
   const r = S.res, rt = S.rate || {}, T = tapWord();
   const berylNeed = berylHintActive();
   const ledger = (kind, name, val, rate, tier, open) => ({ kind, name, val, rate, open, tip: `${RES_NAME[kind]}. ${T} for its history.` });
@@ -3829,7 +3840,7 @@ function railItems(st) {
     power: ledger('power', 'Power', r.power, rt.power, 'bulk', rv('power')),
     data: ledger('data', 'Data', r.data, rt.data, 'scarce', (st >= GSTEP.fill || r.data > 2) && rv('data')),
     salvage: ledger('salvage', 'Salvage', r.salvage, null, 'refined', (st >= GSTEP.fill || r.salvage > 0) && rv('salvage')),
-    isotopes: ledger('isotopes', 'Isotopes', r.isotopes || 0, null, 'exotic', SNS.galaxyOpen(S) && (r.isotopes || 0) > 0),
+    isotopes: ledger('isotopes', 'Isotopes', r.isotopes || 0, null, 'exotic', (SNS.galaxyOpen(S) || SNS.offworldHeld(S) > 0) && ((r.isotopes || 0) > 0 || (wide && screen === 'galaxy'))),
     // #795 #7: always reveal the Beryl chip whenever a Beryl action or Caret/guide Beryl hint is active
     keys: ledger('keys', 'Beryl', r.keys, null, 'rare', berylNeed || ((st >= GSTEP.lab || r.keys > 0) && rv('keys'))),
     dp: spend('dp', 'DP', S.dp || 0, upOpen('doctrine'), 'spent on Doctrine', up('doctrine')),
@@ -3839,8 +3850,9 @@ function railItems(st) {
     biomass: spend('biomass', 'Biomass', S.dome?.biomass || 0, SNS.domeOpen(S), 'grown in the Dome beds', 'data-act="screen" data-s="dome" data-keep="1"'),
   };
   const extra = screen === 'upgrades' ? [(UP_TABS.find(t => t.id === upTabNow()) || {}).kind].filter(Boolean) : (SCREEN_EXTRA_RES[screen] || []);
-  const order = ['alloy', 'power', 'data', 'salvage', 'keys', ...extra];
+  const order = ['alloy', 'power', 'data', 'salvage', 'keys', ...(wide ? RAIL_REST.filter(k => extra.includes(k) || all[k].val > 0) : extra)];
   const seen = new Set();
+  for (const k of extra) if (all[k]) all[k].here = true;   // this screen spends it: the last to go where not all fit
   return order.filter(k => { if (!k || seen.has(k) || !all[k] || !all[k].open) return false; seen.add(k); return true; }).map(k => all[k]);
 }
 function renderTopBar() {
@@ -3902,25 +3914,30 @@ function renderTopBar() {
   if (!useLedger) {
     // HUD by screen (W6, r4): chips for what this screen spends (four at most on a phone). The "▾" chip lists every
     // currency held, with rates, so nothing in stock is ever out of reach. Help and Settings sit at the end of the rail.
-    const maxChips = phoneLayout() ? (railBig() || (innerHeight <= 500 && innerWidth < 920 && !$('sitechip').hidden) ? 3 : 4) : 5;   // a sideways phone with a place picker shows three, so the goal keeps its words
-    let shownRes = resItems.slice(0, maxChips);
-    if (berylHintActive() && !shownRes.some(it => it.kind === 'keys')) {
-      const kIt = resItems.find(it => it.kind === 'keys');
-      if (kIt) shownRes = shownRes.slice(0, Math.max(1, maxChips - 1)).concat(kIt);
-    }
-    const shownK = new Set(shownRes.map(it => it.kind));
-    const extra = allRes().filter(([k, v]) => v > 0 && !shownK.has(k)).length;
-    const html = shownRes.map(it => {
-      const actAttr = it.go || ` data-act="ledger" data-k="${it.kind}"`;
-      return `<button class="rd ${it.kind}" data-rv="${it.kind}"${actAttr} title="${esc(it.tip)}" aria-label="${esc(it.name)}">${ico(it.kind)}<div><b data-hudv="${it.kind}">${fmtHud(it.val)}</b><small class="rd-rt"${it.rate == null ? '' : ` data-hudr="${it.kind}"`}>${it.rate == null ? it.name : '+' + fmt(it.rate) + '/s'}</small><small class="rd-nm">${it.name}</small></div></button>`;
-    }).join('') + (rv('more') ? `<button class="rd rd-more" data-act="res_all" title="Every resource you hold, with its income" aria-label="All resources${extra ? `, ${extra} more held` : ''}"><div><b>${extra ? '+' + extra : '▾'}</b><small class="rd-nm">${extra ? 'more' : 'all'}</small></div></button>` : '')
-      + (rv('help') ? `<button class="rd-ico" data-rv="help" data-act="screen" data-s="help" title="Help: how Signal and Static works" aria-label="Help">${ico('help')}</button>` : '')
-      + `<button class="rd-ico" data-act="settings" title="Settings" aria-label="Settings${callsWaiting() ? ', a call waits' : ''}" aria-haspopup="dialog"><span class="rd-gear" aria-hidden="true">⚙</span>${callsWaiting() ? `<i class="rd-n rd-call">${callsWaiting()}</i>` : ''}</button>`;
-    setHtml('hud', html);
+    railHud = () => {
+      const wide = wideRail(), items = wide ? railItems(st, true) : resItems;
+      const maxChips = wide ? RAIL_CORE + railRoom : phoneLayout() ? (railBig() || (innerHeight <= 500 && innerWidth < 920 && !$('sitechip').hidden) ? 3 : 4) : 5;   // a sideways phone with a place picker shows three, so the goal keeps its words
+      let shownRes = items.slice(0, maxChips);
+      if (wide && items.length > maxChips) { const first = items.filter((it, i) => i < RAIL_CORE || it.here).concat(items.filter((it, i) => i >= RAIL_CORE && !it.here)).slice(0, maxChips); shownRes = items.filter(it => first.includes(it)); }
+      if (berylHintActive() && !shownRes.some(it => it.kind === 'keys')) {
+        const kIt = items.find(it => it.kind === 'keys');
+        if (kIt) shownRes = shownRes.slice(0, Math.max(1, maxChips - 1)).concat(kIt);
+      }
+      const shownK = new Set(shownRes.map(it => it.kind));
+      const extra = allRes().filter(([k, v]) => v > 0 && !shownK.has(k)).length;
+      return shownRes.map(it => {
+        const actAttr = it.go || ` data-act="ledger" data-k="${it.kind}"`;
+        return `<button class="rd ${it.kind}" data-rv="${it.kind}"${actAttr} title="${esc(it.tip)}" aria-label="${esc(it.name)}">${ico(it.kind)}<div><b data-hudv="${it.kind}">${fmtHud(it.val)}</b><small class="rd-rt"${it.rate == null ? '' : ` data-hudr="${it.kind}"`}>${it.rate == null ? it.name : '+' + fmtHud(it.rate) + '/s'}</small><small class="rd-nm">${it.name}</small></div></button>`;
+      }).join('') + (rv('more') ? `<button class="rd rd-more${wide && !extra ? ' rd-none' : ''}" data-act="res_all" title="Every resource you hold, with its income" aria-label="All resources${extra ? `, ${extra} more held` : ''}"><div><b>${extra ? '+' + extra : '▾'}</b><small class="rd-nm">${extra ? 'more' : 'all'}</small></div></button>` : '')
+        + (rv('help') ? `<button class="rd-ico" data-rv="help" data-act="screen" data-s="help" title="Help: how Signal and Static works" aria-label="Help">${ico('help')}</button>` : '')
+        + `<button class="rd-ico" data-act="settings" title="Settings" aria-label="Settings${callsWaiting() ? ', a call waits' : ''}" aria-haspopup="dialog"><span class="rd-gear" aria-hidden="true">⚙</span>${callsWaiting() ? `<i class="rd-n rd-call">${callsWaiting()}</i>` : ''}</button>`;
+    };
+    if (!wideRail()) railRoom = 0;
+    setHtml('hud', railHud());
   }
   renderFxChips();
   cacheHudCounters();
-  tickHudCounters(0);   // a rebuild writes true values; put the displayed ones straight back
+  tickHudCounters(0); tickHudRates();   // a rebuild writes true values; put the displayed ones straight back
   fitRail();
   const tb = $('topbar');
   if (tb && tb.offsetHeight) {
@@ -3961,13 +3978,15 @@ function setInsetVar(name, px) {
 // steps aside, the goal's buttons keep their icons, the site chip its icon, Beryl goes behind the arrow, the stock loses its icons.
 // Measured only when something that takes room has changed, never for a digit.
 const RAIL_STEPS = ['rf-chip', 'rf-site', 'rf-mark', 'rf-btn', 'rf-dot', 'rf-fold', 'rf-tight'];
-let railSig = '';
+let railSig = '', railTs = null;
 function fitRail() {
   const r = $('topbar'), mp = $('missionpill'), site = $('sitechip'), fx = $('fxchips'), res = $('hud'); if (!r || r.hidden || !mp) return;
-  const sig = [innerWidth, innerHeight, document.documentElement.style.getPropertyValue('--tsu'), document.fonts ? document.fonts.status : '', mp.hidden, mp.className, site.hidden, fx.hidden, r.classList.contains('has-siege-notice'), r.textContent.replace(/\d/g, '0')].join('|');
+  const sigOf = () => [innerWidth, innerHeight, document.documentElement.style.getPropertyValue('--tsu'), document.fonts ? document.fonts.status : '', mp.hidden, mp.className, site.hidden, fx.hidden, r.classList.contains('has-siege-notice'), r.textContent.replace(/\d/g, '0')].join('|'), sig = sigOf();
   if (sig === railSig) return;
   if (!r.offsetWidth) return;
   railSig = sig;
+  // where the device asks for less motion every change is a transition of a hundredth of a millisecond: what stands takes a new text size a frame late, so it is measured once more
+  const ts = document.documentElement.style.getPropertyValue('--tsu'); if (ts !== railTs) { railTs = ts; setTimeout(() => { railSig = ''; fitRail(); }, 80); }
   const mid = e => { const b = e.getBoundingClientRect(); return b.width && b.height ? (b.top + b.bottom) / 2 : null; };
   const fits = () => {
     const name = site.hidden ? null : site.querySelector('b');
@@ -3977,6 +3996,14 @@ function fitRail() {
     const goal = mp.hidden ? null : mp.querySelector('.g-attack, .g-title'); return !goal || (innerWidth > 900 ? goal.offsetWidth >= 200 : mp.offsetWidth >= 200 && goal.offsetWidth >= 120);   // on a phone the 200 px hold the goal with its button
   };
   r.classList.remove(...RAIL_STEPS);
+  if (railHud && wideRail()) {   // a wide window: as many stocks as leave the goal 420 px and its whole title, else the five
+    const roomy = () => { const t = mp.hidden ? null : mp.querySelector('.g-title>span'); return fits() && (mp.hidden || mp.offsetWidth >= 420) && !(t && t.scrollWidth > t.clientWidth + 1); };
+    for (railRoom = Math.max(0, railItems(S.stage != null ? S.stage : 4, true).length - RAIL_CORE); ; railRoom--) {
+      setHtml('hud', railHud()); cacheHudCounters(); tickHudCounters(0); tickHudRates();   // measured as it will stand: a digit in its own cell is wider
+      if (railRoom <= 0 || roomy()) break;
+    }
+    railSig = sigOf();
+  }
   for (const c of RAIL_STEPS) { if (fits()) break; r.classList.add(c); }
 }
 function updateLayoutInsets(now) {
@@ -4542,14 +4569,15 @@ function raidMarks(R, now) {
     if (R.uplink) {
       const U = R.uplink, f = Math.max(0, Math.min(1, U.progress / U.need)), foes = U.holders ? (U.foes || 0) : 0, rate = U.rate || SNS.uplinkRate(U.holders), left = Math.max(1, Math.ceil((U.need - U.progress) / Math.max(0.05, rate)));
       const n = rmNode('hold', `rm-hold${foes ? ' bad' : U.holders ? '' : ' none'}`);
-      const say = foes ? `${foes} defender${foes === 1 ? '' : 's'} in the ring` : U.holders ? `Hold the ring · ${left} s` : 'Get troopers into the ring';
+      const say = foes ? `${foes} defender${foes === 1 ? '' : 's'} in the ring` : U.holders ? `${U.quick ? 'Combo: 25% faster' : 'Hold the ring'} · ${left} s` : 'Get troopers into the ring';
       if (!n.__h) rmHtml(n, `<div class="rm-dial"><svg viewBox="0 0 100 100">${svgRing(43, 9, null, 'class="bg"')}${svgRing(43, 9, 1, 'class="fg" transform="rotate(-90 50 50)"')}</svg><b></b></div><span></span>`);
       n.querySelector('.fg').setAttribute('stroke-dasharray', `${(f * 100).toFixed(1)} 100`);
       const [b, s] = [n.querySelector('b'), n.lastChild], pc = Math.round(f * 100) + '%';
       if (b.textContent !== pc) b.textContent = pc;
       if (s.textContent !== say) s.textContent = say;
-      rmAt(n, B.w / 2, B.top + (B.bot - B.top) * 0.44);
-    }
+      if (n.__say !== say) { n.__say = say; n.__box = [n.offsetWidth, n.offsetHeight]; }
+      const hy = B.top + (B.bot - B.top) * 0.44; rmAt(n, B.w / 2, hy); window.__uiHold = [B.w / 2, hy, n.__box[0] / 2, n.__box[1] / 2];   // world3d.js keeps the Surge's plate off it
+    } else window.__uiHold = null;
     // 100: one press takes every squad out of the pulse's ring
     const I = typeof SNS.raidStageInfo === 'function' ? SNS.raidStageInfo(R) : null, P = I && I.pulse, core = rmCore(R);
     stepOutTick(R, P);
@@ -4608,10 +4636,14 @@ function renderRaidHud() {
   const obj = raidObjective(R);
   const low = R.clockOn && R.timeLeft < 30;
   const stepCnt = raidStepCount(R, obj);   // item 98: the present step is bright and carries its count, the others stay small
-  const steps = obj.steps.map((n, i) => obj.skip.includes(i) ? `<span class="ob-step skip" title="No Static Masts at this base">${i + 1} <span class="ob-n">${n}</span></span>`
+  // a phone held sideways has room for the step that counts now, in whole words: "1 of 3 · Masts 1 of 2"
+  const side = sidePhone();
+  const steps = side ? (obj.step > obj.steps.length ? `<span class="ob-one">All ${obj.steps.length} steps done</span>` : `<span class="ob-one"><i>${obj.step} of ${obj.steps.length}</i> · ${esc(obj.steps[obj.step - 1])}${stepCnt ? ` <em>${stepCnt.replace('/', ' of ')}</em>` : ''}</span>`)
+    : obj.steps.map((n, i) => obj.skip.includes(i) ? `<span class="ob-step skip" title="No Static Masts at this base">${i + 1} <span class="ob-n">${n}</span></span>`
     : `<span class="ob-step ${obj.step === i + 1 ? 'on' : obj.step > i + 1 ? 'done' : ''}" title="${esc(n)}">${i + 1} <span class="ob-n">${n}</span>${obj.step === i + 1 && stepCnt ? ` <em>${stepCnt}</em>` : ''}</span>`).join('<i class="ob-sep">›</i>');
   const nextShip = R.squads.find(q => q.state === 'orbit');
-  const fee = nextShip ? SNS.launchCost(S, R, nextShip) : 0;
+  // sideways the Power stands in the strip only when it is too little for the next launch: the step needs the room
+  const fee0 = nextShip ? SNS.launchCost(S, R, nextShip) : 0, fee = side && (S.res.power || 0) >= fee0 ? 0 : fee0;
   const group = R.selAll ? R.squads.filter(q => q.state === 'deployed') : [];
   let survivors = 0, totalHp = 0, maxHp = 0;
   if (group.length > 1) {
@@ -4799,7 +4831,7 @@ function nextCallout() {
   if (e && e.rating && e.text) e.text = e.text.replace(/^Mark /, 'Star ');   // the word list says stars
   if (!e) {
     raidFx.showing = null;
-    el.hidden = true;
+    el.hidden = true; calloutBlock();
     return;
   }
   raidFx.showing = e;
@@ -4814,9 +4846,14 @@ function nextCallout() {
   if (el.scrollWidth > room || el.offsetWidth > room) el.classList.add('nokick');
   if (el.offsetWidth > room) el.style.fontSize = Math.max(13, Math.floor(parseFloat(getComputedStyle(el).fontSize) * room / el.offsetWidth)) + 'px';
   el.classList.toggle('two', el.offsetWidth > room + 1);   // a long line on an upright phone: two lines, never out of the window
-  placeCallout();
+  placeCallout(); calloutBlock();
   void el.offsetWidth; el.classList.add('go');
   raidFx.timer = setTimeout(nextCallout, 1600);
+}
+// the flying words of a raid keep off this strip from its first moment (the other panels are read again only now and then)
+function calloutBlock() {
+  const b = window.__uiBlocks, r = shownBox('raidcallout'), v = $('view'); if (!b || !v) return; const vr = v.getBoundingClientRect();
+  window.__uiBlocks = b.filter(q => q.id !== 'raidcallout').concat(r ? [{ id: 'raidcallout', l: r.left - vr.left, t: r.top - vr.top, r: r.right - vr.left, b: r.bottom - vr.top + 2 }] : []);
 }
 // The strip keeps clear of Caret's box and the guide's card: beside it where the strip fits whole, else under it. Called when the
 // strip shows, and when a box comes or moves while it is up.
@@ -5184,11 +5221,11 @@ function defeatHtml(R, sum) {
       ${btns.length ? `<div class="defeat-acts">${btns.join('')}</div>` : ''}
     </div>`;
 }
-function launchAllHtml(R) {
+function launchAllHtml(R, side) {
   const aboard = R.squads.filter(q => q.state === 'orbit');
   if (R.status !== 'active' || aboard.length < 2) return '';
   const p = landingFor(R);
-  return `<button class="btn sq-launch-all" data-act="raid_launch_all" title="Lands all ${aboard.length} squads still aboard together ${p.bay ? `beside the Reprint Bay (${esc(p.side)}), so they can break it before it prints` : `on the ${esc(p.side)}, the quietest landing`}. Each launch burns its usual Power.">${ico('drone')} Launch all ${aboard.length} · ${esc(landShort(p))}</button>`;
+  return `<button class="btn sq-launch-all" data-act="raid_launch_all" title="Lands all ${aboard.length} squads still aboard together ${p.bay ? `beside the Reprint Bay (${esc(p.side)}), so they can break it before it prints` : `on the ${esc(p.side)}, the quietest landing`}. Each launch burns its usual Power.">${ico('drone')} ${side ? `<span>Launch all ${aboard.length}</span>` : `Launch all ${aboard.length} · ${esc(landShort(p))}`}</button>`;
 }
 // Raid orders (rules 6 Dec 2026: orderSquadMove 'rush', orderSquadHold, orderSquadRetreat, orderSquadAuto). One strip in the
 // squads header acts on the selected squads on the ground; it hides when the rules don't offer the orders.
@@ -5218,22 +5255,42 @@ function ordTell(o) {
   }
   toast(ORDERS[o].told);
 }
+// Item 181: the first time a pair works, one line says why; after that the word over the target is enough
+const COMBO_LINES = {
+  charge: 'Combo: a Breach Charge hits a stunned target 50% harder.',
+  spike: 'Combo: a Spike on a marked target jumps twice.',
+  ring: 'Combo: a Surge over the ring makes the hold 25% faster.',
+};
+function comboTell(R) {
+  if (!R || R.test || (!R.combos && !R.elite)) return;
+  const seen = caretState().seen;
+  // item 182: one line the first time an elite of this kind stands in a base, once the squads are down
+  if (R.elite && R.status === 'active' && !seen['relite:' + R.elite.kind] && (R.squads || []).some(q => q.state === 'deployed')) { seen['relite:' + R.elite.kind] = 1; toast(RAID_ELITE_LINES[R.elite.kind]); return; }
+  if (!R.combos) return;
+  for (const id of Object.keys(R.combos)) if (COMBO_LINES[id] && !seen['combo:' + id]) { seen['combo:' + id] = 1; toast(COMBO_LINES[id]); break; }
+}
 function raidOrdersHtml(R) {
   if (!ordersOn() || R.status !== 'active') { raidMoveArm = false; return ''; }
   const list = ordSquads(R);
   if (!list.length) { raidMoveArm = false; return ''; }
   const busy = list.some(q => q.moveMode || q.targetId || q.retreating);
   const btn = (o, on, cls) => `<button class="ord-btn${on ? ' on' : ''}${cls || ''}" data-act="raid_order" data-o="${o}" title="${esc(ORDERS[o].tip)}">${ico(ORDERS[o].icon)}<span>${ORDERS[o].label}</span>${ORDERS[o].key && !raidUsesTouch ? `<kbd>${ORDERS[o].key}</kbd>` : ''}</button>`;
+  // A phone held sideways: two buttons, one over the other, never a third, so four cards fit beside them. Auto stands in the place
+  // of the order it ends. A tapped target or a move ends by itself, or by the next order.
+  if (sidePhone()) {
+    const back = list.some(q => q.retreating || (q.moveMode === 'rush' && retreatIds.has(q.id))), held = !back && list.some(q => q.moveMode === 'hold');
+    return `<div class="ord-strip" role="group" aria-label="Orders for the selected squads">${held ? btn('auto', false, ' ends') : btn('hold', false)}${back ? btn('auto', false, ' cue') : btn('retreat', false)}</div>`;
+  }
   // Ruling 249-D: ground tap/right-click is already Direct Move ('rush'), so de-bloat ord-strip to Hold / Retreat / Auto
   return `<div class="ord-strip" role="group" aria-label="Orders for the selected squads">${btn('hold', list.every(q => q.moveMode === 'hold'))}${btn('retreat', list.every(q => q.retreating || (q.moveMode === 'rush' && retreatIds.has(q.id))))}${busy ? btn('auto', false, list.some(q => q.retreating) ? ' cue' : '') : ''}</div>`;
 }
 // a card too narrow for the state's word shows its sign in the health bar: crosshair fighting, shield in cover
-const SQ_SIGN = { Ready: '•', Landing: '▼', Moving: '»', 'Pulling back': '«', Down: '×' };
+const SQ_SIGN = { Ready: '•', Holding: '■', Landing: '▼', Moving: '»', 'Pulling back': '«', Down: '×' };
 function renderRaidBottomDeck() {
   const R = S.raid;
   if (!R) return;
   currentCmds = [];
-  const deployed = R.squads.filter(q => q.state === 'deployed').length;
+  const side = sidePhone(), deployed = R.squads.filter(q => q.state === 'deployed').length;
   const allCard = `<div class="sqcard allcard ${R.selAll ? 'on' : ''} ${deployed ? '' : 'wiped'}" data-act="raid_all">
       <div class="sqh"><span class="row" style="gap:5px"><span class="sqkey">A</span><span>ALL</span></span></div>
       <div class="sqtgt" title="${deployed} of ${R.squads.length} landed">${deployed}<span class="of">/${R.squads.length}</span><span class="lw"> landed</span></div>
@@ -5276,7 +5333,7 @@ function renderRaidBottomDeck() {
     // item 89: one state word on the card; what it is doing exactly stays in the tooltip
     const cover = sqInCover(sq), away = sq.retreating || (sq.moveMode === 'rush' && sq.movePos && retreatIds.has(sq.id));
     const word = sq.state === 'orbit' ? 'Ready' : sq.state === 'dropping' ? 'Landing' : sq.state === 'wiped' || !liveM ? 'Down' : R.status !== 'active' ? 'Ready'
-      : cover ? 'In cover' : away ? 'Pulling back' : sq.movePos && sq.moveMode !== 'hold' ? 'Moving' : 'Fighting';
+      : cover ? 'In cover' : away ? 'Pulling back' : side && sq.moveMode === 'hold' ? 'Holding' : sq.movePos && sq.moveMode !== 'hold' ? 'Moving' : 'Fighting';
     const statusTxt = sq.state === 'orbit' ? 'Aboard the Lantern'
       : sq.state === 'dropping' ? 'Landing'
       : sq.state === 'wiped' ? 'Down'
@@ -5311,13 +5368,14 @@ function renderRaidBottomDeck() {
     </div>`;
   }).join('');
 
+  comboTell(R);
   const ordHtml = raidOrdersHtml(R);
   if (!rowTouched()) setHtml('centerconsole', `
-    <div class="row sp small sq-headrow${ordHtml ? ' has-ord' : ''}" style="margin-bottom:4px"><b class="rd-ttl" title="${raidUsesTouch ? 'Tap a card to select its squad; Launch lands it on the quietest side' : `1–${R.squads.length} select · A all · F skill · Launch lands a squad on the quietest side`}">Squads</b>${ordHtml}${launchAllHtml(R) || (ordHtml ? '' : `<span class="mute">${R.convertedCount ? `${R.convertedCount} converted · ` : ''}${R.destroyedCount}/${R.totalBuildings} destroyed</span>`)}</div>
-    <div class="squad-row${R.squads.length >= 4 ? ` many${R.squads.length >= 5 ? ' many5' : ''}${R.squads.length >= 7 ? ' many7' : ''}` : ''}">${allCard}${cards}</div>`);
+    <div class="row sp small sq-headrow${ordHtml ? ' has-ord' : ''}${side ? ' side' : ''}" style="margin-bottom:4px"><b class="rd-ttl" title="${raidUsesTouch ? 'Tap a card to select its squad; Launch lands it on the quietest side' : `1–${R.squads.length} select · A all · F skill · Launch lands a squad on the quietest side`}">Squads</b>${ordHtml}${(side && ordHtml ? '' : launchAllHtml(R, side)) || (ordHtml ? '' : `<span class="mute">${R.convertedCount ? `${R.convertedCount} converted · ` : ''}${R.destroyedCount}/${R.totalBuildings} destroyed</span>`)}</div>
+    <div class="squad-row${side ? ` side n${Math.min(R.squads.length, 6)}` : ''}${R.squads.length >= 4 ? ` many${R.squads.length >= 5 ? ' many5' : ''}${R.squads.length >= 7 ? ' many7' : ''}` : ''}">${allCard}${cards}</div>`);
 
   const activeSq = R.squads.find(q => q.id === R.selectedSquadId);
-  const nextOrbit = R.squads.find(q => q.state === 'orbit');
+  const nextOrbit = side ? null : R.squads.find(q => q.state === 'orbit');   // sideways the ship that waits is launched from its own card
   // The Lantern's console (6 Dec 2026): beside the squads, named, with the ship's silhouette. Only the open broadcasts are
   // buttons, plus one slot for the next to open. The Signal meter glows while something is affordable, and one short
   // cue names the moment: the launch, a counter that's ready, Signal full, a broadcast ready mid-fight.
@@ -5420,7 +5478,7 @@ function lanternCue(R, info, readyIds, sig, maxSig, now) {
     }
   }
   // a structure in static can't be Spiked (the rules refuse it): no cue to Spike it (7 Dec 2026, playtests)
-  const inStatic = b => typeof SNS.jammedAt === 'function' && !!SNS.jammedAt(R, b.x, b.y);
+  const inStatic = b => typeof SNS.openSpot === 'function' && !SNS.openSpot(R, b);
   const turret = R.status === 'active' && R.buildings.find(b => b.type === 'turret' && !b.destroyed && !b.converted && !inStatic(b));
   const spikeFirst = turret && info.unlocked.includes('spike') && !((R.lantern?.uses || {}).spike > 0);
   // the Quota response: a Reprint Bay will print a team (before the drop, or while its fuse runs)
@@ -5581,7 +5639,7 @@ let navInfo = { show: { base: true }, alert: {}, lit: null };   // filled by ren
 const groupEntries = gid => (GROUPS.find(g => g.id === gid)?.sys || []).filter(id => id !== 'base' && navInfo.show[id]);
 // Ruling 324-C: once every STATIC base on Kerros is SIGNAL's (and the Star Chart is open), RAID means the Star Chart
 // and the planet gets its own Colonies tab. A Rollback retakes the bases, so both revert by themselves.
-const kerrosHeld = () => { const B = S.worldBases || []; return B.length > 0 && B.every(b => b.cleared) && SNS.galaxyOpen(S); };
+const kerrosHeld = () => SNS.galaxyOpen(S);   // one rule: all of Kerros online in this run
 const sysOf = scr => (scr === 'subs' || scr === 'exped' ? 'crew' : scr);
 const crewOpen = () => subroutinesOpen() || SNS.expedOpen(S);
 // an expedition berth is free and a Subroutine could go
@@ -5796,9 +5854,6 @@ function renderOverlay() {
 }
 
 // Kerros globe: floating bar + STATIC base briefing
-// an owned base's "Raiding it again?" fold stays as the player left it across the map's re-renders
-const rrOpen = {};
-document.addEventListener('toggle', e => { const d = e.target; if (d && d.dataset && d.dataset.rr) rrOpen[d.dataset.rr] = d.open; }, true);
 // 8 Dec 2026 (owner): the World Map panel read as too much. Its top is the state and the raid; everything else sits in a
 // Details section that stays as the player left it (wpDetOpen, closed by default).
 const wpDetOpen = {};
@@ -5842,8 +5897,16 @@ function mkChip(x, held) {
 }
 // the top row of a base card: autopilot's chip (Easy, Even fight, Hard, Out of reach) and one short line of why; under it
 // the player's own read when it is the better one ("Steering it yourself: Even fight.")
+// item 185: two switches on the card of a base you held before a Rollback; both stay as they were for the next raid
+let raidHard = [];
+const HARD_TXT = { heavy_static: ['Dense Static', 'Buildings have 15% more health.'], overclocked_grid: ['Overclocked Grid', 'Enemy guns fire 20% faster.'] };
+function hardHtml(b) {
+  if (!SNS.RAID_HARD || b.cleared || !SNS.raidHardIds(b, SNS.RAID_HARD.ids, S).length) return '';
+  const n = raidHard.length;
+  return `<div class="wp-hard"><div class="small"><b>Make this raid harder</b> · ${n ? `+${n * 25}% loot` : '+25% loot for each'}</div>${SNS.RAID_HARD.ids.map(id => { const on = raidHard.includes(id); return `<button type="button" class="wh-b${on ? ' on' : ''}" data-act="raid_hard" data-id="${id}" aria-pressed="${on}"><i>${on ? '✓' : '+'}</i><span><b>${HARD_TXT[id][0]}</b><small>${HARD_TXT[id][1]}</small></span></button>`; }).join('')}</div>`;
+}
 function wpRead(b) {
-  const r = b.test ? null : bandRead(b), B = r && BAND_TXT[r.band];
+  const r = b.test ? null : bandRead(SNS.hardBase && !b.cleared ? SNS.hardBase(b, raidHard, S) : b), B = r && BAND_TXT[r.band];
   if (!B) return '';
   const ab = steerBand(r);
   return `<div class="wp-read"><span class="chip ${B[1]}" title="${esc(BAND_AUTO[r.band])}">${BAND_SHORT[r.band]}</span><span class="small wp-why">${esc(shortWhy(r))}</span></div>${ab ? `<div class="small wp-steer">${steerLine(b, r, ab, true)}</div>` : ''}`;
@@ -5851,7 +5914,7 @@ function wpRead(b) {
 const wsOpen = () => SNS.systemOpen(S, 'workshop');
 // The Plan raid block of a base card. part 'top' is the button (and an echo in progress); part 'info' is the scouting
 // cost and the echo note, which sit in the card's Details.
-function raidScoutButton(base, ready, loadCount, part, recommended) {
+function raidScoutButton(base, ready, loadCount, part) {   // the chosen base's own Raid button is the bright one; the Recommended box above is dull only while another base is chosen (Dec 26: for the same base both are bright, the lower one can stand out of view)
   const cost = base.test ? 0 : SNS.raidLaunchPower(S, base.tier);
   // echo reclaims: only on bases SIGNAL held before; never-held bases just get the raid button
   const E = base.test ? null : echoNow(), mine = !!(E && E.baseId === base.id), ok = !mine && canEchoBase(base);
@@ -5864,7 +5927,7 @@ function raidScoutButton(base, ready, loadCount, part, recommended) {
     ${mine ? echoBar(E) : ''}
     <div class="raid-btns">${base.cleared && !base.test ? `<button class="btn" data-act="visit_base" data-id="${esc(base.key || base.id)}" style="width:100%;min-height:var(--tap)">
       ${ico('base')} Visit base
-    </button>` : `<button class="btn ${!base.cleared && ready.length && !recommended ? 'primary' : ''}" data-act="raid_start" data-id="${base.id}" style="width:100%;min-height:var(--tap)" ${ready.length ? '' : 'disabled'}>
+    </button>` : `<button class="btn ${!base.cleared && ready.length ? 'primary' : ''}" data-act="raid_start" data-id="${base.id}" style="width:100%;min-height:var(--tap)" ${ready.length ? '' : 'disabled'}>
       ${ico('strike')} ${ready.length ? `Raid ${esc(base.name)} (${ready.length} ship${ready.length === 1 ? '' : 's'})` : SNS.stripLaunchNote(S) ? 'Dropships are retraining' : `Fill a Dropship first (${loadCount}/${SNS.dropCap(S)})`}
     </button>${!ready.length && SNS.stripLaunchNote(S) ? `<div class="small mute strip-why">${esc(SNS.stripLaunchNote(S))}</div>` : ''}`}${ok ? `<button class="btn echo-btn" data-act="echo_start" data-id="${base.id}" style="min-height:var(--tap)" title="SIGNAL's old relay codes retake it with no live fight: ${echoLootPct()}% of the loot, no Beryl. One echo at a time.">${ico('bandwidth')} Echo reclaim (${echoSecs(base)}s)</button>` : ''}</div>`;
 }
@@ -6106,7 +6169,7 @@ function renderWorldPanel(c) {
   wb.hidden = false;
   setHtml('worldbar', `
     ${tok('mast', 'sm')}
-    <b class="num" style="font-size:var(--fs-2)" title="${esc(KL.done ? "Every base on Kerros is online, and it stays SIGNAL's: STATIC prints no new ones. Raid them again for loot; the Star Chart is next." : "Bring every STATIC base on Kerros online. Each one stays SIGNAL's for the rest of the run.")}">Kerros · ${KL.done ? "SIGNAL's" : `${KL.on}/${KL.of} online`}</b>
+    <b class="num" style="font-size:var(--fs-2)" title="${esc(KL.done ? "Every base on Kerros is online, and it stays SIGNAL's: STATIC prints no new ones. The Star Chart is next." : "Bring every STATIC base on Kerros online. Each one stays SIGNAL's for the rest of the run.")}">Kerros · ${KL.done ? "SIGNAL's" : `${KL.on}/${KL.of} online`}</b>
     ${lockBase ? `<span class="whint"><b>Overwrite Rustwall Outpost first.</b> The rest of the map opens once it is online.</span>` : `<span class="whint"><span class="world-pointer-hint">Drag to rotate · Scroll to zoom</span><span class="world-touch-hint">Drag to rotate · Pinch to zoom</span></span>
     <div class="world-zoom" role="group" aria-label="Globe zoom">
       <button class="btn" data-act="world_zoom" data-v="out" aria-label="Zoom out" title="Zoom out">−</button>
@@ -6127,11 +6190,12 @@ function renderWorldPanel(c) {
   const shownTab = wp.dataset.tab;
   setHtml('worldpanel', `${groupStrip()}
     <div class="wp-content">
-    ${rec ? `<div class="card s-threat wp-rec" style="margin-bottom:0"><div class="wp-rec-row"><div class="wp-rec-txt"><div class="small mute">Recommended target</div><b>${esc(rec.name)}</b> <span class="chip red">Mk ${rec.tier}</span>${(() => { const r = bandRead(rec), ab = steerBand(r), k = r && (ab || r.band), B = k && BAND_TXT[k]; return B ? ` <span class="chip ${B[1]}" title="${esc(ab ? `Steering it yourself: ${BAND_SHORT[ab]}. ${BAND_AUTO[r.band]}.` : BAND_AUTO[k])}">${BAND_SHORT[k]}${ab ? ' if you steer' : ''}</span>` : ''; })()}</div><button class="btn ${ready.length && (!b || b.id === rec.id || b.cleared) ? 'primary' : ''}" data-act="raid_start" data-id="${rec.id}" ${ready.length ? '' : 'disabled'} title="${esc(ready.length ? `Plan a raid on ${rec.name}` : 'Fill a Dropship first')}">${ico('strike')} Raid</button></div></div>` : ''}
+    ${rec ? `<div class="card s-threat wp-rec" style="margin-bottom:0"><div class="wp-rec-row"><div class="wp-rec-txt"><div class="small mute">Recommended target</div><b>${esc(rec.name)}</b> <span class="chip red">Mk ${rec.tier}</span>${(() => { const r = bandRead(rec), ab = steerBand(r), k = r && (ab || r.band), B = k && BAND_TXT[k]; return B ? ` <span class="chip ${B[1]}" title="${esc(ab ? `Steering it yourself: ${BAND_SHORT[ab]}. ${BAND_AUTO[r.band]}.` : BAND_AUTO[k])}">${BAND_SHORT[k]}${ab ? ' if you steer' : ''}</span>` : ''; })()}</div><button class="btn ${ready.length && (!b || b.cleared || b.id === rec.id) ? 'primary' : ''}" data-act="raid_start" data-id="${rec.id}" ${ready.length ? '' : 'disabled'} title="${esc(ready.length ? `Plan a raid on ${rec.name}` : 'Fill a Dropship first')}">${ico('strike')} Raid</button></div></div>` : ''}
     ${lockBase ? '' : dailyContractCardHtml(ready.length, false)}
     ${`<div class="card s-cyan" style="margin-bottom:0">
       ${head('compass', 'STATIC Bases', `${bases.filter(x => x.cleared).length}/${bases.length} online</span><span class="wp-stars" title="Stars earned on every Kerros base">★ ${SNS.kerrosMarks ? SNS.kerrosMarks(S) : 0}/${3 * bases.length}`)}
       <div class="small mute wp-gain-all" style="margin:0 0 6px">${esc(SNS.nodeTotalText(S))}</div>
+      ${lockBase ? '' : chartLineHtml()}
       <div class="wp-list">
         ${bases.map(x => { const p = prof(x); const held = lockBase && x.id !== lockBase.id; return `<button class="wp-item${x.id === selWorldBase ? ' sel' : ''}${x.cleared ? ' cleared' : ''}${held ? ' locked' : ''}" ${held ? 'disabled aria-disabled="true"' : `data-act="pick_world" data-id="${x.id}"`} style="min-height:var(--tap)${held ? ';opacity:.4' : ''}" title="${held ? 'Locked until Rustwall Outpost is online. ' : ''}"${esc(`${p.def} defense${p.def === 1 ? '' : 's'} · ${p.masts} mast${p.masts === 1 ? '' : 's'} · ${x.region}`)}">
           ${tok(x.cleared ? 'good' : 'threat', 'sm')}
@@ -6148,21 +6212,21 @@ function renderWorldPanel(c) {
       <div class="card s-${b.cleared ? 'good' : 'threat'} wp-base" style="margin-bottom:0">
         ${head(b.test ? 'strike' : b.cleared ? 'good' : 'threat', esc(b.name), `${heldPips(b)}<span class="chip ${b.test ? 'or' : b.cleared ? 'gd' : 'red'}">${b.cleared ? (b.test ? 'Beaten · ' : 'Online · ') : ''}Mk ${b.tier}</span>`)}
         ${!b.test && b.cleared && S.siege && S.siege.target === b.key ? `<div class="wp-siege">${ico('threat')}<span><b>Under siege:</b> STATIC is jamming a quarter of its output right now. Lost so far: <i data-siegelost="total"></i>.</span><button class="btn sm primary" data-act="siege_review">Deal with it</button></div>` : ''}
-        ${wpRead(b)}
-        ${b.test || b.cleared || (b.postures || []).length ? '' : counterTipHtml()}
-        ${raidScoutButton(b, ready, loadCnt, 'top', !!rec && rec.id === b.id)}
-        ${b.test ? '' : `<div class="wp-loot" title="Inside (+25% for every structure overwritten intact)"><span class="small mute">Inside</span><div class="chips">${Object.entries(SNS.raidLootPreview(S, b)).filter(([, v]) => v > 0).map(([k, v]) => `<span class="chip">${rc(k, '+' + fmt(v))}</span>`).join('')}</div></div>`}
+        ${b.cleared && !b.test ? '' : wpRead(b)}
+        ${b.test || b.cleared ? '' : counterTipHtml(b) + raidEliteHtml(b) + hardHtml(b)}
+        ${raidScoutButton(b, ready, loadCnt, 'top')}
+        ${b.test || b.cleared ? '' : `<div class="wp-loot" title="Inside (+25% for every structure overwritten intact)"><span class="small mute">Inside</span><div class="chips">${Object.entries(SNS.raidLootPreview(S, b, raidHard)).filter(([, v]) => v > 0).map(([k, v]) => `<span class="chip">${rc(k, '+' + fmt(v))}</span>`).join('')}</div></div>`}
         ${nb ? `<div class="small wp-node" title="${esc(nb.text)}"><b style="color:#6ee7b7">Signal Node:</b> ${esc(nb.text)}</div>` : ''}
         ${b.test || b.cleared ? '' : `<div class="small wp-gain">${esc(SNS.nodeText(S))}</div>`}
         <details class="wp-details" data-wpd="${esc(b.id)}"${wpDetOpen[b.id] ? ' open' : ''}>
           <summary>Details <span class="mute" aria-hidden="true">▾</span></summary>
           ${!b.test && !b.cleared && wasHeld(b) ? `<div class="small echo-held" title="SIGNAL brought this base online in an earlier run, so its wall stays broken: it keeps its Mk without the extra wall HP and damage.">${ico('good')} Wall broken: SIGNAL held this base before</div>` : ''}
           <p class="small mute" style="margin:0 0 8px">${esc(b.region)} · ${esc(b.desc)}</p>
-          ${b.test ? '' : b.cleared ? `<details class="small rr-again" data-rr="${esc(b.id)}"${rrOpen[b.id] ? ' open' : ''}><summary>Yours now. Raiding it again? How it reads</summary>${bandHtml(b)}</details>` : bandHtml(b)}
+          ${b.test || b.cleared ? '' : bandHtml(b)}
           ${nb && times ? `<div class="small mute" style="margin:0 0 8px">Signal Node bonus active ×${SNS.liberationFrac(times).toFixed(2)} (overwritten ${times}×)</div>` : ''}
           ${nb && !times ? '<div class="small mute" style="margin:0 0 8px">Signal Node bonus: permanent once online</div>' : ''}
-          <div class="small" style="font-weight:700;margin-bottom:4px">${b.cleared ? 'Threat profile if you raid it again' : 'Threat profile'}</div>
-          ${!b.test && (b.key !== 'rustwall' || b.wave > 1) ? '<p class="small mute" style="margin:0 0 6px">Its defenses scale partly with your fleet’s firepower. The band above already counts that: a stronger fleet still reads better.</p>' : ''}
+          <div class="small" style="font-weight:700;margin-bottom:4px">${b.cleared && !b.test ? 'What stood here' : 'Threat profile'}</div>
+          ${!b.test && !b.cleared && (b.key !== 'rustwall' || b.wave > 1) ? '<p class="small mute" style="margin:0 0 6px">Its defenses scale partly with your fleet’s firepower. The band above already counts that: a stronger fleet still reads better.</p>' : ''}
           <div class="chips" style="margin-bottom:8px">
             <span class="chip ${b.cleared ? '' : 'red'}">${P.def} defense${P.def === 1 ? '' : 's'}</span>
             ${P.masts ? `<span class="chip ${b.cleared ? '' : 'red'}">${P.masts} Static Mast${P.masts === 1 ? '' : 's'} (jamming)</span>` : ''}
@@ -6171,12 +6235,12 @@ function renderWorldPanel(c) {
             ${P.hard ? `<span class="chip ${b.cleared ? '' : 'red'}">${P.hard} hardened defense${P.hard === 1 ? '' : 's'}</span>` : ''}
             <span class="chip cy">Arena ${b.arenaR}m</span>
           </div>
-          ${SNS.RAID_STAGES ? stagePlanHtml(b, P) : ''}
-          ${postureHtml(b.postures)}
-          ${b.test ? '' : `<div class="small mute" style="margin-bottom:8px">Loot is +25% for every structure overwritten intact${SNS.raidYieldMul(S).alloy > 1.01 ? ` · <span title="Loot has a floor worth minutes of your own income, so raids keep paying as your economy grows. The Citadel is worth at least ${Math.round(SNS.raidYieldSeconds() / 60 * 10) / 10} minutes of income; easier bases pay their share of that.">scaled to your economy</span>` : ''}.</div>`}
-          ${chan && !b.test ? `<div class="small mute" style="margin-bottom:10px">${ico('sub')} Broadcasts on the <b style="color:#e9d5ff">${esc(chan.name)}</b> channel: overwrite it for ${esc(chan.name)} intercepts${P.vaults ? `, plus one per Ledger Archive taken` : ''}.</div>` : ''}
+          ${SNS.RAID_STAGES && (b.test || !b.cleared) ? stagePlanHtml(b, P) : '' /* no plan for a raid on a base that is online */}
+          ${b.test || !b.cleared ? postureHtml(b.postures) : ''}
+          ${b.test || b.cleared ? '' : `<div class="small mute" style="margin-bottom:8px">Loot is +25% for every structure overwritten intact${SNS.raidYieldMul(S).alloy > 1.01 ? ` · <span title="Loot has a floor worth minutes of your own income, so raids keep paying as your economy grows. The Citadel is worth at least ${Math.round(SNS.raidYieldSeconds() / 60 * 10) / 10} minutes of income; easier bases pay their share of that.">scaled to your economy</span>` : ''}.</div>`}
+          ${chan && !b.test && !b.cleared ? `<div class="small mute" style="margin-bottom:10px">${ico('sub')} Broadcasts on the <b style="color:#e9d5ff">${esc(chan.name)}</b> channel: overwrite it for ${esc(chan.name)} intercepts${P.vaults ? `, plus one per Ledger Archive taken` : ''}.</div>` : ''}
           ${!b.test && (b.cleared || S.outposts?.[b.key]?.offline) ? `<button class="btn buy" data-act="visit_base" data-id="${esc(b.key)}" style="width:100%;margin-bottom:8px;min-height:var(--tap)">${ico('base')} ${S.outposts?.[b.key]?.offline ? 'View Occupied Outpost' : `Visit & Build ${esc(/outpost$/i.test(b.name) ? b.name : b.name + ' Outpost')}`}</button>` : ''}
-          ${raidScoutButton(b, ready, loadCnt, 'info')}
+          ${b.cleared && !b.test ? '' : raidScoutButton(b, ready, loadCnt, 'info')}
         </details>
       </div>` : ''}
     ${!lockBase ? `<details class="wp-details wp-prov" data-wpd="__proving"${wpDetOpen.__proving || (b && b.test) ? ' open' : ''}><summary>Proving Grounds <span class="mute">· test bases</span> <span class="mute" aria-hidden="true">▾</span></summary><div class="card s-alloy" style="margin-bottom:0">
@@ -7522,8 +7586,9 @@ const HELP = [
     <p><b>Recon drones</b> (research Recon Drones) also fly from the Strip: Sweep (5 min), Patrol (30 min) or Deep Scan (2 h). They bring back Data and Salvage, and the longer flights find Beryl, Intercepts and Subroutines. They relaunch on their own.</p>` },
   { k: 'raids', icon: 'strike', t: 'Raids', b: () => `
     <p>Every STATIC base can be raided from the start: there are no timers on attacking, only Power, troops, Signal and difficulty. Raids on bases you already hold pay their loot again, but no Beryl.</p>
+    <p><b>Make it harder.</b> After a Rollback, the card of a base you held before has two switches. <b>Dense Static</b>: its buildings have 15% more health. <b>Overclocked Grid</b>: its guns fire 20% faster. Each one pays 25% more loot.</p>
     <p>The Pipeline and chamber bars run in <b>work cycles</b>; the thin line under each is the real progress.</p>
-    <p>Open the <b>World Map</b>, pick a STATIC base and press <b>Scout</b>. Scouting is free and the clock is paused: left click structures to read their range, damage and jamming fields.</p>
+    <p>Open the <b>World Map</b>, pick a STATIC base and press <b>Scout</b>. Scouting is free and the clock is paused: left click structures to read their range, damage and jamming fields. The <b>Tip</b> on a base card counts its structures and names the trooper that hits them hardest.</p>
     <ol>${SNS.RAID_STAGES ? `<li><b>Topple the Static Masts.</b> The <b>Quota Core</b> is sealed while any mast stands: nothing hurts it. Each mast you topple cracks its firewall ${crackPct()}% and clears its red static.</li>
     <li><b>Break the firewall.</b> Shoot the Quota Core down to 0%. The last mast's fall locks the base down: a lockdown team leaves the core${SNS.STAGE_TUNE && SNS.STAGE_TUNE.pulse ? `, and from Mk ${SNS.STAGE_TUNE.pulse.from} the core's purge pulse hits every trooper at its foot after a red warning ring (run them out with Move; Brace halves it; a Blackout on the core holds it)` : ''}. A base with no mast starts here.</li>` : '<li><b>Break the firewall.</b> Shoot the <b>Quota Core</b> down to 0%. Every <b>Static Mast</b> you topple cracks it by 15% and clears its red static.</li>'}
     <li><b>Read the garrison.</b> STATIC posts troops round its buildings: <b>Conscripts</b> (rifles; Reprint Bays print more), <b>Wardens</b> (heavy shields plugging the gaps between buildings, from Mk 3), <b>Assessors</b> (marksmen inside a Static Mast's jamming, from Mk 3) and <b>Collectors</b> (fast melee packs walking a patrol route, from Mk 2, who go for beacons and wounded troopers). Mobile guards investigate nearby attacks and then return to their posts or patrols. Assessors hold their ground and cover the approach.${SNS.FACTION_ROSTER && SNS.FACTION_SHORT ? ` An alien base posts its own troops in the same roles, just as strong: ${['mycelia', 'archon', 'null'].map(f => `the ${SNS.FACTION_SHORT[f]}'s ${['conscript', 'warden', 'assessor', 'collector'].map(k => `<b>${SNS.FACTION_ROSTER[f][k].plural}</b>`).join(', ')}`).join('; ')}, in that order.` : ''}</li>
@@ -7532,7 +7597,8 @@ const HELP = [
     <ul><li><b>Launching:</b> press <b>Launch</b> on a squad card to land on the side with the least defense, or select the card and ${raidUsesTouch ? 'tap' : 'click'} the outer ring${bcOpen('beacon') ? " (or inside a Relay Beacon's bubble)" : ''} to pick the spot yourself. Your first launch or broadcast starts the ${Math.floor(SNS.RAID_CLOCK / 60)}:00 clock. After your first win each launch burns a little Power.</li>
     <li><b>Command:</b> squads fight on their own. Right click (or tap) ground to attack-move, or a structure to focus it. A selects every squad.${ordersOn() ? ` The orders above the squad cards: <b>Move</b>${raidUsesTouch ? '' : ' (V)'} runs a squad to a spot without stopping to fight, <b>Hold</b>${raidUsesTouch ? '' : ' (H)'} keeps it where it stands, <b>Retreat</b>${raidUsesTouch ? '' : ' (X)'} runs it back to a Relay Beacon or its landing point, and <b>Auto</b> lets it pick its own targets again.` : ''}</li>
     <li><b>Squad skills:</b> each squad has one skill from its loadout (Breach Charge, Suppressing Fire, Triage, Mark Target, Rocket Salvo, Brace, Feedback). ${raidUsesTouch ? 'Tap the skill button on its card.' : 'Press <b>F</b> or the button on its card.'}</li>
-    <li><b>Static:</b> troops standing in a jamming field fire 25% slower, and a Lantern broadcast sent into it is spent for nothing.</li>
+    <li><b>Combos:</b> stun a target with Blackout, then plant a Breach Charge on it: 50% more damage. Mark a target, then Spike it: the Spike jumps twice. Put a Surge over your squads in the uplink ring: the hold runs 25% faster.</li>
+    <li><b>Static:</b> troops standing in a jamming field fire 25% slower, and a Lantern broadcast sent into it is spent for nothing. A structure that sticks out of the field can be hit on the part outside.</li>
     <li><b>Quota response:</b> when your fleet out-guns a base, each standing Reprint Bay prints a <b>response team</b> of heavies sized to your fleet a few seconds after your first drop or your first broadcast. The target card warns you, and the raid header counts it down. Break the bay first: ${bcOpen('spike') ? `land beside it and Spike it (until a squad lands it takes ${bcPct('bayOrbit')} from broadcasts)` : 'land beside it'}${bcOpen('blackout') ? '. Blackout holds the print while the bay sleeps (5 s), so fire it in the last seconds of the countdown and finish the bay' : ''}.</li>
     <li><b>Pull out</b> any time, but a pull-out keeps only ${lootPct('pullOut')} of the loot and no Beryl (so does a raid whose clock runs out). Structures broken before any squad has landed pay ${lootPct('orbit')} of their loot, and a base raided in the last ${lootMins()} minutes pays ${lootPct('recent')}. Fallen troops must be refitted at the Barracks.</li></ul>` },
   { k: 'lantern', icon: 'mast', t: 'The Lantern & broadcasts', b: () => `
@@ -7546,8 +7612,8 @@ const HELP = [
   { k: 'world', icon: 'compass', t: 'Signal Nodes & the World Map', b: () => `
     <p>Each STATIC base you overwrite comes <b>online as a Signal Node</b> and pays a <b>permanent bonus</b> (shown on its briefing card): more Alloy, cheaper troops, extra Data and Beryl, stronger squads and more.</p>
     <p>Your first base online <b>doubles Alloy and Power</b>. Each further base or Star Chart system adds +${Math.round(SNS.NODE_INCOME.per * 100)}%. Past ${SNS.NODE_INCOME.full} it is +${Math.round(SNS.NODE_INCOME.per * SNS.NODE_INCOME.rest * 100)}%. A Rollback starts the count again.</p>
-    <p>Kerros has ${SNS.KERROS_BASES} STATIC bases. Each one you bring online <b>stays SIGNAL's</b> for the rest of the run, as an outpost you can visit and build on: STATIC prints no new ones. A higher Mk means a tougher garrison. Raid a base you hold again for its loot; it is a calmer fight than the first (no stage teams, no purge pulse).</p>
-    <p>With all ${SNS.KERROS_BASES} online, Kerros is done: <b>+5 Beryl</b> (once a run) and the <b>Star Chart</b> opens. Every Star Chart system you take is one more Signal Node toward the Rollback (${SNS.ROLLBACK_MIN} in all). A Rollback resets Kerros: the next run starts with all ${SNS.KERROS_BASES} bases in STATIC's hands again.</p>
+    <p>Kerros has ${SNS.KERROS_BASES} STATIC bases. Each one you bring online <b>stays SIGNAL's</b> for the rest of the run, as an outpost you can visit and build on: STATIC prints no new ones. A higher Mk means a tougher garrison. After a Rollback STATIC holds them again, and you can raid them again for loot.</p>
+    <p>With all ${SNS.KERROS_BASES} online, Kerros is done: <b>+5 Beryl</b> (once a run) and the <b>Star Chart</b> opens. Every Star Chart system you take is one more Signal Node toward the Rollback (${SNS.ROLLBACK_MIN} in all). A Rollback resets Kerros: the next run starts with all ${SNS.KERROS_BASES} bases in STATIC's hands again, and the Star Chart stays closed until they are all back online.</p>
     <p>After your first overwrite, crewed dropships hit STATIC supply convoys while you are away. Your first six Signal Nodes make sorties run more often.</p>` },
   { k: 'research', icon: 'data', t: 'Research Lattice & Subroutines', b: () => `
     <p><b>Research</b> decides <b>what</b> you can do: new units, rule changes (Field Triage, Shaped Charges, Rangefinders, Static Dampers, Reprint Jammer...) and a few small capped boosts. Three branches: <b>Arsenal</b>, <b>Logistics</b> and <b>Spectrum</b>, each with three sub-branches you can collapse. A project opens once the projects it grows from are done. In a <b>Fork</b> pair, starting one seals the other. A <b>NEW</b> tag marks the projects added on 8 Dec 2026, until you tap them.</p>
@@ -7577,7 +7643,7 @@ const HELP = [
     <p><b>Intercepts</b> are captured Ledger transmissions. You get them from Ledger Archives, from every base you overwrite (each region broadcasts on its own channel) and from long recon flights.</p>
     <p>Every copy you hold adds a small bonus to one stat for this run, with diminishing returns. Each overwrite also earns a <b>Decode Charge</b>: spend one and a few copies to raise an intercept's decoded level, which is <b>permanent</b> and survives Rollback.</p>` },
   { k: 'galaxy', icon: 'route', t: 'Star Chart & factions', b: () => `
-    <p>The <b>Star Chart</b> opens once all of Kerros is online, and only then: it is your dominion over the home system that lets SIGNAL reach other systems. Three civilisations share the Meridian Cluster with SIGNAL: the <b>${esc(SNS.FACTIONS.mycelia.name)}</b>, the <b>${esc(SNS.FACTIONS.archon.name)}</b> and <b>${esc(SNS.FACTIONS.null.name)}</b>. Every system you hold adds to every income and mines <b>Isotopes</b>.</p>
+    <p>The <b>Star Chart</b> is open while all ${SNS.KERROS_BASES} bases on Kerros are online in this run, and only then: it is your dominion over the home system that lets SIGNAL reach other systems. Three civilisations share the Meridian Cluster with SIGNAL: the <b>${esc(SNS.FACTIONS.mycelia.name)}</b>, the <b>${esc(SNS.FACTIONS.archon.name)}</b> and <b>${esc(SNS.FACTIONS.null.name)}</b>. Every system you hold adds to every income and mines <b>Isotopes</b>.</p>
     <p>Pick a star to see it. The side panel's <b>System</b> tab puts the one thing to do there at the top (survey, claim, terraform, land a Colony Pack, raid, or visit its colony), and says what has to come first; under it, what holding the system pays and how it falls. A star out of jump range names the system to take first. The <b>Faction</b> tab is your standing with whoever owns it; the chips along the top open each faction directly.</p>
     <ul><li><b>Relation</b> runs from -100 to 100 for each faction, capped by your treaty.</li>
     <li><b>Treaties</b> go ${SNS.TREATIES.map(esc).join(' → ')}. Each step lifts the cap and pays for good; signing one can cost relation with that faction's rivals.</li>
@@ -7635,13 +7701,20 @@ const HELP = [
     const v = SNS.defenseView ? SNS.defenseView(S) : null, roles = v ? v.roles.map(r => `${esc(r.short)} (${esc(r.summary.toLowerCase())})`).join(', ') : 'Autocannon, Rail, Arc or Repair';
     return `
     <p><b>What attacks.</b> Every 30 to 45 minutes of play, once the guide is done and one Defense Turret stands, a team appears on the radar. It is a team from a faction that has met SIGNAL: STATIC first, then the Brood, the Synod, the Swarm and the Null as the game goes on. The briefing names the faction and lists its units.</p>
+    <p><b>Your two tools.</b> Between the Command Laser and Send squads there is room for two tools. Overcharge and Decoy are there from the start. Every Lantern broadcast you unlock in raids can take a place: open Defense details and tap a card. A broadcast costs Signal and costs more each time you repeat it in a fight. The Relay Beacon stays with the raids.</p>
+    <p><b>Orders for your squads.</b> From the third fight in which you send your squads, their button becomes Orders. Move: they run to the side of the attack and fight there. Hold: they stand guard at Forward Command. Aim: every squad shoots the attacker you marked, or the toughest one, until it falls. Without an order they pick their own targets.</p>
+    <p><b>Call them now.</b> After your first attack, the Base Defense card has this button. It starts the next attack at once, twice an hour of play at most. A called attack pays 25% more Alloy, Power and Salvage, and no Beryl.</p>
     <p><b>From where.</b> Each team comes from one side of the base: North, East, South or West. The briefing shows that side with a red arrow on a small map of your base. Turrets and walls on that side matter most.</p>
     <p><b>What the numbers mean.</b> <b>Defense rating</b> is Forward Command, your turrets and your walls as one number; tap it to see the parts. <b>Their force</b> is the team's number. Under the two bars is the verdict: the game runs eight quick test fights with your turrets alone and eight with every button pressed, and says how many you hold.</p>
-    <p><b>Waves.</b> An attack comes in three waves, in the first world in two. The last is the largest. When a wave is beaten you get a short breather, and the line at the top counts down to the next.</p>
+    <p><b>Waves.</b> An attack comes in three waves, in the first world in two. The last is the largest. The line at the top says which wave you are in.</p>
+    <p><b>Between waves.</b> From your second attack on, a beaten wave lets you pick one of three. <b>Repair</b> gives buildings, turrets and walls 40% health back, and what was knocked out stands up again. <b>Recharge</b> makes every button ready, and the next Overcharge lasts twice as long. <b>One more wall</b> stands in their way until the attack is over. No clock runs: the next wave waits for your pick.</p>
     <p><b>Red rings.</b> A red ring on the ground shows where a heavy shot will land a moment later. An Arc turret's stun stops the shot, and a Decoy draws it away.</p>
     <p><b>Bosses.</b> Every fifth attack brings a boss in its last wave. It has four times the health of its kind and one attack: a wide red ring that hits everything inside it. A stun stops the blow; after that the boss shakes stuns off for 7 seconds. While the boss stands, the others hit half again as hard. Tap it: while it is marked, they do not.</p>
-    <p><b>Broken!</b> Nobody stands under fire for ever. After 8 seconds of hits an attacker's plating breaks, a boss's after 25. Then every hit counts three times.</p>
-    <p><b>Stars and the banner.</b> A turret earns a star for every three attacks held, three at most. Each star makes it 4% stronger. Moving it keeps its stars. Hold five attacks in a row and a banner flies over your base. A loss halves the row; it never takes a star.</p>
+    <p><b>Elites.</b> From the third world on, most attacks bring one elite in the second wave. A mark over its head says which. ${eliteMark('shielded')} <b>Shielded</b> takes little damage until a stun or the Command Laser breaks its shield. ${eliteMark('commander')} <b>Commander</b>: the others hit 15% harder while it stands. ${eliteMark('splitter')} <b>Splitter</b>: when it falls, two small ones stand up. Their force on the briefing counts it.</p>
+    <p><b>Elites in raids.</b> A STATIC base from Mk 3 up has one elite too, with the same mark. The base's card says which one.</p>
+    <p><b>Officer Tack.</b> Now and then an officer of STATIC leads the attack himself. He remembers who won the last time. The first time you hold against him he pays 3 Beryl. He never leads two attacks in a row.</p>
+    <p><b>Broken!</b> Nobody stands under fire for ever. After 8 seconds of hits an attacker's plating breaks, an elite's after 6, a boss's after 25. Then every hit counts three times.</p>
+    <p><b>Stars and the banner.</b> A turret earns a star for every three attacks held, three at most. Each star makes it 4% stronger. Moving it keeps its stars. Hold five attacks in a row and a banner flies over your base. A loss halves the row; it never takes a star. Each attack held in a row makes the next one a little larger, and its reward too.</p>
     <p><b>Tap to aim.</b> Tap an attacker in the fight. Every turret that reaches it aims at it for 6 seconds and hits it half again as hard. The Command Laser follows your mark too.</p>
     <p><b>Your three choices.</b> Nothing is timed: the attack waits as long as you like.<br>
     <b>Auto-Defend</b> settles it at once and pays 75% of the reward. Your turrets win it when they held at least 4 of their 8 test fights.<br>
@@ -7649,7 +7722,7 @@ const HELP = [
     <b>Place walls</b> is optional. Put up to 6 walls on the team's path, then choose. A fully blocked path makes attackers break through; an open path makes them walk the route you set. A wall is also cover: shots over a standing wall do half damage.</p>
     <p><b>What you win.</b> A bounty of Alloy, Power and Salvage, and a <b>Victory boost</b>: output +15% for 30 minutes, and turrets that fire 20% faster in your next defense.</p>
     <p><b>What you lose.</b> Nothing is destroyed. Nothing is taken. Buildings and walls come back after every fight. A loss only cuts output by 15% for 5 minutes.</p>
-    <p><b>Turret roles.</b> Each Defense Turret can be set to ${roles}. Change them any time under Defense details.</p>
+    <p><b>Turret roles.</b> Each Defense Turret can be set to ${roles}. Change them any time under Defense details. The tip on the briefing counts the team and names the role that hits it hardest.</p>
     <p><b>Where to find it.</b> While an attack waits, the red bubble over Forward Command and its Defense button open the briefing.</p>
     <p><button class="btn" data-act="def_explain">Hear Caret explain the briefing again</button></p>`;
   } },
@@ -7768,7 +7841,7 @@ function sCommand(c) {
               <div class="kv"><span>Permanent Alloy, Power and Data</span><b style="color:var(--good)">+${now}% → +${next}%</b></div>
               <div class="kv"><span>Doctrine Points to spend</span><b style="color:var(--good)">${gain ? '+' + gain : `${need - nodes} more node${need - nodes === 1 ? '' : 's'} first`}</b></div>
               ${nextMs ? `<div class="kv kv-wrap"><span>Milestone #${nextMs.n}</span><b style="color:var(--good)">${esc(nextMs.text)}</b></div>` : ''}
-              <div class="small mute">Kerros holds ${SNS.KERROS_BASES} Signal Nodes; each Star Chart system you take is one more. Every node past ${need} adds more DP.</div>
+              <div class="small mute">Kerros holds ${SNS.KERROS_BASES} Signal Nodes; each Star Chart system you take is one more. Every node past ${need} adds more DP.${SNS.galaxyOpen(S) ? ` After a Rollback the Star Chart opens again once all ${SNS.KERROS_BASES} are back online.` : ''}</div>
             </div>`;
           })()}
         </div>
@@ -8599,10 +8672,23 @@ function factionAnswerHtml(fid, pv) {
   return bits.length ? `<div class="small band-resp">${ico('threat')}<span><b>${esc(fr.name)}.</b> When its ${esc(what)} fall, ${esc(bits.join(', '))}.</span></div>` : '';
 }
 // Ruling 301: a base with no posture of its own still gets one line saying which unlocked unit shines there
-function counterTipHtml() {
-  const tip = [['sniper', 'Turrets guard it: Spotters (Overwatch) outrange them.'], ['rocket', 'Armoured structures: Rocketeers (Breacher) hit them 30% harder.'],
-    ['lancer', 'Gunners (Fire Team) are strong against light targets and shields.']].find(([u]) => SNS.unitUnlocked(S, u));
-  return tip ? `<div class="small wp-counter">${ico(tip[0])} <b>Counter:</b> ${esc(tip[1])}</div>` : '';
+// Item 188: counted from the base itself: "8 of 12 are armored. Rocketeers hit them 30% harder."
+const COUNTER_WHO = { rocket: 'Rocketeers', bulwark: 'Bulwarks', sniper: 'Spotters', lancer: 'Gunners' };
+function counterTipHtml(b) {
+  const h = SNS.raidCounter ? SNS.raidCounter(S, b) : null; if (!h) return '';
+  const say = h.what === 'guns' ? `${h.n} gun${h.n === 1 ? ' guards' : 's guard'} it. ${COUNTER_WHO[h.unit]} hit ${h.n === 1 ? 'it' : 'them'} ${h.pct}% harder.`
+    : `${h.n === h.of && h.n > 1 ? `All ${h.n} are` : `${h.n} of ${h.of} ${h.n === 1 ? 'is' : 'are'}`} ${h.what}. ${COUNTER_WHO[h.unit]} hit ${h.n === 1 ? 'it' : 'them'} ${h.pct}% harder.`;
+  return `<div class="small wp-counter">${ico(h.unit)} <b>Tip:</b> ${esc(say)} <span class="mute">${h.aboard ? `${h.aboard} aboard.` : 'None aboard.'}</span></div>`;
+}
+// Item 182 in raids: the elite of a STATIC garrison, with the mark it also carries over its head
+const RAID_ELITE_LINES = {
+  shielded: 'Shielded elite: a stun breaks its shield at once.',
+  commander: 'Commander elite: the others hit 15% harder. Take it down first.',
+  splitter: 'Splitter elite: when it falls, two small ones stand up.',
+};
+function raidEliteHtml(b) {
+  const k = SNS.raidEliteKind ? SNS.raidEliteKind(S, b) : null;
+  return k ? `<div class="small wp-counter">${eliteMark(k)} ${esc(RAID_ELITE_LINES[k])}</div>` : '';
 }
 function postureHtml(keys) {
   const list = (keys || []).map(k => SNS.POSTURES && SNS.POSTURES[k]).filter(Boolean);
@@ -8930,6 +9016,12 @@ function hudTrue(k) {
 function setHudNum(el, text) {
   if (el.textContent !== text || !el.firstElementChild) el.innerHTML = text.replace(/\d/g, '<i class="dg">$&</i>');
 }
+function tickHudRates() {
+  for (const er of hudRateEls) {
+    const v = S.rate && S.rate[er.dataset.hudr];
+    if (v != null) setHudNum(er, '+' + (er.closest('#hud') ? fmtHud : fmt)(v) + '/s');
+  }
+}
 function tickHudCounters(fdt) {
   if (!S) return;
   if (S !== hudS || (S.rollbacks || 0) !== hudRb) { hudDisp = {}; hudS = S; hudRb = S.rollbacks || 0; }
@@ -9101,11 +9193,7 @@ function updateLiveBars() {
       }
       if (S.galaxy && S.galaxy.empires) for (const f of galAllFids(S.galaxy)) { const E = S.galaxy.empires[f]; if (E && !isUnallyable(f)) setLiveBar('rel_' + f, (E.rel + 100) / 200, galRelText(f, E)); }
     }
-    for (const er of hudRateEls) {
-      const k = er.dataset.hudr;
-      if (S.rate[k] == null) continue;
-      setHudNum(er, '+' + fmt(S.rate[k]) + '/s');
-    }
+    tickHudRates();
   }
 
   // Pipeline engine meters (context panel and Pipeline screen)
@@ -9912,14 +10000,16 @@ function defenseCardHtml() {
       <div class="df-opt df-btns"><button class="btn sm primary" data-act="sweep_jump" data-id="hq">Back to the fight</button></div></div>`;
   }
   if (a) {
-    const who = a.roster.map(r => r.boss ? esc(r.name) : `${r.count} ${esc(r.name.replace(/^STATIC /, ''))}${r.count === 1 ? '' : 's'}`).join(' · ');
+    const who = a.roster.map(r => r.boss || r.elite ? esc(r.name) : `${r.count} ${esc(r.name.replace(/^STATIC /, ''))}${r.count === 1 ? '' : 's'}`).join(' · ');
     return `<div class="def-card alert${performance.now() < defLitUntil ? ' flash' : ''}">${head.replace('<button class="btn sm ghost" data-act="def_open">Defense details</button>', '<button class="btn primary df-go" data-act="def_focus">Answer the attack</button>')}
       <div class="df-line"><b>${esc(a.factionName)} attack from the ${esc(a.flankLabel)}</b> · ${who}</div>
       ${a.verdict ? `<div class="df-line">${esc(a.verdict.lines.alone)}</div><div class="df-line">${esc(a.verdict.lines.fight)}</div>` : ''}
       <div class="df-opt"><span>No timer. ${esc(a.stakes || '')}</span></div></div>`;
   }
   const last = v.last ? `<div class="df-line mute">${v.last.result === 'win' ? 'Held' : 'Pushed back'}${v.last.coachLine ? ': ' + esc(v.last.coachLine) : ''}</div>` : '';
-  return `<div class="def-card">${head}<div class="df-line mute">Next attack in about ${defMins(v.nextAlertIn)} minute${defMins(v.nextAlertIn) === 1 ? '' : 's'} of play.</div>${last}</div>`;
+  // item 180: the player may start it now, twice an hour
+  const c = v.call, call = c && c.shown ? `<div class="df-opt"><button type="button" class="btn sm${c.left ? ' primary' : ''}" data-act="def_call" ${c.left ? '' : 'disabled'}>Call them now</button><span>${c.left ? `Pays ${c.pct}% more. No Beryl. ${c.left} of ${c.perHour} calls left this hour.` : `Next call in ${defMins(c.wait)} min of play.`}</span></div>` : '';
+  return `<div class="def-card">${head}<div class="df-line mute">Next attack in about ${defMins(v.nextAlertIn)} minute${defMins(v.nextAlertIn) === 1 ? '' : 's'} of play.</div>${call}${last}</div>`;
 }
 // item 177: the stars of a turret, one for every three attacks held, three at most
 const defStars = t => ` <span class="df-stars" title="${t.stars} of 3 stars. A star for every three attacks held: 4% stronger each." aria-label="${t.stars} of 3 stars">${'★'.repeat(t.stars)}<i>${'★'.repeat(3 - t.stars)}</i></span>`;
@@ -9952,8 +10042,9 @@ function defensePanelHtml() {
     <div class="fill-line"><span>Defense rating</span><b>${fmt(v.power)}</b></div>
     ${defPartsRows((SNS.w5call('defenseBrief', S) || {}).parts).map(([k, n]) => `<div class="fill-line df-part"><span>${esc(k)}</span><b>${esc(n)}</b></div>`).join('')}
     <p class="small mute" style="margin:2px 0 6px">${DEF_PARTS_NOTE}</p>
-    <div class="fill-line"><span>Held / pushed back</span><b>${v.stats.wins} / ${v.stats.losses}</b></div><div class="fill-line"><span>Held in a row</span><b>${v.row}${v.row >= v.bannerAt ? " · banner up" : ""}</b></div>
+    <div class="fill-line"><span>Held / pushed back</span><b>${v.stats.wins} / ${v.stats.losses}</b></div><div class="fill-line"><span>Held in a row</span><b>${v.row}${v.bestRow > v.row ? ` · best ${v.bestRow}` : ''}${v.row >= v.bannerAt ? " · banner up" : ""}</b></div>
     <div class="fill-line"><span>Walls</span><b>${v.barricades}</b></div>
+    ${toolCardsHtml(v)}
     <h3>Turret roles</h3><p class="small mute df-tap">Tap a card to set that turret's role. It costs nothing.</p><div class="df-turrets">${rows}</div>
     ${v.last ? `<p class="small">${esc(v.last.coachLine || '')}</p>` : ''}`;
 }
@@ -9985,6 +10076,13 @@ function defenseNotice() {
 // One full screen that answers a waiting attack: who comes, from where, the verdict of the eight test fights, what a win
 // gives, what a loss costs and three buttons. openDefBrief() is the one way in (action 'def_focus': the top line, the card and
 // the pill in the world all call it). It is a modal, so Escape, Close and the phone's Back button close it.
+// Item 188: "9 of 17 are heavy. Rail turrets hit them 65% harder." and how many of them stand
+const HINT_TAG = { light: 'light', infantry: 'on foot', swarm: 'fast swarmers', armored: 'armored', heavy: 'heavy', siege: 'big guns', mortar: 'big guns', shielded: 'shielded', flanker: 'fast flankers' };
+function defHintHtml(h, v) {
+  if (!h) return '';
+  const r = v.roles.find(q => q.id === h.role), have = v.turrets.filter(t => t.role === h.role).length;
+  return `<p class="bf-v bf-hint"><b>Tip:</b> ${h.n === h.of && h.n > 1 ? `All ${h.n} are` : `${h.n} of ${h.of} ${h.n === 1 ? 'is' : 'are'}`} ${HINT_TAG[h.tag] || h.tag}. ${esc(r ? r.short : h.role)} turrets hit ${h.n === 1 ? 'it' : 'them'} ${h.pct}% harder. <span class="mute">You have ${have || 'none'}.</span></p>`;
+}
 let defBriefSig = '', defPartsOpen = false, defCoach = null;
 const DEF_PARTS_NOTE = 'Troopers are not counted. They help only when you send them in a live fight.';
 const defBriefOpen = () => !!$('modal').querySelector('.brief-box');
@@ -10014,7 +10112,16 @@ function defBriefMap(br, a) {
     <polygon class="bm-arrow" points="${A(tip, 0)} ${A(tip + 5.5, 4.2)} ${A(tip + 5.5, 1.6)} ${A(tail, 1.6)} ${A(tail, -1.6)} ${A(tip + 5.5, -1.6)} ${A(tip + 5.5, -4.2)}"/></svg>
     <span class="bm-lbl">From the ${esc(a.flankLabel)}</span></div>`;
 }
+// item 182: the mark of an elite, one shape for each kind (the same path is drawn over its head in world3d.js)
+const eliteMark = k => { const d = window.SNS_BASEDEF && SNS_BASEDEF.ELITE_TUNE.icon[k]; return d ? `<svg class="el-mark" viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>` : ''; };
+// item 186: the officer. The face of STATIC with his own mark, tape over the lens; a scar on the plate once you have beaten him.
+function officerHtml(r, when) {
+  const O = window.SNS_COMMS_TEXT && SNS_COMMS_TEXT.OFFICER, L = O && O[r.pool], p = L && L[r.i % L.length], M = window.SNS_COMMS_MEDIA && SNS_COMMS_MEDIA.files.static;
+  if (!p) return '';
+  return `<div class="bf-rv"><span class="rv-face">${M && M.chip ? `<img src="${M.chip}" alt="">` : ''}<svg viewBox="0 0 256 256" aria-hidden="true"><g transform="rotate(-14 168 134)"><rect x="112" y="108" width="112" height="50" fill="#e9dcb4" stroke="#5b4a22" stroke-width="5"/><path d="M130 109v48M205 109v48" stroke="#b9a873" stroke-width="5"/></g>${r.scar ? '<path d="M22 84l34 30-14 26 40 34-8 34" fill="none" stroke="#1a0d10" stroke-width="20"/><path d="M22 84l34 30-14 26 40 34-8 34" fill="none" stroke="#ffd9c4" stroke-width="8"/>' : ''}</svg></span><p><b>${esc(O.name)}</b> <q>${esc(p[when])}</q></p></div>`;
+}
 function defUnitPic(u) {
+  if (u.elite) return `<span class="bf-pic elite" aria-hidden="true">${eliteMark(u.elite)}</span>`;
   const body = u.heavy ? '<path d="M12 2.5l8 3.5v6.5c0 4.4-3.4 7.6-8 9-4.6-1.4-8-4.6-8-9V6z"/>' : u.ranged ? '<path d="M12 2.5l8.5 9.5-8.5 9.5L3.5 12z"/>' : '<path d="M12 2.5l8.5 18-8.5-4.5-8.5 4.5z"/>';
   return `<span class="bf-pic${u.tag === 'ignores walls' ? ' ghost' : ''}" aria-hidden="true"><svg viewBox="0 0 24 24">${body}${u.ranged ? '<circle class="eye" cx="12" cy="11.5" r="2.2"/>' : ''}</svg></span>`;
 }
@@ -10032,22 +10139,24 @@ function defBriefHtml() {
   const rec = a.verdict && a.verdict.done ? a.verdict.better : null;
   const pct = a.bountyLive && a.bountyLive.alloy ? Math.round(100 * a.bountyAuto.alloy / a.bountyLive.alloy) : 75;
   const btn = (act, key, name, line) => `<button type="button" class="bf-btn${rec === key ? ' main' : ''}" data-act="${act}" data-bf="${key}"><b>${name}${rec === key ? ' <em>Recommended</em>' : ''}</b><span>${esc(line)}</span></button>`;
-  const waves = br.waves > 1 ? `<p class="bf-waves">${br.units.some(u => u.boss) ? (br.waves === 2 ? 'Two waves. The second brings the boss.' : 'Three waves. The last brings the boss.') + ' While it stands, the others hit harder.' : br.waves === 2 ? 'Two waves. The second is the larger.' : 'Three waves. The last is the largest.'}</p>` : '';
-  const units = br.units.map(u => `<div class="bf-unit">${defUnitPic(u)}<span><b>${u.boss ? '' : u.count + ' '}${esc(u.label)}</b>${u.tag ? `<small>${esc(u.tag)}</small>` : ''}</span></div>`).join('');
+  // item 189: what the row of held attacks adds to this one; it stands in the line about the waves, so the verdict keeps its place
+  const row = a.raise ? `Row of ${a.raise.row}: ${a.raise.more} more attacker${a.raise.more === 1 ? '' : 's'}, ${a.raise.pct}% more reward.` : '';
+  const waves = br.waves > 1 ? `<p class="bf-waves">${br.units.some(u => u.boss) ? (br.waves === 2 ? 'Two waves. The second brings the boss.' : 'Three waves. The last brings the boss.') + ' While it stands, the others hit harder.' : br.waves === 2 ? 'Two waves. The second is the larger.' : 'Three waves. The last is the largest.'}${row ? ' ' + row : ''}</p>` : row ? `<p class="bf-waves">${row}</p>` : '';
+  const units = br.units.map(u => `<div class="bf-unit">${defUnitPic(u)}<span><b>${u.boss || u.elite ? '' : u.count + ' '}${esc(u.label)}</b>${u.tag ? `<small>${esc(u.tag)}</small>` : ''}</span></div>`).join('');
   const parts = defPartsOpen ? `<button type="button" class="bf-parts" data-act="def_parts" aria-label="Close the list">${defPartsRows(br.parts).map(([k, n]) => `<span><i>${esc(k)}</i><b>${esc(n)}</b></span>`).join('')}<span class="sum"><i>Defense rating</i><b>${fmt(br.parts.total)}</b></span><small>${DEF_PARTS_NOTE}</small></button>` : '';
   const C = defCoach, st = C && C.steps[C.i];
   const coach = st ? `<div class="bf-coach" role="status"><div class="bc-h">${caretFace('xs')}<b>Caret</b><i>${C.i + 1} of ${C.steps.length}</i>
       <button type="button" class="bf-cb" data-act="bf_skip">Skip</button><button type="button" class="bf-cb main" data-act="bf_next">${C.i + 1 < C.steps.length ? 'Next' : 'Got it'}</button></div>
       ${C.i === 0 ? '<p><b class="bc-t">Attack on the radar.</b> A team is coming. Nothing is destroyed or taken. No timer.</p>' : ''}<p>${esc(st[1])}</p></div>` : '';
   return `<div class="brief${st ? ` tour ${st[0] === 'mid' ? 't-who' : 't-act'}` : ''}">
-    <div class="bf-top"><h2>${ico('threat')}<span>${esc(a.factionName)} attack from the ${esc(a.flankLabel)}</span></h2>
+    <div class="bf-top"><h2>${ico('threat')}<span>${esc(a.factionName)} attack from the ${esc(a.flankLabel)}</span></h2>${a.rival ? officerHtml(a.rival, 'before') : ''}
       <button type="button" class="bf-x" data-act="def_help" aria-label="Help: Base Defense" title="Help: Base Defense">?</button><button type="button" class="bf-x" data-act="closemodal">Close</button></div>
     <div class="bf-mid" data-bf="mid">${defBriefMap(br, a)}
-      <div class="bf-info"><div class="bf-units">${units}</div>${waves}
+      <div class="bf-info"><div class="bf-units">${units}</div>${waves}${defHintHtml(br.hint, v)}
         <div class="bf-row them"><span>Their force</span><i><u style="width:${w(a.attackerPower)}%"></u></i><b>${fmt(a.attackerPower)}</b></div>
         <button type="button" class="bf-row you" data-act="def_parts" aria-expanded="${defPartsOpen}" title="Tap to see what your Defense rating is made of"><span>Defense rating</span><i><u style="width:${w(a.defensePower)}%"></u></i><b>${fmt(a.defensePower)}</b><em>What counts?</em></button>
         ${a.verdict ? `<p class="bf-v">${esc(a.verdict.lines.alone)}</p><p class="bf-v">${esc(a.verdict.lines.fight)}</p>` : ''}
-        <p class="bf-key"><i class="k-hq"></i>Forward Command <i class="k-t"></i>turret and its reach <i class="k-w"></i>wall <i class="k-r"></i>their path</p>${parts}</div></div>${coach}
+        <p class="bf-key"><i class="k-hq"></i>Forward Command <i class="k-t"></i>turret and its reach <i class="k-w"></i>wall <i class="k-r"></i>their path</p>${v.tools && v.tools.open.length > 2 ? `<button type="button" class="bf-tools" data-act="def_tools">Your two tools: <b>${v.tools.on.map(k => DEF_TOOL[k][0]).join(', ')}</b> <em>Change</em></button>` : ''}${parts}</div></div>${coach}
     <p class="bf-stakes" data-bf="stakes"><b class="win">Win:</b> ${esc(win(a.bountyLive))}${a.boost ? `, output +${a.boost.outputPct}% for ${a.boost.mins} min` : ''}. <b>Lose:</b> output -${br.loss.pct}% for ${br.loss.mins} min. Nothing is destroyed or taken. No timer.</p>
     <div class="bf-btns">${btn('def_auto', 'auto', 'Auto-Defend', `Settles it now. Pays ${pct}% of the reward: ${two(a.bountyAuto)}.`)}${btn('def_live', 'live', 'Defend live', `You fight it. Pays the full reward: ${two(a.bountyLive)}.`)}${btn('def_fort', 'walls', 'Place walls', 'Optional. Put walls in their way, then choose.')}</div></div>`;
 }
@@ -10130,7 +10239,7 @@ function renderFxChips() {
 // o is defenseView().last. After an Auto-Defend the three figures are those of one of the eight test fights.
 function defResultHtml(o, v, still) {
   const win = o.result === 'win', f = o.fight, side = o.flankLabel || 'attacked', auto = o.mode === 'auto';
-  const list = (o.units || []).map(u => u.boss ? u.label : `${u.count} ${u.label}`), who = list.length > 1 ? list.slice(0, -1).join(', ') + ' and ' + list[list.length - 1] : list[0] || 'the attackers';
+  const list = (o.units || []).map(u => u.boss || u.elite ? u.label : `${u.count} ${u.label}`), who = list.length > 1 ? list.slice(0, -1).join(', ') + ' and ' + list[list.length - 1] : list[0] || 'the attackers';
   const sub = win ? (o.mode === 'fallback' ? `Your line broke, but your turrets held the ${side} side against ${who}.` : `The ${side} side held against ${who}.`)
     : o.fellBack ? `You fell back from the ${side} side. Nothing was destroyed or taken.` : `The ${side} side broke. Nothing was destroyed or taken.`;
   const mmss = n => `${Math.floor(n / 60)}:${String(n % 60).padStart(2, '0')}`;
@@ -10149,11 +10258,11 @@ function defResultHtml(o, v, still) {
     : o.coachLine || (win ? 'Your turrets alone would have held. You get the Auto-Defend reward.' : `The ${side} side broke before the attackers were stopped. Add walls on their path, or send your squads in a live fight.`);
   // one sentence why; what to do about it stands under it
   const cut = said.search(/[.!?] /), why = cut < 0 ? said : said.slice(0, cut + 1), tip = cut < 0 ? '' : said.slice(cut + 2);
-  const foot = v ? `Held ${v.stats.wins} · Pushed back ${v.stats.losses}${v.row > 1 ? ` · In a row ${v.row}` : ''} · Next attack in about ${defMins(v.nextAlertIn)} minutes of play.` : '';
+  const foot = v ? `Held ${v.stats.wins} · Pushed back ${v.stats.losses} · Next attack in about ${defMins(v.nextAlertIn)} minutes of play.` : '';
   return `<div class="defres ${win ? 'win' : 'loss'}"><h2>${ico(win ? 'good' : 'threat')}<span>${win ? 'Held' : 'Pushed back'}</span></h2>
-    <p class="dr-sub">${esc(sub)}</p>${tiles}${pay}
+    <p class="dr-sub">${esc(sub)}</p>${o.rival ? officerHtml(o.rival, win ? 'won' : 'lost') : ''}${tiles}${pay}${o.rival && o.rival.paid ? `<p class="dr-fx ok">Officer Tack pays ${o.rival.paid} Beryl for his first defeat.</p>` : ''}
     <p class="dr-why">${esc(why)}</p>${tip ? `<p class="dr-tip">${esc(tip)}</p>` : ''}
-    ${o.newStars || o.banner ? `<p class="dr-fx star">${[o.newStars ? `${o.newStars} turret${o.newStars === 1 ? ' earns' : 's earn'} a star: 4% stronger.` : '', o.banner ? 'Five held in a row: your banner flies over the base.' : ''].filter(Boolean).join(' ')}</p>` : !win && o.row > 0 ? `<p class="dr-fx">Your row of held attacks drops to ${o.row}. Your turrets keep their stars.</p>` : ''}
+    ${win && o.row > 0 && o.next ? `<p class="dr-fx star">${o.row} in a row. The next attack is ${o.next}% larger and pays ${o.next}% more.</p>` : ''}${o.newStars || o.banner ? `<p class="dr-fx star">${[o.newStars ? `${o.newStars} turret${o.newStars === 1 ? ' earns' : 's earn'} a star: 4% stronger.` : '', o.banner ? 'Five held in a row: your banner flies over the base.' : ''].filter(Boolean).join(' ')}</p>` : !win && o.row > 0 ? `<p class="dr-fx">Your row drops to ${o.row}${o.next < Math.round(100 * SNS_BASEDEF.ROW_TUNE.max) ? ', so the next attack is smaller' : ''}. Your turrets keep their stars.</p>` : ''}
     <p class="dr-foot">${esc(foot)}</p>
     <div class="dr-btns">${win ? '<button type="button" class="btn" data-act="def_open">Defense details</button><button type="button" class="btn primary" data-act="closemodal">Back to base</button>'
       : '<button type="button" class="btn primary" data-act="def_open">Change turret roles</button><button type="button" class="btn" data-act="closemodal">Back to base</button>'}</div></div>`;
@@ -10172,6 +10281,17 @@ function showDefResult() {
 // Aims are one tap: the laser takes the attacker nearest Forward Command, the Decoy goes out where the lead attacker is heading.
 let fortOpen = false, fortSel = '', defPrevPhase = '', defDockStruct = '', defHidCons = false, defFallArm = 0;
 const DEF_ABIL = [['laser', 'Command Laser', 'Burns the attacker nearest Forward Command.', 'strike'], ['overcharge', 'Overcharge', 'Turrets fire 40% faster and walls take less damage for 8 s.', 'power'], ['decoy', 'Decoy', 'Pulls attackers toward a beacon for 12 s.', 'mast']];
+// Item 179: what may stand in the two places between them, with one line each (the cards in Defense details)
+const DEF_TOOL = {
+  overcharge: ['Overcharge', DEF_ABIL[1][2], 'power'], decoy: ['Decoy', DEF_ABIL[2][2], 'mast'],
+  spike: ['Signal Spike', 'Hits one attacker hard, then jumps to the next.', 'dmg'], blackout: ['Blackout', 'Stuns a whole group for 5 s and strips its shields.', 'emp'],
+  surge: ['Surge', 'Turrets in the circle fire 45% faster for 7 s.', 'good'], hijack: ['Hijack', 'One strong attacker fights for you for 9 s.', 'sub'], barrage: ['Barrage', 'Fourteen small rockets on the thickest group.', 'rocket'],
+};
+const toolCost = k => { const b = window.SNS_BASEDEF && SNS_BASEDEF.DEFENSE_BROADCASTS[k]; return b && k in DEF_TOOL ? b.cost : 0; };
+function toolCardsHtml(v) {
+  const T = v.tools; if (!T || T.open.length < 3) return '';
+  return `<h3 id="df-tools">Your two tools</h3><p class="small mute df-tap">Take two into a fight. Lantern broadcasts cost Signal, and more each time you repeat them.</p><div class="df-cards" role="group" aria-label="Your two tools">${T.open.map(k => { const on = T.on.includes(k), c = toolCost(k); return `<button type="button" class="df-rc${on ? ' on' : ''}" data-act="def_tool" data-id="${k}" aria-pressed="${on}"><span class="df-pic">${ico(DEF_TOOL[k][2])}</span><b>${DEF_TOOL[k][0]}${on ? ' ✓' : ''}</b><span>${DEF_TOOL[k][1]}</span><em>${c ? `${c} Signal` : 'Costs nothing'}</em></button>`; }).join('')}</div>`;
+}
 // Wide frame for the field. On a short (phone landscape) screen the dock takes a band of the view, so the base is shifted away from the flank that is
 // under attack: a northern wave puts the dock at the bottom and the HQ low-middle, a southern wave keeps the dock on top and the HQ high.
 function defShort() { return innerHeight <= 480; }
@@ -10200,11 +10320,13 @@ function liveDockHtml(v) {
   const L = v.live; if (!L) return '';
   return `<div class="dd-top df-top"><div class="dd-bar dd-att" title="All attackers still to beat"><span data-k="count">Attackers</span><i><u data-k="att"></u></i></div>
     <div class="dd-bar dd-hq" title="Forward Command's health"><span>Forward Command</span><i><u data-k="hq"></u></i><b data-k="hqn"></b></div>
+    ${L.tools.some(t => t.cost) ? `<div class="dd-bar dd-sig" title="What your broadcasts cost. It refills by itself."><span>Signal</span><i><u data-k="sig"></u></i><b data-k="sign"></b></div>` : ''}
     <span class="dd-cue amber" data-k="surge" title="Attackers move and fire 15% faster for 8 s." hidden>Enemy rush</span>
     <button type="button" class="btn sm ghost dd-fall" data-act="dd_fallback" data-k="fall" title="Ends the fight now as a loss: output -15% for 5 minutes. Nothing is destroyed or taken.">Fall back</button></div><div class="dd-boss" data-k="boss" hidden><span></span><i><u></u></i></div><p class="dd-line" data-k="line" role="status" hidden></p>`;
 }
 // Every new thing in a fight is explained once, in one line under the strip, one line at a time
-let defLines = [], defLineEnd = 0;
+const DEF_ORDER_LINE = /^(Move|Hold|Aim): |^Your squads take orders/;   // what is said to squads: untrue once they fell
+let defLines = [], defLineEnd = 0, defSquadsUp = false;   // defSquadsUp: squads of ours stand on the field
 function defFirst(key, text) { const seen = caretState().seen, k = 'fight:' + key; if (seen[k]) return; seen[k] = 1; defLines.push(mouseWords(text)); }
 function defLinePatch(el) {
   if (!el) return;
@@ -10214,10 +10336,35 @@ function defLinePatch(el) {
   const t = defLines[0] || ''; if (el.textContent !== t) el.textContent = t; if (el.hidden !== !t) el.hidden = !t;
 }
 const defSquadsSeen = () => Number(caretState().seen.defsquads) || 0;   // how often the player has sent squads (the tag shows the first two times)
+// Item 184: a beaten wave, three cards, no clock. They stand where the four buttons were; the field is empty meanwhile.
+const DEF_PICKS = {
+  repair: ['Repair', c => c.down ? `Health +40%. ${c.down} knocked-out ${c.down === 1 ? 'thing stands' : 'things stand'} up again.` : 'Buildings, turrets and walls get 40% health back.', () => ico('medic')],
+  recharge: ['Recharge', c => c.over ? 'Every button is ready. The next Overcharge lasts 16 seconds.' : 'Every button is ready and your Signal is full.', () => ico('power')],
+  wall: ['One more wall', () => 'It stands in their way until the attack is over.', () => '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M2 5h6v4H2zM10 5h12v4H10zM2 10.5h11v4H2zM15 10.5h7v4h-7zM2 16h6v4H2zM10 16h12v4H10z"/></svg>'],
+};
+let defPickAt = 0;
+function defPickHtml(c) {
+  return `<p class="dp-h"><b>Wave ${c.wave} is beaten.</b> Pick one. The next wave waits.</p>` + c.kinds.map(k => `<button type="button" class="dp-c" data-act="dd_pick" data-kind="${k}"><i>${DEF_PICKS[k][2]()}</i><b>${DEF_PICKS[k][0]}</b><span>${esc(DEF_PICKS[k][1](c))}</span></button>`).join('');
+}
+// Item 178: once the squads are out, their button gives them orders. The three orders take the place of the four buttons
+// for one tap (Back lies where Orders was), so a fight never shows more than five buttons.
+const defSvg = d => `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" d="${d}"/></svg>`;
+const DEF_ORD = {
+  move: ['Move', 'M4 12h14M12 6l6 6-6 6M21 5v14', 'Your squads run to the side the attack comes from and fight there.', v => `Move: your squads meet them on the ${String(v.alert ? v.alert.flankLabel : '').toLowerCase()} side.`],
+  hold: ['Hold', 'M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6zM9 12h6', 'Your squads stand guard at Forward Command and stay there.', () => 'Hold: your squads stand guard at Forward Command.'],
+  aim: ['Aim', 'M12 2v5M12 17v5M2 12h5M17 12h5M12 11.9v.2', 'Every squad shoots at one attacker until it falls: the one you marked, or the toughest.', () => 'Aim: every squad shoots the toughest attacker.'],
+};
+let defOrdAt = 0;
+const defOrdersOpen = L => defSquadsSeen() >= 3 && L.squads > 0 && !L.ships.some(sh => !sh.scrambled && sh.troops > 0);
 function liveButtonsHtml(v) {
-  if (!v || v.phase !== 'live' || !v.live) return '';
+  if (!v || v.phase !== 'live' || !v.live) { defOrdAt = 0; return ''; }
+  if (v.live.choice) { defOrdAt = 0; return defPickHtml(v.live.choice); }
   const b = (act, k, name, tip, icon, more) => `<button type="button" class="df-b" data-act="${act}"${more || ''} data-k="${k}" title="${esc(tip)}"><span class="df-i">${ico(icon)}<i class="df-ring"></i><em></em></span><b>${name}</b></button>`;
-  return DEF_ABIL.map(([k, name, tip, icon]) => b('dd_cast', 'cd_' + k, name, tip, icon, ` data-kind="${k}"`)).join('')
+  if (defOrdAt && (performance.now() - defOrdAt > 8000 || !defOrdersOpen(v.live))) defOrdAt = 0;
+  if (defOrdAt) return Object.keys(DEF_ORD).map(o => b('dd_order', 'ord_' + o, DEF_ORD[o][0], DEF_ORD[o][2], '', ` data-order="${o}"`).replace(/<svg.*?<\/svg>/, defSvg(DEF_ORD[o][1]))).join('') + b('dd_orders', 'ord_back', 'Back', 'Back to the other buttons.', '', '').replace(/<svg.*?<\/svg>/, defSvg('M10 5 4 11l6 6M4 11h10a6 6 0 0 1 6 6v2'));
+  const L = DEF_ABIL[0], tools = v.live.tools;
+  return b('dd_cast', 'cd_laser', L[1], L[2], L[3], ' data-kind="laser"')
+    + tools.map(t => { const [name, tip, icon] = DEF_TOOL[t.id]; return b('dd_cast', 'cd_' + t.id, name.replace('Signal ', ''), tip + (t.cost ? ` Costs ${t.cost} Signal.` : ''), icon, ` data-kind="${t.id}"${t.cost ? ' data-sig="1"' : ''}`).replace('<em></em>', t.cost ? '<em></em><u></u>' : '<em></em>'); }).join('')
     + b('dd_scramble', 'squads', 'Send squads', 'Lands every squad on the Strip beside Forward Command. They fight until the attack is over. No cost.', 'garrison', '').replace('</button>', '<small class="df-tag" hidden>strongest move</small></button>');
 }
 function defDockHtml(v) {
@@ -10232,35 +10379,42 @@ function defDockPatch(el, v) {
   if (v.phase === 'prep') { const p = q('prep'); if (p) p.textContent = Math.ceil(v.prepT) + ' s'; return; }
   if (v.phase !== 'live' || !L) return;
   // item 169: which wave, how many of it still stand, and in the breather the count to the next one. The bar is the whole attack.
-  const c = q('count'), ct = L.waves > 1 ? (L.rest && L.nextIn != null ? `Next wave in ${Math.ceil(L.nextIn)}` : `Wave ${Math.max(1, L.wave)} of ${L.waves} · ${L.alive} left`) : `Attackers ${L.alive} of ${L.total}`; if (c && c.textContent !== ct) c.textContent = ct;
+  const c = q('count'), ct = L.waves > 1 ? (L.choice ? `Wave ${L.wave} of ${L.waves} beaten` : L.rest && L.nextIn != null ? `Next wave in ${Math.ceil(L.nextIn)}` : `Wave ${Math.max(1, L.wave)} of ${L.waves} · ${L.alive} left`) : `Attackers ${L.alive} of ${L.total}`; if (c && c.textContent !== ct) c.textContent = ct;
   const at = q('att'); if (at) at.style.width = (L.total ? Math.round(100 * (L.total - (L.down || 0)) / L.total) : 0) + '%';
   if (L.spawned && L.waves > 1) defFirst('waves', L.waves === 2 ? 'Two waves come. The second is the larger.' : 'Three waves come. The last is the largest.');
   if (L.spawned && L.alive > 0 && L.elapsed > 4) defFirst('focus', 'Tap an attacker. Your turrets aim at it for 6 seconds.');
-  { const b = q('boss'); if (b) { b.hidden = !L.boss; if (L.boss) { const nm = b.querySelector('span'), t = `Boss: ${L.boss.name}${L.boss.broken ? ' (broken)' : ''}`; if (nm.textContent !== t) nm.textContent = t; b.querySelector('u').style.width = Math.max(1, Math.round(100 * L.boss.hp / Math.max(1, L.boss.maxHp))) + '%'; } } }
+  { const b = q('boss'); if (b) { b.hidden = !L.boss && !L.elite; if (!L.boss && L.elite) { const E = L.elite, nm = b.querySelector('span'), t = `Elite: ${E.kind === 'commander' && v.alert && v.alert.rival ? SNS_BASEDEF.RIVAL_TUNE.name : SNS_BASEDEF.ELITE_TUNE.name[E.kind]}${E.broken ? ' (broken)' : E.kind === 'shielded' && !E.ward ? ' (shield down)' : ''}`; if (nm.dataset.t !== t) { nm.dataset.t = t; nm.innerHTML = eliteMark(E.kind) + esc(t); } b.querySelector('u').style.width = Math.max(1, Math.round(100 * E.hp / Math.max(1, E.maxHp))) + '%'; } if (L.boss) { const nm = b.querySelector('span'), t = `Boss: ${L.boss.name}${L.boss.broken ? ' (broken)' : ''}`; if (nm.textContent !== t) nm.textContent = t; b.querySelector('u').style.width = Math.max(1, Math.round(100 * L.boss.hp / Math.max(1, L.boss.maxHp))) + '%'; } } }
   if (L.boss) defFirst('boss', 'A boss! Its wide red ring hits everything inside. Tap it: all turrets fire at it.');
   if (L.boss) defFirst('drive', 'The boss makes the others hit harder. Tap it to stop.');
+  if (L.elite) defFirst('elite_' + L.elite.kind, { shielded: 'Shielded elite: a stun or the Command Laser breaks its shield.', commander: 'Commander elite: the others hit 15% harder. Take it down first.', splitter: 'Splitter elite: when it falls, two small ones stand up.' }[L.elite.kind]);
   if (L.broken > 0) defFirst('break', 'Broken! Its plating is gone and every hit counts three times.');
   if (L.aims > 0) defFirst('ring', 'Red ring: a heavy shot lands there. A stun stops it.');
   defLinePatch(q('line'));
   const hq = q('hq'); if (hq && L.hq) hq.style.width = Math.round(100 * L.hq.hp / L.hq.maxHp) + '%';
   const hn = q('hqn'), ht = L.hq ? Math.max(L.hq.hp > 0 ? 1 : 0, Math.round(100 * L.hq.hp / L.hq.maxHp)) + '%' : ''; if (hn && hn.textContent !== ht) hn.textContent = ht;
+  const sb = q('sig'); if (sb) { const n = Math.floor(L.signal || 0) + '/' + Math.round(L.signalMax || 20), sn = q('sign'); sb.style.width = Math.round(100 * (L.signal || 0) / (L.signalMax || 20)) + '%'; if (sn && sn.textContent !== n) sn.textContent = n; }
   const sg = q('surge'); if (sg) sg.hidden = !(L.surgeT > 0);
   { const fb = q('fall'), arm = performance.now() < defFallArm, txt = arm ? tapWord(1) + ' again: counts as a loss' : 'Fall back';
     if (fb) { if (fb.textContent !== txt) fb.textContent = txt; fb.classList.toggle('armed', arm); fb.disabled = !L.spawned; } }
   const fx = $('deffight'); if (!fx) return;
   const fq = k => fx.querySelector(`[data-k="${k}"]`), set = (e, t) => { if (e && e.textContent !== t) e.textContent = t; };
-  for (const [k] of DEF_ABIL) {
-    const b = fq('cd_' + k); if (!b) continue;
-    const cd = L.cds[k] || 0, on = k === 'overcharge' && L.overchargeT > 0;
-    b.style.setProperty('--cd', cd > 0 ? Math.min(1, cd / ((L.cdMax && L.cdMax[k]) || cd)).toFixed(3) : '0');
-    set(b.querySelector('em'), cd > 0 ? String(Math.ceil(cd)) : ''); b.classList.toggle('on', on); b.disabled = cd > 0 || !L.spawned; readyPing('def' + k, cd > 0, L.spawned);
+  if (L.spawned && L.tools.some(t => t.cost)) defFirst('signal', 'Broadcasts cost Signal. Each repeat costs more.');
+  for (const T of [{ id: 'laser', cd: L.cds.laser || 0, cdMax: L.cdMax.laser }, ...L.tools]) {
+    const k = T.id, b = fq('cd_' + k); if (!b) continue;
+    const cd = T.cd, on = !!T.on, wait = T.spent ? 1 : Math.max(cd > 0 ? Math.min(1, cd / (T.cdMax || cd)) : 0, T.short || 0);
+    b.style.setProperty('--cd', wait > 0 ? wait.toFixed(3) : '0');
+    if (T.cost) { set(b.querySelector('.df-i u'), T.spent ? 'spent' : String(T.cost)); }
+    set(b.querySelector('em'), cd > 0 ? String(Math.ceil(cd)) : ''); b.classList.toggle('on', on); b.disabled = wait > 0 || !L.spawned; readyPing('def' + k, wait > 0, L.spawned);
   }
   const sq = fq('squads');
   if (sq) {
     const left = L.ships.filter(sh => !sh.scrambled && sh.troops > 0), troops = left.reduce((a, sh) => a + sh.troops, 0);
-    set(sq.querySelector('b'), left.length ? 'Send squads' : L.ships.length ? 'Squads sent' : 'No squads');
-    set(sq.querySelector('em'), left.length ? String(troops) : L.squads ? String(L.squads) : '');
-    sq.disabled = !left.length || !L.spawned; sq.classList.toggle('on', !left.length && L.squads > 0);
+    const ord = defOrdersOpen(L); if (ord) defFirst('orders', 'Your squads take orders now. Tap Orders.');
+    sq.dataset.act = ord ? 'dd_orders' : 'dd_scramble';
+    set(sq.querySelector('b'), left.length ? 'Send squads' : ord ? 'Orders' : L.squads > 0 ? 'Squads sent' : L.ships.length ? 'Squads down' : 'No squads');
+    set(sq.querySelector('em'), left.length ? troops + ' ready' : L.squads ? L.squads + ' left' : '');
+    if (L.squads > 0) defSquadsUp = true; else if (defSquadsUp && !left.length) { defSquadsUp = false; defLines = defLines.filter(t => !DEF_ORDER_LINE.test(t)); if (L.alive > 0) { defLines.unshift('Your squads fell. They are back after the attack.'); defLineEnd = 0; } }
+    sq.disabled = !ord && !left.length || !L.spawned; sq.classList.toggle('on', !left.length && L.squads > 0);
     sq.title = left.length ? `Lands ${troops} trooper${troops === 1 ? '' : 's'} beside Forward Command. They fight until the attack is over. No cost.` : L.ships.length ? `${L.squads} trooper${L.squads === 1 ? '' : 's'} fighting.` : 'No troops on the Strip. Train squads in the Barracks before the next attack.';
     const tag = sq.querySelector('.df-tag'); if (tag) tag.hidden = !left.length || defSquadsSeen() >= 2;
   }
@@ -10271,7 +10425,8 @@ function renderDefFight(v) {
   const html = liveButtonsHtml(v);
   if (!html) { if (el) { el.hidden = true; el.dataset.struct = ''; } return; }
   if (!el) { el = document.createElement('div'); el.id = 'deffight'; el.className = 'def-fight'; el.setAttribute('role', 'group'); el.setAttribute('aria-label', 'Defense abilities'); $('view').appendChild(el); }
-  if (el.dataset.struct !== '1') { el.dataset.struct = '1'; el.innerHTML = html; }
+  const pick = !!v.live.choice, sig = pick ? 'pick' + v.live.choice.wave : defOrdAt ? 'orders' : '1';
+  if (el.dataset.struct !== sig) { el.dataset.struct = sig; el.innerHTML = html; el.classList.toggle('df-pick', pick); if (pick) { defPickAt = performance.now(); SFX.play('milestone'); } }
   el.hidden = false;
 }
 function renderDefDock() {
@@ -10283,7 +10438,7 @@ function renderDefDock() {
     SFX.play(o.result === 'win' ? 'def_win' : 'def_lost'); save(); renderAll();
     showDefResult();   // item 15: the result is a card, not a toast
   }
-  if (v) defPrevPhase = v.phase;
+  if (v) { defPrevPhase = v.phase; if (v.phase !== 'live') defSquadsUp = false; }
   if (v && v.phase !== 'alert' && fortOpen) fortOpen = false;
   // The Command console covers most of the base view: hide it while the field matters (Fortify, prep, live) and bring it back after (html.def-field).
   { const want = !!(v && (fortOpen || v.phase === 'prep' || v.phase === 'live'));
@@ -10566,6 +10721,7 @@ function act(a, d) {
       if (d.s === 'grow') d = Object.assign({}, d, { s: groupTarget('grow') || 'pipeline' });
       if (d.s === 'subs' || d.s === 'exped') { jump = d.s === 'exped' ? 'crew-exped' : 'crew-subs'; d = Object.assign({}, d, { s: 'crew' }); }
       if ((d.s === 'crew' && !crewOpen()) || (d.s === 'intercepts' && !interceptsOpen())) return;
+      if (d.s === 'galaxy' && !SNS.galaxyOpen(S)) { toast(SNS.galaxyShutMsg(S)); return; }   // e.g. the Isotopes ledger's button while STATIC holds a Kerros base
       exitBuildMode();
       if (d.s === 'base' && screen === 'base' && S.activeBase && S.activeBase !== 'hq') SNS.visitBase(S, 'hq');
       if (d.s === 'help' && screen !== 'help') helpTopic = helpFor();
@@ -11063,11 +11219,15 @@ function act(a, d) {
       if (d.id) { act('screen', { s: 'world' }); act('pick_world', { id: d.id }); }
       else { SNS.visitBase(S, 'hq'); focusBaseBuilding('barracks'); }
       break;
+    case 'def_tool': { const r = SNS.w5call('defenseTool', S, d.id); if (r && r.ok) { save(); SFX.play('click'); } else toast((r && r.reason) || 'Could not take it.'); defenseRefreshPanel(); break; }   // item 179
+    case 'def_tools': modal(defensePanelHtml(), 'def-box'); { const h = $('df-tools'); if (h) h.scrollIntoView({ block: 'start' }); } break;
+    case 'raid_hard': raidHard = raidHard.includes(d.id) ? raidHard.filter(x => x !== d.id) : raidHard.concat(d.id); SFX.play('click'); renderAll(); break;   // item 185
     case 'raid_start': {
       if (!d.sure && askHopeless(d.id)) break;
       cancelPendingReview();
-      const r = SNS.startRaid(S, d.id);
+      const r = SNS.startRaid(S, d.id, { hard: raidHard });
       if (!r.ok) { toast(r.msg); break; }
+      if (S.raid && S.raid.hard) toast(`Harder raid: +${S.raid.hard.length * 25}% loot.`);
       if (S.raid && !S.raid.test) SNST.raidStart(raidStatTag(S.raid), S.raid.wave);   // opt-in stats (Proving Grounds sims are not counted)
       if (S.raid && !S.raid.test) raidArmyStats(S.raid);   // beta.21 item 5: what army went in, to tell the answers apart (mass infantry, mixed, or Lantern-led)
       raidEndedShown = false;
@@ -11113,6 +11273,7 @@ function act(a, d) {
       SFX.play('radio_order');
       save();
       renderRaidHud(); renderRaidBottomDeck();
+      if (sidePhone()) { const nx = R.squads.find(q => q.state === 'orbit'); if (nx) revealRaidSquad(nx.id); }   // the next Launch slides into sight
       break;
     }
     case 'defeat_lever': {   // a lever button on the defeat card: close the raid, then do the lever
@@ -11834,7 +11995,7 @@ function act(a, d) {
     case 'db_abandon': SNS.w5call('deepBandAbandon', S); dbResult = null; save(); break;
     case 'db_focus': dbCtl.focus = d.v; break;
     case 'db_repair': dbCtl.repair = !dbCtl.repair; break;
-    case 'def_live': { if (defBriefOpen()) modal(''); const r = SNS.w5call('defenseLaunch', S); if (r && r.ok) { attackNoticeGone(); fortOpen = false; defCamWide(); SFX.play('launch'); save(); renderAll(); } else toast((r && r.reason) || 'No alert to answer.'); break; }
+    case 'def_live': { if (defBriefOpen()) modal(''); const r = SNS.w5call('defenseLaunch', S, { choices: true }); if (r && r.ok) { attackNoticeGone(); fortOpen = false; defCamWide(); SFX.play('launch'); save(); renderAll(); } else toast((r && r.reason) || 'No alert to answer.'); break; }
     case 'def_fort': if (defBriefOpen()) { modal(''); fortOpen = true; } else fortOpen = !fortOpen; if (fortOpen) defCamWide(); renderDefDock(); break;
     case 'fort_done': fortOpen = false; renderDefDock(); if (defenseAlertUp()) openDefBrief(); break;   // "then choose": back to the briefing
     case 'fort_sel': fortSel = d.id; renderDefDock(); break;
@@ -11844,6 +12005,9 @@ function act(a, d) {
     case 'fort_up': { const r = SNS.w5call('barricadeUpgrade', S, fortSel); if (r && r.ok) { save(); SFX.play('buy'); } else toast((r && r.reason) || 'Could not upgrade it.'); renderDefDock(); break; }
     case 'fort_rm': { const r = SNS.w5call('barricadeRemove', S, fortSel); if (r && r.ok) save(); else toast((r && r.reason) || 'Could not remove it.'); renderDefDock(); break; }
     case 'dd_cast': { const r = SNS.w5call('defenseCast', S, d.kind); if (!r || !r.ok) toast((r && r.reason) || 'Not ready.'); else SFX.play(d.kind === 'laser' ? 'strike' : 'click'); renderDefDock(); break; }
+    case 'dd_pick': {   // item 184. A thumb that was still on the Command Laser when the wave fell picks nothing.
+      if (performance.now() - defPickAt < 500) break;
+      const r = SNS.w5call('defensePick', S, d.kind); if (r && r.ok) { SFX.play(d.kind === 'wall' ? 'build_place' : d.kind === 'recharge' ? 'ready' : 'buy'); save(); } else toast((r && r.reason) || 'Not ready.'); renderDefDock(); break; }
     case 'fx_why': { const x = fxList().find(f => f.id === d.id); if (x) toast(x.why); break; }   // item 16: the chip says its reason on a tap
     case 'dd_fallback': {   // item 14: the way out of a live fight, an ordinary loss. Two taps, so a slip of the thumb costs nothing.
       if (!(performance.now() < defFallArm)) { defFallArm = performance.now() + 4000; renderDefDock(); break; }
@@ -11853,6 +12017,11 @@ function act(a, d) {
       renderDefDock();   // sees the fight end and shows the result
       break;
     }
+    case 'dd_orders': defOrdAt = defOrdAt ? 0 : performance.now(); SFX.play('click'); renderDefDock(); break;   // item 178
+    case 'dd_order': {
+      const r = SNS.w5call('defenseOrder', S, d.order), v = SNS.defenseView(S);
+      if (r && r.ok) { defOrdAt = 0; SFX.play('click'); defFirst('ord_' + d.order, DEF_ORD[d.order][3](v)); } else toast((r && r.reason) || 'Not now.');
+      renderDefDock(); break; }
     case 'dd_scramble': {   // item 13: one button sends every squad that is still on the Strip
       const v = SNS.defenseView(S), ships = v && v.live ? v.live.ships.filter(sh => !sh.scrambled && sh.troops > 0) : [];
       let n = 0, why = '';
@@ -11862,6 +12031,10 @@ function act(a, d) {
       renderDefDock(); break;
     }
     case 'def_open': modal(defensePanelHtml(), 'def-box'); break;
+    case 'def_call': {   // item 180
+      if (S.raid || S.siege || !SNS.homeDefenseOn(S)) { toast('Finish the fight in progress first.'); break; }
+      const r = SNS.w5call('defenseCall', S); if (!r || !r.ok) { toast((r && r.reason) || 'Could not call them.'); renderAll(); break; }
+      defNoticedId = r.alert.id; SFX.play('launch'); save(); renderAll(); openDefBrief(); break; }
     case 'def_focus': openDefBrief(); break;   // item 2: the top line, the card and the pill in the world open the attack briefing
     case 'def_help': modal(''); exitBuildMode(); helpTopic = 'basedef'; screen = 'help'; renderAll(); { const c = document.querySelector('.help-card'); if (c) c.scrollIntoView({ block: 'start', behavior: 'instant' }); } break;   // a phone lists the topics first: go to the page itself
     case 'def_parts': if (defBriefOpen()) { defPartsOpen = !defPartsOpen; defBriefDraw(); } else modal(defensePanelHtml(), 'def-box'); break;
@@ -11910,7 +12083,7 @@ function act(a, d) {
       $('modal').querySelectorAll('.so-pick').forEach(el => { el.outerHTML = standingOrderHtml(el.dataset.mode || 'away'); });
       break;
     }
-    case 'intro_open': modal(''); exitBuildMode(); screen = d.s; if (S.seenSys && SYSTEM_INTRO[d.s]) S.seenSys[d.s] = 1; break;
+    case 'intro_open': modal(''); if (d.s === 'galaxy' && !SNS.galaxyOpen(S)) { toast(SNS.galaxyShutMsg(S)); break; } exitBuildMode(); screen = d.s; if (S.seenSys && SYSTEM_INTRO[d.s]) S.seenSys[d.s] = 1; break;
     case 'intro_replay': introCard(d.s, 'replay'); break;
     case 'welcome_replay': showWelcome(); break;
     case 'keymode': setKeyMode(keyMode === 'numbers' ? 'grid' : 'numbers'); showSettingsMenu(); renderAll(); break;
@@ -12046,8 +12219,9 @@ document.addEventListener('click', e => {
   if (sitePopOpen && !e.target.closest('#sitepop,#sitechip')) { sitePopOpen = false; renderSiteChip(); }
   const b = e.target.closest('[data-act]');
   if (!b || b.disabled || b.tagName === 'SELECT') return;
-  if (e.detail > 0 && b.closest(RAID_PRESS_ZONE)
-    && raidPress?.action === b.dataset.act && raidPress.id === b.dataset.id) return;
+  // a press that acted already ends here, whatever stands under the finger by now: Launch turned into AUTO there, and the same
+  // tap switched it off (every pointerdown clears raidPress; a click by key or script has detail 0)
+  if (e.detail > 0 && raidPress) return;
   if (b.dataset.act !== 'caret_tap') SFX.play(pressKind(b), S);   // Caret's voice answers its own taps
   act(b.dataset.act, b.dataset);
   if (SFX.spent) SFX.spent(S);
@@ -12507,8 +12681,10 @@ function onRaidPick(pick) {
     } else if (pick.aim || b || (pick.x != null && pick.z != null)) {
       // #781: Blackout / no-building-lock broadcasts never snap onto a building center.
       const abId = R.activeAbility;
-      const rawTx = pick.aim ? pick.aim.x : (b && !(SNS.BROADCASTS[abId] && SNS.BROADCASTS[abId].noBuildingLock)) ? b.x : pick.x;
-      const rawTz = pick.aim ? pick.aim.z : (b && !(SNS.BROADCASTS[abId] && SNS.BROADCASTS[abId].noBuildingLock)) ? b.y : pick.z;
+      // a press on a structure's name plate is no aim of the player's own: the shot goes to the part that sticks out of static, if any
+      const named = !pick.aim && b && !(SNS.BROADCASTS[abId] && SNS.BROADCASTS[abId].noBuildingLock) ? SNS.openSpot(R, b) || b : null;
+      const rawTx = pick.aim ? pick.aim.x : named ? named.x : pick.x;
+      const rawTz = pick.aim ? pick.aim.z : named ? named.y : pick.z;
       const rawFocus = abId === 'hijack' ? (pick.aim ? SNS.raidBuildingAt(R, rawTx, rawTz, 0.6)?.id : b?.id) : null;
       const aimed = typeof SNS.broadcastAimPoint === 'function' ? SNS.broadcastAimPoint(R, abId, rawTx, rawTz, rawFocus) : { x: rawTx, y: rawTz, bldgId: rawFocus };
       const tx = aimed.x, tz = aimed.y, focusId = aimed.bldgId;
@@ -12698,6 +12874,7 @@ function debugRaidHook() {
     SNS.skipTutorial(S);
     SNS.completeAllCoreBuildings(S);
     const N = Math.min(3000, Number(frh[1])), G = SNS.ensureGalaxy(S), old = (S.t || 0) - 7200;
+    for (const b of S.worldBases) b.cleared = true;   // the Star Chart needs all of Kerros
     for (const id of ['kestrel4', 'cinder', 'wreck', 'bright', 'thorn', 'lattice', 'hush']) {
       const x = G.worlds[id];
       if (x) Object.assign(x, { owned: true, faction: 'signal', surveyed: true, takenT: old, taken: x.kind === 'frontier' ? 'colony' : x.faction === 'none' ? 'claim' : SNS.isBioFaction(x.faction) ? 'raze' : 'overwrite' });

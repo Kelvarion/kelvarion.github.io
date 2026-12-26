@@ -1136,13 +1136,18 @@
   // ---- the small line: somebody would like a word. Five seconds, at most once in 20 minutes, never into a fight, a dialog
   // or the first ten minutes of a new game. Missing it costs nothing.
   const LINE_MS = 5000, LINE_GAP = 1200, LINE_FIRST = 600, LINE_CREW = 300;   // the crew may ring again after five minutes, once for each call
-  let lineEl = null, lineT = 0, known = null, lineAt = -Infinity, checkAt = 0;
-  function lineHide() { clearTimeout(lineT); if (lineEl) lineEl.hidden = true; }
+  let lineEl = null, lineT = 0, lineP = 0, known = null, lineAt = -Infinity, checkAt = 0;
+  function lineHide() { clearTimeout(lineT); clearInterval(lineP); if (lineEl) lineEl.hidden = true; }
   function lineShow(f) {
     if (!lineEl) { lineEl = document.createElement('div'); lineEl.id = 'comms-line'; lineEl.hidden = true; document.body.appendChild(lineEl); }
     const M = media(f), crew = isCrew(f), nm = crew ? X(f).name : SNSx().FACTIONS[f].name.replace(/^The /, ''), who = crew ? short(f) : f === 'static' ? 'STATIC' : 'The ' + short(f);
     lineEl.innerHTML = `<button data-act="comms_open" data-f="${f}" style="--fc:${color(f)}" title="${esc(nm)}"><span class="cm-face">${M.chip ? `<img src="${M.chip}" alt="" onerror="this.remove()">` : ''}<b>${esc(initial(f))}</b></span><span>${esc(who)} ${crew ? 'is calling' : 'would like a word'}</span></button>`;
     lineEl.hidden = false; lineEl.dataset.f = f;
+    linePlace(); clearInterval(lineP); lineP = setInterval(linePlace, 200);   // the guide's card may grow a line meanwhile
+    sfx('toast');
+    clearTimeout(lineT); lineT = setTimeout(lineHide, LINE_MS);
+  }
+  function linePlace() {
     let top = 0;                                            // under whatever already holds the strip below the top bar
     for (const e of [document.querySelector('.top-rail'), ...document.querySelectorAll('#overlay .grp-strip, #overlay .scr-bar'), ...['worldbar', 'nextline', 'buildbanner'].map(i => document.getElementById(i))]) { const r = e && !e.hidden ? e.getBoundingClientRect() : null; if (r && r.width > 2 && r.top < 150) top = Math.max(top, r.bottom); }
     lineEl.style.top = Math.round(top + 6) + 'px';
@@ -1151,8 +1156,6 @@
     lineEl.classList.toggle('on-goal', !!(gr && gr.width > 2)); if (gr && gr.width > 2) lineEl.style.top = Math.max(0, Math.round(gr.bottom - lineEl.firstChild.offsetHeight)) + 'px';
     const cb = document.querySelector('#coach:not([hidden]) .co-bubble'), a = cb && cb.getBoundingClientRect(), z = lineEl.firstChild.getBoundingClientRect();   // and never under the guide's card
     if (a && a.width && a.left < z.right && a.right > z.left && a.top < z.bottom + 6 && a.bottom > z.top - 6) lineEl.style.top = Math.round(a.bottom + 8) + 'px';
-    sfx('toast');
-    clearTimeout(lineT); lineT = setTimeout(lineHide, LINE_MS);
   }
   // ui.js calls this now and then while no channel is open; free = no raid, fight, dialog, guide card or title screen is up
   // (crewFree: the same for the crew, who may also call while the guide is up)
@@ -1178,7 +1181,7 @@
   // dev hook (#comms=<id>&state=<name>, never in a release build): puts the save where that picture needs it
   function devState(f, name) {
     const S = api.S(), N = SNSx(), g = N.ensureGalaxy(S), e = g.empires[f], c = N.commsState(S);
-    S.galaxyKept = true;
+    for (const b of S.worldBases) b.cleared = true;   // the Star Chart needs all of Kerros
     if (isCrew(f)) {                                       // everything up to that call is past, answered with the first answer
       const K = N.crewState(S), i = N.CREW_CALLS.findIndex(x => x[0] === name);
       K.old = 0; K.seen = {}; N.CREW_CALLS.forEach((x, k) => { if (x[0] !== 'bootold' && (i < 0 || k < i)) K.seen[x[0]] = 0; });

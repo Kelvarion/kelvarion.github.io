@@ -12678,6 +12678,9 @@ function defBuildLayer() {
     mk.userData = { under: new THREE.Mesh(u, dark), ring: new THREE.Mesh(r, m(1)), tip: new THREE.Mesh(c, m(1)) };
     mk.userData.under.renderOrder = 12; mk.userData.ring.renderOrder = 13; mk.userData.tip.renderOrder = 29;
     mk.add(mk.userData.under, mk.userData.ring, mk.userData.tip); mk.visible = false; g.add(mk); }
+  // item 182: the mark over an elite's head (a dark disc with a red rim and one white shape for each kind) and the shield round a Shielded one
+  { const m = L.elite = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, depthTest: false, depthWrite: false, toneMapped: false })); m.visible = false; m.renderOrder = 32; m.userData.tex = {}; g.add(m);
+    const w = L.ward = new THREE.Mesh(new THREE.SphereGeometry(1, 18, 12), new THREE.MeshBasicMaterial({ color: defLin(0xffc4cc), transparent: true, opacity: 0.3, depthWrite: false, toneMapped: false })); w.visible = false; w.renderOrder = 26; g.add(w); }
   L.fx = []; L.trN = 0;
   return L;
 }
@@ -12710,8 +12713,34 @@ function defTracer(L, ax, ay, az, bx, by, bz, col, life) { const mz = LOOK && tu
 // A body is taken from the pool of its kind and put back when it has fallen. Past DEF_BODY_MAX the rest are drawn as the plain bots.
 const DEF_BODY_MAX = 32;
 const defBodyType = (type, boss) => boss && type === 'vex_carapace' ? 'vex_queen' : alienType(type) ? type : DEF_SCOUT_MESH[type] || 'lancer';
-const defBodyScale = e => (e.tags && e.tags.indexOf('heavy') >= 0 ? 1.6 : 1.4) * (e.boss ? 1.7 : 1);
+const defBodyScale = e => (e.tags && e.tags.indexOf('heavy') >= 0 ? 1.6 : 1.4) * (e.boss ? 1.7 : e.elite ? 1.2 : e.small ? 0.72 : 1);
 // how high over the ground an attacker's head is
+function defEliteTex(L, kind) {
+  const T = L.elite.userData.tex; if (T[kind]) return T[kind];
+  const c = document.createElement('canvas'), g = c.getContext('2d'); c.width = c.height = 96;
+  g.fillStyle = '#1a0509'; g.beginPath(); g.arc(48, 48, 46, 0, 7); g.fill(); g.lineWidth = 7; g.strokeStyle = '#ff4d6a'; g.beginPath(); g.arc(48, 48, 41, 0, 7); g.stroke();
+  g.translate(48, 48); g.scale(2.35, 2.35); g.translate(-12, -12); g.fillStyle = '#fff'; g.fill(new Path2D(window.SNS_BASEDEF.ELITE_TUNE.icon[kind]));
+  const t = T[kind] = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding; return t;
+}
+// item 182 in raids: the same mark over the head of a garrison's elite, and the shield round a Shielded one
+let raidEliteSp = null;
+function frameRaidElite(R, t) {
+  const d = R.elite && R.status === 'active' && window.SNS_BASEDEF ? (R.defenders || []).find(q => q.id === R.elite.id && q.hp > 0) : null;
+  if (!d) { if (raidEliteSp) raidEliteSp.visible = raidEliteSp.userData.dome.visible = false; return; }
+  if (!raidEliteSp) {
+    raidEliteSp = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, depthTest: false, depthWrite: false, toneMapped: false })); raidEliteSp.renderOrder = 32; raidEliteSp.userData.tex = {};
+    raidEliteSp.userData.dome = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 12), new THREE.MeshBasicMaterial({ color: 0x7dd3fc, transparent: true, opacity: 0.28, depthWrite: false }));
+  }
+  const E = raidEliteSp, W = E.userData.dome;
+  if (E.parent !== raidGroup) raidGroup.add(E, W);
+  const tex = defEliteTex({ elite: E }, d.elite); if (E.material.map !== tex) { E.material.map = tex; E.material.needsUpdate = true; }
+  const y = 2.5 * (d.scale || 1), pxK = 2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2) / Math.max(1, viewH); camera.getWorldDirection(_defFwd);
+  const m = pxK * Math.max(1, (d.x - camera.position.x) * _defFwd.x + (y - camera.position.y) * _defFwd.y + (d.y - camera.position.z) * _defFwd.z), sz = DEF_ELITE_PX * m;
+  E.visible = true; E.scale.set(sz, sz, 1); E.position.set(d.x, y + 10 * m + sz / 2, d.y);
+  W.visible = d.ward > 0;
+  if (W.visible) { const r = 1.25 * (d.scale || 1); W.position.set(d.x, r * 0.85, d.y); W.scale.set(r, r * 1.05, r); W.material.opacity = reducedMotionQ && reducedMotionQ.matches ? 0.3 : 0.26 + 0.08 * Math.sin(t * 4); }
+}
+const DEF_ELITE_PX = 30;   // how large the mark is on the screen, however far the camera stands
 function defFoeTop(e) { return 1.9 * defBodyScale(e); }
 function defBodyMake(L, type, faction, boss) {
   const mt = defBodyType(type, boss), key = mt + '|' + faction, pool = L.foePool[key];
@@ -12733,18 +12762,19 @@ function defBody(L, e) {
   m.userData.foe = { x: e.x, z: e.z, ox: 0, oz: 0, hp: e.hp + (e.shield || 0), walkT: Math.random() * 6, moving: false, still: 0, hitFlash: 0, swingT: 0, stunT: 0, hp0: 0 };
   return m;
 }
-// The rules let attackers stand inside one another. On the screen they keep a body's width apart: each is drawn up to 1.8 m beside its place.
+// The rules let attackers stand inside one another. On the screen they keep a body's width apart: each is drawn up to 1.8 m beside its place,
+// in a crowd (25 Dec 2026: seventeen looked like one lump) up to 3 m, with more room between them. Rings and taps go by the drawn place (defFoeAt).
 const defFoeAt = e => { const m = defLayer && defLayer.foes[e.id], u = m && m.userData.foe; return u ? { x: e.x + u.ox, z: e.z + u.oz } : { x: e.x, z: e.z }; };
 function defSpread(L, live, dt) {
-  const a = []; for (const e of live.enemies) if (!e.dead && L.foes[e.id]) a.push([e, L.foes[e.id].userData.foe, 0.62 * defBodyScale(e)]);
+  const a = []; for (const e of live.enemies) if (!e.dead && L.foes[e.id]) { const u = L.foes[e.id].userData.foe; a.push([e, u, (0.62 + 0.38 * (u.crowd || 0)) * defBodyScale(e)]); }
   const k = Math.min(1, dt * 6);
-  for (const q of a) { q[1].ox *= 1 - k * 0.12; q[1].oz *= 1 - k * 0.12; }
+  for (const q of a) { const b = 1 - k * (0.12 - 0.06 * (q[1].crowd || 0)); q[1].ox *= b; q[1].oz *= b; q[1].near = 0; }
   for (let i = 0; i < a.length; i++) for (let j = i + 1; j < a.length; j++) {
-    const [e, u, r] = a[i], [f, v, s] = a[j], w = r + s; let dx = e.x + u.ox - f.x - v.ox, dz = e.z + u.oz - f.z - v.oz, d = Math.hypot(dx, dz); if (d >= w) continue;
+    const [e, u, r] = a[i], [f, v, s] = a[j], w = r + s; if (Math.abs(e.x - f.x) < 3 && Math.abs(e.z - f.z) < 3) { u.near++; v.near++; } let dx = e.x + u.ox - f.x - v.ox, dz = e.z + u.oz - f.z - v.oz, d = Math.hypot(dx, dz); if (d >= w) continue;
     if (d < 0.01) { const g = i * 2.4 + j; dx = Math.cos(g) * 0.01; dz = Math.sin(g) * 0.01; d = 0.01; }
     const p = (w - d) * 0.5 * k / d; u.ox += dx * p; u.oz += dz * p; v.ox -= dx * p; v.oz -= dz * p;
   }
-  for (const [, u] of a) { const d = Math.hypot(u.ox, u.oz); if (d > 1.8) { u.ox *= 1.8 / d; u.oz *= 1.8 / d; } }
+  for (const [, u] of a) { const c = Math.max(0, Math.min(1, (u.near - 5) / 8)); u.crowd = (u.crowd || 0) + (c - (u.crowd || 0)) * k * 0.5; const m = 1.8 + 1.2 * u.crowd, d = Math.hypot(u.ox, u.oz); if (d > m) { u.ox *= m / d; u.oz *= m / d; } }
   // the rules measure reach from a building's middle, so a blade fighter would stand inside the walls: it is drawn outside them
   for (const [e, u, r] of a) for (const id in live.structures) {
     const q = live.structures[id], w = id === 'hq' ? 4.6 + r : q.kind === 'turret' && q.hp > 0 ? 1.5 + r : 0; if (!w) continue;
@@ -12832,12 +12862,16 @@ function defWord(L, id, text, boss) {
   if (L.words.length >= 2) { const i = boss ? L.words.findIndex(w => !w.boss) : -1; if (i < 0) return; L.words.splice(i, 1)[0].el.remove(); }
   const el = mkLabel('fxpop defword'); el.textContent = text; el.style.color = '#fff'; el.style.transform = 'translate(-50%,-100%)'; el.style.display = 'none'; L.words.push({ el, id, boss, t: 0 });
 }
+function defWordAt(L, x, y, z, text) { if (L.words.length >= 2) L.words.shift().el.remove(); defWord(L, null, text); const w = L.words[L.words.length - 1]; if (w) w.fix = { x, y, z }; }   // over a place, not over an attacker
 function defWordsFrame(L, live, dt) {
   for (let i = L.words.length - 1; i >= 0; i--) {
-    const w = L.words[i], e = live && live.enemies.find(q => q.id === w.id); w.t += dt;
+    const w = L.words[i], e = live && (w.fix || live.enemies.find(q => q.id === w.id)); w.t += dt;
     if (!e || w.t > 1.5) { w.el.remove(); L.words.splice(i, 1); continue; }
-    const o = e.dead ? (w.at || e) : (w.at = Object.assign({}, defFoeAt(e))), p = defScreen(o.x, groundAt(o.x, o.z) + defFoeTop(e) + 0.8, o.z);
-    w.el.style.display = p.front ? '' : 'none'; w.el.style.left = p.x.toFixed(1) + 'px'; w.el.style.top = (p.y - 10).toFixed(1) + 'px';
+    const o = w.fix || (e.dead ? (w.at || e) : (w.at = Object.assign({}, defFoeAt(e)))), p = defScreen(o.x, w.fix ? w.fix.y : groundAt(o.x, o.z) + defFoeTop(e) + 0.8, o.z);
+    // beside the mark of an elite, not over it; and never under the strip of the fight
+    const beside = !w.fix && e.elite && !e.dead && L.elite.visible, dock = L.dockEl || (L.dockEl = document.getElementById('defdock')), low = dock && !dock.hidden && dock.offsetParent ? dock.offsetTop + dock.offsetHeight + 26 : 0;
+    w.el.style.transform = beside ? 'translate(26px,-90%)' : 'translate(-50%,-100%)';
+    w.el.style.display = p.front ? '' : 'none'; w.el.style.left = p.x.toFixed(1) + 'px'; w.el.style.top = Math.max(low, p.y - 10).toFixed(1) + 'px';
   }
 }
 function defScreen(x, y, z) { tmp.set(x, y, z).project(camera); return { x: (tmp.x + 1) / 2 * viewW, y: (1 - tmp.y) / 2 * viewH, front: tmp.z < 1 }; }
@@ -13101,6 +13135,7 @@ function frameDefenseLayer(s, dt, t) {
     _glP.set(x + _defRt.x * off - _defFwd.x * 0.02, y + _defRt.y * off - _defFwd.y * 0.02, z + _defRt.z * off - _defFwd.z * 0.02); _glS.set(bw * f, bh / 0.13, 1); _glM.compose(_glP, cam, _glS); L.hpFill.setMatrixAt(i, _glM);
     _glC.copy(defLin(kind === 'enemy' ? 0xef4444 : f > 0.5 ? 0x4ade80 : 0xfbbf24)); L.hpFill.setColorAt(i, _glC);
   };
+  L.elite.visible = L.ward.visible = false;
   if (live) {
     const aliveNow = {}; defSpread(L, live, dt);
     const hurt = [];   // SC, 24 Dec: an attacker shows its bar for two seconds after a hit and while it is the marked one, never more than eight, the weakest first
@@ -13116,6 +13151,12 @@ function frameDefenseLayer(s, dt, t) {
         mesh.setMatrixAt(idx, _glM); _glC.copy(defLin(DEF_FACTION_COL[e.faction] || 0xef4444)); mesh.setColorAt(idx, _glC);
       }
       if ((e.stunT > 0 || e.hijackT > 0) && nh < 40) { _glE.set(0.25 * Math.sin(t * 5), 0, 0.25 * Math.cos(t * 5)); _glQ.setFromEuler(_glE); _glP.set(px, y + top + 0.2, pz); _glS.setScalar(defBodyScale(e) / 1.4); _glM.compose(_glP, _glQ, _glS); L.halo.setMatrixAt(nh++, _glM); }
+      if (e.elite) {   // item 182
+        const m = pxK * Math.max(1, (px - camera.position.x) * _defFwd.x + (y + top - camera.position.y) * _defFwd.y + (pz - camera.position.z) * _defFwd.z), sz = DEF_ELITE_PX * m, E = L.elite;
+        const tex = defEliteTex(L, e.elite); if (E.material.map !== tex) { const had = !!E.material.map; E.material.map = tex; if (!had) E.material.needsUpdate = true; }
+        E.visible = true; E.scale.set(sz, sz, 1); E.position.set(px, y + top + 0.45 + 12 * m + sz / 2, pz);
+        if (e.ward) { const w = L.ward, r = top * 0.62; w.visible = true; w.position.set(px, y + top * 0.5, pz); w.scale.set(r, r * 1.05, r); w.material.opacity = reducedMotionQ && reducedMotionQ.matches ? 0.3 : 0.26 + 0.08 * Math.sin(t * 4); }
+      }
       { const f = (e.hp + (e.shield || 0)) / (e.maxHp + (e.maxShield || 0)), mark = !!(live.focus && live.focus.id === e.id), hot = body ? body.userData.foe.hurtT > 0 : true;
         if (mark || (f < 1 && hot)) hurt.push({ x: px, y: y + top + 0.45, z: pz, f, s: mark ? -1 : f, k: e.boss ? 1.5 : e.tags && e.tags.indexOf('heavy') >= 0 ? 0.85 : 0.6 }); }
       // an attacker that just fired shows a tracer toward what it is hitting
@@ -13160,18 +13201,21 @@ function frameDefenseLayer(s, dt, t) {
     u.fill.scale.set(Math.max(0.02, k), 1, Math.max(0.02, k)); u.rim.material.opacity = k > 0.75 && !(reducedMotionQ && reducedMotionQ.matches) ? 0.6 + 0.4 * Math.sin(t * 34) : 1;
   }
   for (let i = wi; i < L.warns.length; i++) L.warns[i].visible = false;
-  { const f = live && live.focus, fe = f && live.enemies.find(q => q.id === f.id && !q.dead), e = fe && Object.assign(defFoeAt(fe), { top: defFoeTop(fe) }), mk = L.mark, u = mk.userData;
+  { const f = live && live.focus, fe = f && live.enemies.find(q => q.id === f.id && !q.dead), e = fe && Object.assign(defFoeAt(fe), { top: defFoeTop(fe), up: fe.elite && L.elite.visible ? L.elite.scale.y + 0.6 : 0 }), mk = L.mark, u = mk.userData;
     mk.visible = !!e;
     if (e) {
       const still = !!(reducedMotionQ && reducedMotionQ.matches), h = e.top, r = Math.max(1.3, 0.55 * h);
       mk.position.set(e.x, gy(e.x, e.z) + 0.26, e.z);
       u.ring.scale.set(r, 1, r); u.under.scale.set(r, 1, r); u.ring.rotation.y = u.under.rotation.y = 0;
       const k = Math.max(1, 26 * pxK * Math.max(1, (e.x - camera.position.x) * _defFwd.x + (gy(e.x, e.z) - camera.position.y) * _defFwd.y + (e.z - camera.position.z) * _defFwd.z) / 0.75 * 0.55);
-      u.tip.scale.setScalar(k); u.tip.position.y = h + 0.9 + 0.4 * k + (still ? 0 : 0.18 * Math.sin(t * 7)); u.tip.rotation.y = still ? 0 : t * 2;
+      u.tip.scale.setScalar(k); u.tip.position.y = h + e.up + 0.9 + 0.4 * k + (still ? 0 : 0.18 * Math.sin(t * 7)); u.tip.rotation.y = still ? 0 : t * 2;
     } }
   if (live) {
+    if (live.squadOrder === 'aim') { const q = live.squads.find(q => q.order === 'focus' && q.focusId), e = q && live.enemies.find(e => e.id === q.focusId && !e.dead); if (e) { const p = defFoeAt(e); ring(p.x, p.z, Math.max(1.7, 0.75 * defFoeTop(e)), 0x5eead4, 0.8); } }
     for (const zc of live.zones) if (zc.kind === 'surge') ring(zc.x, zc.z, zc.radius * (0.92 + 0.08 * Math.sin(t * 5)), 0xfbbf24, 0.55);
     for (const id of live.disabledBuildings) { const q = live.structures[id]; if (q && live.signalSurgeT > 0) ring(q.x, q.z, 2.4 + 0.5 * Math.sin(t * 7), 0xfbbf24, 0.85); }
+    for (const e of live.enemies) if (e.hijackT > 0 && !e.dead) ring(e.x, e.z, 1.1, 0x2ad4ff, 0.95);
+    for (const b of live.barrages || []) ring(b.x, b.z, b.r, 0xffc46b, 0.8);
     if (live.overchargeT > 0 && live.structures.hq) ring(live.structures.hq.x, live.structures.hq.z, 4.2 + 0.4 * Math.sin(t * 8), 0xffc857, 0.7);
     live.decoys.forEach((d, i) => { if (i >= L.decoys.length) return; const m = L.decoys[i]; m.visible = true; m.position.set(d.x, gy(d.x, d.z) + 0.6, d.z); m.rotation.y = t * 2; ring(d.x, d.z, d.tauntR || 11.5, 0xfbbf24, 0.14); });
     if (L.evFor !== live) { L.evFor = live; L.evIdx = 0; }
@@ -13181,6 +13225,25 @@ function frameDefenseLayer(s, dt, t) {
       else if (ev.kind === 'heavy_hit') { const by = live.enemies.find(q => q.id === ev.id), y = gy(ev.x, ev.z) + 0.5; defFlash(L, ev.x, y, ev.z, 0xff7a3c, (ev.r || 2.2) * 1.5); defFlash(L, ev.x, y + 0.5, ev.z, 0xffe0a0, ev.r || 2.2); if (by) defTracer(L, by.x, gy(by.x, by.z) + 1.3, by.z, ev.x, y, ev.z, DEF_FACTION_COL[by.faction] || 0xef4444, 0.36); }
       else if (ev.kind === 'heavy_stopped') defFlash(L, ev.x, gy(ev.x, ev.z) + 0.5, ev.z, 0x60a5fa, 2.4);
       else if (ev.kind === 'plating_broken') { defFlash(L, ev.x, gy(ev.x, ev.z) + 1, ev.z, 0xffffff, ev.boss ? 4 : 2.2); defWord(L, ev.id, 'Broken!', ev.boss); }
+      else if (ev.kind === 'ward_broken') { defFlash(L, ev.x, gy(ev.x, ev.z) + 1, ev.z, 0xffffff, 3); defWord(L, ev.id, 'Shield down!'); }
+      else if (ev.kind === 'split') { defFlash(L, ev.x, gy(ev.x, ev.z) + 1, ev.z, 0xffe0a0, 2.6); defWord(L, ev.id, 'Splits!'); }
+      else if (ev.kind === 'broadcast') {   // item 179: from the Lantern, high over the base
+        const y = gy(ev.x, ev.z), k = ev.broadcast;
+        if (k === 'spike') { defTracer(L, ev.x - 5, 24, ev.z - 7, ev.x, y + 0.6, ev.z, 0x8be9ff, 0.5); defFlash(L, ev.x, y + 0.8, ev.z, 0xc8f6ff, 3.4); }
+        else if (k === 'blackout') { defFlash(L, ev.x, y + 1, ev.z, 0x60a5fa, 7); defFlash(L, ev.x, y + 0.4, ev.z, 0xdbeafe, 4); }
+        else if (k === 'surge') defFlash(L, ev.x, y + 1, ev.z, 0xfbbf24, 5);
+        else if (k === 'hijack') { defTracer(L, ev.x - 5, 24, ev.z - 7, ev.x, y + 1, ev.z, 0x2ad4ff, 0.5); defFlash(L, ev.x, y + 1, ev.z, 0x2ad4ff, 3); if (ev.id) defWord(L, ev.id, 'Hijacked!'); }
+      }
+      else if (ev.kind === 'rocket') { const y = gy(ev.x, ev.z) + 0.4; defTracer(L, ev.x - 2.4, y + 9, ev.z - 3.2, ev.x, y, ev.z, 0xffc46b, 0.3); defFlash(L, ev.x, y + 0.2, ev.z, [0xff7a3c, 0xffe0a0, 0xff9ad5][L.evIdx % 3], 1.7); }
+      else if (ev.kind === 'pick') {   // item 184
+        const wl = ev.pick === 'wall', px = wl ? ev.x : hq.x, pz = wl ? ev.z : hq.z, py = gy(px, pz);
+        defFlash(L, px, py + 1, pz, ev.pick === 'recharge' ? 0xffc857 : 0x7df0b0, wl ? 4 : 6); defWordAt(L, px, py + (wl ? 3.4 : 7.5), pz, wl ? 'New wall' : ev.pick === 'repair' ? '+40% health' : 'All ready');
+        if (ev.pick === 'repair') for (const id in live.structures) { const q = live.structures[id]; if (q.kind === 'turret') defFlash(L, q.x, gy(q.x, q.z) + 1, q.z, 0x7df0b0, 2.4); }
+      }
+      else if (ev.kind === 'squad_order' && ev.order) {   // item 178
+        const y = gy(ev.x, ev.z); defFlash(L, ev.x, y + 0.6, ev.z, 0x5eead4, 3.4);
+        if (ev.order === 'aim') defWord(L, ev.id, 'Squads aim here'); else defWordAt(L, ev.x, y + 2.6, ev.z, ev.order === 'move' ? 'Squads go here' : 'Squads guard here');
+      }
       else if (ev.kind === 'signal_surge') { const q = live.structures[ev.buildingId]; if (q) defFlash(L, q.x, gy(q.x, q.z) + 1, q.z, 0xfbbf24, 5); }
       else if (ev.kind === 'scramble') { const hg = layout.hangar || { x: 6.5, z: 4 }; defFlash(L, hg.x, gy(hg.x, hg.z) + 0.5, hg.z, 0x5eead4, 4); }
     }
@@ -20876,6 +20939,7 @@ function frameRaid(s, dt, t) {
       if (o) addBeamMesh(raidBurnGroup, _rfP1.set(d.x, 1.3, d.y), _rfP2.set(o.x, 1.2, o.y), 0.035, al ? window.AlienUnits.FX[al.fac].mend : FOE.pale, 0.6 + Math.sin(t * 16) * 0.25);
     }
   }
+  frameRaidElite(R, t);
   tickFallen(raidDefObjs, seenDefs, _rfEmptySet, dt, true);
   bladeHitsLeft();
 
@@ -20987,6 +21051,19 @@ function frameRaid(s, dt, t) {
   // Impact sparks, fireballs, debris, poofs, and the signal effects (collapse, convert, overwrite)
   _rfActiveFxKeys.clear();
   const activeFxKeys = _rfActiveFxKeys;
+  if (fxSay.raid !== R || fxSay.stage !== R.stage) { fxSay.raid = R; fxSay.stage = R.stage; fxSay.busy = 0; fxSay.list.length = 0; }   // a new stage: what was said about the last one is no longer true
+  sayTick(fxSay, dt);
+  const word = (k, fx, p) => {
+    activeFxKeys.add(k);
+    if (!raidFxEls[k]) raidFxEls[k] = mkLabel('fxpop');
+    const el = raidFxEls[k];
+    // write only what changed (7 Dec 2026): a text write replaces the label's text node, and every pop was rewritten each frame
+    const col = LOOK && (fx.text === 'BREACH!' || fx.text === 'CHARGE PLANTED') ? '#ffa64d' : fx.color || '#3ee08f', op = String(Math.max(0, 1 - p * 0.85));
+    if (el.__txt !== fx.text) { el.__txt = fx.text; el.textContent = fx.text; el.classList.toggle('fxcue', fx.kind === 'blocked' || fx.text === 'EMP' || fx.text === 'STATIC: HALF AS LONG' || /^JAMMED ·/.test(fx.text)); }   // beta.21 polish: the two cue words get a plate so they read in a still
+    if (el.__col !== col) { el.__col = col; el.style.color = col; }
+    if (el.__op !== op) { el.__op = op; el.style.opacity = op; }
+    placePop(el, _fxPopV.set(fx.x, 2.2 + p * 3.4, fx.y));
+  };
   R.fx.forEach((fx, idx) => {
     const p = 1 - fx.t / fx.maxT;
     const inv = Math.max(0, 1 - p);
@@ -21127,20 +21204,15 @@ function frameRaid(s, dt, t) {
       const mesh = effectMesh(raidFxGroup, 'Ring', [r, r + 0.3, 24], { color: fx.color || '#2ad4ff', transparent: true, opacity: inv, side: THREE.DoubleSide });
       mesh.rotation.x = -Math.PI / 2; mesh.position.set(fx.x, 0.16, fx.y);
     }
-    if (fx.text && !(fx.text === 'SURGE' && fx.kind === 'order') && !(LOOK && FX_ONCE.has(fx.text) && R.fx.findIndex(q => q.text === fx.text) !== idx)) {   // item 92: three charges at once say BREACH! once
+    if (fx.text && !(fx.text === 'SURGE' && fx.kind === 'order') && !(LOOK && fx.text.startsWith('FIREWALL DOWN')) /* the banner and the ring's dial say it, in the same place */ && !(LOOK && FX_ONCE.has(fx.text) && R.fx.findIndex(q => q.text === fx.text) !== idx)) {   // item 92: three charges at once say BREACH! once
       // each word keeps an element of its own: counted by place in the list, all of them changed places whenever one ran out
-      let id = fxIds.get(fx); if (!id) fxIds.set(fx, id = ++fxSeq);
-      const k = 'fx_' + id; activeFxKeys.add(k);
-      if (!raidFxEls[k]) raidFxEls[k] = mkLabel('fxpop');
-      const el = raidFxEls[k];
-      // write only what changed (7 Dec 2026): a text write replaces the label's text node, and every pop was rewritten each frame
-      const col = LOOK && (fx.text === 'BREACH!' || fx.text === 'CHARGE PLANTED') ? '#ffa64d' : fx.color || '#3ee08f', op = String(Math.max(0, 1 - p * 0.85));
-      if (el.__txt !== fx.text) { el.__txt = fx.text; el.textContent = fx.text; el.classList.toggle('fxcue', fx.kind === 'blocked' || fx.text === 'EMP' || fx.text === 'STATIC: HALF AS LONG' || /^JAMMED ·/.test(fx.text)); }   // beta.21 polish: the two cue words get a plate so they read in a still
-      if (el.__col !== col) { el.__col = col; el.style.color = col; }
-      if (el.__op !== op) { el.__op = op; el.style.opacity = op; }
-      placePop(el, _fxPopV.set(fx.x, 2.2 + p * 3.4, fx.y));
+      let id = fxIds.get(fx); const fresh = !id; if (!id) fxIds.set(fx, id = ++fxSeq);
+      const long = LOOK && fx.text.length >= SAY.long;
+      if (long && sayWaits(fx)) { if (fresh) sayAdd(fxSay, fx, id); }
+      else { if (long && fresh) fxSay.busy = Math.max(fxSay.busy, fx.maxT / 2); word('fx_' + id, fx, p); }
     }
   });
+  for (const q of fxSay.list) if (q.on) word('fx_' + q.id, q, q.age / q.dur);
   for (const k in raidFxEls) if (!activeFxKeys.has(k)) { raidFxEls[k].remove(); delete raidFxEls[k]; }
   surgeTags(R);
   frameSeal(R, t, dt);     // the core's seal and mast tethers; stage changes flash (raidStageFlash)
@@ -21170,6 +21242,18 @@ const placedBoxes = [];
 // one plate at the field's far rim, tied to one point of the ground for as long as the Surge lasts: it moves only when the
 // player moves the view. The screen shake is taken out of its place.
 let fxSeq = 0; const fxIds = new WeakMap();
+// One flying sentence at a time (25 Dec 2026): a mast that fell gave two sentences and a loot line in one second, in one place, and
+// nobody read any of them. A sentence waits until the one before it is half gone. After 2.5 s of waiting it is old news and is left out.
+// Short words, numbers and the answer to the player's own tap still come at once.
+const SAY = { long: 15, old: 2.5 }, SAY_NOW = /^(JAMMED ·|BEACON UP|FOCUS:|HOLD THE UPLINK|STATIC: HALF|SUPPRESSING)/;
+const fxSay = { raid: null, stage: '', busy: 0, list: [] };   // busy: seconds until the next sentence may start
+const sayWaits = fx => fx.kind !== 'blocked' && fx.kind !== 'drop' && !SAY_NOW.test(fx.text);
+function sayAdd(Q, fx, id) { if (!Q.list.some(q => !q.on && q.text === fx.text)) Q.list.push({ id, text: fx.text, kind: fx.kind, color: fx.color, x: fx.x, y: fx.y, dur: fx.maxT, age: 0, wait: 0, on: false }); sayTick(Q, 0); }
+function sayTick(Q, dt) {
+  Q.busy = Math.max(0, Q.busy - dt);
+  for (let i = Q.list.length - 1; i >= 0; i--) { const q = Q.list[i]; if (q.on) q.age += dt; else q.wait += dt; if (q.on ? q.age >= q.dur : q.wait > SAY.old) Q.list.splice(i, 1); }
+  if (Q.busy <= 0) { const q = Q.list.find(q => !q.on); if (q) { q.on = true; Q.busy = q.dur / 2; } }
+}
 const surgeAt = new WeakMap(), _suV = new THREE.Vector3(), calm = { on: false, pos: new THREE.Vector3(), look: new THREE.Vector3(), cam: null };
 let raidSurgeEls = {};
 function surgeTags(R) {
@@ -21194,8 +21278,10 @@ function surgeTags(R) {
     let px = (_suV.x + 1) / 2 * w, py = (1 - _suV.y) / 2 * h;
     const vis = _suV.z < 1 && px >= 0 && px <= w && py >= 0 && py <= h - cachedBotInset;
     if (vis) {
-      px = Math.min(Math.max(px, hw + 4), w - hw - 4); py = Math.max(py, cachedHudB + sz.h + 6);
-      const tf = `translate3d(${(Math.round(px * 2) * 0.5).toFixed(1)}px, ${(Math.round(py * 2) * 0.5).toFixed(1)}px, 0) translate(-50%, -100%)`, op = f.t < 0.5 ? (Math.max(0, f.t) * 2).toFixed(2) : '1';
+      px = Math.min(Math.max(px, hw + 4), w - hw - 4); py = Math.max(py, cachedHudB + sz.h + 38);   // always below the strip where the raid's banner comes: it does not move when one shows
+      // over the dial of the last hold it steps aside for good: the dial's own words say "25% faster", and two texts never lie on each other
+      const H = R.uplink && window.__uiHold, over = H && Math.abs(px - H[0]) < hw + H[2] && py > H[1] - H[3] - 4 && py - sz.h < H[1] + H[3] + 4;
+      const tf = `translate3d(${(Math.round(px * 2) * 0.5).toFixed(1)}px, ${(Math.round(py * 2) * 0.5).toFixed(1)}px, 0) translate(-50%, -100%)`, op = over ? '0' : f.t < 0.5 ? (Math.max(0, f.t) * 2).toFixed(2) : '1';
       if (el.__tf !== tf) { el.__tf = tf; el.style.transform = tf; }
       if (el.__op !== op) { el.__op = op; el.style.opacity = op; }
     }
@@ -21274,6 +21360,12 @@ function uiBlocked(l, t, r, b) {
   }
   return false;
 }
+// the foot of a word moved out from under the panels: below one at the top of the screen, above one at the bottom
+function offPanels(px, py, hw, hh) {
+  const B = window.__uiBlocks; if (!B) return py;
+  for (let n = 0; n < 4; n++) { const q = B.find(q => px - hw < q.r && px + hw > q.l && py - hh < q.b && py > q.t); if (!q) break; py = q.t + q.b < viewH ? q.b + hh + 1 : q.t - 1; }
+  return py;
+}
 function momentCollides(l, t, r, b) {
   for (const q of placedBoxes) if (q.moment && l < q.r - 2 && r > q.l + 2 && t < q.b - 2 && b > q.t + 2) return true;
   return false;
@@ -21314,7 +21406,8 @@ function placePop(el, p) {
   if (vis) {
     const sz = labelSize(el, true), hw = Math.min(sz.w, w - 8) / 2, hh = sz.h;
     px = Math.min(Math.max(px, hw + 4), w - hw - 4);
-    const busy = (l, t, r, b) => { for (let i = 0; i < popBoxes.length; i++) { const q = popBoxes[i]; if (l < q.r && r > q.l && t < q.b && b > q.t) return true; } return labelCollides(l, t, r, b); };
+    if (LOOK) py = offPanels(px, py, hw, hh);   // first of all out from under a panel: with every line near it taken, a word stayed where it was, under the banner
+    const busy = (l, t, r, b) => { for (let i = 0; i < popBoxes.length; i++) { const q = popBoxes[i]; if (l < q.r && r > q.l && t < q.b && b > q.t) return true; } return labelCollides(l, t, r, b) || LOOK && uiBlocked(l, t, r, b); };   // 25 Dec 2026: off the panels too, a word slid behind the banner "Masts down" on a wide phone
     if (LOOK && el.__pk && !busy(px - hw, py - hh, px + hw, py)) el.__pk = 0;
     for (const k of LOOK && el.__pk ? [el.__pk, ...POP_STEPS] : POP_STEPS) {
       const y2 = py + k * (hh + 2);
@@ -21332,7 +21425,7 @@ function placePop(el, p) {
   }
   return vis;
 }
-const POP_STEPS = [0, -1, -2, 1, -3, 2, -4];
+const POP_STEPS = [0, -1, -2, 1, -3, 2, -4, 3, 4, 5];
 // The base without a panel (ruling 350): a building shows its name while the guide runs or something is being placed, its state while it
 // is being built or hurt, and otherwise only a bubble when something waits there (ui.js, basebar.js decide what)
 function tagBubble(id) { const b = window.__uiBubbles && window.__uiBubbles[id]; return b && b.ico ? b : null; }

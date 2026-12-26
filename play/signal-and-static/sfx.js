@@ -1628,13 +1628,15 @@ function Mixer(E, opt) {
       if (e.kind === 'wave_spawn') { M.cue('klaxon'); M.cue('drop_land', { delay: 0.35 }); }
       else if (e.kind === 'enemy_kill') { const en = byId(e.id); if (en) cand('die_r', en.x, en.z); }
       else if (e.kind === 'broadcast') {
-        const k = { spike: 'spike_hit', blackout: 'bc_blackout', surge: 'bc_surge', beacon: 'bc_beacon', hijack: 'bc_hijack' }[e.broadcast];
+        const k = { spike: 'spike_hit', blackout: 'bc_blackout', surge: 'bc_surge', beacon: 'bc_beacon', hijack: 'bc_hijack', barrage: 'bc_wave' }[e.broadcast];
         if (k) cand(k, e.x, e.z);
       } else if (e.kind === 'ability') { if (e.ability === 'overcharge') M.cue('bc_surge'); else if (e.ability === 'decoy') cand('bc_beacon', e.x, e.z); }
+      else if (e.kind === 'rocket') { if (D.ev % 3 === 0) cand('boom_s', e.x, e.z); }   // item 179: one bang for three rockets
       else if (e.kind === 'heavy_aim') cand('charge', e.x, e.z);
       else if (e.kind === 'heavy_hit') cand('boom_s', e.x, e.z);
       else if (e.kind === 'heavy_stopped') cand('stun', e.x, e.z);
       else if (e.kind === 'plating_broken') cand(e.boss ? 'crack_big' : 'crack', e.x, e.z);
+      else if (e.kind === 'ward_broken' || e.kind === 'split') cand('crack', e.x, e.z);   // item 182
       else if (e.kind === 'scramble') M.cue('drop_go');
       else if (e.kind === 'barricade_breached') M.cue('collapse_s');
       else if (e.kind === 'turret_disabled') { const t = live.structures[e.id]; cand('feedback', t ? t.x : 0, t ? t.z : 0); }

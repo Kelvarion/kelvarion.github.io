@@ -1650,7 +1650,7 @@ function resolveRepo(s) {
   return { outcome: 'held', sup };
 }
 function tickRepo(s, dt) {
-  if (!s.galaxy || s.galaxy.v !== 2) return;
+  if (!s.galaxy || s.galaxy.v !== 2 || !galaxyOpen(s)) return;
   const G = ensureGalaxy(s), P = repoState(G);   // a save's liens unpacked before a claim looks for its system
   if (P.cd == null) { if (frontHeld(s) > 0) P.cd = REPO_TUNE.first; else return; }
   if (P.at) {
@@ -1687,6 +1687,7 @@ function settleRepo(s) {
 function repoRaidBlock(s) {
   const N = repoNotice(s);
   if (!N) return 'No claim to break.';
+  if (!galaxyOpen(s)) return galaxyShutMsg(s);
   if (s.raid) return 'A raid is in progress.';
   return '';
 }
@@ -1846,15 +1847,20 @@ function syncTrade(G) {
     w.trade = !w.owned && !!E && !E.broken && (E.treaty || 0) >= 1;
   }
 }
-// The Star Chart is the post-Kerros layer: it opens once EVERY Kerros base is online (kerrosDone): taking your own planet is
-// what gives SIGNAL dominion over its system and the reach to sortie into others. It is not tied to a Rollback (owner, 10 Dec 2026).
-// 10 Dec 2026 (owner playtest: "Kerros is yours" showed with bases still standing): it used to open at UNLOCK_WINS.galaxy (6)
-// Signal Nodes, a count from when Kerros held six bases. Saves that already held it open keep it (s.galaxyKept, set once by
-// the load migration) and saves that already hold an off-world colony keep it open.
-function galaxyOpen(s) {
-  if (!s) return false;
-  if (s.galaxyKept || kerrosDone(s)) return true;
-  return !!(s.galaxy && s.galaxy.worlds && Object.values(s.galaxy.worlds).some(w => w.owned && w.id !== 'kerros'));
+// The Star Chart is the post-Kerros layer: it is open while EVERY Kerros base is online in this run (kerrosDone), and at no
+// other time (Founder, 26 Dec 2026, "Option A"). A Rollback gives Kerros back to STATIC, so it closes the chart until all of
+// it is retaken; Echo Reclaims make that fast. The two old side doors are gone: s.galaxyKept (saves from the six-node rule or
+// with a Rollback) and "some off-world system is held". What such a save holds out there stays its own and goes on paying;
+// calmHoldings and tickDiplomacy see to it that nothing happens to it while the player cannot answer.
+function galaxyOpen(s) { return !!s && kerrosDone(s); }
+function kerrosLeft(s) { return ((s && s.worldBases) || []).filter(b => !b.cleared).length; }
+function offworldHeld(s) { const W = s && s.galaxy && s.galaxy.worlds; return W ? Object.values(W).filter(w => w && w.owned && w.id !== 'kerros').length : 0; }
+function galaxyShutMsg(s) { const n = kerrosLeft(s); return `STATIC still holds ${n} Kerros base${n === 1 ? '' : 's'}. Bring all ${WORLD_TEMPLATES.length} online first: then the Star Chart opens.`; }
+function calmHoldings(s) {
+  const G = s.galaxy;
+  if (!G || G.v !== 2 || galaxyOpen(s)) return;
+  if (G.repo && G.repo.at) endRepo(s);
+  for (const id in G.worlds) { const w = G.worlds[id]; if (w && w.owned) { if (w.infestedBy) w.infestedBy = null; if (w.signalBleed) w.signalBleed = false; } }
 }
 // Met: an envoy, a gift, a treaty, a raid on one of their systems (v1 saves: a gift, a trade route or a taken world)
 function galaxyMet(s, fid) { return !!(s.galaxy && ensureGalaxy(s).empires[fid] && s.galaxy.empires[fid].met); }
@@ -3174,7 +3180,9 @@ function containmentOps(s) {
 // too; requests and intents count down only while the game is open (nothing punishes sleep).
 function tickDiplomacy(s, dt) {
   const G = s.galaxy;
-  if (!G || G.v !== 2 || !galaxyOpen(s)) return;
+  if (!G || G.v !== 2) return;
+  const open = galaxyOpen(s);
+  if (!open && !offworldHeld(s) && !G.survey && !Object.values(G.worlds).some(w => w.landing)) return;
   const online = !s._offline;
   for (const e of G.envoys) { if (e.cd > 0) e.cd = Math.max(0, e.cd - dt); if (e.lock > 0) e.lock = Math.max(0, e.lock - dt); }
   settleSurvey(s);
@@ -3184,6 +3192,7 @@ function tickDiplomacy(s, dt) {
     if (w.dark > 0) { w.dark = Math.max(0, w.dark - dt); if (!w.dark && w.owned) galaxyNews(s, 'null', `${w.name} is back on the air.`); }
     if (w.landing) { w.landing.left -= dt; if (w.landing.left <= 0) finishLanding(s, w); }
   }
+  if (!open) return;   // the chart is closed: what was under way arrives, dark systems come back, and nobody asks, moves or attacks
   if (online) tickGalacticPressure(s, dt);
   for (const fid of DIPLO_FIDS) {
     const E = G.empires[fid];
@@ -3383,6 +3392,7 @@ function genCapitalBase(s, worldId, opts) {
 function raidSystemBlock(s, worldId) {
   const G = ensureGalaxy(s), w = galaxyWorld(s, worldId);
   if (!w) return 'Unknown system.';
+  if (!galaxyOpen(s)) return galaxyShutMsg(s);   // no raid leaves Kerros while STATIC holds a base on it
   if (w.landing) return landingBlock(w);
   if (w.infestedBy === 'vex' || (w.owned && w.signalBleed)) return ''; // Containment Op is always launchable!
   if (w.owned) return 'Already yours.';
@@ -3675,7 +3685,7 @@ const RAID_BUILDINGS = {
   turret:    { name: 'Compliance Turret', kind: 'kinetic', hp: 135, dmg: 11, range: 9.5,  cd: 0.85, r: 1.5, dt: 'kinetic', at: 'armored', desc: 'Rapid kinetic gun. Kill it first to protect light squads.' },
   plasma:    { name: 'Audit Lance',       kind: 'energy',  hp: 185, dmg: 20, range: 11.2, cd: 1.45, r: 1.7, dt: 'energy',  at: 'armored', desc: 'Long-range energy lance. Melts armoured units.' },
   emp_tower: { name: 'Pacifier Coil',     kind: 'emp',     hp: 150, dmg: 14, range: 10.0, cd: 1.15, r: 1.5, dt: 'emp',     at: 'shielded', chain: 2, desc: 'EMP that arcs from its target to two more troops nearby. Keep your squads spread out.' },
-  mast:      { name: 'Static Mast',       kind: 'threat',  hp: 150, dmg: 0,  range: 0,    cd: 1.0,  r: 1.3, at: 'shielded', field: 7.5, desc: 'Projects a jamming field. A Lantern broadcast into it is spent for nothing, and troops inside fire 25% slower. Topple it to clear the ground, speed up Signal and crack the Quota Core\'s firewall.' },
+  mast:      { name: 'Static Mast',       kind: 'threat',  hp: 150, dmg: 0,  range: 0,    cd: 1.0,  r: 1.3, at: 'shielded', field: 7.5, desc: 'Projects a jamming field. A Lantern broadcast into it is spent for nothing, but what sticks out of it can be hit. Troops inside fire 25% slower. Topple it to clear the ground, speed up Signal and crack the Quota Core\'s firewall.' },
   reprint:   { name: 'Reprint Bay',       kind: 'threat',  hp: 210, dmg: 0,  range: 0,    cd: 1.0,  r: 1.9, at: 'armored',  reprint: 11, desc: 'Prints a fresh conscript every few seconds once the raid starts, and faster during an uplink. Destroy it to stop the flow.' },
   // Posture structures (see POSTURES): each one asks for a specific answer from the player.
   shield:    { name: 'Indemnity Projector', kind: 'threat', hp: 150, dmg: 0, range: 0, cd: 1.0, r: 1.4, at: 'shielded', guard: 6.5, desc: 'Insures every structure under its dome: they take 60% less damage. EMP shreds it; Blackout or a stun switches the dome off.' },
@@ -3901,7 +3911,7 @@ const LORE = [
 // ---------------------------------------------------------------- state
 function newState(seed) {
   const s = {
-    v: 1, t: 0, last: Date.now(), bcastV: 1, galaxyV: 1, guideV: 2, lodeV: LODE_V,
+    v: 1, t: 0, last: Date.now(), bcastV: 1, galaxyV: 1, chartV: 1, guideV: 2, lodeV: LODE_V,
     seed: seed == null ? (Math.random() * 2 ** 31) >>> 0 : seed,
     stage: 0,
     res: { alloy: 120, power: 45, data: 1, salvage: 0, keys: 0 }, dataTier: 1,
@@ -4365,12 +4375,6 @@ function ensureRaidState(s) {
     const w = Math.min(s.stats.raidsWon || 0, UNLOCK_WINS.galaxy - 1);
     if (w > liberationCount(s)) s.unlockFloor = w;
   }
-  // 10 Dec 2026: the Star Chart needs every Kerros base online. A save that had it open under the old six-node rule keeps it
-  // (galaxyKept), so nobody loses a screen they were already using; its remaining bases stay targets.
-  if (s.galaxyV == null) {
-    s.galaxyV = 1;
-    if ((unlockProgress(s) >= UNLOCK_WINS.galaxy || (s.rollbacks || 0) >= 1) && !kerrosDone(s)) s.galaxyKept = true;
-  }
   // 6 Dec 2026: broadcasts open one at a time (BROADCAST_ORDER). A save from before keeps every broadcast its
   // progress had opened under the old ladder (Beacon, Spike and Surge from the start; Hijack 2, Blackout 4, Wave 5).
   if (s.bcastV == null) {
@@ -4551,7 +4555,13 @@ function decodeCampaignSave(raw, opts) {
     s.res.data = Math.round(s.res.data * DATA_COST * 10) / 10;
     if (s.raid && s.raid.loot && s.raid.loot.data) s.raid.loot.data = Math.round(s.raid.loot.data * DATA_GAIN);
   }
-  if (s.galaxy) ensureGalaxy(s); // galaxy v1 → v2
+  if (s.galaxy) { ensureGalaxy(s); calmHoldings(s); } // galaxy v1 → v2
+  // 26 Dec 2026 (Founder, Option A): no save keeps the Star Chart open past the rule any more. Who had it open is told once why it is closed.
+  if (!s.chartV) {
+    s.chartV = 1;
+    if (!kerrosDone(s) && (s.galaxyKept || offworldHeld(s) || (s.seenSys && s.seenSys.galaxy))) log(s, 'sys', `${galaxyShutMsg(s)}${offworldHeld(s) ? ' The systems you hold stay yours and keep paying.' : ''}`);
+    delete s.galaxyKept;
+  }
   if (!isRecord(s.caret)) s.caret = {};
   const C = s.caret.struggle;
   // Old saves know some raid totals, but not their order. Start the streak empty and skip the introductory
@@ -5592,7 +5602,7 @@ function homeSquadStats(s) {
   }
   return out;
 }
-if (typeof globalThis !== 'undefined' && globalThis.SNS_BASEDEF && globalThis.SNS_BASEDEF.setHost) globalThis.SNS_BASEDEF.setHost({ income: s => steadyIncome(s), squadStats: homeSquadStats });
+if (typeof globalThis !== 'undefined' && globalThis.SNS_BASEDEF && globalThis.SNS_BASEDEF.setHost) globalThis.SNS_BASEDEF.setHost({ income: s => steadyIncome(s), squadStats: homeSquadStats, broadcastOpen: (s, k) => broadcastUnlocked(s, { surge: 'overclock', barrage: 'wave' }[k] || k) });
 function w5Mods(s, m) { const b = W5(); return b ? b.composeWave5Mods(s, m, { cache: true }) : m; }
 function computeMods(s) {
   const mul = {}, add = {};
@@ -6748,7 +6758,7 @@ function rollback(s, build, trialId) {
   n.newLore = [];
   n.build = BUILDS[build] ? build : 'baseline';
   n.res.keys = keep.keys;
-  if (s.basedef) { w5Init(n); if (n.basedef && s.basedef.patchbayChips) n.basedef.patchbayChips = JSON.parse(JSON.stringify(s.basedef.patchbayChips)); if (n.basedef && s.basedef.stats) n.basedef.stats = JSON.parse(JSON.stringify(s.basedef.stats)); }
+  if (s.basedef) { w5Init(n); if (n.basedef && s.basedef.rival) n.basedef.rival = Object.assign(JSON.parse(JSON.stringify(s.basedef.rival)), { seq: 0 }); if (n.basedef && Array.isArray(s.basedef.calls)) n.basedef.calls = s.basedef.calls.slice(); if (n.basedef && Array.isArray(s.basedef.tools)) n.basedef.tools = s.basedef.tools.slice(); if (n.basedef && s.basedef.patchbayChips) n.basedef.patchbayChips = JSON.parse(JSON.stringify(s.basedef.patchbayChips)); if (n.basedef && s.basedef.stats) n.basedef.stats = JSON.parse(JSON.stringify(s.basedef.stats)); }
   // Decoded intercepts, Decode Charges and Workshop automation are permanent
   n.intercepts = { copies: milestoneOn(n, 8) ? Object.assign({}, I.copies) : {}, decoded: Object.assign({}, I.decoded), charges: I.charges || 0 };
   n.workshop = {};
@@ -6923,9 +6933,28 @@ function raidYieldMul(s) {
 // A Kerros base already held pays no Beryl when raided again (9 Dec 2026): repeat raids paid enough to buy past the
 // the old Target lock's week (removed 10 Dec 2026)
 const heldKerros = base => !!(base && base.cleared && !base.test && !base.planetId && !base.reclaimId && isKerrosKey(base.key));
-function raidLootPreview(s, base) {
-  const tl = baseTotalLoot(base), m = raidYieldMul(s), out = {};
-  for (const k in tl) out[k] = k === 'keys' ? (heldKerros(base) ? 0 : tl[k]) : Math.round(tl[k] * (m[k] || 1));
+// Item 188: which trooper does the most against this base, counted from its own structures with the bonuses the raid applies
+// (MULT, vsArmored, vsDef, siege). null when nobody unlocked has a bonus here. aboard: how many of them sit in the Dropships.
+function raidCounter(s, base) {
+  const list = (base && base.buildings || []).filter(b => b && RAID_BUILDINGS[b.type]), of = list.length;
+  if (!of) return null;
+  const at = k => list.filter(b => (b.at || RAID_BUILDINGS[b.type].at) === k).length, guns = list.filter(b => b.dmg > 0 && !b.isCore).length;
+  const pc = f => Math.round((f - 1) * 100), kin = MULT.kinetic;
+  const rows = [
+    { unit: 'rocket', what: 'armored', n: at('armored'), pct: pc(UNIT_COMBAT.rocket.vsArmored) },
+    { unit: 'bulwark', what: 'armored', n: at('armored'), pct: pc(UNIT_COMBAT.bulwark.vsArmored) },
+    { unit: 'sniper', what: 'guns', n: guns, pct: pc(UNIT_COMBAT.sniper.vsDef), w: 1.5 },   // a gun that falls early saves more than any other hit
+    { unit: 'lancer', what: 'shielded', n: at('shielded'), pct: pc(kin.shielded) },
+    { unit: 'lancer', what: 'light', n: at('light'), pct: pc(kin.light) },
+  ].filter(r => r.n > 0 && r.pct > 0 && unitUnlocked(s, r.unit));
+  if (!rows.length) return null;
+  rows.sort((a, b) => b.n * b.pct * (b.w || 1) - a.n * a.pct * (a.w || 1));
+  const r = rows[0], aboard = (s.dropships || []).reduce((n, d) => n + (d && d.units && d.units[r.unit] || 0), 0);
+  return { unit: r.unit, what: r.what, n: r.n, of, pct: r.pct, aboard };
+}
+function raidLootPreview(s, base, hard) {
+  const tl = baseTotalLoot(base), m = raidYieldMul(s), out = {}, more = 1 + RAID_HARD.loot * raidHardIds(base, hard, s).length;
+  for (const k in tl) out[k] = k === 'keys' ? (heldKerros(base) ? 0 : tl[k]) : Math.round(tl[k] * (m[k] || 1) * more);
   return out;
 }
 // Base-defence kills: a turret kill floors at 1.5 s of income, a clicked (sniped) raider at 5 s, before streaks
@@ -7463,7 +7492,7 @@ function interceptsOpen(s) { return ladderAt(s, 'intercepts') || Object.values(s
 // Which system screens are open: one rule for the UI's tabs, its NEW SYSTEM cards and the tests
 function systemOpen(s, id) {
   const n = unlockProgress(s), rb = (s.rollbacks || 0) > 0, at = k => n >= UNLOCK_WINS[k] || rb;
-  if (s.seenSys && s.seenSys[id]) return true; // a screen the player has already been shown never closes again
+  if (id !== 'galaxy' && s.seenSys && s.seenSys[id]) return true; // a screen the player has already been shown never closes again (but the Star Chart: galaxyOpen)
   switch (id) {
     case 'base': case 'help': return true;
     case 'world': return isHomeBuilt(s, 'hangar');
@@ -8276,8 +8305,8 @@ function findBase(s, id) {
 // its systems count as Signal Nodes, runNodes). s.worldWave is frozen: 1 on every new run. A save made before this keeps
 // the Wave it had reached, so its map, its Mk and the galaxy's floor stay as they were; its remaining STATIC bases stay
 // targets, and its next Rollback starts at Wave 1 as a Rollback always did. kerrosDone: every base on the map is online.
-// A save that finished Kerros before the four new bases (9 Dec 2026) stays finished: kerrosPaid is set once it was.
-function kerrosDone(s) { if (s && s.kerrosPaid) return true; const B = (s && s.worldBases) || []; return B.length > 0 && B.every(b => b.cleared); }
+// kerrosPaid only says that this run's +5 Beryl are paid; it no longer stands in for a base STATIC still holds (26 Dec 2026).
+function kerrosDone(s) { const B = (s && s.worldBases) || []; return B.length > 0 && B.every(b => b.cleared); }
 
 // ---- Incursions: STATIC jamming fields, the Lantern's broadcasts, and the Quota Core overwrite.
 // A STATIC base is wrapped in static. Static Masts project jamming fields that the Lantern cannot broadcast
@@ -8853,13 +8882,29 @@ function jammedAt(R, x, z) {
   if (!mast || inBubble(R, x, z)) return null;
   return mast;
 }
+// The Founder, 26 Dec 2026: a structure that sticks out of a jamming field can be hit on the part outside. A field covers only what
+// stands wholly inside it. Gives a spot of b that lies in no field, or null if all of it is covered. With x, z and reach: a spot that a
+// blast of that size, landing there, touches. A blast that lands in a field never gets this far (it breaks on the field).
+const FOOT = 0.25;   // the drawn foot of a structure is this much wider than its r (makeRaidBuildingMesh): what is seen to stick out counts
+function openSpot(R, b, x, z, reach) {
+  const F = jammedAt(R, b.x, b.y);
+  if (!F) return { x: b.x, y: b.y };
+  const f = b.r + FOOT, aimed = reach != null;
+  if (aimed && Math.hypot(x - b.x, z - b.y) <= f && !jammedAt(R, x, z)) return { x, y: z };
+  const a0 = aimed ? Math.atan2(z - b.y, x - b.x) : Math.atan2(b.y - F.y, b.x - F.x);   // first the side towards the blast, else the side away from the mast
+  for (let i = 0; i < 24; i++) {
+    const a = a0 + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * Math.PI / 12, px = b.x + Math.cos(a) * f, py = b.y + Math.sin(a) * f;
+    if ((!aimed || Math.hypot(px - x, py - z) <= reach) && !jammedAt(R, px, py)) return { x: px, y: py };
+  }
+  return null;
+}
 
 // Squad abilities: one active skill per squad, chosen by its loadout doctrine
 const SQUAD_ABILITIES = {
-  breach:   { id: 'breach',   name: 'Breach Charge',    icon: 'scrapper', cd: 24, desc: 'Plants a charge on the target: after 2s it takes 30% of its max HP (8% on a Quota Core).' },
+  breach:   { id: 'breach',   name: 'Breach Charge',    icon: 'scrapper', cd: 24, desc: 'Plants a charge on the target: after 2s it takes 30% of its max HP (8% on a Quota Core). On a stunned target it does half again as much.' },
   suppress: { id: 'suppress', name: 'Suppressing Fire', icon: 'lancer',   cd: 22, desc: 'For 6s the squad fires 60% faster and the defense it is shooting fires at half speed.' },
   triage:   { id: 'triage',   name: 'Triage',           icon: 'medic',    cd: 26, desc: 'Every squad member heals 40% of their max HP at once.' },
-  mark:     { id: 'mark',     name: 'Mark Target',      icon: 'sniper',   cd: 20, desc: 'The target takes +50% damage from everything for 8s.' },
+  mark:     { id: 'mark',     name: 'Mark Target',      icon: 'sniper',   cd: 20, desc: 'The target takes +50% damage from everything for 8s. A Spike on it jumps twice.' },
   salvo:    { id: 'salvo',    name: 'Rocket Salvo',     icon: 'rocket',   cd: 22, desc: 'Six rockets hammer the area around the target.' },
   brace:    { id: 'brace',    name: 'Brace',            icon: 'bulwark',  cd: 26, desc: 'For 7s the squad takes half damage and defenses turn their guns on it.' },
   feedback: { id: 'feedback', name: 'Feedback',         icon: 'wisp',     cd: 22, desc: 'Overloads the targeted defence: it is stunned for 4s.' },
@@ -9020,6 +9065,36 @@ function stageRepair(R) {
 }
 // The tutorial base (wave-1 Rustwall, which has no garrison either) sends no stage teams: its lesson is the order of the stages.
 // Nor does a re-raid (reRaidBase), nor a reclaimed outpost.
+// Item 182 in raids: from Mk 3 one defender of a STATIC garrison is an elite with one mark and one trick, the same three as in an
+// attack at home. Not in a re-raid, not in the first raid, not on a reclaim, and not on alien worlds, whose garrisons bring their own specialists.
+const RAID_ELITE = { from: 3, order: ['commander', 'shielded', 'splitter'],
+  shielded: { hp: 1.5, ward: 1, extra: 2 }, commander: { hp: 2.6, dmg: 1.15, extra: 2.4 }, splitter: { hp: 2, parts: 2, partHp: 0.35, partDmg: 0.5, extra: 2 } };
+function raidEliteKind(s, base) {
+  if (!base || base.test || (base.tier || 1) < RAID_ELITE.from || FACTION_ROSTER[base.faction] || noStageTeams(base, s) || firstRaidBase(s, base)) return null;
+  let h = 0; for (const ch of String(base.key || base.id)) h += ch.charCodeAt(0);
+  return RAID_ELITE.order[h % RAID_ELITE.order.length];
+}
+function setRaidElite(R, kind) {
+  const T = RAID_ELITE[kind]; if (!T) return null;
+  const d = R.defenders.reduce((a, q) => (!a || q.maxHp > a.maxHp ? q : a), null); if (!d) return null;
+  d.elite = kind; d.hp = d.maxHp = Math.round(d.maxHp * T.hp); d.scale = (d.scale || 1) * 1.15;
+  if (kind === 'shielded') d.ward = d.wardMax = Math.round(d.maxHp * T.ward);
+  if (kind === 'commander') for (const q of R.defenders) if (q !== d) { q.dmg *= T.dmg; q.led = true; }
+  R.elite = { kind, id: d.id };
+  return d;
+}
+function raidEliteFalls(R, d) {
+  const T = RAID_ELITE[d.elite];
+  if (d.elite === 'commander') for (const q of R.defenders) if (q.led) { q.dmg /= T.dmg; q.led = false; }
+  if (d.elite !== 'splitter' || d.splitDone) return;
+  d.splitDone = true;
+  for (let k = 0; k < T.parts; k++) {
+    const a = k ? -2.3 : 0.8, p = mkDefender(R, k, d.x + Math.cos(a) * 0.9, d.y + Math.sin(a) * 0.9, 'conscript');
+    p.hp = p.maxHp = Math.max(1, Math.round(d.maxHp * T.partHp)); p.dmg *= T.partDmg; p.scale = 0.72; p.alertT = 15; p.alertPoint = d.alertPoint || null;
+    R.defenders.push(p);
+  }
+  R.fx.push({ kind: 'print', x: d.x, y: d.y, text: 'Splits in two!', color: '#ffb020', t: 1.0, maxT: 1.0 });
+}
 function noStageTeams(base, s) { return !!base && (!!base.reclaimId || reRaidBase(base) || (base.key === 'rustwall' && (base.wave || (s && s.worldWave) || 1) === 1)); }
 // A re-raid: a base SIGNAL has taken before (cleared this run, autopilotRaid's model copy of one, or held in an earlier run,
 // so its echo reclaim reads it). Re-raids may stay easy, so one fights the base as it was before sequenced raids, but for
@@ -10221,13 +10296,27 @@ function raidTarget(s, baseId) {
   return findBase(s, baseId);
 }
 
-function startRaid(s, baseId) {
+// Item 185: a base you held before a Rollback can be taken back on harder terms, picked on its card: two of the eight daily
+// modifiers, only their hard half, a quarter more loot for each. Never on a first win, a test base, a Star Chart world or a
+// reclaim. A base that is online has no raid button, so it has no switches: raided again and again, the extra loot could be farmed.
+const RAID_HARD = { loot: 0.25, ids: ['heavy_static', 'overclocked_grid'] };
+function raidHardIds(base, ids, s) {
+  if (!Array.isArray(ids) || !base || !(base.cleared || base.wasCleared || (s && s.echoes && s.echoes[echoKey(base)])) || base.test || base.planetId || base.reclaimId) return [];
+  return RAID_HARD.ids.filter(id => ids.includes(id));
+}
+function hardBase(base, ids, s) {
+  const on = raidHardIds(base, ids, s).map(id => DAILY_MODIFIERS.find(m => m.id === id)); if (!on.length) return base;
+  return Object.assign({}, base, { buildings: base.buildings.map(b => { const n = Object.assign({}, b);
+    for (const m of on) { if (m.hpMul) { n.hp = Math.round(n.hp * m.hpMul); n.maxHp = Math.round(n.maxHp * m.hpMul); } if (m.fireMul && n.cd > 0) n.cd /= m.fireMul; } return n; }) });
+}
+function startRaid(s, baseId, opts) {
   ensureRaidState(s);
   if (s.raid) return { ok: false, msg: 'A raid is already in progress.' };
   if (defenseFighting(s)) return { ok: false, msg: 'Your base is under attack. Finish the defense, then launch the raid.' };
   if (s.echo && ECHO_TUNE.lockFleet) return { ok: false, msg: `Your dropships are out on an echo reclaim (${Math.ceil(s.echo.dur - s.echo.t)}s left).` };
-  const base = typeof baseId === 'string' && baseId.startsWith('reclaim:') ? occupiedRaidTarget(s, baseId.slice(8))
+  let base = typeof baseId === 'string' && baseId.startsWith('reclaim:') ? occupiedRaidTarget(s, baseId.slice(8))
     : (s._pendingCapitalBase?.id === baseId ? s._pendingCapitalBase : findBase(s, baseId));
+  const hard = raidHardIds(base, opts && opts.hard, s); if (hard.length) base = hardBase(base, hard, s);
   if (!base) return { ok: false, msg: 'Target base not found.' };
   // Bring every dropship that has troops aboard
   const ships = s.dropships.filter(d => !d.job && total(d.units) > 0);
@@ -10251,6 +10340,13 @@ function startRaid(s, baseId) {
       baseLvl: Math.round(base.tier || 1),   // a whole Mk (a Star Chart tier carries one decimal): tags and model sizes compare levels to it
     });
   });
+  // The jammed bay (BAY_VARIANTS) is meant to stand wholly in static, and what sticks out of a field can be hit (openSpot): its mast's
+  // field reaches a little past the bay's foot. Up to 0.5 m wider than the others, and drawn so.
+  for (const b of buildings) if (b.bayV === 'jammed') {
+    let m = null, md = 1e9;
+    for (const q of buildings) if (q.type === 'mast' && q.field > 0) { const d = Math.hypot(q.x - b.x, q.y - b.y); if (d <= q.field && d < md) { md = d; m = q; } }
+    if (m) m.field = Math.max(m.field, Math.ceil((md + b.r + FOOT) * 10 + 0.5) / 10);
+  }
   const arenaR = base.arenaR || 14;
   const lantern = {
     // Holds station off the left flank, hull parallel to the base edge, so it never covers the battlefield
@@ -10286,7 +10382,7 @@ function startRaid(s, baseId) {
     firstRaid: firstRaidBase(s, base), firstEase: firstRaidBase(s, base) ? firstRaidEase(s.firstRaidLosses) : 0,
     launchMul: c.P('launch') * (stagingAdj ? WORLD_SPECS.staging.launchMul : 1), uplinkMul: c.P('uplink'), beaconMul: c.P('beacon'), bcMul: c.P('bcCost'),
     tech: { heal: c.P('heal'), breaker: c.P('breaker'), range: c.P('range'), lag: c.P('lag'), print: c.P('print'), residue: c.P('residue'), rsalv: c.P('rsalv') },
-    lootMul: c.P('loot'), salvageMul: raidSalvageMultiplier(c), dataMul: c.P('rdata'),
+    lootMul: c.P('loot') * (1 + RAID_HARD.loot * hard.length), hard: hard.length ? hard : undefined, salvageMul: raidSalvageMultiplier(c), dataMul: c.P('rdata'),
     yieldMul: base.test ? null : raidYieldMul(s),
     // squad damage: Mk scaling (anchored at GALAXY_TIER.base so Deep Frontier stays scale-invariant), every M('dmg') multiplier, and Star Chart worlds held
     pw: Math.pow(1.16, Math.max(0, Math.min(GALAXY_TIER.base, base.tier || 1) - 1)) * c.P('dmg') * (s.galaxy ? galaxyBonus(s).dmgMul : 1),
@@ -10316,6 +10412,7 @@ function startRaid(s, baseId) {
   if (base.boss) R.boss = true;
   if (base.repo) R.repo = base.repo;
   R.defenders = planGarrison(R);
+  { const k = raidEliteKind(s, base); if (k) setRaidElite(R, k); }
   // reprints stop at this many standing defenders (bounded: past Mk 24 a deep frontier base does not field hundreds)
   R.defCap = R.defenders.length + 2 + Math.min(12, Math.floor((base.tier || 1) / 2));
   // The Quota response (RESPONSE_TUNE): sized now for the whole fleet in orbit, printed after the first landing
@@ -10711,11 +10808,12 @@ function bcResistNote(R, b, kind) {
   raidEvent(R, 'warn', kind === 'core' ? `Broadcasts do only ${pct}% damage to the ${b.name || 'Quota Core'} · your squads have to break it`
     : `The ${b.name || 'Reprint Bay'} takes ${pct}% from broadcasts until a squad lands · land beside it to break it`, { x: b.x, y: b.y, resp: kind === 'bay' });
 }
-// src: 'lantern' for broadcast damage (Signal Spike and its arc, Carrier Wave), which jammed and plated bays resist
-function hitBuilding(s, R, b, dmg, src, vsShield) {
+// src: 'lantern' for broadcast damage (Signal Spike and its arc, Barrage), which jammed and plated bays resist; at: where that blast
+// landed and how far it reaches { x, y, r }
+function hitBuilding(s, R, b, dmg, src, vsShield, at) {
   if (!b || b.destroyed || b.converted || !(dmg > 0)) return;
-  // a jamming field covers what stands under it: no broadcast damage gets in, even from a blast that lands outside
-  if (src === 'lantern' && jammedAt(R, b.x, b.y)) { if (b.bayV === 'jammed') bayNote(R, b, 'jammed'); return; }
+  // a jamming field covers what stands wholly under it: no broadcast damage gets in, even from a blast that lands outside
+  if (src === 'lantern' && !(at ? openSpot(R, b, at.x, at.y, at.r) : openSpot(R, b))) { if (b.bayV === 'jammed') bayNote(R, b, 'jammed'); return; }
   if (b.ward && src === 'lantern') crackWard(R, b); // the warded heart (WARD_TUNE): the first broadcast to reach it cracks the ward
   if (coreSealed(R, b)) { sealNote(R, b); return; } // stage 1: nothing hurts the core while a Static Mast stands
   if (b.ward) { wardNote(R, b); return; } // ...and until then nothing else hurts it
@@ -10885,6 +10983,13 @@ function hurtDefender(R, d, dmg, opts) {
   }
   // Ruling 250: Solari Exemplar 1.5s Refractive Shield Flash blocks 75% damage while active
   if (d.alienUnit === 'exemplar' && d.flashT > 0 && !isEmp) dmg *= 0.25;
+  // item 182: the shield of a Shielded elite takes the hits first; a stun breaks it at once
+  if (d.ward > 0) {
+    const took = d.stunT > 0 || isEmp ? d.ward : Math.min(d.ward, dmg);
+    d.ward -= took; d.hitFlash = 0.15; if (!(d.stunT > 0 || isEmp)) dmg -= took;
+    if (!(d.ward > 0)) R.fx.push({ kind: 'emp', x: d.x, y: d.y, r: 1.6, text: 'Shield down!', color: '#ffb020', t: 1.0, maxT: 1.0 });
+    if (!(dmg > 0)) { if (d.alertT <= 6) alertNear(R, d.x, d.y, 11, 1.4); return; }
+  }
   const hpBefore = d.hp;
   // Ruling 250 & Ruling 255: Exemplar 50% HP Refractive Shield Flash fires cleanly even under massive non-EMP hits
   if (d.alienUnit === 'exemplar' && !isEmp && !(d.flashCd > 0) && !(d.stunT > 0) && hpBefore > d.maxHp * 0.5 && (hpBefore - dmg) <= d.maxHp * 0.5) {
@@ -10923,6 +11028,7 @@ function hurtDefender(R, d, dmg, opts) {
   if (d.alertT <= 6) alertNear(R, d.x, d.y, 11, 1.4);
   if (d.hp <= 0) {
     R.fx.push({ kind: 'poof', x: d.x, y: d.y, text: '', color: '#ff6b6b', t: 0.5, maxT: 0.5 });
+    if (d.elite) raidEliteFalls(R, d);
     // Ruling 250: Brood Burlguard splits into 2 fast Sporelings on death UNLESS killed by splash or energy/EMP
     const cauterized = !!(opts.splash || src === 'rocket' || src === 'emp' || src === 'lantern' || dtType === 'energy' || dtType === 'emp');
     if (d.alienUnit === 'burlguard' && !d.splitDone && !cauterized && Array.isArray(R.defenders)) {
@@ -11006,7 +11112,7 @@ function raidAreaDamage(s, R, cx, cz, radius, dmg, dt, src, bonus) {
       if (bonus) {
         mult *= Math.max(bonus.siege || 1, b.at === 'armored' ? bonus.vsArmored || 1 : 1);
       }
-      hitBuilding(s, R, b, dmg * mult, src, bonus && bonus.vsShield);
+      hitBuilding(s, R, b, dmg * mult, src, bonus && bonus.vsShield, { x: cx, y: cz, r: radius });
     }
   }
   for (const d of (R.defenders || [])) {
@@ -11057,7 +11163,8 @@ function useBroadcast(s, abId, wx, wz, bldgId) {
   let lockedBuilding = null;
   // The Founder, 24 Dec 2026: a broadcast aimed under a jamming field still goes out and is still paid for, and does nothing
   // to what the field covers. Blackout is the exception: it punches through, at half length (BLACKOUT_TUNE.jammed).
-  const jam = abId !== 'blackout' && !!jammedAt(R, tx, tz);
+  // Hijack takes hold of a whole defense, so a part that sticks out of the field is enough.
+  let jam = abId !== 'blackout' && !!jammedAt(R, tx, tz);
   const dud = () => R.shells.push({ side: 'blue', kind: 'dud', delay: 0, x1: L.x, y1: L.z, h1: L.y - 0.5, x2: tx, y2: tz, t: 0.4, maxT: 0.4, dmg: 0, radius: 0, color: '#2ad4ff' });
   const pw = R.pw || 1;
   switch (abId) {
@@ -11085,7 +11192,8 @@ function useBroadcast(s, abId, wx, wz, bldgId) {
     case 'hijack': {
       const b = (aimed.bldgId && R.buildings.find(x => x.id === aimed.bldgId)) || raidBuildingAt(R, tx, tz, 1.4);
       if (!b || b.destroyed || b.converted || !(b.dmg > 0)) return { ok: false, msg: 'Hijack needs a STATIC defense under your aim.' };
-      if (jam || jammedAt(R, b.x, b.y)) { dud(); break; }
+      jam = !openSpot(R, b);
+      if (jam) { dud(); break; }
       lockedBuilding = b.id;
       b.hijackT = 9; b.lockId = null; b.fireCd = Math.min(b.fireCd || 0, 0.3);
       R.fx.push({ kind: 'convert', x: b.x, y: b.y, text: `${b.name.toUpperCase()} HIJACKED`, color: '#2ad4ff', t: 1.3, maxT: 1.3 });
@@ -11100,7 +11208,7 @@ function useBroadcast(s, abId, wx, wz, bldgId) {
       let halved = aimJammed;
       const held = (x, y) => { if (!jammedAt(R, x, y)) return 1; halved = true; return BLACKOUT_TUNE.jammed; };
       for (const b of R.buildings) if (!b.destroyed && !b.converted && Math.hypot(b.x - tx, b.y - tz) <= ab.radius + b.r) {
-        const k = held(b.x, b.y);
+        const k = !aimJammed && openSpot(R, b, tx, tz, ab.radius) ? 1 : held(b.x, b.y);
         if (b.shieldMax > 0) { b.shield = 0; b.shieldBrokenT = FACTION_RAID.shield.broken * k; R.fx.push({ kind: 'shieldbreak', id: b.id, x: b.x, y: b.y, r: b.r, text: '', color: '#fbbf24', t: 0.9, maxT: 0.9 }); }
         if (!blackoutAffectsBuilding(b)) continue;
         if (b.emHard) { R.fx.push({ kind: 'order', x: b.x, y: b.y, text: 'EMP-HARDENED', color: '#c084fc', t: 0.9, maxT: 0.9 }); continue; }
@@ -11164,8 +11272,10 @@ function useSquadAbility(s, squadId) {
       if (!reach) return { ok: false, msg: coreAt && R.uplink ? 'The firewall is already down. Hold the uplink ring!' : coreAt ? `Breach Charge: the ${coreAt.name || 'Quota Core'} is sealed until every ${mastName(R)} is down.` : 'Breach Charge: get the squad up against a structure first.' };
       if (tgt.plated) return { ok: false, plated: true, msg: `Breach Charge: the ${tgt.name}'s plating is sealed. Spike it from the Lantern to crack it.` };
       if (tgt.ward) return { ok: false, warded: true, msg: `Breach Charge: the ${tgt.name} is warded. Crack the ward with a Lantern broadcast first: a Signal Spike, a Barrage or a Blackout.` };
-      R.charges.push({ x: tgt.x, y: tgt.y, bId: tgt.id, t: 2, maxT: 2, dmg: tgt.maxHp * (tgt.isCore ? BREACH_CORE : 0.3) });
-      R.fx.push({ kind: 'order', x: tgt.x, y: tgt.y, text: 'CHARGE PLANTED', color: '#ffd23a', t: 1.0, maxT: 1.0 });
+      const stunned = tgt.stunT > 0;
+      R.charges.push({ x: tgt.x, y: tgt.y, bId: tgt.id, t: 2, maxT: 2, dmg: tgt.maxHp * (tgt.isCore ? BREACH_CORE : 0.3) * (stunned ? COMBO_TUNE.charge : 1) });
+      if (stunned) comboMade(R, 'charge', tgt.x, tgt.y, 'CHARGE +50%');
+      else R.fx.push({ kind: 'order', x: tgt.x, y: tgt.y, text: 'CHARGE PLANTED', color: '#ffd23a', t: 1.0, maxT: 1.0 });
       break;
     }
     case 'suppress':
@@ -11204,6 +11314,15 @@ function useSquadAbility(s, squadId) {
   const abCdMul = (R.daily && R.daily.modifier && R.daily.modifier.abCdMul) || 1;
   sq.abCd = ab.cd * abCdMul;
   return { ok: true, name: ab.name };
+}
+
+// Item 181: three pairs that are better together. A Breach Charge planted on a stunned structure does half again as much; a Spike
+// on a marked one jumps a second time; a Surge over the squads in the uplink ring makes the overwrite a quarter faster.
+const COMBO_TUNE = { charge: 1.5, jumps: 2, ring: 1.25 };
+function comboMade(R, id, x, y, text) {
+  if (!R.combos) R.combos = {};
+  R.combos[id] = (R.combos[id] || 0) + 1;
+  R.fx.push({ kind: 'order', x, y, text: text && 'COMBO \u00b7 ' + text, color: '#ffd23a', t: 1.6, maxT: 1.6 });
 }
 
 function deployDropship(s, squadId, wx, wz, opts) {
@@ -11715,7 +11834,7 @@ function tickRaid(s, dt) {
         continue;
       }
       // a Signal Spike cracks sealed plating (the first raid's turret) before its damage lands
-      if (sh.kind === 'spike') for (const b of R.buildings) if (b.plated && !b.destroyed && !jammedAt(R, b.x, b.y) && Math.hypot(b.x - sh.x2, b.y - sh.y2) <= (sh.radius || 0) + b.r) {
+      if (sh.kind === 'spike') for (const b of R.buildings) if (b.plated && !b.destroyed && Math.hypot(b.x - sh.x2, b.y - sh.y2) <= (sh.radius || 0) + b.r && openSpot(R, b, sh.x2, sh.y2, sh.radius || 0)) {
         b.plated = false;
         R.fx.push({ kind: 'convert', x: b.x, y: b.y, text: 'PLATING CRACKED', color: '#2ad4ff', t: 1.3, maxT: 1.3 });
         if (!R.test) raidEvent(R, 'milestone', `${b.name} plating cracked · your squads can break it now`, { x: b.x, y: b.y });
@@ -11726,20 +11845,28 @@ function tickRaid(s, dt) {
         R.fx.push({ kind: 'burst', fizzle, x: sh.x2, y: sh.y2, text: '', color: fizzle ? '#94a3b8' : sh.color, t: 0.8, maxT: 0.8 });
         continue;
       }
+      const marked = sh.kind === 'spike' && sh.arc && !jammedAt(R, sh.x2, sh.y2) && R.buildings.some(b => b.markT > 0 && !b.destroyed && !b.converted && Math.hypot(b.x - sh.x2, b.y - sh.y2) <= sh.radius + b.r);   // item 181
       raidAreaDamage(s, R, sh.x2, sh.y2, sh.radius, sh.dmg, sh.dt, sh.kind === 'spike' ? 'lantern' : sh.hj ? 'hijack' : sh.kind === 'rocket' ? 'rocket' : null, sh.bonus);
       R.fx.push({ kind: sh.kind === 'spike' ? 'spike' : sh.kind === 'rocket' ? 'fire' : 'boom', small: sh.kind !== 'spike', x: sh.x2, y: sh.y2, text: '', color: sh.kind === 'spike' ? '#2ad4ff' : '#ff7a20', t: 0.55, maxT: 0.55 });
       if (sh.arc) {
-        // The spike jumps to the nearest other structure standing on clear ground
-        let best = null, bd = 7.5;
-        for (const b of R.buildings) {
-          if (b.destroyed || b.converted) continue;
-          const d = Math.hypot(b.x - sh.x2, b.y - sh.y2);
-          if (d <= sh.radius + b.r || d > bd || jammedAt(R, b.x, b.y) || coreSealed(R, b)) continue;
-          bd = d; best = b;
-        }
-        if (best) {
+        // The spike jumps to the nearest other structure with a part on clear ground, and from a marked one on to the next
+        let fx = sh.x2, fy = sh.y2; const been = [];
+        for (let jump = 0; jump < (marked ? COMBO_TUNE.jumps : 1); jump++) {
+          let best = null, bd = 7.5, at = null;
+          for (const b of R.buildings) {
+            if (b.destroyed || b.converted || been.indexOf(b) >= 0 || Math.hypot(b.x - sh.x2, b.y - sh.y2) <= sh.radius + b.r) continue;
+            const d = Math.hypot(b.x - fx, b.y - fy);
+            if (d > bd || coreSealed(R, b)) continue;
+            const o = openSpot(R, b);   // it jumps to the part that stands in no field
+            if (!o) continue;
+            bd = d; best = b; at = o;
+          }
+          if (!best) break;
+          if (jump === 1) comboMade(R, 'spike', best.x, best.y, 'SECOND JUMP');
+          been.push(best);
           hitBuilding(s, R, best, sh.dmg * 0.5 * ((MULT[sh.dt] && MULT[sh.dt][best.at]) || 1), sh.kind === 'spike' ? 'lantern' : sh.hj ? 'hijack' : null);
-          R.arcs.push({ x1: sh.x2, y1: sh.y2, x2: best.x, y2: best.y, t: 0.35, maxT: 0.35 });
+          R.arcs.push({ x1: fx, y1: fy, x2: at.x, y2: at.y, t: 0.35, maxT: 0.35 });
+          fx = at.x; fy = at.y;
         }
       }
     } else if (sh.kind === 'pulse') {
@@ -11788,9 +11915,10 @@ function tickRaid(s, dt) {
   const core = R.buildings.find(b => b.isCore);
   if (R.uplink && core) {
     const U = R.uplink;
-    let n = 0;
-    for (const m of allUnits) if (Math.hypot(m.x - U.x, m.y - U.y) <= U.radius) n++;
-    U.holders = n; U.rate = uplinkRate(n);
+    let n = 0, quick = false;
+    for (const m of allUnits) if (Math.hypot(m.x - U.x, m.y - U.y) <= U.radius) { n++; if (!quick && inZone(R.fields, m.x, m.y)) quick = true; }
+    if (quick && !U.quick) { comboMade(R, 'ring', U.x, U.y, ''); for (const f of R.fx) if (f.text === 'FIRING FASTER' || f.text === 'SURGE') f.text = ''; }   // item 181: a Surge over the squads in the ring; the ring's own label says it, no words fly over the dial
+    U.quick = quick; U.holders = n; U.rate = uplinkRate(n) * (quick ? COMBO_TUNE.ring : 1);
     // contested (UPLINK_TUNE.contest, 7 Dec 2026): awake STATIC troops in the ring stall it while SIGNAL holds it
     const foes = U.foes = uplinkFoes(R);
     if (n > 0 && foes) {
@@ -14846,7 +14974,7 @@ function tickOfflineSorties(s, dt, report) {
 // ---- Autopilot odds: the fight a passive player gets. Every squad lands round the ring and fights on its own
 // (auto-targets, its own skill). Run on a copy of the save, so it changes nothing.
 const AUTOPILOT_TRIALS = 4;
-function autopilotRaid(s, base) {
+function autopilotRaid(s, base, hard) {
   const c = JSON.parse(JSON.stringify(s));
   c.raid = null; c.log = []; c.juiceEvents = []; c._offline = true;
   if (defenseFighting(c)) c.basedef.phase = 'idle';   // odds for another day: a fight waiting at home does not stop them
@@ -14856,7 +14984,7 @@ function autopilotRaid(s, base) {
   if (base.cleared) c.worldBases[0].wasCleared = true;
   c.worldBases[0].cleared = false;
   c.res.power = Math.max(c.res.power || 0, 1e9); // launch costs never block a model fight
-  const r = startRaid(c, base.id);
+  const r = startRaid(c, base.id, hard ? { hard } : undefined);
   if (!r.ok) return null;
   const R = c.raid;
   for (let i = 0; i < 10; i++) tickRaid(c, 0.05);
@@ -14975,8 +15103,9 @@ function raidBandInfo(s, base) {
     }
   }
   const noGarrison = base.key === 'rustwall' && wave === 1 && !base.reclaimId;
-  const budget = noGarrison ? 0 : Math.round(Math.min(6, 1 + Math.floor(tier * 0.9)) * 1.8 + 0.5);
-  const dts = defenderTierScales(tier);
+  let budget = noGarrison ? 0 : Math.round(Math.min(6, 1 + Math.floor(tier * 0.9)) * 1.8 + 0.5);
+  const dts = defenderTierScales(tier), eliteK = raidEliteKind(s, base);
+  if (eliteK && budget) budget += RAID_ELITE[eliteK].extra;   // item 182: the elite counts in the strength shown
   const gHp = budget * 58 * dts.hp * RAID_TUNE.hp, gDps = budget * 6.5 * dts.dmg * RAID_TUNE.dmg * def.damage / 0.85 * vsUs('kinetic');
   bHp += BAND_TUNE.gScale * gHp; bDps += BAND_TUNE.gScale * gDps;
   // Melee exposure: Breakers fight at 1.5 m, inside the reach of every gun around their target, while ranged troopers
@@ -16011,7 +16140,7 @@ root.SNS = {
   PAD_STEP, PAD_RAMP, PAD_HOLD, PAD_APPROACH, PAD_FILL, STRIP, STRIP_U, STRIP_CLEAR, padPoint, padOf, stripUV, stripDist, boardingRoute, inHomeYard,
   w5call, defenseView, defenseAuto, defenseSetRole, homeDefenseOn, IAP_BERYL, iapState, iapApplied, OFFER_TUNE, offerState, offerNoteRaid, offerDismiss, creditJournal, billingRestoreOutcome, BASE_BUILDINGS, BUILD_ORDER, BUILDING_PLANS, BERYL, BERYL_TASKS, claimDailyBeryl, waveDropBeryl, dayKey, takeBerylPayouts, BERYL_PACKS, premiumState, berylBalance, finishPrice, buildSecsLeft, finishNowQuote, finishNow, buildFinishQuote: finishNowQuote, buildFinishNow: finishNow, troopFinishQuote, troopFinishNow, finishAllTraining: troopFinishNow, shortfallQuote, payWithFill, checkBerylTasks, berylPurchase, MAX_BASE_TURRETS, turretEntries, turretCount, turretCost, ensureBaseLayout, activeOutpost, activeLayout, activeRigs, activeMinerals, activeGeysers, ensureOutposts, outpostList, visitBase, outpostRigCost, maxOutpostRigs, buyOutpostRig,
   CONVERTERS, convertOpen, convertUnit, convertQuote, convertMax, convertBuy, DATA_GAIN, DATA_COST,
-  FACTIONS, GALAXY_TEMPLATES, GALAXY_LANES, LANES_OF, COLONY_WORLDS, CLUSTER_GOAL, TSCORE_MUL, ensureGalaxy, galaxyOpen, giftCost, colonizeCost, GIFT_STANDING, galaxyBonus, terraformCost, terraformPlanet, colonizePlanet, diplomacyGift, startCapitalRaid,
+  FACTIONS, GALAXY_TEMPLATES, GALAXY_LANES, LANES_OF, COLONY_WORLDS, CLUSTER_GOAL, TSCORE_MUL, ensureGalaxy, galaxyOpen, kerrosLeft, offworldHeld, galaxyShutMsg, giftCost, colonizeCost, GIFT_STANDING, galaxyBonus, terraformCost, terraformPlanet, colonizePlanet, diplomacyGift, startCapitalRaid,
   DIPLO_TUNE, DIPLO_FIDS, FACTION_SHORT, FACTION_RIVALRIES, DIPLO_REQUESTS, INTENTS, TREATIES, ACCORD_NAME, ACCORD_PERK, assignEnvoy, recallEnvoy, envoyRate, envoyStatus, domeHarvestRate, DIPLO_KEY_ASK, giftFaction, giveGift, giftBlock, signTreaty, allyFaction, spareWorld, treatyBlock, isUnallyable,
   WORLD_SPECS, setWorldSpec, isFortressProtected, hasAdjacentStaging, observatoryCount, specCount, specStack, SPEC_STACK, isWorldIsolated, tickGalacticPressure, containmentOps,
   ARENA_BY_FACTION, isDropZoneValid, clampToDropZone, pointInObstacle, steerAroundObstacles, resolveObstacles, configureAlienArena, relocatePhaseCore, eligibleCoalitionAlly, callCoalitionSupport, distToHazard,
@@ -16026,7 +16155,7 @@ root.SNS = {
   FACTION_RELICS, MAX_RELIC_SLOTS, ensureRelics, relicActive, toggleRelic, engineMilestoneMul, COMBAT_SOFT, combatSoft, tuneDesc, fuelPerNext, tickSupplyPod, podBlocked, POD_CLEAR, tickSupplyPods: tickSupplyPod, collectSupplyPod, claimSupplyPod: collectSupplyPod, nextUnlock, pushJuice, RELIC_TUNE,
   relicHits, homeSquadStats,
   ENTITLEMENT_CATALOG, ensureEntitlements, hasEntitlement, grantEntitlement,
-  SQUAD_SYNERGIES, raidSynergies, DAILY_MODIFIERS, dailyContract, dailyPay, dailyStatus, startDailyContract, recordDailyContractWin, ensureDailyState,
+  RAID_HARD, raidHardIds, hardBase, SQUAD_SYNERGIES, raidSynergies, DAILY_MODIFIERS, dailyContract, dailyPay, dailyStatus, startDailyContract, recordDailyContractWin, ensureDailyState,
   FACTION_INTEL, ALIEN_UNITS, pickAlienTarget, pickAlienSupportTarget, linkedSolarLens, mkDefender, hurtDefender,
   ARCHIVE_GROUPS, ARCHIVE_BEAT_SECS, ARCHIVE_LOGS, ARCHIVE_BY_ID, pendingArchiveToasts, takeArchiveToasts, ensureArchive, archiveCanUnlockNow, advanceArchiveBeat, popArchiveBeat, unlockArchive, markArchiveRead, markAllArchiveRead, unreadArchiveCount,
   SIDE_LEADS, SIDE_LEAD_BY_ID, ensureSideLeads, acceptSideLead, checkSideLeads, claimSideLead, visibleSideLeads,
@@ -16046,7 +16175,7 @@ root.SNS = {
   CHAMBERS, CHAMBER_ORDER, RESIDUE_XP, RESIDUE_SALVAGE, chamberNeed, chamberRate, chambersOpen, pourResidue, addWreckage, focusChamber, fillChamber, TRIALS, TRIAL_ORDER, trialUnlocked, startTrial, abandonTrial, autoRefitUnlocked, TUNING, TUNING_ORDER, tuneLvl, tuneCost, maxTune, tuneUnlocked, buyTune, enginePer, HIT_CAP, grantSub, autoFeed, autoDecode, ROLLBACK_MILESTONES, ROLLBACK_PER, ROLLBACK_MIN, milestoneOn, SUB_XP_RATE, RECON_INTERCEPT, NODE_BONUS,
   planSweep, onStaticRadar, GUIDE_TUNE, BERYL_CAP, berylCurve, fillPrice, caretWelcomed, mendSave, caretIntroDue, REVIEW_TUNE, reviewNoteRaid, shareCard, guideCapSecs, guideBuildSecs, guideRun, guideTrainBoost, revealOn, revealed, REVEAL_AT, newGame, firstScoutInfo, turretBuildSecs, MAX_PODS, POD_OVERCLOCK_MAX, ensurePods, UNLOCK_WINS, unlockProgress, systemOpen, interceptsOpen, kerrosDone, offworldNodes, runNodes, noteNodes, nodeRecord, hardwareStep,
   GUIDE, GUIDE_HAULERS, GUIDE_SIPHONS: GUIDE_HAULERS, engineOpen, salvageLaneOpen, researchOpen, ladderAt, MK_TUNE, BASE_STEP, mkScales, DP_TUNE, galaxyMet, galaxyComplete, sweepTurretsNeeded, outpostTurretCount, SWEEP_ROLES, JAM_RADIUS,
-  canMoveBuilding, moveBuilding, layoutKind, RELOCATE_TIME, steadyIncome, raidYieldMul, raidLootPreview, raidYieldSeconds, RAID_DEFEAT_SALVAGE, BOUNTY_SECS,
+  canMoveBuilding, moveBuilding, layoutKind, RELOCATE_TIME, steadyIncome, raidYieldMul, raidLootPreview, raidCounter, raidEliteKind, RAID_ELITE, raidYieldSeconds, RAID_DEFEAT_SALVAGE, BOUNTY_SECS,
   TIME_LAPSE_SPEEDS, nextTimeLapseSpeed, normalizeTimeLapseSpeed,
   newState, ensureRaidState, PERSIST_TUNE, ONRAMP_TUNE, ensureGalaxy, repoState, repossess, REPO_TUNE, persistBonus, persistCount, onrampBonus, wipeShare, persistCounted, decodeCampaignSave, encodeCampaignSave, caretHintMode, struggleOf, STRUGGLE_TUNE, syncDropships, ensureSkirmish, tickBaseSkirmish, snipeBaseRaider, RAIDER_LOCK_TIME, skirmishTrickle, setRadioSilence, radioSilenceWait, setBroadcast, broadcastMode, spoofQuota, spoofCheck, SPOOF_MIN_HEAT, LOUD_DATA, LOUD_HEAT, LOUD_PAY, postSiege, siegeApproach, siegePreview, defenceOdds, defenceModelFight, DEFENCE_MODEL_TRIALS, LASER_TUNE, laserState, outpostFell, breakSiege, breakSiegeCheck, resolveSiegeByTurrets, tickStaticLedger, pingStatic, siegeMul, siegeLossRates,
   SIEGE_FILL_H, SIEGE_GAP_H, LOUD_FILL_H, LOUD_GAP_H, SIEGE_OUTPUT, PING_TURRET, PING_ESCAPE, START_WARN, SIEGE_AFTER_SECS, holdDefense, holdFirstAttack, defenseFighting, ASSAULT_REWARD_SECS, TURRET_PAY, staticAttention, homeTurretCount, resolveUnattendedHQ, hqTurretsNeeded, planSweep,
@@ -16054,7 +16183,7 @@ root.SNS = {
   ALERT_TUNE, alertMul, raidDefense,
   loadingDropship, readyDropships, dropshipUpgradeCost, dropshipBerylCost, dropshipUpgradeQuote, upgradeDropship, newDropshipCost, buyDropshipQuote, buyDropship, stripFinishQuote, stripFinishNow, CHAPTERS, MENU_CHAPTERS, ensureChapters, checkChapters, chapterList, RATING_TUNE, raidRating, ratingPreview, ratingApplies, ratingLootMul, baseHeld, baseMarks, kerrosMarks, bitCount, settleRating, ratingBonusFor, STRIP_TUNE, stripBuildSecs, stripRefitSecs, stripInfo, stripActive, stripFree, stripQueue, stripAdvance, stripLaunchNote, shipRefitBlock, stripPendingBuilds, cancelStripJob, cancelStripQueued, jobSecsLeft, jobFrac, fmtSecs, boardDropship, boardArmyToDropship, disbandDropship,
   engineNeed, engineRate, engineFuelCost, maxEngineFuel, boostEngine, PIPE_LANES, setPipeFocus, fuelAllEngines,
-  raidBetrayal, diploAttack, firstRaidBase, leverGap, MELEE_SLOT, meleeSlots, BAY_VARIANTS, BASE_BAY_VARIANT, BAY_TUNE, bayGuard, VET_TUNE, shipVet, vetMul, raidVetChanges, raidCleanInfo, raidLessonEase, firstRaidEase, raidPayout, checkStage, skipTutorial, genWorldBases, startRaid, raidEvent, LEVEL_TUNE, structureLevelRel, uplinkRate, uplinkNeed, uplinkFoes, uplinkRepair, ANSWER_TUNE, ringSpots, DEF_TYPES, planGarrison, clearSpot, UPLINK_TUNE, raidLaunchPower, launchCost, broadcastAimPoint, blackoutAffectsBuilding, useBroadcast, broadcastCost, broadcastUses, BARRAGE_TUNE, broadcastUnlocked, broadcastUnlockInfo, BROADCAST_ORDER, BROADCAST_OLD_UNLOCK, FIRST_RAID, RESPONSE_TUNE, responseBays, responseDelay, autopilotAim, dropPointFor, LAND_SPREAD, spreadLanding, exposedBays, raidLesson, raidResponseInfo, RAID_LESSONS, raidHurtTop, HURT_LESSONS, hurtCause, setSquadAutoSkill, PURGE_WARN, fleetNeed, fleetFull, broadcastCooldown, signalRegen, jammedAt, inBubble, useSquadAbility, raidBuildingAt, RAID_CLOCK, RAID_TUNE, OFFLINE_SORTIE, deployDropship, orderSquadTarget, orderSquadMove, tickRaid, finishRaid, raidSummary,
+  raidBetrayal, diploAttack, firstRaidBase, leverGap, MELEE_SLOT, meleeSlots, BAY_VARIANTS, BASE_BAY_VARIANT, BAY_TUNE, bayGuard, VET_TUNE, shipVet, vetMul, raidVetChanges, raidCleanInfo, raidLessonEase, firstRaidEase, raidPayout, checkStage, skipTutorial, genWorldBases, startRaid, raidEvent, LEVEL_TUNE, structureLevelRel, uplinkRate, uplinkNeed, uplinkFoes, uplinkRepair, ANSWER_TUNE, ringSpots, DEF_TYPES, planGarrison, clearSpot, UPLINK_TUNE, raidLaunchPower, launchCost, broadcastAimPoint, blackoutAffectsBuilding, useBroadcast, broadcastCost, broadcastUses, BARRAGE_TUNE, broadcastUnlocked, broadcastUnlockInfo, BROADCAST_ORDER, BROADCAST_OLD_UNLOCK, FIRST_RAID, RESPONSE_TUNE, responseBays, responseDelay, autopilotAim, dropPointFor, LAND_SPREAD, spreadLanding, exposedBays, raidLesson, raidResponseInfo, RAID_LESSONS, raidHurtTop, HURT_LESSONS, hurtCause, setSquadAutoSkill, PURGE_WARN, fleetNeed, fleetFull, broadcastCooldown, signalRegen, jammedAt, openSpot, inBubble, useSquadAbility, raidBuildingAt, RAID_CLOCK, RAID_TUNE, OFFLINE_SORTIE, deployDropship, orderSquadTarget, orderSquadMove, tickRaid, finishRaid, raidSummary,
   STAGE_TUNE, RAID_STAGES, RAZE_STAGES, raidStageInfo, coreSealed, coreHpMul, enterStage, mastsStanding, stageTeamPlan, orderSquadHold, orderSquadRetreat, orderSquadAuto, BREACH_CORE,
   stageClockBonus, mastHpMul, JOB_TUNE, UNIT_JOBS, NOTARY_TUNE, NOTARY_SPOT, notarySeal,
   TRAIN_TUNE, TRAIN_TIME_MUL, trainFloorOn, LOSS_TUNE, replaceOwed, oweReplacement, replaceCost, unitCostBase, trainBill, raidRefitBill,
@@ -16063,7 +16192,7 @@ root.SNS = {
   ROSTER_TUNE, ROSTER_ROLES, FACTION_ROSTER, ROSTER_PRINT, rosterOf, defLook, defName, rosterRaid,
   tick, simulate, ctx, computeMods, genSector, battle, predict, strike, threat, unitCost, rigCost, RIG_TUNE, HAULER_BUILD_TIME, haulerBuildSecs, activeHaulerQueue, tickHaulers, researchCost, unitUnlocked, FUEL_BONUS, fuelBonus, LOADOUT_PRESETS, LOADOUT_ORDER, presetUnlocked, loadoutMix, squadMissing,
   squadCost, switchCost, fleetRefitCost, trainSquad, refitFleet, setLoadout, adjustLoadout, ensureLoadout, LIBERATION_BONUS, liberationCount, liberationFrac, reachableNodes, nodeFree, sectorRemaining, cargoCap, counterInterval, momentumActive, dpGain, awaySeconds, offlineCapHours, offlineFullHours,
-  offlineCredit, OFFLINE_TUNE, offlineCredit, offlineTail, ORDER_TUNE, STANDING_ORDERS, STANDING_ORDER_IDS, standingOrder, standingOrderOpen, setStandingOrder, frontConnected, buyRig, maxRigs, RIG_CAP, rigCap, rigRoom, rigOutput, saturateAllRigs, buyResearch, enqueue, cancelQueue, launchRecon,
+  offlineCredit, OFFLINE_TUNE, offlineCredit, offlineTail, ORDER_TUNE, STANDING_ORDERS, STANDING_ORDER_IDS, standingOrder, standingOrderOpen, setStandingOrder, frontConnected, COMBO_TUNE, buyRig, maxRigs, RIG_CAP, rigCap, rigRoom, rigOutput, saturateAllRigs, buyResearch, enqueue, cancelQueue, launchRecon,
   overclock, fleetSeats, NODE_INCOME, nodesOnline, nodesPaid, nodeIncome, gridIncome, nodeText, nodeTotalText,
   buyDoctrine, rollback, assignSub, xpNeed, sortieFraction, sortieInterval, fmtComp, armyValue, canAfford, total, depthScale,
 };

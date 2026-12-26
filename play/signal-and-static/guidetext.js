@@ -63,11 +63,11 @@
     // the Power Station's card (beta.22, ruling 88): shown the first time its tag is tapped, and again on every tap
     vent: { name: 'Power Station', line: 'Cell Runners carry charged power cells from here to your relay', free: 'nothing: it never runs dry', gives: 'Power for every Cell Runner you hire' },
     // what changed, shown once per version to a returning player (item 65). A new id shows it again
-    news: { id: 'beta.55', title: 'What’s new', close: 'Close', lines: [
-      'The big panel on the base is gone. Tap a building and its buttons appear.',
-      'Troops need only a seat in a Dropship now. Bandwidth and the Grid Relay are gone.',
-      'Your first base online doubles Alloy and Power. Each further one adds 8%.',
-      'If you built a Grid Relay, its bonus stays until your next Rollback.'
+    news: { id: 'beta.56', title: 'What’s new', close: 'Close', lines: [
+      'Elite attackers with a mark and a trick: the Commander, the Shielded, the Splitter.',
+      'Hold an attack, then choose one of two rewards. Each one held in a row brings 2% more attackers and 2% more reward, up to 24%.',
+      'Phone held sideways: every waiting ship has its own Launch button.',
+      'The Star Chart is open while all 16 Kerros bases are online. After a Rollback it opens again when you hold them all.'
     ] },
     // the Lantern is the capital ship (item 13): named once as such wherever it first appears; the name never changes
     lantern: { header: 'Lantern · capital ship', tip: 'The Lantern, your capital ship, fires broadcasts in raids.', card: 'Broadcasts fire from the Lantern, your capital ship.',

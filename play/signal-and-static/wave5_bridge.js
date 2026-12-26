@@ -358,27 +358,27 @@
       var roles = BD.TURRET_ROLE_ORDER.map(function (r) { var t = BD.TURRET_ROLES[r]; return { id: r, name: t.name, short: t.short, summary: t.summary, range: t.range }; });
       var turrets = ids.map(function (id, i) { var r = BD.getTurretRole(s, id); return { id: id, label: 'Turret ' + (i + 1), role: r, roleName: BD.TURRET_ROLES[r].short, stars: BD.turretStars(b, id), held: b.vets && b.vets[id] > 0 ? b.vets[id] : 0 }; });
       var a = b.alert, vd = a ? BD.testVerdict(s, 0) : null;   // read only: the test fights are run by defenseTests
-      var alert = a ? { id: a.id, faction: a.faction, factionName: a.factionName, flank: a.flank, flankLabel: a.flankLabel, baited: !!a.baited, era: a.era,
+      var alert = a ? { id: a.id, faction: a.faction, factionName: a.factionName, flank: a.flank, flankLabel: a.flankLabel, baited: !!a.baited, called: !!a.called, raise: a.raise ? { row: a.raise.row, more: a.raise.more, pct: Math.max(1, Math.round(100 * a.raise.share)) } : null, rival: a.rival || null, era: a.era,
         attackerPower: a.attackerPower, defensePower: BD.estimateDefensePower(s), autoOdds: vd && vd.alone != null ? vd.alone / vd.of : null,
         verdict: vd ? { alone: vd.alone, fight: vd.fight, of: vd.of, done: vd.done, better: vd.better, lines: BD.verdictText(vd) } : null, stakes: a.stakesText, bountyAuto: BD.bountyFor(s, a, false), bountyLive: BD.bountyFor(s, a, true), boost: BD.boostWorth(s),
-        waitingSecs: a.waitingSecs || 0, waves: BD.wavePlan(a).map(function (w) { return w.units; }), roster: BD.fullTeam(a).map(function (e) { return { type: e.type, name: e.name, count: e.count, boss: !!e.boss }; }) } : null;
+        waitingSecs: a.waitingSecs || 0, waves: BD.wavePlan(a).map(function (w) { return w.units; }), roster: BD.fullTeam(a).map(function (e) { return { type: e.type, name: e.name, count: e.count, boss: !!e.boss, elite: e.elite || null }; }) } : null;
       var lo = b.lastOutcome;
       return { phase: b.phase, prepT: b.prepT || 0, nextAlertIn: b.nextAlertIn, alert: alert, power: BD.estimateDefensePower(s), turrets: turrets, roles: roles, bestRole: a && BD.bestRoleAgainst ? BD.bestRoleAgainst(a) : '', barricades: b.barricades.length,
         fortified: b.fortified && b.fortified.remainingSecs > 0 ? { remainingSecs: b.fortified.remainingSecs, label: b.fortified.label, pct: Math.round((BD.FORTIFIED_TUNE.outputMult - 1) * 100), turretPct: Math.round((BD.FORTIFIED_TUNE.turretMult - 1) * 100) } : null,
         turretBonus: !!(b.turretBonus || (b.fortified && b.fortified.remainingSecs > 0)),
         interference: b.interference && b.interference.remainingSecs > 0 ? { remainingSecs: b.interference.remainingSecs, label: b.interference.label, pct: BD.INTERFERENCE_TUNE.penaltyPct } : null,
-        stats: { wins: b.stats.wins || 0, losses: b.stats.losses || 0 }, row: b.row > 0 ? b.row : 0, bannerAt: BD.VET_TUNE.bannerAt, chips: b.patchbayChips || { progress: 0, unlocked: 0 },
-        last: lo ? { result: lo.result, mode: lo.mode, flank: lo.flank, flankLabel: lo.flankLabel || '', factionName: lo.factionName || '', fellBack: !!lo.fellBack, row: lo.row != null ? lo.row : null, newStars: lo.newStars || 0, banner: !!lo.banner,
+        stats: { wins: b.stats.wins || 0, losses: b.stats.losses || 0 }, row: b.row > 0 ? b.row : 0, bestRow: Math.max(b.row || 0, (s.stats && s.stats.bestRow) || 0), bannerAt: BD.VET_TUNE.bannerAt, chips: b.patchbayChips || { progress: 0, unlocked: 0 },
+        last: lo ? { result: lo.result, mode: lo.mode, flank: lo.flank, flankLabel: lo.flankLabel || '', factionName: lo.factionName || '', fellBack: !!lo.fellBack, row: lo.row != null ? lo.row : null, next: lo.next || 0, newStars: lo.newStars || 0, banner: !!lo.banner, rival: lo.rival || null,
           fight: lo.fight ? { secs: lo.fight.secs, stopped: lo.fight.stopped, total: lo.fight.total, hqPct: lo.fight.hqPct } : null, tests: lo.tests ? { held: lo.tests.held, of: lo.tests.of } : null,
-          units: (lo.units || []).map(function (r) { var def = BD.ENEMY_UNITS[r.type] || null, nm = r.count === 1 ? r.name : (def && def.plural) || r.name + 's'; return { count: r.count, boss: !!r.boss, label: String(nm).replace(/^STATIC /, '') }; }),
+          units: (lo.units || []).map(function (r) { var def = BD.ENEMY_UNITS[r.type] || null, nm = r.count === 1 ? r.name : (def && def.plural) || r.name + 's'; return { count: r.count, boss: !!r.boss, elite: r.elite || null, label: String(nm).replace(/^STATIC /, '') }; }),
           interference: lo.result === 'win' ? null : { pct: BD.INTERFERENCE_TUNE.penaltyPct, mins: Math.round(BD.INTERFERENCE_TUNE.duration / 60) }, coachLine: /scramble|barricade|Signal Surge/i.test(lo.coachLine || '') ? '' : lo.coachLine, bounty: lo.bounty ? { salvage: lo.bounty.salvage, alloy: lo.bounty.alloy, power: lo.bounty.power, beryl: lo.bounty.beryl, boost: lo.bounty.boost || null } : null } : null,
-        liveReady: true, live: liveSummary(s) };
+        tools: { on: BD.toolsOf(s), open: BD.TOOLS.base.concat(BD.TOOLS.air.filter(function (k) { return BD.toolOpen(s, k); })) }, call: BD.callState(s), liveReady: true, live: liveSummary(s) };
     }, null);
   }
 
   // ---------------------------------------------------------------- live defense (slice 2e): the fight, the funnel and the Blast Barricades
   function liveSummary(s) {
-    var b = s.basedef, live = b && b.live; if (!live) return null;
+    var b = s.basedef, live = b && b.live, BD0 = dep('BASEDEF'); if (!live) return null;
     var alive = 0, total = live.enemies.length, k;
     for (k = 0; k < live.enemies.length; k++) if (!live.enemies[k].dead) alive++;
     var hq = live.structures && live.structures.hq, sq = 0;
@@ -388,19 +388,41 @@
       return { id: d.id, name: d.name || d.id, troops: n, scrambled: !!live.scrambledShips[d.id] };
     }).filter(function (d) { return d.troops > 0 || d.scrambled; });
     var waves = live.waves > 0 ? live.waves : 1, wave = live.wave > 0 ? live.wave : (live.spawned ? 1 : 0);
-    var aims = 0, stopped = live.shotsStopped || 0, boss = null, broken = 0;
+    var aims = 0, stopped = live.shotsStopped || 0, boss = null, broken = 0, elite = null, small = 0;
+    for (k = 0; k < live.enemies.length; k++) { var el = live.enemies[k]; if (el.dead) continue; if (el.small) small++;
+      if (el.elite) elite = { id: el.id, kind: el.elite, hp: el.hp + (el.shield || 0), maxHp: el.maxHp + (el.maxShield || 0), ward: !!el.ward, broken: !!el.broken }; }
     for (k = 0; k < live.enemies.length; k++) if (live.enemies[k].broken && !live.enemies[k].dead) broken++;
     for (k = 0; k < live.enemies.length; k++) if (live.enemies[k].boss && !live.enemies[k].dead) boss = { name: live.enemies[k].boss, hp: live.enemies[k].hp + (live.enemies[k].shield || 0), maxHp: live.enemies[k].maxHp + (live.enemies[k].maxShield || 0), aiming: !!live.enemies[k].aim, broken: !!live.enemies[k].broken };
     for (k = 0; k < live.enemies.length; k++) if (!live.enemies[k].dead && live.enemies[k].aim) aims++;
+    var downs = 0; for (k in live.structures) if (live.structures[k].disabled) downs++; (live.barricades || []).forEach(function (w) { if (w.disabled) downs++; });
     if (live.waveTotal > total) total = live.waveTotal;   // everybody who is still to land counts as well
-    return { elapsed: live.elapsed, alive: alive, total: total, down: live.enemies.length - alive, aims: aims, broken: broken, shotsStopped: stopped, focus: live.focus ? live.focus.id : null, boss: boss, wave: wave, waves: waves, rest: !!live.rest, nextIn: wave < waves ? Math.max(0, (live.nextWaveT || 0) - live.elapsed) : null, hq: hq ? { hp: Math.max(0, hq.hp), maxHp: hq.maxHp, shield: hq.shield || 0 } : null, squads: sq,
+    return { elapsed: live.elapsed, alive: alive, total: total, down: live.enemies.length - alive, aims: aims, broken: broken, shotsStopped: stopped, focus: live.focus ? live.focus.id : null, boss: boss, elite: elite, small: small, choice: live.choice ? { wave: live.choice.wave, kinds: live.choice.kinds.slice(), down: downs, over: (live.tools || ['overcharge']).indexOf('overcharge') >= 0 } : null, longOver: !!live.longOver, wave: wave, waves: waves, rest: !!live.rest, nextIn: wave < waves ? Math.max(0, (live.nextWaveT || 0) - live.elapsed) : null, hq: hq ? { hp: Math.max(0, hq.hp), maxHp: hq.maxHp, shield: hq.shield || 0 } : null, squads: sq,
+      signal: live.signal, signalMax: live.maxSignal, tools: (live.tools || ['overcharge', 'decoy']).map(function (k) {
+        var bc = BD0.DEFENSE_BROADCASTS[k], cd = (bc ? live.broadcastCds[k] : live.abilityCds[k]) || 0, cost = bc ? BD0.broadcastCost(live, k) : 0;
+        return { id: k, cd: cd, cdMax: (bc || BD0.DEFENSE_ABILITIES[k]).cd, cost: cost, spent: cost > live.maxSignal, short: bc && live.signal < cost ? 1 - live.signal / cost : 0, on: k === 'overcharge' ? live.overchargeT > 0 : k === 'surge' ? live.zones.length > 0 : false };
+      }),
       cds: { laser: live.abilityCds.hq_laser || 0, overcharge: live.abilityCds.overcharge || 0, decoy: live.abilityCds.decoy || 0 },
-      cdMax: { laser: 10, overcharge: 25, decoy: 20 }, overchargeT: live.overchargeT || 0, surgeT: live.signalSurgeT || 0, surges: live.signalSurgeCount || 0,
+      cdMax: { laser: 10, overcharge: 25, decoy: 20 }, overchargeT: live.overchargeT || 0, surgeT: live.signalSurgeT || 0, surges: live.signalSurgeCount || 0, order: live.squadOrder || '',
       disabled: (live.disabledBuildings || []).slice(), ships: ships, spawned: !!live.spawned };
   }
-  function defenseLaunch(s) {
+  function defenseLaunch(s, opts) {
     var BD = dep('BASEDEF'); if (!BD || !s) return { ok: false, reason: 'Base Defense is not available.' };
-    return guard('defenseLaunch', function () { return BD.startLiveDefense(s); }, { ok: false, reason: 'Could not start the defense.' });
+    return guard('defenseLaunch', function () { return BD.startLiveDefense(s, opts); }, { ok: false, reason: 'Could not start the defense.' });
+  }
+  // Item 179: which two tools stand between the Command Laser and the squads in the next fight
+  function defenseTool(s, k) {
+    var BD = dep('BASEDEF'); if (!BD || !s) return { ok: false, reason: 'Base Defense is not available.' };
+    return guard('defenseTool', function () { return BD.pickTool(s, k); }, { ok: false, reason: 'Could not take it.' });
+  }
+  // Item 180: the player calls the next attack
+  function defenseCall(s) {
+    var BD = dep('BASEDEF'); if (!BD || !s) return { ok: false, reason: 'Base Defense is not available.' };
+    return guard('defenseCall', function () { return BD.callAttack(s); }, { ok: false, reason: 'Could not call them.' });
+  }
+  // Item 184: one of the three cards between two waves
+  function defensePick(s, kind) {
+    var BD = dep('BASEDEF'); if (!BD || !s || !s.basedef || !s.basedef.live) return { ok: false, reason: 'No live defense.' };
+    return guard('defensePick', function () { return BD.pickChoice(s, kind); }, { ok: false, reason: 'Could not use it.' });
   }
   // One-tap aims (basedef_v2 castAimed, the same ones the "if you fight" test fights use)
   function defenseCast(s, kind) {
@@ -425,6 +447,11 @@
     var BD = dep('BASEDEF'); if (!BD || !s) return { ok: false, reason: 'Base Defense is not available.' };
     return guard('defenseScramble', function () { return BD.scrambleDropship(s, shipId || null); }, { ok: false, reason: 'Could not send the squad.' });
   }
+  // Item 178: Move, Hold or Aim for every squad that was sent
+  function defenseOrder(s, order) {
+    var BD = dep('BASEDEF'); if (!BD || !s || !s.basedef || !s.basedef.live) return { ok: false, reason: 'No live defense.' };
+    return guard('defenseOrder', function () { return BD.squadOrder(s, order); }, { ok: false, reason: 'Could not give the order.' });
+  }
   // The attack briefing (items 2, 3, 6): the base from above (buildings, turrets with their reach, walls, the way the
   // team walks), one tag for each kind of attacker, what the Defense rating is made of and what a loss costs. Read only.
   function unitTag(def, BD, type) {
@@ -437,6 +464,7 @@
     if ((def.armor || 0) >= 0.2) return 'armored';
     return '';
   }
+  var ELITE_TAG = { shielded: 'elite, stun breaks its shield', commander: 'elite, the others hit harder', splitter: 'elite, splits in two' };
   function defenseBrief(s) {
     var BD = dep('BASEDEF'); if (!BD || !s) return null;
     return guard('defenseBrief', function () {
@@ -452,12 +480,12 @@
       var f = a ? defenseFunnel(s) : null, route = f && f.routes[0] ? f.routes[0].points : [];
       var units = a ? BD.fullTeam(a).map(function (r) {
         var def = BD.ENEMY_UNITS[r.type] || null, nm = r.count === 1 ? r.name : (def && def.plural) || r.name + 's';
-        return { type: r.type, count: r.count, boss: !!r.boss, label: String(nm).replace(/^STATIC /, ''), tag: r.boss ? 'boss, four times the health' : unitTag(def, BD, r.type),
+        return { type: r.type, count: r.count, boss: !!r.boss, elite: r.elite || null, label: String(nm).replace(/^STATIC /, ''), tag: r.boss ? 'boss, four times the health' : r.elite ? ELITE_TAG[r.elite] : unitTag(def, BD, r.type),
           heavy: !!(def && def.tags && def.tags.indexOf('heavy') >= 0), ranged: !!(def && def.range >= 6) };
       }) : [];
       return { r: BD.DEFAULT_PLATEAU_R, flank: a ? a.flank : null, turrets: turrets, buildings: buildings,
         walls: b.barricades.map(function (w) { return { x: w.x, z: w.z, angle: w.angle || 0, level: w.level || 1 }; }), wallLen: BD.BARRICADE_TUNE.length, wallMax: BD.BARRICADE_TUNE.maxCount,
-        route: route, sealed: !!(f && f.sealed), units: units, waves: a ? BD.wavePlan(a).length : 0, parts: BD.defensePowerParts(s),
+        route: route, sealed: !!(f && f.sealed), units: units, hint: a ? BD.counterHint(a) : null, waves: a ? BD.wavePlan(a).length : 0, parts: BD.defensePowerParts(s),
         loss: { pct: BD.INTERFERENCE_TUNE.penaltyPct, mins: Math.round(BD.INTERFERENCE_TUNE.duration / 60) } };
     }, null);
   }
@@ -843,7 +871,7 @@
     patchbayView: patchbayView, patchbayInstall: patchbayInstall, patchbayTune: patchbayTune, patchbayPreset: patchbayPreset, settleChips: settleChips,
     deepBandView: deepBandView, deepBandStart: deepBandStart, deepBandTick: deepBandTick, deepBandAbandon: deepBandAbandon, deepBandRating: deepBandRating,
     defenseView: defenseView, defenseBrief: defenseBrief, defenseAuto: defenseAuto, defenseSetRole: defenseSetRole,
-    defenseLaunch: defenseLaunch, defenseFallBack: defenseFallBack, defenseTests: defenseTests, defenseCast: defenseCast, defenseFocus: defenseFocus, defenseScramble: defenseScramble, defenseFunnel: defenseFunnel,
+    defenseLaunch: defenseLaunch, defensePick: defensePick, defenseCall: defenseCall, defenseTool: defenseTool, defenseFallBack: defenseFallBack, defenseTests: defenseTests, defenseCast: defenseCast, defenseFocus: defenseFocus, defenseScramble: defenseScramble, defenseOrder: defenseOrder, defenseFunnel: defenseFunnel,
     barricadeList: barricadeList, barricadeAdd: barricadeAdd, barricadeAuto: barricadeAuto, barricadeNudge: barricadeNudge, barricadeUpgrade: barricadeUpgrade, barricadeRemove: barricadeRemove,
     VERSION: VERSION, MOD_FLOOR: MOD_FLOOR, MOD_CEIL: MOD_CEIL, LORE_COOLDOWN_SECS: LORE_COOLDOWN_SECS,
     configure: configure, status: status, clearErrors: clearErrors,
