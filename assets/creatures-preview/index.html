@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Free rigged low-poly bunny: spin and recolour Mochi (GLB + FBX)</title>
+<meta name="description" content="Spin Mochi, a rigged low-poly bunny with idle, move and happy loops, and recolour it in your browser with its region mask. Mochi is a free GLB and FBX download.">
+<link rel="canonical" href="https://kelvarionworks.com/assets/creatures-preview/">
+<meta property="og:title" content="Recolour Mochi: a free rigged low-poly bunny you can spin">
+<meta property="og:description" content="Turn it, play its three loops, pick a coat in the browser. Free GLB and FBX, with the Godot 4 recolour script.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://kelvarionworks.com/assets/creatures-preview/">
+<meta property="og:image" content="https://kelvarionworks.com/assets/creatures-preview/og.jpg">
+<meta property="og:image:width" content="1260">
+<meta property="og:image:height" content="1000">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="/assets/site.css">
+<link rel="stylesheet" href="viewer.css">
+<script defer src="/kw.js"></script>
+<script defer src="vendor/three.min.js"></script>
+<script defer src="vendor/GLTFLoader.js"></script>
+<script defer src="viewer.js"></script>
+<link rel="stylesheet" href="/assets/kwbar.css" id="kwbar-css"><link rel="stylesheet" href="/assets/phone.css" id="phone-css"></head>
+<body><div class="kwbar" role="region" aria-label="Current offers"><a class="kwbar-lead" href="/aeo/" data-track="offerbar_click" data-track-meta="aeo">Stuck in a Lovable/Bolt/Cursor/Expo loop? $80 fixed bug or $95 store rejection fix. Stripe or Fiverr Escrow, async</a><a href="/landlords/" data-track="offerbar_click" data-track-meta="landlords">Free landlord calculators and Excel Lites</a><a href="https://itch.io/s/235184?utm_source=site&amp;utm_campaign=winter_sale_70&amp;utm_content=offerbar" data-track="itch_click" data-track-meta="offerbar" target="_blank" rel="noopener">70% off Godot 4 sale, ends Jan 5</a></div>
+<header class="nav"><nav class="wrap" aria-label="Main"><a class="logo" href="/"><svg viewBox="0 0 1024 1024" aria-hidden="true"><defs><radialGradient id="kwbg" cx="35%" cy="28%" r="78%"><stop offset="0%" stop-color="#142437"/><stop offset="55%" stop-color="#0B121D"/><stop offset="100%" stop-color="#070B12"/></radialGradient><linearGradient id="kwac" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#5EEAD4"/><stop offset="52%" stop-color="#2DD4BF"/><stop offset="100%" stop-color="#0EA5E9"/></linearGradient><linearGradient id="kwst" x1="0%" y1="0%" x2="0%" y2="100%"><stop offset="0%" stop-color="#FFFFFF"/><stop offset="100%" stop-color="#DCE7F3"/></linearGradient></defs><rect width="1024" height="1024" rx="120" fill="url(#kwbg)"/><polygon points="296,248 408,248 408,776 296,776" fill="url(#kwst)"/><polygon points="654,248 776,248 570,504 448,504" fill="url(#kwac)"/><polygon points="448,520 570,520 776,776 654,776" fill="url(#kwst)"/></svg>Kelvarion<span>Works</span></a><input type="checkbox" id="nvt" class="nvt" aria-label="Open menu"><span class="burger" aria-hidden="true"><span></span></span><div class="navlinks"><a href="/trades/">Trades &amp; Contractors</a><a href="/extensions/">Extensions</a><a href="/landlords/">Landlords</a><a href="/studio/">Web Studio</a><a href="/fix/">Fix It</a><a href="/assets/">Game Assets</a><a href="/about/">About</a></div></nav></header>
+<main>
+<h1>Recolour Mochi, a free rigged low-poly bunny</h1>
+<p class="lede">Turn it, play its three loops and pick a coat. The same model, mask and Godot 4 script are a free download.</p>
+
+<div class="cv">
+<div class="cv-left">
+<div class="stage" id="stage">
+<canvas id="view" role="img" aria-label="Mochi, a low-poly bunny in 3D. Drag sideways to turn it."></canvas>
+<p class="status" id="status">Loading Mochi (about 3 MB)…</p>
+</div>
+<div class="bar" role="group" aria-label="Animation and view">
+<button type="button" data-anim="idle" aria-pressed="true">Idle</button>
+<button type="button" data-anim="move" aria-pressed="false">Move</button>
+<button type="button" data-anim="happy" aria-pressed="false">Happy</button>
+<span class="gap"></span>
+<button type="button" data-turn="-1" aria-label="Turn left">&#8630;</button>
+<button type="button" data-turn="1" aria-label="Turn right">&#8631;</button>
+<button type="button" data-zoom="-1" aria-label="Zoom out">&minus;</button>
+<button type="button" data-zoom="1" aria-label="Zoom in">+</button>
+</div>
+<p class="note">Drag sideways to turn. Pinch or use + and &minus; to zoom.</p>
+</div>
+
+<div class="cv-right">
+<div class="coats" role="group" aria-label="Ready-made coats" id="coats"></div>
+<div id="regions"></div>
+<p><button type="button" class="plain" id="share">Copy a link to this coat</button> <span class="note" id="shared" role="status"></span></p>
+<div class="cta">
+<a class="btn" href="https://kelvarion.itch.io/low-poly-creatures-fbx-glb?utm_source=site&amp;utm_campaign=creatures_preview&amp;utm_content=free" target="_blank" rel="noopener" data-track="itch_click" data-track-meta="creatures-preview-free">Get Mochi free on itch.io</a>
+<a class="btn ghost" href="https://kelvarion.itch.io/low-poly-creatures-fbx-glb?utm_source=site&amp;utm_campaign=creatures_preview&amp;utm_content=pack" target="_blank" rel="noopener" data-track="itch_click" data-track-meta="creatures-preview-pack">All eight creatures, $4.99</a>
+</div>
+<p class="note">Free for personal and commercial games, no credit needed. Please do not resell the files as a pack.</p>
+</div>
+</div>
+
+<h2>Use this coat in Godot 4</h2>
+<p>Put <code>region_recolor.gd</code>, <code>region_recolor.gdshader</code> and the mask from the download in your project, add <code>mochi.glb</code> to a scene, and call this from the script of its parent node. The web preview uses the same formula as the shader; the lighting in your game will differ.</p>
+<pre id="code" tabindex="0"># Pick a colour above and the line appears here.</pre>
+<p><button type="button" class="plain" id="copy">Copy the code</button> <span class="note" id="copied" role="status"></span></p>
+<p class="note">No Godot? The mask is a PNG with five flat colours (body, belly, accents, eyes, nose and mouth), so you can select a region in an image editor and repaint the texture.</p>
+
+<h2>What is in the free download</h2>
+<ul>
+<li>Mochi as one GLB with everything inside, and as FBX with PNG textures</li>
+<li>One skinned mesh of 4,488 triangles with 24 bones, including a HeadTop bone for hats</li>
+<li>Three loops that stay on the spot: idle (3.6 s), move (0.8 s) and happy (2 s)</li>
+<li>1024 &times; 1024 textures: albedo, normal, roughness and occlusion</li>
+<li>The region mask, the recolour script and shader for Godot 4, and a read me</li>
+</ul>
+<p>Tested in Godot 4.3, 4.7 and 4.8. The files have not been opened in Unity, Unreal or Roblox Studio; the read me has import notes for Unity and Unreal. In Godot take the GLB.</p>
+
+<h2>The other seven</h2>
+<figure>
+<img src="all-eight.webp" width="1280" height="540" loading="lazy" alt="Eight low-poly creatures in Godot 4.8: an axolotl, a fox, a frog, a bee, a bunny, a tortoise, a mouse and a dinosaur">
+<figcaption>All eight GLB files in Godot 4.8.</figcaption>
+</figure>
+<p>The $4.99 pack has a fox, a frog, a bee, a bunny, a mouse, an axolotl, a tortoise and a dinosaur, each with a skeleton, the same three loops and its own region mask.</p>
+<p><a class="btn" href="https://kelvarion.itch.io/low-poly-creatures-fbx-glb?utm_source=site&amp;utm_campaign=creatures_preview&amp;utm_content=bottom" target="_blank" rel="noopener" data-track="itch_click" data-track-meta="creatures-preview-bottom">See the pack on itch.io</a></p>
+<noscript><p>The 3D view needs JavaScript. The download and the pictures above work without it.</p></noscript>
+</main>
+<footer><div class="fcols"><div><p>Products</p><a href="/proof-packet/">Proof Packet</a><a href="/client-audit/">Client Audit</a><a href="/extensions/">All 15 extensions</a><a href="/studio/">Web Studio</a><a href="/fix/">Site and app rescue</a><a href="/trades/quote/">Free trade quote builder</a><a href="/landlords/">Free landlord tools</a></div><div><p>Directories</p><a href="/assets/">Game and dev assets</a><a href="/apify/">Apify data</a><a href="/roblox/">Roblox Studio tools</a><a href="/games/">Free browser games</a><a href="/plugins/">WordPress and Shopify plugins</a><a href="/apps/">Android apps (in testing)</a></div><div><p>Tools and guides</p><a href="/tools/">Free tools</a><a href="/trades/">Contractor calculators</a><a href="/freelancers/">Freelancer tax tools</a><a href="/sellers/">Seller margin tools</a><a href="/guides/">Guides</a><a href="/compare/">Comparisons</a></div><div><p>Company</p><a href="/about/">About</a><a href="/privacy/">Website privacy</a><a href="https://www.linkedin.com/company/147137014/">LinkedIn</a><a href="mailto:hello@kelvarionworks.com">hello@kelvarionworks.com</a></div></div>Kelvarion · <a href="/assets/">More Godot kits</a> · <a href="mailto:hello@kelvarionworks.com">hello@kelvarionworks.com</a></footer>
+</body>
+</html>

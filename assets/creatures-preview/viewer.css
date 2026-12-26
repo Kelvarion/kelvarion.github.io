@@ -1,0 +1,25 @@
+.cv{display:grid;grid-template-columns:minmax(0,1fr);gap:20px;margin:18px 0 8px}
+@media (min-width:820px){.cv{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);align-items:start}.cv-left{position:sticky;top:calc(var(--navh,58px) + 8px)}}
+.stage{position:relative;aspect-ratio:1/1;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:linear-gradient(#aebbb3,#c8d4ce 70%,#bfccc5)}
+.stage canvas{display:block;width:100%;height:100%;touch-action:pan-y;cursor:grab}
+.stage canvas:active{cursor:grabbing}
+.status{position:absolute;left:0;right:0;bottom:10px;margin:0;padding:0 12px;text-align:center;font-size:15px;color:#1d2a23}
+.status:empty{display:none}
+.bar{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 6px}
+.bar .gap{flex:1}
+.bar button,.coats button,button.plain{font:600 15px/1.2 var(--sans);min-height:44px;min-width:44px;padding:8px 14px;border-radius:6px;border:1px solid var(--line2);background:#fff;color:var(--ink);cursor:pointer}
+.bar button[aria-pressed=true],.coats button[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:#fff}
+.coats{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 6px}
+.region{margin:10px 0}
+.region p{margin:0 0 4px;font-weight:700;font-size:15px}
+.sw{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.sw button,.sw input{width:34px;height:34px;border-radius:50%;border:1px solid #6b7280;padding:0;cursor:pointer;flex:none}
+.sw button[aria-pressed=true]{outline:3px solid var(--ink);outline-offset:2px}
+.sw button.painted{width:auto;border-radius:17px;padding:0 10px;background:#fff;color:var(--ink);font:600 13px/1 var(--sans)}
+.sw input{background:none;border-radius:6px;width:44px}
+@media (pointer:coarse){.sw button,.sw input{width:40px;height:40px}.sw button.painted{width:auto;border-radius:20px}}
+pre{white-space:pre-wrap;word-break:break-word;background:#f4f4f1;border:1px solid #d9d2c3;border-radius:6px;padding:12px;font-size:14px;line-height:1.5}
+.cta .btn{text-align:center}
+/* One column: the model stays in view under the header while colours are picked below it. */
+@media (max-width:819px){.cv{display:block}.cv-left{display:contents}.stage{position:sticky;top:var(--navh,58px);z-index:2;aspect-ratio:auto;height:min(44vh,75vw);box-shadow:-16px 0 0 var(--bg),16px 0 0 var(--bg)}}
+/*kw-phone-type*/@media screen and (max-width:600px){.sw button.painted{font-size:14px}}/*/kw-phone-type*/
