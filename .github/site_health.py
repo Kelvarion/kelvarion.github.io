@@ -1,12 +1,18 @@
 """Daily site health check run by GitHub Actions (no local machine needed). Exit 1 on any problem.
 Checks: robots.txt, every sitemap URL answers 200 with its own canonical tag and no noindex robots tag,
 the IndexNow key file, Roblox prices against the store, and zero dead internal links or missing anchors in the repository's pages."""
-import html, json, re, sys, time, pathlib, urllib.request, urllib.parse as u, concurrent.futures as cf
+import html, json, os, re, sys, time, pathlib, urllib.request, urllib.parse as u, concurrent.futures as cf
 HOST = 'https://kelvarionworks.com'
 UA = {'User-Agent': 'kelvarion-site-health/1.0'}
 R = pathlib.Path(__file__).resolve().parent.parent
 problems = []
 def get(url):
+    # One lost request is not a fault: a page is only called broken after three tries (run 52073959520, 2026-12-27).
+    for wait in (3, 8, 0):
+        res = fetch(url)
+        if not (res[0] in (0, 429) or res[0] >= 500) or not wait: return res
+        print('retry', url, res[0], res[2][:120]); time.sleep(wait)
+def fetch(url):
     try:
         r = urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=30)
         return r.status, r.geturl(), r.read().decode('utf-8', 'replace')
@@ -105,4 +111,6 @@ if faults: problems.append('%d Roblox price faults, first: %s' % (len(faults), '
 print('roblox items', len(shop), '| price faults', len(faults))
 print('sitemap urls', len(urls), '| html pages', len(pages), '| dead links', len(dead), '| problems', len(problems))
 for x in problems[:60]: print(' -', x)
+if os.environ.get('GITHUB_ACTIONS'):
+    for x in problems[:10]: print('::error title=Site health::' + x.replace('%', '%25').replace('\n', ' ')[:900])
 sys.exit(1 if problems else 0)
