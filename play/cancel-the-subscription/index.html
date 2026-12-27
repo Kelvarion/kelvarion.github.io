@@ -200,6 +200,7 @@ textarea { width: 100%; min-height: 96px; resize: none; border: 1.500px solid va
 @media (max-width: 400px) { pre.receipt { letter-spacing: -.012em; padding: 10px 9px; } .plan { font-size: 12px; padding: 2px 7px; } .word { font-size: 16px; } .logo { width: 28px; } }
 @media (max-width: 350px) { .plan { display: none; } }
 pre.receipt { font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace; font-size: 12px; line-height: 1.45; white-space: pre-wrap; word-break: break-word; background: #fff; border: 1.500px solid var(--ink); border-radius: 10px; padding: 12px; user-select: text; -webkit-user-select: text; }
+.sqkey { font-size: 13px; color: var(--ink-2); margin: 6px 0 0; }
 .credits { font-size: 14px; color: var(--ink-2); }
 .credits li { margin: 0 0 8px 18px; }
 
@@ -370,7 +371,7 @@ pre.receipt { font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, mono
   function holdStep(progress, dt, holding) { return Math.max(0, Math.min(HOLD_NEED, progress + (holding ? dt : -dt * 0.5))); }
 
   /* ---- the receipt ---- */
-  var URL_SHARE = 'https://kelvarionworks.com/play/cancel-the-subscription/';
+  var URL_SHARE = 'https://kelvarion.itch.io/cancel-the-subscription';
   /* The word under a count: one wrong tap, two wrong taps. */
   function plural(n, word) { return n === 1 ? word : word + 's'; }
   /* Tapping the KEEP stamp: nothing can be lost when nothing was stamped yet. */
@@ -383,12 +384,16 @@ pre.receipt { font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, mono
     if (st.misses < 35) return 'Cancelled. The retention team took notes.';
     return 'Cancelled. Legal has been informed.';
   }
+  /* One square a stage, from what really happened in it: clean, wrong taps, or a hint (the hint counts more). */
+  var SQ = { clean: '\u{1F7E9}', wrong: '\u{1F7E8}', hint: '\u{1F7E5}', open: '\u2B1C' };
+  function mark(misses, hints) { return hints > 0 ? 'hint' : misses > 0 ? 'wrong' : 'clean'; }
+  function fmtLong(sec) { sec = Math.max(0, Math.round(sec)); var m = Math.floor(sec / 60), s = sec % 60; return (m ? m + 'm ' : '') + s + 's'; }
+  /* The result a player copies. Read by people who never saw the game: what happened, the squares, a verdict, the address last. */
   function receipt(st, total) {
-    total = total || 14; var done = Math.max(0, Math.min(total, st.cleared)), bar = '';
-    for (var i = 0; i < total; i++) bar += i < done ? '█' : '░';
-    // Read by people who never saw the game: what it is, three numbers, a verdict, the full address last.
-    return ['Cancel The Subscription', 'Cancelling CloudFluff Basic ($4.99/mo) took me:', '', 'Stages  ' + bar + ' ' + done + '/' + total,
-      'Time    ' + fmtTime(st.seconds), 'Hints   ' + st.hints, '', verdict(st), '', URL_SHARE].join('\n');
+    total = total || 14; var done = Math.max(0, Math.min(total, st.cleared)), marks = st.marks || [], bar = '';
+    for (var i = 0; i < total; i++) bar += (i < done && SQ[marks[i]]) || SQ.open;
+    return ['I survived ' + done + ' dark ' + plural(done, 'pattern') + ' to cancel a $4.99 subscription in ' + fmtLong(st.seconds) + '.', bar,
+      'Hints: ' + st.hints + '. ' + verdict(st), 'Try it free: ' + URL_SHARE].join('\n');
   }
 
   var API = { NEGATIVES: NEGATIVES, checkNegatives: checkNegatives, REASON_RULES: REASON_RULES, checkReason: checkReason, AUTO_REASON: AUTO_REASON,
@@ -396,7 +401,7 @@ pre.receipt { font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, mono
     WHEEL: WHEEL, wheelLayout: wheelLayout, wheelSliceAt: wheelSliceAt, wheelWinCentre: wheelWinCentre,
     TILE_KINDS: TILE_KINDS, rng: rng, shuffle: shuffle, tileSet: tileSet, checkTiles: checkTiles, makeCode: makeCode,
     isCancelCommand: isCancelCommand, WHEEL_START: WHEEL_START, WHEEL_FLOOR: WHEEL_FLOOR, nextWheelSpeed: nextWheelSpeed, stampStep: stampStep, plural: plural, keepMiss: keepMiss,
-    HOLD_NEED: HOLD_NEED, holdStep: holdStep, URL_SHARE: URL_SHARE, fmtTime: fmtTime, verdict: verdict, receipt: receipt };
+    HOLD_NEED: HOLD_NEED, holdStep: holdStep, URL_SHARE: URL_SHARE, fmtTime: fmtTime, verdict: verdict, mark: mark, fmtLong: fmtLong, receipt: receipt };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.CTSLogic = API;
 })(typeof window !== 'undefined' ? window : globalThis);
 
@@ -473,7 +478,7 @@ pre.receipt { font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, mono
   function lp(f) { return Math.round(f * 100) / 100; }
 
   /* ---------------------------------------------------------------- state */
-  var S = { view: 'intro', i: 0, misses: 0, hints: 0, cleared: 0, t0: 0, seconds: 0, stageMisses: 0, stageHints: 0, stageT0: 0, stageHintShown: false,
+  var S = { view: 'intro', i: 0, misses: 0, hints: 0, cleared: 0, marks: [], t0: 0, seconds: 0, stageMisses: 0, stageHints: 0, stageT0: 0, stageHintShown: false,
     seed: seedParam ? +seedParam : (Date.now() ^ (Math.random() * 1e9)) >>> 0, cleanups: [], qa: {}, rngN: 0 };
   function newRng() { S.rngN++; return L.rng(S.seed + S.rngN * 101); }
 
@@ -495,7 +500,7 @@ pre.receipt { font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, mono
       box: box, rng: newRng(),
       say: say,
       miss: function (text, el) { S.misses++; S.stageMisses++; sfx('blocked'); say(text, 'bad'); shake(el || box); },
-      done: function () { if (S.view !== 'stage') return; runCleanups(); S.cleared++; sfx('win'); showCleared(); },
+      done: function () { if (S.view !== 'stage') return; runCleanups(); S.cleared++; S.marks[S.i] = L.mark(S.stageMisses, S.stageHints); sfx('win'); showCleared(); },
       later: function (fn, ms) { var t = setTimeout(fn, ms); S.cleanups.push(function () { clearTimeout(t); }); return t; },
       every: function (fn, ms) { var t = setInterval(fn, ms); S.cleanups.push(function () { clearInterval(t); }); return t; },
       frame: function (fn) { var on = true, last = performance.now(); function loop(now) { if (!on) return; var dt = Math.min(0.1, (now - last) / 1000); last = now; fn(dt, now); requestAnimationFrame(loop); } requestAnimationFrame(loop); S.cleanups.push(function () { on = false; }); }
@@ -997,7 +1002,7 @@ pre.receipt { font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, mono
       h('ul', { class: 'credits' }, h('li', { text: 'Interface Sounds by Kenney (kenney.nl)' }), h('li', { text: '100 CC0 Metal and Wood SFX by rubberduck' })),
       h('div', { class: 'stack' }, h('button', { class: 'btn alt', type: 'button', id: 'btnBack', onclick: function () { if (back === 'final') showFinal(); else showIntro(); }, text: 'Back' }))));
   }
-  function startRun() { S.misses = 0; S.hints = 0; S.cleared = 0; S.t0 = Date.now(); S.i = 0; S.rngN = 0; showStage(0); }
+  function startRun() { S.misses = 0; S.hints = 0; S.cleared = 0; S.marks = []; S.t0 = Date.now(); S.i = 0; S.rngN = 0; showStage(0); }
   function showStage(i) {
     runCleanups(); clear(stageEl); S.i = i; S.stageMisses = 0; S.stageHints = 0; S.stageT0 = Date.now(); S.stageHintHook = null; setView('stage');
     var st = STAGES[i];
@@ -1018,15 +1023,16 @@ pre.receipt { font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, mono
     stageEl.appendChild(h('div', { class: 'stats' }, h('div', null, h('b', { text: L.fmtTime(sec) }), h('span', { text: 'this stage' })), h('div', null, h('b', { text: String(S.stageMisses) }), h('span', { text: L.plural(S.stageMisses, 'wrong tap') })), h('div', null, h('b', { text: String(S.stageHints) }), h('span', { text: L.plural(S.stageHints, 'hint') }))));
     stageEl.appendChild(h('button', { class: 'btn', type: 'button', id: 'btnNext', onclick: function () { sfx('tap'); if (last) showFinal(); else showStage(i + 1); }, text: last ? 'See my receipt' : 'Next stage' }));
   }
-  function receiptText() { return L.receipt({ cleared: S.cleared, seconds: S.seconds, misses: S.misses, hints: S.hints }, TOTAL); }
+  function receiptText() { return L.receipt({ cleared: S.cleared, seconds: S.seconds, misses: S.misses, hints: S.hints, marks: S.marks }, TOTAL); }
   function showFinal() {
     runCleanups(); S.seconds = S.seconds || Math.round((Date.now() - S.t0) / 1000); clear(stageEl); setView('final'); say('');
     stageEl.appendChild(h('div', { class: 'kicker', text: 'Confirmation' }));
     stageEl.appendChild(h('h2', { text: 'You are cancelled' }));
     stageEl.appendChild(h('p', { class: 'lede', text: 'Your membership ends on the 1st of never. A confirmation email will not be sent.' }));
     stageEl.appendChild(h('pre', { class: 'receipt', id: 'receipt', text: receiptText() }));
+    stageEl.appendChild(h('p', { class: 'sqkey', id: 'sqKey', text: 'Green: clean. Yellow: wrong taps. Red: a hint.' }));
     stageEl.appendChild(h('div', { class: 'stack' },
-      h('button', { class: 'btn', type: 'button', id: 'btnCopy', onclick: copyReceipt, text: 'Copy receipt' }),
+      h('button', { class: 'btn', type: 'button', id: 'btnCopy', onclick: copyReceipt, text: 'Copy result' }),
       h('button', { class: 'btn alt', type: 'button', id: 'btnAgain', onclick: function () { S.seconds = 0; showIntro(); }, text: 'Play again' }),
       h('button', { class: 'text-btn', type: 'button', onclick: function () { showCredits('final'); }, text: 'Sound credits' })));
     // A quiet way on to our other games. The address comes from the page head; a build without the tag shows no line.
@@ -1034,12 +1040,16 @@ pre.receipt { font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, mono
     if (more) { var a = h('a', { class: 'more', id: 'lnkMore', href: more, text: 'More small games' }); if (window.top !== window.self) { a.target = '_blank'; a.rel = 'noopener'; } stageEl.appendChild(h('p', { class: 'morerow' }, a)); }
   }
   function copyReceipt() {
-    var t = receiptText(), ok = function () { sfx('clear'); say('Copied. Paste it anywhere.', 'good'); }, bad = function () {
+    var t = receiptText(), btn = $('btnCopy'), ok = function () { sfx('clear'); say('Copied. Paste it anywhere.', 'good'); btn.textContent = 'Copied!'; clearTimeout(copyReceipt.t); copyReceipt.t = setTimeout(function () { btn.textContent = 'Copy result'; }, 2200); }, bad = function () {
       var pre = $('receipt'); try { var r = document.createRange(); r.selectNodeContents(pre); var sel = getSelection(); sel.removeAllRanges(); sel.addRange(r); } catch (e) {}
       say('Select the text above and copy it by hand.', 'bad');
     };
-    function legacy() { try { var ta = h('textarea', { style: 'position:fixed;left:-9999px;top:0' }); ta.value = t; document.body.appendChild(ta); ta.select(); var r = document.execCommand('copy'); document.body.removeChild(ta); r ? ok() : bad(); } catch (e) { bad(); } }
-    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(ok, legacy); else legacy();
+    function legacy() { try { var ta = h('textarea', { style: 'position:fixed;left:-9999px;top:0' }); ta.value = t; document.body.appendChild(ta); ta.select(); var r = document.execCommand('copy'); document.body.removeChild(ta); return !!r; } catch (e) { return false; } }
+    var modern = navigator.clipboard && navigator.clipboard.writeText;
+    // In a frame (itch, game sites) the new clipboard is usually not allowed and the browser logs an error: there the old way goes first.
+    if (window.top !== window.self) { if (legacy()) ok(); else if (modern) navigator.clipboard.writeText(t).then(ok, bad); else bad(); }
+    else if (modern) navigator.clipboard.writeText(t).then(ok, function () { legacy() ? ok() : bad(); });
+    else legacy() ? ok() : bad();
   }
 
   /* ---------------------------------------------------------------- hint + sound + boot */
@@ -1056,7 +1066,7 @@ pre.receipt { font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, mono
     showIntro();
   }
   if (QA) window.__cts = {
-    info: function () { return JSON.stringify({ view: S.view, i: S.i, cleared: S.cleared, misses: S.misses, hints: S.hints, stageMisses: S.stageMisses, msg: msgEl.textContent, seed: S.seed, audio: Sound.loaded(), qa: Object.keys(S.qa) }); },
+    info: function () { return JSON.stringify({ view: S.view, i: S.i, cleared: S.cleared, misses: S.misses, hints: S.hints, marks: S.marks, stageMisses: S.stageMisses, msg: msgEl.textContent, seed: S.seed, audio: Sound.loaded(), qa: Object.keys(S.qa) }); },
     q: function (name) { var f = S.qa[name]; return typeof f === 'function' ? JSON.stringify(f()) : f; },
     jump: function (i) { S.t0 = S.t0 || Date.now(); S.cleared = Math.max(S.cleared, i); showStage(i); },
     setWheel: function (d) { S.qa.setRot && S.qa.setRot(d); },
