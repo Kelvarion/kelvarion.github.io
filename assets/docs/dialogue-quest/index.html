@@ -17,10 +17,10 @@
 <script defer src="/kw.js"></script><link rel="stylesheet" href="/assets/kwbar.css" id="kwbar-css"><link rel="stylesheet" href="/assets/phone.css" id="phone-css"></head>
 <body><div class="kwbar" role="region" aria-label="Current offers"><a class="kwbar-lead" href="/aeo/" data-track="offerbar_click" data-track-meta="aeo">Stuck in a Lovable/Bolt/Cursor/Expo loop? $80 fixed bug or $95 store rejection fix. Stripe or Fiverr Escrow, async</a><a href="/landlords/" data-track="offerbar_click" data-track-meta="landlords">Free landlord calculators and Excel Lites</a><a href="https://itch.io/s/235184?utm_source=site&amp;utm_campaign=winter_sale_70&amp;utm_content=offerbar" data-track="itch_click" data-track-meta="offerbar" target="_blank" rel="noopener">70% off Godot 4 sale, ends Jan 5</a></div>
 <header class="nav"><nav class="wrap" aria-label="Main"><a class="logo" href="/"><svg viewBox="0 0 1024 1024" aria-hidden="true"><defs><radialGradient id="kwbg" cx="35%" cy="28%" r="78%"><stop offset="0%" stop-color="#142437"/><stop offset="55%" stop-color="#0B121D"/><stop offset="100%" stop-color="#070B12"/></radialGradient><linearGradient id="kwac" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#5EEAD4"/><stop offset="52%" stop-color="#2DD4BF"/><stop offset="100%" stop-color="#0EA5E9"/></linearGradient><linearGradient id="kwst" x1="0%" y1="0%" x2="0%" y2="100%"><stop offset="0%" stop-color="#FFFFFF"/><stop offset="100%" stop-color="#DCE7F3"/></linearGradient></defs><rect width="1024" height="1024" rx="120" fill="url(#kwbg)"/><polygon points="296,248 408,248 408,776 296,776" fill="url(#kwst)"/><polygon points="654,248 776,248 570,504 448,504" fill="url(#kwac)"/><polygon points="448,520 570,520 776,776 654,776" fill="url(#kwst)"/></svg>Kelvarion<span>Works</span></a><input type="checkbox" id="nvt" class="nvt" aria-label="Open menu"><span class="burger" aria-hidden="true"><span></span></span><div class="navlinks"><a href="/trades/">Trades &amp; Contractors</a><a href="/extensions/">Extensions</a><a href="/landlords/">Landlords</a><a href="/studio/">Web Studio</a><a href="/fix/">Fix It</a><a href="/assets/">Game Assets</a><a href="/about/">About</a></div></nav></header>
-<main class="article"><p class="sale70" style="background:#f7f5f0;border:1px solid #d9d2c3;border-left:6px solid #b84a14;border-radius:8px;padding:12px 16px;margin:0 0 20px;color:#111315"><strong>70% off Winter Sale through Jan 5</strong> ($1.49 to $8.70 per pack, all 13 for $56.98). <a href="https://itch.io/s/235184/kelvarion-winter-sale-godot-4-kits-game-ui-and-sfx?utm_source=site&amp;utm_campaign=winter_sale_70&amp;utm_content=docs-dialogue-quest" data-track="itch_click" data-track-meta="sale70:docs-dialogue-quest" target="_blank" rel="noopener" style="color:#8a3300;font-weight:700">See the sale on itch.io</a></p>
+<main class="article"><p class="sale70" style="background:#f7f5f0;border:1px solid #d9d2c3;border-left:6px solid #b84a14;border-radius:8px;padding:12px 16px;margin:0 0 20px;color:#111315"><strong>70% off Winter Sale through Jan 5</strong> ($1.49 to $8.70 per pack, all 12 for $55.49). <a href="https://itch.io/s/235184/kelvarion-winter-sale-godot-4-kits-game-ui-and-sfx?utm_source=site&amp;utm_campaign=winter_sale_70&amp;utm_content=docs-dialogue-quest" data-track="itch_click" data-track-meta="sale70:docs-dialogue-quest" target="_blank" rel="noopener" style="color:#8a3300;font-weight:700">See the sale on itch.io</a></p>
 
 <h1>KELVARION DIALOGUE, QUEST &amp; STATE MACHINE KIT for Godot 4 documentation</h1>
-<p class="note">Published December 14, 2026. This is the README file that ships with the kit, unedited.</p>
+<p class="note">Published December 14, 2026, updated December 27, 2026. This is the README file that ships with the kit, unedited.</p>
 <p><a class="btn" href="https://kelvarion.itch.io/godot-state-machine" rel="noopener" data-track="itch_click" data-track-meta="docs-dialogue-quest">Free Lite and full kit on the itch page</a> <span class="kwsale">$4.50 instead of $15.00 until Jan 5.</span></p>
 <p><a href="/assets/docs/dialogue-quest/tutorial/">Step-by-step tutorial: Godot 4 state machine: a character that idles, walks and dashes</a></p>
 <pre style="white-space:pre-wrap">========================================================================
@@ -43,7 +43,8 @@ TRY THE DEMO
 ------------
 Open project.godot and press F5. Talk to Mira, catch fireflies, light the
 posts. Move with WASD or arrows, dash with Shift or Space, interact with E.
-Pick a choice with the mouse, or with the arrows and Enter.
+Pick a choice with the mouse, or with the arrows and Enter. J opens the
+quest log.
 Gamepad: stick to move, X to interact, right shoulder to dash, A to
 continue a conversation.
 
@@ -103,6 +104,7 @@ already exist and nothing needs doing. If you must add states later:
     add_child(runner)
     $UI.add_child(box)          # place and style it like any Control
     box.bind(runner)
+    box.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
     runner.start(KlvDialogue.from_json("res://talk.json"))
 
 The file:
@@ -193,6 +195,30 @@ not repeat it. Register handlers before play starts; reward_granted is
 emitted too if you prefer signals.
 
 
+QUEST LOG PANEL
+---------------
+KlvQuestLogPanel is a ready-made quest log: Available, Active and Completed
+tabs, the step the player is on, and a progress bar for every objective.
+
+    var quest_log := KlvQuestLogPanel.new()
+    quest_log.bind(tracker)               # your KlvQuestTracker
+    canvas_layer.add_child(quest_log)     # it starts closed; J opens and closes it
+
+- It updates itself whenever the tracker changes. Completed quests show
+  their rewards. A failed quest is listed under Available so it can be
+  started again.
+- toggle_key (default J; KEY_NONE turns it off), start_open, title and
+  show_start_buttons are exported. With show_start_buttons on, each available
+  quest gets a Start button and the panel emits start_requested(quest_id);
+  you call tracker.start() when you want that.
+- toggle(), set_open(bool), select_tab(KlvQuestLogPanel.Tab.ACTIVE),
+  entries_in_tab(tab) (plain data, handy for your own UI) and rebuild().
+  Signals: opened, closed, tab_changed, start_requested.
+- It is built from normal Controls (Label, ProgressBar, TabBar, Button), so a
+  Theme on the panel or any node above it restyles it. demo/quest_demo.tscn
+  uses a StyleBox override and opens the log with J.
+
+
 SAVING
 ------
 to_dict() on each object gives a plain, JSON-safe Dictionary, so a save is
@@ -242,12 +268,15 @@ LIMITS, SO YOU KNOW
   part of your code: do not load files from strangers.
 - The state machine is flat. It has no nested or parallel states; use two
   machines side by side for that.
+- KlvQuestLogPanel lists quests; it does not edit them, and it has no
+  quest-giver or map markers. Drive tracker.start() from your own game.
 - KlvDialogueBox is a working starting point. Restyle it with a Theme or
   replace it.
 - Tested on Windows desktop builds of Godot, standard (not .NET).
 
 License: royalty-free commercial use, see LICENSE.txt.
-Checked by automated tests.</pre>
+Checked by the included automated tests.
+</pre>
 <p><a href="https://kelvarion.itch.io/godot-state-machine" rel="noopener" data-track="itch_click" data-track-meta="docs-dialogue-quest-foot">Free Lite and full kit on the itch page</a> <span class="kwsale">$4.50 instead of $15.00 until Jan 5.</span> &middot; <a href="/assets/">All Godot kits</a></p>
 </main>
 <footer><div class="fcols"><div><p>Products</p><a href="/proof-packet/">Proof Packet</a><a href="/client-audit/">Client Audit</a><a href="/extensions/">All 15 extensions</a><a href="/studio/">Web Studio</a><a href="/fix/">Site and app rescue</a><a href="/trades/quote/">Free trade quote builder</a><a href="/landlords/">Free landlord tools</a></div><div><p>Directories</p><a href="/assets/">Game and dev assets</a><a href="/apify/">Apify data</a><a href="/roblox/">Roblox Studio tools</a><a href="/games/">Free browser games</a><a href="/plugins/">WordPress and Shopify plugins</a><a href="/apps/">Android apps (in testing)</a></div><div><p>Tools and guides</p><a href="/tools/">Free tools</a><a href="/trades/">Contractor calculators</a><a href="/freelancers/">Freelancer tax tools</a><a href="/sellers/">Seller margin tools</a><a href="/guides/">Guides</a><a href="/compare/">Comparisons</a></div><div><p>Company</p><a href="/about/">About</a><a href="/privacy/">Website privacy</a><a href="https://www.linkedin.com/company/147137014/">LinkedIn</a><a href="mailto:hello@kelvarionworks.com">hello@kelvarionworks.com</a></div></div>Kelvarion · <a href="/assets/">More Godot kits</a> · <a href="mailto:hello@kelvarionworks.com">hello@kelvarionworks.com</a></footer>

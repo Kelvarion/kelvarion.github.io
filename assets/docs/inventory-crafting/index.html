@@ -17,10 +17,10 @@
 <script defer src="/kw.js"></script><link rel="stylesheet" href="/assets/kwbar.css" id="kwbar-css"><link rel="stylesheet" href="/assets/phone.css" id="phone-css"></head>
 <body><div class="kwbar" role="region" aria-label="Current offers"><a class="kwbar-lead" href="/aeo/" data-track="offerbar_click" data-track-meta="aeo">Stuck in a Lovable/Bolt/Cursor/Expo loop? $80 fixed bug or $95 store rejection fix. Stripe or Fiverr Escrow, async</a><a href="/landlords/" data-track="offerbar_click" data-track-meta="landlords">Free landlord calculators and Excel Lites</a><a href="https://itch.io/s/235184?utm_source=site&amp;utm_campaign=winter_sale_70&amp;utm_content=offerbar" data-track="itch_click" data-track-meta="offerbar" target="_blank" rel="noopener">70% off Godot 4 sale, ends Jan 5</a></div>
 <header class="nav"><nav class="wrap" aria-label="Main"><a class="logo" href="/"><svg viewBox="0 0 1024 1024" aria-hidden="true"><defs><radialGradient id="kwbg" cx="35%" cy="28%" r="78%"><stop offset="0%" stop-color="#142437"/><stop offset="55%" stop-color="#0B121D"/><stop offset="100%" stop-color="#070B12"/></radialGradient><linearGradient id="kwac" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#5EEAD4"/><stop offset="52%" stop-color="#2DD4BF"/><stop offset="100%" stop-color="#0EA5E9"/></linearGradient><linearGradient id="kwst" x1="0%" y1="0%" x2="0%" y2="100%"><stop offset="0%" stop-color="#FFFFFF"/><stop offset="100%" stop-color="#DCE7F3"/></linearGradient></defs><rect width="1024" height="1024" rx="120" fill="url(#kwbg)"/><polygon points="296,248 408,248 408,776 296,776" fill="url(#kwst)"/><polygon points="654,248 776,248 570,504 448,504" fill="url(#kwac)"/><polygon points="448,520 570,520 776,776 654,776" fill="url(#kwst)"/></svg>Kelvarion<span>Works</span></a><input type="checkbox" id="nvt" class="nvt" aria-label="Open menu"><span class="burger" aria-hidden="true"><span></span></span><div class="navlinks"><a href="/trades/">Trades &amp; Contractors</a><a href="/extensions/">Extensions</a><a href="/landlords/">Landlords</a><a href="/studio/">Web Studio</a><a href="/fix/">Fix It</a><a href="/assets/">Game Assets</a><a href="/about/">About</a></div></nav></header>
-<main class="article"><p class="sale70" style="background:#f7f5f0;border:1px solid #d9d2c3;border-left:6px solid #b84a14;border-radius:8px;padding:12px 16px;margin:0 0 20px;color:#111315"><strong>70% off Winter Sale through Jan 5</strong> ($1.49 to $8.70 per pack, all 13 for $56.98). <a href="https://itch.io/s/235184/kelvarion-winter-sale-godot-4-kits-game-ui-and-sfx?utm_source=site&amp;utm_campaign=winter_sale_70&amp;utm_content=docs-inventory-crafting" data-track="itch_click" data-track-meta="sale70:docs-inventory-crafting" target="_blank" rel="noopener" style="color:#8a3300;font-weight:700">See the sale on itch.io</a></p>
+<main class="article"><p class="sale70" style="background:#f7f5f0;border:1px solid #d9d2c3;border-left:6px solid #b84a14;border-radius:8px;padding:12px 16px;margin:0 0 20px;color:#111315"><strong>70% off Winter Sale through Jan 5</strong> ($1.49 to $8.70 per pack, all 12 for $55.49). <a href="https://itch.io/s/235184/kelvarion-winter-sale-godot-4-kits-game-ui-and-sfx?utm_source=site&amp;utm_campaign=winter_sale_70&amp;utm_content=docs-inventory-crafting" data-track="itch_click" data-track-meta="sale70:docs-inventory-crafting" target="_blank" rel="noopener" style="color:#8a3300;font-weight:700">See the sale on itch.io</a></p>
 
 <h1>KELVARION INVENTORY, EQUIPMENT &amp; CRAFTING KIT for Godot 4 documentation</h1>
-<p class="note">Published December 14, 2026. This is the README file that ships with the kit, unedited.</p>
+<p class="note">Published December 14, 2026, updated December 27, 2026. This is the README file that ships with the kit, unedited.</p>
 <p><a class="btn" href="https://kelvarion.itch.io/godot-stacking-inventory" rel="noopener" data-track="itch_click" data-track-meta="docs-inventory-crafting">Free Lite and full kit on the itch page</a> <span class="kwsale">$5.70 instead of $19.00 until Jan 5.</span></p>
 <p><a href="/assets/docs/inventory-crafting/tutorial/">Step-by-step tutorial: Godot 4 inventory: a backpack with stacking, a weight limit, one recipe and a save file</a></p>
 <pre style="white-space:pre-wrap">========================================================================
@@ -29,14 +29,14 @@ KELVARION INVENTORY, EQUIPMENT &amp; CRAFTING KIT for Godot 4
 
 A slot-based inventory with stacking and weight, equipment slots with stat
 bonuses, recipe crafting with batches and unlockable recipes, weighted loot
-tables that drop on any `died` signal, and a clean click-to-move inventory
-panel. Pure typed GDScript: no plugin to enable, no autoloads, no
+tables that drop on any `died` signal, and a clean inventory panel with
+click-to-move and mouse drag and drop, plus an equipment panel. Pure typed GDScript: no plugin to enable, no autoloads, no
 dependencies. Tested on Godot 4.3, 4.7.2 and 4.8 (standard build, Windows).
 
   addons/kelvarion_items/core/       KlvItem, KlvItemRegistry, KlvInventory, KlvEquipment
   addons/kelvarion_items/crafting/   KlvRecipe, KlvCraftingSystem
   addons/kelvarion_items/loot/       KlvLootTable, KlvLootDropper, KlvLootPickup
-  addons/kelvarion_items/ui/         KlvInventoryPanel
+  addons/kelvarion_items/ui/         KlvInventoryPanel, KlvEquipmentPanel
   addons/kelvarion_items/content/    KlvStarterContent (sample items, recipes, loot)
 
 Dependencies: core/ is needed by everything. The other folders are optional.
@@ -46,8 +46,9 @@ Delete content/ when you have your own items; nothing else needs it.
 TRY THE DEMO
 ------------
 Open project.godot and press F5. Click a slot, then another, to move or
-swap. Right-click or double-click an item to equip or use it. Shift-click a
-stack to split it. "Slay a slime" rolls a loot table, "Unlock forge recipes"
+swap, or drag a stack with the mouse. Drag gear onto its equipment slot to
+wear it, or back onto a bag slot to take it off. Right-click or double-click
+an item to equip or use it. Shift-click a stack to split it. "Slay a slime" rolls a loot table, "Unlock forge recipes"
 opens the locked recipes, and Save / Load keep one JSON string in memory.
 
 
@@ -136,6 +137,39 @@ The panel redraws when the bag changes. It reports slot_selected and
 slot_activated (right-click or double-click); what "use" means is up to
 your game. filter_category dims other categories.
 
+Drag and drop works out of the box: press on a stack, drag, release on
+another slot. A drop does exactly what click-to-move does (it is
+inventory.move_slot), so stacks merge up to their stack size, different items
+swap, and a drop that cannot work is refused and leaves everything where it
+was. The panel reports a successful drop through slot_moved(from, to). Set
+drag_enabled = false on the panel to keep click-to-move only.
+
+Pictures and colors: item.icon = preload("res://sword.png") shows a picture; an
+item without one shows a colored tile with two letters. Pixel art up to 32 pixels
+wide is scaled in whole steps so it stays sharp. The Colors group of both panels
+in the inspector sets their colors and text_scale; the font comes from your Theme.
+
+Worn gear has its own panel:
+
+    var gear := KlvEquipment.new(registry)
+    var gear_panel := KlvEquipmentPanel.new()
+    gear_panel.bind(gear, bag)                  # what is worn, and the bag it comes from
+    gear_panel.slot_activated.connect(func(slot): gear.unequip(bag, slot))
+    add_child(gear_panel)
+
+Drag a stack from the bag panel onto the equipment slot it belongs in to wear
+it; gear dropped on the wrong slot is refused. If something is already worn
+there, the two swap and the old gear goes to the slot the new gear left. Drag
+worn gear back onto an empty bag slot to take it off, or onto gear for the same
+slot to swap. Everything goes through KlvEquipment.equip and unequip, so stats,
+signals and saving are exactly as without the mouse. A drag whose drop would
+fail (no room, weight limit) shows a red outline and changes nothing.
+
+Colors for the drop outline are exports on both panels (drop_ok_color,
+drop_bad_color). To drive a drop from code or a gamepad cursor, call
+panel.drop(drag_data, slot) or gear_panel.drop(drag_data, slot_name);
+can_drop() with the same arguments tells you in advance.
+
 
 6. SAVING
 ---------
@@ -183,19 +217,23 @@ Item ids must exist in the GridInventory's ItemDatabase.
 
 LIMITS, SO YOU KNOW
 -------------------
-- No drag and drop between two panels. The panel moves items inside one bag
-  by click. For drag and drop use the Core Systems kit's grid view.
+- Drag and drop works inside one bag and between that bag and its equipment
+  panel. Dragging between two different inventories (a chest and a backpack)
+  is refused. For a grid inventory with its own drag and drop use the Core
+  Systems kit's grid view.
 - Pickups are simple: a bobbing square that is collected by walking close.
   There is no physics and no magnet effect.
 - No crafting time, stations, queues or recipe discovery by experiment.
-- Item icons are colours and two letters. Bring your own art if you have it.
+- No item art in the add-on: without a picture of your own an item shows a
+  color and two letters.
 - Items are ids and counts. There is no durability, no random stats and no
   per-item data; two swords are the same sword.
 - The starter content is sample data, not a balanced game.
 - Tested on Windows desktop builds of Godot, standard (not .NET).
 
 License: royalty-free commercial use, see LICENSE.txt.
-Checked by automated tests.</pre>
+Checked by the included automated tests.
+</pre>
 <p><a href="https://kelvarion.itch.io/godot-stacking-inventory" rel="noopener" data-track="itch_click" data-track-meta="docs-inventory-crafting-foot">Free Lite and full kit on the itch page</a> <span class="kwsale">$5.70 instead of $19.00 until Jan 5.</span> &middot; <a href="/assets/">All Godot kits</a></p>
 </main>
 <footer><div class="fcols"><div><p>Products</p><a href="/proof-packet/">Proof Packet</a><a href="/client-audit/">Client Audit</a><a href="/extensions/">All 15 extensions</a><a href="/studio/">Web Studio</a><a href="/fix/">Site and app rescue</a><a href="/trades/quote/">Free trade quote builder</a><a href="/landlords/">Free landlord tools</a></div><div><p>Directories</p><a href="/assets/">Game and dev assets</a><a href="/apify/">Apify data</a><a href="/roblox/">Roblox Studio tools</a><a href="/games/">Free browser games</a><a href="/plugins/">WordPress and Shopify plugins</a><a href="/apps/">Android apps (in testing)</a></div><div><p>Tools and guides</p><a href="/tools/">Free tools</a><a href="/trades/">Contractor calculators</a><a href="/freelancers/">Freelancer tax tools</a><a href="/sellers/">Seller margin tools</a><a href="/guides/">Guides</a><a href="/compare/">Comparisons</a></div><div><p>Company</p><a href="/about/">About</a><a href="/privacy/">Website privacy</a><a href="https://www.linkedin.com/company/147137014/">LinkedIn</a><a href="mailto:hello@kelvarionworks.com">hello@kelvarionworks.com</a></div></div>Kelvarion · <a href="/assets/">More Godot kits</a> · <a href="mailto:hello@kelvarionworks.com">hello@kelvarionworks.com</a></footer>
