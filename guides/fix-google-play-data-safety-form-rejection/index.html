@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Google Play Data Safety form rejected? How to find the cause and fix it</title>
+<meta name="description" content="Google found data leaving your app that your form does not name. Find the SDK, the permission or the old version behind it, then correct the form and policy.">
+<link rel="canonical" href="https://kelvarionworks.com/guides/fix-google-play-data-safety-form-rejection/">
+<meta property="og:title" content="Google Play Data Safety form rejected? How to find the cause and fix it">
+<meta property="og:description" content="Google found data leaving your app that your form does not name. Find the SDK, the permission or the old version behind it, then correct the form and policy.">
+<meta property="og:image" content="https://kelvarionworks.com/assets/og.png">
+<meta property="og:url" content="https://kelvarionworks.com/guides/fix-google-play-data-safety-form-rejection/">
+<meta property="og:type" content="article">
+<link rel="stylesheet" href="../../assets/site.css">
+<script type="application/ld+json">
+{"@context": "https://schema.org", "@type": "Article", "headline": "Google Play Data Safety form rejected? How to find the cause and fix it", "datePublished": "2026-12-27", "author": {"@type": "Organization", "name": "Kelvarion"}, "publisher": {"@type": "Organization", "name": "Kelvarion"}}
+</script>
+<script defer src="/kw.js"></script><style>.gd .tw{overflow-x:auto}.gd table{border-collapse:collapse}.gd th,.gd td{text-align:left;vertical-align:top;padding:8px;border-bottom:1px solid var(--line)}.gd pre{overflow:auto;font-size:14px;line-height:1.5}</style><link rel="stylesheet" href="/assets/kwbar.css" id="kwbar-css"><link rel="stylesheet" href="/assets/phone.css" id="phone-css"></head>
+<body><div class="kwbar" role="region" aria-label="Current offers"><a class="kwbar-lead" href="/aeo/" data-track="offerbar_click" data-track-meta="aeo">Stuck in a Lovable/Bolt/Cursor/Expo loop? $80 fixed bug or $95 store rejection fix. Stripe or Fiverr Escrow, async</a><a href="/landlords/" data-track="offerbar_click" data-track-meta="landlords">Free landlord calculators and Excel Lites</a><a href="https://itch.io/s/235184?utm_source=site&amp;utm_campaign=winter_sale_70&amp;utm_content=offerbar" data-track="itch_click" data-track-meta="offerbar" target="_blank" rel="noopener">70% off Godot 4 sale, ends Jan 5</a></div>
+<header class="nav"><nav class="wrap" aria-label="Main"><a class="logo" href="/"><svg viewBox="0 0 1024 1024" aria-hidden="true"><defs><radialGradient id="kwbg" cx="35%" cy="28%" r="78%"><stop offset="0%" stop-color="#142437"/><stop offset="55%" stop-color="#0B121D"/><stop offset="100%" stop-color="#070B12"/></radialGradient><linearGradient id="kwac" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#5EEAD4"/><stop offset="52%" stop-color="#2DD4BF"/><stop offset="100%" stop-color="#0EA5E9"/></linearGradient><linearGradient id="kwst" x1="0%" y1="0%" x2="0%" y2="100%"><stop offset="0%" stop-color="#FFFFFF"/><stop offset="100%" stop-color="#DCE7F3"/></linearGradient></defs><rect width="1024" height="1024" rx="120" fill="url(#kwbg)"/><polygon points="296,248 408,248 408,776 296,776" fill="url(#kwst)"/><polygon points="654,248 776,248 570,504 448,504" fill="url(#kwac)"/><polygon points="448,520 570,520 776,776 654,776" fill="url(#kwst)"/></svg>Kelvarion<span>Works</span></a><input type="checkbox" id="nvt" class="nvt" aria-label="Open menu"><span class="burger" aria-hidden="true"><span></span></span><div class="navlinks"><a href="/trades/">Trades &amp; Contractors</a><a href="/extensions/">Extensions</a><a href="/landlords/">Landlords</a><a href="/studio/">Web Studio</a><a href="/fix/">Fix It</a><a href="/assets/">Game Assets</a><a href="/about/">About</a></div></nav></header>
+<main class="article gd">
+<h1>Google Play rejected your Data Safety form: find the cause, then fix it</h1>
+<p class="lede">Google found data leaving your app that the form does not name. The sender is often an SDK, not your own code.</p>
+<p class="cta"><a class="btn" href="/aeo/#request" data-track="aeo_request_click" data-track-meta="guide-play-data-safety">Send me Google&rsquo;s rejection message (free)</a></p>
+<p class="note">We write back what we think is wrong and the fixed price: $95 for one reason, $149 for several. You pay only if you say yes, and you get it all back if we cannot fix the cause. Google makes the final decision.</p>
+<p class="note">Published December 27, 2026</p>
+
+<h2>Why it comes back after you correct it</h2>
+<ul><li><strong>An SDK sends the data.</strong> Google counts what libraries send, also when it goes to their server and not to yours.</li>
+<li><strong>An old version is still out there.</strong> The form covers every version that Google Play distributes now, in any country, and that includes closed and open tests. A clean new build does not help while an older one with the SDK is live.</li>
+<li><strong>The form, the privacy policy and the app say different things.</strong> All three have to agree.</li></ul>
+<p>Google also says that its review <a href="https://support.google.com/googleplay/android-developer/answer/10787469" rel="noopener">is not designed to verify</a> the whole form. So an earlier approval does not prove that the form was right.</p>
+
+<h2>Step 1: take the message apart</h2>
+<p>The message can name a version code and a data type, and sometimes possible SDKs. This one was <a href="https://community.kodular.io/t/app-approval-invalid-data-form/252640" rel="noopener">posted by a developer in 2024</a>:</p>
+<pre><code>Version code 5: Policy Declaration - Data Safety Section:
+Device Or Other IDs Data Type - Device Or Other IDs (some common
+examples may include Advertising ID, Android ID, IMEI, BSSID, MAC address)</code></pre>
+<p>Write down the version code and the data type. Check in Play Console which track that version is on. If it is not your newest build, go to step 4 first.</p>
+
+<h2>Step 2: list the SDKs that are really in the build</h2>
+<p>Your own dependency list is short. The real one also has what your dependencies bring along. Run this in the <code>android</code> folder:</p>
+<pre><code>./gradlew :app:dependencies --configuration releaseRuntimeClasspath</code></pre>
+<p>In an Expo project, work on a copy and run <code>npx expo prebuild --platform android</code> first, which creates that folder. Search the output for these names and compare with what their makers publish:</p>
+<div class="tw"><table>
+<tr><th>SDK</th><th>What its maker says it collects</th><th>Rows of the form to check</th></tr>
+<tr><td><a href="https://support.google.com/analytics/answer/11582702" rel="noopener">Google Analytics for Firebase</a></td><td>App-instance ID, Advertising ID, coarse location from the masked IP address, in-app purchases, screen views and sessions</td><td>Device or other IDs, Approximate location, Purchase history, App interactions</td></tr>
+<tr><td><a href="https://firebase.google.com/docs/android/play-data-disclosure" rel="noopener">Firebase Crashlytics</a></td><td>Stack traces, app state and device details at a crash, an installation ID. It also brings the Firebase installations SDK</td><td>Crash logs, Diagnostics, Device or other IDs</td></tr>
+<tr><td><a href="https://developers.google.com/admob/android/privacy/play-data-disclosure" rel="noopener">AdMob (Google Mobile Ads)</a></td><td>IP address, interactions, diagnostics, device and account identifiers. It says &ldquo;collects and shares&rdquo;</td><td>Approximate location, App interactions, Diagnostics, Device or other IDs, each as collected and shared</td></tr>
+<tr><td><a href="https://www.revenuecat.com/docs/platform-resources/google-platform-resources/google-plays-data-safety" rel="noopener">RevenueCat</a></td><td>Purchase history. More if you pass on names, emails or an advertising ID</td><td>Purchase history</td></tr>
+<tr><td><a href="https://docs.sentry.io/security-legal-pii/security/mobile-privacy/" rel="noopener">Sentry</a></td><td>Crash reports with random IDs, and any user detail you attach</td><td>Crash logs, Diagnostics, and a row for each detail you attach</td></tr>
+</table></div>
+<p>The right-hand column is our reading and a place to start. Your settings can add rows or remove them, so read the maker&rsquo;s page for the version you ship. For other SDKs, look in the <a href="https://play.google.com/sdks" rel="noopener">Google Play SDK Index</a>.</p>
+
+<h2>Step 3: read the final permissions, above all AD_ID</h2>
+<p>Libraries also add permissions. What counts is the merged manifest: open <code>AndroidManifest.xml</code> in Android Studio and choose the <strong>Merged Manifest</strong> tab, which also shows which library added a line. Or ask a finished APK, with a tool from the Android SDK build tools:</p>
+<pre><code>aapt2 dump permissions app-release.apk</code></pre>
+<p>If <code>com.google.android.gms.permission.AD_ID</code> is there, your app can read the Advertising ID. Google&rsquo;s own ads SDK <a href="https://support.google.com/googleplay/android-developer/answer/6048248" rel="noopener">adds it by itself</a>. Two honest ways out:</p>
+<ul><li><strong>You use it</strong>, for ads or for analytics: keep it, declare Device or other IDs, and say yes in the Advertising ID declaration on the App content page.</li>
+<li><strong>You do not need it:</strong> remove it from the build and answer no.</li></ul>
+<pre><code>&lt;manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"&gt;
+  &lt;uses-permission
+      android:name="com.google.android.gms.permission.AD_ID"
+      tools:node="remove" /&gt;</code></pre>
+<p>In Expo, the same is one line in <code>app.json</code>, inside <code>"android"</code>:</p>
+<pre><code>"blockedPermissions": ["com.google.android.gms.permission.AD_ID"]</code></pre>
+<p>Removing the permission stops only the Advertising ID. A Firebase installation ID is also a row under Device or other IDs.</p>
+
+<h2>Step 4: replace the old versions</h2>
+<p>Look at every track: production, open testing and each closed test. Is a build with the old SDK still active there? Replace it with the corrected build and take the rollout to 100%. An app that is only on the internal testing track does not need the form at all.</p>
+
+<h2>Step 5: fill in the form from your list</h2>
+<ul><li><strong>Collected</strong> means that it leaves the phone. Data that is only used on the phone does not go in.</li>
+<li><strong>Shared</strong> means that it goes to another company. A service that works only for you and on your instructions is not sharing. An ad network that builds profiles is.</li>
+<li><strong>Encrypted in transit</strong> is a yes only if it is true for everything, SDKs included.</li>
+<li>You can export the answers as a CSV file. Keep one for each release, and you will see next time what changed.</li></ul>
+
+<h2>Step 6: make the privacy policy say the same</h2>
+<ol><li>Go through the form row by row. Each data type, its purpose and each company that receives it must be in the policy too, in the same words where you can.</li>
+<li>The policy has to name the app or the developer as the store listing does, give a contact, and say how long you keep data and how it is deleted.</li>
+<li>It needs a public web address that opens in every country without a login, and not a PDF. The link belongs in Play Console and inside the app.</li></ol>
+<p>An app that collects nothing still needs both the form and a policy.</p>
+
+<h2>Step 7: accounts need a way out</h2>
+<p>If people can create an account in your app, Google wants <a href="https://support.google.com/googleplay/android-developer/answer/13327111" rel="noopener">two ways to delete it</a>: one in the app and one on the web. Open the web address on a phone without the app. It should load, name your app or company, and let someone ask for deletion without installing the app again. Freezing an account does not count as deleting it.</p>
+
+<h2>Step 8: send it in again</h2>
+<ol><li>Raise the version code if the build changed.</li>
+<li>Submit the form and the release, then check that no old version is left active.</li>
+<li>If you are sure that the form is right, appeal in Play Console. Name the SDK, its version and what you found, and keep it short.</li></ol>
+<p>Nobody outside Google can promise the result.</p>
+
+<aside class="card"><h2>Rejected again and not sure why?</h2><p>Try the free <a href="/aeo/store-rejection-triage/" data-track="triage_click" data-track-meta="guide-play-data-safety">store rejection triage</a>, or send us Google&rsquo;s message and your store link. We write back what we think is wrong before you pay anything. One reason is $95 in 2 days. Several reasons, or the Data Safety form together with a plan for the 14-day test, is $149 in 4 days. By email, zero calls. Google decides, and nobody can promise approval. Full refund if we cannot fix the cause.</p><p class="cta"><a class="btn" href="/aeo/#request" data-track="aeo_request_click" data-track-meta="guide-play-data-safety-end">Send me Google&rsquo;s rejection message (free)</a></p><p class="note">Already have your price from us? <a href="https://buy.stripe.com/8x2aEXazlfO67N03gc0sU04" rel="noopener" data-track="stripe_click" data-track-meta="guide-play-data-safety-95">$95 Stripe link (one reason)</a> &middot; <a href="https://buy.stripe.com/3cIdR98rdgSa9V8g2Y0sU05" rel="noopener" data-track="stripe_click" data-track-meta="guide-play-data-safety-149">$149 Stripe link (several reasons)</a></p></aside>
+<p class="note">Read on December 27, 2026 in Google&rsquo;s help pages and the SDK makers&rsquo; pages linked above. Rules change, so check them before you submit. This is not legal advice. Related: <a href="/guides/fix-lovable-expo-google-play-14-day-12-tester-rejection/">12 testers for 14 days</a>.</p>
+<link rel="stylesheet" href="/assets/strip.css"><aside class="kwstrip" aria-label="Something else we make">Time for a break? <a href="https://kelvarion.itch.io/candlewake-canals?utm_source=kelvarionworks&amp;utm_content=strip" data-track="strip_click" data-track-meta="game:candlewake">Play Candlewake Canals</a>, our free pipe puzzle. It runs in your browser.</aside></main>
+<footer><div class="fcols"><div><p>Products</p><a href="/proof-packet/">Proof Packet</a><a href="/client-audit/">Client Audit</a><a href="/extensions/">All 15 extensions</a><a href="/studio/">Web Studio</a><a href="/fix/">Site and app rescue</a><a href="/trades/quote/">Free trade quote builder</a><a href="/landlords/">Free landlord tools</a></div><div><p>Directories</p><a href="/assets/">Game and dev assets</a><a href="/apify/">Apify data</a><a href="/roblox/">Roblox Studio tools</a><a href="/games/">Free browser games</a><a href="/plugins/">WordPress and Shopify plugins</a><a href="/apps/">Android apps (in testing)</a></div><div><p>Tools and guides</p><a href="/tools/">Free tools</a><a href="/trades/">Contractor calculators</a><a href="/freelancers/">Freelancer tax tools</a><a href="/sellers/">Seller margin tools</a><a href="/guides/">Guides</a><a href="/compare/">Comparisons</a></div><div><p>Company</p><a href="/about/">About</a><a href="/privacy/">Website privacy</a><a href="https://www.linkedin.com/company/147137014/">LinkedIn</a><a href="mailto:hello@kelvarionworks.com">hello@kelvarionworks.com</a></div></div>Kelvarion · <a href="../">More guides</a> · <a href="mailto:hello@kelvarionworks.com">hello@kelvarionworks.com</a></footer>
+</body>
+</html>
