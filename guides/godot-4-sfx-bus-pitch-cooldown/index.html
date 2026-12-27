@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Godot 4 sound effects: SFX bus, limiter, pitch jitter and cooldowns</title>
+<meta name="description" content="Stop Godot 4 sound effects from clipping, repeating like a machine gun and firing every frame. One GDScript file, tested in Godot 4.3, 4.7.2 and 4.8.">
+<link rel="canonical" href="https://kelvarionworks.com/guides/godot-4-sfx-bus-pitch-cooldown/">
+<meta property="og:title" content="Godot 4 sound effects: SFX bus, limiter, pitch jitter and cooldowns">
+<meta property="og:description" content="Stop Godot 4 sound effects from clipping, repeating like a machine gun and firing every frame. One GDScript file, tested in Godot 4.3, 4.7.2 and 4.8.">
+<meta property="og:image" content="https://kelvarionworks.com/guides/godot-4-sfx-bus-pitch-cooldown/og.jpg">
+<meta property="og:url" content="https://kelvarionworks.com/guides/godot-4-sfx-bus-pitch-cooldown/">
+<meta property="og:type" content="article">
+<link rel="stylesheet" href="../../assets/site.css">
+<script type="application/ld+json">
+{"@context": "https://schema.org", "@type": "TechArticle", "headline": "Godot 4 sound effects: SFX bus, limiter, pitch jitter and cooldowns", "datePublished": "2026-12-27", "author": {"@type": "Organization", "name": "Kelvarion"}, "publisher": {"@type": "Organization", "name": "Kelvarion"}}
+</script>
+<script defer src="/kw.js"></script><style>.gd pre{overflow:auto;tab-size:4;font-size:14px;line-height:1.5}.gd table{border-collapse:collapse}.gd th,.gd td{text-align:left;padding:8px;border-bottom:1px solid var(--line);vertical-align:top}.gd .tw{overflow-x:auto}.gd .cta{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0}.gd img{max-width:100%;height:auto}</style><link rel="stylesheet" href="/assets/kwbar.css" id="kwbar-css"><link rel="stylesheet" href="/assets/phone.css" id="phone-css"></head>
+<body><div class="kwbar" role="region" aria-label="Current offers"><a class="kwbar-lead" href="/aeo/" data-track="offerbar_click" data-track-meta="aeo">Stuck in a Lovable/Bolt/Cursor/Expo loop? $80 fixed bug or $95 store rejection fix. Stripe or Fiverr Escrow, async</a><a href="/landlords/" data-track="offerbar_click" data-track-meta="landlords">Free landlord calculators and Excel Lites</a><a href="https://itch.io/s/235184?utm_source=site&amp;utm_campaign=winter_sale_70&amp;utm_content=offerbar" data-track="itch_click" data-track-meta="offerbar" target="_blank" rel="noopener">70% off Godot 4 sale, ends Jan 5</a></div>
+<header class="nav"><nav class="wrap" aria-label="Main"><a class="logo" href="/"><svg viewBox="0 0 1024 1024" aria-hidden="true"><defs><radialGradient id="kwbg" cx="35%" cy="28%" r="78%"><stop offset="0%" stop-color="#142437"/><stop offset="55%" stop-color="#0B121D"/><stop offset="100%" stop-color="#070B12"/></radialGradient><linearGradient id="kwac" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#5EEAD4"/><stop offset="52%" stop-color="#2DD4BF"/><stop offset="100%" stop-color="#0EA5E9"/></linearGradient><linearGradient id="kwst" x1="0%" y1="0%" x2="0%" y2="100%"><stop offset="0%" stop-color="#FFFFFF"/><stop offset="100%" stop-color="#DCE7F3"/></linearGradient></defs><rect width="1024" height="1024" rx="120" fill="url(#kwbg)"/><polygon points="296,248 408,248 408,776 296,776" fill="url(#kwst)"/><polygon points="654,248 776,248 570,504 448,504" fill="url(#kwac)"/><polygon points="448,520 570,520 776,776 654,776" fill="url(#kwst)"/></svg>Kelvarion<span>Works</span></a><input type="checkbox" id="nvt" class="nvt" aria-label="Open menu"><span class="burger" aria-hidden="true"><span></span></span><div class="navlinks"><a href="/trades/">Trades &amp; Contractors</a><a href="/extensions/">Extensions</a><a href="/landlords/">Landlords</a><a href="/studio/">Web Studio</a><a href="/fix/">Fix It</a><a href="/assets/">Game Assets</a><a href="/about/">About</a></div></nav></header>
+<main class="article gd">
+<h1>Godot 4 sound effects that do not clip or repeat</h1>
+<p class="lede">An SFX bus with a limiter, a little random pitch, and a cooldown for each sound. One script to paste, and a free demo project.</p>
+<p class="cta"><a class="btn" href="https://kelvarion.itch.io/sci-fi-tactical-sfx?utm_source=godot-sfx-demo&amp;utm_medium=guide&amp;utm_content=top" target="_blank" rel="noopener" data-track="dev_sfx_demo_click" data-track-meta="scifi-top">314 sci-fi sounds</a> <a class="btn ghost" href="https://itch.io/s/247290/complete-indie-sfx-bundle-650-game-sounds?utm_source=godot-sfx-demo&amp;utm_medium=guide&amp;utm_content=top" target="_blank" rel="noopener" data-track="dev_sfx_demo_click" data-track-meta="bundle-top">All 650 game sounds</a> <a class="btn ghost" href="https://github.com/Kelvarion/godot-scifi-sfx-trigger-demo" target="_blank" rel="noopener" data-track="github_click" data-track-meta="sfx-demo-top">Free demo on GitHub</a></p>
+<p class="note">Published December 27, 2026</p>
+
+<h2>Three faults, three fixes</h2>
+<div class="tw"><table>
+<tr><th>What you hear</th><th>Why</th><th>Fix</th></tr>
+<tr><td>Crackle in a big fight</td><td>Sounds add up. Two equal copies are 6 dB louder than one, ten are 20 dB louder, and everything above 0 dB is cut off.</td><td>An SFX bus with a hard limiter</td></tr>
+<tr><td>A gun like a sewing machine</td><td>The same samples at the same pitch, ten times a second.</td><td>Random pitch and volume per shot</td></tr>
+<tr><td>A shield that buzzes</td><td>The code asks for the sound in every physics frame while something touches it.</td><td>A cooldown for each sound</td></tr>
+</table></div>
+
+<h2>The script</h2>
+<p>Save this as <code>sfx.gd</code> and add it under <strong>Project Settings &gt; Globals &gt; Autoload</strong> with the name <code>Sfx</code>. The paths are those of the ten sounds in the demo; put your own there. It makes the buses itself, so there is nothing to set up in the Audio panel.</p>
+<pre><code>extends Node
+## Autoload as "Sfx", then call Sfx.play(&amp;"laser") from anywhere.
+
+const VOICES := 12
+
+# pitch and db: how far one shot may stray.
+# wait: seconds before the same event may play again.
+var events := {
+	&amp;"laser": {sound = preload("res://sounds/SCIFI_WPN_Laser_Pistol_01.wav"),
+			bus = &amp;"SFX", pitch = 0.06, db = 1.5, wait = 0.07, priority = 1},
+	&amp;"shield_hit": {sound = preload("res://sounds/SCIFI_IMP_Shield_Hit_01.wav"),
+			bus = &amp;"SFX", pitch = 0.06, db = 1.5, wait = 0.12, priority = 2},
+	&amp;"ui_click": {sound = preload("res://sounds/minimal_click_01.wav"),
+			bus = &amp;"UI", pitch = 0.03, db = 0.5, wait = 0.04, priority = 4},
+	&amp;"alarm": {sound = preload("res://sounds/SCIFI_ALM_Alert_Beeps_01.wav"),
+			bus = &amp;"UI", pitch = 0.0, db = 0.0, wait = 3.0, priority = 9},
+}
+var _players: Array[AudioStreamPlayer] = []
+var _priority := {}  # player -&gt; priority of its last sound
+var _ready_at := {}  # event -&gt; time in ms when it may play again
+
+
+func _ready() -&gt; void:
+	_limit(&amp;"Master", -1.0)
+	_add_bus(&amp;"SFX")
+	_limit(&amp;"SFX", -4.0)
+	_add_bus(&amp;"UI")  # no limiter: a loud fight must not turn the alarm down
+	for i in VOICES:
+		var player := AudioStreamPlayer.new()
+		add_child(player)
+		_players.append(player)
+
+
+## Returns the player, or null if the event was refused.
+func play(id: StringName) -&gt; AudioStreamPlayer:
+	var event: Dictionary = events[id]
+	var now := Time.get_ticks_msec()
+	if now &lt; _ready_at.get(id, 0):
+		return null
+	var player := _voice(event.priority)
+	if player == null:
+		return null
+	player.stream = event.sound
+	player.bus = event.bus
+	player.pitch_scale = 1.0 + randf_range(-event.pitch, event.pitch)
+	player.volume_db = randf_range(-event.db, event.db)
+	player.play()
+	_priority[player] = event.priority
+	_ready_at[id] = now + int(event.wait * 1000.0)
+	return player
+
+
+# A free player, else the one with the lowest priority below ours.
+func _voice(priority: int) -&gt; AudioStreamPlayer:
+	var victim: AudioStreamPlayer = null
+	for player in _players:
+		if not player.playing:
+			return player
+		var other: int = _priority[player]
+		if other &lt; priority and (victim == null or other &lt; _priority[victim]):
+			victim = player
+	return victim
+
+
+func _add_bus(bus: StringName) -&gt; void:
+	if AudioServer.get_bus_index(bus) == -1:
+		AudioServer.add_bus()
+		AudioServer.set_bus_name(AudioServer.bus_count - 1, bus)
+		AudioServer.set_bus_send(AudioServer.bus_count - 1, &amp;"Master")
+
+
+func _limit(bus: StringName, ceiling_db: float) -&gt; void:
+	var limiter := AudioEffectHardLimiter.new()
+	limiter.ceiling_db = ceiling_db
+	AudioServer.add_bus_effect(AudioServer.get_bus_index(bus), limiter)</code></pre>
+<p>Then, from any script:</p>
+<pre><code>func shoot() -&gt; void:
+	Sfx.play(&amp;"laser")
+
+func _physics_process(_delta: float) -&gt; void:
+	if shield_is_touched:
+		Sfx.play(&amp;"shield_hit")  # safe in every frame</code></pre>
+
+<h2>The bus and the limiter</h2>
+<p>All game sounds go through the SFX bus, and its limiter holds the sum at &minus;4 dB. Master has a second one at &minus;1 dB as a safety net. Clicks and alarms go to a UI bus without a limiter. If they shared the SFX bus, the limiter would push them down together with the explosions, just when the player needs the alarm.</p>
+<p>If you already have buses with these names, the script keeps them and adds only the limiters. If a bus name is misspelled, Godot plays the sound on Master without an error, so check the name first when a volume slider seems to do nothing.</p>
+
+<h2>How much pitch and volume</h2>
+<p>6 % up or down is about one semitone, which is enough for shots and hits. Interface clicks take less, 3 %. Leave alarms, confirm tones and anything with a melody at 0, because the ear hears those as out of tune. A changed pitch also changes the length: at 0.94 a one-second sound lasts 1.06 seconds.</p>
+<p>If random pitch and volume are all you need, Godot has <code>AudioStreamRandomizer</code> for that, without a script. <code>max_polyphony</code> on a player limits how many copies overlap.</p>
+
+<h2>Cooldown and priority</h2>
+<p>A cooldown of 0.12 seconds turns 60 requests a second into about eight sounds, whatever the frame rate. It uses <code>Time.get_ticks_msec()</code>, which is real time: it goes on during a pause and does not stretch when you change <code>Engine.time_scale</code>. If your slow motion should slow the sounds too, count the time in <code>_process</code> instead.</p>
+<p>Priority decides what happens when all twelve players are busy. The alarm (9) takes the player of the least important sound. A laser (1) never cuts off another laser; it is dropped.</p>
+
+<h2>What it does to the level</h2>
+<p>The demo project has the same rules in a fuller version. It also has groups, so that an alarm cuts off a radio message, and a signal that says why a sound was refused. In our test, for two seconds each in Godot 4.8:</p>
+<div class="tw"><table>
+<tr><th>Test</th><th>Plain players</th><th>With the rules</th></tr>
+<tr><td>Shield hit asked for 60 times a second</td><td>120 played, +10.6 dB</td><td>15 played, &minus;4.7 dB</td></tr>
+<tr><td>Lasers, explosions, shield hits and an alarm</td><td>160 played, about +16 dB</td><td>31 played, &minus;1.0 dB</td></tr>
+</table></div>
+<p class="note">Loudest sample that leaves the Master bus. Pitch and volume are random, so your numbers will differ a little.</p>
+<figure><img src="demo.webp" width="1280" height="720" loading="lazy" alt="The demo project: ten sounds with their bus, priority and cooldown, a switch between SfxTrigger and plain players, three tests and a level meter"><figcaption>The demo after the crowded fight. Tab switches to plain players, so you can hear the difference. Turn your volume down first.</figcaption></figure>
+<p>Get it from <a href="https://github.com/Kelvarion/godot-scifi-sfx-trigger-demo" target="_blank" rel="noopener" data-track="github_click" data-track-meta="sfx-demo-body">GitHub</a>, open <code>project.godot</code> and press F5. The code is MIT. The ten sounds are free to use in your own games, but not to pass on as sound files.</p>
+
+<h2>Sounds in a 2D or 3D level</h2>
+<p>This script plays without a position. For sounds that come from a place, fill the pool with <code>AudioStreamPlayer2D</code> or <code>AudioStreamPlayer3D</code> and set <code>global_position</code> before <code>play()</code>. The bus, the cooldown and the priority stay the same. For a smaller pool with a volume slider, see the <a href="/assets/godot-4-audio-pool-tutorial/">audio pool tutorial</a>.</p>
+
+<aside class="card"><h2>More sounds like these</h2><p>The demo sounds come from our libraries. The sci-fi one has 314 sounds, almost all in two to five variations, and variations do more against repetition than pitch can. You can <a href="/assets/sound-previews/sci-fi-tactical-sfx/">hear 20 of them in your browser</a>. The bundle adds 216 menu sounds and 120 retro sounds.</p><p class="note">Winter Sale until January 5, 2027, 18:00 UTC: the sci-fi library is $2.40 instead of $8.00, all three libraries together are $4.99.</p><p class="cta"><a class="btn" href="https://kelvarion.itch.io/sci-fi-tactical-sfx?utm_source=godot-sfx-demo&amp;utm_medium=guide&amp;utm_content=bottom" target="_blank" rel="noopener" data-track="dev_sfx_demo_click" data-track-meta="scifi-bottom">314 sci-fi sounds on itch.io</a> <a class="btn ghost" href="https://itch.io/s/247290/complete-indie-sfx-bundle-650-game-sounds?utm_source=godot-sfx-demo&amp;utm_medium=guide&amp;utm_content=bottom" target="_blank" rel="noopener" data-track="dev_sfx_demo_click" data-track-meta="bundle-bottom">All 650 sounds on itch.io</a></p></aside>
+<p class="note">The script on this page was run headless in Godot 4.3, 4.7.2 and 4.8 (standard build, Windows). Web, mobile and C# projects have not been tested. Kelvarion is not affiliated with the Godot Foundation.</p>
+</main>
+<footer><div class="fcols"><div><p>Products</p><a href="/proof-packet/">Proof Packet</a><a href="/client-audit/">Client Audit</a><a href="/extensions/">All 15 extensions</a><a href="/studio/">Web Studio</a><a href="/fix/">Site and app rescue</a><a href="/trades/quote/">Free trade quote builder</a><a href="/landlords/">Free landlord tools</a></div><div><p>Directories</p><a href="/assets/">Game and dev assets</a><a href="/apify/">Apify data</a><a href="/roblox/">Roblox Studio tools</a><a href="/games/">Free browser games</a><a href="/plugins/">WordPress and Shopify plugins</a><a href="/apps/">Android apps (in testing)</a></div><div><p>Tools and guides</p><a href="/tools/">Free tools</a><a href="/trades/">Contractor calculators</a><a href="/freelancers/">Freelancer tax tools</a><a href="/sellers/">Seller margin tools</a><a href="/guides/">Guides</a><a href="/compare/">Comparisons</a></div><div><p>Company</p><a href="/about/">About</a><a href="/privacy/">Website privacy</a><a href="https://www.linkedin.com/company/147137014/">LinkedIn</a><a href="mailto:hello@kelvarionworks.com">hello@kelvarionworks.com</a></div></div>Kelvarion · <a href="../">More guides</a> · <a href="mailto:hello@kelvarionworks.com">hello@kelvarionworks.com</a></footer>
+</body>
+</html>
