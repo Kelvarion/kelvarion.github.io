@@ -3,11 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Free rigged low-poly bunny: spin and recolour Mochi (GLB + FBX)</title>
-<meta name="description" content="Spin Mochi, a rigged low-poly bunny with idle, move and happy loops, and recolour it in your browser with its region mask. Mochi is a free GLB and FBX download.">
+<title>Free animated low-poly bunny: attack, hit, death and recolour (GLB + FBX)</title>
+<meta name="description" content="Play all six clips of Mochi, a rigged low-poly bunny, and recolour it in your browser. The model, its sounds and a Godot 4 enemy demo are a free download.">
 <link rel="canonical" href="https://kelvarionworks.com/assets/creatures-preview/">
-<meta property="og:title" content="Recolour Mochi: a free rigged low-poly bunny you can spin">
-<meta property="og:description" content="Turn it, play its three loops, pick a coat in the browser. Free GLB and FBX, with the Godot 4 recolour script.">
+<meta property="og:title" content="Mochi: a free animated low-poly enemy you can try in the browser">
+<meta property="og:description" content="Idle, move, happy, attack, hit and death. Pick a coat, then take the GLB, the sounds and the Godot 4 enemy demo for free.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://kelvarionworks.com/assets/creatures-preview/">
 <meta property="og:image" content="https://kelvarionworks.com/assets/creatures-preview/og.jpg">
@@ -15,33 +15,38 @@
 <meta property="og:image:height" content="1000">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="stylesheet" href="/assets/site.css">
-<link rel="stylesheet" href="viewer.css">
+<link rel="stylesheet" href="viewer.css?v=2.1">
 <script defer src="/kw.js"></script>
 <script defer src="vendor/three.min.js"></script>
 <script defer src="vendor/GLTFLoader.js"></script>
-<script defer src="viewer.js"></script>
+<script defer src="viewer.js?v=2.1"></script>
 <link rel="stylesheet" href="/assets/kwbar.css" id="kwbar-css"><link rel="stylesheet" href="/assets/phone.css" id="phone-css"></head>
 <body><div class="kwbar" role="region" aria-label="Current offers"><a class="kwbar-lead" href="/aeo/" data-track="offerbar_click" data-track-meta="aeo">Stuck in a Lovable/Bolt/Cursor/Expo loop? $80 fixed bug or $95 store rejection fix. Stripe or Fiverr Escrow, async</a><a href="/landlords/" data-track="offerbar_click" data-track-meta="landlords">Free landlord calculators and Excel Lites</a><a href="https://itch.io/s/235184?utm_source=site&amp;utm_campaign=winter_sale_70&amp;utm_content=offerbar" data-track="itch_click" data-track-meta="offerbar" target="_blank" rel="noopener">70% off Godot 4 sale, ends Jan 5</a></div>
 <header class="nav"><nav class="wrap" aria-label="Main"><a class="logo" href="/"><svg viewBox="0 0 1024 1024" aria-hidden="true"><defs><radialGradient id="kwbg" cx="35%" cy="28%" r="78%"><stop offset="0%" stop-color="#142437"/><stop offset="55%" stop-color="#0B121D"/><stop offset="100%" stop-color="#070B12"/></radialGradient><linearGradient id="kwac" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#5EEAD4"/><stop offset="52%" stop-color="#2DD4BF"/><stop offset="100%" stop-color="#0EA5E9"/></linearGradient><linearGradient id="kwst" x1="0%" y1="0%" x2="0%" y2="100%"><stop offset="0%" stop-color="#FFFFFF"/><stop offset="100%" stop-color="#DCE7F3"/></linearGradient></defs><rect width="1024" height="1024" rx="120" fill="url(#kwbg)"/><polygon points="296,248 408,248 408,776 296,776" fill="url(#kwst)"/><polygon points="654,248 776,248 570,504 448,504" fill="url(#kwac)"/><polygon points="448,520 570,520 776,776 654,776" fill="url(#kwst)"/></svg>Kelvarion<span>Works</span></a><input type="checkbox" id="nvt" class="nvt" aria-label="Open menu"><span class="burger" aria-hidden="true"><span></span></span><div class="navlinks"><a href="/trades/">Trades &amp; Contractors</a><a href="/extensions/">Extensions</a><a href="/landlords/">Landlords</a><a href="/studio/">Web Studio</a><a href="/fix/">Fix It</a><a href="/assets/">Game Assets</a><a href="/about/">About</a></div></nav></header>
 <main>
-<h1>Recolour Mochi, a free rigged low-poly bunny</h1>
-<p class="lede">Turn it, play its three loops and pick a coat. The same model, mask and Godot 4 script are a free download.</p>
+<h1>Mochi, a free animated low-poly bunny</h1>
+<p class="lede">Turn it, make it attack and pick a coat. The model with all six clips, its sounds and a Godot 4 enemy demo are a free download.</p>
 
 <div class="cv">
 <div class="cv-left">
 <div class="stage" id="stage">
 <canvas id="view" role="img" aria-label="Mochi, a low-poly bunny in 3D. Drag sideways to turn it."></canvas>
+<button type="button" class="sound" id="sound" aria-pressed="false">Sound: off</button>
 <p class="status" id="status">Loading Mochi (about 3 MB)…</p>
 </div>
 <div class="bar" role="group" aria-label="Animation and view">
 <button type="button" data-anim="idle" aria-pressed="true">Idle</button>
 <button type="button" data-anim="move" aria-pressed="false">Move</button>
 <button type="button" data-anim="happy" aria-pressed="false">Happy</button>
-<span class="gap"></span>
+<button type="button" data-anim="attack" aria-pressed="false">Attack</button>
+<button type="button" data-anim="hit" aria-pressed="false">Hit</button>
+<button type="button" data-anim="death" aria-pressed="false">Death</button>
+<span class="view">
 <button type="button" data-turn="-1" aria-label="Turn left">&#8630;</button>
 <button type="button" data-turn="1" aria-label="Turn right">&#8631;</button>
 <button type="button" data-zoom="-1" aria-label="Zoom out">&minus;</button>
 <button type="button" data-zoom="1" aria-label="Zoom in">+</button>
+</span>
 </div>
 <p class="note">Drag sideways to turn. Pinch or use + and &minus; to zoom.</p>
 </div>
@@ -52,7 +57,7 @@
 <p><button type="button" class="plain" id="share">Copy a link to this coat</button> <span class="note" id="shared" role="status"></span></p>
 <div class="cta">
 <a class="btn" href="https://kelvarion.itch.io/low-poly-creatures-fbx-glb?utm_source=site&amp;utm_campaign=creatures_preview&amp;utm_content=free" target="_blank" rel="noopener" data-track="itch_click" data-track-meta="creatures-preview-free">Get Mochi free on itch.io</a>
-<a class="btn ghost" href="https://kelvarion.itch.io/low-poly-creatures-fbx-glb?utm_source=site&amp;utm_campaign=creatures_preview&amp;utm_content=pack" target="_blank" rel="noopener" data-track="itch_click" data-track-meta="creatures-preview-pack">All eight creatures, $4.99</a>
+<a class="btn ghost" href="https://kelvarion.itch.io/low-poly-creatures-fbx-glb?utm_source=site&amp;utm_campaign=creatures_preview&amp;utm_content=pack" target="_blank" rel="noopener" data-track="itch_click" data-track-meta="creatures-preview-pack">48 Animations, 36 Sounds &amp; Godot 4 Enemy Demo &mdash; $4.99</a>
 </div>
 <p class="note">Free for personal and commercial games, no credit needed. Please do not resell the files as a pack.</p>
 </div>
@@ -68,18 +73,33 @@
 <ul>
 <li>Mochi as one GLB with everything inside, and as FBX with PNG textures</li>
 <li>One skinned mesh of 4,488 triangles with 24 bones, including a HeadTop bone for hats</li>
-<li>Three loops that stay on the spot: idle (3.6 s), move (0.8 s) and happy (2 s)</li>
+<li>Six clips: idle, move and happy as loops, attack, hit and death once through</li>
+<li>Attack, hit, death and happy sounds for Mochi, a soft impact and a death puff, as mono WAV and OGG</li>
+<li>A Godot 4 enemy demo: health, a hitbox that is on only while the strike can land, a hit flash, sparks and a death puff</li>
+<li>A combat file with the impact frame, the active frames and the bones for the hitbox, for any engine</li>
 <li>1024 &times; 1024 textures: albedo, normal, roughness and occlusion</li>
 <li>The region mask, the recolour script and shader for Godot 4, and a read me</li>
 </ul>
-<p>Tested in Godot 4.3, 4.7 and 4.8. The files have not been opened in Unity, Unreal or Roblox Studio; the read me has import notes for Unity and Unreal. In Godot take the GLB.</p>
+<p>Tested in Godot 4.3, 4.7 and 4.8 on Windows. The files have not been opened in Unity, Unreal or Roblox Studio; the read me has import notes for Unity and Unreal. In Godot take the GLB. The clips stay on the spot, and the enemy script does not look for the player or find a path: that part is your game.</p>
+
+<h2>The Godot 4 enemy demo</h2>
+<figure>
+<img src="enemy-demo.webp" width="1280" height="720" loading="lazy" alt="The enemy demo in Godot 4.8: Glim the axolotl strikes Nibble the tortoise, with a timeline that marks the frames in which the hitbox is on">
+<figcaption>The demo from the full pack in Godot 4.8. The free download has the same demo with Mochi.</figcaption>
+</figure>
+<p>Open the folder in Godot, press F5 and press Attack. The other creature takes the blow on the strike frame. There are switches for slow motion and for a view of the hitbox.</p>
 
 <h2>The other seven</h2>
 <figure>
 <img src="all-eight.webp" width="1280" height="540" loading="lazy" alt="Eight low-poly creatures in Godot 4.8: an axolotl, a fox, a frog, a bee, a bunny, a tortoise, a mouse and a dinosaur">
 <figcaption>All eight GLB files in Godot 4.8.</figcaption>
 </figure>
-<p>The $4.99 pack has a fox, a frog, a bee, a bunny, a mouse, an axolotl, a tortoise and a dinosaur, each with a skeleton, the same three loops and its own region mask.</p>
+<p>The $4.99 pack has a fox, a frog, a bee, a bunny, a mouse, an axolotl, a tortoise and a dinosaur. Each has a skeleton, the same six clips and its own region mask, which makes 48 animations. Every attack is made for its animal: Mochi claps with both ears, Pip the mouse jabs with a hazelnut, Nibble the tortoise rams.</p>
+<figure>
+<img src="combat-poses.webp" width="1596" height="842" loading="lazy" alt="Attack, hit and death poses of all eight creatures">
+<figcaption>Attack, hit and death of all eight.</figcaption>
+</figure>
+<p>There are 36 mono sounds: four for each creature, two impacts, a death puff and the recolour pop you hear on this page when sound is on. They are layered from real recordings, foley and played instruments. Every recording is CC0, and the list is in the pack.</p>
 <p><a class="btn" href="https://kelvarion.itch.io/low-poly-creatures-fbx-glb?utm_source=site&amp;utm_campaign=creatures_preview&amp;utm_content=bottom" target="_blank" rel="noopener" data-track="itch_click" data-track-meta="creatures-preview-bottom">See the pack on itch.io</a></p>
 <noscript><p>The 3D view needs JavaScript. The download and the pictures above work without it.</p></noscript>
 </main>

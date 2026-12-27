@@ -73,7 +73,7 @@
       b.type = 'button';
       b.textContent = c[0];
       b.dataset.key = JSON.stringify(REGIONS.map(function (r) { return c[1][r[0]] || ''; }));
-      b.addEventListener('click', function () { coat = Object.assign({}, c[1]); sync(); track('recolour'); });
+      b.addEventListener('click', function () { coat = Object.assign({}, c[1]); sync(); sound('vfx_recolor_pop'); track('recolour'); });
       $('coats').appendChild(b);
     });
     REGIONS.forEach(function (r) {
@@ -92,7 +92,7 @@
         b.dataset.hex = hex;
         if (hex) { b.style.background = '#' + hex; b.setAttribute('aria-label', label); b.title = label; }
         else { b.className = 'painted'; b.textContent = 'Painted'; }
-        b.addEventListener('click', function () { if (hex) coat[r[0]] = hex; else delete coat[r[0]]; sync(); track('recolour'); });
+        b.addEventListener('click', function () { if (hex) coat[r[0]] = hex; else delete coat[r[0]]; sync(); sound('vfx_recolor_pop'); track('recolour'); });
         row.appendChild(b);
       }
       swatch('', '');
@@ -102,6 +102,7 @@
       own.setAttribute('aria-label', r[1] + ': your own colour');
       own.title = 'Your own colour';
       own.addEventListener('input', function () { coat[r[0]] = own.value.slice(1).toLowerCase(); sync(); track('recolour'); });
+        own.addEventListener('change', function () { sound('vfx_recolor_pop'); });
       row.appendChild(own);
       wrap.appendChild(name);
       wrap.appendChild(row);
@@ -114,6 +115,40 @@
     if (!navigator.clipboard) return no();
     navigator.clipboard.writeText(text).then(function () { said.textContent = 'Copied.'; }, no);
   }
+
+  // Sound is off on every visit. No sound file is fetched and no audio starts before the visitor presses the button.
+  var CUES = ['mochi_attack', 'mochi_hit', 'mochi_death', 'mochi_happy', 'vfx_recolor_pop'];
+  var audio = null, buffers = {}, playing = [], soundOn = false;
+  function quiet() { playing.forEach(function (p) { try { p.stop(); } catch (e) {} }); playing = []; }
+  function sound(name) {
+    if (!soundOn || !audio || !buffers[name]) return;
+    var p = audio.createBufferSource();
+    p.buffer = buffers[name];
+    p.connect(audio.destination);
+    p.onended = function () { playing = playing.filter(function (x) { return x !== p; }); };
+    playing.push(p);
+    p.start();
+  }
+  function loadSounds() {
+    var ogg = new Audio().canPlayType('audio/ogg; codecs="vorbis"');
+    CUES.forEach(function (name) {
+      fetch('sound/' + name + (ogg ? '.ogg' : '.mp3')).then(function (r) {
+        if (!r.ok) throw new Error(r.status);
+        return r.arrayBuffer();
+      }).then(function (b) {
+        audio.decodeAudioData(b, function (d) { buffers[name] = d; }, function () {});
+      }).catch(function () {});
+    });
+  }
+  $('sound').addEventListener('click', function () {
+    var Ctx = window.AudioContext || window.webkitAudioContext;
+    if (!Ctx) { this.textContent = 'No sound here'; this.disabled = true; return; }
+    soundOn = !soundOn;
+    if (soundOn && !audio) { audio = new Ctx(); loadSounds(); }
+    if (soundOn) { audio.resume(); track('sound_on'); } else { quiet(); audio.suspend(); }
+    this.setAttribute('aria-pressed', String(soundOn));
+    this.textContent = soundOn ? 'Sound: on' : 'Sound: off';
+  });
 
   buildControls();
   coat = readHash();
@@ -160,17 +195,27 @@
   var centre = new THREE.Vector3(), radius = 1;
   var mixer = null, actions = {}, current = null, clock = new THREE.Clock(), onScreen = true, spin = 0;
 
+  // The ears swing far out in the combat clips and the body falls to its side, so the view steps back and follows.
+  var wide = 1, pan = 0, look = new THREE.Vector3();
+  function follow(dt) {
+    var down = current && current === actions.death;
+    var fight = down || (current && (current === actions.attack || current === actions.hit));
+    var k = 1 - Math.exp(-dt * (fight ? 9 : 3));
+    wide += ((fight ? 1.3 : 1) - wide) * k;
+    pan += ((down && current.time > 0.7 ? 1 : 0) - pan) * k;
+    look.set(centre.x - radius * 0.3 * pan, centre.y - radius * 0.12 * pan, centre.z);
+  }
   function place() {
     // Distance that keeps a sphere of this radius inside the narrower side of the view.
     var half = THREE.MathUtils.degToRad(camera.fov / 2);
     if (camera.aspect < 1) half = Math.atan(Math.tan(half) * camera.aspect);
-    var d = radius / Math.sin(half) / zoom;
+    var d = radius / Math.sin(half) / zoom * wide;
     var a = yaw + (touched ? 0 : Math.sin(spin * 0.45) * 0.45);
     camera.position.set(
-      centre.x + d * Math.cos(pitch) * Math.sin(a),
-      centre.y + d * Math.sin(pitch),
-      centre.z + d * Math.cos(pitch) * Math.cos(a));
-    camera.lookAt(centre);
+      look.x + d * Math.cos(pitch) * Math.sin(a),
+      look.y + d * Math.sin(pitch),
+      look.z + d * Math.cos(pitch) * Math.cos(a));
+    camera.lookAt(look);
   }
   function resize() {
     var w = stage.clientWidth, h = stage.clientHeight;
@@ -184,16 +229,28 @@
   resize();
   if (window.IntersectionObserver) new IntersectionObserver(function (e) { onScreen = e[0].isIntersecting; }).observe(stage);
 
-  function play(name) {
+  // attack and hit play once and end where idle begins. death plays once and stays down until the next press.
+  // The attack sound has its blow 0.10 s in and the strike lands on frame 14 of 30 a second, so it starts at 0.367 s.
+  var ONCE = { attack: 1, hit: 1, death: 1 };
+  var CUE_AT = { attack: 0.367, hit: 0, death: 0, happy: 0 };
+  var cue = null;
+  function play(name, quietly) {
     var next = actions[name];
-    if (!next || next === current) return;
+    if (!next || (next === current && !ONCE[name])) return;
+    Object.keys(actions).forEach(function (k) { if (actions[k] !== current && actions[k] !== next) actions[k].stop(); });
     next.reset().play();
-    if (current) current.crossFadeTo(next, 0.25, false);
+    if (current && current !== next) current.crossFadeTo(next, ONCE[name] || quietly ? 0.1 : 0.25, false);
     current = next;
+    cue = !quietly && name in CUE_AT ? { name: 'mochi_' + name, action: next, at: CUE_AT[name] } : null;
     document.querySelectorAll('[data-anim]').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.anim === name)); });
   }
+  function cues() {
+    if (!cue || cue.action.time < cue.at) return;
+    if (cue.action === current) sound(cue.name);
+    cue = null;
+  }
   document.querySelectorAll('[data-anim]').forEach(function (b) {
-    b.addEventListener('click', function () { play(b.dataset.anim); track('anim'); });
+    b.addEventListener('click', function () { play(b.dataset.anim); track('anim'); if (ONCE[b.dataset.anim]) track('combat'); });
   });
   document.querySelectorAll('[data-turn]').forEach(function (b) {
     b.addEventListener('click', function () { touched = true; yaw += 0.55 * Number(b.dataset.turn); track('turn'); });
@@ -255,7 +312,7 @@
   mask.magFilter = mask.minFilter = THREE.NearestFilter;
   mask.generateMipmaps = false;
 
-  new THREE.GLTFLoader().load('mochi.glb', function (gltf) {
+  new THREE.GLTFLoader().load('mochi.glb?v=2.1', function (gltf) {
     var model = gltf.scene;
     var vectors = REGIONS.map(function () { return new THREE.Vector4(1, 1, 1, 0); });
     model.traverse(function (o) {
@@ -289,7 +346,13 @@
     centre.y += size.y * 0.16; // room for the hop of the happy loop
     scene.add(shadow(box.min.y, Math.max(size.x, size.z) * 1.5));
     mixer = new THREE.AnimationMixer(model);
-    gltf.animations.forEach(function (clip) { actions[clip.name] = mixer.clipAction(clip); });
+    gltf.animations.forEach(function (clip) {
+      var act = actions[clip.name] = mixer.clipAction(clip);
+      if (ONCE[clip.name]) { act.setLoop(THREE.LoopOnce, 1); act.clampWhenFinished = true; }
+    });
+    mixer.addEventListener('finished', function (e) {
+      if (e.action === current && current !== actions.death) play('idle', true);
+    });
     tints = vectors;
     paintModel();
     play('idle');
@@ -305,7 +368,8 @@
     var dt = Math.min(clock.getDelta(), 0.1);
     if (!onScreen) return;
     spin += dt;
-    if (mixer) mixer.update(dt);
+    if (mixer) { mixer.update(dt); cues(); }
+    follow(dt);
     place();
     renderer.render(scene, camera);
   });

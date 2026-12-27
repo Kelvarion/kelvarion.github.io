@@ -5,8 +5,10 @@
 .stage canvas:active{cursor:grabbing}
 .status{position:absolute;left:0;right:0;bottom:10px;margin:0;padding:0 12px;text-align:center;font-size:15px;color:#1d2a23}
 .status:empty{display:none}
+.sound{position:absolute;right:10px;top:10px;z-index:1;font:600 14px/1.2 var(--sans);min-height:44px;padding:8px 14px;border-radius:6px;border:1px solid #55635b;background:rgba(255,255,255,.92);color:var(--ink);cursor:pointer}
+.sound[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:#fff}
 .bar{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 6px}
-.bar .gap{flex:1}
+.bar .view{display:flex;gap:6px;margin-left:auto}
 .bar button,.coats button,button.plain{font:600 15px/1.2 var(--sans);min-height:44px;min-width:44px;padding:8px 14px;border-radius:6px;border:1px solid var(--line2);background:#fff;color:var(--ink);cursor:pointer}
 .bar button[aria-pressed=true],.coats button[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:#fff}
 .coats{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 6px}
