@@ -21,7 +21,7 @@
 <main class="article gd">
 <h1>Google Play rejected your Data Safety form: find the cause, then fix it</h1>
 <p class="lede">Google found data leaving your app that the form does not name. The sender is often an SDK, not your own code.</p>
-<p class="cta"><a class="btn" href="/aeo/#request" data-track="aeo_request_click" data-track-meta="guide-play-data-safety">Send me Google&rsquo;s rejection message (free)</a></p>
+<p class="cta"><a class="btn" href="/aeo/#request" data-track="aeo_request_click" data-track-meta="guide-play-data-safety">Send me Google&rsquo;s rejection message (free)</a><a class="btn ghost" href="/tools/play-data-safety-scanner/" data-track="tool_click" data-track-meta="guide-play-data-safety">Scan your SDKs in your browser (free)</a></p>
 <p class="note">We write back what we think is wrong and the fixed price: $95 for one reason, $149 for several. You pay only if you say yes, and you get it all back if we cannot fix the cause. Google makes the final decision.</p>
 <p class="note">Published December 27, 2026</p>
 
@@ -39,6 +39,7 @@ examples may include Advertising ID, Android ID, IMEI, BSSID, MAC address)</code
 <p>Write down the version code and the data type. Check in Play Console which track that version is on. If it is not your newest build, go to step 4 first.</p>
 
 <h2>Step 2: list the SDKs that are really in the build</h2>
+<p>Quick start: paste your file into the <a href="/tools/play-data-safety-scanner/" data-track="tool_click" data-track-meta="guide-play-step2">Data Safety scanner</a>. It names the SDKs it knows and the rows to check. For the full picture, do this step by hand as well.</p>
 <p>Your own dependency list is short. The real one also has what your dependencies bring along. Run this in the <code>android</code> folder:</p>
 <pre><code>./gradlew :app:dependencies --configuration releaseRuntimeClasspath</code></pre>
 <p>In an Expo project, work on a copy and run <code>npx expo prebuild --platform android</code> first, which creates that folder. Search the output for these names and compare with what their makers publish:</p>
@@ -46,7 +47,7 @@ examples may include Advertising ID, Android ID, IMEI, BSSID, MAC address)</code
 <tr><th>SDK</th><th>What its maker says it collects</th><th>Rows of the form to check</th></tr>
 <tr><td><a href="https://support.google.com/analytics/answer/11582702" rel="noopener">Google Analytics for Firebase</a></td><td>App-instance ID, Advertising ID, coarse location from the masked IP address, in-app purchases, screen views and sessions</td><td>Device or other IDs, Approximate location, Purchase history, App interactions</td></tr>
 <tr><td><a href="https://firebase.google.com/docs/android/play-data-disclosure" rel="noopener">Firebase Crashlytics</a></td><td>Stack traces, app state and device details at a crash, an installation ID. It also brings the Firebase installations SDK</td><td>Crash logs, Diagnostics, Device or other IDs</td></tr>
-<tr><td><a href="https://developers.google.com/admob/android/privacy/play-data-disclosure" rel="noopener">AdMob (Google Mobile Ads)</a></td><td>IP address, interactions, diagnostics, device and account identifiers. It says &ldquo;collects and shares&rdquo;</td><td>Approximate location, App interactions, Diagnostics, Device or other IDs, each as collected and shared</td></tr>
+<tr><td><a href="https://developers.google.com/admob/android/privacy/play-data-disclosure" rel="noopener">AdMob (Google Mobile Ads)</a></td><td>IP address, interactions, diagnostics, device and account identifiers. It says &ldquo;collects and shares&rdquo;</td><td>Approximate location, App interactions, Diagnostics, Crash logs, Device or other IDs, each as collected and shared</td></tr>
 <tr><td><a href="https://www.revenuecat.com/docs/platform-resources/google-platform-resources/google-plays-data-safety" rel="noopener">RevenueCat</a></td><td>Purchase history. More if you pass on names, emails or an advertising ID</td><td>Purchase history</td></tr>
 <tr><td><a href="https://docs.sentry.io/security-legal-pii/security/mobile-privacy/" rel="noopener">Sentry</a></td><td>Crash reports with random IDs, and any user detail you attach</td><td>Crash logs, Diagnostics, and a row for each detail you attach</td></tr>
 </table></div>
