@@ -25,7 +25,7 @@
 <h2>The CORS error is usually hiding a different error</h2>
 <p>The browser console says "blocked by CORS policy" or "preflight response is not successful". The real cause is often a 401, 404 or 500 from your Supabase Edge Function. Those responses carry no CORS headers, so the browser reports CORS and hides the status. Find the real status first.</p>
 <ol><li>Open the Network tab and click the failing call. Note the status of the OPTIONS request and of the POST that follows it.</li>
-<li>Open Supabase, Edge Functions, your function, Logs. A 500 shows the thrown error here.</li>
+<li>Open Supabase, Edge Functions, your function, Logs. An error your code did not catch shows here. One it caught shows only if your <code>catch</code> prints it with <code>console.error</code>, as the sample below does.</li>
 <li>Run the preflight yourself. The response must be 200 or 204 and include <code>Access-Control-Allow-Origin</code> and <code>Access-Control-Allow-Headers</code>.</li></ol>
 <pre style="overflow:auto"><code>curl -i -X OPTIONS &#x27;https://YOUR_REF.supabase.co/functions/v1/YOUR_FUNCTION&#x27; \
   -H &#x27;Origin: https://your-app.example&#x27; \
@@ -34,7 +34,7 @@
 <h2>Fix 1: answer the preflight and put CORS headers on every response</h2>
 <p>Handle <code>OPTIONS</code> before any other code. Add the headers to the success response and to the error response. A function that throws before it returns anything gives the browser a response with no headers, and you see CORS again.</p>
 <pre style="overflow:auto"><code>const corsHeaders = {
-  &#x27;Access-Control-Allow-Origin&#x27;: &#x27;*&#x27;, // use your exact origin if you send cookies
+  &#x27;Access-Control-Allow-Origin&#x27;: &#x27;*&#x27;, // with cookies: your exact origin here, and add &#x27;Access-Control-Allow-Credentials&#x27;: &#x27;true&#x27;
   &#x27;Access-Control-Allow-Headers&#x27;:
     &#x27;authorization, x-client-info, apikey, content-type&#x27;,
 };
@@ -50,6 +50,7 @@ Deno.serve(async (req) =&gt; {
       headers: { ...corsHeaders, &#x27;Content-Type&#x27;: &#x27;application/json&#x27; },
     });
   } catch (e) {
+    console.error(e);
     return new Response(JSON.stringify({ error: String(e) }), {
       status: 500,
       headers: { ...corsHeaders, &#x27;Content-Type&#x27;: &#x27;application/json&#x27; },
@@ -65,7 +66,7 @@ Deno.serve(async (req) =&gt; {
 <h2>Fix 5: wrong name or not deployed</h2>
 <p>A function that is not deployed, or a name that does not match the one in <code>invoke()</code>, returns 404 with no CORS headers. Compare the name in the dashboard with the name in your code. Deploy again if the dashboard shows no recent version.</p>
 <h2>Fix 6: wildcard origin with credentials</h2>
-<p>If the request sends credentials or cookies, <code>Access-Control-Allow-Origin: *</code> is rejected. Return your exact origin instead, and add <code>Vary: Origin</code>.</p>
+<p>If the request sends credentials or cookies, <code>Access-Control-Allow-Origin: *</code> is rejected. Return your exact origin instead, add <code>Access-Control-Allow-Credentials: true</code> (on the preflight answer and on the response), and add <code>Vary: Origin</code>. With cookies, <code>Access-Control-Allow-Headers</code> and <code>Access-Control-Allow-Methods</code> may not be <code>*</code> either.</p>
 <h2>Prove it is fixed</h2>
 <p>Rerun the preflight curl, then the real call from the browser with the Network tab open. You want a 200 or 204 on OPTIONS and your function's real status on the POST. Test with test data. Do not paste tokens or keys anywhere.</p>
 <aside class="card"><h2>Still red after six fixes?</h2><p>Try the free <a href="/aeo/lovable-bug-triage/" data-track="triage_click" data-track-meta="guide-cors">bug triage checklist</a>. Or send the failing request and the function log with secrets removed. One bug fixed for $80 in 2 days, by email, zero calls. We work on a copy. Full refund if we cannot fix it.</p><a class="btn" href="https://buy.stripe.com/8x214n22P6dwffs5ok0sU02" rel="noopener" data-track="stripe_click" data-track-meta="guide-cors-80">Pay $80 now</a> <a class="btn" href="/aeo/#appfix" data-track="aeo_offer_click" data-track-meta="guide-cors">See the offer</a></aside>

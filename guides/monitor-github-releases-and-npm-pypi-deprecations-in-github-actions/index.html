@@ -28,18 +28,19 @@ pre code{padding:0;background:none;overflow-wrap:normal}
 <header class="nav"><nav class="wrap" aria-label="Main"><a class="logo" href="/"><svg viewBox="0 0 1024 1024" aria-hidden="true"><defs><radialGradient id="kwbg" cx="35%" cy="28%" r="78%"><stop offset="0%" stop-color="#142437"/><stop offset="55%" stop-color="#0B121D"/><stop offset="100%" stop-color="#070B12"/></radialGradient><linearGradient id="kwac" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#5EEAD4"/><stop offset="52%" stop-color="#2DD4BF"/><stop offset="100%" stop-color="#0EA5E9"/></linearGradient><linearGradient id="kwst" x1="0%" y1="0%" x2="0%" y2="100%"><stop offset="0%" stop-color="#FFFFFF"/><stop offset="100%" stop-color="#DCE7F3"/></linearGradient></defs><rect width="1024" height="1024" rx="120" fill="url(#kwbg)"/><polygon points="296,248 408,248 408,776 296,776" fill="url(#kwst)"/><polygon points="654,248 776,248 570,504 448,504" fill="url(#kwac)"/><polygon points="448,520 570,520 776,776 654,776" fill="url(#kwst)"/></svg>Kelvarion<span>Works</span></a><input type="checkbox" id="nvt" class="nvt" aria-label="Open menu"><span class="burger" aria-hidden="true"><span></span></span><div class="navlinks"><a href="/trades/">Trades &amp; Contractors</a><a href="/extensions/">Extensions</a><a href="/landlords/">Landlords</a><a href="/studio/">Web Studio</a><a href="/fix/">Fix It</a><a href="/assets/">Game Assets</a><a href="/about/">About</a></div></nav></header>
 <main class="article">
 <h1>How to monitor upstream GitHub releases and npm or PyPI deprecations in GitHub Actions</h1>
-<p class="note">Published December 12, 2026</p>
+<p class="note">Published December 12, 2026. Corrected December 28, 2026.</p>
 <p>A dependency ships a breaking release, or a package you rely on is marked deprecated, and you find out from a failing build. This guide gives you one script (no packages, Node.js 18 or newer) and a scheduled GitHub Actions workflow that watch three lists in one file: GitHub repositories, npm packages and PyPI packages. It tells you what changed since the last run, flags deprecated or yanked packages, turns the job red when there is something to look at, and writes a table to the run summary.</p>
 <h2>What the script checks</h2>
 <p>Put your lists in <code>packages.json</code>. For each item it asks the official source for the latest version:</p>
-<ul><li><strong>GitHub repositories:</strong> the latest published release from the GitHub REST API (<code>releases/latest</code>). It skips drafts and prereleases, because the API does.</li><li><strong>npm packages:</strong> the registry's latest version, plus the <code>deprecated</code> message if the maintainer set one.</li><li><strong>PyPI packages:</strong> the latest version from the JSON API, plus a note when it is yanked.</li></ul>
-<p>The first time it sees an item it saves a baseline and does not alert, so a new list does not flood you. From then on it prints <code>NEW</code> when the version text changed. A failed check never overwrites the saved version, so a registry outage cannot hide a release. A deprecation is flagged the first time it is seen and when the version changes, not every day for ever.</p>
+<ul><li><strong>GitHub repositories:</strong> the latest published release from the GitHub REST API (<code>releases/latest</code>). It skips drafts and prereleases, because the API does.</li><li><strong>npm packages:</strong> the registry's latest version, plus the <code>deprecated</code> message if the maintainer set one.</li><li><strong>PyPI packages:</strong> the latest version from the JSON API, plus a note when the version you saw last has been yanked.</li></ul>
+<p>The first time it sees an item it saves a baseline and does not alert, so a new list does not flood you. From then on it prints <code>NEW</code> when the version text changed. A failed check never overwrites the saved version, so a registry outage cannot hide a release. A deprecation is flagged once, the first time it is seen (also on a package already on your list), not every day for ever.</p>
 <details><summary>Show the file (171 lines)</summary><div class="codeblock"><button type="button" class="copy" data-copy="code-80" data-track="blueprint_copy" data-track-meta="monitor-github-releases-and-npm-pypi-deprecations-in-github-actions">Copy</button><pre id="code-80"><code>// Watches GitHub repositories, npm packages and PyPI packages for new releases and deprecations.
 // No packages, Node.js 18+. The first time something is seen it is saved as a baseline, not an alert.
 //   node release-watch.mjs packages.json
 //   node release-watch.mjs packages.json --fail-on-new
 // packages.json: { &quot;github&quot;: [&quot;apify/crawlee&quot;], &quot;npm&quot;: [&quot;zod&quot;], &quot;pypi&quot;: [&quot;requests&quot;] }
-// Optional: GITHUB_TOKEN (raises GitHub's limit from 60 to 5,000 requests an hour), SLACK_WEBHOOK_URL (posts only
+// Optional: GITHUB_TOKEN (raises GitHub's limit of 60 requests an hour: 5,000 with a personal token, 1,000 with the
+// one GitHub Actions provides), SLACK_WEBHOOK_URL (posts only
 // when something is new, deprecated or broken), GITHUB_STEP_SUMMARY (written by GitHub Actions), STATE_FILE.
 import { appendFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
@@ -103,7 +104,8 @@ export async function latestPackage(registry, name, { doFetch = fetch } = {}) {
     if (!res.ok) return { error: `${registry} answered HTTP ${res.status}` };
     const j = await res.json();
     if (registry === 'npm') return { version: j.version, deprecated: j.deprecated ? String(j.deprecated) : null, url: `https://www.npmjs.com/package/${name}` };
-    return { version: j.info?.version, deprecated: j.info?.yanked ? `yanked: ${j.info.yanked_reason ?? 'no reason given'}` : null, url: `https://pypi.org/project/${name}/` };
+    // PyPI's newest release is never a yanked one, so the yanked versions are listed to compare with the one seen last.
+    return { version: j.info?.version, deprecated: j.info?.yanked ? `yanked: ${j.info.yanked_reason ?? 'no reason given'}` : null, url: `https://pypi.org/project/${name}/`, withdrawn: Object.entries(j.releases ?? {}).filter(([, f]) =&gt; f.length &amp;&amp; f.every((x) =&gt; x.yanked)).map(([v]) =&gt; v) };
 }
 
 /** First sighting is a baseline, not an alert. */
@@ -121,8 +123,13 @@ export async function run(config, { statePath = STATE_FILE, doFetch = fetch, tok
     const record = (key, source, name, result) =&gt; {
         if (result.error) return rows.push({ key, source, name, status: 'error', error: result.error });
         if (!result.version) return rows.push({ key, source, name, status: result.note ? 'none' : 'error', note: result.note, error: result.note ? undefined : 'No version in the answer' });
-        rows.push({ key, source, name, ...result, ...compare(state, key, result.version) });
+        const { withdrawn = [], ...found } = result;
+        if (withdrawn.includes(state[key])) found.deprecated = `${state[key]}, the version seen last time, has been yanked`;
+        const fresh = Boolean(found.deprecated) &amp;&amp; !state[`deprecated:${key}`];
+        rows.push({ key, source, name, ...found, ...compare(state, key, result.version), fresh });
         next[key] = result.version;
+        if (found.deprecated) next[`deprecated:${key}`] = true;
+        else delete next[`deprecated:${key}`];
     };
     for (const input of config.github) {
         const repo = parseRepo(input);
@@ -145,8 +152,8 @@ export async function run(config, { statePath = STATE_FILE, doFetch = fetch, tok
     return rows;
 }
 
-// A deprecation is flagged on the first sighting and when the version changes, not every day for ever.
-export const needsAttention = (r) =&gt; r.status === 'new' || r.status === 'error' || (Boolean(r.deprecated) &amp;&amp; r.status === 'baseline');
+// A deprecation is flagged once, the first time it is seen, also on a package already watched.
+export const needsAttention = (r) =&gt; r.status === 'new' || r.status === 'error' || Boolean(r.fresh);
 
 export function toText(rows) {
     const lines = rows.map((r) =&gt; {
@@ -205,7 +212,7 @@ if (process.argv[1] &amp;&amp; import.meta.url === pathToFileURL(process.argv[1]
     }
     process.exit(rows.some((r) =&gt; r.status === 'error') || (failOnNew &amp;&amp; rows.some((r) =&gt; needsAttention(r))) ? 1 : 0);
 }</code></pre></div></details>
-<p>Save it as <code>scripts/release-watch.mjs</code>. Optional settings: <code>GITHUB_TOKEN</code> raises GitHub's limit from 60 to 5,000 requests an hour (one request per repository), <code>SLACK_WEBHOOK_URL</code> posts only when something needs attention, and <code>STATE_FILE</code> changes where the saved versions live.</p>
+<p>Save it as <code>scripts/release-watch.mjs</code>. Optional settings: <code>GITHUB_TOKEN</code> raises GitHub's limit of 60 requests an hour: a personal token gives 5,000, the token a GitHub Actions run provides gives 1,000 (one request per repository), <code>SLACK_WEBHOOK_URL</code> posts only when something needs attention, and <code>STATE_FILE</code> changes where the saved versions live.</p>
 <h2>The list</h2>
 <div class="codeblock"><button type="button" class="copy" data-copy="code-81" data-track="blueprint_copy" data-track-meta="monitor-github-releases-and-npm-pypi-deprecations-in-github-actions">Copy</button><pre id="code-81"><code>{
   &quot;github&quot;: [&quot;apify/crawlee&quot;, &quot;vercel/next.js&quot;],
@@ -264,13 +271,13 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           # Optional: an incoming-webhook URL. Without it the Slack step is skipped.
           SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
-        run: node release-watch.mjs packages.json --fail-on-new
+        run: node scripts/release-watch.mjs packages.json --fail-on-new
       - uses: actions/cache/save@v4
         if: always()
         with:
           path: release-state.json
           key: release-state-${{ github.run_id }}</code></pre></div>
-<p>Each run saves a new cache entry named after the run, and the next run restores the most recent one. The table appears on the run's summary page, the job turns red when something is new, deprecated or broken, and GitHub emails the people watching the repository.</p>
+<p>Each run saves a new cache entry named after the run, and the next run restores the most recent one. The table appears on the run's summary page, the job turns red when something is new, newly deprecated or broken. GitHub can email a failed scheduled run to the person who created the workflow (or last changed its schedule, or re-enabled it), if that person has Actions notifications on. People who only watch the repository get nothing. Use the Slack message if others need to know.</p>
 <h2>Limits to know about</h2>
 <ul><li>GitHub: only the latest <strong>published release</strong> is read. A project that only pushes tags answers &quot;no release&quot;, and the script says so instead of failing.</li><li>npm and PyPI: it compares the registry's &quot;latest&quot; version text and does not understand semver, so it cannot tell you whether a change is major or minor.</li><li>Public repositories and packages only. Private registries are not supported.</li><li>A cache entry that nothing has read for 7 days can be removed by GitHub. The next run then starts with a baseline again, so you lose one run of alerts, not a false alarm.</li><li>GitHub turns off scheduled workflows in a repository that has had no activity for 60 days.</li><li>A package you list at its exact name is checked; transitive dependencies are not. For those, use a tool that reads your lock file.</li></ul>
 <h2>If you would rather not maintain the script</h2>

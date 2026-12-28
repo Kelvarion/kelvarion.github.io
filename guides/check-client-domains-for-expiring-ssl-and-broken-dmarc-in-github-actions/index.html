@@ -28,11 +28,11 @@ pre code{padding:0;background:none;overflow-wrap:normal}
 <header class="nav"><nav class="wrap" aria-label="Main"><a class="logo" href="/"><svg viewBox="0 0 1024 1024" aria-hidden="true"><defs><radialGradient id="kwbg" cx="35%" cy="28%" r="78%"><stop offset="0%" stop-color="#142437"/><stop offset="55%" stop-color="#0B121D"/><stop offset="100%" stop-color="#070B12"/></radialGradient><linearGradient id="kwac" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#5EEAD4"/><stop offset="52%" stop-color="#2DD4BF"/><stop offset="100%" stop-color="#0EA5E9"/></linearGradient><linearGradient id="kwst" x1="0%" y1="0%" x2="0%" y2="100%"><stop offset="0%" stop-color="#FFFFFF"/><stop offset="100%" stop-color="#DCE7F3"/></linearGradient></defs><rect width="1024" height="1024" rx="120" fill="url(#kwbg)"/><polygon points="296,248 408,248 408,776 296,776" fill="url(#kwst)"/><polygon points="654,248 776,248 570,504 448,504" fill="url(#kwac)"/><polygon points="448,520 570,520 776,776 654,776" fill="url(#kwst)"/></svg>Kelvarion<span>Works</span></a><input type="checkbox" id="nvt" class="nvt" aria-label="Open menu"><span class="burger" aria-hidden="true"><span></span></span><div class="navlinks"><a href="/trades/">Trades &amp; Contractors</a><a href="/extensions/">Extensions</a><a href="/landlords/">Landlords</a><a href="/studio/">Web Studio</a><a href="/fix/">Fix It</a><a href="/assets/">Game Assets</a><a href="/about/">About</a></div></nav></header>
 <main class="article">
 <h1>How to check 50 client domains for expiring SSL and broken DMARC in GitHub Actions</h1>
-<p class="note">Published December 12, 2026</p>
+<p class="note">Published December 12, 2026. Corrected December 28, 2026.</p>
 <p>If you look after a few dozen domains for clients, two things fail quietly: a TLS certificate that was meant to renew and did not, and a mail domain whose SPF or DMARC record was deleted during a DNS migration. Nobody notices until a browser warning or a bounced invoice. This guide gives you a script and a scheduled GitHub Actions workflow that check both once a day, mark the run as failed when something needs attention, and post a short message to Slack. It uses no packages and no paid service.</p>
 <h2>What the script checks</h2>
 <p>For each domain in a text file it:</p>
-<ul><li>opens a TLS connection on port 443 and reads the certificate: days left, and whether it is trusted;</li><li>looks up the TXT records of the domain and of <code>_dmarc.&lt;domain&gt;</code>;</li><li>reports a problem when the certificate has expired or expires within the warning window (14 days by default), is not trusted, or when SPF is missing, duplicated or ends in <code>+all</code>, or DMARC is missing or has no <code>p=</code> policy.</li></ul>
+<ul><li>opens a TLS connection on port 443 and reads the certificate: days left, and whether it is trusted;</li><li>looks up the TXT records of the domain and of <code>_dmarc.&lt;domain&gt;</code> (for these two a leading <code>www.</code> is left off);</li><li>reports a problem when the certificate has expired or expires within the warning window (14 days by default), is not trusted, or when SPF is missing, duplicated or ends in <code>+all</code>, or DMARC is missing, published twice or has no <code>p=</code> policy.</li></ul>
 <p>A DMARC policy of <code>none</code> is printed as a note and does not fail the job, because many domains start there on purpose. When any domain has a problem the script exits with code 1, which is what makes the GitHub job (and its notification email) fail.</p>
 <details><summary>Show the file (143 lines)</summary><div class="codeblock"><button type="button" class="copy" data-copy="code-72" data-track="blueprint_copy" data-track-meta="check-client-domains-for-expiring-ssl-and-broken-dmarc-in-github-actions">Copy</button><pre id="code-72"><code>// Checks a list of domains for an expiring or broken TLS certificate and for missing SPF / DMARC records.
 // No packages, Node.js 18+. Exits 1 when any domain has a problem, so a CI job fails and sends the usual alert.
@@ -78,6 +78,7 @@ export function judgeMail({ domainTxt, dmarcTxt }) {
     else if (/(?:^|\s)\+?all(?:\s|$)/i.test(spf[0])) problems.push('SPF ends in +all (anyone may send as you)');
     const dmarc = dmarcTxt.filter((r) =&gt; /^v=DMARC1\s*;/i.test(r));
     if (dmarc.length === 0) problems.push('no DMARC record');
+    else if (dmarc.length &gt; 1) problems.push(`${dmarc.length} DMARC records (receivers discard them all, so there is no DMARC)`);
     else {
         const policy = dmarc[0].match(/(?:^|;)\s*p\s*=\s*([a-z]+)/i)?.[1]?.toLowerCase();
         if (!policy) problems.push('DMARC record has no p= policy');
@@ -98,7 +99,9 @@ export async function watchDomain(domain, { probeCert, probeTxt, warnDays = 14 }
         problems.push(`TLS check failed (${err.message})`);
     }
     try {
-        const mail = judgeMail({ domainTxt: await probeTxt(domain), dmarcTxt: await probeTxt(`_dmarc.${domain}`) });
+        // The certificate is that of the address given; SPF and DMARC belong to the domain without a leading www.
+        const mailName = domain.replace(/^www\./, '');
+        const mail = judgeMail({ domainTxt: await probeTxt(mailName), dmarcTxt: await probeTxt(`_dmarc.${mailName}`) });
         problems.push(...mail.problems);
         notes.push(...mail.notes);
     } catch (err) {
@@ -213,7 +216,7 @@ jobs:
         env:
           SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
         run: node scripts/domain-watch.mjs domains.txt --warn-days 21</code></pre></div>
-<p>The table appears on the run's summary page (the script writes to <code>GITHUB_STEP_SUMMARY</code>), the job turns red when anything needs attention, and GitHub emails the people watching the repository. Add <code>--warn-days 30</code> if your clients renew by hand.</p>
+<p>The table appears on the run's summary page (the script writes to <code>GITHUB_STEP_SUMMARY</code>), the job turns red when anything needs attention. GitHub can email a failed scheduled run to the person who created the workflow (or last changed its schedule, or re-enabled it), if that person has Actions notifications on. People who only watch the repository get nothing. Use the Slack message if others need to know. If your clients renew by hand, change <code>--warn-days 21</code> in the run line to <code>30</code>.</p>
 <h2>Limits to know about</h2>
 <ul><li>It reads port 443 only. A certificate on another port, or one that is only served to certain client addresses, is not seen.</li><li>DKIM is not checked, because the selector name is chosen by the sender and cannot be guessed reliably. SPF is checked for presence and shape, not for the 10-lookup limit.</li><li>A DNS or network error on the day counts as a problem, so an occasional red run can be a false alarm. Re-run it before you act.</li><li>GitHub turns off scheduled workflows in a repository that has had no activity for 60 days. Push a commit now and then, or add the repository to a calendar reminder.</li><li>It remembers nothing: a domain with a problem fails the job every day until you fix it.</li></ul>
 <h2>If you do not want to maintain the script</h2>

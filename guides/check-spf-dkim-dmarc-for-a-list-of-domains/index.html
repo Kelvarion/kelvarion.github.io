@@ -28,7 +28,7 @@ pre code{padding:0;background:none;overflow-wrap:normal}
 <header class="nav"><nav class="wrap" aria-label="Main"><a class="logo" href="/"><svg viewBox="0 0 1024 1024" aria-hidden="true"><defs><radialGradient id="kwbg" cx="35%" cy="28%" r="78%"><stop offset="0%" stop-color="#142437"/><stop offset="55%" stop-color="#0B121D"/><stop offset="100%" stop-color="#070B12"/></radialGradient><linearGradient id="kwac" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#5EEAD4"/><stop offset="52%" stop-color="#2DD4BF"/><stop offset="100%" stop-color="#0EA5E9"/></linearGradient><linearGradient id="kwst" x1="0%" y1="0%" x2="0%" y2="100%"><stop offset="0%" stop-color="#FFFFFF"/><stop offset="100%" stop-color="#DCE7F3"/></linearGradient></defs><rect width="1024" height="1024" rx="120" fill="url(#kwbg)"/><polygon points="296,248 408,248 408,776 296,776" fill="url(#kwst)"/><polygon points="654,248 776,248 570,504 448,504" fill="url(#kwac)"/><polygon points="448,520 570,520 776,776 654,776" fill="url(#kwst)"/></svg>Kelvarion<span>Works</span></a><input type="checkbox" id="nvt" class="nvt" aria-label="Open menu"><span class="burger" aria-hidden="true"><span></span></span><div class="navlinks"><a href="/trades/">Trades &amp; Contractors</a><a href="/extensions/">Extensions</a><a href="/landlords/">Landlords</a><a href="/studio/">Web Studio</a><a href="/fix/">Fix It</a><a href="/assets/">Game Assets</a><a href="/about/">About</a></div></nav></header>
 <main class="article">
 <h1>How to check SPF, DKIM and DMARC for a list of domains</h1>
-<p class="note">Published December 11, 2026</p>
+<p class="note">Published December 11, 2026. Corrected December 28, 2026.</p>
 <p>Mail from your domain lands in spam, or gets rejected, when its DNS records are wrong or missing. Three records matter:</p>
 <ul><li><strong>SPF</strong> is a TXT record on the domain that lists which servers may send its mail.</li><li><strong>DKIM</strong> is a public key published at <code>&lt;selector&gt;._domainkey.&lt;domain&gt;</code>. Your mail provider signs each message, and the receiver checks the signature against that key.</li><li><strong>DMARC</strong> is a TXT record at <code>_dmarc.&lt;domain&gt;</code> that tells receivers what to do when SPF and DKIM checks fail, and where to send reports.</li></ul>
 <p>This matters most if you send in volume. <a href="https://support.google.com/a/answer/81126" rel="noopener">Google's sender guidelines</a> say that senders of 5,000 or more messages a day to Gmail accounts must set up SPF, DKIM and DMARC.</p>
@@ -94,6 +94,7 @@ export async function check(domain) {
 
     const dmarc = (await txt(`_dmarc.${domain}`)).filter((r) =&gt; /^v=DMARC1\s*;/i.test(r));
     if (dmarc.length === 0) problems.push('no DMARC record');
+    else if (dmarc.length &gt; 1) problems.push(`${dmarc.length} DMARC records (receivers discard them all, so there is no DMARC)`);
     else {
         const tags = Object.fromEntries(dmarc[0].split(';').map((t) =&gt; t.trim().split('=')).filter(([k, v]) =&gt; k &amp;&amp; v).map(([k, v]) =&gt; [k.toLowerCase(), v]));
         if (!tags.p || tags.p.toLowerCase() === 'none') notes.push('DMARC policy is none (monitoring only)');

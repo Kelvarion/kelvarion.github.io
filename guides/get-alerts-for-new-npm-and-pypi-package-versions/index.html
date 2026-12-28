@@ -28,7 +28,7 @@ pre code{padding:0;background:none;overflow-wrap:normal}
 <header class="nav"><nav class="wrap" aria-label="Main"><a class="logo" href="/"><svg viewBox="0 0 1024 1024" aria-hidden="true"><defs><radialGradient id="kwbg" cx="35%" cy="28%" r="78%"><stop offset="0%" stop-color="#142437"/><stop offset="55%" stop-color="#0B121D"/><stop offset="100%" stop-color="#070B12"/></radialGradient><linearGradient id="kwac" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#5EEAD4"/><stop offset="52%" stop-color="#2DD4BF"/><stop offset="100%" stop-color="#0EA5E9"/></linearGradient><linearGradient id="kwst" x1="0%" y1="0%" x2="0%" y2="100%"><stop offset="0%" stop-color="#FFFFFF"/><stop offset="100%" stop-color="#DCE7F3"/></linearGradient></defs><rect width="1024" height="1024" rx="120" fill="url(#kwbg)"/><polygon points="296,248 408,248 408,776 296,776" fill="url(#kwst)"/><polygon points="654,248 776,248 570,504 448,504" fill="url(#kwac)"/><polygon points="448,520 570,520 776,776 654,776" fill="url(#kwst)"/></svg>Kelvarion<span>Works</span></a><input type="checkbox" id="nvt" class="nvt" aria-label="Open menu"><span class="burger" aria-hidden="true"><span></span></span><div class="navlinks"><a href="/trades/">Trades &amp; Contractors</a><a href="/extensions/">Extensions</a><a href="/landlords/">Landlords</a><a href="/studio/">Web Studio</a><a href="/fix/">Fix It</a><a href="/assets/">Game Assets</a><a href="/about/">About</a></div></nav></header>
 <main class="article">
 <h1>How to get alerts when npm and PyPI packages publish a new version</h1>
-<p class="note">Published December 11, 2026</p>
+<p class="note">Published December 11, 2026. Corrected December 28, 2026.</p>
 <p>Your project depends on packages you do not control. A new version can carry a security fix, a breaking change, or a deprecation notice. Dependabot and Renovate cover the packages in one repository. This guide covers a different job: one list of packages, from either registry, checked on a schedule, with a record of what you have already seen.</p>
 <h2>Check one package by hand</h2>
 <p>Both registries return JSON without a login. For npm, the <code>/latest</code> address returns the newest version only:</p>
@@ -37,7 +37,7 @@ pre code{padding:0;background:none;overflow-wrap:normal}
 <div class="codeblock"><button type="button" class="copy" data-copy="code-60" data-track="blueprint_copy" data-track-meta="get-alerts-for-new-npm-and-pypi-package-versions">Copy</button><pre id="code-60"><code>curl -s https://pypi.org/pypi/requests/json | grep -o '&quot;version&quot;: *&quot;[^&quot;]*&quot;' | head -n 1</code></pre></div>
 <p>Documentation: the <a href="https://github.com/npm/registry/blob/main/docs/REGISTRY-API.md" rel="noopener">npm registry API</a> and the <a href="https://docs.pypi.org/api/json/" rel="noopener">PyPI JSON API</a>.</p>
 <h2>Check a list of packages</h2>
-<p>This script needs Node.js 18 or newer and no packages. It asks the right registry for the latest version of each package (one request each) and saves what it saw in <code>package-state.json</code>. <strong>The first run only saves a baseline.</strong> From the second run on, it prints <code>NEW</code> for any package whose latest version changed. It also prints <code>DEPRECATED</code> when npm marks the latest version as deprecated or PyPI marks it as yanked.</p>
+<p>This script needs Node.js 18 or newer and no packages. It asks the right registry for the latest version of each package (one request each) and saves what it saw in <code>package-state.json</code>. <strong>The first run only saves a baseline.</strong> From the second run on, it prints <code>NEW</code> for any package whose latest version changed. It also prints <code>DEPRECATED</code> when npm marks the latest version as deprecated, or when the PyPI version you saw last has since been yanked.</p>
 <details><summary>Show the file (83 lines)</summary><div class="codeblock"><button type="button" class="copy" data-copy="code-61" data-track="blueprint_copy" data-track-meta="get-alerts-for-new-npm-and-pypi-package-versions">Copy</button><pre id="code-61"><code>import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 
@@ -62,7 +62,8 @@ export async function latestVersion(pkg, { doFetch = fetch } = {}) {
     if (!res.ok) return { error: `${pkg.registry} answered HTTP ${res.status}` };
     const j = await res.json();
     if (pkg.registry === 'npm') return { version: j.version, deprecated: j.deprecated ? String(j.deprecated) : null };
-    return { version: j.info?.version, deprecated: j.info?.yanked ? `yanked: ${j.info.yanked_reason ?? 'no reason given'}` : null };
+    // PyPI's newest release is never a yanked one, so the yanked versions are listed to compare with the one seen last.
+    return { version: j.info?.version, deprecated: j.info?.yanked ? `yanked: ${j.info.yanked_reason ?? 'no reason given'}` : null, withdrawn: Object.entries(j.releases ?? {}).filter(([, f]) =&gt; f.length &amp;&amp; f.every((x) =&gt; x.yanked)).map(([v]) =&gt; v) };
 }
 
 /** The first time a package is seen is a baseline, not an alert. */
@@ -92,7 +93,9 @@ export async function run(inputs, { statePath = STATE_FILE, doFetch = fetch } = 
             rows.push({ input, key: pkg.key, status: 'error', error: result.error ?? 'No version in the answer' });
             continue;
         }
-        rows.push({ input, key: pkg.key, ...result, ...compare(state, pkg.key, result.version) });
+        const { withdrawn = [], ...found } = result;
+        if (withdrawn.includes(state[pkg.key])) found.deprecated = `${state[pkg.key]}, the version seen last time, has been yanked`;
+        rows.push({ input, key: pkg.key, ...found, ...compare(state, pkg.key, result.version) });
         next[pkg.key] = result.version; // saved only after a successful check
     }
     writeFileSync(statePath, `${JSON.stringify(next, null, 2)}\n`);

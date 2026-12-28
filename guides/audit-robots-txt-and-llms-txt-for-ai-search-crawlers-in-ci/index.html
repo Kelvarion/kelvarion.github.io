@@ -30,11 +30,11 @@ pre code{padding:0;background:none;overflow-wrap:normal}
 <h1>How to audit robots.txt and llms.txt for AI search crawlers in CI</h1>
 <p class="fsact"><a href="https://apify.com/kelvarion/ai-search-readiness-auditor?utm_source=guide" style="display:inline-block;padding:13px 18px;border-radius:9px;background:#ffb020;color:#14181f;font-weight:700;text-decoration:none;line-height:1.25" data-track="apify_click" data-track-meta="ai-search-readiness-auditor-top" target="_blank" rel="noopener">Skip the script: AI Search Readiness Auditor on Apify, $0.005 per domain</a></p>
 
-<p class="note">Published December 12, 2026</p>
+<p class="note">Published December 12, 2026. Corrected December 28, 2026.</p>
 <p>Two small files decide whether AI search tools can read your site: <code>robots.txt</code> (which crawlers may fetch pages) and <code>llms.txt</code> (a plain-text map of the site for language models). Both break silently. A CDN rule or a copied template blocks a crawler you wanted, and a single-page-app router answers <code>/llms.txt</code> with its home page and a 200 status, so every checker that only looks at the status code reports success. This guide gives you a script and a scheduled GitHub Actions workflow that check both for a list of sites, fail the job when something is wrong, and say exactly what.</p>
 <h2>What the script checks</h2>
 <p>For each site it downloads <code>/robots.txt</code> and <code>/llms.txt</code> over HTTPS (no packages, Node.js 18 or newer) and reports:</p>
-<ul><li><strong>Problem: an AI search crawler is blocked.</strong> These are the crawlers that fetch pages to answer a user's question: <code>OAI-SearchBot</code>, <code>ChatGPT-User</code>, <code>PerplexityBot</code>, <code>Claude-SearchBot</code> and <code>Claude-User</code>. The rules are read the way RFC 9309 says: the group that names the crawler wins over <code>*</code>, the longest matching rule wins, and <code>Allow</code> wins a tie.</li><li><strong>Note: an AI training crawler is blocked.</strong> <code>GPTBot</code>, <code>ClaudeBot</code>, <code>Google-Extended</code>, <code>CCBot</code> and <code>Applebot-Extended</code> collect data for model training. Blocking them is a legitimate choice, so it is printed but does not fail the job.</li><li><strong>Problem: <code>robots.txt</code> answers 5xx or cannot be reached.</strong> Crawlers may treat the whole site as off limits. A 404 is fine: it means everything is allowed.</li><li><strong>Problem: <code>llms.txt</code> is an HTML page with status 200.</strong> This is the soft-404 trap. The script looks at the content type and at the first characters of the body.</li><li><strong>Note (or problem with <code>--require-llms</code>): <code>llms.txt</code> is missing.</strong> <code>llms.txt</code> is a proposal, not a ratified standard, so a missing file is a note unless you say you require it.</li></ul>
+<ul><li><strong>Problem: an AI search crawler is blocked.</strong> These are the crawlers that fetch pages to answer a user's question: <code>OAI-SearchBot</code>, <code>ChatGPT-User</code>, <code>PerplexityBot</code>, <code>Claude-SearchBot</code> and <code>Claude-User</code>. The rules are read the way RFC 9309 says: the group that names the crawler wins over <code>*</code> (several groups for one name are read as one), the longest matching rule wins, and <code>Allow</code> wins a tie.</li><li><strong>Note: AI training is refused.</strong> <code>GPTBot</code> and <code>ClaudeBot</code> crawl for model training, and <code>CCBot</code> builds Common Crawl&#39;s open web archive, which models are also trained on. <code>Google-Extended</code> and <code>Applebot-Extended</code> fetch nothing: they are names in <code>robots.txt</code> that tell <a href="https://developers.google.com/crawling/docs/crawlers-fetchers/google-common-crawlers" rel="noopener">Google</a> and <a href="https://support.apple.com/en-us/119829" rel="noopener">Apple</a> whether your pages may be used for their models. Blocking any of these is a legitimate choice, so it is printed but does not fail the job.</li><li><strong>Problem: <code>robots.txt</code> answers 5xx or cannot be reached.</strong> Crawlers may treat the whole site as off limits. A 404 is fine: it means everything is allowed.</li><li><strong>Problem: <code>llms.txt</code> is an HTML page with status 200.</strong> This is the soft-404 trap. The script looks at the content type and at the first characters of the body.</li><li><strong>Note (or problem with <code>--require-llms</code>): <code>llms.txt</code> is missing.</strong> <code>llms.txt</code> is a proposal, not a ratified standard, so a missing file is a note unless you say you require it.</li></ul>
 <details><summary>Show the file (145 lines)</summary><div class="codeblock"><button type="button" class="copy" data-copy="code-76" data-track="blueprint_copy" data-track-meta="audit-robots-txt-and-llms-txt-for-ai-search-crawlers-in-ci">Copy</button><pre id="code-76"><code>// Checks a list of sites for the two files AI search tools read: robots.txt (is each AI crawler allowed?) and llms.txt (does it exist and is it really text?).
 // No packages, Node.js 18+. Exits 1 when a site has a problem, so a CI job fails.
 //   node ai-crawler-watch.mjs sites.txt
@@ -45,7 +45,7 @@ import { pathToFileURL } from 'node:url';
 
 // Search and citation crawlers fetch pages to answer a user's question. Blocking them is a problem for most sites.
 export const SEARCH_BOTS = ['OAI-SearchBot', 'ChatGPT-User', 'PerplexityBot', 'Claude-SearchBot', 'Claude-User'];
-// Training crawlers collect data for models. Blocking them is a choice, so it is only a note.
+// These names decide whether pages may be used to train models. Blocking them is a choice, so it is only a note.
 export const TRAINING_BOTS = ['GPTBot', 'ClaudeBot', 'Google-Extended', 'CCBot', 'Applebot-Extended'];
 
 export function parseSites(text) {
@@ -80,22 +80,21 @@ export function parseRobots(text) {
         } else if ((key === 'allow' || key === 'disallow') &amp;&amp; current) {
             if (value !== '') current.rules.push({ allow: key === 'allow', path: value });
             lastWasAgent = false;
-        } else {
-            lastWasAgent = false;
         }
+        // Any other record (Sitemap, Crawl-delay) leaves the group as it is (RFC 9309 2.2.4).
     }
     return groups;
 }
 
 const toRegExp = (path) =&gt; new RegExp('^' + path.replace(/[.+?^${}()|[\]\\]/g, '\\$&amp;').replace(/\*/g, '.*').replace(/\\\$$/, '$'));
 
-// RFC 9309: use the group naming the crawler (else &quot;*&quot;), the longest matching rule wins, and Allow wins a tie.
+// RFC 9309: use every group naming the crawler (else every &quot;*&quot; group), the longest matching rule wins, and Allow wins a tie.
 export function isAllowed(groups, bot, path = '/') {
     const name = bot.toLowerCase();
-    const group = groups.find((g) =&gt; g.agents.includes(name)) ?? groups.find((g) =&gt; g.agents.includes('*'));
-    if (!group) return true;
+    let use = groups.filter((g) =&gt; g.agents.includes(name));
+    if (!use.length) use = groups.filter((g) =&gt; g.agents.includes('*'));
     let best = null;
-    for (const rule of group.rules) {
+    for (const rule of use.flatMap((g) =&gt; g.rules)) {
         if (!toRegExp(rule.path).test(path)) continue;
         if (!best || rule.path.length &gt; best.path.length || (rule.path.length === best.path.length &amp;&amp; rule.allow)) best = rule;
     }
@@ -221,7 +220,7 @@ jobs:
         env:
           SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
         run: node scripts/ai-crawler-watch.mjs sites.txt --require-llms</code></pre></div>
-<p>The table appears on the run's summary page, the job turns red when anything needs attention, and GitHub emails the people watching the repository. Drop <code>--require-llms</code> if you do not publish an <code>llms.txt</code>.</p>
+<p>The table appears on the run's summary page, the job turns red when anything needs attention. GitHub can email a failed scheduled run to the person who created the workflow (or last changed its schedule, or re-enabled it), if that person has Actions notifications on. People who only watch the repository get nothing. Use the Slack message if others need to know. Drop <code>--require-llms</code> if you do not publish an <code>llms.txt</code>.</p>
 <h2>Limits to know about</h2>
 <ul><li>It checks the rules for the path <code>/</code> only. A crawler allowed on the home page may still be blocked from <code>/docs/</code>.</li><li>It reads what <code>robots.txt</code> says, not what your server does. A firewall or bot-protection rule can block a crawler that <code>robots.txt</code> allows, and this script cannot see that.</li><li>Crawler names change. Edit the two lists at the top of the script when a vendor adds or renames one, and check the vendor's own documentation.</li><li>It does not run JavaScript, so it sees the file your server returns, which is the right thing to test here.</li><li>It remembers nothing: a site with a problem fails the job every week until you fix it. GitHub also turns off scheduled workflows in a repository that has had no activity for 60 days.</li></ul>
 <h2>If you would rather not maintain the script</h2>
