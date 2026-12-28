@@ -1,0 +1,17 @@
+{
+  "name": "practice-app-supabase-403",
+  "version": "1.0.0",
+  "description": "Practice app with one planted fault: a signed-in user gets 403 when saving a note. Runs on your computer, no Supabase account needed.",
+  "type": "module",
+  "private": true,
+  "license": "MIT",
+  "author": "Kelvarion",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "start": "node src/server.js",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "@electric-sql/pglite": "0.6.4"
+  }
+}
