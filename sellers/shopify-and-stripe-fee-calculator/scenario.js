@@ -4,9 +4,11 @@
   "use strict";
   // "6,5" is six and a half, not sixty-five: one comma before one or two final digits is a
   // decimal comma. Any other comma separates thousands.
+  const bare = (value) => String(value ?? "").replace(/[$%\s]/g, "").replace(/^\+/, "");
+  const comma = (text) => /^-?(\d{1,3}(\.\d{3})+|\d*),\d{1,2}$/.test(text);
   function plain(value) {
-    const text = String(value ?? "").replace(/[$%\s]/g, "").replace(/^\+/, "");
-    return /^-?(\d{1,3}(\.\d{3})+|\d*),\d{1,2}$/.test(text) ? text.replace(/\./g, "").replace(",", ".") : text.replace(/,/g, "");
+    const text = bare(value);
+    return comma(text) ? text.replace(/\./g, "").replace(",", ".") : text.replace(/,/g, "");
   }
 
   // A rule is the largest number a field takes, or the list of values a choice allows.
@@ -20,18 +22,21 @@
     if (text === "") return "";
     if (!/^(\d+(\.\d*)?|\.\d+)$/.test(text)) return null;
     // A number over the limit is carried as typed, never cut to the limit: the page marks its box. A choice has to be one of its values.
-    return Number(text) > rule && rule <= 1 ? null : text;
+    if (Number(text) > rule && rule <= 1) return null;
+    // A decimal comma travels as it was typed.
+    return comma(bare(value)) ? bare(value) : text;
   }
 
   // The link opens with the sender's screen. An empty box these pages count as 0 travels as 0. The boxes in blank
   // mean something else when they are empty (no figure, or a part left out), so they travel empty and are named in
-  // "empty", as is a list left on an answer without a value. "end" shows that nothing was cut off.
-  function encode(values, fields, blank = []) {
+  // "empty", as is a list left on an answer without a value. "end" shows that nothing was cut off. A box in lacks was
+  // asked for and is still empty, on a part of the page that is not in use: the next link does not hold it either.
+  function encode(values, fields, blank = [], lacks = []) {
     const params = new URLSearchParams({ scenario: "1", empty: "" });
     const left = [];
     for (const [key, rule] of Object.entries(fields)) {
       const value = clean(values[key] ?? "", rule);
-      if (value === null) continue;
+      if (value === null || lacks.includes(key)) continue;
       if (value === "" && (Array.isArray(rule) || blank.includes(key))) left.push(key);
       params.set(key, value === "" && !left.includes(key) ? "0" : value);
     }
@@ -67,11 +72,12 @@
     let keys = [...params.keys()];
     const marks = params.getAll("scenario");
     const empty = (params.get("empty") || "").split(".").filter(Boolean);
-    // Cut short on the way: a name or a value at the very end may have lost its last characters.
+    // Cut short on the way: a name or a value at the very end may have lost its last characters. A link made before
+    // links ended in "end" cannot show whether it was cut, so the visitor confirms its last box.
     let cut = null;
-    if (params.has("empty") && !params.has("end") && keys.length) {
+    if (!params.has("end") && keys.length) {
       if (has(fields, keys.at(-1))) cut = keys.at(-1);
-      else if (keys.at(-1) !== "empty") keys = keys.slice(0, -1);
+      else if (params.has("empty") && keys.at(-1) !== "empty") keys = keys.slice(0, -1);
     }
     const good = !inQuery && /^#scenario=1(&|$)/.test(hash) && marks.every((v) => v === "1") && params.getAll("empty").length < 2 &&
       [...keys.filter((k) => !["scenario", "empty", "end"].includes(k)), ...empty].every((k) => has(fields, k));
@@ -89,21 +95,30 @@
       if (value === null && Array.isArray(rule)) unknown.push(key);
       else out[key] = value ?? held[0];
     }
-    ask(missing, unknown, !good);
+    const old = good && cut && !params.has("empty") && new Set(params.getAll(cut)).size === 1 && params.get(cut).trim();
+    ask(missing, unknown, !good, old ? { [cut]: old } : {});
     return out;
   }
 
   // The boxes the link does not hold. calc.js shows no figure while one of them is empty, and names it.
-  const box = (key) => document.querySelector(`main [data-field="${key}"], main [data-rate="${key}"], main [data-v="${key}"]`) || document.getElementById(key);
+  // A page may have two boxes for one value, of which it shows the one that belongs to the choice above them.
+  function boxes(key) {
+    const all = [...document.querySelectorAll(`main [data-field="${key}"], main [data-rate="${key}"], main [data-v="${key}"]`)];
+    return all.length ? all : [document.getElementById(key)].filter(Boolean);
+  }
+  const lacking = (key) => boxes(key).some((input) => input.dataset.asked && !input.value.trim());
   let asked = false;
   let open = [];
-  function ask(missing, unknown, refused) {
+  function ask(missing, unknown, refused, last) {
     if (asked || typeof document === "undefined") return;
     asked = true;
     if (refused) document.documentElement.dataset.link = "refused";
     for (const key of missing) {
-      const input = box(key);
-      if (input?.tagName === "INPUT") input.dataset.asked = "1";
+      for (const input of boxes(key)) {
+        if (input.tagName !== "INPUT") continue;
+        input.dataset.asked = "1";
+        if (last[key]) input.dataset.last = last[key].slice(0, 40);
+      }
     }
     // A choice: its list shows nothing, the answer makes way for words, and no button writes it down until the
     // visitor has chosen. After the page's own script has filled in its boxes.
@@ -115,6 +130,7 @@
       const jump = document.querySelector(".jump");
       const say = Object.assign(document.createElement("p"), { className: "error" });
       say.setAttribute("role", "status");
+      say.dataset.stop = "1";
       sheet.before(say);
       for (const choice of open) choice.selectedIndex = -1;
       const name = (choice) => `\u201c${choice.closest("label").firstChild.data.trim()}\u201d`;
@@ -147,7 +163,7 @@
     });
   }
 
-  const link = (values, fields, blank) => location.origin + location.pathname + encode(values, fields, blank);
+  const link = (values, fields, blank) => location.origin + location.pathname + encode(values, fields, blank, Object.keys(fields).filter(lacking));
 
   // The page's own address, without the scenario.
   const home = () => location.pathname + (names(location.search, rules, 2) ? "" : location.search);
@@ -161,7 +177,10 @@
     history.replaceState(null, "", home());
     open = [];
     delete document.documentElement.dataset.link;
-    for (const input of document.querySelectorAll("[data-asked]")) delete input.dataset.asked;
+    for (const input of document.querySelectorAll("[data-asked]")) {
+      delete input.dataset.asked;
+      delete input.dataset.last;
+    }
   }
 
   // A link pasted over the open page only changes the # part, so load it again.

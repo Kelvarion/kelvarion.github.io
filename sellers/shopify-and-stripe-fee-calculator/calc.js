@@ -116,6 +116,7 @@
 
   // What is wrong with a box, in words, or an empty string.
   function fault(input) {
+    if (lacks(input) && input.dataset.last) return `The link says ${input.dataset.last}. Check it with the sender, then type it here`;
     if (lacks(input)) return (refused() ? "" : "The link did not hold this. ") + "Type it, or 0 if there is none";
     // Earlier change orders may add up to a credit, so a minus is right in that one box.
     const text = input.dataset.field === "prior" ? input.value.trim().replace(/^-/, "") : input.value;
@@ -179,7 +180,14 @@
   }
 
   // The boxes a link did not hold, in one sentence. told: the visitor has already read that the link was refused.
+  // The last box of an older link is asked for with the reason: such a link cannot show whether it is whole.
   function missing(told, bad = stops()) {
+    const last = bad.find((i) => lacks(i) && i.dataset.last);
+    const older = last ? `This is an older link, and an older link can lose its last digits on the way. Its last box is \u201c${nameOf(last)}\u201d, and the link says ${last.dataset.last}. Check that with the sender, then type it here.` : "";
+    return [gone(told, bad.filter((i) => i !== last)), older].filter(Boolean).join(" ");
+  }
+
+  function gone(told, bad) {
     const names = bad.filter(lacks).map((i) => `\u201c${nameOf(i)}\u201d`);
     if (!names.length) return "";
     const all = names.length > 1 ? names.slice(0, -1).join(", ") + " and " + names.at(-1) : names[0];
