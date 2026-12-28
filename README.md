@@ -1,7 +1,8 @@
 # Practice app: a signed-in user gets 403 when saving a note
 
-A small practice app with one planted fault. Sign-in works, reading works, but
-saving a note answers 403 with this error, the same one a Supabase project gives:
+A small practice app with one planted fault, and its fix. In the first commit sign-in
+works and reading works, but saving a note answers 403 with this error, the same one a
+Supabase project gives:
 
 ```json
 {"code":"42501","details":null,"hint":null,"message":"new row violates row-level security policy for table \"notes\""}
@@ -24,9 +25,12 @@ npm test
 Open http://localhost:3000, sign in as one of the two made-up users, write a note
 and press "Save note". Notes live in memory: stop the app and they are gone.
 
+To see the fault, go back one commit with `git checkout HEAD~1` and start the app again.
+`git checkout practice-app-supabase-403` brings the fix back.
+
 ## The fault
 
-Look at the insert rule in `supabase/migrations/20261228030000_create_notes.sql`:
+This is the insert rule in `supabase/migrations/20261228030000_create_notes.sql`:
 
 ```sql
 create policy "Users can add their own notes"
@@ -47,7 +51,25 @@ the app sends the right `user_id`, the rule has a good name, and the error does 
 which column was compared. We have not counted which cause is more common.
 
 The rule is wrong in the other direction too. A user who sends their own user id as the
-`id` of the note may put anybody in `user_id`. The tests show both.
+`id` of the note may put anybody in `user_id`. The tests of the first commit show both.
+
+## The fix
+
+One rule, in one new migration, `supabase/migrations/20261228033000_fix_notes_insert_policy.sql`.
+The app did not change.
+
+```sql
+alter policy "Users can add their own notes"
+  on public.notes
+  with check ((select auth.uid()) = user_id);
+```
+
+Do not switch row level security off and do not use `with check (true)`. Both make the
+error go away, and both let a user save notes in somebody else's name.
+
+`npm test` proves the fix with two users: each saves, reads, changes and deletes their own
+notes. Neither can read, change or delete the other's, or add a note in the other's name.
+A signed-out visitor gets nothing.
 
 ## What is real here and what is not
 
