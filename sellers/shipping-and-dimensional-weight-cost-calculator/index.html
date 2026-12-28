@@ -39,15 +39,16 @@
           <label>Packed weight, pounds <input data-field="lb" data-max="1000" inputmode="decimal"></label>
           <label>plus ounces <input data-field="oz" data-max="100000" inputmode="decimal"></label>
           <label>Carrier preset <select id="preset">
-            <option value="139|1728">USPS: 139, over 1 cubic foot</option>
-            <option value="139|0">UPS or FedEx: 139, any size</option>
-            <option value="166|0">A 166 rate card, any size</option>
+            <option value="usps" data-rule="139|1728">USPS: 139, over 1 cubic foot</option>
+            <option value="ups-daily" data-rule="139|0">UPS daily rates: 139, any size</option>
+            <option value="ups-retail" data-rule="166|0">UPS retail rates: 166, any size</option>
+            <option value="fedex" data-rule="139|0">FedEx: 139, any size</option>
             <option value="">My own numbers</option>
           </select></label>
           <label>DIM divisor <input data-field="divisor" data-max="1000" inputmode="decimal"></label>
           <label>DIM applies above (cubic inches) <input data-field="over" inputmode="decimal"></label>
         </div>
-        <p class="hint">USPS uses 139 for rectangular parcels over 1,728 cubic inches, in zones 1 to 9, since July 12, 2026 (<a href="https://pe.usps.com/text/dmm300/133.htm" target="_blank" rel="noopener">USPS Domestic Mail Manual</a>). Above 70 lb of dimensional weight, USPS charges the 70-pound price. We could not check UPS or FedEx against their own pages: 139 is widely reported for daily rates and some retail or contract rates differ. Use the divisor on your rate sheet.</p>
+        <p class="hint">USPS uses 139 for rectangular parcels over 1,728 cubic inches, in zones 1 to 9, since July 12, 2026 (<a href="https://pe.usps.com/text/dmm300/133.htm" target="_blank" rel="noopener">USPS Domestic Mail Manual</a>). Above 70 lb of dimensional weight, USPS charges the 70-pound price. UPS gives 139 for daily rates and 166 for retail rates (<a href="https://www.ups.com/us/en/support/shipping-support/shipping-dimensions-weight" target="_blank" rel="noopener">UPS, shipping dimensions and weight</a>). FedEx gives 139 (<a href="https://www.fedex.com/content/dam/fedex/us-united-states/services/Service_Guide_2026.pdf" target="_blank" rel="noopener">FedEx Service Guide</a>, updated September 11, 2026). Both round a part of an inch up. UPS and FedEx read December 27, 2026. Contract rates can differ: use the divisor on your rate sheet.</p>
       </section>
 
       <section aria-labelledby="h-money">
@@ -89,6 +90,7 @@
         <p id="e-problem" aria-live="polite"></p>
         <dl class="q-totals">
           <div><dt>Box, sides rounded up</dt><dd id="e-box"></dd></div>
+          <div><dt>Carrier rule</dt><dd id="e-rule"></dd></div>
           <div><dt>Actual weight</dt><dd id="e-actual"></dd></div>
           <div><dt>Dimensional weight</dt><dd id="e-dim"></dd></div>
           <div class="grand" aria-live="polite" aria-atomic="true"><dt>Billable weight</dt><dd id="e-billable"></dd></div>

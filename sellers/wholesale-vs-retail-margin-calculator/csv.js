@@ -4,9 +4,11 @@
 
   // A spreadsheet runs a cell that starts like a formula, so those get a leading apostrophe.
   // A plain number or amount such as -$1,234.50 is left alone: it cannot run anything.
+  // An amount with words after it, such as "+32.9% (+494 units)", starts with its digits instead: text, with no sign added.
   const AMOUNT = /^[-+]?\$?\d[\d,]*(\.\d+)?%?$/;
   function cell(value) {
     let text = String(value ?? "");
+    if (!AMOUNT.test(text)) text = text.replace(/^\s*\+(?=\$?\d)/, "");
     if (/^[\t\r\n]|^\s*[=+\-@]/.test(text) && !AMOUNT.test(text)) text = "'" + text;
     return `"${text.replace(/"/g, '""')}"`;
   }

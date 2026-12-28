@@ -93,13 +93,6 @@ Estimate how much memory your textures could take and whether each one is bigger
     <p class="muted advice" id="a3" aria-live="polite"></p>
   </div>
   <div class="inputs">
-    <label>Memory per pixel
-      <select id="bpp">
-        <option value="4">4 bytes (RGBA)</option>
-        <option value="3">3 bytes (RGB)</option>
-        <option value="1">1 byte (grayscale)</option>
-      </select>
-    </label>
     <label>Your texture budget (MB)
       <input id="budget" data-max="1000000000" type="text" inputmode="numeric" autocomplete="off" value="100">
     </label>
@@ -120,20 +113,22 @@ Estimate how much memory your textures could take and whether each one is bigger
 
 <section>
   <h2>What one square texture costs</h2>
-  <p class="muted">With the memory per pixel and mipmap choice above. Each step up in size costs four times as much.</p>
+  <p class="muted">At 4 bytes per pixel, with the mipmap choice above. Each step up in size costs four times as much.</p>
   <div class="scroll"><table><tbody id="ladder"></tbody></table></div>
 </section>
 
 <section>
   <h2>What this does and does not tell you</h2>
   <ul>
-    <li>The sum is width x height x memory per pixel (uncompressed, plus a third for mipmaps), for every texture. Real devices may store textures in a compressed form that uses less, so treat the total as a worst-case planning number and compare sizes with each other.</li>
+    <li>The sum is width x height x 4 bytes per pixel (uncompressed, plus a third for mipmaps), for every texture. Real devices may store textures in a compressed form that uses less, so treat the total as a worst-case planning number and compare sizes with each other.</li>
+    <li>Saving an image as RGB or grayscale does not lower the total. <a href="https://create.roblox.com/docs/performance-optimization/improve">Roblox says</a>: "Images uploaded to Roblox are transcoded to a fixed format, so there is no memory benefit to uploading images in a color model associated with fewer bytes per pixel."</li>
     <li>Roblox says it supports textures up to 4096 x 4096, and that the engine starts a game with lower quality versions and ramps up quality based on device resources. So not every texture sits fully loaded at once.</li>
     <li>Roblox's sizing guidance is 256 x 256 for a 5 x 5 stud object, 512 x 512 for 10 x 10 studs and 1024 x 1024 for 20 x 20 studs. The advice line under each group compares your size with that. Larger objects are not covered by those examples, so test them on a phone.</li>
     <li>This does not read your place. To see real memory use, test on a real phone and look at the memory figures Roblox shows while the game runs.</li>
   </ul>
   <p class="muted">Sources:
-    <a href="https://create.roblox.com/docs/art/modeling/texture-specifications">Texture specifications</a>. Checked 2026-12-11; Roblox may change its limits, so check them before relying on this.</p>
+    <a href="https://create.roblox.com/docs/art/modeling/texture-specifications">Texture specifications</a>,
+    <a href="https://create.roblox.com/docs/performance-optimization/improve">Improve performance</a>. Checked 2026-12-27; Roblox may change its limits, so check them before relying on this.</p>
 </section>
 
 
@@ -150,6 +145,7 @@ never sent. Kelvarion is not affiliated with Roblox Corporation. <a href="/priva
 <script>
 var ROBLOX_MAX_SIDE = 4096;
 var MIP_FACTOR = 4 / 3;
+var BYTES_PER_PIXEL = 4;
 
 // Roblox's guidance: 256 for 5 studs, 512 for 10, 1024 for 20.
 function guidance(studs) {
@@ -160,8 +156,8 @@ function guidance(studs) {
   return 0;
 }
 
-function bytesFor(width, height, count, bpp, mips) {
-  return width * height * bpp * (mips ? MIP_FACTOR : 1) * count;
+function bytesFor(width, height, count, mips) {
+  return width * height * BYTES_PER_PIXEL * (mips ? MIP_FACTOR : 1) * count;
 }
 
 function mb(bytes) {
@@ -170,6 +166,11 @@ function mb(bytes) {
 
 function show(n, places) {
   return n.toLocaleString("en-US", { minimumFractionDigits: places, maximumFractionDigits: places });
+}
+
+// The visitor's own limit, with the decimals it was typed with.
+function own(n) {
+  return n.toLocaleString("en-US", { maximumFractionDigits: 6 });
 }
 
 function adviceFor(width, height, studs) {
@@ -190,7 +191,6 @@ function adviceFor(width, height, studs) {
 }
 
 function render() {
-  var bpp = Number(document.getElementById("bpp").value) || 4;
   var mips = document.getElementById("mips").checked;
   var totalBytes = 0;
   var count = 0;
@@ -201,7 +201,7 @@ function render() {
     bad = bad.concat(KWBoxes.bad(["w" + i, "h" + i, "n" + i]));
     document.getElementById("a" + i).textContent = KWBoxes.bad(["w" + i, "h" + i, "s" + i]).length ? "" : adviceFor(w, h, KWBoxes.num("s" + i));
     if (w && h && n) {
-      var bytes = bytesFor(w, h, n, bpp, mips);
+      var bytes = bytesFor(w, h, n, mips);
       totalBytes += bytes;
       count += n;
       largest = Math.max(largest, bytes);
@@ -210,7 +210,7 @@ function render() {
   document.getElementById("count").textContent = count.toLocaleString("en-US");
   var totalMb = mb(totalBytes);
   document.getElementById("total").textContent = show(totalMb, 1) + " MB";
-  document.getElementById("equiv").textContent = show(totalBytes / bytesFor(1024, 1024, 1, bpp, mips), 1);
+  document.getElementById("equiv").textContent = show(totalBytes / bytesFor(1024, 1024, 1, mips), 1);
   document.getElementById("largest").textContent = show(mb(largest), 1) + " MB";
   // No figure and no verdict from a box that cannot be read.
   if (bad.length) ["count", "total", "equiv", "largest"].forEach(function (id) { document.getElementById(id).textContent = "\u2014"; });
@@ -225,15 +225,15 @@ function render() {
   } else if (!budget) {
     verdict = "Enter a budget in MB to compare.";
   } else if (totalMb <= budget) {
-    verdict = "<span class=\"good\">Within your " + show(budget, 0) + " MB budget</span> if every texture were fully loaded.";
+    verdict = "<span class=\"good\">Within your " + own(budget) + " MB budget</span> if every texture were fully loaded.";
   } else {
-    verdict = "<span class=\"warn\">" + show(totalMb / budget, 1) + " times your " + show(budget, 0) +
+    verdict = "<span class=\"warn\">" + show(totalMb / budget, 1) + " times your " + own(budget) +
       " MB budget</span> if every texture were fully loaded. Smaller textures help most: halving both sides cuts a texture to a quarter.";
   }
   document.getElementById("verdict").innerHTML = verdict;
   var ladder = "";
   [128, 256, 512, 1024, 2048, 4096].forEach(function (side) {
-    ladder += "<tr><td>" + side + " x " + side + "</td><td class=\"n\">" + show(mb(bytesFor(side, side, 1, bpp, mips)), 2) + " MB</td></tr>";
+    ladder += "<tr><td>" + side + " x " + side + "</td><td class=\"n\">" + show(mb(bytesFor(side, side, 1, mips)), 2) + " MB</td></tr>";
   });
   document.getElementById("ladder").innerHTML = ladder;
 }

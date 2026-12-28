@@ -119,25 +119,33 @@
     s = s.trim(); if (!s) return { none: true };
     var m = /^(\d{4})(?:-(\d{1,2}))?(?:-(\d{1,2}))?$/.exec(s); if (!m) return { bad: true };
     var mo = m[2] ? Number(m[2]) : 0, d = m[3] ? Number(m[3]) : 0;
-    if ((m[2] && (mo < 1 || mo > 12)) || (m[3] && (d < 1 || d > 31))) return { bad: true };
+    if (m[2] && (mo < 1 || mo > 12)) return { bad: true, never: s + ' is not a real date. Months go from 01 to 12.' };
+    var y = Number(m[1]), days = [31, (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0 ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][mo - 1];
+    if (m[3] && (d < 1 || d > days)) return { bad: true, never: s + ' is not a real date. ' + MONTHS[mo - 1] + ' ' + m[1] + ' has ' + days + ' days.' };
     return { y: m[1], m: mo, d: d };
   }
   function apaDate(p) { if (p.none || p.bad) return 'n.d.'; var t = p.y; if (p.m) t += ', ' + MONTHS[p.m - 1] + (p.d ? ' ' + p.d : ''); return t; }
   function mlaDate(p) { if (p.none || p.bad) return ''; return (p.d ? p.d + ' ' : '') + (p.m ? MLAM[p.m - 1] + ' ' : '') + p.y; }
 
+  var SUFFIX = /^(?:[js]r\.?|II|III|IV)$/i;
   function parseAuthors(text) {
     return text.split(/\r?\n/).map(function (l) { return l.trim(); }).filter(Boolean).map(function (l) {
       if (/^org:/i.test(l)) return { org: l.replace(/^org:\s*/i, '') };
-      var first, last;
-      if (l.indexOf(',') >= 0) { var p = l.split(','); last = p[0].trim(); first = p.slice(1).join(' ').trim(); }
-      else { var w = l.split(/\s+/); if (w.length === 1) return { org: l }; last = w[w.length - 1]; first = w.slice(0, -1).join(' '); }
-      return { first: first, last: last };
+      // Jr., Sr., II, III and IV go last, after a comma, wherever they were typed.
+      var first, last, end = '', p = l.split(',').map(function (x) { return x.trim(); });
+      for (var i = p.length - 1; i > 0 && !end; i--) if (SUFFIX.test(p[i])) end = p.splice(i, 1)[0];
+      var m = end ? null : /^(.*\S)\s+(\S+)$/.exec(p[0]); if (m && SUFFIX.test(m[2])) { p[0] = m[1]; end = m[2]; }
+      if (/^[js]/i.test(end)) end = end.charAt(0).toUpperCase() + 'r.';
+      if (p.length > 1) { last = p[0]; first = p.slice(1).join(' ').trim(); }
+      else { var w = p[0].split(/\s+/); if (w.length === 1 && !end) return { org: l }; last = w[w.length - 1]; first = w.slice(0, -1).join(' '); }
+      // Initials typed together get their space: J.K. is J. K.
+      return { first: first.replace(/\.(?=[^\s.\-])/g, '. '), last: last, end: end ? ', ' + end : '' };
     });
   }
   function initials(first) {
     return first.split(/\s+/).filter(Boolean).map(function (w) { return w.split('-').filter(Boolean).map(function (x) { return x.charAt(0).toUpperCase() + '.'; }).join('-'); }).join(' ');
   }
-  function apaAuthor(a) { return a.org ? a.org : a.last + (a.first ? ', ' + initials(a.first) : ''); }
+  function apaAuthor(a) { return a.org ? a.org : a.last + (a.first ? ', ' + initials(a.first) : '') + a.end; }
   function apaAuthors(list) {
     if (!list.length) return '';
     var n = list.map(apaAuthor), s;
@@ -149,9 +157,9 @@
   }
   function mlaAuthors(list) {
     if (!list.length) return '';
-    var f = list[0], first = f.org ? f.org : f.last + (f.first ? ', ' + f.first : ''), s;
+    var f = list[0], first = f.org ? f.org : f.last + (f.first ? ', ' + f.first : '') + f.end, s;
     if (list.length === 1) s = first;
-    else if (list.length === 2) { var b = list[1]; s = first + ', and ' + (b.org ? b.org : (b.first ? b.first + ' ' : '') + b.last); }
+    else if (list.length === 2) { var b = list[1]; s = first + ', and ' + (b.org ? b.org : (b.first ? b.first + ' ' : '') + b.last + b.end); }
     else s = first + ', et al';
     return /[.]$/.test(s) ? s : s + '.';
   }
@@ -187,11 +195,13 @@
   function build() {
     var type = v('ct-type'), auth = parseAuthors($('ct-auth').value), dateP = parseDate(v('ct-date')), msgs = [];
     var title = v('ct-title'), apaTitle = $('ct-sc').checked ? sentenceCase(title) : title, mlaTitle = $('ct-tc').checked ? titleCase(title) : title;
+    var accP = type === 'web' ? parseDate(v('ct-acc')) : {}, never = [dateP.never, accP.never].filter(Boolean);
+    if (never.length) return { apa: [], mla: [], msgs: never.map(function (t) { return t + ' Correct it to get a reference.'; }) };
     if (dateP.bad) msgs.push('The date was not understood. Use YYYY-MM-DD, YYYY-MM or YYYY. It was left out.');
     if (!title) msgs.push('Enter a title.');
     var apa, mla;
     if (type === 'web') {
-      var site = v('ct-site'), url = v('ct-url'), acc = parseDate(v('ct-acc'));
+      var site = v('ct-site'), url = v('ct-url'), acc = accP;
       if (v('ct-acc') && acc.bad) msgs.push('The access date was not understood. Use YYYY-MM-DD.');
       var authStr = apaAuthors(auth), sameAsAuthor = auth.length === 1 && site && apaAuthor(auth[0]).toLowerCase() === site.toLowerCase();
       var urlPart = acc.y && !acc.bad ? T('Retrieved ' + (MONTHS[acc.m - 1] ? MONTHS[acc.m - 1] + ' ' + (acc.d ? acc.d + ', ' : '') : '') + acc.y + ', from ' + url) : T(url);
@@ -207,7 +217,7 @@
       var ppApa = pp.replace(/\s*-+\s*/g, '\u2013'), ppMla = pp;
       var yrApa = dateP.y ? '(' + dateP.y + ').' : '(n.d.).';
       var jv = join([I(jour), vol ? [[vol, true]].concat(iss ? [['(' + iss + ')', false]] : []) : [], T(ppApa)], ', ');
-      apa = join([T(apaAuthors(auth)), T(yrApa), T(endP(apaTitle)), jv.length ? jv.concat([['.', false]]) : [], T(doi)], ' ');
+      apa = join([T(apaAuthors(auth)), auth.length ? T(yrApa) : T(endP(apaTitle)), auth.length ? T(endP(apaTitle)) : T(yrApa), jv.length ? jv.concat([['.', false]]) : [], T(doi)], ' ');
       var contM = join([I(jour), T(vol ? 'vol. ' + vol : ''), T(iss ? 'no. ' + iss : ''), T(dateP.y || ''), T(pp ? (/[-\u2013]/.test(pp) ? 'pp. ' : 'p. ') + ppMla : ''), T(doi)], ', ');
       mla = join([T(mlaAuthors(auth)), T('\u201C' + endP(mlaTitle) + '\u201D'), contM.length ? contM.concat([['.', false]]) : []], ' ');
       if (!jour) msgs.push('Add the journal name.');
@@ -230,6 +240,7 @@
   function load() { var p = new URLSearchParams(location.hash.slice(1)); IDS.forEach(function (i) { if (p.has(i)) $(i).value = p.get(i); }); CB.forEach(function (i) { if (p.has(i)) $(i).checked = p.get(i) === '1'; }); }
   function copyRich(el, okMsg) {
     var html = el.innerHTML, text = el.textContent;
+    if (!text) { $('status').textContent = 'Nothing to copy yet. See the note under the source details.'; return; }
     var done = function () { $('status').textContent = okMsg; }, fail = function () { $('status').textContent = 'Copy failed. Select the text and copy it by hand.'; };
     try {
       if (navigator.clipboard && window.ClipboardItem) {

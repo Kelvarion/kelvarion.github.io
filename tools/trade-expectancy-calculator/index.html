@@ -174,7 +174,9 @@
     return /^[-+]?(\d+\.?\d*|\.\d+)$/.test(s) ? Number(s) : NaN;
   }
   function num(id) { return read($(id).value); }
-  function fmt(x, d) { if (!isFinite(x)) return '-'; d = d === undefined ? 2 : d; return x.toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d }); }
+  function fmt(x, d, most) { if (!isFinite(x)) return '-'; d = d === undefined ? 2 : d; return x.toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: Math.max(d, most || 0) }); }
+  // How many decimals a number has, so a difference of two prices can keep all of its own.
+  function places(x) { var m = /(?:\.(\d+))?(?:e-(\d+))?$/.exec(String(x)); return Math.min(20, (m[1] || '').length + Number(m[2] || 0)); }
   function set(id, t) { $(id).textContent = t; }
   function clear(ids) { ids.forEach(function (i) { set(i, '-'); }); }
   function msgs(id, list) { $(id).innerHTML = ''; list.forEach(function (m) { var li = document.createElement('li'); li.textContent = m; $(id).appendChild(li); }); }
@@ -187,10 +189,10 @@
     if (!(acct > 0) || !(rp > 0) || isNaN(en) || isNaN(st)) { msgs('ps-msg', ['Enter an account size, a risk percentage, an entry and a stop.']); return; }
     if (en === st) { msgs('ps-msg', ['Entry and stop are the same price, so the risk per unit is zero.']); return; }
     if (!(mu > 0)) { msgs('ps-msg', ['The multiplier must be above zero.']); return; }
-    var riskUsd = acct * rp / 100, per = Math.abs(en - st) * mu, units = riskUsd / per;
+    var riskUsd = acct * rp / 100, dec = Math.min(20, Math.max(places(en), places(st)) + places(mu)), per = Number((Math.abs(en - st) * mu).toFixed(dec)), units = riskUsd / per;
     if ($('ps-whole').checked) units = Math.floor(units + 1e-9);
     var value = units * en * mu;
-    set('ps-riskusd', fmt(riskUsd)); set('ps-perunit', fmt(per, per < 0.01 ? 4 : 2));
+    set('ps-riskusd', fmt(riskUsd)); set('ps-perunit', fmt(per, 2, dec));
     set('ps-size', fmt(units, $('ps-whole').checked ? 0 : 4)); set('ps-value', fmt(value)); set('ps-pct', fmt(value / acct * 100, 1) + '%');
     if (value > acct) m.push('This position is larger than the account, so it would need leverage or margin.');
     if (units === 0) m.push('The risk amount is smaller than the risk of one unit, so the size rounds down to zero.');

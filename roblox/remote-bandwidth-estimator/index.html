@@ -170,7 +170,7 @@ body > footer { color:var(--muted); font-size:.9rem; padding:24px 0 40px; }
   <ul>
     <li>Each message is the overhead plus its values; traffic is messages per second times that size, times the number of players who receive it.</li>
     <li>A broadcast gets more expensive with every player: the server sends one copy to each. The download each player sees stays the same.</li>
-    <li>Roblox says player-to-server remote events and functions are throttled at roughly 500 requests per second per player, shared among all remotes of the same type. The page flags rates near that.</li>
+    <li>Roblox says player-to-server remote events and functions are throttled at roughly 500 requests per second per player, shared among all remotes of the same type. The page flags rates near or over that.</li>
     <li>Roblox's reference says an UnreliableRemoteEvent drops payloads over 1,000 bytes. The page flags a message that big.</li>
     <li>Roblox does not give a single bandwidth budget that suits every game, so the limit is your own. Check real use on a real phone and on a slow connection.</li>
     <li>This counts remote events only. Part movement, property changes and other replication are not included.</li>
@@ -204,6 +204,11 @@ ROWS.forEach(function (i) { ["f", "n", "b", "v", "c"].forEach(function (k) { BOX
 
 function show(n, places) {
   return n.toLocaleString("en-US", { minimumFractionDigits: places, maximumFractionDigits: places });
+}
+
+// The visitor's own limit, with the decimals it was typed with.
+function own(n) {
+  return n.toLocaleString("en-US", { maximumFractionDigits: 6 });
 }
 
 function kb(bytes) {
@@ -260,13 +265,13 @@ function render() {
   } else if (!budget) {
     parts.push("Enter a limit in KB/s to compare.");
   } else if (clientDown / 1000 <= budget) {
-    parts.push("<span class=\"good\">Each player downloads " + kb(clientDown) + " KB/s, within your " + show(budget, 0) + " KB/s limit.</span>");
+    parts.push("<span class=\"good\">Each player downloads " + kb(clientDown) + " KB/s, within your " + own(budget) + " KB/s limit.</span>");
   } else {
-    parts.push("<span class=\"warn\">" + show(clientDown / 1000 / budget, 1) + " times your " + show(budget, 0) +
+    parts.push("<span class=\"warn\">" + show(clientDown / 1000 / budget, 1) + " times your " + own(budget) +
       " KB/s limit per player.</span> Sending less often, or batching several values into one message, lowers it.");
   }
   if (upRate >= THROTTLE * 0.8) {
-    parts.push("<span class=\"warn\">Player-to-server sends are near Roblox's throttle of about 500 per second per player.</span>");
+    parts.push("<span class=\"warn\">Player-to-server sends are " + (upRate > THROTTLE ? "over" : "near") + " Roblox's throttle of about 500 per second per player.</span>");
   }
   document.getElementById("verdict").innerHTML = parts.join(" ");
 }

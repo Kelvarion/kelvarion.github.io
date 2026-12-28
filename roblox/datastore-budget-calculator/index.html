@@ -75,6 +75,7 @@ See the DataStore requests per minute your game needs under Roblox's documented 
 <section>
   <h2>Does your autosave fit?</h2>
   <p id="verdict" aria-live="polite"></p>
+  <p id="raised" class="muted" aria-live="polite" hidden></p>
   <p class="muted">Counts one <code>UpdateAsync</code> per player per interval, and nothing else your game does. Each call uses one read and one write.</p>
 </section>
 
@@ -151,6 +152,11 @@ function render() {
   var unread = KWBoxes.bad(["server", "total"]).length > 0, bad = KWBoxes.bad(["server", "total", "interval"]);
   var server = KWBoxes.num("server");
   var total = Math.max(KWBoxes.num("total"), server);
+  // The whole experience holds at least the players of one server. Say so when its figures were raised to that.
+  var raised = document.getElementById("raised");
+  raised.hidden = unread || KWBoxes.num("total") >= server;
+  raised.textContent = raised.hidden ? "" : "The whole experience cannot have fewer players than one server, so its figures are worked out for " +
+    server.toLocaleString("en-US") + (server === 1 ? " player." : " players.");
   var cell = function (n) { return "</td><td class=\"n\">" + (unread ? "\u2014" : n.toLocaleString("en-US")); };
   ["standard", "ordered"].forEach(function (kind) {
     document.getElementById(kind).innerHTML = LIMITS[kind].map(function (row) {

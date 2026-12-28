@@ -82,7 +82,10 @@
     else if (desc.length > 160 || desc.length < 50) r.push([false, 'Meta description', (desc.length > 160 ? 'Long, so it may be cut off' : 'Very short') + ' (' + desc.length + ' characters).']);
     else r.push([true, 'Meta description', 'Present (' + desc.length + ' characters).']);
     var h1 = doc.querySelectorAll('h1');
+    // A logo picture is a heading too: its alt text is what a screen reader says.
+    var alt = h1.length === 1 ? Array.prototype.map.call(h1[0].querySelectorAll('img[alt]'), function (i) { return i.getAttribute('alt').trim(); }).filter(Boolean).join(' ') : '';
     if (h1.length === 1 && text(h1[0])) r.push([true, 'Main heading', '"' + clip(text(h1[0])) + '".']);
+    else if (alt) r.push([true, 'Main heading', 'A picture with the alt text "' + clip(alt) + '".']);
     else r.push([false, 'Main heading', h1.length === 0 ? 'No H1 heading found.' : h1.length === 1 ? 'The H1 heading has no text.' : h1.length + ' H1 headings. One clear main heading is easier to follow.']);
     var imgs = doc.querySelectorAll('img'), noAlt = doc.querySelectorAll('img:not([alt])').length;
     if (!imgs.length) r.push([true, 'Image descriptions', 'No images in the source.']);

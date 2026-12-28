@@ -184,8 +184,12 @@ pre.rec{white-space:pre-wrap;overflow-wrap:anywhere}
     });
     if (order[0] !== 'v' || tags.v !== 'DMARC1') out.push('Error: a DMARC record must start with v=DMARC1.');
     ['p', 'sp'].forEach(function (k) { if (k in tags && !/^(none|quarantine|reject)$/i.test(tags[k])) out.push('Error: ' + k + ' must be none, quarantine or reject.'); });
-    if (!('p' in tags)) out.push('Error: the p (policy) tag is missing.');
+    if (!('p' in tags)) out.push('Error: the p (policy) tag is missing. Receivers will ignore the record or treat it as p=none. Only a record that lets another domain send its reports here goes without p.');
     else if (/^none$/i.test(tags.p)) out.push('Note: p=none only monitors. Mail that fails is still delivered.');
+    // RFC 7489 section 6.3 wants p second. RFC 9989, which replaced it in May 2026, lets p stand anywhere after v, so this is a warning.
+    var late = order[0] === 'v' && 'p' in tags && order[1] !== 'p';
+    if (late) out.push('Warning: p is not right after v=DMARC1. The first DMARC rules (RFC 7489) want v first and p second, and a receiver that still follows it may ignore this record. The newer one (RFC 9989) allows any order after v. Put p second to be safe with both.');
+    ['adkim', 'aspf'].forEach(function (k) { if (k in tags && !/^[rs]$/i.test(tags[k])) out.push('Error: ' + k + ' must be r (relaxed) or s (strict).'); });
     if ('pct' in tags) {
       if (!/^\d{1,3}$/.test(tags.pct) || +tags.pct > 100) out.push('Error: pct must be a number from 0 to 100.');
       else if (+tags.pct < 100) out.push('Note: some receivers ignore pct, and newer DMARC drafts drop it.');
@@ -196,7 +200,7 @@ pre.rec{white-space:pre-wrap;overflow-wrap:anywhere}
     });
     var unknown = order.filter(function (k) { return ['v', 'p', 'sp', 'np', 'pct', 'rua', 'ruf', 'fo', 'adkim', 'aspf', 'rf', 'ri', 'psd', 't'].indexOf(k) < 0; });
     if (unknown.length) out.push('Warning: unrecognized tag ' + unknown.join(', ').slice(0, 60) + '.');
-    return { out: out, tags: tags };
+    return { out: out, tags: tags, late: late };
   }
 
   function build() {
@@ -267,10 +271,10 @@ pre.rec{white-space:pre-wrap;overflow-wrap:anywhere}
   $('check').addEventListener('click', function () {
     var r = $('existing').value.trim().replace(/"\s*"/g, '').replace(/^"|"$/g, '');
     if (!r) { $('verdict').textContent = 'Paste a record first.'; list('found', []); return; }
-    var isD = /^v\s*=\s*dmarc1/i.test(r) || (!/^v=spf1/i.test(r) && r.indexOf('p=') >= 0);
+    var isD = /^v\s*=\s*dmarc1/i.test(r) || (!/^v=spf1/i.test(r) && /(^|[;\s])(p|sp|rua|ruf|adkim|aspf)\s*=/i.test(r));
     var res = isD ? checkDmarc(r) : checkSpf(r);
     var errs = res.out.filter(function (m) { return m.indexOf('Error') === 0; }).length;
-    $('verdict').textContent = (isD ? 'DMARC' : 'SPF') + ' record: ' + (errs ? errs + (errs === 1 ? ' error.' : ' errors.') : 'no syntax errors found.') + (isD ? '' : ' ' + res.lookups + ' direct DNS lookup terms.');
+    $('verdict').textContent = (isD ? 'DMARC' : 'SPF') + ' record: ' + (errs ? errs + (errs === 1 ? ' error.' : ' errors.') : res.late ? 'no errors, but p is not in second place. See the warning.' : 'no syntax errors found.') + (isD ? '' : ' ' + res.lookups + ' direct DNS lookup terms.');
     list('found', res.out);
     used_();
   });

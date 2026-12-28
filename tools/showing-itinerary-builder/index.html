@@ -186,7 +186,8 @@
   function text() {
     var c = compute(), lines = ['Showing itinerary'], client = $('it-client').value.trim(), date = $('it-date').value;
     if (client) lines.push('For: ' + client); if (date) lines.push('Date: ' + date);
-    c.rows.forEach(function (r, i) { lines.push((i + 1) + '. ' + fmt(r.arrive) + ' - ' + fmt(r.leave) + '  ' + r.a + (r.n ? ' (' + r.n + ')' : '')); });
+    if (isNaN(c.start)) lines.push('Times: set a start time');
+    c.rows.forEach(function (r, i) { lines.push((i + 1) + '. ' + (isNaN(r.arrive) ? '' : fmt(r.arrive) + ' - ' + fmt(r.leave) + '  ') + r.a + (r.n ? ' (' + r.n + ')' : '')); });
     if (!isNaN(c.end)) lines.push('Tour ends at ' + fmt(c.end));
     return lines.join('\n');
   }

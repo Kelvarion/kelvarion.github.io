@@ -59,6 +59,7 @@ Request was throttled but queue was full.</code> Roblox lists every code on its
 <tr><th>Code</th><th>What Roblox says</th><th>Retry?</th></tr>
 <tr><td>301 to 306</td><td>The request was throttled and its queue (30 requests each) was full, so it was dropped</td><td>Yes, after a wait, and send fewer requests</td></tr>
 <tr><td>502</td><td>API Services rejected the request with an error on Roblox's side. Roblox says to try again later</td><td>Yes, with backoff. 502 is not a throttle by itself</td></tr>
+<tr><td>404</td><td>The ordered data store for this request was not found. Roblox says to try again later</td><td>Yes, a few times, then report it</td></tr>
 <tr><td>501, 503 to 505</td><td>Roblox could not read the response or the key. Roblox says to try again later</td><td>Yes, a few times, then report it</td></tr>
 <tr><td>101 to 107</td><td>Your request is invalid: empty key, key over 50 characters, a value that cannot be stored, value too large</td><td>No, it fails the same way again</td></tr>
 <tr><td>403</td><td>Studio has no API access, so it cannot write to the store</td><td>No, turn on Studio Access to API Services in your experience settings</td></tr>
@@ -100,14 +101,14 @@ local MAX_BUDGET_WAIT = 10 -- seconds to wait for budget before giving up
 local READ = { Enum.DataStoreRequestType.StandardRead }
 local READ_AND_WRITE = { Enum.DataStoreRequestType.StandardRead, Enum.DataStoreRequestType.StandardWrite }
 
--- Worth trying again: 301-306 (queue full, request dropped) and 501-505 (Roblox says try again later,
+-- Worth trying again: 301-306 (queue full, request dropped), 404 and 501-505 (Roblox says try again later,
 -- 502 included). Anything else, such as 1xx, 403 or 509, fails the same way every time.
 local function retryable(message)
     local code = tonumber(string.match(tostring(message), &quot;^(%d+)&quot;))
     if code == nil then
         return true -- no code, for example a network error
     end
-    return (code &gt;= 301 and code &lt;= 306) or (code &gt;= 501 and code &lt;= 505)
+    return (code &gt;= 301 and code &lt;= 306) or code == 404 or (code &gt;= 501 and code &lt;= 505)
 end
 
 local function waitForBudget(requestTypes)
@@ -193,7 +194,9 @@ Use <code>UpdateAsync</code> and make the transform safe to run twice, as the on
 retrying when a newer one was asked for, and that older save answers <code>false</code>. It cannot see a save from
 another server: that needs a lock on the entry, as in the saving guide.</li>
 <li><strong>Shutdown.</strong> Roblox waits 30 seconds for <code>BindToClose</code> work, and this wrapper can wait up to
-15 seconds for one save. Lower <code>MAX_TRIES</code> in the shutdown path, and remember the players share one budget.</li>
+65 seconds for one save: up to 10 seconds for budget before each of its five tries, and up to 15 seconds in all between the tries.
+The requests themselves take time on top. Lower <code>MAX_TRIES</code> and <code>MAX_BUDGET_WAIT</code> in the shutdown path, and
+remember the players share one budget.</li>
 <li><strong>A load that failed.</strong> Never save a new empty record because a load failed. Stop and tell the player.</li>
 </ul>
 

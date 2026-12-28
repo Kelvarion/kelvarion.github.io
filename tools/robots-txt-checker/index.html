@@ -31,7 +31,7 @@
 {"@context": "https://schema.org", "@type": "WebApplication", "name": "Robots.txt tester and AI crawler checker", "url": "https://kelvarionworks.com/tools/robots-txt-checker/", "description": "Paste a robots.txt and test a URL path against Googlebot, Bingbot, GPTBot, ClaudeBot, PerplexityBot and more. See the matching rule, warnings and an AI block snippet.", "applicationCategory": "DeveloperApplication", "operatingSystem": "Any (runs in a web browser)", "isAccessibleForFree": true, "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}, "author": {"@type": "Organization", "name": "Kelvarion", "url": "https://kelvarionworks.com/", "sameAs": ["https://www.linkedin.com/company/147137014/"]}}
 </script>
 <script type="application/ld+json">
-{"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "How is the winning rule chosen?", "acceptedAnswer": {"@type": "Answer", "text": "The crawler uses the groups that name it, or the * group if none does. Within them the longest matching rule wins, and Allow wins a tie. This follows the robots.txt standard, RFC 9309."}}, {"@type": "Question", "name": "Does blocking a crawler keep a page out of search results?", "acceptedAnswer": {"@type": "Answer", "text": "No. Disallow stops crawling, but a blocked address can still be listed if other pages link to it. To keep a page out of results, let it be crawled and use a noindex tag."}}, {"@type": "Question", "name": "Do AI crawlers obey robots.txt?", "acceptedAnswer": {"@type": "Answer", "text": "GPTBot, ClaudeBot and PerplexityBot are documented by their operators as following it, but robots.txt is a request, not a lock. Fetches made on behalf of a user may be treated differently. Check each operator's current documentation."}}, {"@type": "Question", "name": "Why can I not enter my site address?", "acceptedAnswer": {"@type": "Answer", "text": "A web page cannot read another site from your browser, and this tool does not send anything to a server to fetch it for you. Open yourdomain.com/robots.txt and paste what you see."}}, {"@type": "Question", "name": "Is my file sent anywhere?", "acceptedAnswer": {"@type": "Answer", "text": "No. It is read in your browser, and the page-view counter on this site never receives it or the paths you test."}}]}
+{"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "How is the winning rule chosen?", "acceptedAnswer": {"@type": "Answer", "text": "The crawler uses the groups that name it, or the * group if none does. Some Google crawlers have a second name: Googlebot-Image, for example, uses the Googlebot group before the * group. Within them the longest matching rule wins, and Allow wins a tie. This follows the robots.txt standard, RFC 9309."}}, {"@type": "Question", "name": "Does blocking a crawler keep a page out of search results?", "acceptedAnswer": {"@type": "Answer", "text": "No. Disallow stops crawling, but a blocked address can still be listed if other pages link to it. To keep a page out of results, let it be crawled and use a noindex tag."}}, {"@type": "Question", "name": "Do AI crawlers obey robots.txt?", "acceptedAnswer": {"@type": "Answer", "text": "GPTBot, ClaudeBot and PerplexityBot are documented by their operators as following it, but robots.txt is a request, not a lock. Fetches made on behalf of a user may be treated differently. Check each operator's current documentation."}}, {"@type": "Question", "name": "Why can I not enter my site address?", "acceptedAnswer": {"@type": "Answer", "text": "A web page cannot read another site from your browser, and this tool does not send anything to a server to fetch it for you. Open yourdomain.com/robots.txt and paste what you see."}}, {"@type": "Question", "name": "Is my file sent anywhere?", "acceptedAnswer": {"@type": "Answer", "text": "No. It is read in your browser, and the page-view counter on this site never receives it or the paths you test."}}]}
 </script>
 <script defer src="/kw.js"></script><link rel="stylesheet" href="/assets/kwbar.css" id="kwbar-css"><link rel="stylesheet" href="/assets/phone.css" id="phone-css"></head>
 <body><div class="kwbar" role="region" aria-label="Current offers"><a class="kwbar-lead" href="/aeo/" data-track="offerbar_click" data-track-meta="aeo">Stuck in a Lovable/Bolt/Cursor/Expo loop? $80 fixed bug or $95 store rejection fix. Stripe or Fiverr Escrow, async</a><a href="/landlords/" data-track="offerbar_click" data-track-meta="landlords">Free landlord calculators and Excel Lites</a><a href="https://itch.io/s/235184?utm_source=site&amp;utm_campaign=winter_sale_70&amp;utm_content=offerbar" data-track="itch_click" data-track-meta="offerbar" target="_blank" rel="noopener">70% off Godot 4 sale, ends Jan 5</a></div>
@@ -72,7 +72,7 @@
 </section>
 
 <h2>Questions</h2>
-<details><summary>How is the winning rule chosen?</summary><p>The crawler uses the groups that name it, or the * group if none does. Within them the longest matching rule wins, and Allow wins a tie. This follows the robots.txt standard, RFC 9309.</p></details>
+<details><summary>How is the winning rule chosen?</summary><p>The crawler uses the groups that name it, or the * group if none does. Some Google crawlers have a second name: Googlebot-Image, for example, uses the Googlebot group before the * group. Within them the longest matching rule wins, and Allow wins a tie. This follows the robots.txt standard, RFC 9309.</p></details>
 <details><summary>Does blocking a crawler keep a page out of search results?</summary><p>No. Disallow stops crawling, but a blocked address can still be listed if other pages link to it. To keep a page out of results, let it be crawled and use a noindex tag.</p></details>
 <details><summary>Do AI crawlers obey robots.txt?</summary><p>GPTBot, ClaudeBot and PerplexityBot are documented by their operators as following it, but robots.txt is a request, not a lock. Fetches made on behalf of a user may be treated differently. Check each operator's current documentation.</p></details>
 <details><summary>Why can I not enter my site address?</summary><p>A web page cannot read another site from your browser, and this tool does not send anything to a server to fetch it for you. Open yourdomain.com/robots.txt and paste what you see.</p></details>
@@ -113,6 +113,8 @@
   var SAMPLE = "User-agent: *\nDisallow: /admin/\nDisallow: /*.pdf$\nAllow: /admin/help\n\nUser-agent: GPTBot\nUser-agent: ClaudeBot\nDisallow: /\n\nSitemap: https://www.example.com/sitemap.xml";
   var BOTS = ['Googlebot', 'Bingbot', 'GPTBot', 'ClaudeBot', 'PerplexityBot', 'Google-Extended', 'CCBot', '*'];
   var AI = ['GPTBot', 'ClaudeBot', 'PerplexityBot', 'Google-Extended', 'CCBot'];
+  // The second name Google lists for some of its crawlers (Google's common crawlers page, read 2026-12-27).
+  var ALSO = { 'googlebot-image': 'googlebot', 'googlebot-video': 'googlebot', 'googlebot-news': 'googlebot', 'google-inspectiontool': 'googlebot', 'google-cloudvertexbot': 'googlebot', 'googleother-image': 'googleother', 'googleother-video': 'googleother' };
   var used = false;
   function el(tag, text, cls) { var e = document.createElement(tag); e.textContent = text; if (cls) e.className = cls; return e; }
   function token(s) { s = s.trim().toLowerCase(); if (s.charAt(0) === '*') return '*'; var m = s.match(/^[a-z_-]+/); return m ? m[0] : ''; }
@@ -120,7 +122,9 @@
   function norm(s) { return encodeURI(s).replace(/%25([0-9a-f]{2})/gi, '%$1').replace(/%[0-9a-f]{2}/gi, function (x) { var c = String.fromCharCode(parseInt(x.slice(1), 16)); return /[A-Za-z0-9._~-]/.test(c) ? c : x.toUpperCase(); }); }
   // "*" matches any run, a final "$" anchors the end. No regular expression, so hostile input cannot stall the page.
   function matches(rule, path) {
-    var end = rule.slice(-1) === '$', parts = (end ? rule.slice(0, -1) : rule).split('*'), at = 0;
+    // In the address, and in a rule before its end, * and $ are ordinary characters: write them as %2A and %24 on both sides.
+    path = path.replace(/\*/g, '%2A').replace(/\$/g, '%24');
+    var end = rule.slice(-1) === '$', parts = (end ? rule.slice(0, -1) : rule).replace(/\$/g, '%24').split('*'), at = 0;
     if (path.indexOf(parts[0]) !== 0) return false;
     at = parts[0].length;
     if (parts.length === 1) return !end || at === path.length;
@@ -161,13 +165,15 @@
     return { groups: groups, maps: maps, warns: warns };
   }
   function test(file, bot, path) {
-    var name = token(bot), mine = file.groups.filter(function (g) { return g.agents.indexOf(name) >= 0; }), via = name;
-    if (!mine.length) { mine = file.groups.filter(function (g) { return g.agents.indexOf('*') >= 0; }); via = '*'; }
+    function named(a) { return file.groups.filter(function (g) { return g.agents.indexOf(a) >= 0; }); }
+    var name = token(bot), mine = named(name), via = name;
+    if (!mine.length && ALSO.hasOwnProperty(name)) { via = ALSO[name]; mine = named(via); }
+    if (!mine.length) { mine = named('*'); via = '*'; }
     if (path === '/robots.txt') return { allow: true, why: 'robots.txt itself is always allowed.' };
     if (!mine.length) return { allow: true, why: 'No group applies to this crawler, so everything is allowed.' };
     var best = null, len = -1;
     mine.forEach(function (g) { g.rules.forEach(function (r) { var p = norm(r.path); if (matches(p, path) && (p.length > len || (p.length === len && r.allow))) { best = r; len = p.length; } }); });
-    var group = via === '*' ? 'the * group' : 'the group naming it';
+    var group = via === '*' ? 'the * group' : via !== name ? 'the ' + (via === 'googlebot' ? 'Googlebot' : 'GoogleOther') + ' group' : 'the group naming it';
     if (!best) return { allow: true, why: 'No rule in ' + group + ' matches this path.' };
     return { allow: best.allow, why: 'Line ' + best.n + ': ' + (best.allow ? 'Allow: ' : 'Disallow: ') + best.path + ' (from ' + group + ')' };
   }

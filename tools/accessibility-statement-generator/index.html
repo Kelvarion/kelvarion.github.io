@@ -74,7 +74,7 @@ function one(v){return String(v||"").replace(/\s+/g," ").trim()}
 function esc(v){return v.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;")}
 function blocks(d){
   var org=one(d.org)||"[Organisation name]",url=one(d.url),b=[["h","Accessibility statement"]];
-  b.push(["p",org+" wants as many people as possible to be able to use "+(url||"this website")+". We aim to meet "+d.standard+" of the Web Content Accessibility Guidelines."]);
+  b.push(["p",org+" wants as many people as possible to be able to use "+(url||"this website")+". We aim to meet "+d.standard.replace("WCAG","the Web Content Accessibility Guidelines (WCAG)")+"."]);
   b.push(["h2","Current status"]);
   b.push(["p",d.status==="full"?"The website fully conforms to "+d.standard+".":d.status==="partial"?"The website partially conforms to "+d.standard+": some parts do not yet meet it.":"We have not yet assessed the website against "+d.standard+"."]);
   var how={self:"This is based on our own review",external:"This is based on an assessment by an outside party",auto:"This is based on automated checks only, which cannot find every problem"}[d.method];

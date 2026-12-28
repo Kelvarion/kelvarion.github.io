@@ -1,6 +1,6 @@
 (function () {
   "use strict";
-  const { format } = window.QuoteCalc;
+  const { format, num } = window.QuoteCalc;
   const { weights, shipping } = window.ShippingMath;
   // Only for its copy-to-clipboard box; this page has no business details.
   const profile = window.KelvarionProfile;
@@ -10,7 +10,7 @@
   const MAX_TEXT = 100;
 
   const defaults = () => ({
-    name: "", length: "14", width: "12", height: "11", lb: "2", oz: "8", divisor: "139", over: "1728",
+    name: "", length: "14", width: "12", height: "11", lb: "2", oz: "8", carrier: "usps", divisor: "139", over: "1728",
     price: "30", cogs: "8", packaging: "1.25", label: "9", charge: "", feePct: "10", fixedFee: "0.45", margin: "20",
   });
   const text = (value) => typeof value === "string" && value.length <= MAX_TEXT;
@@ -54,7 +54,9 @@
   const readHistory = () => read(HISTORY_KEY, (list) => (Array.isArray(list) ? list.map(clean).filter(Boolean).slice(0, MAX_SAVED) : null)) || [];
 
   const scenario = window.KelvarionScenario;
+  const presets = [...$("preset").options];
   const SHARED = {
+    carrier: presets.map((o) => o.value),
     length: 1e5, width: 1e5, height: 1e5, lb: 1e5, oz: 1e5, divisor: 1e6, over: 1e9, price: 1e9, cogs: 1e9, packaging: 1e8,
     label: 1e8, charge: 1e8, feePct: 100, fixedFee: 1e8, margin: 100,
   };
@@ -76,6 +78,20 @@
   const inches = (n) => `${Math.round(n * 100) / 100} in`;
   const pounds = (n) => n === null ? "—" : `${Math.round(n * 100) / 100} lb`;
   const margin = (s) => (s === null || s.marginPct === null ? "—" : `${s.marginPct.toFixed(1)}%`);
+
+  // The carrier chosen, as long as the numbers are still its own. UPS daily rates and FedEx share theirs.
+  function carrier() {
+    const numbers = `${num(state.divisor, 1000)}|${num(state.over, 1e7)}`;
+    return presets.find((o) => o.dataset.rule === numbers && (o.value === state.carrier || o.value === "usps")) || presets.at(-1);
+  }
+
+  function rule() {
+    const o = carrier();
+    if (o.value) return o.textContent;
+    const divisor = num(state.divisor, 1000);
+    const over = num(state.over, 1e7);
+    return divisor ? `My own numbers: ${divisor}, ${over ? `over ${over.toLocaleString("en-US")} cu in` : "any size"}` : "My own numbers: no divisor";
+  }
 
   function drawRows(r) {
     const columns = r ? [r.paid, r.free, r.requiredSale] : [null, null, null];
@@ -100,6 +116,7 @@
     $("e-name").textContent = state.name;
     $("e-date").textContent = new Date().toLocaleDateString("en-CA");
     $("e-box").textContent = w.cubic ? `${w.sides.join(" × ")} in, ${w.cubic.toLocaleString("en-US")} cu in` : "—";
+    $("e-rule").textContent = rule();
     $("e-actual").textContent = pounds(w.actual);
     $("e-dim").textContent = w.applies ? pounds(w.dim) : "Does not apply";
     $("e-billable").textContent = pounds(w.billable);
@@ -120,10 +137,7 @@
     $("jump-total").textContent = pounds(w.billable);
   }
 
-  const preset = () => {
-    const value = `${state.divisor}|${state.over}`;
-    $("preset").value = [...$("preset").options].some((o) => o.value === value) ? value : "";
-  };
+  const preset = () => ($("preset").value = carrier().value);
 
   function changed() {
     draw();
@@ -151,8 +165,9 @@
   }
 
   $("preset").addEventListener("change", () => {
-    if (!$("preset").value) return;
-    const [divisor, over] = $("preset").value.split("|");
+    state.carrier = $("preset").value;
+    if (!state.carrier) return changed();
+    const [divisor, over] = $("preset").selectedOptions[0].dataset.rule.split("|");
     Object.assign(state, { divisor, over });
     render();
     changed();
@@ -250,6 +265,7 @@
     return [
       "Shipping summary" + (state.name ? ": " + state.name : ""),
       w.cubic ? `Box ${w.sides.join(" × ")} in, actual ${pounds(w.actual)}, ${w.billable === null ? "no billable weight: " + $("e-flag").textContent : "billable " + pounds(w.billable)}${w.billable === null ? "" : w.capped ? " (the USPS 70-pound price)" : w.byBox ? " (set by box size)" : ""}` : `Actual weight ${pounds(w.actual)}`,
+      `Carrier rule: ${rule()}`,
       `Buyer pays shipping: profit ${format(r.paid.profit)} (${margin(r.paid)} margin) on ${format(r.paid.revenue)}`,
       `Free shipping at the same price: profit ${format(r.free.profit)} (${margin(r.free)} margin)`,
       r.required !== null && `Price needed with free shipping: ${format(r.required)}`,

@@ -53,7 +53,7 @@
       offer.discountPct = (1 - total / (price * size)) * 100;
       if (offer.discountPct < 0) return { problem: "The bundle price is higher than buying the units one at a time." };
     } else {
-      const amount = v.type === "dollar" ? toCents(v.amount) : Math.round((price * num(v.amount, 100)) / 100);
+      const amount = v.type === "dollar" ? toCents(v.amount) : Math.round((price * num(v.amount, 100)) / 100 + 1e-7);
       if (!amount) return { problem: "Enter the discount." };
       if (amount >= price) return { problem: "The discount is as big as the price." };
       offer = deal(price - amount, 1);
