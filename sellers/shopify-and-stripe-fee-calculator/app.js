@@ -71,7 +71,7 @@
   }
 
   // A negative entry counts as zero in the sums, so it is not echoed back.
-  const shown = (value) => String(value).trim().replace(/^-.*/, "") || "0";
+  const shown = (value) => !window.QuoteCalc.fine(value) ? "—" : String(value).trim().replace(/^-.*/, "") || "0";
   const ready = () => toCents(state.price) > 0;
   const percent = (n) => (n === null ? "n/a" : `${n.toFixed(1)}%`);
   const priceText = (cents) => (cents === null ? "Not possible at these rates" : format(cents));

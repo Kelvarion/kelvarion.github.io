@@ -140,10 +140,14 @@
     $("s-contract").textContent = state.contract ? "Changes quote or contract " + state.contract : "";
     $("s-description").textContent = state.description;
     $("s-reason").textContent = state.reason ? "Reason: " + state.reason : "";
-    $("s-lines").replaceChildren(...t.lines.filter((l) => l.desc || l.amount).map((l) => {
+    // A line whose own boxes cannot be used stays on the sheet, and its amount turns into a dash.
+    const { fine, num } = window.QuoteCalc;
+    const usable = (l) => fine(l.qty, l.price) && !(num(l.qty) > 1e5);
+    const markupFits = fine(state.markup) && !(num(state.markup) > 1000);
+    $("s-lines").replaceChildren(...t.lines.filter((l) => l.desc || l.amount || !usable(l)).map((l) => {
       const tr = document.createElement("tr");
       tr.append(el("td", (KINDS[l.kind] || "") + (l.desc || "Item") + (l.credit ? " (credit)" : "")), el("td", l.qty), el("td", format(l.amount)));
-      if (window.QuoteCalc.fine?.(l.qty, l.price, state.markup) && !(window.QuoteCalc.num(l.qty) > 1e5)) tr.dataset.own = "1";
+      if (usable(l) && markupFits) tr.dataset.own = "1";
       return tr;
     }));
     $("s-change").textContent = $("jump-total").textContent = format(t.change);

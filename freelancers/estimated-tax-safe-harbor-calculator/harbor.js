@@ -36,6 +36,7 @@
   // What stops the figures being used, or an empty string.
   function problem(v) {
     if (!toCents(v.curTax)) return "Enter your expected total tax for 2026.";
+    if (empty(v) && !["1", "2"].includes(v.noReturn)) return "There is no 2025 tax in the first box. Answer the question next to it: why is there no 2025 figure?";
     return noTax(v) && !["1", "2"].includes(v.fullYear) ? (zeroTax(v) ? "Your 2025 tax was zero" : "You had no 2025 tax") + ". Say under the 2025 tax whether you were a US citizen or resident all year and the tax year covered 12 months. If so, nothing is required for 2026." : "";
   }
 

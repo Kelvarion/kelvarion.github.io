@@ -1,6 +1,6 @@
 (function () {
   "use strict";
-  const { format, num } = window.QuoteCalc;
+  const { format, num, fine } = window.QuoteCalc;
   const { concrete, concreteJob } = window.TradeMath;
   const KEY = "kelvarion.concrete.v1";
   // Prices and markup carry over to the next estimate; the customer and sizes do not.
@@ -69,6 +69,11 @@
   // Never show a real pour as 0.00 yards.
   const yd = (n) => (n > 0 ? Math.max(n, 0.01) : 0).toFixed(2) + " cu yd";
 
+  // The sheet names no size and no amount from a box that cannot be used or is over its limit.
+  const SIZES = { slab: ["length", "width", "thick"], footing: ["length", "width", "thick"], round: ["diameter", "depth", "count"] };
+  const sizeFits = () => SIZES[state.shape].every((f) => fine(state[f]) && !(num(state[f]) > 1e5));
+  const wasteFits = () => fine(state.waste) && !(num(state.waste) > 100);
+
   // The size in words, using only the numbers that shape needs.
   function sizeText() {
     const n = (f) => num(state[f], 1e5);
@@ -102,8 +107,8 @@
     $("s-date").textContent = state.date;
     $("s-for").textContent = [state.client && "For " + state.client, state.address].filter(Boolean).join(", ");
     $("s-description").textContent = state.description;
-    $("s-size").textContent = a.feet ? sizeText() : "";
-    $("s-amount").textContent = a.feet ? `Concrete: ${yd(a.yards)}, including waste` : "";
+    $("s-size").textContent = a.feet && sizeFits() ? sizeText() : "";
+    $("s-amount").textContent = a.feet && sizeFits() && wasteFits() ? `Concrete: ${yd(a.yards)}, including waste` : "";
     $("s-price-row").hidden = !a.feet || !a.job.price;
     $("s-price").textContent = format(a.job.price);
   }

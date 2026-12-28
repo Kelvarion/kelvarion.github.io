@@ -21,7 +21,9 @@
     const capped = usps && byBox && dim > USPS_TOP;
     const [a, b, long] = [v.length, v.width, v.height].map((s) => num(s, 999)).sort((x, y) => x - y);
     const around = cubic ? long + 2 * (a + b) : 0;
-    return { sides, cubic, actual, dim, billable: capped ? Math.max(USPS_TOP, actual) : byBox ? dim : actual, byBox, applies, usps, capped, around };
+    // USPS refuses parcels over 70 lb or 130 in. Over 108 in its oversized price applies whatever the weight. No billable weight then.
+    const noWeight = usps && (actual > USPS_TOP || around > 108);
+    return { sides, cubic, actual, dim, billable: noWeight ? null : capped ? Math.max(USPS_TOP, actual) : byBox ? dim : actual, byBox, applies, usps, capped, around };
   }
 
   function shipping(v) {

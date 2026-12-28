@@ -20,7 +20,8 @@
     const text = value.includes("/") && root.QuoteCalc ? String(Number(root.QuoteCalc.num(value).toFixed(6))) : plain(value);
     if (text === "") return "";
     if (text.length > 15 || !/^(\d+(\.\d*)?|\.\d+)$/.test(text)) return null;
-    return Number(text) > rule ? String(rule) : text;
+    // A number over the limit is carried as typed, never cut to the limit: the page marks its box. A choice has to be one of its values.
+    return Number(text) > rule && rule <= 1 ? null : text;
   }
 
   function encode(values, fields) {

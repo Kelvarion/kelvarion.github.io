@@ -71,7 +71,8 @@
   }
 
   const sum = (d) => statement(d.deposit, d.interest, d.items);
-  const listed = (d) => d.items.filter((i) => i.desc || toCents(i.amount));
+  // A deduction whose amount cannot be read stays in the letter, with a dash.
+  const listed = (d) => d.items.filter((i) => i.desc || toCents(i.amount) || !window.QuoteCalc.fine(i.amount));
   const label = (i) => (i.desc ? `${i.category}: ${i.desc}` : i.category);
   const ready = () => toCents(state.deposit) > 0;
   const net = (t) => (t.owed ? ["Remaining balance owed", t.owed] : ["Net refund due", t.refund]);

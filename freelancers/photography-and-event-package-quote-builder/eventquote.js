@@ -2,7 +2,7 @@
 (function (root) {
   "use strict";
   const node = typeof module !== "undefined" && module.exports;
-  const { toCents, num } = node ? require("../quote-tool/calc.js") : root.QuoteCalc;
+  const { toCents, num, fine: usable } = node ? require("../quote-tool/calc.js") : root.QuoteCalc;
 
   const money = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
   const dollars = (cents) => money.format(cents / 100);
@@ -15,7 +15,8 @@
   // The priced lines of a quote: the package first, then each add-on with an amount or a name.
   function lines(q) {
     const flat = toCents(q.flat);
-    const hours = num(q.hours, 1e4);
+    // Hours over the limit are not cut to it: they count as nothing, and the box is marked.
+    const hours = num(q.hours) > 1e4 ? 0 : num(q.hours);
     const hourly = Math.round(hours * num(q.rate) * 100 + 1e-7);
     const name = `${q.eventType || "Event"} coverage`;
     const out = [];
@@ -25,8 +26,10 @@
     for (const a of q.addons) {
       const count = quantity(a.qty);
       const cents = Math.round(count * num(a.price) * 100 + 1e-7);
-      if (!a.desc && !cents) continue;
-      const each = count !== 1 && num(a.price) ? ` (${count} × ${unitPrice(a.price)})` : "";
+      // An add-on with a box that cannot be used stays on the quote, without the numbers.
+      const fits = usable(a.qty, a.price) && !(num(a.qty) > 1e5);
+      if (!a.desc && !cents && fits) continue;
+      const each = fits && count !== 1 && num(a.price) ? ` (${count} × ${unitPrice(a.price)})` : "";
       out.push({ desc: (a.desc || "Add-on") + each, cents });
     }
     return out;
