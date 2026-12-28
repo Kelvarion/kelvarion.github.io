@@ -9,7 +9,7 @@
   // A fixed fee ignores the quantity. Hours and months default to nothing, not one.
   function amount(line) {
     // Rounded once, after multiplying: 1,000 at $0.385 is $385.00.
-    return line.type === "fixed" ? toCents(line.rate) : Math.round(num(line.qty, 1e5) * num(line.rate) * 100 + 1e-7);
+    return line.type === "fixed" ? toCents(line.rate) : Math.round((num(line.qty) > 1e5 ? 0 : num(line.qty)) * num(line.rate) * 100 + 1e-7);
   }
 
   // Discount comes off first, tax applies to what is left, then money already received.

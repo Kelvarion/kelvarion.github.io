@@ -31,8 +31,8 @@
         <h2 id="h-0">Your product and run</h2>
         <p class="hint">The boxes start with made-up example figures. Replace them with yours.</p>
         <div class="grid">
-          <label>Unit cost, materials and making ($) <input data-field="cost" inputmode="decimal"></label>
-          <label>Units in one production run (minimum order) <input data-field="moq" inputmode="decimal"></label>
+          <label>Unit cost, materials and making ($) <input data-field="cost" data-max="100000" inputmode="decimal"></label>
+          <label>Units in one production run (minimum order) <input data-field="moq" data-max="1000000" inputmode="decimal"></label>
         </div>
         <p class="hint">The run is the smallest quantity you have to make or buy at once.</p>
       </section>
@@ -40,10 +40,10 @@
       <section aria-labelledby="h-1">
         <h2 id="h-1">Selling direct</h2>
         <div class="grid">
-          <label>Retail price ($) <input data-field="price" inputmode="decimal"></label>
-          <label>Platform and card fees (% of price) <input data-field="retailPct" inputmode="decimal"></label>
-          <label>Shipping and packaging per unit ($) <input data-field="retailShip" inputmode="decimal"></label>
-          <label>Ad cost per unit sold ($) <input data-field="retailAds" inputmode="decimal"></label>
+          <label>Retail price ($) <input data-field="price" data-max="100000" inputmode="decimal"></label>
+          <label>Platform and card fees (% of price) <input data-field="retailPct" data-max="100" inputmode="decimal"></label>
+          <label>Shipping and packaging per unit ($) <input data-field="retailShip" data-max="100000" inputmode="decimal"></label>
+          <label>Ad cost per unit sold ($) <input data-field="retailAds" data-max="100000" inputmode="decimal"></label>
         </div>
         <p class="hint">Use what you actually pay per sale, not what the buyer pays for shipping.</p>
       </section>
@@ -51,9 +51,9 @@
       <section aria-labelledby="h-2">
         <h2 id="h-2">Selling wholesale</h2>
         <div class="grid">
-          <label>Wholesale price per unit ($) <input data-field="wholesale" inputmode="decimal"></label>
-          <label>Marketplace commission or fees (%) <input data-field="wholesalePct" inputmode="decimal"></label>
-          <label>Shipping and packaging per unit ($) <input data-field="wholesaleShip" inputmode="decimal"></label>
+          <label>Wholesale price per unit ($) <input data-field="wholesale" data-max="100000" inputmode="decimal"></label>
+          <label>Marketplace commission or fees (%) <input data-field="wholesalePct" data-max="100" inputmode="decimal"></label>
+          <label>Shipping and packaging per unit ($) <input data-field="wholesaleShip" data-max="100000" inputmode="decimal"></label>
           <label>One-off costs: samples, show, line sheet ($) <input data-field="setup" inputmode="decimal"></label>
         </div>
         <p class="hint">Leave commission at 0 if you sell to shops directly.</p>

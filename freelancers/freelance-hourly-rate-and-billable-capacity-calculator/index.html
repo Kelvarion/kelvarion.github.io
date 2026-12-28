@@ -34,7 +34,7 @@
         <div class="grid">
           <label>Take-home you want a year, after tax ($) <input autocomplete="off" data-field="takeHome" inputmode="decimal" placeholder="e.g. 70000"></label>
           <label>Overhead a year ($) <input autocomplete="off" data-field="overhead" inputmode="decimal" placeholder="Software, insurance, gear, health"></label>
-          <label>Effective tax rate on profit (%) <input autocomplete="off" data-field="taxPct" inputmode="decimal" value="25"></label>
+          <label>Effective tax rate on profit (%) <input autocomplete="off" data-field="taxPct" data-max="100" inputmode="decimal" value="25"></label>
         </div>
         <p class="hint">25% is only a starting figure. For your own, use the <a href="/freelancers/quarterly-estimated-tax-and-set-aside-calculator/" data-track="setaside_tool_clicked" data-track-meta="capacity">quarterly tax calculator</a> and divide its estimated tax for the year by its net profit.</p>
       </section>
@@ -42,10 +42,10 @@
       <section aria-labelledby="h-time">
         <h2 id="h-time">Your time</h2>
         <div class="grid">
-          <label>Working hours a week <input autocomplete="off" data-field="hoursWeek" inputmode="decimal" value="40"></label>
-          <label>Weeks off: vacation, holidays, sick <input autocomplete="off" data-field="weeksOff" inputmode="decimal" value="5"></label>
-          <label>Billable utilization (%) <input autocomplete="off" data-field="utilization" inputmode="decimal" value="65"></label>
-          <label>Hours in a monthly retainer <input autocomplete="off" data-field="retainerHours" inputmode="decimal" value="20"></label>
+          <label>Working hours a week <input autocomplete="off" data-field="hoursWeek" data-max="168" inputmode="decimal" value="40"></label>
+          <label>Weeks off: vacation, holidays, sick <input autocomplete="off" data-field="weeksOff" data-max="52" inputmode="decimal" value="5"></label>
+          <label>Billable utilization (%) <input autocomplete="off" data-field="utilization" data-max="100" inputmode="decimal" value="65"></label>
+          <label>Hours in a monthly retainer <input autocomplete="off" data-field="retainerHours" data-max="744" inputmode="decimal" value="20"></label>
         </div>
         <p class="hint">Utilization is the share of working hours a client pays for. Sales, invoicing and admin take the rest. 65% is an assumption to start from, so change it to match your own time records.</p>
         <button type="button" id="reset">Reset figures</button>

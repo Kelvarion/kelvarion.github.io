@@ -38,6 +38,7 @@
     const bundle = v.type === "bundle";
     $("amount-box").hidden = bundle;
     for (const box of document.querySelectorAll(".bundle-only")) box.hidden = !bundle;
+    document.querySelector('[data-field="amount"]').dataset.max = v.type === "dollar" ? "" : "100";
     $("amount-label").textContent = v.type === "dollar" ? "Discount ($)" : "Discount (%)";
     const r = promo(v);
     const ok = !r.problem;

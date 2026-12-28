@@ -33,16 +33,16 @@
           <label>Project name <input data-field="name"></label>
           <label>I want to <select data-field="mode"><option value="fee">Check a fee</option><option value="target">Find a fee for a target margin</option></select></label>
           <label id="fee-row">Quoted fee ($) <input data-field="fee" inputmode="decimal" placeholder="e.g. 5000"></label>
-          <label id="target-row">Target net margin (%) <input data-field="target" inputmode="decimal" placeholder="e.g. 30"></label>
+          <label id="target-row">Target net margin (%) <input data-field="target" data-max="1000" inputmode="decimal" placeholder="e.g. 30"></label>
         </div>
       </section>
 
       <section aria-labelledby="h-time">
         <h2 id="h-time">Time</h2>
         <div class="grid">
-          <label>Estimated billable hours <input data-field="billable" inputmode="decimal" placeholder="e.g. 40"></label>
-          <label>Unbillable PM and admin hours <input data-field="admin" inputmode="decimal" placeholder="e.g. 8"></label>
-          <label>Revision buffer (%) <input data-field="buffer" inputmode="decimal" placeholder="e.g. 25"></label>
+          <label>Estimated billable hours <input data-field="billable" data-max="100000" inputmode="decimal" placeholder="e.g. 40"></label>
+          <label>Unbillable PM and admin hours <input data-field="admin" data-max="100000" inputmode="decimal" placeholder="e.g. 8"></label>
+          <label>Revision buffer (%) <input data-field="buffer" data-max="500" inputmode="decimal" placeholder="e.g. 25"></label>
           <label>Your internal cost per hour ($) <input data-field="cost" inputmode="decimal" placeholder="e.g. 50"></label>
         </div>
         <p class="hint">Internal cost is what an hour costs you: pay you want or wages, plus overhead. The buffer is added to billable and unbillable hours.</p>
@@ -81,7 +81,7 @@
           <div><dt>Effective hourly rate</dt><dd id="m-effective"></dd></div>
           <div><dt>Break-even hours</dt><dd id="m-breakeven"></dd></div>
         </dl>
-        <p id="m-note"></p>
+        <p id="m-note" data-verdict=""></p>
       </article>
       <button type="button" id="print" class="screen primary">Print internal deal sheet</button>
       <button type="button" id="copy-text" class="screen">Copy summary</button>

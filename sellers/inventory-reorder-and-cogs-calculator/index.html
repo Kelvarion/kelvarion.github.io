@@ -32,11 +32,11 @@
         <div class="grid">
           <label>SKU or item name <input data-field="sku"></label>
           <label>Units on hand now <input data-field="onHand" inputmode="decimal" placeholder="e.g. 80"></label>
-          <label>Average units sold a day <input data-field="daily" inputmode="decimal" placeholder="e.g. 4"></label>
-          <label>Peak units sold a day <input data-field="peak" inputmode="decimal" placeholder="same as average"></label>
-          <label>Average supplier lead time (days) <input data-field="lead" inputmode="decimal" placeholder="e.g. 10"></label>
-          <label>Longest lead time (days) <input data-field="maxLead" inputmode="decimal" placeholder="same as average"></label>
-          <label>Days of cover to restock <input data-field="cover" inputmode="decimal"></label>
+          <label>Average units sold a day <input data-field="daily" data-max="1000000" inputmode="decimal" placeholder="e.g. 4"></label>
+          <label>Peak units sold a day <input data-field="peak" data-max="1000000" inputmode="decimal" placeholder="same as average"></label>
+          <label>Average supplier lead time (days) <input data-field="lead" data-max="3650" inputmode="decimal" placeholder="e.g. 10"></label>
+          <label>Longest lead time (days) <input data-field="maxLead" data-max="3650" inputmode="decimal" placeholder="same as average"></label>
+          <label>Days of cover to restock <input data-field="cover" data-max="3650" inputmode="decimal"></label>
           <label>Landed cost per unit, item plus inbound shipping ($) <input data-field="landed" inputmode="decimal" placeholder="0.00"></label>
           <label>Selling price per unit ($) <input data-field="price" inputmode="decimal" placeholder="0.00"></label>
         </div>

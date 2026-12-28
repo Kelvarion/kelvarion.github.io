@@ -92,6 +92,7 @@
       add("freq", "Paid", select);
       add("amount", "Gross pay per period ($)", input(true));
       const hours = add("hours", "Hours a week", input(true));
+      hours.querySelector("input").dataset.max = "100";
       hours.hidden = a.freq !== "hourly";
       add("debt", "Monthly debt payments ($, optional)", input(true));
       section.append(el("h2", `Applicant ${i + 1}`), grid);

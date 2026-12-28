@@ -152,8 +152,10 @@ td.r,th.r{text-align:right;white-space:nowrap}
     if (lc >= 0 && ld >= 0) { if (lc > ld) s = s.replace(/\./g, '').replace(',', '.'); else s = s.replace(/,/g, ''); }
     else if (lc >= 0) { var cm = s.split(',').length - 1, after = s.length - lc - 1; if (cm === 1 && (after === 1 || after === 2)) s = s.replace(',', '.'); else s = s.replace(/,/g, ''); }
     else if (ld >= 0) { if (s.split('.').length - 1 > 1) s = s.replace(/\./g, ''); }
-    var v = parseFloat(s); if (!isFinite(v)) return NaN;
-    var c = Math.round(v * 100); return neg ? -c : c;
+    // Counted in whole cents from the digits themselves: 1.005 is 1.01.
+    var at = s.split('.'), dec = (at[1] || '') + '000', c = Number((at[0] || '0') + dec.slice(0, 2)) + (dec[2] >= '5' ? 1 : 0);
+    if (c > 9e15) return NaN;
+    return neg ? -c : c;
   }
   function money(c) { var neg = c < 0; c = Math.abs(c); var w = Math.floor(c / 100), p = c % 100; return (neg ? '-' : '') + $('cur').value + w.toLocaleString('en-US') + '.' + (p < 10 ? '0' : '') + p; }
   function plain(c) { var neg = c < 0; c = Math.abs(c); var p = c % 100; return (neg ? '-' : '') + Math.floor(c / 100) + '.' + (p < 10 ? '0' : '') + p; }

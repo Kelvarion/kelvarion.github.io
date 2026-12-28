@@ -33,9 +33,9 @@
         <p class="hint">The boxes start with made-up example figures. Replace them with yours.</p>
         <div class="grid">
           <label>Purchase price ($) <input data-field="price" inputmode="decimal"></label>
-          <label>Down payment (%) <input data-field="downPct" inputmode="decimal"></label>
-          <label>Interest rate (%) <input data-field="rate" inputmode="decimal"></label>
-          <label>Loan term (years) <input data-field="years" inputmode="decimal"></label>
+          <label>Down payment (%) <input data-field="downPct" data-max="100" inputmode="decimal"></label>
+          <label>Interest rate (%) <input data-field="rate" data-max="30" inputmode="decimal"></label>
+          <label>Loan term (years) <input data-field="years" data-max="50" inputmode="decimal"></label>
           <label>Closing costs and up-front repairs ($) <input data-field="closing" inputmode="decimal"></label>
         </div>
         <p class="hint">Use a lender's quote when you have one.</p>
@@ -45,10 +45,10 @@
         <h2 id="h-1">While you live there</h2>
         <div class="grid">
           <label>Rent from the other units a month ($) <input data-field="otherRent" inputmode="decimal"></label>
-          <label>Vacancy (%) <input data-field="vacancy" inputmode="decimal"></label>
+          <label>Vacancy (%) <input data-field="vacancy" data-max="100" inputmode="decimal"></label>
           <label>Property tax and insurance a year ($) <input data-field="taxIns" inputmode="decimal"></label>
           <label>Mortgage insurance a month ($) <input data-field="pmi" inputmode="decimal"></label>
-          <label>Repair reserve (% of rent from units) <input data-field="reservePct" inputmode="decimal"></label>
+          <label>Repair reserve (% of rent from units) <input data-field="reservePct" data-max="100" inputmode="decimal"></label>
           <label>Utilities and fees you pay a month ($) <input data-field="utilities" inputmode="decimal"></label>
         </div>
         <p class="hint">Mortgage insurance is often charged on low down payments.</p>

@@ -33,11 +33,11 @@
         <div class="grid">
           <label>Property name or address <input data-field="name"></label>
           <label>Average nightly rate ($) <input data-field="nightly" inputmode="decimal" placeholder="e.g. 150"></label>
-          <label>Expected occupancy (%) <input data-field="occupancy" inputmode="decimal" placeholder="e.g. 60"></label>
-          <label>Average stay (nights) <input data-field="stay" inputmode="decimal" placeholder="e.g. 3"></label>
+          <label>Expected occupancy (%) <input data-field="occupancy" data-max="100" inputmode="decimal" placeholder="e.g. 60"></label>
+          <label>Average stay (nights) <input data-field="stay" data-max="365" inputmode="decimal" placeholder="e.g. 3"></label>
           <label>Cleaning fee charged per stay ($) <input data-field="cleaningFee" inputmode="decimal" placeholder="0.00"></label>
           <label>Your cleaning cost per turnover ($) <input data-field="cleaningCost" inputmode="decimal" placeholder="0.00"></label>
-          <label>Platform host fee (%) <input data-field="platform" inputmode="decimal" placeholder="e.g. 3"></label>
+          <label>Platform host fee (%) <input data-field="platform" data-max="100" inputmode="decimal" placeholder="e.g. 3"></label>
         </div>
         <p class="hint">Host fees differ by platform and fee structure. Enter the percentage from your own payout statement. It is applied to nightly revenue plus cleaning fees.</p>
       </section>
@@ -49,7 +49,7 @@
           <label>Utilities and internet a month ($) <input data-field="utilities" inputmode="decimal" placeholder="0.00"></label>
           <label>Supplies and consumables a month ($) <input data-field="supplies" inputmode="decimal" placeholder="0.00"></label>
           <label>Insurance and license reserve a month ($) <input data-field="reserve" inputmode="decimal" placeholder="0.00"></label>
-          <label>Management fee (% of nightly revenue, optional) <input data-field="management" inputmode="decimal" placeholder="0"></label>
+          <label>Management fee (% of nightly revenue, optional) <input data-field="management" data-max="100" inputmode="decimal" placeholder="0"></label>
           <label>Total cash invested up front ($) <input data-field="invested" inputmode="decimal" placeholder="down payment, furniture, closing"></label>
         </div>
         <p class="hint">Add property tax, HOA dues and repairs to the monthly figure they fit, if your mortgage payment does not already include them.</p>
@@ -58,8 +58,8 @@
       <section aria-labelledby="h-range">
         <h2 id="h-range">Slow and busy comparison</h2>
         <div class="grid">
-          <label>Low occupancy (%) <input data-field="low" inputmode="decimal" placeholder="15 points under"></label>
-          <label>Peak occupancy (%) <input data-field="peak" inputmode="decimal" placeholder="15 points over"></label>
+          <label>Low occupancy (%) <input data-field="low" data-max="100" inputmode="decimal" placeholder="15 points under"></label>
+          <label>Peak occupancy (%) <input data-field="peak" data-max="100" inputmode="decimal" placeholder="15 points over"></label>
         </div>
       </section>
 

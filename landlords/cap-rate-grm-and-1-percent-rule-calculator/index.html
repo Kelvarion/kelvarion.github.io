@@ -34,8 +34,8 @@
           <label>Asking price ($) <input autocomplete="off" data-field="price" inputmode="decimal" placeholder="e.g. 200000"></label>
           <label>Monthly rent ($) <input autocomplete="off" data-field="rent" inputmode="decimal" placeholder="e.g. 1800"></label>
           <label>Other income a month ($, optional) <input autocomplete="off" data-field="other" inputmode="decimal" placeholder="Parking, laundry"></label>
-          <label>Vacancy % <input autocomplete="off" data-field="vacancyPct" inputmode="decimal" value="5"></label>
-          <label>Your target cap rate % <input autocomplete="off" data-field="targetCap" inputmode="decimal" value="7.5"></label>
+          <label>Vacancy % <input autocomplete="off" data-field="vacancyPct" data-max="100" inputmode="decimal" value="5"></label>
+          <label>Your target cap rate % <input autocomplete="off" data-field="targetCap" data-max="100" inputmode="decimal" value="7.5"></label>
         </div>
       </section>
 
@@ -46,11 +46,11 @@
             <option value="percent">One percentage</option>
             <option value="items">Item by item</option>
           </select></label>
-          <label class="by-percent">Expenses, % of income collected <input autocomplete="off" data-field="expensePct" inputmode="decimal" value="40"></label>
+          <label class="by-percent">Expenses, % of income collected <input autocomplete="off" data-field="expensePct" data-max="100" inputmode="decimal" value="40"></label>
           <label class="by-items" hidden>Property tax a year ($) <input autocomplete="off" data-field="taxYear" inputmode="decimal"></label>
           <label class="by-items" hidden>Insurance a year ($) <input autocomplete="off" data-field="insuranceYear" inputmode="decimal"></label>
           <label class="by-items" hidden>Repairs and CapEx a year ($) <input autocomplete="off" data-field="repairsYear" inputmode="decimal"></label>
-          <label class="by-items" hidden>Management, % of income collected <input autocomplete="off" data-field="managementPct" inputmode="decimal"></label>
+          <label class="by-items" hidden>Management, % of income collected <input autocomplete="off" data-field="managementPct" data-max="100" inputmode="decimal"></label>
           <label class="by-items" hidden>HOA, utilities and other a year ($) <input autocomplete="off" data-field="otherYear" inputmode="decimal"></label>
         </div>
         <p class="hint">The 40%, 5% and 7.5% are only starting figures. Replace them with the property's real costs and the return you require. Leave loan payments out.</p>
@@ -77,7 +77,7 @@
           <div class="grand"><dt id="l-maxCapLabel">Highest price at your cap rate</dt><dd id="l-maxCap">—</dd></div>
           <div><dt>Highest price that meets the 1% rule</dt><dd id="l-maxRule">—</dd></div>
         </dl>
-        <p id="l-verdict" class="sheet-line"></p>
+        <p id="l-verdict" data-verdict="" class="sheet-line"></p>
         <p class="hint sheet-line">Seen on: ________ · Address: ____________________</p>
         <p class="hint">Check before offering: real rent, tax bill after a sale, insurance quote, roof, systems and loan terms. A planning estimate, not financial advice.</p>
       </article>

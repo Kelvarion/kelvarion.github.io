@@ -32,11 +32,11 @@
         <h2 id="h-team">Team and clients</h2>
         <p class="hint">The boxes start with example figures. Replace them with yours.</p>
         <div class="grid">
-          <label>Team billable hours per week, all people <input data-field="hours" inputmode="decimal"></label>
-          <label>Utilization target (%) <input data-field="target" inputmode="decimal"></label>
-          <label>Active retainer clients <input data-field="clients" inputmode="decimal"></label>
+          <label>Team billable hours per week, all people <input data-field="hours" data-max="100000" inputmode="decimal"></label>
+          <label>Utilization target (%) <input data-field="target" data-max="100" inputmode="decimal"></label>
+          <label>Active retainer clients <input data-field="clients" data-max="10000" inputmode="decimal"></label>
           <label>Average monthly retainer ($) <input data-field="retainer" inputmode="decimal"></label>
-          <label>Average delivery hours per client, per month <input data-field="each" inputmode="decimal"></label>
+          <label>Average delivery hours per client, per month <input data-field="each" data-max="10000" inputmode="decimal"></label>
         </div>
         <p class="hint">Billable hours means the hours your team could spend on client work if every one were sold. The target is the share you plan to sell.</p>
       </section>
@@ -78,7 +78,7 @@
           <div><dt>Break-even client count</dt><dd id="m-breakeven"></dd></div>
           <div class="grand" aria-live="polite" aria-atomic="true"><dt>Net profit</dt><dd id="m-net"></dd></div>
         </dl>
-        <p id="m-note"></p>
+        <p id="m-note" data-verdict=""></p>
         <p class="hint" id="m-inputs"></p>
       </article>
       <button type="button" id="print" class="screen primary">Print summary</button>

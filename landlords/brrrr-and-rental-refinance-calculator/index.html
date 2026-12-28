@@ -43,9 +43,9 @@
         <h2 id="h-refi">Refinance</h2>
         <div class="grid">
           <label>After-repair value, ARV ($) <input autocomplete="off" data-field="arv" inputmode="decimal" placeholder="e.g. 180000"></label>
-          <label>Loan to value % <input autocomplete="off" data-field="ltv" inputmode="decimal" value="75"></label>
-          <label>Interest rate % <input autocomplete="off" data-field="rate" inputmode="decimal" placeholder="Your quoted rate"></label>
-          <label>Loan term (years) <input autocomplete="off" data-field="years" inputmode="numeric" value="30"></label>
+          <label>Loan to value % <input autocomplete="off" data-field="ltv" data-max="100" inputmode="decimal" value="75"></label>
+          <label>Interest rate % <input autocomplete="off" data-field="rate" data-max="100" inputmode="decimal" placeholder="Your quoted rate"></label>
+          <label>Loan term (years) <input autocomplete="off" data-field="years" data-max="50" inputmode="numeric" value="30"></label>
           <label>Refinance closing costs ($) <input autocomplete="off" data-field="refiCosts" inputmode="decimal" placeholder="0"></label>
         </div>
       </section>
@@ -54,11 +54,11 @@
         <h2 id="h-rent">Rent and running costs</h2>
         <div class="grid">
           <label>Monthly rent ($) <input autocomplete="off" data-field="rent" inputmode="decimal" placeholder="e.g. 1600"></label>
-          <label>Vacancy % <input autocomplete="off" data-field="vacancyPct" inputmode="decimal" value="5"></label>
+          <label>Vacancy % <input autocomplete="off" data-field="vacancyPct" data-max="100" inputmode="decimal" value="5"></label>
           <label>Property tax a year ($) <input autocomplete="off" data-field="taxYear" inputmode="decimal"></label>
           <label>Insurance a year ($) <input autocomplete="off" data-field="insuranceYear" inputmode="decimal"></label>
-          <label>Maintenance and CapEx, % of rent <input autocomplete="off" data-field="maintenancePct" inputmode="decimal" value="10"></label>
-          <label>Management, % of rent collected <input autocomplete="off" data-field="managementPct" inputmode="decimal"></label>
+          <label>Maintenance and CapEx, % of rent <input autocomplete="off" data-field="maintenancePct" data-max="100" inputmode="decimal" value="10"></label>
+          <label>Management, % of rent collected <input autocomplete="off" data-field="managementPct" data-max="100" inputmode="decimal"></label>
           <label>HOA, utilities and other a month ($) <input autocomplete="off" data-field="other" inputmode="decimal"></label>
           <label>Address or nickname (optional) <input autocomplete="off" data-field="name" maxlength="80"></label>
         </div>
@@ -78,13 +78,13 @@
         </div>
         <p id="b-problem" aria-live="polite"></p>
         <p id="b-terms" class="hint"></p>
-        <p id="b-flag" class="sheet-line"></p>
+        <p id="b-flag" data-verdict="" class="sheet-line"></p>
         <dl class="q-totals">
           <div class="grand" aria-live="polite" aria-atomic="true"><dt>Cash left in deal</dt><dd id="b-cashLeft"></dd></div>
           <div><dt>All-in cost</dt><dd id="b-allIn"></dd></div>
           <div><dt>Your own cash in before the refinance</dt><dd id="b-cashIn"></dd></div>
           <div><dt>Refinance loan</dt><dd id="b-loan"></dd></div>
-          <div><dt id="b-cashOutLabel">Cash back at the refinance</dt><dd id="b-cashOut"></dd></div>
+          <div><dt id="b-cashOutLabel" data-verdict="Cash at the refinance">Cash back at the refinance</dt><dd id="b-cashOut"></dd></div>
           <div><dt>Equity left (ARV less loan)</dt><dd id="b-equity"></dd></div>
           <div class="grand"><dt>Cash flow a month</dt><dd id="b-cashFlowMonth"></dd></div>
           <div><dt>Cash flow a year</dt><dd id="b-cashFlow"></dd></div>

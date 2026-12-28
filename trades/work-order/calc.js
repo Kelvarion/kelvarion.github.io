@@ -5,21 +5,25 @@
   const MAX = 1e9; // cap for a single input, keeps totals inside safe integers
   const AMOUNT_CAP = 1e7;
 
-  // "6,5" is six and a half, not sixty-five: one comma before one or two final digits is a
-  // decimal comma. Any other comma separates thousands.
+  // "6,5" is six and a half, not sixty-five: one comma before one or two final digits is a decimal
+  // comma. Any other comma is a thousands mark, and those stand in whole groups of three. A comma
+  // anywhere else stays, so the text is not a number.
   function plain(text) {
-    return /^-?(\d{1,3}(\.\d{3})+|\d*),\d{1,2}$/.test(text) ? text.replace(/\./g, "").replace(",", ".") : text.replace(/,/g, "");
+    if (/^-?(\d{1,3}(\.\d{3})+|\d*),\d{1,2}$/.test(text)) return text.replace(/\./g, "").replace(",", ".");
+    return /^-?\d{1,3}(,\d{3})+(\.\d*)?$/.test(text) ? text.replace(/,/g, "") : text;
   }
 
   // The whole text has to be a number: 3.5, 1,234.50, 1/2, 3 1/2 or 3-1/2, with or without $ or %.
-  // Anything else is NaN. The front of a longer text is never taken for the number.
+  // A plus in front means nothing more. Anything else is NaN. The front of a longer text is never
+  // taken for the number.
   function read(value) {
-    let text = String(value ?? "").replace(/\s+/g, " ").replace(/^[$% ]+|[$% ]+$/g, "").replace(/^- ?\$? ?/, "-");
+    let text = String(value ?? "").replace(/\s+/g, " ").replace(/^[$% ]+|[$% ]+$/g, "");
+    text = text.replace(/^\+ ?\$? ?(?=[\d.,])/, "").replace(/^- ?\$? ?/, "-");
     const f = /^(?:(\d{1,3}(?:,\d{3})+|\d+)[ -])?(\d+)\/(\d+)$/.exec(text);
     if (f) return Number(f[3]) ? Number((f[1] || "0").replace(/,/g, "")) + Number(f[2]) / Number(f[3]) : NaN;
     if (/^-?\d{1,3}( \d{3})+([.,]\d*)?$/.test(text)) text = text.replace(/ /g, "");
     text = plain(text);
-    return /^[-+]?(\d+\.?\d*|\.\d+)$/.test(text) ? Number(text) : NaN;
+    return /^-?(\d+\.?\d*|\.\d+)$/.test(text) ? Number(text) : NaN;
   }
 
   // Without a max the value is an amount. An amount over the cap is not cut to it: it counts as nothing.
@@ -49,9 +53,12 @@
   }
 
   function priceLine(line, markupPct) {
-    // Rounded once, at the end: 1,000 at $0.385 is $385.00.
-    const cost = round(num(line.qty, 1e5) * num(line.unitCost) * 100);
-    const price = line.passThrough ? cost : round(cost * (1 + num(markupPct, 1000) / 100));
+    // A quantity over the limit is not cut to it: it counts as nothing, and the box is marked.
+    const qty = num(line.qty) > 1e5 ? 0 : num(line.qty);
+    const exact = qty * num(line.unitCost) * 100;
+    // Each is rounded once, at the end: 1,000 at $0.385 is $385.00. The price comes from the exact cost.
+    const cost = round(exact);
+    const price = line.passThrough ? cost : round(exact * (1 + num(markupPct, 1000) / 100));
     return { cost, price };
   }
 
@@ -95,18 +102,28 @@
     }
   }
 
-  // Says so next to a number box whose text cannot be read, once the visitor has left the box.
-  // The room sheet of the quote page has messages of its own.
+  // ---- The page part. Nothing below runs outside a page.
+  // Every number box. The room sheet of the quote page has messages of its own.
   const BOXES = ["decimal", "numeric"].map((m) => `input[inputmode="${m}"]`).join() + ', input[data-field="prior"]';
   // Counts, not amounts: these may pass the cap.
   const COUNTS = ["views", "downloads", "onHand"];
   let notes = 0;
 
-  function mark(input) {
+  // What is wrong with a box, in words, or an empty string.
+  function fault(input) {
     // Earlier change orders may add up to a credit, so a minus is right in that one box.
     const text = input.dataset.field === "prior" ? input.value.trim().replace(/^-/, "") : input.value;
+    if (unread(text)) return "Type a number such as 3.5 or 3 1/2";
+    const max = Number(input.dataset.max) || (COUNTS.includes(input.dataset.field) ? MAX : AMOUNT_CAP);
+    if (!(read(text) > max)) return "";
+    if (!input.dataset.max && max === AMOUNT_CAP) return "This tool takes amounts up to $10,000,000";
+    return `This ${input.dataset.k === "qty" ? "tool takes quantities" : "box takes numbers"} up to ${max.toLocaleString("en-US")}`;
+  }
+
+  // Says so next to the box, once the visitor has left it.
+  function mark(input) {
     const old = input.nextElementSibling?.dataset.unread ? input.nextElementSibling : null;
-    const say = unread(text) ? "Type a number such as 3.5 or 3 1/2" : over(text) && !COUNTS.includes(input.dataset.field) ? "This tool takes amounts up to $10,000,000" : "";
+    const say = fault(input);
     if (say === (old?.textContent ?? "")) return;
     old?.remove();
     if (!say) {
@@ -131,18 +148,153 @@
   function markAll() {
     for (const input of document.querySelectorAll(BOXES)) {
       if (input.closest("#rooms")) continue;
-      if (input !== document.activeElement || !(unread(input.value) || over(input.value))) mark(input);
+      if (input !== document.activeElement || !fault(input)) mark(input);
     }
   }
 
-  if (typeof document !== "undefined") {
-    const soon = () => setTimeout(markAll, 0);
-    for (const type of ["input", "change", "focusout", "click"]) document.addEventListener(type, soon);
-    root.addEventListener("load", soon);
-    root.addEventListener("storage", soon);
+  // While a box the answer depends on cannot be used, the page shows no figure, copies none and saves none.
+  // data-apart: no figure depends on the box. data-part: a part of the page with its own answer.
+  // data-own: a line whose own boxes are fine, so its amount stays. data-verdict: a conclusion or a label
+  // that turns with the answer; its value is what stands there meanwhile.
+  const main = () => document.querySelector("main") || document.body;
+  const stops = () => [...document.querySelectorAll(BOXES)].filter((i) => !i.closest("#rooms, [hidden], [data-apart]") && fault(i));
+  const partOf = (e) => e.closest("[data-part]") || main();
+
+  function nameOf(input) {
+    const label = input.closest("label") || input.labels?.[0];
+    const copy = label?.cloneNode(true);
+    copy?.querySelectorAll("input, select, small, button, .error, .hint").forEach((e) => e.remove());
+    const name = (copy?.textContent || input.getAttribute("aria-label") || "a box").replace(/\s+/g, " ").replace(/ ?\([^)]*\)\s*$/, "").trim();
+    const kind = ["k", "row", "key"].find((k) => input.dataset[k]);
+    if (!kind || /\d$/.test(name)) return name;
+    const alike = [...document.querySelectorAll(`input[data-${kind}="${input.dataset[kind]}"]`)];
+    return `${name}, ${kind === "key" ? "applicant" : "line"} ${alike.indexOf(input) + 1}`;
   }
 
-  const api = { num, unread, over, toCents, priceLine, totals, settle, format, safePayLink };
+  function sentence(bad) {
+    const list = bad.slice(0, 3).map((i) => `\u201c${nameOf(i)}\u201d: ${fault(i).replace(/^T/, "t")}`);
+    return `No figure until ${bad.length > 1 ? "these boxes are" : "this box is"} right. ${list.join(". ")}.`;
+  }
+
+  // Text the page came with. Only text written by a script can be a figure.
+  const fixed = new WeakMap();
+  const covered = new Map();
+  const SKIP = "script, style, option, textarea, #history, #entries, #starters, #rooms, #status, [data-own], [data-unread], [data-stop], .chips";
+  const MONEY = /[-\u2212+]?\$\d[\d,]*(\.\d+)?|\d[\d,]*(\.\d+)?%/g;
+  const NUMBER = /\d{4}-\d\d-\d\d|[A-Z][a-z]{2,8}\.? \d{1,2}(, \d{4})?(?![\d.,]*[\d%])|[-\u2212+]?\$?\d[\d,]*(\.\d+)?%?/g;
+  const ONLY = /^\s*[-\u2212+]?\$?\d[\d,]*(\.\d+)?( ?(%|[a-z][a-z .]{0,14}))?\s*$/;
+  let letter;
+
+  function hide(node) {
+    const text = node.data;
+    const verdict = node.parentElement.closest("[data-verdict]");
+    if (verdict) return text.trim() && (verdict.dataset.verdict || "\u2014");
+    // A value is a figure even when it is a word, such as "Profitable now".
+    if (node.parentElement.closest("dd, #jump-total")) return text.trim() && "\u2014";
+    // On a letter or a quote the visitor's own words hold numbers too, such as a street address.
+    letter ??= !!document.querySelector("main textarea[data-field]");
+    const alone = ONLY.test(text);
+    if ((node.parentElement.closest("label, legend, button, h1, h2, h3, th, dt") && !(node.parentElement.id && (alone || !letter))) || (letter && !alone)) return text.replace(MONEY, "\u2014");
+    return text.replace(NUMBER, (found, a, b, c, at) => {
+      if (/^\d{4}-|^[A-Z]/.test(found) || /[A-Za-z]-?$/.test(text.slice(0, at))) return found;
+      return /^20\d\d$/.test(found) && text.trim() !== found ? found : "\u2014";
+    });
+  }
+
+  let said = null;
+  function unsay() {
+    if (!said) return;
+    if (said.made) said.element.remove();
+    else if (said.element.textContent === said.text) said.element.textContent = "";
+    said = null;
+  }
+
+  function say(bad) {
+    const text = sentence(bad);
+    const part = partOf(bad[0]);
+    const place = part.querySelector('[id$="-problem"]');
+    if (said && (said.part !== part || (place && said.element !== place))) unsay();
+    if (!said) {
+      const element = place || Object.assign(document.createElement("p"), { className: "error" });
+      if (!place) {
+        element.dataset.stop = "1";
+        element.setAttribute("role", "status");
+        const sheet = part.querySelector(".preview article");
+        const live = part.querySelector("[aria-live]");
+        if (sheet || !live) (sheet || part).prepend(element);
+        else (live.closest("[hidden]") || live).before(element);
+      }
+      said = { element, part, made: !place };
+    }
+    said.text = text;
+    if (said.element.textContent !== text) said.element.textContent = text;
+    said.element.hidden = false;
+  }
+
+  function cover() {
+    const bad = stops();
+    if (!bad.length && !covered.size && !said) return;
+    const parts = [...new Set(bad.map(partOf))];
+    const whole = parts.find((p) => !p.dataset.part);
+    for (const [node, [was, now]] of covered) {
+      if (node.isConnected && (whole || parts.some((p) => p.contains(node))) && !node.parentElement.closest("[data-own]")) continue;
+      if (node.data === now) node.data = was;
+      covered.delete(node);
+    }
+    if (!bad.length) return unsay();
+    for (const part of whole ? [whole] : parts) {
+      const walk = document.createTreeWalker(part, NodeFilter.SHOW_TEXT);
+      for (let node = walk.nextNode(); node; node = walk.nextNode()) {
+        if ((!/\d/.test(node.data) && !node.parentElement.closest("[data-verdict], dd, #jump-total")) || fixed.get(node) === node.data || node.parentElement.closest(SKIP) || node.parentElement === said?.element) continue;
+        const was = node.data;
+        const now = hide(node);
+        if (now === was) continue;
+        node.data = now;
+        covered.set(node, [was, now]);
+      }
+    }
+    const box = document.getElementById("summary-box");
+    if (box) box.hidden = true;
+    const summary = document.getElementById("summary");
+    if (summary && "value" in summary) summary.value = "";
+    say(bad);
+  }
+
+  // The buttons that copy, print, export, save or carry figures to another page.
+  const TAKES = /^(full|print|print-rate|quick-print|copy-text|copy-link|export-csv|save|save-job|save-prices|convert|invoice|receipt|proposal|got-deposit|to-(change-order|work-order|receipt|sign-off))$/;
+  function guard(event) {
+    const button = event.target.closest?.("button, a");
+    if (!button || !(TAKES.test(button.id) || button.closest("#reminders"))) return;
+    const part = partOf(button);
+    const bad = stops().filter((i) => !part.dataset.part || !partOf(i).dataset.part || partOf(i) === part);
+    if (!bad.length) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    markAll();
+    cover();
+    bad[0].focus();
+    const status = document.getElementById("copy-status") || document.getElementById("print-status") || document.getElementById("status");
+    if (status) status.textContent = sentence(bad);
+  }
+
+  if (typeof document !== "undefined" && document.createTreeWalker) {
+    const start = document.createTreeWalker(main(), NodeFilter.SHOW_TEXT);
+    for (let node = start.nextNode(); node; node = start.nextNode()) fixed.set(node, node.data);
+    const soon = () => setTimeout(() => (markAll(), cover()), 0);
+    for (const type of ["input", "change", "focusout", "click"]) document.addEventListener(type, soon);
+    // The page's own scripts have drawn by the time an event gets here.
+    document.addEventListener("input", cover);
+    document.addEventListener("click", guard, true);
+    root.addEventListener("load", soon);
+    root.addEventListener("storage", soon);
+    new MutationObserver(cover).observe(main(), { subtree: true, childList: true, characterData: true });
+    soon();
+  }
+
+  // True when none of the texts stops a line: each is empty or a number this tool takes.
+  const fine = (...values) => values.every((v) => !unread(v) && !over(v));
+
+  const api = { num, unread, over, fine, toCents, priceLine, totals, settle, format, safePayLink };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.QuoteCalc = api;
 })(globalThis);

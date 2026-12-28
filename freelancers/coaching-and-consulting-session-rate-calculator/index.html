@@ -32,12 +32,12 @@
         <h2 id="h-sessions">Your sessions</h2>
         <p class="hint">The boxes start with example figures. Replace them with yours.</p>
         <div class="grid">
-          <label>Billed client sessions per week <input data-field="sessions" inputmode="decimal"></label>
-          <label>Working weeks per year <input data-field="weeks" inputmode="decimal"></label>
-          <label>Session price ($) <input data-field="price" inputmode="decimal"></label>
-          <label>Package discount (%, optional) <input data-field="discount" inputmode="decimal"></label>
-          <label>Session length (minutes) <input data-field="length" inputmode="decimal"></label>
-          <label>Prep and admin per session (minutes) <input data-field="prep" inputmode="decimal"></label>
+          <label>Billed client sessions per week <input data-field="sessions" data-max="200" inputmode="decimal"></label>
+          <label>Working weeks per year <input data-field="weeks" data-max="52" inputmode="decimal"></label>
+          <label>Session price ($) <input data-field="price" data-max="100000" inputmode="decimal"></label>
+          <label>Package discount (%, optional) <input data-field="discount" data-max="100" inputmode="decimal"></label>
+          <label>Session length (minutes) <input data-field="length" data-max="1440" inputmode="decimal"></label>
+          <label>Prep and admin per session (minutes) <input data-field="prep" data-max="1440" inputmode="decimal"></label>
         </div>
         <p class="hint">The discount is taken off every session. If only some clients buy packages, enter the average across all sessions.</p>
       </section>
@@ -46,7 +46,7 @@
         <h2 id="h-keep">Costs, tax and goal</h2>
         <div class="grid">
           <label>Business overhead per month ($) <input data-field="overhead" inputmode="decimal"></label>
-          <label>Tax set-aside (%) <input data-field="tax" inputmode="decimal"></label>
+          <label>Tax set-aside (%) <input data-field="tax" data-max="100" inputmode="decimal"></label>
           <label>Monthly take-home you want ($, optional) <input data-field="goal" inputmode="decimal"></label>
         </div>
         <p class="hint">For the tax share, use your own estimate or the <a href="/freelancers/quarterly-estimated-tax-and-set-aside-calculator/" data-track="setaside_tool_clicked" data-track-meta="coaching">quarterly tax calculator</a>.</p>

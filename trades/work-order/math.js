@@ -8,8 +8,10 @@
   function changeTotals(lines, original, opts = {}) {
     const factor = 1 + num(opts.markup, 1000) / 100;
     const priced = lines.map((line) => {
-      // The cost is rounded once, after multiplying: 1,000 at $0.385 is $385.00.
-      const size = Math.round(Math.round(num(line.qty, 1e5) * num(line.price) * 100 + 1e-7) * factor + 1e-7);
+      // A quantity over the limit counts as nothing, and its box is marked.
+      const qty = num(line.qty) > 1e5 ? 0 : num(line.qty);
+      // Rounded once, after the markup: 1,000 at $0.385 is $385.00, and 1 at $0.004 plus 50% is $0.01.
+      const size = Math.round(qty * num(line.price) * 100 * factor + 1e-7);
       return { ...line, amount: line.credit && size ? -size : size };
     });
     const sum = (list) => list.reduce((total, l) => total + l.amount, 0);

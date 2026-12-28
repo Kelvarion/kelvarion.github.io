@@ -90,6 +90,7 @@
     $("p-lines").replaceChildren(...priced(state.items).map((i) => {
       const tr = document.createElement("tr");
       tr.append(el("td", name(i)), el("td", format(toCents(i.price))));
+      if (window.QuoteCalc.fine?.(i.price)) tr.dataset.own = "1";
       return tr;
     }));
     $("p-total").textContent = $("jump-total").textContent = format(total(state.items));

@@ -3,8 +3,11 @@
   "use strict";
   const { toCents, num, unread, over } = typeof module !== "undefined" && module.exports ? require("../quote-tool/calc.js") : root.QuoteCalc;
 
-  // A typed 0 is a return that showed no tax. An empty box is no return.
+  // A typed 0 is a year without tax. An empty box is no figure, and the page asks why.
   const zeroTax = (v) => String(v.priorTax ?? "").trim() !== "" && !unread(v.priorTax) && !over(v.priorTax) && toCents(v.priorTax) === 0;
+  const empty = (v) => String(v.priorTax ?? "").trim() === "";
+  // Publication 505: no tax liability for 2025 means a total tax of zero, or no return that had to be filed.
+  const noTax = (v) => zeroTax(v) || (empty(v) && v.noReturn === "1");
 
   function project(v) {
     const cur = toCents(v.curTax), priorTax = toCents(v.priorTax);
@@ -12,7 +15,7 @@
     const priorPct = toCents(v.priorAgi) > limit ? 110 : 100;
     const current = Math.ceil((cur * 90) / 100);
     // No tax for a full 2025, citizen or resident all year: nothing is required for 2026 (Publication 505).
-    const exempt = zeroTax(v) && v.fullYear === "1";
+    const exempt = noTax(v) && v.fullYear === "1";
     const prior = exempt ? 0 : priorTax ? Math.ceil((priorTax * priorPct) / 100) : null;
     const withheld = toCents(v.withheld);
     const small = cur - withheld < 100000;
@@ -33,10 +36,10 @@
   // What stops the figures being used, or an empty string.
   function problem(v) {
     if (!toCents(v.curTax)) return "Enter your expected total tax for 2026.";
-    return zeroTax(v) && !["1", "2"].includes(v.fullYear) ? "Your 2025 tax was zero. Say under the 2025 tax whether you were a US citizen or resident all year and the tax year covered 12 months. If so, nothing is required for 2026." : "";
+    return noTax(v) && !["1", "2"].includes(v.fullYear) ? (zeroTax(v) ? "Your 2025 tax was zero" : "You had no 2025 tax") + ". Say under the 2025 tax whether you were a US citizen or resident all year and the tax year covered 12 months. If so, nothing is required for 2026." : "";
   }
 
-  const api = { project, problem, zeroTax };
+  const api = { project, problem, zeroTax, noTax, empty };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.HarborMath = api;
 })(globalThis);

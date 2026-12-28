@@ -33,7 +33,7 @@
         <div class="grid">
           <label>Current monthly rent ($) <input data-field="rent" inputmode="decimal"></label>
           <label>Increase ($ a month) <input data-field="increase" inputmode="decimal"></label>
-          <label>Or increase (%), used if the dollar box is empty <input data-field="increasePct" inputmode="decimal"></label>
+          <label>Or increase (%), used if the dollar box is empty <input data-field="increasePct" data-max="1000" inputmode="decimal"></label>
         </div>
         <p class="hint">The new rent is the current rent plus the increase.</p>
       </section>
@@ -41,10 +41,10 @@
       <section aria-labelledby="h-1">
         <h2 id="h-1">If the tenant leaves</h2>
         <div class="grid">
-          <label>Weeks empty before the next tenant <input data-field="weeks" inputmode="decimal"></label>
+          <label>Weeks empty before the next tenant <input data-field="weeks" data-max="52" inputmode="decimal"></label>
           <label>Make-ready: cleaning, paint, repairs ($) <input data-field="makeReady" inputmode="decimal"></label>
           <label>Leasing fee, ads and screening ($) <input data-field="leasing" inputmode="decimal"></label>
-          <label>Your guess at the chance they leave (%) <input data-field="chance" inputmode="decimal"></label>
+          <label>Your guess at the chance they leave (%) <input data-field="chance" data-max="100" inputmode="decimal"></label>
         </div>
         <p class="hint">The chance is your own judgment. Without it, the break-even chance below shows how sure you need to be.</p>
         <div class="actions"><button type="button" id="blank">Start over</button></div>

@@ -85,10 +85,11 @@
     $("d-date").textContent = state.date;
     $("d-to").textContent = ["To: " + (state.tenant || "(tenant name)"), state.forwarding].filter(Boolean).join("\n");
     $("d-intro").textContent = intro(state);
-    const rows = listed(state).map((i) => [label(i), format(toCents(i.amount))]);
-    $("d-lines").replaceChildren(...(rows.length ? rows : [["No deductions", format(0)]]).map(([name, amount]) => {
+    const rows = listed(state).map((i) => [label(i), format(toCents(i.amount)), window.QuoteCalc.fine?.(i.amount)]);
+    $("d-lines").replaceChildren(...(rows.length ? rows : [["No deductions", format(0)]]).map(([name, amount, own]) => {
       const tr = document.createElement("tr");
       tr.append(el("td", name), el("td", amount));
+      if (own) tr.dataset.own = "1";
       return tr;
     }));
     $("d-deposit").textContent = format(t.deposit);

@@ -94,6 +94,7 @@
     $("i-lines").replaceChildren(...state.lines.filter(filled).map((l) => {
       const tr = document.createElement("tr");
       tr.append(el("td", l.desc || TYPES[l.type]), el("td", quantity(l)), el("td", format(amount(l))));
+      if (window.QuoteCalc.fine?.(l.type === "fixed" ? "" : l.qty, l.rate) && !(window.QuoteCalc.num(l.qty) > 1e5)) tr.dataset.own = "1";
       return tr;
     }));
     $("i-sub").textContent = format(t.subtotal);

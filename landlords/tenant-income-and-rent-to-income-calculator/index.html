@@ -34,7 +34,7 @@
           <label>Monthly rent ($) <input autocomplete="off" data-field="rent" inputmode="decimal" placeholder="e.g. 1500"></label>
           <label>Tenant-paid utilities a month ($, optional) <input autocomplete="off" data-field="utilities" inputmode="decimal" placeholder="0.00"></label>
           <label>Rent paid by a voucher or subsidy ($, optional) <input autocomplete="off" data-field="subsidy" inputmode="decimal" placeholder="0.00"></label>
-          <label>Required income, times housing cost <input autocomplete="off" data-field="multiple" inputmode="decimal" value="3.0"></label>
+          <label>Required income, times housing cost <input autocomplete="off" data-field="multiple" data-max="10" inputmode="decimal" value="3.0"></label>
         </div>
         <p class="hint">3.0 is a common standard; 2.5 and 3.5 are also used. Use the one in your written criteria. Some states and cities require the standard to apply only to the tenant's share when a voucher pays part of the rent, and some restrict income multiples. Check yours.</p>
       </section>
@@ -59,7 +59,7 @@
           <div><dt>Housing cost as share of income</dt><dd id="e-rentPct"></dd></div>
           <div><dt>Housing cost counted</dt><dd id="e-housing"></dd></div>
           <div><dt>Income required at <span id="e-multiple"></span></dt><dd id="e-required"></dd></div>
-          <div class="grand"><dt id="e-cushionLabel">Cushion a month</dt><dd id="e-cushion"></dd></div>
+          <div class="grand"><dt id="e-cushionLabel" data-verdict="Cushion or shortfall a month">Cushion a month</dt><dd id="e-cushion"></dd></div>
           <div><dt>Highest rent at this standard</dt><dd id="e-maxRent"></dd></div>
           <div id="dti-row"><dt>Debt-to-income, housing included</dt><dd id="e-dtiPct"></dd></div>
         </dl>

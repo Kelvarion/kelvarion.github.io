@@ -36,8 +36,8 @@
           <label>Rent due ($) <input data-field="rent" inputmode="decimal" placeholder="e.g. 1500"></label>
           <label>Paid so far ($) <input data-field="paid" inputmode="decimal" placeholder="0.00"></label>
           <label>Due date <input data-field="due" type="date"></label>
-          <label>Grace period (days) <input data-field="grace" inputmode="numeric"></label>
-          <label>Days past due <input data-field="days" inputmode="numeric"></label>
+          <label>Grace period (days) <input data-field="grace" data-max="36500" inputmode="numeric"></label>
+          <label>Days past due <input data-field="days" data-max="36500" inputmode="numeric"></label>
         </div>
         <p class="hint">Days past due are counted from the due date to today. Type over the number to change it, or clear it to count again. Use the grace period in your lease; local rules may require a longer one.</p>
       </section>
@@ -48,7 +48,7 @@
         <div class="grid">
           <label>Fee type <select data-field="feeType"><option value="flat">Flat fee</option><option value="percent">Percent of unpaid balance</option></select></label>
           <label id="flat-row">Flat fee ($) <input data-field="feeFlat" inputmode="decimal" placeholder="0.00"></label>
-          <label id="rate-row">Percent of balance <input data-field="feeRate" inputmode="decimal" placeholder="0"></label>
+          <label id="rate-row">Percent of balance <input data-field="feeRate" data-max="100" inputmode="decimal" placeholder="0"></label>
           <p id="rate-cap" hidden>A fee over 100% of the balance is counted as 100%.</p>
         </div>
       </section>
@@ -77,7 +77,7 @@
         </div>
         <p id="l-tenant"></p>
         <p id="l-address"></p>
-        <p id="l-days"></p>
+        <p id="l-days" data-verdict=""></p>
         <dl class="q-totals">
           <div><dt>Rent due</dt><dd id="l-rent"></dd></div>
           <div><dt>Paid so far</dt><dd id="l-paid"></dd></div>

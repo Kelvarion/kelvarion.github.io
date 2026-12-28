@@ -191,6 +191,7 @@
     $("q-lines").replaceChildren(...t.lines.filter((l) => l.desc || l.price).map((l) => {
       const tr = document.createElement("tr");
       tr.append(el("td", l.desc || "Item"), el("td", [l.qty, l.unit].filter(Boolean).join(" ")), el("td", format(l.price)));
+      if (window.QuoteCalc.fine?.(l.qty, l.unitCost, l.passThrough ? "" : state.markup) && !(window.QuoteCalc.num(l.qty) > 1e5)) tr.dataset.own = "1";
       return tr;
     }));
 
@@ -864,7 +865,10 @@
         if (t.hours[k].n) row(label, Room.hours(t.hours[k]));
       }
       row("Total hours, one painter", Room.hours(t.hours.total), "total");
-      roomPlan = Room.lines(rooms, j.results, sheet.rates);
+      if (badRate) {
+        rows.push(el("p", "Fix the marked rate to see the amounts."));
+        rows.at(-1).className = "hint";
+      } else roomPlan = Room.lines(rooms, j.results, sheet.rates);
       if (roomPlan.lines.length) {
         for (const l of roomPlan.lines) row(l.desc, `${l.qty} ${l.unit} × $${Room.fixed(Room.dec(l.unitCost), 2)} = ${money(l.cents)}`);
         row("Rooms subtotal, no markup", money(roomPlan.subtotalCents), "total");

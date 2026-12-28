@@ -36,7 +36,7 @@
           <label>Your shipping and packaging cost ($) <input data-field="shippingCost" inputmode="decimal" placeholder="0.00"></label>
           <label>Product cost, COGS ($) <input data-field="cogs" inputmode="decimal" placeholder="0.00"></label>
           <label>Ad cost per order ($, optional) <input data-field="adSpend" inputmode="decimal" placeholder="0.00"></label>
-          <label>Target net margin (%, optional) <input data-field="target" inputmode="decimal" placeholder="e.g. 40"></label>
+          <label>Target net margin (%, optional) <input data-field="target" data-max="1000" inputmode="decimal" placeholder="e.g. 40"></label>
         </div>
       </section>
 
@@ -44,11 +44,11 @@
         <h2 id="h-fees">Processor and rates (US, editable)</h2>
         <div class="grid">
           <label>Plan or processor <select data-field="plan"><option value="basic">Shopify Basic</option><option value="grow">Shopify Grow</option><option value="advanced">Shopify Advanced</option><option value="stripe">Stripe Standard</option><option value="custom">Custom</option></select></label>
-          <label>Card rate (%) <input data-field="rate" inputmode="decimal"></label>
+          <label>Card rate (%) <input data-field="rate" data-max="100" inputmode="decimal"></label>
           <label>Per-order fee ($) <input data-field="flat" inputmode="decimal"></label>
-          <label>Card surcharge (%, optional) <input data-field="surcharge" inputmode="decimal" placeholder="0"></label>
-          <label>Other platform fee (%, optional) <input data-field="platform" inputmode="decimal" placeholder="0"></label>
-          <label>Sales tax on the order (%, optional) <input data-field="salesTax" inputmode="decimal" placeholder="0"></label>
+          <label>Card surcharge (%, optional) <input data-field="surcharge" data-max="100" inputmode="decimal" placeholder="0"></label>
+          <label>Other platform fee (%, optional) <input data-field="platform" data-max="100" inputmode="decimal" placeholder="0"></label>
+          <label>Sales tax on the order (%, optional) <input data-field="salesTax" data-max="50" inputmode="decimal" placeholder="0"></label>
         </div>
         <p class="hint">Surcharge: Shopify adds 1% for international cards; Stripe adds 1.5% for international and 0.5% for typed-in cards. Platform fee: using another payment provider on Shopify adds 2% (Basic), 1% (Grow) or 0.6% (Advanced).</p>
       </section>

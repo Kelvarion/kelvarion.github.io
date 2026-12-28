@@ -4,7 +4,9 @@
   const node = typeof module !== "undefined" && module.exports;
   const { toCents, num } = node ? require("../quote-tool/calc.js") : root.QuoteCalc;
 
-  const lineTotal = (line) => Math.round(num(line.qty, 1e5) * num(line.price) * 100 + 1e-7);
+  // A quantity over the limit counts as nothing, and its box is marked.
+  const quantityOf = (line) => (num(line.qty) > 1e5 ? 0 : num(line.qty));
+  const lineTotal = (line) => Math.round(quantityOf(line) * num(line.price) * 100 + 1e-7);
 
   function totals(order) {
     const items = order.lines.reduce((sum, line) => sum + lineTotal(line), 0);
@@ -12,7 +14,7 @@
     const tax = toCents(order.tax);
     // A discount never takes the order below zero.
     const discount = Math.min(toCents(order.discount), items + shipping + tax);
-    const quantity = order.lines.reduce((sum, line) => sum + num(line.qty, 1e5), 0);
+    const quantity = order.lines.reduce((sum, line) => sum + quantityOf(line), 0);
     return { items, shipping, tax, discount, total: items + shipping + tax - discount, quantity: Math.round(quantity * 1000) / 1000 };
   }
 

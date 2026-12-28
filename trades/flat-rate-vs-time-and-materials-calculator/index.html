@@ -31,10 +31,10 @@
         <h2 id="h-job">The job</h2>
         <div class="grid">
           <label>Parts and materials, your cost ($) <input autocomplete="off" data-field="parts" inputmode="decimal" placeholder="e.g. 200"></label>
-          <label>Parts markup on T&amp;M (%) <input autocomplete="off" data-field="markup" inputmode="decimal" value="25"></label>
-          <label>Expected job hours <input autocomplete="off" data-field="hours" inputmode="decimal" placeholder="e.g. 4"></label>
-          <label>If it goes fast, hours <input autocomplete="off" data-field="fast" inputmode="decimal" placeholder="e.g. 3"></label>
-          <label>If it hits a snag, hours <input autocomplete="off" data-field="over" inputmode="decimal" placeholder="e.g. 6"></label>
+          <label>Parts markup on T&amp;M (%) <input autocomplete="off" data-field="markup" data-max="1000" inputmode="decimal" value="25"></label>
+          <label>Expected job hours <input autocomplete="off" data-field="hours" data-max="1000" inputmode="decimal" placeholder="e.g. 4"></label>
+          <label>If it goes fast, hours <input autocomplete="off" data-field="fast" data-max="1000" inputmode="decimal" placeholder="e.g. 3"></label>
+          <label>If it hits a snag, hours <input autocomplete="off" data-field="over" data-max="1000" inputmode="decimal" placeholder="e.g. 6"></label>
         </div>
       </section>
 
@@ -45,7 +45,7 @@
           <label>Truck roll and overhead per job ($) <input autocomplete="off" data-field="overhead" inputmode="decimal"></label>
           <label>Hourly rate billed on T&amp;M ($) <input autocomplete="off" data-field="rate" inputmode="decimal"></label>
           <label>Trip fee billed on T&amp;M ($, optional) <input autocomplete="off" data-field="trip" inputmode="decimal"></label>
-          <label>Target margin on the flat rate (%) <input autocomplete="off" data-field="margin" inputmode="decimal" value="40"></label>
+          <label>Target margin on the flat rate (%) <input autocomplete="off" data-field="margin" data-max="100" inputmode="decimal" value="40"></label>
         </div>
         <p class="hint">Not sure of your costs? Work out the <a href="/trades/1099-vs-w2-hire-cost-calculator/" data-track="hire_tool_clicked" data-track-meta="flat-rate">hourly cost of a tech</a> and the <a href="/trades/service-call-and-truck-roll-cost-calculator/" data-track="service_tool_clicked" data-track-meta="flat-rate">cost of a truck roll</a>. The 25% markup and 40% margin are only starting figures.</p>
         <button type="button" id="reset">Clear all figures</button>

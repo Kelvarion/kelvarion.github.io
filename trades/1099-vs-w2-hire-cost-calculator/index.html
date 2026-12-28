@@ -42,13 +42,13 @@
         <p class="hint screen">The wage, hours and days off are examples. State unemployment and workers' comp differ by state, trade and employer, so those boxes start empty: take yours from your state notice and your insurance quote. An empty box counts as zero.</p>
         <div class="grid">
           <label>Base wage per hour ($) <input data-v="wage" inputmode="decimal" value="25"></label>
-          <label>Hours a week <input data-v="hours" inputmode="decimal" value="40"></label>
-          <label>Paid days off a year (holidays and PTO) <input data-v="daysOff" inputmode="decimal" value="15"></label>
-          <label>Employer FICA % <input data-v="ficaPct" inputmode="decimal" value="7.65"></label>
-          <label>Federal unemployment (FUTA) % <input data-v="futaPct" inputmode="decimal" value="0.6"></label>
-          <label>State unemployment (SUTA) % <input data-v="sutaPct" inputmode="decimal" placeholder="your state's rate"></label>
+          <label>Hours a week <input data-v="hours" data-max="100" inputmode="decimal" value="40"></label>
+          <label>Paid days off a year (holidays and PTO) <input data-v="daysOff" data-max="260" inputmode="decimal" value="15"></label>
+          <label>Employer FICA % <input data-v="ficaPct" data-max="100" inputmode="decimal" value="7.65"></label>
+          <label>Federal unemployment (FUTA) % <input data-v="futaPct" data-max="100" inputmode="decimal" value="0.6"></label>
+          <label>State unemployment (SUTA) % <input data-v="sutaPct" data-max="100" inputmode="decimal" placeholder="your state's rate"></label>
           <label>State unemployment wage base ($) <input data-v="sutaBase" inputmode="decimal" placeholder="empty: all wages"></label>
-          <label>Workers' comp % of wages <input data-v="compPct" inputmode="decimal" placeholder="your policy's rate"></label>
+          <label>Workers' comp % of wages <input data-v="compPct" data-max="100" inputmode="decimal" placeholder="your policy's rate"></label>
           <label>Benefits, truck and tools per month ($) <input data-v="monthly" inputmode="decimal" placeholder="optional"></label>
         </div>
         <h2>The 1099 subcontractor</h2>
@@ -68,7 +68,7 @@
             <div><dt>Burden multiplier over base wage</dt><dd id="multiplier"></dd></div>
             <div class="grand"><dt>Break-even 1099 hourly rate</dt><dd id="even"></dd></div>
           </dl>
-          <p id="verdict" aria-live="polite"></p>
+          <p id="verdict" data-verdict="" aria-live="polite"></p>
           <div class="scroll"><table class="compare">
             <thead><tr><th scope="col">A year of the same hours</th><th scope="col">W-2</th><th scope="col">1099</th></tr></thead>
             <tbody>

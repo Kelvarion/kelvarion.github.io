@@ -11,6 +11,7 @@ body.fsd main a{color:var(--accent)}body.fsd th{background:var(--bg2);color:var(
 .fs .more{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
 .fs .more label{display:flex;flex-direction:column;justify-content:space-between;gap:6px;font-weight:700;min-width:0}
 .fs input,.fs select{font:600 18px/1.3 ui-monospace,Consolas,monospace;width:100%;min-width:0;box-sizing:border-box;min-height:46px;background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:2px;padding:9px 10px}
+.fs .error{color:#ffa394;font-size:14px;font-weight:600}
 .fs .examples{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0}
 .fs button{font:700 15px/1.3 system-ui,sans-serif;min-height:44px;padding:10px 16px;background:transparent;color:var(--text);border:1px solid var(--strong);border-radius:2px;cursor:pointer}
 .fs :focus-visible{outline:2px solid var(--accent);outline-offset:2px}

@@ -32,13 +32,13 @@
         <h2 id="h-deal">One sponsorship</h2>
         <p class="hint">The boxes start with example figures. Replace them with yours.</p>
         <div class="grid">
-          <label>Average views or opens per post <input data-field="views" inputmode="decimal"></label>
-          <label>Target CPM: your price per 1,000 ($) <input data-field="cpm" inputmode="decimal"></label>
-          <label>Usage rights add-on (%) <input data-field="usage" inputmode="decimal"></label>
-          <label>Exclusivity add-on (%) <input data-field="exclusivity" inputmode="decimal"></label>
+          <label>Average views or opens per post <input data-field="views" data-max="100000000" inputmode="decimal"></label>
+          <label>Target CPM: your price per 1,000 ($) <input data-field="cpm" data-max="10000" inputmode="decimal"></label>
+          <label>Usage rights add-on (%) <input data-field="usage" data-max="1000" inputmode="decimal"></label>
+          <label>Exclusivity add-on (%) <input data-field="exclusivity" data-max="1000" inputmode="decimal"></label>
           <label>Extra integrations, flat amount ($) <input data-field="extras" inputmode="decimal"></label>
-          <label>Agency or manager fee (%, optional) <input data-field="fee" inputmode="decimal"></label>
-          <label>Tax set-aside (%) <input data-field="tax" inputmode="decimal"></label>
+          <label>Agency or manager fee (%, optional) <input data-field="fee" data-max="100" inputmode="decimal"></label>
+          <label>Tax set-aside (%) <input data-field="tax" data-max="100" inputmode="decimal"></label>
         </div>
         <p class="hint">The percentage add-ons are worked out on views × CPM. For the tax share, use your own estimate or the <a href="/freelancers/quarterly-estimated-tax-and-set-aside-calculator/" data-track="setaside_tool_clicked" data-track-meta="creator">quarterly tax calculator</a>.</p>
       </section>
@@ -46,7 +46,7 @@
       <section aria-labelledby="h-month">
         <h2 id="h-month">A typical month</h2>
         <div class="grid">
-          <label>Sponsorships per month <input data-field="deals" inputmode="decimal"></label>
+          <label>Sponsorships per month <input data-field="deals" data-max="1000" inputmode="decimal"></label>
           <label>Affiliate and ad income per month ($) <input data-field="other" inputmode="decimal"></label>
           <label>Creator expenses per month ($) <input data-field="expenses" inputmode="decimal"></label>
         </div>

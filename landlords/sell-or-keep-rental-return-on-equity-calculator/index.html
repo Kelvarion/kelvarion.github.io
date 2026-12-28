@@ -33,7 +33,7 @@
         <div class="grid">
           <label>What it would sell for ($) <input data-field="value" inputmode="decimal"></label>
           <label>Loan still owed ($) <input data-field="balance" inputmode="decimal"></label>
-          <label>Selling costs (% of price) <input data-field="sellPct" inputmode="decimal"></label>
+          <label>Selling costs (% of price) <input data-field="sellPct" data-max="100" inputmode="decimal"></label>
           <label>Tax due on the sale ($) <input data-field="saleTax" inputmode="decimal"></label>
         </div>
         <p class="hint">Ask an accountant for the tax figure. This page does not work out capital gains or depreciation recapture.</p>
@@ -43,7 +43,7 @@
         <h2 id="h-1">A year of keeping it</h2>
         <div class="grid">
           <label>Monthly rent ($) <input data-field="rent" inputmode="decimal"></label>
-          <label>Vacancy (%) <input data-field="vacancy" inputmode="decimal"></label>
+          <label>Vacancy (%) <input data-field="vacancy" data-max="100" inputmode="decimal"></label>
           <label>Taxes, insurance, repairs, management and reserve a year ($) <input data-field="costs" inputmode="decimal"></label>
           <label>Monthly loan principal and interest ($) <input data-field="payment" inputmode="decimal"></label>
           <label>Principal paid down this year ($) <input data-field="principal" inputmode="decimal"></label>
@@ -55,8 +55,8 @@
         <h2 id="h-2">Comparison</h2>
         <div class="grid">
           <label>Cash you first put in ($) <input data-field="invested" inputmode="decimal"></label>
-          <label>Value growth a year (%) <input data-field="growth" inputmode="decimal"></label>
-          <label>Return elsewhere on the freed cash (% a year) <input data-field="alt" inputmode="decimal"></label>
+          <label>Value growth a year (%) <input data-field="growth" data-max="100" inputmode="decimal"></label>
+          <label>Return elsewhere on the freed cash (% a year) <input data-field="alt" data-max="100" inputmode="decimal"></label>
         </div>
         <p class="hint">Set growth to zero to see what the property earns without it.</p>
         <div class="actions"><button type="button" id="blank">Start over</button></div>

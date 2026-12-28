@@ -40,7 +40,7 @@
       <section aria-labelledby="h-package">
         <h2 id="h-package">Package and add-ons</h2>
         <div class="grid">
-          <label>Coverage hours <input data-field="hours" inputmode="decimal" placeholder="e.g. 8"></label>
+          <label>Coverage hours <input data-field="hours" data-max="10000" inputmode="decimal" placeholder="e.g. 8"></label>
           <label>Hourly rate ($) <input data-field="rate" inputmode="decimal" placeholder="e.g. 200"></label>
           <label>Or flat package fee ($) <input data-field="flat" inputmode="decimal" placeholder="replaces hours × rate"></label>
         </div>
@@ -58,8 +58,8 @@
       <section aria-labelledby="h-terms">
         <h2 id="h-terms">Tax and payment</h2>
         <div class="grid">
-          <label>Tax (%, optional) <input data-field="taxPct" inputmode="decimal" placeholder="0"></label>
-          <label>Retainer to book (%) <input data-field="retainerPct" inputmode="decimal" placeholder="0"></label>
+          <label>Tax (%, optional) <input data-field="taxPct" data-max="100" inputmode="decimal" placeholder="0"></label>
+          <label>Retainer to book (%) <input data-field="retainerPct" data-max="100" inputmode="decimal" placeholder="0"></label>
           <label>Balance due date <input data-field="balanceDue" type="date"></label>
           <label>Quote good until <input data-field="expires" type="date"></label>
         </div>
@@ -146,7 +146,7 @@
   <template id="addon-row">
     <div class="line">
       <label class="desc">Add-on <input data-k="desc"></label>
-      <label>Quantity <input data-k="qty" inputmode="decimal" placeholder="1"></label>
+      <label>Quantity <input data-k="qty" data-max="100000" inputmode="decimal" placeholder="1"></label>
       <label>Price each ($) <input data-k="price" inputmode="decimal"></label>
       <button type="button" class="remove">Remove</button>
     </div>

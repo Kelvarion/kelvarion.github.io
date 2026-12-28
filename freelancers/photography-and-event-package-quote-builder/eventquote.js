@@ -10,7 +10,7 @@
   const fine = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 4 });
   const unitPrice = (value) => fine.format(num(value));
   // A blank quantity is one: most add-ons are bought once.
-  const quantity = (value) => (String(value ?? "").trim() === "" ? 1 : num(value, 1e5));
+  const quantity = (value) => (String(value ?? "").trim() === "" ? 1 : num(value) > 1e5 ? 0 : num(value));
 
   // The priced lines of a quote: the package first, then each add-on with an amount or a name.
   function lines(q) {

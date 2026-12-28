@@ -89,6 +89,7 @@
     $("e-rows").replaceChildren(...state.materials.filter((m) => m.name || toCents(m.cost)).map((m) => {
       const row = el("div", "");
       row.append(el("dt", m.name || "Material"), el("dd", format(toCents(m.cost))));
+      if (window.QuoteCalc.fine?.(m.cost)) row.dataset.own = "1";
       return row;
     }));
     for (const f of ["materials", "labor", "packaging", "overhead", "cost"]) $("e-" + f).textContent = format(c[f]);

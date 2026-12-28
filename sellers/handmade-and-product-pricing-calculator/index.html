@@ -38,7 +38,7 @@
       <section aria-labelledby="h-costs">
         <h2 id="h-costs">Time and other costs</h2>
         <div class="grid">
-          <label>Labor minutes per item <input data-field="minutes" inputmode="decimal" placeholder="e.g. 15"></label>
+          <label>Labor minutes per item <input data-field="minutes" data-max="1000000" inputmode="decimal" placeholder="e.g. 15"></label>
           <label>Your hourly rate ($) <input data-field="hourly" inputmode="decimal" placeholder="e.g. 20"></label>
           <label>Packaging and label per item ($) <input data-field="packaging" inputmode="decimal" placeholder="0.00"></label>
           <label>Overhead per item ($) <input data-field="overhead" inputmode="decimal" placeholder="0.00"></label>
@@ -49,9 +49,9 @@
       <section aria-labelledby="h-price">
         <h2 id="h-price">Pricing</h2>
         <div class="grid">
-          <label>Wholesale margin (%) <input data-field="margin" inputmode="decimal"></label>
-          <label>Retail = wholesale times <input data-field="multiplier" inputmode="decimal"></label>
-          <label>Marketplace fee on retail (%, optional) <input data-field="fee" inputmode="decimal" placeholder="0"></label>
+          <label>Wholesale margin (%) <input data-field="margin" data-max="1000" inputmode="decimal"></label>
+          <label>Retail = wholesale times <input data-field="multiplier" data-max="1000" inputmode="decimal"></label>
+          <label>Marketplace fee on retail (%, optional) <input data-field="fee" data-max="100" inputmode="decimal" placeholder="0"></label>
         </div>
         <p class="hint">A percentage only. For flat fees, shipping and ads, check the retail price in a fee calculator below.</p>
       </section>

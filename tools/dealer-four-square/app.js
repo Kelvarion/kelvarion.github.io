@@ -3,11 +3,13 @@
   var $ = function (id) { return document.getElementById(id); };
   var money = function (x) { return "$" + x.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }); };
   var FIELDS = ["price", "allowance", "value", "owed", "down", "fees", "apr"];
-  var clean = function (v) { var n = parseFloat(String(v).replace(/[$,%\s]/g, "")); return isFinite(n) && n >= 0 ? Math.min(n, 1e7) : 0; };
+  // One reader for all calculators: trades/quote/calc.js. A text that is not a number, or an amount over its cap,
+  // counts as nothing, and that file marks the box.
+  var Q = window.QuoteCalc;
   function read() {
     var i = {};
-    FIELDS.forEach(function (f) { i[f] = clean($(f).value); });
-    if ($("value").value.trim() === "") i.value = "";
+    FIELDS.forEach(function (f) { i[f] = Q.num($(f).value); });
+    if ($("value").value.trim() === "" || Q.unread($("value").value) || Q.over($("value").value)) i.value = "";
     i.apr = Math.min(i.apr, 60);
     return i;
   }

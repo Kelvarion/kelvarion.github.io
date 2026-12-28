@@ -31,8 +31,8 @@
         <h2 id="h-0">Your plan</h2>
         <p class="hint">The boxes start with made-up example figures. Replace them with yours.</p>
         <div class="grid">
-          <label>Monthly price ($) <input data-field="price" inputmode="decimal"></label>
-          <label>Discount for paying a year up front (%) <input data-field="discount" inputmode="decimal"></label>
+          <label>Monthly price ($) <input data-field="price" data-max="1000000" inputmode="decimal"></label>
+          <label>Discount for paying a year up front (%) <input data-field="discount" data-max="100" inputmode="decimal"></label>
           <label>Customers on this plan <input data-field="customers" inputmode="decimal"></label>
         </div>
         <p class="hint">The comparison assumes the same customers would choose either way.</p>
@@ -41,9 +41,9 @@
       <section aria-labelledby="h-1">
         <h2 id="h-1">Churn and fees</h2>
         <div class="grid">
-          <label>Monthly-plan churn (% a month) <input data-field="churn" inputmode="decimal"></label>
-          <label>Payment fee (%) <input data-field="feePct" inputmode="decimal"></label>
-          <label>Payment fee per charge ($) <input data-field="feeFixed" inputmode="decimal"></label>
+          <label>Monthly-plan churn (% a month) <input data-field="churn" data-max="100" inputmode="decimal"></label>
+          <label>Payment fee (%) <input data-field="feePct" data-max="50" inputmode="decimal"></label>
+          <label>Payment fee per charge ($) <input data-field="feeFixed" data-max="100" inputmode="decimal"></label>
         </div>
         <p class="hint">Use your processor's rates. The example figures are not a quote.</p>
         <div class="actions"><button type="button" id="blank">Start over</button></div>

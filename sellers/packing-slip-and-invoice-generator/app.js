@@ -91,6 +91,7 @@
       const row = document.createElement("tr");
       row.append(el("td", l.item || "Item"), el("td", l.qty || "0"));
       if (priced) row.append(el("td", format(lineTotal(l))));
+      if (window.QuoteCalc.fine?.(l.qty, l.price) && !(window.QuoteCalc.num(l.qty) > 1e5)) row.dataset.own = "1";
       return row;
     }));
     for (const cell of document.querySelectorAll("#slip th.money")) cell.hidden = !priced;

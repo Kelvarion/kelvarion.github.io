@@ -37,33 +37,33 @@
       <div id="p-contact"></div>
       <div id="p-license"></div>
     </div>
-    <section aria-labelledby="h-markup" class="accent" id="markup-box">
+    <section aria-labelledby="h-markup" class="accent" data-part="1" id="markup-box">
       <h2 id="h-markup">Markup and margin</h2>
       <div class="grid">
         <label>Job cost ($) <input id="cost" inputmode="decimal" value="1000"></label>
-        <label>Markup % <input id="markup" inputmode="decimal" value="30"></label>
+        <label>Markup % <input id="markup" data-max="1000" inputmode="decimal" value="30"></label>
       </div>
       <dl aria-live="polite">
         <div><dt>Price to charge</dt><dd id="price"></dd></div>
         <div><dt>Profit before overhead</dt><dd id="profit"></dd></div>
         <div><dt>Margin</dt><dd id="margin"></dd></div>
       </dl>
-      <label>Margin you want % <input id="target" inputmode="decimal" value="25"></label>
+      <label>Margin you want % <input id="target" data-max="1000" inputmode="decimal" value="25"></label>
       <p id="needed" aria-live="polite"></p>
     </section>
 
-    <section aria-labelledby="h-rate" class="accent" id="rate-box">
+    <section aria-labelledby="h-rate" class="accent" data-part="1" id="rate-box">
       <h2 id="h-rate">Hourly rate with labor burden</h2>
       <p class="hint">These are example numbers. Replace every one with yours: tax and insurance rates differ by place and trade. Overhead is what you pay whether or not you are on a job: vehicle, liability insurance, phone, software, tools.</p>
       <div class="grid">
         <label>Wage per hour ($) <input data-rate="wage" inputmode="decimal" value="30"></label>
-        <label>Payroll taxes % <input data-rate="taxPct" inputmode="decimal" value="10"></label>
-        <label>Workers' comp % <input data-rate="compPct" inputmode="decimal" value="8"></label>
+        <label>Payroll taxes % <input data-rate="taxPct" data-max="500" inputmode="decimal" value="10"></label>
+        <label>Workers' comp % <input data-rate="compPct" data-max="500" inputmode="decimal" value="8"></label>
         <label>Benefits per hour ($) <input data-rate="benefits" inputmode="decimal" value="2"></label>
-        <label>Paid hours a year <input data-rate="paidHours" inputmode="decimal" value="2080"></label>
-        <label>Billable hours a year <input data-rate="billableHours" inputmode="decimal" value="1400"></label>
+        <label>Paid hours a year <input data-rate="paidHours" data-max="100000" inputmode="decimal" value="2080"></label>
+        <label>Billable hours a year <input data-rate="billableHours" data-max="100000" inputmode="decimal" value="1400"></label>
         <label>Overhead a year per worker ($) <input data-rate="overhead" inputmode="decimal" value="18000"></label>
-        <label>Profit margin you want % <input data-rate="margin" inputmode="decimal" value="15"></label>
+        <label>Profit margin you want % <input data-rate="margin" data-max="1000" inputmode="decimal" value="15"></label>
       </div>
       <p id="rate-error" class="error" role="alert" hidden>Enter a wage and hours above zero, billable hours no higher than paid hours, and a margin below 100%.</p>
       <dl id="rate-out" aria-live="polite">

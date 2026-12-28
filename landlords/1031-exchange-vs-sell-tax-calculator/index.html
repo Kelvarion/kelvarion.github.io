@@ -52,10 +52,10 @@
       <section aria-labelledby="h-2">
         <h2 id="h-2">Your tax rates</h2>
         <div class="grid">
-          <label>Federal capital gains rate (%) <input data-field="gainPct" inputmode="decimal"></label>
-          <label>Federal rate on depreciation (%, 25 at most) <input data-field="recapPct" inputmode="decimal"></label>
-          <label>State rate (%) <input data-field="statePct" inputmode="decimal"></label>
-          <label>Net investment income tax (%) <input data-field="niitPct" inputmode="decimal"></label>
+          <label>Federal capital gains rate (%) <input data-field="gainPct" data-max="40" inputmode="decimal"></label>
+          <label>Federal rate on depreciation (%, 25 at most) <input data-field="recapPct" data-max="25" inputmode="decimal"></label>
+          <label>State rate (%) <input data-field="statePct" data-max="20" inputmode="decimal"></label>
+          <label>Net investment income tax (%) <input data-field="niitPct" data-max="3.8" inputmode="decimal"></label>
         </div>
         <p class="hint">These are your assumptions. See IRS <a href="https://www.irs.gov/taxtopics/tc409" target="_blank" rel="noopener">capital gains rates</a> and the 3.8% <a href="https://www.irs.gov/taxtopics/tc559" target="_blank" rel="noopener">net investment income tax</a>, which applies above income thresholds.</p>
         <div class="actions"><button type="button" id="blank">Start over</button></div>

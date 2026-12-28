@@ -34,12 +34,12 @@
         <p class="hint">The numbers filled in are examples. Replace each with yours.</p>
         <div class="grid">
           <label>Name for this profile <input data-field="name" placeholder="In town, after hours..."></label>
-          <label>Round-trip miles <input data-field="miles" inputmode="decimal"></label>
-          <label>Vehicle cost per mile ($) <input data-field="perMile" inputmode="decimal"></label>
+          <label>Round-trip miles <input data-field="miles" data-max="100000" inputmode="decimal"></label>
+          <label>Vehicle cost per mile ($) <input data-field="perMile" data-max="1000" inputmode="decimal"></label>
           <label>Tech loaded cost per hour ($) <input data-field="techRate" inputmode="decimal"></label>
-          <label>Drive minutes, round trip <input data-field="driveMin" inputmode="decimal"></label>
-          <label>On-site diagnostic minutes <input data-field="onsiteMin" inputmode="decimal"></label>
-          <label>Office and dispatch minutes <input data-field="officeMin" inputmode="decimal"></label>
+          <label>Drive minutes, round trip <input data-field="driveMin" data-max="100000" inputmode="decimal"></label>
+          <label>On-site diagnostic minutes <input data-field="onsiteMin" data-max="100000" inputmode="decimal"></label>
+          <label>Office and dispatch minutes <input data-field="officeMin" data-max="100000" inputmode="decimal"></label>
           <label>Office cost per hour ($) <input data-field="officeRate" inputmode="decimal"></label>
           <label>Fixed truck and overhead per call ($) <input data-field="fixed" inputmode="decimal"></label>
         </div>
@@ -50,8 +50,8 @@
       <section aria-labelledby="h-margin">
         <h2 id="h-margin">Margins</h2>
         <div class="grid">
-          <label>Target gross margin on the call (%) <input data-field="margin" inputmode="decimal"></label>
-          <label>Gross margin on repair work (%) <input data-field="repairMargin" inputmode="decimal"></label>
+          <label>Target gross margin on the call (%) <input data-field="margin" data-max="1000" inputmode="decimal"></label>
+          <label>Gross margin on repair work (%) <input data-field="repairMargin" data-max="1000" inputmode="decimal"></label>
         </div>
         <p class="hint">Repair margin is the share of a repair's price left after its parts and labor, not counting this visit.</p>
       </section>

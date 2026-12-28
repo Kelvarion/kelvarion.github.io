@@ -34,9 +34,9 @@
         <div class="grid">
           <label>MRR today ($) <input data-field="mrr" inputmode="decimal"></label>
           <label>New MRR added each month ($) <input data-field="newMrr" inputmode="decimal"></label>
-          <label>Monthly churn (%) <input data-field="churn" inputmode="decimal"></label>
+          <label>Monthly churn (%) <input data-field="churn" data-max="100" inputmode="decimal"></label>
           <label>Average revenue per customer, per month ($) <input data-field="arpu" inputmode="decimal"></label>
-          <label>Gross margin (%) <input data-field="margin" inputmode="decimal"></label>
+          <label>Gross margin (%) <input data-field="margin" data-max="100" inputmode="decimal"></label>
           <label>Cost to win a customer, CAC ($, optional) <input data-field="cac" inputmode="decimal"></label>
         </div>
         <p class="hint">Use revenue churn: the share of last month's MRR you lose. If your customers all pay about the same, customer (logo) churn is close to it.</p>
@@ -73,7 +73,7 @@
           <div><dt>LTV to CAC</dt><dd id="m-ratio"></dd></div>
           <div class="grand" aria-live="polite" aria-atomic="true"><dt>Cash runway</dt><dd id="m-runway"></dd></div>
         </dl>
-        <p id="m-note"></p>
+        <p id="m-note" data-verdict=""></p>
         <p class="hint" id="m-inputs"></p>
       </article>
       <button type="button" id="print" class="screen primary">Print summary</button>

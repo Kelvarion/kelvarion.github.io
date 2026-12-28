@@ -100,8 +100,8 @@
       <section aria-labelledby="h-money">
         <h2 id="h-money">Markup and deposit</h2>
         <div class="grid">
-          <label>Markup % <input data-field="markup" inputmode="decimal"></label>
-          <label>Deposit % <input data-field="depositPct" inputmode="decimal"></label>
+          <label>Markup % <input data-field="markup" data-max="1000" inputmode="decimal"></label>
+          <label>Deposit % <input data-field="depositPct" data-max="100" inputmode="decimal"></label>
           <label>Your payment link (https) <input data-field="payLink" type="url" placeholder="https://"></label>
           <label>Other ways to pay <input data-field="payNote" placeholder="Check payable to..."></label>
         </div>
@@ -176,7 +176,7 @@
         <dl class="q-totals">
           <div class="grand"><dt>Total</dt><dd id="q-total"></dd></div>
           <div id="q-deposit-row"><dt id="q-deposit-label">Deposit to schedule</dt><dd id="q-deposit"></dd></div>
-          <div id="q-balance-row"><dt id="q-balance-label">Balance on completion</dt><dd id="q-balance"></dd></div>
+          <div id="q-balance-row"><dt id="q-balance-label" data-verdict="Balance">Balance on completion</dt><dd id="q-balance"></dd></div>
         </dl>
         <p><a id="q-pay" class="pay" target="_blank" rel="noopener noreferrer" hidden>Pay the deposit</a></p>
         <p id="q-paynote"></p>
@@ -295,7 +295,7 @@
   <template id="line-row">
     <div class="line">
       <label class="desc">Item <input data-k="desc"></label>
-      <label>Qty <input data-k="qty" inputmode="decimal"></label>
+      <label>Qty <input data-k="qty" data-max="100000" inputmode="decimal"></label>
       <label>Unit <input data-k="unit" placeholder="ea, hr"></label>
       <label>Your unit cost <input data-k="unitCost" inputmode="decimal"></label>
       <label class="check"><input type="checkbox" data-k="passThrough"> no markup</label>

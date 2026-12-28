@@ -40,9 +40,9 @@
       <section aria-labelledby="h-1">
         <h2 id="h-1">The note</h2>
         <div class="grid">
-          <label>Interest rate (% a year) <input data-field="rate" inputmode="decimal"></label>
-          <label>Years the payment is spread over <input data-field="years" inputmode="decimal"></label>
-          <label>Balloon due after (years, optional) <input data-field="balloon" inputmode="decimal"></label>
+          <label>Interest rate (% a year) <input data-field="rate" data-max="30" inputmode="decimal"></label>
+          <label>Years the payment is spread over <input data-field="years" data-max="50" inputmode="decimal"></label>
+          <label>Balloon due after (years, optional) <input data-field="balloon" data-max="50" inputmode="decimal"></label>
         </div>
         <p class="hint">Leave the balloon empty if the payments run to the end.</p>
       </section>

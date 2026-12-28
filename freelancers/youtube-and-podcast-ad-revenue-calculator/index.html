@@ -33,7 +33,7 @@
         <p class="hint">The boxes start with made-up example figures. Replace them with yours.</p>
         <div class="grid">
           <label>Views a month <input data-field="views" inputmode="decimal"></label>
-          <label>RPM: your revenue per 1,000 views ($) <input data-field="rpm" inputmode="decimal"></label>
+          <label>RPM: your revenue per 1,000 views ($) <input data-field="rpm" data-max="1000" inputmode="decimal"></label>
         </div>
         <p class="hint">Use the RPM shown in YouTube Studio, which is already after YouTube's share. Leave views blank if you have no channel.</p>
       </section>
@@ -41,12 +41,12 @@
       <section aria-labelledby="h-1">
         <h2 id="h-1">Podcast ads</h2>
         <div class="grid">
-          <label>Downloads per episode <input data-field="downloads" inputmode="decimal"></label>
-          <label>Episodes a month <input data-field="episodes" inputmode="decimal"></label>
-          <label>Ad slots per episode <input data-field="slots" inputmode="decimal"></label>
-          <label>Rate per 1,000 downloads, per slot ($) <input data-field="cpm" inputmode="decimal"></label>
-          <label>Slots actually sold (%) <input data-field="fill" inputmode="decimal"></label>
-          <label>Network or host share (%) <input data-field="cut" inputmode="decimal"></label>
+          <label>Downloads per episode <input data-field="downloads" data-max="100000000" inputmode="decimal"></label>
+          <label>Episodes a month <input data-field="episodes" data-max="1000" inputmode="decimal"></label>
+          <label>Ad slots per episode <input data-field="slots" data-max="20" inputmode="decimal"></label>
+          <label>Rate per 1,000 downloads, per slot ($) <input data-field="cpm" data-max="1000" inputmode="decimal"></label>
+          <label>Slots actually sold (%) <input data-field="fill" data-max="100" inputmode="decimal"></label>
+          <label>Network or host share (%) <input data-field="cut" data-max="100" inputmode="decimal"></label>
         </div>
         <p class="hint">Enter the rate your network or sponsor quotes. Leave downloads blank if you have no podcast.</p>
       </section>
@@ -54,10 +54,10 @@
       <section aria-labelledby="h-2">
         <h2 id="h-2">Sponsorships, costs and tax</h2>
         <div class="grid">
-          <label>Flat-fee sponsorships a month <input data-field="sponsors" inputmode="decimal"></label>
+          <label>Flat-fee sponsorships a month <input data-field="sponsors" data-max="1000" inputmode="decimal"></label>
           <label>Fee for each ($) <input data-field="fee" inputmode="decimal"></label>
           <label>Expenses a month ($) <input data-field="expenses" inputmode="decimal"></label>
-          <label>Tax set-aside (%) <input data-field="tax" inputmode="decimal"></label>
+          <label>Tax set-aside (%) <input data-field="tax" data-max="100" inputmode="decimal"></label>
           <label>Monthly take-home you want ($, optional) <input data-field="goal" inputmode="decimal"></label>
         </div>
         <p class="hint">To price a sponsorship, use the <a href="/freelancers/creator-sponsorship-rate-and-tax-calculator/" data-track="creator_tool_clicked" data-track-meta="ad-revenue">sponsorship rate calculator</a>.</p>

@@ -34,18 +34,18 @@
         <h2 id="h-box">The box</h2>
         <div class="grid">
           <label>Box or product name <input data-field="name"></label>
-          <label>Length (in) <input data-field="length" inputmode="decimal"></label>
-          <label>Width (in) <input data-field="width" inputmode="decimal"></label>
-          <label>Height (in) <input data-field="height" inputmode="decimal"></label>
-          <label>Packed weight, pounds <input data-field="lb" inputmode="decimal"></label>
-          <label>plus ounces <input data-field="oz" inputmode="decimal"></label>
+          <label>Length (in) <input data-field="length" data-max="999" inputmode="decimal"></label>
+          <label>Width (in) <input data-field="width" data-max="999" inputmode="decimal"></label>
+          <label>Height (in) <input data-field="height" data-max="999" inputmode="decimal"></label>
+          <label>Packed weight, pounds <input data-field="lb" data-max="1000" inputmode="decimal"></label>
+          <label>plus ounces <input data-field="oz" data-max="100000" inputmode="decimal"></label>
           <label>Carrier preset <select id="preset">
             <option value="139|1728">USPS: 139, over 1 cubic foot</option>
             <option value="139|0">UPS or FedEx: 139, any size</option>
             <option value="166|0">A 166 rate card, any size</option>
             <option value="">My own numbers</option>
           </select></label>
-          <label>DIM divisor <input data-field="divisor" inputmode="decimal"></label>
+          <label>DIM divisor <input data-field="divisor" data-max="1000" inputmode="decimal"></label>
           <label>DIM applies above (cubic inches) <input data-field="over" inputmode="decimal"></label>
         </div>
         <p class="hint">USPS uses 139 for rectangular parcels over 1,728 cubic inches, in zones 1 to 9, since July 12, 2026 (<a href="https://pe.usps.com/text/dmm300/133.htm" target="_blank" rel="noopener">USPS Domestic Mail Manual</a>). We could not check UPS or FedEx against their own pages: 139 is widely reported for daily rates and some retail or contract rates differ. Use the divisor on your rate sheet.</p>
@@ -59,9 +59,9 @@
           <label>Packaging per order ($) <input data-field="packaging" inputmode="decimal"></label>
           <label>Shipping label cost ($) <input data-field="label" inputmode="decimal"></label>
           <label>Shipping charged to buyer ($) <input data-field="charge" inputmode="decimal" placeholder="same as label"></label>
-          <label>Marketplace and payment fees (%) <input data-field="feePct" inputmode="decimal"></label>
+          <label>Marketplace and payment fees (%) <input data-field="feePct" data-max="100" inputmode="decimal"></label>
           <label>Fixed fees per order ($) <input data-field="fixedFee" inputmode="decimal"></label>
-          <label>Target net margin (%) <input data-field="margin" inputmode="decimal"></label>
+          <label>Target net margin (%) <input data-field="margin" data-max="1000" inputmode="decimal"></label>
         </div>
         <p class="hint">Price the label for the billable weight shown. For your fee figures, use the <a href="/sellers/etsy-profit-and-fee-calculator/" data-track="etsy_tool_clicked" data-track-meta="shipping">Etsy fee calculator</a> or the <a href="/sellers/shopify-and-stripe-fee-calculator/" data-track="checkout_tool_clicked" data-track-meta="shipping">Shopify and Stripe fee calculator</a>. The filled-in numbers are examples, not rates.</p>
       </section>
@@ -94,7 +94,7 @@
           <div><dt>Dimensional weight</dt><dd id="e-dim"></dd></div>
           <div class="grand" aria-live="polite" aria-atomic="true"><dt>Billable weight</dt><dd id="e-billable"></dd></div>
         </dl>
-        <p id="e-flag"></p>
+        <p id="e-flag" data-verdict=""></p>
         <table class="scenarios">
           <thead><tr><th scope="col">Per item</th><th scope="col">Buyer pays</th><th scope="col">Free, same price</th><th scope="col">Free, new price</th></tr></thead>
           <tbody id="e-rows"></tbody>

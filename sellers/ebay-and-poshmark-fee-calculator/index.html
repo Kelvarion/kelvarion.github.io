@@ -36,9 +36,9 @@
           <label data-for="ebay custom">Shipping paid by buyer ($) <input data-field="shippingCharged" inputmode="decimal" placeholder="0.00"></label>
           <label>Your shipping and packaging cost ($) <input data-field="shippingCost" inputmode="decimal" placeholder="0.00"></label>
           <label>Item cost, COGS ($) <input data-field="cogs" inputmode="decimal" placeholder="0.00"></label>
-          <label data-for="ebay">Promoted Listings ad rate (%, optional) <input data-field="adRate" inputmode="decimal" placeholder="0"></label>
-          <label data-for="ebay custom">Sales tax estimate (%, optional) <input data-field="salesTax" inputmode="decimal" placeholder="0"></label>
-          <label>Target net margin (%, optional) <input data-field="target" inputmode="decimal" placeholder="e.g. 30"></label>
+          <label data-for="ebay">Promoted Listings ad rate (%, optional) <input data-field="adRate" data-max="100" inputmode="decimal" placeholder="0"></label>
+          <label data-for="ebay custom">Sales tax estimate (%, optional) <input data-field="salesTax" data-max="50" inputmode="decimal" placeholder="0"></label>
+          <label>Target net margin (%, optional) <input data-field="target" data-max="1000" inputmode="decimal" placeholder="e.g. 30"></label>
         </div>
         <p class="hint" data-for="poshmark">The Poshmark fee is on the sale price. Enter a shipping cost only for what comes out of your pocket, such as a shipping discount you offer.</p>
       </section>
@@ -46,14 +46,14 @@
       <section aria-labelledby="h-fees">
         <h2 id="h-fees">Fee rates (US, editable)</h2>
         <div class="grid">
-          <label>Fee rate (%) <input data-field="rate" inputmode="decimal"></label>
+          <label>Fee rate (%) <input data-field="rate" data-max="100" inputmode="decimal"></label>
           <label data-for="ebay custom">Per-order fee ($) <input data-field="flat" inputmode="decimal"></label>
           <label data-for="ebay">Per-order fee, $10 or less ($) <input data-field="smallFlat" inputmode="decimal"></label>
           <label data-for="ebay">Higher tier starts above ($) <input data-field="tierAt" inputmode="decimal"></label>
-          <label data-for="ebay">Rate above that (%) <input data-field="tierRate" inputmode="decimal"></label>
+          <label data-for="ebay">Rate above that (%) <input data-field="tierRate" data-max="100" inputmode="decimal"></label>
           <label data-for="poshmark">Flat fee for small sales ($) <input data-field="flat" inputmode="decimal"></label>
           <label data-for="poshmark">Flat fee applies under ($) <input data-field="under" inputmode="decimal"></label>
-          <label>Other fee (%, optional) <input data-field="other" inputmode="decimal" placeholder="0"></label>
+          <label>Other fee (%, optional) <input data-field="other" data-max="100" inputmode="decimal" placeholder="0"></label>
         </div>
         <p class="hint" data-for="ebay">Use Other fee for eBay's 1.65% international fee, or the extra 6% for a Below Standard seller.</p>
       </section>

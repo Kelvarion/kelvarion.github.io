@@ -35,7 +35,7 @@
           <label>Invoice amount ($) <input data-field="amount" inputmode="decimal" placeholder="e.g. 1200"></label>
           <label>Paid so far ($) <input data-field="paid" inputmode="decimal" placeholder="0.00"></label>
           <label>Due date <input data-field="due" type="date"></label>
-          <label>Days overdue <input data-field="days" inputmode="numeric"></label>
+          <label>Days overdue <input data-field="days" data-max="36500" inputmode="numeric"></label>
         </div>
         <p class="hint">Days overdue are counted from the due date to today. Type over the number to change it, or clear it to count again.</p>
       </section>
@@ -44,7 +44,7 @@
         <h2 id="h-fee">Late fee (optional, $0 unless you add one)</h2>
         <div class="grid">
           <label>Fee type <select data-field="feeType"><option value="percent">Percent per month</option><option value="flat">Flat fee, once</option></select></label>
-          <label id="rate-row">Percent per month <input data-field="feeRate" inputmode="decimal" placeholder="0"></label>
+          <label id="rate-row">Percent per month <input data-field="feeRate" data-max="100" inputmode="decimal" placeholder="0"></label>
           <p id="rate-cap" class="warn" hidden>Percent per month is capped at 100. The fee below uses 100.</p>
           <label id="flat-row">Flat fee ($) <input data-field="feeFlat" inputmode="decimal" placeholder="0.00"></label>
         </div>
@@ -76,14 +76,14 @@
           <div class="q-meta"><strong>Amount overdue</strong><div id="l-number"></div></div>
         </div>
         <p id="l-client"></p>
-        <p id="l-days"></p>
+        <p id="l-days" data-verdict=""></p>
         <dl class="q-totals">
           <div><dt>Invoice amount</dt><dd id="l-amount"></dd></div>
           <div id="l-paid-row"><dt>Paid so far</dt><dd id="l-paid"></dd></div>
           <div><dt>Late fee</dt><dd id="l-fee"></dd></div>
           <div class="grand" aria-live="polite" aria-atomic="true"><dt>Total due now</dt><dd id="l-total"></dd></div>
         </dl>
-        <p id="l-formula"></p>
+        <p id="l-formula" data-verdict=""></p>
       </article>
       <button type="button" id="copy-text" class="screen">Copy summary</button>
       <a class="back screen" href="#h-invoice">Back to editing</a>

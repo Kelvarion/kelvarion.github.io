@@ -36,7 +36,7 @@
         </div>
         <div class="grid">
           <label>Client name <input data-client="name"></label>
-          <label>Included hours a month <input data-client="hours" inputmode="decimal" placeholder="e.g. 10"></label>
+          <label>Included hours a month <input data-client="hours" data-max="10000" inputmode="decimal" placeholder="e.g. 10"></label>
           <label>Monthly retainer fee ($) <input data-client="fee" inputmode="decimal" placeholder="e.g. 1500"></label>
           <label>Overage rate ($ an hour) <input data-client="rate" inputmode="decimal" placeholder="e.g. 120"></label>
           <label>Period starts <input data-client="start" type="date"></label>
@@ -50,7 +50,7 @@
         <h2 id="h-work">Add work</h2>
         <div class="grid">
           <label>Date <input id="e-date" type="date"></label>
-          <label>Hours <input id="e-hours" inputmode="decimal" placeholder="e.g. 1.5"></label>
+          <label>Hours <input data-apart id="e-hours" inputmode="decimal" placeholder="e.g. 1.5"></label>
         </div>
         <label>What you did <input id="e-desc" maxlength="200"></label>
         <div class="actions"><button type="button" id="add-entry" class="primary">Add entry</button></div>
@@ -89,7 +89,7 @@
         <dl class="q-totals">
           <div><dt>Included hours</dt><dd id="r-included"></dd></div>
           <div><dt>Hours used</dt><dd id="r-used"></dd></div>
-          <div><dt id="r-left-label">Hours left</dt><dd id="r-left"></dd></div>
+          <div><dt id="r-left-label" data-verdict="Hours left">Hours left</dt><dd id="r-left"></dd></div>
           <div><dt>Retainer fee</dt><dd id="r-fee"></dd></div>
           <div><dt>Overage</dt><dd id="r-over"></dd></div>
           <div class="grand"><dt>Retainer plus overage</dt><dd id="r-total"></dd></div>

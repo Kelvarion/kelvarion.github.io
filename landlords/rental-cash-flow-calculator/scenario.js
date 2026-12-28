@@ -7,7 +7,7 @@
   // "6,5" is six and a half, not sixty-five: one comma before one or two final digits is a
   // decimal comma. Any other comma separates thousands.
   function plain(value) {
-    const text = String(value ?? "").replace(/[$%\s]/g, "");
+    const text = String(value ?? "").replace(/[$%\s]/g, "").replace(/^\+/, "");
     return /^-?(\d{1,3}(\.\d{3})+|\d*),\d{1,2}$/.test(text) ? text.replace(/\./g, "").replace(",", ".") : text.replace(/,/g, "");
   }
 

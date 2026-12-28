@@ -33,12 +33,13 @@
         <p class="hint">The boxes start with made-up example figures. Replace them with yours.</p>
         <div class="grid">
           <label>Total tax on your 2025 return ($) <input data-field="priorTax" inputmode="decimal"></label>
+          <label id="no-return" hidden>Why is there no 2025 figure? <select data-field="noReturn"><option value="">Choose</option><option value="1">I did not have to file for 2025</option><option value="2">Another reason</option></select></label>
           <label id="full-year" hidden>All of 2025 a US citizen or resident, and a 12-month tax year? <select data-field="fullYear"><option value="">Choose</option><option value="1">Yes, both</option><option value="2">No</option></select></label>
           <label>2025 adjusted gross income ($) <input data-field="priorAgi" inputmode="decimal"></label>
           <label>Expected total tax for 2026 ($) <input data-field="curTax" inputmode="decimal"></label>
           <label>Filing status for 2026 <select data-field="mfs"><option value="">Single, joint or head of household</option><option value="1">Married filing separately</option></select></label>
         </div>
-        <p class="hint">Type 0 if your 2025 return showed no tax. Leave the box empty if you did not file a full-year 2025 return. To estimate 2026, use the <a href="/freelancers/quarterly-estimated-tax-and-set-aside-calculator/" data-track="setaside_tool_clicked" data-track-meta="safe-harbor">quarterly tax calculator</a>.</p>
+        <p class="hint">Type 0 if there was no tax for 2025, whether your return showed none or you did not have to file one. Leave the box empty if there is no figure for another reason. To estimate 2026, use the <a href="/freelancers/quarterly-estimated-tax-and-set-aside-calculator/" data-track="setaside_tool_clicked" data-track-meta="safe-harbor">quarterly tax calculator</a>.</p>
       </section>
 
       <section aria-labelledby="h-1">

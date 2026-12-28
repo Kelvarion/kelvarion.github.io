@@ -35,10 +35,10 @@
         <div class="grid">
           <label>Quoted price ($) <input data-field="price" inputmode="decimal"></label>
           <label>Change orders billed on top ($) <input data-field="extra" inputmode="decimal"></label>
-          <label>Loaded labor cost per hour ($) <input data-field="rate" inputmode="decimal"></label>
-          <label>Overhead per labor hour ($) <input data-field="overhead" inputmode="decimal"></label>
-          <label>Estimated labor hours <input data-field="estHours" inputmode="decimal"></label>
-          <label>Actual labor hours <input data-field="actHours" inputmode="decimal"></label>
+          <label>Loaded labor cost per hour ($) <input data-field="rate" data-max="10000" inputmode="decimal"></label>
+          <label>Overhead per labor hour ($) <input data-field="overhead" data-max="10000" inputmode="decimal"></label>
+          <label>Estimated labor hours <input data-field="estHours" data-max="1000000" inputmode="decimal"></label>
+          <label>Actual labor hours <input data-field="actHours" data-max="1000000" inputmode="decimal"></label>
         </div>
         <p class="hint">Loaded cost includes payroll taxes, insurance and benefits. <a href="/trades/1099-vs-w2-hire-cost-calculator/" data-track="hire_tool_clicked" data-track-meta="job-costing">Work yours out</a>.</p>
       </section>
@@ -52,7 +52,7 @@
           <label>Actual subcontractors ($) <input data-field="actSubs" inputmode="decimal"></label>
           <label>Estimated equipment, permits, other ($) <input data-field="estOther" inputmode="decimal"></label>
           <label>Actual equipment, permits, other ($) <input data-field="actOther" inputmode="decimal"></label>
-          <label>Margin you want next time (%) <input data-field="target" inputmode="decimal"></label>
+          <label>Margin you want next time (%) <input data-field="target" data-max="99" inputmode="decimal"></label>
         </div>
         <p class="hint">Use what you paid, from receipts and time records.</p>
         <div class="actions"><button type="button" id="blank">Start over</button></div>

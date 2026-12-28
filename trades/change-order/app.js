@@ -143,6 +143,7 @@
     $("s-lines").replaceChildren(...t.lines.filter((l) => l.desc || l.amount).map((l) => {
       const tr = document.createElement("tr");
       tr.append(el("td", (KINDS[l.kind] || "") + (l.desc || "Item") + (l.credit ? " (credit)" : "")), el("td", l.qty), el("td", format(l.amount)));
+      if (window.QuoteCalc.fine?.(l.qty, l.price, state.markup) && !(window.QuoteCalc.num(l.qty) > 1e5)) tr.dataset.own = "1";
       return tr;
     }));
     $("s-change").textContent = $("jump-total").textContent = format(t.change);

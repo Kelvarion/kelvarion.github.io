@@ -32,10 +32,10 @@
         <p class="hint">The boxes start with made-up example figures. Replace them with yours.</p>
         <div class="grid">
           <label>Monthly rent per unit ($) <input data-field="rent" inputmode="decimal"></label>
-          <label>Number of units <input data-field="units" inputmode="decimal"></label>
-          <label>Vacancy (%) <input data-field="vacancy" inputmode="decimal"></label>
-          <label>New leases a year, all units <input data-field="turnovers" inputmode="decimal"></label>
-          <label>Renewals a year, all units <input data-field="renewals" inputmode="decimal"></label>
+          <label>Number of units <input data-field="units" data-max="10000" inputmode="decimal"></label>
+          <label>Vacancy (%) <input data-field="vacancy" data-max="100" inputmode="decimal"></label>
+          <label>New leases a year, all units <input data-field="turnovers" data-max="10000" inputmode="decimal"></label>
+          <label>Renewals a year, all units <input data-field="renewals" data-max="10000" inputmode="decimal"></label>
         </div>
         <p class="hint">Rent collected is rent times units for twelve months, less vacancy.</p>
       </section>
@@ -43,11 +43,11 @@
       <section aria-labelledby="h-1">
         <h2 id="h-1">The manager's fees</h2>
         <div class="grid">
-          <label>Monthly fee (% of rent collected) <input data-field="feePct" inputmode="decimal"></label>
-          <label>Leasing fee (% of one month's rent per new lease) <input data-field="leasePct" inputmode="decimal"></label>
-          <label>Renewal fee ($ each) <input data-field="renewalFee" inputmode="decimal"></label>
+          <label>Monthly fee (% of rent collected) <input data-field="feePct" data-max="100" inputmode="decimal"></label>
+          <label>Leasing fee (% of one month's rent per new lease) <input data-field="leasePct" data-max="300" inputmode="decimal"></label>
+          <label>Renewal fee ($ each) <input data-field="renewalFee" data-max="1000000" inputmode="decimal"></label>
           <label>Other manager fees a year ($) <input data-field="otherFees" inputmode="decimal"></label>
-          <label>Hours a month you would still spend <input data-field="keptHours" inputmode="decimal"></label>
+          <label>Hours a month you would still spend <input data-field="keptHours" data-max="744" inputmode="decimal"></label>
         </div>
         <p class="hint">Take these from the manager's agreement. Maintenance markups and setup fees go in other fees.</p>
       </section>
@@ -55,9 +55,9 @@
       <section aria-labelledby="h-2">
         <h2 id="h-2">Doing it yourself</h2>
         <div class="grid">
-          <label>Your hours a month <input data-field="hours" inputmode="decimal"></label>
-          <label>Extra hours per new lease <input data-field="turnHours" inputmode="decimal"></label>
-          <label>What an hour of yours is worth ($) <input data-field="value" inputmode="decimal"></label>
+          <label>Your hours a month <input data-field="hours" data-max="744" inputmode="decimal"></label>
+          <label>Extra hours per new lease <input data-field="turnHours" data-max="1000" inputmode="decimal"></label>
+          <label>What an hour of yours is worth ($) <input data-field="value" data-max="10000" inputmode="decimal"></label>
           <label>Your costs a year: software, ads, screening ($) <input data-field="selfCosts" inputmode="decimal"></label>
         </div>
         <p class="hint">The value of your hour is your choice. The break-even figure below shows where the answer flips.</p>

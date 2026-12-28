@@ -32,10 +32,10 @@
         <h2 id="h-0">Hours for one booking</h2>
         <p class="hint">The boxes start with made-up example figures. Replace them with yours.</p>
         <div class="grid">
-          <label>Shooting or event hours <input data-field="shoot" inputmode="decimal"></label>
-          <label>Culling and editing hours <input data-field="edit" inputmode="decimal"></label>
-          <label>Calls, travel time and admin hours <input data-field="admin" inputmode="decimal"></label>
-          <label>Pay you want per hour, before tax ($) <input data-field="rate" inputmode="decimal"></label>
+          <label>Shooting or event hours <input data-field="shoot" data-max="1000" inputmode="decimal"></label>
+          <label>Culling and editing hours <input data-field="edit" data-max="1000" inputmode="decimal"></label>
+          <label>Calls, travel time and admin hours <input data-field="admin" data-max="1000" inputmode="decimal"></label>
+          <label>Pay you want per hour, before tax ($) <input data-field="rate" data-max="10000" inputmode="decimal"></label>
         </div>
         <p class="hint">Count the hours you would otherwise forget: the consultation, the drive and the gallery delivery.</p>
       </section>
@@ -43,10 +43,10 @@
       <section aria-labelledby="h-1">
         <h2 id="h-1">Costs for one booking</h2>
         <div class="grid">
-          <label>Second shooter or assistant ($) <input data-field="second" inputmode="decimal"></label>
-          <label>Gear rental and wear ($) <input data-field="gear" inputmode="decimal"></label>
-          <label>Travel: mileage, parking, lodging ($) <input data-field="travel" inputmode="decimal"></label>
-          <label>Prints, album, gallery and other ($) <input data-field="other" inputmode="decimal"></label>
+          <label>Second shooter or assistant ($) <input data-field="second" data-max="1000000" inputmode="decimal"></label>
+          <label>Gear rental and wear ($) <input data-field="gear" data-max="1000000" inputmode="decimal"></label>
+          <label>Travel: mileage, parking, lodging ($) <input data-field="travel" data-max="1000000" inputmode="decimal"></label>
+          <label>Prints, album, gallery and other ($) <input data-field="other" data-max="1000000" inputmode="decimal"></label>
         </div>
         <p class="hint">Gear wear is what you set aside from each job to replace cameras, lenses and lights.</p>
       </section>
@@ -55,9 +55,9 @@
         <h2 id="h-2">Studio, fees and tax</h2>
         <div class="grid">
           <label>Studio overhead a month ($) <input data-field="overhead" inputmode="decimal"></label>
-          <label>Bookings a month <input data-field="bookings" inputmode="decimal"></label>
-          <label>Card or platform fee (% of price) <input data-field="fee" inputmode="decimal"></label>
-          <label>Tax set-aside (% of profit) <input data-field="tax" inputmode="decimal"></label>
+          <label>Bookings a month <input data-field="bookings" data-max="1000" inputmode="decimal"></label>
+          <label>Card or platform fee (% of price) <input data-field="fee" data-max="90" inputmode="decimal"></label>
+          <label>Tax set-aside (% of profit) <input data-field="tax" data-max="100" inputmode="decimal"></label>
           <label>Your current price ($, optional) <input data-field="current" inputmode="decimal"></label>
         </div>
         <p class="hint">Overhead is spread evenly over the month's bookings.</p>

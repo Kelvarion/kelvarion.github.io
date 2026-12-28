@@ -171,6 +171,7 @@
     $("s-lines").replaceChildren(...state.lines.filter(shown).map((l) => {
       const tr = document.createElement("tr");
       tr.append(el("td", l.date), el("td", [l.kind, l.method].filter(Boolean).join(", ")), el("td", format(toCents(l.amount))));
+      if (window.QuoteCalc.fine?.(l.amount)) tr.dataset.own = "1";
       return tr;
     }));
     $("s-total-row").hidden = !total;

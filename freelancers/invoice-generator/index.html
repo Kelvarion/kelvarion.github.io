@@ -32,7 +32,7 @@
         <button type="button" id="add-line">Add line</button>
         <div class="grid extras">
           <label>Discount ($) <input data-field="discount" inputmode="decimal" placeholder="0.00"></label>
-          <label>Tax % <input data-field="taxPct" inputmode="decimal" placeholder="0"></label>
+          <label>Tax % <input data-field="taxPct" data-max="100" inputmode="decimal" placeholder="0"></label>
           <label>Deposit or payment already received ($) <input data-field="paid" inputmode="decimal" placeholder="0.00"></label>
         </div>
         <p class="hint">Tax is worked out after the discount. Whether you must charge it depends on where you and your client are, so check.</p>
@@ -99,7 +99,7 @@
           <div id="i-tax-row"><dt id="i-tax-label">Tax</dt><dd id="i-tax"></dd></div>
           <div><dt>Total</dt><dd id="i-total"></dd></div>
           <div id="i-paid-row"><dt>Already received</dt><dd id="i-paid"></dd></div>
-          <div class="grand" aria-live="polite" aria-atomic="true"><dt id="i-due-label">Balance due</dt><dd id="i-balance"></dd></div>
+          <div class="grand" aria-live="polite" aria-atomic="true"><dt id="i-due-label" data-verdict="Balance due">Balance due</dt><dd id="i-balance"></dd></div>
         </dl>
         <p id="i-pay">Pay online: <a id="i-link" target="_blank" rel="noopener noreferrer"></a></p>
         <p id="i-paynote" class="pre"></p>
@@ -136,7 +136,7 @@
     <div class="line">
       <label class="desc">Item <input data-k="desc"></label>
       <label>Type <select data-k="type"><option value="hourly">Hourly</option><option value="fixed">Fixed fee</option><option value="retainer">Monthly retainer</option></select></label>
-      <label class="qty"><span class="qty-label">Hours</span> <input data-k="qty" inputmode="decimal"></label>
+      <label class="qty"><span class="qty-label">Hours</span> <input data-k="qty" data-max="100000" inputmode="decimal"></label>
       <label><span class="rate-label">Rate ($)</span> <input data-k="rate" inputmode="decimal"></label>
       <button type="button" class="remove">Remove</button>
     </div>

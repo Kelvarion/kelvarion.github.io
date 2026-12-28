@@ -36,8 +36,8 @@
           <label>Regular price ($) <input autocomplete="off" data-field="price" inputmode="decimal" placeholder="e.g. 40"></label>
           <label>Cost of goods per unit ($) <input autocomplete="off" data-field="cogs" inputmode="decimal"></label>
           <label>Packaging and shipping you pay, per order ($) <input autocomplete="off" data-field="ship" inputmode="decimal"></label>
-          <label>Units you sell now, per period <input autocomplete="off" data-field="units" inputmode="numeric" value="100"></label>
-          <label>Marketplace and payment fees (%) <input autocomplete="off" data-field="feePct" inputmode="decimal"></label>
+          <label>Units you sell now, per period <input autocomplete="off" data-field="units" data-max="1000000" inputmode="numeric" value="100"></label>
+          <label>Marketplace and payment fees (%) <input autocomplete="off" data-field="feePct" data-max="100" inputmode="decimal"></label>
           <label>Fixed fee per order ($) <input autocomplete="off" data-field="fixed" inputmode="decimal"></label>
         </div>
         <p class="hint">Not sure of your fees? Use the <a href="/sellers/etsy-profit-and-fee-calculator/" data-track="etsy_tool_clicked" data-track-meta="promo">Etsy fee calculator</a> or the <a href="/sellers/shopify-and-stripe-fee-calculator/" data-track="checkout_tool_clicked" data-track-meta="promo">Shopify and Stripe fee calculator</a>.</p>
@@ -52,7 +52,7 @@
             <option value="bundle">Bundle: buy N for a price</option>
           </select></label>
           <label id="amount-box"><span id="amount-label">Discount (%)</span> <input autocomplete="off" data-field="amount" inputmode="decimal" value="20"></label>
-          <label class="bundle-only" hidden>Units in the bundle <input autocomplete="off" data-field="bundleQty" inputmode="numeric" value="2"></label>
+          <label class="bundle-only" hidden>Units in the bundle <input autocomplete="off" data-field="bundleQty" data-max="1000" inputmode="numeric" value="2"></label>
           <label class="bundle-only" hidden>Bundle price ($) <input autocomplete="off" data-field="bundlePrice" inputmode="decimal"></label>
           <label class="bundle-only" hidden>Extra shipping per added unit ($) <input autocomplete="off" data-field="extraShip" inputmode="decimal"></label>
         </div>
@@ -71,7 +71,7 @@
         </div>
         <p id="p-problem" aria-live="polite"></p>
         <p id="p-terms" class="hint"></p>
-        <p id="p-verdict" class="sheet-line"></p>
+        <p id="p-verdict" data-verdict="" class="sheet-line"></p>
         <table class="scenarios">
           <thead><tr><th scope="col">Per unit</th><th scope="col">Before</th><th scope="col">With promo</th></tr></thead>
           <tbody>

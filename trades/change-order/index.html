@@ -39,12 +39,12 @@
         <button type="button" id="add-line">Add line</button>
         <p class="hint">Tick "credit" for work you are taking off the job. Enter the price the customer pays, or enter your cost and add a markup: it is built into each line and not shown on the form.</p>
         <div class="grid">
-          <label>Markup added to every line % (optional) <input data-field="markup" inputmode="decimal"></label>
-          <label>Sales tax % (optional) <input data-field="taxPct" inputmode="decimal"></label>
+          <label>Markup added to every line % (optional) <input data-field="markup" data-max="1000" inputmode="decimal"></label>
+          <label>Sales tax % (optional) <input data-field="taxPct" data-max="100" inputmode="decimal"></label>
           <label>Tax applies to <select data-field="taxOn"><option value="all">All lines</option><option value="materials">Materials lines only</option></select></label>
           <label>Original contract total ($) <input data-field="original" inputmode="decimal"></label>
           <label>Earlier change orders, net ($, optional) <input data-field="prior" inputmode="text" placeholder="e.g. 600 or -150"></label>
-          <label>Extra working days <input data-field="days" inputmode="numeric"></label>
+          <label>Extra working days <input data-apart data-field="days" inputmode="numeric"></label>
         </div>
         <label>Payment for this change <input data-field="payment" placeholder="Due on completion of the added work"></label>
         <label>Terms <textarea data-field="terms" rows="3"></textarea></label>
@@ -173,7 +173,7 @@
     <div class="line">
       <label class="desc">Item <input data-k="desc"></label>
       <label>Type <select data-k="kind"><option value="">Other</option><option value="labor">Labor</option><option value="materials">Materials</option></select></label>
-      <label>Qty <input data-k="qty" inputmode="decimal"></label>
+      <label>Qty <input data-k="qty" data-max="100000" inputmode="decimal"></label>
       <label>Price each <input data-k="price" inputmode="decimal"></label>
       <label class="check"><input type="checkbox" data-k="credit"> credit</label>
       <button type="button" class="remove" aria-label="Remove line">Remove</button>
