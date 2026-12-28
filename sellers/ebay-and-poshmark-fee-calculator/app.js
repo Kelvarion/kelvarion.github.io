@@ -57,7 +57,7 @@
 
   const scenario = window.KelvarionScenario;
   const SHARED = { platform: Object.keys(PLATFORMS), price: 1e9, shippingCharged: 1e9, shippingCost: 1e9, cogs: 1e9, adRate: 100, salesTax: 100, target: 100, rate: 100, flat: 1e6, smallFlat: 1e6, tierAt: 1e9, tierRate: 100, under: 1e9, other: 100 };
-  const shared = scenario.decode(location.hash, SHARED);
+  const shared = scenario.decode(location.hash, SHARED, RATES);
   // A shared link is shown without ever writing over the visitor's own work.
   const fromLink = !!shared;
   let state = shared ? { ...defaults(), ...preset(shared.platform || "ebay"), ...shared } : read(KEY, clean) || defaults();

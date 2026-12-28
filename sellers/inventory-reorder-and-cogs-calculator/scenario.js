@@ -2,8 +2,6 @@
 // never send to a server. Only the listed fields travel, so names and notes cannot.
 (function (root) {
   "use strict";
-  const MAX_LINK = 2000;
-
   // "6,5" is six and a half, not sixty-five: one comma before one or two final digits is a
   // decimal comma. Any other comma separates thousands.
   function plain(value) {
@@ -19,7 +17,7 @@
     // A fraction travels as a decimal.
     const text = value.includes("/") && root.QuoteCalc ? String(Number(root.QuoteCalc.num(value).toFixed(6))) : plain(value);
     if (text === "") return "";
-    if (text.length > 15 || !/^(\d+(\.\d*)?|\.\d+)$/.test(text)) return null;
+    if (!/^(\d+(\.\d*)?|\.\d+)$/.test(text)) return null;
     // A number over the limit is carried as typed, never cut to the limit: the page marks its box. A choice has to be one of its values.
     return Number(text) > rule && rule <= 1 ? null : text;
   }
@@ -30,17 +28,64 @@
     return "#" + params;
   }
 
-  // Returns only the fields the link holds with a usable value, or null if it is not a scenario.
-  function decode(hash, fields) {
-    if (typeof hash !== "string" || hash.length > MAX_LINK) return null;
+  // Returns what the link holds for every field, or null if it is not a scenario. A number that cannot be read stays
+  // as the link has it, so the page marks its box, and one the link leaves out is empty: neither turns into the
+  // page's example. Left out of the answer: a choice the page does not know, which the visitor is asked for, and
+  // the fields in own, which the page fills from its own rates when the link does not hold them.
+  function decode(hash, fields, own = []) {
+    if (typeof hash !== "string") return null;
     const params = new URLSearchParams(hash.replace(/^#/, ""));
     if (params.get("scenario") !== "1") return null;
     const out = {};
+    const unknown = [];
     for (const [key, rule] of Object.entries(fields)) {
-      const value = clean(params.get(key), rule);
-      if (value !== null) out[key] = value;
+      const held = params.get(key);
+      if (held === null && own.includes(key)) continue;
+      const value = clean(held ?? "", rule);
+      if (value === null && Array.isArray(rule)) unknown.push(key);
+      else out[key] = value ?? held.trim();
     }
+    if (unknown.length) ask(unknown);
     return out;
+  }
+
+  // A choice the link does not hold in a way the page knows. Its list shows nothing, the answer makes way for
+  // words, and no button writes it down until the visitor has chosen.
+  let asked = false;
+  function ask(keys) {
+    if (asked || typeof document === "undefined") return;
+    asked = true;
+    // After the page's own script has filled in its boxes.
+    queueMicrotask(() => {
+      const open = keys.map((key) => document.querySelector(`main select[data-field="${key}"]`)).filter(Boolean);
+      const sheet = document.getElementById("sheet");
+      if (!open.length || !sheet) return;
+      const jump = document.querySelector(".jump");
+      const say = Object.assign(document.createElement("p"), { className: "error" });
+      say.setAttribute("role", "status");
+      sheet.before(say);
+      for (const list of open) list.selectedIndex = -1;
+      const check = () => {
+        const left = open.filter((list) => list.selectedIndex < 0);
+        for (const list of open) list.setAttribute("aria-invalid", String(left.includes(list)));
+        for (const e of [sheet, jump]) if (e) e.style.display = left.length ? "none" : "";
+        say.hidden = !left.length;
+        say.textContent = left.length ? `No figure until ${left.length > 1 ? "these boxes are" : "this box is"} right. ${left.map((list) => `\u201c${list.closest("label").firstChild.data.trim()}\u201d: choose one from the list`).join(". ")}.` : "";
+        return left;
+      };
+      check();
+      for (const type of ["input", "change", "click"]) document.addEventListener(type, () => setTimeout(check, 0));
+      document.addEventListener("click", (event) => {
+        if (!/^(print|copy-text|copy-link|export-csv|save|proposal)$/.test(event.target.closest?.("button")?.id)) return;
+        const left = check();
+        if (!left.length) return;
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        left[0].focus();
+        const status = document.getElementById("copy-status") || document.getElementById("status");
+        if (status) status.textContent = say.textContent;
+      }, true);
+    });
   }
 
   const link = (values, fields) => location.origin + location.pathname + encode(values, fields);

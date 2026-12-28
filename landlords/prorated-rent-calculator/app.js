@@ -29,7 +29,7 @@
   function load() {
     const out = defaults();
     const saved = read(KEY);
-    for (const f of Object.keys(out)) if (typeof saved?.[f] === "string" && saved[f].length <= MAX_TEXT) out[f] = saved[f];
+    for (const f of Object.keys(out)) if (saved?.[f] !== undefined) out[f] = typeof saved[f] === "string" && saved[f].length <= MAX_TEXT ? saved[f] : "";
     if (!["in", "out"].includes(out.kind)) out.kind = "in";
     if (!Object.hasOwn(METHODS, out.method)) out.method = "actual";
     return out;

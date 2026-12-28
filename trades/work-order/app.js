@@ -140,7 +140,10 @@
     $("s-parts").hidden = !parts().length;
     $("s-lines").replaceChildren(...parts().map((l) => {
       const tr = document.createElement("tr");
-      tr.append(el("td", l.desc), el("td", l.qty));
+      // The page takes no copy and no print of a quantity it cannot use. The browser's own print gets words in its place.
+      const usable = window.QuoteCalc.fine(l.qty) && !(window.QuoteCalc.num(l.qty) > 1e5);
+      tr.append(el("td", l.desc), el("td", usable ? l.qty : "No quantity yet"));
+      if (usable) tr.dataset.own = "1";
       return tr;
     }));
     $("s-notes").textContent = state.notes ? "Notes: " + state.notes : "";

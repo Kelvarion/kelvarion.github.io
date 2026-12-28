@@ -24,7 +24,7 @@
     try {
       const data = JSON.parse(localStorage.getItem(KEY));
       for (const key of Object.keys(out)) {
-        if (typeof data?.[key] === "string" && data[key].length <= MAX_TEXT) out[key] = data[key];
+        if (data?.[key] !== undefined) out[key] = typeof data[key] === "string" && data[key].length <= MAX_TEXT ? data[key] : "";
       }
     } catch { /* unreadable or blocked storage: start fresh */ }
     return out;

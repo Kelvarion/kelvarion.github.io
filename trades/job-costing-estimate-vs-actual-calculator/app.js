@@ -18,7 +18,7 @@
     } catch {
       // Storage is off or the draft cannot be read: start from the example.
     }
-    for (const f of Object.keys(out)) if (typeof saved?.[f] === "string" && saved[f].length <= MAX_TEXT) out[f] = saved[f];
+    for (const f of Object.keys(out)) if (saved?.[f] !== undefined) out[f] = typeof saved[f] === "string" && saved[f].length <= MAX_TEXT ? saved[f] : "";
     return out;
   }
 

@@ -21,7 +21,7 @@
     const out = defaults();
     try {
       const saved = JSON.parse(localStorage.getItem(KEY));
-      for (const f of Object.keys(out)) if (typeof saved?.[f] === "string" && saved[f].length <= MAX_TEXT) out[f] = saved[f];
+      for (const f of Object.keys(out)) if (saved?.[f] !== undefined) out[f] = typeof saved[f] === "string" && saved[f].length <= MAX_TEXT ? saved[f] : "";
     } catch { /* start fresh */ }
     if (out.feeType !== "flat") out.feeType = "percent";
     return out;

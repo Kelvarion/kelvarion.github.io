@@ -250,7 +250,8 @@
   }
   function load() {
     var p = new URLSearchParams(location.hash.slice(1)); IDS.forEach(function (i) { if (p.has(i)) $(i).value = p.get(i); });
-    if (p.has('rows')) { try { var a = JSON.parse(p.get('rows')); if (Array.isArray(a) && a.length) rows = a.slice(0, 30).map(function (r) { return { d: String(r[0] || ''), q: String(r[1] || ''), r: String(r[2] || '') }; }); } catch (e) {} }
+    // Lines that cannot be read never turn into the example lines: the first quantity shows what the link holds, and its line is named.
+    if (p.has('rows')) { rows = [{ d: '', q: p.get('rows') || '?', r: '' }]; try { var a = JSON.parse(p.get('rows')); if (Array.isArray(a) && a.length) rows = a.slice(0, 30).map(function (r) { return { d: String(r[0] || ''), q: String(r[1] || ''), r: String(r[2] || '') }; }); } catch (e) {} }
   }
   function copy(t, id, ok) { (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(function () { $(id).textContent = ok; }, function () { $(id).textContent = 'Copy failed. Select the text and copy it by hand.'; }); }
 

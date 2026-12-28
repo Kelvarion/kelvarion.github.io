@@ -3,10 +3,12 @@
 (function (root) {
   "use strict";
   const node = typeof module !== "undefined" && module.exports;
-  const { toCents, num } = node ? require("../quote-tool/calc.js") : root.QuoteCalc;
+  const { toCents, num, fine } = node ? require("../quote-tool/calc.js") : root.QuoteCalc;
   const { nextNumber } = node ? require("./invoice.js") : root.InvoiceMath;
 
-  const hundredths = (v) => Math.round(num(v, 10000) * 100 + 1e-7);
+  // Hours that cannot be read, or are over 10,000, are never cut to a number: the log says they are not counted.
+  const usable = (v) => fine(v) && num(v) <= 10000;
+  const hundredths = (v) => (usable(v) ? Math.round(num(v) * 100 + 1e-7) : 0);
   const hoursText = (h) => `${h / 100} hour${h === 100 ? "" : "s"}`;
 
   // Both ends of the period count. With no dates set, every entry counts.
@@ -49,7 +51,7 @@
       `Hours update${client.name ? " for " + client.name : ""}${period(client) ? ", " + period(client) : ""}`,
       `Used ${hoursText(u.used)} of ${hoursText(u.included)} (${u.percent}%).`,
       u.over ? `Over by ${hoursText(u.over)}${u.rate ? `, ${format(u.overCents)} at ${format(u.rate)} an hour` : ""}.` : `${hoursText(u.remaining)} left.`,
-      u.counted.length ? "Work done:\n" + u.counted.map((e) => `- ${e.date}: ${e.desc || "Work"} (${hoursText(hundredths(e.hours))})`).join("\n") : "No work logged yet.",
+      u.counted.length ? "Work done:\n" + u.counted.map((e) => `- ${e.date}: ${e.desc || "Work"} (${usable(e.hours) ? hoursText(hundredths(e.hours)) : "hours not counted"})`).join("\n") : "No work logged yet.",
       biz && "- " + biz,
     ].filter(Boolean).join("\n");
   }
@@ -88,7 +90,7 @@
     };
   }
 
-  const api = { hundredths, hoursText, inPeriod, usage, period, nextMonth, statusUpdate, invoiceLines, toInvoice };
+  const api = { usable, hundredths, hoursText, inPeriod, usage, period, nextMonth, statusUpdate, invoiceLines, toInvoice };
   if (node) module.exports = api;
   else root.RetainerMath = api;
 })(globalThis);

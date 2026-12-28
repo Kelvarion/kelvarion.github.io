@@ -185,10 +185,10 @@
     var out = ['ps-size','ps-riskusd','ps-perunit','ps-value','ps-pct','ps-reward','ps-rr'], m = [];
     clear(out);
     var acct = num('ps-acct'), rp = num('ps-risk'), en = num('ps-entry'), st = num('ps-stop'), tg = num('ps-target'), mu = num('ps-mult');
-    if (isNaN(mu)) mu = 1;
+    if (!$('ps-mult').value.trim()) mu = 1; // left empty; a text that is no number stops the answer
     if (!(acct > 0) || !(rp > 0) || isNaN(en) || isNaN(st)) { msgs('ps-msg', ['Enter an account size, a risk percentage, an entry and a stop.']); return; }
     if (en === st) { msgs('ps-msg', ['Entry and stop are the same price, so the risk per unit is zero.']); return; }
-    if (!(mu > 0)) { msgs('ps-msg', ['The multiplier must be above zero.']); return; }
+    if (!(mu > 0)) { msgs('ps-msg', ['The multiplier must be a number above zero.']); return; }
     var riskUsd = acct * rp / 100, dec = Math.min(20, Math.max(places(en), places(st)) + places(mu)), per = Number((Math.abs(en - st) * mu).toFixed(dec)), units = riskUsd / per;
     if ($('ps-whole').checked) units = Math.floor(units + 1e-9);
     var value = units * en * mu;
@@ -208,7 +208,9 @@
   function rmult() {
     clear(['rm-r','rm-net','rm-risk']);
     var side = $('rm-side').value, en = num('rm-entry'), ex = num('rm-exit'), st = num('rm-stop'), q = num('rm-qty'), mu = num('rm-mult'), fe = num('rm-fees'), m = [];
-    if (isNaN(mu)) mu = 1; if (isNaN(fe)) fe = 0;
+    if (!$('rm-mult').value.trim()) mu = 1; if (!$('rm-fees').value.trim()) fe = 0;
+    if (!side) { msgs('rm-msg', ['Choose long or short.']); return; }
+    if (isNaN(mu) || isNaN(fe)) { msgs('rm-msg', ['The multiplier and the fees must be numbers, or left empty.']); return; }
     if (isNaN(en) || isNaN(ex) || isNaN(st) || !(q > 0)) { msgs('rm-msg', ['Enter entry, exit, stop and a quantity above zero.']); return; }
     var risk = Math.abs(en - st) * q * mu;
     var gross = (side === 'long' ? ex - en : en - ex) * q * mu, net = gross - fe;

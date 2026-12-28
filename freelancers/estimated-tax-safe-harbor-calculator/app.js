@@ -8,7 +8,7 @@
   const MAX_TEXT = 20;
   // Example figures, so the page answers something before anything is typed.
   const defaults = () => ({"priorTax": "18000", "noReturn": "", "fullYear": "", "priorAgi": "95000", "mfs": "", "curTax": "24000", "withheld": "4000", "q1": "3000", "q2": "3000", "q3": "3000", "q4": "0"});
-  const SHARED = {"priorTax": 1000000000.0, "noReturn": ["", "1", "2"], "fullYear": ["", "1", "2"], "priorAgi": 10000000000.0, "mfs": 1, "curTax": 1000000000.0, "withheld": 1000000000.0, "q1": 1000000000.0, "q2": 1000000000.0, "q3": 1000000000.0, "q4": 1000000000.0};
+  const SHARED = {"priorTax": 1000000000.0, "noReturn": ["", "1", "2"], "fullYear": ["", "1", "2"], "priorAgi": 10000000000.0, "mfs": ["", "1"], "curTax": 1000000000.0, "withheld": 1000000000.0, "q1": 1000000000.0, "q2": 1000000000.0, "q3": 1000000000.0, "q4": 1000000000.0};
 
   function load() {
     const out = defaults();
@@ -18,7 +18,7 @@
     } catch {
       // Storage is off or the draft cannot be read: start from the example.
     }
-    for (const f of Object.keys(out)) if (typeof saved?.[f] === "string" && saved[f].length <= MAX_TEXT) out[f] = saved[f];
+    for (const f of Object.keys(out)) if (saved?.[f] !== undefined) out[f] = typeof saved[f] === "string" && saved[f].length <= MAX_TEXT ? saved[f] : "";
     return out;
   }
 

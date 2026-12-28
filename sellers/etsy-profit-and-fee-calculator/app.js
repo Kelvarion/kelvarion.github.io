@@ -57,7 +57,7 @@
     price: 1e9, discount: 100, shippingCharged: 1e9, shippingCost: 1e9, cogs: 1e9, adSpend: 1e9, offsite: ["off", "15", "12"], target: 100,
     listing: 1e6, transaction: 100, processing: 100, flat: 1e6, regulatory: 100, salesTax: 100,
   };
-  const shared = scenario.decode(location.hash, SHARED);
+  const shared = scenario.decode(location.hash, SHARED, Object.keys(US));
   // A shared link is shown without replacing the visitor's own work.
   const fromLink = !!shared;
   let state = shared ? { ...defaults(), ...shared } : read(KEY, clean) || defaults();

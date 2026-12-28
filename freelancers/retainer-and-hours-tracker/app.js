@@ -2,7 +2,7 @@
   "use strict";
   const { format } = window.QuoteCalc;
   const { unsavedInvoice } = window.ProposalMath;
-  const { hundredths, hoursText, usage, period, nextMonth, statusUpdate, invoiceLines, toInvoice } = window.RetainerMath;
+  const { usable, hundredths, hoursText, usage, period, nextMonth, statusUpdate, invoiceLines, toInvoice } = window.RetainerMath;
   const profile = window.KelvarionProfile;
   const KEY = "kelvarion.retainer.v1";
   const INVOICE_KEY = "kelvarion.invoice.v1";
@@ -87,7 +87,7 @@
     $("jump-total").textContent = state_;
     $("r-lines").replaceChildren(...u.counted.map((entry) => {
       const row = el("tr", "");
-      row.append(el("td", `${entry.date} ${entry.desc || "Work"}`), el("td", String(hundredths(entry.hours) / 100)));
+      row.append(el("td", `${entry.date} ${entry.desc || "Work"}`), el("td", usable(entry.hours) ? String(hundredths(entry.hours) / 100) : "Not counted"));
       return row;
     }));
     $("r-included").textContent = String(u.included / 100);
@@ -100,7 +100,7 @@
 
     const sorted = c.entries.map((entry, i) => ({ entry, i })).sort((a, b) => b.entry.date.localeCompare(a.entry.date));
     $("entries").replaceChildren(...sorted.map(({ entry, i }) => {
-      const title = `${entry.date}, ${hoursText(hundredths(entry.hours))}: ${entry.desc || "Work"}`;
+      const title = `${entry.date}, ${usable(entry.hours) ? hoursText(hundredths(entry.hours)) : "hours not counted"}: ${entry.desc || "Work"}`;
       const remove = el("button", "Delete");
       remove.type = "button";
       remove.setAttribute("aria-label", "Delete " + title);

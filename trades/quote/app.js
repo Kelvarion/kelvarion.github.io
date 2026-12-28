@@ -190,11 +190,12 @@
 
     // A line whose own boxes cannot be used stays on the sheet, and its amount turns into a dash.
     const { fine, num } = window.QuoteCalc;
-    const usable = (l) => fine(l.qty, l.unitCost) && !(num(l.qty) > 1e5);
+    const counts = (l) => fine(l.qty) && !(num(l.qty) > 1e5);
+    const usable = (l) => counts(l) && fine(l.unitCost);
     const markupFits = fine(state.markup) && !(num(state.markup) > 1000);
     $("q-lines").replaceChildren(...t.lines.filter((l) => l.desc || l.price || !usable(l)).map((l) => {
       const tr = document.createElement("tr");
-      tr.append(el("td", l.desc || "Item"), el("td", [l.qty, l.unit].filter(Boolean).join(" ")), el("td", format(l.price)));
+      tr.append(el("td", l.desc || "Item"), el("td", [counts(l) ? l.qty : "—", l.unit].filter(Boolean).join(" ")), el("td", format(l.price)));
       if (usable(l) && (l.passThrough || markupFits)) tr.dataset.own = "1";
       return tr;
     }));

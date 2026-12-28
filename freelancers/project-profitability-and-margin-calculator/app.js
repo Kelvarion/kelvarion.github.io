@@ -26,7 +26,7 @@
   function load() {
     const out = defaults();
     const saved = readJson(KEY);
-    for (const f of Object.keys(out)) if (typeof saved?.[f] === "string" && saved[f].length <= MAX_TEXT) out[f] = saved[f];
+    for (const f of Object.keys(out)) if (saved?.[f] !== undefined) out[f] = typeof saved[f] === "string" && saved[f].length <= MAX_TEXT ? saved[f] : "";
     if (out.mode !== "target") out.mode = "fee";
     return out;
   }

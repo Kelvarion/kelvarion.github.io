@@ -77,7 +77,8 @@
   const filled = (l) => l.desc || amount(l);
   // A price under a cent is shown as typed, up to four places.
   const unitPrice = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 4 });
-  const quantity = (l) => (l.type === "fixed" ? "" : `${l.qty || 0} ${l.type === "hourly" ? "hr" : "mo"} × ${unitPrice.format(window.QuoteCalc.num(l.rate))}`);
+  const counts = (l) => window.QuoteCalc.fine(l.qty) && !(window.QuoteCalc.num(l.qty) > 1e5);
+  const quantity = (l) => (l.type === "fixed" ? "" : `${counts(l) ? l.qty || 0 : "—"} ${l.type === "hourly" ? "hr" : "mo"} × ${unitPrice.format(window.QuoteCalc.num(l.rate))}`);
   const termsText = (d) => {
     const due = dueDate(d.issued, d.terms);
     return d.terms === "receipt" ? TERMS.receipt[0] : `${TERMS[d.terms][0]}${due ? ", due " + due : ""}`;

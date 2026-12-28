@@ -44,7 +44,7 @@
           <label>Tax applies to <select data-field="taxOn"><option value="all">All lines</option><option value="materials">Materials lines only</option></select></label>
           <label>Original contract total ($) <input data-field="original" inputmode="decimal"></label>
           <label>Earlier change orders, net ($, optional) <input data-field="prior" inputmode="text" placeholder="e.g. 600 or -150"></label>
-          <label>Extra working days <input data-apart data-field="days" inputmode="numeric"></label>
+          <label>Extra working days <input data-field="days" data-max="10000" inputmode="numeric"></label>
         </div>
         <label>Payment for this change <input data-field="payment" placeholder="Due on completion of the added work"></label>
         <label>Terms <textarea data-field="terms" rows="3"></textarea></label>

@@ -142,11 +142,12 @@
     $("s-reason").textContent = state.reason ? "Reason: " + state.reason : "";
     // A line whose own boxes cannot be used stays on the sheet, and its amount turns into a dash.
     const { fine, num } = window.QuoteCalc;
-    const usable = (l) => fine(l.qty, l.price) && !(num(l.qty) > 1e5);
+    const counts = (l) => fine(l.qty) && !(num(l.qty) > 1e5);
+    const usable = (l) => counts(l) && fine(l.price);
     const markupFits = fine(state.markup) && !(num(state.markup) > 1000);
     $("s-lines").replaceChildren(...t.lines.filter((l) => l.desc || l.amount || !usable(l)).map((l) => {
       const tr = document.createElement("tr");
-      tr.append(el("td", (KINDS[l.kind] || "") + (l.desc || "Item") + (l.credit ? " (credit)" : "")), el("td", l.qty), el("td", format(l.amount)));
+      tr.append(el("td", (KINDS[l.kind] || "") + (l.desc || "Item") + (l.credit ? " (credit)" : "")), el("td", counts(l) ? l.qty : "—"), el("td", format(l.amount)));
       if (usable(l) && markupFits) tr.dataset.own = "1";
       return tr;
     }));
@@ -160,7 +161,7 @@
     $("s-original-row").hidden = $("s-revised-row").hidden = !t.original;
     $("s-prior-row").hidden = $("s-current-row").hidden = !t.original || !t.prior;
     $("s-subtotal-row").hidden = $("s-tax-row").hidden = !t.tax;
-    $("s-days").textContent = state.days ? "Added to the schedule: " + state.days + (state.days.trim() === "1" ? " working day." : " working days.") : "";
+    $("s-days").textContent = !state.days ? "" : "Added to the schedule: " + (fine(state.days) && !(num(state.days) > 10000) ? state.days + (state.days.trim() === "1" ? " working day." : " working days.") : "no number of days yet.");
     $("s-payment").textContent = state.payment ? "Payment: " + state.payment : "";
     $("s-terms").textContent = state.terms;
   }

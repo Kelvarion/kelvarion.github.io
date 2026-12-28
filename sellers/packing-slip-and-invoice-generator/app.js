@@ -87,9 +87,10 @@
     $("s-date").textContent = state.date;
     $("s-ship").textContent = state.buyer || state.address ? ["Ship to", state.buyer, state.address].filter(Boolean).join("\n") : "";
     $("s-method").textContent = [state.method && "Shipping: " + state.method, state.tracking && "Tracking: " + state.tracking].filter(Boolean).join("  ·  ");
+    const counts = (l) => window.QuoteCalc.fine(l.qty) && !(window.QuoteCalc.num(l.qty) > 1e5);
     $("s-lines").replaceChildren(...state.lines.filter(filled).map((l) => {
       const row = document.createElement("tr");
-      row.append(el("td", l.item || "Item"), el("td", l.qty || "0"));
+      row.append(el("td", l.item || "Item"), el("td", counts(l) ? l.qty || "0" : "—"));
       if (priced) row.append(el("td", format(lineTotal(l))));
       if (window.QuoteCalc.fine?.(l.qty, l.price) && !(window.QuoteCalc.num(l.qty) > 1e5)) row.dataset.own = "1";
       return row;

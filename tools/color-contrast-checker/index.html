@@ -155,7 +155,7 @@ table.res th,table.res td{text-align:left;padding:8px 6px;border-bottom:1px soli
   }
   var q = new URLSearchParams(location.hash.slice(1));
   ['fg', 'bg'].forEach(function (id) {
-    if (q.has(id) && parse(q.get(id))) $(id).value = hex(parse(q.get(id)));
+    if (q.has(id)) $(id).value = parse(q.get(id)) ? hex(parse(q.get(id))) : q.get(id);
     $(id).addEventListener('input', update);
     $(id + '-pick').addEventListener('input', function () { $(id).value = this.value; update(); });
   });
