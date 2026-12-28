@@ -2,7 +2,7 @@
 @media (max-width:600px){
 .kwbar{display:grid;grid-template-columns:1fr 1fr;gap:6px 10px;padding:6px 10px;font-size:14px}
 .kwbar a.kwbar-lead{grid-column:1/-1;justify-content:center}
-.kwbar a:nth-child(2):last-child{grid-column:1/-1}
+.kwbar a:nth-child(2):last-child,.kwbar a:only-child{grid-column:1/-1}
 .kwbar a{min-height:40px;display:inline-flex;align-items:center;justify-content:center}
 .nav .logo span{display:none}
 .fcols a{display:block;width:fit-content;margin:3px 0}

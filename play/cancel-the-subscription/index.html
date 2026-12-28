@@ -22,6 +22,7 @@
 <meta name="twitter:image" content="https://kelvarionworks.com/play/cancel-the-subscription/og.png">
 <meta name="twitter:image:alt" content="Cancel The Subscription. It takes fourteen stages.">
 <meta name="cts-more" content="https://kelvarionworks.com/games/?utm_source=cancel-the-subscription">
+<meta name="cts-next" content="https://kelvarion.itch.io/" data-text="Follow Kelvarion on itch for the next one">
 <style>
 /* Crisp daylight editorial. Paper, ink, one blue, one green. No emoji, no gradients on type. */
 :root {
@@ -47,6 +48,7 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 .text-btn:active { background: #2f6bff14; }
 .morerow { margin-top: 10px; text-align: center; }
 .more { display: inline-flex; align-items: center; min-height: 40px; padding: 0 10px; font-size: 13px; color: var(--ink-3); text-decoration: underline; text-underline-offset: 3px; border-radius: 8px; }
+.nextrow { margin-top: 0; }
 .more:active { background: #16130f0d; }
 .more:focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
 
@@ -1038,6 +1040,9 @@ pre.receipt { font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, mono
     // A quiet way on to our other games. The address comes from the page head; a build without the tag shows no line.
     var mm = document.querySelector('meta[name="cts-more"]'), more = mm && mm.getAttribute('content');
     if (more) { var a = h('a', { class: 'more', id: 'lnkMore', href: more, text: 'More small games' }); if (window.top !== window.self) { a.target = '_blank'; a.rel = 'noopener'; } stageEl.appendChild(h('p', { class: 'morerow' }, a)); }
+    // Under it, in the same builds only: the way to hear about the next game (ruling 390). Always a new tab, so the receipt stays.
+    var nm = document.querySelector('meta[name="cts-next"]'), next = nm && nm.getAttribute('content');
+    if (next) stageEl.appendChild(h('p', { class: 'morerow nextrow' }, h('a', { class: 'more', id: 'lnkNext', href: next, target: '_blank', rel: 'noopener', text: nm.getAttribute('data-text') })));
   }
   function copyReceipt() {
     var t = receiptText(), btn = $('btnCopy'), ok = function () { sfx('clear'); say('Copied. Paste it anywhere.', 'good'); btn.textContent = 'Copied!'; clearTimeout(copyReceipt.t); copyReceipt.t = setTimeout(function () { btn.textContent = 'Copy result'; }, 2200); }, bad = function () {
