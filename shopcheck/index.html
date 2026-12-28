@@ -27,7 +27,7 @@
 <div class="cta">
 <a class="btn" data-track="store_click" data-track-meta="firefox" href="https://addons.mozilla.org/en-US/firefox/addon/shopcheck/">Add to Firefox</a>
 </div>
-<div class="callout" id="fault"><p><strong>Known fault in ShopCheck 0.1.2.</strong> Whenever the paid plan is not active (free plan, after a trial, after a failed renewal), the next audit in 0.1.2 deletes every saved audit except the newest 3, without asking. Version 0.1.3 deletes no audit by itself, and Firefox serves 0.1.3 now. The Edge update is waiting for Microsoft&rsquo;s review: on Edge, export the audits you want to keep before you run another audit. The Edge version is not offered here until then.</p></div>
+<p class="note" id="fault"><strong>Fixed fault.</strong> ShopCheck 0.1.2 deleted saved audits beyond the newest 3 at the next audit when the paid plan was not active. Since version 0.1.3 no audit is deleted by itself, and Firefox and Edge both serve a fixed version. If yours still says 0.1.2, export the audits you want to keep before you run another.</p>
 <p class="note">Free for the core checks and your 3 newest saved audits. No account, no upload. Not affiliated with Shopify.</p>
 <p class="note">Free tool: <a href="../tools/product-page-launch-checklist/">product page launch checklist</a>.</p>
 
@@ -75,7 +75,7 @@
 <details><summary>Does it only work on Shopify?</summary><p>No. The checks look at the page's HTML, so they apply to Shopify, WooCommerce, BigCommerce and other storefronts. Some checks, such as Product schema, only make sense on a product page.</p></details>
 <details><summary>When does it read the page, and is anything sent to a server?</summary><p>Only when you click Audit this page or press the shortcut, and only on that tab. Audits, screenshots, notes and your brand kit are stored in your browser, and PDF and CSV files are made on your computer. There is no analytics or tracking. See the <a href="privacy/">privacy policy</a>.</p></details>
 <details><summary>Does the screenshot show the whole page?</summary><p>It shows the part of the page visible in the tab when you run the audit. The checks themselves look at the whole page, but markers can only be drawn on what the screenshot shows.</p></details>
-<details><summary>Which browsers does it work in?</summary><p>ShopCheck is available for Firefox. While we correct a fault, the Edge version is not offered here. There is no Chrome version.</p></details>
+<details><summary>Which browsers does it work in?</summary><p>ShopCheck is available for Firefox. Edge update in review. There is no Chrome version.</p></details>
 
 <h2>Related guides</h2>
 <ul>

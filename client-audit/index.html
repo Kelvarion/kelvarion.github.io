@@ -39,7 +39,7 @@
 <a class="btn ghost" data-track="sample_pdf_click" data-track-meta="top" href="sample-client-audit.pdf" target="_blank" rel="noopener">See a sample report PDF</a>
 <a class="btn ghost" data-track="sample_pdf_click" data-track-meta="pro-top" href="sample-client-audit-pro.pdf" target="_blank" rel="noopener">See the Pro version with your logo (sample)</a>
 </div>
-<div class="callout" id="fault"><p><strong>Known fault in Client Audit 0.1.8.</strong> Whenever the paid plan is not active (free plan, after a trial, after a failed renewal), the next audit in 0.1.8 deletes every saved report except the newest 3, without asking. Version 0.1.9 deletes no report by itself, and Firefox serves 0.1.9 now. The Edge update is waiting for Microsoft&rsquo;s review: on Edge, export the reports you want to keep before you run another audit. The Edge version is not offered here until then.</p></div>
+<p class="note" id="fault"><strong>Fixed fault.</strong> Client Audit 0.1.8 and earlier deleted saved reports beyond the newest 3 at the next audit when the paid plan was not active. Version 0.1.9 and later delete no report by themselves, and Firefox and Edge both serve a fixed version. If yours still says 0.1.8 or lower, export the reports you want to keep before you run an audit.</p>
 <p class="r165-line r165-ca">Runs live inside Edge or Firefox on any client URL. No copy-pasting HTML into ChatGPT, no API keys, and an instant PDF report (your own logo and color with Pro).</p>
 <div class="callout" id="support" style="margin:18px 0"><p style="margin:0 0 8px"><strong>Want more from Client Audit?</strong></p><ul style="margin:0 0 10px;padding-left:1.2em"><li><strong>Paid Pro:</strong> Pro is $12/mo or $79/yr with a 7-day trial: your logo, name and color on the PDF, plus every saved report open. It is bought inside the extension after you install, so there is nothing to buy here.</li><li><strong>Support this solo studio:</strong> <a href="https://ko-fi.com/kelvarion" target="_blank" rel="noopener">tip us on Ko-fi</a>. Entirely optional.</li></ul><p class="note" style="margin:0">If it saved you time, an honest review on the store page helps other freelancers find it. No obligation.</p></div>
 <p class="phone-only">On your phone? Client Audit is for desktop Firefox. <a data-track="send_to_self_click" href="mailto:?subject=Client%20Audit%20for%20my%20computer&amp;body=https%3A%2F%2Fkelvarionworks.com%2Fclient-audit%2F">Email yourself the link</a>.</p>
@@ -130,8 +130,9 @@
 <h2 id="measured">Measured: nothing leaves your computer, and the same page gives the same report</h2>
 <p>On 14 December 2026 we ran an automated test on Client Audit 0.1.5 in a throwaway browser profile with the network layer logged, and DNS switched off for everything except the test page on this computer. It audited a test page twice and exported a PDF each time. Outbound requests recorded: <strong>0</strong>. As a check that the test can see them, it also made one deliberate request to a made-up address, and that request was recorded. The two audits of the same page gave the same 26 findings and the same scores. This covers the free flow without signing in. Buying Pro and checking a Pro licence use ExtensionPay, and the test did not cover that.</p>
 <h2 id="releases">Versions and what changed</h2>
-<p>Latest build per browser, as last read from each store on December 25, 2026: Firefox 0.1.8, Edge 0.1.8.</p>
-<ul><li>0.1.5: a paying user keeps Pro when the payment service cannot be reached, and saving no longer removes older reports in that case.</li>
+<p>Latest build per browser, as last read from each store on December 28, 2026: Firefox 0.1.10, Edge 0.1.9.</p>
+<ul><li>0.1.9: no saved report is deleted by itself, on any plan.</li>
+<li>0.1.5: a paying user keeps Pro when the payment service cannot be reached, and saving no longer removes older reports in that case.</li>
 <li>0.1.3: invisible text is no longer flagged as low contrast, and the report says when the H1 is only hidden.</li>
 <li>0.1.2: the credit in the free PDF footer is now a link to this page.</li></ul>
 <p>Release test: the 27 automated tests of the checks, scoring, markers and PDF code pass on the 0.1.5 source (run December 14, 2026).</p>
@@ -147,7 +148,7 @@
 <div class="cta">
 <a class="btn" data-browser="firefox" data-track="store_click" data-track-meta="firefox-bottom" href="https://addons.mozilla.org/en-US/firefox/addon/client-audit/">Add to Firefox</a>
 </div>
-<p class="note">For Firefox. While we correct a fault, the Edge version is not offered here.</p>
+<p class="note">For Firefox. Edge update in review.</p>
 <h2 id="real-run">Watch a real run</h2>
 <video controls preload="none" width="640" style="max-width:100%;height:auto" src="/client-audit/img/demo-real-run.mp4"></video>
 <p>Recorded 15 December 2026 on one of our own pages, "How to price a roofing job per square" on kelvarionworks.com: Audit this page, then the report scrolled from top to bottom. That page scored 100 out of 100 on both Search and Accessibility, so the report lists no issues. It uses the test build of the extension, which differs from the store build only in a permission that lets a script press Audit. Nothing was edited or sped up.</p>
