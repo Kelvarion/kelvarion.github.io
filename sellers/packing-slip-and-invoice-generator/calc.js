@@ -95,6 +95,53 @@
     }
   }
 
+  // Says so next to a number box whose text cannot be read, once the visitor has left the box.
+  // The room sheet of the quote page has messages of its own.
+  const BOXES = ["decimal", "numeric"].map((m) => `input[inputmode="${m}"]`).join() + ', input[data-field="prior"]';
+  // Counts, not amounts: these may pass the cap.
+  const COUNTS = ["views", "downloads", "onHand"];
+  let notes = 0;
+
+  function mark(input) {
+    // Earlier change orders may add up to a credit, so a minus is right in that one box.
+    const text = input.dataset.field === "prior" ? input.value.trim().replace(/^-/, "") : input.value;
+    const old = input.nextElementSibling?.dataset.unread ? input.nextElementSibling : null;
+    const say = unread(text) ? "Type a number such as 3.5 or 3 1/2" : over(text) && !COUNTS.includes(input.dataset.field) ? "This tool takes amounts up to $10,000,000" : "";
+    if (say === (old?.textContent ?? "")) return;
+    old?.remove();
+    if (!say) {
+      input.removeAttribute("aria-invalid");
+      input.removeAttribute("aria-describedby");
+      input.style.borderColor = "";
+      return;
+    }
+    const note = document.createElement("span");
+    note.className = "error";
+    note.dataset.unread = "1";
+    note.id = "unread-" + ++notes;
+    note.style.display = "block";
+    note.textContent = say;
+    input.after(note);
+    input.setAttribute("aria-invalid", "true");
+    input.setAttribute("aria-describedby", note.id);
+    input.style.borderColor = "#a3261b";
+  }
+
+  // Not while somebody is still typing in the box, except to take a message away.
+  function markAll() {
+    for (const input of document.querySelectorAll(BOXES)) {
+      if (input.closest("#rooms")) continue;
+      if (input !== document.activeElement || !(unread(input.value) || over(input.value))) mark(input);
+    }
+  }
+
+  if (typeof document !== "undefined") {
+    const soon = () => setTimeout(markAll, 0);
+    for (const type of ["input", "change", "focusout", "click"]) document.addEventListener(type, soon);
+    root.addEventListener("load", soon);
+    root.addEventListener("storage", soon);
+  }
+
   const api = { num, unread, over, toCents, priceLine, totals, settle, format, safePayLink };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.QuoteCalc = api;

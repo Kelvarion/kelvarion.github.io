@@ -1,14 +1,14 @@
 (function () {
   "use strict";
   const { format, toCents, num } = window.QuoteCalc;
-  const { project, problem } = window.HarborMath;
+  const { project, problem, zeroTax } = window.HarborMath;
   const profile = window.KelvarionProfile;
   const scenario = window.KelvarionScenario;
   const KEY = "kelvarion.harbor.v1";
   const MAX_TEXT = 20;
   // Example figures, so the page answers something before anything is typed.
-  const defaults = () => ({"priorTax": "18000", "priorAgi": "95000", "mfs": "", "curTax": "24000", "withheld": "4000", "q1": "3000", "q2": "3000", "q3": "3000", "q4": "0"});
-  const SHARED = {"priorTax": 1000000000.0, "priorAgi": 10000000000.0, "mfs": 1, "curTax": 1000000000.0, "withheld": 1000000000.0, "q1": 1000000000.0, "q2": 1000000000.0, "q3": 1000000000.0, "q4": 1000000000.0};
+  const defaults = () => ({"priorTax": "18000", "fullYear": "", "priorAgi": "95000", "mfs": "", "curTax": "24000", "withheld": "4000", "q1": "3000", "q2": "3000", "q3": "3000", "q4": "0"});
+  const SHARED = {"priorTax": 1000000000.0, "fullYear": ["", "1", "2"], "priorAgi": 10000000000.0, "mfs": 1, "curTax": 1000000000.0, "withheld": 1000000000.0, "q1": 1000000000.0, "q2": 1000000000.0, "q3": 1000000000.0, "q4": 1000000000.0};
 
   function load() {
     const out = defaults();
@@ -49,7 +49,7 @@
     return [d.getFullYear(), d.getMonth() + 1, d.getDate()].map((n) => String(n).padStart(2, "0")).join("-");
   };
 
-  const prior = (p) => (p.prior === null ? "No 2025 return entered" : `${format(p.prior)} (${p.priorPct}%)`);
+  const prior = (p) => (p.exempt ? "$0.00 (no tax for 2025)" : p.prior === null ? (zeroTax(state) ? "Does not apply" : "No 2025 return entered") : `${format(p.prior)} (${p.priorPct}%)`);
 
   function figures(p) {
     const out = { "m-prior": prior(p), "m-current": format(p.current) };
@@ -59,7 +59,8 @@
 
   function inputs() {
     const money = (v) => format(toCents(v));
-    const small = window.HarborMath.project(state).small ? " You expect to owe under $1,000 after withholding, so no estimated payment is required." : "";
+    const p = project(state);
+    const small = p.exempt ? " Nothing is required for 2026, because your 2025 tax was zero, you were a US citizen or resident for all of 2025, and that tax year covered 12 months (IRS Publication 505)." : p.small ? " You expect to owe under $1,000 after withholding, so no estimated payment is required." : "";
     return `From: 2025 tax ${money(state.priorTax)}, 2025 AGI ${money(state.priorAgi)}, expected 2026 tax ${money(state.curTax)}, withholding ${money(state.withheld)}.${small}`;
   }
 
@@ -68,6 +69,7 @@
     const p = project(state);
     const why = problem(state);
     for (const [id, text] of Object.entries(figures(p))) $(id).textContent = why ? "—" : text;
+    $("full-year").hidden = !zeroTax(state);
     $("m-biz").textContent = profile.read()?.biz || "";
     $("m-date").textContent = day();
     $("m-problem").textContent = why;

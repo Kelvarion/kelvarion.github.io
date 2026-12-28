@@ -134,14 +134,20 @@ td.r,th.r{text-align:right;white-space:nowrap}
     if (cell !== '' || row.length) { row.push(cell); rows.push(row); }
     return rows.filter(function (r) { return r.some(function (c) { return c.trim() !== ''; }); });
   }
+  var CUR = '(?:(?:US|CA|AU|NZ|HK|NT|C|A|S|R|Z)?\\$|[\\u00a2\\u00a3\\u00a5\\u20a0-\\u20cf]|z\\u0142|K\\u010d|Ft|kr\\.?|Rs\\.?|AED|AFN|AMD|ANG|AOA|ARS|AUD|AWG|AZN|BAM|BBD|BDT|BGN|BHD|BIF|BMD|BND|BOB|BRL|BSD|BTN|BWP|BYN|BZD|CAD|CDF|CHF|CLP|CNY|COP|CRC|CUP|CVE|CZK|DJF|DKK|DOP|DZD|EGP|ERN|ETB|EUR|FJD|FKP|GBP|GEL|GHS|GIP|GMD|GNF|GTQ|GYD|HKD|HNL|HTG|HUF|IDR|ILS|INR|IQD|IRR|ISK|JMD|JOD|JPY|KES|KGS|KHR|KMF|KPW|KRW|KWD|KYD|KZT|LAK|LBP|LKR|LRD|LSL|LYD|MAD|MDL|MGA|MKD|MMK|MNT|MOP|MRU|MUR|MVR|MWK|MXN|MYR|MZN|NAD|NGN|NIO|NOK|NPR|NZD|OMR|PAB|PEN|PGK|PHP|PKR|PLN|PYG|QAR|RON|RSD|RUB|RWF|SAR|SBD|SCR|SDG|SEK|SGD|SHP|SLE|SOS|SRD|SSP|STN|SVC|SYP|SZL|THB|TJS|TMT|TND|TRY|TTD|TWD|TZS|UAH|UGX|USD|UYU|UZS|VED|VES|VND|VUV|WST|XAF|XCD|XOF|XPF|YER|ZAR|ZMW|ZWG)', CUR_START = new RegExp('^' + CUR + '(?![A-Za-z])'), CUR_END = new RegExp('(^|[^A-Za-z])' + CUR + '$');
   function toCents(s) {
-    s = String(s).trim(); if (!s) return NaN;
-    var neg = false;
-    if (/^\(.*\)$/.test(s)) { neg = true; s = s.slice(1, -1); }
-    if (/[-\u2212]\s*$/.test(s)) { neg = true; s = s.replace(/[-\u2212]\s*$/, ''); }
-    if (/^\s*[-\u2212]/.test(s)) { s = s.replace(/^\s*[-\u2212]/, ''); neg = true; }
-    s = s.replace(/[^\d.,]/g, '');
-    if (!/\d/.test(s)) return NaN;
+    s = String(s).replace(/[\s\u00a0\u202f]+/g, ' ').replace(/[\u2212\u2013]/g, '-').trim();
+    var neg = false, cut = '', br = 0, sg = 0, cu = 0;
+    // Take away brackets, one minus or plus and one currency, in any order and on either side.
+    while (s !== cut) {
+      cut = s;
+      if (!br && /^\(.*\)$/.test(s)) { br = 1; neg = true; s = s.slice(1, -1).trim(); }
+      if (!sg && /^[-+]|[-+]$/.test(s)) { sg = 1; if (/^-|-$/.test(s)) neg = true; s = s.replace(/^[-+]|[-+]$/, '').trim(); }
+      if (!cu && (CUR_START.test(s) || CUR_END.test(s))) { cu = 1; s = (CUR_START.test(s) ? s.replace(CUR_START, '') : s.replace(CUR_END, '')).trim(); }
+    }
+    // What is left has to be one number with proper thousands marks. A note, a date or a word with a digit is skipped.
+    if (/^\d{1,3}([ '\u2019]\d{3})+([.,]\d*)?$/.test(s)) s = s.replace(/[ '\u2019]/g, '');
+    if (!/^(\d+\.?\d*|\.\d+|\d*,\d{1,2}|\d{1,3}(,\d{2,3})*,\d{3}(\.\d*)?|\d{1,3}(\.\d{3})+(,\d*)?)$/.test(s)) return NaN;
     var lc = s.lastIndexOf(','), ld = s.lastIndexOf('.');
     if (lc >= 0 && ld >= 0) { if (lc > ld) s = s.replace(/\./g, '').replace(',', '.'); else s = s.replace(/,/g, ''); }
     else if (lc >= 0) { var cm = s.split(',').length - 1, after = s.length - lc - 1; if (cm === 1 && (after === 1 || after === 2)) s = s.replace(',', '.'); else s = s.replace(/,/g, ''); }

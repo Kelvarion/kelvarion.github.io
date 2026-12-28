@@ -58,6 +58,14 @@
     return out;
   }
 
+  // A sale below basis is not stopped, but the reader is told what happens to the loss.
+  function lossNote(p) {
+    if (!p.loss) return "";
+    return `This sale is ${format(p.loss)} below your adjusted basis: a loss, so there is no gain to tax.`
+      + (p.exchange ? " In an exchange you cannot deduct the loss now. It is added to the basis of the replacement." : "")
+      + " A plain sale may let you deduct it. Ask your accountant before you choose.";
+  }
+
   function inputs() {
     const money = (v) => format(toCents(v));
     return `From: sale ${money(state.sale)}, basis ${money(state.basis)}, depreciation ${money(state.dep)}, replacement ${money(state.replace)} with a ${money(state.newLoan)} loan; rates ${num(state.gainPct, 40)}%, ${num(state.recapPct, 25)}%, state ${num(state.statePct, 20)}%, investment income ${num(state.niitPct, 3.8)}%.`;
@@ -70,7 +78,7 @@
     for (const [id, text] of Object.entries(figures(p))) $(id).textContent = why ? "—" : text;
     $("m-biz").textContent = profile.read()?.biz || "";
     $("m-date").textContent = day();
-    $("m-problem").textContent = why;
+    $("m-problem").textContent = why || lossNote(p);
     $("m-inputs").textContent = why ? "" : inputs();
     $("jump-total").textContent = why ? "—" : format(p.deferred);
   }
@@ -132,8 +140,9 @@
       "Tax if you sell: " + format(p.sellTax),
       "Tax due now with an exchange: " + swap(p, p.nowTax),
       "Tax deferred: " + swap(p, p.deferred),
+      lossNote(p),
       inputs(),
-    ].join("\n"));
+    ].filter(Boolean).join("\n"));
     track("copy_summary");
   });
 

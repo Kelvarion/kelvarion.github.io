@@ -7,6 +7,8 @@
     const realized = toCents(v.sale) - toCents(v.sellCosts);
     const loan = toCents(v.loan), basis = toCents(v.basis);
     const gain = Math.max(0, realized - basis);
+    // An exchange does not recognize a loss either. It moves into the new basis (Form 8824, Publication 544).
+    const loss = Math.max(0, basis - realized);
     const recapture = Math.min(toCents(v.dep), gain);
     const extra = num(v.statePct, 20) + num(v.niitPct, 3.8);
     const taxOn = (amount) => {
@@ -24,9 +26,9 @@
     const recognized = Math.min(gain, boot);
     const nowTax = price ? taxOn(recognized) : 0;
     return {
-      exchange: price ? 1 : 0, gain, recapture, sellTax, cashAfter: equity - sellTax,
+      exchange: price ? 1 : 0, gain, loss, recapture, sellTax, cashAfter: equity - sellTax,
       boot, nowTax, deferred: price ? sellTax - nowTax : 0, added, kept,
-      newBasis: price ? price - (gain - recognized) : 0,
+      newBasis: price ? price - (gain - recognized) + loss : 0,
     };
   }
 
