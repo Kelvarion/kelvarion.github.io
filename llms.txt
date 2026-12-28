@@ -4,7 +4,7 @@
 
 ## Extensions
 
-- [Proof Packet: screenshot steps, redaction and PDF reports for clients](https://kelvarionworks.com/proof-packet/): Edge and Firefox extension that captures web pages as numbered steps, blacks out private details, adds notes, and exports a clean PDF for clients. Free for up to 5 steps.
+- [Proof Packet: screenshot steps, redaction and PDF reports for clients](https://kelvarionworks.com/proof-packet/): Firefox extension that captures web pages as numbered steps, blacks out private details, adds notes, and exports a clean PDF for clients. Free for up to 5 steps.
 - [Client Audit: SEO and accessibility checker with client-ready PDF reports](https://kelvarionworks.com/client-audit/): Edge and Firefox extension that checks any page for SEO and accessibility problems, marks them on a screenshot, explains each in plain English, and exports a PDF report for your client. All checks free.
 - [TourSheet: buyer showing packet and property comparison sheet PDF for agents](https://kelvarionworks.com/toursheet/): Browser extension for real estate agents. Turn open listing tabs into one showing packet PDF: a real estate showing itinerary, a page per home with photo, specs and notes, and a property comparison sheet.
 - [Receipt Drawer: save receipts from Gmail and order pages, export expense CSV](https://kelvarionworks.com/receipt-drawer/): Browser extension for freelancers and small businesses. Save a receipt from Gmail, Outlook on the web or an order page in one click, pick a category, and export an expense CSV. Not offered at the moment, while a fault is corrected.
