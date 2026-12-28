@@ -45,7 +45,7 @@ footer{color:#8d99a8;font-size:.9rem;padding:40px 0}
 <header><div class="wrap"><a href="/">Kelvarion</a><a href="/roblox/">Roblox tools</a></div></header>
 <main class="wrap">
 
-<h1>Roblox DataStore throttling and error 502: retry, backoff and budget fix</h1>
+<h1>Roblox DataStore throttling and error 502: retry, backoff and budget fix</h1><aside class="rbxcard" data-rbx="dataguard"><p><strong>DataGuard ($9.99)</strong>: Fix and protect saved data.</p><a class="rbx-buy" href="https://create.roblox.com/store/asset/124545796854104" rel="noopener" data-track="roblox_click" data-track-meta="roblox-dataguard">Get DataGuard on Creator Store: $9.99</a></aside>
 <p class="lede">Saves that fail with "request was throttled but queue was full", or with error 502 and no clear
 reason. The two look alike in the output window but need different fixes. Read your code first, then use the
 retry wrapper below, which backs off, adds jitter and checks your request budget before it sends anything.</p>
@@ -208,7 +208,7 @@ remember the players share one budget.</li>
 <li><label><input type="checkbox"><span>Leave a test server and confirm every player saved inside the 30 seconds</span></label></li>
 </ul>
 
-<aside><p><strong>DataGuard</strong> (not on sale at the moment: we found a fault in it and are mending it). Our Studio plugin for reading and repairing DataStore entries after something has gone wrong: load one entry, review each change before saving, and restore values it replaced. Useful when a dropped save left one player with old data.</p><p class="limit">DataGuard does not stop throttling or retry anything. It edits real data in a published place with API access on, and a live server can still save over your edit. Standard data stores only.</p></aside>
+<aside><p><strong>DataGuard</strong> ($9.99). Our Studio plugin for reading and repairing DataStore entries after something has gone wrong: load one entry, review each change before saving, and restore values it replaced. Useful when a dropped save left one player with old data.</p><p class="limit">DataGuard does not stop throttling or retry anything. It edits real data in a published place with API access on, and a live server can still save over your edit. Standard data stores only.</p><a class="buy" href="https://create.roblox.com/store/asset/124545796854104" data-track="roblox_click" data-track-meta="dataguard">DataGuard on Creator Store: $9.99</a></aside>
 <p>More: the <a href="https://kelvarionworks.com/roblox/how-to-build-safe-roblox-datastore-saving-with-retries-and-auto-save/">DataStore saving guide</a>,
 the <a href="https://kelvarionworks.com/roblox/datastore-safe-editing-guide/">safe DataStore editing guide</a> and the
 <a href="https://kelvarionworks.com/roblox/fix-roblox-duplicate-purchase-grants-and-session-lock-bugs/">duplicate purchase and session lock guide</a>.</p>
