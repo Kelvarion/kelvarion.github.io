@@ -59,13 +59,13 @@ Enter the price and monthly sales of a game pass or developer product sold in yo
 
 <section class="inputs">
   <label>Price (Robux)
-    <input id="price" type="text" inputmode="numeric" autocomplete="off" value="100">
+    <input id="price" data-whole data-max="1000000000" type="text" inputmode="numeric" autocomplete="off" value="100">
   </label>
   <label>Sales per month
-    <input id="sales" type="text" inputmode="numeric" autocomplete="off" value="500">
+    <input id="sales" data-whole data-max="1000000000" type="text" inputmode="numeric" autocomplete="off" value="500">
   </label>
   <label>Share paid to teammates (%, optional)
-    <input id="split" type="text" inputmode="decimal" autocomplete="off" value="0">
+    <input id="split" data-max="100" type="text" inputmode="decimal" autocomplete="off" value="0">
   </label>
 </section>
 
@@ -118,28 +118,14 @@ Enter the price and monthly sales of a game pass or developer product sold in yo
 <footer><div class="wrap">We make the tools linked on this page. Prices checked December 2026; the Creator Store
 price applies. Page views and link clicks are counted without cookies; what you type is
 never sent. Kelvarion is not affiliated with Roblox Corporation. <a href="/privacy/">Privacy</a></div></footer>
+<script src="../boxes.js"></script>
 <script>
 var KEEP_PERCENT = 70;
 var DEVEX_USD = 0.0038;
 var DEVEX_MINIMUM = 30000;
-var MOST = 1000000000;
+var FIELDS = ["price", "sales", "split"];
 
-// "1,000" and "1 000" are thousands; otherwise a comma is a decimal point
-function number(text) {
-  var s = String(text).trim();
-  s = /^\d{1,3}([, ]\d{3})+(\.\d+)?$/.test(s) ? s.replace(/[, ]/g, "") : s.replace(",", ".");
-  var n = Number(s);
-  return isFinite(n) && n > 0 ? n : 0;
-}
-
-function whole(text) {
-  return Math.min(Math.floor(number(text)), MOST);
-}
-
-function payout(price, sales, split) {
-  var p = whole(price);
-  var count = whole(sales);
-  var share = Math.min(100, number(String(split).replace(/%\s*$/, "")));
+function payout(p, count, share) {
   var gross = p * count;
   // whole-number arithmetic: 0.7 * 90 is 62.99999999999999 in floating point
   var net = Math.floor(p * KEEP_PERCENT / 100) * count;
@@ -157,11 +143,14 @@ function payout(price, sales, split) {
 }
 
 function render() {
-  var r = payout(
-    document.getElementById("price").value,
-    document.getElementById("sales").value,
-    document.getElementById("split").value
-  );
+  // No figure and no verdict from a box that cannot be read.
+  var bad = KWBoxes.bad(FIELDS);
+  if (bad.length) {
+    ["gross", "fee", "net", "team", "yours", "usd"].forEach(function (id) { document.getElementById(id).textContent = "\u2014"; });
+    document.getElementById("verdict").textContent = KWBoxes.sentence(bad);
+    return;
+  }
+  var r = payout(KWBoxes.num("price"), KWBoxes.num("sales"), KWBoxes.num("split"));
   var robux = function (n) { return n.toLocaleString("en-US"); };
   ["gross", "fee", "net", "team", "yours"].forEach(function (id) {
     document.getElementById(id).textContent = robux(r[id]);
@@ -177,13 +166,10 @@ function render() {
   } else {
     verdict = "<span class=\"warn\">No Robux for you with these numbers.</span>";
   }
-  if (number(String(document.getElementById("split").value).replace(/%\s*$/, "")) > 100) {
-    verdict += " <span class=\"warn\">A teammate share over 100% is counted as 100%.</span>";
-  }
   document.getElementById("verdict").innerHTML = verdict;
 }
 
-["price", "sales", "split"].forEach(function (id) {
+FIELDS.forEach(function (id) {
   document.getElementById(id).addEventListener("input", render);
 });
 render();

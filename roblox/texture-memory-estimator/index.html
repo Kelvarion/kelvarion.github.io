@@ -65,31 +65,31 @@ Estimate how much memory your textures could take and whether each one is bigger
   <h2>Your textures</h2>
   <p class="muted">Up to four groups of same-sized textures. Leave a group empty to skip it.</p>
   <div class="row">
-    <label>Width (px)<input id="w0" type="text" inputmode="numeric" autocomplete="off" value="1024"></label>
-    <label>Height (px)<input id="h0" type="text" inputmode="numeric" autocomplete="off" value="1024"></label>
-    <label>How many<input id="n0" type="text" inputmode="numeric" autocomplete="off" value="20"></label>
-    <label>Object size (studs, optional)<input id="s0" type="text" inputmode="decimal" autocomplete="off" value="10"></label>
+    <label>Width (px)<input id="w0" data-whole data-max="65536" type="text" inputmode="numeric" autocomplete="off" value="1024"></label>
+    <label>Height (px)<input id="h0" data-whole data-max="65536" type="text" inputmode="numeric" autocomplete="off" value="1024"></label>
+    <label>How many<input id="n0" data-whole data-max="1000000" type="text" inputmode="numeric" autocomplete="off" value="20"></label>
+    <label>Object size (studs, optional)<input id="s0" data-max="1000000" type="text" inputmode="decimal" autocomplete="off" value="10"></label>
     <p class="muted advice" id="a0" aria-live="polite"></p>
   </div>
   <div class="row">
-    <label>Width (px)<input id="w1" type="text" inputmode="numeric" autocomplete="off" value="2048"></label>
-    <label>Height (px)<input id="h1" type="text" inputmode="numeric" autocomplete="off" value="2048"></label>
-    <label>How many<input id="n1" type="text" inputmode="numeric" autocomplete="off" value="4"></label>
-    <label>Object size (studs, optional)<input id="s1" type="text" inputmode="decimal" autocomplete="off" value="20"></label>
+    <label>Width (px)<input id="w1" data-whole data-max="65536" type="text" inputmode="numeric" autocomplete="off" value="2048"></label>
+    <label>Height (px)<input id="h1" data-whole data-max="65536" type="text" inputmode="numeric" autocomplete="off" value="2048"></label>
+    <label>How many<input id="n1" data-whole data-max="1000000" type="text" inputmode="numeric" autocomplete="off" value="4"></label>
+    <label>Object size (studs, optional)<input id="s1" data-max="1000000" type="text" inputmode="decimal" autocomplete="off" value="20"></label>
     <p class="muted advice" id="a1" aria-live="polite"></p>
   </div>
   <div class="row">
-    <label>Width (px)<input id="w2" type="text" inputmode="numeric" autocomplete="off" value="512"></label>
-    <label>Height (px)<input id="h2" type="text" inputmode="numeric" autocomplete="off" value="512"></label>
-    <label>How many<input id="n2" type="text" inputmode="numeric" autocomplete="off" value="60"></label>
-    <label>Object size (studs, optional)<input id="s2" type="text" inputmode="decimal" autocomplete="off" value="5"></label>
+    <label>Width (px)<input id="w2" data-whole data-max="65536" type="text" inputmode="numeric" autocomplete="off" value="512"></label>
+    <label>Height (px)<input id="h2" data-whole data-max="65536" type="text" inputmode="numeric" autocomplete="off" value="512"></label>
+    <label>How many<input id="n2" data-whole data-max="1000000" type="text" inputmode="numeric" autocomplete="off" value="60"></label>
+    <label>Object size (studs, optional)<input id="s2" data-max="1000000" type="text" inputmode="decimal" autocomplete="off" value="5"></label>
     <p class="muted advice" id="a2" aria-live="polite"></p>
   </div>
   <div class="row">
-    <label>Width (px)<input id="w3" type="text" inputmode="numeric" autocomplete="off" value=""></label>
-    <label>Height (px)<input id="h3" type="text" inputmode="numeric" autocomplete="off" value=""></label>
-    <label>How many<input id="n3" type="text" inputmode="numeric" autocomplete="off" value=""></label>
-    <label>Object size (studs, optional)<input id="s3" type="text" inputmode="decimal" autocomplete="off" value=""></label>
+    <label>Width (px)<input id="w3" data-whole data-max="65536" type="text" inputmode="numeric" autocomplete="off" value=""></label>
+    <label>Height (px)<input id="h3" data-whole data-max="65536" type="text" inputmode="numeric" autocomplete="off" value=""></label>
+    <label>How many<input id="n3" data-whole data-max="1000000" type="text" inputmode="numeric" autocomplete="off" value=""></label>
+    <label>Object size (studs, optional)<input id="s3" data-max="1000000" type="text" inputmode="decimal" autocomplete="off" value=""></label>
     <p class="muted advice" id="a3" aria-live="polite"></p>
   </div>
   <div class="inputs">
@@ -101,7 +101,7 @@ Estimate how much memory your textures could take and whether each one is bigger
       </select>
     </label>
     <label>Your texture budget (MB)
-      <input id="budget" type="text" inputmode="numeric" autocomplete="off" value="100">
+      <input id="budget" data-max="1000000000" type="text" inputmode="numeric" autocomplete="off" value="100">
     </label>
     <label class="check"><input id="mips" type="checkbox" checked> Count mipmaps (+33%)</label>
   </div>
@@ -146,23 +146,10 @@ Estimate how much memory your textures could take and whether each one is bigger
 <footer><div class="wrap">We make the tools linked on this page. Prices checked December 2026; the Creator Store
 price applies. Page views and link clicks are counted without cookies; what you type is
 never sent. Kelvarion is not affiliated with Roblox Corporation. <a href="/privacy/">Privacy</a></div></footer>
+<script src="../boxes.js"></script>
 <script>
-var MOST_SIDE = 65536;
-var MOST_COUNT = 1000000;
 var ROBLOX_MAX_SIDE = 4096;
 var MIP_FACTOR = 4 / 3;
-
-// "1,000" and "1 000" are thousands; otherwise a comma is a decimal point
-function number(text) {
-  var s = String(text).trim();
-  s = /^\d{1,3}([, ]\d{3})+(\.\d+)?$/.test(s) ? s.replace(/[, ]/g, "") : s.replace(",", ".");
-  var n = Number(s);
-  return isFinite(n) && n > 0 ? n : 0;
-}
-
-function whole(text, most) {
-  return Math.min(Math.floor(number(text)), most);
-}
 
 // Roblox's guidance: 256 for 5 studs, 512 for 10, 1024 for 20.
 function guidance(studs) {
@@ -208,12 +195,11 @@ function render() {
   var totalBytes = 0;
   var count = 0;
   var largest = 0;
+  var bad = [];
   for (var i = 0; i < 4; i++) {
-    var w = whole(document.getElementById("w" + i).value, MOST_SIDE);
-    var h = whole(document.getElementById("h" + i).value, MOST_SIDE);
-    var n = whole(document.getElementById("n" + i).value, MOST_COUNT);
-    var studs = number(document.getElementById("s" + i).value);
-    document.getElementById("a" + i).textContent = adviceFor(w, h, studs);
+    var w = KWBoxes.num("w" + i), h = KWBoxes.num("h" + i), n = KWBoxes.num("n" + i);
+    bad = bad.concat(KWBoxes.bad(["w" + i, "h" + i, "n" + i]));
+    document.getElementById("a" + i).textContent = KWBoxes.bad(["w" + i, "h" + i, "s" + i]).length ? "" : adviceFor(w, h, KWBoxes.num("s" + i));
     if (w && h && n) {
       var bytes = bytesFor(w, h, n, bpp, mips);
       totalBytes += bytes;
@@ -226,10 +212,16 @@ function render() {
   document.getElementById("total").textContent = show(totalMb, 1) + " MB";
   document.getElementById("equiv").textContent = show(totalBytes / bytesFor(1024, 1024, 1, bpp, mips), 1);
   document.getElementById("largest").textContent = show(mb(largest), 1) + " MB";
-  var budget = Math.min(number(document.getElementById("budget").value), 1000000000);
+  // No figure and no verdict from a box that cannot be read.
+  if (bad.length) ["count", "total", "equiv", "largest"].forEach(function (id) { document.getElementById(id).textContent = "\u2014"; });
+  var budget = KWBoxes.num("budget"), noBudget = KWBoxes.bad(["budget"]);
   var verdict;
-  if (count === 0) {
+  if (bad.length) {
+    verdict = KWBoxes.sentence(bad);
+  } else if (count === 0) {
     verdict = "Enter a width, height and count to see an estimate.";
+  } else if (noBudget.length) {
+    verdict = KWBoxes.sentence(noBudget).replace("No figure", "No comparison");
   } else if (!budget) {
     verdict = "Enter a budget in MB to compare.";
   } else if (totalMb <= budget) {

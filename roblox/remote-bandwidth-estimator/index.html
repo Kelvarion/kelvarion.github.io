@@ -65,7 +65,7 @@ body > footer { color:var(--muted); font-size:.9rem; padding:24px 0 40px; }
   <h2>Your remote events</h2>
   <p class="muted">Up to four kinds of message. For each: how many are sent per second, who gets them, and what is in them. Leave one empty to skip it. "Server to all" counts each send once for everyone; "Server to each" and "Player to server" count sends per player.</p>
   <div class="row">
-    <label>Sent per second<input id="f0" type="text" inputmode="decimal" autocomplete="off" value="20"></label>
+    <label>Sent per second<input id="f0" data-max="1000000" type="text" inputmode="decimal" autocomplete="off" value="20"></label>
     <label>Direction
       <select id="m0">
         <option value="all" selected>Server to all</option>
@@ -73,14 +73,14 @@ body > footer { color:var(--muted); font-size:.9rem; padding:24px 0 40px; }
         <option value="up">Player to server</option>
       </select>
     </label>
-    <label>Numbers<input id="n0" type="text" inputmode="numeric" autocomplete="off" value="3"></label>
-    <label>True/false values<input id="b0" type="text" inputmode="numeric" autocomplete="off" value="1"></label>
-    <label>Vector3 values<input id="v0" type="text" inputmode="numeric" autocomplete="off" value="1"></label>
-    <label>Text (total characters)<input id="c0" type="text" inputmode="numeric" autocomplete="off" value="0"></label>
+    <label>Numbers<input id="n0" data-whole data-max="1000000" type="text" inputmode="numeric" autocomplete="off" value="3"></label>
+    <label>True/false values<input id="b0" data-whole data-max="1000000" type="text" inputmode="numeric" autocomplete="off" value="1"></label>
+    <label>Vector3 values<input id="v0" data-whole data-max="1000000" type="text" inputmode="numeric" autocomplete="off" value="1"></label>
+    <label>Text (total characters)<input id="c0" data-whole data-max="1000000" type="text" inputmode="numeric" autocomplete="off" value="0"></label>
     <p class="muted advice" id="a0" aria-live="polite"></p>
   </div>
   <div class="row">
-    <label>Sent per second<input id="f1" type="text" inputmode="decimal" autocomplete="off" value="5"></label>
+    <label>Sent per second<input id="f1" data-max="1000000" type="text" inputmode="decimal" autocomplete="off" value="5"></label>
     <label>Direction
       <select id="m1">
         <option value="all">Server to all</option>
@@ -88,14 +88,14 @@ body > footer { color:var(--muted); font-size:.9rem; padding:24px 0 40px; }
         <option value="up" selected>Player to server</option>
       </select>
     </label>
-    <label>Numbers<input id="n1" type="text" inputmode="numeric" autocomplete="off" value="2"></label>
-    <label>True/false values<input id="b1" type="text" inputmode="numeric" autocomplete="off" value="0"></label>
-    <label>Vector3 values<input id="v1" type="text" inputmode="numeric" autocomplete="off" value="0"></label>
-    <label>Text (total characters)<input id="c1" type="text" inputmode="numeric" autocomplete="off" value="12"></label>
+    <label>Numbers<input id="n1" data-whole data-max="1000000" type="text" inputmode="numeric" autocomplete="off" value="2"></label>
+    <label>True/false values<input id="b1" data-whole data-max="1000000" type="text" inputmode="numeric" autocomplete="off" value="0"></label>
+    <label>Vector3 values<input id="v1" data-whole data-max="1000000" type="text" inputmode="numeric" autocomplete="off" value="0"></label>
+    <label>Text (total characters)<input id="c1" data-whole data-max="1000000" type="text" inputmode="numeric" autocomplete="off" value="12"></label>
     <p class="muted advice" id="a1" aria-live="polite"></p>
   </div>
   <div class="row">
-    <label>Sent per second<input id="f2" type="text" inputmode="decimal" autocomplete="off" value=""></label>
+    <label>Sent per second<input id="f2" data-max="1000000" type="text" inputmode="decimal" autocomplete="off" value=""></label>
     <label>Direction
       <select id="m2">
         <option value="all" selected>Server to all</option>
@@ -103,14 +103,14 @@ body > footer { color:var(--muted); font-size:.9rem; padding:24px 0 40px; }
         <option value="up">Player to server</option>
       </select>
     </label>
-    <label>Numbers<input id="n2" type="text" inputmode="numeric" autocomplete="off" value=""></label>
-    <label>True/false values<input id="b2" type="text" inputmode="numeric" autocomplete="off" value=""></label>
-    <label>Vector3 values<input id="v2" type="text" inputmode="numeric" autocomplete="off" value=""></label>
-    <label>Text (total characters)<input id="c2" type="text" inputmode="numeric" autocomplete="off" value=""></label>
+    <label>Numbers<input id="n2" data-whole data-max="1000000" type="text" inputmode="numeric" autocomplete="off" value=""></label>
+    <label>True/false values<input id="b2" data-whole data-max="1000000" type="text" inputmode="numeric" autocomplete="off" value=""></label>
+    <label>Vector3 values<input id="v2" data-whole data-max="1000000" type="text" inputmode="numeric" autocomplete="off" value=""></label>
+    <label>Text (total characters)<input id="c2" data-whole data-max="1000000" type="text" inputmode="numeric" autocomplete="off" value=""></label>
     <p class="muted advice" id="a2" aria-live="polite"></p>
   </div>
   <div class="row">
-    <label>Sent per second<input id="f3" type="text" inputmode="decimal" autocomplete="off" value=""></label>
+    <label>Sent per second<input id="f3" data-max="1000000" type="text" inputmode="decimal" autocomplete="off" value=""></label>
     <label>Direction
       <select id="m3">
         <option value="all" selected>Server to all</option>
@@ -118,18 +118,18 @@ body > footer { color:var(--muted); font-size:.9rem; padding:24px 0 40px; }
         <option value="up">Player to server</option>
       </select>
     </label>
-    <label>Numbers<input id="n3" type="text" inputmode="numeric" autocomplete="off" value=""></label>
-    <label>True/false values<input id="b3" type="text" inputmode="numeric" autocomplete="off" value=""></label>
-    <label>Vector3 values<input id="v3" type="text" inputmode="numeric" autocomplete="off" value=""></label>
-    <label>Text (total characters)<input id="c3" type="text" inputmode="numeric" autocomplete="off" value=""></label>
+    <label>Numbers<input id="n3" data-whole data-max="1000000" type="text" inputmode="numeric" autocomplete="off" value=""></label>
+    <label>True/false values<input id="b3" data-whole data-max="1000000" type="text" inputmode="numeric" autocomplete="off" value=""></label>
+    <label>Vector3 values<input id="v3" data-whole data-max="1000000" type="text" inputmode="numeric" autocomplete="off" value=""></label>
+    <label>Text (total characters)<input id="c3" data-whole data-max="1000000" type="text" inputmode="numeric" autocomplete="off" value=""></label>
     <p class="muted advice" id="a3" aria-live="polite"></p>
   </div>
   <div class="inputs">
     <label>Players in a server
-      <input id="players" type="text" inputmode="numeric" autocomplete="off" value="20">
+      <input id="players" data-whole data-max="1000000" type="text" inputmode="numeric" autocomplete="off" value="20">
     </label>
     <label>Your limit per player (KB/s, download)
-      <input id="budget" type="text" inputmode="decimal" autocomplete="off" value="50">
+      <input id="budget" data-max="1000000" type="text" inputmode="decimal" autocomplete="off" value="50">
     </label>
   </div>
 </section>
@@ -151,16 +151,16 @@ body > footer { color:var(--muted); font-size:.9rem; padding:24px 0 40px; }
   <p class="muted">These are planning assumptions, not Roblox figures. Roblox does not publish one size per type, and real traffic depends on compression and batching. Change them to match what you measure. 1 KB is 1,000 bytes.</p>
   <div class="inputs">
     <label>Bytes per message (overhead)
-      <input id="overhead" type="text" inputmode="numeric" autocomplete="off" value="20">
+      <input id="overhead" data-whole data-max="1000000" type="text" inputmode="numeric" autocomplete="off" value="20">
     </label>
     <label>Bytes per number
-      <input id="sizeN" type="text" inputmode="numeric" autocomplete="off" value="8">
+      <input id="sizeN" data-max="1000000" type="text" inputmode="numeric" autocomplete="off" value="8">
     </label>
     <label>Bytes per true/false
-      <input id="sizeB" type="text" inputmode="numeric" autocomplete="off" value="1">
+      <input id="sizeB" data-max="1000000" type="text" inputmode="numeric" autocomplete="off" value="1">
     </label>
     <label>Bytes per Vector3
-      <input id="sizeV" type="text" inputmode="numeric" autocomplete="off" value="12">
+      <input id="sizeV" data-max="1000000" type="text" inputmode="numeric" autocomplete="off" value="12">
     </label>
   </div>
 </section>
@@ -192,22 +192,15 @@ body > footer { color:var(--muted); font-size:.9rem; padding:24px 0 40px; }
 <footer><div class="wrap">We make the tools linked on this page. Prices checked December 2026; the Creator Store
 price applies. Page views and link clicks are counted without cookies; what you type is
 never sent. Kelvarion is not affiliated with Roblox Corporation. <a href="/privacy/">Privacy</a></div></footer>
+<script src="../boxes.js"></script>
 <script>
-var MOST = 1000000;
 var THROTTLE = 500;
 var BIG_PAYLOAD = 1000;
 
-// "1,000" and "1 000" are thousands; otherwise a comma is a decimal point
-function number(text) {
-  var s = String(text).trim();
-  s = /^\d{1,3}([, ]\d{3})+(\.\d+)?$/.test(s) ? s.replace(/[, ]/g, "") : s.replace(",", ".");
-  var n = Number(s);
-  return isFinite(n) && n > 0 ? n : 0;
-}
-
-function val(id) {
-  return Math.min(number(document.getElementById(id).value), MOST);
-}
+var val = KWBoxes.num;
+var ROWS = [0, 1, 2, 3];
+var BOXES = ["players", "overhead", "sizeN", "sizeB", "sizeV"];
+ROWS.forEach(function (i) { ["f", "n", "b", "v", "c"].forEach(function (k) { BOXES.push(k + i); }); });
 
 function show(n, places) {
   return n.toLocaleString("en-US", { minimumFractionDigits: places, maximumFractionDigits: places });
@@ -218,6 +211,14 @@ function kb(bytes) {
 }
 
 function render() {
+  // No figure and no verdict from a box that cannot be read.
+  var bad = KWBoxes.bad(BOXES);
+  if (bad.length) {
+    ROWS.forEach(function (i) { document.getElementById("a" + i).textContent = ""; });
+    ["down", "up", "serverUp", "serverDown", "rate"].forEach(function (id) { document.getElementById(id).textContent = "\u2014"; });
+    document.getElementById("verdict").textContent = KWBoxes.sentence(bad);
+    return;
+  }
   var players = Math.floor(val("players"));
   var overhead = Math.floor(val("overhead"));
   var sizeN = val("sizeN");
@@ -254,6 +255,8 @@ function render() {
   var parts = [];
   if (clientDown === 0 && clientUp === 0) {
     parts.push("Enter how many messages are sent per second to see an estimate.");
+  } else if (KWBoxes.bad(["budget"]).length) {
+    parts.push(KWBoxes.sentence(KWBoxes.bad(["budget"])).replace("No figure", "No comparison"));
   } else if (!budget) {
     parts.push("Enter a limit in KB/s to compare.");
   } else if (clientDown / 1000 <= budget) {
