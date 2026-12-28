@@ -246,7 +246,17 @@
     "Lawn and landscaping": "how-to-price-a-monthly-lawn-care-contract-example",
   };
 
-  // The offer of the seven single-trade suites is off while they are off sale (W-793, 2026-12-28).
+  // The single-trade $29 suites (listing titles read on Gumroad 2026-12-16). Only these seven: the bundles stay off the page.
+  // Wording: ".xlsx spreadsheet workbook", never "Excel" (only workbooks #1 and #2 have passed Microsoft Excel).
+  const SUITES = {
+    "Handyman": ["lacmdi", "handyman and remodeling estimate, quote and job costing"],
+    "Painting": ["gkhbuu", "painting estimate, quote and invoice"],
+    "Plumbing": ["kwfpl", "plumbing estimate, quote and invoice"],
+    "Electrical": ["idiqp", "electrical estimate, quote and invoice"],
+    "HVAC": ["wmimvt", "HVAC estimate, quote and invoice"],
+    "Roofing": ["cggly", "roofing estimate, quote and invoice"],
+    "Lawn and landscaping": ["hdnyq", "lawn care estimate, quote and invoice"],
+  };
   // A trade counts as chosen once a sample or the trade box was used, or when it is not the default Handyman.
   let tradePicked = false;
 
@@ -691,11 +701,20 @@
   const safeName = (s) => String(s || "").replace(/[\\/:*?"<>|\u0000-\u001f]/g, " ").replace(/\s+/g, " ").trim();
   const pdfName = () => [state.docType === "invoice" ? "Invoice" : "Quote", safeName(state.number), safeName(state.client)].filter(Boolean).join(" ").slice(0, 80);
   window.addEventListener("afterprint", () => { document.title = pageTitle; });
-  // On screen only, once a quote has been made (Ruling 104, experiment 2): the $299 Web Studio site.
-  // Clicks are counted by the data-track label in index.html (studio_clicked).
+  // On screen only, once a quote has been made (Ruling 104, experiment 2): the matching $29 suite for the chosen trade,
+  // and the $299 Web Studio site. Clicks are counted by the data-track labels in index.html (gumroad_click, studio_clicked).
   // Never part of the printed copy: the box is a .screen element.
   function showNext() {
-    // no suite offer while the suites are off sale
+    const suite = SUITES[state.trade];
+    const show = !!suite && (tradePicked || state.trade !== "Handyman");
+    $("next-suite").hidden = !show;
+    if (show) {
+      $("next-trade").textContent = state.trade === "Lawn and landscaping" ? "lawn care" : state.trade;
+      const link = $("next-suite-link");
+      link.href = `https://kelvarion.gumroad.com/l/${suite[0]}?utm_source=trades_tool&utm_campaign=quote_pdf`;
+      link.textContent = `$29 ${suite[1]} .xlsx spreadsheet workbook`;
+      link.dataset.trackMeta = `quote-cta:${state.trade}`.slice(0, 80);
+    }
     // The order page fills its trade box from ?trade=. Only the trade travels, never a name or a price.
     const order = "https://kelvarionworks.com/studio/order/?utm_source=trades_tool&utm_campaign=quote_result";
     $("next-studio").href = tradePicked || state.trade !== "Handyman" ? `${order}&trade=${encodeURIComponent(state.trade)}` : order;
