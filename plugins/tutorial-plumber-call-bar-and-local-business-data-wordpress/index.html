@@ -30,16 +30,17 @@
 <p class="lede">A homeowner with a burst pipe searches on a phone and taps the first number they can find. This tutorial gives a plumber's WordPress site two things: a call button that stays at the bottom of the phone screen, and the business details in a form search engines can read.</p>
 <p class="note"><strong>Example data. Not a real customer.</strong> Cedar Creek Plumbing is an invented business used for this tutorial. Made by one person, and tested on throwaway WordPress sites.</p>
 <p class="cta"><a class="btn" href="https://playground.wordpress.net/?blueprint-url=https://kelvarionworks.com/playground/localpro-lite.json" rel="noopener">Try it in your browser</a></p>
+<p class="callout" id="fault"><strong>Known fault.</strong> LocalPro Lite 1.0.1 has a known fault: a phone number typed with letters or with an extension (1-800-PLUMBER, 555-010-0199 ext 12) gives a call button that dials wrong digits. Until version 1.0.2: type the number in digits only, without the extension.</p>
 <h2>The problem</h2>
 <p>Two small gaps cost local businesses calls. On a phone, a number buried in a header or a contact page takes a scroll and a hunt, and someone in a hurry gives up. And a search engine has to guess your name, phone number and address from the page text unless the page states them in structured data (JSON-LD).</p>
 <p>The free LocalPro Lite plugin fills both gaps from one settings screen. It adds no JavaScript, makes no outside requests and adds nothing to the site until you enter your details.</p>
 <h2>Step by step</h2>
 <h3>1. Collect the details exactly as they appear elsewhere</h3>
 <p>Open your Google Business Profile and copy the business name, phone number and address exactly as written there. Keeping them identical everywhere is the point of structured data. You need at minimum a business name and a phone number.</p>
-<h3>2. Install the plugin</h3>
-<p>In WordPress go to Plugins, Add New, Upload Plugin, choose the ZIP from the download button below and activate it. A new menu entry appears under Settings, LocalPro Lite.</p>
+<h3>2. Open the plugin</h3>
+<p>The button above opens a WordPress site in your browser with the plugin active and sample details filled in. Its menu entry is under Settings, LocalPro Lite.</p>
 <h3>3. Enter the business details</h3>
-<p>Open Settings, LocalPro Lite. Leave Structured data ticked, choose the nearest business type (there are 14, including Plumber, Electrician and HVAC business), then enter the name, phone number, email and address. The plugin says it adds nothing until you do.</p>
+<p>Open Settings, LocalPro Lite. Leave Structured data ticked, choose the nearest business type (there are 14, including Plumber, Electrician and HVAC business), then enter the name, phone number (digits only, without an extension), email and address. The plugin says it adds nothing until you do.</p>
 <figure><img src="/plugins/media/tutorials/lp-settings-top.png" width="1280" height="800" loading="lazy" alt="The LocalPro Lite settings screen with an invented plumbing business filled in" style="max-width:100%;height:auto"></figure>
 <h3>4. Set the call button</h3>
 <p>Scroll to the call button settings. Tick the call bar, and write the button text you want on the phone, for example &ldquo;Call Cedar Creek now&rdquo;. The bar uses the phone number you entered above, sits at the bottom of the screen on phones and narrow windows (768 pixels wide or less) and is hidden on wider screens and when printing.</p>
@@ -56,13 +57,13 @@
 <ul><li>LocalBusiness JSON-LD with 14 business types, name, phone, email, address and price range</li><li>A fixed tap-to-call bar on phones with your own button text</li><li>No JavaScript, no outside requests, no tracking; about 1.2 KB of CSS (0.6 KB gzipped) on a clean test site</li><li>Free, GPL, no locked features</li></ul>
 <h3>Pro (a separate paid plugin)</h3>
 <ul><li>Opening hours for each day, or a 24/7 switch</li><li>Service areas (several cities or counties)</li><li>A second button, for example to your quote form</li><li>Your own colors and a desktop layout</li></ul>
-<p>The free plugin is complete on its own and does not expire. Details, prices and the Pro version are on the <a href="../localbusiness-schema-click-to-call-wordpress/">plugin page</a>.</p>
+<p>The free plugin is complete on its own and does not expire. Pro is off sale while a correction is checked. Details are on the <a href="../localbusiness-schema-click-to-call-wordpress/">plugin page</a>.</p>
 <h2>Limits to know about</h2>
 <ul><li>One business per site. A company with several locations needs one site entry per location, which this version does not do.</li><li>Structured data helps search engines read your details. It does not guarantee a ranking, a map result or a rich result.</li><li>The button is an ordinary phone link. It does not track calls.</li><li>Tested on clean WordPress sites with default themes. Check the page after activating if you use a page builder or a caching plugin, and clear the cache after saving.</li></ul>
 <p>Only need the markup, not a plugin? This free generator works in your browser. <a href="/tools/local-business-json-ld-generator/">LocalBusiness JSON-LD generator for trades</a>.</p>
 <h2>Related</h2>
 <ul>
-<li><a href="../localbusiness-schema-click-to-call-wordpress/">Plugin page: details, download and Pro</a></li>
+<li><a href="../localbusiness-schema-click-to-call-wordpress/">Plugin page: details and Pro</a></li>
 <li><a href="../">All plugins and Shopify sections</a></li>
 </ul>
 </main>

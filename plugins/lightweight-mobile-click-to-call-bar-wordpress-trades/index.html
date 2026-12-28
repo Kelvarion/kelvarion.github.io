@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Lightweight Mobile Click-to-Call Bar for WordPress Trades (No JavaScript Bloat)</title>
-<meta name="description" content="A free tap-to-call bar for plumbers, roofers and electricians on WordPress: one 1.2 KB stylesheet, no JavaScript, no tracking, no account. What it does, what it cannot do and when to pay for Pro.">
+<meta name="description" content="A free tap-to-call bar for plumbers, roofers and electricians on WordPress: one 1.2 KB stylesheet, no JavaScript, no tracking, no account. What it does, what it cannot do and its known fault.">
 <link rel="canonical" href="https://kelvarionworks.com/plugins/lightweight-mobile-click-to-call-bar-wordpress-trades/">
 <meta property="og:title" content="Lightweight Mobile Click-to-Call Bar for WordPress Trades">
-<meta property="og:description" content="One 1.2 KB stylesheet, no JavaScript, no tracking. Free on WordPress.org.">
+<meta property="og:description" content="One 1.2 KB stylesheet, no JavaScript, no tracking. What it does and its known fault.">
 <meta property="og:url" content="https://kelvarionworks.com/plugins/lightweight-mobile-click-to-call-bar-wordpress-trades/">
 <meta property="og:type" content="article">
 <meta property="og:image" content="https://kelvarionworks.com/assets/og/plugins.png">
@@ -27,6 +27,7 @@
 <p class="lede">Most calls to a plumber or roofer start on a phone. The Call button should be there when someone scrolls, cost the page almost nothing, and not need a script, an account or a tracking pixel.</p>
 <p class="note">We make this plugin. Numbers below come from our own test site (one machine, headless Chrome, first load); the limits section says where it falls short.</p>
 
+<p class="callout" id="fault"><strong>Known fault.</strong> LocalPro Lite 1.0.1 has a known fault: a phone number typed with letters or with an extension (1-800-PLUMBER, 555-010-0199 ext 12) gives a call button that dials wrong digits. Until version 1.0.2: type the number in digits only, without the extension.</p>
 <h2>What LocalPro Lite adds</h2>
 <ul>
 <li>A button fixed to the bottom of a phone screen, with your own text ("Call now", "Call for a free estimate"), a 48 pixel tap target and room for the iPhone home indicator.</li>
@@ -44,11 +45,10 @@
 </tbody></table></div>
 <p>The second row is not a competitor weight race: a plugin that prints nothing weighs nothing. We list it so you can see we measured a well-known alternative, not only ourselves. We did not measure it after configuration, and we did not measure other call-button plugins.</p>
 
-<h2>Set up in five steps</h2>
+<h2>Set up in four steps</h2>
 <ol>
-<li>Plugins, Add New, search "LocalPro Click-to-Call", install and activate.</li>
 <li>Open Settings, LocalPro Lite.</li>
-<li>Enter the business name, phone number, address and type.</li>
+<li>Enter the business name, phone number (digits only, without an extension), address and type.</li>
 <li>Choose your button text and save.</li>
 <li>Open the site on a phone and tap the button. Check it dials the right number. Clear your caching plugin first if the bar does not appear.</li>
 </ol>
@@ -60,11 +60,9 @@
 <li>Not tested with page builders or every caching plugin. Check the page after you activate.</li>
 </ul>
 
-<h2>When to pay for Pro</h2>
-<p>Pro is a separate plugin for people who build contractor sites. It adds opening hours (each day or 24/7), service areas, a second button (estimate or booking), your own colours, a desktop layout, and works on phones turned sideways. $39 once covers up to 5 sites you build or own; $99 once covers unlimited client sites. The free Lite is complete on its own and has no locked features.</p>
+<h2>What Pro adds</h2>
+<p>Pro is a separate plugin for people who build contractor sites. It adds opening hours (each day or 24/7), service areas, a second button (estimate or booking), your own colours, a desktop layout, and works on phones turned sideways. It is off sale while a correction is checked. The free Lite is complete on its own and has no locked features.</p>
 
-<p class="cta"><a class="btn" href="https://wordpress.org/plugins/kelvarion-localpro-schema-callbar-lite/">Get LocalPro Lite free on WordPress.org</a></p>
-<p class="cta"><a class="btn" href="https://kelvarion.gumroad.com/l/localpro-schema-callbar?utm_source=kw_compare_callbar">LocalPro Pro: $39 (5 sites) or $99 (unlimited client sites)</a></p>
 <p class="note">See the bar working before you install anything: <a href="https://playground.wordpress.net/?blueprint-url=https://kelvarionworks.com/playground/localpro-lite.json">open the free version in WordPress Playground</a>.</p>
 
 <h2>Questions</h2>
