@@ -60,7 +60,7 @@
   function draw() {
     clearCopy();
     const { t, p } = results();
-    const typed = (name) => Number(String(state[name] ?? "").replace(/[,%$\s]/g, "")) || 0;
+    const typed = (name) => window.QuoteCalc.num(state[name]);
     const over = !t && typed("takeHome") > 0 && (typed("vacationWeeks") >= 52 || typed("federalPct") + typed("statePct") + typed("sePct") >= 100);
     $("s-empty").textContent = over ? "Weeks off must be under 52 and tax under 100%." : "Enter the take-home you want to see your rate.";
     $("s-empty").hidden = !over && !!(t || p);

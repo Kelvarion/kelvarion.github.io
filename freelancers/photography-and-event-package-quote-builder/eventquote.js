@@ -6,6 +6,9 @@
 
   const money = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
   const dollars = (cents) => money.format(cents / 100);
+  // A price under a cent is shown as typed, up to four places.
+  const fine = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 4 });
+  const unitPrice = (value) => fine.format(num(value));
   // A blank quantity is one: most add-ons are bought once.
   const quantity = (value) => (String(value ?? "").trim() === "" ? 1 : num(value, 1e5));
 
@@ -13,17 +16,17 @@
   function lines(q) {
     const flat = toCents(q.flat);
     const hours = num(q.hours, 1e4);
-    const hourly = Math.round(hours * toCents(q.rate) + 1e-7);
+    const hourly = Math.round(hours * num(q.rate) * 100 + 1e-7);
     const name = `${q.eventType || "Event"} coverage`;
     const out = [];
     // A flat package fee replaces hours times rate.
     if (flat) out.push({ desc: `${name}, package${hours ? `, ${hours} hours` : ""}`, cents: flat });
-    else if (hourly) out.push({ desc: `${name}, ${hours} hours at ${dollars(toCents(q.rate))}`, cents: hourly });
+    else if (hourly) out.push({ desc: `${name}, ${hours} hours at ${unitPrice(q.rate)}`, cents: hourly });
     for (const a of q.addons) {
       const count = quantity(a.qty);
-      const cents = Math.round(count * toCents(a.price) + 1e-7);
+      const cents = Math.round(count * num(a.price) * 100 + 1e-7);
       if (!a.desc && !cents) continue;
-      const each = count !== 1 && toCents(a.price) ? ` (${count} × ${dollars(toCents(a.price))})` : "";
+      const each = count !== 1 && num(a.price) ? ` (${count} × ${unitPrice(a.price)})` : "";
       out.push({ desc: (a.desc || "Add-on") + each, cents });
     }
     return out;

@@ -4,7 +4,7 @@
   const node = typeof module !== "undefined" && module.exports;
   const { toCents, num } = node ? require("../quote-tool/calc.js") : root.QuoteCalc;
 
-  const lineTotal = (line) => Math.round(num(line.qty, 1e5) * toCents(line.price) + 1e-7);
+  const lineTotal = (line) => Math.round(num(line.qty, 1e5) * num(line.price) * 100 + 1e-7);
 
   function totals(order) {
     const items = order.lines.reduce((sum, line) => sum + lineTotal(line), 0);

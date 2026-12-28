@@ -49,7 +49,7 @@
     const c = charge(state, today());
     if (state.days === "") field("days").value = state.due ? daysOverdue(state.due, today()) : "";
     $("rate-row").hidden = c.type === "flat";
-    $("rate-cap").hidden = c.type === "flat" || !(Number(String(state.feeRate).replace(/[,%\s]/g, "")) > 100);
+    $("rate-cap").hidden = c.type === "flat" || !(window.QuoteCalc.num(state.feeRate) > 100);
     $("flat-row").hidden = c.type !== "flat";
     $("link-error").hidden = !state.payLink.trim() || !!safePayLink(state.payLink);
     $("l-biz").textContent = state.biz || "Your name or studio";

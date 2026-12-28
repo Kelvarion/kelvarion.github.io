@@ -15,7 +15,9 @@
   function clean(value, rule) {
     if (typeof value !== "string") return null;
     if (Array.isArray(rule)) return rule.includes(value) ? value : null;
-    const text = plain(value);
+    if (root.QuoteCalc?.unread?.(value) || (rule === 1e7 && root.QuoteCalc?.over?.(value))) return null;
+    // A fraction travels as a decimal.
+    const text = value.includes("/") && root.QuoteCalc ? String(Number(root.QuoteCalc.num(value).toFixed(6))) : plain(value);
     if (text === "") return "";
     if (text.length > 15 || !/^(\d+(\.\d*)?|\.\d+)$/.test(text)) return null;
     return Number(text) > rule ? String(rule) : text;

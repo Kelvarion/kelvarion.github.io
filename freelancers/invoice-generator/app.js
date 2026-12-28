@@ -75,7 +75,9 @@
 
   const sum = (d) => totals(d.lines, d.discount, d.taxPct, d.paid);
   const filled = (l) => l.desc || amount(l);
-  const quantity = (l) => (l.type === "fixed" ? "" : `${l.qty || 0} ${l.type === "hourly" ? "hr" : "mo"} × ${format(amount({ type: "fixed", rate: l.rate }))}`);
+  // A price under a cent is shown as typed, up to four places.
+  const unitPrice = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 4 });
+  const quantity = (l) => (l.type === "fixed" ? "" : `${l.qty || 0} ${l.type === "hourly" ? "hr" : "mo"} × ${unitPrice.format(window.QuoteCalc.num(l.rate))}`);
   const termsText = (d) => {
     const due = dueDate(d.issued, d.terms);
     return d.terms === "receipt" ? TERMS.receipt[0] : `${TERMS[d.terms][0]}${due ? ", due " + due : ""}`;

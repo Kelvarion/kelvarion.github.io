@@ -28,7 +28,8 @@ function draw() {
   if (none) { $('read').className = 'read'; return; }
   var n = out.bad, w = out.warn, hand = out.byHand, v;
   $('n1').textContent = n || w; $('l1').textContent = n ? (n === 1 ? 'issue found' : 'issues found') : w ? (w === 1 ? 'thing to look at' : 'things to look at') : 'issues found';
-  if (n && out.patch && !hand) v = 'Patch ready. Copy the SQL below and run it in the Supabase SQL editor.';
+  if (out.checkFirst) v = 'Check row-level security first. If it is off, this grant opens every row to every signed-in user.';
+  else if (n && out.patch && !hand) v = 'Patch ready. Copy the SQL below and run it in the Supabase SQL editor.';
   else if (n && out.patch) v = 'Patch ready for a part of it. ' + (hand === 1 ? 'One issue needs' : hand + ' issues need') + ' a change by hand.';
   else if (n) v = 'No ready patch for this one. The reason is explained below.';
   else if (w) v = out.kind === 'code' ? 'Your code alone does not show the policies. Compare them with the SQL below.' : 'Nothing is broken. Read the note' + (w === 1 ? '' : 's') + ' below before you go live.';

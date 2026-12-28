@@ -70,8 +70,8 @@
   }
 
   const money = (cents) => (cents === null ? "—" : format(cents));
-  // A negative entry counts as zero in the sums, so it is not echoed back.
-  const shown = (value) => String(value).trim().replace(/[$%]/g, "").replace(/^-.*/, "") || "0";
+  // An entry that counts as zero in the sums is not echoed back.
+  const shown = (value) => (window.QuoteCalc.unread?.(value) ? "" : String(value)).trim().replace(/[$%]/g, "").replace(/^-.*/, "") || "0";
 
   function draw() {
     profile.clearCopy();
