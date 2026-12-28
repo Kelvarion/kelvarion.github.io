@@ -3,12 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Leak Link Checker: switched off for correction</title>
-<meta name="robots" content="noindex,follow">
-<meta name="description" content="This free link checker is switched off while we correct it. If you shared a link because it found no warning signs, read this.">
+<title>Leak Link Checker: look for private parts in a URL</title>
+<meta name="description" content="Paste one web link to look for tokens, codes, emails, phone numbers and search words in it. It knows common patterns only, so finding nothing is no pass. Runs in your browser.">
 <link rel="canonical" href="https://kelvarionworks.com/tools/url-leak-checker/">
-<meta property="og:title" content="Leak Link Checker: switched off for correction">
-<meta property="og:description" content="This free link checker is switched off while we correct it. If you shared a link because it found no warning signs, read this.">
+<meta property="og:title" content="Leak Link Checker: look for private parts in a URL">
+<meta property="og:description" content="Paste one web link and look for tokens, codes, email addresses, phone numbers and search words in it. It knows common patterns only, so finding nothing is no pass. Runs in your browser.">
 <meta property="og:image" content="https://kelvarionworks.com/proof-packet/img/og.png">
 <meta property="og:url" content="https://kelvarionworks.com/tools/url-leak-checker/">
 <meta property="og:type" content="website">
@@ -16,22 +15,332 @@
 <link rel="icon" href="../../proof-packet/img/icon.png">
 <link rel="stylesheet" href="../../assets/site.css">
 <link rel="stylesheet" href="../../assets/tools.css">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"FAQPage","mainEntity":[{"@type":"Question","name":"Why can a link give away private information?","acceptedAnswer":{"@type":"Answer","text":"Addresses often carry more than the page: search words, email addresses, order numbers, and one-time sign-in or share tokens. They can stand after the ? or the #, and also in the path, for example after reset or invite. Anyone who sees the address in an email, a chat or a screenshot can read it, and a token may let them open the page."}},{"@type":"Question","name":"Does a black box on a screenshot hide the address?","acceptedAnswer":{"@type":"Answer","text":"Only if the box covers it in the picture. If your document also prints the address as text, for example a caption under each screenshot, the box does nothing for that copy."}},{"@type":"Question","name":"Is the link I paste sent anywhere?","acceptedAnswer":{"@type":"Answer","text":"No. The check runs in your browser. The page does not upload the text, save it or put it in its own address. The site counts page views and button clicks, never what you type."}},{"@type":"Question","name":"What does it mean when nothing is found?","acceptedAnswer":{"@type":"Answer","text":"Only that none of the things this tool knows was seen. It looks for common patterns, mostly English words such as reset, invite or token. A short code, a name or a private ID can look like an ordinary word, so read the link yourself before you send it."}}]}
+</script>
 <script defer src="/kw.js"></script>
 <link rel="stylesheet" href="/assets/kwbar.css" id="kwbar-css"><link rel="stylesheet" href="/assets/phone.css" id="phone-css"></head>
 <body><div class="kwbar" role="region" aria-label="Current offers"><a class="kwbar-lead" href="/aeo/" data-track="offerbar_click" data-track-meta="aeo">Stuck in a Lovable/Bolt/Cursor/Expo loop? $80 fixed bug or $95 store rejection fix. Stripe or Fiverr Escrow, async</a><a href="/landlords/" data-track="offerbar_click" data-track-meta="landlords">Free landlord calculators and Excel Lites</a><a href="https://itch.io/s/235184?utm_source=site&amp;utm_campaign=winter_sale_70&amp;utm_content=offerbar" data-track="itch_click" data-track-meta="offerbar" target="_blank" rel="noopener">70% off Godot 4 sale, ends Jan 5</a></div>
 <header class="nav"><nav class="wrap" aria-label="Main"><a class="logo" href="/"><svg viewBox="0 0 1024 1024" aria-hidden="true"><defs><radialGradient id="kwbg" cx="35%" cy="28%" r="78%"><stop offset="0%" stop-color="#142437"/><stop offset="55%" stop-color="#0B121D"/><stop offset="100%" stop-color="#070B12"/></radialGradient><linearGradient id="kwac" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#5EEAD4"/><stop offset="52%" stop-color="#2DD4BF"/><stop offset="100%" stop-color="#0EA5E9"/></linearGradient><linearGradient id="kwst" x1="0%" y1="0%" x2="0%" y2="100%"><stop offset="0%" stop-color="#FFFFFF"/><stop offset="100%" stop-color="#DCE7F3"/></linearGradient></defs><rect width="1024" height="1024" rx="120" fill="url(#kwbg)"/><polygon points="296,248 408,248 408,776 296,776" fill="url(#kwst)"/><polygon points="654,248 776,248 570,504 448,504" fill="url(#kwac)"/><polygon points="448,520 570,520 776,776 654,776" fill="url(#kwst)"/></svg>Kelvarion<span>Works</span></a><input type="checkbox" id="nvt" class="nvt" aria-label="Open menu"><span class="burger" aria-hidden="true"><span></span></span><div class="navlinks"><a href="/trades/">Trades &amp; Contractors</a><a href="/extensions/">Extensions</a><a href="/landlords/">Landlords</a><a href="/studio/">Web Studio</a><a href="/fix/">Fix It</a><a href="/assets/">Game Assets</a><a href="/about/">About</a></div></nav></header>
-<main class="article">
-<p class="note crumbs"><a href="../">Free tools</a> / Leak Link Checker</p>
-<h1>The Leak Link Checker is switched off</h1>
-<p class="lede">We are correcting it. An outside check on December 28, 2026 found that it said &ldquo;No common warning signs found&rdquo; for links that give access to an account.</p>
-<h2>If you shared a link because this page found no warning signs</h2>
+<main>
+<p class="note crumbs"><a href="../">Free tools</a> / URL leak checker</p>
+<h1>Leak link checker: what can this URL give away?</h1>
+<p class="lede">A leak link is a URL that carries more than the page: sign-in tokens, email addresses, order numbers and search words. Paste yours before you send it in an email, a ticket or a screenshot report.</p>
+<p class="note">It is for: spotting private parts of common kinds in a link before you send it. It is not: proof that a link is harmless. It does not find every code or name.</p>
+<p class="note">Runs entirely in your browser. The link you paste is not uploaded or saved. It reads one http or https link at a time, and it cannot open the page or know what the site does with the link.</p>
+
+<section class="tool" aria-labelledby="in-h">
+<h2 id="in-h">Your link</h2>
+<label class="f" for="u">Paste one link<textarea id="u" rows="3" spellcheck="false" autocomplete="off" placeholder="https://app.example.com/orders/48213?email=pat@example.com&amp;token=..."></textarea></label>
+<div class="btnrow"><button type="button" class="btn small ghost" id="sample">Try a made-up example</button></div>
+</section>
+
+<section class="tool" aria-labelledby="res-h" id="res" hidden>
+<h2 id="res-h">What it contains</h2>
+<ul class="msgs" id="found" aria-live="polite"></ul>
+<p class="note" id="cannot">This tool cannot know what a site does with a link, or what an ordinary-looking word stands for. Read the link yourself.</p>
+<details id="knows"><summary>What this tool knows</summary><p class="note">Sign-in names and passwords in front of an @. Email addresses and phone numbers. Fields named like a token, password, key or signature. Signed links of Amazon, Google and Azure, and signed tokens (JWT). Long random strings, and some short ones. Codes after words such as reset, invite, verify, share or join. Words that name a one-time or private purpose. Search words, record numbers and tracking tags. Parts after #. Addresses inside addresses.</p></details>
+<div id="short">
+<h3>Shorter version</h3>
+<p id="why" hidden></p>
+<div id="yes">
+<pre class="out" id="safe"></pre>
+<div class="btnrow"><button type="button" class="btn small" id="copy">Copy shorter version</button><span class="note" id="status" role="status"></span></div>
+<p class="note" id="note"></p>
+</div>
+<p class="note">We leave out the parts we warn about, and keep parts such as v, doc or page that choose what the page shows. If one of those could be a code, we say so. If a part we warn about cannot be taken out, you get no shorter version. A warning about what the link is for stays, whatever is left out.</p>
+</div>
+</section>
+
+<h2>Questions</h2>
+<details><summary>Why can a link give away private information?</summary><p>Addresses often carry more than the page: search words, email addresses, order numbers, and one-time sign-in or share tokens. They can stand after the ? or the #, and also in the path, for example after reset or invite. Anyone who sees the address in an email, a chat or a screenshot can read it, and a token may let them open the page.</p></details>
+<details><summary>Does a black box on a screenshot hide the address?</summary><p>Only if the box covers it in the picture. If your document also prints the address as text, for example a caption under each screenshot, the box does nothing for that copy.</p></details>
+<details><summary>Is the link I paste sent anywhere?</summary><p>No. The check runs in your browser. The page does not upload the text, save it or put it in its own address. The site counts page views and button clicks, never what you type.</p></details>
+<details><summary>What does it mean when nothing is found?</summary><p>Only that none of the things this tool knows was seen. It looks for common patterns, mostly English words such as reset, invite or token. A short code, a name or a private ID can look like an ordinary word, so read the link yourself before you send it.</p></details>
+
+<aside class="callout cta-box" aria-labelledby="cta-h">
+<h2 id="cta-h">Sending screenshots, not just links?</h2>
+<p>Proof Packet captures pages as numbered steps, lets you black out private details, and exports one PDF. From version 0.1.4 the address printed under each step leaves out the ?query and #part by default. Check which version your store has installed.</p>
+<div class="cta"><a class="btn" href="https://addons.mozilla.org/en-US/firefox/addon/proof-packet/">Add to Firefox, free</a><a class="btn ghost" href="../../proof-packet/" data-track="proof_packet_page" data-track-meta="url_checker">About Proof Packet</a></div>
+<p class="note">For Firefox and Edge.</p>
+<p class="note">Free for up to 5 steps per packet, with a small credit in the PDF footer.</p>
+</aside>
+
+<h2>Related</h2>
 <ul>
-<li><strong>Read the path of the link yourself</strong>, the part after the website name. A part after a word like <code>reset</code>, <code>invite</code>, <code>verify</code> or <code>token</code> gives access to whoever opens the link.</li>
-<li><strong>Where you can, ask for a new reset or invite</strong>, so that the old link stops working.</li>
-<li><strong>The shorter version kept these parts.</strong> It could also keep a phone number in the path, or the address in a mail link.</li>
+<li><a href="../../guides/send-screenshots-to-clients-safely/">How to send screenshots to clients without leaking private information</a></li>
 </ul>
-<p>Not sure about a link? Do not send it to us, because it may give access. Describe it in words: <a href="mailto:hello@kelvarionworks.com">hello@kelvarionworks.com</a>.</p>
 </main>
 <footer><div class="fcols"><div><p>Products</p><a href="/proof-packet/">Proof Packet</a><a href="/client-audit/">Client Audit</a><a href="/extensions/">All browser extensions</a><a href="/studio/">Web Studio</a><a href="/fix/">Site and app rescue</a><a href="/trades/quote/">Free trade quote builder</a><a href="/landlords/">Free landlord tools</a></div><div><p>Directories</p><a href="/assets/">Game and dev assets</a><a href="/apify/">Apify data</a><a href="/roblox/">Roblox Studio tools</a><a href="/games/">Free browser games</a><a href="/plugins/">WordPress and Shopify plugins</a><a href="/apps/">Android apps (in testing)</a></div><div><p>Tools and guides</p><a href="/tools/">Free tools</a><a href="/trades/">Contractor calculators</a><a href="/freelancers/">Freelancer tax tools</a><a href="/sellers/">Seller margin tools</a><a href="/guides/">Guides</a><a href="/compare/">Comparisons</a></div><div><p>Company</p><a href="/about/">About</a><a href="/privacy/">Website privacy</a><a href="https://www.linkedin.com/company/147137014/">LinkedIn</a><a href="mailto:hello@kelvarionworks.com">hello@kelvarionworks.com</a></div></div>Made by Kelvarion · <a href="../">All free tools</a> · <a href="../../guides/">Guides</a> · Support: <a href="mailto:hello@kelvarionworks.com">hello@kelvarionworks.com</a></footer>
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  /* ---------- names of parameters ---------- */
+  // A name is read word by word, so "keyboard", "postcode" and "design" are not taken for key, code and sig.
+  var STRONG = /token|secret|session|sessid|signature|passw|passphrase|passcode|passkey|credential|jwt|oauth/, WORD = /^(key|keys|auth|sess|sid|sig|code|codes|pass|pwd|t?otp|ticket|invite|invitation|reset|magic|access|refresh|verifier)\d*$/;
+  var JOINED = /^(auth(?!or)\w+|(access|magic|refresh|reset|invite|login|ticket)(id|link|code|hash)|(auth|login|access|invite|reset|pin|pass|security|verify|verification|confirm|confirmation|activation|share)code|\w+sid|(?!mon|don|tur|hoc|joc|whis|croc)\w{2,}key)$/;
+  var PLAINCODE = /^(country|post|postal|zip|area|lang|language|currency|error|status|colou?r)$/;
+  var PERSON = /(e-?mail|user|name|phone|account|acct|customer|client|order|invoice|member|patient|address|zip|dob|_id$|Id$)/;
+  var TRACK = /^(utm_\w+|fbclid|gclid|gbraid|wbraid|dclid|msclkid|yclid|ttclid|twclid|mc_eid|mc_cid|igshid?|_ga|_gl|spm)$/i;
+  // These choose what the page shows. Without them the link may open something else.
+  var CONTENT = /^(v|doc|page|p|id|article|post|item|product|topic|chapter|section|tab|view|list|category|cat|lang|hl|year|month|date|start|t)$/i, SEARCH = /^(q|query|search|s|keyword|keywords)$/i;
+  var SIGNED = /^x-(amz|goog)-/i, AZURE = /^(sv|sr|sp|st|se|spr|sip|ss|srt|skoid|sktid|skt|ske|sks|skv)$/;
+  /* ---------- words in the path that a code comes after ---------- */
+  var GATE = /^(resets?|invites?|invited|invitations?|verify|verified|verification|confirm|confirmed|confirmation|tokens?|magic|magiclink|join|joinchat|share|shared|shares|sharing|unsubscribe|unsub|optout|optin|activate|activation|accept|password|passwd|passcode|pwd|pass|login|logon|signin|signup|sign|register|registration|sso|auth|authorize|authenticate|oauth\d?|codes?|keys?|sessions?|recover|recovery|restore|redeem|claim|otp|tickets?|secrets?|access|guest|private|onetime|leave)$/;
+  var STEM = /^(reset|invit|verif|confirm|unsubscrib|activat|recover|magiclink|passw|signin|login|logon|token|accesstoken|authoriz|authenticat)|(reset|invite|verify|confirm|activate|token|login|signin|password|passwort|accesskey|secretkey|apikey|sharelink|invitelink)$/;
+  // A step between such a word and the code: /reset/email/CODE
+  var STEP = /^(e?mails?|account|accounts|users?|new|us|form|start|link|links|done|success|error|complete|finish|callback|now|here|team|web|app|api|v\d|index|html?|php|aspx?|the|a|my|your|to|by|with|via|for|and|or|of|on|in|out|up|google|github|facebook|apple|microsoft|help|public)$/;
+  // These after such a word are taken for a code and not for a step. And these in front of a dash: reset-CODE
+  var STANDS = /^(tokens?|codes?|keys?|secrets?|otp|pass|tickets?|sessions?|invitation)$/, LEAD = /^(reset|invite|verify|confirm|token|unsubscribe|activate|magic|joinchat|recover)$/i;
+  var INVITEHOST = /(^|\.)(discord\.gg|chat\.whatsapp\.com|meet\.google\.com)$/;
+  var INVITED = 'the name of a site for invitations';
+  var UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i, JWT = /(^|[^\w-])eyJ[\w-]{5,}\.[\w-]+(\.[\w-]*)?/;
+  var EMAIL = /[^\s@\/=&?#:;,<>"']+@[^\s@\/=&?#:;,<>"']+\.[^\s@\/=&?#:;,<>"'.\d]{2,}/;
+  // With a plus or 00 in front, or grouped as phone numbers are: 202-555-0100, (202) 555-0100
+  var PHONE = /(?:^|[^\w])(?:\+|00)[1-9]\d{0,3}[\s().-]*(?:\d[\s().-]*){5,13}(?!\d)|(?:^|[^\w-])\(?\d{3}\)?[\s.-]\d{3}[\s.-]\d{4}(?![\w-])/;
+
+  var HIDDEN = /[\u0000-\u001f\u007f-\u009f\u00ad\u061c\u115f\u180e\u200b-\u200f\u2028-\u202e\u2060-\u206f\ufeff\ufff9-\ufffc]/;
+
+  function parts(name) { return name.replace(/([a-z\d])([A-Z])/g, '$1 $2').replace(/([A-Z]+)([A-Z][a-z])/g, '$1 $2').toLowerCase().split(/[^a-z0-9]+/).filter(Boolean); }
+  function secret(name) {
+    var p = parts(name);
+    return p.some(function (w, i) { return !(/^codes?$/.test(w) && PLAINCODE.test(p[i - 1] || '')) && (STRONG.test(w) || WORD.test(w) || JOINED.test(w)); });
+  }
+  function gate(s) { return parts(s).some(function (w) { return GATE.test(w) || STEM.test(w); }) || GATE.test(s.toLowerCase().replace(/[^a-z0-9]+/g, '')); }
+  function word(w) { return STEP.test(w) || GATE.test(w); }
+  function known(w) { w = w.toLowerCase(); if (word(w)) return true; for (var i = 3; i < w.length - 1; i++) if (word(w.slice(0, i)) && word(w.slice(i))) return true; return false; }
+  function once(s) { return s.replace(/(?:%[0-9a-f]{2})+/gi, function (x) { try { return decodeURIComponent(x); } catch (e) { return x.replace(/%[0-7][0-9a-f]/gi, function (y) { return String.fromCharCode(parseInt(y.slice(1), 16)); }); } }); }
+  // Taken out of the % code until nothing is left of it. full: false if there is still more after eight times.
+  function plain(s) { var i, n; for (i = 0; i < 8; i++) { n = once(s); if (n === s) break; s = n; } return { t: s, full: once(s) === s && !/%[89a-f][0-9a-f]/i.test(s), hidden: HIDDEN.test(s) }; }
+  function dec(s) { return plain(s).t; }
+  function short(s) { return s.length > 40 ? s.slice(0, 37) + '...' : s; }
+
+  /* Does this look made by a machine? Read piece by piece, so that a title such as top-10-b2b-tips-for-2026 is not taken for one. */
+  function random(s) {
+    if (UUID.test(s) || JWT.test(s)) return true;
+    s = s.replace(/\.(html?|php|aspx?|pdf|png|jpe?g|gif|webp|svg|zip|csv|xlsx?|docx?|pptx?|mp[34]|txt|md|json|xml)$/i, '');
+    return s.split(/[^A-Za-z0-9]+/).some(function (c) {
+      var digits = /\d/.test(c), letters = /[a-z]/i.test(c), turns = (c.match(/\d(?=[a-z])|[a-z](?=\d)/gi) || []).length;
+      if (digits && letters) return turns >= 3 && c.length >= 5 || turns === 2 && c.length >= 8 || c.length >= 16 || /^[0-9a-f]{12,}$/i.test(c);
+      if (!letters) return false;
+      if (c.length >= 40) return true;
+      var humps = c.replace(/([a-z])([A-Z])/g, '$1 $2').replace(/([A-Z])([A-Z][a-z])/g, '$1 $2').split(' ');
+      if (humps.length > 2 && c.length / humps.length < (c.length >= 10 ? 3.2 : 2.4)) return true;
+      return c.length >= 12 && (c.match(/[aeiouy]/gi) || []).length / c.length < 0.2;
+    }) || s.length >= 20 && /^[A-Za-z0-9_\-.=~+]+$/.test(s) && s.split(/[^A-Za-z0-9]+/).filter(function (w) { return w.length > 3 && /\d/.test(w) && /[a-z]/i.test(w); }).length > 1;
+  }
+  function number(s) { return /^\d+$/.test(s) && (s.length > 4 || s.length === 4 && !/^(19|20)/.test(s)); }
+
+  /* One text, not yet split. Gives back what is wrong with it, or ''. */
+  function private_(t) { return mail(t) ? 'mail' : PHONE.test(t) ? 'phone' : ''; }
+  // Only the text around each @, so that a very long paste is quick.
+  function mail(t) { for (var i = t.indexOf('@'); i >= 0; i = t.indexOf('@', i + 1)) if (EMAIL.test(t.slice(Math.max(0, i - 90), i + 260))) return true; return false; }
+
+  /* ---------- a link with a private purpose, and short keys ---------- */
+  // "their like": the words above that a code comes after, and the words for a meeting
+  function purpose(seg) {
+    var w = parts(seg).filter(function (x) { return GATE.test(x) || STEM.test(x) || /^(meet|meetings?|rooms?)$/.test(x); })[0], all = seg.toLowerCase().replace(/[^a-z0-9]+/g, '');
+    return w || (GATE.test(all) ? all : '');
+  }
+  // The title of a help article or a blog post is prose, not a code: under such a folder, words with dashes, each of them with a vowel
+  var ARTICLES = /^(blog|articles?|help|hc|docs?|guides?|kb|support|faq|news|posts|wiki|learn)$/i, SUBPAGE = /^(comments?|feed|amp|print|page|\d{1,3})$/i;
+  function title(seg, before) {
+    return before.some(function (x) { return ARTICLES.test(x); }) && /^(\d+-)?[A-Za-z]+(-[A-Za-z]+){2,}$/.test(seg) && !random(seg.replace(/^\d+-/, '')) && seg.split('-').every(function (w) { return w.length < 3 || /^\d+$/.test(w) || /[aeiouy]/i.test(w); });
+  }
+  var FILE = /\.(html?|php|aspx?|jsp|pdf|json|xml|txt|m?js|tsx?|jsx|css|ico|md|jpe?g|png|gif|webp|svg|zip|gz|csv|xlsx?|docx?|pptx?|mp[34]|cgi|do|action|map|ya?ml|woff2?|ttf|exe|apk|dmg|msi|rss|atom|py|rb|sh|sql|log|com|org|net|io|app|dev)$/i;
+  function noVowel(w) { return w.length >= 5 && /^[a-z]+$/i.test(w) && !/[aeiouy]/i.test(w) && !/^(https|xhtml|mssql|pgsql|smtps)$/i.test(w); }
+  function mixed(w) { return w.length >= 4 && /\d/.test(w) && /[a-z]/i.test(w) && !/^(ipv[46]|sha\d+|utf-?8|h26[45]|es\d{4}|win\d+|web3|oauth2|log4j|html5)$/i.test(w); }
+  /* A short part of a path that may be a key or a name: [level, words], or nothing. */
+  function shortKey(seg, prev, total, gated) {
+    var base = seg.replace(FILE, ''), pieces = base.split(/[^A-Za-z0-9]+/).filter(Boolean), route = /^[a-z]$/i.test(prev), one = /^\w{4,}$/.test(base) && !/^v?\d+$/i.test(base);
+    if (total === 1 && /^[a-z]{3}-[a-z]{4}-[a-z]{3}$/i.test(seg) && (gated || pieces.some(function (w) { return !/[aeiouy]/i.test(w); }))) return ['bad', 'The path holds a code of the kind that opens a meeting: ' + seg + '. Whoever has the link may be able to join.'];
+    if (pieces.some(noVowel) || route && one && mixed(base)) return ['bad', 'The path holds a part that may be a key: ' + short(seg) + '. It may give access to whoever opens the link.'];
+    if (route && one || mixed(seg) && /^\w+$/.test(seg) || pieces.some(function (w) { return /^[a-z]+$/i.test(w) && /[^aeiouy]{5,}/i.test(w); })) return ['warn', 'The path holds a short part that may be a key or a name: ' + short(seg) + '.'];
+    if (/^@./.test(seg) || /^[a-z]{2,}\.[a-z]{2,}$/i.test(seg) && !FILE.test(seg)) return ['warn', 'The path holds what may be a name: ' + short(seg) + '.'];
+  }
+
+  /* The parts of a path, or of anything that is written like one. */
+  function path(p, after, hit, extra, ctx) {
+    var told = false; ctx = ctx || {};
+    p.split(/[\/\\]/).filter(Boolean).forEach(function (seg, at, all) {
+      // After a semicolon a path can carry parameters of its own, such as ;jsessionid=...
+      var bits = seg.split(/;|%3b/i), whole = plain(bits[0]), s = whole.t.trim();
+      bits.slice(1).filter(Boolean).forEach(function (pair) { extra(pair.replace(/%3d/i, '='), true); });
+      if (!whole.full) hit('bad', 'A part of the path is encoded in a way that we could not read: ' + short(s) + '.', 'unread');
+      if (whole.hidden) hit('bad', 'A part of the path holds a hidden character.', 'unread');
+      if (!s || s === '.' || s === '..') return;
+      if (/[\/\\]/.test(s)) { after = path(s, after, hit, extra, ctx); return; }
+      var eq = s.indexOf('='), name = eq > 0 ? s.slice(0, eq) : '', kind = private_(s), words = s.split(/[^A-Za-z0-9]+/).filter(Boolean), g = gate(s), digits = s.replace(/\D/g, '').length;
+      var before = all.slice(0, at).map(function (x) { return dec(x.split(';')[0]); }), prev = before[before.length - 1] || '', key;
+      if (!kind && title(s, before)) { if (g && !all.slice(at + 1).every(function (x) { return SUBPAGE.test(x); })) after = '"' + short(s) + '"'; return; }
+      if (kind === 'mail') hit('bad', 'The path holds an email address: ' + short(s) + '.');
+      else if (/^[^@\s]+@[a-z][^@\s]*$/i.test(s)) hit('bad', 'The path holds what looks like an account name: ' + short(s) + '.');
+      else if (g && !name && !UUID.test(s) && !JWT.test(s) && (words.length === 2 && LEAD.test(words[0]) && !known(words[1]) || words.some(function (w) { return /\d/.test(w) && !/^(v?\d|(19|20)\d\d)$/i.test(w) && !GATE.test(w.toLowerCase()); }))) hit('bad', 'The path holds a part that looks like a code: ' + short(s) + '. It may give access to whoever opens the link.');
+      else if (random(s)) hit('bad', (s.length > 15 ? 'The path holds a long random string (' : 'The path holds a part that looks random (') + short(s) + '), which may be a share or reset token.' + (after ? ' It comes after ' + after + '.' : ''));
+      else if (kind === 'phone') hit('bad', 'The path holds what looks like a phone number: ' + short(s) + '.');
+      else if (name && s.length > eq + 1 && secret(name)) hit('bad', 'The path holds "' + short(name) + '" with a value. It may let someone else open this page.');
+      else if (after && (!parts(s).every(known) || at === all.length - 1 && STANDS.test(s.toLowerCase()) || g && /^[A-Z]{3,}$/.test(s)) && !(told && /^[a-z]+$/.test(s))) { told = true; hit('bad', 'The path holds a part that comes after ' + after + ': ' + short(s) + '. It may be a code that gives access to whoever opens the link.'); }
+      else if (/^\d{10,15}$/.test(s) && (ctx.chat || /^(send|call|sms|tel|phone|dial|msg|message|text|whatsapp|wa|number|mobile)$/i.test(prev))) hit('bad', 'The path holds what looks like a phone number: ' + short(s) + '.');
+      else if (number(s)) hit('warn', 'The path holds a number that may be a record ID' + (s.length > 6 ? ' or a phone number' : '') + ': ' + short(s));
+      else if (words.some(function (w) { return /\d{5,}/.test(w); }) || digits > 9 && /^[\d\s().-]+$/.test(s)) hit('warn', 'The path holds a part with a long number, which may be a record ID or a phone number: ' + short(s));
+      else if (name && s.length > eq + 1) hit('warn', 'The path holds "' + short(name) + '" with a value: ' + short(s.slice(eq + 1)));
+      else if ((key = shortKey(s, prev, all.length, ctx.gated))) hit(key[0], key[1]);
+      if (g) after = '"' + short(s) + '"';
+    });
+    return after;
+  }
+  /* An address, a path or a list of parameters inside a value: what is private in it, in words, or ''. */
+  function inside(d) {
+    var found = '', m, re = /(?:^|[?&#;,\s])([^=&#?;,\/\s]+)=([^&#;]+)/g;
+    while (!found && (m = re.exec(d))) if (secret(m[1]) || random(m[2])) found = 'a token in it (' + short(m[1]) + '). It may let someone else open that page.';
+    if (!found && /\/\/[^\/?#]*@/.test(d)) found = 'a sign-in name or password in it.';
+    if (!found && /[\/\\]/.test(d)) path(d.replace(/^[a-z][a-z0-9+.-]*:\/\/[^\/?#]*/i, '').split(/[?#]/)[0], INVITEHOST.test((/^https?:\/\/([^\/?#:]+)/i.exec(d) || [])[1] || '') ? INVITED : '', function (l, t) { if (!found) found = 'a part that may be private in it. ' + t; }, function () {});
+    if (!found && /[\/?&#=]/.test(d)) d.split(/[\/?&#=;]+/).forEach(function (x) { if (!found && random(x)) found = 'a token in it (' + short(x) + '). It may let someone else open that page.'; });
+    return found;
+  }
+  /* One pair of name and value. Gives back 'keep' if it chooses the content and nothing is wrong with it. */
+  // gated: the address itself names a private purpose, so a value in any field may be the code. soft: a warning that the shorter version survives
+  function param(pair, hit, info, inPath, gated, soft) {
+    var i = pair.indexOf('='), kp = plain((i < 0 ? pair : pair.slice(0, i)).replace(/\+/g, ' ')), vp = plain(i < 0 ? '' : pair.slice(i + 1)), sp = dec((i < 0 ? '' : pair.slice(i + 1)).replace(/\+/g, ' ')).trim();
+    var k = kp.t.trim(), v = vp.t.trim(), q = '"' + short(k) + '"', text = v || k, nested, kind = private_(v) || private_(sp) || private_(k);
+    if (inPath && i > 0 && /sess|sid$/i.test(k)) hit('bad', q + ' in the path holds a session ID. It may let someone else in as you.');
+    else if (kind === 'mail') hit('bad', q + ' holds an email address: ' + short(private_(k) === 'mail' ? k : text));
+    else if (!kp.full || !vp.full) hit('bad', q + ' is encoded in a way that we could not read.', 'unread');
+    else if (kp.hidden || vp.hidden) hit('bad', q + ' holds a hidden character.', 'unread');
+    else if (SIGNED.test(k) && !secret(k)) hit('bad', q + ' is part of a signed link. Whoever has the whole link can open the file until it runs out.');
+    else if (secret(k) && v) hit('bad', q + ' looks like a token or password. It may let someone else open this page.');
+    else if (TRACK.test(k)) { hit('warn', q + ' is a tracking tag. It can show where you got the link.'); return 'track'; }
+    else if (JWT.test(v)) hit('bad', q + ' holds a signed token (JWT). It may let someone else in, and it can hold a name or an email address.');
+    else if (gated && code(k, v || (i < 0 ? k : ''), sp)) hit('bad', q + ' may be the code in this link: ' + short(sp || k) + '. The address names a private purpose, so whoever has the link may get in.');
+    else if (/^v$/i.test(k) && /^[\w-]{1,12}$/.test(v)) { info(q + ' chooses what the page shows: ' + v + '. A video that is not listed opens for anyone who has it.'); return 'keep'; }
+    else if (/:\/\/|^\/|[?&][^=]*=/.test(v) && (nested = inside(v))) hit('bad', q + ' holds another address or list with ' + nested);
+    else if (random(v) || !v && random(k)) hit('bad', q + ' holds a long random string, which is often a token.');
+    else if (kind === 'phone') hit('bad', q + ' holds what looks like a phone number: ' + short(text));
+    else if ((nested = inside(v))) hit('bad', q + ' holds another address or list with ' + nested);
+    else if (SEARCH.test(k) && v) { hit('warn', q + ' shows what was searched for: ' + short(sp)); return 'search'; }
+    else if (PERSON.test(k) && v || number(v) || /^\D?\d{5,}$/.test(v) || CONTENT.test(k) && v.split(/[^A-Za-z0-9]+/).some(function (w) { return w.length > 7 && /\d/.test(w) && /[a-z]/i.test(w); })) { hit('warn', q + ' may identify a person or record: ' + short(sp)); return CONTENT.test(k) ? 'search' : ''; }
+    else if (CONTENT.test(k) && v && v.length <= 60 && !/[\/\\?&#=@]/.test(v)) {
+      if (soft && v.split(/[^A-Za-z0-9]+/).some(noVowel)) soft(q + ' chooses what the page shows, and its value could also be a code or a key: ' + short(sp) + '. The shorter version keeps it.');
+      else info(q + ' chooses what the page shows: ' + short(sp) + '. The shorter version keeps it.');
+      return 'keep';
+    }
+    else hit('warn', q + ' is extra information: ' + (v ? short(sp) : '(no value)'));
+    return '';
+  }
+
+  function code(k, v, typed) {
+    if (v.length < 3 || /:\/\/|^\/|\s/.test(v) || /\s/.test(typed) || /^(lang|hl|locale)$/i.test(k) && /^[a-z]{2}([-_][a-z]{2})?$/i.test(v)) return false;
+    // A name, an order number or a search word keeps its own warning, unless it has the shape of a code
+    return !(PERSON.test(k) || SEARCH.test(k)) || noVowel(v) || mixed(v);
+  }
+
+  /* Reads one link. no: why it was not read. list: what is in it. safe: the shorter version, or '' with why. */
+  function read(raw, again) {
+    var out = { list: [], safe: '', why: '', move: false, no: '' }, u, hits = 0, unread = false, block = '', kept = [], n = 0;
+    function no(t) { out.no = t + ' We did not check it.'; return out; }
+    if (raw.length > 100000) return no('This text is longer than a link can be.');
+    if (/[\u0000-\u001f\u007f-\u00a0\u00ad\u061c\u115f\u180e\u2000-\u200f\u2028-\u202f\u205f-\u206f\u3000\ufeff\ufff9-\ufffc]/.test(raw) || /\s/.test(raw)) return no(/https?:\/\/[^]*\s[^]*https?:\/\//i.test(raw) ? 'There is more than one link here. Paste one link at a time.' : 'There is a space, a line break or a hidden character in this text. Paste one link and nothing around it.');
+    if (/["'<>`{}|^]/.test(raw.split(/[?#]/)[0])) return no('There is a quote, a bracket or another sign in this text that does not belong in a link. Paste the link alone.');
+    var scheme = (/^([a-z][a-z0-9+.-]*):/i.exec(raw) || [])[1];
+    if (scheme && /^[^:\/?#]+\.[^:\/?#]+:\d{1,5}([\/?#]|$)|^localhost:\d/i.test(raw)) scheme = '';
+    if (scheme && !/^https?$/i.test(scheme)) {
+      scheme = scheme.toLowerCase();
+      if (scheme === 'mailto') return no('This is a mail link, not a web link. It gives away the email address in it.');
+      if (/^(tel|sms|callto|whatsapp)$/.test(scheme)) return no('This is a phone link, not a web link. It gives away the phone number in it.');
+      if (scheme === 'file') return no('This is a file on a computer, not a web link. The folder names often include the user name, and nobody else can open it.');
+      return no('This starts with ' + short(scheme) + ': and is not a web link. This tool reads one http or https link only.');
+    }
+    if (scheme && !/^https?:\/\/[^\/\\]/i.test(raw)) return no('This does not look like a whole web link. It has to start with http:// or https:// and a site name.');
+    if (!scheme) {
+      if (/^[^\/?#]*@/.test(raw)) return no('This looks like an email address, not a web link.');
+      if (!/^(localhost|[^\s\/?#:@]+\.[^\s\/?#:@.\d][^\s\/?#:@.]+)\.?(:\d{1,5})?([\/?#]|$)/i.test(raw)) return no('That does not look like a link.');
+      raw = 'https://' + raw;
+    }
+    var body = raw.replace(/^https?:\/\//i, ''), front = body.split(/[?#]/)[0];
+    if (/https?:\/\//i.test(front) || /(^|[\s,;|)\]])(https?:\/\/|www\.)/i.test(front.replace(/^www\./i, '')) || /[,;|)\]]https?:\/\//i.test(body)) return no('There is more than one link here. Paste one link at a time.');
+    try { u = new URL(raw); } catch (e) { return no('That does not look like a link.'); }
+    if (!/^(\[[0-9a-f:.]+\]|[a-z0-9_-]+(\.[a-z0-9_-]+)*\.?)$/i.test(u.hostname)) return no('We cannot read the site name in this link.');
+
+    function hit(level, text, what) { hits++; if (what === 'unread') unread = true; out.list.push([level, text]); }
+    function info(text) { out.list.push(['keep', text]); }
+    var user = plain(u.username + (u.password ? ':' + u.password : '')).t;
+    if (user) hit('bad', 'A sign-in name or password is written into the link. Do not share it.');
+    if (mail(user)) hit('bad', 'The sign-in name in front of the @ is an email address.');
+    else if (user && /^\+?\d{7,}/.test(user)) hit('bad', 'The sign-in name in front of the @ looks like a phone number.');
+    if (u.protocol === 'http:') out.list.push(['warn', 'Not encrypted (http, not https). Others on the way can read the whole address.']);
+    var labels = u.hostname.split('.'), ip = /^[\d.]+$|^\[/.test(u.hostname);
+    if (!ip) labels.forEach(function (l) { if (!/^xn--/.test(l) && (random(l) || /\d{7,}/.test(l))) { hit('bad', 'The site name holds a long random part or number (' + short(l) + '), which may lead to a private copy of a site.'); block = 'host'; } });
+
+    // Words of the host and the path that name a private purpose. A title of an article names it too, but it makes no field a code
+    var typed = front.replace(/^[^\/\\]*/, ''), segs = dec(typed).split(/[\/\\;]+/).concat(u.hash.length > 1 ? dec(u.hash.slice(1)).split(/[?]/)[0].split(/[\/\\;!]+/) : []).filter(Boolean);
+    var named = [], gated = false;
+    (ip ? [] : labels.slice(0, -1)).forEach(function (l) { var w = purpose(l); if (w) { named.push(w); gated = true; } });
+    segs.forEach(function (seg, i) { var w = purpose(seg); if (w) { named.push(w); if (!title(seg, segs.slice(0, i))) gated = true; } });
+    var soft = function (text) { out.list.push(['warn', text]); out.keptKey = true; };
+    var chat = /(^|\.)(wa|whatsapp)\./i.test(u.hostname);
+
+    var pairs = u.search.slice(1).split('&').filter(Boolean), signed = /(^|&)sig=/i.test(u.search.slice(1)) && pairs.filter(function (p) { return AZURE.test(p.split('=')[0]); }).length > 1;
+    pairs.forEach(function (pair) {
+      var before = hits, did;
+      if (signed && AZURE.test(pair.split('=')[0])) { hit('bad', '"' + pair.split('=')[0] + '" is part of a signed link. Whoever has the whole link can open the file until it runs out.'); out.move = true; return; }
+      did = param(pair, hit, info, false, gated, soft);
+      if (did === 'keep' && hits === before) kept.push(pair); else if (did === 'search') block = block || 'content'; else if (did !== 'track') { out.move = true; if (CONTENT.test(dec(pair.split('=')[0]))) block = block || 'content'; }
+    });
+    if (u.hash.length > 1) {
+      var f = u.hash.slice(1), hp = plain(f), h = hp.t, low = [], see = function (l, t, w) { low.push([l, t]); if (w === 'unread') unread = true; };
+      if (/=/.test(f)) f.replace(/^[!\/]*[^=&]*\?/, '').split('&').filter(Boolean).forEach(function (p) { param(p, see, function () {}, false, gated); });
+      if (!private_(h) && (/\//.test(h) || /=/.test(h) && !secret(h.replace(/=.*/, '')))) path(h.split('?')[0], '', see, function () {}, { gated: gated, chat: chat });
+      n = low.filter(function (x) { return x[0] === 'bad'; })[0];
+      if (!hp.full || hp.hidden) hit('bad', 'The part after # looks like it holds something private, and we could not read all of it.', 'unread');
+      else if (private_(h) || private_(h.replace(/\+/g, ' ')) || secret(h) || random(h) || inside(h) || n || gated && (noVowel(h) || mixed(h)) || h.split(/[\/\\]/).some(number)) hit('bad', 'The part after # looks like it holds a token or personal data.' + (n ? ' ' + n[1] : ''));
+      else hit('warn', 'The part after # names a place or view in the page: ' + short(h));
+      out.move = true;
+    }
+    // The path as it was typed: the browser drops the parts before "..", but the link still carries them.
+    var word = ip ? '' : labels.slice(0, -2).filter(function (l) { return /^(reset|invite|invites|verify|confirm|magic|join|share|unsubscribe|activate)$/.test(l); })[0];
+    var count = typed.split(/[\/\\]/).filter(Boolean).length;
+    path(typed, INVITEHOST.test(u.hostname) ? INVITED : word ? '"' + word + '" in the site name' : '', hit, function (pair) { param(pair, hit, info, true, gated); out.move = true; }, { gated: gated, chat: chat });
+    if (/;|%3b/i.test(typed)) out.move = true;
+
+    // No line here is a pass. A link with a private purpose is never left without a warning, whatever else was found
+    if (named.length) {
+      out.purpose = named.filter(function (w, i) { return named.indexOf(w) === i; }).join('", "');
+      out.list.push(['warn', 'The address names a one-time or private purpose: "' + out.purpose + '". ' + (hits ? 'Treat the whole link as private.' : 'We found no code that this tool knows in it. A link like that can still open something for whoever has it, so read it yourself before you send it.')]);
+    } else if (!hits && !out.keptKey) out.list.unshift([u.protocol === 'http:' ? 'keep' : 'warn', (u.protocol === 'http:' ? 'Nothing else found' : 'Nothing found') + ' among the things this tool knows. We read the whole link: the site name, ' + (count ? count + (count === 1 ? ' part' : ' parts') + ' of the path' : 'an empty path') + ', ' + (pairs.length ? 'the part after the ?' : 'no part after a ?') + ' and no part after a #. We looked for tokens and passwords, codes after words such as reset or invite, long random parts, email addresses and phone numbers. A short code or a name can look like an ordinary word, so read the path yourself.']);
+    if (again) { out.hits = hits; return out; }
+
+    if (unread) out.why = 'We could not read all of it.';
+    else if (block === 'content') out.why = 'A part that chooses what the page shows also gives something away. With it the link leaks, and without it the link opens a different page.';
+    else {
+      out.safe = u.protocol + '//' + u.host + u.pathname.replace(/(;|%3b)[^\/]*/gi, '') + (kept.length ? '?' + kept.join('&') : '');
+      var check = read(out.safe, true);
+      if (check.no || check.hits) { out.safe = ''; out.why = 'What we warn about is in the site name or in the path, and without that part the link does not open the page.'; }
+      out.same = out.safe === u.href;
+    }
+    return out;
+  }
+
+  function add(list, level, text) { var li = document.createElement('li'); li.className = level; li.textContent = text; list.appendChild(li); }
+  function check() {
+    var raw = $('u').value.trim(), list = $('found'), r;
+    $('status').textContent = ''; list.textContent = ''; $('safe').textContent = '';
+    $('res').hidden = !raw; if (!raw) return;
+    r = read(raw);
+    $('short').hidden = !!r.no;
+    if (r.no) { add(list, 'warn', r.no); return; }
+    r.list.forEach(function (x) { add(list, x[0], x[1]); });
+    $('yes').hidden = !r.safe; $('why').hidden = !!r.safe;
+    $('safe').textContent = r.safe;
+    $('why').textContent = r.safe ? '' : 'We cannot shorten this link safely. ' + r.why + (r.list.some(function (x) { return x[0] === 'bad'; }) ? ' Send it only to someone who may have that access. If you shared it by mistake, ask the site for a new link, so that the old one stops working where it can.' : '');
+    $('note').textContent = (r.same ? 'We left nothing out, so this is the same link. That is no sign that it is fine to share.' : (r.move ? 'This link may open a different page, or none: we left out parts that the site may need. Open it yourself before you send it.' : 'We left out the tracking tags or the sign-in name. The page should stay the same. Open it yourself before you send it.')) + (r.keptKey ? ' It keeps a part that could be a code: check that part first.' : '') + (r.purpose ? ' The address still names a private purpose.' : '');
+  }
+  $('u').addEventListener('input', check);
+  $('sample').addEventListener('click', function () { $('u').value = 'https://app.example.com/help/receipts?email=pat%40example.com&token=eyJhbGciOiJIUzI1NiJ9abc123&utm_source=newsletter#card-ending-4242'; check(); });
+  $('copy').addEventListener('click', function () {
+    (navigator.clipboard ? navigator.clipboard.writeText($('safe').textContent) : Promise.reject()).then(function () { $('status').textContent = 'Copied.'; }, function () { $('status').textContent = 'Copy failed. Select the text and copy it by hand.'; });
+  });
+  check();
+})();
+</script>
 </body>
 </html>

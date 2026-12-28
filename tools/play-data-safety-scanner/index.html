@@ -3,12 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Play Data Safety scanner: switched off for correction</title>
-<meta name="robots" content="noindex,follow">
-<meta name="description" content="This free scanner is switched off while we correct it. If you used it, compare four permissions with Google's own page.">
+<title>Google Play Data Safety scanner: check your SDKs and permissions</title>
+<meta name="description" content="Paste package.json, build.gradle, pubspec.yaml or AndroidManifest.xml. See Data Safety rows that the SDKs and permissions this tool knows can call for. Not a full check.">
 <link rel="canonical" href="https://kelvarionworks.com/tools/play-data-safety-scanner/">
-<meta property="og:title" content="Play Data Safety scanner: switched off for correction">
-<meta property="og:description" content="This free scanner is switched off while we correct it. If you used it, compare four permissions with Google's own page.">
+<meta property="og:title" content="Google Play Data Safety scanner: check your SDKs and permissions">
+<meta property="og:description" content="Paste package.json, build.gradle, pubspec.yaml or AndroidManifest.xml. See Data Safety rows that the SDKs and permissions this tool knows can call for. Not a full check.">
 <meta property="og:image" content="https://kelvarionworks.com/assets/og.png">
 <meta property="og:url" content="https://kelvarionworks.com/tools/play-data-safety-scanner/">
 <meta property="og:type" content="website">
@@ -16,23 +15,57 @@
 <link rel="icon" href="../../client-audit/img/icon.png">
 <link rel="stylesheet" href="../../assets/site.css">
 <link rel="stylesheet" href="../../assets/tools.css">
+<link rel="stylesheet" href="../../assets/scan.css">
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "WebApplication", "name": "Google Play Data Safety scanner", "url": "https://kelvarionworks.com/tools/play-data-safety-scanner/", "description": "Paste package.json, build.gradle, pubspec.yaml or AndroidManifest.xml. See Data Safety rows that the SDKs and permissions this tool knows can call for. Not a full check.", "applicationCategory": "DeveloperApplication", "operatingSystem": "Any", "browserRequirements": "Requires JavaScript", "isAccessibleForFree": true, "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}, "publisher": {"@type": "Organization", "name": "Kelvarion Works", "url": "https://kelvarionworks.com/"}}, {"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Free tools", "item": "https://kelvarionworks.com/tools/"}, {"@type": "ListItem", "position": 2, "name": "Play Data Safety scanner", "item": "https://kelvarionworks.com/tools/play-data-safety-scanner/"}]}]}</script>
 <script defer src="/kw.js"></script><link rel="stylesheet" href="/assets/kwbar.css" id="kwbar-css"><link rel="stylesheet" href="/assets/phone.css" id="phone-css"></head>
 <body><div class="kwbar" role="region" aria-label="Current offers"><a class="kwbar-lead" href="/aeo/" data-track="offerbar_click" data-track-meta="aeo">Stuck in a Lovable/Bolt/Cursor/Expo loop? $80 fixed bug or $95 store rejection fix. Stripe or Fiverr Escrow, async</a><a href="/landlords/" data-track="offerbar_click" data-track-meta="landlords">Free landlord calculators and Excel Lites</a><a href="https://itch.io/s/235184?utm_source=site&amp;utm_campaign=winter_sale_70&amp;utm_content=offerbar" data-track="itch_click" data-track-meta="offerbar" target="_blank" rel="noopener">70% off Godot 4 sale, ends Jan 5</a></div>
 <header class="nav"><nav class="wrap" aria-label="Main"><a class="logo" href="/"><svg viewBox="0 0 1024 1024" aria-hidden="true"><defs><radialGradient id="kwbg" cx="35%" cy="28%" r="78%"><stop offset="0%" stop-color="#142437"/><stop offset="55%" stop-color="#0B121D"/><stop offset="100%" stop-color="#070B12"/></radialGradient><linearGradient id="kwac" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#5EEAD4"/><stop offset="52%" stop-color="#2DD4BF"/><stop offset="100%" stop-color="#0EA5E9"/></linearGradient><linearGradient id="kwst" x1="0%" y1="0%" x2="0%" y2="100%"><stop offset="0%" stop-color="#FFFFFF"/><stop offset="100%" stop-color="#DCE7F3"/></linearGradient></defs><rect width="1024" height="1024" rx="120" fill="url(#kwbg)"/><polygon points="296,248 408,248 408,776 296,776" fill="url(#kwst)"/><polygon points="654,248 776,248 570,504 448,504" fill="url(#kwac)"/><polygon points="448,520 570,520 776,776 654,776" fill="url(#kwst)"/></svg>Kelvarion<span>Works</span></a><input type="checkbox" id="nvt" class="nvt" aria-label="Open menu"><span class="burger" aria-hidden="true"><span></span></span><div class="navlinks"><a href="/trades/">Trades &amp; Contractors</a><a href="/extensions/">Extensions</a><a href="/landlords/">Landlords</a><a href="/studio/">Web Studio</a><a href="/fix/">Fix It</a><a href="/assets/">Game Assets</a><a href="/about/">About</a></div></nav></header>
-<main class="article">
-<p class="note crumbs"><a href="../">Free tools</a> / Google Play Data Safety scanner</p>
-<h1>The Data Safety scanner is switched off</h1>
-<p class="lede">We are correcting it. An outside check on December 28, 2026 found that it left out data types that a developer must declare to Google.</p>
-<h2>If you used it, please check your form again</h2>
-<p>Before you rely on its answer, compare the rows for accounts, audio, the storage permissions and location with <a href="https://support.google.com/googleplay/android-developer/answer/10787469" rel="noopener">Google&rsquo;s own Data safety help page</a>. These four permissions had wrong rows:</p>
-<ul>
-<li><strong><code>GET_ACCOUNTS</code></strong>: the scanner named the email address and left out User IDs.</li>
-<li><strong><code>READ_MEDIA_AUDIO</code></strong>: it left out voice or sound recordings.</li>
-<li><strong><code>MANAGE_EXTERNAL_STORAGE</code></strong>: it named files and docs and left out photos, videos and audio. The older storage permissions left out audio too.</li>
-<li><strong><code>ACCESS_BACKGROUND_LOCATION</code></strong>: it named precise location, also for an app that asks only for approximate (coarse) location.</li>
-</ul>
-<p>If a row is missing in your form, add it in Play Console under App content, Data safety.</p>
-<p>Not sure? Write to <a href="mailto:hello@kelvarionworks.com">hello@kelvarionworks.com</a>.</p>
+<main class="scan">
+<p class="note crumbs"><a href="../">Free tools</a> / Play Data Safety scanner</p>
+<h1>Google Play Data Safety scanner</h1>
+<p class="lede">Paste your dependency file or manifest. See rows of the Data Safety form that SDKs and permissions can call for, and when each one applies.</p>
+<p class="note">It is for: finding rows that the SDKs and permissions this tool knows can call for. It is not: a check that your form is complete, or an answer to what your app sends. Finding nothing is no pass.</p>
+<noscript><p><strong>This tool needs JavaScript, because it works in your browser and not on a server.</strong></p></noscript>
+<section class="bench" aria-label="Scanner">
+<div><p class="lb" id="ex-l">Try an example</p>
+<div class="ex" role="group" aria-labelledby="ex-l"><button type="button" data-ex="expo" aria-pressed="false" data-track="tool_sample" data-track-meta="play-expo">Expo + AdMob + Sentry</button><button type="button" data-ex="flutter" aria-pressed="false" data-track="tool_sample" data-track-meta="play-flutter">Flutter + Firebase + RevenueCat</button><button type="button" data-ex="offline" aria-pressed="false" data-track="tool_sample" data-track-meta="play-offline">Pure offline Android app</button></div>
+<label class="lb" for="src">Or paste your own</label>
+<textarea id="src" spellcheck="false" autocapitalize="off" autocomplete="off" placeholder="package.json, build.gradle, pubspec.yaml or AndroidManifest.xml. You can paste several below each other."></textarea>
+<p class="priv"><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M5 8V5.5a4 4 0 0 1 8 0V8" fill="none" stroke="#ffb020" stroke-width="2"/><rect x="3" y="8" width="12" height="8.5" rx="1.5" fill="#ffb020"/></svg><span><b>Runs 100% in your browser. Nothing you paste leaves your device.</b> We count page views and button clicks, never what you paste.</span></p></div>
+<div class="read" id="read"><p class="lb">Result</p>
+<div id="idle"><p id="nope" class="verdict" hidden>We could not read this as a dependency file or a manifest. Paste the whole file, from its first line on.</p>
+<ol class="how"><li>Paste one file, or several below each other.</li><li>Tick each row once your form in Play Console has it.</li><li>Copy the list and keep it with the release.</li></ol></div>
+<div id="live" hidden><div class="nums"><div><b id="n1">0</b><span id="l1">SDKs flagged</span></div><div><b id="n2">0</b><span id="l2">rows to check</span></div></div>
+<p class="verdict" id="verdict" role="status"></p><ul class="brief" id="brief"></ul>
+<div id="blind"><p class="lb">Not checked by this tool</p><ul class="know" id="blindlist"></ul>
+<p class="note">This tool cannot see what your app does when it runs. Nothing that it shows or leaves out says that your form is complete.</p>
+<details><summary>What this tool knows</summary><p class="note" id="knowslist"></p></details></div></div>
+<div class="go"><button type="button" class="amb" id="copy-top" hidden data-track="tool_copy" data-track-meta="play-checklist-top">Copy checklist</button><button type="button" class="pln" id="clear">Clear</button></div></div>
+</section>
+<div id="results" hidden>
+<section id="rows-sec"><h2>Rows to check in Play Console</h2><p class="sub">Tick a row when your form has it. &ldquo;Collected&rdquo; means that the data leaves the phone, also when an SDK sends it. A permission only opens the data: its row counts if your app or an SDK sends it.</p><ul class="rowset" id="rows"></ul></section>
+<section id="trig-sec"><h2>What triggered them</h2><p class="sub">Each card names the package or permission, what to say in your privacy policy, and the page it comes from.</p><div class="trig" id="trig"></div></section>
+<section><h2>Declarations and links</h2><ul id="decl"></ul>
+<p class="note" id="from"></p>
+<ul class="know" id="warn" hidden></ul>
+<div class="btnrow"><button type="button" class="amb" id="copy" data-track="tool_copy" data-track-meta="play-checklist">Copy checklist (Markdown)</button></div>
+<p class="note" style="margin-top:12px">Static scan of pasted dependencies/manifest; verify transitive libraries in your merged manifest before submitting.</p></section>
+</div>
+<p class="sr" id="say" role="status"></p>
+<section class="stuck"><h2>Still rejected or unsure what Google flagged?</h2>
+<p>Send us Google&rsquo;s rejection email. We write back what we think is wrong and the fixed price, before you pay anything.</p>
+<p class="go"><a class="amb" href="/aeo/#request" data-track="aeo_request_click" data-track-meta="tool-play-data-safety">Send me Google&rsquo;s rejection email (free check first)</a></p>
+<p class="note">$95 for one rejection reason, in 2 days. $149 for several reasons, or the full Data Safety form with a plan for the 14-day test, in 4 days. By email, no calls. Google decides, and nobody can promise approval. Full refund if we cannot fix the cause.</p></section>
+<h2>Where to find the right file</h2>
+<ul><li><strong>Expo and React Native:</strong> <code>package.json</code> in the main folder.</li><li><strong>Flutter:</strong> <code>pubspec.yaml</code>.</li><li><strong>Android Studio:</strong> <code>app/build.gradle</code> or <code>build.gradle.kts</code>, and <code>gradle/libs.versions.toml</code> if you have it.</li></ul>
+<p>Your own file shows only part of it. To see more of what your libraries bring along, run this in the <code>android</code> folder and paste the output here:</p>
+<pre><code>./gradlew :app:dependencies --configuration releaseRuntimeClasspath</code></pre>
+<p>The final permissions are in the merged manifest. Open <code>AndroidManifest.xml</code> in Android Studio, choose the <strong>Merged Manifest</strong> tab, and copy it from there.</p>
+<h2>What this scan can and cannot tell you</h2>
+<ul><li>It knows 19 common SDKs and 49 permissions. All Health Connect permissions count as one of them. A package or permission name that it can read and does not know is listed as not checked, so you can look it up.</li><li>The SDK rows come from what the SDK makers publish, read on December 28, 2026. Where a maker publishes nothing, or we could not read it, the card says so. The permission rows follow <a href="https://support.google.com/googleplay/android-developer/answer/10787469" target="_blank" rel="noopener">Google&rsquo;s list of data types</a>, <a href="https://developer.android.com/privacy-and-security/declare-data-use" target="_blank" rel="noopener">Android&rsquo;s list of permissions for each type</a> and <a href="https://support.google.com/googleplay/android-developer/answer/9888170" target="_blank" rel="noopener">Google&rsquo;s permissions policy</a>, read on the same day.</li><li>Where one permission can open several types of data, it shows the types that those sources tie to it and says when each applies. Most apps need only some of the rows. Android calls its own lists examples, not the whole.</li><li>A file that is cut off gets no result. The end of the output of a Gradle command or of a plain list cannot be checked: make sure that you copied all of it.</li><li>It cannot see what your own code sends, or which settings you changed. You decide what goes in the form.</li><li>An old version that is still live on any track counts too, whatever your newest build holds.</li></ul>
+<p>More detail in the guide: <a href="/guides/fix-google-play-data-safety-form-rejection/">Google Play rejected your Data Safety form</a>. If Google also asks for testers, see <a href="/guides/fix-lovable-expo-google-play-14-day-12-tester-rejection/">12 testers for 14 days</a>. This is not legal advice.</p>
+<script src="engine.js"></script>
+<script src="ui.js"></script>
 </main>
 <footer><div class="fcols"><div><p>Products</p><a href="/proof-packet/">Proof Packet</a><a href="/client-audit/">Client Audit</a><a href="/extensions/">All browser extensions</a><a href="/studio/">Web Studio</a><a href="/fix/">Site and app rescue</a><a href="/trades/quote/">Free trade quote builder</a><a href="/landlords/">Free landlord tools</a></div><div><p>Directories</p><a href="/assets/">Game and dev assets</a><a href="/apify/">Apify data</a><a href="/roblox/">Roblox Studio tools</a><a href="/games/">Free browser games</a><a href="/plugins/">WordPress and Shopify plugins</a><a href="/apps/">Android apps (in testing)</a></div><div><p>Tools and guides</p><a href="/tools/">Free tools</a><a href="/trades/">Contractor calculators</a><a href="/freelancers/">Freelancer tax tools</a><a href="/sellers/">Seller margin tools</a><a href="/guides/">Guides</a><a href="/compare/">Comparisons</a></div><div><p>Company</p><a href="/about/">About</a><a href="/privacy/">Website privacy</a><a href="https://www.linkedin.com/company/147137014/">LinkedIn</a><a href="mailto:hello@kelvarionworks.com">hello@kelvarionworks.com</a></div></div>Kelvarion · <a href="/tools/">More free tools</a> · <a href="mailto:hello@kelvarionworks.com">hello@kelvarionworks.com</a></footer>
 </body>
