@@ -36,11 +36,10 @@
 </ul>
 <div class="cta">
 <a class="btn" data-browser="firefox" data-track="store_click" data-track-meta="firefox" href="https://addons.mozilla.org/en-US/firefox/addon/client-audit/">Add to Firefox</a>
-<a class="btn ghost" data-browser="edge" data-track="store_click" data-track-meta="edge" href="https://microsoftedge.microsoft.com/addons/detail/cfblhlcooijnlpmjlkngdcfpanoclgki">Add to Microsoft Edge</a>
 <a class="btn ghost" data-track="sample_pdf_click" data-track-meta="top" href="sample-client-audit.pdf" target="_blank" rel="noopener">See a sample report PDF</a>
 <a class="btn ghost" data-track="sample_pdf_click" data-track-meta="pro-top" href="sample-client-audit-pro.pdf" target="_blank" rel="noopener">See the Pro version with your logo (sample)</a>
 </div>
-<p class="note">For Firefox and Edge.</p>
+<div class="callout" id="fault"><p><strong>Known fault in Client Audit 0.1.8.</strong> Whenever the paid plan is not active (free plan, after a trial, after a failed renewal), the next audit deletes every saved report except the newest 3, without asking. Export the reports you want to keep before you run another audit. This is true of the Firefox version and of the Edge version. While we correct a fault, the Edge version is not offered here.</p></div>
 <p class="r165-line r165-ca">Runs live inside Edge or Firefox on any client URL. No copy-pasting HTML into ChatGPT, no API keys, and an instant PDF report (your own logo and color with Pro).</p>
 <div class="callout" id="support" style="margin:18px 0"><p style="margin:0 0 8px"><strong>Want more from Client Audit?</strong></p><ul style="margin:0 0 10px;padding-left:1.2em"><li><strong>Paid Pro:</strong> Pro is $12/mo or $79/yr with a 7-day trial: your logo, name and color on the PDF, plus every report kept. It is bought inside the extension after you install, so there is nothing to buy here.</li><li><strong>Support this solo studio:</strong> <a href="https://ko-fi.com/kelvarion" target="_blank" rel="noopener">tip us on Ko-fi</a>. Entirely optional.</li></ul><p class="note" style="margin:0">If it saved you time, an honest review on the store page helps other freelancers find it. No obligation.</p></div>
 <p class="phone-only">On your phone? Client Audit runs in desktop Edge and Firefox. <a data-track="send_to_self_click" href="mailto:?subject=Client%20Audit%20for%20my%20computer&amp;body=https%3A%2F%2Fkelvarionworks.com%2Fclient-audit%2F">Email yourself the link</a>.</p>
@@ -147,9 +146,8 @@
 <h2>Try it on a page you know</h2>
 <div class="cta">
 <a class="btn" data-browser="firefox" data-track="store_click" data-track-meta="firefox-bottom" href="https://addons.mozilla.org/en-US/firefox/addon/client-audit/">Add to Firefox</a>
-<a class="btn ghost" data-browser="edge" data-track="store_click" data-track-meta="edge" href="https://microsoftedge.microsoft.com/addons/detail/cfblhlcooijnlpmjlkngdcfpanoclgki">Add to Microsoft Edge</a>
 </div>
-<p class="note">For Firefox and Edge.</p>
+<p class="note">For Firefox. While we correct a fault, the Edge version is not offered here.</p>
 <h2 id="real-run">Watch a real run</h2>
 <video controls preload="none" width="640" style="max-width:100%;height:auto" src="/client-audit/img/demo-real-run.mp4"></video>
 <p>Recorded 15 December 2026 on one of our own pages, "How to price a roofing job per square" on kelvarionworks.com: Audit this page, then the report scrolled from top to bottom. That page scored 100 out of 100 on both Search and Accessibility, so the report lists no issues. It uses the test build of the extension, which differs from the store build only in a permission that lets a script press Audit. Nothing was edited or sped up.</p>

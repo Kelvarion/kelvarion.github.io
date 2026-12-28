@@ -15,7 +15,7 @@
 <link rel="icon" href="img/icon.png">
 <link rel="stylesheet" href="../assets/site.css">
 <script type="application/ld+json">
-{"@context":"https://schema.org","@type":"SoftwareApplication","name":"ShopCheck","applicationCategory":"BusinessApplication","operatingSystem":"Microsoft Edge, Firefox","description":"Audit a live storefront or product page for Product schema, image alt text, trust policy links and conversion basics. Get a score out of 100, a marked screenshot and plain-English fixes. Pro adds deep checks, branded PDF and CSV export.","url":"https://kelvarionworks.com/shopcheck/","installUrl":"https://microsoftedge.microsoft.com/addons/detail/ieneajgdgofolhljekhbckkkojlphbcp","offers":[{"@type":"Offer","price":"0","priceCurrency":"USD","name":"Free"},{"@type":"Offer","price":"9","priceCurrency":"USD","name":"Pro monthly"},{"@type":"Offer","price":"79","priceCurrency":"USD","name":"Pro yearly"}],"author":{"@type":"Organization","name":"Kelvarion","url":"https://kelvarionworks.com/","sameAs":["https://www.linkedin.com/company/147137014/"]}}
+{"@context":"https://schema.org","@type":"SoftwareApplication","name":"ShopCheck","applicationCategory":"BusinessApplication","operatingSystem":"Microsoft Edge, Firefox","description":"Audit a live storefront or product page for Product schema, image alt text, trust policy links and conversion basics. Get a score out of 100, a marked screenshot and plain-English fixes. Pro adds deep checks, branded PDF and CSV export.","url":"https://kelvarionworks.com/shopcheck/","installUrl":"https://addons.mozilla.org/en-US/firefox/addon/shopcheck/","offers":[{"@type":"Offer","price":"0","priceCurrency":"USD","name":"Free"},{"@type":"Offer","price":"9","priceCurrency":"USD","name":"Pro monthly"},{"@type":"Offer","price":"79","priceCurrency":"USD","name":"Pro yearly"}],"author":{"@type":"Organization","name":"Kelvarion","url":"https://kelvarionworks.com/","sameAs":["https://www.linkedin.com/company/147137014/"]}}
 </script>
 <script defer src="/kw.js"></script><link rel="stylesheet" href="/assets/phone.css" id="phone-css"></head>
 <body>
@@ -25,9 +25,9 @@
 <h1>Audit any live product page in one click</h1>
 <p class="lede">ShopCheck reads the storefront or product page you have open, runs a set of fixed checks for product structured data, image alt text, trust policy links and conversion basics, and gives you a score out of 100, a screenshot with numbered markers, and a plain-English fix for each problem. No store login and no Shopify Admin API key.</p>
 <div class="cta">
-<a class="btn" href="https://microsoftedge.microsoft.com/addons/detail/ieneajgdgofolhljekhbckkkojlphbcp">Add to Microsoft Edge</a>
 <a class="btn" data-track="store_click" data-track-meta="firefox" href="https://addons.mozilla.org/en-US/firefox/addon/shopcheck/">Add to Firefox</a>
 </div>
+<div class="callout" id="fault"><p><strong>Known fault in ShopCheck 0.1.2.</strong> Whenever the paid plan is not active (free plan, after a trial, after a failed renewal), the next audit deletes every saved audit except the newest 3, without asking. Export the audits you want to keep before you run another audit. This is true of the Firefox version and of the Edge version. While we correct a fault, the Edge version is not offered here.</p></div>
 <p class="note">Free for the core checks and up to 3 saved audits. No account, no upload. Not affiliated with Shopify.</p>
 <p class="note">Free tool: <a href="../tools/product-page-launch-checklist/">product page launch checklist</a>.</p>
 
@@ -75,7 +75,7 @@
 <details><summary>Does it only work on Shopify?</summary><p>No. The checks look at the page's HTML, so they apply to Shopify, WooCommerce, BigCommerce and other storefronts. Some checks, such as Product schema, only make sense on a product page.</p></details>
 <details><summary>When does it read the page, and is anything sent to a server?</summary><p>Only when you click Audit this page or press the shortcut, and only on that tab. Audits, screenshots, notes and your brand kit are stored in your browser, and PDF and CSV files are made on your computer. There is no analytics or tracking. See the <a href="privacy/">privacy policy</a>.</p></details>
 <details><summary>Does the screenshot show the whole page?</summary><p>It shows the part of the page visible in the tab when you run the audit. The checks themselves look at the whole page, but markers can only be drawn on what the screenshot shows.</p></details>
-<details><summary>Which browsers does it work in?</summary><p>ShopCheck is available for Microsoft Edge and Firefox. There is no Chrome version.</p></details>
+<details><summary>Which browsers does it work in?</summary><p>ShopCheck is available for Firefox. While we correct a fault, the Edge version is not offered here. There is no Chrome version.</p></details>
 
 <h2>Related guides</h2>
 <ul>
