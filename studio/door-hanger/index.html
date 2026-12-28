@@ -87,7 +87,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 #msg{color:#a4161a;font-weight:700;margin-top:8px;min-height:1.4em}
 #msg.ok{color:#0b6b2f}
 #sheet{display:flex;flex-wrap:wrap;gap:16px;justify-content:center;align-items:flex-start}
-.dh{position:relative;background:#fff;color:#000;border:2px dashed #888;border-radius:8px;display:flex;flex-direction:column;align-items:center;text-align:center;padding:62px 14px 16px;gap:10px;min-width:0;overflow:hidden;overflow-wrap:anywhere;width:min(100%,250px);aspect-ratio:89/216}
+.dh{position:relative;background:#fff;color:#000;border:2px dashed #888;border-radius:8px;display:flex;flex-direction:column;align-items:center;text-align:center;padding:62px 14px 16px;gap:10px;min-width:0;overflow-wrap:anywhere;width:min(100%,250px);aspect-ratio:89/216}
 .dh.flyer{width:min(100%,520px);aspect-ratio:200/255;padding:28px 24px;gap:16px;justify-content:center}
 .dh .hole{position:absolute;top:14px;left:50%;width:38px;height:38px;margin-left:-19px;border:2px dashed #888;border-radius:50%}
 .flyer .hole{display:none}
@@ -103,12 +103,14 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 .flyer h3{font-size:2rem}.flyer .b{font-size:1.3rem}.flyer ul{font-size:1.2rem}.flyer .ph{font-size:2.4rem}.flyer .qr{width:min(190px,45%)}.flyer .u{font-size:.85rem}.flyer .scan{font-size:1rem}
 .empty{padding:30px 6px;color:#555;width:100%}
 .cutnote{color:var(--muted);font-size:.88rem;margin-top:10px}
-#printwrap{display:none}
+#printwrap{position:absolute;left:-10000px;top:0;width:200mm;visibility:hidden}
 @media print{
 @page{size:letter;margin:8mm}
 body.ready{background:#fff}
 body.ready>*{display:none!important}
-body.ready>#printwrap{display:block!important}
+body.ready>#printwrap{display:block!important;position:static;width:auto;visibility:visible}
+}
+@media all{
 #psheet{display:flex;gap:6mm;justify-content:center;align-items:flex-start}
 #psheet .dh{width:89mm;height:216mm;aspect-ratio:auto;padding:30mm 6mm 6mm;gap:4mm;border:1px dashed #666;border-radius:0;justify-content:flex-start;overflow:hidden}
 #psheet .dh .hole{top:7mm;width:18mm;height:18mm;margin-left:-9mm;border:1px dashed #666}
@@ -147,17 +149,17 @@ body.ready>#printwrap{display:block!important}
   <div class="tool">
     <form class="panel" id="form" autocomplete="off" onsubmit="return false">
       <label for="head">Headline <span class="hint">(optional)</span></label>
-      <input id="head" maxlength="70" value="We're working on your street today">
+      <input id="head" data-max="70" value="We're working on your street today">
       <label for="biz">Business name</label>
-      <input id="biz" maxlength="60">
+      <input id="biz" data-max="60">
       <label for="phone">Phone</label>
-      <input id="phone" inputmode="tel" maxlength="30" placeholder="your phone number">
+      <input id="phone" inputmode="tel" data-max="30" placeholder="your phone number">
       <label for="b1">Up to three short lines <span class="hint">(what you do)</span></label>
-      <input id="b1" maxlength="45" aria-label="First line">
-      <input id="b2" maxlength="45" aria-label="Second line">
-      <input id="b3" maxlength="45" aria-label="Third line">
+      <input id="b1" data-max="45" aria-label="First line">
+      <input id="b2" data-max="45" aria-label="Second line">
+      <input id="b3" data-max="45" aria-label="Third line">
       <label for="site">Website <span class="hint">(optional, makes a QR code)</span></label>
-      <input id="site" inputmode="url" maxlength="120" placeholder="yourbusiness.com">
+      <input id="site" inputmode="url" placeholder="yourbusiness.com">
       <p id="msg" role="status" aria-live="polite"></p>
       <label for="per">Layout</label>
       <select id="per"><option value="2">2 door hangers, cut apart</option><option value="1">1 full-page flyer</option></select>
@@ -166,6 +168,7 @@ body.ready>#printwrap{display:block!important}
     </form>
     <div style="min-width:0">
       <div id="sheet" aria-label="Printout preview"></div>
+      <p class="note" id="opens" role="status" style="overflow-wrap:anywhere" hidden></p>
       <p class="note">The printout carries only your details. Nothing about us is printed on it.</p>
     </div>
   </div>
@@ -386,22 +389,57 @@ var KRQR = (function () {
 })();
 
 
+/*typed*/
+// What goes on the sheet is what the person typed, or the page says in words what it cannot take. The same in all five tools.
+var TYPED = (function () {
+  // A link as typed. Only a missing https:// is put in front, and the page says so. url is null when it is no web address.
+  function address(raw) {
+    var s = raw.trim(), full = /^https?:\/\//i.test(s), url = s && !full ? "https://" + s : s;
+    if (!s) return { url: "", typed: "", added: false };
+    try {
+      var u = new URL(url), ok = !/\s/.test(s) && !u.username && !u.password && /^[^.]+(\.[^.]+)+$/.test(u.hostname);
+      return { url: ok ? url : null, typed: s, added: !full };
+    } catch (e) { return { url: null, typed: s, added: !full }; }
+  }
+  function name(e) { var l = document.querySelector('label[for="' + e.id + '"]'); return (l ? l.firstChild.textContent : e.getAttribute("aria-label")).trim(); }
+  // A text that is too long for its box is never cut: the page names the box.
+  function tooLong() {
+    var all = document.querySelectorAll("#form input[data-max]");
+    for (var i = 0; i < all.length; i++) {
+      var n = all[i].value.trim().length, max = Number(all[i].dataset.max);
+      if (n > max) return "\u201c" + name(all[i]) + "\u201d has " + n + " characters and this box takes " + max + ". Shorten it.";
+    }
+    return "";
+  }
+  var ADDED = " We put https:// in front, because the address was typed without it. If your site opens only with http://, type http:// in the box.";
+  function opens(a) {
+    var p = document.getElementById("opens");
+    p.hidden = !a;
+    p.textContent = a ? "This code opens: " + a.url + (a.added ? " (" + ADDED.trim() + ")" : "") : "";
+  }
+  // True when the text does not fit its place on the printed sheet.
+  // Read from the place of every line, not from scrollHeight: a tight line height makes that larger than the box while all of it can be read.
+  function over(e) {
+    var b = e.getBoundingClientRect(), all = e.querySelectorAll("p,h3,ul,li,div");
+    for (var i = 0; i < all.length; i++) {
+      var r = all[i].getBoundingClientRect();
+      if (r.width && (r.top < b.top - 1 || r.bottom > b.bottom + 1 || r.left < b.left - 1 || r.right > b.right + 1 || all[i].scrollWidth > all[i].clientWidth + 1)) return true;
+    }
+    return false;
+  }
+  return { address: address, tooLong: tooLong, opens: opens, over: over, ADDED: ADDED };
+})();
+
 (function () {
   var $ = function (id) { return document.getElementById(id); };
   var ids = ["head", "biz", "phone", "b1", "b2", "b3", "site", "per"], el = {};
   ids.forEach(function (i) { el[i] = $(i); });
   var sheet = $("sheet"), psheet = $("psheet"), msg = $("msg");
   function make(cls, tag, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
-  function siteUrl(raw) {
-    var s = raw.trim();
-    if (!s) return "";
-    if (!/^https?:\/\//i.test(s)) s = "https://" + s;
-    try { var u = new URL(s); return u.protocol === "https:" && u.hostname.indexOf(".") > 0 ? u.href : null; } catch (e) { return null; }
-  }
   function hanger(flyer, d) {
     var c = make("dh" + (flyer ? " flyer" : ""), "div");
     c.appendChild(make("hole", "div"));
-    c.appendChild(make("", "h3", d.head));
+    if (d.head) c.appendChild(make("", "h3", d.head));
     c.appendChild(make("b", "p", d.biz));
     if (d.bullets.length) {
       var ul = make("", "ul");
@@ -420,23 +458,26 @@ var KRQR = (function () {
     var d = { head: el.head.value.trim(), biz: el.biz.value.trim(), phone: el.phone.value.trim(),
       bullets: [el.b1, el.b2, el.b3].map(function (x) { return x.value.trim(); }).filter(Boolean), svg: "", show: "" };
     var ok = true, text = "";
-    var u = siteUrl(el.site.value);
-    if (u === null) { ok = false; text = "That website address does not look right. Leave it empty, or use something like yourbusiness.com"; }
-    else if (u) {
-      try { d.svg = KRQR.svg(u); d.show = u.replace(/^https:\/\//, "").replace(/\/$/, ""); }
+    var a = TYPED.address(el.site.value), long = TYPED.tooLong();
+    if (a.url === null) { ok = false; text = "That website address does not look right. Leave it empty, or use something like yourbusiness.com"; }
+    else if (a.url) {
+      try { d.svg = KRQR.svg(a.url); d.show = a.typed; }
       catch (e) { ok = false; text = e.message + " Use a shorter address."; }
     }
+    if (ok && long) { ok = false; text = long; }
     if (ok && !d.biz) { ok = false; text = "Add your business name."; }
     if (ok && !d.phone) { ok = false; text = "Add your phone number."; }
-    msg.className = ""; msg.textContent = text;
     sheet.textContent = ""; psheet.textContent = "";
+    var flyer = el.per.value === "1", n = flyer ? 1 : 2;
+    if (ok) for (var i = 0; i < n; i++) psheet.appendChild(hanger(flyer, d));
+    if (ok && TYPED.over(psheet.firstChild)) { ok = false; psheet.textContent = ""; text = "This text does not fit on the sheet. Shorten a line" + (d.svg ? " or the web address" : "") + (flyer ? "." : ", or choose the full-page flyer."); }
+    TYPED.opens(ok && d.svg ? a : null);
+    msg.className = ""; msg.textContent = text;
     if (ok) {
-      if (!d.head) d.head = "We are working in your neighborhood";
-      var flyer = el.per.value === "1", n = flyer ? 1 : 2;
-      for (var i = 0; i < n; i++) { sheet.appendChild(hanger(flyer, d)); psheet.appendChild(hanger(flyer, d)); }
+      for (i = 0; i < n; i++) sheet.appendChild(hanger(flyer, d));
       msg.className = "ok"; msg.textContent = "Ready to print.";
     } else {
-      sheet.appendChild(make("empty", "p", "Your door hanger appears here once you add your business name and phone number."));
+      sheet.appendChild(make("empty", "p", text && d.biz && d.phone ? "Your door hanger appears here once the message beside it is dealt with." : "Your door hanger appears here once you add your business name and phone number."));
     }
     document.body.classList.toggle("ready", ok);
     $("print").disabled = !ok;
@@ -457,7 +498,6 @@ var KRQR = (function () {
     Object.keys(MAP).forEach(function (k) {
       var e = document.getElementById(MAP[k]), v = store[k];
       if (!e || typeof v !== "string" || !v) return;
-      if (e.maxLength > 0) v = v.slice(0, e.maxLength);
       if (e.tagName === "SELECT") {
         if (e.dataset.kitTouched || e.value === v || ![].some.call(e.options, function (o) { return o.value === v; })) return;
       } else if (e.value.trim() || e.dataset.kitTouched) return;
@@ -473,7 +513,7 @@ var KRQR = (function () {
     function onUser() {
       if (filling) return;
       e.dataset.kitTouched = "1";
-      var v = e.value.trim().slice(0, 200);
+      var v = e.value.trim();
       store = load();
       if (v) store[k] = v; else delete store[k];
       save(); note();

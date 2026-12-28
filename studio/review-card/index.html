@@ -97,13 +97,15 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .cp .u{font-size:.72rem;color:#333}
 .cp .ph{font-weight:800;font-size:1.05rem}
 .cp .empty{padding:30px 6px;color:#555}
-#printwrap{display:none}
+#printwrap{position:absolute;left:-10000px;top:0;width:196mm;visibility:hidden}
 .cutnote{color:var(--muted);font-size:.88rem;margin-top:10px}
 @media print{
 @page{size:letter;margin:10mm}
 body.ready{background:#fff}
 body.ready>*{display:none!important}
-body.ready>#printwrap{display:block!important}
+body.ready>#printwrap{display:block!important;position:static;width:auto;visibility:visible}
+}
+@media all{
 #printwrap #psheet{display:grid;grid-template-columns:1fr 1fr;gap:4mm}
 #printwrap.one #psheet{grid-template-columns:1fr}
 #printwrap .cp{height:124mm;padding:5mm 5mm;border:1px dashed #666;border-radius:0;gap:2.5mm;justify-content:center;break-inside:avoid;overflow:hidden}
@@ -137,9 +139,9 @@ body.ready>#printwrap{display:block!important}
   <div class="tool">
     <form class="panel" id="form" autocomplete="off" onsubmit="return false">
       <label for="biz">Business name</label>
-      <input id="biz" maxlength="80">
+      <input id="biz" data-max="80">
       <label for="phone">Phone <span class="hint">(optional, printed on the card)</span></label>
-      <input id="phone" inputmode="tel" maxlength="30" placeholder="your phone number">
+      <input id="phone" inputmode="tel" data-max="30" placeholder="your phone number">
       <label for="link">Your Google review link</label>
       <input id="link" inputmode="url" placeholder="https://...">
       <p class="hint">In your Google Business Profile, look for the option to share your review form link, often under asking for reviews. Menus change, so search the help for "review link".</p>
@@ -149,10 +151,11 @@ body.ready>#printwrap{display:block!important}
       <div class="btnrow"><button type="button" id="print" disabled data-track="studio_review_card_print" data-track-meta="review-card">Print the card</button></div>
       <p class="cutnote">In the print window, choose Letter size and turn off headers and footers.</p>
       <label for="who" style="margin-top:22px">Customer's first name <span class="hint">(optional, for the text)</span></label>
-      <input id="who" maxlength="40">
+      <input id="who">
     </form>
     <div style="min-width:0">
       <div id="sheet" aria-label="Card preview"></div>
+      <p class="note" id="opens" role="status" style="overflow-wrap:anywhere" hidden></p>
       <div class="panel" style="margin-top:20px">
         <h2 style="margin-bottom:8px">Text message</h2>
         <label for="sms" style="margin-top:0">Copy, adjust, then send from your own phone</label>
@@ -383,13 +386,52 @@ var KRQR = (function () {
 })();
 
 
+/*typed*/
+// What goes on the sheet is what the person typed, or the page says in words what it cannot take. The same in all five tools.
+var TYPED = (function () {
+  // A link as typed. Only a missing https:// is put in front, and the page says so. url is null when it is no web address.
+  function address(raw) {
+    var s = raw.trim(), full = /^https?:\/\//i.test(s), url = s && !full ? "https://" + s : s;
+    if (!s) return { url: "", typed: "", added: false };
+    try {
+      var u = new URL(url), ok = !/\s/.test(s) && !u.username && !u.password && /^[^.]+(\.[^.]+)+$/.test(u.hostname);
+      return { url: ok ? url : null, typed: s, added: !full };
+    } catch (e) { return { url: null, typed: s, added: !full }; }
+  }
+  function name(e) { var l = document.querySelector('label[for="' + e.id + '"]'); return (l ? l.firstChild.textContent : e.getAttribute("aria-label")).trim(); }
+  // A text that is too long for its box is never cut: the page names the box.
+  function tooLong() {
+    var all = document.querySelectorAll("#form input[data-max]");
+    for (var i = 0; i < all.length; i++) {
+      var n = all[i].value.trim().length, max = Number(all[i].dataset.max);
+      if (n > max) return "\u201c" + name(all[i]) + "\u201d has " + n + " characters and this box takes " + max + ". Shorten it.";
+    }
+    return "";
+  }
+  var ADDED = " We put https:// in front, because the address was typed without it. If your site opens only with http://, type http:// in the box.";
+  function opens(a) {
+    var p = document.getElementById("opens");
+    p.hidden = !a;
+    p.textContent = a ? "This code opens: " + a.url + (a.added ? " (" + ADDED.trim() + ")" : "") : "";
+  }
+  // True when the text does not fit its place on the printed sheet.
+  // Read from the place of every line, not from scrollHeight: a tight line height makes that larger than the box while all of it can be read.
+  function over(e) {
+    var b = e.getBoundingClientRect(), all = e.querySelectorAll("p,h3,ul,li,div");
+    for (var i = 0; i < all.length; i++) {
+      var r = all[i].getBoundingClientRect();
+      if (r.width && (r.top < b.top - 1 || r.bottom > b.bottom + 1 || r.left < b.left - 1 || r.right > b.right + 1 || all[i].scrollWidth > all[i].clientWidth + 1)) return true;
+    }
+    return false;
+  }
+  return { address: address, tooLong: tooLong, opens: opens, over: over, ADDED: ADDED };
+})();
+
 (function () {
   var $ = function (id) { return document.getElementById(id); };
   var biz = $("biz"), phone = $("phone"), link = $("link"), who = $("who"), per = $("per"), msg = $("msg"), sms = $("sms"), sheet = $("sheet"), psheet = $("psheet");
   var smsEdited = false;
-  function validUrl(s) {
-    try { var u = new URL(s); return u.protocol === "https:" && u.hostname.indexOf(".") > 0; } catch (e) { return false; }
-  }
+  function validUrl(s) { var a = TYPED.address(s); return !!a.url && !a.added; }
   function googleish(s) {
     try { var h = new URL(s).hostname.toLowerCase(); return /(^|\.)(google\.[a-z.]+|g\.page|goo\.gl|g\.co)$/.test(h); } catch (e) { return false; }
   }
@@ -417,16 +459,20 @@ var KRQR = (function () {
     }
     if (ok && !googleish(url)) { msg.className = ""; msg.textContent = "Check this is your Google review link. It does not look like a Google address."; }
     if (ok && !name) { ok = false; if (!msg.textContent) msg.textContent = "Add your business name."; }
+    if (ok && TYPED.tooLong()) { ok = false; msg.textContent = TYPED.tooLong(); }
     sheet.textContent = ""; psheet.textContent = "";
+    $("printwrap").className = per.value === "1" ? "one" : "";
+    var n = per.value === "1" ? 1 : 4, i;
+    if (ok) for (i = 0; i < n; i++) psheet.appendChild(cardFor(name, ph, url, svg));
+    if (ok && TYPED.over(psheet.firstChild)) { ok = false; psheet.textContent = ""; msg.textContent = "This text does not fit on the card. Use your short Google review link" + (n > 1 ? ", or choose 1 large card." : "."); }
+    TYPED.opens(ok ? { url: url } : null);
     if (ok) {
-      var n = per.value === "1" ? 1 : 4;
-      for (var i = 0; i < n; i++) { sheet.appendChild(cardFor(name, ph, url, svg)); psheet.appendChild(cardFor(name, ph, url, svg)); }
+      for (i = 0; i < n; i++) sheet.appendChild(cardFor(name, ph, url, svg));
       if (!msg.textContent) { msg.className = "ok"; msg.textContent = "Ready to print."; }
     } else {
       var e = make("cp", "div"); e.appendChild(make("empty", "p", "Your card appears here once you add your business name and a Google review link."));
       sheet.appendChild(e);
     }
-    $("printwrap").className = per.value === "1" ? "one" : "";
     document.body.classList.toggle("ready", ok);
     $("print").disabled = !ok;
     if (!smsEdited) sms.value = "Hi " + (who.value.trim() || "there") + ", thanks for choosing " + (name || "us").replace(/[.!?]+$/, "") + ". If you have a minute, would you share your experience on Google? " + (url || "[your Google review link]");
@@ -455,7 +501,6 @@ var KRQR = (function () {
     Object.keys(MAP).forEach(function (k) {
       var e = document.getElementById(MAP[k]), v = store[k];
       if (!e || typeof v !== "string" || !v) return;
-      if (e.maxLength > 0) v = v.slice(0, e.maxLength);
       if (e.tagName === "SELECT") {
         if (e.dataset.kitTouched || e.value === v || ![].some.call(e.options, function (o) { return o.value === v; })) return;
       } else if (e.value.trim() || e.dataset.kitTouched) return;
@@ -471,7 +516,7 @@ var KRQR = (function () {
     function onUser() {
       if (filling) return;
       e.dataset.kitTouched = "1";
-      var v = e.value.trim().slice(0, 200);
+      var v = e.value.trim();
       store = load();
       if (v) store[k] = v; else delete store[k];
       save(); note();

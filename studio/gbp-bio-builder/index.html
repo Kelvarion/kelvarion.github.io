@@ -109,7 +109,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 <div class="hero"><div class="wrap">
   <p class="kicker">Free tool for local trades</p>
   <h1>Google Business Profile description, service list and text-back message builder</h1>
-  <p class="sub">Tell us your trade, your area and what you do. Get a 750-character profile description, a service list, three text messages for missed calls and after hours, and the top section of your website. It runs in your browser and what you type is not sent anywhere.</p>
+  <p class="sub">Tell us your trade, your area and what you do. Get a profile description of up to 750 characters, a service list, three text messages for missed calls and after hours, and the top section of your website. It runs in your browser and what you type is not sent anywhere.</p>
 </div></div>
 <!--kit--><nav class="kit" aria-label="Free Contractor Marketing Kit"><div class="wrap"><strong>Free Contractor Marketing Kit</strong><ol><li><span class="cur" aria-current="step">1. Profile text</span></li><li><a href="/studio/review-card/">2. Review card</a></li><li><a href="/studio/door-hanger/">3. Door hanger</a></li><li><a href="/studio/yard-sign/">4. Jobsite sign</a></li><li><a href="/studio/email-signature/">5. Email signature</a></li><li><a href="/studio/business-card/">6. Business cards</a></li><li><a class="est" href="/studio/estimate/" data-track="studio_estimate_open" data-track-meta="kit-gbp-bio-builder">Need a website? $0 upfront</a></li></ol><p class="kitnote" id="kitnote" hidden>Your details carry to the other tools in this tab only. <button type="button" id="kitforget" data-track="studio_tool_used" data-track-meta="gbp-bio-builder-forget">Forget them</button></p></div></nav><!--endkit-->
 <section><div class="wrap">
@@ -119,13 +119,13 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
       <label for="trade">Your trade</label>
       <select id="trade"><option value="plumbing">Plumbing</option><option value="hvac">Heating and cooling</option><option value="electrical">Electrical</option><option value="roofing">Roofing</option><option value="landscaping">Landscaping and lawn care</option><option value="painting">Painting</option><option value="tree">Tree service</option><option value="pest">Pest control</option><option value="handyman">Handyman</option><option value="pressure">Pressure washing</option><option value="masonry">Concrete and masonry</option><option value="other">Another trade</option></select>
       <label for="biz">Business name</label>
-      <input id="biz" maxlength="60">
+      <input id="biz" data-max="60">
       <label for="area">City or area you serve</label>
-      <input id="area" maxlength="80" placeholder="for example: Springfield and nearby towns">
+      <input id="area" data-max="80" placeholder="for example: Springfield and nearby towns">
       <label for="years">Years in business <span class="hint">(optional, only if true)</span></label>
-      <input id="years" inputmode="numeric" maxlength="2">
+      <input id="years" inputmode="numeric">
       <label for="note">License, insurance or warranty note <span class="hint">(optional, only if true)</span></label>
-      <input id="note" maxlength="140" placeholder="for example: Licensed and insured in your state">
+      <input id="note" data-max="140" placeholder="for example: Licensed and insured in your state">
       <label for="svc">Services <span class="hint">(one per line, edit freely)</span></label>
       <textarea id="svc"></textarea>
       <p id="msg" role="status" aria-live="polite"></p>
@@ -159,25 +159,36 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
   ids.forEach(function (i) { el[i] = $(i); });
   var outs = $("outs"), msg = $("msg");
   function list(a) { return a.length < 2 ? a.join("") : a.length === 2 ? a[0] + " and " + a[1] : a.slice(0, -1).join(", ") + " and " + a[a.length - 1]; }
-  function lower(s) { return s.charAt(0).toLowerCase() + s.slice(1); }
+  // The suggested services start with a small letter inside a sentence. Short forms (AC, EV) and words we do not know, such as a brand, stay as typed.
+  var KNOWN = {};
+  Object.keys(TRADES).forEach(function (t) { TRADES[t].services.forEach(function (s) { KNOWN[s.split(/[ -]/)[0]] = 1; }); });
+  function inline(s) {
+    var first = s.split(/[ -]/)[0];
+    if (!/\betc\.$/i.test(s)) s = s.replace(/[.;,]+$/, "");
+    return KNOWN[first] && !/^[A-Z]{2}/.test(first) ? s.charAt(0).toLowerCase() + s.slice(1) : s;
+  }
+  function article(noun) { return (/^[aeiou]/i.test(noun) ? "an " : "a ") + noun; }
   function fillServices() { el.svc.value = TRADES[el.trade.value].services.join("\n"); }
-  function services() { return el.svc.value.split("\n").map(function (s) { return s.trim().replace(/[.;,]+$/, ""); }).filter(Boolean).slice(0, 20); }
+  function services() { return el.svc.value.split("\n").map(function (s) { return s.trim(); }).filter(Boolean); }
   function yearsText(y) { return y === 1 ? "1 year" : y + " years"; }
   function sentence(s) { s = s.trim(); return /[.!?]$/.test(s) ? s : s + "."; }
   function description(d) {
-    var base = d.biz + " is a " + d.noun + " serving " + d.area + ".";
+    var base = d.biz + " is " + article(d.noun) + " serving " + d.area + ".";
     var yrs = d.years ? " We have been in business for " + yearsText(d.years) + "." : "";
     var note = d.note ? " " + sentence(d.note) : "";
     var close = " Call or text to ask about your project.";
     var sv = d.services.slice(0, 6);
-    function build(n, withClose) { return base + yrs + (n ? " We help with " + list(sv.slice(0, n)) + "." : "") + note + (withClose ? close : ""); }
+    function build(n, withClose) { return base + yrs + (n ? " We help with " + sentence(list(sv.slice(0, n).map(inline))) : "") + note + (withClose ? close : ""); }
     var n = sv.length, text = build(n, true);
     if (text.length > 750) text = build(n, false);
     while (text.length > 750 && n > 0) { n--; text = build(n, false); }
-    return text;
+    var out = d.services.slice(n), said = [];
+    if (out.length) said.push("Services left out of the description: " + out.join(", ") + ".");
+    if (text.slice(-close.length) !== close) said.push("The closing sentence was left out to stay within 750 characters.");
+    return { text: text, said: said.join(" ") };
   }
   function smsTexts(d) {
-    var first = d.services.length ? lower(d.services[0]) : "your project";
+    var first = d.services.length ? inline(d.services[0]).replace(/\.$/, "") : "your project";
     return [
       ["Missed call", "Hi, this is " + d.biz + ". Sorry we missed your call. We are on a job. Reply with your address and what you need, and we will get back to you soon."],
       ["After hours", "Thanks for contacting " + d.biz + ". We are closed right now. Text us your name, address and what you need, and we will reply when we open."],
@@ -186,7 +197,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
   }
   function hero(d) {
     var sv = d.services.slice(0, 3);
-    var sub = d.biz + (sv.length ? " handles " + list(sv.map(lower)) + "." : " serves " + d.area + ".") + (d.years ? " In business for " + yearsText(d.years) + "." : "") + " Call or text for a quote.";
+    var sub = d.biz + (sv.length ? " handles " + sentence(list(sv.map(inline))) : " serves " + d.area + ".") + (d.years ? " In business for " + yearsText(d.years) + "." : "") + " Call or text for a quote.";
     return "Headline: " + d.head + " in " + d.area + "\nSubhead: " + sub + "\nButton: Call now";
   }
   function block(title, id, text, limit, hint, track) {
@@ -198,7 +209,8 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
     var c = document.createElement("span"); c.className = "hint count"; c.setAttribute("aria-live", "polite");
     var k = document.createElement("span"); k.className = "copied"; k.setAttribute("role", "status");
     function count() {
-      if (limit) { c.textContent = t.value.length + " of " + limit + " characters" + (t.value.length > limit ? ". Too long for this field." : ""); c.className = "hint count" + (t.value.length > limit ? " over" : ""); }
+      if (limit === "sms") { c.textContent = t.value.length + " characters" + (t.value.length > 160 ? ": long texts may be split into more than one message." : "."); }
+      else if (limit) { c.textContent = t.value.length + " of " + limit + " characters" + (t.value.length > limit ? ". Too long for this field." : ""); c.className = "hint count" + (t.value.length > limit ? " over" : ""); }
       else { c.textContent = t.value.split("\n").filter(function (x) { return x.trim(); }).length + " lines"; }
     }
     t.addEventListener("input", count); count();
@@ -217,16 +229,18 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
     if (yv) { years = parseInt(yv, 10); if (!/^\d{1,2}$/.test(yv) || years < 1) { years = 0; text = "Leave years empty, or enter a whole number from 1 to 99."; } }
     var d = { biz: el.biz.value.trim(), area: el.area.value.trim(), years: years, note: el.note.value.trim(), services: services(), noun: tr.noun, head: tr.head };
     outs.textContent = "";
-    var ok = !!(d.biz && d.area);
+    var ok = !!(d.biz && d.area), all = document.querySelectorAll("#form input[data-max]");
+    for (var i = 0; i < all.length; i++) if (all[i].value.trim().length > Number(all[i].dataset.max)) { ok = false; text = "\u201c" + document.querySelector('label[for="' + all[i].id + '"]').firstChild.textContent.trim() + "\u201d has " + all[i].value.trim().length + " characters and this box takes " + all[i].dataset.max + ". Shorten it."; break; }
     msg.className = ""; msg.textContent = text;
     if (!ok) {
-      var p = document.createElement("p"); p.className = "empty"; p.textContent = "Your text appears here once you add your business name and the city or area you serve."; outs.appendChild(p); return;
+      var p = document.createElement("p"); p.className = "empty"; p.textContent = d.biz && d.area ? "Your text appears here once the message beside it is dealt with." : "Your text appears here once you add your business name and the city or area you serve."; outs.appendChild(p); return;
     }
-    outs.appendChild(block("Google Business Profile description", "o-desc", description(d), 750, "Google allows 750 characters. Do not add links, phone numbers, prices or special offers to it, and do not use all capitals.", "description"));
+    var about = description(d);
+    outs.appendChild(block("Google Business Profile description", "o-desc", about.text, 750, (about.said ? about.said + " " : "") + "Google allows 750 characters. Its help page says to leave out web addresses and HTML code, and to write about your business rather than about promotions, prices or sales.", "description"));
     outs.appendChild(block("Service list", "o-svc", d.services.join("\n"), 0, "Add these one at a time in the Services section of your profile. Add a short plain description to each if Google offers the field.", "services"));
     var sm = smsTexts(d);
-    sm.forEach(function (s, i) { outs.appendChild(block("Text message " + (i + 1) + ": " + s[0], "o-sms" + (i + 1), s[1], 160, i === 0 ? "Send these from your own phone, or from a text-back service you set up. Only text people who contacted you, and check the rules for automatic texts with your phone provider. This is not legal advice." : "", "sms" + (i + 1))); });
-    outs.appendChild(block("Homepage top section", "o-hero", hero(d), 0, "Use as the first thing a visitor sees: a headline, one supporting line and a call button.", "hero"));
+    sm.forEach(function (s, i) { outs.appendChild(block("Text message " + (i + 1) + ": " + s[0], "o-sms" + (i + 1), s[1], "sms", i === 0 ? "Send these from your own phone, or from a text-back service you set up. Only text people who contacted you, and check the rules for automatic texts with your phone provider. This is not legal advice." : "", "sms" + (i + 1))); });
+    outs.appendChild(block("Homepage top section", "o-hero", hero(d), 0, (d.services.length > 3 ? "It names the first three services. " : "") + "Use as the first thing a visitor sees: a headline, one supporting line and a call button.", "hero"));
   }
   el.trade.addEventListener("change", function () { fillServices(); update(); });
   el.svc.addEventListener("input", update);
@@ -245,7 +259,6 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
     Object.keys(MAP).forEach(function (k) {
       var e = document.getElementById(MAP[k]), v = store[k];
       if (!e || typeof v !== "string" || !v) return;
-      if (e.maxLength > 0) v = v.slice(0, e.maxLength);
       if (e.tagName === "SELECT") {
         if (e.dataset.kitTouched || e.value === v || ![].some.call(e.options, function (o) { return o.value === v; })) return;
       } else if (e.value.trim() || e.dataset.kitTouched) return;
@@ -261,7 +274,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
     function onUser() {
       if (filling) return;
       e.dataset.kitTouched = "1";
-      var v = e.value.trim().slice(0, 200);
+      var v = e.value.trim();
       store = load();
       if (v) store[k] = v; else delete store[k];
       save(); note();

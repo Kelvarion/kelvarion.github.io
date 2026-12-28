@@ -116,25 +116,25 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
   <div class="tool">
     <form class="panel" id="form" autocomplete="off" onsubmit="return false">
       <label for="biz">Business name</label>
-      <input id="biz" maxlength="60">
+      <input id="biz" data-max="60">
       <label for="name">Your name <span class="hint">(optional)</span></label>
-      <input id="name" maxlength="60" autocomplete="off">
+      <input id="name" data-max="60" autocomplete="off">
       <label for="title">Your role <span class="hint">(optional, for example Owner)</span></label>
-      <input id="title" maxlength="40">
+      <input id="title" data-max="40">
       <label for="trade">Trade <span class="hint">(optional)</span></label>
       <select id="trade"><option value="">(skip)</option><option value="plumbing">Plumbing</option><option value="hvac">Heating and cooling</option><option value="electrical">Electrical</option><option value="roofing">Roofing</option><option value="landscaping">Landscaping and lawn care</option><option value="painting">Painting</option><option value="tree">Tree service</option><option value="pest">Pest control</option><option value="handyman">Handyman</option><option value="pressure">Pressure washing</option><option value="masonry">Concrete and masonry</option><option value="other">Another trade</option></select>
       <label for="phone">Phone <span class="hint">(optional)</span></label>
-      <input id="phone" inputmode="tel" maxlength="30" placeholder="your phone number">
+      <input id="phone" inputmode="tel" data-max="30" placeholder="your phone number">
       <label for="email">Email <span class="hint">(optional)</span></label>
-      <input id="email" inputmode="email" maxlength="80">
+      <input id="email" inputmode="email" data-max="80">
       <label for="area">Service area <span class="hint">(optional)</span></label>
-      <input id="area" maxlength="80" placeholder="for example: Springfield and nearby towns">
+      <input id="area" data-max="80" placeholder="for example: Springfield and nearby towns">
       <label for="license">License number <span class="hint">(optional, only if true)</span></label>
-      <input id="license" maxlength="40">
+      <input id="license" data-max="40">
       <label for="site">Website <span class="hint">(optional)</span></label>
-      <input id="site" inputmode="url" maxlength="120" placeholder="yourbusiness.com">
+      <input id="site" inputmode="url" placeholder="yourbusiness.com">
       <label for="review">Google review link <span class="hint">(optional)</span></label>
-      <input id="review" inputmode="url" maxlength="200" placeholder="https://...">
+      <input id="review" inputmode="url" placeholder="https://...">
       <p id="msg" role="status" aria-live="polite"></p>
     </form>
     <div style="min-width:0" id="outs" aria-live="polite"></div>
@@ -159,17 +159,60 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 <script>
 
 
+/*typed*/
+// What goes on the sheet is what the person typed, or the page says in words what it cannot take. The same in all five tools.
+var TYPED = (function () {
+  // A link as typed. Only a missing https:// is put in front, and the page says so. url is null when it is no web address.
+  function address(raw) {
+    var s = raw.trim(), full = /^https?:\/\//i.test(s), url = s && !full ? "https://" + s : s;
+    if (!s) return { url: "", typed: "", added: false };
+    try {
+      var u = new URL(url), ok = !/\s/.test(s) && !u.username && !u.password && /^[^.]+(\.[^.]+)+$/.test(u.hostname);
+      return { url: ok ? url : null, typed: s, added: !full };
+    } catch (e) { return { url: null, typed: s, added: !full }; }
+  }
+  function name(e) { var l = document.querySelector('label[for="' + e.id + '"]'); return (l ? l.firstChild.textContent : e.getAttribute("aria-label")).trim(); }
+  // A text that is too long for its box is never cut: the page names the box.
+  function tooLong() {
+    var all = document.querySelectorAll("#form input[data-max]");
+    for (var i = 0; i < all.length; i++) {
+      var n = all[i].value.trim().length, max = Number(all[i].dataset.max);
+      if (n > max) return "\u201c" + name(all[i]) + "\u201d has " + n + " characters and this box takes " + max + ". Shorten it.";
+    }
+    return "";
+  }
+  var ADDED = " We put https:// in front, because the address was typed without it. If your site opens only with http://, type http:// in the box.";
+  function opens(a) {
+    var p = document.getElementById("opens");
+    p.hidden = !a;
+    p.textContent = a ? "This code opens: " + a.url + (a.added ? " (" + ADDED.trim() + ")" : "") : "";
+  }
+  // True when the text does not fit its place on the printed sheet.
+  // Read from the place of every line, not from scrollHeight: a tight line height makes that larger than the box while all of it can be read.
+  function over(e) {
+    var b = e.getBoundingClientRect(), all = e.querySelectorAll("p,h3,ul,li,div");
+    for (var i = 0; i < all.length; i++) {
+      var r = all[i].getBoundingClientRect();
+      if (r.width && (r.top < b.top - 1 || r.bottom > b.bottom + 1 || r.left < b.left - 1 || r.right > b.right + 1 || all[i].scrollWidth > all[i].clientWidth + 1)) return true;
+    }
+    return false;
+  }
+  return { address: address, tooLong: tooLong, opens: opens, over: over, ADDED: ADDED };
+})();
+
 (function () {
   var $ = function (id) { return document.getElementById(id); };
   var ids = ["biz", "name", "title", "trade", "phone", "email", "area", "license", "site", "review"], el = {};
   ids.forEach(function (i) { el[i] = $(i); });
   var outs = $("outs"), msg = $("msg"), last = null;
   function esc(s) { return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); }
-  function https(raw) {
-    var s = raw.trim();
-    if (!s) return "";
-    if (!/^https?:\/\//i.test(s)) s = "https://" + s;
-    try { var u = new URL(s); return u.protocol === "https:" && u.hostname.indexOf(".") > 0 ? u.href : null; } catch (e) { return null; }
+  // A link to dial, only from one plain number, with an extension as RFC 3966 writes it. Everything else has no link.
+  function tel(raw) {
+    var x = /^(.*?)[\s,;]*(?:ext(?:ension|n)?\.?|x|#)\s*(\d{1,7})$/i.exec(raw), main = x ? x[1].trim() : raw;
+    if (!/^\+?[\d\s.()\-\u2010-\u2013\u00a0]+$/.test(main) || /\(0\)/.test(main)) return "";
+    var digits = main.replace(/\D/g, ""), plus = main.charAt(0) === "+";
+    if (digits.length < 3 || digits.length > (plus ? 15 : 12)) return "";
+    return "tel:" + (plus ? "+" : "") + digits + (x ? ";ext=" + x[2] : "");
   }
   function build(d) {
     function a(url, label) { return '<a hr' + 'ef="' + esc(url) + '" style="color:#1a56db;text-decoration:underline">' + esc(label) + "</a>"; }
@@ -179,7 +222,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
     var line2 = [];
     if (d.name) { if (d.title) line2.push(d.title); line2.push(d.biz); if (d.trade) line2.push(d.trade); } else if (d.trade) line2.push(d.trade);
     if (line2.length) { rows.push("<div>" + esc(line2.join(" | ")) + "</div>"); text.push(line2.join(" | ")); }
-    if (d.phone) { var tel = d.phone.replace(/[^0-9+]/g, ""); rows.push("<div>Phone: " + a("tel:" + tel, d.phone) + "</div>"); text.push("Phone: " + d.phone); }
+    if (d.phone) { rows.push("<div>Phone: " + (d.tel ? a(d.tel, d.phone) : esc(d.phone)) + "</div>"); text.push("Phone: " + d.phone); }
     if (d.email) { rows.push("<div>Email: " + a("mailto:" + d.email, d.email) + "</div>"); text.push("Email: " + d.email); }
     if (d.site) { rows.push("<div>Web: " + a(d.site, d.siteShow) + "</div>"); text.push("Web: " + d.site); }
     if (d.area) { rows.push("<div>Serving " + esc(d.area) + "</div>"); text.push("Serving " + d.area); }
@@ -227,15 +270,19 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
       phone: el.phone.value.trim(), email: el.email.value.trim(), area: el.area.value.trim(), license: el.license.value.trim() };
     if (d.trade === "Another trade") d.trade = "";
     var text = "", ok = true;
-    var s = https(el.site.value), r = https(el.review.value);
-    if (s === null) { ok = false; text = "That website address does not look right. Leave it empty, or use something like yourbusiness.com"; }
-    else if (r === null) { ok = false; text = "That review link does not look right. Leave it empty, or paste the full https link."; }
+    var s = TYPED.address(el.site.value), r = TYPED.address(el.review.value);
+    if (s.url === null) { ok = false; text = "That website address does not look right. Leave it empty, or use something like yourbusiness.com"; }
+    else if (r.url === null) { ok = false; text = "That review link does not look right. Leave it empty, or paste the full https link."; }
     else if (d.email && !/^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]+$/.test(d.email)) { ok = false; text = "That email address does not look right."; }
-    d.site = s || ""; d.siteShow = d.site.replace(/^https:\/\//, "").replace(/\/$/, ""); d.review = r || "";
+    d.site = s.url || ""; d.siteShow = s.typed; d.review = r.url || ""; d.tel = tel(d.phone);
+    if (ok && TYPED.tooLong()) { ok = false; text = TYPED.tooLong(); }
     if (ok && !d.biz) { ok = false; text = "Add your business name."; }
-    msg.className = ok ? "ok" : ""; msg.textContent = ok ? "" : text;
+    msg.className = ok ? "ok" : ""; msg.textContent = ok ? [
+      d.phone && !d.tel ? "The phone line is shown as typed and has no link to dial, because it is not one plain number." : "",
+      s.added ? "Website link:" + TYPED.ADDED : "", r.added ? "Review link:" + TYPED.ADDED : ""
+    ].filter(Boolean).join(" ") : text;
     outs.textContent = "";
-    if (!ok) { var p = document.createElement("p"); p.className = "empty"; p.textContent = "Your signature appears here once you add your business name."; outs.appendChild(p); return; }
+    if (!ok) { var p = document.createElement("p"); p.className = "empty"; p.textContent = d.biz ? "Your signature appears here once the message beside it is dealt with." : "Your signature appears here once you add your business name."; outs.appendChild(p); return; }
     last = build(d);
     outs.appendChild(richBlock(last));
     outs.appendChild(block("Plain text", "o-plain", last.text, "For email apps or settings that only take plain text."));
@@ -256,7 +303,6 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
     Object.keys(MAP).forEach(function (k) {
       var e = document.getElementById(MAP[k]), v = store[k];
       if (!e || typeof v !== "string" || !v) return;
-      if (e.maxLength > 0) v = v.slice(0, e.maxLength);
       if (e.tagName === "SELECT") {
         if (e.dataset.kitTouched || e.value === v || ![].some.call(e.options, function (o) { return o.value === v; })) return;
       } else if (e.value.trim() || e.dataset.kitTouched) return;
@@ -272,7 +318,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
     function onUser() {
       if (filling) return;
       e.dataset.kitTouched = "1";
-      var v = e.value.trim().slice(0, 200);
+      var v = e.value.trim();
       store = load();
       if (v) store[k] = v; else delete store[k];
       save(); note();

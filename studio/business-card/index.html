@@ -105,12 +105,14 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .bc .qr svg{display:block;width:100%;height:100%}
 .bc .sc{font-size:3cqw;text-align:center}
 .empty{padding:30px 6px;color:#555;grid-column:1/-1}
-#printwrap{display:none}
+#printwrap{position:absolute;left:-10000px;top:0;width:8.5in;visibility:hidden}
 @media print{
 @page{size:letter;margin:0}
 body.ready{background:#fff}
 body.ready>*{display:none!important}
-body.ready>#printwrap{display:block!important}
+body.ready>#printwrap{display:block!important;position:static;width:auto;visibility:visible}
+}
+@media all{
 #psheet{display:grid;grid-template-columns:repeat(2,3.5in);grid-auto-rows:2in;margin:.5in .75in 0;width:7in}
 #psheet .bc{width:3.5in;height:2in;aspect-ratio:auto;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 #psheet.guides .bc{outline:.5pt dashed #b0b0b0}
@@ -133,34 +135,35 @@ body.ready>#printwrap{display:block!important}
   <div class="tool">
     <form class="panel" id="form" autocomplete="off" onsubmit="return false">
       <label for="biz">Business name</label>
-      <input id="biz" maxlength="45">
+      <input id="biz" data-max="45">
       <label for="name">Your name <span class="hint">(optional)</span></label>
-      <input id="name" maxlength="35">
+      <input id="name" data-max="35">
       <label for="title">Your role <span class="hint">(optional, for example Owner)</span></label>
-      <input id="title" maxlength="25">
+      <input id="title" data-max="25">
       <label for="trade">Trade <span class="hint">(optional)</span></label>
       <select id="trade"><option value="">(skip)</option><option value="plumbing">Plumbing</option><option value="hvac">Heating and cooling</option><option value="electrical">Electrical</option><option value="roofing">Roofing</option><option value="landscaping">Landscaping and lawn care</option><option value="painting">Painting</option><option value="tree">Tree service</option><option value="pest">Pest control</option><option value="handyman">Handyman</option><option value="pressure">Pressure washing</option><option value="masonry">Concrete and masonry</option><option value="other">Another trade</option></select>
       <label for="phone">Phone</label>
-      <input id="phone" inputmode="tel" maxlength="24" placeholder="your phone number">
+      <input id="phone" inputmode="tel" data-max="24" placeholder="your phone number">
       <label for="email">Email <span class="hint">(optional)</span></label>
-      <input id="email" inputmode="email" maxlength="50">
+      <input id="email" inputmode="email" data-max="50">
       <label for="area">Service area <span class="hint">(optional)</span></label>
-      <input id="area" maxlength="45" placeholder="for example: Springfield and nearby">
+      <input id="area" data-max="45" placeholder="for example: Springfield and nearby">
       <label for="license">License number <span class="hint">(optional, only if true)</span></label>
-      <input id="license" maxlength="30">
+      <input id="license" data-max="30">
       <label for="site">Website <span class="hint">(optional)</span></label>
-      <input id="site" inputmode="url" maxlength="120" placeholder="yourbusiness.com">
+      <input id="site" inputmode="url" placeholder="yourbusiness.com">
       <label for="review">Google review link <span class="hint">(optional)</span></label>
-      <input id="review" inputmode="url" maxlength="200" placeholder="https://...">
+      <input id="review" inputmode="url" placeholder="https://...">
       <label for="qrfor">QR code opens</label>
       <select id="qrfor"><option value="site">Your website</option><option value="review">Your Google review link</option><option value="none">No QR code</option></select>
       <label class="chk" style="display:flex;gap:8px;align-items:center;font-weight:700;margin-top:14px"><input id="guides" type="checkbox" checked style="width:auto;min-height:0;margin:0"> Show cut guides</label>
       <p id="msg" role="status" aria-live="polite"></p>
       <div class="btnrow"><button type="button" id="print" disabled data-track="studio_business_card_print" data-track-meta="business-card">Print 10 cards</button></div>
-      <p class="cutnote">In the print window, choose Letter size, 100% scale (no "fit to page"), and turn off headers and footers. Long lines are cut off with ... so shorten them if you see that.</p>
+      <p class="cutnote">In the print window, choose Letter size, 100% scale (no "fit to page"), and turn off headers and footers. A long line is set in smaller type. A line that still does not fit is named here, and nothing is cut.</p>
     </form>
     <div style="min-width:0">
       <div id="sheet" aria-label="Business card sheet preview"></div>
+      <p class="note" id="opens" role="status" style="overflow-wrap:anywhere" hidden></p>
       <p class="note">The printout carries only your details. Nothing about us is printed on it.</p>
     </div>
   </div>
@@ -381,18 +384,69 @@ var KRQR = (function () {
 })();
 
 
+/*typed*/
+// What goes on the sheet is what the person typed, or the page says in words what it cannot take. The same in all five tools.
+var TYPED = (function () {
+  // A link as typed. Only a missing https:// is put in front, and the page says so. url is null when it is no web address.
+  function address(raw) {
+    var s = raw.trim(), full = /^https?:\/\//i.test(s), url = s && !full ? "https://" + s : s;
+    if (!s) return { url: "", typed: "", added: false };
+    try {
+      var u = new URL(url), ok = !/\s/.test(s) && !u.username && !u.password && /^[^.]+(\.[^.]+)+$/.test(u.hostname);
+      return { url: ok ? url : null, typed: s, added: !full };
+    } catch (e) { return { url: null, typed: s, added: !full }; }
+  }
+  function name(e) { var l = document.querySelector('label[for="' + e.id + '"]'); return (l ? l.firstChild.textContent : e.getAttribute("aria-label")).trim(); }
+  // A text that is too long for its box is never cut: the page names the box.
+  function tooLong() {
+    var all = document.querySelectorAll("#form input[data-max]");
+    for (var i = 0; i < all.length; i++) {
+      var n = all[i].value.trim().length, max = Number(all[i].dataset.max);
+      if (n > max) return "\u201c" + name(all[i]) + "\u201d has " + n + " characters and this box takes " + max + ". Shorten it.";
+    }
+    return "";
+  }
+  var ADDED = " We put https:// in front, because the address was typed without it. If your site opens only with http://, type http:// in the box.";
+  function opens(a) {
+    var p = document.getElementById("opens");
+    p.hidden = !a;
+    p.textContent = a ? "This code opens: " + a.url + (a.added ? " (" + ADDED.trim() + ")" : "") : "";
+  }
+  // True when the text does not fit its place on the printed sheet.
+  // Read from the place of every line, not from scrollHeight: a tight line height makes that larger than the box while all of it can be read.
+  function over(e) {
+    var b = e.getBoundingClientRect(), all = e.querySelectorAll("p,h3,ul,li,div");
+    for (var i = 0; i < all.length; i++) {
+      var r = all[i].getBoundingClientRect();
+      if (r.width && (r.top < b.top - 1 || r.bottom > b.bottom + 1 || r.left < b.left - 1 || r.right > b.right + 1 || all[i].scrollWidth > all[i].clientWidth + 1)) return true;
+    }
+    return false;
+  }
+  return { address: address, tooLong: tooLong, opens: opens, over: over, ADDED: ADDED };
+})();
+
 (function () {
   var $ = function (id) { return document.getElementById(id); };
   var ids = ["biz", "name", "title", "trade", "phone", "email", "area", "license", "site", "review", "qrfor", "guides"], el = {};
   ids.forEach(function (i) { el[i] = $(i); });
   var sheet = $("sheet"), psheet = $("psheet"), msg = $("msg");
   function make(cls, tag, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
-  function https(raw) {
-    var s = raw.trim();
-    if (!s) return "";
-    if (!/^https?:\/\//i.test(s)) s = "https://" + s;
-    try { var u = new URL(s); return u.protocol === "https:" && u.hostname.indexOf(".") > 0 ? u.href : null; } catch (e) { return null; }
+  // A long line is set smaller, down to about 6 points. Returns the first line that still does not fit.
+  function fit(c) {
+    var lines = c.querySelectorAll(".bz,.nm,.tr,.ph,.ln"), sizes = [], bad = null;
+    for (var i = 0; i < lines.length; i++) {
+      var p = lines[i], k = p.className, s = { bz: 6.2, ph: 5.8, nm: 4.6, tr: 4 }[k] || 3.6, least = k === "bz" ? 4 : 2.4, from = s;
+      var cut = function () { return k === "bz" ? p.scrollHeight > p.clientHeight * 1.25 : p.scrollWidth > p.clientWidth; };
+      while (cut() && s > least) { s = Math.max(least, s - 0.2); p.style.fontSize = s.toFixed(1) + "cqw"; }
+      if (cut() && !bad) bad = p;
+      sizes.push(s < from ? s.toFixed(1) + "cqw" : "");
+    }
+    if (!bad && TYPED.over(c.querySelector(".tx"))) bad = c.querySelector(".bz");
+    return { sizes: sizes, bad: bad };
   }
+  function sized(c, sizes) { [].forEach.call(c.querySelectorAll(".bz,.nm,.tr,.ph,.ln"), function (p, i) { p.style.fontSize = sizes[i]; }); return c; }
+  var chosen = false;
+  el.qrfor.addEventListener("change", function () { chosen = true; });
   function card(d) {
     var c = make("bc", "div"), n = make("in", "div"), t = make("tx", "div");
     t.appendChild(make("bz", "p", d.biz));
@@ -416,25 +470,33 @@ var KRQR = (function () {
       area: el.area.value.trim(), license: el.license.value.trim(), trade: el.trade.value ? el.trade.options[el.trade.selectedIndex].text : "", svg: "", qrcap: "" };
     if (d.trade === "Another trade") d.trade = "";
     var ok = true, text = "";
-    var site = https(el.site.value), review = https(el.review.value);
-    if (site === null) { ok = false; text = "That website address does not look right. Leave it empty, or use something like yourbusiness.com"; }
-    else if (review === null) { ok = false; text = "That review link does not look right. Leave it empty, or paste the full https link."; }
-    var target = el.qrfor.value === "review" ? review : el.qrfor.value === "site" ? site : "";
-    if (ok && target) {
-      try { d.svg = KRQR.svg(target); d.qrcap = el.qrfor.value === "review" ? "Scan to review us" : "Scan for our website"; }
+    var site = TYPED.address(el.site.value), review = TYPED.address(el.review.value), kind = el.qrfor.value, target = kind === "review" ? review : kind === "site" ? site : null;
+    if (site.url === null) { ok = false; text = "That website address does not look right. Leave it empty, or use something like yourbusiness.com"; }
+    else if (review.url === null) { ok = false; text = "That review link does not look right. Leave it empty, or paste the full https link."; }
+    if (ok && target && !target.url && (chosen || kind === "review")) { ok = false; text = "You chose a QR code for your " + (kind === "review" ? "Google review link" : "website") + ", but that box is empty. Fill it, or choose \u201cNo QR code\u201d."; }
+    if (ok && target && target.url) {
+      try { d.svg = KRQR.svg(target.url); d.qrcap = el.qrfor.value === "review" ? "Scan to review us" : "Scan for our website"; }
       catch (e) { ok = false; text = e.message + " Use a shorter address."; }
     }
+    if (ok && TYPED.tooLong()) { ok = false; text = TYPED.tooLong(); }
     if (ok && !d.biz) { ok = false; text = "Add your business name."; }
     if (ok && !d.phone) { ok = false; text = "Add your phone number."; }
-    msg.className = ""; msg.textContent = text;
     sheet.textContent = ""; psheet.textContent = "";
+    var f = null;
+    if (ok) {
+      psheet.appendChild(card(d)); f = fit(psheet.firstChild);
+      if (f.bad) { ok = false; text = "This line does not fit on the card: \u201c" + f.bad.textContent + "\u201d. Shorten it."; }
+      psheet.textContent = "";
+    }
+    TYPED.opens(ok && d.svg ? target : null);
+    msg.className = ""; msg.textContent = text;
     var g = el.guides.checked ? "guides" : "";
     sheet.className = g; psheet.className = g;
     if (ok) {
-      for (var i = 0; i < 10; i++) { sheet.appendChild(card(d)); psheet.appendChild(card(d)); }
-      msg.className = "ok"; msg.textContent = "Ready to print.";
+      for (var i = 0; i < 10; i++) { sheet.appendChild(sized(card(d), f.sizes)); psheet.appendChild(sized(card(d), f.sizes)); }
+      msg.className = "ok"; msg.textContent = "Ready to print." + (target && !target.url ? " The cards carry no QR code, because the website box is empty." : "");
     } else {
-      sheet.appendChild(make("empty", "p", "Your cards appear here once you add your business name and phone number."));
+      sheet.appendChild(make("empty", "p", text && d.biz && d.phone ? "Your cards appear here once the message beside them is dealt with." : "Your cards appear here once you add your business name and phone number."));
     }
     document.body.classList.toggle("ready", ok);
     $("print").disabled = !ok;
@@ -455,7 +517,6 @@ var KRQR = (function () {
     Object.keys(MAP).forEach(function (k) {
       var e = document.getElementById(MAP[k]), v = store[k];
       if (!e || typeof v !== "string" || !v) return;
-      if (e.maxLength > 0) v = v.slice(0, e.maxLength);
       if (e.tagName === "SELECT") {
         if (e.dataset.kitTouched || e.value === v || ![].some.call(e.options, function (o) { return o.value === v; })) return;
       } else if (e.value.trim() || e.dataset.kitTouched) return;
@@ -471,7 +532,7 @@ var KRQR = (function () {
     function onUser() {
       if (filling) return;
       e.dataset.kitTouched = "1";
-      var v = e.value.trim().slice(0, 200);
+      var v = e.value.trim();
       store = load();
       if (v) store[k] = v; else delete store[k];
       save(); note();

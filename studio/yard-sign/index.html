@@ -105,11 +105,13 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .ys.land{flex-direction:column}
 .ys.land .biz{font-size:6cqw}.ys.land .line{font-size:4cqw}.ys.land .call{font-size:4.5cqw}.ys.land .qr{width:17cqw}.ys.land .scan{font-size:2.6cqw}.ys.land .u{font-size:2.2cqw}
 .empty{padding:30px 6px;color:#555;width:100%}
-#printwrap{display:none}
+#printwrap{position:absolute;left:-10000px;top:0;width:270mm;visibility:hidden}
 @media print{
 body.ready{background:#fff}
 body.ready>*{display:none!important}
-body.ready>#printwrap{display:block!important}
+body.ready>#printwrap{display:block!important;position:static;width:auto;visibility:visible}
+}
+@media all{
 #psheet .ys{width:198mm;height:260mm;border:1px solid #000;aspect-ratio:auto;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 #psheet .ys.land{width:260mm;height:198mm}
 }
@@ -132,15 +134,15 @@ body.ready>#printwrap{display:block!important}
   <div class="tool">
     <form class="panel" id="form" autocomplete="off" onsubmit="return false">
       <label for="biz">Business name</label>
-      <input id="biz" maxlength="50">
+      <input id="biz" data-max="50">
       <label for="line">What you do <span class="hint">(optional, one short line)</span></label>
-      <input id="line" maxlength="60" placeholder="for example: Roofing and gutters">
+      <input id="line" data-max="60" placeholder="for example: Roofing and gutters">
       <label for="phone">Phone</label>
-      <input id="phone" inputmode="tel" maxlength="24" placeholder="your phone number">
+      <input id="phone" inputmode="tel" data-max="24" placeholder="your phone number">
       <label for="call">Line above the number <span class="hint">(optional)</span></label>
-      <input id="call" maxlength="40" value="Call or text">
+      <input id="call" data-max="40" value="Call or text">
       <label for="site">Website <span class="hint">(optional, makes a QR code)</span></label>
-      <input id="site" inputmode="url" maxlength="120" placeholder="yourbusiness.com">
+      <input id="site" inputmode="url" placeholder="yourbusiness.com">
       <p id="msg" role="status" aria-live="polite"></p>
       <label for="ori">Page direction</label>
       <select id="ori"><option value="port">Upright (portrait)</option><option value="land">Sideways (landscape)</option></select>
@@ -151,6 +153,7 @@ body.ready>#printwrap{display:block!important}
     </form>
     <div style="min-width:0">
       <div id="sheet" aria-label="Sign preview"></div>
+      <p class="note" id="opens" role="status" style="overflow-wrap:anywhere" hidden></p>
       <p class="note">The printout carries only your details. Nothing about us is printed on it.</p>
     </div>
   </div>
@@ -371,18 +374,53 @@ var KRQR = (function () {
 })();
 
 
+/*typed*/
+// What goes on the sheet is what the person typed, or the page says in words what it cannot take. The same in all five tools.
+var TYPED = (function () {
+  // A link as typed. Only a missing https:// is put in front, and the page says so. url is null when it is no web address.
+  function address(raw) {
+    var s = raw.trim(), full = /^https?:\/\//i.test(s), url = s && !full ? "https://" + s : s;
+    if (!s) return { url: "", typed: "", added: false };
+    try {
+      var u = new URL(url), ok = !/\s/.test(s) && !u.username && !u.password && /^[^.]+(\.[^.]+)+$/.test(u.hostname);
+      return { url: ok ? url : null, typed: s, added: !full };
+    } catch (e) { return { url: null, typed: s, added: !full }; }
+  }
+  function name(e) { var l = document.querySelector('label[for="' + e.id + '"]'); return (l ? l.firstChild.textContent : e.getAttribute("aria-label")).trim(); }
+  // A text that is too long for its box is never cut: the page names the box.
+  function tooLong() {
+    var all = document.querySelectorAll("#form input[data-max]");
+    for (var i = 0; i < all.length; i++) {
+      var n = all[i].value.trim().length, max = Number(all[i].dataset.max);
+      if (n > max) return "\u201c" + name(all[i]) + "\u201d has " + n + " characters and this box takes " + max + ". Shorten it.";
+    }
+    return "";
+  }
+  var ADDED = " We put https:// in front, because the address was typed without it. If your site opens only with http://, type http:// in the box.";
+  function opens(a) {
+    var p = document.getElementById("opens");
+    p.hidden = !a;
+    p.textContent = a ? "This code opens: " + a.url + (a.added ? " (" + ADDED.trim() + ")" : "") : "";
+  }
+  // True when the text does not fit its place on the printed sheet.
+  // Read from the place of every line, not from scrollHeight: a tight line height makes that larger than the box while all of it can be read.
+  function over(e) {
+    var b = e.getBoundingClientRect(), all = e.querySelectorAll("p,h3,ul,li,div");
+    for (var i = 0; i < all.length; i++) {
+      var r = all[i].getBoundingClientRect();
+      if (r.width && (r.top < b.top - 1 || r.bottom > b.bottom + 1 || r.left < b.left - 1 || r.right > b.right + 1 || all[i].scrollWidth > all[i].clientWidth + 1)) return true;
+    }
+    return false;
+  }
+  return { address: address, tooLong: tooLong, opens: opens, over: over, ADDED: ADDED };
+})();
+
 (function () {
   var $ = function (id) { return document.getElementById(id); };
   var ids = ["biz", "line", "phone", "call", "site", "ori", "bg"], el = {};
   ids.forEach(function (i) { el[i] = $(i); });
   var sheet = $("sheet"), psheet = $("psheet"), msg = $("msg"), pstyle = $("pagestyle");
   function make(cls, tag, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
-  function siteUrl(raw) {
-    var s = raw.trim();
-    if (!s) return "";
-    if (!/^https?:\/\//i.test(s)) s = "https://" + s;
-    try { var u = new URL(s); return u.protocol === "https:" && u.hostname.indexOf(".") > 0 ? u.href : null; } catch (e) { return null; }
-  }
   function sign(d) {
     var c = make("ys" + (d.land ? " land" : "") + (d.yel ? " yel" : ""), "div");
     var top = make("", "div"); top.style.width = "100%";
@@ -408,22 +446,26 @@ var KRQR = (function () {
     var d = { biz: el.biz.value.trim(), line: el.line.value.trim(), phone: el.phone.value.trim(), call: el.call.value.trim(),
       land: el.ori.value === "land", yel: el.bg.value === "yel", svg: "", show: "" };
     var ok = true, text = "";
-    var u = siteUrl(el.site.value);
-    if (u === null) { ok = false; text = "That website address does not look right. Leave it empty, or use something like yourbusiness.com"; }
-    else if (u) {
-      try { d.svg = KRQR.svg(u); d.show = u.replace(/^https:\/\//, "").replace(/\/$/, ""); }
+    var a = TYPED.address(el.site.value), long = TYPED.tooLong();
+    if (a.url === null) { ok = false; text = "That website address does not look right. Leave it empty, or use something like yourbusiness.com"; }
+    else if (a.url) {
+      try { d.svg = KRQR.svg(a.url); d.show = a.typed; }
       catch (e) { ok = false; text = e.message + " Use a shorter address."; }
     }
+    if (ok && long) { ok = false; text = long; }
     if (ok && !d.biz) { ok = false; text = "Add your business name."; }
     if (ok && !d.phone) { ok = false; text = "Add your phone number."; }
-    msg.className = ""; msg.textContent = text;
     sheet.textContent = ""; psheet.textContent = "";
+    if (ok) psheet.appendChild(sign(d));
+    if (ok && TYPED.over(psheet.firstChild)) { ok = false; psheet.textContent = ""; text = "This text does not fit on the sign. Shorten a line" + (d.svg ? " or the web address." : "."); }
+    TYPED.opens(ok && d.svg ? a : null);
+    msg.className = ""; msg.textContent = text;
     pstyle.textContent = "@media print{@page{size:letter " + (d.land ? "landscape" : "portrait") + ";margin:6mm}}";
     if (ok) {
-      sheet.appendChild(sign(d)); psheet.appendChild(sign(d));
+      sheet.appendChild(sign(d));
       msg.className = "ok"; msg.textContent = "Ready to print.";
     } else {
-      sheet.appendChild(make("empty", "p", "Your sign appears here once you add your business name and phone number."));
+      sheet.appendChild(make("empty", "p", text && d.biz && d.phone ? "Your sign appears here once the message beside it is dealt with." : "Your sign appears here once you add your business name and phone number."));
     }
     document.body.classList.toggle("ready", ok);
     $("print").disabled = !ok;
@@ -444,7 +486,6 @@ var KRQR = (function () {
     Object.keys(MAP).forEach(function (k) {
       var e = document.getElementById(MAP[k]), v = store[k];
       if (!e || typeof v !== "string" || !v) return;
-      if (e.maxLength > 0) v = v.slice(0, e.maxLength);
       if (e.tagName === "SELECT") {
         if (e.dataset.kitTouched || e.value === v || ![].some.call(e.options, function (o) { return o.value === v; })) return;
       } else if (e.value.trim() || e.dataset.kitTouched) return;
@@ -460,7 +501,7 @@ var KRQR = (function () {
     function onUser() {
       if (filling) return;
       e.dataset.kitTouched = "1";
-      var v = e.value.trim().slice(0, 200);
+      var v = e.value.trim();
       store = load();
       if (v) store[k] = v; else delete store[k];
       save(); note();
