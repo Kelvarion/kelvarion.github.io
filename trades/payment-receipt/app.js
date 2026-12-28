@@ -154,7 +154,8 @@
     }));
   }
 
-  const shown = (l) => toCents(l.amount) > 0 || l.method.trim() || l.date;
+  // A line with an amount that cannot be read stays on the sheet, with a dash. It never drops out in silence.
+  const shown = (l) => toCents(l.amount) > 0 || !window.QuoteCalc.fine(l.amount) || l.method.trim() || l.date;
 
   function draw() {
     drawCommon();
@@ -180,7 +181,7 @@
     $("s-paid").textContent = format(paid);
     $("s-due-label").textContent = left < 0 ? "Received more than the contract total" : "Balance remaining";
     $("s-due").textContent = $("jump-total").textContent = format(Math.abs(left));
-    $("jump-total").textContent = total ? format(Math.abs(left)) : format(paid);
+    $("jump-total").textContent = total ? format(Math.abs(left)) : "—";
     $("s-terms").textContent = state.terms;
   }
 

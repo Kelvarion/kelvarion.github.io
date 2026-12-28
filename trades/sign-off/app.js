@@ -170,11 +170,14 @@
       tr.append(el("td", [l.desc || "Item", l.note].filter(Boolean).join(": ")), el("td", l.done ? "Done" : "To finish"));
       return tr;
     }));
-    $("s-total-row").hidden = $("s-paid-row").hidden = $("s-due-row").hidden = !total && !paid;
+    // Without a job total there is no balance to state.
+    $("s-total-row").hidden = $("s-due-row").hidden = !total;
+    $("s-paid-row").hidden = !total && !paid;
     $("s-total").textContent = format(total);
     $("s-paid").textContent = format(paid);
     $("s-due-label").textContent = due < 0 ? "Paid more than the total" : "Balance due";
-    $("s-due").textContent = $("jump-total").textContent = format(Math.abs(due));
+    $("s-due").textContent = format(Math.abs(due));
+    $("jump-total").textContent = total ? format(Math.abs(due)) : "—";
 
     const link = safePayLink(state.payLink);
     $("link-error").hidden = !state.payLink.trim() || !!link;
