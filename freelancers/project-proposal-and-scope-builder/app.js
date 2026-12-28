@@ -36,7 +36,7 @@
       if (!isText(data[f], MAX_TEXT)) return null;
       out[f] = data[f];
     }
-    if (!data.items.every((i) => i && ["desc", "when", "price"].every((k) => isText(i[k], MAX_CELL)))) return null;
+    if (!data.items.every((i) => i && ["desc", "when"].every((k) => isText(i[k], MAX_CELL)) && (i.price === undefined || isText(i.price, MAX_CELL)))) return null;
     out.items = data.items.map(({ desc, when, price }) => ({ desc, when, price }));
     return out;
   }
@@ -54,11 +54,11 @@
       raw = localStorage.getItem(KEY);
       const saved = raw && clean(JSON.parse(raw));
       // Keep unreadable data aside instead of letting the next save destroy it.
-      if (raw && !saved) localStorage.setItem(KEY + ".unreadable", raw);
+      if (raw && !saved) (localStorage.setItem(KEY + ".unreadable", raw), window.QuoteCalc.lost());
       return saved || defaults();
     } catch {
       try {
-        if (raw) localStorage.setItem(KEY + ".unreadable", raw);
+        if (raw) (localStorage.setItem(KEY + ".unreadable", raw), window.QuoteCalc.lost());
       } catch { /* storage is off */ }
       return defaults();
     }
@@ -123,7 +123,7 @@
       const row = $("item-row").content.firstElementChild.cloneNode(true);
       for (const input of row.querySelectorAll("[data-k]")) {
         const k = input.dataset.k;
-        input.value = item[k];
+        window.QuoteCalc.fill(input, item[k]);
         input.maxLength = MAX_CELL;
         input.addEventListener("input", () => {
           item[k] = input.value;
@@ -199,7 +199,7 @@
     drawHistory();
   }
 
-  const title = (d) => [d.client || "no client name", d.title || "untitled", format(total(d.items))].join(", ");
+  const title = (d) => [d.client || "no client name", d.title || "untitled", window.QuoteCalc.gaps(d) ? "a number is missing" : format(total(d.items))].join(", ");
   // What makes two proposals differ, leaving out the sender's details.
   const content = (d) => JSON.stringify(Object.keys(defaults()).filter((f) => !PROFILE_FIELDS.includes(f)).map((f) => d[f]));
   const unsaved = () => !!(state.client || state.title || ready()) && !readHistory().some((d) => content(d) === content(state));

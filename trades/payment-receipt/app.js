@@ -10,6 +10,8 @@
   const MAX_CELL = 300;
   const MAX_LINES = 100;
 
+  // The numbers a draft has always held. One that is missing is asked for.
+  const NUMBERS = ["total"];
   const blankLine = (kind = "Deposit") => ({ date: "", kind, method: "", amount: "" });
   const defaults = () => ({
     total: "", receiptNo: "", client: "", address: "", contract: "", description: "",
@@ -31,7 +33,11 @@
       const data = JSON.parse(raw);
       const out = defaults();
       for (const key of Object.keys(out)) {
-        if (key === "lines" || data[key] === undefined) continue;
+        if (key === "lines") continue;
+        if (data[key] === undefined) {
+          if (NUMBERS.includes(key)) out[key] = undefined;
+          continue;
+        }
         if (typeof data[key] !== "string" || data[key].length > MAX_TEXT) return null;
         out[key] = data[key];
       }
@@ -39,7 +45,10 @@
       out.lines = data.lines.map((l) => {
         const line = blankLine();
         for (const k of Object.keys(line)) {
-          if (l[k] === undefined) continue;
+          if (l[k] === undefined) {
+            if (k === "amount") line[k] = undefined;
+            continue;
+          }
           if (typeof l[k] !== "string" || l[k].length > MAX_CELL) throw new Error("bad line");
           line[k] = l[k];
         }
@@ -57,7 +66,7 @@
       const raw = localStorage.getItem(KEY);
       const saved = parse(raw);
       // Keep unreadable data aside instead of letting the next save destroy it.
-      if (raw && !saved) localStorage.setItem(KEY + ".unreadable", raw);
+      if (raw && !saved) (localStorage.setItem(KEY + ".unreadable", raw), window.QuoteCalc.lost());
       return saved || defaults();
     } catch {
       return defaults();
@@ -113,7 +122,7 @@
       const row = $("line-row").content.firstElementChild.cloneNode(true);
       for (const input of row.querySelectorAll("[data-k]")) {
         const k = input.dataset.k;
-        input.value = line[k];
+        window.QuoteCalc.fill(input, line[k]);
         if (input.tagName === "INPUT") input.maxLength = MAX_CELL;
         input.addEventListener("input", () => {
           line[k] = input.value;
@@ -193,7 +202,7 @@
   function render(keep = true) {
     for (const f of fields) {
       if (f.type !== "date") f.maxLength = MAX_TEXT;
-      f.value = state[f.dataset.field];
+      window.QuoteCalc.fill(f, state[f.dataset.field]);
     }
     drawLines();
     if (keep) update();

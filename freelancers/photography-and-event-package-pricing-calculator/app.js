@@ -14,7 +14,7 @@
     const out = defaults();
     let saved = null;
     try {
-      saved = JSON.parse(localStorage.getItem(KEY));
+      saved = window.QuoteCalc.draft(KEY);
     } catch {
       // Storage is off or the draft cannot be read: start from the example.
     }

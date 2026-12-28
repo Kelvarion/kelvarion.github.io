@@ -23,8 +23,8 @@
   };
 
   const text = (v) => typeof v === "string" && v.length <= MAX_TEXT;
-  const isClient = (c) => c && CLIENT_FIELDS.every((f) => text(c[f])) && Array.isArray(c.entries) && c.entries.length <= MAX_ENTRIES
-    && c.entries.every((e) => e && text(e.date) && text(e.desc) && text(e.hours));
+  const isClient = (c) => c && CLIENT_FIELDS.every((f) => text(c[f]) || (c[f] === undefined && ["hours", "fee", "rate"].includes(f))) && Array.isArray(c.entries) && c.entries.length <= MAX_ENTRIES
+    && c.entries.every((e) => e && text(e.date) && text(e.desc) && (e.hours === undefined || text(e.hours)));
 
   function parse(raw) {
     try {
@@ -51,7 +51,7 @@
       raw = localStorage.getItem(KEY);
       const saved = raw && parse(raw);
       // Keep unreadable data aside instead of letting the next save destroy it.
-      if (raw && !saved) localStorage.setItem(KEY + ".unreadable", raw);
+      if (raw && !saved) (localStorage.setItem(KEY + ".unreadable", raw), window.QuoteCalc.lost());
       if (saved) return saved;
     } catch { /* storage is off */ }
     return { clients: [newClient()], active: 0 };
@@ -126,7 +126,7 @@
   function render() {
     for (const f of clientFields) {
       if (f.type !== "date") f.maxLength = MAX_TEXT;
-      f.value = client()[f.dataset.client];
+      window.QuoteCalc.fill(f, client()[f.dataset.client]);
     }
     for (const f of youFields) f.value = you[f.dataset.you];
     draw();

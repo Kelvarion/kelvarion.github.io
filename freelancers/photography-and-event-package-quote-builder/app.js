@@ -21,6 +21,8 @@
     d.setDate(d.getDate() + offset);
     return [d.getFullYear(), d.getMonth() + 1, d.getDate()].map((n) => String(n).padStart(2, "0")).join("-");
   };
+  // The numbers a draft has always held. One that is missing is asked for.
+  const NUMBERS = ["hours", "rate", "flat", "taxPct", "retainerPct"];
   const defaults = () => ({
     client: "", clientEmail: "", eventType: "Wedding", eventDate: "", venue: "", hours: "", rate: "", flat: "", taxPct: "", retainerPct: "",
     balanceDue: "", expires: day(30), notes: "", biz: "", phone: "", email: "", addons: [],
@@ -32,11 +34,15 @@
     if (!data || typeof data !== "object" || !Array.isArray(data.addons) || data.addons.length > MAX_ITEMS) return null;
     const out = defaults();
     for (const f of Object.keys(out)) {
-      if (f === "addons" || data[f] === undefined) continue;
+      if (f === "addons") continue;
+      if (data[f] === undefined) {
+        if (NUMBERS.includes(f)) out[f] = undefined;
+        continue;
+      }
       if (!isText(data[f], MAX_TEXT)) return null;
       out[f] = data[f];
     }
-    if (!data.addons.every((a) => a && ["desc", "qty", "price"].every((k) => isText(a[k], MAX_CELL)))) return null;
+    if (!data.addons.every((a) => a && isText(a.desc, MAX_CELL) && ["qty", "price"].every((k) => a[k] === undefined || isText(a[k], MAX_CELL)))) return null;
     out.addons = data.addons.map(({ desc, qty, price }) => ({ desc, qty, price }));
     return out;
   }
@@ -54,11 +60,11 @@
       raw = localStorage.getItem(KEY);
       const saved = raw && clean(JSON.parse(raw));
       // Keep unreadable data aside instead of letting the next save destroy it.
-      if (raw && !saved) localStorage.setItem(KEY + ".unreadable", raw);
+      if (raw && !saved) (localStorage.setItem(KEY + ".unreadable", raw), window.QuoteCalc.lost());
       return saved || defaults();
     } catch {
       try {
-        if (raw) localStorage.setItem(KEY + ".unreadable", raw);
+        if (raw) (localStorage.setItem(KEY + ".unreadable", raw), window.QuoteCalc.lost());
       } catch { /* storage is off */ }
       return defaults();
     }
@@ -118,7 +124,7 @@
       const row = $("addon-row").content.firstElementChild.cloneNode(true);
       for (const input of row.querySelectorAll("[data-k]")) {
         const k = input.dataset.k;
-        input.value = item[k];
+        window.QuoteCalc.fill(input, item[k]);
         input.maxLength = MAX_CELL;
         input.addEventListener("input", () => {
           item[k] = input.value;
@@ -139,7 +145,7 @@
   function render() {
     for (const f of fields) {
       if (f.type !== "date" && f.tagName !== "SELECT") f.maxLength = MAX_TEXT;
-      f.value = state[f.dataset.field];
+      window.QuoteCalc.fill(f, state[f.dataset.field]);
     }
     drawItems();
     draw();
@@ -194,7 +200,7 @@
     drawHistory();
   }
 
-  const title = (d) => [d.client || "no client name", d.eventDate || d.eventType, format(quote(d).total)].join(", ");
+  const title = (d) => [d.client || "no client name", d.eventDate || d.eventType, window.QuoteCalc.gaps(d) ? "a number is missing" : format(quote(d).total)].join(", ");
   // What makes two proposals differ, leaving out the sender's details.
   const content = (d) => JSON.stringify(Object.keys(defaults()).filter((f) => !PROFILE_FIELDS.includes(f)).map((f) => d[f]));
   const unsaved = () => !!(state.client || state.venue || ready()) && !readHistory().some((d) => content(d) === content(state));

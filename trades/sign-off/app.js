@@ -9,6 +9,8 @@
   const MAX_CELL = 300;
   const MAX_LINES = 100;
 
+  // The numbers a draft has always held. One that is missing is asked for.
+  const NUMBERS = ["total", "paid"];
   const blankLine = () => ({ desc: "", note: "", done: false });
   const defaults = () => ({
     total: "", paid: "", payLink: "", payNote: "", client: "", address: "", contract: "", date: "", description: "",
@@ -30,7 +32,11 @@
       const data = JSON.parse(raw);
       const out = defaults();
       for (const key of Object.keys(out)) {
-        if (key === "lines" || data[key] === undefined) continue;
+        if (key === "lines") continue;
+        if (data[key] === undefined) {
+          if (NUMBERS.includes(key)) out[key] = undefined;
+          continue;
+        }
         if (typeof data[key] !== "string" || data[key].length > MAX_TEXT) return null;
         out[key] = data[key];
       }
@@ -55,7 +61,7 @@
       const raw = localStorage.getItem(KEY);
       const saved = parse(raw);
       // Keep unreadable data aside instead of letting the next save destroy it.
-      if (raw && !saved) localStorage.setItem(KEY + ".unreadable", raw);
+      if (raw && !saved) (localStorage.setItem(KEY + ".unreadable", raw), window.QuoteCalc.lost());
       return saved || defaults();
     } catch {
       return defaults();
@@ -198,7 +204,7 @@
   function render(keep = true) {
     for (const f of fields) {
       if (f.type !== "date") f.maxLength = MAX_TEXT;
-      f.value = state[f.dataset.field];
+      window.QuoteCalc.fill(f, state[f.dataset.field]);
     }
     drawLines();
     if (keep) update();

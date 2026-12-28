@@ -17,6 +17,8 @@
     const d = new Date();
     return [d.getFullYear(), d.getMonth() + 1, d.getDate()].map((n) => String(n).padStart(2, "0")).join("-");
   };
+  // The numbers a draft has always held. One that is missing is asked for.
+  const NUMBERS = ["discount", "taxPct", "paid"];
   const blankLine = () => ({ desc: "", type: "hourly", qty: "", rate: "" });
   const defaults = () => ({
     number: "INV-001", issued: today(), terms: "net15", client: "", clientEmail: "", discount: "", taxPct: "", paid: "", notes: "",
@@ -31,11 +33,11 @@
     for (const f of Object.keys(out)) {
       if (f === "lines") continue;
       if (!isText(data[f], MAX_TEXT)) return null;
-      if (data[f] !== undefined) out[f] = data[f];
+      if (data[f] !== undefined || NUMBERS.includes(f)) out[f] = data[f];
     }
     if (!Object.hasOwn(TERMS, out.terms)) out.terms = "net15";
     if (!data.lines.every((l) => l && typeof l === "object" && ["desc", "qty", "rate"].every((k) => isText(l[k], MAX_CELL)) && Object.hasOwn(TYPES, l.type))) return null;
-    out.lines = data.lines.map((l) => ({ desc: l.desc || "", type: l.type, qty: l.qty || "", rate: l.rate || "" }));
+    out.lines = data.lines.map((l) => ({ desc: l.desc || "", type: l.type, qty: l.qty, rate: l.rate }));
     return out;
   }
 
@@ -52,11 +54,11 @@
       raw = localStorage.getItem(KEY);
       const saved = raw && clean(JSON.parse(raw));
       // Keep unreadable data aside instead of letting the next save destroy it.
-      if (raw && !saved) localStorage.setItem(KEY + ".unreadable", raw);
+      if (raw && !saved) (localStorage.setItem(KEY + ".unreadable", raw), window.QuoteCalc.lost());
       return saved || defaults();
     } catch {
       try {
-        if (raw) localStorage.setItem(KEY + ".unreadable", raw);
+        if (raw) (localStorage.setItem(KEY + ".unreadable", raw), window.QuoteCalc.lost());
       } catch { /* storage is off */ }
       return defaults();
     }
@@ -101,7 +103,7 @@
     $("i-sub").textContent = format(t.subtotal);
     $("i-discount").textContent = "-" + format(t.discount);
     $("i-tax").textContent = format(t.tax);
-    $("i-tax-label").textContent = `Tax (${state.taxPct.trim().replace(/%$/, "")}%)`;
+    $("i-tax-label").textContent = `Tax (${(state.taxPct ?? "").trim().replace(/%$/, "")}%)`;
     $("i-total").textContent = format(t.total);
     $("i-paid").textContent = "-" + format(t.paid);
     $("i-sub-row").hidden = !t.discount && !t.tax;
@@ -144,7 +146,7 @@
       };
       for (const input of row.querySelectorAll("[data-k]")) {
         const k = input.dataset.k;
-        input.value = line[k];
+        window.QuoteCalc.fill(input, line[k]);
         if (k !== "type") input.maxLength = MAX_CELL;
         input.addEventListener("input", () => {
           line[k] = input.value;
@@ -171,7 +173,7 @@
   function render() {
     for (const f of fields) {
       if (f.tagName !== "SELECT" && f.type !== "date") f.maxLength = MAX_TEXT;
-      f.value = state[f.dataset.field];
+      window.QuoteCalc.fill(f, state[f.dataset.field]);
     }
     drawLines();
     draw();
@@ -224,7 +226,7 @@
     drawHistory();
   }
 
-  const title = (d) => [d.number ? "No. " + d.number : "(no number)", d.client || "no client name", format(sum(d).total)].join(", ");
+  const title = (d) => [d.number ? "No. " + d.number : "(no number)", d.client || "no client name", window.QuoteCalc.gaps(d) ? "a number is missing" : format(sum(d).total)].join(", ");
   // What makes two invoices differ, leaving out the sender's details.
   const content = (d) => JSON.stringify([d.number, d.issued, d.terms, d.client, d.clientEmail, d.discount, d.taxPct, d.paid, d.notes, d.lines]);
   const unsaved = () => state.lines.some(filled) && !readHistory().some((d) => content(d) === content(state));

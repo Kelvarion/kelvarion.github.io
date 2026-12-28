@@ -39,7 +39,10 @@
       out.lines = data.lines.map((l) => {
         const line = blankLine();
         for (const k of Object.keys(line)) {
-          if (l[k] === undefined) continue;
+          if (l[k] === undefined) {
+            if (k === "qty") line[k] = undefined;
+            continue;
+          }
           if (typeof l[k] !== "string" || l[k].length > MAX_CELL) throw new Error("bad line");
           line[k] = l[k];
         }
@@ -56,7 +59,7 @@
       const raw = localStorage.getItem(KEY);
       const saved = parse(raw);
       // Keep unreadable data aside instead of letting the next save destroy it.
-      if (raw && !saved) localStorage.setItem(KEY + ".unreadable", raw);
+      if (raw && !saved) (localStorage.setItem(KEY + ".unreadable", raw), window.QuoteCalc.lost());
       return saved || defaults();
     } catch {
       return defaults();
@@ -106,7 +109,7 @@
       const row = $("line-row").content.firstElementChild.cloneNode(true);
       for (const input of row.querySelectorAll("[data-k]")) {
         const k = input.dataset.k;
-        input.value = line[k];
+        window.QuoteCalc.fill(input, line[k]);
         input.maxLength = MAX_CELL;
         input.addEventListener("input", () => {
           line[k] = input.value;

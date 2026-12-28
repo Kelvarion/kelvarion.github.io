@@ -10,6 +10,8 @@
   const MAX_ROWS = 20;
   const MAX_TEXT = 100;
 
+  // The numbers a draft has always held. One that is missing is asked for.
+  const NUMBERS = ["minutes", "hourly", "packaging", "overhead", "margin", "multiplier"];
   const blankRow = () => ({ name: "", cost: "" });
   const defaults = () => ({
     product: "", materials: [blankRow()], minutes: "", hourly: "", packaging: "", overhead: "", setup: "",
@@ -22,10 +24,13 @@
     if (!data || typeof data !== "object") return null;
     const out = defaults();
     for (const f of Object.keys(out)) {
-      if (data[f] === undefined) continue;
+      if (data[f] === undefined) {
+        if (NUMBERS.includes(f)) out[f] = undefined;
+        continue;
+      }
       if (f === "materials") {
         const rows = data[f];
-        if (!Array.isArray(rows) || rows.length > MAX_ROWS || !rows.every((r) => r && text(r.name) && text(r.cost))) return null;
+        if (!Array.isArray(rows) || rows.length > MAX_ROWS || !rows.every((r) => r && text(r.name) && (r.cost === undefined || text(r.cost)))) return null;
         out[f] = rows.map(({ name, cost }) => ({ name, cost }));
       } else {
         if (!text(data[f])) return null;
@@ -45,15 +50,17 @@
   // Keep unreadable data aside instead of letting the next save destroy it.
   function read(key, take) {
     let raw = null;
+    const lost = () => key === KEY && window.QuoteCalc.lost();
     try {
       raw = localStorage.getItem(key);
       if (!raw) return null;
-      const good = take(JSON.parse(raw));
-      if (!good) localStorage.setItem(key + ".unreadable", raw);
+      const data = JSON.parse(raw);
+      const good = key === KEY && Array.isArray(data) ? null : take(data);
+      if (!good) (lost(), localStorage.setItem(key + ".unreadable", raw));
       return good;
     } catch {
       try {
-        if (raw) localStorage.setItem(key + ".unreadable", raw);
+        if (raw) (lost(), localStorage.setItem(key + ".unreadable", raw));
       } catch { /* storage is off */ }
       return null;
     }
@@ -120,7 +127,7 @@
         input.dataset.row = key;
         input.maxLength = MAX_TEXT;
         if (key === "cost") input.inputMode = "decimal";
-        input.value = material[key];
+        window.QuoteCalc.fill(input, material[key]);
         input.addEventListener("input", () => {
           state.materials[i] = { ...state.materials[i], [key]: input.value };
           changed();
@@ -145,7 +152,7 @@
   function render() {
     for (const f of fields) {
       f.maxLength = MAX_TEXT;
-      f.value = state[f.dataset.field];
+      window.QuoteCalc.fill(f, state[f.dataset.field]);
     }
     drawRows();
     draw();
@@ -177,6 +184,7 @@
   }
 
   const title = (d) => {
+    if (window.QuoteCalc.gaps(d)) return `${d.product || "no name"}, a number is missing`;
     const c = calculate(d);
     return `${d.product || "no name"}` + (c.retail === null ? "" : `, retail ${format(c.retail)}`);
   };

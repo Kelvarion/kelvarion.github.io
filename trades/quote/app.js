@@ -38,6 +38,8 @@
   const MAX_CELL = 300;
   const MAX_LINES = 200;
 
+  // The numbers a draft has always held. One that is missing is asked for.
+  const NUMBERS = ["markup", "depositPct"];
   const blankLine = () => ({ desc: "", qty: "1", unit: "", unitCost: "", passThrough: false, example: false });
   const defaults = () => ({
     biz: "", phone: "", email: "", license: "", client: "", address: "", number: "1001", validUntil: "", scope: "",
@@ -58,12 +60,12 @@
     if (!data.lines.every(goodLine)) return null;
 
     const out = defaults();
-    for (const f of TEXT_FIELDS) if (data[f] !== undefined) out[f] = data[f];
+    for (const f of TEXT_FIELDS) if (data[f] !== undefined || NUMBERS.includes(f)) out[f] = data[f];
     if (!Object.hasOwn(TRADES, out.trade)) out.trade = "Handyman";
     if (out.docType !== "invoice") out.docType = "quote";
     out.lines = data.lines.map((l) => {
       const line = blankLine();
-      for (const k of Object.keys(line)) if (l[k] !== undefined) line[k] = l[k];
+      for (const k of Object.keys(line)) if (l[k] !== undefined || k === "qty" || k === "unitCost") line[k] = l[k];
       return line;
     });
     return out;
@@ -96,7 +98,7 @@
       const raw = localStorage.getItem(KEY);
       const saved = parse(raw);
       // Keep unreadable data aside instead of letting the next save destroy it.
-      if (raw && !saved) localStorage.setItem(KEY + ".unreadable", raw);
+      if (raw && !saved) (localStorage.setItem(KEY + ".unreadable", raw), window.QuoteCalc.lost());
       return saved || defaults();
     } catch {
       return defaults();
@@ -117,7 +119,7 @@
       for (const input of row.querySelectorAll("[data-k]")) {
         const k = input.dataset.k;
         if (k === "passThrough") input.checked = line[k];
-        else input.value = line[k];
+        else window.QuoteCalc.fill(input, line[k]);
         if (k !== "passThrough") input.maxLength = MAX_CELL;
         input.addEventListener("input", () => {
           line[k] = k === "passThrough" ? input.checked : input.value;
@@ -311,7 +313,7 @@
   function render(keep = true) {
     for (const f of fields) {
       if (f.tagName !== "SELECT" && f.type !== "date") f.maxLength = MAX_TEXT;
-      f.value = state[f.dataset.field];
+      window.QuoteCalc.fill(f, state[f.dataset.field]);
     }
     drawLines();
     if (keep) update();
@@ -328,7 +330,7 @@
       const out = {};
       for (const trade of Object.keys(EXAMPLES)) {
         const lines = raw?.[trade];
-        const ok = Array.isArray(lines) && lines.length && lines.length <= MAX_PRICE_LINES ? clean({ lines }) : null;
+        const ok = Array.isArray(lines) && lines.length && lines.length <= MAX_PRICE_LINES ? clean({ lines }) : null; // only the lines are used
         if (ok) out[trade] = ok.lines.map(({ desc, qty, unit, unitCost, passThrough }) => ({ desc, qty, unit, unitCost, passThrough: !!passThrough, example: false }));
       }
       return out;
@@ -591,7 +593,7 @@
 
   const kind = (d) => (d.docType === "invoice" ? "Invoice" : "Quote");
   const title = (d) => [`${kind(d)} ${d.number ? "No. " + d.number : "(no number)"}`, d.client || "no customer name",
-    format(totals(d.lines, d.markup, d.depositPct).total)].join(", ");
+    window.QuoteCalc.gaps(d) ? "a number is missing" : format(totals(d.lines, d.markup, d.depositPct).total)].join(", ");
   // What makes two versions of a job differ, leaving out the business details.
   const content = (d) => JSON.stringify([TEXT_FIELDS.filter((f) => !PROFILE_FIELDS.includes(f)).map((f) => d[f]), d.lines]);
 

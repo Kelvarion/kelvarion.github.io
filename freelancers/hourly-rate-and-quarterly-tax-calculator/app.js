@@ -22,7 +22,7 @@
   function load() {
     const out = defaults();
     try {
-      const data = JSON.parse(localStorage.getItem(KEY));
+      const data = window.QuoteCalc.draft(KEY);
       for (const key of Object.keys(out)) {
         if (data?.[key] !== undefined) out[key] = typeof data[key] === "string" && data[key].length <= MAX_TEXT ? data[key] : "";
       }

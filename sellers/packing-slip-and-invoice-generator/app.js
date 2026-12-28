@@ -13,6 +13,8 @@
   const SHOP_FIELDS = ["biz", "email", "site", "policy", "note", "gift"];
 
   const today = () => new Date().toLocaleDateString("en-CA");
+  // The numbers a draft has always held. One that is missing is asked for.
+  const NUMBERS = ["shipping", "tax", "discount"];
   const blankLine = () => ({ item: "", qty: "1", price: "" });
   const defaults = () => ({
     number: "", date: today(), method: "", tracking: "", buyer: "", address: "", shipping: "", tax: "", discount: "", note: "",
@@ -25,11 +27,15 @@
     if (!data || typeof data !== "object" || !Array.isArray(data.lines) || data.lines.length > MAX_LINES) return null;
     const out = defaults();
     for (const f of Object.keys(out)) {
-      if (f === "lines" || data[f] === undefined) continue;
+      if (f === "lines") continue;
+      if (data[f] === undefined) {
+        if (NUMBERS.includes(f)) out[f] = undefined;
+        continue;
+      }
       if (!text(data[f])) return null;
       out[f] = data[f];
     }
-    if (!data.lines.every((l) => l && ["item", "qty", "price"].every((k) => text(l[k])))) return null;
+    if (!data.lines.every((l) => l && text(l.item) && ["qty", "price"].every((k) => l[k] === undefined || text(l[k])))) return null;
     out.lines = data.lines.map(({ item, qty, price }) => ({ item, qty, price }));
     return out;
   }
@@ -44,15 +50,17 @@
   // Keep unreadable data aside instead of letting the next save destroy it.
   function read(key, take) {
     let raw = null;
+    const lost = () => key === KEY && window.QuoteCalc.lost();
     try {
       raw = localStorage.getItem(key);
       if (!raw) return null;
-      const good = take(JSON.parse(raw));
-      if (!good) localStorage.setItem(key + ".unreadable", raw);
+      const data = JSON.parse(raw);
+      const good = key === KEY && Array.isArray(data) ? null : take(data);
+      if (!good) (lost(), localStorage.setItem(key + ".unreadable", raw));
       return good;
     } catch {
       try {
-        if (raw) localStorage.setItem(key + ".unreadable", raw);
+        if (raw) (lost(), localStorage.setItem(key + ".unreadable", raw));
       } catch { /* storage is off */ }
       return null;
     }
@@ -119,7 +127,7 @@
       const row = $("line-row").content.firstElementChild.cloneNode(true);
       for (const input of row.querySelectorAll("[data-k]")) {
         const k = input.dataset.k;
-        input.value = line[k];
+        window.QuoteCalc.fill(input, line[k]);
         input.maxLength = MAX_TEXT;
         input.addEventListener("input", () => {
           line[k] = input.value;
@@ -141,7 +149,7 @@
   function render() {
     for (const f of fields) {
       if (f.type !== "date") f.maxLength = MAX_TEXT;
-      f.value = state[f.dataset.field];
+      window.QuoteCalc.fill(f, state[f.dataset.field]);
     }
     $("gift").checked = !!state.gift;
     drawLines();
@@ -178,7 +186,7 @@
     drawHistory();
   }
 
-  const title = (d) => `${d.number || "no number"}, ${d.buyer || "no name"}, ${format(totals(d).total)}`;
+  const title = (d) => `${d.number || "no number"}, ${d.buyer || "no name"}, ${window.QuoteCalc.gaps(d) ? "a number is missing" : format(totals(d).total)}`;
   const unsaved = () => !!(state.number || state.buyer || ready()) && !readHistory().some((d) => JSON.stringify(d) === JSON.stringify(clean(state)));
   const shop = () => Object.fromEntries(SHOP_FIELDS.map((f) => [f, state[f]]));
 

@@ -51,11 +51,11 @@
       raw = localStorage.getItem(KEY);
       const saved = raw && clean(JSON.parse(raw));
       // Keep unreadable data aside instead of letting the next save destroy it.
-      if (raw && !saved) localStorage.setItem(KEY + ".unreadable", raw);
+      if (raw && !saved) (localStorage.setItem(KEY + ".unreadable", raw), window.QuoteCalc.lost());
       return saved || defaults();
     } catch {
       try {
-        if (raw) localStorage.setItem(KEY + ".unreadable", raw);
+        if (raw) (localStorage.setItem(KEY + ".unreadable", raw), window.QuoteCalc.lost());
       } catch { /* storage is off */ }
       return defaults();
     }

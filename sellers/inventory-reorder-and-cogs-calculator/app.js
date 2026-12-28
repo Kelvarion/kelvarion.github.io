@@ -33,15 +33,17 @@
   // Keep unreadable data aside instead of letting the next save destroy it.
   function read(key, take) {
     let raw = null;
+    const lost = () => key === KEY && window.QuoteCalc.lost();
     try {
       raw = localStorage.getItem(key);
       if (!raw) return null;
-      const good = take(JSON.parse(raw));
-      if (!good) localStorage.setItem(key + ".unreadable", raw);
+      const data = JSON.parse(raw);
+      const good = key === KEY && Array.isArray(data) ? null : take(data);
+      if (!good) (lost(), localStorage.setItem(key + ".unreadable", raw));
       return good;
     } catch {
       try {
-        if (raw) localStorage.setItem(key + ".unreadable", raw);
+        if (raw) (lost(), localStorage.setItem(key + ".unreadable", raw));
       } catch { /* storage is off */ }
       return null;
     }

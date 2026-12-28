@@ -25,7 +25,10 @@
 
   function load() {
     const out = defaults();
-    const saved = readJson(KEY);
+    let saved = null;
+    try {
+      saved = window.QuoteCalc.draft(KEY);
+    } catch { /* storage is off */ }
     for (const f of Object.keys(out)) if (saved?.[f] !== undefined) out[f] = typeof saved[f] === "string" && saved[f].length <= MAX_TEXT ? saved[f] : "";
     if (out.mode !== "target") out.mode = "fee";
     return out;

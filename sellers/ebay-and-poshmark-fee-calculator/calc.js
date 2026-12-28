@@ -109,15 +109,56 @@
   const COUNTS = ["views", "downloads", "onHand"];
   let notes = 0;
 
-  // A box a shared link did not hold (scenario.js marks it): it is asked for, never counted as 0.
+  // A box a shared link did not hold (scenario.js marks it) or a saved draft (fill marks it): it is asked for, never counted as 0.
   const lacks = (input) => !!input.dataset.asked && !input.value.trim();
   const REFUSED = "This link could not be read, so none of it was used. Ask the sender for a new link or type the figures yourself.";
   const refused = () => !!document.documentElement.dataset.link;
+  const holder = (input) => (input.dataset.asked === "draft" ? "saved draft" : "link");
+
+  // Puts a saved value in its box. A number the draft does not hold is undefined and stays so, also when the page
+  // saves again, until the visitor types it.
+  function fill(input, value) {
+    input.value = value ?? "";
+    if (value === undefined) input.dataset.asked = "draft";
+    else if (input.dataset.asked === "draft") delete input.dataset.asked;
+  }
+
+  // True when a saved entry lacks a number, in itself or in one of its lines.
+  const gaps = (entry) => Object.values(entry).some((v) => v === undefined || (Array.isArray(v) && v.some((l) => l && typeof l === "object" && Object.values(l).includes(undefined))));
+
+  // What the browser holds under this name, or null. Anything that is not a saved draft is set aside and said in words.
+  function draft(key) {
+    const raw = localStorage.getItem(key);
+    if (!raw) return null;
+    try {
+      const data = JSON.parse(raw);
+      if (data && typeof data === "object" && !Array.isArray(data)) return data;
+    } catch { /* said below */ }
+    lost();
+    localStorage.setItem(key + ".unreadable", raw);
+    return null;
+  }
+
+  // Said once, above the form, when a saved draft cannot be read.
+  function lost() {
+    if (typeof document === "undefined" || document.getElementById("draft-lost")) return;
+    let at = main().querySelector("input, textarea, select");
+    while (at && at.parentElement !== main()) at = at.parentElement;
+    const note = Object.assign(document.createElement("p"), { id: "draft-lost", className: "error" });
+    note.setAttribute("role", "status");
+    note.textContent = "The draft saved in this browser could not be read, so this form starts empty.";
+    if (at) at.before(note);
+    else main().prepend(note);
+    // Some pages open with numbers of their own. The visitor is told whose they are.
+    setTimeout(() => {
+      if ([...main().querySelectorAll("input[inputmode]")].some((i) => i.value.trim() && i.value.trim() !== "1")) note.textContent += " The numbers in it now came with the page. They are not yours.";
+    }, 0);
+  }
 
   // What is wrong with a box, in words, or an empty string.
   function fault(input) {
     if (lacks(input) && input.dataset.last) return `The link says ${input.dataset.last}. Check it with the sender, then type it here`;
-    if (lacks(input)) return (refused() ? "" : "The link did not hold this. ") + "Type it, or 0 if there is none";
+    if (lacks(input)) return (refused() ? "" : `The ${holder(input)} did not hold this. `) + "Type it, or 0 if there is none";
     // Earlier change orders may add up to a credit, so a minus is right in that one box.
     const text = input.dataset.field === "prior" ? input.value.trim().replace(/^-/, "") : input.value;
     if (unread(text)) return "Type a number such as 3.5 or 3 1/2";
@@ -188,11 +229,12 @@
   }
 
   function gone(told, bad) {
+    const from = bad.find(lacks);
     const names = bad.filter(lacks).map((i) => `\u201c${nameOf(i)}\u201d`);
     if (!names.length) return "";
     const all = names.length > 1 ? names.slice(0, -1).join(", ") + " and " + names.at(-1) : names[0];
     const type = names.length > 1 ? "Type them, or 0 where there is none." : "Type it, or 0 if there is none.";
-    return refused() ? `${told ? "" : REFUSED + " "}Still empty: ${all}. ${type}` : `The link did not hold ${all}. ${type}`;
+    return refused() ? `${told ? "" : REFUSED + " "}Still empty: ${all}. ${type}` : `The ${holder(from)} did not hold ${all}. ${type}`;
   }
 
   function sentence(all) {
@@ -322,9 +364,9 @@
   }
 
   // True when none of the texts stops a line: each is empty or a number this tool takes.
-  const fine = (...values) => values.every((v) => !unread(v) && !over(v));
+  const fine = (...values) => values.every((v) => v !== undefined && !unread(v) && !over(v));
 
-  const api = { num, unread, over, fine, toCents, priceLine, totals, settle, format, safePayLink, missing, REFUSED };
+  const api = { num, unread, over, fine, toCents, priceLine, totals, settle, format, safePayLink, missing, REFUSED, fill, gaps, draft, lost };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.QuoteCalc = api;
 })(globalThis);

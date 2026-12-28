@@ -15,6 +15,8 @@
     const d = new Date();
     return [d.getFullYear(), d.getMonth() + 1, d.getDate()].map((n) => String(n).padStart(2, "0")).join("-");
   };
+  // The numbers a draft has always held. One that is missing is asked for.
+  const NUMBERS = ["deposit", "interest"];
   const blankItem = () => ({ category: "Cleaning", desc: "", amount: "" });
   const defaults = () => ({
     tenant: "", address: "", forwarding: "", moveOut: "", date: today(), deposit: "", interest: "", notes: "",
@@ -27,11 +29,15 @@
     if (!data || typeof data !== "object" || !Array.isArray(data.items) || !data.items.length || data.items.length > MAX_ITEMS) return null;
     const out = defaults();
     for (const f of Object.keys(out)) {
-      if (f === "items" || data[f] === undefined) continue;
+      if (f === "items") continue;
+      if (data[f] === undefined) {
+        if (NUMBERS.includes(f)) out[f] = undefined;
+        continue;
+      }
       if (!isText(data[f])) return null;
       out[f] = data[f];
     }
-    if (!data.items.every((i) => i && CATEGORIES.includes(i.category) && isText(i.desc) && isText(i.amount))) return null;
+    if (!data.items.every((i) => i && CATEGORIES.includes(i.category) && isText(i.desc) && (i.amount === undefined || isText(i.amount)))) return null;
     out.items = data.items.map(({ category, desc, amount }) => ({ category, desc, amount }));
     return out;
   }
@@ -49,11 +55,11 @@
       raw = localStorage.getItem(KEY);
       const saved = raw && clean(JSON.parse(raw));
       // Keep unreadable data aside instead of letting the next save destroy it.
-      if (raw && !saved) localStorage.setItem(KEY + ".unreadable", raw);
+      if (raw && !saved) (localStorage.setItem(KEY + ".unreadable", raw), window.QuoteCalc.lost());
       return saved || defaults();
     } catch {
       try {
-        if (raw) localStorage.setItem(KEY + ".unreadable", raw);
+        if (raw) (localStorage.setItem(KEY + ".unreadable", raw), window.QuoteCalc.lost());
       } catch { /* storage is off */ }
       return defaults();
     }
@@ -121,7 +127,7 @@
       const row = $("item-row").content.firstElementChild.cloneNode(true);
       for (const input of row.querySelectorAll("[data-k]")) {
         const k = input.dataset.k;
-        input.value = item[k];
+        window.QuoteCalc.fill(input, item[k]);
         if (k !== "category") input.maxLength = MAX_TEXT;
         input.addEventListener("input", () => {
           item[k] = input.value;
@@ -144,7 +150,7 @@
   function render() {
     for (const f of fields) {
       if (f.type !== "date") f.maxLength = MAX_TEXT;
-      f.value = state[f.dataset.field];
+      window.QuoteCalc.fill(f, state[f.dataset.field]);
     }
     drawItems();
     draw();
@@ -199,7 +205,7 @@
 
   const title = (d) => {
     const [name, cents] = net(sum(d));
-    return [d.tenant || "no tenant name", d.address, `${name.toLowerCase()} ${format(cents)}`].filter(Boolean).join(", ");
+    return [d.tenant || "no tenant name", d.address, window.QuoteCalc.gaps(d) ? "a number is missing" : `${name.toLowerCase()} ${format(cents)}`].filter(Boolean).join(", ");
   };
   // What makes two statements differ, leaving out the landlord's details.
   const content = (d) => JSON.stringify(Object.keys(defaults()).filter((f) => !PROFILE_FIELDS.includes(f)).map((f) => d[f]));
