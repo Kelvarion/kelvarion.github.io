@@ -33,7 +33,7 @@ function draw() {
   else if (n && out.patch) v = 'Patch ready for a part of it. ' + (hand === 1 ? 'One issue needs' : hand + ' issues need') + ' a change by hand.';
   else if (n) v = 'No ready patch for this one. The reason is explained below.';
   else if (w) v = out.kind === 'code' ? 'Your code alone does not show the policies. Compare them with the SQL below.' : 'Nothing is broken. Read the note' + (w === 1 ? '' : 's') + ' below before you go live.';
-  else if (out.error) v = 'The SQL here does not explain the error that you pasted. ' + (out.error === 'recursion' ? 'Look at the policies of the tables that these policies ask.' : out.error === 'type' ? 'Look for a column that is compared with the user ID and is not a uuid.' : 'Look at the request: a missing session, or another user’s ID in the row, gives the same error.');
+  else if (out.error) v = 'The SQL here does not explain the error that you pasted. ' + (out.error === 'recursion' ? 'Look at the policies of the tables that these policies ask.' : out.error === 'type' ? 'Look for a column that is compared with the user ID and is not a uuid.' : out.error === 'grant' ? 'The grant is in it. Check that it ran in this project, and that the request came from a signed-in user.' : out.error === 'using' ? 'The row exists already, and it may belong to another user.' : 'Look at the request: a missing session, or another user’s ID in the row, gives the same error.');
   else if (before !== null) v = 'Fixed. Owners reach their own rows, and nobody else does.';
   else v = 'We found no fault in this SQL. If it still fails, look at the request: a missing session gives the same error.';
   if (!n && !w && !out.error && before !== null && out.tables.some(function (x) { return x.access && (x.access.insert[1] !== 0 || x.access.select[1] !== 0); })) v = 'Fixed. No fault is left in this SQL.';
@@ -59,7 +59,7 @@ document.addEventListener('click', function (e) {
   var b = e.target.closest && e.target.closest('button'); if (!b) return;
   if (b.dataset.ex) { before = null; pick(b.dataset.ex); box.value = EX[b.dataset.ex]; draw(); if (matchMedia('(max-width:860px)').matches) toRead(); }
   else if (b.dataset.copy) copy(b, out.patch);
-  else if (b.id === 'apply') { before = box.value; box.value = box.value.replace(/^--.*violates row-level security.*$/m, '').replace(/\s+$/, '') + '\n\n-- the patch\n' + out.patch + '\n'; draw(); toRead(); }
+  else if (b.id === 'apply') { before = box.value; box.value = box.value.replace(/^(?!\s*(?:create|alter|drop|grant|using|with)\b).*(?:violates row-level security|permission denied for (?:table|relation|view)|infinite recursion detected in policy).*$/gim, '').replace(/\s+$/, '') + '\n\n-- the patch\n' + out.patch + '\n'; draw(); toRead(); }
   else if (b.id === 'undo') { box.value = before; before = null; draw(); }
   else if (b.id === 'clear') { before = null; pick(''); box.value = ''; draw(); box.focus(); }
 });

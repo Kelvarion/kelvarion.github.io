@@ -7,9 +7,10 @@ var ROWS = {
   purchase: ['Financial info', 'Purchase history'], pay: ['Financial info', 'User payment info'],
   inter: ['App activity', 'App interactions'], ugc: ['App activity', 'Other user-generated content'], crash: ['App info and performance', 'Crash logs'], diag: ['App info and performance', 'Diagnostics'],
   perf: ['App info and performance', 'Other app performance data'], uid: ['Personal info', 'User IDs'], email: ['Personal info', 'Email address'], name: ['Personal info', 'Name'], phone: ['Personal info', 'Phone number'],
-  photos: ['Photos and videos', 'Photos'], videos: ['Photos and videos', 'Videos'], voice: ['Audio files', 'Voice or sound recordings'], contacts: ['Contacts', 'Contacts'], calendar: ['Calendar', 'Calendar events']
+  photos: ['Photos and videos', 'Photos'], videos: ['Photos and videos', 'Videos'], voice: ['Audio files', 'Voice or sound recordings'], contacts: ['Contacts', 'Contacts'], calendar: ['Calendar', 'Calendar events'],
+  sms: ['Messages', 'SMS or MMS'], health: ['Health and fitness', 'Health info'], fitness: ['Health and fitness', 'Fitness info'], files: ['Files and docs', 'Files and docs'], apps: ['App activity', 'Installed apps'], music: ['Audio files', 'Music files'], audio: ['Audio files', 'Other audio files']
 };
-var ORDER = ['ids', 'coarse', 'fine', 'inter', 'crash', 'diag', 'perf', 'purchase', 'pay', 'name', 'email', 'phone', 'uid', 'ugc', 'photos', 'videos', 'voice', 'contacts', 'calendar'];
+var ORDER = ['ids', 'coarse', 'fine', 'inter', 'crash', 'diag', 'perf', 'purchase', 'pay', 'name', 'email', 'phone', 'uid', 'ugc', 'photos', 'videos', 'voice', 'music', 'audio', 'files', 'sms', 'contacts', 'calendar', 'health', 'fitness', 'apps'];
 /* d: collected by default, says the maker. m: depends on how you use it. */
 var SDKS = [
   { id: 'admob', name: 'Google Mobile Ads (AdMob)', npm: ['react-native-google-mobile-ads', 'expo-ads-admob', 'react-native-admob', '@react-native-admob/admob'], pub: ['google_mobile_ads', 'firebase_admob'], gradle: /^com\.google\.android\.gms:play-services-ads(-lite|-api)?$|^com\.google\.android\.libraries\.ads\.mobile\.sdk:ads-mobile-sdk$/, cls: /^com\.google\.android\.gms\.ads\.|^com\.google\.android\.libraries\.ads\./,
@@ -50,7 +51,7 @@ var SDKS = [
   { id: 'mixpanel', name: 'Mixpanel', npm: ['mixpanel-react-native'], pub: ['mixpanel_flutter'], gradle: /^com\.mixpanel\.android:/, cls: /^com\.mixpanel\.android\./,
     d: { inter: 'the events that you send', ids: 'a device ID', coarse: 'the IP address, which gives a city. You can switch this off' }, m: { uid: 'the user ID, if you call identify' },
     policy: 'Name Mixpanel and say what you measure.', src: 'https://docs.mixpanel.com/docs/tracking-methods/sdks/android' },
-  { id: 'meta', name: 'Meta (Facebook) SDK', npm: ['react-native-fbsdk-next', 'react-native-fbsdk', 'expo-facebook'], pub: ['facebook_app_events', 'flutter_facebook_auth', 'flutter_facebook_app_events'], gradle: /^com\.facebook\.android:(facebook-|audience-network)/, cls: /^com\.facebook\.(FacebookActivity|FacebookContentProvider|CustomTab|internal\.FacebookInitProvider|ads\.)/,
+  { id: 'meta', name: 'Meta (Facebook) SDK', npm: ['react-native-fbsdk-next', 'react-native-fbsdk', 'expo-facebook', 'react-native-fbads'], adsIf: /audience-?_?network|fbads|^com\.facebook\.ads\./i, pub: ['facebook_audience_network', 'facebook_app_events', 'flutter_facebook_auth', 'flutter_facebook_app_events'], gradle: /^com\.facebook\.android:(facebook-|audience-network)/, cls: /^com\.facebook\.(FacebookActivity|FacebookContentProvider|CustomTab|internal\.FacebookInitProvider|ads\.)/,
     d: { inter: 'installs and app launches, logged by itself', purchase: 'purchases through Google Play, logged by itself', ids: 'the Advertising ID, unless you switch it off' }, m: { email: 'the email address, if people log in with Facebook', name: 'the name, if people log in with Facebook' }, shared: 'Meta uses these events for ads as well, so check “Shared” for each row.', adid: true, ad: true,
     policy: 'Name Meta, the Advertising ID and that events are used for ads.', src: 'https://developers.facebook.com/docs/app-events/getting-started-app-events-android' },
   { id: 'stripe', name: 'Stripe', npm: ['@stripe/stripe-react-native'], pub: ['flutter_stripe', 'stripe_android'], gradle: /^com\.stripe:(stripe|financial|identity|payment|paymentsheet|connect|crypto)/, cls: /^com\.stripe\.android\./,
@@ -84,8 +85,50 @@ PERMS.READ_CALENDAR = { rows: ['calendar'], text: 'Declare calendar events if th
 PERMS.READ_MEDIA_IMAGES = { rows: ['photos'], text: 'Declare photos if they are uploaded. Google also has a separate declaration for broad access to photos and videos.' };
 PERMS.READ_MEDIA_VIDEO = { rows: ['videos'], text: 'Declare videos if they are uploaded. Google also has a separate declaration for broad access to photos and videos.' };
 PERMS.POST_NOTIFICATIONS = { rows: [], text: 'This permission has no row of its own. The push token behind it does: see Device or other IDs.' };
+PERMS.READ_SMS = { rows: ['sms'], text: 'Restricted by Google. Only the default SMS or Assistant app and a few approved uses may ask for it, with a declaration in Play Console. Every other app has to take it out of the manifest. Declare SMS or MMS if any message leaves the phone.', restricted: true };
+PERMS.RECEIVE_SMS = { rows: ['sms'], text: 'Restricted by Google. Only the default SMS or Assistant app and a few approved uses may ask for it, with a declaration in Play Console. Every other app has to take it out of the manifest. Declare SMS or MMS if any message leaves the phone.', restricted: true };
+PERMS.RECEIVE_MMS = { rows: ['sms'], text: 'Restricted by Google. Only the default SMS or Assistant app and a few approved uses may ask for it, with a declaration in Play Console. Every other app has to take it out of the manifest. Declare SMS or MMS if any message leaves the phone.', restricted: true };
+PERMS.RECEIVE_WAP_PUSH = { rows: ['sms'], text: 'Restricted by Google. Only the default SMS or Assistant app and a few approved uses may ask for it, with a declaration in Play Console. Every other app has to take it out of the manifest. Declare SMS or MMS if any message leaves the phone.', restricted: true };
+PERMS.SEND_SMS = { rows: ['sms'], text: 'Restricted by Google. Only the default SMS or Assistant app and a few approved uses may ask for it, with a declaration in Play Console. Every other app has to take it out of the manifest. Declare SMS or MMS if any message leaves the phone.', restricted: true };
+PERMS.WRITE_SMS = { rows: ['sms'], text: 'Restricted by Google. Only the default SMS or Assistant app and a few approved uses may ask for it, with a declaration in Play Console. Every other app has to take it out of the manifest. Declare SMS or MMS if any message leaves the phone.', restricted: true };
+PERMS.READ_CALL_LOG = { rows: ['contacts'], text: 'Restricted by Google. Only the default Phone or Assistant app and a few approved uses may ask for it, with a declaration in Play Console. Every other app has to take it out of the manifest. Google counts call history under Contacts: declare it if any of it leaves the phone.', restricted: true };
+PERMS.WRITE_CALL_LOG = { rows: ['contacts'], text: 'Restricted by Google. Only the default Phone or Assistant app and a few approved uses may ask for it, with a declaration in Play Console. Every other app has to take it out of the manifest. Google counts call history under Contacts: declare it if any of it leaves the phone.', restricted: true };
+PERMS.PROCESS_OUTGOING_CALLS = { rows: ['contacts'], text: 'Restricted by Google. Only the default Phone or Assistant app and a few approved uses may ask for it, with a declaration in Play Console. Every other app has to take it out of the manifest. Google counts call history under Contacts: declare it if any of it leaves the phone.', restricted: true };
+PERMS.BODY_SENSORS = { rows: ['health', 'fitness'], text: 'Google reviews every app that asks for body sensors. Declare health info or fitness info if any reading leaves the phone.' };
+PERMS.BODY_SENSORS_BACKGROUND = { rows: ['health', 'fitness'], text: 'Google reviews every app that asks for body sensors. Declare health info or fitness info if any reading leaves the phone.' };
+PERMS['health.*'] = { rows: ['health', 'fitness'], text: 'Google reviews every app that asks for health data, and has a declaration for it in Play Console. Declare health info or fitness info if any of it leaves the phone.' };
+PERMS.ACTIVITY_RECOGNITION = { rows: ['fitness'], text: 'Declare fitness info if steps or activities leave the phone.' };
+PERMS.QUERY_ALL_PACKAGES = { rows: ['apps'], text: 'Restricted by Google to apps that must know every other app on the phone, with a declaration in Play Console. Declare installed apps if the list leaves the phone.', restricted: true };
+PERMS.MANAGE_EXTERNAL_STORAGE = { rows: ['files'], text: 'Restricted by Google to apps that cannot work without access to all files, with a declaration in Play Console. Declare files and docs if any of them are uploaded.', restricted: true };
+PERMS.REQUEST_INSTALL_PACKAGES = { rows: [], text: 'Restricted by Google to apps whose main purpose includes sending, receiving or installing app packages. It has no row of its own.', restricted: true };
+PERMS.USE_EXACT_ALARM = { rows: [], text: 'Restricted by Google to apps that need exact timing at their core, such as an alarm or a calendar, with a declaration in Play Console. It has no row of its own.', restricted: true };
+PERMS.USE_FULL_SCREEN_INTENT = { rows: [], text: 'From Android 14 on, only alarm and calling apps get this by themselves, and Google has a declaration for it. It has no row of its own.' };
+PERMS.READ_PHONE_NUMBERS = { rows: ['phone'], text: 'Declare the phone number if it leaves the phone.' };
+PERMS.READ_PHONE_STATE = { rows: ['phone', 'ids'], text: 'Declare the phone number or device IDs if the app sends either of them.' };
+PERMS.GET_ACCOUNTS = { rows: ['email'], text: 'The account list usually holds email addresses. Declare them if any leave the phone.' };
+PERMS.WRITE_CONTACTS = { rows: ['contacts'], text: 'Declare contacts if any of them leave the phone.' };
+PERMS.WRITE_CALENDAR = { rows: ['calendar'], text: 'Declare calendar events if they leave the phone.' };
+PERMS.READ_EXTERNAL_STORAGE = { rows: ['photos', 'videos', 'files'], text: 'Opens the shared storage on older Android versions. Declare what the app uploads from it: photos, videos or files.' };
+PERMS.WRITE_EXTERNAL_STORAGE = { rows: ['photos', 'videos', 'files'], text: 'Opens the shared storage on older Android versions. Declare what the app uploads from it: photos, videos or files.' };
+PERMS.READ_MEDIA_VISUAL_USER_SELECTED = { rows: ['photos', 'videos'], text: 'Declare photos or videos if the ones that the user picked are uploaded.' };
+PERMS.READ_MEDIA_AUDIO = { rows: ['music', 'audio'], text: 'Declare music files or other audio files if they are uploaded.' };
+PERMS.ACCESS_MEDIA_LOCATION = { rows: ['fine'], text: 'Lets the app read where a photo was taken. Declare precise location if that leaves the phone.' };
 
-function strip(s) { return s.replace(/<!--[\s\S]*?-->/g, ' ').replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/(^|[\s;{,])\/\/[^\n]*/g, '$1'); }
+/* Takes comments out. A text in quotes stays as it is: in "src/*.ts" the slash and star are a path pattern and start no comment. */
+function strip(s) {
+  var o = '', i = 0, j, e;
+  while (i < s.length) {
+    if (s[i] === '"' || s[i] === "'") {
+      for (j = i + 1; j < s.length && s[j] !== s[i] && s[j] !== '\n'; j++) if (s[j] === '\\') j++;
+      if (s[j] === s[i]) { o += s.slice(i, j + 1); i = j + 1; continue; }
+    }
+    if (s.substr(i, 4) === '<!--') { e = s.indexOf('-->', i + 4); i = e < 0 ? i + 4 : e + 3; o += ' '; }
+    else if (s.substr(i, 2) === '/*') { e = s.indexOf('*/', i + 2); if (e < 0) { o += '/*'; i += 2; } else { i = e + 2; o += ' '; } }
+    else if (s.substr(i, 2) === '//' && (i === 0 || /[\s;{,]/.test(s[i - 1]))) { while (i < s.length && s[i] !== '\n') i++; }
+    else o += s[i++];
+  }
+  return o;
+}
 function braces(s, i) { var d = 0, q = false; for (; i < s.length; i++) { if (s[i] === '"' && s[i - 1] !== '\\') q = !q; if (q) continue; if (s[i] === '{') d++; else if (s[i] === '}' && --d === 0) return i; } return s.length; }
 function read(text) {
   var raw = String(text || '').slice(0, 2000000), s = strip(raw), r = { npm: [], pub: [], gradle: [], perms: {}, removed: {}, cls: [], kinds: [], catalog: false, plugins: [] }, m, re, i;
@@ -116,7 +159,7 @@ function read(text) {
   while ((m = re.exec(s))) { kind('AndroidManifest.xml'); var n = /android:name\s*=\s*["']([^"']+)["']/.exec(m[1]); if (!n) continue; n = short(n[1]); if (/tools:node\s*=\s*["']remove/.test(m[1])) r.removed[n] = true; else r.perms[n] = 'AndroidManifest.xml'; }
   if (/<manifest\b/.test(s)) kind('AndroidManifest.xml');
   if (r.kinds.indexOf('AndroidManifest.xml') >= 0) { re = /<(?:activity|service|receiver|provider|meta-data)\b[^>]*?android:name\s*=\s*["']([^"']+)["']/g; while ((m = re.exec(s))) { m[1].split(':').forEach(function (c) { add(r.cls, c); }); } }
-  if (!r.kinds.length && (m = raw.match(/android\.permission\.[A-Z_]+|com\.google\.android\.gms\.permission\.AD_ID/g))) { m.forEach(function (p) { r.perms[short(p)] = 'the text'; }); kind('permission list'); }
+  if (!r.kinds.length && (m = raw.match(/android\.permission\.(?:health\.)?[A-Z_]+|com\.google\.android\.gms\.permission\.AD_ID/g))) { m.forEach(function (p) { r.perms[short(p)] = 'the text'; }); kind('permission list'); }
   return r;
   function kind(k) { if (r.kinds.indexOf(k) < 0) r.kinds.push(k); }
 }
@@ -133,9 +176,9 @@ function scan(text) {
     if (d.gradle) r.gradle.forEach(function (n) { if (d.gradle.test(n)) { hit.push(n); known[n] = 1; } });
     if (!hit.length) { var c = r.cls.filter(function (n) { return d.cls.test(n); })[0]; if (c) hit.push(c); }
     if (!hit.length) return;
-    out.sdks.push({ def: d, hits: hit }); out.ads = out.ads || !!d.ads; out.account = out.account || !!d.account;
+    out.sdks.push({ def: d, hits: hit }); out.ads = out.ads || !!d.ads || !!(d.adsIf && hit.concat(r.cls).some(function (n) { return d.adsIf.test(n); })); out.account = out.account || !!d.account;
     Object.keys(d.d).forEach(function (k) { row(k, { by: d.name, what: d.d[k], sure: true }, true, d.shared); });
-    Object.keys(d.m).forEach(function (k) { row(k, { by: d.name, what: d.m[k], sure: false }, false, false); });
+    Object.keys(d.m).forEach(function (k) { row(k, { by: d.name, what: d.m[k], sure: false }, false, d.id === 'admob'); });
   });
   var lib = r.npm.concat(r.pub).filter(function (n) { return ADLIB.npm.indexOf(n) >= 0 || ADLIB.pub.indexOf(n) >= 0; }).concat(r.gradle.filter(function (n) { return ADLIB.gradle.test(n); }));
   lib.forEach(function (n) { known[n] = 1; });
@@ -145,16 +188,19 @@ function scan(text) {
   Object.keys(r.perms).forEach(function (p) { seen[p] = { from: 'in ' + r.perms[p], sure: true }; });
   r.npm.forEach(function (n) { (ADDS[n] || []).forEach(function (p) { if (!seen[p]) seen[p] = { from: 'added by ' + n, sure: true }; known[n] = 1; }); });
   if (!seen[AD] && (bringers.length || lib.length)) seen[AD] = { from: 'added by ' + bringers.concat(lib).slice(0, 3).join(', '), sure: true };
+  var health = Object.keys(seen).filter(function (p) { return /^health\./.test(p) && !r.removed[p]; });
+  if (health.length) seen['health.*'] = { from: seen[health[0]].from + ': ' + health.map(function (p) { return p.slice(7); }).join(', '), sure: true };
   Object.keys(PERMS).forEach(function (p) {
     if (!seen[p]) return; if (r.removed[p]) { out.removed = (out.removed || []).concat(p); return; }
-    out.perms.push({ name: p, from: seen[p].from, text: PERMS[p].text, fix: p === AD ? PERMS[p].fix : null, rows: PERMS[p].rows });
-    PERMS[p].rows.forEach(function (k) { row(k, { by: p === AD ? 'AD_ID permission' : p + ' permission', what: p === AD ? 'the app can read the Advertising ID' : 'only if it leaves the phone', sure: p === AD }, p === AD, false); });
+    var by = p === 'health.*' ? 'Health permissions' : p;
+    out.perms.push({ name: by, from: seen[p].from, restricted: !!PERMS[p].restricted, text: PERMS[p].text, fix: p === AD ? PERMS[p].fix : null, rows: PERMS[p].rows });
+    PERMS[p].rows.forEach(function (k) { row(k, { by: p === AD ? 'AD_ID permission' : by === p ? p + ' permission' : by, what: p === AD ? 'the app can read the Advertising ID' : 'only if it leaves the phone', sure: p === AD }, p === AD, false); });
   });
   if (r.removed[AD] && out.sdks.length) out.warnings.push('The AD_ID permission is taken out, so the Advertising ID falls away. Installation IDs from Firebase and others are still a row under Device or other IDs.');
-  if (r.removed[AD] && out.ads) out.warnings.push('Without the Advertising ID, AdMob can only show ads that are not personalised by it. Expect lower earnings.');
+  if (r.removed[AD] && out.sdks.some(function (x) { return x.def.ads; })) out.warnings.push('Without the Advertising ID, AdMob can only show ads that are not personalised by it. Expect lower earnings.');
   if (r.catalog) out.warnings.push('Your Gradle file takes its libraries from a version catalog (<code>libs.…</code>), and the names are not in it. Paste <code>gradle/libs.versions.toml</code> below it.');
   out.rows = ORDER.filter(function (k) { return rows[k]; }).map(function (k) { return rows[k]; });
-  out.otherPerms = Object.keys(seen).filter(function (p) { return !PERMS[p] && !r.removed[p]; });
+  out.otherPerms = Object.keys(seen).filter(function (p) { return !PERMS[p] && !/^health\./.test(p) && !r.removed[p]; });
   out.adid = out.perms.some(function (p) { return p.name === AD; });
   out.total = r.npm.length + r.pub.length + r.gradle.length; out.other = r.npm.concat(r.pub, r.gradle).filter(function (n) { return !known[n] && !/^(react|react-native|expo|react-dom|flutter|cupertino_icons|flutter_lints|meta|intl|path)$/.test(n) && !/^(androidx\.|org\.jetbrains\.kotlin|com\.google\.android\.material:|junit:|com\.google\.android\.gms:play-services-(base|basement|tasks|oss-licenses|measurement-)|com\.google\.firebase:firebase-(bom|common|components|annotations|encoders|datatransport|measurement-connector|iid-interop|.*-interop)|com\.facebook\.react:|firebase_core$|@react-native-firebase\/app$)/.test(n) && !(rows.ids && /firebase-(installations|sessions|config)$/.test(n)); });
   out.empty = !r.kinds.length;
@@ -174,6 +220,7 @@ function decl(o) {
   var a = [];
   a.push(o.adid ? 'Advertising ID declaration: <strong>Yes</strong>, as long as the AD_ID permission is in the merged manifest.' : 'Advertising ID declaration: <strong>No</strong>, if the merged manifest has no AD_ID permission either.');
   if (o.ads) a.push('Ads declaration: <strong>Yes, my app contains ads</strong>.');
+  else if (o.other.length) a.push('Ads declaration: no ad SDK that this tool knows is in here. Say yes if one of the packages it does not know shows ads.');
   a.push('Privacy policy: a public web page, not a PDF, that opens without a login. Link it in Play Console and inside the app. An app that collects nothing needs one too.');
   a.push(o.account ? 'Account deletion: you use a library that can create accounts. If people can sign up in your app, Google wants a way to delete the account in the app, and a web address for it.' : 'Account deletion: only needed if people can create an account in your app.');
   return a;

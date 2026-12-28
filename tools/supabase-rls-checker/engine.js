@@ -74,6 +74,7 @@ function rule(expr, t, found) { // found collects what the rule uses
   if (L === 'true' || L === '1 = 1' || L === '1=1') { found.always = true; return [1, 1, 1]; }
   if (L === 'false') return [0, 0, 0];
   if (L === 'auth.uid() is not null' || /^\(?auth\.role\(\)\)? = 'authenticated'(::text)?$/.test(L) || /^'authenticated'(::text)? = \(?auth\.role\(\)\)?$/.test(L)) { found.anySignedIn = true; return [1, 1, 0]; }
+  if (L === 'auth.uid() is null' || /^\(?auth\.role\(\)\)? = 'anon'(::text)?$/.test(L) || /^'anon'(::text)? = \(?auth\.role\(\)\)?$/.test(L)) { found.noUser = true; return [0, 0, 1]; }
   if (/user_metadata/.test(L)) { found.metadata = true; return ['?', '?', 0]; }
   if (new RegExp('\\bfrom\\s+(?:only\\s+)?(?:public\\s*\\.\\s*)?"?' + t.name.replace(/[^\w]/g, '\\$&') + '"?(?![\\w.])', 'i').test(e)) found.recursion = true;
   var cast = '(?:\\s*::\\s*(\\w+))?', col = '(' + ID + '(?:\\s*\\.\\s*' + ID + '){0,2})';
@@ -91,31 +92,35 @@ function rule(expr, t, found) { // found collects what the rule uses
 }
 
 /* ---------- parsing ---------- */
+function refOf(text) { var m = new RegExp('\\breferences\\s+(' + NAME + ')', 'i').exec(text); return m ? tableKey(m[1].trim()).key : null; }
+function foreign(t, k) { // the column points to a table that is not the list of users, such as accounts
+  var c = t.cols[k], o; if (!c || !c.ref || c.user || /\.(app_)?(users?|profiles?|user_profiles?)$/i.test(c.ref)) return false;
+  o = t.all && t.all[c.ref]; return !(o && o.cols.id && o.cols.id.user);
+}
 function ownerFromColumns(t) {
   var i, k;
-  for (i = 0; i < OWNER_NAMES.length; i++) for (k in t.cols) if (k.toLowerCase() === OWNER_NAMES[i]) return k;
+  for (i = 0; i < OWNER_NAMES.length; i++) for (k in t.cols) if (k.toLowerCase() === OWNER_NAMES[i] && !foreign(t, k)) return k;
   for (k in t.cols) if (t.cols[k].user && k !== 'id') return k;
   return t.cols.id && t.cols.id.user ? 'id' : null;
 }
 function readColumn(t, def) {
   var m = new RegExp('^\\s*(' + ID + ')\\s+([\\s\\S]+)$').exec(def); if (!m) return;
   var r = m[2];
-  t.cols[part(m[1])] = { type: r.trim().toLowerCase().replace(/\s+/g, ' '), user: /references\s+"?auth"?\s*\.\s*"?users/i.test(r), dflt: /default\s+\(?\s*(?:\(\s*select\s+)?auth\s*\.\s*uid\s*\(/i.test(r), needed: /not\s+null/i.test(r) };
+  t.cols[part(m[1])] = { type: r.trim().toLowerCase().replace(/\s+/g, ' '), user: /references\s+"?auth"?\s*\.\s*"?users/i.test(r), ref: refOf(r), dflt: /default\s+\(?\s*(?:\(\s*select\s+)?auth\s*\.\s*uid\s*\(/i.test(r), needed: /not\s+null/i.test(r) };
 }
 function parse(text) {
-  var tables = {}, order = [], sqlSeen = false;
-  function table(raw) { var k = tableKey(raw); if (!tables[k.key]) { tables[k.key] = { key: k.key, name: k.name, sql: k.sql, cols: {}, created: false, rls: null, policies: [] }; order.push(k.key); } return tables[k.key]; }
+  var tables = {}, order = [], sqlSeen = false, grants = [];
+  function table(raw) { var k = tableKey(raw); if (!tables[k.key]) { tables[k.key] = { key: k.key, name: k.name, sql: k.sql, cols: {}, created: false, rls: null, policies: [], all: tables }; order.push(k.key); } return tables[k.key]; }
+  function key(t, d) { var m = new RegExp('foreign\\s+key\\s*\\(\\s*(' + ID + ')\\s*\\)', 'i').exec(d), c = m && t.cols[part(m[1])]; if (c) { c.ref = refOf(d); if (c.ref === 'auth.users') c.user = true; } }
   statements(clean(text)).forEach(function (st) {
+    var g = new RegExp('\\bgrant\\s+([a-z, \\s]+?)\\s+on\\s+(?:table\\s+)?(all\\s+tables\\s+in\\s+schema\\s+' + ID + '|' + NAME + ')\\s+to\\s+([\\s\\S]+)$', 'i').exec(st); if (g) grants.push({ verbs: g[1].toLowerCase(), on: g[2], to: g[3].toLowerCase() });
     var h = /\b(create\s+policy|alter\s+policy|drop\s+policy|create\s+(?:unlogged\s+)?table|alter\s+table)\b/i.exec(st); if (!h) return;
     var s = st.slice(h.index).trim(), m, t, i, j;
     if ((m = new RegExp('^create\\s+(?:unlogged\\s+)?table\\s+(?:if\\s+not\\s+exists\\s+)?(' + NAME + ')\\s*\\(', 'i').exec(s))) {
       i = m[0].length - 1; j = balanced(s, i); if (j < 0) return;
       sqlSeen = true; t = table(m[1]); t.created = true;
       splitTop(s.slice(i + 1, j), /^,/).forEach(function (d) {
-        var fk;
-        if (/^\s*(constraint|primary\s+key|foreign\s+key|unique|check|exclude|like)\b/i.test(d)) {
-          if ((fk = /foreign\s+key\s*\(\s*"?(\w+)"?\s*\)\s*references\s+"?auth"?\s*\.\s*"?users/i.exec(d)) && t.cols[fk[1].toLowerCase()]) t.cols[fk[1].toLowerCase()].user = true;
-        } else readColumn(t, d);
+        if (/^\s*(constraint|primary\s+key|foreign\s+key|unique|check|exclude|like)\b/i.test(d)) key(t, d); else readColumn(t, d);
       });
     } else if ((m = new RegExp('^alter\\s+table\\s+(?:if\\s+exists\\s+)?(?:only\\s+)?(' + NAME + ')\\s+([\\s\\S]+)$', 'i').exec(s))) {
       sqlSeen = true; t = table(m[1]);
@@ -123,6 +128,7 @@ function parse(text) {
         var x;
         if (/^\s*enable\s+row\s+level\s+security/i.test(a)) t.rls = true;
         else if (/^\s*disable\s+row\s+level\s+security/i.test(a)) t.rls = false;
+        else if (/^\s*add\s+(constraint\s+\S+\s+)?foreign\s+key/i.test(a)) key(t, a);
         else if ((x = /^\s*add\s+(?:column\s+)?(?:if\s+not\s+exists\s+)?(?!constraint|primary|foreign|unique|check)([\s\S]+)$/i.exec(a))) readColumn(t, x[1]);
         else if ((x = new RegExp('^\\s*alter\\s+(?:column\\s+)?(' + ID + ')\\s+(?:set\\s+data\\s+)?(set\\s+default|type)\\s+([\\s\\S]+)$', 'i').exec(a)) && t.cols[part(x[1])]) {
           if (/default/i.test(x[2])) t.cols[part(x[1])].dflt = /auth\s*\.\s*uid/i.test(x[3]); else t.cols[part(x[1])].type = x[3].trim().toLowerCase();
@@ -143,6 +149,10 @@ function parse(text) {
       if ((x = /\busing\s*\u0001(\d+)/i.exec(words))) p.using = bits[+x[1]];
       if ((x = /\bwith\s+check\s*\u0001(\d+)/i.exec(words))) p.check = bits[+x[1]];
     }
+  });
+  grants.forEach(function (g) {
+    var every = /^all\s+tables\s+in\s+schema\s+(.+)$/i.exec(g.on);
+    order.forEach(function (k) { if (every ? k.indexOf(part(every[1]) + '.') === 0 : tableKey(g.on.trim()).key === k) (tables[k].grants = tables[k].grants || []).push(g); });
   });
   return { tables: tables, order: order, sqlSeen: sqlSeen };
 }
@@ -221,9 +231,9 @@ function analyse(text) {
   text = String(text || '').slice(0, 400000);
   var parsed = parse(text), code = readCode(text), err = readError(parsed.sqlSeen ? text.replace(/create\s+policy[\s\S]*?;/gi, ' ') : text), out = { tables: [], issues: [], notes: [], patch: '', assumed: [], kind: null };
   /* An error message in the paste. A mere mention of row-level security in a comment is none. */
-  if (err && parsed.sqlSeen && (err.kind !== 'rls' || /violates row-level security|\b42501\b|\b403\b/i.test(text))) out.error = err.kind;
+  if (err && parsed.sqlSeen && (err.kind !== 'rls' || /violates row-level security|\b42501\b|\b403\b/i.test(text))) out.error = err.using ? 'using' : err.kind;
   var storage = code.filter(function (c) { return c.storage; })[0];
-  function virtual(raw) { var k = tableKey(raw); if (!parsed.tables[k.key]) { parsed.tables[k.key] = { key: k.key, name: k.name, sql: k.sql, cols: {}, created: false, rls: true, policies: [], guess: true }; parsed.order.push(k.key); } return parsed.tables[k.key]; }
+  function virtual(raw) { var k = tableKey(raw); if (!parsed.tables[k.key]) { parsed.tables[k.key] = { key: k.key, name: k.name, sql: k.sql, cols: {}, created: false, rls: true, policies: [], guess: true, all: parsed.tables }; parsed.order.push(k.key); } return parsed.tables[k.key]; }
   var isStorage = (storage && !parsed.sqlSeen) || (err && /^(storage\.)?objects$/.test(err.table || ''));
   if (isStorage) return storageAnswer(out, storage, err);
   var calls = code.filter(function (c) { return !c.storage && c.op !== 'select'; });
@@ -247,6 +257,7 @@ function analyse(text) {
     if (!owner && !t.created) { owner = fromPolicy; myCalls.forEach(function (c) { (c.keys || []).forEach(function (k) { if (!owner && OWNER_NAMES.indexOf(k) >= 0) owner = k; }); }); t.policies.forEach(function (p) { if (!owner && p.found.owner) owner = p.found.owner; }); if (!owner && /^(profiles?|users?|user_profiles?)$/i.test(t.name)) owner = 'id'; if (!owner) owner = 'user_id'; if (!fromPolicy && !t.policies.some(function (p) { return p.found.owner; })) assumed = true; }
     if (!owner && fromPolicy) owner = fromPolicy;
     if (!owner) { owner = 'user_id'; noOwner = true; }
+    var elsewhere = noOwner && t.created ? OWNER_NAMES.filter(function (k) { return foreign(t, k); })[0] : null, grantErr = !!(myErr && myErr.kind === 'grant' && !t.guess), after = a;
     var col = t.cols[owner], type = col ? col.type : 'uuid', castable = /^(uuid|text|varchar|character|citext)/.test(type);
 
     /* faults inside single policies */
@@ -257,6 +268,7 @@ function analyse(text) {
       else if (f.noColumn) { gone = true; add('noColumn', 'bad', n + ' names a column that the table does not have', 'There is no column <code>' + esc(f.noColumn) + '</code> in this <code>create table</code>, so the policy cannot be created.'); }
       else if (f.typeClash) { gone = castable || !col; add('typeClash', 'bad', n + ' compares a uuid with ' + esc(t.cols[f.typeClash].type.split(' ')[0]), '<code>auth.uid()</code> is a <code>uuid</code> and <code>' + esc(f.typeClash) + '</code> is not. Postgres stops with “operator does not exist” and the policy is never created.' + (castable ? ' The patch casts the ID to text.' : ' This type cannot hold a Supabase user ID, so the column itself has to become a <code>uuid</code>.')); }
       else if (f.rowId) { gone = true; add('rowId', 'bad', n + ' compares the user with the row’s own id', '<code>id</code> is the number of the row, not of the person, so this is never true. The owner is in <code>' + esc(owner) + '</code>.'); }
+      if (f.owner && foreign(t, f.owner)) add('refOwner', 'warn', n + ' compares the user with the ID of another table', '<code>' + esc(f.owner) + '</code> points to <code>' + esc(t.cols[f.owner].ref) + '</code>. The policy lets the owner in only if the ID there is the user’s own ID. If it is not, nobody passes.');
       if (f.recursion) add('recursion', 'bad', recursionIssue(t.sql).title + ' (' + n + ')', recursionIssue(t.sql).why);
       if (f.metadata) add('metadata', 'bad', n + ' trusts user_metadata', 'Every signed-in user can edit their own <code>user_metadata</code>, so anybody can give themselves the role you check for. Keep roles in <code>app_metadata</code> or in a table that users cannot write.');
       if (p.cmd === 'insert' && !p.broken && p.check == null && p.kind !== 'restrictive') { gone = true; add('noCheck', 'bad', n + ' has no WITH CHECK', 'An insert policy without a condition allows nothing. The insert still fails with 42501.'); }
@@ -265,7 +277,12 @@ function analyse(text) {
         var open = p.found.always || p.cFound.always, any = p.found.anySignedIn || p.cFound.anySignedIn, writes = p.cmd !== 'select', ins = p.cmd === 'insert' || p.cmd === 'all', out3 = p.who[2] && ((p.cmd !== 'insert' && p.u[2] === 1) || (ins && p.c[2] === 1));
         var wide = out3 || (p.who[1] && ((p.cmd !== 'insert' && p.u[1] === 1) || (p.cmd === 'insert' && p.c[1] === 1))), give = !wide && writes && p.cmd !== 'insert' && p.check != null && p.who[1] && p.c[1] === 1 && (p.cmd === 'all' || p.u[0] !== 0);
         var form = p.cmd === 'insert' && (assumed || (noOwner && t.policies.every(function (x) { return !x.found.noColumn && (x.cmd === 'insert' || x.cmd === 'select'); })));
-        if (give) { gone = true; add('giveAway', 'bad', n + ' lets users put rows in someone else’s name', 'The <code>WITH CHECK</code> does not look at the owner. ' + (p.cmd === 'all' ? 'A user can save a row with somebody else in <code>' + esc(owner) + '</code>.' : 'A user can take their own row and change <code>' + esc(owner) + '</code> to another person.')); }
+        var noUser = out3 && !open && (p.found.noUser || p.cFound.noUser), onlyAdds = noUser && p.cmd === 'insert' && form, onlyReads = noUser && !writes && !p.found.owner;
+        if (noUser) {
+          gone = !onlyAdds && !onlyReads;
+          add('noUser', gone ? 'bad' : 'warn', n + ' lets every signed-out visitor in', 'The condition is true for everybody who has no account. So anybody with your public (anon) key can ' + (p.cmd === 'all' ? 'read, add, change and delete rows' : { select: 'read every row', insert: 'add rows', update: 'change every row', 'delete': 'delete every row' }[p.cmd]) + '.' + (gone ? ' The patch takes the policy out.' : onlyReads ? ' That is right only if these rows are public.' : ' That is right only for a contact form or a waiting list.'));
+        }
+        else if (give) { gone = true; add('giveAway', 'bad', n + ' lets users put rows in someone else’s name', 'The <code>WITH CHECK</code> does not look at the owner. ' + (p.cmd === 'all' ? 'A user can save a row with somebody else in <code>' + esc(owner) + '</code>.' : 'A user can take their own row and change <code>' + esc(owner) + '</code> to another person.')); }
         else if (wide && open && writes && !form) { gone = true; add('writeLeak', 'bad', n + ' opens the table for ' + (out3 ? 'everybody' : 'every signed-in user'), (p.cmd === 'insert' || (p.cmd === 'all' && p.u[1] !== 1) ? '<code>true</code> means that the row is never looked at, so rows can be saved in anybody’s name.' : '<code>true</code> means that no row is protected: ' + (p.cmd === 'all' ? 'reading, changing and deleting' : p.cmd === 'update' ? 'changing' : 'deleting') + ' works on the rows of all users.') + (out3 ? (p.roles.indexOf('public') >= 0 ? ' There is no <code>to authenticated</code> limit either, so it works without an account.' : ' The role <code>anon</code> is allowed, so it works without an account.') : '')); }
         else if (wide && open && !writes) add('publicRead', 'warn', n + ' lets ' + (out3 ? 'everybody' : 'every signed-in user') + ' read every row', 'That is right for a blog or a price list. If these rows belong to people, replace it with <code>using ( (select auth.uid()) = ' + esc(show(owner)) + ' )</code>.');
         else if (wide && writes) add('wideWrite', 'warn', n + (form && open ? ' lets ' + (out3 ? 'anybody' : 'every signed-in user') + ' add rows' : ' only asks whether somebody is signed in'), form && open ? 'That is right for a contact form or a waiting list. If each row belongs to a user, it needs an owner column and a check on it.' : 'So every user can write rows that belong to another user. That is right only if everybody shares this table.');
@@ -293,32 +310,54 @@ function analyse(text) {
       else if (!permIns.length) add('insertMissing', 'bad', 'No policy allows an insert', 'There is a policy for ' + (live.map(function (p) { return p.cmd; }).filter(function (c, i, x) { return x.indexOf(c) === i; }).join(' and ') || 'something else') + ', and none for new rows. Every insert fails with “new row violates row-level security policy”.');
       else if (!stopper) add('insertBlocked', 'bad', 'The insert policy turns every row away', 'As written, its condition is never true for the owner of the row.');
     }
+    if (t.rls && !t.guess && myErr && myErr.using && a.update[0] === 0 && !myCalls.some(function (c) { return c.op === 'upsert'; })) {
+      var mayChange = live.some(function (p) { return p.kind === 'permissive' && (p.cmd === 'update' || p.cmd === 'all') && p.who[0] && p.u[0] !== 0; });
+      if (mayChange) { need.readBack = true; add('upsertRead', 'bad', 'The upsert cannot see the row that it has to change', 'The message says <code>(USING expression)</code>. The row exists already, so the upsert became an update. Postgres then needs a <code>SELECT</code> policy too, and no policy here lets the owner read.'); }
+      else { need.update = true; add('upsert', 'bad', 'The UPDATE policy is missing', 'The message says <code>(USING expression)</code>. The row exists already, so the upsert became an update, and no policy here lets the owner change a row.'); }
+    }
     if (t.rls && !t.guess) myCalls.forEach(function (c) {
       if (c.returns && a.select[0] === 0) add('returning', 'bad', 'insert().select() cannot read the row back', 'Your code asks for the new row right after saving it. That needs a <code>SELECT</code> policy, and without one the whole insert fails with the same 42501 message.');
       if (c.op === 'upsert' && a.update[0] === 0) { add('upsert', 'bad', 'The upsert has no UPDATE policy', 'If the row exists already, an upsert is an update. It then fails with “(USING expression)” in the message.'); need.update = true; }
     });
     myCalls.forEach(function (c) { if ((c.op === 'insert' || c.op === 'upsert') && c.keys && c.keys.length && c.keys.indexOf(owner) < 0 && !(col && col.dflt) && !noOwner) add('noOwnerSent', 'warn', 'Your code does not send ' + esc(owner), (t.guess ? 'If the column has no default, the' : 'The') + ' row arrives with an empty owner. Then <code>auth.uid() = ' + esc(owner) + '</code> is not true and the insert is refused. The patch lets the database fill it in.'); });
 
+    var granted = grantErr && (t.grants || []).some(function (g) { return /\bauthenticated\b|\bpublic\b/.test(g.to) && (/\ball\b/.test(g.verbs) || CMDS.every(function (c) { return (a[c][0] === 0 && a[c][1] === 0) || g.verbs.indexOf(c) >= 0; })); });
+    if (grantErr && !granted) add('grant', 'bad', 'The role has no grant on this table', '');
     /* build the patch, then test it on the same rules */
-    var bad = mine.filter(function (x) { return x.level === 'bad'; }), taken2 = t.policies.filter(function (p) { return drop.indexOf(p) < 0; });
+    var bad = mine.filter(function (x) { return x.level === 'bad'; });
+    if (elsewhere && bad.some(function (x) { return x.id !== 'grant'; })) { add('askOwner', 'bad', 'Which column holds the user?', '<code>' + esc(elsewhere) + '</code> points to <code>' + esc(t.cols[elsewhere].ref) + '</code>, so it holds the ID of another table and not the ID of the signed-in user. We write no owner policy on it. If each row belongs to one user, add a column that references <code>auth.users</code> and paste the SQL again. If people reach the row through <code>' + esc(t.cols[elsewhere].ref) + '</code>, the policy has to look up there who belongs to it.'); bad = mine.filter(function (x) { return x.level === 'bad'; }); }
+    else elsewhere = null;
+    var taken2 = t.policies.filter(function (p) { return drop.indexOf(p) < 0; });
     taken = taken2.map(function (p) { return p.name; });
-    var hands = bad.some(function (x) { return x.id === 'recursion' || x.id === 'metadata'; }), fixable = castable && !hands && (bad.length || t.guess) && !(myErr && myErr.kind === 'grant' && t.guess);
+    var hands = bad.some(function (x) { return x.id === 'recursion' || x.id === 'metadata'; }), fixable = castable && !hands && !elsewhere && (bad.length || t.guess) && !(myErr && myErr.kind === 'grant' && t.guess);
+    if (elsewhere) { // close what is open, and leave the owner to the visitor
+      if (t.rls === false) sql.push('alter table ' + t.sql + ' enable row level security;');
+      drop.forEach(function (p) { sql.push('drop policy if exists ' + q(p.name) + ' on ' + t.sql + ';'); });
+    }
     if (fixable) {
       if (t.rls === false) sql.push('alter table ' + t.sql + ' enable row level security;');
       var addAt = sql.length, adds = '-- The table has no owner column yet. Rows that exist already stay without an owner.\nalter table ' + t.sql + '\n  add column user_id uuid references auth.users (id) default auth.uid();';
-      if (!noOwner && owner !== 'id' && !(col && col.dflt) && (t.guess ? need.insert : true) && (bad.some(function (x) { return /insert|zero|blocked|noCheck|norls/i.test(x.id); }) || mine.some(function (x) { return x.id === 'noOwnerSent'; }))) sql.push('-- Lets the app leave ' + owner + ' out. The database fills it in.\nalter table ' + t.sql + '\n  alter column ' + show(owner) + ' set default auth.uid()' + (/^uuid/.test(type) ? '' : '::text') + ';');
+      if (!noOwner && owner !== 'id' && !foreign(t, owner) && !(col && col.dflt) && (t.guess ? need.insert : true) && (bad.some(function (x) { return /insert|zero|blocked|noCheck|norls/i.test(x.id); }) || mine.some(function (x) { return x.id === 'noOwnerSent'; }))) sql.push('-- Lets the app leave ' + owner + ' out. The database fills it in.\nalter table ' + t.sql + '\n  alter column ' + show(owner) + ' set default auth.uid()' + (/^uuid/.test(type) ? '' : '::text') + ';');
       drop.forEach(function (p) { sql.push('drop policy if exists ' + q(p.name) + ' on ' + t.sql + ';'); });
       if (!t.guess) {
-        var sim = { key: t.key, name: t.name, sql: t.sql, cols: t.cols, created: t.created, rls: true, policies: taken2 }, b = access(sim);
+        var sim = { key: t.key, name: t.name, sql: t.sql, cols: t.cols, created: t.created, rls: true, policies: taken2, all: t.all }, b = after = access(sim);
         CMDS.forEach(function (c) {
           var lost = drop.some(function (p) { return p.cmd === c || p.cmd === 'all'; });
-          if (b[c][0] === 0 && (lost || c === 'insert' || !t.policies.length || (c === 'select' && (b.insert[0] === 0 || need.update || mine.some(function (x) { return x.id === 'returning'; }))) || (c === 'update' && need.update))) need[c] = true;
+          if (b[c][0] === 0 && (lost || c === 'insert' || !t.policies.length || (c === 'select' && (b.insert[0] === 0 || need.update || need.readBack || mine.some(function (x) { return x.id === 'returning'; }))) || (c === 'update' && need.update))) need[c] = true;
         });
         access(t);
       }
       if (noOwner && CMDS.some(function (c) { return need[c]; })) { sql.splice(addAt, 0, adds); addedColumn = true; }
       CMDS.forEach(function (c) { if (need[c]) sql.push(ownPolicy(t, c, owner, type, taken)); });
       if (!need.insert && !need.select && !need.update && !need['delete'] && !drop.length && t.rls !== false && !mine.some(function (x) { return x.id === 'noOwnerSent'; })) sql = [];
+    }
+    if (grantErr && !granted) {
+      var verbs = CMDS.filter(function (c) { return need[c] || after[c][0] !== 0 || after[c][1] !== 0; }), safe = !hands && !elsewhere && verbs.length && (t.rls || fixable), issue = mine.filter(function (x) { return x.id === 'grant'; })[0];
+      if (safe) {
+        if (t.rlsUnseen) sql.unshift('alter table ' + t.sql + ' enable row level security;');
+        sql.push('grant ' + verbs.join(', ') + ' on table ' + t.sql + ' to authenticated;');
+      }
+      issue.why = '“permission denied for table” comes before any policy is looked at. The role was never given the right to use the table at all. Newer Supabase projects do not grant it by themselves. ' + (safe ? 'The patch grants what the policies allow, and nothing else.' + (after.select[2] !== 0 ? ' Signed-out visitors have the role <code>anon</code>. If they should read this table, run <code>grant select on table ' + esc(t.sql) + ' to anon;</code> too.' : '') : '<strong>Repair the policies first.</strong> A grant gives every signed-in user the table as far as its policies allow, so we do not write it before they are right.');
     }
     if (assumed && sql.length && !(myErr && myErr.kind === 'grant')) out.assumed.push('We cannot see your columns, so the patch assumes that the owner is in <code>' + esc(owner) + '</code> with the type <code>uuid</code>. Change the name if yours is different.' + (t.name === 'your_table' ? ' Put your table’s name in place of <code>your_table</code> too.' : ''));
     if (addedColumn) out.assumed.push('<code>' + esc(t.sql) + '</code> has no column for the owner. The patch adds one, which is right if each row belongs to a user, and wrong for shared data.');
@@ -342,7 +381,7 @@ function storageAnswer(out, call, err) {
 function finish(out, patches) {
   out.patch = patches.join('\n\n'); out.bad = out.issues.filter(function (i) { return i.level === 'bad'; }).length; out.warn = out.issues.length - out.bad;
   out.open = out.tables.reduce(function (n, t) { return n + (t.access ? CMDS.reduce(function (k, c) { return k + t.access[c].filter(function (v) { return v === '?'; }).length; }, 0) : 0); }, 0);
-  out.byHand = out.issues.filter(function (i) { return i.id === 'recursion' || i.id === 'metadata' || i.id === 'restrictiveBlock'; }).length;
+  out.byHand = out.issues.filter(function (i) { return i.id === 'recursion' || i.id === 'metadata' || i.id === 'restrictiveBlock' || i.id === 'askOwner'; }).length;
   return out;
 }
 function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }

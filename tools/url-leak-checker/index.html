@@ -40,7 +40,7 @@ A leak link is a URL that carries more than the page: sign-in tokens, email addr
 <h3>Shorter version</h3>
 <pre class="out" id="safe"></pre>
 <div class="btnrow"><button type="button" class="btn small" id="copy">Copy shorter version</button><span class="note" id="status" role="status"></span></div>
-<p class="note">Everything after the ? and the # is removed, along with any sign-in name. The page may not open without them, and the path can still identify someone, so read it before you send it.</p>
+<p class="note">Everything after the ? and the # is removed, along with any sign-in name and anything after a ; in the path. The page may not open without them, and the path can still identify someone, so read it before you send it.</p>
 </section>
 
 <h2>Questions</h2>
@@ -66,7 +66,26 @@ A leak link is a URL that carries more than the page: sign-in tokens, email addr
 <script>
 (function () {
   var $ = function (id) { return document.getElementById(id); };
-  var NAMES = /(token|key|secret|auth|session|sess|sid|sig|signature|code|pass|pwd|otp|jwt|ticket|invite|reset|magic|access|refresh|credential)/i;
+  // A name is read word by word, so "keyboard", "postcode" and "design" are not taken for key, code and sig.
+  var STRONG = /token|secret|session|sessid|signature|passw|passphrase|passcode|passkey|credential|jwt|oauth/, WORD = /^(key|keys|auth|sess|sid|sig|code|codes|pass|pwd|t?otp|ticket|invite|invitation|reset|magic|access|refresh|verifier)\d*$/;
+  var JOINED = /^(auth(?!or)\w+|(access|magic|refresh|reset|invite|login|ticket)(id|link|code|hash)|(auth|login|access|invite|reset|pin|pass|security|verify|verification|confirm|confirmation|activation|share)code|\w+sid|(?!mon|don|tur|hoc|joc|whis|croc)\w{2,}key)$/;
+  var PLAINCODE = /^(country|post|postal|zip|area|lang|language|currency|error|status|colou?r)$/;
+  var UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  function secret(name) {
+    var p = name.replace(/([a-z\d])([A-Z])/g, '$1 $2').replace(/([A-Z]+)([A-Z][a-z])/g, '$1 $2').toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
+    return p.some(function (w, i) { return !(/^codes?$/.test(w) && PLAINCODE.test(p[i - 1] || '')) && (STRONG.test(w) || WORD.test(w) || JOINED.test(w)); });
+  }
+  function isSession(name) { return /sess|sid$/i.test(name); }
+  function random(s) { return UUID.test(s) || LONG.test(s); }
+  // An address or a list of parameters inside a value: the name of the first token in it.
+  function inside(v) {
+    var m, re = /(?:^|[?&#;])([^=&#?;\/]+)=([^&#;]+)/g, d = dec(v), found = '';
+    while (!found && (m = re.exec(d))) if (secret(m[1]) || random(m[2])) found = m[1];
+    if (!found && /[\/?&#=]/.test(d)) d.split(/[\/?&#=;]+/).forEach(function (s) { if (!found && random(s) && !words(s)) found = short(s); });
+    return found;
+  }
+  // Ordinary words with hyphens, such as a page title. A part that mixes letters and digits more than once is no title.
+  function words(s) { return !UUID.test(s) && /^[a-z0-9]+(-[a-z0-9]+){2,}$/.test(s) && s.split('-').filter(function (w) { return w.length > 3 && /\d/.test(w) && /[a-z]/.test(w); }).length < 2; }
   var PERSON = /(e-?mail|user|name|phone|account|acct|customer|client|order|invoice|member|patient|address|zip|dob|^id$|_id$|Id$)/;
   var EMAIL = /[^\s@/=&]+@[^\s@/=&]+\.[a-z]{2,}/i;
   var LONG = /^(?=.*\d)(?=.*[A-Za-z])[A-Za-z0-9_\-.=]{20,}$/;
@@ -86,29 +105,37 @@ A leak link is a URL that carries more than the page: sign-in tokens, email addr
     if (u.username || u.password) hit('bad', 'A sign-in name or password is written into the link. Do not share it.');
     if (u.protocol === 'file:') hit('warn', 'A file on a computer. The folder names often include the user name, and nobody else can open it.');
     if (u.protocol === 'http:') hit('warn', 'Not encrypted (http, not https).');
-    u.search.slice(1).split('&').filter(Boolean).forEach(function (pair) {
-      var i = pair.indexOf('='), k = dec(i < 0 ? pair : pair.slice(0, i)), v = i < 0 ? '' : dec(pair.slice(i + 1));
+    function readPair(pair) {
+      var i = pair.indexOf('='), k = dec(i < 0 ? pair : pair.slice(0, i)), v = i < 0 ? '' : dec(pair.slice(i + 1)), nested;
       if (EMAIL.test(v) || EMAIL.test(k)) hit('bad', '"' + k + '" holds an email address: ' + short(v || k));
-      else if (NAMES.test(k) && v) hit('bad', '"' + k + '" looks like a token or password. It may let someone else open this page.');
-      else if (LONG.test(v)) hit('bad', '"' + k + '" holds a long random string, which is often a token.');
+      else if (secret(k) && v) hit('bad', '"' + k + '" looks like a token or password. It may let someone else open this page.');
+      else if (random(v)) hit('bad', '"' + k + '" holds a long random string, which is often a token.');
+      else if ((nested = inside(v))) hit('bad', '"' + k + '" holds another address or list with a token in it (' + nested + '). It may let someone else open that page.');
       else if (/^utm_|^(fbclid|gclid|msclkid|mc_eid|igshid)$/i.test(k)) hit('warn', '"' + k + '" is a tracking tag. It can show where you got the link.');
       else if (/^(q|query|search|s)$/i.test(k) && v) hit('warn', '"' + k + '" shows what was searched for: ' + short(v));
       else if (PERSON.test(k) && v) hit('warn', '"' + k + '" may identify a person or record: ' + short(v));
       else hit('warn', '"' + k + '" is extra information: ' + (v ? short(v) : '(no value)'));
-    });
+    }
+    u.search.slice(1).split('&').filter(Boolean).forEach(readPair);
     if (u.hash.length > 1) {
       var h = dec(u.hash.slice(1));
-      if (EMAIL.test(h) || NAMES.test(h) || LONG.test(h)) hit('bad', 'The part after # looks like it holds a token or personal data.');
+      if (EMAIL.test(h) || secret(h) || random(h) || inside(h)) hit('bad', 'The part after # looks like it holds a token or personal data.');
       else hit('warn', 'The part after # names a place or view in the page: ' + short(h));
     }
     u.pathname.split('/').filter(Boolean).forEach(function (seg) {
-      var s = dec(seg);
+      // After a semicolon a path can carry parameters of its own, such as ;jsessionid=...
+      var bits = seg.split(/;|%3b/i), s = dec(bits[0]);
+      bits.slice(1).filter(Boolean).forEach(function (pair) {
+        var i = pair.search(/=|%3d/i), k = dec(i < 0 ? pair : pair.slice(0, i));
+        if (isSession(k) && i > 0) hit('bad', '"' + k + '" in the path holds a session ID. It may let someone else in as you. The shorter version leaves it out.');
+        else readPair(pair.replace(/%3d/i, '='));
+      });
       if (EMAIL.test(s)) hit('bad', 'The path holds an email address: ' + short(s) + '. The shorter version still includes it.');
-      else if (LONG.test(s) && !/^[a-z0-9]+(-[a-z0-9]+){2,}$/.test(s)) hit('bad', 'The path holds a long random string (' + short(s) + '), which may be a share or reset token. The shorter version still includes it.');
+      else if (random(s) && !words(s)) hit('bad', 'The path holds a long random string (' + short(s) + '), which may be a share or reset token. The shorter version still includes it.');
       else if (/^\d{4,}$/.test(s)) hit('warn', 'The path holds a number that may be a record ID: ' + s);
     });
     if (!hits) add(list, 'good', 'No common warning signs found. Read the path yourself anyway.');
-    $('safe').textContent = u.protocol === 'file:' ? 'file: ' + (u.pathname.split('/').pop() || '') : u.protocol + '//' + u.host + u.pathname;
+    $('safe').textContent = u.protocol === 'file:' ? 'file: ' + (u.pathname.split('/').pop() || '') : u.protocol + '//' + u.host + u.pathname.replace(/(;|%3b)[^\/]*/gi, '');
   }
   $('u').addEventListener('input', check);
   $('sample').addEventListener('click', function () { $('u').value = 'https://app.example.com/orders/48213/receipt?email=pat%40example.com&token=eyJhbGciOiJIUzI1NiJ9abc123&utm_source=newsletter#card-ending-4242'; check(); });
