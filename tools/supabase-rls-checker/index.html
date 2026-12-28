@@ -3,11 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Supabase RLS checker: fix “new row violates row-level security policy”</title>
-<meta name="description" content="Paste your Supabase table and policies or the 403 error. See what blocks the insert or leaks rows, and copy the SQL fix. Free, and it runs in your browser.">
+<title>Supabase RLS checker: switched off for correction</title>
+<meta name="robots" content="noindex,follow">
+<meta name="description" content="This free checker is switched off while we correct it. If you used it, three things to look at in your own policies.">
 <link rel="canonical" href="https://kelvarionworks.com/tools/supabase-rls-checker/">
-<meta property="og:title" content="Supabase RLS checker: fix “new row violates row-level security policy”">
-<meta property="og:description" content="Paste your Supabase table and policies or the 403 error. See what blocks the insert or leaks rows, and copy the SQL fix. Free, and it runs in your browser.">
+<meta property="og:title" content="Supabase RLS checker: switched off for correction">
+<meta property="og:description" content="This free checker is switched off while we correct it. If you used it, three things to look at in your own policies.">
 <meta property="og:image" content="https://kelvarionworks.com/assets/og.png">
 <meta property="og:url" content="https://kelvarionworks.com/tools/supabase-rls-checker/">
 <meta property="og:type" content="website">
@@ -15,52 +16,28 @@
 <link rel="icon" href="../../client-audit/img/icon.png">
 <link rel="stylesheet" href="../../assets/site.css">
 <link rel="stylesheet" href="../../assets/tools.css">
-<link rel="stylesheet" href="../../assets/scan.css">
-<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "WebApplication", "name": "Supabase RLS policy checker", "url": "https://kelvarionworks.com/tools/supabase-rls-checker/", "description": "Paste your Supabase table and policies or the 403 error. See what blocks the insert or leaks rows, and copy the SQL fix. Free, and it runs in your browser.", "applicationCategory": "DeveloperApplication", "operatingSystem": "Any", "browserRequirements": "Requires JavaScript", "isAccessibleForFree": true, "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}, "publisher": {"@type": "Organization", "name": "Kelvarion Works", "url": "https://kelvarionworks.com/"}}, {"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Free tools", "item": "https://kelvarionworks.com/tools/"}, {"@type": "ListItem", "position": 2, "name": "Supabase RLS checker", "item": "https://kelvarionworks.com/tools/supabase-rls-checker/"}]}]}</script>
 <script defer src="/kw.js"></script><link rel="stylesheet" href="/assets/kwbar.css" id="kwbar-css"><link rel="stylesheet" href="/assets/phone.css" id="phone-css"></head>
 <body><div class="kwbar" role="region" aria-label="Current offers"><a class="kwbar-lead" href="/aeo/" data-track="offerbar_click" data-track-meta="aeo">Stuck in a Lovable/Bolt/Cursor/Expo loop? $80 fixed bug or $95 store rejection fix. Stripe or Fiverr Escrow, async</a><a href="/landlords/" data-track="offerbar_click" data-track-meta="landlords">Free landlord calculators and Excel Lites</a><a href="https://itch.io/s/235184?utm_source=site&amp;utm_campaign=winter_sale_70&amp;utm_content=offerbar" data-track="itch_click" data-track-meta="offerbar" target="_blank" rel="noopener">70% off Godot 4 sale, ends Jan 5</a></div>
 <header class="nav"><nav class="wrap" aria-label="Main"><a class="logo" href="/"><svg viewBox="0 0 1024 1024" aria-hidden="true"><defs><radialGradient id="kwbg" cx="35%" cy="28%" r="78%"><stop offset="0%" stop-color="#142437"/><stop offset="55%" stop-color="#0B121D"/><stop offset="100%" stop-color="#070B12"/></radialGradient><linearGradient id="kwac" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#5EEAD4"/><stop offset="52%" stop-color="#2DD4BF"/><stop offset="100%" stop-color="#0EA5E9"/></linearGradient><linearGradient id="kwst" x1="0%" y1="0%" x2="0%" y2="100%"><stop offset="0%" stop-color="#FFFFFF"/><stop offset="100%" stop-color="#DCE7F3"/></linearGradient></defs><rect width="1024" height="1024" rx="120" fill="url(#kwbg)"/><polygon points="296,248 408,248 408,776 296,776" fill="url(#kwst)"/><polygon points="654,248 776,248 570,504 448,504" fill="url(#kwac)"/><polygon points="448,520 570,520 776,776 654,776" fill="url(#kwst)"/></svg>Kelvarion<span>Works</span></a><input type="checkbox" id="nvt" class="nvt" aria-label="Open menu"><span class="burger" aria-hidden="true"><span></span></span><div class="navlinks"><a href="/trades/">Trades &amp; Contractors</a><a href="/extensions/">Extensions</a><a href="/landlords/">Landlords</a><a href="/studio/">Web Studio</a><a href="/fix/">Fix It</a><a href="/assets/">Game Assets</a><a href="/about/">About</a></div></nav></header>
-<main class="scan">
+<main class="article">
 <p class="note crumbs"><a href="../">Free tools</a> / Supabase RLS checker</p>
-<h1>Supabase RLS policy checker</h1>
-<p class="lede">Paste your table and policies, or the error &ldquo;new row violates row-level security policy&rdquo;. See what blocks the insert or leaks the rows, and copy the SQL that fixes it.</p>
-<noscript><p><strong>This tool needs JavaScript, because it works in your browser and not on a server.</strong></p></noscript>
-<section class="bench" aria-label="Checker">
-<div><p class="lb" id="ex-l">Try an example</p>
-<div class="ex" role="group" aria-labelledby="ex-l"><button type="button" data-ex="insert" aria-pressed="false" data-track="tool_sample" data-track-meta="rls-insert">Missing INSERT WITH CHECK (403)</button><button type="button" data-ex="zero" aria-pressed="false" data-track="tool_sample" data-track-meta="rls-zero">RLS enabled with zero policies</button><button type="button" data-ex="leak" aria-pressed="false" data-track="tool_sample" data-track-meta="rls-leak">Unsafe USING (true) public leak</button></div>
-<label class="lb" for="src">Or paste your own</label>
-<textarea id="src" spellcheck="false" autocapitalize="off" autocomplete="off" placeholder="create table and create policy statements, your .insert() code, or the error text. All of them together works best."></textarea>
-<p class="priv"><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M5 8V5.5a4 4 0 0 1 8 0V8" fill="none" stroke="#ffb020" stroke-width="2"/><rect x="3" y="8" width="12" height="8.5" rx="1.5" fill="#ffb020"/></svg><span><b>Runs 100% in your browser. Nothing you paste leaves your device.</b> We count page views and button clicks, never what you paste.</span></p></div>
-<div class="read" id="read"><p class="lb">Result</p>
-<div id="idle"><p id="nope" class="verdict" hidden>We found no table, policy, Supabase call or known error in this. Paste the SQL that creates the table and its policies.</p>
-<ol class="how"><li>Paste SQL, client code or the error.</li><li>See who can read, add, change and delete.</li><li>Copy the patch and run it in the Supabase SQL editor.</li></ol></div>
-<div id="live" hidden><div class="nums"><div><b id="n1">0</b><span id="l1">issues found</span></div></div>
-<p class="verdict" id="verdict" role="status"></p><p style="margin:-6px 0 14px;font-size:14px;line-height:1.45;color:#c9d2de">This tool reads the SQL you paste. It cannot see your database and cannot prove a policy safe.</p><ul class="brief" id="brief"></ul></div>
-<div class="go"><button type="button" class="amb" id="copy" data-copy="1" hidden data-track="tool_copy" data-track-meta="rls-sql-top">Copy SQL</button><span id="jump" hidden></span><button type="button" class="pln" id="undo" hidden>Back to my SQL</button><button type="button" class="pln" id="clear">Clear</button></div></div>
-</section>
-<div id="results" hidden>
-<section id="find-sec"><h2>What is wrong, and why</h2><ol class="find" id="find"></ol></section>
-<section id="patch-sec"><h2>The fix</h2><p class="sub">Read it first, and try it on a test project or a branch before the live database.</p>
-<div class="code"><div class="bar"><strong>SQL patch</strong><button type="button" class="amb" data-copy="1" data-track="tool_copy" data-track-meta="rls-sql">Copy SQL</button><button type="button" class="pln" id="apply" data-track="tool_apply" data-track-meta="rls">Apply it here and check again</button></div><pre tabindex="0" aria-label="SQL patch"><code id="patch"></code></pre></div></section>
-<ul class="know" id="notes" hidden></ul>
-<section id="who-sec"><h2>Who can do what right now</h2><p class="sub">Read from the SQL above, for requests from your app. It assumes that the API roles have a grant on the table.</p><div id="who"></div></section>
-</div>
-<p class="sr" id="say" role="status"></p>
-<section class="stuck"><h2>Still stuck in a Lovable / Bolt / Supabase auth loop?</h2>
-<p>Send us the error. We write back what we think is wrong and the fixed price, before you pay anything.</p>
-<p class="go"><a class="amb" href="/aeo/#request" data-track="aeo_request_click" data-track-meta="tool-supabase-rls">Send me the error (free check first)</a></p>
-<p class="note">$80 for one bug, fixed in 2 days. By email, no calls. We work on a copy of your code. Full refund if we cannot fix it. Never send passwords or keys.</p></section>
-<h2>Why Supabase answers 403 in place of 201</h2>
-<p>Supabase sends your insert to Postgres. If row-level security is on and no policy accepts the new row, Postgres stops with code <code>42501</code>. The API turns that into <strong>403</strong> for a signed-in user, and <strong>401</strong> for a visitor without a session. An insert that is allowed answers <strong>201 Created</strong>.</p>
-<ul><li><code>USING</code> looks at rows that are already there. <code>WITH CHECK</code> looks at the row that is about to be saved.</li><li>A policy for <code>SELECT</code> never covers an insert.</li><li>A policy <code>FOR ALL</code> with only <code>USING</code> does cover it, because Postgres uses the same rule as the check.</li><li><code>.insert(row).select()</code> reads the new row back, so it needs a <code>SELECT</code> policy too.</li></ul>
-<h2>What this checker can and cannot tell you</h2>
-<ul><li>It understands rules such as <code>true</code>, <code>auth.uid() = user_id</code> and &ldquo;is signed in&rdquo;, also joined with <code>and</code> or <code>or</code>. For your own functions and lookups in other tables it says &ldquo;depends&rdquo;.</li><li>We compared its answers with a real Postgres database on more than a thousand random sets of policies.</li><li>It sees only what you paste. Grants, triggers and policies made elsewhere are not in it. For what your database has now, run the query below.</li></ul>
-<pre><code>select tablename, policyname, roles, cmd, qual, with_check
+<h1>The Supabase RLS checker is switched off</h1>
+<p class="lede">We are correcting it. On December 28, 2026 we tested it against a real PostgreSQL database, and some of its answers and patches were wrong.</p>
+<h2>If you used it, please look at these three things</h2>
+<ol>
+<li><strong>You ran a patch that added an INSERT policy to a table that only had a read policy</strong> (roles, team members, credits or balances). Remove that policy, unless users are meant to add their own rows there. With it, a signed-in user could make themselves an admin or give themselves a balance.</li>
+<li><strong>Your table has two user columns</strong>, for example sender and recipient. Read which column the patch's policy names. The checker could pick the wrong one as the owner.</li>
+<li><strong>Your paste held a view, a materialized view, a partition, a table copy, a function, a <code>do</code> block or a renamed policy.</strong> The checker did not read those lines, so its all-clear did not cover them.</li>
+</ol>
+<h2>See and remove a policy</h2>
+<p>This lists the policies your database has now. Run it in the Supabase SQL editor. It changes nothing.</p>
+<pre style="overflow:auto"><code>select tablename, policyname, roles, cmd, qual, with_check
 from pg_policies
-where schemaname = 'public';</code></pre>
-<p>More detail in the guide: <a href="/guides/fix-lovable-supabase-rls-403-auth-loop/#new-row">Supabase: new row violates row-level security policy</a>. Is it a CORS error or a 500? See <a href="/guides/fix-lovable-bolt-cors-500-edge-function-error/">Edge Function errors in Lovable and Bolt</a>.</p>
-<script src="engine.js"></script>
-<script src="ui.js"></script>
+where schemaname = 'public'
+order by tablename, cmd;</code></pre>
+<p>This removes one policy. Put in the names from the list.</p>
+<pre style="overflow:auto"><code>drop policy "policy name" on public.table_name;</code></pre>
+<p>Not sure about a policy from this page? Write to <a href="mailto:hello@kelvarionworks.com">hello@kelvarionworks.com</a>. Never send passwords or keys.</p>
 </main>
 <footer><div class="fcols"><div><p>Products</p><a href="/proof-packet/">Proof Packet</a><a href="/client-audit/">Client Audit</a><a href="/extensions/">All browser extensions</a><a href="/studio/">Web Studio</a><a href="/fix/">Site and app rescue</a><a href="/trades/quote/">Free trade quote builder</a><a href="/landlords/">Free landlord tools</a></div><div><p>Directories</p><a href="/assets/">Game and dev assets</a><a href="/apify/">Apify data</a><a href="/roblox/">Roblox Studio tools</a><a href="/games/">Free browser games</a><a href="/plugins/">WordPress and Shopify plugins</a><a href="/apps/">Android apps (in testing)</a></div><div><p>Tools and guides</p><a href="/tools/">Free tools</a><a href="/trades/">Contractor calculators</a><a href="/freelancers/">Freelancer tax tools</a><a href="/sellers/">Seller margin tools</a><a href="/guides/">Guides</a><a href="/compare/">Comparisons</a></div><div><p>Company</p><a href="/about/">About</a><a href="/privacy/">Website privacy</a><a href="https://www.linkedin.com/company/147137014/">LinkedIn</a><a href="mailto:hello@kelvarionworks.com">hello@kelvarionworks.com</a></div></div>Kelvarion · <a href="/tools/">More free tools</a> · <a href="mailto:hello@kelvarionworks.com">hello@kelvarionworks.com</a></footer>
 </body>

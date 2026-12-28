@@ -22,7 +22,6 @@
 ## Free tools
 
 - [Free tools index](https://kelvarionworks.com/tools/): Browser-only calculators, generators and checklists. Nothing is uploaded.
-- [Supabase RLS policy checker](https://kelvarionworks.com/tools/supabase-rls-checker/): Paste Postgres CREATE TABLE and CREATE POLICY SQL, a supabase-js insert, or the error "new row violates row-level security policy" (42501, 403). Shows who can read, add, change and delete rows, finds a missing INSERT WITH CHECK, RLS with no policies, USING (true) leaks and uuid/text mismatches, and writes the SQL fix. Free, runs in the browser, nothing is uploaded.
 - [Google Play Data Safety scanner](https://kelvarionworks.com/tools/play-data-safety-scanner/): Paste package.json, build.gradle, pubspec.yaml or AndroidManifest.xml. Lists the Data Safety form rows that 19 common SDKs (AdMob, Firebase, RevenueCat, Sentry, OneSignal, AppsFlyer, Adjust, Meta, Stripe and others) and 11 permissions call for, with a link to each maker's own statement, and a Markdown checklist to copy. Free, runs in the browser, nothing is uploaded.
 - [Trade R-multiple, expectancy and position size calculator](https://kelvarionworks.com/tools/trade-expectancy-calculator/): Position size from risk, R-multiple of a trade, expectancy, profit factor and break-even win rate, from win rate or a pasted list of results.
 - [SERP snippet preview and title length checker](https://kelvarionworks.com/tools/serp-snippet-preview/): Preview a Google-style search result from your title, meta description and URL, with character counts and estimated pixel widths.
