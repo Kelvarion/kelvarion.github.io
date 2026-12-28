@@ -17,6 +17,11 @@ const KEY = window.SNS_SAVE_KEY || 'sns_alpha_v2';   // a test page that plays o
 // Tools. The source folder keeps all of them. SNST is telemetry.js (opt-in stats, a no-op here); SNSSaveCode is
 // savecode.js (save codes). Both have stand-ins so a missing file never stops the game.
 const RELEASE = window.SNS_RELEASE === true;
+// The studio's own page (ruling 390): one quiet line in Settings, only where the game stands on itch or on our own site. The host
+// decides, not the build: the same web files go to other game sites, and the Google Play app runs on localhost.
+const FOLLOW_URL = 'https://kelvarion.itch.io/signal-and-static';
+const followHost = host => /(^|\.)(itch\.io|itch\.zone|kelvarionworks\.com)$/i.test(String(host || ''));
+const FOLLOW = !window.SNS_PORTAL && !(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform()) && followHost(window.location && window.location.hostname);
 const VERSION = String(window.SNS_VERSION || '0.0.0');
 const VERSION_TAG = 'v' + VERSION + (RELEASE ? '' : ' · dev');
 const SNST = window.SNST || { available: () => false, consent: () => null, setConsent() {}, raidStart() {}, raidEnd() {}, funnel() {}, design() {} };
@@ -93,7 +98,7 @@ function equipPaint(id) {
   location.reload();   // materials are built with the paint baked in; a reload repaints everything cleanly
 }
 const { TIME_LAPSE_SPEEDS } = SNS;
-let saveStamp;
+let saveStamp, savedText = null;   // savedText: the stored text this tab last read or wrote (otherTabSaved)
 let S = null, screen = 'base', sel = null, selBase = 'hq';
 let buildMode = null, buildHover = null, moveMode = false, moveId = null;
 let selShipSlot = null, helpTopic = 'start', squadCustom = false;
@@ -509,6 +514,7 @@ const toughBtn = (id, cls) => `<button class="${cls || 'btn primary'}" data-act=
 // "Needs about 3x your squads" stands where "Out of reach" stood (the same number as the rules' leverGap)
 function bandShort(b, k) {
   if (k !== 'out') return BAND_SHORT[k];
+  if (SNS.realRead && SNS.realRead(S, b)) return BAND_SHORT.out;   // fought, not reckoned: the reckoned number would call it an even fight
   let g = null; try { g = SNS.leverGap(S, b); } catch (_) {}
   const q = toughStep(b); if (q && q.now <= 1.19) return TOUGH().hard;   // full squads would do better than the crews aboard now
   const n = q ? +times(q.now).replace('over ', '') : g && g.need; return !n ? BAND_SHORT.out : n >= 10 ? TOUGH().needsBig : TOUGH().needs.replace('{n}', n.toFixed(1).replace(/\.0$/, ''));
@@ -521,7 +527,9 @@ function powerWait(cost) {
   return w > 60 && SNS.rigRoom(S, false, 'tap') > 0 && SNS.canAfford(S, SNS.rigCost(S, 'tap', 1)) && rv('kite') ? w : 0;
 }
 // the map's card for a next target that is still too strong: the sentence, the price and the button
+const medicWay = b => !!(b && SNS.medicWay && SNS.medicWay(S, b)), medicBtn = cls => `<button class="${cls || 'btn primary'}" data-act="defeat_preset" data-p="field">${ico('scrapper')} ${esc(TOUGH().medicBtn)}</button>`;
 function toughRowHtml(b) {
+  if (medicWay(b)) return `<div class="wp-tough"><div class="small">${esc(TOUGH().medic)}</div>${medicBtn()}</div>`;
   const q = toughStep(b), t = q && toughSay(q);
   if (S.queue.length && q && q.now <= 1.19) {   // after a lost raid the seats fill by themselves: how long that takes, and the step for the time until then
     const f = SNS.troopFinishQuote(S), T = TOUGH();
@@ -773,10 +781,17 @@ function save() {
   if (!document.hidden) S.last = Date.now();
   S.lastHi = Math.max(S.lastHi || 0, S.last || 0);   // 8 Dec 2026 (P7): the high-water mark of the clock; it never goes down
   try {
-    if (readResetStamp(localStorage.getItem(KEY)) !== saveStamp) return false;
+    if (otherTabSaved()) { pauseTab(); return false; }   // newer play, an import or a reset; an emptied store is written again
     localStorage.setItem(KEY, SNS.encodeCampaignSave(S, saveStamp));
+    savedText = localStorage.getItem(KEY);
     return true;
   } catch (e) { storageFail(); return false; }
+}
+// 28 Dec 2026: a tab the browser had frozen never hears that a newer one plays (tabChannel), and it wrote its old campaign over the newer
+// one when it woke. The store then holds a text this tab neither read nor wrote: it steps back. The clock is no measure, it can be put back.
+// While this tab starts it is the newest: a save an older tab makes of the same campaign in that moment does not stop it (save.starting).
+function otherTabSaved() {
+  try { const raw = localStorage.getItem(KEY); return !!raw && raw !== savedText && !(save.starting && readResetStamp(raw) === saveStamp); } catch (_) { return false; }
 }
 // Storage (8 Dec 2026, beta P0-2): a blocked or full browser store used to lose progress with no word. Say so on every screen.
 function storageFail() {
@@ -816,14 +831,16 @@ function pauseTab() {
   tabPaused = true;
   try {
     const b = document.createElement('div');
-    b.id = 'tab-banner'; b.setAttribute('role', 'alert');
-    b.style.cssText = 'position:fixed;left:8px;right:8px;top:8px;z-index:9999;background:#1e3a5f;color:#fff;padding:8px 12px;border-radius:var(--r-2);font:var(--fs-2)/1.35 system-ui,sans-serif;display:flex;gap:10px;align-items:center;justify-content:space-between';
-    b.innerHTML = '<span>Signal and Static is open in another tab.</span>';
+    b.id = 'tab-banner'; b.setAttribute('role', 'alertdialog'); b.setAttribute('aria-modal', 'true');
+    // over the whole game: what is done under it would be lost
+    b.style.cssText = 'position:fixed;inset:0;z-index:9999;background:rgba(5,10,20,.82);color:#fff;display:flex;align-items:center;justify-content:center;padding:16px';
+    b.innerHTML = '<div style="max-width:420px;background:#1e3a5f;padding:16px;border-radius:var(--r-2);font:var(--fs-2)/1.45 system-ui,sans-serif;text-align:center"><p style="margin:0 0 8px;font-weight:700">Nothing is being saved in this tab.</p><p style="margin:0 0 12px">The game was opened or changed in another tab or window. Press Play here to go on from the newest save.</p></div>';
     const btn = document.createElement('button');
-    btn.textContent = 'Play here'; btn.style.cssText = 'font:inherit;padding:4px 10px;border-radius:var(--r-1);border:0;cursor:pointer';
+    btn.textContent = 'Play here'; btn.style.cssText = 'font:inherit;min-height:44px;padding:8px 24px;border-radius:var(--r-1);border:0;cursor:pointer';
     btn.addEventListener('click', () => location.reload());
-    b.appendChild(btn);
+    b.firstChild.appendChild(btn);
     (document.body || document.documentElement).appendChild(b);
+    btn.focus();
   } catch (e) { }
 }
 function readResetStamp(raw) {
@@ -832,7 +849,7 @@ function readResetStamp(raw) {
 
 function loadSaved() {
   let raw = null;
-  try { raw = localStorage.getItem(KEY); } catch (e) { storageFail(); }
+  try { raw = savedText = localStorage.getItem(KEY); } catch (e) { storageFail(); }
   if (!raw) return null;
   try { return SNS.decodeCampaignSave(raw); } catch (e) { keepUnreadable(raw); }
   return null;
@@ -898,9 +915,9 @@ const CURRENCY_INFO = {
   alloy:    { tier: 'Bulk', tierTip: 'counted in thousands', scr: 'pipeline', earn: ['Haulers on the Alloy Lodes', 'Raid loot', 'Supply Pods and base defense'], spend: ['Buildings, Haulers and squads', 'Pipeline fuel', 'Scrap Compactor → Salvage'] },
   power:    { tier: 'Bulk', tierTip: 'counted in thousands', scr: 'pipeline', earn: ['Cell Runners from the Power Stations', 'Raid loot'], spend: ['Dropship launches and training', 'Pipeline fuel', 'Decrypt Cycles → Data', 'Terraforming'] },
   salvage:  { tier: 'Refined', tierTip: 'counted in hundreds', scr: 'workshop', earn: ['Raid loot', 'Base defense and clicked scouts', 'Scrap Compactor ← Alloy'], spend: ['Workshop refits and automation', 'Scrap Press fuel', 'Armory overhauls', 'Calibration Still → Chamber fill'] },
-  data:     { tier: 'Scarce', tierTip: 'counted in tens: 100 Data is a lot', scr: 'research', earn: ['Raid loot (Static Masts, Ledger Archives, the Quota Core)', 'Archive Relay research and Signal Nodes', 'Clicked scouts and Supply Pods', 'Decrypt Cycles ← Power'], spend: ['Research', 'Signal Decoder fuel', 'Dropships 3 to 6', 'Diplomatic gifts'] },
+  data:     { tier: 'Scarce', tierTip: 'counted in tens: 100 Data is a lot', scr: 'research', earn: ['Raid loot (Static Masts, Ledger Archives, the Quota Core)', 'Archive Relay research and Signal Nodes', 'Clicked scouts and Supply Pods', 'Decrypt Cycles ← Power'], spend: ['Research', 'Signal Decoder fuel', 'Dropships 3 to 8', 'Diplomatic gifts'] },
   isotopes: { tier: 'Exotic', tierTip: 'mined off-world', scr: 'galaxy', earn: ['Worlds you own (more at higher terraform levels)', 'Trade routes'], spend: ['Terraforming', 'Colony Packs'] },
-  keys:     { tier: 'Rare', tierTip: 'single digits', scr: 'command', earn: ['Quota Cores and Ledger Archives', 'Every third snipe in a streak', 'The Voltaic Archive node', 'All of Kerros online (once a run)', 'Six tasks, each paid once (first build, first raid win, 10 Dropship launches, 10 Lantern casts, first research, all five Forward Command structures)'], spend: ['Overclock (jump ahead in time)', 'Rushing research', 'Finishing a build now (long waits cost less per minute)', 'Covering a resource shortfall (large gaps cost less per unit)'], note: 'Beryl is never sold for troops or raid wins. Store packs are placeholders until launch.' },
+  keys:     { tier: 'Rare', tierTip: 'single digits', scr: 'command', earn: ['The daily drop and the Daily Contract', 'Quota Cores and Ledger Archives', 'Every third snipe in a streak', 'The Voltaic Archive node', 'All of Kerros online (once a run)', 'Six tasks, each paid once (first build, first raid win, 10 Dropship launches, 10 Lantern casts, first research, all five Forward Command structures)'], spend: ['Overclock (jump ahead in time)', 'Rushing research', 'Finishing troop training now', 'Finishing a build now (long waits cost less per minute)', 'Covering a resource shortfall (large gaps cost less per unit)'], note: 'It ends waits early and pays what you are short of, upgrades for squads and ships included.' },
 };
 const STAT_LEDGER = { dmg: 'Squad damage', hp: 'Squad HP', loot: 'Raid loot', signal: 'Lantern charge per second' };
 function mulRows(c, k) {
@@ -1120,7 +1137,7 @@ const SYSTEM_INTRO = {
   intercepts: { name: 'Intercepts', what: 'Ledger transmissions recovered from raids. Copies give a bonus now; decoding burns copies for a permanent level that survives Rollback.', fed: 'Overwrites and recon', feeds: 'Alloy, Power, Data, Salvage, squad stats, training and Signal' },
   record:     { name: 'Service Record', what: 'Lifetime milestones that pay Commendations, spent in the Locker on upgrades that are never reset.', fed: 'Everything you do', feeds: 'Permanent bonuses to every system' },
   dome:       { name: 'Reclamation Dome', what: 'Grow Kerros flora in beds. Each strain levels up and boosts one stat; Compost resets the beds for a permanent Genome bonus.', fed: 'Time, and Biomass from its own harvests', feeds: 'Alloy, Power, Data, Salvage and squad stats' },
-  galaxy:     { name: 'Star Chart', what: 'Past Kerros, you can hear it: three civilisations share the Meridian Cluster with you. Every system you hold adds to every income.', lines: [['Relation', 'one number per faction, -100 to 100, capped by your treaty.'], ['Treaty', 'Contact, Trade Pact, Accord, Federation: each step lifts the cap and pays for good.'], ['Envoy', 'post one with a faction and relation climbs on its own, offline too.'], ['Request', 'each faction asks for one thing at a time; do it for relation and a reward.'], ['Intent', 'what each faction does next on the map, with a countdown and a way to stop it.'], ['Conquest', 'machine worlds are overwritten; living worlds lose their heart, and SIGNAL colonises them after the battle.']], fed: 'Isotopes mined by your systems, Alloy, Power and Data', feeds: 'Alloy, Data and squad damage across the whole empire' },
+  galaxy:     { name: 'Star Chart', what: 'Past Kerros, you can hear it: five civilisations share the Meridian Cluster with you. Every system you hold adds to every income.', lines: [['Relation', 'one number per faction, -100 to 100, capped by your treaty.'], ['Treaty', 'Contact, Trade Pact, Accord, Federation: each step lifts the cap and pays for good.'], ['Envoy', 'post one with a faction and relation climbs on its own, offline too.'], ['Request', 'each faction asks for one thing at a time; do it for relation and a reward.'], ['Intent', 'what each faction does next on the map, with a countdown and a way to stop it.'], ['Conquest', 'machine worlds are overwritten; living worlds lose their heart, and SIGNAL colonises them after the battle.']], fed: 'Isotopes mined by your systems, Alloy, Power and Data', feeds: 'Alloy, Data and squad damage across the whole empire' },
   command:    { name: 'Rollback', what: `Rollback restarts the campaign for permanent bonuses once ${(NUM_WORD[SNS.ROLLBACK_MIN] || String(SNS.ROLLBACK_MIN)).toLowerCase()} Signal Nodes are online.`
     + ` Kerros holds ${SNS.KERROS_BASES}; each Star Chart system you take is one more. Overclock spends Beryl to jump ahead in time. Recovered memories are kept here.`, fed: 'Signal Nodes', feeds: 'Every later run' },
 };
@@ -1338,13 +1355,13 @@ const CARET_SYS = {
     full: ['The *Reclamation Dome* grows Kerros flora in beds. Each strain levels up and boosts one stat; Compost resets the beds for a permanent Genome bonus.'],
     brief: 'Each strain levels up and boosts one stat; Compost pays a permanent Genome bonus.' }),
   galaxy: () => ({ was: SYSTEM_INTRO.galaxy.what,
-    full: ['Kerros is yours, and now you can hear past it. Three civilisations share the Meridian Cluster with you, and every system you hold adds to every income.'],
-    brief: 'Three civilisations share the Cluster. Every system you hold adds to every income.' }),
+    full: ['Kerros is yours, and now you can hear past it. Five civilisations share the Meridian Cluster with you, and every system you hold adds to every income.'],
+    brief: 'Five civilisations share the Cluster. Every system you hold adds to every income.' }),
   command: () => {
     const n = (NUM_WORD[SNS.ROLLBACK_MIN] || String(SNS.ROLLBACK_MIN)).toLowerCase();
     return { was: `Rollback restarts the campaign for permanent bonuses once ${n} Signal Nodes are online. Kerros holds ${SNS.KERROS_BASES}; each Star Chart system you take is one more. Overclock spends Beryl to jump ahead in time. Recovered memories are kept here.`,
       full: [`*Rollback* restarts the campaign for permanent bonuses once ${n} Signal Nodes are online. Kerros holds ${SNS.KERROS_BASES}; each Star Chart system you take is one more. Overclock spends Beryl to jump ahead in time. Recovered memories are kept here; I file them.`],
-      brief: `*Rollback* restarts the campaign for permanent bonuses once ${n} Signal Nodes are online: ${SNS.KERROS_BASES} on Kerros, the rest on the Star Chart.` };
+      brief: `*Rollback* restarts the campaign for permanent bonuses once ${n} Signal Nodes are online. Kerros alone has ${SNS.KERROS_BASES}; Star Chart systems count too.` };
   },
 };
 function caretSysLines(id) {
@@ -1730,13 +1747,6 @@ function bcIntroCard(id, here) {
     <div class="small mute" style="margin-top:8px">Read it again any time: Help › Intro cards.</div>`, 'intro-box');
   caretPlayIn($('modal'));
 }
-// Wave 5 (Ruling 265): the Inspector's "Fed by / Feeds" strip from the closed-loop graph; empty when the bridge or the system is absent
-const W5_SYS = { pipeline: 'pipeline', intercepts: 'intercepts', workshop: 'workshop', research: 'research', record: 'records', dome: 'dome', galaxy: 'galaxy' };
-function w5LinkStrip(id) {
-  const B = window.SNS_WAVE5_BRIDGE, k = W5_SYS[id];
-  if (!B || !k) return '';
-  try { const m = B.getInspectorLinkMeta(k); return m && m.html ? `<div class="w5-links">${m.html}</div>` : ''; } catch (_) { return ''; }
-}
 function introCard(id, here) {
   if (id.startsWith('bc:')) { bcIntroCard(id.slice(3), here); return; }
   if (id.startsWith('unit:')) { unitUnlockCard(id.slice(5)); return; }
@@ -1760,8 +1770,7 @@ function introCard(id, here) {
     ${caretOn() ? caretSayHtml(plain ? [plain] : caretCardLines(caretSysLines(id)), { dismiss: true, intro: SNS.caretIntroDue(caretState().seen, caretMode === 'brief') }) : `<p style="margin:0 0 10px">${esc(plain || I.what)}</p>`}
     ${I.lines && !plain ? `<ul class="intro-lines">${I.lines.map(([k, t]) => `<li><b>${esc(k)}:</b> ${esc(t)}</li>`).join('')}</ul>` : ''}
     ${early ? '' : `<div class="kv"><span>Fed by</span><b>${esc(I.fed)}</b></div>
-    <div class="kv"><span>Feeds</span><b>${esc(I.feeds)}</b></div>
-    ${w5LinkStrip(id)}`}
+    <div class="kv"><span>Feeds</span><b>${esc(I.feeds)}</b></div>`}
     <div class="row" style="gap:8px">${here === true
       ? '<button class="btn primary" data-act="intro_ok">Got it</button>'
       : `<button class="btn primary" data-act="intro_open" data-s="${id}">Open ${esc(I.name)}</button><button class="btn" data-act="closemodal">${here === 'replay' ? 'Close' : 'Later'}</button>`}</div>
@@ -3065,6 +3074,7 @@ function showSettingsMenu() {
       ${notifyRowsHtml()}
       ${row(esc(window.SNS_GUIDE_TEXT.replayTips.label), esc(window.SNS_GUIDE_TEXT.replayTips.note), '<button class="btn" data-act="guide_replay">Replay</button>')}
       <div class="set-btns"><button class="btn" data-act="feedback">Send feedback</button><button class="btn" data-act="about">About &amp; Credits</button></div>
+      ${FOLLOW ? `<div class="set-follow small"><a class="priv-link" href="${FOLLOW_URL}" target="_blank" rel="noopener">Follow Kelvarion on itch for what comes next</a></div>` : ''}
       ${statsRowHtml()}`)}
     ${berylStoreHtml()}
     ${sec('Save', `
@@ -3964,6 +3974,7 @@ function nextGoal() {
         // dropship), with its time to save and, when Salvage blocks it, where Salvage comes from
         const LO = topLever(target);
         const LA = LO && LO.kind === 'ship' ? LO : null;
+        if (LO && LO.fought) return { label: TOUGH().medicBtn, sub: `${target.name}: ${TOUGH().medic}`, pct: 0, status: 'Ready', btn: go('Switch', 'data-act="defeat_preset" data-p="field"') };
         if (LA) {
           const cost = LA.cost || {}, ok = SNS.canAfford(S, cost), f = costFill(cost), rt = S.rate || {};
           let left = 0;
@@ -4013,7 +4024,7 @@ function nextGoal() {
     return { label: `Refill ${fl.missing} missing troop${fl.missing === 1 ? '' : 's'}`, sub: `Squads lost in the last raid wait for a refit at the Barracks${costPlain(fl.cost) ? `: ${costPlain(fl.cost)}${incomeTxt(fl.cost) ? ` (${incomeTxt(fl.cost)})` : ''}` : ''}.`, pct: 0, status: 'Barracks', btn: go('Go', 'data-act="jump_unlock" data-b="barracks"') };
   }
   const gain = SNS.dpGain(S);
-  if (gain > 0) return { label: `Rollback pays ${gain} Doctrine Point${gain === 1 ? '' : 's'}`, sub: `${bases.length ? 'The bases left are beyond your squads.' : 'Kerros is SIGNAL\'s.'} A Rollback restarts the campaign with permanent upgrades${SNS.galaxyOpen(S) ? '; every Star Chart system you take first adds to it' : ''}.`, pct: 100, status: 'Ready', btn: go('Go', 'data-act="screen" data-s="command"') };
+  if (gain > 0 && !S.trial) return { label: `Rollback pays ${gain} Doctrine Point${gain === 1 ? '' : 's'}`, sub: `${bases.length ? 'The bases left are beyond your squads.' : 'Kerros is SIGNAL\'s.'} A Rollback restarts the campaign with permanent upgrades${SNS.galaxyOpen(S) ? '; every Star Chart system you take first adds to it' : ''}.`, pct: 100, status: 'Ready', btn: go('Go', 'data-act="screen" data-s="command"') };
   if (bases.length) {
     const b = bases[0];
     return { label: `${b.name} · Mk ${b.tier} is a step up`, sub: `Your squads have beaten Mk ${Math.max(1, best)}. Refits, research and the Pipeline close the gap; or try it anyway.`, pct: 100 * cleared / total, status: `${cleared}/${total}`,
@@ -5295,7 +5306,7 @@ function landingFor(R) {
   // said "Launch by the bay" with the bay in rubble)
   if (p && p.bay && !respBaysLive(R).length) { p = null; landPick.delete(R); }
   if (!p) {
-    if (retryLand && retryLand.baseId === R.baseId) { p = { x: retryLand.x, z: retryLand.z, side: retryLand.side, bay: !!retryLand.bay, t: landingThreat(R, retryLand.x, retryLand.z) }; retryLand = null; }
+    if (retryLand && retryLand.baseId === R.baseId && SNS.isDropZoneValid(R, retryLand.x, retryLand.z)) { p = { x: retryLand.x, z: retryLand.z, side: retryLand.side, bay: !!retryLand.bay, t: landingThreat(R, retryLand.x, retryLand.z) }; retryLand = null; }
     else p = bestLanding(R);
     landPick.set(R, p);
     window.__raidLanding = { baseId: R.baseId, x: p.x, z: p.z, side: p.side, bay: !!p.bay }; // world3d marks it on the ring while scouting
@@ -5312,10 +5323,11 @@ function respBaysLive(R) {
 const landShort = p => p ? (p.bay ? 'by the bay' : p.side) : '';
 const landLong = p => p ? (p.bay ? `beside the Reprint Bay (${p.side})` : `the ${p.side}`) : '';
 function bestLanding(R) {
-  const r = (R.arenaR || 14) + 1.0;
+  const r = (R.arenaR || 14) + 1.0, open = (x, z) => SNS.isDropZoneValid(R, x, z);   // a raid with landing zones takes ships there only (28 Dec 2026)
   let best = null;
   for (let i = 0; i < 24; i++) {
     const a = i / 24 * Math.PI * 2, x = Math.sin(a) * r, z = Math.cos(a) * r;
+    if (!open(x, z)) continue;
     const t = landingThreat(R, x, z) + 0.02 * Math.min(i, 24 - i);   // ties go to the Lantern side
     if (!best || t < best.t) best = { x, z, t, side: sideName(x, z) };
   }
@@ -5332,12 +5344,13 @@ function bestLanding(R) {
     let pick = null;
     for (const a0 of aims) for (const s of [0, -1, 1, -2, 2]) {
       const a = a0 + s * 0.12, x = Math.sin(a) * r, z = Math.cos(a) * r;
+      if (!open(x, z)) continue;
       const t = landingThreat(R, x, z) + Math.abs(s) * 0.5;
       if (!pick || t < pick.t) pick = { x, z, t, side: sideName(x, z), bay: true };
     }
     if (pick) return pick;
   }
-  return best;
+  return best || { x: 0, z: r, t: landingThreat(R, 0, r), side: sideName(0, r) };   // no point of the ring is open: the launch itself moves the ship into the nearest zone
 }
 // Did that broadcast reach the bay? (r3 fix, 6 Dec 2026) While a Reprint Bay still carries a response team, a broadcast
 // fired at the field is followed for a moment: "Bay broken", "Print held 5 s", "Bay hit · 42% left" or "missed". The
@@ -5470,7 +5483,8 @@ function lossHtml(R, sum) {
   let more = '', after = '', br = null;
   try { br = base && !SNS.firstRaidBase(S, base) ? SNS.raidBand(S, base) : null; } catch (_) {}
   const printer = !!(br && br.response), fit = printer && ['even', 'below'].includes(br.abilityBand);   // strong enough: the bay is what beat him
-  if (ts && !fit && (gap || !lever)) {   // the way to tougher squads: what it does, what it costs, one button that leads there
+  if (medicWay(base)) { say = TOUGH().medicSay; btn = medicBtn('btn buy'); }
+  else if (ts && !fit && (gap || !lever)) {   // the way to tougher squads: what it does, what it costs, one button that leads there
     say = ts.does; btn = toughBtn(base.id, 'btn buy');
     more = `<div class="rl-line rl-more"><span></span><b>${esc(ts.cost)}</b></div>`;
     after = [gap ? ts.gain : '', printer ? TOUGH().bay : ts.later].filter(Boolean).map(x => `<div class="small mute" style="margin-top:6px">${esc(x)}</div>`).join('');
@@ -5572,7 +5586,7 @@ function defeatHtml(R, sum) {
   }
   if (LO) {
     const after = LO.bandAfter && BAND_SHORT[LO.bandAfter] ? ` It reads <b>${BAND_SHORT[LO.bandAfter]}</b> after.` : '';
-    const gainOf = L => typeof L.gain === 'number' && L.gain > 0 && L.gain <= 1 ? ` (+${Math.round(L.gain * 100)}% win odds)` : '';
+    const gainOf = L => typeof L.gain === 'number' && !L.fought && L.gain > 0 && L.gain <= 1 ? ` (+${Math.round(L.gain * 100)}% win odds)` : '';
     const leverBtn = (L, cls) => {
       const cost = L.cost && Object.keys(L.cost).length ? `<span class="lv-cost">${costStr(L.cost)}</span>` : '';
       return L.kind === 'preset' ? `<button class="${cls}" data-act="defeat_preset" data-p="${esc(L.id)}">${ico('scrapper')} ${esc(L.label)}</button>`
@@ -5839,7 +5853,7 @@ function renderRaidBottomDeck() {
   const ago = ms => `animation-delay:-${(Math.max(0, ms) / 1000).toFixed(2)}s`;   // in s, so setHtml's PHASE_RE ignores it (in ms it rebuilt the deck on every render while a cue showed)
   const coalitionAlly = coalitionAllyInfo(R);
   const coalitionBtn = coalitionAlly
-    ? `<button class="btn coalition-btn" data-act="coalition_strike" style="--cc:${coalitionAlly.color}" title="${esc(`Call ${coalitionAlly.name} Allied Coalition Support (1× per raid)`)}">${ico('strike')}<span>Allied Strike (1×)</span><small>${esc(coalitionAlly.name)}</small></button>`
+    ? `<button class="btn coalition-btn" data-act="coalition_strike" style="--cc:${coalitionAlly.color}" title="${esc(`Call ${coalitionAlly.name} Allied Coalition Support (1× per raid)`)}">${ico('strike')}<span>${coalitionAlly.fid === 'mycelia' || coalitionAlly.fid === 'brood' ? 'Allied Mend' : 'Allied Strike'} (1×)</span><small>${esc(coalitionAlly.name)}</small></button>`
     : '';
   setHtml('rightconsole', `<div class="cmd-grid-box lantern-deck${deckCls}" style="--n:${R.clockOn && R.status === 'active' ? Math.max(1, info.unlocked.length) : slots}">
     ${coalitionBtn}
@@ -6633,7 +6647,7 @@ function renderWorldPanel(c) {
           <p class="small mute" style="margin:0 0 8px">${esc(b.region)} · ${esc(b.desc)}</p>
           ${b.test || b.cleared ? '' : bandHtml(b)}
           ${nb && times ? `<div class="small mute" style="margin:0 0 8px">Signal Node bonus active ×${SNS.liberationFrac(times).toFixed(2)} (overwritten ${times}×)</div>` : ''}
-          ${nb && !times ? '<div class="small mute" style="margin:0 0 8px">Signal Node bonus: permanent once online</div>' : ''}
+          ${nb && !times ? '<div class="small mute" style="margin:0 0 8px">Signal Node bonus: for this run, once online</div>' : ''}
           <div class="small" style="font-weight:700;margin-bottom:4px">${b.cleared && !b.test ? 'What stood here' : 'Threat profile'}</div>
           ${!b.test && !b.cleared && (b.key !== 'rustwall' || b.wave > 1) ? '<p class="small mute" style="margin:0 0 6px">Its defenses scale partly with your fleet’s firepower. The band above already counts that: a stronger fleet still reads better.</p>' : ''}
           <div class="chips" style="margin-bottom:8px">
@@ -7701,7 +7715,7 @@ function sRecord(c) {
       ${head('medal', 'Commendations', rc('medal', S.comm || 0))}
       <div class="small mute" style="margin-bottom:8px">Spend Commendations on permanent upgrades in Legacy › Locker.</div>
       ${upLink('locker')}
-      ${window.SNS_FLEXCARD ? `<div class="small mute" style="margin:12px 0 6px">Save a 1200×630 card of your run to share.</div><button class="btn" data-act="flex_card" style="min-height:var(--tap)">Commander Dispatch card</button>` : ''}
+      ${window.SNS_FLEXCARD && !(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform()) ? `<div class="small mute" style="margin:12px 0 6px">Save a 1200×630 card of your run to share.</div><button class="btn" data-act="flex_card" style="min-height:var(--tap)">Commander Dispatch card</button>` : ''}
     </div>
   </div>`;
 }
@@ -7825,7 +7839,8 @@ function dbStep() {
   }
   if (r.state === 'lost') { dbStop(); dbResult = { won: false, band: r.band, reason: DB_REASON[r.reason] || 'Your squad was pushed back.' }; SFX.play('loss'); save(); renderAll(); return; }
   if (r.state === 'encounter_won') { toast('Encounter cleared.'); save(); renderAll(); return; }
-  const el = $('dbLive'); if (el) { const v = SNS.w5call('deepBandView', S, dbStrength()); if (v) el.innerHTML = dbLiveHtml(v); }
+  const el = uiPressHeld() ? null : $('dbLive');   // a press on it keeps it still: the button under the mouse was replaced before the click (28 Dec 2026)
+  if (el) { const v = SNS.w5call('deepBandView', S, dbStrength()); if (v) el.innerHTML = dbLiveHtml(v); }
 }
 function dbStop() { if (dbTimer) { clearInterval(dbTimer); dbTimer = 0; } }
 function dbSyncTimer() {
@@ -7863,11 +7878,11 @@ function sHandover() {
   const row = (label, a, b, fmtf) => `<div class="ho-row"><span>${label}</span><b>${fmtf(a)}</b><i aria-hidden="true">›</i><b class="${b > a ? 'up' : ''}">${fmtf(b)}</b></div>`;
   const dbf = n => (Math.round(n * 10) / 10) + ' dB', same = n => String(n);
   const done = hoDone ? `<div class="card s-good db-res"><b>Handover ${hoDone.handovers} complete.</b> ${hoDone.beaconsGained} Relay Beacons gained. Relay Dividends ${mulTxt(hoDone.relayDividendMul)} on Alloy, Power, Data and Salvage, Rollback Doctrine Points ${mulTxt(hoDone.dpRollbackMul)}.${hoDone.newlyUnlockedLaws && hoDone.newlyUnlockedLaws.length ? ' <b>A Broadcast Law unlocked: see Carrier Lock.</b>' : ''}</div>` : '';
-  const warn = hoConfirm ? `<div class="card s-threat ho-warn" role="alert"><b>Hand over the Cluster?</b> Your Cluster relays go back to 0 (${v.loses.liberated} liberated systems, ${v.loses.worlds} taken worlds besides Kerros and your federated ones). Your next Rollback's Doctrine Points will count only what you take again. This cannot be undone.<div class="act-row"><button class="btn primary" data-act="ho_do">Yes, hand over</button><button class="btn ghost" data-act="ho_cancel">Not yet</button></div></div>` : '';
+  const warn = hoConfirm ? `<div class="card s-threat ho-warn" role="alert"><b>Hand over the Cluster?</b> Your Cluster relays go back to 0 (${v.loses.liberated} liberated systems, ${v.loses.worlds} taken worlds besides Kerros and your federated ones). The bases of Kerros go back to STATIC, and the Star Chart shuts until you hold all of them again. Your colonies stay. Your next Rollback's Doctrine Points will count only what you take again. This cannot be undone.<div class="act-row"><button class="btn primary" data-act="ho_do">Yes, hand over</button><button class="btn ghost" data-act="ho_cancel">Not yet</button></div></div>` : '';
   const btn = v.eligible ? (hoConfirm ? '' : '<button class="btn primary focus" data-act="ho_ask">Begin Sector Handover</button>') : `<button class="btn" disabled>Begin Sector Handover</button><div class="small mute">${esc(v.reason || '')}</div>`;
   return `<div class="scr-bar"><h2>${tok('compass')}<span class="bar-t">Sector Handover</span></h2><div class="row"><span class="chip">${v.handovers} done</span><span class="chip">${v.beacons.now} Relay Beacons</span></div></div>
   <div class="scr-body one"><div class="scr-main">
-    <div class="card s-data small">Hand the stabilised Cluster to automated SIGNAL beacons and start the sector over. You keep everything permanent: Doctrine, Locker, firmware, Patchbay, Deep-Band progress, Harmonic Tuning and Beryl. The Cluster relays you held (${v.relays} now, ${v.minRelays} needed) reset, and each Handover pays Relay Beacons for good: a bigger Relay Dividend on every resource, more Doctrine Points on every Rollback, and Patchbay sockets for the first two.</div>
+    <div class="card s-data small">Hand the stabilised Cluster to automated SIGNAL beacons and start the sector over. You keep everything permanent: Doctrine, Locker, firmware, Patchbay, Deep-Band progress, Harmonic Tuning and Beryl. The Cluster relays you held (${v.relays} now, ${v.minRelays} needed) reset; federated worlds stay yours and are not counted, and each Handover pays Relay Beacons for good: a bigger Relay Dividend on every resource, more Doctrine Points on every Rollback, and Patchbay sockets for the first two.</div>
     ${done}
     <div class="ho-table" role="table" aria-label="What a Handover changes">
       <div class="ho-row hd"><span></span><b>Now</b><i></i><b>After</b></div>
@@ -7967,7 +7982,7 @@ const HELP = [
     <p>You are <b>SIGNAL</b>, a network AI rebooted in a relay station on Kerros. STATIC, the Ledger's enforcement network, holds the rest of the planet. The loop:</p>
     <ol><li><b>Your base earns on its own.</b> Haulers carry ore in from the Alloy Lodes and Cell Runners carry power cells in from the Power Stations, online and offline.</li>
     <li><b>The Pipeline turns that into multipliers.</b> ${NUM_WORD[Object.keys(SNS.BASE_ENGINES).length] || Object.keys(SNS.BASE_ENGINES).length} engines fill and level up by themselves; fuel makes them faster.</li>
-    <li><b>Raids take STATIC bases.</b> Fill a dropship, open the World Map and overwrite a base. Every base you bring online as a <b>Signal Node</b> pays a permanent bonus.</li>
+    <li><b>Raids take STATIC bases.</b> Fill a dropship, open the World Map and overwrite a base. Every base you bring online as a <b>Signal Node</b> pays a bonus for the rest of the run.</li>
     <li><b>Loot feeds the long game:</b> Salvage for the Workshop, Intercepts to decode, Subroutines to level, and eventually a Firmware Rollback.</li></ol>
     <p>The guide's card walks you through the first steps. ${raidUsesTouch ? 'Tap a building to see its buttons. Touch and hold a button to read what it does.' : 'Click a building to see its buttons. Each button has a key (Q, W, E, R, T and Y, or 1 to 6 in Settings).'}</p>` },
   { k: 'economy', icon: 'alloy', t: 'Economy & Pipeline', b: () => `
@@ -8021,10 +8036,10 @@ const HELP = [
     ${SNS.BROADCAST_TUNE && (bcOpen('spike') || bcOpen('wave')) ? `<p><b>What shrugs off broadcasts:</b> a Signal Spike or Barrage does only ${bcPct('core')} damage to a core (a Quota Core, or an alien capital's heart) and ${bcPct('team')} to lockdown and purge teams, so your squads have to finish those. A Reprint Bay takes ${bcPct('bayOrbit')} from broadcasts until your first squad lands, and your first broadcast lights its response fuse, just as your first drop does.</p>` : ''}
     <p>Red static blocks every broadcast${bcOpen('blackout') ? ' except Blackout' : ''}. ${bcOpen('beacon') ? 'Plant a Relay Beacon at the edge of a field to eat into it, or topple' : 'Topple'} the mast to clear it.</p>` },
   { k: 'world', icon: 'compass', t: 'Signal Nodes & the World Map', b: () => `
-    <p>Each STATIC base you overwrite comes <b>online as a Signal Node</b> and pays a <b>permanent bonus</b> (shown on its briefing card): more Alloy, cheaper troops, extra Data and Beryl, stronger squads and more.</p>
+    <p>Each STATIC base you overwrite comes <b>online as a Signal Node</b> and pays a <b>bonus for the rest of the run</b> (shown on its briefing card): more Alloy, cheaper troops, extra Data and Beryl, stronger squads and more.</p>
     <p>Your first base online <b>doubles Alloy and Power</b>. Each further base or Star Chart system adds +${Math.round(SNS.NODE_INCOME.per * 100)}%. Past ${SNS.NODE_INCOME.full} it is +${Math.round(SNS.NODE_INCOME.per * SNS.NODE_INCOME.rest * 100)}%. A Rollback starts the count again.</p>
     <p>Kerros has ${SNS.KERROS_BASES} STATIC bases. Each one you bring online <b>stays SIGNAL's</b> for the rest of the run, as an outpost you can visit and build on: STATIC prints no new ones. A higher Mk means a tougher garrison. After a Rollback STATIC holds them again, and you can raid them again for loot.</p>
-    <p>With all ${SNS.KERROS_BASES} online, Kerros is done: <b>+5 Beryl</b> (once a run) and the <b>Star Chart</b> opens. Every Star Chart system you take is one more Signal Node toward the Rollback (${SNS.ROLLBACK_MIN} in all). A Rollback resets Kerros: the next run starts with all ${SNS.KERROS_BASES} bases in STATIC's hands again, and the Star Chart stays closed until they are all back online.</p>
+    <p>With all ${SNS.KERROS_BASES} online, Kerros is done: <b>+5 Beryl</b> (once a run) and the <b>Star Chart</b> opens. Every Star Chart system you take is one more Signal Node for the Rollback, which opens at ${SNS.ROLLBACK_MIN}. A Rollback resets Kerros: the next run starts with all ${SNS.KERROS_BASES} bases in STATIC's hands again, and the Star Chart stays closed until they are all back online.</p>
     <p>After your first overwrite, crewed dropships hit STATIC supply convoys while you are away. Your first six Signal Nodes make sorties run more often.</p>` },
   { k: 'research', icon: 'data', t: 'Research Lattice & Subroutines', b: () => `
     <p><b>Research</b> decides <b>what</b> you can do: new units, rule changes (Field Triage, Shaped Charges, Rangefinders, Static Dampers, Reprint Jammer...) and a few small capped boosts. Three branches: <b>Arsenal</b>, <b>Logistics</b> and <b>Spectrum</b>, each with three sub-branches you can collapse. A project opens once the projects it grows from are done. In a <b>Fork</b> pair, starting one seals the other. A <b>NEW</b> tag marks the projects added on 8 Dec 2026, until you tap them.</p>
@@ -8040,12 +8055,12 @@ const HELP = [
   { k: 'record', icon: 'medal', t: 'Service Record & Trials', b: () => `
     <p>The <b>Service Record</b> tracks lifetime counters that never reset: bases overwritten, structures razed and converted, troopers trained and fallen, broadcasts, fuel, research, refits, decodes, recon flights, Salvage, wreckage, chamber levels, Rollbacks and Trials. Each has Bronze, Silver and Gold marks that pay <b>Commendations</b>.</p>
     <p>Spend Commendations in the <b>Commendation Locker</b> (Legacy › Locker) on permanent upgrades, including <b>Head Start</b> (every refit begins each run a few levels up).</p>
-    <p><b>Trials</b> (Command screen, after your first Rollback) restart the campaign under a handicap. Overwrite the required number of STATIC bases to clear one: the handicap lifts and you keep a permanent reward plus 3 Commendations.</p>` },
+    <p><b>Trials</b> (Rollback screen, after your first Rollback) restart the campaign under a handicap. Overwrite the required number of STATIC bases to clear one: the handicap lifts and you keep a permanent reward plus 3 Commendations.</p>` },
   { k: 'armory', icon: 'gear', t: 'Armory (hardware)', b: () => `
     <p>Every raid you win strips <b>hardware</b> out of the STATIC base: one piece plus one per three Mk, six at most. A loss still has a chance at one. Pieces go in five slots (Barrel, Plate, Optic, Servo, Core), each raising one stat, and better <b>grades</b> (Scrap, Issued, Certified, Audited, Sealed, Ledger Prime) are stronger and carry extra properties.</p>
     <p>Find it on the <b>Workshop</b> screen under <b>Armory</b>. Equip the best piece per slot, <b>overhaul</b> it with Salvage, and scrap spares back into Salvage. Auto-scrap clears low grades as they drop. The Armory is kept through Rollback.</p>` },
   { k: 'exped', icon: 'route', t: 'Expeditions', b: () => `
-    <p>On the Research screen, <b>Expeditions</b> send a crew of recovered Subroutines down the old relay roads for 15 minutes to 4 hours. While away they leave their system slots. Crew Lv is their levels added up, +15% for each different home system; below a zone's rating the odds fall, and a failed run still brings back 30%.</p>
+    <p>Under Grow, Crew, <b>Expeditions</b> send a crew of recovered Subroutines down the old relay roads for 15 minutes to 4 hours. While away they leave their system slots. Crew Lv is their levels added up, +15% for each different home system; below a zone's rating the odds fall, and a failed run still brings back 30%.</p>
     <p>Crews bring back Subroutine XP, <b>Relay Credits</b>, wreckage for the Calibration Chambers, hardware, Biomass for the Dome, Intercepts, Beryl and even lost Subroutines, depending on the zone. Spend credits at the <b>Relay Exchange</b> (Legacy › Exchange) on more berths and bunks, crew power, better finds, rack space and the <b>Standing Route</b> (crews go straight back out). All of it is kept through Rollback.</p>` },
   { k: 'dome', icon: 'leaf', t: 'Reclamation Dome', b: () => `
     <p>The <b>Reclamation Dome</b> is built behind Forward Command. ${esc(gateText('dome', 'It opens'))}. Its beds grow native Kerros strains on a cycle. Each harvest pays <b>Biomass</b> and levels that strain up, and every level raises one stat (Ashroot: Alloy, Voltvine: Power, Glowcap: Data, Siltbloom: Salvage, Ironmoss: squad HP, Choir Lily: Lantern charging). More beds open more strains.</p>
@@ -8054,7 +8069,7 @@ const HELP = [
     <p><b>Intercepts</b> are captured Ledger transmissions. You get them from Ledger Archives, from every base you overwrite (each region broadcasts on its own channel) and from long recon flights.</p>
     <p>Every copy you hold adds a small bonus to one stat for this run, with diminishing returns. Each overwrite also earns a <b>Decode Charge</b>: spend one and a few copies to raise an intercept's decoded level, which is <b>permanent</b> and survives Rollback.</p>` },
   { k: 'galaxy', icon: 'route', t: 'Star Chart & factions', b: () => `
-    <p>The <b>Star Chart</b> is open while all ${SNS.KERROS_BASES} bases on Kerros are online in this run, and only then: it is your dominion over the home system that lets SIGNAL reach other systems. Three civilisations share the Meridian Cluster with SIGNAL: the <b>${esc(SNS.FACTIONS.mycelia.name)}</b>, the <b>${esc(SNS.FACTIONS.archon.name)}</b> and <b>${esc(SNS.FACTIONS.null.name)}</b>. Every system you hold adds to every income and mines <b>Isotopes</b>.</p>
+    <p>The <b>Star Chart</b> is open while all ${SNS.KERROS_BASES} bases on Kerros are online in this run, and only then: it is your dominion over the home system that lets SIGNAL reach other systems. Five civilisations share the Meridian Cluster with SIGNAL: the <b>${esc(SNS.FACTIONS.mycelia.name)}</b>, the <b>${esc(SNS.FACTIONS.archon.name)}</b>, the <b>${esc(SNS.FACTIONS.vex.name)}</b>, the <b>${esc(SNS.FACTIONS.abyssal.name)}</b> and <b>${esc(SNS.FACTIONS.null.name)}</b>. Every system you hold adds to every income and mines <b>Isotopes</b>.</p>
     <p>Pick a star to see it. The side panel's <b>System</b> tab puts the one thing to do there at the top (survey, claim, terraform, land a Colony Pack, raid, or visit its colony), and says what has to come first; under it, what holding the system pays and how it falls. A star out of jump range names the system to take first. The <b>Faction</b> tab is your standing with whoever owns it; the chips along the top open each faction directly.</p>
     <ul><li><b>Relation</b> runs from -100 to 100 for each faction, capped by your treaty.</li>
     <li><b>Treaties</b> go ${SNS.TREATIES.map(esc).join(' → ')}. Each step lifts the cap and pays for good; signing one can cost relation with that faction's rivals.</li>
@@ -8078,7 +8093,7 @@ const HELP = [
       ['Beryl · Isotopes', 'rare, never converted; mined off-world on the Star Chart.'],
       ['Raid', 'your squads against one STATIC base. Win, and the base is overwritten: it becomes yours.'],
       ...(SNS.FACTION_ROSTER && SNS.FACTION_SHORT ? [['Alien garrison', `an alien base's own troops in STATIC's roles, just as strong. Line troops: ${['mycelia', 'archon', 'null'].map(f => `${SNS.FACTION_ROSTER[f].conscript.plural} (${SNS.FACTION_SHORT[f]})`).join(', ')}; their shields, marksmen and hunters likewise (Raids lists them).`]] : []),
-      ['Signal Node', "a STATIC base you overwrote in a raid (you don't build them; the World Map lists the bases), or a Star Chart system you hold. Each Kerros node pays a permanent bonus, and new systems and broadcasts open as they add up."],
+      ['Signal Node', "a STATIC base you overwrote in a raid (you don't build them; the World Map lists the bases), or a Star Chart system you hold. Each Kerros node pays a bonus for the rest of the run, and new systems and broadcasts open as they add up."],
       ['Lantern · Signal · broadcast', `your relay in orbit; the charge it builds; an ability it fires${raidUsesTouch ? '' : bcInfo().unlocked.length ? ` (${bcInfo().unlocked.map(id => SNS.BROADCASTS[id].hk).join(' ')} on a keyboard)` : ''}. Broadcasts open one at a time.`],
       ['Squad skill', "a squad's own ability, on its card."],
       ['Power band', 'how hard a base is for your squads today: Easy, Even fight, Hard, or Too strong now. The chip is the autopilot estimate (your squads fighting on their own); the line under it is your own read, steering with squad skills and broadcasts. "Needs about 3× your squads" counts every seat filled, so it is the same on every screen. The button Make squads tougher leads to the next step.'],
@@ -8095,8 +8110,8 @@ const HELP = [
       ['Subroutine · slot', 'an AI companion; you slot it into a system for a bonus.'],
       ['Grade', `how good a piece of Armory hardware is, from worst to best: ${(SNS.GRADES || []).map(g => g.name).join(', ')}. Its Mk is how strong it is; its Lv is how far it has been overhauled.`],
       ['Supply Pod', `a drop at Forward Command: resources, and 2× Pipeline speed for ${SNS.POD_OVERCLOCK || 45} s.`],
-      ['Overclock', 'spends Beryl to jump ahead in time (Command).'],
-      ['Rollback · Doctrine', `the restart for permanent bonuses, once ${SNS.ROLLBACK_MIN} Signal Nodes are online (${SNS.KERROS_BASES} on Kerros, the rest on the Star Chart); the tree its points buy.`],
+      ['Overclock', 'spends Beryl to jump ahead in time (Rollback screen).'],
+      ['Rollback · Doctrine', `the restart for permanent bonuses, once ${SNS.ROLLBACK_MIN} Signal Nodes are online (Kerros alone has ${SNS.KERROS_BASES}; Star Chart systems count too); the tree its points buy.`],
       [window.SNS_GUIDE_TEXT.lantern.term, window.SNS_GUIDE_TEXT.lantern.help],
       ['Caret', "SIGNAL's insertion process: it introduces each system and broadcast as it opens, and gives a raid lesson the first time one applies (Settings › Caret hints)."],
     ];
@@ -8141,13 +8156,13 @@ const HELP = [
     <p>STATIC only notices SIGNAL after you hit one of its bases. It does not hunt: it works a ledger, and only sends units against open entries. It never interrupts an ordinary session.</p>
     <p><b>Scouts.</b> While you are at Forward Command, one to three light units turn up every five to eight minutes, scuff a building and leave. They cannot hurt you. How they die matters, though: a scout vaporised by the <b>Precision Laser</b> (click it) sends nothing; one killed by a turret lives long enough for its transponder to ping your position; one that walks away reports everything. Each ping brings STATIC's next move a little closer. Scouts never count toward the snipe streak's Beryl.</p>
     <p><b>Sieges.</b> STATIC's ledger fills over real time, online or off: about 16 hours on Normal. When it is full, STATIC camps a team outside one of your bases. The camp is not waiting to attack: it is already jamming that base's Haulers and Cell Runners, so the base runs at 75% output from the moment you see it until you settle it, and there is no timer. The red bar at the top of every screen counts what it has cost so far. <b>Break the siege</b> yourself for about ${Math.round(SNS.ASSAULT_REWARD_SECS / 60)} minutes of income plus Salvage and Data (and a Beryl if Forward Command barely gets scratched), or <b>leave it to the turrets</b>: enough turrets win a quarter of that; too few and an outpost is occupied, or Forward Command stays 25% short of output for ${Math.round(SNS.SIEGE_AFTER_SECS / 60)} more minutes. A lost siege takes nothing from your stock. Only one siege at a time, at least 10 hours apart.</p>
-    <p>In a siege fight the <b>Precision Laser</b> does ${SNS.ASSAULT_SNIPE_DMG} damage a click; a Breacher takes three. Click an attacker before the ${SNS.RAIDER_LOCK_TIME || 5}-second turret IFF lock finishes for <b>all the salvage</b> (turret kills recover <b>half the salvage</b>). If the Breach meter fills, Forward Command is never occupied and your stock is not touched: STATIC leaves, and Forward Command runs 25% short of output for ${Math.round(SNS.SIEGE_AFTER_SECS / 60)} more minutes. An outpost that falls is occupied until a squad reclaims it. Closing the game mid-fight pauses it.</p>
+    <p>In a siege fight the <b>Precision Laser</b> does ${SNS.ASSAULT_SNIPE_DMG} damage a click; a Breacher takes three or four. Click an attacker before the ${SNS.RAIDER_LOCK_TIME || 5}-second turret IFF lock finishes for <b>all the salvage</b> (turret kills recover <b>half the salvage</b>). If the Breach meter fills, Forward Command is never occupied and your stock is not touched: STATIC leaves, and Forward Command runs 25% short of output for ${Math.round(SNS.SIEGE_AFTER_SECS / 60)} more minutes. An outpost that falls is occupied until a squad reclaims it. Closing the game mid-fight pauses it.</p>
     <p><b>Visibility</b> on Forward Command: <b>Dark</b> stops scouts and new sieges (an open one stays) for 25% of your Data income. <b>Loud</b> makes SIGNAL a priority: sieges about every 10 hours, one more attacker, payouts ×1.25, Data +25%. Switching takes the relay ten minutes. <b>Call the siege now</b> (at STATIC attention Medium or High) starts the next siege fight at once, at its current strength, so it moves a fight to when you are ready and never adds one.</p>` },
   { k: 'offline', icon: 'time', t: 'Offline progress', b: () => `
     <p>While you are away, Haulers, Cell Runners, the Pipeline, training queues, Auto-fill, recon drones, Subroutine XP, Workshop automation and fleet sorties keep running. Scouts only come while you are online. STATIC's ledger keeps filling while you are away, so you may come back to a siege: it waits for you, with no timer.</p>
     <p>${offlineRuleText()} A report shows what happened when you return.</p>` },
   { k: 'command', icon: 'dp', t: 'Rollback & Doctrine', b: () => `
-    <p><b>Firmware Rollback</b> (once ${SNS.ROLLBACK_MIN} Signal Nodes have been brought online: the ${SNS.KERROS_BASES} bases on Kerros, then Star Chart systems you take) restarts the campaign for <b>Doctrine Points</b>, which buy permanent Doctrine upgrades (Legacy › Doctrine). Each Rollback also adds <b>+${Math.round(SNS.ROLLBACK_PER * 100)}% Alloy, Power and Data</b> for good, and some Rollback counts unlock milestones (skip the guide, keep Subroutine levels, extra Decode Charges, keep Intercepts, keep unit unlocks).</p>
+    <p><b>Firmware Rollback</b> (once ${SNS.ROLLBACK_MIN} Signal Nodes have been brought online: Kerros alone has ${SNS.KERROS_BASES}, and Star Chart systems count too) restarts the campaign for <b>Doctrine Points</b>, which buy permanent Doctrine upgrades (Legacy › Doctrine). Each Rollback also adds <b>+${Math.round(SNS.ROLLBACK_PER * 100)}% Alloy, Power and Data</b> for good, and some Rollback counts unlock milestones (skip the guide, keep Subroutine levels, extra Decode Charges, keep Intercepts, keep unit unlocks).</p>
     <p>Before you roll back, pick the <b>Firmware</b> for the next run: a specialization such as Siege, Logistics, Swarm, Choir or SIGINT, each with a trade-off.</p>
     <p><b>Overclock</b> spends Beryl to gain hours of progress at once, limited by the daily Thermal Load. Passive Beryl payouts require elapsed time.</p>` },
   { k: 'controls', icon: 'grid', t: 'Controls', b: () => `
@@ -8214,7 +8229,7 @@ function trialsCard() {
       : run ? `<span class="chip am">${S.trialWins || 0}/${T.goal} overwrites</span> <button class="btn sm" data-act="trial_abandon">${confirm === 'trial_abandon' ? 'Tap again' : 'Abandon'}</button>`
       : `<button class="btn sm" data-act="trial_start" data-id="${id}" ${S.trial ? 'disabled' : ''}>${confirm === 'trial_' + id ? 'Tap again: restart now' : 'Start (restarts the run)'}</button>`;
     return `<div class="trow${done ? ' done' : ''}${run ? ' run' : ''}">
-      <div><b>${esc(T.name)}</b> <span class="small mute">· overwrite ${T.goal}</span><div class="small">${esc(T.rule_text)}</div><div class="small" style="color:var(--good)">Reward: ${esc(T.reward_text)} (+3 Commendations)</div></div>
+      <div><b>${esc(T.name)}</b> <span class="small mute">· overwrite ${T.goal}</span><div class="small">${esc(T.rule_text)}</div>${run ? '<div class="small mute">Echoes do not count: raid it live.</div>' : ''}<div class="small" style="color:var(--good)">Reward: ${esc(T.reward_text)} (+3 Commendations)</div></div>
       <div class="trow-b">${btn}</div>
     </div>`;
   }).join('');
@@ -8239,9 +8254,9 @@ function sCommand(c) {
         <div class="card s-keys">
           ${head('dp', 'Firmware Rollback', rc('dp', fmt(S.dp) + ' DP'))}
           <div class="rb-steps"><span>${SNS.nodeRecord(S) < SNS.ROLLBACK_MIN ? 'Signal Nodes brought online' : 'Rollback is ready'}</span>${meter('dp', Math.min(1, SNS.nodeRecord(S) / SNS.ROLLBACK_MIN), '', '', true)}<b>${SNS.nodeRecord(S) < SNS.ROLLBACK_MIN ? `${SNS.nodeRecord(S)}/${SNS.ROLLBACK_MIN}` : `+${gain} DP`}</b></div>
-          <button class="btn ${gain ? 'primary' : ''}" style="width:100%;margin-top:8px" data-act="rollback" ${gain ? '' : 'disabled'}>${confirm === 'rollback' ? 'Tap again to roll back' : `Roll back (+${gain} DP)`}</button>
+          <button class="btn ${gain ? 'primary' : ''}" style="width:100%;margin-top:8px" data-act="rollback" ${gain ? '' : 'disabled'}>${confirm === 'rollback' ? (S.trial && SNS.TRIALS[S.trial] ? `Tap again: this ends the Trial (${S.trialWins || 0}/${SNS.TRIALS[S.trial].goal})` : 'Tap again to roll back') : `Roll back (+${gain} DP)`}</button>
           <div class="small mute" style="margin:6px 0">Next run firmware: <b style="color:var(--keys)">${esc(SNS.BUILDS[next].name)}</b>.</div>
-          ${uiTipHtml('What carries over', 'Kept through Rollback: Doctrine, DP, Beryl, decoded Intercepts, Decode Charges, Workshop automation, Subroutines, Service Record, Commendations, Calibration Chambers, and Archive logs.')}
+          ${uiTipHtml('What carries over', 'Kept through Rollback: Doctrine, DP, Beryl, decoded Intercepts, Decode Charges, Workshop automation, Subroutines' + (rb + 1 < 3 ? ' (at 60% of their level until Rollback 3)' : '') + ', Service Record, Commendations, Calibration Chambers, and Archive logs.')}
           ${(() => {
             // What the next run gets, so the reset reads as a gain rather than a loss
             const now = Math.round(SNS.ROLLBACK_PER * rb * 100), next = Math.round(SNS.ROLLBACK_PER * (rb + 1) * 100);
@@ -8650,7 +8665,7 @@ function galFactionTab(fid) {
   let h = `<div class="gfac" style="--fc:${F.color}">${head('sub', `<span style="color:${F.color}">${esc(F.name)}</span>`, `<span class="chip ${badgeCls}">${band}</span>`)}
     <div class="small mute" style="margin:-2px 0 4px"><b>${esc(F.philosophy)}.</b> ${esc(GAL_AGENDA[fid] || '')}</div>${window.SNSComms ? SNSComms.card(fid) : ''}${galRivalsHtml(fid)}${factionIntelCardHtml(fid)}`;
   const hist = (E.hist || []).slice(0, 4).map(x => `<div><b class="${x.d >= 0 ? 'up' : 'dn'}">${x.d >= 0 ? '+' : ''}${x.d}</b>${esc(x.why)}</div>`).join('') || '<div class="mute">No changes yet. Gifts, requests and raids move it.</div>';
-  if (E.broken) return h + `<div class="gstat">${ico('lock')}<span>Broken. Nobody is left to talk to, and nobody ever will be. Their relic is yours.</span></div>${sec('Last changes', `<div class="ghist">${hist}</div>`)}</div>`;
+  if (E.broken) return h + `<div class="gstat">${ico('lock')}<span>Broken. Nobody is left to talk to, and nobody ever will be. ${E.relicLock ? 'They took their relic with them.' : 'Their relic is yours.'}</span></div>${sec('Last changes', `<div class="ghist">${hist}</div>`)}</div>`;
   // Ruling 251-2: Un-Allyable Species (Vex Swarm & The Null) — ZERO gift/treaty/alliance buttons, Containment Ops panel instead
   if (unally) {
     const ops = galContainmentOps(G, fid);
@@ -9370,7 +9385,7 @@ function sGalaxy(c) {
     const relicFids = Object.keys(SNS.FACTION_RELICS || {});
     const cards = relicFids.map(f => {
       const R = SNS.FACTION_RELICS[f], unl = !!rel.unlocked[f], on = unl && rel.slotted.includes(f);
-      const lockTxt = isUnallyable(f) ? 'Destroy their capital to claim' : `Sign the ${(SNS.ACCORD_NAME && SNS.ACCORD_NAME[f]) || galShortName(f)} Accord or take the capital`;
+      const lE = S.galaxy && S.galaxy.empires && S.galaxy.empires[f], lockTxt = lE && lE.broken && lE.relicLock ? 'Lost: you raided an Accord partner' : isUnallyable(f) ? 'Destroy their capital to claim' : `Sign the ${(SNS.ACCORD_NAME && SNS.ACCORD_NAME[f]) || galShortName(f)} Accord or take the capital`;
       return `<div class="relic-card${on ? ' on' : ''}${unl ? '' : ' locked'}">
         <div class="row sp"><b style="color:${R.color}">${esc(R.name)}</b><span class="chip ${on ? 'gd' : ''}">${on ? 'Slotted' : unl ? 'Unlocked' : 'Locked'}</span></div>
         <div class="small mute">${esc(R.desc)}</div>
@@ -9967,7 +9982,7 @@ function renderSweepBanner() {
     setHtml('sweepbanner', `
       <div class="sw-txt"><b>⚠ SIEGE FIGHT · ${left} attacker${left === 1 ? '' : 's'} left${roles.length ? ' · ' + roles.map(r => SWEEP_ROLE_NAME[r]).join(' + ') + ' still up' : ''}</b>
       <span>${op ? 'Relay damage' : 'Breach'} <span class="sw-meter"><i style="width:${pct}%"></i></span> ${pct}%${jammed ? ` · <i class="sw-bad">${jammed} turret${jammed === 1 ? '' : 's'} jammed</i>` : ''}</span>
-      <span class="sw-tip">${tapWord(1)} attackers: ${SNS.ASSAULT_SNIPE_DMG} damage a shot, a Breacher takes three.${laserHeatTxt()}</span></div>${btn}`);
+      <span class="sw-tip">${tapWord(1)} attackers: ${SNS.ASSAULT_SNIPE_DMG} damage a shot, a Breacher takes three or four.${laserHeatTxt()}</span></div>${btn}`);
   } else {
     const mark = outcome.kind === 'win' ? '✓' : outcome.kind === 'info' ? '◌' : '✕';
     setHtml('sweepbanner', `<div class="sw-txt"><b>${mark} ${esc(fmtNums(outcome.text))}</b></div>`);
@@ -10642,6 +10657,7 @@ function defFirstLook(seen) {
 }
 // The one way into the briefing. o.replay: Caret explains again (Help). Never over a fight or another card.
 function openDefBrief(o) {
+  if (S && !S.raid && !S.siege && S.skirmish && S.skirmish.probing && liveFight()) { toast('Scouts are at the gate. The attack waits until they are gone.'); return false; }
   if (!S || S.raid || S.siege || liveFight() || ($('modal').innerHTML && !defBriefOpen())) return false;
   const v = SNS.defenseView ? SNS.defenseView(S) : null;
   if (!v || !v.alert || !v.turrets.length) { toast('No attack is waiting.'); return false; }
@@ -11100,6 +11116,19 @@ function commitBuild(id, x, z, opts) {
   }, { passive: false });
 })();
 
+// The word on the second bases is fought out between the pictures (SNS.readStep): a few ms at a time, never in a raid or behind another tab
+function readIdle(d) {
+  let more = false;
+  try {
+    if (S && !S.raid && !document.hidden && bootDone) {
+      const n = Object.values(S.reads || {}).map(r => r.sig + r.p).join();
+      more = SNS.readStep(S, Math.max(3, Math.min(10, d && d.timeRemaining ? d.timeRemaining() - 1 : 5)));
+      if (n !== Object.values(S.reads || {}).map(r => r.sig + r.p).join()) { leverCache.key = ''; if (!uiPressHeld() && !document.querySelector('select:focus')) renderAll(); }
+    }
+  } catch (_) { /* a read must never stop the game */ }
+  const go = () => (window.requestIdleCallback ? requestIdleCallback(readIdle, { timeout: 400 }) : readIdle());
+  if (more) setTimeout(go, 12); else setTimeout(go, 1000);
+}
 function renderAll() {
   if ($('console').classList.contains('camp-view') && (!S.siege || S.raid || screen !== 'base' || S.siege.target !== (S.activeBase || 'hq'))) { $('console').classList.remove('camp-view'); if (window.World && World.backView && DESK_MQ.matches) World.backView(); }
   if ((buildMode || moveMode) && SNS.activeOutpost(S)?.offline) exitBuildMode();
@@ -11713,7 +11742,7 @@ function act(a, d) {
       let n = 0, fail = '';
       aboard.forEach(sq => {
         if (fail) return;
-        const res = SNS.deployDropship(S, sq.id, spot.x, spot.z);
+        const res = SNS.deployDropship(S, sq.id, spot.x, spot.z, { autoClamp: true });
         if (res.ok) { n++; markBtnLanding(R, sq.id); focusLandBay(R, sq, spot); } else fail = res.msg || 'A squad could not launch.';
       });
       if (fail) toast(n ? `${n} squad${n === 1 ? '' : 's'} launched. ${fail}` : fail);
@@ -11725,7 +11754,7 @@ function act(a, d) {
       const sq = R && R.status === 'active' && R.squads.find(q => q.id === d.id && q.state === 'orbit');
       if (!sq) break;
       const spot = landingFor(R);
-      const res = SNS.deployDropship(S, sq.id, spot.x, spot.z);
+      const res = SNS.deployDropship(S, sq.id, spot.x, spot.z, { autoClamp: true });
       if (!res.ok) { toast(res.msg); break; }
       markBtnLanding(R, sq.id);
       focusLandBay(R, sq, spot);
@@ -12113,7 +12142,7 @@ function act(a, d) {
       break;
     }
     case 'lab_rush': { const r = SNS.rushResearch(S, +d.i); toast(r.ok ? `Rushed for ${r.keys} Beryl.` : r.msg); SNS.checkStage(S); break; }
-    case 'lab_cancel': if (SNS.cancelResearch(S, +d.i)) toast('Project cancelled. Data refunded.'); break;
+    case 'lab_cancel': { const r = SNS.cancelResearch(S, +d.i); if (r) toast(r.kept > 0 ? `Project cancelled. ${fmt(r.kept)} Data stay with the Synod's archive, the rest is refunded.` : 'Project cancelled. Data refunded.'); break; }
     case 'ws_mode': wsMode = d.v; try { localStorage.setItem('sns_buymul', wsMode); } catch (_) {} break;
     case 'ws_tab': if (d.v === 'bench' || armoryOpen()) wsTab = d.v; break;
     case 'armory': if (armoryOpen()) { screen = 'workshop'; wsTab = 'armory'; setTimeout(() => document.getElementById('armory-sec')?.scrollIntoView({ block: 'start' }), 80); } break;
@@ -12169,7 +12198,7 @@ function act(a, d) {
         confirm = null; sel = null; screen = 'base'; selBase = 'refinery';
         if (g) toast(`Rollback ${S.rollbacks} complete: +${g} DP. Firmware: ${SNS.BUILDS[S.build].name}.`);
         if (g && typeof SFX !== 'undefined') SFX.play('rollback');
-        if (g && S.rollbacks === 1) toast('Trials unlocked in Command. Overwrite bases under a handicap to earn permanent rewards.');
+        if (g && S.rollbacks === 1) toast('Trials are open on the Rollback screen. Overwrite bases under a handicap to earn permanent rewards.');
       } else confirm = 'rollback';
       break;
     case 'doctrine': { if (SNS.buyDoctrine(S, d.id)) { const D = (SNS.DOCTRINE || []).find(x => x.id === d.id); if (D && (S.doctrine[d.id] || 0) >= D.max) SFX.play('level_up'); } break; }   // the last level of a line
@@ -12727,6 +12756,8 @@ window.__snsBack = function () {
       if (box && box.classList.contains('rs-box') && !(S.raid && S.raid.status === 'active')) return true;
       act('closemodal', {}); return true;
     }
+    if (sitePopOpen) { sitePopOpen = false; renderSiteChip(); return true; }
+    if (moreOpen) { moreOpen = false; renderTabBar(); return true; }
     if ($('console').classList.contains('camp-view')) { act('siege_camp_close', {}); return true; }
     if (S.raid && S.raid.status === 'active') { act('raid_extract', {}); return true; }
     if (moveId) { cancelMovePlacement(); renderAll(); return true; }
@@ -12741,6 +12772,7 @@ const commsUp = () => !!(window.SNSComms && SNSComms.isOpen());
 document.addEventListener('keydown', e => {
   if (!S) return;
   SFX.unlock();
+  if (tabPaused) return;
   if (commsUp() && !$('modal').innerHTML) { SNSComms.key(e); return; }
   const dialog = $('modal').querySelector('.box');
   if (dialog && e.key === 'Tab') {
@@ -12801,6 +12833,8 @@ document.addEventListener('keydown', e => {
     const k = e.key.toUpperCase();
     if (k === 'A' && !e.ctrlKey && !e.metaKey && !e.altKey && !e.repeat) { act('raid_all', {}); return; }
     if (k === 'G' && !e.ctrlKey && !e.metaKey && !e.altKey && !e.repeat && RM.pool.step && !RM.pool.step.hidden) { stepOut(); return; }
+    if (e.key === 'Escape' && S.raid.activeAbility) { S.raid.activeAbility = null; renderRaidHud(); renderRaidBottomDeck(); }
+    if (e.ctrlKey || e.metaKey || e.altKey) return;   // with one of these the letter is the browser's
     if (k === 'F') {
       const R = S.raid;
       const list = R.selAll ? R.squads.filter(q => q.state === 'deployed') : R.squads.filter(q => q.id === R.selectedSquadId);
@@ -12814,11 +12848,11 @@ document.addEventListener('keydown', e => {
     if (ord) { act('raid_order', { o: ord }); return; }
     const ab = Object.values(SNS.BROADCASTS).find(x => x.hk === k);
     if (ab) act('bc_arm', { id: ab.id });
-    if (e.key === 'Escape' && S.raid.activeAbility) { S.raid.activeAbility = null; renderRaidHud(); renderRaidBottomDeck(); }
     if (e.key === 'Escape' && raidMoveArm) { raidMoveArm = false; renderRaidHud(); renderRaidBottomDeck(); }
     return;
   }
   if (screen === 'base' && !$('modal').innerHTML) {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
     let k = e.key.toUpperCase();
     if (k === 'M' && !e.ctrlKey && !e.metaKey && !e.altKey && SNS.isHomeBuilt(S, 'hangar')) { if (moveMode || buildMode) exitBuildMode(); act('screen', { s: 'world' }); return; }
     if (keyMode === 'numbers') k = /^[1-6]$/.test(e.key) ? GRID_KEYS[+e.key - 1] : '';   // with numbers chosen, no letter fires a building action
@@ -12870,6 +12904,8 @@ function laserHeatTxt() {
   return L.heat > 0.05 ? ` Laser heat ${Math.round(Math.min(1, L.heat) * 100)}%.` : '';
 }
 function catchUpOffline() {
+  if (beforeBegin) { S.last = S.lastHi = Date.now(); lastFrameT = performance.now(); return 0; }   // a game at its title has not begun
+  if (tabPaused || otherTabSaved()) { if (!tabPaused) pauseTab(); return 0; }   // before the away report, which would be the old campaign's
   const now = Date.now();
   // 8 Dec 2026 (P7, clock bounce): time is counted from the later of the last save and the high-water mark, so a clock set back earns nothing until real time passes it
   // (a mark more than a day ahead is a clock that was wrong: SNS.awaySeconds)
@@ -12917,7 +12953,8 @@ function frame(ts) {
       const prevUnitRes = {};
       for (const k in UNIT_UNLOCK_MAP) prevUnitRes[k] = (S.research && S.research[k]) || 0;
       const sceneOn = commsUp() && SNSComms.holds();         // a scene in the channel: the game's clock stands still, so nothing attacks into it
-      let dt = window.__freeze || sceneOn ? 0 : fdt * (S.devSpeed || 1);
+      let dt = window.__freeze || sceneOn || beforeBegin ? 0 : fdt * (S.devSpeed || 1);
+      if (tabPaused) dt = 0;   // nothing here is saved: the game holds still
       const prevQueued = (S.queue || []).length, prevJobs = (S.dropships || []).filter(d => d.job).length;
       const stepSz = Math.max(2, dt / 20);
       const defSeen = defenseOnScreen();
@@ -12960,7 +12997,7 @@ function frame(ts) {
 
       if (S.raid) {
         const raidDt = typeof SNS.setRaidSpeed === 'function' ? fdt : fdt * (S.raid.speedScale != null ? S.raid.speedScale : 1);
-        if (!$('modal').innerHTML && !turnGate && !window.__freeze && !World.covered()) SNS.tickRaid(S, raidDt);   // a raid waits until it can be seen
+        if (!$('modal').innerHTML && !turnGate && !window.__freeze && !tabPaused && !World.covered()) SNS.tickRaid(S, raidDt);   // a raid waits until it can be seen
         const raid = S.raid;
         if (window.SNSTouch) SNSTouch.raid(raid);
         if (raid.status === 'active' || raidBlame.R !== raid) trackRaidDamage(raid);
@@ -12981,8 +13018,8 @@ function frame(ts) {
           renderRaidHud(); renderRaidBottomDeck();
           const endedRaid = S.raid;
           const endDelay = endedRaid.status === 'victory' ? 2600 : endedRaid.status === 'retreat' ? 500 : 1200;
-          setTimeout(() => {
-            if (S?.raid === endedRaid) { S.raid.activeAbility = null; showRaidResultModal(SNS.raidSummary(S)); }
+          setTimeout(() => {   // Head Home may have opened the card already
+            if (S?.raid === endedRaid && !$('modal').querySelector('.box.rs-box')) { S.raid.activeAbility = null; showRaidResultModal(SNS.raidSummary(S)); }
           }, endDelay);
         }
       } else {
@@ -13521,6 +13558,8 @@ function start(hotData) {
   const forceSplash = !RELEASE && /[#&]splash=1/.test(location.hash);
   const devHookActive = !RELEASE && /[#&](seed|raid|skirm|siege|sweep|screen|ledger|intro|move|front|comms)=/.test(location.hash);
   let firstRun = !saved && !S.splashSeen && !devHookActive, away = 0;
+  beforeBegin = firstRun;   // before the look at time away, which saves: a page closed at the title leaves nothing behind
+  save.starting = true;
   try { away = awayNow = catchUpOffline(); }
   catch (e) {
     // the save opens but the game cannot go on with it: that was a loading screen without end, on every start (24 Dec 2026).
@@ -13531,6 +13570,7 @@ function start(hotData) {
     S = SNS.newGame(); saveStamp = undefined; away = awayNow = 0; firstRun = true;
     caretState(true); SNS.ensureOutposts(S); S.newLore = S.newLore || []; S.newStage = S.newStage || []; SNS.crewState(S);
   }
+  save.starting = false;
   if (forceSplash || firstRun) {
     beforeBegin = firstRun;
     showSplash(forceSplash && !firstRun);
@@ -13547,6 +13587,7 @@ function start(hotData) {
   renderAll();
   residueMovedNotice();   // once, for a save that still banked Static Residue (the away digest may have said it already)
   setInterval(save, 10000);
+  setTimeout(readIdle, 3000);
   if (window.SNS_NOTIFY) window.SNS_NOTIFY.foreground();   // drop what was pending while the app was closed
   setTimeout(() => { storageProbe(); tabChannel(); }, 0);
   updateLayoutInsets();

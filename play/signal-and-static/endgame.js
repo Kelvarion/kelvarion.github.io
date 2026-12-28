@@ -375,6 +375,7 @@
     if (eg.deepBand.active === undefined) eg.deepBand.active = null;
 
     eg.handovers = safeInt(eg.handovers, 0, 0, 1e6);
+    if (eg.bandsHandedOver == null && eg.handovers > 0) eg.bandsHandedOver = eg.deepBand.highestCleared;   // an older save: spent up to here
     eg.relayBeacons = safeInt(eg.relayBeacons, 0, 0, 1e9);
     eg.handoverSockets = Math.max(safeInt(eg.handoverSockets, 0, 0, 2), Math.min(2, eg.handovers));
     eg.relayDividendMul = Math.max(1, safeNum(eg.relayDividendMul, computeRelayDividendMul(eg.relayBeacons)));
@@ -1422,10 +1423,14 @@
     if (W && typeof W === 'object') {
       for (const id in W) {
         const w = W[id];
-        if (w && w.owned && id !== 'kerros') offworld++;
+        if (w && w.owned && !w.fed && id !== 'kerros') offworld++;
       }
     }
-    const bandCredit = s.endgame && s.endgame.deepBand ? Math.floor(safeInt(s.endgame.deepBand.highestCleared, 0) / 5) : 0;
+    // 28 Dec 2026: only what a Handover gives away counts for one. Federated worlds stay, and a Deep-Band is spent once: with six relays
+    // of those two kinds the Handover could be pressed again and again. An older save with a Handover behind it has spent its bands.
+    const eg = s.endgame, db = eg && eg.deepBand, top = db ? safeInt(db.highestCleared, 0) : 0;
+    const spent = !eg ? 0 : eg.bandsHandedOver != null ? safeInt(eg.bandsHandedOver, 0) : eg.handovers > 0 ? top : 0;
+    const bandCredit = Math.max(0, Math.floor(top / 5) - Math.floor(spent / 5));
     return Math.max(Math.floor(lib + offworld), safeInt(s.record, 0, 0, 1e6)) + bandCredit;
   }
 
@@ -1490,6 +1495,7 @@
     if (!pre.eligible) return { ok: false, reason: pre.reason, preview: pre };
 
     eg.handovers = pre.nextHandover;
+    eg.bandsHandedOver = safeInt(eg.deepBand.highestCleared, 0);
     eg.relayBeacons = pre.totalBeaconsAfter;
     eg.relayDividendMul = pre.dividendMulAfter;
     eg.dpRollbackMul = pre.dpMulAfter;

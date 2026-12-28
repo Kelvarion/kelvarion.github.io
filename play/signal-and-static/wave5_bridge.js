@@ -281,6 +281,7 @@
     var IC = dep('INTERCONNECT'), BD = dep('BASEDEF'), HD = dep('HOTDROP'), EG = dep('ENDGAME');
     if (IC && step > 0) out.intercept = guard('tickIntercept', function () { return IC.tickInterceptCharges(s, step); }, null);
     if (BD && step > 0 && !opts.inRaid && opts.homeDefense !== false) out.radar = guard('tickRadar', function () { return BD.tickSiegeRadar(s, step, { holdFight: !!opts.holdFight, holdFirst: !!opts.holdFirst }); }, null);
+    else if (BD && step > 0 && BD.tickBuffs) guard('tickBuffs', function () { BD.tickBuffs(s, step); }, null);
     if (HD && s.hotDrop && s.hotDrop.active && step > 0) out.hotDrop = guard('tickHotDrop', function () { return HD.tickHotDrop(s, step); }, null);
     if (EG && step > 0) {
       var eg = s.endgame, run = eg && eg.deepBand && eg.deepBand.active;
@@ -636,7 +637,7 @@
   // scale and multiplied by the player's Squad damage / Squad hull factors. Leaving the screen pauses a sweep; nothing is ever lost on a loss.
   var DB_MODE_TEXT = { convoy: 'Break the freighter before it warps out. Choose what the squad shoots first.',
     last_stand: 'Hold the Relay Dish through three waves. Repairing keeps it up but your squad fires at 60%.',
-    escort: 'Walk the Relay Drone through the sweep lanes. The squad avoids lanes on its own; relics are loot.' };
+    escort: 'Walk the Relay Drone through the sweep lanes. The squad avoids lanes on its own.' };
   var DB_REPAIR_FRAC = 0.06, DB_REPAIR_DPS_MUL = 0.6;
   // Entry floor (22 Dec 2026, FC): the first two bands never ask for more than a starter squad can reasonably bring. The autopilot needs about x1.8 to x2.1
   // for Band 1 and x1.7 to x2.4 for Band 2 (five seeds), so Band 1 is held at x2.4 (any squad of x1.2 to x1.5 wins it), Band 2 at x1.8 (helps, does not
@@ -772,6 +773,7 @@
     return guard('handoverPerform', function () {
       var r = EG.performSectorHandover(s); touch(s);
       if (!r.ok) return { ok: false, msg: r.reason || 'Not ready for a Sector Handover.' };
+      if (root && root.SNS && root.SNS.handoverRelease) root.SNS.handoverRelease(s);   // the sector itself goes back, not only its counts (28 Dec 2026)
       return r;
     }, { ok: false, msg: 'Could not run the Sector Handover.' });
   }

@@ -1366,6 +1366,7 @@ html.calm *, html.calm *::before, html.calm *::after {
 .set-row .seg { flex-wrap: wrap; }
 .set-btns { display: flex; flex-wrap: wrap; gap: 8px; padding: 6px 0; }
 .set-btns .btn { flex: 1 1 150px; }
+.set-follow a { display: inline-block; padding: 9px 0; }
 /* a switch: a knob that is left or right, and the word */
 .sw { position: relative; flex: none; display: inline-flex; align-items: center; gap: 8px; min-width: 92px; min-height: var(--tap); padding: 0 4px; border: 0; background: none; color: var(--ui-ink); font: 700 var(--fs-2) Inter, sans-serif; justify-content: flex-end; cursor: pointer; }
 .sw::after { content: ""; order: 2; width: 48px; height: 28px; border-radius: var(--r-3); border: 2px solid var(--ui-line-strong); box-sizing: border-box; background: radial-gradient(circle at 12px 50%, var(--ui-ink-2) 0 8px, transparent 9px), var(--ui-bg); }

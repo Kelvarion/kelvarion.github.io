@@ -1915,15 +1915,10 @@
     return { phase: bd.phase, alert: bd.alert, nextAlertIn: bd.nextAlertIn, calledOff: { faction: by, name: a.factionName, baited: !!a.baited } };
   }
 
-  // opts.holdFight: the player cannot see the field, so a fight stands still (the timers below still run)
-  // opts.holdFirst: the first attack of a game is not called while the player cannot see the field (a card, another
-  // screen): it comes the moment they can (item 35). Later attacks are announced in the top bar on every screen.
-  function tickSiegeRadar(s, dt, opts) {
-    var bd = ensureDefenseState(s);
-    if (!Number.isFinite(dt) || dt <= 0) return { phase: bd.phase, alert: bd.alert };
-
-    if (bd.calls && bd.calls.length) bd.calls = bd.calls.map(function (t) { return t - dt; }).filter(function (t) { return t > 0; });
-    // Tick active buffs/interference smoothly
+  // The Victory boost and the "Output -15%" are minutes of output, so they count down whenever output is made: the bridge calls this by
+  // itself while the radar is held (a siege, a raid). Both stood still for as long as a siege was left alone (28 Dec 2026).
+  function tickBuffs(s, dt) {
+    var bd = s && s.basedef; if (!bd || !(dt > 0)) return;
     if (bd.fortified) {
       bd.fortified.remainingSecs = Math.max(0, bd.fortified.remainingSecs - dt);
       if (bd.fortified.remainingSecs <= 0) bd.fortified = null;
@@ -1932,6 +1927,17 @@
       bd.interference.remainingSecs = Math.max(0, bd.interference.remainingSecs - dt);
       if (bd.interference.remainingSecs <= 0) bd.interference = null;
     }
+  }
+
+  // opts.holdFight: the player cannot see the field, so a fight stands still (the timers below still run)
+  // opts.holdFirst: the first attack of a game is not called while the player cannot see the field (a card, another
+  // screen): it comes the moment they can (item 35). Later attacks are announced in the top bar on every screen.
+  function tickSiegeRadar(s, dt, opts) {
+    var bd = ensureDefenseState(s);
+    if (!Number.isFinite(dt) || dt <= 0) return { phase: bd.phase, alert: bd.alert };
+
+    if (bd.calls && bd.calls.length) bd.calls = bd.calls.map(function (t) { return t - dt; }).filter(function (t) { return t > 0; });
+    tickBuffs(s, dt);
 
     if (bd.phase === 'idle') {
       bd.nextAlertIn = Math.max(0, bd.nextAlertIn - dt);
@@ -3985,7 +3991,7 @@
     detectEra: detectEra,
     estimateDefensePower: estimateDefensePower,
     defensePowerParts: defensePowerParts,
-    tickSiegeRadar: tickSiegeRadar,
+    tickSiegeRadar: tickSiegeRadar, tickBuffs: tickBuffs,
     baitStrike: baitStrike,
     RIVAL_TUNE: RIVAL_TUNE,
     callState: callState,

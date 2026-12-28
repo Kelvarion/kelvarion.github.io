@@ -30,6 +30,7 @@
       fueled: 'Now +{p}%. The next base needs {a} times your squads.', fueledWin: 'Now +{p}% health and damage.', winLine: 'Your squads can win the next base. Tap Raid.', winBold: 'Raid', fueledAny: 'Now +{p}% health and damage for every squad.', enough: 'Enough for now. Keep the rest for your squads.',
       done: { fill: 'Your squads are filling up.', ship: '', seat: 'More seats are on the way.', fuel: '', research: 'Research runs. It goes on while you play.', refit: 'Done. Every squad is stronger.' },
       bay: 'In the raid: break the Reprint Bay first. It makes troops.',
+      medic: 'Its core sends a purge pulse that wipes out squads without Medics. Field Teams have Medics.', medicSay: 'Switch to Field Teams. Their Medics heal the purge pulse.', medicBtn: 'Switch to Field Teams',
       needs: 'Needs about {n}x your squads', needsBig: 'Needs far more squads', hard: 'Even fight with full squads', hardWhy: 'Fill every seat first. Then it is an even fight.', fillFirst: 'Your squads can win this once every seat is filled.', fillBtn: 'Fill squads', trainLeft: 'New squads are training: {t} left.', firstLoss: 'First losses train twice as fast.', firstWait: 'New squads need {t}.', squads: 'Your squads', refill: 'Refill squads, {t}', finish: 'Finish now, {n} Beryl', filling: 'Your squads fill up: {t}. Then tap Raid.', short: 'New squads need more {m}.', finished: 'Squads ready for {n} Beryl. Tap Raid.', trainNow: 'The Barracks can finish them now for {n} Beryl.', trainBtn: 'Barracks', winTrain: 'Now +{p}%. Strong enough once your squads are trained: {t}.', needWhy: 'Needs about {n}x your squads with every seat filled.' },
     // the stars of a raid (25 Dec 2026): why a wiped raid has none, the rule of the third before the core falls, and the end of a won raid
     star: { wiped: 'Star 1 was reached. Stars count only if a squad comes home.', third: 'Star 3: destroy everything before the core falls', node: 'Node online · Your squads head home', razed: 'Heart destroyed · Your squads head home' },
@@ -97,11 +98,11 @@
     // the Power Station's card (beta.22, ruling 88): shown the first time its tag is tapped, and again on every tap
     vent: { name: 'Power Station', line: 'Cell Runners carry charged power cells from here to your relay', free: 'nothing: it never runs dry', gives: 'Power for every Cell Runner you hire' },
     // what changed, shown once per version to a returning player (item 65). A new id shows it again
-    news: { id: 'beta.58', title: 'What’s new', close: 'Close', lines: [
-      'The sound is new. Weapons, buildings, calls and music are made from real recordings now.',
-      'When a building of yours is hit in an attack, two notes over the radio tell you, from its side.',
-      'A vein or a Power Station that fills up has a sound of its own, and you hear a call open and close.',
-      'Settings, “About & Credits” names every recording.'
+    news: { id: 'beta.59', title: 'What’s new', close: 'Close', lines: [
+      'Coming back after hours away is quick again, also with many ships and many bases.',
+      'The cards of the second bases say how hard they really are, and your next two Dropships start with Medics aboard.',
+      'The Citadel is weaker, so the Star Chart opens sooner.',
+      'Many repairs: Sector Handover, the Dropship queue, move orders in raids, Trials, and what you see when you open an old save.'
     ] },
     // the Lantern is the capital ship (item 13): named once as such wherever it first appears; the name never changes
     lantern: { header: 'Lantern · capital ship', tip: 'The Lantern, your capital ship, fires broadcasts in raids.', card: 'Broadcasts fire from the Lantern, your capital ship.',
