@@ -154,6 +154,7 @@ function scan(text) {
   if (r.removed[AD] && out.ads) out.warnings.push('Without the Advertising ID, AdMob can only show ads that are not personalised by it. Expect lower earnings.');
   if (r.catalog) out.warnings.push('Your Gradle file takes its libraries from a version catalog (<code>libs.…</code>), and the names are not in it. Paste <code>gradle/libs.versions.toml</code> below it.');
   out.rows = ORDER.filter(function (k) { return rows[k]; }).map(function (k) { return rows[k]; });
+  out.otherPerms = Object.keys(seen).filter(function (p) { return !PERMS[p] && !r.removed[p]; });
   out.adid = out.perms.some(function (p) { return p.name === AD; });
   out.total = r.npm.length + r.pub.length + r.gradle.length; out.other = r.npm.concat(r.pub, r.gradle).filter(function (n) { return !known[n] && !/^(react|react-native|expo|react-dom|flutter|cupertino_icons|flutter_lints|meta|intl|path)$/.test(n) && !/^(androidx\.|org\.jetbrains\.kotlin|com\.google\.android\.material:|junit:|com\.google\.android\.gms:play-services-(base|basement|tasks|oss-licenses|measurement-)|com\.google\.firebase:firebase-(bom|common|components|annotations|encoders|datatransport|measurement-connector|iid-interop|.*-interop)|com\.facebook\.react:|firebase_core$|@react-native-firebase\/app$)/.test(n) && !(rows.ids && /firebase-(installations|sessions|config)$/.test(n)); });
   out.empty = !r.kinds.length;
@@ -164,6 +165,7 @@ function markdown(o, done) {
   if (o.rows.length) { L.push('## Rows in Play Console', ''); o.rows.forEach(function (r) { L.push('- [' + (done && done[r.id] ? 'x' : ' ') + '] **' + r.group + ' > ' + r.name + '**' + (r.sure ? '' : ' (depends on your use)') + (r.shared ? ' - collected and shared' : '')); r.why.forEach(function (w) { L.push('  - ' + w.by + ': ' + w.what); }); }); L.push(''); }
   L.push('## Declarations and links', ''); decl(o).forEach(function (d) { L.push('- [ ] ' + d.replace(/<[^>]+>/g, '')); }); L.push('');
   if (o.sdks.length) { L.push('## Privacy policy', ''); o.sdks.forEach(function (s) { L.push('- [ ] ' + s.def.name + ': ' + s.def.policy + ' Source: ' + s.def.src); }); L.push(''); }
+  if (o.otherPerms.length) L.push('Permissions not checked by this tool: ' + o.otherPerms.join(', '), '');
   if (o.other.length) L.push('Not in the list of this scanner, look these up yourself: ' + o.other.join(', '), '');
   L.push('Static scan of pasted dependencies and manifest. Check transitive libraries in your merged manifest before you submit.', 'https://kelvarionworks.com/tools/play-data-safety-scanner/');
   return L.join('\n');
@@ -176,6 +178,6 @@ function decl(o) {
   a.push(o.account ? 'Account deletion: you use a library that can create accounts. If people can sign up in your app, Google wants a way to delete the account in the app, and a web address for it.' : 'Account deletion: only needed if people can create an account in your app.');
   return a;
 }
-var api = { scan: scan, markdown: markdown, declarations: decl, SDKS: SDKS };
+var api = { knows: { sdks: SDKS.length, perms: Object.keys(PERMS).length }, scan: scan, markdown: markdown, declarations: decl, SDKS: SDKS };
 if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.KWPlay = api;
 })(typeof window !== 'undefined' ? window : this);

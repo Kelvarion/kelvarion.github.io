@@ -220,6 +220,8 @@ function ownPolicy(t, cmd, col, type, taken) {
 function analyse(text) {
   text = String(text || '').slice(0, 400000);
   var parsed = parse(text), code = readCode(text), err = readError(parsed.sqlSeen ? text.replace(/create\s+policy[\s\S]*?;/gi, ' ') : text), out = { tables: [], issues: [], notes: [], patch: '', assumed: [], kind: null };
+  /* An error message in the paste. A mere mention of row-level security in a comment is none. */
+  if (err && parsed.sqlSeen && (err.kind !== 'rls' || /violates row-level security|\b42501\b|\b403\b/i.test(text))) out.error = err.kind;
   var storage = code.filter(function (c) { return c.storage; })[0];
   function virtual(raw) { var k = tableKey(raw); if (!parsed.tables[k.key]) { parsed.tables[k.key] = { key: k.key, name: k.name, sql: k.sql, cols: {}, created: false, rls: true, policies: [], guess: true }; parsed.order.push(k.key); } return parsed.tables[k.key]; }
   var isStorage = (storage && !parsed.sqlSeen) || (err && /^(storage\.)?objects$/.test(err.table || ''));
@@ -339,6 +341,7 @@ function storageAnswer(out, call, err) {
 }
 function finish(out, patches) {
   out.patch = patches.join('\n\n'); out.bad = out.issues.filter(function (i) { return i.level === 'bad'; }).length; out.warn = out.issues.length - out.bad;
+  out.open = out.tables.reduce(function (n, t) { return n + (t.access ? CMDS.reduce(function (k, c) { return k + t.access[c].filter(function (v) { return v === '?'; }).length; }, 0) : 0); }, 0);
   out.byHand = out.issues.filter(function (i) { return i.id === 'recursion' || i.id === 'metadata' || i.id === 'restrictiveBlock'; }).length;
   return out;
 }

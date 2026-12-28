@@ -13,7 +13,7 @@ function status() {
   $('n1').textContent = out.sdks.length; $('n2').textContent = left;
   $('l1').textContent = out.sdks.length === 1 ? 'SDK flagged' : 'SDKs flagged';
   $('l2').textContent = d ? 'of ' + n + ' rows still to check' : n === 1 ? 'Data Safety row to check' : 'Data Safety rows to check';
-  if (!n) { cls += 'is-ok'; v = out.total || out.sdks.length || out.perms.length ? 'Nothing on our list was found. You still have to send in the form, and you still need a privacy policy.' : 'No SDK and no sensitive permission found. You still have to send in the form, and you still need a privacy policy.'; }
+  if (!n) { cls += out.other.length || out.otherPerms.length || out.catalog ? 'is-warn' : 'is-ok'; v = (out.sdks.length || out.perms.length ? 'What this tool found calls for no row. ' : 'This tool found none of what it knows. ') + 'It knows ' + K.knows.sdks + ' SDKs and ' + K.knows.perms + ' permissions, and it does not look at anything else in the file. You still have to send in the form, and you still need a privacy policy.'; }
   else if (!left) { cls += 'is-ok'; v = 'All ' + n + ' rows checked. Now make the privacy policy say the same.'; }
   else { cls += d ? 'is-warn' : 'is-bad'; v = d ? d + ' of ' + n + ' done. Go on with ' + out.rows.filter(function (r) { return !done[r.id]; })[0].name + '.' : 'If one of these is missing in your form, that is a reason for a rejection.'; }
   $('read').className = cls; $('verdict').textContent = v;
@@ -34,6 +34,7 @@ function draw() {
   $('decl').innerHTML = K.declarations(out).map(function (d) { return '<li>' + d + '</li>'; }).join('');
   var w = out.warnings.slice();
   if (out.other.length) w.push('Not on our list, so we say nothing about ' + (out.other.length === 1 ? 'it' : 'them') + ': ' + out.other.slice(0, 40).map(function (n) { return '<code>' + esc(n) + '</code>'; }).join(', ') + (out.other.length > 40 ? ' and ' + (out.other.length - 40) + ' more' : '') + '. Look ' + (out.other.length === 1 ? 'it' : 'them') + ' up in the <a href="https://play.google.com/sdks" target="_blank" rel="noopener">Google Play SDK Index</a>.');
+  if (out.otherPerms.length) w.push('<strong>Not checked by this tool:</strong> ' + out.otherPerms.map(function (n) { return '<code>' + esc(n) + '</code>'; }).join(', ') + '. Look ' + (out.otherPerms.length === 1 ? 'it' : 'them') + ' up in <a href="https://support.google.com/googleplay/android-developer/answer/9888170" target="_blank" rel="noopener">Google’s permissions policy</a>.');
   $('warn').hidden = !w.length; $('warn').innerHTML = w.map(function (x) { return '<li>' + x + '</li>'; }).join('');
   status();
 }

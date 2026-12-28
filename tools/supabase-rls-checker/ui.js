@@ -26,17 +26,20 @@ function draw() {
   $('idle').hidden = !none; $('live').hidden = none; $('results').hidden = none; $('nope').hidden = !(none && t.trim().length > 3);
   $('undo').hidden = before === null;
   if (none) { $('read').className = 'read'; return; }
-  var n = out.bad, w = out.warn, hand = out.byHand, v;
-  $('n1').textContent = n || w; $('l1').textContent = n ? (n === 1 ? 'issue found' : 'issues found') : w ? (w === 1 ? 'thing to look at' : 'things to look at') : 'issues found';
+  var n = out.bad, w = out.warn, hand = out.byHand, open = out.open, v;
+  $('n1').textContent = n || w || open; $('l1').textContent = !n && !w && open ? (open === 1 ? 'open answer in the table' : 'open answers in the table') : n ? (n === 1 ? 'issue found' : 'issues found') : w ? (w === 1 ? 'thing to look at' : 'things to look at') : 'issues found';
   if (out.checkFirst) v = 'Check row-level security first. If it is off, this grant opens every row to every signed-in user.';
   else if (n && out.patch && !hand) v = 'Patch ready. Copy the SQL below and run it in the Supabase SQL editor.';
   else if (n && out.patch) v = 'Patch ready for a part of it. ' + (hand === 1 ? 'One issue needs' : hand + ' issues need') + ' a change by hand.';
   else if (n) v = 'No ready patch for this one. The reason is explained below.';
   else if (w) v = out.kind === 'code' ? 'Your code alone does not show the policies. Compare them with the SQL below.' : 'Nothing is broken. Read the note' + (w === 1 ? '' : 's') + ' below before you go live.';
+  else if (out.error) v = 'The SQL here does not explain the error that you pasted. ' + (out.error === 'recursion' ? 'Look at the policies of the tables that these policies ask.' : out.error === 'type' ? 'Look for a column that is compared with the user ID and is not a uuid.' : 'Look at the request: a missing session, or another user’s ID in the row, gives the same error.');
   else if (before !== null) v = 'Fixed. Owners reach their own rows, and nobody else does.';
   else v = 'We found no fault in this SQL. If it still fails, look at the request: a missing session gives the same error.';
-  if (!n && !w && before !== null && out.tables.some(function (x) { return x.access && (x.access.insert[1] !== 0 || x.access.select[1] !== 0); })) v = 'Fixed. No fault is left in this SQL.';
-  $('read').className = 'read ' + (n ? 'is-bad' : w ? 'is-warn' : 'is-ok'); $('verdict').textContent = v; $('copy').hidden = !out.patch;
+  if (!n && !w && !out.error && before !== null && out.tables.some(function (x) { return x.access && (x.access.insert[1] !== 0 || x.access.select[1] !== 0); })) v = 'Fixed. No fault is left in this SQL.';
+  /* No all-clear while the table has an open answer. */
+  if (!n && open) v = 'Read the table: one or more cells depend on who is asking.' + (w ? ' Read the note' + (w === 1 ? '' : 's') + ' below too.' : '') + (out.error ? ' ' + v : '');
+  $('read').className = 'read ' + (n ? 'is-bad' : w || open || out.error ? 'is-warn' : 'is-ok'); $('verdict').textContent = v; $('copy').hidden = !out.patch;
   $('brief').innerHTML = out.issues.slice(0, 5).map(function (i) { return '<li>' + i.title + '</li>'; }).join('');
   $('jump').hidden = !!out.patch;
   var tabs = out.tables.map(table).join(''); $('who-sec').hidden = !tabs; $('who').innerHTML = tabs;
