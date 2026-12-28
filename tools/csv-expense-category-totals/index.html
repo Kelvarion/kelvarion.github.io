@@ -143,7 +143,7 @@ td.r,th.r{text-align:right;white-space:nowrap}
       cut = s;
       if (!br && /^\(.*\)$/.test(s)) { br = 1; neg = true; s = s.slice(1, -1).trim(); }
       if (!sg && /^[-+]|[-+]$/.test(s)) { sg = 1; if (/^-|-$/.test(s)) neg = true; s = s.replace(/^[-+]|[-+]$/, '').trim(); }
-      if (!cu && (CUR_START.test(s) || CUR_END.test(s))) { cu = 1; s = (CUR_START.test(s) ? s.replace(CUR_START, '') : s.replace(CUR_END, '')).trim(); }
+      if (!cu && (CUR_START.test(s) || CUR_END.test(s))) { cu = 1; s = (CUR_START.test(s) ? s.replace(CUR_START, '') : s.replace(CUR_END, '$1')).trim(); }
     }
     // What is left has to be one number with proper thousands marks. A note, a date or a word with a digit is skipped.
     if (/^\d{1,3}([ '\u2019]\d{3})+([.,]\d*)?$/.test(s)) s = s.replace(/[ '\u2019]/g, '');
