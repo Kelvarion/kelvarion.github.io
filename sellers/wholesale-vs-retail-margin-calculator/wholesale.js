@@ -13,8 +13,8 @@
     const moq = Math.floor(num(v.moq, 1e6));
     const setup = toCents(v.setup);
     // What one sale brings in once the costs of making that sale are paid.
-    const retailIn = price - Math.round((price * num(v.retailPct, 100)) / 100) - money(v.retailShip) - money(v.retailAds);
-    const wholesaleIn = wholesale - Math.round((wholesale * num(v.wholesalePct, 100)) / 100) - money(v.wholesaleShip);
+    const retailIn = price - Math.round((price * num(v.retailPct, 100)) / 100 + 1e-7) - money(v.retailShip) - money(v.retailAds);
+    const wholesaleIn = wholesale - Math.round((wholesale * num(v.wholesalePct, 100)) / 100 + 1e-7) - money(v.wholesaleShip);
     const retailEach = retailIn - cost, wholesaleEach = wholesaleIn - cost;
     const goods = round(moq * cost), cash = goods + setup;
     return {
