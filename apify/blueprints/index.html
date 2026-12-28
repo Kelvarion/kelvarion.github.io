@@ -260,7 +260,7 @@ pre code{padding:0;background:none;overflow-wrap:normal}
 }</code></pre></div></details>
 <h2>n8n: feed keyword alerts to Slack</h2>
 <p>Every 6 hours, posts new RSS, Atom or JSON Feed items that match your keywords.</p>
-<p class="note">Uses <a href="https://apify.com/kelvarion/rss-atom-keyword-monitor?utm_source=blueprints&amp;utm_medium=site" data-track="apify_click" data-track-meta="rss-atom-keyword-monitor" rel="noopener">Feed Keyword Monitor</a>. 2 feeds: about $0.72 a month, plus $0.01 per match.</p>
+<p class="note">Uses <a href="https://apify.com/kelvarion/rss-atom-keyword-monitor?utm_source=blueprints&amp;utm_medium=site" data-track="apify_click" data-track-meta="rss-atom-keyword-monitor" rel="noopener">Feed Keyword Monitor</a>. 2 feeds: about $0.72 a month, plus $0.002 per match.</p>
 <div class="cta"><a class="btn" href="02-rss-keyword-alerts-to-slack.json" download data-track="blueprint_download" data-track-meta="02-rss-keyword-alerts-to-slack.json">Download JSON</a></div>
 <details><summary>Show the file (219 lines)</summary><div class="codeblock"><button type="button" class="copy" data-copy="code-26" data-track="blueprint_copy" data-track-meta="02-rss-keyword-alerts-to-slack.json">Copy</button><pre id="code-26"><code>{
   &quot;name&quot;: &quot;RSS keyword alerts to Slack (Apify)&quot;,
@@ -275,7 +275,7 @@ pre code{padding:0;background:none;overflow-wrap:normal}
         -340
       ],
       &quot;parameters&quot;: {
-        &quot;content&quot;: &quot;## Keyword alerts from RSS / Atom / JSON feeds -&gt; Slack\nActor: kelvarion/rss-atom-keyword-monitor\n$0.003 per feed checked + $0.01 per new match.\n\n**Setup (2 minutes)**\n1. Create a **Header Auth** credential: Name `Authorization`, Value `Bearer &lt;your Apify API token&gt;`.\n2. Select it on every node that calls api.apify.com.\n3. Open **Config** and set your Slack Incoming Webhook URL and your own inputs.\n4. Click **Execute workflow** once, then activate it.\n\nOnly unseen items are returned. The first run can return a large backlog.&quot;,
+        &quot;content&quot;: &quot;## Keyword alerts from RSS / Atom / JSON feeds -&gt; Slack\nActor: kelvarion/rss-atom-keyword-monitor\n$0.003 per feed checked + $0.002 per new match.\n\n**Setup (2 minutes)**\n1. Create a **Header Auth** credential: Name `Authorization`, Value `Bearer &lt;your Apify API token&gt;`.\n2. Select it on every node that calls api.apify.com.\n3. Open **Config** and set your Slack Incoming Webhook URL and your own inputs.\n4. Click **Execute workflow** once, then activate it.\n\nOnly unseen items are returned. The first run can return a large backlog.&quot;,
         &quot;width&quot;: 620,
         &quot;height&quot;: 300
       }

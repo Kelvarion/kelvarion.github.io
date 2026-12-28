@@ -24,8 +24,8 @@
 		{
 			"step": "installPlugin",
 			"pluginData": {
-				"resource": "url",
-				"url": "https://kelvarionworks.com/downloads/kelvarion-localpro-schema-callbar-lite-v1.0.0.zip"
+				"resource": "wordpress.org/plugins",
+				"slug": "kelvarion-localpro-schema-callbar-lite"
 			},
 			"options": {
 				"activate": true,
