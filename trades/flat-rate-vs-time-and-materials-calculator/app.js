@@ -56,7 +56,7 @@
 
   $("reset").addEventListener("click", () => {
     for (const f of fields) f.value = f.defaultValue;
-    if (scenario.decode(location.hash, SHARED)) history.replaceState(null, "", location.pathname + location.search);
+    scenario.drop();
     used = printed = false;
     draw();
   });

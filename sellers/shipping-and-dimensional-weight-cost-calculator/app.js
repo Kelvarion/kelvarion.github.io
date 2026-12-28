@@ -60,7 +60,7 @@
     length: 1e5, width: 1e5, height: 1e5, lb: 1e5, oz: 1e5, divisor: 1e6, over: 1e9, price: 1e9, cogs: 1e9, packaging: 1e8,
     label: 1e8, charge: 1e8, feePct: 100, fixedFee: 1e8, margin: 100,
   };
-  const shared = scenario.decode(location.hash, SHARED, ["divisor", "over"]);
+  const shared = scenario.decode(location.hash, SHARED);
   // A shared link is shown without ever writing over the visitor's own work.
   const fromLink = !!shared;
   let state = shared ? { ...defaults(), ...shared } : read(KEY, clean) || defaults();
@@ -296,7 +296,8 @@
   });
 
   $("copy-link").addEventListener("click", async () => {
-    await scenario.share(state, SHARED);
+    // Empty, these boxes do not count as 0.
+    await scenario.share(state, SHARED, ["charge"]);
     track("scenario_link_copied");
   });
 

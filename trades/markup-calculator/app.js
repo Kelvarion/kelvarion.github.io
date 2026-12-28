@@ -20,7 +20,7 @@
     const r = hourlyRate(Object.fromEntries(inputs.map((i) => [i.dataset.rate, i.value])));
     $("rate-error").hidden = !!r;
     $("rate-out").hidden = !r;
-    if (!r) return;
+    if (!r) return void ($("weekly").textContent = "");
     $("burdened").textContent = format(r.burdened);
     $("labor").textContent = format(r.labor);
     $("overhead").textContent = format(r.overhead);

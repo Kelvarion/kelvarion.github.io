@@ -143,7 +143,8 @@
   });
 
   $("copy-link").addEventListener("click", async () => {
-    await scenario.share(state, SHARED);
+    // Empty, these boxes do not count as 0.
+    await scenario.share(state, SHARED, ["rate"]);
     track("scenario_link_copied");
   });
 

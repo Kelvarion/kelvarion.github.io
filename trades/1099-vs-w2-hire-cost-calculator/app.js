@@ -93,7 +93,8 @@
   });
   $("print").addEventListener("click", () => window.print());
   $("copy-link").addEventListener("click", async () => {
-    await scenario.share(values(), SHARED);
+    // Empty, these boxes do not count as 0.
+    await scenario.share(values(), SHARED, ["sutaPct", "compPct"]);
     window.kwTrack?.("scenario_link_copied", "hire-cost");
   });
   let printed = false;

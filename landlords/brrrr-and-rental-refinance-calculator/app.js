@@ -58,7 +58,7 @@
 
   $("reset").addEventListener("click", () => {
     for (const f of fields) f.value = f.defaultValue;
-    if (scenario.decode(location.hash, SHARED)) history.replaceState(null, "", location.pathname + location.search);
+    scenario.drop();
     used = printed = false;
     draw();
   });
@@ -96,7 +96,8 @@
   });
 
   $("copy-link").addEventListener("click", async () => {
-    await scenario.share(values(), SHARED);
+    // Empty, these boxes do not count as 0.
+    await scenario.share(values(), SHARED, ["rate"]);
     track("scenario_link_copied");
   });
 

@@ -104,13 +104,19 @@
 
   // ---- The page part. Nothing below runs outside a page.
   // Every number box. The room sheet of the quote page has messages of its own.
-  const BOXES = ["decimal", "numeric"].map((m) => `input[inputmode="${m}"]`).join() + ', input[data-field="prior"]';
+  const BOXES = ["decimal", "numeric"].map((m) => `input[inputmode="${m}"]`).join() + ', input[data-field="prior"], input[data-asked]';
   // Counts, not amounts: these may pass the cap.
   const COUNTS = ["views", "downloads", "onHand"];
   let notes = 0;
 
+  // A box a shared link did not hold (scenario.js marks it): it is asked for, never counted as 0.
+  const lacks = (input) => !!input.dataset.asked && !input.value.trim();
+  const REFUSED = "This link could not be read, so none of it was used. Ask the sender for a new link or type the figures yourself.";
+  const refused = () => !!document.documentElement.dataset.link;
+
   // What is wrong with a box, in words, or an empty string.
   function fault(input) {
+    if (lacks(input)) return (refused() ? "" : "The link did not hold this. ") + "Type it, or 0 if there is none";
     // Earlier change orders may add up to a credit, so a minus is right in that one box.
     const text = input.dataset.field === "prior" ? input.value.trim().replace(/^-/, "") : input.value;
     if (unread(text)) return "Type a number such as 3.5 or 3 1/2";
@@ -157,8 +163,9 @@
   // data-own: a line whose own boxes are fine, so its amount stays. data-verdict: a conclusion or a label
   // that turns with the answer; its value is what stands there meanwhile.
   const main = () => document.querySelector("main") || document.body;
-  const stops = () => [...document.querySelectorAll(BOXES)].filter((i) => !i.closest("#rooms, [hidden], [data-apart]") && fault(i));
-  const partOf = (e) => e.closest("[data-part]") || main();
+  const stops = () => [...document.querySelectorAll(BOXES)].filter((i) => !i.closest("#rooms, [hidden]") && (lacks(i) || !i.closest("[data-apart]")) && fault(i));
+  // A link is one whole: a box it did not hold stops every part.
+  const partOf = (e) => (e.dataset.asked && lacks(e) ? null : e.closest("[data-part]")) || main();
 
   function nameOf(input) {
     const label = input.closest("label") || input.labels?.[0];
@@ -171,7 +178,22 @@
     return `${name}, ${kind === "key" ? "applicant" : "line"} ${alike.indexOf(input) + 1}`;
   }
 
-  function sentence(bad) {
+  // The boxes a link did not hold, in one sentence. told: the visitor has already read that the link was refused.
+  function missing(told, bad = stops()) {
+    const names = bad.filter(lacks).map((i) => `\u201c${nameOf(i)}\u201d`);
+    if (!names.length) return "";
+    const all = names.length > 1 ? names.slice(0, -1).join(", ") + " and " + names.at(-1) : names[0];
+    const type = names.length > 1 ? "Type them, or 0 where there is none." : "Type it, or 0 if there is none.";
+    return refused() ? `${told ? "" : REFUSED + " "}Still empty: ${all}. ${type}` : `The link did not hold ${all}. ${type}`;
+  }
+
+  function sentence(all) {
+    const bad = all.filter((i) => !lacks(i));
+    const ask = missing(false, all);
+    return [bad.length && wrong(bad), ask].filter(Boolean).join(" ");
+  }
+
+  function wrong(bad) {
     const list = bad.slice(0, 3).map((i) => `\u201c${nameOf(i)}\u201d: ${fault(i).replace(/^T/, "t")}`);
     return `No figure until ${bad.length > 1 ? "these boxes are" : "this box is"} right. ${list.join(". ")}.`;
   }
@@ -179,7 +201,7 @@
   // Text the page came with. Only text written by a script can be a figure.
   const fixed = new WeakMap();
   const covered = new Map();
-  const SKIP = "script, style, option, textarea, #history, #entries, #starters, #rooms, #status, [data-own], [data-unread], [data-stop], .chips";
+  const SKIP = "script, style, option, textarea, #history, #entries, #starters, #rooms, #status, [data-own], [data-unread], [data-stop], #copy-status, #print-status, .chips";
   const MONEY = /[-\u2212+]?\$\d[\d,]*(\.\d+)?|\d[\d,]*(\.\d+)?%/g;
   const NUMBER = /\d{4}-\d\d-\d\d|[A-Z][a-z]{2,8}\.? \d{1,2}(, \d{4})?(?![\d.,]*[\d%])|[-\u2212+]?\$?\d[\d,]*(\.\d+)?%?/g;
   const ONLY = /^\s*[-\u2212+]?\$?\d[\d,]*(\.\d+)?( ?(%|[a-z][a-z .]{0,14}))?\s*$/;
@@ -294,7 +316,7 @@
   // True when none of the texts stops a line: each is empty or a number this tool takes.
   const fine = (...values) => values.every((v) => !unread(v) && !over(v));
 
-  const api = { num, unread, over, fine, toCents, priceLine, totals, settle, format, safePayLink };
+  const api = { num, unread, over, fine, toCents, priceLine, totals, settle, format, safePayLink, missing, REFUSED };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.QuoteCalc = api;
 })(globalThis);
