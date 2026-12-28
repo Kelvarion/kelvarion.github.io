@@ -38,7 +38,7 @@ with check ( (select auth.uid()) = user_id );</code></pre>
   alter column user_id set default auth.uid();</code></pre></li>
 <li><strong>Nobody is signed in at that moment.</strong> Then <code>auth.uid()</code> is empty and the check fails. Wait for the session before you write.</li>
 <li><strong>The insert is fine, but reading it back is not.</strong> <code>.insert(row).select()</code> also needs a SELECT policy that lets the user see the new row. Without one you get this same message.</li>
-<li><strong>It is an upsert.</strong> If the row exists, an upsert is an update, so it needs an UPDATE policy as well. The message then says <code>(USING expression)</code>.</li></ol>
+<li><strong>It is an upsert.</strong> If the row exists, an upsert is an update, so it needs an UPDATE policy as well. Without one the message says <code>(USING expression)</code>. It also needs a SELECT policy that lets the user see the row, even when the row is new. Without that one you get the same message as above (<a href="https://www.postgresql.org/docs/current/sql-createpolicy.html" rel="noopener">PostgreSQL, CREATE POLICY</a>, read December 27, 2026).</li></ol>
 <p>File uploads work the same way: Supabase Storage refuses them until a policy on <code>storage.objects</code> allows them. If the message is <code>permission denied for table</code>, that is a missing grant and not a policy.</p>
 <p>Do not switch row-level security off, and do not write <code>with check (true)</code>. Either one makes the error go away and lets people write rows in someone else&rsquo;s name. We ran the policy and each case above except the file upload on a test database.</p>
 

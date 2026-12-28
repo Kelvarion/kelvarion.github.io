@@ -13,7 +13,7 @@
 <meta property="og:type" content="article">
 <link rel="stylesheet" href="../../assets/site.css">
 <script type="application/ld+json">
-{"@context": "https://schema.org", "@type": "Article", "headline": "Stripe webhook signature failed in Lovable, Bolt or Cursor", "datePublished": "2026-12-18", "author": {"@type": "Organization", "name": "Kelvarion"}, "publisher": {"@type": "Organization", "name": "Kelvarion"}}
+{"@context": "https://schema.org", "@type": "Article", "headline": "Stripe webhook signature failed in Lovable, Bolt or Cursor", "datePublished": "2026-12-18", "dateModified": "2026-12-27", "author": {"@type": "Organization", "name": "Kelvarion"}, "publisher": {"@type": "Organization", "name": "Kelvarion"}}
 </script>
 <script defer src="/kw.js"></script><meta name="google-adsense-account" content="ca-pub-4626518136746786"><script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-4626518136746786" crossorigin="anonymous"></script><link rel="stylesheet" href="/assets/kwbar.css" id="kwbar-css"><link rel="stylesheet" href="/assets/phone.css" id="phone-css"></head>
 <body><div class="kwbar" role="region" aria-label="Current offers"><a class="kwbar-lead" href="/aeo/" data-track="offerbar_click" data-track-meta="aeo">Stuck in a Lovable/Bolt/Cursor/Expo loop? $80 fixed bug or $95 store rejection fix. Stripe or Fiverr Escrow, async</a><a href="/landlords/" data-track="offerbar_click" data-track-meta="landlords">Free landlord calculators and Excel Lites</a><a href="https://itch.io/s/235184?utm_source=site&amp;utm_campaign=winter_sale_70&amp;utm_content=offerbar" data-track="itch_click" data-track-meta="offerbar" target="_blank" rel="noopener">70% off Godot 4 sale, ends Jan 5</a></div>
@@ -23,12 +23,37 @@
 <p class="lede">Check the signing secret, Stripe-Signature header and original request bytes in that order. Use a sandbox event for every retry.</p>
 <p class="cta"><a class="btn" href="/aeo/#request" data-track="aeo_request_click" data-track-meta="guide-stripe-webhook">Send me the error (free)</a></p>
 <p class="note">We write back what we think is wrong. One bug is $80, fixed in 2 days. You pay only if you say yes, and you get it all back if we cannot fix it. Never send passwords or keys.</p>
-<p class="note">Published December 18, 2026</p>
+<p class="note">Published December 18, 2026, updated December 27, 2026</p>
 
 <h2>Match the delivery to its receiver</h2><ol>
 <li>Open the failed delivery in Stripe. Compare host and path with the deployed POST handler. A redirect or 404 means the event may never reach the verifier. Point the destination directly at the handler.</li>
 <li>Use the endpoint signing secret beginning with <code>whsec_</code> for that destination and mode. Live and test secrets differ. Local forwarding uses the secret printed by <code>stripe listen</code>. Check for copied quotes or spaces and restart the server after changing its environment.</li>
 <li>Record only the presence of the signature header and body length. If the header disappears behind a proxy, check its forwarding rules. Never print the secret or customer payload.</li></ol>
+<h2>Supabase Edge Function: verify with the async call</h2>
+<p>Does your app receive the webhook in a Supabase Edge Function? That runs on Deno. The synchronous <code>constructEvent()</code> throws there with every event: &ldquo;SubtleCryptoProvider cannot be used in a synchronous context&rdquo;. Inside a <code>catch</code> that answers 400 this looks like a bad signature. Read the raw body with <code>await req.text()</code> and await <code>constructEventAsync</code>.</p>
+<pre style="overflow:auto"><code>import Stripe from 'npm:stripe@^22';
+
+const stripe = new Stripe(Deno.env.get('STRIPE_SECRET_KEY'));
+const cryptoProvider = Stripe.createSubtleCryptoProvider();
+
+Deno.serve(async (req) =&gt; {
+  const sig = req.headers.get('stripe-signature');
+  if (!sig) return new Response(null, {status:400});
+  const raw = await req.text();  // not req.json()
+  try {
+    await stripe.webhooks.constructEventAsync(
+      raw, sig, Deno.env.get('STRIPE_WEBHOOK_SECRET'),
+      undefined, cryptoProvider);
+  } catch (err) {
+    console.error(err.message);
+    return new Response(null, {status:400});
+  }
+  return new Response(null, {status:200});
+});</code></pre>
+<p>Then turn JWT checking off for this one function. It is on by default, and Stripe sends no Supabase login, so Supabase answers 401 before your code runs. Set it in <code>supabase/config.toml</code> under the name of your function, or deploy with <code>--no-verify-jwt</code>. The Stripe signature is then the only check, so keep it.</p>
+<pre style="overflow:auto"><code>[functions.stripe-webhook]
+verify_jwt = false</code></pre>
+<p class="note">Sources, read December 27, 2026: Supabase on <a href="https://supabase.com/docs/guides/functions/auth">securing Edge Functions</a>, <a href="https://supabase.com/docs/guides/functions/auth-headers">the verify_jwt check</a> and <a href="https://supabase.com/docs/guides/functions/examples/stripe-webhooks">Stripe webhooks</a>. The Express and Next.js samples below are for a Node server.</p>
 <h2>Express: register this before the JSON parser</h2>
 <p>Assume an initialized server-side Stripe SDK client and a configured secret. These diagnostic handlers verify only. Use them on a disposable test endpoint.</p>
 <pre style="overflow:auto"><code>app.post('/webhook', express.raw({type:'application/json'}), (req,res) =&gt; {
