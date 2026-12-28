@@ -3,6 +3,7 @@
   "use strict";
   const { num, toCents } = typeof module !== "undefined" && module.exports ? require("../quote-tool/calc.js") : root.QuoteCalc;
 
+  const USPS_TOP = 70; // pounds
   const up = (x) => Math.ceil(x - 1e-7);
   const round = (x) => Math.round(x + 1e-7);
 
@@ -15,7 +16,12 @@
     const applies = cubic > 0 && divisor > 0 && cubic > num(v.over, 1e7);
     const dim = applies ? up(cubic / divisor) : 0;
     const byBox = dim > actual;
-    return { sides, cubic, actual, dim, billable: byBox ? dim : actual, byBox, applies };
+    // USPS: over 70 lb of dimensional weight the customer pays the 70-pound price (DMM 133.1.4.2, 283.1.4.2).
+    const usps = divisor === 139 && num(v.over, 1e7) === 1728;
+    const capped = usps && byBox && dim > USPS_TOP;
+    const [a, b, long] = [v.length, v.width, v.height].map((s) => num(s, 999)).sort((x, y) => x - y);
+    const around = cubic ? long + 2 * (a + b) : 0;
+    return { sides, cubic, actual, dim, billable: capped ? Math.max(USPS_TOP, actual) : byBox ? dim : actual, byBox, applies, usps, capped, around };
   }
 
   function shipping(v) {

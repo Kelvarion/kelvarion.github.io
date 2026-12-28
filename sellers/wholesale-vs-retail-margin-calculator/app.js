@@ -64,7 +64,9 @@
 
   function inputs() {
     const money = (v) => format(toCents(v));
-    return `From: unit cost ${money(state.cost)}, run of ${count(num(state.moq, 1e6), "unit")}, retail ${money(state.price)} (${num(state.retailPct, 100)}% fees), wholesale ${money(state.wholesale)} (${num(state.wholesalePct, 100)}% fees), one-off costs ${money(state.setup)}.`;
+    // A cost with part of a cent is shown as it is used: $0.385, not $0.39.
+    const unitCost = (v) => (Math.abs(num(v) * 100 - toCents(v)) > 1e-6 ? "$" + +num(v).toFixed(6) : money(v));
+    return `From: unit cost ${unitCost(state.cost)}, run of ${count(num(state.moq, 1e6), "unit")}, retail ${money(state.price)} (${num(state.retailPct, 100)}% fees), wholesale ${money(state.wholesale)} (${num(state.wholesalePct, 100)}% fees), one-off costs ${money(state.setup)}.`;
   }
 
   function draw() {

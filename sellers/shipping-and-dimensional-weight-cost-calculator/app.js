@@ -73,6 +73,7 @@
   }
 
   const money = (cents) => (cents === null ? "—" : format(cents));
+  const inches = (n) => `${Math.round(n * 100) / 100} in`;
   const pounds = (n) => `${Math.round(n * 100) / 100} lb`;
   const margin = (s) => (s === null || s.marginPct === null ? "—" : `${s.marginPct.toFixed(1)}%`);
 
@@ -103,6 +104,10 @@
     $("e-dim").textContent = w.applies ? pounds(w.dim) : "Does not apply";
     $("e-billable").textContent = pounds(w.billable);
     $("e-flag").textContent = !w.cubic ? "Enter all three sides to check dimensional weight."
+      : w.usps && w.actual > 70 ? "USPS does not take parcels over 70 lb."
+      : w.usps && w.around > 130 ? `USPS does not take this box: length plus girth is ${inches(w.around)}, and the limit is 130 in.`
+      : w.usps && w.around > 108 ? `Length plus girth is ${inches(w.around)}. Over 108 in, USPS Ground Advantage charges its oversized price whatever the weight, and Priority Mail does not take the box.` + (w.capped ? ` By weight alone, a box over 70 lb of dimensional weight pays the 70-pound price.` : "")
+      : w.capped ? `Your box size sets the price: USPS charges the 70-pound price, not the price for ${pounds(w.actual)}. A smaller box may cost less.`
       : w.byBox ? `Your box size sets the price: you pay for ${w.dim} lb, not ${pounds(w.actual)}. A smaller box may cost less.`
       : "Billed on actual weight with these settings.";
     $("e-problem").textContent = !r ? "Enter an item price to see profit."
@@ -244,7 +249,7 @@
     const r = shipping(state);
     return [
       "Shipping summary" + (state.name ? ": " + state.name : ""),
-      w.cubic ? `Box ${w.sides.join(" × ")} in, actual ${pounds(w.actual)}, billable ${pounds(w.billable)}${w.byBox ? " (set by box size)" : ""}` : `Actual weight ${pounds(w.actual)}`,
+      w.cubic ? `Box ${w.sides.join(" × ")} in, actual ${pounds(w.actual)}, billable ${pounds(w.billable)}${w.capped ? " (the USPS 70-pound price)" : w.byBox ? " (set by box size)" : ""}` : `Actual weight ${pounds(w.actual)}`,
       `Buyer pays shipping: profit ${format(r.paid.profit)} (${margin(r.paid)} margin) on ${format(r.paid.revenue)}`,
       `Free shipping at the same price: profit ${format(r.free.profit)} (${margin(r.free)} margin)`,
       r.required !== null && `Price needed with free shipping: ${format(r.required)}`,
