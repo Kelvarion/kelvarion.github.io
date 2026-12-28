@@ -3,11 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Leak Link Checker: See What a URL Gives Away</title>
-<meta name="description" content="Free leak link checker. Paste a URL to see the tokens, emails, IDs and search words it leaks, then copy a shorter one. Runs in your browser; nothing is uploaded.">
+<title>Leak Link Checker: switched off for correction</title>
+<meta name="robots" content="noindex,follow">
+<meta name="description" content="This free link checker is switched off while we correct it. If you shared a link because it found no warning signs, read this.">
 <link rel="canonical" href="https://kelvarionworks.com/tools/url-leak-checker/">
-<meta property="og:title" content="Leak Link Checker: See What a URL Gives Away">
-<meta property="og:description" content="Paste a link and see the tokens, email addresses, IDs and search words it leaks, then copy a shorter version. Free, runs in your browser, nothing is uploaded.">
+<meta property="og:title" content="Leak Link Checker: switched off for correction">
+<meta property="og:description" content="This free link checker is switched off while we correct it. If you shared a link because it found no warning signs, read this.">
 <meta property="og:image" content="https://kelvarionworks.com/proof-packet/img/og.png">
 <meta property="og:url" content="https://kelvarionworks.com/tools/url-leak-checker/">
 <meta property="og:type" content="website">
@@ -15,135 +16,22 @@
 <link rel="icon" href="../../proof-packet/img/icon.png">
 <link rel="stylesheet" href="../../assets/site.css">
 <link rel="stylesheet" href="../../assets/tools.css">
-<script type="application/ld+json">
-{"@context":"https://schema.org","@type":"FAQPage","mainEntity":[{"@type":"Question","name":"Why can a link give away private information?","acceptedAnswer":{"@type":"Answer","text":"Addresses often carry more than the page: search words, email addresses, order numbers, and one-time sign-in or share tokens, mostly after the ? or the #. Anyone who sees the address in an email, a chat or a screenshot can read it, and a token may let them open the page."}},{"@type":"Question","name":"Does a black box on a screenshot hide the address?","acceptedAnswer":{"@type":"Answer","text":"Only if the box covers it in the picture. If your document also prints the address as text, for example a caption under each screenshot, the box does nothing for that copy."}},{"@type":"Question","name":"Is the link I paste sent anywhere?","acceptedAnswer":{"@type":"Answer","text":"No. The check runs in your browser. The page does not upload the text, save it or put it in its own address. The site counts page views and button clicks, never what you type."}},{"@type":"Question","name":"Does a clean result mean the link is safe?","acceptedAnswer":{"@type":"Answer","text":"No. This looks for common patterns. A private ID in the path can look like an ordinary word, so read the safer version yourself before you send it."}}]}
-</script>
 <script defer src="/kw.js"></script>
 <link rel="stylesheet" href="/assets/kwbar.css" id="kwbar-css"><link rel="stylesheet" href="/assets/phone.css" id="phone-css"></head>
 <body><div class="kwbar" role="region" aria-label="Current offers"><a class="kwbar-lead" href="/aeo/" data-track="offerbar_click" data-track-meta="aeo">Stuck in a Lovable/Bolt/Cursor/Expo loop? $80 fixed bug or $95 store rejection fix. Stripe or Fiverr Escrow, async</a><a href="/landlords/" data-track="offerbar_click" data-track-meta="landlords">Free landlord calculators and Excel Lites</a><a href="https://itch.io/s/235184?utm_source=site&amp;utm_campaign=winter_sale_70&amp;utm_content=offerbar" data-track="itch_click" data-track-meta="offerbar" target="_blank" rel="noopener">70% off Godot 4 sale, ends Jan 5</a></div>
 <header class="nav"><nav class="wrap" aria-label="Main"><a class="logo" href="/"><svg viewBox="0 0 1024 1024" aria-hidden="true"><defs><radialGradient id="kwbg" cx="35%" cy="28%" r="78%"><stop offset="0%" stop-color="#142437"/><stop offset="55%" stop-color="#0B121D"/><stop offset="100%" stop-color="#070B12"/></radialGradient><linearGradient id="kwac" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#5EEAD4"/><stop offset="52%" stop-color="#2DD4BF"/><stop offset="100%" stop-color="#0EA5E9"/></linearGradient><linearGradient id="kwst" x1="0%" y1="0%" x2="0%" y2="100%"><stop offset="0%" stop-color="#FFFFFF"/><stop offset="100%" stop-color="#DCE7F3"/></linearGradient></defs><rect width="1024" height="1024" rx="120" fill="url(#kwbg)"/><polygon points="296,248 408,248 408,776 296,776" fill="url(#kwst)"/><polygon points="654,248 776,248 570,504 448,504" fill="url(#kwac)"/><polygon points="448,520 570,520 776,776 654,776" fill="url(#kwst)"/></svg>Kelvarion<span>Works</span></a><input type="checkbox" id="nvt" class="nvt" aria-label="Open menu"><span class="burger" aria-hidden="true"><span></span></span><div class="navlinks"><a href="/trades/">Trades &amp; Contractors</a><a href="/extensions/">Extensions</a><a href="/landlords/">Landlords</a><a href="/studio/">Web Studio</a><a href="/fix/">Fix It</a><a href="/assets/">Game Assets</a><a href="/about/">About</a></div></nav></header>
-<main>
-<p class="note crumbs"><a href="../">Free tools</a> / URL leak checker</p>
-<h1>Leak link checker: what does this URL give away?</h1>
-A leak link is a URL that carries more than the page: sign-in tokens, email addresses, order numbers and search words. Paste yours before you send it in an email, a ticket or a screenshot report.</p>
-<p class="note">Runs entirely in your browser. The link you paste is not uploaded or saved.</p>
-
-<section class="tool" aria-labelledby="in-h">
-<h2 id="in-h">Your link</h2>
-<label class="f" for="u">Paste one link<textarea id="u" rows="3" spellcheck="false" autocomplete="off" placeholder="https://app.example.com/orders/48213?email=pat@example.com&amp;token=..."></textarea></label>
-<div class="btnrow"><button type="button" class="btn small ghost" id="sample">Try a made-up example</button></div>
-</section>
-
-<section class="tool" aria-labelledby="res-h" id="res" hidden>
-<h2 id="res-h">What it contains</h2>
-<ul class="msgs" id="found" aria-live="polite"></ul>
-<h3>Shorter version</h3>
-<pre class="out" id="safe"></pre>
-<div class="btnrow"><button type="button" class="btn small" id="copy">Copy shorter version</button><span class="note" id="status" role="status"></span></div>
-<p class="note">Everything after the ? and the # is removed, along with any sign-in name and anything after a ; in the path. The page may not open without them, and the path can still identify someone, so read it before you send it.</p>
-</section>
-
-<h2>Questions</h2>
-<details><summary>Why can a link give away private information?</summary><p>Addresses often carry more than the page: search words, email addresses, order numbers, and one-time sign-in or share tokens, mostly after the ? or the #. Anyone who sees the address in an email, a chat or a screenshot can read it, and a token may let them open the page.</p></details>
-<details><summary>Does a black box on a screenshot hide the address?</summary><p>Only if the box covers it in the picture. If your document also prints the address as text, for example a caption under each screenshot, the box does nothing for that copy.</p></details>
-<details><summary>Is the link I paste sent anywhere?</summary><p>No. The check runs in your browser. The page does not upload the text, save it or put it in its own address. The site counts page views and button clicks, never what you type.</p></details>
-<details><summary>Does a clean result mean the link is safe?</summary><p>No. This looks for common patterns. A private ID in the path can look like an ordinary word, so read the safer version yourself before you send it.</p></details>
-
-<aside class="callout cta-box" aria-labelledby="cta-h">
-<h2 id="cta-h">Sending screenshots, not just links?</h2>
-<p>Proof Packet captures pages as numbered steps, lets you black out private details, and exports one PDF. From version 0.1.4 the address printed under each step leaves out the ?query and #part by default. Check which version your store has installed.</p>
-<div class="cta"><a class="btn" href="https://addons.mozilla.org/en-US/firefox/addon/proof-packet/">Add to Firefox, free</a><a class="btn ghost" href="https://microsoftedge.microsoft.com/addons/detail/gbkjgecnmacfdehiamhpcfofpfiggmcd">Add to Microsoft Edge, free</a><a class="btn ghost" href="../../proof-packet/" data-track="proof_packet_page" data-track-meta="url_checker">About Proof Packet</a></div>
-<p class="note">For Firefox and Edge.</p>
-<p class="note">Free for up to 5 steps per packet, with a small credit in the PDF footer.</p>
-</aside>
-
-<h2>Related</h2>
+<main class="article">
+<p class="note crumbs"><a href="../">Free tools</a> / Leak Link Checker</p>
+<h1>The Leak Link Checker is switched off</h1>
+<p class="lede">We are correcting it. An outside check on December 28, 2026 found that it said &ldquo;No common warning signs found&rdquo; for links that give access to an account.</p>
+<h2>If you shared a link because this page found no warning signs</h2>
 <ul>
-<li><a href="../../guides/send-screenshots-to-clients-safely/">How to send screenshots to clients without leaking private information</a></li>
+<li><strong>Read the path of the link yourself</strong>, the part after the website name. A part after a word like <code>reset</code>, <code>invite</code>, <code>verify</code> or <code>token</code> gives access to whoever opens the link.</li>
+<li><strong>Where you can, ask for a new reset or invite</strong>, so that the old link stops working.</li>
+<li><strong>The shorter version kept these parts.</strong> It could also keep a phone number in the path, or the address in a mail link.</li>
 </ul>
+<p>Not sure about a link? Do not send it to us, because it may give access. Describe it in words: <a href="mailto:hello@kelvarionworks.com">hello@kelvarionworks.com</a>.</p>
 </main>
 <footer><div class="fcols"><div><p>Products</p><a href="/proof-packet/">Proof Packet</a><a href="/client-audit/">Client Audit</a><a href="/extensions/">All browser extensions</a><a href="/studio/">Web Studio</a><a href="/fix/">Site and app rescue</a><a href="/trades/quote/">Free trade quote builder</a><a href="/landlords/">Free landlord tools</a></div><div><p>Directories</p><a href="/assets/">Game and dev assets</a><a href="/apify/">Apify data</a><a href="/roblox/">Roblox Studio tools</a><a href="/games/">Free browser games</a><a href="/plugins/">WordPress and Shopify plugins</a><a href="/apps/">Android apps (in testing)</a></div><div><p>Tools and guides</p><a href="/tools/">Free tools</a><a href="/trades/">Contractor calculators</a><a href="/freelancers/">Freelancer tax tools</a><a href="/sellers/">Seller margin tools</a><a href="/guides/">Guides</a><a href="/compare/">Comparisons</a></div><div><p>Company</p><a href="/about/">About</a><a href="/privacy/">Website privacy</a><a href="https://www.linkedin.com/company/147137014/">LinkedIn</a><a href="mailto:hello@kelvarionworks.com">hello@kelvarionworks.com</a></div></div>Made by Kelvarion · <a href="../">All free tools</a> · <a href="../../guides/">Guides</a> · Support: <a href="mailto:hello@kelvarionworks.com">hello@kelvarionworks.com</a></footer>
-<script>
-(function () {
-  var $ = function (id) { return document.getElementById(id); };
-  // A name is read word by word, so "keyboard", "postcode" and "design" are not taken for key, code and sig.
-  var STRONG = /token|secret|session|sessid|signature|passw|passphrase|passcode|passkey|credential|jwt|oauth/, WORD = /^(key|keys|auth|sess|sid|sig|code|codes|pass|pwd|t?otp|ticket|invite|invitation|reset|magic|access|refresh|verifier)\d*$/;
-  var JOINED = /^(auth(?!or)\w+|(access|magic|refresh|reset|invite|login|ticket)(id|link|code|hash)|(auth|login|access|invite|reset|pin|pass|security|verify|verification|confirm|confirmation|activation|share)code|\w+sid|(?!mon|don|tur|hoc|joc|whis|croc)\w{2,}key)$/;
-  var PLAINCODE = /^(country|post|postal|zip|area|lang|language|currency|error|status|colou?r)$/;
-  var UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-  function secret(name) {
-    var p = name.replace(/([a-z\d])([A-Z])/g, '$1 $2').replace(/([A-Z]+)([A-Z][a-z])/g, '$1 $2').toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
-    return p.some(function (w, i) { return !(/^codes?$/.test(w) && PLAINCODE.test(p[i - 1] || '')) && (STRONG.test(w) || WORD.test(w) || JOINED.test(w)); });
-  }
-  function isSession(name) { return /sess|sid$/i.test(name); }
-  function random(s) { return UUID.test(s) || LONG.test(s); }
-  // An address or a list of parameters inside a value: the name of the first token in it.
-  function inside(v) {
-    var m, re = /(?:^|[?&#;])([^=&#?;\/]+)=([^&#;]+)/g, d = dec(v), found = '';
-    while (!found && (m = re.exec(d))) if (secret(m[1]) || random(m[2])) found = m[1];
-    if (!found && /[\/?&#=]/.test(d)) d.split(/[\/?&#=;]+/).forEach(function (s) { if (!found && random(s) && !words(s)) found = short(s); });
-    return found;
-  }
-  // Ordinary words with hyphens, such as a page title. A part that mixes letters and digits more than once is no title.
-  function words(s) { return !UUID.test(s) && /^[a-z0-9]+(-[a-z0-9]+){2,}$/.test(s) && s.split('-').filter(function (w) { return w.length > 3 && /\d/.test(w) && /[a-z]/.test(w); }).length < 2; }
-  var PERSON = /(e-?mail|user|name|phone|account|acct|customer|client|order|invoice|member|patient|address|zip|dob|^id$|_id$|Id$)/;
-  var EMAIL = /[^\s@/=&]+@[^\s@/=&]+\.[a-z]{2,}/i;
-  var LONG = /^(?=.*\d)(?=.*[A-Za-z])[A-Za-z0-9_\-.=]{20,}$/;
-  function dec(s) { try { return decodeURIComponent(s.replace(/\+/g, ' ')); } catch (e) { return s; } }
-  function short(s) { return s.length > 40 ? s.slice(0, 37) + '...' : s; }
-  function add(list, level, text) { var li = document.createElement('li'); li.className = level; li.textContent = text; list.appendChild(li); }
-  function check() {
-    var raw = $('u').value.trim(), res = $('res'), list = $('found');
-    $('status').textContent = '';
-    if (!raw) { res.hidden = true; return; }
-    res.hidden = false;
-    list.textContent = '';
-    var u;
-    try { u = new URL(/^[a-z][a-z0-9+.-]*:/i.test(raw) ? raw : 'https://' + raw); } catch (e) { add(list, 'warn', 'That does not look like a link.'); $('safe').textContent = ''; return; }
-    var hits = 0;
-    function hit(level, text) { hits++; add(list, level, text); }
-    if (u.username || u.password) hit('bad', 'A sign-in name or password is written into the link. Do not share it.');
-    if (u.protocol === 'file:') hit('warn', 'A file on a computer. The folder names often include the user name, and nobody else can open it.');
-    if (u.protocol === 'http:') hit('warn', 'Not encrypted (http, not https).');
-    function readPair(pair) {
-      var i = pair.indexOf('='), k = dec(i < 0 ? pair : pair.slice(0, i)), v = i < 0 ? '' : dec(pair.slice(i + 1)), nested;
-      if (EMAIL.test(v) || EMAIL.test(k)) hit('bad', '"' + k + '" holds an email address: ' + short(v || k));
-      else if (secret(k) && v) hit('bad', '"' + k + '" looks like a token or password. It may let someone else open this page.');
-      else if (random(v)) hit('bad', '"' + k + '" holds a long random string, which is often a token.');
-      else if ((nested = inside(v))) hit('bad', '"' + k + '" holds another address or list with a token in it (' + nested + '). It may let someone else open that page.');
-      else if (/^utm_|^(fbclid|gclid|msclkid|mc_eid|igshid)$/i.test(k)) hit('warn', '"' + k + '" is a tracking tag. It can show where you got the link.');
-      else if (/^(q|query|search|s)$/i.test(k) && v) hit('warn', '"' + k + '" shows what was searched for: ' + short(v));
-      else if (PERSON.test(k) && v) hit('warn', '"' + k + '" may identify a person or record: ' + short(v));
-      else hit('warn', '"' + k + '" is extra information: ' + (v ? short(v) : '(no value)'));
-    }
-    u.search.slice(1).split('&').filter(Boolean).forEach(readPair);
-    if (u.hash.length > 1) {
-      var h = dec(u.hash.slice(1));
-      if (EMAIL.test(h) || secret(h) || random(h) || inside(h)) hit('bad', 'The part after # looks like it holds a token or personal data.');
-      else hit('warn', 'The part after # names a place or view in the page: ' + short(h));
-    }
-    u.pathname.split('/').filter(Boolean).forEach(function (seg) {
-      // After a semicolon a path can carry parameters of its own, such as ;jsessionid=...
-      var bits = seg.split(/;|%3b/i), s = dec(bits[0]);
-      bits.slice(1).filter(Boolean).forEach(function (pair) {
-        var i = pair.search(/=|%3d/i), k = dec(i < 0 ? pair : pair.slice(0, i));
-        if (isSession(k) && i > 0) hit('bad', '"' + k + '" in the path holds a session ID. It may let someone else in as you. The shorter version leaves it out.');
-        else readPair(pair.replace(/%3d/i, '='));
-      });
-      if (EMAIL.test(s)) hit('bad', 'The path holds an email address: ' + short(s) + '. The shorter version still includes it.');
-      else if (random(s) && !words(s)) hit('bad', 'The path holds a long random string (' + short(s) + '), which may be a share or reset token. The shorter version still includes it.');
-      else if (/^\d{4,}$/.test(s)) hit('warn', 'The path holds a number that may be a record ID: ' + s);
-    });
-    if (!hits) add(list, 'good', 'No common warning signs found. Read the path yourself anyway.');
-    $('safe').textContent = u.protocol === 'file:' ? 'file: ' + (u.pathname.split('/').pop() || '') : u.protocol + '//' + u.host + u.pathname.replace(/(;|%3b)[^\/]*/gi, '');
-  }
-  $('u').addEventListener('input', check);
-  $('sample').addEventListener('click', function () { $('u').value = 'https://app.example.com/orders/48213/receipt?email=pat%40example.com&token=eyJhbGciOiJIUzI1NiJ9abc123&utm_source=newsletter#card-ending-4242'; check(); });
-  $('copy').addEventListener('click', function () {
-    (navigator.clipboard ? navigator.clipboard.writeText($('safe').textContent) : Promise.reject()).then(function () { $('status').textContent = 'Copied.'; }, function () { $('status').textContent = 'Copy failed. Select the text and copy it by hand.'; });
-  });
-  check();
-})();
-</script>
 </body>
 </html>
