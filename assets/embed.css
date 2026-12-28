@@ -1,3 +1,5 @@
-.kwbar,header.nav,footer,.embed-box,.related-kw,aside.buycta,.taxfile{display:none!important}
+.kwbar,header.nav,footer,.embed-box,.related-kw,aside.buycta,.taxfile,.r188-cta,.kwhalo,body>header>:not(.warn){display:none!important}
 body{background:transparent}
 main{margin-top:0;padding-top:8px}
+body>header{margin:0!important;padding-top:0!important;padding-bottom:0!important;border:0!important;background:none!important}
+.cv{--navh:0px!important}

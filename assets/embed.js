@@ -1,7 +1,19 @@
 (function(){
   if(/[?&]embed=1/.test(location.search)){
     var l=document.createElement('link');l.rel='stylesheet';l.href='/assets/embed.css';document.head.appendChild(l);
-    document.addEventListener('DOMContentLoaded',function(){[].forEach.call(document.querySelectorAll('a[href]'),function(a){a.target='_blank';a.rel='noopener'})});
+    var out=function(a){
+      var h=a.getAttribute('href');
+      if(!h||h.charAt(0)==='#'||a.hasAttribute('download'))return;
+      var u;try{u=new URL(h,location.href)}catch(e){return}
+      if(!/^https?:$/.test(u.protocol))return;
+      if(u.hash&&u.origin===location.origin&&u.pathname===location.pathname)return;
+      var ours=u.origin===location.origin||u.hostname==='kelvarionworks.com';
+      a.target='_blank';
+      a.rel=ours?'noopener nofollow':'noopener';
+      if(ours){u.searchParams.set('utm_source','embed');a.href=u.href}
+    };
+    document.addEventListener('DOMContentLoaded',function(){[].forEach.call(document.querySelectorAll('a[href]'),out)});
+    document.addEventListener('click',function(e){var a=e.target.closest&&e.target.closest('a[href]');if(a)out(a)},true);
   }
   document.addEventListener('click',function(e){
     var b=e.target.closest&&e.target.closest('button[data-copy]');if(!b)return;
