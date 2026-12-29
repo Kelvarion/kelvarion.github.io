@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Play the game sounds before you buy</title>
+<meta name="description" content="Tap a pad to hear game sound effects and ship voice lines in your browser, try pitch and reverb, and see which itch.io pack or bundle covers your picks.">
+<link rel="canonical" href="https://kelvarionworks.com/audio/">
+<meta property="og:title" content="Play the game sounds before you buy">
+<meta property="og:description" content="Tap a pad to hear game sound effects and ship voice lines in your browser, try pitch and reverb, and see which itch.io pack or bundle covers your picks.">
+
+<meta property="og:type" content="article"><meta property="og:image" content="https://kelvarionworks.com/assets/og/game-dev-assets.png">
+<link rel="stylesheet" href="/assets/site.css">
+<script defer src="/kw.js"></script><link rel="stylesheet" href="/assets/sound-previews/pad.css"><script defer src="/assets/sound-previews/pad.js"></script><link rel="stylesheet" href="/assets/kwbar.css" id="kwbar-css"><link rel="stylesheet" href="/assets/phone.css" id="phone-css"></head>
+<body><div class="kwbar" role="region" aria-label="Current offers"><a class="kwbar-lead" href="/aeo/" data-track="offerbar_click" data-track-meta="aeo">Stuck in a Lovable/Bolt/Cursor/Expo loop? $80 fixed bug or $95 store rejection fix. Stripe or Fiverr Escrow, async</a><a href="/landlords/" data-track="offerbar_click" data-track-meta="landlords">Free landlord calculators and Excel Lites</a><a href="https://itch.io/s/235184?utm_source=site&amp;utm_campaign=winter_sale_70&amp;utm_content=offerbar" data-track="itch_click" data-track-meta="offerbar" target="_blank" rel="noopener">70% off Godot 4 sale, ends Jan 5</a></div>
+<header class="nav"><nav class="wrap" aria-label="Main"><a class="logo" href="/"><svg viewBox="0 0 1024 1024" aria-hidden="true"><defs><radialGradient id="kwbg" cx="35%" cy="28%" r="78%"><stop offset="0%" stop-color="#142437"/><stop offset="55%" stop-color="#0B121D"/><stop offset="100%" stop-color="#070B12"/></radialGradient><linearGradient id="kwac" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#5EEAD4"/><stop offset="52%" stop-color="#2DD4BF"/><stop offset="100%" stop-color="#0EA5E9"/></linearGradient><linearGradient id="kwst" x1="0%" y1="0%" x2="0%" y2="100%"><stop offset="0%" stop-color="#FFFFFF"/><stop offset="100%" stop-color="#DCE7F3"/></linearGradient></defs><rect width="1024" height="1024" rx="120" fill="url(#kwbg)"/><polygon points="296,248 408,248 408,776 296,776" fill="url(#kwst)"/><polygon points="654,248 776,248 570,504 448,504" fill="url(#kwac)"/><polygon points="448,520 570,520 776,776 654,776" fill="url(#kwst)"/></svg>Kelvarion<span>Works</span></a><input type="checkbox" id="nvt" class="nvt" aria-label="Open menu"><span class="burger" aria-hidden="true"><span></span></span><div class="navlinks"><a href="/trades/">Trades &amp; Contractors</a><a href="/extensions/">Extensions</a><a href="/landlords/">Landlords</a><a href="/studio/">Web Studio</a><a href="/aeo/">Fix It</a><a href="/assets/">Game Assets</a><a href="/about/">About</a></div></nav></header>
+<main class="article"><h1>Play the game sounds before you buy</h1>
+<p>Tap a pad to hear it. Nothing plays or downloads until you do.</p>
+<section id="kw-pad" class="kwp" aria-label="Interactive game sound audition pad and bundle calculator">
+  <div class="kwp-deck">
+    <div class="kwp-tabs" role="tablist" aria-label="Audio pack selector"></div>
+    <div class="kwp-meta">
+      <div><h2 class="kwp-title"></h2><p class="kwp-sub"></p></div>
+      <button type="button" class="kwp-stop">Stop All <kbd class="kwp-key" aria-hidden="true">Esc</kbd></button>
+    </div>
+    <div class="kwp-scope-wrap">
+      <canvas class="kwp-scope" aria-hidden="true"></canvas>
+      <p class="kwp-status" role="status" aria-live="polite">Muted until tapped. Select any pad to audition.</p>
+    </div>
+    <div class="kwp-rack">
+      <div class="kwp-grp" role="group" aria-label="In-engine pitch audition">
+        <span class="kwp-lbl">Pitch</span>
+        <button type="button" data-pitch="clean" aria-pressed="true">Clean</button>
+        <button type="button" data-pitch="rand" aria-pressed="false">+/-10% Rand</button>
+        <button type="button" data-pitch="deep" aria-pressed="false">-15% Heavy</button>
+      </div>
+      <div class="kwp-grp" role="group" aria-label="In-engine reverb audition">
+        <span class="kwp-lbl">Reverb</span>
+        <button type="button" data-rev="dry" aria-pressed="true">Dry</button>
+        <button type="button" data-rev="room" aria-pressed="false">Room</button>
+        <button type="button" data-rev="hall" aria-pressed="false">Hall</button>
+      </div>
+    </div>
+    <div class="kwp-grid" role="group" aria-label="Sound trigger pads"></div>
+    <p class="kwp-hint">The license for each pack is on its itch.io page. <span class="kwp-kb-note">Keys 1-9 trigger pads 1-9, Esc stops audio.</span></p>
+  </div>
+  <aside class="kwp-calc" aria-label="Audio pack bundle calculator">
+    <div class="kwp-calc-head">
+      <h3>Pack &amp; Bundle Calculator</h3>
+      <div class="kwp-presets"><button type="button" data-preset="bundle">Select 789-Sound Bundle</button><button type="button" data-preset="clear">Clear</button></div>
+    </div>
+    <p class="kwp-calc-sub">Check the packs your project needs. Current prices and free samplers load live on itch.io.</p>
+    <div class="kwp-checks"></div>
+    <div class="kwp-summary"><div class="kwp-totals"></div><div class="kwp-ctas"></div></div>
+  </aside>
+</section>
+<p><a href="/assets/sound-previews/">All preview pages, one per pack</a></p>
+<p class="note"><a href="https://discord.gg/rnMvVTZFXh" rel="noopener" data-track="discord_click" data-track-meta="audio">Free SFX &amp; Shader Vault + Async Bug Triage on Discord</a></p>
+</main>
+<footer><div class="fcols"><div><p>Products</p><a href="/proof-packet/">Proof Packet</a><a href="/client-audit/">Client Audit</a><a href="/extensions/">All browser extensions</a><a href="/studio/">Web Studio</a><a href="/aeo/">Site and app rescue</a><a href="/trades/quote/">Free trade quote builder</a><a href="/landlords/">Free landlord tools</a></div><div><p>Directories</p><a href="/assets/">Game and dev assets</a><a href="/apify/">Apify data</a><a href="/roblox/">Roblox Studio tools</a><a href="/games/">Free browser games</a><a href="/plugins/">WordPress and Shopify plugins</a><a href="/apps/">Android apps (in testing)</a></div><div><p>Tools and guides</p><a href="/tools/">Free tools</a><a href="/trades/">Contractor calculators</a><a href="/freelancers/">Freelancer tax tools</a><a href="/sellers/">Seller margin tools</a><a href="/guides/">Guides</a><a href="/compare/">Comparisons</a></div><div><p>Company</p><a href="/about/">About</a><a href="/privacy/">Website privacy</a><a href="https://www.linkedin.com/company/147137014/">LinkedIn</a><a href="mailto:hello@kelvarionworks.com">hello@kelvarionworks.com</a></div></div>Kelvarion · <a href="/assets/">More Godot kits</a> · <a href="mailto:hello@kelvarionworks.com">hello@kelvarionworks.com</a></footer>
+</body>
+</html>
