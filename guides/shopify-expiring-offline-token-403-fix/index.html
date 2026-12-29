@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shopify 403: non-expiring access tokens are no longer accepted</title>
+<meta name="description" content="Who must use expiring offline access tokens, how to tell this 403 from a scope 403, and how to request, refresh and migrate the token.">
+<link rel="canonical" href="https://kelvarionworks.com/guides/shopify-expiring-offline-token-403-fix/">
+<meta property="og:title" content="Shopify 403: non-expiring access tokens are no longer accepted">
+<meta property="og:description" content="Who must use expiring offline access tokens, how to tell this 403 from a scope 403, and how to request, refresh and migrate the token.">
+<meta property="og:image" content="https://kelvarionworks.com/assets/og.png"><meta property="og:image:alt" content="Kelvarion Works: async bug rescue and app store rejection fixes. $19 paid diagnosis, $80 to $95 fixed scope, no live calls.">
+<meta property="og:url" content="https://kelvarionworks.com/guides/shopify-expiring-offline-token-403-fix/">
+<meta property="og:type" content="article">
+<link rel="stylesheet" href="../../assets/site.css">
+<script type="application/ld+json">
+{"@context": "https://schema.org", "@type": "Article", "headline": "Shopify 403: non-expiring access tokens are no longer accepted", "datePublished": "2026-12-29", "dateModified": "2026-12-29", "author": {"@type": "Organization", "name": "Kelvarion"}, "publisher": {"@type": "Organization", "name": "Kelvarion"}}
+</script>
+<script defer src="/kw.js"></script><script type="application/ld+json" data-ld="faq">{"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "Why does the Shopify Admin API answer 403 with a token that used to work?", "acceptedAnswer": {"@type": "Answer", "text": "One cause is a non-expiring offline token, which Shopify no longer accepts from apps that must use expiring ones. Read the errors value: a missing access scope also answers 403."}}, {"@type": "Question", "name": "How long does a Shopify expiring offline access token last?", "acceptedAnswer": {"@type": "Answer", "text": "The access token lasts 1 hour. The refresh token lasts up to 90 days."}}]}</script>
+<link rel="stylesheet" href="/assets/kwbar.css" id="kwbar-css"><link rel="stylesheet" href="/assets/phone.css" id="phone-css"></head>
+<body><div class="kwbar" role="region" aria-label="Current offers"><a class="kwbar-lead" href="/aeo/" data-track="offerbar_click" data-track-meta="aeo">Stuck in a Lovable/Bolt/Cursor/Expo loop? $80 fixed bug or $95 store rejection fix. Stripe or Fiverr Escrow, async</a><a href="/landlords/" data-track="offerbar_click" data-track-meta="landlords">Free landlord calculators and Excel Lites</a><a href="https://itch.io/s/235184?utm_source=site&amp;utm_campaign=winter_sale_70&amp;utm_content=offerbar" data-track="itch_click" data-track-meta="offerbar" target="_blank" rel="noopener">70% off Godot 4 sale, ends Jan 5</a></div>
+<header class="nav"><nav class="wrap" aria-label="Main"><a class="logo" href="/"><svg viewBox="0 0 1024 1024" aria-hidden="true"><defs><radialGradient id="kwbg" cx="35%" cy="28%" r="78%"><stop offset="0%" stop-color="#142437"/><stop offset="55%" stop-color="#0B121D"/><stop offset="100%" stop-color="#070B12"/></radialGradient><linearGradient id="kwac" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#5EEAD4"/><stop offset="52%" stop-color="#2DD4BF"/><stop offset="100%" stop-color="#0EA5E9"/></linearGradient><linearGradient id="kwst" x1="0%" y1="0%" x2="0%" y2="100%"><stop offset="0%" stop-color="#FFFFFF"/><stop offset="100%" stop-color="#DCE7F3"/></linearGradient></defs><rect width="1024" height="1024" rx="120" fill="url(#kwbg)"/><polygon points="296,248 408,248 408,776 296,776" fill="url(#kwst)"/><polygon points="654,248 776,248 570,504 448,504" fill="url(#kwac)"/><polygon points="448,520 570,520 776,776 654,776" fill="url(#kwst)"/></svg>Kelvarion<span>Works</span></a><input type="checkbox" id="nvt" class="nvt" aria-label="Open menu"><span class="burger" aria-hidden="true"><span></span></span><div class="navlinks"><a href="/trades/">Trades &amp; Contractors</a><a href="/extensions/">Extensions</a><a href="/landlords/">Landlords</a><a href="/studio/">Web Studio</a><a href="/aeo/">Fix It</a><a href="/assets/">Game Assets</a><a href="/about/">About</a></div></nav></header>
+<main class="article" style="overflow-wrap:anywhere">
+<h1>Shopify 403: non-expiring access tokens are no longer accepted</h1>
+<p class="note">Published December 29, 2026. Shopify pages read the same day.</p>
+<p class="lede">If an Admin API call answers <code>403 Forbidden</code> and the <code>errors</code> value contains <code>Non-expiring access tokens are no longer accepted for the Admin API</code>, your app is sending an offline token of the old kind. You need an expiring one, and code that refreshes it.</p>
+<h2>Who this applies to</h2>
+<ul>
+<li>Public apps created on or after April 1, 2026 must use expiring offline tokens.</li>
+<li>New custom and merchant-created apps must use them from December 1, 2026. Ones created before that date can keep their existing offline tokens.</li>
+<li>From January 1, 2027, public apps that still use non-expiring offline tokens are delisted from the Shopify App Store and blocked from new installs. Existing installs keep working.</li>
+</ul>
+<h2>Check this first</h2>
+<ol>
+<li>Read the response body. A missing access scope also answers 403, so match on the sentence above, not on the status code.</li>
+<li>Find every place that asks for a token (<code>/admin/oauth/access_token</code>). <code>expiring</code> defaults to <code>0</code>, which gives a non-expiring token.</li>
+<li>Find where the token is stored. A fixed token in an environment variable cannot be refreshed.</li>
+<li>Check that the refresh token is saved together with the access token, and that something uses it.</li>
+<li>If you use the Shopify app template, look for <code>future: { expiringOfflineAccessTokens: true }</code> in <code>shopifyApp()</code>, then run <code>shopify app deploy</code>.</li>
+</ol>
+<h2>Ask for an expiring token</h2>
+<p>Add <code>expiring=1</code> to the token request, both for token exchange and for the authorization code grant:</p>
+<pre><code>POST https://{shop}.myshopify.com/admin/oauth/access_token
+client_id=...&amp;client_secret=...&amp;code=...&amp;expiring=1</code></pre>
+<p>The access token then lasts 1 hour (<code>expires_in</code> 3600) and the refresh token up to 90 days.</p>
+<h2>Refresh it</h2>
+<pre><code>POST https://{shop}.myshopify.com/admin/oauth/access_token
+client_id=...&amp;client_secret=...&amp;grant_type=refresh_token&amp;refresh_token=...</code></pre>
+<p>Each refresh returns a new access token and a new refresh token. Save both. A <code>401</code> with <code>invalid_grant</code> is final: the store has to authorize again. Network errors, timeouts, <code>5xx</code> and <code>429</code> are safe to retry with the same refresh token.</p>
+<h2>Move a token you already have</h2>
+<p>Shopify lets you exchange a stored non-expiring token for an expiring one by token exchange. <strong>That permanently invalidates the old token</strong>, so have the storage and refresh code in place first, and read the <a href="https://shopify.dev/docs/apps/build/authentication-authorization/migrate-to-expiring-offline-access-tokens" rel="noopener">migration page</a> for the exact parameters before you run it on a live store.</p>
+<p class="note">Sources: Shopify on <a href="https://shopify.dev/docs/apps/build/authentication-authorization/access-tokens" rel="noopener">access tokens</a> and <a href="https://shopify.dev/docs/apps/build/authentication-authorization/migrate-to-expiring-offline-access-tokens" rel="noopener">moving to expiring offline access tokens</a>. Related: <a href="/guides/n8n-webhook-url-deprecated-404-reverse-proxy-fix/">n8n webhook 404 behind a reverse proxy</a></p>
+<aside class="card"><h2>Still stuck?</h2><p>Send the response body, the file that asks for the token (with secrets removed) and whether the app is public or custom. One bug is $80, fixed in 2 days, and a $19 same-day written diagnosis (US Central Time) is credited toward it. The first check is free. Never send live keys, tokens or secrets.</p><a class="btn" href="/aeo/#request" data-track="aeo_request_click" data-track-meta="guide-shopify-403">Send me the error (free)</a><p class="note">Nick, Kelvarion Works</p></aside>
+<section id="faq">
+<h2>Questions people ask</h2>
+<h3>Why does the Shopify Admin API answer 403 with a token that used to work?</h3>
+<p>One cause is a non-expiring offline token, which Shopify no longer accepts from apps that must use expiring ones. Read the errors value: a missing access scope also answers 403.</p>
+<h3>How long does a Shopify expiring offline access token last?</h3>
+<p>The access token lasts 1 hour. The refresh token lasts up to 90 days.</p>
+</section>
+</main>
+<footer><div class="fcols"><div><p>Products</p><a href="/proof-packet/">Proof Packet</a><a href="/client-audit/">Client Audit</a><a href="/extensions/">All browser extensions</a><a href="/studio/">Web Studio</a><a href="/aeo/">Site and app rescue</a><a href="/trades/quote/">Free trade quote builder</a><a href="/landlords/">Free landlord tools</a></div><div><p>Directories</p><a href="/assets/">Game and dev assets</a><a href="/apify/">Apify data</a><a href="/roblox/">Roblox Studio tools</a><a href="/games/">Free browser games</a><a href="/plugins/">WordPress and Shopify plugins</a><a href="/apps/">Android apps (in testing)</a></div><div><p>Tools and guides</p><a href="/tools/">Free tools</a><a href="/trades/">Contractor calculators</a><a href="/freelancers/">Freelancer tax tools</a><a href="/sellers/">Seller margin tools</a><a href="/guides/">Guides</a><a href="/compare/">Comparisons</a></div><div><p>Company</p><a href="/about/">About</a><a href="/privacy/">Website privacy</a><a href="https://www.linkedin.com/company/147137014/">LinkedIn</a><a href="mailto:hello@kelvarionworks.com">hello@kelvarionworks.com</a></div></div>Kelvarion · <a href="../">More guides</a> · <a href="mailto:hello@kelvarionworks.com">hello@kelvarionworks.com</a></footer>
+</body>
+</html>

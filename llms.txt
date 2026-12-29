@@ -24,6 +24,8 @@
 
 ## Rescue guides
 
+- [n8n webhook 404 behind a reverse proxy](https://kelvarionworks.com/guides/n8n-webhook-url-deprecated-404-reverse-proxy-fix/): Test and production URLs, N8N_WEBHOOK_URL, proxy headers and signature mismatches.
+- [Shopify 403: non-expiring access tokens](https://kelvarionworks.com/guides/shopify-expiring-offline-token-403-fix/): Who is affected, how to tell it from a scope 403, and how to request and refresh an expiring token.
 - [n8n webhook 404 "not registered" and OAuth redirect_uri_mismatch: production fix](https://kelvarionworks.com/guides/fix-n8n-webhook-404-not-registered-oauth-redirect-mismatch/): test against production webhook URLs, N8N_WEBHOOK_URL behind a proxy, the OAuth callback address and webhook CORS.
 - [Next.js on Vercel: NEXT_REDIRECT in try/catch, 504 timeouts and hydration errors](https://kelvarionworks.com/guides/fix-nextjs-vercel-next-redirect-504-timeout-hydration/): redirect() inside try/catch, Vercel function duration limits and React error 418.
 - [Supabase 42P17: infinite recursion detected in policy for relation](https://kelvarionworks.com/guides/fix-supabase-rls-42p17-infinite-recursion-policy/): how to find the looping policy, the own-row fix, the security definer helper and the cases where it still fails.
