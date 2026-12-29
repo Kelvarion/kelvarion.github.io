@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Google Play 16 KB page size error: find and fix unaligned .so files</title>
+<meta name="description" content="Play Console says your app does not support 16 KB memory page sizes? Find the exact .so file with llvm-readelf and zipalign, then fix the plugin, the NDK or the library.">
+<link rel="canonical" href="https://kelvarionworks.com/guides/fix-google-play-16kb-page-size-alignment-error/">
+<meta property="og:title" content="Google Play 16 KB page size error: find and fix unaligned .so files">
+<meta property="og:description" content="Play Console says your app does not support 16 KB memory page sizes? Find the exact .so file with llvm-readelf and zipalign, then fix the plugin, the NDK or the library.">
+<meta property="og:image" content="https://kelvarionworks.com/assets/og.png">
+<meta property="og:url" content="https://kelvarionworks.com/guides/fix-google-play-16kb-page-size-alignment-error/">
+<meta property="og:type" content="article">
+<link rel="stylesheet" href="../../assets/site.css">
+<script type="application/ld+json">
+{"@context": "https://schema.org", "@graph": [{"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Kelvarion Works", "item": "https://kelvarionworks.com/"}, {"@type": "ListItem", "position": 2, "name": "Guides", "item": "https://kelvarionworks.com/guides/"}, {"@type": "ListItem", "position": 3, "name": "Google Play 16 KB page size error: find and fix unaligned .so files", "item": "https://kelvarionworks.com/guides/fix-google-play-16kb-page-size-alignment-error/"}]}, {"@type": "Article", "headline": "Google Play 16 KB page size error: find and fix unaligned .so files", "datePublished": "2026-12-28", "dateModified": "2026-12-28", "author": {"@type": "Organization", "@id": "https://kelvarionworks.com/#org", "name": "Kelvarion Works"}, "publisher": {"@type": "Organization", "@id": "https://kelvarionworks.com/#org", "name": "Kelvarion Works"}}, {"@type": "HowTo", "name": "Check and fix 16 KB page size alignment in an Android app", "step": [{"@type": "HowToStep", "name": "Find the failing library", "text": "Unzip the 64-bit .so files from the bundle and read their LOAD alignment with llvm-readelf -l. 0x1000 fails."}, {"@type": "HowToStep", "name": "Check the packing", "text": "Run bundletool dump config for a bundle, or zipalign -c -P 16 -v 4 for an APK."}, {"@type": "HowToStep", "name": "Fix by owner", "text": "Use AGP 8.5.1 or higher and NDK r28 or higher, or add the 16 KB linker flags on older NDKs, and update prebuilt dependencies that fail."}, {"@type": "HowToStep", "name": "Test on 16 KB pages", "text": "On a 16 KB emulator, adb shell getconf PAGE_SIZE answers 16384. Open every screen that uses native code."}]}, {"@type": "Service", "name": "Google Play 16 KB page size fix", "provider": {"@id": "https://kelvarionworks.com/#org"}, "offers": [{"@type": "Offer", "name": "Same-day written diagnosis", "price": "19", "priceCurrency": "USD", "url": "https://kelvarionworks.com/aeo/#diagnosis"}, {"@type": "Offer", "name": "One store rejection reason fixed", "price": "95", "priceCurrency": "USD", "url": "https://kelvarionworks.com/aeo/#storefix"}]}]}
+</script>
+<script defer src="/kw.js"></script><script type="application/ld+json" data-ld="faq">{"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "Which Android libraries need 16 KB alignment?", "acceptedAnswer": {"@type": "Answer", "text": "The 64-bit ones, arm64-v8a and x86_64. The requirement is about 64-bit devices."}}, {"@type": "Question", "name": "When is the Google Play 16 KB deadline?", "acceptedAnswer": {"@type": "Answer", "text": "Android's documentation says that from February 1, 2027 you cannot release updates targeting Android 15 or higher that do not support 16 KB page sizes. Read December 28, 2026."}}, {"@type": "Question", "name": "Why does the warning stay after I upgrade my tools?", "acceptedAnswer": {"@type": "Answer", "text": "A library that a dependency ships already built keeps its own alignment. Check every .so file in the bundle and update the one that reads 0x1000."}}, {"@type": "Question", "name": "Does a Java or Kotlin app need changes?", "acceptedAnswer": {"@type": "Answer", "text": "Only if your code or one of its SDKs ships a native .so file. Unzip the bundle and look under base/lib."}}]}</script>
+<link rel="stylesheet" href="/assets/kwbar.css" id="kwbar-css"><link rel="stylesheet" href="/assets/phone.css" id="phone-css"></head>
+<body><div class="kwbar" role="region" aria-label="Current offers"><a class="kwbar-lead" href="/aeo/#diagnosis" data-track="offerbar_click" data-track-meta="rescue-19">$19 written diagnosis, credited &middot; $80 app bug fix &middot; $95 store rejection fix &middot; in writing, by Nick</a><a href="/aeo/#request" data-track="offerbar_click" data-track-meta="rescue-free-check">Free check first</a></div>
+<header class="nav"><nav class="wrap" aria-label="Main"><a class="logo" href="/"><svg viewBox="0 0 1024 1024" aria-hidden="true"><defs><radialGradient id="kwbg" cx="35%" cy="28%" r="78%"><stop offset="0%" stop-color="#142437"/><stop offset="55%" stop-color="#0B121D"/><stop offset="100%" stop-color="#070B12"/></radialGradient><linearGradient id="kwac" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#5EEAD4"/><stop offset="52%" stop-color="#2DD4BF"/><stop offset="100%" stop-color="#0EA5E9"/></linearGradient><linearGradient id="kwst" x1="0%" y1="0%" x2="0%" y2="100%"><stop offset="0%" stop-color="#FFFFFF"/><stop offset="100%" stop-color="#DCE7F3"/></linearGradient></defs><rect width="1024" height="1024" rx="120" fill="url(#kwbg)"/><polygon points="296,248 408,248 408,776 296,776" fill="url(#kwst)"/><polygon points="654,248 776,248 570,504 448,504" fill="url(#kwac)"/><polygon points="448,520 570,520 776,776 654,776" fill="url(#kwst)"/></svg>Kelvarion<span>Works</span></a><input type="checkbox" id="nvt" class="nvt" aria-label="Open menu"><span class="burger" aria-hidden="true"><span></span></span><div class="navlinks"><a href="/trades/">Trades &amp; Contractors</a><a href="/extensions/">Extensions</a><a href="/landlords/">Landlords</a><a href="/studio/">Web Studio</a><a href="/aeo/">Fix It</a><a href="/assets/">Game Assets</a><a href="/about/">About</a></div></nav></header>
+<main class="article" style="overflow-wrap:anywhere">
+<h1>Google Play 16 KB page size error: find and fix unaligned .so files</h1>
+<p class="lede">The error means a 64-bit native library in your app, or the way it is packed, is made for 4 KB memory pages. Find which file first: the fix depends on who built it.</p>
+<p class="cta"><a class="btn" href="/aeo/#request" data-track="aeo_request_click" data-track-meta="guide-16kb">Send me the error (free)</a></p>
+<p class="note">Want the cause and the change to make today? <a href="https://buy.stripe.com/dRm14nfTF9pI8R47ws0sU09" rel="noopener" data-track="stripe_click" data-track-meta="guide-16kb-19">$19 written diagnosis, same day</a>, credited toward the fix. Send the error first, so we have it when you pay. I answer in writing, by email. &ndash; Nick, Kelvarion Works</p>
+<p class="note">Published December 28, 2026</p>
+<h2>The rule and the date</h2>
+<p>Google's Android documentation says that all apps targeting Android 15 (API level 35) and higher must support 16 KB memory page sizes on 64-bit devices on Google Play, and that <strong>from February 1, 2027</strong> you cannot release updates that do not. You may first see it as a warning in Play Console, or in the Alignment column of APK Analyzer in Android Studio.</p>
+<h2>Find the file that fails</h2>
+<p>Run this in the folder with your release bundle. <code>$NDK</code> is your Android NDK folder.</p>
+<pre style="overflow:auto"><code>READELF="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf"
+# macOS: darwin-x86_64   Windows with Git Bash: windows-x86_64/bin/llvm-readelf.exe
+mkdir libs
+unzip -q app-release.aab "base/lib/arm64-v8a/*.so" "base/lib/x86_64/*.so" -d libs
+find libs -name "*.so" | sort | while read -r so; do
+  aligns=$("$READELF" -l "$so" | awk '$1=="LOAD"{print $NF}' | sort -u | tr '\n' ' ')
+  ok=PASS; [ -n "$aligns" ] || ok=UNREAD
+  for a in $aligns; do [ $((a)) -lt 16384 ] &amp;&amp; ok=FAIL; done
+  echo "$ok $aligns $so"
+done</code></pre>
+<p><code>0x4000</code> or higher passes. <code>0x1000</code> is a 4 KB library and fails. For an APK, use <code>lib/</code> in place of <code>base/lib/</code>. The file name usually points to the dependency that ships it.</p>
+<h2>Check how it is packed</h2>
+<p>A library can be built right and still be packed wrong. For a bundle:</p>
+<pre style="overflow:auto"><code>bundletool dump config --bundle=app-release.aab | grep alignment</code></pre>
+<p><code>PAGE_ALIGNMENT_16K</code> is what you want. For an APK, use <code>zipalign</code> from Android build tools 35.0.0 or later:</p>
+<pre style="overflow:auto"><code>zipalign -c -P 16 -v 4 app-release.apk</code></pre>
+<p>When it passes, the last line reads <code>Verification succesful</code>, spelled that way.</p>
+<h2>Fix it, by who built the file</h2>
+<ul>
+<li><strong>Packing:</strong> use Android Gradle Plugin 8.5.1 or higher with uncompressed native libraries.</li>
+<li><strong>Your own C or C++:</strong> NDK r28 and higher builds 16 KB aligned by default. On r27 or lower, add the linker flags <code>-Wl,-z,max-page-size=16384 -Wl,-z,common-page-size=16384</code>. Also replace any hard-coded 4096 or <code>PAGE_SIZE</code> with <code>getpagesize()</code>.</li>
+<li><strong>A library that arrives already built:</strong> your build settings do not change it. Update that dependency to a 16 KB build, or replace it.</li>
+<li><strong>React Native:</strong> <a href="https://reactnative.dev/blog/2025/01/21/version-0.77">version 0.77</a> added Android 16 KB page support. Other libraries with their own <code>.so</code> files still need checking.</li>
+</ul>
+<pre style="overflow:auto"><code>// android/app/build.gradle.kts
+android {
+    ndkVersion = "28.0.13004108"
+    packaging { jniLibs { useLegacyPackaging = false } }
+}</code></pre>
+<h2>Then run it on 16 KB pages</h2>
+<p>Install the build on a 16 KB emulator image and check that you are really on one: <code>adb shell getconf PAGE_SIZE</code> should answer <code>16384</code>. Open every screen that uses a native library.</p>
+<p class="note">We ran the loop above on a release bundle of one of our own apps and on two test libraries (NDK 27.1 built one at 0x1000 without the flags and at 0x4000 with them), and <code>zipalign</code> on one of our APKs, on Windows. We did not run <code>bundletool</code>, NDK r28 or a 16 KB emulator for this page. Sources, read December 28, 2026: <a href="https://developer.android.com/guide/practices/page-sizes">Android on 16 KB page sizes</a>. The same checks as a short note: <a href="https://gist.github.com/Kelvarion/6d65588bfaade6c5693b5f3ec543597f">on GitHub</a>.</p>
+<section id="faq">
+<h2>Questions people ask</h2>
+<h3>Which Android libraries need 16 KB alignment?</h3>
+<p>The 64-bit ones, arm64-v8a and x86_64. The requirement is about 64-bit devices.</p>
+<h3>When is the Google Play 16 KB deadline?</h3>
+<p>Android's documentation says that from February 1, 2027 you cannot release updates targeting Android 15 or higher that do not support 16 KB page sizes. Read December 28, 2026.</p>
+<h3>Why does the warning stay after I upgrade my tools?</h3>
+<p>A library that a dependency ships already built keeps its own alignment. Check every .so file in the bundle and update the one that reads 0x1000.</p>
+<h3>Does a Java or Kotlin app need changes?</h3>
+<p>Only if your code or one of its SDKs ships a native .so file. Unzip the bundle and look under base/lib.</p>
+</section>
+<aside class="card"><h2>Stuck on a library you cannot rebuild?</h2><p>Send the lines the loop printed and your app's build.gradle. One Google Play rejection reason is $95, fixed in 2 days. If the cause is a closed library that nobody but its maker can rebuild, we say so. We work on a copy. Never send signing keys or passwords.</p><a class="btn" href="/aeo/#request" data-track="aeo_request_click" data-track-meta="guide-16kb-end">Send me the error (free)</a> <a class="btn ghost" href="https://buy.stripe.com/dRm14nfTF9pI8R47ws0sU09" rel="noopener" data-track="stripe_click" data-track-meta="guide-16kb-end-19">$19 written diagnosis</a></aside>
+</main>
+<footer><div class="fcols"><div><p>Products</p><a href="/proof-packet/">Proof Packet</a><a href="/client-audit/">Client Audit</a><a href="/extensions/">All browser extensions</a><a href="/studio/">Web Studio</a><a href="/aeo/">Site and app rescue</a><a href="/trades/quote/">Free trade quote builder</a><a href="/landlords/">Free landlord tools</a></div><div><p>Directories</p><a href="/assets/">Game and dev assets</a><a href="/apify/">Apify data</a><a href="/roblox/">Roblox Studio tools</a><a href="/games/">Free browser games</a><a href="/plugins/">WordPress and Shopify plugins</a><a href="/apps/">Android apps (in testing)</a></div><div><p>Tools and guides</p><a href="/tools/">Free tools</a><a href="/trades/">Contractor calculators</a><a href="/freelancers/">Freelancer tax tools</a><a href="/sellers/">Seller margin tools</a><a href="/guides/">Guides</a><a href="/compare/">Comparisons</a></div><div><p>Company</p><a href="/about/">About</a><a href="/privacy/">Website privacy</a><a href="https://www.linkedin.com/company/147137014/">LinkedIn</a><a href="mailto:hello@kelvarionworks.com">hello@kelvarionworks.com</a></div></div>Kelvarion · <a href="../">More guides</a> · <a href="mailto:hello@kelvarionworks.com">hello@kelvarionworks.com</a></footer>
+</body>
+</html>

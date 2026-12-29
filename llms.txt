@@ -1,10 +1,20 @@
 # Kelvarion
 
-> Free browser tools and calculators for contractors, landlords and freelancers; fixed-price fixes by email for AI-built apps and app store rejections; a $299 one-page website service for home trades (Kelvarion Web Studio); WordPress plugins; game asset packs; and browser extensions (Microsoft Edge and Firefox) for client work, each extension with a free tier and an optional paid Pro plan. The free tools and the extensions run in your browser.
+> Kelvarion Works, run by Nick, fixes Lovable, Bolt, Cursor, Supabase, Stripe, WordPress, n8n, Google Play and Apple App Store problems in writing, at fixed prices, with no calls: a $19 same-day written diagnosis, credited toward an $80 single-bug fix or a $95 store-rejection fix. Also free browser tools, calculators for contractors, landlords and freelancers, game asset packs, WordPress plugins and offline Android apps.
 
-## Paid fixes, plugins, game assets and apps
+## Paid fixes and triage
 
-- [Fixed-price fixes by email](https://kelvarionworks.com/aeo/): $19 same-day written diagnosis and patch diff for one bug or one store rejection, credited toward the fix. $80 for one bug in a Lovable, Bolt, Cursor or Expo app, $95 for one App Store or Google Play rejection reason, $49 for a website that shows a security warning or breaks on a phone. Free written check first, money back if we cannot fix it, no calls.
+- [Fixed-price async fixes](https://kelvarionworks.com/aeo/): free written check first. $19 written diagnosis, $80 one bug, $95 one store rejection reason, $149 several reasons, $165 up to three bugs, or a fixed quote. We work on a copy and never take passwords or keys. We cannot run iOS: Apple rejections get the change, the reviewer note and the steps to confirm it.
+- [Lovable, Bolt and Cursor bug triage](https://kelvarionworks.com/aeo/lovable-bug-triage/): symptom checklists for Supabase 403, sign-in loops, Stripe webhooks and build failures; nothing is uploaded.
+- [App Store and Google Play rejection triage](https://kelvarionworks.com/aeo/store-rejection-triage/): checklists for Apple 2.1, 4.2, 4.3 and 5.1.1(v), and Google Play testers, Data Safety, misleading claims and 16 KB pages.
+- [Android tester swap and Play rejection help](https://kelvarionworks.com/android-testers/): free 12-tester swap for Android developers; rejection help from $19.
+- [Supabase RLS checker](https://kelvarionworks.com/tools/supabase-rls-checker/): paste tables and policies; runs in the browser.
+- [Google Play Data Safety scanner](https://kelvarionworks.com/tools/play-data-safety-scanner/): paste dependency or manifest files; runs in the browser.
+- [Webhook HMAC signature tester](https://kelvarionworks.com/tools/webhook-hmac-signature-tester/): create or check HMAC SHA-256 signatures in the browser.
+- [Sample written diagnosis, one page PDF](https://kelvarionworks.com/aeo/sample-diagnosis-supabase-403.pdf): what the $19 deliverable looks like, on a practice app.
+
+## Plugins, game assets and apps
+
 - [WordPress plugins and Shopify sections](https://kelvarionworks.com/plugins/): For local business sites and online stores, paid once: a LocalBusiness schema and call bar plugin, a quote estimator, a before and after gallery and Shopify sections. $39 developer license for up to 5 sites, $99 for unlimited sites; the Local Trades suite is from $79.
 - [Game asset packs](https://kelvarionworks.com/assets/): Kelvarion packs for indie games: a UI and HUD kit, seven Godot 4 code kits, sound libraries, ship computer voice lines and 3D creatures. Free Lites on itch.io. Royalty-free for commercial games.
 - [Game sound previews](https://kelvarionworks.com/assets/sound-previews/): Hear free sounds from the Kelvarion game audio packs in your browser: a preview page and an itch.io page for each pack, and the three-library bundle.
@@ -14,6 +24,8 @@
 
 ## Rescue guides
 
+- [Google Play 16 KB page size error: find and fix unaligned .so files](https://kelvarionworks.com/guides/fix-google-play-16kb-page-size-alignment-error/): the llvm-readelf and zipalign checks and the fix by who built the library.
+- [Apple Guideline 5.1.1(v): add in-app account deletion](https://kelvarionworks.com/guides/fix-apple-guideline-5-1-1-v-account-deletion-rejection/): Apple's requirements, a Supabase Edge Function, Sign in with Apple token revocation and the reply.
 - [Fix an Apple App Store Guideline 4.3 spam rejection](https://kelvarionworks.com/guides/fix-apple-app-store-guideline-4-3-spam-rejection/): Apple said your app is spam or a copy. Work out which kind of 4.3 you got, change the product, then reply with facts.
 - [Google Play Data Safety form rejected? How to find the cause and fix it](https://kelvarionworks.com/guides/fix-google-play-data-safety-form-rejection/): Google found data leaving your app that your form does not name. Find the SDK, the permission or the old version behind it, then correct the form and policy.
 - [Lovable or Bolt: fix a CORS error or 500 from a Supabase Edge Function](https://kelvarionworks.com/guides/fix-lovable-bolt-cors-500-edge-function-error/): The browser says CORS, the real problem is a 401, 404 or 500. Find the real status, then fix the preflight, the headers and the secrets.
@@ -24,6 +36,15 @@
 - [Google Play closed testing for Lovable and Expo: 12 testers for 14 days](https://kelvarionworks.com/guides/fix-lovable-expo-google-play-14-day-12-tester-rejection/): For personal developer accounts created after November 13, 2023, check the production access requirement in Play Console before diagnosing a release rejection.
 - [Lovable and Expo iOS rejections: Apple Guidelines 2.1 and 4.2](https://kelvarionworks.com/guides/fix-lovable-expo-ios-app-store-rejection-guideline-2-1-4-2/): Use the review message to separate an incomplete release under 2.1 from a minimum functionality concern under 4.2. Test the submitted build on a device.
 - [Supabase: new row violates row-level security policy (RLS 403)](https://kelvarionworks.com/guides/fix-lovable-supabase-rls-403-auth-loop/): The insert has no policy that allows it, or the row has the wrong user ID. The INSERT policy to add in Lovable or Bolt, and how to fix a sign-in loop.
+
+## Public reference notes on GitHub
+
+- [Kelvarion on GitHub](https://github.com/Kelvarion): profile with fixes from our own code and the free tools.
+- [Android 16 KB page size: verify and fix .so alignment](https://gist.github.com/Kelvarion/6d65588bfaade6c5693b5f3ec543597f)
+- [Google Play Data Safety: SDK audit and the old-build trap](https://gist.github.com/Kelvarion/94d41745e604b6716a28754247ccf348)
+- [Supabase RLS 42501 and the COALESCE bypass](https://gist.github.com/Kelvarion/b4a1917b4caa5e6bedd12e89fb4e1371)
+- [Next.js App Router Stripe webhook 400](https://gist.github.com/Kelvarion/c8e7bfdf8d0bcef0d9041b8e1a677aa6)
+- [Apple App Store 2.1, 4.2, 4.3 and 5.1.1(v) checklist](https://gist.github.com/Kelvarion/a10c387c0f88e191b46a1bee8b2a8deb)
 
 ## Extensions
 

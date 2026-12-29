@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Apple Guideline 5.1.1(v) rejection: add in-app account deletion</title>
+<meta name="description" content="Rejected under 5.1.1(v)? Add account deletion inside the app with a Supabase Edge Function, handle Sign in with Apple tokens, and tell App Review where it is.">
+<link rel="canonical" href="https://kelvarionworks.com/guides/fix-apple-guideline-5-1-1-v-account-deletion-rejection/">
+<meta property="og:title" content="Apple Guideline 5.1.1(v) rejection: add in-app account deletion">
+<meta property="og:description" content="Rejected under 5.1.1(v)? Add account deletion inside the app with a Supabase Edge Function, handle Sign in with Apple tokens, and tell App Review where it is.">
+<meta property="og:image" content="https://kelvarionworks.com/assets/og.png">
+<meta property="og:url" content="https://kelvarionworks.com/guides/fix-apple-guideline-5-1-1-v-account-deletion-rejection/">
+<meta property="og:type" content="article">
+<link rel="stylesheet" href="../../assets/site.css">
+<script type="application/ld+json">
+{"@context": "https://schema.org", "@graph": [{"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Kelvarion Works", "item": "https://kelvarionworks.com/"}, {"@type": "ListItem", "position": 2, "name": "Guides", "item": "https://kelvarionworks.com/guides/"}, {"@type": "ListItem", "position": 3, "name": "Apple Guideline 5.1.1(v) rejection: add in-app account deletion", "item": "https://kelvarionworks.com/guides/fix-apple-guideline-5-1-1-v-account-deletion-rejection/"}]}, {"@type": "Article", "headline": "Apple Guideline 5.1.1(v) rejection: add in-app account deletion", "datePublished": "2026-12-28", "dateModified": "2026-12-28", "author": {"@type": "Organization", "@id": "https://kelvarionworks.com/#org", "name": "Kelvarion Works"}, "publisher": {"@type": "Organization", "@id": "https://kelvarionworks.com/#org", "name": "Kelvarion Works"}}, {"@type": "HowTo", "name": "Add account deletion to pass App Review guideline 5.1.1(v)", "step": [{"@type": "HowToStep", "name": "Add the screen", "text": "Put Delete Account in account settings, with a confirmation and a note about any subscription."}, {"@type": "HowToStep", "name": "Delete on a server", "text": "Deploy a function that reads the user from their own token and deletes that user with the secret key."}, {"@type": "HowToStep", "name": "Delete the data", "text": "Cascade the references to auth.users and remove the files the user owns."}, {"@type": "HowToStep", "name": "Revoke Apple tokens", "text": "With Sign in with Apple, revoke the stored refresh token at /auth/revoke."}, {"@type": "HowToStep", "name": "Reply to App Review", "text": "Give the tap path and a demo account that can be deleted."}]}, {"@type": "Service", "name": "App Store 5.1.1(v) account deletion fix", "provider": {"@id": "https://kelvarionworks.com/#org"}, "offers": [{"@type": "Offer", "name": "Same-day written diagnosis", "price": "19", "priceCurrency": "USD", "url": "https://kelvarionworks.com/aeo/#diagnosis"}, {"@type": "Offer", "name": "One store rejection reason fixed", "price": "95", "priceCurrency": "USD", "url": "https://kelvarionworks.com/aeo/#storefix"}]}]}
+</script>
+<script defer src="/kw.js"></script><script type="application/ld+json" data-ld="faq">{"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "Does deactivating an account satisfy guideline 5.1.1(v)?", "acceptedAnswer": {"@type": "Answer", "text": "No. Apple says that only offering to temporarily deactivate or disable an account is insufficient."}}, {"@type": "Question", "name": "Can I ask users to email support to delete their account?", "acceptedAnswer": {"@type": "Answer", "text": "Apple says apps outside highly regulated industries should not require people to make a phone call, send an email or use a chat support flow."}}, {"@type": "Question", "name": "Do I have to revoke Sign in with Apple tokens?", "acceptedAnswer": {"@type": "Answer", "text": "Apple says apps that support Sign in with Apple should use the Sign in with Apple REST API to revoke user tokens."}}, {"@type": "Question", "name": "What about an active subscription?", "acceptedAnswer": {"@type": "Answer", "text": "Apple says to tell the person that billing will continue through Apple and ask them to cancel the subscription before continuing."}}]}</script>
+<link rel="stylesheet" href="/assets/kwbar.css" id="kwbar-css"><link rel="stylesheet" href="/assets/phone.css" id="phone-css"></head>
+<body><div class="kwbar" role="region" aria-label="Current offers"><a class="kwbar-lead" href="/aeo/#diagnosis" data-track="offerbar_click" data-track-meta="rescue-19">$19 written diagnosis, credited &middot; $80 app bug fix &middot; $95 store rejection fix &middot; in writing, by Nick</a><a href="/aeo/#request" data-track="offerbar_click" data-track-meta="rescue-free-check">Free check first</a></div>
+<header class="nav"><nav class="wrap" aria-label="Main"><a class="logo" href="/"><svg viewBox="0 0 1024 1024" aria-hidden="true"><defs><radialGradient id="kwbg" cx="35%" cy="28%" r="78%"><stop offset="0%" stop-color="#142437"/><stop offset="55%" stop-color="#0B121D"/><stop offset="100%" stop-color="#070B12"/></radialGradient><linearGradient id="kwac" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#5EEAD4"/><stop offset="52%" stop-color="#2DD4BF"/><stop offset="100%" stop-color="#0EA5E9"/></linearGradient><linearGradient id="kwst" x1="0%" y1="0%" x2="0%" y2="100%"><stop offset="0%" stop-color="#FFFFFF"/><stop offset="100%" stop-color="#DCE7F3"/></linearGradient></defs><rect width="1024" height="1024" rx="120" fill="url(#kwbg)"/><polygon points="296,248 408,248 408,776 296,776" fill="url(#kwst)"/><polygon points="654,248 776,248 570,504 448,504" fill="url(#kwac)"/><polygon points="448,520 570,520 776,776 654,776" fill="url(#kwst)"/></svg>Kelvarion<span>Works</span></a><input type="checkbox" id="nvt" class="nvt" aria-label="Open menu"><span class="burger" aria-hidden="true"><span></span></span><div class="navlinks"><a href="/trades/">Trades &amp; Contractors</a><a href="/extensions/">Extensions</a><a href="/landlords/">Landlords</a><a href="/studio/">Web Studio</a><a href="/aeo/">Fix It</a><a href="/assets/">Game Assets</a><a href="/about/">About</a></div></nav></header>
+<main class="article" style="overflow-wrap:anywhere">
+<h1>Apple Guideline 5.1.1(v) rejection: add in-app account deletion</h1>
+<p class="lede">The rule is one sentence: an app that lets people create an account must let them delete it inside the app. A button that only deactivates, or that cannot delete anything, does not count.</p>
+<p class="cta"><a class="btn" href="/aeo/#request" data-track="aeo_request_click" data-track-meta="guide-511v">Send me the error (free)</a></p>
+<p class="note">Want the cause and the change to make today? <a href="https://buy.stripe.com/dRm14nfTF9pI8R47ws0sU09" rel="noopener" data-track="stripe_click" data-track-meta="guide-511v-19">$19 written diagnosis, same day</a>, credited toward the fix. Send the error first, so we have it when you pay. I answer in writing, by email. &ndash; Nick, Kelvarion Works</p>
+<p class="note">Published December 28, 2026</p>
+<p class="note">We cannot run iOS here, so for an Apple rejection you get the change, the reviewer note and the steps to confirm it.</p>
+<h2>What Apple expects</h2>
+<p>Guideline 5.1.1(v): <q>If your app supports account creation, you must also offer account deletion within the app.</q> Apple's support page adds:</p>
+<ul>
+<li>Make the option easy to find, typically in account settings.</li>
+<li>Delete the whole account record and the personal data with it. Only offering to deactivate or disable is not enough.</li>
+<li>If people finish on a website, link straight to that page.</li>
+<li>Outside highly regulated industries, do not send people to email, phone or chat support to delete.</li>
+<li>A confirmation step or signing in again is fine.</li>
+<li>With an auto-renewable subscription, tell them billing will continue through Apple and ask them to cancel it before continuing.</li>
+</ul>
+<h2>Why the delete call fails inside the app</h2>
+<p>With Supabase, deleting a user needs the secret (service role) key, which belongs on a server. Called with the public key, <code>auth.admin.deleteUser()</code> fails with <code>AuthApiError: User not allowed</code>. So the app asks a server function, and the function deletes the person who is asking.</p>
+<h2>The Edge Function</h2>
+<p>Save it as <code>supabase/functions/delete-account/index.ts</code>.</p>
+<pre style="overflow:auto"><code>import { createClient } from 'npm:@supabase/supabase-js@2';
+import { corsHeaders } from 'npm:@supabase/supabase-js@2/cors';
+
+const url = Deno.env.get('SUPABASE_URL')!;
+const publishable = JSON.parse(Deno.env.get('SUPABASE_PUBLISHABLE_KEYS')!)['default'];
+const secret = JSON.parse(Deno.env.get('SUPABASE_SECRET_KEYS')!)['default'];
+const reply = (status: number, body: unknown) =&gt;
+  new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+
+Deno.serve(async (req) =&gt; {
+  if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
+  if (req.method !== 'POST') return reply(405, { error: 'POST only' });
+
+  // Who is asking comes from their own token. Never take a user ID from the request body.
+  const token = req.headers.get('Authorization')?.replace('Bearer ', '');
+  if (!token) return reply(401, { error: 'Sign in first' });
+  const { data: { user } } = await createClient(url, publishable).auth.getUser(token);
+  if (!user) return reply(401, { error: 'Sign in first' });
+
+  // Sign in with Apple: revoke the Apple token here, before the delete.
+
+  const admin = createClient(url, secret, { auth: { persistSession: false } });
+  const { error } = await admin.auth.admin.deleteUser(user.id);
+  if (error) return reply(500, { error: error.message });
+  return reply(200, { deleted: true });
+});</code></pre>
+<p>Hosted projects give functions those key variables. A project with only the old keys has <code>SUPABASE_ANON_KEY</code> and <code>SUPABASE_SERVICE_ROLE_KEY</code> in their place. In the app, behind the confirmation:</p>
+<pre style="overflow:auto"><code>const { error } = await supabase.functions.invoke('delete-account', { method: 'POST' });
+if (!error) await supabase.auth.signOut({ scope: 'local' });</code></pre>
+<p>A token that was already issued stays valid until it expires, so do not treat a signed token alone as proof the account still exists.</p>
+<h2>Make the data go with the account</h2>
+<p>A table that references <code>auth.users</code> without <code>on delete cascade</code> blocks the delete. Change the reference (use your own table and constraint names):</p>
+<pre style="overflow:auto"><code>alter table public.notes
+  drop constraint notes_user_id_fkey,
+  add constraint notes_user_id_fkey foreign key (user_id)
+    references auth.users(id) on delete cascade;</code></pre>
+<p>Supabase also refuses to delete a user who owns files in Storage. Delete or reassign those first; the function above does not do that.</p>
+<h2>If you offer Sign in with Apple</h2>
+<p>Apple says these apps should use the Sign in with Apple REST API to revoke the user's tokens. Revoking needs a refresh token or an access token. If your app only passed Apple's identity token to Supabase, you have neither: send the authorization code to your server at sign-in, exchange it at <code>/auth/token</code>, and store the refresh token. At deletion:</p>
+<pre style="overflow:auto"><code>curl -i -X POST https://appleid.apple.com/auth/revoke \
+  -H "Content-Type: application/x-www-form-urlencoded" \
+  -d "client_id=YOUR_BUNDLE_ID" \
+  -d "client_secret=$APPLE_CLIENT_SECRET_JWT" \
+  -d "token=$REFRESH_TOKEN" \
+  -d "token_type_hint=refresh_token"</code></pre>
+<p>Apple answers 200 both when it revoked the token and when the token was already invalid, so a 200 does not prove you sent the right one. If you hold no token for a user, delete the account anyway: Apple's technote TN3194 says the request must still be met.</p>
+<h2>Tell App Review where it is</h2>
+<p>In your reply, give the tap path and a demo account that can be deleted, for example:</p>
+<pre style="overflow:auto"><code>We added account deletion in build [number].
+Path: Settings &gt; Account &gt; Delete Account &gt; confirm.
+Demo account (safe to delete): [email] / [password]</code></pre>
+<p class="note">We ran the function in Node with the real Supabase client against a stand-in for Supabase Auth: it refused no token and a forged token, and deleted only the signed-in caller even when another ID was sent. We ran the table change on PostgreSQL. We did not deploy it to a Supabase project, call Apple or run anything on iOS. Sources, read December 28, 2026: <a href="https://developer.apple.com/app-store/review/guidelines/">App Review Guidelines</a>, <a href="https://developer.apple.com/support/offering-account-deletion-in-your-app/">Apple on account deletion</a>, <a href="https://developer.apple.com/documentation/technotes/tn3194-handling-account-deletions-and-revoking-tokens-for-sign-in-with-apple">TN3194</a>, <a href="https://developer.apple.com/documentation/signinwithapplerestapi/revoke-tokens">Revoke tokens</a>, <a href="https://supabase.com/docs/reference/javascript/auth-admin-deleteuser">Supabase deleteUser</a>, <a href="https://supabase.com/docs/guides/auth/managing-user-data">Supabase user data</a>, <a href="https://supabase.com/docs/guides/functions/secrets">function secrets</a>. A wider rejection checklist: <a href="https://gist.github.com/Kelvarion/a10c387c0f88e191b46a1bee8b2a8deb">on GitHub</a>.</p>
+<section id="faq">
+<h2>Questions people ask</h2>
+<h3>Does deactivating an account satisfy guideline 5.1.1(v)?</h3>
+<p>No. Apple says that only offering to temporarily deactivate or disable an account is insufficient.</p>
+<h3>Can I ask users to email support to delete their account?</h3>
+<p>Apple says apps outside highly regulated industries should not require people to make a phone call, send an email or use a chat support flow.</p>
+<h3>Do I have to revoke Sign in with Apple tokens?</h3>
+<p>Apple says apps that support Sign in with Apple should use the Sign in with Apple REST API to revoke user tokens.</p>
+<h3>What about an active subscription?</h3>
+<p>Apple says to tell the person that billing will continue through Apple and ask them to cancel the subscription before continuing.</p>
+</section>
+<aside class="card"><h2>Want the function, the screen and the reply written?</h2><p>Send the rejection text and say how your app signs people in. One rejection reason is $95, fixed in 2 days. We work on a copy. Never send store passwords, Apple key files or secret keys.</p><p class="note">We cannot run iOS here, so for an Apple rejection you get the change, the reviewer note and the steps to confirm it.</p><a class="btn" href="/aeo/#request" data-track="aeo_request_click" data-track-meta="guide-511v-end">Send me the error (free)</a> <a class="btn ghost" href="https://buy.stripe.com/dRm14nfTF9pI8R47ws0sU09" rel="noopener" data-track="stripe_click" data-track-meta="guide-511v-end-19">$19 written diagnosis</a></aside>
+</main>
+<footer><div class="fcols"><div><p>Products</p><a href="/proof-packet/">Proof Packet</a><a href="/client-audit/">Client Audit</a><a href="/extensions/">All browser extensions</a><a href="/studio/">Web Studio</a><a href="/aeo/">Site and app rescue</a><a href="/trades/quote/">Free trade quote builder</a><a href="/landlords/">Free landlord tools</a></div><div><p>Directories</p><a href="/assets/">Game and dev assets</a><a href="/apify/">Apify data</a><a href="/roblox/">Roblox Studio tools</a><a href="/games/">Free browser games</a><a href="/plugins/">WordPress and Shopify plugins</a><a href="/apps/">Android apps (in testing)</a></div><div><p>Tools and guides</p><a href="/tools/">Free tools</a><a href="/trades/">Contractor calculators</a><a href="/freelancers/">Freelancer tax tools</a><a href="/sellers/">Seller margin tools</a><a href="/guides/">Guides</a><a href="/compare/">Comparisons</a></div><div><p>Company</p><a href="/about/">About</a><a href="/privacy/">Website privacy</a><a href="https://www.linkedin.com/company/147137014/">LinkedIn</a><a href="mailto:hello@kelvarionworks.com">hello@kelvarionworks.com</a></div></div>Kelvarion · <a href="../">More guides</a> · <a href="mailto:hello@kelvarionworks.com">hello@kelvarionworks.com</a></footer>
+</body>
+</html>
