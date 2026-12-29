@@ -2629,7 +2629,7 @@ function splashConsentHtml() {
   const priv = PRIVACY_URL ? ` <a href="${esc(PRIVACY_URL)}" target="_blank" rel="noopener">Privacy policy</a>` : '';
   if (c != null) return `<div class="sp-consent" id="sp-consent">${c ? 'Thanks! Anonymous play stats are on.' : 'Anonymous play stats are off.'} You can change this any time in Settings.${priv}</div>`;
   return `<div class="sp-consent" id="sp-consent"><b>Share anonymous play stats?</b> No names, no emails, no ads.
-      <details><summary>What is sent</summary>Raid wins and losses, which screens you open, where you stop playing, and error reports. They help balance the beta. Nothing is sent unless you say yes.${priv}</details>
+      <details><summary>What is sent</summary>Raid wins and losses, which screens you open, where you stop playing, and error reports. They help balance the game. Nothing is sent unless you say yes.${priv}</details>
       <div class="sp-cbtns"><button class="btn" data-act="stats_splash" data-v="on">Share stats</button><button class="btn" data-act="stats_splash" data-v="off">No thanks</button></div></div>`;
 }
 function welcomeNeeded() {
@@ -3103,7 +3103,7 @@ function statsRowHtml() {
   const on = SNST.consent() === true;
   return `<div class="set-stats">
       <div class="row sp"><span>Anonymous play stats</span>${seg('stats', on ? 'on' : 'off', [['on', 'On'], ['off', 'Off']])}</div>
-      <div class="small mute">Raid wins and losses, which screens you open, the screen and guide step where you stop playing, how many bases you hold then, and error reports, sent to GameAnalytics to balance the beta. No names, emails or ads.${PRIVACY_URL ? ` <a href="${esc(PRIVACY_URL)}" target="_blank" rel="noopener">Privacy policy</a>` : ''}</div>
+      <div class="small mute">Raid wins and losses, which screens you open, the screen and guide step where you stop playing, how many bases you hold then, and error reports, sent to GameAnalytics to balance the game. No names, emails or ads.${PRIVACY_URL ? ` <a href="${esc(PRIVACY_URL)}" target="_blank" rel="noopener">Privacy policy</a>` : ''}</div>
     </div>`;
 }
 // One line that tells the developer which build and where in the game a comment comes from (no personal details)
@@ -3124,7 +3124,7 @@ function showFeedback(from) {
   const back = from === 'help' ? '<button class="btn" data-act="closemodal">Close</button>' : '<button class="btn" data-act="settings">Back</button>';
   modal(`
     <div class="row sp"><h2 id="fb-title">Send feedback</h2>${back}</div>
-    <div class="small mute fb-note">Thanks for testing! Feedback goes in the comments on the game's itch.io page (sign in to itch.io to post). Tell me what confused you, what felt slow or unfair, and anything that broke.</div>
+    <div class="small mute fb-note">Feedback goes in the comments on the game's itch.io page (sign in to itch.io to post). Tell me what confused you, what felt slow or unfair, and anything that broke.</div>
     <div class="small mute fb-note">Paste this line into your comment so I know your version and where you were:</div>
     <textarea class="save-ta" id="fb-info" readonly onclick="this.select()" style="min-height:58px">${esc(info)}</textarea>
     <div class="row" style="gap:8px">
@@ -8201,9 +8201,9 @@ const HELP = [
     <tr><td>Close, let go</td><td>Esc</td><td>Tap Close, or the ground</td></tr>
     <tr><td>Tabs</td><td>Tap a tab; tap the open one to scroll it to the top. The bottom bar is the way back to Base</td><td>Same</td></tr></table>` },
   { k: 'beta', icon: 'help', t: 'Version & feedback', b: () => `
-    <p>This is <b>Signal and Static ${esc(VERSION_TAG)}</b>, a test build. Thank you for playing it.</p>
+    <p>This is <b>Signal and Static ${esc(VERSION_TAG)}</b>. Thank you for playing it.</p>
     <p><b>Feedback:</b> press <b>Send feedback</b> at the top of this screen (it is in Settings too). It copies a line with your version and where you are in the game, and opens the comments on the game's itch.io page. Tell me what confused you, what felt slow or unfair, and anything that broke.</p>
-    <p><b>Your save</b> lives in this browser only. Clearing the browser's site data erases it, so use <b>Settings › Export Save</b> to keep a backup code, and <b>Import Save</b> to carry the campaign to another device or browser.</p>
+    <p><b>Your save</b> ${window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform() ? "lives on this device only. Clearing the app's storage or uninstalling the app erases it" : "lives in this browser only. Clearing the browser's site data erases it"}, so use <b>Settings › Export Save</b> to keep a backup code, and <b>Import Save</b> to carry the campaign to another device or browser.</p>
     <p>${SNST.available() ? '<b>Play stats:</b> if you said yes on the title screen, the game sends anonymous play stats (raid wins and losses, guide steps, which screens you open, where you stop playing, error reports) to GameAnalytics. Turn them on or off in Settings.' : RELEASE ? 'This build sends no play statistics.' : 'This is the source copy: no play statistics, and the Time Lapse button and dev hooks stay on.'}</p>` },
 ];
 // Help prose was written for a mouse: on a touch screen the same sentences say tap

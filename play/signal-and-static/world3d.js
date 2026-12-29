@@ -9,6 +9,68 @@ const SIZE = 40;
 // 24 Dec 2026, items 113 to 127 ("a world worth looking at"): the new look sits behind one switch, so before and after
 // come from the same build. `#look=old` (development builds only, a release drops the hash) brings the old one back.
 const LOOK = !(typeof location !== 'undefined' && /[#&]look=old/.test(location.hash || ''));
+// ---------------------------------------------------------------- the craft pass (ruling 441, 28 Dec 2026)
+// A few lines in the one standard-material program, so buildings, troops and props share them without a draw call:
+// shade gathering where walls meet the ground and under overhangs; a thin light inside the top and back edges; a warm
+// charcoal hairline on the silhouette (firmer on troops); and light that wraps a little past the terminator. The
+// terrain takes none of it (SNS_NOCRAFT), the crystals no ink (SNS_NOINK). #look=old keeps the old picture.
+(function snsCraft() {
+  if (!LOOK || typeof THREE === 'undefined' || !THREE.ShaderLib || THREE.ShaderLib.physical.snsCraft) return;
+  const lib = THREE.ShaderLib.physical;
+  lib.snsCraft = true;
+  lib.vertexShader = lib.vertexShader
+    .replace('#include <common>', '#include <common>\nvarying float vSnsY;')
+    .replace('#include <project_vertex>', `#include <project_vertex>
+{ vec4 snsW = vec4( transformed, 1.0 );
+#ifdef USE_INSTANCING
+  snsW = instanceMatrix * snsW;
+#endif
+  vSnsY = ( modelMatrix * snsW ).y; }`);
+  lib.fragmentShader = lib.fragmentShader
+    .replace('#include <common>', '#include <common>\nvarying float vSnsY;')
+    .replace('#include <output_fragment>', `#ifndef SNS_NOCRAFT
+float snsShade = 0.0, snsInk = 0.0, snsKeep = 0.0;
+{
+  #ifdef SNS_UNIT
+    const float snsInkK = 0.42, snsHairK = 0.76, snsRimK = 0.55;
+  #else
+    const float snsInkK = 0.32, snsHairK = 0.64, snsRimK = 0.30;
+  #endif
+  float snsV = clamp( abs( dot( normal, normalize( vViewPosition ) ) ), 0.0, 1.0 );
+  vec3 snsN = inverseTransformDirection( normal, viewMatrix );
+  float snsWall = 1.0 - smoothstep( 0.55, 0.95, snsN.y );
+  float snsFloor = smoothstep( -0.9, -0.1, vSnsY );
+  float snsLow = ( 1.0 - smoothstep( 0.0, 2.4, vSnsY ) ) * snsFloor;
+  float snsSeam = ( 1.0 - smoothstep( 0.0, 0.8, vSnsY ) ) * snsFloor;   // the dark line where a wall meets the ground
+  snsShade = min( 0.74, 0.50 * snsLow * snsWall + 0.28 * snsSeam * snsWall + 0.30 * clamp( -snsN.y, 0.0, 1.0 ) );
+  #ifdef SNS_UNIT
+    snsShade *= 0.45;   // troops stay lighter than the walls behind them
+  #endif
+  snsKeep = clamp( dot( totalEmissiveRadiance, vec3( 0.7 ) ), 0.0, 1.0 );   // lamps and lit panels keep their light
+  outgoingLight += diffuseColor.rgb * 1.6 * snsRimK * pow( 1.0 - snsV, 3.5 ) * clamp( snsN.y * 0.7 + 0.55, 0.0, 1.0 );
+  #ifndef SNS_NOINK
+    float snsHair = 1.0 - smoothstep( 0.9, 1.7, snsV / max( fwidth( snsV ), 1e-4 ) );
+    float snsGraze = smoothstep( 0.52, 0.92, 1.0 - snsV );
+    snsInk = max( snsHair * snsHairK, snsGraze * snsInkK ) * ( 1.0 - smoothstep( 0.72, 0.95, snsN.y ) ) * step( 0.99, diffuseColor.a );
+  #endif
+}
+#endif
+#include <output_fragment>`)
+    // applied to the finished colour: in linear light the tone curve flattens a shade on a pale wall to almost nothing
+    .replace('#include <encodings_fragment>', `#include <encodings_fragment>
+#ifndef SNS_NOCRAFT
+  gl_FragColor.rgb *= 1.0 - snsShade * ( 1.0 - snsKeep );
+  gl_FragColor.rgb = mix( gl_FragColor.rgb, vec3( 0.150, 0.118, 0.100 ), snsInk * ( 1.0 - snsKeep ) );
+#endif`);
+  THREE.ShaderChunk.lights_physical_pars_fragment = THREE.ShaderChunk.lights_physical_pars_fragment.replace(
+    'reflectedLight.directDiffuse += irradiance * BRDF_Lambert( material.diffuseColor );',
+    `#ifdef SNS_NOCRAFT
+  reflectedLight.directDiffuse += irradiance * BRDF_Lambert( material.diffuseColor );
+  #else
+  reflectedLight.directDiffuse += saturate( ( dot( geometry.normal, directLight.direction ) + 0.18 ) / 1.18 ) * directLight.color * BRDF_Lambert( material.diffuseColor );
+  #endif`);
+})();
+
 const toW = (x, y) => new THREE.Vector3((x - 0.5) * SIZE, 0, (y - 0.5) * SIZE);
 const PALETTE = {
   ash:     { ground: 0x596344, accent: '#343c26', speck: '#88754e', sky: 0xabc5ca, hemi: 0xc4e2f2, sun: 0xffe0a9, leaf: 0x526a32, stone: 0x79674d },
@@ -430,6 +492,12 @@ function drawTerrainTile(ctx, size, biome, mode) {
       });
     }
   }
+  // ruling 441: the ground a step quieter than what stands on it: an eighth of the grit flattened back to the base
+  // colour, with a slight cool slate in it
+  if (LOOK && !relief && !rough) {
+    ctx.globalAlpha = 0.12; ctx.fillStyle = '#' + pal.ground.toString(16).padStart(6, '0'); ctx.fillRect(0, 0, size, size);
+    ctx.globalAlpha = 0.07; ctx.fillStyle = '#48566a'; ctx.fillRect(0, 0, size, size);
+  }
   ctx.globalAlpha = 1;
 }
 
@@ -446,7 +514,7 @@ function getBiomeTerrainTex(biome, mode = false) {
 function getBiomeTerrainNormal(biome) {
   const id = PALETTE[biome] ? biome : 'ash';
   const hTex = getBiomeTerrainTex(id, 'height');
-  return heightCanvasToNormalTex(`terrain_${id}_normal`, hTex.image, 2.3, 11);
+  return heightCanvasToNormalTex(`terrain_${id}_normal`, hTex.image, LOOK ? 2.0 : 2.3, 11);
 }
 
 // The ground's height and normal picture in strips; getBiomeTerrainNormal then finds it in the cache.
@@ -454,7 +522,7 @@ function* terrainNormalSteps(biome) {
   const id = PALETTE[biome] ? biome : 'ash';
   if (texCache[`terrain_${id}_normal`]) return;
   const hTex = getBiomeTerrainTex(id, 'height'); yield 1;
-  yield* normalTexSteps(`terrain_${id}_normal`, hTex.image, 2.3, 11); yield;
+  yield* normalTexSteps(`terrain_${id}_normal`, hTex.image, LOOK ? 2.0 : 2.3, 11); yield;
 }
 
 function getBiomeTerrainRough(biome) {
@@ -1546,7 +1614,7 @@ function applyTod(force) {
   }
   const eve = !B.raiding && activeMode === 'base' ? eveLook() : null;   // the evening after The Severance: steel blue, or amber
   if (eve) { sun.color.lerp(_todC1.setHex(eve.sun), eve.mixS); hemi.color.lerp(_todC1.setHex(eve.hemi), eve.mixS); }
-  hemi.groundColor.setHex(B.ground).multiplyScalar(0.68 - 0.40 * n).lerp(_todC1.setHex(0x0d1830), n * 0.60);
+  hemi.groundColor.setHex(B.ground).multiplyScalar(0.68 - 0.40 * n).lerp(_todC1.setHex(0x625a57), LOOK ? 0.45 * (1 - n) : 0).lerp(_todC1.setHex(0x0d1830), n * 0.60);
   rim.color.copy(hemi.color);
   sun.intensity = KEY.sun * B.key * T.sunK * sunG;
   hemi.intensity = KEY.hemi * B.fill * T.hemiK * hemiG;
@@ -1615,7 +1683,7 @@ function buildBaseNight(s, outpost, occupier) {
   baseNight = null;
   if (!sectorGroup) return;
   const g = new THREE.Group(); g.name = 'baseNight'; sectorGroup.add(g);
-  const activeMins = SNS.activeMinerals ? SNS.activeMinerals(s) : (SNS.BASE_MINERALS || []);
+  const activeMins = laidField(s).mins;
   const activeGeys = SNS.activeGeysers ? SNS.activeGeysers(s) : (SNS.BASE_GEYSERS || []);
   const lay = SNS.activeLayout ? SNS.activeLayout(s) : {};
   const obs = [[0, 0, 5.5]];
@@ -2597,7 +2665,7 @@ function bayPaxMats(po) {
   const base = unitMaterials().base, pu = bayUniforms(new THREE.Vector3(0.45, 1.9, 0.25)), bu = bayUniforms(new THREE.Vector3(0.9, 0.9, 0));
   const pax = markShared(base.clone());
   pax.onBeforeCompile = sh => { base.onBeforeCompile(sh); bayInject(sh, pu); };
-  pax.customProgramCacheKey = () => 'snsUnitMerged2|bay';
+  pax.customProgramCacheKey = () => 'snsUnitMerged3|bay';
   const bench = markShared(PAX_BENCH_MAT().clone());
   bench.onBeforeCompile = sh => bayInject(sh, bu);
   bench.customProgramCacheKey = () => 'snsBay';
@@ -3511,121 +3579,207 @@ function cacheResourceRig(key, rig) {
   return rig.clone();
 }
 
-// An Alloy Lode's crystal cluster (7 Dec 2026: shiny faceted metallic-amber spires with ore veins, tucked dark basalt
-// roots and bright freshly-cut crystal faces protruding on the -z side toward the Haulers, so cutters grind crystal
-// rather than grey rock; haulKit merges and instances three distinct silhouettes).
-function seamRig(variant) {
-  const g = new THREE.Group();
-  const grit = new THREE.DodecahedronGeometry(1, 0);
+// An Alloy Lode's crystal cluster (ruling 441, 28 Dec 2026: the lodes read as painted logs). Irregular five and six
+// sided quartz prisms with chiselled off-centre peaks, stepped side shards bursting out at 20 to 48 degrees, on jagged
+// obsidian. Every face has its own hard normal and tone, so the facets stay crisp. `seed` is the base's own, so no two
+// bases have the same field. The front shards (local -z, the side its Haulers cut) stay where the old ones stood.
+// One geometry a clump shape, drawn instanced; `tips` are the peaks that can throw a lens glint.
+const CRYSTAL_U = { time: { value: 0 } };
+function seamGeo(seed, variant) {
+  const R = rnd((seed ^ Math.imul(variant + 1, 0x9E3779B1)) >>> 0);
   const sgn = variant === 1 ? -1 : 1;
-  const roll = rnd(92437 + variant * 6143);
-  // Tucked dark basaltic host rock: low and recessed behind the front crystal face (z >= -0.26)
-  const rock = [0x1c2129, 0x282b33].map(color =>
-    new THREE.MeshStandardMaterial({ color, roughness: 0.88, metalness: 0.24, flatShading: true }));
-  // Rich, high-contrast burnished metallic-amber Alloy crystals (crisp shadow facets vs gleaming gold specular glints;
-  // emissive stays rich in daylight and automatically brightens by 1.75x at night via unitMaterials' snsTodGlow)
-  const ore = [
-    new THREE.MeshStandardMaterial({ color: 0x9a3412, emissive: 0x6b2108, emissiveIntensity: 0.16, roughness: 0.20, metalness: 0.82, envMapIntensity: 2.2, flatShading: true }),
-    new THREE.MeshStandardMaterial({ color: 0xd97706, emissive: 0x92400e, emissiveIntensity: 0.24, roughness: 0.14, metalness: 0.88, envMapIntensity: 2.7, flatShading: true }),
-    new THREE.MeshStandardMaterial({ color: 0xf59e0b, emissive: 0xb45309, emissiveIntensity: 0.30, roughness: 0.10, metalness: 0.92, envMapIntensity: 3.1, flatShading: true }),
-  ];
-  const veinMat = new THREE.MeshStandardMaterial({ color: 0xffb703, emissive: 0xf97316, emissiveIntensity: 0.82, roughness: 0.14, metalness: 0.68, envMapIntensity: 2.5, flatShading: true });
-  const cutFaceMat = new THREE.MeshStandardMaterial({ color: 0xffe48a, emissive: 0xff8c00, emissiveIntensity: 1.38, roughness: 0.08, metalness: 0.74, envMapIntensity: 2.9, flatShading: true });
-
-  const makeRock = (mat, x, y, z, sx, sy, sz) => {
-    const st = techPart(g, grit, mat, x, y, z);
-    st.rotation.set((roll() - 0.5) * 0.25, roll() * Math.PI, (roll() - 0.5) * 0.25);
-    st.scale.set(sx, sy, sz);
+  const pos = [], nor = [], col = [], fac = [], tips = [];
+  const e1 = new THREE.Vector3(), e2 = new THREE.Vector3(), n = new THREE.Vector3(), mid = new THREE.Vector3(), c = new THREE.Color();
+  // kind: 0 obsidian, 1 crystal, 2 a freshly cut or lit face. `inside` is a point behind the face, to wind it outward.
+  const tri = (a, b, d, inside, hex, kind) => {
+    n.crossVectors(e1.subVectors(b, a), e2.subVectors(d, a));
+    if (n.lengthSq() < 1e-10) return null;
+    n.normalize();
+    mid.copy(a).add(b).add(d).multiplyScalar(1 / 3).sub(inside);
+    const flip = n.dot(mid) < 0;
+    if (flip) n.negate();
+    c.setHex(hex).multiplyScalar(0.86 + R() * 0.28);
+    const phase = R();
+    for (const v of flip ? [a, d, b] : [a, b, d]) { pos.push(v.x, v.y, v.z); nor.push(n.x, n.y, n.z); col.push(c.r, c.g, c.b); fac.push(kind, phase); }
+    return n.clone();
   };
-  // Compact dark basalt collar strictly under & behind the crystal mass (never protruding onto the -z Hauler side)
-  makeRock(rock[0], 0, 0.06, 0.18, 0.64, 0.12, 0.42);
-  for (let i = 0; i < 4; i++) {
-    const a = -0.3 + (i / 3) * (Math.PI + 0.6);
-    const x = Math.cos(a) * (0.40 + roll() * 0.16), z = 0.14 + Math.sin(a) * (0.32 + roll() * 0.12);
-    makeRock(rock[i % 2], x * sgn, 0.08, z, 0.24 + roll() * 0.12, 0.09 + roll() * 0.06, 0.22 + roll() * 0.1);
-  }
-  const ribGeo = new THREE.BoxGeometry(1, 1, 1);
-  for (let i = 0; i < 3; i++) {
-    const v = techPart(g, ribGeo, veinMat, (-0.34 + i * 0.34) * sgn, 0.12, -0.02 + (i % 2) * 0.20);
-    v.scale.set(0.30, 0.045, 0.07);
-    v.rotation.set(0.15, (i - 1) * 0.55 * sgn, 0.12);
-  }
-
-  // Faceted hexagonal crystal prism + sharp gleaming crown + optional glowing mineral vein rib + optional cut face
-  const prism = new THREE.CylinderGeometry(0.68, 1.0, 1, 6, 1);
-  const tip = new THREE.ConeGeometry(0.68, 1, 6, 1);
-  const addCrystal = (x, y, z, rad, h, rx, ry, rz, matIdx, hasVein, cutFace) => {
-    const c = new THREE.Group();
-    c.position.set(x * sgn, y, z);
-    c.rotation.set(rx, ry, rz * sgn);
-    g.add(c);
-    const tipH = h * 0.36;
-    techPart(c, prism, ore[matIdx % 3], 0, h * 0.5, 0).scale.set(rad, h, rad);
-    techPart(c, tip, ore[(matIdx + 1) % 3], 0, h + tipH * 0.5, 0).scale.set(rad, tipH, rad);
-    if (hasVein) {
-      const vb = techPart(c, ribGeo, veinMat, 0, h * 0.52, -rad * 0.80);
-      vb.scale.set(rad * 0.24, h * 0.76, rad * 0.15);
-      vb.rotation.z = 0.24 * sgn;
+  const SIDE = [0x6e1a02, 0x8c2802, 0xb03a02, 0xce5002];
+  const prism = (x, y, z, rx, tilt, rad, len, sides, peak) => {
+    const rz = Math.max(-0.84, Math.min(0.84, tilt));
+    const axis = new THREE.Vector3(0, 1, 0).applyEuler(new THREE.Euler(rx, 0, rz * sgn));
+    const u = new THREE.Vector3(1, 0, 0).applyEuler(new THREE.Euler(rx, 0, rz * sgn));
+    const w = new THREE.Vector3().crossVectors(axis, u);
+    const base = new THREE.Vector3(x * sgn, y, z), turn = R() * 6.2832;
+    const side = [];
+    for (let i = 0; i < sides; i++) side.push({ a: turn + (i + (R() - 0.5) * 0.42) / sides * 6.2832, r: rad * (0.78 + R() * 0.42), h: 0.62 + R() * 0.17 });
+    const at = (t, a, r) => base.clone().addScaledVector(axis, t).addScaledVector(u, Math.cos(a) * r).addScaledVector(w, Math.sin(a) * r);
+    const foot = side.map(q => at(-0.12, q.a, q.r * 1.06));
+    const shoulder = side.map(q => at(len * q.h, q.a, q.r * 0.9));
+    const bevel = side.map(q => at(len * (q.h + 0.085), q.a, q.r * 0.6));
+    const top = at(len, R() * 6.2832, rad * (0.2 + R() * 0.4));
+    const inside = base.clone().addScaledVector(axis, len * 0.45);
+    const lit = Math.floor(R() * sides);
+    let best = null;
+    for (let i = 0; i < sides; i++) {
+      const j = (i + 1) % sides, shade = SIDE[(i + Math.floor(R() * 2)) % 4], cut = i === lit ? 2 : 1, hex = i === lit ? 0xe66a02 : shade;
+      tri(foot[i], foot[j], shoulder[j], inside, hex, cut); tri(foot[i], shoulder[j], shoulder[i], inside, hex, cut);
+      tri(shoulder[i], shoulder[j], bevel[j], inside, 0xc85402, 1); tri(shoulder[i], bevel[j], bevel[i], inside, 0xd66402, 1);
+      const t = tri(bevel[i], bevel[j], top, inside, i % 2 ? 0xee7c04 : 0xc25002, 1);
+      if (t && (!best || t.y - t.z * 0.6 > best.y - best.z * 0.6)) best = t;   // the peak facet that looks up and at the camera
     }
-    if (cutFace) {
-      // Bright freshly-cut beveled crystal face directly facing -z toward the Hauler's cutter drum
-      const cf = techPart(c, ribGeo, cutFaceMat, 0, h * 0.36, -rad * 0.88);
-      cf.scale.set(rad * 0.88, h * 0.54, rad * 0.20);
-      cf.rotation.x = 0.18;
-    }
+    if (peak && best) tips.push({ p: top.clone(), n: best });
   };
-
-  // Distinct cluster silhouettes per variant so neighbouring clumps never read as copies: 0 a tall spire cluster, 1 a
-  // broad mirrored one, 2 (7 Dec 2026, natural field) a low fan of seven shorter crystals leaning outward
-  const hero = variant === 2 ? [
-    [-0.46, 0.16, 0.22, 1.08, 0.22,  0.46, 2, true],
-    [ 0.46, 0.14, 0.23, 1.16, 0.20, -0.48, 1, true],
-    [-0.18, 0.30, 0.26, 1.56, 0.28,  0.16, 0, true],
-    [ 0.20, 0.32, 0.25, 1.44, 0.30, -0.18, 2, false],
-    [ 0.00, 0.04, 0.24, 1.10, 0.10,  0.04, 1, true],
-    [-0.66, 0.36, 0.17, 0.80, 0.30,  0.70, 1, false],
-    [ 0.66, 0.38, 0.18, 0.84, 0.32, -0.66, 0, false],
-  ] : variant === 0 ? [
-    [-0.10, 0.08, 0.36, 2.08, 0.18, -0.14, 1, true],
-    [ 0.34, 0.18, 0.28, 1.54, 0.26,  0.34, 0, true],
-    [-0.52, 0.16, 0.24, 1.18, 0.14, -0.44, 2, true],
-    [ 0.04, 0.42, 0.26, 1.38, 0.32,  0.08, 1, false],
-  ] : [
-    [-0.28, 0.10, 0.30, 1.72, 0.22, -0.32, 0, true],
-    [ 0.24, 0.06, 0.32, 1.62, 0.14,  0.28, 1, true],
-    [ 0.60, 0.18, 0.24, 1.12, 0.20,  0.48, 2, false],
-    [-0.56, 0.24, 0.23, 1.24, 0.26, -0.40, 1, true],
-    [ 0.02, 0.36, 0.25, 1.30, 0.34, -0.06, 0, true],
+  const rock = (x, y, z, sx, sy, sz, hex) => {
+    const g = new THREE.IcosahedronGeometry(1, 0), P = g.attributes.position, key = v => Math.round(v * 50);
+    const turn = new THREE.Quaternion().setFromEuler(new THREE.Euler((R() - 0.5) * 0.4, R() * 6.2832, (R() - 0.5) * 0.4)), jit = {};
+    const at = new THREE.Vector3(x * sgn, y, z), verts = [];
+    for (let i = 0; i < P.count; i++) {
+      const v = new THREE.Vector3().fromBufferAttribute(P, i), k = key(v.x) + ',' + key(v.y) + ',' + key(v.z);
+      const m = jit[k] || (jit[k] = 0.66 + R() * 0.72);
+      verts.push(v.multiplyScalar(m).multiply(e1.set(sx, sy, sz)).applyQuaternion(turn).add(at));
+    }
+    for (let i = 0; i + 2 < verts.length; i += 3) tri(verts[i], verts[i + 1], verts[i + 2], at, hex, 0);
+    g.dispose();
+  };
+  // jagged obsidian, low and behind the cutting face
+  rock(0, 0.05, 0.2, 0.66, 0.17, 0.46, 0x17131f);
+  for (let i = 0; i < 6; i++) {
+    const a = -0.4 + i / 5 * (Math.PI + 0.8), x = Math.cos(a) * (0.46 + R() * 0.22), z = 0.14 + Math.sin(a) * (0.36 + R() * 0.16);
+    rock(x, 0.07, z, 0.2 + R() * 0.12, 0.13 + R() * 0.14, 0.18 + R() * 0.1, i % 2 ? 0x241d30 : 0x14121a);
+  }
+  // [x, z, lean toward +z, lean toward -x, radius, length, sides, can glint]
+  const SHAPES = [
+    [[-0.08, 0.30, -0.10, 0.13, 0.33, 2.18, 6, 1], [0.30, 0.20, -0.06, -0.50, 0.23, 1.46, 5, 1], [-0.40, 0.18, 0.05, 0.66, 0.20, 1.12, 5, 1],
+     [-0.52, 0.02, -0.16, 0.82, 0.13, 0.74, 5, 0], [0.55, 0.04, -0.20, -0.80, 0.14, 0.78, 6, 0], [0.04, 0.46, 0.42, -0.12, 0.22, 1.28, 6, 0]],
+    [[-0.24, 0.28, -0.08, 0.38, 0.29, 1.74, 6, 1], [0.24, 0.30, 0.04, -0.34, 0.28, 1.62, 6, 1], [0.48, 0.16, -0.10, -0.70, 0.19, 1.00, 5, 1],
+     [-0.46, 0.20, 0.08, 0.66, 0.19, 1.06, 5, 0], [0.02, 0.40, 0.36, 0.05, 0.24, 1.30, 5, 1], [0.02, 0.02, -0.34, -0.10, 0.17, 0.82, 6, 0]],
+    [[-0.34, 0.20, 0.14, 0.66, 0.21, 1.02, 5, 1], [0.34, 0.20, 0.16, -0.68, 0.21, 1.08, 5, 1], [-0.18, 0.28, 0.12, 0.36, 0.27, 1.44, 6, 1],
+     [0.22, 0.30, 0.14, -0.37, 0.28, 1.34, 6, 1], [0.00, 0.08, -0.22, 0.06, 0.20, 1.02, 5, 0], [-0.54, 0.30, 0.10, 0.70, 0.15, 0.72, 5, 0], [0.54, 0.32, 0.10, -0.70, 0.15, 0.74, 6, 0]],
   ];
-  for (const [x, z, r, h, rx, rz, mi, hv] of hero) {
-    addCrystal(x, 0.03, z, r * (0.94 + roll() * 0.14), h * (0.9 + roll() * 0.2), rx + (roll() - 0.5) * 0.14, roll() * 1.4, rz + (roll() - 0.5) * 0.14, mi, hv, false);
+  const tall = 0.98 + R() * 0.2;
+  for (const [x, z, rx, rz, rad, len, sides, glint] of SHAPES[variant]) {
+    const h = len * tall * (0.82 + R() * 0.28), lean = rz + (R() - 0.5) * 0.2;
+    prism(x + (R() - 0.5) * 0.14, 0.02, z + (R() - 0.5) * 0.12, rx + (R() - 0.5) * 0.2, lean, rad * (1.0 + R() * 0.24), h, sides, glint);
+    // a stepped twin shard off the same root, thrown out further
+    if (R() < 0.62) prism(x + Math.sign(-lean || 1) * rad * 0.9, 0.02, z - 0.04, rx - 0.12, lean + Math.sign(lean || 1) * (0.2 + R() * 0.16), rad * 0.58, h * (0.46 + R() * 0.14), 5, 0);
   }
-
-  // Lateral interlocking crystal skirts bridging neighboring lodes into a continuous vein
-  addCrystal(-0.80, 0.02,  0.04, 0.22, 0.82,  0.06, 0.5, -0.54, 0, false, false);
-  addCrystal( 0.82, 0.02, -0.02, 0.23, 0.78, -0.06, 1.1,  0.56, 1, true,  false);
-  addCrystal(-0.66, 0.02, -0.34, 0.19, 0.62, -0.30, 0.3, -0.38, 0, false, true);
-  addCrystal( 0.66, 0.02, -0.36, 0.20, 0.66, -0.32, 0.9,  0.36, 1, false, true);
-
-  // Front cutting-zone crystal cluster (-z face reaching z = -0.96..-1.04 at cutter drum height y = 0.08..0.48)
-  const front = [
-    [-0.24, -0.58, 0.24, 0.82, -0.60, -0.16, 1],
-    [ 0.22, -0.62, 0.23, 0.78, -0.64,  0.18, 0],
-    [ 0.00, -0.70, 0.22, 0.72, -0.74,  0.02, 2],
-    [-0.44, -0.50, 0.18, 0.62, -0.56, -0.26, 0],
-    [ 0.44, -0.50, 0.19, 0.64, -0.54,  0.28, 1],
-  ];
-  for (const [x, z, r, h, rx, rz, mi] of front) {
-    addCrystal(x, 0.01, z, r, h * (0.94 + roll() * 0.12), rx, roll() * 0.5, rz, mi, true, true);
-  }
-  // Low gleaming cut crystal shards along the leading -z edge (z ≈ -0.86..-0.98)
-  for (let i = 0; i < 4; i++) {
-    const sx = (-0.42 + i * 0.28) * sgn;
-    const sh = techPart(g, grit, i % 2 ? cutFaceMat : ore[1], sx, 0.11, -0.84 - (i % 2) * 0.10);
-    sh.scale.set(0.14, 0.12, 0.18);
-    sh.rotation.set(0.35, i * 0.8, 0.2);
-  }
-  return g;
+  // loose outliers behind the clump: how many and where is the base's own
+  for (let i = Math.floor(R() * 3); i > 0; i--) prism((R() - 0.5) * 1.1, 0.0, 0.55 + R() * 0.25, 0.3 + R() * 0.4, (R() - 0.5) * 1.1, 0.1 + R() * 0.07, 0.4 + R() * 0.36, 5, 0);
+  // the cutting face: low shards leaning at the Haulers
+  for (const [x, z, rx, rz, rad, len] of [[-0.28, -0.50, -0.62, 0.20, 0.21, 0.80], [0.20, -0.54, -0.66, -0.20, 0.20, 0.76], [-0.02, -0.62, -0.76, 0.02, 0.18, 0.66], [-0.52, -0.40, -0.54, 0.42, 0.15, 0.58], [0.50, -0.42, -0.52, -0.44, 0.16, 0.60]])
+    prism(x + (R() - 0.5) * 0.08, 0.01, z, rx + (R() - 0.5) * 0.1, rz + (R() - 0.5) * 0.14, rad, len * (0.9 + R() * 0.16), R() < 0.5 ? 5 : 6, 0);
+  for (let i = 0; i < 4; i++) rock(-0.42 + i * 0.28, 0.07, -0.80 - (i % 2) * 0.08, 0.1, 0.09, 0.1, i % 2 ? 0x14121a : 0x241d30);
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  geo.setAttribute('aFace', new THREE.Float32BufferAttribute(fac, 2));
+  geo.computeBoundingSphere();
+  return { geo, tips };
+}
+// The crystals' own material: burnished amber at heart, with a thin-film sheen that shifts with the angle of view and
+// ripples slowly across the facets (amber gold, copper rose, amethyst, opal, champagne), and a white-gold flash where a
+// face catches the sun or a floodlight toward the camera. Obsidian faces take none of it.
+let _lodeMat = null;
+function lodeMaterial() {
+  if (_lodeMat) return _lodeMat;
+  const m = _lodeMat = markShared(new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.2, metalness: 0.55, envMapIntensity: 0.7, flatShading: true }));
+  m.onBeforeCompile = sh => {
+    sh.uniforms.snsT = CRYSTAL_U.time; sh.uniforms.snsGlow = TOD_U.glow;
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nattribute vec2 aFace; varying vec2 vFace; varying vec3 vSeamW;')
+      .replace('#include <project_vertex>', `#include <project_vertex>
+{ vec4 sw = vec4( transformed, 1.0 );
+#ifdef USE_INSTANCING
+  sw = instanceMatrix * sw;
+#endif
+  vSeamW = ( modelMatrix * sw ).xyz; vFace = aFace; }`);
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', `#include <common>
+#define SNS_NOINK
+varying vec2 vFace; varying vec3 vSeamW; uniform float snsT; uniform float snsGlow;
+// the film's colour for a phase: amber gold, copper rose, amethyst, opal, champagne, and round again (the game's colours,
+// not a spectrum)
+vec3 snsFilm( float p ) {
+  float t = fract( p ) * 6.0 - 1.0;   // the first sixth holds at amber
+  vec3 a0 = vec3( 1.0, 0.50, 0.02 ), a1 = vec3( 0.96, 0.17, 0.13 ), a2 = vec3( 0.46, 0.07, 0.95 ), a3 = vec3( 0.02, 0.70, 0.82 ), a4 = vec3( 1.0, 0.68, 0.20 );
+  if ( t < 0.0 ) return a0; if ( t < 1.0 ) return mix( a0, a1, t ); if ( t < 2.0 ) return mix( a1, a2, t - 1.0 ); if ( t < 3.0 ) return mix( a2, a3, t - 2.0 );
+  if ( t < 4.0 ) return mix( a3, a4, t - 3.0 ); return mix( a4, a0, t - 4.0 );
+}`)
+      .replace('#include <roughnessmap_fragment>', `float roughnessFactor = vFace.x > 0.5 ? 0.15 : 0.55;`)
+      .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vFace.x > 0.5 ? metalness : 0.15;')
+      .replace('#include <lights_physical_fragment>', `float snsCr = step( 0.5, vFace.x );
+float snsNv = clamp( abs( dot( normal, normalize( vViewPosition ) ) ), 0.0, 1.0 );
+// a wave of film colour walks the field (about 6 s a turn), each facet a little ahead or behind and turned by the view;
+// between its crests the body stays amber
+float snsP = vSeamW.x * 0.085 + vSeamW.z * 0.055 + vSeamW.y * 0.17 - snsT * 0.17 + vFace.y * 0.16 + ( 1.0 - snsNv ) * 0.42;
+vec3 snsF = snsFilm( snsP );
+float snsWave = 0.5 + 0.5 * sin( 6.2831853 * ( vSeamW.x * 0.115 + vSeamW.z * 0.085 + vSeamW.y * 0.12 - snsT * 0.36 + vFace.y * 0.3 ) );
+float snsW = snsCr * clamp( 0.10 + 0.74 * snsWave * snsWave + 0.45 * ( 1.0 - snsNv ) * ( 1.0 - snsNv ), 0.0, 0.88 );
+snsW *= 0.45 + 0.55 * smoothstep( 0.05, 0.55, vSeamW.y );
+diffuseColor.rgb = mix( diffuseColor.rgb, snsF * max( 0.28, dot( diffuseColor.rgb, vec3( 0.45, 0.75, 0.15 ) ) ), snsW );
+#include <lights_physical_fragment>
+material.specularColor = mix( material.specularColor, snsF * 0.9 + 0.03, snsW * 0.55 );`)
+      .replace('#include <aomap_fragment>', `#include <aomap_fragment>
+{
+  // the film's own light, so the shift reads in shade, at night and from far off
+  float beat = 0.5 + 0.5 * sin( snsT * 1.6 - vSeamW.x * 0.55 - vSeamW.y * 2.4 - vSeamW.z * 0.4 + vFace.y * 2.0 );
+  totalEmissiveRadiance = mix( totalEmissiveRadiance, snsF * ( 0.55 + 0.75 * snsGlow ), snsW * 0.52 );
+  totalEmissiveRadiance += diffuseColor.rgb * snsCr * ( 0.30 + 0.12 * beat * beat + 0.12 * step( 1.5, vFace.x ) ) * ( 1.0 + 1.2 * snsGlow );
+}`)
+      .replace('#include <output_fragment>', `if ( vFace.x > 0.5 ) {
+  vec3 V = normalize( vViewPosition ); float f = 0.0;
+  #if NUM_DIR_LIGHTS > 0
+    float sun = max( dot( normal, normalize( directionalLights[ 0 ].direction + V ) ), 0.0 );
+    f = pow( sun, 60.0 ) * min( 1.0, dot( directionalLights[ 0 ].color, vec3( 0.34 ) ) );
+    // a slow band of light runs along the field and catches whatever is turned to it
+    f += pow( max( sin( vSeamW.x * 0.42 + vSeamW.z * 0.23 + vSeamW.y * 0.6 - snsT * 0.85 ), 0.0 ), 30.0 ) * smoothstep( 0.45, 0.95, sun ) * 0.55;
+  #endif
+  #if NUM_POINT_LIGHTS > 0
+    for ( int i = 0; i < NUM_POINT_LIGHTS; i++ ) {
+      vec3 L = pointLights[ i ].position + vViewPosition; float d = length( L );
+      f += pow( max( dot( normal, normalize( L / d + V ) ), 0.0 ), 60.0 ) * min( 1.0, dot( pointLights[ i ].color, vec3( 0.34 ) ) ) * clamp( 1.0 - d / 16.0, 0.0, 1.0 ) * 1.6;
+    }
+  #endif
+  outgoingLight += vec3( 1.0, 0.88, 0.58 ) * min( f, 1.4 ) * 0.90;
+}
+#include <output_fragment>`);
+  };
+  m.customProgramCacheKey = () => 'snsLode2';
+  return m;
+}
+// The lens glint a lit peak throws at the camera: a four-pointed star with a fine horizontal flare
+function flareTex() {
+  return makeCanvasTex('lodeFlare1', 256, 128, (ctx, w, h) => {
+    const cx = w / 2, cy = h / 2;
+    const ray = (rx, ry, a) => {
+      ctx.save(); ctx.translate(cx, cy); ctx.scale(rx, ry);
+      const g = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
+      g.addColorStop(0, `rgba(255,255,255,${a})`); g.addColorStop(0.35, `rgba(255,240,200,${a * 0.42})`); g.addColorStop(1, 'rgba(255,220,150,0)');
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, 1, 0, 6.2832); ctx.fill(); ctx.restore();
+    };
+    ray(126, 2.2, 0.85); ray(62, 3.6, 1); ray(3.6, 60, 1); ray(17, 17, 0.9); ray(6, 6, 1);
+  });
+}
+// How hard the soft ground shade under something standing on it is: a rounded footprint, darkest at its edge and gone
+// a little way out (ruling 441: nothing should look as if it floats)
+function aoTex() {
+  return makeCanvasTex('aoFoot2', 128, 128, (ctx, w, h) => {
+    ctx.clearRect(0, 0, w, h);
+    ctx.shadowColor = 'rgba(5,7,12,1)'; ctx.shadowBlur = 26; ctx.shadowOffsetX = w * 2;
+    ctx.fillStyle = '#05070c';
+    const x = 22 - w * 2, y = 22, s = w - 44, r = 24;   // the solid part is the footprint; the blur is what shows round it
+    ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + s, y, x + s, y + s, r); ctx.arcTo(x + s, y + s, x, y + s, r); ctx.arcTo(x, y + s, x, y, r); ctx.arcTo(x, y, x + s, y, r); ctx.fill();
+  });
+}
+let _aoGeo = null;
+function makeAoLayer(parent, cap, opacity) {
+  if (!_aoGeo) _aoGeo = markShared(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2));
+  const mat = new THREE.MeshBasicMaterial({ map: aoTex(), color: 0x000000, transparent: true, opacity, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -3 });
+  const im = new THREE.InstancedMesh(_aoGeo, mat, Math.max(1, cap));
+  im.count = 0; im.frustumCulled = false; im.renderOrder = -2; im.name = 'contactAO';
+  parent.add(im);
+  return { im, n: 0, cap: Math.max(1, cap) };
 }
 
 // Turbines feed the coolant manifold; the +Z work area stays clear for a hauler.
@@ -3906,11 +4060,11 @@ function botPutLimbs(legs, drills, nLeg, nDrill, w, x, y, z, yaw, scale, body, s
 let _botGeo = null;
 function botGeo() {
   if (_botGeo && _botGeo.paint === paintKey) return _botGeo;
-  const merge = rig => {
+  const merge = (rig, ink) => {
     rig.updateMatrixWorld(true);
     const parts = [];
     rig.traverse(o => { if (o.isMesh) { const look = unitPartLook(o.material); if (look) parts.push({ mesh: o, look }); } });
-    const geo = mergeUnitParts(rig, parts);
+    const geo = mergeUnitParts(rig, parts, ink);
     disposeTree(rig);
     return markShared(geo), geo;
   };
@@ -3918,7 +4072,7 @@ function botGeo() {
   const whole = botBodyRig();
   for (const [sx, fz] of BOT_LEGS) { const l = botLegRig(); botLegPose(_botL, sx, fz, 0, 0).decompose(l.position, l.quaternion, l.scale); whole.add(l); }
   const dr = botDrillRig(); dr.position.copy(BOT_DRILL_AT); whole.add(dr);
-  _botGeo = { paint: paintKey, body: merge(botBodyRig()), leg: merge(botLegRig()), drill: merge(botDrillRig()), cell: merge(botCellRig()), whole: merge(whole) };
+  _botGeo = { paint: paintKey, body: merge(botBodyRig(), true), leg: merge(botLegRig(), true), drill: merge(botDrillRig(), true), cell: merge(botCellRig(), true), whole: merge(whole) };
   return _botGeo;
 }
 // one worker as its own object (Riggers, repair crews, menu icons); stepBotMesh moves its legs
@@ -3954,22 +4108,6 @@ function ingotRig() {
   techPart(g, bar, ingot, 0, 0.155, 0);
   return g;
 }
-// Crossed 4-point star diamond for metallic crystal sparkle glints (reads cleanly from every camera angle)
-function makeGlintGeo() {
-  const s = 0.14, t = 0.028;
-  const pts = [
-    // plane 1 (XY)
-    0, s, 0,  t, 0, 0,  0, -s, 0,   0, s, 0,  0, -s, 0, -t, 0, 0,
-    s, 0, 0,  0, t, 0, -s, 0, 0,    s, 0, 0, -s, 0, 0,  0, -t, 0,
-    // plane 2 (ZY)
-    0, s, 0,  0, 0, t,  0, -s, 0,   0, s, 0,  0, -s, 0,  0, 0, -t,
-    0, 0, s,  0, t, 0,  0, 0, -s,   0, 0, s,  0, 0, -s,  0, -t, 0,
-  ];
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
-  geo.computeVertexNormals();
-  return geo;
-}
 // New Haulers walk out of the Extraction Hub (or Forward Command, before the Hub stands) one at a time, a launch every
 // QUEUE_GAP seconds, and trundle to their post. New Ion Kites rise out of their vent. Units that were there when the page
 // loaded (or when the yard was built) appear at once.
@@ -3993,8 +4131,8 @@ function makeHaulerMesh() {   // menu icon: a worker with ore in its cradle
   load.position.copy(HAUL_CARGO_AT); load.scale.setScalar(1.1); m.bot.g.add(load);
   return m;
 }
-// The yard's shared parts, built once: lodes (three faceted crystal variants), Haulers, conveyor ingots,
-// raw ore loads, sparks, cut-face/tipping flashes and metallic crystal glints.
+// The yard's shared parts, built once: Haulers, conveyor ingots, raw ore loads, sparks, cut-face/tipping flashes and
+// the crystals' lens glints (the clumps themselves are built for each base: seamGeo).
 let _haulKit = null;
 function haulKit() {
   if (_haulKit) return _haulKit;
@@ -4029,7 +4167,6 @@ function haulKit() {
   };
   _haulKit = {
     mat: markShared(mat),
-    lode: [merge(seamRig(0)), merge(seamRig(1)), merge(seamRig(2))],
     botBody: botGeo().body, botLeg: botGeo().leg, botDrill: botGeo().drill, hauler: botGeo().whole,
     ingot: merge(ingotRig()),
     cargoGeo: markShared(makeOreClusterGeo()),
@@ -4040,8 +4177,8 @@ function haulKit() {
     dustMat: markShared(new THREE.MeshBasicMaterial({ color: 0xd8b98a, transparent: true, opacity: 0.42, depthWrite: false })),
     flashGeo: markShared(new THREE.RingGeometry(0.05, 0.28, 18).rotateX(-Math.PI / 2)),
     flashMat: markShared(new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide })),
-    glintGeo: markShared(makeGlintGeo()),
-    glintMat: markShared(new THREE.MeshBasicMaterial({ color: 0xfff6c4, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide })),
+    glintGeo: markShared(new THREE.PlaneGeometry(1, 0.5)),
+    glintMat: markShared(new THREE.MeshBasicMaterial({ map: flareTex(), color: 0xfff0c6, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })),
   };
   return _haulKit;
 }
@@ -4051,20 +4188,20 @@ function oreBedMesh(Y) {
   let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
   for (const L of Y.lodes) { x0 = Math.min(x0, L.m.x); x1 = Math.max(x1, L.m.x); z0 = Math.min(z0, L.m.z); z1 = Math.max(z1, L.m.z); }
   const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, side = Math.max(x1 - x0, z1 - z0) + 5.2, N = 1024;
-  const key = 'oreBed3_' + Y.lodes.map(L => L.m.x.toFixed(1) + ',' + L.m.z.toFixed(1)).join(';');
+  const key = 'oreBed4_' + Y.lodes.map(L => L.m.x.toFixed(1) + ',' + L.m.z.toFixed(1) + ',' + ((L.m.sz || 1) < 0.5 ? 0 : 1)).join(';');
   const tex = makeCanvasTex(key, N, N, ctx => {
     const px = v => (v - cx + side / 2) / side * N, pz = v => (v - cz + side / 2) / side * N, ps = v => v / side * N;
     const rr = rnd(9311 + Y.lodes.length);
     ctx.lineCap = 'round';
-    // Continuous mineral trench linking the adjacent lodes into one unbroken vein scar
-    if (Y.lodes.length > 1) {
-      ctx.strokeStyle = 'rgba(34,27,22,0.82)'; ctx.lineWidth = ps(1.65);
+    // Mineral trench joining neighbouring lodes, walked round the field so it never doubles back, and left open at a gap.
+    // Round joins: the lodes lie at uneven depths and a wide mitred line threw dark spikes out of every bend
+    const seq = Y.lodes.slice().sort((a, b) => Math.atan2(a.m.x, a.m.z) - Math.atan2(b.m.x, b.m.z));
+    const solid = L => (L.m.sz || 1) >= 0.5;
+    ctx.lineJoin = 'round';
+    for (const [col, wide] of [['rgba(34,27,22,0.82)', 1.65], ['rgba(186,104,22,0.32)', 0.55]]) {
+      ctx.strokeStyle = col; ctx.lineWidth = ps(wide);
       ctx.beginPath();
-      Y.lodes.forEach((L, i) => i ? ctx.lineTo(px(L.m.x), pz(L.m.z)) : ctx.moveTo(px(L.m.x), pz(L.m.z)));
-      ctx.stroke();
-      ctx.strokeStyle = 'rgba(186,104,22,0.32)'; ctx.lineWidth = ps(0.55);
-      ctx.beginPath();
-      Y.lodes.forEach((L, i) => i ? ctx.lineTo(px(L.m.x), pz(L.m.z)) : ctx.moveTo(px(L.m.x), pz(L.m.z)));
+      seq.forEach((L, i) => i && solid(L) && solid(seq[i - 1]) && Math.hypot(L.m.x - seq[i - 1].m.x, L.m.z - seq[i - 1].m.z) < 3.2 ? ctx.lineTo(px(L.m.x), pz(L.m.z)) : ctx.moveTo(px(L.m.x), pz(L.m.z)));
       ctx.stroke();
     }
     for (const L of Y.lodes) {
@@ -4360,15 +4497,92 @@ function makeFabPad(haulerGeo) {
   return { g, holo, holoMat, scan };
 }
 
+// This base's own lay of its Alloy field (looks only): a bowed crescent, a broken double seam or ragged pockets, each
+// clump moved in or out from the relay by under half a metre. A move is taken only as far as it leaves the Haulers the
+// room the rules gave them: cutting spots no nearer each other, and no nearer a neighbouring clump.
+function lodeLay(rulesMins, seed, pattern) {
+  const lay = rnd((seed ^ 0x51ED27) >>> 0), bow = lay() < 0.5 ? 1 : -1, n = rulesMins.length;
+  const pat = pattern == null ? Math.floor(lay() * 3) : pattern % 3, mid = (a, b, u) => a + (b - a) * u;
+  const reach = SNS.LODE_REACH || 0.39;
+  const spot = m => { const d = m.r * 1.12 + reach; return [m.x + Math.cos(m.fa) * d, m.z + Math.sin(m.fa) * d]; };
+  const room = (a, b) => { const p = spot(a), q = spot(b); return [Math.hypot(p[0] - q[0], p[1] - q[1]), Math.hypot(p[0] - b.x, p[1] - b.z), Math.hypot(q[0] - a.x, q[1] - a.z)]; };
+  // Each shape says, for a clump at t along the field (0 to 1): how far out it lies (d, metres, never inward) and how much
+  // of it stands (sz; under 0.5 is bare rubble, which is the gap)
+  let plan;
+  if (pat === 0) {          // twin outcrops with a gap of bare rock between, one stepped well back from the other
+    const c = 0.44 + lay() * 0.12, half = 0.11 + lay() * 0.02, dA = bow > 0 ? 0 : 3.0, dB = bow > 0 ? 3.0 : 0;
+    plan = t => {
+      if (Math.abs(t - c) < half) return { d: mid(dA, dB, (t - c + half) / (2 * half)), sz: 0.3 };
+      const a = t < c, u = Math.max(0, Math.min(1, a ? t / (c - half) : (t - c - half) / (1 - c - half))), h = Math.sin(Math.PI * (0.12 + 0.76 * u));
+      return { d: (a ? dA : dB) + 0.6 * h, sz: 0.55 + 0.9 * h };
+    };
+  } else if (pat === 1) {   // three pockets on a staggered crescent, each at its own depth
+    const deep = [0, 2.9, 1.1], turn = Math.floor(lay() * 3), C = [0.14, 0.5, 0.86].map(c => c + (lay() - 0.5) * 0.03), half = 0.11;
+    const D = [0, 1, 2].map(k => deep[(k + turn) % 3]);
+    plan = t => {
+      let p = 0; for (let k = 1; k < 3; k++) if (Math.abs(t - C[k]) < Math.abs(t - C[p])) p = k;
+      const u = (t - C[p]) / half;
+      if (Math.abs(u) <= 1.12) return { d: D[p] + 0.5 * Math.max(0, 1 - u * u), sz: 1.5 - 0.62 * Math.min(1, u * u) };
+      const q = Math.max(0, Math.min(2, t < C[p] ? p - 1 : p + 1));
+      return { d: (D[p] + D[q]) / 2, sz: 0.3 };
+    };
+  } else {                  // a jagged reef: heavy and set back at one end, thinning and broken toward the other
+    const knot = 0.52 + lay() * 0.14;
+    plan = (t, i) => {
+      const v = bow > 0 ? t : 1 - t, broke = Math.abs(v - knot) < 0.065;
+      return { d: 3.2 * Math.pow(1 - v, 1.4) + (v > knot ? 0.7 : 0), sz: broke ? 0.3 : Math.max(0.6, 1.62 - 1.05 * v + [0.2, -0.16, 0.04][i % 3]) };
+    };
+  }
+  const out = rulesMins.map(m => Object.assign({}, m)), want = [], k = [];
+  const order = rulesMins.map((m, i) => i).sort((a, b) => Math.atan2(rulesMins[a].x, rulesMins[a].z) - Math.atan2(rulesMins[b].x, rulesMins[b].z));
+  order.forEach((i, rank) => {
+    const P = plan(n > 1 ? rank / (n - 1) : 0.5, rank), j1 = lay() - 0.5;
+    out[i].sz = P.sz < 0.5 ? P.sz : P.sz + j1 * 0.1;
+    want[i] = rulesMins[i].fa == null ? 0 : Math.max(0, P.d + j1 * 0.16);
+    k[i] = 1;
+  });
+  // The whole field steps out at once, so neighbours in one group keep their spacing. Only where two depths meet can a
+  // cutting Hauler land on the clump beside it: that one gives ground a tenth at a time until there is room
+  const place = i => { const m = rulesMins[i], R = Math.hypot(m.x, m.z) || 1, d = want[i] * k[i]; out[i].x = m.x + m.x / R * d; out[i].z = m.z + m.z / R * d; };
+  const was = rulesMins.map((m, i) => rulesMins.map((o, j) => i === j || m.fa == null ? null : room(m, o)));
+  const tight = (i, j) => { if (!was[i][j]) return false; const now = room(out[i], out[j]); return now.some((v, q) => v < Math.min(was[i][j][q], q === 0 ? 1.55 : 1.2) - 0.005); };
+  for (let i = 0; i < n; i++) place(i);
+  for (let pass = 0; pass < 60; pass++) {
+    let moved = false;
+    for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
+      if (i === j || !tight(i, j)) continue;
+      // give ground on whichever of the two has stepped out further
+      const g = want[i] * k[i] >= want[j] * k[j] ? i : j;
+      if (k[g] > 0) { k[g] = Math.max(0, k[g] - 0.1); place(g); moved = true; }
+    }
+    if (!moved) break;
+  }
+  return out;
+}
+// This base's field as it stands, the same for the ground, the trees, the night poles and the yard: the game's seed, which
+// base this is and the Rollback choose the lay, and neighbouring bases take different shapes
+let _laid = { key: '', mins: [] };
+function laidField(s) {
+  const outpost = SNS.activeOutpost ? SNS.activeOutpost(s) : null;
+  const raw = (SNS.activeMinerals ? SNS.activeMinerals(s) : SNS.BASE_MINERALS) || [];
+  const mins = outpost ? normalizeOutpostMinerals(raw, s.seed ^ (outpost.id ? outpost.id.length * 997 : 0)) : raw;
+  const name = `${s.seed}|${outpost ? outpost.id : 'home'}|${s.rollbacks || 0}`;
+  let seed = 2166136261;
+  for (let i = 0; i < name.length; i++) seed = Math.imul(seed ^ name.charCodeAt(i), 16777619);
+  const ord = outpost ? 1 + Math.max(0, (s.worldBases || []).findIndex(b => b.id === outpost.id)) : 0;
+  const key = name + '|' + mins.map(m => m.x + ',' + m.z).join(';');
+  if (key !== _laid.key) _laid = { key, seed: seed >>> 0, mins: lodeLay(mins, seed >>> 0, ((s.seed >>> 0) + ord + (s.rollbacks || 0)) % 3) };
+  return _laid;
+}
 // A base's yard: its lodes (from the rules' activeMinerals), the instanced parts, and the Haulers' trip plans (syncLodeYard)
-function buildLodeYard(mins, outpost) {
+function buildLodeYard(mins, outpost, seed) {
   const K = haulKit(), g = new THREE.Group();
   const T = (SNS.LODE_TUNE && SNS.LODE_TUNE[outpost ? 'outpost' : 'home']) || { drop: 5 };
   const mid = (mins.length - 1) / 2;
   // Founder #783: Stratified, deterministically interleaved size/height/variant distribution so Large, Medium,
   // and Small alloy lodes are evenly varied across left, center, and right (never clustered on one side!).
   const PERMS = [[0, 2, 1], [1, 0, 2], [2, 1, 0], [0, 1, 2], [2, 0, 1], [1, 2, 0]];
-  const stratRng = rnd((outpost ? 4177 : 9281) + mins.length * 131);
+  const stratRng = rnd((seed + mins.length * 131) >>> 0);
   const blockOrder = [];
   for (let b = 0; b < Math.ceil(mins.length / 3); b++) {
     const p = PERMS[(b * 2 + Math.floor(stratRng() * 6)) % PERMS.length];
@@ -4398,19 +4612,20 @@ function buildLodeYard(mins, outpost) {
     return im;
   };
   const nL = lodes.length, nH = HAUL_CAP.high;
+  const shapes = [seamGeo(seed, 0), seamGeo(seed, 1), seamGeo(seed, 2)];
   // the name tag stands just beyond the field's middle clump
   const Lm = lodes[Math.max(0, Math.round(mid))], la = Lm ? Lm.vr + 1.0 : 0;
   const Y = {
     g, T, lodes, outpost: !!outpost, sig: null, hasHub: false, open: [], room: 0, asg: [], born: [], relaid: false, pauseT: null, y0: 0.08, conv: null,
     labelAt: Lm ? new THREE.Vector3(Lm.m.x + Lm.ux * la, 0, Lm.m.z + Lm.uz * la) : new THREE.Vector3(0, 0, 9),
-    lode: [inst(K.lode[0], K.mat, nL, true), inst(K.lode[1], K.mat, nL, true), inst(K.lode[2], K.mat, nL, true)],
+    lode: shapes.map(q => inst(q.geo, lodeMaterial(), nL, true)), tips: shapes.map(q => q.tips), ao: null, peaks: [],
     bodies: inst(K.botBody, K.mat, nH, true),
     legs: inst(K.botLeg, K.mat, nH * 4, true), drills: inst(K.botDrill, K.mat, nH, true), gait: [],
     cargo: inst(K.cargoGeo, K.cargoMat, nH, true),
     sparks: inst(K.sparkGeo, K.sparkMat, nH * 6, false),
     dust: inst(K.dustGeo, K.dustMat, nH * 5, false),
     flash: inst(K.flashGeo, K.flashMat, nH * 2, false),
-    glints: inst(K.glintGeo, K.glintMat, Math.max(1, nL * 2), false),
+    glints: inst(K.glintGeo, K.glintMat, Math.max(1, nL * 6), false),
   };
   Y.bodies.userData.unitPart = Y.cargo.userData.unitPart = Y.legs.userData.unitPart = Y.drills.userData.unitPart = true;
   Y.bodies.castShadow = Y.cargo.castShadow = Y.legs.castShadow = Y.drills.castShadow = Q().unitShadows;
@@ -4420,7 +4635,44 @@ function buildLodeYard(mins, outpost) {
   g.add(oreBedMesh(Y));
   Y.fab = makeFabPad(K.hauler); g.add(Y.fab.g);
   Y.blobs = makeBlobLayer(g, nH);
+  Y.ao = makeAoLayer(g, nL, 0.76);
   return Y;
+}
+// The crystals' lens glints: a peak flashes when the facet under it mirrors the sun (by night, the nearest floodlight)
+// into the camera, in short beats so only a few burn at once
+const _lgL = new THREE.Vector3(), _lgV = new THREE.Vector3(), _lgH = new THREE.Vector3(), _lgM = new THREE.Matrix4(), _lgS = new THREE.Vector3(), _lgP = new THREE.Vector3(), _lgRoll = new THREE.Quaternion(), _lgQ = new THREE.Quaternion();
+function lodeGlints(Y, ng) {
+  const still = !!(reducedMotionQ && reducedMotionQ.matches), now = performance.now() / 1000;
+  CRYSTAL_U.time.value = still ? now * 0.5 : now;
+  const night = todCur.night, poles = night > 0.5 && baseNight ? baseNight.poles : null;
+  for (let c = 0; c < Y.peaks.length && ng < Y.glints.instanceMatrix.count;) {
+    const clump = Y.peaks[c].clump;
+    let pick = null, strength = 0;
+    for (; c < Y.peaks.length && Y.peaks[c].clump === clump; c++) {
+      const g = Y.peaks[c];
+      let lx = sunOff.x, ly = sunOff.y, lz = sunOff.z, k = 1 - night * 0.55;
+      if (poles && poles.length) {
+        let best = 1e9;
+        for (const q of poles) { const d = (q.x - g.p.x) ** 2 + (q.z - g.p.z) ** 2; if (d < best) { best = d; lx = q.x - g.p.x; ly = 4.1 - g.p.y; lz = q.z - g.p.z; } }
+        k = 0.85;
+      }
+      _lgL.set(lx, ly, lz).normalize(); _lgV.copy(camera.position).sub(g.p).normalize(); _lgH.addVectors(_lgL, _lgV).normalize();
+      const lit = Math.max(0, Math.min(1, (g.n.dot(_lgH) - 0.45) / 0.45)) * k;
+      const head = Math.max(0, Math.min(1, (g.n.dot(_lgV) - 0.7) / 0.26)) * 0.85;
+      const face = Math.max(lit, head);
+      if (face > strength) { strength = face; pick = g; }
+    }
+    if (!pick || strength < 0.08) continue;
+    const cyc = (now * (still ? 0.1 : 0.32) + pick.k) % 1;
+    if (cyc > 0.3) continue;
+    const beat = Math.sin(cyc / 0.3 * Math.PI), sc = (0.35 + 0.65 * strength) * beat * beat * (1.25 + 0.6 * pick.k);
+    if (sc < 0.05) continue;
+    _lgV.copy(camera.position).sub(pick.p).normalize();
+    _lgP.copy(pick.p).addScaledVector(_lgV, 0.4);
+    _lgQ.copy(camera.quaternion).multiply(_lgRoll.setFromAxisAngle(_lgV.set(0, 0, 1), (pick.k - 0.5) * 0.12));
+    Y.glints.setMatrixAt(ng++, _lgM.compose(_lgP, _lgQ, _lgS.set(sc * 1.8, sc * 1.8, 1)));
+  }
+  return ng;
 }
 const _hM = new THREE.Matrix4(), _hM2 = new THREE.Matrix4(), _hQ = new THREE.Quaternion(), _hI = new THREE.Quaternion();
 const _hE = new THREE.Euler(0, 0, 0, 'YXZ'), _hP = new THREE.Vector3(), _hS = new THREE.Vector3(), _hC = new THREE.Color(), _hY = new THREE.Vector3(0, 1, 0);
@@ -4434,6 +4686,7 @@ function layLodeYard(Y, obs, refPos, routeObs) {
   const hit = (x, z, r) => obs.some(o => (x - o[0]) ** 2 + (z - o[1]) ** 2 < (o[2] + r) ** 2);
   const n = [0, 0, 0];
   let nc = 0;
+  Y.peaks = []; Y.ao.n = 0;
   // Lode field centroid (used to aim the Hub's drop spots toward the Haulers' approach)
   let fx = 0, fz = 0;
   for (const L of Y.lodes) { fx += L.m.x; fz += L.m.z; }
@@ -4470,9 +4723,16 @@ function layLodeYard(Y, obs, refPos, routeObs) {
     if (!L.on) continue;
     // each clump its own silhouette, size, height and yaw from the rules: the seamRig's crystal face (local -z) turns to
     // the clump's facing, where its Haulers park
-    const sc = L.vr / SEAM_R;
+    const sc = L.vr / SEAM_R, stand = L.m.sz || 1, bare = stand < 0.5;
+    const kx = sc * (bare ? 0.55 : Math.min(stand, 1.12)), ky = sc * L.h * (bare ? 0.26 : Math.pow(stand, 1.15)), kz = sc * (bare ? 0.85 : Math.min(stand, 1));
     _hQ.setFromAxisAngle(_hY, Math.atan2(-L.fx, -L.fz));
-    Y.lode[L.v].setMatrixAt(n[L.v]++, _hM.compose(_hP.set(L.m.x, yardSurf(L.m.x, L.m.z), L.m.z), _hQ, _hS.set(sc, sc * L.h, sc)));
+    Y.lode[L.v].setMatrixAt(n[L.v]++, _hM.compose(_hP.set(L.m.x, yardSurf(L.m.x, L.m.z), L.m.z), _hQ, _hS.set(kx, ky, kz)));
+    if (!bare) for (const q of Y.tips[L.v]) {
+      const p = q.p.clone().applyMatrix4(_hM), nw = q.n.clone();
+      nw.set(nw.x / kx, nw.y / ky, nw.z / kz).normalize().applyQuaternion(_hQ);
+      Y.peaks.push({ p, n: nw, clump: L.i, k: (L.jit * 7.13 + L.i * 0.6180339) % 1 });
+    }
+    Y.ao.im.setMatrixAt(Y.ao.n++, _hM.compose(_hP.set(L.m.x, yardSurf(L.m.x, L.m.z) + 0.02, L.m.z), _hQ, _hS.set(kx * 3.1, 1, kz * 2.9)));
     // a drop spot (in order across the field so lanes stay untangled) and an obstacle-free lane to the clump's staging
     // point, a short walk back from its cutting spot: routed with or without a Hub (a straight run from the relay could
     // cross a building raised in front of the field)
@@ -4489,6 +4749,7 @@ function layLodeYard(Y, obs, refPos, routeObs) {
     L.P0 = HAUL_T.tip + 2 * HAUL_T.pivot + HAUL_T.cut + 2 * L.tT0;
   }
   yardDone(Y.lode[0], n[0]); yardDone(Y.lode[1], n[1]); yardDone(Y.lode[2], n[2]);
+  Y.ao.im.count = Y.ao.n; Y.ao.im.instanceMatrix.needsUpdate = true;
   // Build or hide the Hub -> HQ elevated Alloy Ingot Conveyor Bridge
   buildHubConveyor(Y, refPos, routeObs, Y.outpost);
   // Haulers fill the field from the middle outward so early Haulers work dead-centre in front of the camera
@@ -4961,21 +5222,7 @@ function syncLodeYard(Y, lay, t, nReal, paused, hidden, s) {
   }
   // Occasional metallic crystal sparkles across the crescent (reads as valuable in both day and night)
   if (!hidden) {
-    const nightBoost = 1 + todCur.night * 0.45;
-    for (const L of Y.lodes) {
-      if (!L.on) continue;
-      for (let slot = 0; slot < 2; slot++) {
-        const cyc = (t * 0.34 + L.i * 0.371 + slot * 0.53) % 1;
-        if (cyc > 0.16) continue;   // crisp brief twinkle (~0.45 s every ~3 s per crystal)
-        const s01 = Math.sin((cyc / 0.16) * Math.PI);
-        const sc = s01 * (0.85 + 0.45 * L.jit) * nightBoost;
-        const a = L.i * 2.1 + slot * 3.14;
-        const ox = Math.cos(a) * L.vr * 0.48, oz = Math.sin(a) * L.vr * 0.45;
-        const oy = yardSurf(L.m.x, L.m.z) + 0.02 + ((slot ? 0.34 : 0.92) + L.jit * 0.36) * (L.vr / 0.56) * L.h;
-        _hQ.setFromAxisAngle(_hY, t * 1.4 + a);
-        Y.glints.setMatrixAt(ng++, _hM2.compose(_hP.set(L.m.x + ox, oy, L.m.z + oz), _hQ, _hS.set(sc, sc, sc)));
-      }
-    }
+    ng = lodeGlints(Y, ng);
   }
   yardDone(Y.bodies, nb); yardDone(Y.legs, nb * 4); yardDone(Y.drills, nb); yardDone(Y.cargo, nc); yardDone(Y.sparks, ns); yardDone(Y.dust, nd); yardDone(Y.flash, nf); yardDone(Y.glints, ng);
   blobEnd(Y.blobs);
@@ -6499,7 +6746,38 @@ function unitPatternTex() {
   _unitPat = { col: mk(col), bump: mk(bump) };
   return _unitPat;
 }
+// Ruling 444: whatever walks or flies gets a thin warm-charcoal edge. Its own faces again, turned inside out and pushed a
+// fixed width outward on screen (aInk is the direction), carried in the unit's own geometry so it costs no draw call.
+const INK_U = { res: { value: null }, w: { value: 1.35 } };
+function inkSize(rt) {
+  if (!INK_U.res.value) INK_U.res.value = new THREE.Vector2();
+  if (rt) { INK_U.res.value.set(rt.width, rt.height); INK_U.w.value = Math.max(1, rt.width / 400); }
+  else { renderer.getDrawingBufferSize(INK_U.res.value); INK_U.w.value = 1.35 * renderer.getPixelRatio(); }
+}
+const INK_VERT_PARS = 'attribute vec3 aInk;\nuniform vec2 snsInkRes;\nuniform float snsInkW;\nvarying float snsInkV;';
+const INK_VERT = `#include <project_vertex>
+snsInkV = 0.0;
+if ( dot( aInk, aInk ) > 0.25 ) {
+  snsInkV = 1.0;
+  vec4 snsIn = vec4( aInk, 0.0 );
+  #ifdef USE_INSTANCING
+    snsIn = instanceMatrix * snsIn;
+  #endif
+  vec2 snsD = ( projectionMatrix * vec4( normalize( ( modelViewMatrix * snsIn ).xyz ), 0.0 ) ).xy * snsInkRes;
+  float snsL = length( snsD );
+  // about 3.5 cm of the world, never more than the full width: a unit far off is a few pixels wide and a full line
+  // would swallow it
+  float snsPx = min( 0.0175 * snsInkRes.y * projectionMatrix[ 1 ][ 1 ] / gl_Position.w, snsInkW );
+  // pushed back a hand's width, so the unit's own parts hide the lines inside it and only the silhouette shows
+  vec4 snsBack = projectionMatrix * vec4( mvPosition.xyz * ( 1.0 + 0.16 / max( length( mvPosition.xyz ), 1.0 ) ), 1.0 );
+  float snsZ = snsBack.z / snsBack.w * gl_Position.w;
+  if ( snsL > 1e-5 ) gl_Position.xy += snsD / snsL * ( 2.0 * snsPx ) / snsInkRes * gl_Position.w;
+  gl_Position.z = snsZ;
+}`;
+const INK_FRAG = 'if ( snsInkV > 0.5 ) gl_FragColor.rgb = vec3( 0.086, 0.106, 0.141 );\n#include <fog_fragment>';
 const UNIT_FRAG_COMMON = `#include <common>
+#define SNS_UNIT
+varying float snsInkV;
 varying vec4 vCol;
 varying vec4 vStr;
 varying vec4 vMat;
@@ -6560,7 +6838,12 @@ function unitMaterials() {
       sh.uniforms.snsTodEnv = TOD_U.env;
       sh.uniforms.snsTodGlow = TOD_U.glow;
       sh.uniforms.snsTodLift = TOD_U.lift;
+      if (!INK_U.res.value) INK_U.res.value = new THREE.Vector2(1280, 720);
+      sh.uniforms.snsInkRes = INK_U.res;
+      sh.uniforms.snsInkW = INK_U.w;
       sh.vertexShader = sh.vertexShader
+        .replace('#include <project_vertex>', INK_VERT)
+        .replace('#include <common>', '#include <common>\n' + INK_VERT_PARS)
         .replace('#include <common>', '#include <common>\nattribute vec4 aCol;\nattribute vec4 aStr;\nattribute vec4 aMat;\nattribute vec3 aEmi;\nvarying vec4 vCol;\nvarying vec4 vStr;\nvarying vec4 vMat;\nvarying vec3 vEmi;')
         .replace('#include <uv_vertex>', '#include <uv_vertex>\nvCol = aCol; vStr = aStr; vMat = aMat; vEmi = aEmi;');
       sh.fragmentShader = sh.fragmentShader
@@ -6572,9 +6855,10 @@ function unitMaterials() {
         .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vMat.y;')
         .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance = mix( vEmi * ( 1.0 + snsTodGlow ) + diffuseColor.rgb * snsTodLift, vec3( 0.9 ), snsFlashK );\nif ( snsRim.w > 0.0 ) { float snsR = 1.0 - clamp( dot( normalize( vViewPosition ), normal ), 0.0, 1.0 ); totalEmissiveRadiance += snsRim.rgb * snsRim.w * pow( snsR, 2.6 ) * ( 0.35 + 0.65 * smoothstep( -0.2, 0.6, normal.y ) ); }')
         .replace('#include <bumpmap_pars_fragment>', UNIT_FRAG_BUMP)
-        .replace('#include <output_fragment>', 'outgoingLight = mix( outgoingLight, vCol.rgb, step( 2.5, snsMode ) );\n#include <output_fragment>');
+        .replace('#include <output_fragment>', 'outgoingLight = mix( outgoingLight, vCol.rgb, step( 2.5, snsMode ) );\n#include <output_fragment>')
+        .replace('#include <fog_fragment>', INK_FRAG);
     };
-    m.customProgramCacheKey = () => 'snsUnitMerged2';
+    m.customProgramCacheKey = () => 'snsUnitMerged3';
     return markShared(m);
   };
   _unitMats = { base: mk(false), flash: mk(true), mk, rims: {} };
@@ -6618,17 +6902,34 @@ function unitPartLook(m) {
 }
 const _mInv = new THREE.Matrix4(), _mRel = new THREE.Matrix4(), _nRel = new THREE.Matrix3(), _mv = new THREE.Vector3();
 // Merge the listed meshes into one geometry in `pivot`'s local space.
-function mergeUnitParts(pivot, parts) {
+// the direction each corner of a part is pushed for its edge: the mean of the faces that meet there, so a box stays closed
+function inkDirs(pos, nor, from, count) {
+  const sum = new Map(), key = i => Math.round(pos[i * 3] * 400) + ',' + Math.round(pos[i * 3 + 1] * 400) + ',' + Math.round(pos[i * 3 + 2] * 400);
+  for (let i = from; i < from + count; i++) { const k = key(i), v = sum.get(k) || [0, 0, 0]; for (let a = 0; a < 3; a++) v[a] += nor[i * 3 + a]; sum.set(k, v); }
+  return i => { const v = sum.get(key(i)), l = Math.hypot(v[0], v[1], v[2]); return l > 0.05 ? [v[0] / l, v[1] / l, v[2] / l] : [nor[i * 3], nor[i * 3 + 1], nor[i * 3 + 2]]; };
+}
+// only parts big enough to read get an edge (an eye or a rivet with its own ring turns a small unit to mud)
+function inkPart(p) {
+  const g = p.mesh.geometry;
+  if (p.look.mode === 3) return false;
+  if (!g.boundingBox) g.computeBoundingBox();
+  const b = g.boundingBox, s = p.mesh.getWorldScale(_mv);
+  return Math.hypot((b.max.x - b.min.x) * s.x, (b.max.y - b.min.y) * s.y, (b.max.z - b.min.z) * s.z) > 0.2;
+}
+function mergeUnitParts(pivot, parts, ink) {
+  ink = !!(ink && LOOK);
   _mInv.copy(pivot.matrixWorld).invert();
   let nv = 0, ni = 0;
   for (const p of parts) {
     const g = p.mesh.geometry, cnt = g.attributes.position.count, idx = g.index ? g.index.count : cnt;
     const sides = p.mesh.material.side === THREE.DoubleSide ? 2 : 1;
-    nv += cnt * sides; ni += idx * sides;
+    p.ink = ink && inkPart(p);
+    nv += cnt * (sides + (p.ink ? 1 : 0)); ni += idx * (sides + (p.ink ? 1 : 0));
   }
   const pos = new Float32Array(nv * 3), nor = new Float32Array(nv * 3), uv = new Float32Array(nv * 2);
   const aCol = new Uint8Array(nv * 4), aStr = new Uint8Array(nv * 4), aMat = new Uint8Array(nv * 4), aEmi = new Float32Array(nv * 3);
   const index = nv > 65535 ? new Uint32Array(ni) : new Uint16Array(ni);
+  const aInk = ink ? new Float32Array(nv * 3) : null;
   let vo = 0, io = 0;
   const u8 = v => Math.max(0, Math.min(255, Math.round(v * 255)));
   for (const p of parts) {
@@ -6643,6 +6944,7 @@ function mergeUnitParts(pivot, parts) {
     const st = [u8(L.stripe.r), u8(L.stripe.g), u8(L.stripe.b), u8(L.bump / 0.1)];
     const mt = [u8(L.rough), u8(L.metal), u8(L.env / 4), L.flat ? 255 : 0];
     const em = [L.emis.r * L.ei, L.emis.g * L.ei, L.emis.b * L.ei];
+    const first = vo;
     for (let side = 0; side < sides; side++) {
       const base = vo;
       for (let i = 0; i < cnt; i++, vo++) {
@@ -6662,6 +6964,20 @@ function mergeUnitParts(pivot, parts) {
         index[io++] = base + (rev ? b : d);
       }
     }
+    if (p.ink) {   // the edge: the outer side again, wound the other way
+      const base = vo, dir = inkDirs(pos, nor, first, cnt);
+      for (let i = 0; i < cnt; i++, vo++) {
+        const k = first + i;
+        pos.copyWithin(vo * 3, k * 3, k * 3 + 3); nor.copyWithin(vo * 3, k * 3, k * 3 + 3); uv.copyWithin(vo * 2, k * 2, k * 2 + 2);
+        aCol.set(c, vo * 4); aStr.set(st, vo * 4); aMat.set(mt, vo * 4); aInk.set(dir(k), vo * 3);
+      }
+      for (let t = 0; t < icnt; t += 3) {
+        const a = src ? src[t] : t, b = src ? src[t + 1] : t + 1, d = src ? src[t + 2] : t + 2;
+        index[io++] = base + a;
+        index[io++] = base + (flip ? b : d);
+        index[io++] = base + (flip ? d : b);
+      }
+    }
   }
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
@@ -6671,13 +6987,14 @@ function mergeUnitParts(pivot, parts) {
   geo.setAttribute('aStr', new THREE.BufferAttribute(aStr, 4, true));
   geo.setAttribute('aMat', new THREE.BufferAttribute(aMat, 4, true));
   geo.setAttribute('aEmi', new THREE.BufferAttribute(aEmi, 3));
+  if (aInk) geo.setAttribute('aInk', new THREE.BufferAttribute(aInk, 3));
   geo.setIndex(new THREE.BufferAttribute(index, 1));
   geo.computeBoundingBox(); geo.computeBoundingSphere();
   return markShared(geo);
 }
 // Collapse a freshly built unit (or worker) in place: every named node stays a pivot; the meshes under each pivot
 // (down to the next named node) become one merged mesh on that pivot. Unmergeable parts stay as they were.
-function mergeUnitTree(root, castShadow) {
+function mergeUnitTree(root, castShadow, ink) {
   root.updateMatrixWorld(true);
   const isPivot = o => o === root || (!!o.name && !o.isMesh);
   const byPivot = new Map(), keepMats = new Set();
@@ -6692,7 +7009,7 @@ function mergeUnitTree(root, castShadow) {
   });
   const mats = unitMaterials();
   for (const [pv, parts] of byPivot) {
-    const merged = new THREE.Mesh(mergeUnitParts(pv, parts), mats.base);
+    const merged = new THREE.Mesh(mergeUnitParts(pv, parts, ink), mats.base);
     merged.castShadow = castShadow; merged.receiveShadow = true;   // lighting pass: troops darken in a building's shadow
     merged.userData.unitPart = true;
     for (const { mesh } of parts) {
@@ -6738,7 +7055,7 @@ function makeUnitMesh(type, enemyRed, faction, opts) {
     if (seated) splitKnees(inner);
     tpl = new THREE.Group();
     tpl.add(inner);
-    mergeUnitTree(inner, Q().unitShadows);
+    mergeUnitTree(inner, Q().unitShadows, true);
     UNIT_TPL.set(key, tpl);
   }
   const g = tpl.clone(true);
@@ -8940,6 +9257,19 @@ function addLandscape(parent, surface, biome, seed, clearRadius, reservations = 
     if (small) { batch.userData.smallFoliage = true; batch.visible = qualityMode !== 'low'; }
     parent.add(batch);
   }
+  if (LOOK && blockers.length) landShade(parent, blockers, height);
+}
+
+// (the trees' and rocks' own ground shade, laid along the slope; blockers are their footprints)
+function landShade(parent, blockers, height) {
+  const L = makeAoLayer(parent, blockers.length, 0.62), up = new THREE.Vector3(0, 1, 0), n = new THREE.Vector3();
+  for (const b of blockers) {
+    const y = height(b.x, b.z), e = Math.max(0.6, b.r * 0.7);
+    n.set(height(b.x - e, b.z) - height(b.x + e, b.z), 2 * e, height(b.x, b.z - e) - height(b.x, b.z + e)).normalize();
+    const s = Math.min(10, b.r * 2.6);
+    if (L.n < L.cap) L.im.setMatrixAt(L.n++, _aoM.compose(_aoP.set(b.x, y + 0.05, b.z), _aoQ.setFromUnitVectors(up, n), _aoS.set(s, 1, s)));
+  }
+  L.im.count = L.n; L.im.instanceMatrix.needsUpdate = true;
 }
 
 function disposeLandscape(parent) {
@@ -9203,7 +9533,7 @@ function landMaterial(mat, tex, biome) {
   mat.onBeforeCompile = sh => {
     sh.uniforms.uLand = { value: tex }; sh.uniforms.uCloud = { value: landCloudTex() }; sh.uniforms.uLandT = LAND_T; sh.uniforms.uCloudK = LAND_CLOUD; sh.uniforms.uDirt = { value: dirt };
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vLand;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvLand = position.xz;');
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vLand; uniform sampler2D uLand; uniform sampler2D uCloud; uniform float uLandT; uniform float uCloudK; uniform vec3 uDirt;')
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\n#define SNS_NOCRAFT\nvarying vec2 vLand; uniform sampler2D uLand; uniform sampler2D uCloud; uniform float uLandT; uniform float uCloudK; uniform vec3 uDirt;')
       .replace('#include <color_fragment>', `#include <color_fragment>
 {
   vec3 lm = texture2D( uLand, vec2( vLand.x / ${LAND_M}.0 + 0.5, 0.5 - vLand.y / ${LAND_M}.0 ) ).rgb;
@@ -9253,8 +9583,7 @@ function buildSector(s) {
   const r = rnd(s.seed ^ (sec.depth * 7919));
 
   // Detailed textured terrain with biome undulations & flattened base/seam/well/landing-strip pads
-  const rawMins = SNS.activeMinerals ? SNS.activeMinerals(s) : (SNS.BASE_MINERALS || []);
-  const activeMins = outpost ? normalizeOutpostMinerals(rawMins, s.seed ^ (outpost.id ? outpost.id.length * 997 : 0)) : rawMins;
+  const laid = laidField(s), activeMins = laid.mins;
   const activeGeys = SNS.activeGeysers ? SNS.activeGeysers(s) : (SNS.BASE_GEYSERS || []);
   // the plateau is level to just short of the build edge and eases back into the hills by the treeline (it was level
   // to 13.8 and hilly again by 22, inside the old 18.4 build edge); the hills themselves start at the clearing's edge
@@ -9499,7 +9828,7 @@ function buildSector(s) {
 
   // The Alloy Lodes (Haulers walk from them to the relay) and the Power Stations (Cell Runners walk from them)
   const hubX = SNS.BASE_BUILDINGS.refinery.wx, hubZ = SNS.BASE_BUILDINGS.refinery.wz;
-  lodeObj = buildLodeYard(activeMins, !!outpost);
+  lodeObj = buildLodeYard(activeMins, !!outpost, laid.seed);
   homeLantern = outpost ? null : makeHomeLantern();
   if (homeLantern) sectorGroup.add(homeLantern.g);
   sectorGroup.add(lodeObj.g);
@@ -9557,6 +9886,7 @@ function buildSector(s) {
   // per-frame effects reuse pooled meshes (effectMesh / effectLine) instead of new geometry every frame
   for (const grp of [workerFxGroup, skShotGroup, skFxGroup, skDmgGroup, boardingFxGroup]) if (grp) grp.userData.effects = new Map();
   baseBlobs = makeBlobLayer(sectorGroup, 144);
+  baseAo = makeAoLayer(sectorGroup, 64, 0.88);
   baseHpBars = makeHpBarLayer(sectorGroup, 96);
   buildBaseNight(s, outpost, occupier);
   applyTod(true);
@@ -9570,7 +9900,7 @@ function removeRaidScene() {
   disposeLandscape(raidGroup);
   disposeTree(raidGroup);
   if (vfx === raidVfx) vfx = baseVfx;
-  raidVfx = null; raidBlobs = null; raidHpBars = null; raidDiscs = null; raidQueueFx = null;
+  raidVfx = null; raidBlobs = null; raidAo = null; raidHpBars = null; raidDiscs = null; raidQueueFx = null;
   raidUnitObjs = {}; raidDefObjs = {}; raidBldgObjs = {}; raidShipObjs = {}; raidBeaconMeshes = {}; raidFieldObjs = {};
   raidWater = null; raidGround = null; aura = null; raidNight = null;
   raidDropZoneGroup = null; raidDropZoneMats = null;
@@ -11171,6 +11501,7 @@ function* raidSteps(R) {
   vfxInit(raidGroup, R.faction || 'static'); raidVfx = vfx;
   if (LOOK) { alienTrueColours(); dangerL = makeDangerLayer(vfx.root); shotL = makeShotLayer(vfx.root); raidShotGroup.userData.shotRoot = vfx.root; }
   raidBlobs = makeBlobLayer(raidGroup, LOOK ? 320 : 160);
+  raidAo = makeAoLayer(raidGroup, 96, 0.88);
   raidHpBars = makeHpBarLayer(raidGroup, 256); if (LOOK) raidHpBars.fill.material = hpFillRaidMat();
   raidDiscs = makeDiscLayer(raidGroup, 256);
   raidQueueFx = makeQueueFx(raidGroup);
@@ -12103,19 +12434,51 @@ function drawFrame(s, selInfo, c, ts) {
   return true;
 }
 
-let baseBlobs = null, raidBlobs = null, raidQueueFx = null;
+let baseBlobs = null, raidBlobs = null, raidQueueFx = null, baseAo = null, raidAo = null;
+// the ground shade round a structure, sized from the parts of it that reach down to the ground (ruling 441)
+const _aoM = new THREE.Matrix4(), _aoInv = new THREE.Matrix4(), _aoBox = new THREE.Box3(), _aoOne = new THREE.Box3(), _aoQ = new THREE.Quaternion(), _aoP = new THREE.Vector3(), _aoS = new THREE.Vector3(), _aoY = new THREE.Vector3(0, 1, 0);
+function aoRect(o) {
+  if (o.userData.aoRect === undefined) {
+    o.updateMatrixWorld(true);
+    _aoInv.copy(o.matrixWorld).invert(); _aoBox.makeEmpty();
+    o.traverse(ch => {
+      if (!ch.isMesh || ch.isInstancedMesh || !ch.visible || !ch.material || ch.material.visible === false || ch.material.transparent) return;
+      if (!ch.geometry.boundingBox) ch.geometry.computeBoundingBox();
+      _aoOne.copy(ch.geometry.boundingBox).applyMatrix4(_aoM.multiplyMatrices(_aoInv, ch.matrixWorld));
+      if (_aoOne.min.y * o.scale.y < 0.7) _aoBox.union(_aoOne);
+    });
+    o.userData.aoRect = _aoBox.isEmpty() ? null : { x: (_aoBox.min.x + _aoBox.max.x) / 2, z: (_aoBox.min.z + _aoBox.max.z) / 2, w: _aoBox.max.x - _aoBox.min.x, d: _aoBox.max.z - _aoBox.min.z };
+  }
+  return o.userData.aoRect;
+}
+function aoAdd(L, x, y, z, w, d, yaw) {
+  if (!L || L.n >= L.cap) return;
+  L.im.setMatrixAt(L.n++, _aoM.compose(_aoP.set(x, y, z), _aoQ.setFromAxisAngle(_aoY, yaw || 0), _aoS.set(w, 1, d)));
+}
+function aoProp(L, o, y) {
+  if (!L || !o || !o.visible) return;
+  const R = aoRect(o);
+  if (!R) return;
+  const k = o.scale.x, c = Math.cos(o.rotation.y), sn = Math.sin(o.rotation.y), cx = R.x * k, cz = R.z * k;
+  const w = Math.min(26, R.w * k), d = Math.min(26, R.d * k);   // the HQ's plinth is the widest footprint
+  aoAdd(L, o.position.x + cx * c + cz * sn, y, o.position.z - cx * sn + cz * c, w * 1.62 + 1.2, d * 1.62 + 1.2, o.rotation.y);
+}
+function aoEnd(L) { if (L) { L.im.count = L.n; L.im.instanceMatrix.needsUpdate = true; L.n = 0; } }
 function updateContactShadows(mode) {
   if (mode === 'raid') {
     const L = raidBlobs; if (!L) return;
-    for (const id in raidBldgObjs) { const o = raidBldgObjs[id]; if (o && o.g && !o.collapsed) blobProp(L, o.g, 1.18, 0.04); }
+    for (const id in raidBldgObjs) { const o = raidBldgObjs[id]; if (o && o.g && !o.collapsed) { blobProp(L, o.g, 1.18, 0.04); aoProp(raidAo, o.g, 0.035); } }
+    aoEnd(raidAo);
     for (const id in raidUnitObjs) blobUnit(L, raidUnitObjs[id], 0.52);
     for (const id in raidDefObjs) blobUnit(L, raidDefObjs[id], 0.52);
     blobEnd(L);
     return;
   }
   const L = baseBlobs; if (!L) return;
-  for (const id in baseObjs) { const o = baseObjs[id] && baseObjs[id].g; if (o && o.visible && o.position.y < 0.6) blobProp(L, o, 1.22, 0.1); }
-  for (const id in baseTurretObjs) blobProp(L, baseTurretObjs[id], 1.3, 0.1);
+  for (const id in baseObjs) { const o = baseObjs[id] && baseObjs[id].g; if (o && o.visible && o.position.y < 0.6) { blobProp(L, o, 1.22, 0.1); aoProp(baseAo, o, 0.11); } }
+  for (const id in baseTurretObjs) { blobProp(L, baseTurretObjs[id], 1.3, 0.1); aoProp(baseAo, baseTurretObjs[id], 0.11); }
+  if (shipStripGroup && shipStripGroup.visible) for (const sl in padObjs) { const po = padObjs[sl]; if (po && po.g.visible) aoAdd(baseAo, po.x, 0.08, po.z, 6.6, 6.6, po.a || 0); }
+  aoEnd(baseAo);
   // Ground parked Dropships, Updraft Vents, and Capacitor Banks with soft dark contact AO discs (Ruling 245 #801)
   if (shipStripGroup && shipStripGroup.visible) {
     for (const sl in padObjs) {
@@ -12258,6 +12621,7 @@ function bootTick() {   // after a drawn frame
 function drawScene(late) {
   LATE.skipped = LATE.links = 0;
   if (LATE.wait.size) lateTick(6);
+  inkSize();
   if (!late || !LATE.gl) { renderer.render(scene, camera); return; }
   LATE.on = true; LATE.at = performance.now(); renderer.debug.checkShaderErrors = false;
   try { renderer.render(scene, camera); } finally { LATE.on = false; renderer.debug.checkShaderErrors = true; }
@@ -12778,6 +13142,28 @@ function defBotGeo(kind) {
   else for (const sx of [-1, 1]) lit.push([cy(0.0, 0.075, 0.34, 5), sx * 0.38, at(0.48), 0.56, Math.PI / 2, 0, eye]);
   return done();
 }
+let _inkShellMat = null;
+function inkShell(src) {
+  const G = src.geometry, P = G.attributes.position, N = G.attributes.normal, dir = inkDirs(P.array, N.array, 0, P.count), a = new Float32Array(P.count * 3);
+  for (let i = 0; i < P.count; i++) a.set(dir(i), i * 3);
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', P); g.setAttribute('aInk', new THREE.BufferAttribute(a, 3)); if (G.index) g.setIndex(G.index);
+  if (!_inkShellMat) {
+    _inkShellMat = markShared(new THREE.MeshBasicMaterial({ color: 0x161b24, side: THREE.BackSide, toneMapped: false }));
+    _inkShellMat.onBeforeCompile = sh => {
+      if (!INK_U.res.value) INK_U.res.value = new THREE.Vector2(1280, 720);
+      sh.uniforms.snsInkRes = INK_U.res; sh.uniforms.snsInkW = INK_U.w;
+      sh.vertexShader = sh.vertexShader.replace('#include <project_vertex>', INK_VERT).replace('#include <common>', '#include <common>\n' + INK_VERT_PARS);
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float snsInkV;');
+    };
+    _inkShellMat.customProgramCacheKey = () => 'snsInkShell';
+  }
+  const shell = new THREE.InstancedMesh(g, _inkShellMat, src.instanceMatrix.count);
+  shell.instanceMatrix = src.instanceMatrix; shell.frustumCulled = false; shell.count = 0;
+  shell.onBeforeRender = () => { shell.count = src.count; };
+  shell.raycast = () => {};
+  src.add(shell);
+}
 function defBuildLayer() {
   const g = new THREE.Group(); g.name = 'defLayer'; g.visible = false; scene.add(g);
   const L = { group: g, turretMk: {}, shotSeen: {}, cdSeen: {}, alive: {}, evIdx: 0, evFor: null, funnelKey: '', tr: [], fl: [], rings: [] };
@@ -12794,6 +13180,10 @@ function defBuildLayer() {
   L.enRanged = inst(defBotGeo('ranged'), [std({ emissive: defLin(0x2a0a0a), vertexColors: true, metalness: 0.45, roughness: 0.42 }), lamp(), frame()], 96);
   L.enAir = inst(defBotGeo('air'), [std({ emissive: defLin(0x2a0a0a), vertexColors: true, metalness: 0.45, roughness: 0.42 }), lamp(), frame()], 48);
   L.squad = inst(defBotGeo('ranged').scale(0.72, 0.72, 0.72), [std({ color: defLin(0x5eead4), emissive: defLin(0x053a36), vertexColors: true }), lamp(), frame()], 32);
+  if (LOOK) for (const m of [L.enMelee, L.enRanged, L.enAir, L.squad]) {
+    for (const mt of [].concat(m.material)) mt.defines = Object.assign({}, mt.defines, { SNS_UNIT: '' });
+    inkShell(m);
+  }
   const bar = (c) => new THREE.MeshBasicMaterial({ color: defLin(c), transparent: true, opacity: 0.92, depthWrite: false, depthTest: false });
   L.hpBack = inst(new THREE.PlaneGeometry(1, 0.13), bar(0x0b1220), 200); L.hpFill = inst(new THREE.PlaneGeometry(1, 0.13), bar(0xffffff), 200); L.barKind = [];
   L.hpBack.renderOrder = 30; L.hpFill.renderOrder = 31;
@@ -13559,7 +13949,7 @@ function buildSiegeWork(camp, spot, x, z) {
 function siegeDrainTargets(s, from) {
   const rg = (SNS.activeRigs ? SNS.activeRigs(s) : s.rigs) || {}, out = [];
   if ((rg.harv || 0) > 0) {
-    const mins = (SNS.activeMinerals ? SNS.activeMinerals(s) : SNS.BASE_MINERALS) || [];
+    const mins = laidField(s).mins;
     if (mins.length) {
       const d = m => Math.hypot(m.x - from.x, m.z - from.z);
       const a = mins.reduce((b, m) => d(m) < d(b) ? m : b, mins[0]);
@@ -17372,6 +17762,9 @@ if (/[#&](raid|skirm|screen|seed|move)=/.test(location.hash)) window.__dbgVis = 
     types.forEach((t, i) => { const m = makeUnitMesh(t, !!o.enemy, o.faction); m.position.set(x0 + (i - (types.length - 1) / 2) * gap, ambGroundY(x0, z0) + (o.y || 0), z0); m.rotation.y = o.rot == null ? 0 : o.rot; G.add(m); });
     scene.add(G); window.__unitRowG = G; return types.length;
   },
+  // QA (ruling 441): put the camera somewhere for a proof picture: cam({x, z, dist, pol, az}); returns the pose
+  cam(p) { camSet(Object.assign(camPose(), p || {})); Object.assign(view, { x: cam.target.x, z: cam.target.z, dist: cam.dist, pol: cam.pol, az: cam.az }); return camPose(); },
+  lodes() { return lodeObj ? lodeObj.lodes.map(L => ({ x: +L.m.x.toFixed(2), z: +L.m.z.toFixed(2), v: L.v, r: +L.vr.toFixed(2), sz: +(L.m.sz || 1).toFixed(2) })) : null; },
   yardFreeze(on, tt) { dbgYardFreeze = !!on; dbgYardFreezeT = tt == null ? null : Number(tt); return true; },
   // QA: the screen pixel of a world point (for framing the HQ pad in a screenshot)
   screenOf(x, y, z) { const r = renderer.domElement.getBoundingClientRect(), v = new THREE.Vector3(x, y, z).project(camera); return [r.left + (v.x + 1) / 2 * r.width, r.top + (1 - v.y) / 2 * r.height].map(Math.round); },
@@ -21924,7 +22317,9 @@ function renderPortrait(obj, px, dir, late) {   // late: only drawn, nothing is 
   renderer.setRenderTarget(portraitRT);
   renderer.setClearColor(0x000000, 0);
   renderer.clear();
+  inkSize(portraitRT);
   renderer.render(portraitScene, portraitCam);
+  inkSize();
   const buf = late ? null : new Uint8Array(px * px * 4);
   if (buf) renderer.readRenderTargetPixels(portraitRT, 0, 0, px, px, buf);
   renderer.setRenderTarget(prevRT);
@@ -22048,7 +22443,7 @@ function ambScan(hd, centre, amp, dt, speed) {
 const AMB_TPL = new Map();
 function ambTemplate(key, build, cast) {
   let t = AMB_TPL.get(key);
-  if (!t) { t = mergeUnitTree(build(), cast); if (!cast) t.traverse(o => { if (o.isMesh) o.userData.noCast = true; }); AMB_TPL.set(key, t); }
+  if (!t) { t = mergeUnitTree(build(), cast, !/^(bird|grazer)\|/.test(key)); if (!cast) t.traverse(o => { if (o.isMesh) o.userData.noCast = true; }); AMB_TPL.set(key, t); }
   const c = t.clone(true);
   c.traverse(o => { if (o.isMesh && o.userData.unitPart) o.castShadow = cast && Q().unitShadows; });
   return c;
