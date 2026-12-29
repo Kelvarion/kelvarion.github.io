@@ -259,6 +259,8 @@ const dayKey = () => { const d = new Date(); return `${d.getFullYear()}-${d.getM
 
 // ---------------------------------------------------------------- glyphs & semantic tokens
 const GLYPH = {
+  // the comm link: a mast with waves going out both sides (the top bar's Comms button)
+  radio: '<circle cx="12" cy="10" r="2.3" fill="currentColor"/><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M8.2 13.8a5.4 5.4 0 010-7.6M15.8 6.2a5.4 5.4 0 010 7.6M5.3 16.7a9.5 9.5 0 010-13.4M18.7 3.3a9.5 9.5 0 010 13.4M12 12.6V21M8.6 21h6.8"/>',
   more: '<path fill="currentColor" d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/>',
   medal: '<path fill="currentColor" d="M7 2h4l1.6 4.2L14 2h4l-3.2 7.1A6.5 6.5 0 1112 22a6.5 6.5 0 01-2.8-12.9L7 2zm5 10l-1.2 2.5-2.7.3 2 1.9-.5 2.7 2.4-1.3 2.4 1.3-.5-2.7 2-1.9-2.7-.3L12 12z"/>',
   chamber: '<path fill="currentColor" d="M9 2h6v2h-1v5.2l5.4 9.4A2.3 2.3 0 0117.4 22H6.6a2.3 2.3 0 01-2-3.4L10 9.2V4H9V2zm-.4 12l-2.3 4h11.4l-2.3-4H8.6z"/>',
@@ -3052,7 +3054,6 @@ function showSettingsMenu() {
   const musicOn = typeof SFX !== 'undefined' && !!SFX.musicEnabled;
   modal(`
     <div class="row sp"><div class="set-head"><h2 id="settings-title">Settings</h2><span class="set-ver" id="set-ver" title="Signal and Static ${esc(VERSION_TAG)}">${esc(VERSION_TAG)}</span></div><button class="btn" data-act="closemodal">Close</button></div>
-    ${window.SNSComms && !S.raid ? sec('Crew and contacts', row('Channels', 'Talk to your crew and to the powers you have met.', `<button class="btn${callsWaiting() ? ' primary' : ''}" data-act="comms_open" data-home="1">Open${callsWaiting() ? `<i class="cm-n">${callsWaiting()}</i>` : ''}</button>`)) : ''}
     ${sec('Sound', `
       ${row('Sound', '', sw('sound', '', !!SFX.enabled))}
       ${row('Music', '', sw('music', '', musicOn))}
@@ -4260,7 +4261,8 @@ function renderTopBar() {
         return `<button class="rd ${it.kind}" data-rv="${it.kind}"${actAttr} title="${esc(it.tip)}" aria-label="${esc(it.name)}">${ico(it.kind)}<div><b data-hudv="${it.kind}">${fmtHud(it.val)}</b><small class="rd-rt"${it.rate == null ? '' : ` data-hudr="${it.kind}"`}>${it.rate == null ? it.name : '+' + fmtHud(it.rate) + '/s'}</small><small class="rd-nm">${it.name}</small></div></button>`;
       }).join('') + (rv('more') ? `<button class="rd rd-more${wide && !extra ? ' rd-none' : ''}" data-act="res_all" title="Every resource you hold, with its income" aria-label="All resources${extra ? `, ${extra} more held` : ''}"><div><b>${extra ? '+' + extra : '▾'}</b><small class="rd-nm">${extra ? 'more' : 'all'}</small></div></button>` : '')
         + (rv('help') ? `<button class="rd-ico" data-rv="help" data-act="screen" data-s="help" title="Help: how Signal and Static works" aria-label="Help">${ico('help')}</button>` : '')
-        + `<button class="rd-ico" data-act="settings" title="Settings" aria-label="Settings${callsWaiting() ? ', a call waits' : ''}" aria-haspopup="dialog"><span class="rd-gear" aria-hidden="true">⚙</span>${callsWaiting() ? `<i class="rd-n rd-call">${callsWaiting()}</i>` : ''}</button>`;
+        + commsButton(wide)
+        + `<button class="rd-ico" data-act="settings" title="Settings" aria-label="Settings" aria-haspopup="dialog"><span class="rd-gear" aria-hidden="true">⚙</span></button>`;
     };
     if (!wideRail()) railRoom = 0;
     setHtml('hud', railHud());
@@ -8946,8 +8948,16 @@ function galFight(w, fid) {
   const body = intelCard + postureHtml(pks) + factionAnswerHtml(fid, pv) + (betray ? `<div class="small band-resp">${ico('threat')}<span><b>Betrayal.</b> ${esc(betray.text)}</span></div>` : '');
   return body ? `<div class="gsub"><h4>The fight</h4>${body}</div>` : '';
 }
-// Calls and matters that wait in the channels (comms.js): the count on the gear, in Settings and on Legacy
+// Calls and matters that wait in the channels (comms.js): the count on the top bar's Comms button and on Legacy
 const callsWaiting = () => (window.SNSComms && S ? SNSComms.waiting() : 0);
+// Ruling 451 (29 Dec 2026): talking to the crew and the powers is part of the game, so its button stands on the top bar beside Help and
+// Settings, and Settings holds only options. It comes with Help (or earlier, when somebody is calling); a wide screen names it.
+function commsButton(wide) {
+  if (!window.SNSComms || S.raid) return '';
+  const n = callsWaiting();
+  if (!n && !rv('help')) return '';
+  return `<button class="rd-ico rd-comms${wide ? ' wide' : ''}" data-act="comms_open" data-home="1" title="Comms · Crew and contacts" aria-label="Comms · Crew and contacts${n ? ', a call waits' : ''}">${ico('radio')}${wide ? '<span class="rd-lbl" aria-hidden="true">Comms</span>' : ''}${n ? `<i class="rd-n rd-call">${n}</i>` : ''}</button>`;
+}
 // The Star Chart's door to the communication screen, with the number of matters that wait
 function galCommsBtn() {
   if (!window.SNSComms) return '';

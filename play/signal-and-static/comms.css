@@ -277,7 +277,19 @@
 .cm-cbody .btn{align-self:flex-start;margin-top:6px;min-height:44px}
 @media (max-width:999px){.gal-comms{min-height:var(--tap)!important;flex:0 0 auto}}
 .cm-n{display:inline-grid;place-items:center;min-width:20px;height:20px;margin-left:8px;padding:0 5px;border-radius:var(--r-2);background:#fbbf24;color:#1a1204;font:700 12px/1 "Chakra Petch",sans-serif}
-.rd-ico[data-act="settings"]{position:relative}
+.rd-ico.rd-comms{position:relative}
+/* a narrow phone has Help, Comms and Settings at the end of the stock row: 36 wide and as tall as before, so the numbers keep their room */
+@media (max-width:400px){
+  #hud.tr-res{gap:1px}
+  #hud.tr-res>.rd-ico{flex:0 0 36px;min-width:36px;width:36px}
+  #hud.tr-res>.rd:not(.rd-more){padding-inline:0}
+}
+.rd-ico.rd-comms .ico{width:19px;height:19px}
+/* the count sits on the button's corner, clear of the waves and the word */
+.rd-ico.rd-comms .rd-n.rd-call{top:-4px;right:-4px;min-width:16px;height:16px;line-height:16px;font-size:11px}
+/* between a phone and a wide screen the third button would take its room from the goal's words: the stock stands closer instead */
+@media (min-width:761px) and (max-width:1439px){#hud.tr-res{gap:3px}#hud .rd{padding-left:5px;padding-right:6px}}
+#hud .rd-ico.rd-comms.wide{width:auto;gap:6px;padding:0 10px;font:700 var(--fs-1) "Chakra Petch",Inter,sans-serif;letter-spacing:.02em}
 .rd-n.rd-call{position:absolute;top:1px;right:1px;min-width:18px;height:18px;padding:0 4px;border-radius:var(--r-2);font:700 12px/18px Inter,sans-serif;text-align:center;background:#fbbf24;color:#1a1204}
 /* what lies above the channel in the page waits until it closes: guide card, first-meeting panel, small offers, the defense dock */
 .in-channel :is(#coach,#meet,#meetq,#notify-offer,.def-dock,.more-pop,.site-pop){display:none!important}

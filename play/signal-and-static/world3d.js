@@ -3524,8 +3524,9 @@ function frameRoleTurrets(s, dt, t) {
       const shots = ud.role === 'repair' ? (st.cd > (ud.cdSeen || 0) + 0.05 ? (ud.shotSeen || 0) + 1 : ud.shotSeen || 0) : st.shotCount || 0;
       if (ud.shotSeen != null && shots > ud.shotSeen) {
         tud.kickV = (tud.kickV || 0) + (ud.role === 'rail' ? 13 : 8); ud.fireT = ud.role === 'autocannon' ? 0.45 : 0.35;
-        const F = TURRET_FLASH[ud.role], mz = ud.muzzles && ud.muzzles[(ud.mzN = ((ud.mzN || 0) + 1) % ud.muzzles.length)];
-        if (mz && vfx) { mz.getWorldPosition(_tmV); vfxEmit({ x: _tmV.x, y: _tmV.y, z: _tmV.z, life: 0.09, s0: F[2] * 1.7, s1: F[2] * 0.7, c0: F[0], c1: F[1], a: 0.95 }); }
+        const F = TURRET_FLASH[ud.role], all = ud.muzzles || [];
+        const firing = twinGun(ud) ? all : all.length ? [all[(ud.mzN = ((ud.mzN || 0) + 1) % all.length)]] : [];
+        if (vfx) for (const mz of firing) { mz.getWorldPosition(_tmV); vfxEmit({ x: _tmV.x, y: _tmV.y, z: _tmV.z, life: 0.09, s0: F[2] * 1.7, s1: F[2] * 0.7, c0: F[0], c1: F[1], a: 0.95 }); }
       }
       ud.shotSeen = shots; ud.cdSeen = st.cd || 0;
       const h = tud; h.kick = h.kick || 0; h.kickV = h.kickV || 0;
@@ -3541,11 +3542,17 @@ function frameRoleTurrets(s, dt, t) {
   // the floating signs over the turrets are for choosing a role: the models say the rest
   if (defLayer) for (const id in defLayer.turretMk) { const mk = defLayer.turretMk[id]; mk.glyph.visible = !!window.SNS_FORT_OPEN; mk.ring.visible = !!window.SNS_FORT_OPEN || !!(live && live.overchargeT > 0); }
 }
-// where a turret's shot leaves it: the muzzle, when (x, z) is one of ours
-function turretMuzzleAt(x, z) {
+// The autocannon is the twin gun: two barrels, so two beams. The repair relay's two arms take turns.
+const twinGun = ud => ud.role === 'autocannon' && ud.muzzles && ud.muzzles.length === 2;
+// Where a turret's shot leaves it, when (x, z) is one of ours: a world point for each barrel that fires, the head turned
+// onto (tx, tz) first
+function turretMuzzles(x, z, tx, tz) {
   for (const id in baseTurretObjs) {
     const tm = baseTurretObjs[id], ud = tm.userData;
-    if (ud.muzzles && Math.abs(tm.position.x - x) < 0.01 && Math.abs(tm.position.z - z) < 0.01) return ud.muzzles[(ud.mzN || 0) % ud.muzzles.length].getWorldPosition(new THREE.Vector3());
+    if (!ud.muzzles || Math.abs(tm.position.x - x) > 0.05 || Math.abs(tm.position.z - z) > 0.05) continue;
+    if (ud.heads) ud.heads.rotation.y = Math.atan2(tx - x, tz - z) - tm.rotation.y;
+    tm.updateMatrixWorld(true);
+    return (twinGun(ud) ? ud.muzzles : [ud.muzzles[(ud.mzN || 0) % ud.muzzles.length]]).map(m => m.getWorldPosition(new THREE.Vector3()));
   }
   return null;
 }
@@ -5425,6 +5432,35 @@ const RUNNER_V = 1.9, RUNNER_DROP = 0.7, RUNNER_INSIDE = 1.3;   // top pace, the
 const RUNNER_PHASE = [0, 0.5, 0.25, 0.75, 0.125, 0.625, 0.375, 0.875];
 function makeRunnerMesh() { return makeBotMesh('cell'); }
 
+// Ruling 451 (29 Dec 2026): Forward Command takes Power Cells through an intake dock on each of its two side walls, under the side
+// tanks and between the landing struts. A Cell Runner stops short of the wall and flicks its cell into a lit slot; it used to walk on
+// into the plinth and the strut footings. The numbers are the model's: its side wall stands 4.66 from the middle, and it is turned HQ_YAW.
+const HQ_YAW = -0.2;
+const HQ_DOCK = { face: 4.66, front: 0.14, slots: [-0.7, 0, 0.7], y: 0.55 };
+const RUNNER_NOSE = 0.5, RUNNER_CLEAR = 0.55;   // from a runner's middle to its drill tip; the ground left between that tip and a wall
+function addHqDocks(g) {
+  const dark = matArmor(0x26303c), frame = matColor(0x333f4f), steel = matColor(0x8a9aa8), well = matColor(0x050f19);
+  const lit = matColor(0x06212c, 0x0ea5c6, 0.85), core = matColor(0x0a4f63, 0x12b5d6, 1.0);
+  for (const side of [-1, 1]) {
+    const d = new THREE.Group(); d.name = 'intakeDock';
+    const box = (w, h, dp, m, x, y, z) => techPart(d, new THREE.BoxGeometry(w, h, dp), m, x, y, z);
+    box(2.2, 0.9, 0.3, dark, 0, 0.5, -0.02);                                    // the housing, sunk into the wall
+    box(2.34, 0.09, 0.4, frame, 0, 0.99, 0.02); box(2.34, 0.12, 0.38, frame, 0, 0.08, 0.02);   // hood and sill
+    box(2.2, 0.025, 0.02, lit, 0, 0.99, 0.225);                                 // a thin power line along the hood
+    for (const x of [-1.11, -0.35, 0.35, 1.11]) box(0.1, 0.84, 0.36, frame, x, 0.53, 0);
+    for (const x of HQ_DOCK.slots) {
+      box(0.5, 0.36, 0.04, well, x, HQ_DOCK.y, 0.135);
+      for (const s of [-1, 1]) { box(0.56, 0.035, 0.05, lit, x, HQ_DOCK.y + s * 0.185, 0.14); box(0.035, 0.4, 0.05, lit, x + s * 0.262, HQ_DOCK.y, 0.14); }
+      box(0.34, 0.09, 0.03, core, x, HQ_DOCK.y, 0.158);                          // the slot the cell goes into
+      box(0.46, 0.045, 0.16, steel, x, HQ_DOCK.y - 0.25, 0.19).rotation.x = 0.32;   // the lip under it
+      box(0.07, 0.07, 0.03, core, x, 0.86, 0.14);                               // its lamp
+    }
+    mergeStaticByMaterial(d);
+    d.position.set(side * HQ_DOCK.face, 0, 0); d.rotation.y = side * Math.PI / 2;   // +z of a dock points out of its wall
+    g.add(d);
+  }
+}
+
 // A Rigger or a repair crew: the same worker frame, a size up, with ore it shows when it carries
 const CREW_SCALE = 1.35;
 function makeWorkerMesh() {
@@ -5729,6 +5765,7 @@ function makeRaidBuildingMesh(b, faction) {
       maw.rotation.x = b.type === 'mortar' ? 0.85 : Math.PI / 2;
       maw.position.set(0, b.type === 'mortar' ? 0.65 : 0.05, b.type === 'mortar' ? 0.5 : 1.1);
       head.add(maw);
+      head.userData.muzzlePts = [b.type === 'mortar' ? [0, 1.16, 1.08] : [0, 0.05, 1.9]];
       g.add(head);
     } else if (b.type === 'mast') {
       // Spore Spire: a crooked living stalk hung with glowing spore pods under a fruiting cap
@@ -5797,6 +5834,7 @@ function makeRaidBuildingMesh(b, faction) {
       emitter.rotation.x = b.type === 'mortar' ? 0.85 : Math.PI / 2;
       emitter.position.set(0, b.type === 'mortar' ? 0.6 : 0, b.type === 'mortar' ? 0.5 : 1.1);
       head.add(emitter);
+      head.userData.muzzlePts = [b.type === 'mortar' ? [0, 1.24, 1.23] : [0, 0, 2.08]];
       g.add(head);
     } else if (b.type === 'mast') {
       // Aegis Obelisk: a tall gold crystal hanging over a hexagonal plinth, small shards circling its waist
@@ -5864,6 +5902,7 @@ function makeRaidBuildingMesh(b, faction) {
       lance.rotation.x = b.type === 'mortar' ? 0.85 : Math.PI / 2;
       lance.position.set(0, b.type === 'mortar' ? 0.6 : 0, b.type === 'mortar' ? 0.5 : 1.15);
       head.add(lance);
+      head.userData.muzzlePts = [b.type === 'mortar' ? [0, 1.31, 1.31] : [0, 0, 2.22]];
       g.add(head);
     } else if (b.type === 'mast') {
       // Null Monolith: a black slab split down its length by glowing violet seams
@@ -5924,6 +5963,7 @@ function makeRaidBuildingMesh(b, faction) {
       barb.rotation.x = b.type === 'mortar' ? 0.85 : Math.PI / 2;
       barb.position.set(0, b.type === 'mortar' ? 0.65 : 0.04, b.type === 'mortar' ? 0.5 : 1.15);
       head.add(barb);
+      head.userData.muzzlePts = [b.type === 'mortar' ? [0, 1.28, 1.2] : [0, 0.04, 2.1]];
       g.add(head);
     } else if (b.type === 'mast' || b.type === 'emp_tower') {
       const base = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.6, 0.8, 6), basalt);
@@ -5991,6 +6031,7 @@ function makeRaidBuildingMesh(b, faction) {
       spout.rotation.x = b.type === 'mortar' ? 0.85 : Math.PI / 2;
       spout.position.set(0, b.type === 'mortar' ? 0.6 : 0.02, b.type === 'mortar' ? 0.5 : 1.12);
       head.add(spout);
+      head.userData.muzzlePts = [b.type === 'mortar' ? [0, 1.23, 1.2] : [0, 0.02, 2.07]];
       g.add(head);
     } else if (b.type === 'mast' || b.type === 'emp_tower') {
       const plinth = new THREE.Mesh(new THREE.CylinderGeometry(1.15, 1.65, 0.7, 8), reef);
@@ -6030,6 +6071,7 @@ function makeRaidBuildingMesh(b, faction) {
       const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.16, 1.9, 8), steel);
       bar.rotation.x = Math.PI / 2; bar.position.set(bx, 0.05, 1.25); head.add(bar);
     }
+    head.userData.muzzlePts = [[-0.32, 0.05, 2.22], [0.32, 0.05, 2.22]];   // twin barrels: one beam from each mouth
     g.add(head);
   } else if (b.type === 'plasma') {
     const base = new THREE.Mesh(new THREE.CylinderGeometry(1.55, 1.9, 1.2, 6), dark);
@@ -6042,6 +6084,7 @@ function makeRaidBuildingMesh(b, faction) {
     barrel.rotation.x = Math.PI / 2; barrel.position.set(0, 0, 2.0); head.add(barrel);
     for (const z of [1.2, 2.2]) { const ring = new THREE.Mesh(new THREE.TorusGeometry(0.36, 0.05, 6, 14), matColor(0xff6b9d, 0xff6b9d, 2.0)); ring.position.set(0, 0, z); head.add(ring); }
     const tip = new THREE.Mesh(new THREE.SphereGeometry(0.2, 10, 8), matColor(0xff6b9d, 0xff6b9d, 3.0)); tip.position.set(0, 0, 3.85); head.add(tip);
+    head.userData.muzzlePts = [[0, 0, 4.05]];
     g.add(head);
   } else if (b.type === 'mortar') {
     const base = new THREE.Mesh(new THREE.CylinderGeometry(1.45, 1.8, 0.9, 8), dark);
@@ -6054,6 +6097,7 @@ function makeRaidBuildingMesh(b, faction) {
     tube.rotation.x = 0.85; tube.position.set(0, 0.75, 0.45); tube.castShadow = true; head.add(tube);
     const mouth = new THREE.Mesh(new THREE.TorusGeometry(0.43, 0.08, 6, 14), matColor(FOE.light, FOE.light, 2.2));
     mouth.rotation.x = 0.85 + Math.PI / 2; mouth.position.set(0, 1.5, 1.15); head.add(mouth);
+    head.userData.muzzlePts = [[0, 1.52, 1.17]];
     g.add(head);
   } else if (b.type === 'emp_tower') {
     const base = new THREE.Mesh(new THREE.CylinderGeometry(1.3, 1.75, 1.25, 6), dark);
@@ -6133,6 +6177,7 @@ function makeRaidBuildingMesh(b, faction) {
     const nozzle = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.2, 0.9, 10, 1, true), steel);
     nozzle.rotation.x = -Math.PI / 2; nozzle.position.set(0, 0.05, 1.0); head.add(nozzle);
     const pilot = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 6), matColor(0xffb020, 0xff7a1a, 2.4)); pilot.position.set(0, 0.05, 1.45); head.add(pilot);
+    head.userData.muzzlePts = [[0, 0.05, 1.5]];
     g.add(head);
   } else if (b.type === 'flak') {
     // Redaction Flak: four short barrels on a slewing, elevating mount. They watch the sky while idle and come down
@@ -6149,6 +6194,7 @@ function makeRaidBuildingMesh(b, faction) {
       const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.11, 1.5, 8), steel);
       bar.rotation.x = Math.PI / 2; bar.position.set(bx, by, 0.9); elev.add(bar);
     }
+    elev.userData.muzzlePts = [[-0.24, 0.01, 1.68], [0.24, 0.01, 1.68]];   // a pair each side: one beam from each pair
     head.add(elev);
     const dish = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.1, 0.12, 10), matColor(FOE.light, FOE.light, 1.6));
     dish.position.set(0, 0.45, -0.58); dish.rotation.x = -0.6; head.add(dish);
@@ -6283,6 +6329,16 @@ function unitPanel(parent, material, x, y, z, w, h, d, roll = 0) {
   return panel;
 }
 
+// A unit's parts are merged into one material that takes their colour as linear light: a hex written as a screen colour
+// has to be converted, or it comes out washed pale (the old faces did).
+const unitCol = hex => new THREE.Color(hex).convertSRGBToLinear();
+// matte ceramic armour: one clean colour a plate, no painted seams or stripes (they smeared over parts this small)
+function unitPlate(hex, rough, metal, glowHex, glow) {
+  const m = new THREE.MeshStandardMaterial({ color: unitCol(hex), roughness: rough == null ? 0.62 : rough, metalness: metal == null ? 0.14 : metal });
+  if (glow) { m.emissive = unitCol(glowHex == null ? hex : glowHex); m.emissiveIntensity = glow; }
+  return m;
+}
+
 function makeHumanBase(scale, opts) {
   opts = opts || {};
   const g = new THREE.Group();
@@ -6302,40 +6358,25 @@ function makeHumanBase(scale, opts) {
   // brushed titanium with the paint's teal as the accent; STATIC: dark graphite with crimson; aliens: a dark, matte
   // organic base with each faction's glow on the seams.
   const human = !isAlien;
-  const BASE = human ? (enemyRed ? { arm: 0x262930, stripe: 0x1c1e24, steel: 0x383b44, boot: 0x14161a, pants: 0x1c1e24, ceramic: 0x41454f, emis: 0x0c0d10 }
-    : whiteArmor ? { arm: 0x8d9aad, stripe: 0x566274, steel: 0x475569, boot: 0x1e2530, pants: 0x2c3542, ceramic: 0xaab5c4, emis: 0x10151c }
-    : { arm: 0x2c3542, stripe: 0x1f2630, steel: 0x475569, boot: 0x1e2530, pants: 0x1e2530, ceramic: 0x58667a, emis: 0x0b0f15 }) : null;
-  const pantsHex = fac === 'mycelia' ? 0x1e1c10 : fac === 'archon' ? 0x3a3426 : fac === 'null' ? 0x0d0e14 : fac === 'vex' ? 0x1e120c : fac === 'abyssal' ? 0x17222c : BASE.pants;
-  const armorHex = fac === 'mycelia' ? 0x3a3422 : fac === 'archon' ? 0xd9d3c3 : fac === 'null' ? 0x16171e : fac === 'vex' ? 0x34201a : fac === 'abyssal' ? 0x253543 : BASE.arm;
+  const BASE = human ? (enemyRed ? { arm: 0x343843, steel: 0x4a4e5a, boot: 0x1b1d23, pants: 0x262932, ceramic: 0x555b68, emis: 0x0c0d10 }
+    : whiteArmor ? { arm: 0x99a7ba, steel: 0x5b6a80, boot: 0x2a3342, pants: 0x3a4558, ceramic: 0xc3cddb, emis: 0x10151c }
+    : { arm: 0x3d4a5e, steel: 0x60718a, boot: 0x2a3342, pants: 0x303a4b, ceramic: 0x74859e, emis: 0x0b0f15 }) : null;
+  const pantsHex = fac === 'mycelia' ? 0x3a3820 : fac === 'archon' ? 0x57503f : fac === 'null' ? 0x22232e : fac === 'vex' ? 0x38241a : fac === 'abyssal' ? 0x26384a : BASE.pants;
+  const armorHex = fac === 'mycelia' ? 0x55492e : fac === 'archon' ? 0xd9d3c3 : fac === 'null' ? 0x2b2d3a : fac === 'vex' ? 0x4e3024 : fac === 'abyssal' ? 0x364d60 : BASE.arm;
   const trimHex  = fac === 'mycelia' ? 0x84cc16 : fac === 'archon' ? 0xf59e0b : fac === 'null' ? 0xa78bfa : fac === 'vex' ? 0xf97316 : fac === 'abyssal' ? 0x06b6d4 : (enemyRed ? FOE.light : (whiteArmor ? TEAM.deep : TEAM.trim));
   const visorHex = fac === 'mycelia' ? 0xbef264 : fac === 'archon' ? 0xfde68a : fac === 'null' ? 0xe9e3ff : fac === 'vex' ? 0xfdba74 : fac === 'abyssal' ? 0x67e8f9 : (enemyRed ? FOE.visor : TEAM.glow);
-  const pants = new THREE.MeshStandardMaterial({ color: pantsHex, roughness: 0.74, metalness: 0.12 });
-  const armorStripe = fac === 'mycelia' ? 0x211e12 : fac === 'archon' ? 0x9c7a3c : fac === 'null' ? 0x2b1a47 : fac === 'vex' ? 0x1c0f0a : fac === 'abyssal' ? 0x16222d : BASE.stripe;
-  const armor = new THREE.MeshStandardMaterial({
-    map: getArmorTex(armorHex, armorStripe), bumpMap: getArmorBump(armorHex, armorStripe), bumpScale: 0.03,
-    color: 0xffffff,
-    emissive: fac === 'mycelia' ? 0x1b2a06 : fac === 'archon' ? 0x3a2808 : fac === 'null' ? 0x240a42 : fac === 'vex' ? 0x2e0f05 : fac === 'abyssal' ? 0x062a38 : BASE.emis,
-    emissiveIntensity: isAlien ? 0.2 : 0.12, roughness: human ? 0.56 : 0.5, metalness: human ? 0.36 : 0.22,
-  });
-  const trim = new THREE.MeshStandardMaterial({
-    map: getArmorTex(trimHex), bumpMap: getArmorBump(trimHex), bumpScale: 0.03,
-    color: 0xffffff,
-    emissive: trimHex,
-    emissiveIntensity: (enemyRed || isAlien) ? 0.44 : 0.35, roughness: 0.32, metalness: 0.34,
-  });
-  const steelHex = human ? BASE.steel : 0x334155;
-  const steel = new THREE.MeshStandardMaterial({
-    map: getArmorTex(steelHex), bumpMap: getArmorBump(steelHex), bumpScale: 0.03,
-    color: 0xffffff, roughness: human ? 0.36 : 0.42, metalness: 0.56,
-  });
-  const boot = new THREE.MeshStandardMaterial({ color: human ? BASE.boot : 0x0f172a, roughness: 0.7, metalness: 0.2 });
-  const skin = new THREE.MeshStandardMaterial({ color: fac === 'mycelia' ? 0x4a4a30 : fac === 'archon' ? 0xd6cfbd : fac === 'null' ? 0x1d1e27 : fac === 'vex' ? 0x3a2418 : fac === 'abyssal' ? 0x2a4352 : (opts.skin || 0xe6ab82), roughness: 0.68, metalness: 0.04 });
-  const eyeWhite = new THREE.MeshBasicMaterial({ color: isAlien ? visorHex : 0xffffff });
-  const iris = new THREE.MeshBasicMaterial({ color: enemyRed ? FOE.iris : TEAM.iris });
-  const pupil = new THREE.MeshBasicMaterial({ color: 0x090d16 });
-  const goggle = new THREE.MeshStandardMaterial({ color: 0x0f172a, emissive: visorHex, emissiveIntensity: 1.35, roughness: 0.12 });
-  const ceramic = matArmor(isAlien ? armorHex : BASE.ceramic, trimHex);
+  const pants = unitPlate(pantsHex, 0.82, 0.04);
+  const armor = unitPlate(armorHex, 0.6, 0.16, human ? BASE.emis : 0x1a1a22, human ? 0.1 : 0.2);
+  const trim = unitPlate(trimHex, 0.42, 0.2, trimHex, (enemyRed || isAlien) ? 0.3 : 0.22);
+  const steel = unitPlate(human ? BASE.steel : 0x47566c, 0.46, 0.4);
+  const boot = unitPlate(human ? BASE.boot : 0x1b2438, 0.74, 0.1);
+  const skinHex = fac === 'mycelia' ? 0x8a8a5c : fac === 'archon' ? 0xd6cfbd : fac === 'null' ? 0x4b4c5e : fac === 'vex' ? 0x7a4a30 : fac === 'abyssal' ? 0x50748a : (opts.skin || 0xc68a66);
+  const skin = unitPlate(skinHex, 0.78, 0, skinHex, 0.08);
+  const goggle = enemyRed || isAlien ? new THREE.MeshStandardMaterial({ color: 0x0f172a, emissive: visorHex, emissiveIntensity: 1.35, roughness: 0.12 })
+    : new THREE.MeshStandardMaterial({ color: unitCol(0x1d5560), emissive: unitCol(visorHex), emissiveIntensity: 0.22, roughness: 0.14, metalness: 0.35 });
+  const ceramic = unitPlate(isAlien ? armorHex : BASE.ceramic, 0.5, 0.1);
   const status = matColor(visorHex, visorHex, 0.7);
+  const face = faceMats(skinHex, opts.hair, opts.iris, { alien: isAlien, visorHex });
 
   // 21 Dec 2026 art pass ("less rounded, less vibe-coded"): hard-faceted limbs and plates, an anatomical head (brow ridge,
   // sockets, cheekbones, nose, jaw; STATIC troops wear a bone skull mask) and boots and fists with real shape.
@@ -6345,14 +6386,14 @@ function makeHumanBase(scale, opts) {
     const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.position.set(x, y, z);
     if (rx || ry || rz) m.rotation.set(rx || 0, ry || 0, rz || 0); parent.add(m); return m;
   };
-  const legR = (heavy ? 0.105 : 0.088) * s;
+  const legR = (heavy ? 0.132 : 0.116) * s;
   for (const [side, name] of [[-1, 'leftLeg'], [1, 'rightLeg']]) {
     const leg = new THREE.Group(); leg.name = name;
-    leg.position.set(side * (heavy ? 0.16 : 0.13) * s, 0.62 * s, 0);
+    leg.position.set(side * (heavy ? 0.165 : 0.14) * s, 0.62 * s, 0);
     const thigh = hexLimb(legR * 1.2, legR * 0.92, 0.34 * s, pants);
     thigh.position.y = -0.16 * s; thigh.castShadow = true; leg.add(thigh);
     const knee = facet(new THREE.OctahedronGeometry(legR * 1.12, 0), armor);
-    knee.scale.set(0.95, 1.0, 0.72); knee.position.set(0, -0.31 * s, 0.058 * s); leg.add(knee);
+    knee.scale.set(0.82, 0.8, 0.74); knee.position.set(0, -0.31 * s, 0.074 * s); leg.add(knee);
     const shin = hexLimb(legR * 0.98, legR * 0.76, 0.3 * s, boot);
     shin.position.set(0, -0.45 * s, -0.01 * s); shin.castShadow = true; leg.add(shin);
     // boot: a lasted sole, a raised toe cap and a heel block, so the foot reads as a boot from above and behind
@@ -6360,14 +6401,15 @@ function makeHumanBase(scale, opts) {
     bx(leg, steel, 0, -0.598 * s, 0.07 * s, legR * 1.95, 0.026 * s, 0.29 * s);
     bx(leg, steel, 0, -0.556 * s, 0.152 * s, legR * 1.6, 0.05 * s, 0.085 * s, 0.35, 0, 0);
     bx(leg, steel, 0, -0.585 * s, -0.052 * s, legR * 1.7, 0.05 * s, 0.05 * s);
-    unitPanel(leg, armor, 0, -0.435 * s, 0.055 * s, 1.25 * legR, 0.19 * s, 0.047 * s).rotation.x = 0.1;
+    unitPanel(leg, ceramic, 0, -0.45 * s, 0.072 * s, 1.34 * legR, 0.19 * s, 0.056 * s).rotation.x = 0.08;   // the greave
+    unitPanel(leg, armor, 0, -0.14 * s, 0.085 * s, 1.34 * legR, 0.17 * s, 0.05 * s).rotation.x = -0.05;       // and the thigh plate
     unitPanel(leg, ceramic, 0, -0.551 * s, 0.143 * s, 1.3 * legR, 0.047 * s, 0.10 * s);
     g.add(leg);
   }
 
   // Faceted cuirass (flat sides) with a hard collar, pelvis block and layered plates
   const torso = new THREE.Mesh(geos.torso, armor);
-  torso.scale.set((heavy ? 1.18 : 1.02) * s, 1.06 * s, (heavy ? 0.86 : 0.74) * s);
+  torso.scale.set((heavy ? 1.26 : 1.16) * s, 1.06 * s, (heavy ? 0.94 : 0.85) * s);
   torso.position.y = 0.90 * s; torso.castShadow = true; g.add(torso);
   bx(g, pants, 0, 0.63 * s, 0, (heavy ? 0.4 : 0.34) * s, 0.11 * s, 0.2 * s);
 
@@ -6376,7 +6418,7 @@ function makeHumanBase(scale, opts) {
   unitPanel(g, steel, 0, 0.69 * s, 0.178 * s, 0.12 * s, 0.075 * s, 0.045 * s);
 
   // Chest plate: a cut-gem breastplate with a sternum ridge instead of a hemisphere
-  const chestPlate = facet(sph((heavy ? 0.28 : 0.23) * s, 7, 4, 0, Math.PI, 0.25, Math.PI * 0.55), human ? ceramic : trim);
+  const chestPlate = facet(sph((heavy ? 0.31 : 0.265) * s, 7, 4, 0, Math.PI, 0.25, Math.PI * 0.55), human ? ceramic : trim);
   chestPlate.scale.set(1.05, 0.95, 0.55); chestPlate.position.set(0, 0.96 * s, 0.11 * s); g.add(chestPlate);
   bx(g, trim, 0, 0.97 * s, 0.245 * s, 0.035 * s, 0.26 * s, 0.03 * s);
   unitPanel(g, status, 0, 0.998 * s, 0.255 * s, 0.18 * s, 0.021 * s, 0.028 * s);
@@ -6386,8 +6428,8 @@ function makeHumanBase(scale, opts) {
 
   // Shoulder pauldrons: a faceted dome over a stacked plate edge
   for (const sx of [-1, 1]) {
-    const pld = facet(sph((heavy ? 0.145 : 0.115) * s, 6, 3, 0, Math.PI * 2, 0, Math.PI * 0.65), trim);
-    pld.position.set(sx * (heavy ? 0.36 : 0.30) * s, 1.10 * s, 0);
+    const pld = facet(sph((heavy ? 0.175 : 0.15) * s, 7, 3, 0, Math.PI * 2, 0, Math.PI * 0.65), trim);
+    pld.position.set(sx * (heavy ? 0.38 : 0.33) * s, 1.10 * s, 0);
     pld.rotation.z = -sx * 0.45; pld.castShadow = true; g.add(pld);
     const shoulderX = sx * (heavy ? 0.35 : 0.30) * s;
     bx(g, armor, shoulderX + sx * 0.02 * s, 1.05 * s, 0, 0.075 * s, 0.05 * s, (heavy ? 0.24 : 0.2) * s, 0, 0, -sx * 0.5);
@@ -6402,17 +6444,14 @@ function makeHumanBase(scale, opts) {
   if (human && !enemyRed) bx(g, trim, 0, 1.112 * s, -0.21 * s, 0.31 * s, 0.026 * s, 0.135 * s);   // pack trim band across the top, clear of the crest stripe
   for (let i = -1; i <= 1; i++) unitPanel(spine, i === 1 ? status : boot, 0, i * 0.064 * s, -0.03 * s, 0.15 * s, 0.022 * s, 0.02 * s);
 
-  // Neck and the head
-  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.066 * s, 0.084 * s, 0.14 * s, 12, 1), skin);
+  // Neck, a raised collar open at the throat, and the head
+  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.076 * s, 0.096 * s, 0.14 * s, 12, 1), skin);
   neck.position.y = 1.26 * s; g.add(neck);
+  const guard = new THREE.Mesh(flatGeo(new THREE.CylinderGeometry(0.135 * s, 0.155 * s, 0.1 * s, 10, 1, true, 0.62, Math.PI * 2 - 1.24)), new THREE.MeshStandardMaterial({ color: armor.color, roughness: 0.6, metalness: 0.16, side: THREE.DoubleSide }));
+  guard.position.y = 1.245 * s; g.add(guard);
 
   const headGrp = new THREE.Group(); headGrp.position.y = 1.46 * s; headGrp.name = 'unitHead';
-  humanHead(headGrp, s, { low, skull: enemyRed && !isAlien, skin, metal: steel,
-    skinDk: new THREE.MeshStandardMaterial({ color: new THREE.Color(skin.color).multiplyScalar(0.8), roughness: 0.72 }),
-    socket: new THREE.MeshStandardMaterial({ color: enemyRed && !isAlien ? 0x120a08 : 0x6a4938, roughness: 0.95 }),
-    bone: new THREE.MeshStandardMaterial({ color: 0xd6cbae, roughness: 0.62, metalness: 0.05 }),
-    boneDk: new THREE.MeshStandardMaterial({ color: 0xb4ab94, roughness: 0.7 }),
-    eyeWhite: new THREE.MeshBasicMaterial({ color: isAlien ? visorHex : 0xf4f1ea }), iris, glowEye: new THREE.MeshBasicMaterial({ color: visorHex }) });
+  humanHead(headGrp, s, Object.assign({ low, skull: enemyRed && !isAlien, skin, metal: steel }, face));
 
   // Helmet (smooth faceted SIGNAL shell vs angular STATIC shell), lifted off the brow so the face shows beneath it
   const helm = new THREE.Mesh(enemyRed ? geos.redHelm : geos.blueHelm, armor);
@@ -6440,8 +6479,16 @@ function makeHumanBase(scale, opts) {
     bx(headGrp, steel, 0, 0.235 * s, 0.244 * s, 0.2 * s, 0.022 * s, 0.03 * s);
   }
   if (!low) {
-    const strap = new THREE.Mesh(flatGeo(new THREE.TorusGeometry(0.238 * s, 0.014 * s, 4, 10, Math.PI)), boot);
-    strap.rotation.z = Math.PI; strap.scale.y = 1.18; strap.position.set(0, 0.052 * s, 0.03 * s); headGrp.add(strap);
+    const rod = (mat, ax, ay, az, bx2, by2, bz2, r) => {
+      const d = new THREE.Vector3((bx2 - ax) * s, (by2 - ay) * s, (bz2 - az) * s), m = new THREE.Mesh(new THREE.CylinderGeometry(r * s, r * s, d.length(), 5), mat);
+      m.position.set((ax + bx2) / 2 * s, (ay + by2) / 2 * s, (az + bz2) / 2 * s); m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()); headGrp.add(m);
+    };
+    for (const sx of [-1, 1]) { rod(boot, sx * 0.2, 0.05, 0.035, sx * 0.158, -0.11, 0.085, 0.009); rod(boot, sx * 0.158, -0.11, 0.085, sx * 0.045, -0.19, 0.135, 0.009); }
+    bx(headGrp, boot, 0, -0.193 * s, 0.135 * s, 0.085 * s, 0.026 * s, 0.035 * s);   // chin cup
+    if (!(enemyRed && !isAlien)) {
+      rod(steel, -0.235, 0.03, -0.01, -0.19, -0.095, 0.11, 0.0085); rod(steel, -0.19, -0.095, 0.11, -0.085, -0.108, 0.192, 0.007);
+      const mic = new THREE.Mesh(new THREE.SphereGeometry(0.02 * s, 7, 5), boot); mic.position.set(-0.078 * s, -0.108 * s, 0.194 * s); headGrp.add(mic);
+    }
   }
   for (const sx of [-1, 1]) {
     const housing = new THREE.Mesh(flatGeo(new THREE.CylinderGeometry(0.052 * s, 0.062 * s, 0.05 * s, 6)), ceramic);
@@ -6477,41 +6524,68 @@ function helmStrip(helm, enemyRed, mat, at, fromY) {
   return m;
 }
 
-// Ruling 301: the head is one smooth sculpted surface (soft normals), no longer a stack of boxes. A sphere is shaped
-// into cranium, jaw and chin, with soft dents and swells for sockets, brow and cheeks. M.skull sinks the sockets and
-// cheeks and uses bone, so STATIC still reads as a skull at a glance.
+// The materials of one person's face: warm skin, hair and brows of one colour, a dark iris, lips, and a catchlight.
+function faceMats(skinHex, hairHex, irisHex, o) {
+  const skinC = unitCol(skinHex), mk = (c, r) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: 0 });
+  const hair = unitCol(hairHex || 0x2a1a10), lip = skinC.clone().multiply(new THREE.Color(0.86, 0.58, 0.56));
+  return {
+    skinDk: mk(skinC.clone().multiplyScalar(0.72), 0.78), lip: mk(lip, 0.6), lipDk: mk(lip.clone().multiplyScalar(0.55), 0.7),
+    socket: mk(unitCol(0x3a2a22), 0.95), hairMat: mk(hair, 0.86), browMat: mk(hair.clone().multiplyScalar(0.8), 0.9),
+    eyeWhite: mk(unitCol(o.alien ? o.visorHex : 0xe6dfd6), 0.35), iris: mk(unitCol(irisHex || 0x4a2f1c), 0.3),
+    bone: mk(new THREE.Color(0xd6cbae), 0.62), boneDk: mk(new THREE.Color(0xb4ab94), 0.7),
+    pupil: new THREE.MeshBasicMaterial({ color: 0x07090d }), catchlight: new THREE.MeshBasicMaterial({ color: 0xffffff }),
+    glowEye: new THREE.MeshBasicMaterial({ color: o.visorHex }),
+  };
+}
+// Ruling 301: the head is one smooth sculpted surface (soft normals). A sphere is shaped into cranium, jaw and chin, with
+// soft dents and swells for sockets, brow and cheeks. M.skull sinks the sockets and cheeks and uses bone, so STATIC still
+// reads as a skull at a glance. A living face carries its own painted light (snsTint): the helmet's shadow on the brow,
+// warmth on the cheeks and nose, shade under the jaw.
 function sculptHeadGeo(s, skull, low) {
-  const g = new THREE.SphereGeometry(1, low ? 12 : 20, low ? 9 : 16), P = g.attributes.position, v = new THREE.Vector3();
+  const g = new THREE.SphereGeometry(1, low ? 12 : 26, low ? 9 : 20), P = g.attributes.position, v = new THREE.Vector3();
   const dir = (x, y, z) => new THREE.Vector3(x, y, z).normalize();
-  const bumps = [[dir(0, -0.78, 0.62), 0.010, 0.09]];
+  const bumps = [[dir(0, -0.80, 0.60), 0.016, 0.07]];                            // chin
   for (const sx of [-1, 1]) {
-    bumps.push([dir(sx * 0.36, 0.04, 0.93), skull ? -0.030 : -0.012, 0.045]);   // eye socket
-    bumps.push([dir(sx * 0.30, 0.30, 0.90), 0.006, 0.06]);                      // brow
-    bumps.push([dir(sx * 0.56, -0.24, 0.80), skull ? 0.012 : 0.006, 0.05]);     // cheekbone
+    bumps.push([dir(sx * 0.36, 0.06, 0.93), skull ? -0.030 : -0.015, 0.040]);   // eye socket
+    bumps.push([dir(sx * 0.30, 0.32, 0.90), 0.009, 0.05]);                      // brow ridge
+    bumps.push([dir(sx * 0.58, -0.20, 0.79), skull ? 0.012 : 0.009, 0.045]);    // cheekbone
+    bumps.push([dir(sx * 0.66, -0.58, 0.40), skull ? 0.004 : 0.011, 0.05]);     // the angle of the jaw
     if (skull) bumps.push([dir(sx * 0.52, -0.55, 0.65), -0.022, 0.06]);         // hollow cheek
   }
+  const tint = skull ? null : new Float32Array(P.count * 3);
+  const near = (d, w) => Math.exp(-v.distanceToSquared(d) / w), ease = (a, b, x) => { const k = Math.max(0, Math.min(1, (x - a) / (b - a))); return k * k * (3 - 2 * k); };
+  const cheeks = [dir(-0.55, -0.22, 0.80), dir(0.55, -0.22, 0.80)], sockets = [dir(-0.36, 0.08, 0.93), dir(0.36, 0.08, 0.93)];
+  const nose = dir(0, -0.2, 0.98), jawLine = dir(0, -0.55, 0.83);
   for (let i = 0; i < P.count; i++) {
     v.fromBufferAttribute(P, i).normalize();
     let r = 1;
     for (const [d, amp, w] of bumps) r += amp / 0.19 * Math.exp(-v.distanceToSquared(d) / w);
     const low01 = Math.max(0, -v.y);
-    let x = v.x * 0.188 * (1 - 0.34 * low01 * low01), y = v.y * 0.200, z = v.z * 0.180;
-    z *= v.z > 0 ? 1 - 0.08 * low01 * low01 : 1 - 0.42 * low01;
+    let x = v.x * 0.188 * (1 - 0.30 * low01 * low01), y = v.y * 0.200, z = v.z * 0.180;
+    z *= v.z > 0 ? 1 - 0.07 * low01 * low01 : 1 - 0.42 * low01;
     P.setXYZ(i, x * r * s, (y * r + 0.012) * s, (z * r - 0.004) * s);
+    if (tint) {
+      const brow = ease(0.22, 0.52, v.y), jaw = ease(0.55, 0.92, -v.y);
+      let k = (1 - 0.42 * brow) * (1 - 0.24 * jaw) * (1 - 0.10 * (near(sockets[0], 0.035) + near(sockets[1], 0.035)));
+      const warm = near(cheeks[0], 0.07) + near(cheeks[1], 0.07) + 0.7 * near(nose, 0.04);
+      const stubble = 0.11 * near(jawLine, 0.16) * ease(0.2, 0.55, -v.y);
+      tint[i * 3] = k * (1 + 0.07 * warm) * (1 - stubble); tint[i * 3 + 1] = k * (1 - 0.09 * warm) * (1 - stubble * 0.8); tint[i * 3 + 2] = k * (1 - 0.08 * warm) * (1 - stubble * 0.5);
+    }
   }
+  if (tint) g.setAttribute('snsTint', new THREE.BufferAttribute(tint, 3));
   g.computeVertexNormals();
   return g;
 }
 function humanHead(headGrp, s, M) {
   const low = M.low, sk = M.skull;
-  const face = sk ? M.bone : M.skin, faceDk = sk ? M.boneDk : M.skinDk;
+  const face = sk ? M.bone : M.skin;
   const put = (geo, mat, x, y, z, sx, sy, sz, rz) => {
     const m = new THREE.Mesh(geo, mat); m.position.set(x * s, y * s, z * s);
     m.scale.set(sx, sy, sz); if (rz) m.rotation.z = rz;
     headGrp.add(m); return m;
   };
   const ball = (mat, x, y, z, w, h, d, rz) => put(new THREE.SphereGeometry(s, low ? 6 : 10, low ? 5 : 8), mat, x, y, z, w, h, d, rz);
-  // a rounded bar, `len` long on its axis: brows lie on their side, the nose bridge stands up
+  // a rounded bar, `len` long on its axis: brows lie on their side
   const bar = (mat, x, y, z, r, len, rz) => put(new THREE.CapsuleGeometry(r * s, len * s, 2, 6), mat, x, y, z, 1, 1, 1, rz);
   headGrp.add(new THREE.Mesh(sculptHeadGeo(s, sk, low), face));
   for (const sx of [-1, 1]) {
@@ -6519,11 +6593,13 @@ function humanHead(headGrp, s, M) {
       ball(M.socket, sx * 0.066, 0.016, 0.142, 0.042, 0.036, 0.020, -sx * 0.22);
       ball(M.glowEye, sx * 0.066, 0.012, 0.163, 0.015, 0.015, 0.006);
     } else {
-      ball(M.eyeWhite, sx * 0.066, 0.016, 0.158, 0.028, 0.019, 0.012);
-      ball(M.iris, sx * 0.064, 0.015, 0.169, 0.013, 0.015, 0.005);
-      if (!low) ball(M.socket, sx * 0.064, 0.015, 0.1735, 0.006, 0.007, 0.002);
-      bar(faceDk, sx * 0.066, 0.037, 0.166, 0.0065, 0.040, Math.PI / 2 - sx * 0.05);   // upper lid
-      bar(M.socket, sx * 0.070, 0.056, 0.172, 0.0075, 0.052, Math.PI / 2 + sx * 0.14);   // eyebrow
+      ball(M.eyeWhite, sx * 0.065, 0.016, 0.156, 0.031, 0.020, 0.016);
+      ball(M.iris, sx * 0.063, 0.0145, 0.1685, 0.0150, 0.0165, 0.0065);
+      ball(M.pupil, sx * 0.063, 0.0145, 0.1738, 0.0072, 0.0082, 0.0028);
+      if (!low) ball(M.catchlight, sx * 0.063 - 0.0062, 0.0215, 0.1765, 0.0042, 0.0042, 0.002);
+      bar(M.socket, sx * 0.065, 0.0355, 0.1675, 0.0072, 0.047, Math.PI / 2 - sx * 0.03);   // the upper lid and lashes
+      bar(M.skinDk, sx * 0.065, -0.0055, 0.1655, 0.0040, 0.036, Math.PI / 2);              // and the lower
+      bar(M.browMat, sx * 0.069, 0.060, 0.1725, 0.0108, 0.050, Math.PI / 2 + sx * 0.15);   // eyebrow, drawn down toward the nose
     }
   }
   if (low) return;
@@ -6538,21 +6614,32 @@ function humanHead(headGrp, s, M) {
     ball(M.socket, 0, -0.103, 0.154, 0.055, 0.020, 0.012);
     for (let i = -2; i <= 2; i++) { ball(M.bone, i * 0.019, -0.093, 0.165, 0.009, 0.012, 0.006); ball(M.bone, i * 0.018, -0.114, 0.162, 0.008, 0.010, 0.006); }
   } else {
-    bar(face, 0, -0.012, 0.174, 0.012, 0.042, 0);
-    ball(face, 0, -0.040, 0.176, 0.020, 0.016, 0.018);
-    bar(faceDk, 0, -0.091, 0.160, 0.0075, 0.038, Math.PI / 2);
-    for (const sx of [-1, 1]) ball(face, sx * 0.184, 0.0, -0.012, 0.015, 0.038, 0.027);   // ears
+    // the nose: a bridge that widens to a rounded tip with two wings, shade beneath
+    const bridge = put(new THREE.CylinderGeometry(0.0085 * s, 0.0165 * s, 0.075 * s, 8), M.skin, 0, -0.010, 0.1765, 1, 1, 0.9);
+    bridge.rotation.x = -0.27;
+    ball(M.skin, 0, -0.043, 0.1835, 0.0185, 0.0165, 0.0180);
+    for (const sx of [-1, 1]) { ball(M.skin, sx * 0.0165, -0.047, 0.1740, 0.0115, 0.0105, 0.0110); ball(M.socket, sx * 0.0105, -0.0560, 0.1815, 0.0055, 0.0032, 0.0040); }
+    // the mouth: two lips and the line between them, a little down at the corners
+    for (const sx of [-1, 1]) { bar(M.lip, sx * 0.0125, -0.0855, 0.1680, 0.0062, 0.022, Math.PI / 2 + sx * 0.17); bar(M.lipDk, sx * 0.0135, -0.0935, 0.1668, 0.0030, 0.027, Math.PI / 2 + sx * 0.13); }
+    ball(M.lip, 0, -0.1035, 0.1610, 0.024, 0.0095, 0.0090);
+    for (const sx of [-1, 1]) { ball(M.skin, sx * 0.186, 0.0, -0.012, 0.016, 0.040, 0.028); ball(M.skinDk, sx * 0.1965, 0.0, -0.006, 0.006, 0.020, 0.012); }   // ears
+    if (M.noHair) return;
+    // hair: close cropped round the back and sides under the helmet, sideburns, and a few strands at the brow
+    const cap = put(new THREE.SphereGeometry(s, 18, 12, Math.PI * 0.5 + 0.92, Math.PI * 2 - 1.84, 0, Math.PI * 0.64), M.hairMat, 0, 0.018, -0.008, 0.196, 0.206, 0.190);
+    cap.rotation.x = -0.12;
+    for (const sx of [-1, 1]) bar(M.hairMat, sx * 0.170, 0.012, 0.062, 0.013, 0.062, sx * 0.08);
+    for (const [x, y, len, tilt] of [[-0.052, 0.128, 0.050, 1.05], [-0.008, 0.134, 0.056, 1.28], [0.045, 0.130, 0.046, 1.75]]) bar(M.hairMat, x, y, 0.150, 0.0125, len, tilt);
   }
 }
 
 function makeArm(len, armorMat, gloveMat, low) {
   const arm = new THREE.Group();
   const hexLimb = (r0, r1, l, mat) => new THREE.Mesh(flatGeo(new THREE.CylinderGeometry(r0, r1, l, low ? 5 : 6, 1)), mat);
-  const upper = hexLimb(0.076, 0.06, len * 0.5, armorMat);
+  const upper = hexLimb(0.090, 0.072, len * 0.5, armorMat);
   upper.position.y = -len * 0.25; upper.castShadow = true; arm.add(upper);
   const elbow = new THREE.Mesh(flatGeo(new THREE.OctahedronGeometry(0.068, 0)), gloveMat);
   elbow.position.y = -len * 0.45; arm.add(elbow);
-  const fore = hexLimb(0.064, 0.05, len * 0.46, armorMat);
+  const fore = hexLimb(0.076, 0.060, len * 0.46, armorMat);
   fore.position.set(0, -len * 0.62, len * 0.15); fore.rotation.x = -0.7; fore.castShadow = true; arm.add(fore);
   // gauntlet fist: a block with a knuckle plate and a thumb
   const hand = new THREE.Group(); hand.position.set(0, -len * 0.78, len * 0.31); hand.rotation.x = -0.35; arm.add(hand);
@@ -6594,10 +6681,10 @@ function makeGrippedArm(shoulder, handTarget, elbowHint, armorMat, gloveMat, low
     arm.add(m);
     return m;
   };
-  limbSeg(sV, elbow, 0.075, 0.060, armorMat);
+  limbSeg(sV, elbow, 0.089, 0.072, armorMat);
   const eJoint = new THREE.Mesh(flatGeo(new THREE.OctahedronGeometry(0.066, 0)), gloveMat);
   eJoint.position.copy(elbow); arm.add(eJoint);
-  const foreMesh = limbSeg(elbow, hV, 0.062, 0.049, armorMat);
+  const foreMesh = limbSeg(elbow, hV, 0.074, 0.059, armorMat);
   // Forearm bracer aligned along the forearm
   const bracer = new THREE.Mesh(new THREE.BoxGeometry(0.115, elbow.distanceTo(hV) * 0.62, 0.062), armorMat);
   bracer.position.copy(elbow).lerp(hV, 0.52);
@@ -6674,8 +6761,8 @@ function addSweepRoleGear(rm, role) {
 // Troopers are drawn a little leaner and taller than their base rig; vehicles are left nearly as built.
 // Body proportions per type: Breakers are broad and heavy, Spotters tall and lean, Medics compact.
 const UNIT_SLIM = { howitzer: [0.95, 1, 0.97], bulwark: [0.93, 1, 0.95], wisp: [1, 1, 1],
-  scrapper: [0.98, 1.06, 0.96], warden: [0.98, 1.06, 0.96], lancer: [0.82, 1.05, 0.85], conscript: [0.82, 1.05, 0.85],
-  medic: [0.8, 1.0, 0.82], sniper: [0.74, 1.12, 0.78], assessor: [0.74, 1.12, 0.78], rocket: [0.9, 1.05, 0.9] };
+  scrapper: [1.0, 1.05, 0.98], warden: [1.0, 1.05, 0.98], lancer: [0.94, 1.02, 0.95], conscript: [0.94, 1.02, 0.95],
+  medic: [0.92, 1.0, 0.93], sniper: [0.89, 1.07, 0.91], assessor: [0.89, 1.07, 0.91], rocket: [0.98, 1.03, 0.97] };
 // ---- role kits: what makes each trooper readable at a glance
 const kitVisor = hex => matColor(0x0b1220, hex, 1.7);
 function kitGlowHex(fac, er) { return fac === 'mycelia' ? 0xbef264 : fac === 'archon' ? 0xfde68a : fac === 'null' ? 0xe9e3ff : fac === 'vex' ? 0xfdba74 : fac === 'abyssal' ? 0x67e8f9 : er ? FOE.visor : TEAM.glow; }
@@ -6723,7 +6810,7 @@ function kitHood(headGrp, s, mat, glowHex) {
 // Rocketeer: a tinted blast visor down over the eyes
 function kitBlastVisor(headGrp, s) {
   const v = new THREE.Mesh(new THREE.SphereGeometry(0.294 * s, 16, 8, Math.PI * 0.12, Math.PI * 0.76, Math.PI * 0.41, Math.PI * 0.23),
-    new THREE.MeshStandardMaterial({ color: 0x2a1606, emissive: 0xff7b00, emissiveIntensity: 0.35, roughness: 0.15, metalness: 0.4, transparent: true, opacity: 0.86 }));
+    new THREE.MeshStandardMaterial({ color: 0x2a1606, emissive: 0xff7b00, emissiveIntensity: 0.16, roughness: 0.08, metalness: 0.4, transparent: true, opacity: 0.4, depthWrite: false }));
   v.position.set(0, 0.02 * s, -0.012 * s); headGrp.add(v);
 }
 // A small "+" in a glowing material (medic markings)
@@ -6797,7 +6884,7 @@ if ( dot( aInk, aInk ) > 0.25 ) {
   // would swallow it
   float snsPx = min( 0.0175 * snsInkRes.y * projectionMatrix[ 1 ][ 1 ] / gl_Position.w, snsInkW );
   // pushed back a hand's width, so the unit's own parts hide the lines inside it and only the silhouette shows
-  vec4 snsBack = projectionMatrix * vec4( mvPosition.xyz * ( 1.0 + 0.16 / max( length( mvPosition.xyz ), 1.0 ) ), 1.0 );
+  vec4 snsBack = projectionMatrix * vec4( mvPosition.xyz * ( 1.0 + 0.34 / max( length( mvPosition.xyz ), 1.0 ) ), 1.0 );
   float snsZ = snsBack.z / snsBack.w * gl_Position.w;
   if ( snsL > 1e-5 ) gl_Position.xy += snsD / snsL * ( 2.0 * snsPx ) / snsInkRes * gl_Position.w;
   gl_Position.z = snsZ;
@@ -6942,7 +7029,7 @@ function inkPart(p) {
   if (p.look.mode === 3) return false;
   if (!g.boundingBox) g.computeBoundingBox();
   const b = g.boundingBox, s = p.mesh.getWorldScale(_mv);
-  return Math.hypot((b.max.x - b.min.x) * s.x, (b.max.y - b.min.y) * s.y, (b.max.z - b.min.z) * s.z) > 0.2;
+  return Math.hypot((b.max.x - b.min.x) * s.x, (b.max.y - b.min.y) * s.y, (b.max.z - b.min.z) * s.z) > 0.26;
 }
 function mergeUnitParts(pivot, parts, ink) {
   ink = !!(ink && LOOK);
@@ -6983,6 +7070,8 @@ function mergeUnitParts(pivot, parts, ink) {
         nor[vo * 3] = _mv.x; nor[vo * 3 + 1] = _mv.y; nor[vo * 3 + 2] = _mv.z;
         if (U) { uv[vo * 2] = U.getX(i); uv[vo * 2 + 1] = U.getY(i); }
         aCol.set(c, vo * 4); aStr.set(st, vo * 4); aMat.set(mt, vo * 4); aEmi.set(em, vo * 3);
+        const Tn = g.attributes.snsTint;   // a part's own painted light (a face's brow shadow and warm cheeks)
+        if (Tn) { aCol[vo * 4] = u8(L.base.r * Tn.getX(i)); aCol[vo * 4 + 1] = u8(L.base.g * Tn.getY(i)); aCol[vo * 4 + 2] = u8(L.base.b * Tn.getZ(i)); }
       }
       const rev = flip !== (side === 1);   // mirrored parts and back faces wind the other way
       for (let t = 0; t < icnt; t += 3) {
@@ -7129,7 +7218,7 @@ function makeUnitMeshRaw(type, enemyRed, faction, opts) {
   const fac = faction || (er ? 'static' : 'signal');
   const seated = !!(opts && opts.seated);
   if (role === 'collector') {
-    const { g, armor, trim, steel, boot } = makeHumanBase(0.98, { enemyRed: er, faction: fac, skin: 0xd9b39c });
+    const { g, armor, trim, steel, boot } = makeHumanBase(0.98, { enemyRed: er, faction: fac, skin: 0xc48a68, hair: 0x4a2c18, iris: 0x34465e });
     const bladeCol = fac === 'mycelia' ? 0xa3e635 : fac === 'archon' ? 0xfde68a : fac === 'null' ? 0xe9e3ff : fac === 'vex' ? 0xf97316 : fac === 'abyssal' ? 0x06b6d4 : (er ? FOE.hot : TEAM.glow);
     const bladeMat = matColor(bladeCol, bladeCol, 2.2);
     for (const [sx, nm] of [[0.30, 'leftArm'], [-0.30, 'weaponArm']]) {
@@ -7153,10 +7242,7 @@ function makeUnitMeshRaw(type, enemyRed, faction, opts) {
     const shieldGrp = new THREE.Group(); shieldGrp.position.set(0.32, 0.88, 0.18);
     const shieldArc = new THREE.Mesh(
       new THREE.CylinderGeometry(0.48, 0.48, 1.10, seated ? 8 : 14, 1, true, -0.82, 1.64),
-      new THREE.MeshStandardMaterial({
-        map: getArmorTex(shieldPaint, shieldLight), bumpMap: getArmorBump(shieldPaint, shieldLight), bumpScale: 0.04,
-        color: 0xffffff, emissive: er ? FOE.emis : TEAM.navy, emissiveIntensity: 0.28, roughness: 0.34, metalness: 0.38, side: THREE.DoubleSide,
-      })
+      new THREE.MeshStandardMaterial({ color: unitCol(shieldPaint), emissive: unitCol(er ? FOE.emis : TEAM.navy), emissiveIntensity: 0.28, roughness: 0.4, metalness: 0.3, side: THREE.DoubleSide })
     );
     shieldArc.castShadow = true; shieldGrp.add(shieldArc);
     const viewport = new THREE.Mesh(
@@ -7194,7 +7280,7 @@ function makeUnitMeshRaw(type, enemyRed, faction, opts) {
     return g;
   }
   if (role === 'lancer') {
-    const { g, armor, trim, steel, boot } = makeHumanBase(1.02, { enemyRed: er, faction: fac, seated, skin: er ? 0xd9b39c : 0xe8b58e });
+    const { g, armor, trim, steel, boot } = makeHumanBase(1.02, { enemyRed: er, faction: fac, seated, skin: 0xbf8260, hair: 0x2b1a10, iris: 0x4a2f1c });
     // Ruling 249-D: Unified shoulder-pivoted weaponRig locks BOTH hands cleanly to pistol grip & foregrip through stance/aim/recoil!
     const wr = new THREE.Group(); wr.name = 'weaponRig'; wr.position.set(0, 1.05, 0.04); g.add(wr);
     const rifle = makeCoalitionRifle(steel, trim, boot, false, outpostColors(fac)[1], seated);
@@ -7213,7 +7299,7 @@ function makeUnitMeshRaw(type, enemyRed, faction, opts) {
   }
   if (role === 'medic') {
     // Combat Medic: pale plates, a status strip and a pair of field-treatment canisters.
-    const { g, headGrp, armor, trim, steel, boot } = makeHumanBase(0.96, { enemyRed: er, faction: fac, whiteArmor: !er, seated, skin: 0xf4c7a1 });
+    const { g, headGrp, armor, trim, steel, boot } = makeHumanBase(0.96, { enemyRed: er, faction: fac, whiteArmor: !er, seated, skin: 0xd59c76, hair: 0x6e3018, iris: 0x3c5a46 });
     const greenGlow = matColor(0x34d399, 0x10b981, 2.2);
     unitPanel(headGrp, greenGlow, 0, 0.203, 0.257, 0.16, 0.052, 0.03);
     for (const x of [-0.157, 0.157]) {
@@ -7244,15 +7330,15 @@ function makeUnitMeshRaw(type, enemyRed, faction, opts) {
     // Patch Medic: crosses on the helmet and both shoulders, and a boxy field kit on the back
     for (const sx of [-1, 1]) kitCross(headGrp, greenGlow, sx * (er ? 0.262 : 0.248), 0.232 + (er ? 0.03 : 0), -0.02, 0.1, Math.PI / 2);
     for (const sx of [-1, 1]) kitCross(g, greenGlow, sx * 0.36, 1.08, 0.03, 0.13, sx * 1.25);
-    const kit = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.28, 0.16), matArmor(0xe8eef5)); kit.position.set(0, 0.78, -0.27); g.add(kit);
+    const kit = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.28, 0.16), unitPlate(0xdfe6ee, 0.6, 0.06)); kit.position.set(0, 0.78, -0.27); g.add(kit);
     kitCross(g, greenGlow, 0, 0.78, -0.36, 0.13);
     return g;
   }
   if (role === 'sniper') {
     // Marksman / STATIC Assessor: flowing recon cloak + long scoped rail-sniper rifle with locked two-handed grip!
-    const { g, s: hs, headGrp, armor, trim, steel, boot } = makeHumanBase(1.02, { enemyRed: er, faction: fac, seated, skin: er ? 0xd9b39c : 0xe6b48c });
+    const { g, s: hs, headGrp, armor, trim, steel, boot } = makeHumanBase(1.02, { enemyRed: er, faction: fac, seated, skin: 0x8a5638, hair: 0x140e0b, iris: 0x2e1d12 });
     const [capePaint, capeLight] = outpostColors(fac);
-    const cape = new THREE.Mesh(getCartoonGeos().cape, new THREE.MeshStandardMaterial({ color: capePaint, roughness: 0.72, side: THREE.DoubleSide }));
+    const cape = new THREE.Mesh(getCartoonGeos().cape, new THREE.MeshStandardMaterial({ color: unitCol(capePaint), roughness: 0.84, side: THREE.DoubleSide }));
     cape.position.set(0, 1.05, -0.06); cape.scale.set(0.95, 1.0, 0.85); cape.castShadow = true; g.add(cape);
     const cloakClasp = matColor(capeLight, capeLight, 0.45);
     for (const x of [-0.19, 0.19]) unitPanel(g, cloakClasp, x, 1.103, -0.225, 0.104, 0.063, 0.08, Math.sign(x) * 0.35);
@@ -7269,7 +7355,7 @@ function makeUnitMeshRaw(type, enemyRed, faction, opts) {
   }
   if (role === 'rocket') {
     // Rocket Trooper: shoulder-mounted twin-tube rocket launcher with articulated weaponRig & gripped hands!
-    const { g, s: hs, headGrp, armor, trim, steel, boot } = makeHumanBase(1.08, { enemyRed: er, faction: fac, heavy: true, seated, skin: 0xdca77e });
+    const { g, s: hs, headGrp, armor, trim, steel, boot } = makeHumanBase(1.08, { enemyRed: er, faction: fac, heavy: true, seated, skin: 0xae704a, hair: 0x1c1310, iris: 0x32200f });
     // Rocketeer: blast visor down, and a rack of three spare rockets on the back
     kitBlastVisor(headGrp, hs);
     const wh = matColor(0xff9a1f, 0xff7b00, 1.6);
@@ -7946,6 +8032,7 @@ function init(el, pickCb, opt) {   // opt.fresh: a new game, nothing but Forward
     if (!hasNewModels()) tintBlueTeam(hq);   // the new HQ is already painted; tinting would muddy its textures
     if (hasNewModels()) detailSignalBuilding(hq, 'hq', matColor(TEAM.pale, TEAM.glow, 0.9));
     addHqEmitter(hq, 0, 2.0, { pylon: 0.62, maxPit: 0.6, reach: 0.85 });   // the Precision Laser's emitter, on the command deck
+    if (hasNewModels()) addHqDocks(hq);
     hq.traverse(o => { if (o.isMesh && o.material && o.material.name === 'Thrust') { o.material = paintMat(o.material.clone()); thrustMats.push(o.material); } });
     // the molten strips at the foot of the side tanks lie in the same plane as the tank plinths and flickered (z-fighting)
     hq.traverse(o => { if (o.isMesh && o.material && o.material.name === 'Molten') { o.material = o.material.clone(); o.material.polygonOffset = true; o.material.polygonOffsetFactor = -2; o.material.polygonOffsetUnits = -4; } });
@@ -12322,7 +12409,7 @@ function drawFrame(s, selInfo, c, ts) {
     // Founder #784: Outpost Relay faces +Z (0 rad) directly toward its 5 drop spots & symmetrical alloy arc;
     // home Forward Command keeps its classic -0.2 rad orientation.
     const isOutpostBase = !!(SNS.activeOutpost && SNS.activeOutpost(s));
-    hq.rotation.y = isOutpostBase ? 0 : -0.2;
+    hq.rotation.y = isOutpostBase ? 0 : HQ_YAW;
   }
 
   // Momentum after a released drag, then ease the drawn view toward the requested camera
@@ -13294,7 +13381,14 @@ function defTurretMarker(L, id, role) {
   L.group.add(g);
   return (L.turretMk[id] = { g, glyph, ring, role });
 }
-function defTracer(L, ax, ay, az, bx, by, bz, col, life) { const mz = LOOK && turretMuzzleAt(ax, az); if (mz) { ax = mz.x; ay = mz.y; az = mz.z; } L.fx.push({ ax, ay, az, bx, by, bz, col, t: life, life }); if (L.fx.length > 48) L.fx.shift(); }
+function defTracer(L, ax, ay, az, bx, by, bz, col, life) {
+  const push = (px, py, pz, qx, qz) => { L.fx.push({ ax: px, ay: py, az: pz, bx: qx, by, bz: qz, col, t: life, life }); if (L.fx.length > 48) L.fx.shift(); };
+  const mz = LOOK && turretMuzzles(ax, az, bx, bz);
+  if (!mz) { push(ax, ay, az, bx, bz); return; }
+  let mx = 0, mzz = 0;
+  for (const m of mz) { mx += m.x / mz.length; mzz += m.z / mz.length; }
+  for (const m of mz) push(m.x, m.y, m.z, bx + m.x - mx, bz + m.z - mzz);
+}
 // Item 176: the attackers are the troops the raids show (aliens3d.js, or STATIC's own), and they walk, shoot, flinch and fall.
 // A body is taken from the pool of its kind and put back when it has fallen. Past DEF_BODY_MAX the rest are drawn as the plain bots.
 const DEF_BODY_MAX = 32;
@@ -15073,7 +15167,7 @@ function frameBase(s, selInfo, c, dt, t) {
       if (o.clock == null) o.clock = t;
       if (!paused) o.clock += dtv * powerRateMul;
       o.ring.material.opacity = want ? 0.55 + Math.sin(t * 2.4 + vi) * 0.12 : 0.3;
-      if (want > 0 && (o.path == null || o.routeSig !== routeSig)) { o.path = runnerPath(o, lodeObj && lodeObj.fp); o.routeSig = routeSig; }
+      if (want > 0 && (o.path == null || o.routeSig !== routeSig)) { o.path = runnerPath(o, vents, lodeObj && lodeObj.fp); o.routeSig = routeSig; }
       if (RB && want > 0) {
         const P = o.path, walk = P.len / RUNNER_V, cycle = 2 * walk + RUNNER_DROP + RUNNER_INSIDE;
         for (let i = 0; i < want; i++) {
@@ -15108,13 +15202,12 @@ function frameBase(s, selInfo, c, dt, t) {
           _kM.compose(_kP.set(_rnP.x, y + w.bob, _rnP.z), _kQ, _kS.setScalar(fade));
           botPutLimbs(RB.legs, RB.drills, ri * 4, ri, w, _rnP.x, y, _rnP.z, yaw, fade, _kM, 0);
           RB.body.setMatrixAt(ri++, _kM);
-          if (w.had && !carry && !paused) { const r = Math.hypot(_rnP.x, _rnP.z) || 1; dropPop(1, _rnP.x * (1 - 1.3 / r), y + 1.6, _rnP.z * (1 - 1.3 / r), () => SNS.crewOutput(s, op, 'tap') / (runs || 1)); }
+          if (w.had && !carry && !paused) dropPop(1, P.slot[0], y + 1.6, P.slot[2], () => SNS.crewOutput(s, op, 'tap') / (runs || 1));
           w.had = carry;
           if (carry) {
             if (give > 0) {
-              const r = Math.hypot(_rnP.x, _rnP.z) || 1;   // the command post stands at the base's centre
               _kP.copy(BOT_CELL_AT).applyMatrix4(_kM);
-              const k = botToss(_kP, _rnP.x * (1 - 1.3 / r), y + 0.7, _rnP.z * (1 - 1.3 / r), give);
+              const k = botToss(_kP, P.slot[0], y + P.slot[1], P.slot[2], give);
               RB.cell.setMatrixAt(ci++, _kT.compose(_kP, _kQ, _kS.setScalar(k)));
             } else RB.cell.setMatrixAt(ci++, _kT.multiplyMatrices(_kM, _kL.makeTranslation(BOT_CELL_AT.x, BOT_CELL_AT.y, BOT_CELL_AT.z)));
           }
@@ -15607,9 +15700,16 @@ function frameBase(s, selInfo, c, dt, t) {
         const imp = effectMesh(skShotGroup, 'Cylinder', [0.15, 0.85, 2.8, 12, 1, true], { color: 0x38bdf8, transparent: true, opacity: 0.65 * a, side: THREE.DoubleSide, blending: THREE.AdditiveBlending });
         imp.scale.set(a, 2.8 * a, a); imp.position.set(p2.x, groundAt(p2.x, p2.z) + 1.4 * a, p2.z);
       } else {
-        const mf = effectMesh(skShotGroup, 'Octahedron', [0.24, 0], { color: 0xfff3c4, transparent: true, opacity: 0.92 });
-        mf.position.copy(p1); mf.rotation.set(t * 15, t * 20, 0);
-        addBeamMesh(skShotGroup, p1, p2, 0.07, sh.color, 0.94);
+        // one of our turrets firing: a flash and a beam at each barrel's mouth (the sim only knows the turret's middle)
+        const mz = sh.color === '#60a5fa' ? turretMuzzles(sh.x1, sh.z1, x2, z2) : null;
+        let mx = 0, mzz = 0;
+        if (mz) for (const m of mz) { mx += m.x / mz.length; mzz += m.z / mz.length; }
+        for (const m of mz || [null]) {
+          const q1 = m ? _fxC.copy(m) : p1, q2 = m ? _fxD.set(p2.x + m.x - mx, p2.y, p2.z + m.z - mzz) : p2;
+          const mf = effectMesh(skShotGroup, 'Octahedron', [mz && mz.length > 1 ? 0.18 : 0.24, 0], { color: 0xfff3c4, transparent: true, opacity: 0.92 });
+          mf.position.copy(q1); mf.rotation.set(t * 15, t * 20, 0);
+          addBeamMesh(skShotGroup, q1, q2, mz && mz.length > 1 ? 0.055 : 0.07, sh.color, 0.94);
+        }
       }
     }
     endEffectFrame(skShotGroup);
@@ -15865,21 +15965,39 @@ function ensureRunnerBatch(cap) {
 }
 // A runner's walk: from the station's door to the near side of the command post, round whatever stands between
 // (the same footprints the Haulers keep off).
-function runnerPath(o, footprints) {
+// A walk ends in front of an intake (home) or short of the outpost relay's own wall, never inside either. `slot` is where the cell goes in.
+function runnerPath(o, vents, footprints) {
   const sx = o.g.position.x, sz = o.g.position.z, len = Math.hypot(sx, sz) || 1, ux = sx / len, uz = sz / len;
-  const hq = o.home ? 4.4 : 2.5;
-  const obs = [[0, 0, hq - 0.3]].concat((footprints || []).map(f => [f[0], f[1], f[2] + 0.3]));
-  const pts = routeHaulPath(sx - ux * 1.2, sz - uz * 1.2, ux * hq, uz * hq, obs);
+  let aim, wall, inner, lat = 0;
+  if (o.home) {
+    // the nearer side dock; the stations that share it take its slots in the order they stand, so their lanes do not cross
+    const dock = v => Math.cos(Math.atan2(v.g.position.x, v.g.position.z) - (HQ_YAW + Math.PI / 2)) >= 0 ? 1 : -1;
+    const side = dock(o); aim = HQ_YAW + side * Math.PI / 2;
+    const along = v => v.g.position.x * Math.cos(aim) - v.g.position.z * Math.sin(aim);
+    const mates = vents.filter(v => dock(v) === side).sort((a, b) => along(a) - along(b)), n = mates.length, k = Math.max(0, mates.indexOf(o));
+    lat = n < 2 ? 0 : n === 2 ? HQ_DOCK.slots[k * 2] : HQ_DOCK.slots[k % 3];
+    wall = HQ_DOCK.face; inner = HQ_DOCK.face + 0.8;
+  } else {
+    const shape = eveOutline(hq); aim = Math.atan2(sx, sz); wall = eveReach(shape, aim); inner = shape.max + 0.25;
+  }
+  const dx = Math.sin(aim), dz = Math.cos(aim), tx = dz, tz = -dx;
+  const at_ = (r, l) => [dx * r + tx * l, dz * r + tz * l];
+  const stop = wall + RUNNER_CLEAR + RUNNER_NOSE, end = at_(stop, lat), pre = at_(Math.max(stop + 1.1, inner + 0.3), lat);
+  // round the command post's walls, and at home round its struts as well, to a spot square in front of the slot
+  const obs = [[0, 0, Math.min(inner, stop + 0.6)]].concat(o.home ? eveHqEdge() : [], (footprints || []).map(f => [f[0], f[1], f[2] + 0.3]));
+  const pts = routeHaulPath(sx - ux * 1.2, sz - uz * 1.2, pre[0], pre[1], obs);
+  pts.push(end);
   const at = [0];
   for (let i = 1; i < pts.length; i++) at.push(at[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
-  return { pts, at, len: Math.max(0.1, at[at.length - 1]) };
+  const mouth = at_(wall + (o.home ? HQ_DOCK.front + 0.03 : 0.02), lat);
+  return { pts, at, len: Math.max(0.1, at[at.length - 1]), slot: [mouth[0], HQ_DOCK.y, mouth[1]] };
 }
 // the point d metres along a walk, stepped `side` to the right of the way out (out and back keep to their own lane)
 function runnerAt(P, d, side, out) {
   let i = 1;
   while (i < P.pts.length - 1 && P.at[i] < d) i++;
   const a = P.pts[i - 1], b = P.pts[i], L = (P.at[i] - P.at[i - 1]) || 1, k = Math.max(0, Math.min(1, (d - P.at[i - 1]) / L));
-  const dx = (b[0] - a[0]) / L, dz = (b[1] - a[1]) / L, sw = side * Math.min(1, d / 1.5);
+  const dx = (b[0] - a[0]) / L, dz = (b[1] - a[1]) / L, sw = side * Math.min(1, d / 1.5) * Math.max(0.55, Math.min(1, (P.len - d) / 1.2));
   out.x = a[0] + (b[0] - a[0]) * k - dz * sw; out.z = a[1] + (b[1] - a[1]) * k + dx * sw; out.yaw = Math.atan2(dx, dz);
   return out;
 }
@@ -16076,7 +16194,7 @@ function endEffectFrame(group) {
   const lp = group.userData.lines;
   if (lp) { for (let i = lp.used; i < lp.list.length; i++) lp.list[i].visible = false; lp.used = 0; }
 }
-const _fxA = new THREE.Vector3(), _fxB = new THREE.Vector3();
+const _fxC = new THREE.Vector3(), _fxD = new THREE.Vector3(), _fxA = new THREE.Vector3(), _fxB = new THREE.Vector3();
 
 // ---------------------------------------------------------------- construction: the riggers draw each structure
 // 7 Dec 2026 (owner: no "cybernetic bouncy house"). Nothing under construction is scaled. A structure stands at full size
@@ -19071,18 +19189,21 @@ function vfxScan(R) {
   for (let i = 0; i < _newShots.length; i++) {
     const sh = _newShots[i];
     const big = sh.thick || sh.h1 > 1.5;
-    const mp = shotOrigin(sh, _mv1);
+    const lanes = shotLanes(sh);
     const alo = sh.src && sh.red && raidDefObjs[sh.src], al = alo && alo.userData.al;   // an alien troop flashes in its own colour
     const isLancer = isPlayerLancerShot(sh);
     const fcol = sh.surge ? SURGE_COL : al ? window.AlienUnits.FX[al.fac].shot : isLancer ? 0xff922b : hexOf(sh.color, 0xffd23a);
+    let star = false;
     if (LOOK) {
       const now = performance.now(), g0 = sh.src ? _muzAt.get(sh.src) || 0 : 0;
-      if (!sh.src || now - g0 > 120) {
-        if (sh.src) { if (_muzAt.size > 400) _muzAt.clear(); _muzAt.set(sh.src, now); }
+      if (!sh.src || now - g0 > 120) { star = true; if (sh.src) { if (_muzAt.size > 400) _muzAt.clear(); _muzAt.set(sh.src, now); } }
+    }
+    for (let k = 0; k < lanes; k++) {
+    const mp = _mv1.copy(_lane[k][0]);
+    if (star) {
         const fd0 = sh.x2 - sh.x1, fd1 = sh.y2 - sh.y1, l0 = Math.hypot(fd0, fd1) || 1, z = big ? 1.5 : 0.95, q = _mv2.set(mp.x + fd0 / l0 * z, mp.y, mp.z + fd1 / l0 * z), core = isLancer ? 0xfff3d6 : 0xffffff;
         muzzleStar(mp, q, z, fcol, core);
         vfxEmit({ x: mp.x + fd0 / l0 * 0.5, y: 0.12, z: mp.z + fd1 / l0 * 0.5, life: 0.07, s0: 1.7 * z, s1: 1.4 * z, c0: fcol, c1: fcol, a: 0.4 });
-      }
     }
     vfxEmit({ x: mp.x, y: mp.y, z: mp.z, life: 0.095, s0: big ? 1.5 : isLancer ? 0.98 : 0.85, s1: big ? 0.7 : 0.26, c0: isLancer ? 0xfff3d6 : 0xffffff, c1: fcol });
     // 20 Dec 2026 polish pass: the flash has a tongue, thrown down the line of fire (the old one was a single 0.55 m glow
@@ -19093,6 +19214,8 @@ function vfxScan(R) {
       vfxEmit({ x: mp.x + ux * 0.18, y: mp.y, z: mp.z + uz * 0.18, vx: ux * sp, vz: uz * sp, drag: 0.55, life: 0.1, s0: big ? 0.95 : 0.58, s1: 0.1, c0: isLancer ? 0xfff3d6 : 0xffffff, c1: fcol });
       vfxEmit({ x: mp.x + ux * 0.4, y: mp.y, z: mp.z + uz * 0.4, vx: ux * sp * 1.7, vz: uz * sp * 1.7, drag: 0.5, life: 0.08, s0: big ? 0.6 : 0.36, s1: 0.06, c0: fcol, c1: isLancer ? 0xff7a18 : fcol });
     }
+    }
+    const mp = _mv1.copy(_lane[0][0]), fdx = sh.x2 - sh.x1, fdz = sh.y2 - sh.y1, fl = Math.hypot(fdx, fdz) || 1, ux = fdx / fl, uz = fdz / fl;
     if (sh.src) {
       const o = raidUnitObjs[sh.src] || raidDefObjs[sh.src];
       if (o) {
@@ -19137,11 +19260,46 @@ function vfxScan(R) {
     if (sh.src && raidBldgObjs[sh.src]) { raidBldgObjs[sh.src].recoil = 1; vfxEmit({ x: sh.x1, y: (sh.h1 || 2) + 0.4, z: sh.y1, life: 0.12, s0: 2.2, s1: 1, c0: 0xffffff, c1: FOE.light }); vfxSmoke(sh.x1, sh.h1 || 2, sh.y1, 2, false, 0.5, 1.5); }
   }
 }
-// Where a shot visibly starts: the firing unit's gun muzzle (looked up once per shot), else the sim's origin.
+// An enemy gun's muzzles for one shot, in the world (null for anything that is not a gun building). The gun is turned
+// onto its target first. Before this, every turret's fire left the middle of its hull, between the barrels.
+const _bmPart = new WeakMap(), _bmShot = new WeakMap();
+function bldgMuzzles(sh) {
+  if (!sh.src || !(sh.red || sh.side === 'red')) return null;
+  let pts = _bmShot.get(sh);
+  if (pts !== undefined) return pts;
+  const rb = raidBldgObjs[sh.src];
+  pts = null;
+  if (rb && rb.g && !rb.destroyed) {
+    let part = _bmPart.get(rb.g);
+    if (part === undefined) { part = null; rb.g.traverse(o => { if (!part && o.userData.muzzlePts) part = o; }); _bmPart.set(rb.g, part); }
+    if (part) {
+      const elev = part.name === 'gunElev', head = elev ? part.parent : part;
+      head.rotation.y = Math.atan2(sh.x2 - sh.x1, sh.y2 - sh.y1) - rb.g.rotation.y;
+      if (elev) part.rotation.x = Math.atan2(1, Math.hypot(sh.x2 - sh.x1, sh.y2 - sh.y1));
+      rb.g.updateMatrixWorld(true);
+      pts = part.userData.muzzlePts.map(p => part.localToWorld(new THREE.Vector3(p[0], p[1], p[2])));
+    }
+  }
+  _bmShot.set(sh, pts);
+  return pts;
+}
+// Start and end of a shot, one lane for each barrel that fires it: a twin gun throws two parallel beams. Returns how many.
+const _lane = [[new THREE.Vector3(), new THREE.Vector3()], [new THREE.Vector3(), new THREE.Vector3()]];
+function shotLanes(sh) {
+  const h2 = sh.h2 != null ? sh.h2 : 1.15, pts = bldgMuzzles(sh);
+  if (!pts) { shotOrigin(sh, _lane[0][0]); _lane[0][1].set(sh.x2, h2, sh.y2); return 1; }
+  let mx = 0, mz = 0;
+  for (const p of pts) { mx += p.x / pts.length; mz += p.z / pts.length; }
+  for (let i = 0; i < pts.length; i++) { _lane[i][0].copy(pts[i]); _lane[i][1].set(sh.x2 + pts[i].x - mx, h2, sh.y2 + pts[i].z - mz); }
+  return pts.length;
+}
+// Where a shot visibly starts: the firing gun's muzzle (looked up once per shot; a twin's midpoint), else the sim's origin.
 const shotStarts = new WeakMap();
 function shotOrigin(sh, out) {
   const cached = shotStarts.get(sh);
   if (cached) return out.copy(cached);
+  const bm = bldgMuzzles(sh);
+  if (bm) { out.set(0, 0, 0); for (const p of bm) out.addScaledVector(p, 1 / bm.length); shotStarts.set(sh, out.clone()); return out; }
   out.set(sh.x1, sh.h1 != null ? sh.h1 : 1.05, sh.y1);
   const o = sh.src && (raidUnitObjs[sh.src] || raidDefObjs[sh.src]);
   if (o) {
@@ -21237,7 +21395,8 @@ function frameRaid(s, dt, t) {
     const arc = gp ? gp.arc : sh.kind === 'mortar' ? 7 : sh.kind === 'rocket' ? 1.6 : 0, y2 = gp ? gp.y2 : 0.4;
     // a Spike leaves the Lantern where it is drawn (lanternOff: the fly-in or the phone peek) and lands where the sim says
     const fromL = (sh.kind === 'spike' || sh.kind === 'dud') && !red;
-    const sx1 = gp ? gp.x : sh.x1 + (fromL ? lanternOff.x : 0), sh1 = gp ? gp.y : sh.h1 + (fromL ? lanternOff.y : 0), sz1 = gp ? gp.z : sh.y1 + (fromL ? lanternOff.z : 0);
+    const bm = gp ? null : bldgMuzzles(sh);   // an enemy mortar lobs from its mouth
+    const sx1 = gp ? gp.x : bm ? bm[0].x : sh.x1 + (fromL ? lanternOff.x : 0), sh1 = gp ? gp.y : bm ? bm[0].y : sh.h1 + (fromL ? lanternOff.y : 0), sz1 = gp ? gp.z : bm ? bm[0].z : sh.y1 + (fromL ? lanternOff.z : 0);
     const x = sx1 + (sh.x2 - sx1) * p, z = sz1 + (sh.y2 - sz1) * p;
     const y = sh1 + (y2 - sh1) * p + Math.sin(p * Math.PI) * arc;
     if (gp) { gp.now = p; gp.nx = x; gp.ny = y; gp.nz = z; }
@@ -21694,8 +21853,7 @@ function frameRaid(s, dt, t) {
   // Tracers, muzzle flashes and arcing rockets
   // (scratch vectors and a colour cache: a busy fight has 40+ tracers alive, and each used to allocate five vectors a frame)
   for (const sh of R.shots) {
-    const p1 = shotOrigin(sh, _tr1);
-    const p2 = _tr2.set(sh.x2, sh.h2 != null ? sh.h2 : 1.15, sh.y2);
+    const lanes = shotLanes(sh), p1 = _lane[0][0], p2 = _lane[0][1];
     const alo = sh.src && sh.red && raidDefObjs[sh.src], al = alo && alo.userData.al;
     if (LOOK && al) alienEdge(al, sh, p1, p2);
     if (al && window.AlienUnits.shot(sh, al, p1, p2, alienKit())) continue;   // an alien troop's own fire (aliens3d.js)
@@ -21707,7 +21865,7 @@ function frameRaid(s, dt, t) {
       const rkt = effectMesh(raidShotGroup, 'Sphere', [0.24, 7, 6], { color: 0xffb020 });
       rkt.position.copy(cur);
       vfxEmit({ smoke: true, x: cur.x, y: cur.y, z: cur.z, life: 0.5, s0: 0.25, s1: 0.8, c0: 0x9ca3af, c1: 0x4b5563, a: 0.5 });
-    } else drawTypedShot(raidShotGroup, sh, p1, p2, t);
+    } else for (let k = 0; k < lanes; k++) drawTypedShot(raidShotGroup, sh, _lane[k][0], _lane[k][1], t);
     if (sh.surge && !sh.rocket) {
       const k = 1 - sh.t / (sh.maxT || sh.t || 1);
       _tr3.copy(p1).lerp(p2, Math.max(0, k - 0.45)); _tr4.copy(p1).lerp(p2, Math.max(0.35, Math.min(1, k + 0.2)));
@@ -22489,7 +22647,7 @@ function ambWorker(st, kind) {
 }
 function ambMakeEngineer() { return ambTemplate('eng|' + unitColourSig(), ambBuildEngineer, true); }
 function ambBuildEngineer() {
-  const { g, s, headGrp, armor, steel, boot } = makeHumanBase(0.9, { whiteArmor: true });
+  const { g, s, headGrp, armor, steel, boot } = makeHumanBase(0.9, { whiteArmor: true, skin: 0xa86c48, hair: 0x17100c, iris: 0x2e1d12 });
   const vest = matColor(0xff8a1f, 0xff6a00, 0.45), reflect = matColor(0xf5f5f0, 0xd9f99d, 0.9);
   const band = new THREE.Mesh(new THREE.CylinderGeometry(0.255 * s, 0.27 * s, 0.30 * s, 12, 1, true), vest);
   band.position.y = 1.08 * s; g.add(band);
@@ -23144,7 +23302,7 @@ function eveBuildSoldier() {
 // somebody of the colony: a long coat of their own colour, a scarf, a satchel, a bare face
 function eveBuildCoat([coat, hair, skin, cap]) {
   const g = new THREE.Group(), mat = (hex, e) => new THREE.MeshStandardMaterial({ color: hex, roughness: 0.86, metalness: 0, emissive: hex, emissiveIntensity: e == null ? 0.1 : e });
-  const C = mat(coat), T = mat(0x2a3240), B = mat(0x3a2a20), S = mat(skin), H = mat(hair), W = mat(0xe8dcc4);
+  const C = mat(coat), T = mat(0x2a3240), B = mat(0x3a2a20), S = unitPlate(skin, 0.78, 0, skin, 0.08), H = unitPlate(hair, 0.86, 0), W = mat(0xe8dcc4);
   const put = (p, geo, m, x, y, z) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); p.add(o); return o; };
   for (const [sx, name] of [[-1, 'leftLeg'], [1, 'rightLeg']]) {
     const leg = new THREE.Group(); leg.name = name; leg.position.set(sx * 0.1, 0.56, 0); g.add(leg);
@@ -23159,7 +23317,7 @@ function eveBuildCoat([coat, hair, skin, cap]) {
     put(arm, new THREE.SphereGeometry(0.085, 7, 5), C, 0, 0, 0); put(arm, new THREE.CylinderGeometry(0.076, 0.066, 0.46, 7), C, sx * 0.02, -0.23, 0); put(arm, new THREE.SphereGeometry(0.066, 7, 5), S, sx * 0.03, -0.49, 0.01);
   }
   const head = new THREE.Group(); head.name = 'unitHead'; head.position.y = 1.4; g.add(head);
-  put(head, new THREE.SphereGeometry(0.16, 10, 8).scale(1, 1.12, 1), S, 0, 0.02, 0);
+  humanHead(head, 0.87, Object.assign({ skull: false, noHair: true, skin: S, metal: T }, faceMats(skin, hair, 0x3a2a1c, {})));
   put(head, new THREE.SphereGeometry(0.18, 10, 5, 0, Math.PI * 2, 0, Math.PI * (cap ? 0.45 : 0.58)).rotateX(-0.35), H, 0, 0.04, -0.012);
   if (cap) put(head, new THREE.BoxGeometry(0.2, 0.025, 0.14), H, 0, 0.1, 0.17);
   g.traverse(o => { if (o.isMesh) o.castShadow = true; });
