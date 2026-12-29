@@ -31,6 +31,8 @@
 
       var data = new URLSearchParams(new FormData(form)), text = form.querySelector("textarea");
       if (mail) data.set(mail.name, mail.value.trim());
+      // Google's form wants every one of its questions answered; an optional field left blank sends this instead.
+      form.querySelectorAll("[data-empty]").forEach(function (f) { if (!f.value.trim()) data.set(f.name, f.getAttribute("data-empty")); });
       // Ticked add-ons travel in the message. The visitor's own text stays as typed.
       var extras = [].map.call(form.querySelectorAll("input[data-addon]:checked"), function (c) { return c.getAttribute("data-addon"); });
       if (text && extras.length) data.set(text.name, (text.value ? text.value + "\n" : "") + extras.join("; "));
