@@ -197,6 +197,7 @@ function exciter(out, sr, amount) {
 function finish(out, sr, def) {
   if (def.body) exciter(out, sr, def.body);
   if (def.tail) reflect(out, sr, def.tail);
+  if (def.band) for (const [type, hz] of [['hp', def.band[0]], ['hp', def.band[0]], ['lp', def.band[1]], ['lp', def.band[1]]]) { const f = new Flt(type, hz, 0.707, sr); for (let i = 0; i < out.length; i++) out[i] = f.run(out[i]); }
   let x1 = 0, y1 = 0;
   const R = 1 - TAU * 18 / sr;
   for (let i = 0; i < out.length; i++) { const x = out[i], y = x - x1 + R * y1; x1 = x; y1 = y; out[i] = y; }
@@ -717,6 +718,15 @@ const SND = {
     { src: 'noise', a: 0.0005, d: 0.02, lvl: 0.6, lp: 2200 },
     ...metal([640 * j, 1490 * j], [0.08, 0.05], [0.22, 0.12], 0.015),
     { src: 'sin', at: 0.09, f: 1319 * j, a: 0.004, d: 0.1, lvl: 0.18 }] },
+  // a worker's small legs: three to five dry ticks of servo and claw, nothing under 2 kHz (no knock, no thump). made: no recording on purpose
+  crawler_skitter: { made: 1, n: 4, len: 0.34, db: -40, band: [2200, 5800], gen: (r, j) => {
+    const L = [];
+    for (let k = 0, at = 0.004, n = 3 + Math.floor(r() * 3); k < n; k++, at += 0.035 + 0.025 * r()) {
+      const f = (2900 + 1700 * r()) * j;
+      L.push({ src: 'noise', at, a: 0.0004, d: 0.0032, lvl: 0.55 + 0.35 * r(), bp: f, q: 2.5, len: 0.028 });
+      L.push({ src: 'sin', at, f, f1: f * 1.12, sw: 0.01, a: 0.0008, d: 0.0028, lvl: 0.18 + 0.16 * r(), len: 0.024 });
+    }
+    return L; } },
   cell_take: { n: 2, len: 0.3, db: -30, gen: (r, j) => [
     { src: 'sin', f: 480 * j, f1: 1400 * j, sw: 0.11, a: 0.006, d: 0.07, lvl: 0.45 },
     { src: 'crackle', dens: 700, ck: 0.5, a: 0.002, d: 0.06, lvl: 0.45, bp: 3000, q: 1 }] },
@@ -1189,6 +1199,8 @@ const CUES = {
   // no sound for drilling: with Haulers at the lodes all the time it purred without end (24 Dec 2026, Founder)
   deposit: { g: 0.8, cd: 0.7, max: 2, p: 0.5, rj: 0.1, sp: 1 },
   cell_take: { g: 0.7, cd: 1.3, max: 1, p: 0.5, rj: 0.1, sp: 1 },
+  // every 2.6 to 3.8 s at most while a worker walks, the one nearest the middle of the view: never louder for a crowd (one), fading as the camera pulls back past `far`
+  crawler_skitter: { cd: 2.6, cdj: 1.2, max: 1, p: 0.2, rj: 0.08, sp: 1, one: 1, far: 36 },
   radio_far: { cd: 5, max: 1, p: 0.5, rv: 0.4, rj: 0.05 },
   gust: { cd: 6, max: 1, p: 0.5, rj: 0.1 },
   clank: { cd: 3, max: 1, p: 0.5, rv: 0.35, rj: 0.12, sp: 1 },
@@ -1202,7 +1214,7 @@ const CUES = {
   comms_open_vex: { cd: 1, max: 1, ui: 1, rec: 1 }, comms_open_abyssal: { cd: 1, max: 1, ui: 1, rec: 1 }, comms_open_static: { cd: 1, max: 1, ui: 1, rec: 1 }, comms_close: { cd: 0.5, max: 1, ui: 1, rec: 1 },
 };
 // Sounds heard in crowds: no two quite as loud as each other (1 dB up or down)
-const VARY = new Set(['gun_b', 'gun_e', 'gun_r', 'turret', 'boom_s', 'boom_r', 'melee_b', 'melee_r', 'ping', 'deposit', 'click', 'press']);
+const VARY = new Set(['gun_b', 'gun_e', 'gun_r', 'turret', 'boom_s', 'boom_r', 'melee_b', 'melee_r', 'ping', 'crawler_skitter', 'deposit', 'click', 'press']);
 // One voice at a time (item 165). An alert speaks over the squads, the squads over Caret, Caret over an order; an equal takes the
 // place of the last one. Whatever is lower while a higher one speaks is dropped, never queued: a late alarm is a wrong one.
 const LANE = { klaxon: 5, sweep_warn: 5, def_alarm: 5, under_attack: 4, squad_down: 4, talk: 3, radio_order: 2, squad_order: 2, ord: 2, ready: 1 };
@@ -1355,9 +1367,10 @@ function Mixer(E, opt) {
     if (C.sp && o.x != null) {
       const s = spatial(o.x, o.z); pan = s[0]; g *= s[1];
       if (s[1] < 0.66) lp = 700 + 14000 * s[1] * s[1];             // distant or off screen: duller, not only quieter
+      if (C.far && M.cam) g *= Math.pow(clamp(C.far / M.lookD, 0.25, 1), 1.4);
       g *= 0.92 + Math.random() * 0.16;                              // no two shots quite alike
     }
-    if (o.n > 1) g *= 1 + Math.min(0.35, Math.log2(o.n) * 0.08);   // a crowd of one sound reads a little louder
+    if (o.n > 1 && !C.one) g *= 1 + Math.min(0.35, Math.log2(o.n) * 0.08);   // a crowd of one sound reads a little louder
     if (g < 0.04) { st.drop++; M.stats.quiet++; return null; }
     const pool = C.ui ? M.uiv : M.voices, cap = C.ui ? UI_MAX : (M.weak != null ? M.weak : weakPhone()) ? VOICE_WEAK - UI_MAX : VOICE_MAX - UI_MAX, pr = C.p || 1;   // both pools together stay under the limit
     prune(pool, t);
@@ -1373,7 +1386,7 @@ function Mixer(E, opt) {
     // an interface sound not rendered yet renders now (they are tiny); anything else waits for the worker
     const v = E.voice({ b, vi: o.vi != null ? o.vi : nextTake(b), t: t + (o.delay || 0), g, pan, rate, to: C.ui ? E.ui : E.sfx, send: weakPhone() ? 0 : C.rv || 0, lp, sync: !!C.sync || (!!C.ui && !!DEFS[b] && DEFS[b].len <= 0.5) });
     if (!v) { if (LANE[name] != null) lane.till = -1; st.drop++; return null; }   // not rendered yet: a silent voice holds nobody back
-    M.last[name] = t;
+    M.last[name] = t + (C.cdj ? Math.random() * C.cdj : 0);
     v.cue = name; v.p = pr;
     if (LANE[name] != null) lane.v = v;
     pool.push(v);
@@ -1665,15 +1678,12 @@ function Mixer(E, opt) {
     M.stats.cpuMs += wall() - w0;
   };
 
-  // the odd sound of a working outpost, now and then: a far radio, the wind, metal settling
+  // the odd sound of a working outpost, now and then: a far radio or the wind (no clank: nothing on screen made it)
   function lifeSounds(dt) {
     M.lifeIn = (M.lifeIn == null ? 3 + Math.random() * 4 : M.lifeIn) - dt;
     if (M.lifeIn > 0) return;
-    M.lifeIn = 5 + Math.random() * 9;
-    const k = Math.random();
-    if (k < 0.34) M.cue('radio_far', { pan: Math.random() * 1.2 - 0.6 });
-    else if (k < 0.67) M.cue('gust', { pan: Math.random() * 1.2 - 0.6 });
-    else M.cue('clank', { x: M.lookX + (Math.random() * 16 - 8), z: M.lookZ + (Math.random() * 12 - 6) });
+    M.lifeIn = 9 + Math.random() * 12;
+    M.cue(Math.random() < 0.5 ? 'radio_far' : 'gust', { pan: Math.random() * 1.2 - 0.6 });
   }
   // a sound from something in the base (world3d: a Rigger handing over, a Cell Runner taking a cell)
   M.world = function (name, x, z) { if (CUES[name]) cand(name, x, z); };

@@ -99,8 +99,8 @@
 .cm-sizer{visibility:hidden}
 .cm-main,.cm-under{margin:0;overflow-wrap:break-word}
 .cm-main{font-size:var(--fs-3);line-height:1.35;font-weight:500;color:#f4f8ff}
-/* one sentence, one line: a line that large text has to wrap hangs in and stays closer than two sentences do */
-.cm-ln{display:block;padding-left:1em;text-indent:-1em}
+/* one sentence, one line: a line that large text has to wrap stays flush left and closer than two sentences do */
+.cm-ln{display:block}
 .cm-ln+.cm-ln{margin-top:.3em}
 .cm-main.act{font-style:italic;font-weight:400;color:#c3d0e2}
 .cm-under{margin-top:6px;font-size:var(--fs-2);line-height:1.4;color:#a9b9d0;opacity:0}
@@ -200,7 +200,7 @@
 }
 @media (max-width:999px) and (orientation:portrait) and (max-height:760px){.cm-row .cm-face{width:46px;height:46px}.cm-chips{flex-direction:row;gap:2px;overflow-x:auto;scrollbar-width:none}.cm-row{display:contents}.cm-row h5{display:none}.cm-chip{flex:0 0 52px}}
 /* a line of 40 letters fits a narrow phone, on the screen and in the log */
-@media (max-width:999px){.cm-log{padding:6px}.cm-logs{padding-left:8px;padding-right:8px}.cm-logs .cm-ln{padding-left:.5em;text-indent:-.5em}}
+@media (max-width:999px){.cm-log{padding:6px}.cm-logs{padding-left:8px;padding-right:8px}}
 @media (max-width:389px){.cm-main{font-size:min(var(--fs-3),calc(4.25vw*max(1,var(--tsu,1))))}.cm-l p{font-size:min(var(--fs-3),calc(4.1vw*max(1,var(--tsu,1))))}}
 @media (max-width:999px) and (orientation:portrait) and (max-height:700px){.cm-view{height:clamp(128px,calc(100vh - 510px),46vh)}.cm-list{padding-top:8px}.cm-answers{gap:6px}.cm-ans{min-height:44px;padding:5px 12px}}
 /* ---- sideways phone */

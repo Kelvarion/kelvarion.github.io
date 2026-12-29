@@ -16264,12 +16264,13 @@ function startDailyContract(s, dateStr) {
   ensureRaidState(s);
   if (s.raid) return { ok: false, msg: 'A raid is already in progress.' };
   const c = dailyContract(dateStr);
+  // 28 Dec 2026, Founder: a contract won today cannot be run again (a replay paid its Alloy, Data and Salvage without end)
+  if (dailyStatus(s, c.date).cleared) return { ok: false, msg: "Today's Daily Contract is already done. Next contract unlocks at UTC midnight." };
   const mod = c._mod || DAILY_MODIFIERS[0];
   const generated = genWorldBases(Object.assign({}, s, { seed: c.seed }));
   const srcBase = generated.find(b => b.key === c.templateKey) || generated[1] || generated[0];
-  const paid = dailyStatus(s, c.date).cleared;   // 28 Dec 2026: the base's own Beryl is paid once a day, like the contract's
   const buildings = srcBase.buildings.map(b => {
-    const nb = Object.assign({}, b, { loot: Object.assign({}, b.loot, paid ? { keys: 0 } : null) });
+    const nb = Object.assign({}, b, { loot: Object.assign({}, b.loot) });
     if (mod.hpMul) { nb.hp = Math.round(nb.hp * mod.hpMul); nb.maxHp = Math.round(nb.maxHp * mod.hpMul); }
     if (mod.dmgMul && nb.dmg > 0) nb.dmg *= mod.dmgMul;
     if (mod.rangeMul && nb.range > 0) nb.range *= mod.rangeMul;

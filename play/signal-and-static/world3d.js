@@ -4876,7 +4876,6 @@ function syncLodeYard(Y, lay, t, nReal, paused, hidden, s) {
     const gait = botStep(Y.gait[i] || (Y.gait[i] = {}), tr.x, tr.z, tr.yaw, dty);
     _hQ.setFromEuler(_hE.set(tr.pitch + nod + dumpTilt + squatPitch, tr.yaw, tr.roll));
     _hM.compose(_hP.set(tr.x + Math.sin(tr.yaw) * jab, by + squatY + gait.bob, tr.z + Math.cos(tr.yaw) * jab), _hQ, _hS.set(bk, bk, bk));
-    if (tr.mode === 0 && !paused && tr.toss > 0 && tr.toss < 0.2) botSound('deposit', tr.x, tr.z);
     // the ore has landed: what this trip is worth (the site's Alloy a second over the drop-offs a second, so the numbers add up to it)
     const has = tr.cargo > 0.5;
     if (Y.had[i] && !has && !paused) dropPop(0, A.L.dropSlot.ix, by + 1, A.L.dropSlot.iz, () => SNS.crewOutput(s, SNS.activeOutpost ? SNS.activeOutpost(s) : null, 'harv') / ((Y.dropsPerSec || 1) * haulSpeedMul));
@@ -14690,7 +14689,6 @@ function frameBase(s, selInfo, c, dt, t) {
           if (w.had && !carry && !paused) { const r = Math.hypot(_rnP.x, _rnP.z) || 1; dropPop(1, _rnP.x * (1 - 1.3 / r), y + 1.6, _rnP.z * (1 - 1.3 / r), () => SNS.crewOutput(s, op, 'tap') / (runs || 1)); }
           w.had = carry;
           if (carry) {
-            if (give > 0 && give < 0.2 && !paused) botSound('deposit', _rnP.x, _rnP.z);
             if (give > 0) {
               const r = Math.hypot(_rnP.x, _rnP.z) || 1;   // the command post stands at the base's centre
               _kP.copy(BOT_CELL_AT).applyMatrix4(_kM);

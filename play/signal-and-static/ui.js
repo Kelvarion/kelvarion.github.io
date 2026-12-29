@@ -753,6 +753,8 @@ function dailyWeek(dc) {
   const from = Math.floor(dc.streak / 7) * 7, days = [1, 2, 3, 4, 5, 6, 7].map(d => from + d), base = dc.pay(1), more = days.filter(d => dc.pay(d) > base);
   return { days, more, text: `Every day you win pays ${base} Beryl.${more.map((d, i) => `${i ? ', day' : ' Day'} ${d} pays ${dc.pay(d)}`).join('')}.` };
 }
+// a contract won today has no launch: the button says when the next one comes
+const dailyDoneBtn = (attrs = '') => `<button class="btn sm"${attrs} disabled>✓ Done · Next in ${dailyLeft()}</button>`;
 function dailyContractCardHtml(readyCount, compact) {
   if (!S || (SNS.mapTutorialLock && SNS.mapTutorialLock(S))) return '';
   const dc = dailyContractInfo();
@@ -761,14 +763,14 @@ function dailyContractCardHtml(readyCount, compact) {
     return `<span class="daily-pip${on ? ' on' : ''}${mile ? ' mile' : ''}" title="Day ${d} pays ${dc.pay(d)} Beryl">${on ? '✓' : mile ? ico('keys') + d : d}</span>`;
   }).join('');
   if (compact) {
-    return `<div class="daily-card" style="margin-bottom:8px"><div class="daily-top"><b>${ico('keys')} Daily #${dc.num} · ${esc(dc.modName)}</b><div class="daily-acts"><button class="btn sm" data-act="daily_launch" ${readyCount ? '' : 'disabled'}>${dc.cleared ? 'Replay' : 'Launch Daily'}</button><button class="btn sm" data-act="share_daily">Share #${dc.num}</button></div></div></div>`;
+    return `<div class="daily-card" style="margin-bottom:8px"><div class="daily-top"><b>${ico('keys')} Daily #${dc.num} · ${esc(dc.modName)}</b><div class="daily-acts">${dc.cleared ? dailyDoneBtn() : `<button class="btn sm" data-act="daily_launch" ${readyCount ? '' : 'disabled'}>Launch Daily</button>`}<button class="btn sm" data-act="share_daily">Share #${dc.num}</button></div></div></div>`;
   }
   return `<div class="daily-card">
     <div class="daily-top"><b>${ico('keys')} Daily Contract #${dc.num}</b><span class="chip ${dc.cleared ? 'gd' : 'or'}">${dc.cleared ? '✓ Done today' : `New in ${dailyLeft()}`}</span></div>
     <div class="daily-mod"><b>${esc(dc.modName)}:</b> ${esc(dc.modDesc)}</div>
     <div class="daily-pips" aria-label="Daily streak">${pips}<span class="small mute">${week.text}</span></div>
     <div class="daily-acts">
-      <button class="btn sm" data-act="daily_launch" style="flex:1" ${readyCount ? '' : 'disabled'}>${ico('strike')} ${dc.cleared ? 'Replay Daily' : readyCount ? 'Launch Daily' : 'Fill a ship first'}</button>
+      ${dc.cleared ? dailyDoneBtn(' style="flex:1"') : `<button class="btn sm" data-act="daily_launch" style="flex:1" ${readyCount ? '' : 'disabled'}>${ico('strike')} ${readyCount ? 'Launch Daily' : 'Fill a ship first'}</button>`}
       <button class="btn sm" data-act="share_daily" style="min-height:var(--tap)" title="Copy Daily Contract #${dc.num} share card">Share #${dc.num}</button>
     </div>
   </div>`;
