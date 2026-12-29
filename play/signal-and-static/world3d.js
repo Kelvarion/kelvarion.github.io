@@ -3603,7 +3603,7 @@ function seamGeo(seed, variant) {
     for (const v of flip ? [a, d, b] : [a, b, d]) { pos.push(v.x, v.y, v.z); nor.push(n.x, n.y, n.z); col.push(c.r, c.g, c.b); fac.push(kind, phase); }
     return n.clone();
   };
-  const SIDE = [0x6e1a02, 0x8c2802, 0xb03a02, 0xce5002];
+  const SIDE = [0x484848, 0x666666, 0x8a8a8a, 0xb2b2b2];   // crystal faces carry light and dark only: lodeMaterial colours them
   const prism = (x, y, z, rx, tilt, rad, len, sides, peak) => {
     const rz = Math.max(-0.84, Math.min(0.84, tilt));
     const axis = new THREE.Vector3(0, 1, 0).applyEuler(new THREE.Euler(rx, 0, rz * sgn));
@@ -3621,10 +3621,10 @@ function seamGeo(seed, variant) {
     const lit = Math.floor(R() * sides);
     let best = null;
     for (let i = 0; i < sides; i++) {
-      const j = (i + 1) % sides, shade = SIDE[(i + Math.floor(R() * 2)) % 4], cut = i === lit ? 2 : 1, hex = i === lit ? 0xe66a02 : shade;
+      const j = (i + 1) % sides, shade = SIDE[(i + Math.floor(R() * 2)) % 4], cut = i === lit ? 2 : 1, hex = i === lit ? 0xe4e4e4 : shade;
       tri(foot[i], foot[j], shoulder[j], inside, hex, cut); tri(foot[i], shoulder[j], shoulder[i], inside, hex, cut);
-      tri(shoulder[i], shoulder[j], bevel[j], inside, 0xc85402, 1); tri(shoulder[i], bevel[j], bevel[i], inside, 0xd66402, 1);
-      const t = tri(bevel[i], bevel[j], top, inside, i % 2 ? 0xee7c04 : 0xc25002, 1);
+      tri(shoulder[i], shoulder[j], bevel[j], inside, 0x969696, 1); tri(shoulder[i], bevel[j], bevel[i], inside, 0xc2c2c2, 1);
+      const t = tri(bevel[i], bevel[j], top, inside, i % 2 ? 0xf4f4f4 : 0x787878, 1);
       if (t && (!best || t.y - t.z * 0.6 > best.y - best.z * 0.6)) best = t;   // the peak facet that looks up and at the camera
     }
     if (peak && best) tips.push({ p: top.clone(), n: best });
@@ -3677,9 +3677,41 @@ function seamGeo(seed, variant) {
   geo.computeBoundingSphere();
   return { geo, tips };
 }
-// The crystals' own material: burnished amber at heart, with a thin-film sheen that shifts with the angle of view and
-// ripples slowly across the facets (amber gold, copper rose, amethyst, opal, champagne), and a white-gold flash where a
-// face catches the sun or a floodlight toward the camera. Obsidian faces take none of it.
+// The crystals' own material: a living prismatic mineral (ruling 450-A). The whole body takes its colour from a spectrum
+// that shifts with the angle of view and travels slowly across the field: amethyst, rose magenta, copper amber, opal
+// teal, glacier cyan, champagne. The geometry gives the facets their light and dark, a white flash answers the sun or a
+// floodlight, and obsidian faces take none of it. The chunks the Haulers carry off use the same spectrum.
+const FILM_GLSL = `
+vec3 snsFilm( float p ) {
+  float t = fract( p ) * 6.0;
+  vec3 a0 = vec3( 0.34, 0.08, 0.94 ), a1 = vec3( 0.92, 0.06, 0.46 ), a2 = vec3( 0.96, 0.33, 0.07 ),
+       a3 = vec3( 0.02, 0.66, 0.46 ), a4 = vec3( 0.05, 0.58, 0.96 ), a5 = vec3( 0.95, 0.74, 0.50 );
+  if ( t < 1.0 ) return mix( a0, a1, t ); if ( t < 2.0 ) return mix( a1, a2, t - 1.0 ); if ( t < 3.0 ) return mix( a2, a3, t - 2.0 );
+  if ( t < 4.0 ) return mix( a3, a4, t - 3.0 ); if ( t < 5.0 ) return mix( a4, a5, t - 4.0 ); return mix( a5, a0, t - 5.0 );
+}`;
+function prismCargo(m) {
+  m.onBeforeCompile = sh => {
+    sh.uniforms.snsT = CRYSTAL_U.time;
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vCargoW;')
+      .replace('#include <project_vertex>', `#include <project_vertex>
+{ vec4 sw = vec4( transformed, 1.0 );
+#ifdef USE_INSTANCING
+  sw = instanceMatrix * sw;
+#endif
+  vCargoW = ( modelMatrix * sw ).xyz; }`);
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', `#include <common>
+varying vec3 vCargoW; uniform float snsT;` + FILM_GLSL)
+      .replace('#include <lights_physical_fragment>', `vec3 snsF = snsFilm( vCargoW.x * 0.095 + vCargoW.z * 0.065 + vCargoW.y * 1.3 + ( 1.0 - abs( dot( normal, normalize( vViewPosition ) ) ) ) * 0.55 - snsT * 0.072 );
+diffuseColor.rgb = snsF * 0.85;
+#include <lights_physical_fragment>`)
+      .replace('#include <aomap_fragment>', `#include <aomap_fragment>
+totalEmissiveRadiance += snsF * 0.45;`);
+  };
+  m.customProgramCacheKey = () => 'snsCargo1';
+  return m;
+}
 let _lodeMat = null;
 function lodeMaterial() {
   if (_lodeMat) return _lodeMat;
@@ -3697,35 +3729,26 @@ function lodeMaterial() {
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>
 #define SNS_NOINK
-varying vec2 vFace; varying vec3 vSeamW; uniform float snsT; uniform float snsGlow;
-// the film's colour for a phase: amber gold, copper rose, amethyst, opal, champagne, and round again (the game's colours,
-// not a spectrum)
-vec3 snsFilm( float p ) {
-  float t = fract( p ) * 6.0 - 1.0;   // the first sixth holds at amber
-  vec3 a0 = vec3( 1.0, 0.50, 0.02 ), a1 = vec3( 0.96, 0.17, 0.13 ), a2 = vec3( 0.46, 0.07, 0.95 ), a3 = vec3( 0.02, 0.70, 0.82 ), a4 = vec3( 1.0, 0.68, 0.20 );
-  if ( t < 0.0 ) return a0; if ( t < 1.0 ) return mix( a0, a1, t ); if ( t < 2.0 ) return mix( a1, a2, t - 1.0 ); if ( t < 3.0 ) return mix( a2, a3, t - 2.0 );
-  if ( t < 4.0 ) return mix( a3, a4, t - 3.0 ); return mix( a4, a0, t - 4.0 );
-}`)
+varying vec2 vFace; varying vec3 vSeamW; uniform float snsT; uniform float snsGlow;` + FILM_GLSL)
       .replace('#include <roughnessmap_fragment>', `float roughnessFactor = vFace.x > 0.5 ? 0.15 : 0.55;`)
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vFace.x > 0.5 ? metalness : 0.15;')
       .replace('#include <lights_physical_fragment>', `float snsCr = step( 0.5, vFace.x );
 float snsNv = clamp( abs( dot( normal, normalize( vViewPosition ) ) ), 0.0, 1.0 );
-// a wave of film colour walks the field (about 6 s a turn), each facet a little ahead or behind and turned by the view;
-// between its crests the body stays amber
-float snsP = vSeamW.x * 0.085 + vSeamW.z * 0.055 + vSeamW.y * 0.17 - snsT * 0.17 + vFace.y * 0.16 + ( 1.0 - snsNv ) * 0.42;
+// the colour of a facet: where it stands in the field, how it is turned to the eye, and a slow wave travelling through
+// (about 14 s for the whole spectrum to pass)
+float snsP = vSeamW.x * 0.095 + vSeamW.z * 0.065 + vSeamW.y * 0.20 + vFace.y * 0.15 + ( 1.0 - snsNv ) * 0.55 - snsT * 0.072;
 vec3 snsF = snsFilm( snsP );
-float snsWave = 0.5 + 0.5 * sin( 6.2831853 * ( vSeamW.x * 0.115 + vSeamW.z * 0.085 + vSeamW.y * 0.12 - snsT * 0.36 + vFace.y * 0.3 ) );
-float snsW = snsCr * clamp( 0.10 + 0.74 * snsWave * snsWave + 0.45 * ( 1.0 - snsNv ) * ( 1.0 - snsNv ), 0.0, 0.88 );
-snsW *= 0.45 + 0.55 * smoothstep( 0.05, 0.55, vSeamW.y );
-diffuseColor.rgb = mix( diffuseColor.rgb, snsF * max( 0.28, dot( diffuseColor.rgb, vec3( 0.45, 0.75, 0.15 ) ) ), snsW );
+float snsWave = 0.5 + 0.5 * sin( 6.2831853 * ( vSeamW.x * 0.115 + vSeamW.z * 0.085 + vSeamW.y * 0.12 - snsT * 0.30 + vFace.y * 0.3 ) );
+// the geometry's light and dark, deeper toward the foot
+float snsL = diffuseColor.r * ( 0.55 + 0.45 * smoothstep( 0.02, 0.60, vSeamW.y ) );
+if ( snsCr > 0.5 ) diffuseColor.rgb = mix( snsF, vec3( 1.0 ), 0.22 * pow( snsWave, 6.0 ) ) * snsL * 0.92;
 #include <lights_physical_fragment>
-material.specularColor = mix( material.specularColor, snsF * 0.9 + 0.03, snsW * 0.55 );`)
+if ( snsCr > 0.5 ) material.specularColor = mix( material.specularColor, snsF * 0.9 + 0.05, 0.6 );`)
       .replace('#include <aomap_fragment>', `#include <aomap_fragment>
 {
-  // the film's own light, so the shift reads in shade, at night and from far off
+  // the crystal's own light, in its own colour, so the spectrum reads in shade, at night and from far off
   float beat = 0.5 + 0.5 * sin( snsT * 1.6 - vSeamW.x * 0.55 - vSeamW.y * 2.4 - vSeamW.z * 0.4 + vFace.y * 2.0 );
-  totalEmissiveRadiance = mix( totalEmissiveRadiance, snsF * ( 0.55 + 0.75 * snsGlow ), snsW * 0.52 );
-  totalEmissiveRadiance += diffuseColor.rgb * snsCr * ( 0.30 + 0.12 * beat * beat + 0.12 * step( 1.5, vFace.x ) ) * ( 1.0 + 1.2 * snsGlow );
+  totalEmissiveRadiance += snsF * snsCr * snsL * ( 0.27 + 0.13 * beat * beat + 0.12 * step( 1.5, vFace.x ) + 0.20 * ( 1.0 - snsNv ) * ( 1.0 - snsNv ) ) * ( 1.0 + 1.15 * snsGlow );
 }`)
       .replace('#include <output_fragment>', `if ( vFace.x > 0.5 ) {
   vec3 V = normalize( vViewPosition ); float f = 0.0;
@@ -3741,11 +3764,11 @@ material.specularColor = mix( material.specularColor, snsF * 0.9 + 0.03, snsW * 
       f += pow( max( dot( normal, normalize( L / d + V ) ), 0.0 ), 60.0 ) * min( 1.0, dot( pointLights[ i ].color, vec3( 0.34 ) ) ) * clamp( 1.0 - d / 16.0, 0.0, 1.0 ) * 1.6;
     }
   #endif
-  outgoingLight += vec3( 1.0, 0.88, 0.58 ) * min( f, 1.4 ) * 0.90;
+  outgoingLight += mix( snsF, vec3( 1.0, 0.96, 0.92 ), 0.72 ) * min( f, 1.4 ) * 0.90;
 }
 #include <output_fragment>`);
   };
-  m.customProgramCacheKey = () => 'snsLode2';
+  m.customProgramCacheKey = () => 'snsLode3';
   return m;
 }
 // The lens glint a lit peak throws at the camera: a four-pointed star with a fine horizontal flare
@@ -4170,7 +4193,7 @@ function haulKit() {
     botBody: botGeo().body, botLeg: botGeo().leg, botDrill: botGeo().drill, hauler: botGeo().whole,
     ingot: merge(ingotRig()),
     cargoGeo: markShared(makeOreClusterGeo()),
-    cargoMat: markShared(new THREE.MeshStandardMaterial({ color: 0xffb020, emissive: 0xff7b00, emissiveIntensity: 0.75, roughness: 0.20, metalness: 0.62, flatShading: true })),
+    cargoMat: markShared(prismCargo(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.20, metalness: 0.55, flatShading: true }))),
     sparkGeo: markShared(new THREE.OctahedronGeometry(0.038, 0)),
     sparkMat: markShared(new THREE.MeshBasicMaterial({ color: 0xffe08a, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })),
     dustGeo: markShared(new THREE.OctahedronGeometry(0.06, 0)),
@@ -4188,20 +4211,19 @@ function oreBedMesh(Y) {
   let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
   for (const L of Y.lodes) { x0 = Math.min(x0, L.m.x); x1 = Math.max(x1, L.m.x); z0 = Math.min(z0, L.m.z); z1 = Math.max(z1, L.m.z); }
   const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, side = Math.max(x1 - x0, z1 - z0) + 5.2, N = 1024;
-  const key = 'oreBed4_' + Y.lodes.map(L => L.m.x.toFixed(1) + ',' + L.m.z.toFixed(1) + ',' + ((L.m.sz || 1) < 0.5 ? 0 : 1)).join(';');
+  const key = 'oreBed6_' + Y.lodes.map(L => L.m.x.toFixed(1) + ',' + L.m.z.toFixed(1)).join(';');
   const tex = makeCanvasTex(key, N, N, ctx => {
     const px = v => (v - cx + side / 2) / side * N, pz = v => (v - cz + side / 2) / side * N, ps = v => v / side * N;
     const rr = rnd(9311 + Y.lodes.length);
     ctx.lineCap = 'round';
-    // Mineral trench joining neighbouring lodes, walked round the field so it never doubles back, and left open at a gap.
+    // Mineral trench joining neighbouring lodes, walked round the field so it never doubles back, broken at a depth step.
     // Round joins: the lodes lie at uneven depths and a wide mitred line threw dark spikes out of every bend
     const seq = Y.lodes.slice().sort((a, b) => Math.atan2(a.m.x, a.m.z) - Math.atan2(b.m.x, b.m.z));
-    const solid = L => (L.m.sz || 1) >= 0.5;
     ctx.lineJoin = 'round';
-    for (const [col, wide] of [['rgba(34,27,22,0.82)', 1.65], ['rgba(186,104,22,0.32)', 0.55]]) {
+    for (const [col, wide] of [['rgba(34,27,22,0.82)', 1.65], ['rgba(118,72,176,0.34)', 0.55]]) {
       ctx.strokeStyle = col; ctx.lineWidth = ps(wide);
       ctx.beginPath();
-      seq.forEach((L, i) => i && solid(L) && solid(seq[i - 1]) && Math.hypot(L.m.x - seq[i - 1].m.x, L.m.z - seq[i - 1].m.z) < 3.2 ? ctx.lineTo(px(L.m.x), pz(L.m.z)) : ctx.moveTo(px(L.m.x), pz(L.m.z)));
+      seq.forEach((L, i) => i && Math.hypot(L.m.x - seq[i - 1].m.x, L.m.z - seq[i - 1].m.z) < 3.2 ? ctx.lineTo(px(L.m.x), pz(L.m.z)) : ctx.moveTo(px(L.m.x), pz(L.m.z)));
       ctx.stroke();
     }
     for (const L of Y.lodes) {
@@ -4211,7 +4233,7 @@ function oreBedMesh(Y) {
       // Subtle warm ore-fleck halo on the cutting ground in front of its crystal face
       const ax = px(L.m.x + L.fx * (L.vr + 0.3)), az = pz(L.m.z + L.fz * (L.vr + 0.3)), ar = ps(0.8);
       const ag = ctx.createRadialGradient(ax, az, 0, ax, az, ar);
-      ag.addColorStop(0, 'rgba(198,120,26,0.22)'); ag.addColorStop(1, 'rgba(198,120,26,0)');
+      ag.addColorStop(0, 'rgba(76,150,178,0.22)'); ag.addColorStop(1, 'rgba(76,150,178,0)');
       ctx.fillStyle = ag; ctx.beginPath(); ctx.arc(ax, az, ar, 0, Math.PI * 2); ctx.fill();
     }
     const img = ctx.getImageData(0, 0, N, N).data;   // fine basalt grit and delicate metallic ore dust on the bed
@@ -4219,7 +4241,7 @@ function oreBedMesh(Y) {
       const x = rr() * N, z = rr() * N;
       if (img[((z | 0) * N + (x | 0)) * 4 + 3] < 55) continue;
       const glint = rr() < 0.22, s = (glint ? 0.9 : 1.0) + rr() * 1.3;
-      ctx.fillStyle = glint ? (rr() < 0.4 ? 'rgba(255,204,76,0.85)' : 'rgba(218,128,28,0.80)') : rr() < 0.5 ? 'rgba(24,20,18,0.78)' : 'rgba(94,84,74,0.62)';
+      ctx.fillStyle = glint ? (rr() < 0.4 ? 'rgba(150,220,232,0.85)' : rr() < 0.5 ? 'rgba(174,118,226,0.80)' : 'rgba(222,104,156,0.80)') : rr() < 0.5 ? 'rgba(24,20,18,0.78)' : 'rgba(94,84,74,0.62)';
       ctx.fillRect(x, z, s, s);
     }
   });
@@ -4506,15 +4528,16 @@ function lodeLay(rulesMins, seed, pattern) {
   const reach = SNS.LODE_REACH || 0.39;
   const spot = m => { const d = m.r * 1.12 + reach; return [m.x + Math.cos(m.fa) * d, m.z + Math.sin(m.fa) * d]; };
   const room = (a, b) => { const p = spot(a), q = spot(b); return [Math.hypot(p[0] - q[0], p[1] - q[1]), Math.hypot(p[0] - b.x, p[1] - b.z), Math.hypot(q[0] - a.x, q[1] - a.z)]; };
-  // Each shape says, for a clump at t along the field (0 to 1): how far out it lies (d, metres, never inward) and how much
-  // of it stands (sz; under 0.5 is bare rubble, which is the gap)
+  // Each shape says, for a clump at t along the field (0 to 1): how far out it lies (d, metres, never inward) and how tall
+  // it stands (sz). FULL is a valley between two groups: lower, never bare, since a Hauler cuts at every clump
+  const FULL = 0.8;
   let plan;
   if (pat === 0) {          // twin outcrops with a gap of bare rock between, one stepped well back from the other
     const c = 0.44 + lay() * 0.12, half = 0.11 + lay() * 0.02, dA = bow > 0 ? 0 : 3.0, dB = bow > 0 ? 3.0 : 0;
     plan = t => {
-      if (Math.abs(t - c) < half) return { d: mid(dA, dB, (t - c + half) / (2 * half)), sz: 0.3 };
+      if (Math.abs(t - c) < half) return { d: mid(dA, dB, (t - c + half) / (2 * half)), sz: FULL };
       const a = t < c, u = Math.max(0, Math.min(1, a ? t / (c - half) : (t - c - half) / (1 - c - half))), h = Math.sin(Math.PI * (0.12 + 0.76 * u));
-      return { d: (a ? dA : dB) + 0.6 * h, sz: 0.55 + 0.9 * h };
+      return { d: (a ? dA : dB) + 0.6 * h, sz: 0.9 + 0.55 * h };
     };
   } else if (pat === 1) {   // three pockets on a staggered crescent, each at its own depth
     const deep = [0, 2.9, 1.1], turn = Math.floor(lay() * 3), C = [0.14, 0.5, 0.86].map(c => c + (lay() - 0.5) * 0.03), half = 0.11;
@@ -4522,22 +4545,22 @@ function lodeLay(rulesMins, seed, pattern) {
     plan = t => {
       let p = 0; for (let k = 1; k < 3; k++) if (Math.abs(t - C[k]) < Math.abs(t - C[p])) p = k;
       const u = (t - C[p]) / half;
-      if (Math.abs(u) <= 1.12) return { d: D[p] + 0.5 * Math.max(0, 1 - u * u), sz: 1.5 - 0.62 * Math.min(1, u * u) };
+      if (Math.abs(u) <= 1.12) return { d: D[p] + 0.5 * Math.max(0, 1 - u * u), sz: 1.5 - 0.45 * Math.min(1, u * u) };
       const q = Math.max(0, Math.min(2, t < C[p] ? p - 1 : p + 1));
-      return { d: (D[p] + D[q]) / 2, sz: 0.3 };
+      return { d: (D[p] + D[q]) / 2, sz: FULL };
     };
   } else {                  // a jagged reef: heavy and set back at one end, thinning and broken toward the other
     const knot = 0.52 + lay() * 0.14;
     plan = (t, i) => {
       const v = bow > 0 ? t : 1 - t, broke = Math.abs(v - knot) < 0.065;
-      return { d: 3.2 * Math.pow(1 - v, 1.4) + (v > knot ? 0.7 : 0), sz: broke ? 0.3 : Math.max(0.6, 1.62 - 1.05 * v + [0.2, -0.16, 0.04][i % 3]) };
+      return { d: 3.2 * Math.pow(1 - v, 1.4) + (v > knot ? 0.7 : 0), sz: broke ? FULL : Math.max(1.0, 1.64 - 0.8 * v + [0.2, -0.16, 0.04][i % 3]) };
     };
   }
   const out = rulesMins.map(m => Object.assign({}, m)), want = [], k = [];
   const order = rulesMins.map((m, i) => i).sort((a, b) => Math.atan2(rulesMins[a].x, rulesMins[a].z) - Math.atan2(rulesMins[b].x, rulesMins[b].z));
   order.forEach((i, rank) => {
     const P = plan(n > 1 ? rank / (n - 1) : 0.5, rank), j1 = lay() - 0.5;
-    out[i].sz = P.sz < 0.5 ? P.sz : P.sz + j1 * 0.1;
+    out[i].sz = P.sz <= FULL ? FULL : Math.max(FULL + 0.15, P.sz + j1 * 0.1);
     want[i] = rulesMins[i].fa == null ? 0 : Math.max(0, P.d + j1 * 0.16);
     k[i] = 1;
   });
@@ -4558,6 +4581,12 @@ function lodeLay(rulesMins, seed, pattern) {
     if (!moved) break;
   }
   return out;
+}
+// How a clump is drawn: `stand` is the lay's height (sz), `h` the clump's own tier, `sc` its radius. Width and depth
+// never fall under 0.95 of the radius (the drum must bite), and no clump is flatter than 0.5 tall, which keeps the
+// shortest crystal of the smallest clump at twice the height of a Hauler's drum
+function lodeScale(stand, h, sc) {
+  return [sc * Math.max(0.95, Math.min(stand, 1.12)), Math.max(0.5, sc * h * Math.pow(stand, 1.15)), sc * Math.max(0.95, Math.min(stand, 1))];
 }
 // This base's field as it stands, the same for the ground, the trees, the night poles and the yard: the game's seed, which
 // base this is and the Rollback choose the lay, and neighbouring bases take different shapes
@@ -4723,11 +4752,10 @@ function layLodeYard(Y, obs, refPos, routeObs) {
     if (!L.on) continue;
     // each clump its own silhouette, size, height and yaw from the rules: the seamRig's crystal face (local -z) turns to
     // the clump's facing, where its Haulers park
-    const sc = L.vr / SEAM_R, stand = L.m.sz || 1, bare = stand < 0.5;
-    const kx = sc * (bare ? 0.55 : Math.min(stand, 1.12)), ky = sc * L.h * (bare ? 0.26 : Math.pow(stand, 1.15)), kz = sc * (bare ? 0.85 : Math.min(stand, 1));
+    const [kx, ky, kz] = lodeScale(L.m.sz || 1, L.h, L.vr / SEAM_R);
     _hQ.setFromAxisAngle(_hY, Math.atan2(-L.fx, -L.fz));
     Y.lode[L.v].setMatrixAt(n[L.v]++, _hM.compose(_hP.set(L.m.x, yardSurf(L.m.x, L.m.z), L.m.z), _hQ, _hS.set(kx, ky, kz)));
-    if (!bare) for (const q of Y.tips[L.v]) {
+    for (const q of Y.tips[L.v]) {
       const p = q.p.clone().applyMatrix4(_hM), nw = q.n.clone();
       nw.set(nw.x / kx, nw.y / ky, nw.z / kz).normalize().applyQuaternion(_hQ);
       Y.peaks.push({ p, n: nw, clump: L.i, k: (L.jit * 7.13 + L.i * 0.6180339) % 1 });
