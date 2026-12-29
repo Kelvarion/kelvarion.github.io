@@ -600,7 +600,7 @@ body:has(.box.rs-win) :is(#raidhud,#console.in-raid,#raidtip,#raidfeed){visibili
 .lland{animation:galLand .9s linear infinite}@keyframes galLand{to{stroke-dashoffset:-20}}
 .star-node.taken-now .so::after{content:'';position:absolute;inset:-8px;border-radius:50%;border:2px solid #4ade80;pointer-events:none;animation:galTaken 1.4s ease-out 4}@keyframes galTaken{from{transform:scale(.7);opacity:1}to{transform:scale(2.3);opacity:0}}
 @media(max-width:860px){.gal-pick{display:block;position:sticky;bottom:0;z-index:4;margin:8px 0 0;padding:9px 10px 10px;border-radius:var(--r-3);background:rgba(9,16,32,.97);border:1px solid #1e3a5f;box-shadow:0 -10px 26px rgba(0,0,0,.6)}
-  .gal-pick .gp-top{display:flex;align-items:center;gap:8px}.gal-pick .gp-top b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:700 var(--fs-2) "Chakra Petch",sans-serif}.gal-pick .gp-top .btn{flex:none;min-height:var(--tap);padding:2px 9px}
+  .gal-pick .gp-top{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px}.gal-pick .gp-top .chip{flex:0 0 auto;max-width:100%;white-space:normal;text-align:left;line-height:1.25}.gal-pick .gp-top b{flex:1 1 8ch;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:700 var(--fs-2) "Chakra Petch",sans-serif}.gal-pick .gp-top .btn{flex:none;min-height:var(--tap);padding:2px 9px}
   .gal-pick .gwho{margin:3px 0 6px}.gal-pick .gprim{margin:0;padding:0;border:0;background:none}.gal-pick .gprim .btn{width:100%}.gal-pick .gprim .gband{margin-bottom:5px}}
 @media(max-width:860px){.scr-side.gal-side{grid-row:auto;position:relative;top:auto}}
 @media(max-width:600px){.gal-map .star-node.lien{transform:translate(-50%,-13px)}.gal-map .star-node.lien .star-orb{width:18px;height:18px}.gal-pager{right:auto;left:6px;top:86px}.gal-pager .btn{min-height:var(--tap);padding:2px 9px}}
@@ -2057,6 +2057,7 @@ button.ra-row{cursor:pointer}
 .ra-row b{font:700 var(--fs-2) "Chakra Petch",sans-serif;color:#fff;text-align:right}
 .ra-row small{color:#86efac;font-size:var(--fs-1);text-align:right}
 .band-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 8px}
+.band-row .band-chip{max-width:100%;white-space:normal;text-align:left;line-height:1.25}
 .band-why{flex:1 1 160px;line-height:1.35}
 .glossary{display:grid;grid-template-columns:max-content 1fr;gap:6px 14px;margin:6px 0}
 .glossary dt{font:700 var(--fs-1) "Chakra Petch",sans-serif;color:#e0f7ff}
@@ -2815,7 +2816,10 @@ html[data-textsize="115"] .bc-btn .lbl-s,html[data-textsize="130"] .bc-btn .lbl-
 .store-restore-row{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:10px;padding-top:8px;border-top:1px solid rgba(255,255,255,.08)}
 /* Ruling 250: Star Chart Faction Threat / Doctrine / Counter Card */
 .fac-intel-card{--fc:var(--threat);margin:8px 0;padding:9px 11px;border-radius:var(--r-2);border:1.5px solid color-mix(in srgb,var(--fc) 60%,transparent);border-left:4px solid var(--fc);background:linear-gradient(180deg,color-mix(in srgb,var(--fc) 14%,#10192e),rgba(10,16,30,.92))}
-.fac-intel-card .fic-head{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:5px;font:700 var(--fs-1) "Chakra Petch",sans-serif;color:#fff}
+.fac-intel-card .fic-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 8px;margin-bottom:5px;font:700 var(--fs-1) "Chakra Petch",sans-serif;color:#fff}
+.fac-intel-card .fic-head>span:first-child{min-width:0}
+.fac-intel-card .fic-head .chip{flex:0 0 auto;max-width:100%;white-space:normal;text-align:left;line-height:1.25;padding:3px 9px;border-radius:12px}   /* a long threat name takes its own line, and wraps inside its pill: it never runs out of it */
+.gal-side .hd .aside>.chip{white-space:normal;max-width:100%;text-align:left;line-height:1.25}   /* a header badge in the narrow panel wraps inside its pill too */
 .fac-intel-card .fic-row{font-size:var(--fs-1);line-height:1.38;color:#dbeafe;margin:3px 0}
 .fac-intel-card .fic-row b{color:var(--fc);text-transform:uppercase;letter-spacing:.04em;font-size:var(--fs-1);margin-right:4px}
 .fac-intel-card .fic-row.cnt b{color:var(--good)}
@@ -3068,7 +3072,7 @@ body.clock-on #raidtip{display:none!important}
 .gal-world .star-node.nolabel b,.gal-world .star-node.nolabel small,.gal-world .star-node.nochip small{visibility:hidden}
 </style>
 <link rel="stylesheet" href="ui_theme_v2.css?v=49">
-<link rel="stylesheet" href="comms.css?v=28">
+<link rel="stylesheet" href="comms.css?v=29">
 <link rel="stylesheet" href="basebar.css?v=15">
 <script src="textsize.js?v=2"></script>
 <script src="motion.js?v=1"></script>
@@ -3139,7 +3143,7 @@ body.clock-on #raidtip{display:none!important}
 <div id="modal"></div>
 <div id="rotategate" role="dialog" aria-modal="true" aria-labelledby="rg-title" hidden></div>
 
-<script>window.SNS_VERSION = '0.9.0-beta.60'; // the one version number: title screen corner, Settings, Help; tools/build_release.py names the zip and butler --userversion from it
+<script>window.SNS_VERSION = '0.9.0-beta.62'; // the one version number: title screen corner, Settings, Help; tools/build_release.py names the zip and butler --userversion from it
 window.SNS_RELEASE = true; // tools/build_release.py sets this to true in dist/: dev URL hooks are ignored, Time Lapse and Developer Tools are hidden
 if (!window.SNS_RELEASE && /[?&]hud=0(?:&|$)/.test(location.search)) document.documentElement.classList.add('hud-off');   // store-art capture mode (R268/run:825): the 3D scene alone, no interface; source builds only
 window.SNS_GA = {"key": "760a1688bff15b009274dd2e0d2b4bcb", "secret": "e4b88e31570b27232497f1637a22500ad28e81c9"}; // tools/build_release.py fills this from tools/ga_keys.json (git-ignored): anonymous opt-in stats, release builds only
