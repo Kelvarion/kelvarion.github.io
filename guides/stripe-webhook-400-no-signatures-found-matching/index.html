@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stripe webhook 400: "No signatures found matching the expected signature"</title>
+<meta name="description" content="The exact Stripe webhook errors and what causes each, a local signing test that separates a changed body from a wrong secret, and handlers for Express, Next.js and edge.">
+<link rel="canonical" href="https://kelvarionworks.com/guides/stripe-webhook-400-no-signatures-found-matching/">
+<meta property="og:title" content="Stripe webhook 400: &quot;No signatures found matching the expected signature&quot;">
+<meta property="og:description" content="The exact Stripe webhook errors and what causes each, a local signing test that separates a changed body from a wrong secret, and handlers for Express, Next.js and edge.">
+<meta property="og:image" content="https://kelvarionworks.com/assets/og.png">
+<meta property="og:url" content="https://kelvarionworks.com/guides/stripe-webhook-400-no-signatures-found-matching/">
+<meta property="og:type" content="article">
+<link rel="stylesheet" href="../../assets/site.css">
+<script type="application/ld+json">
+{"@context": "https://schema.org", "@type": "Article", "headline": "Stripe webhook 400: \"No signatures found matching the expected signature\"", "datePublished": "2026-12-28", "dateModified": "2026-12-28", "author": {"@type": "Organization", "name": "Kelvarion"}, "publisher": {"@type": "Organization", "name": "Kelvarion"}}
+</script>
+<script defer src="/kw.js"></script><script type="application/ld+json" data-ld="faq">{"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "Why do I get \"No signatures found matching the expected signature for payload\"?", "acceptedAnswer": {"@type": "Answer", "text": "Either the request body was changed before verification, or the signing secret is not the one for this endpoint and mode, or the secret has quotes or a newline around it. A test event signed locally and sent to the route shows which side to look at."}}, {"@type": "Question", "name": "How do I get the raw body for a Stripe webhook in Express?", "acceptedAnswer": {"@type": "Answer", "text": "Use express.raw({ type: \"application/json\" }) on the webhook route and register it before any express.json() middleware."}}, {"@type": "Question", "name": "Does Stripe follow redirects for webhooks?", "acceptedAnswer": {"@type": "Answer", "text": "No. Stripe treats a 3xx response as a failed delivery. Register the URL the redirect leads to."}}]}</script>
+<link rel="stylesheet" href="/assets/kwbar.css" id="kwbar-css"><link rel="stylesheet" href="/assets/phone.css" id="phone-css"></head>
+<body><div class="kwbar" role="region" aria-label="Current offers"><a class="kwbar-lead" href="/aeo/" data-track="offerbar_click" data-track-meta="aeo">Stuck in a Lovable/Bolt/Cursor/Expo loop? $80 fixed bug or $95 store rejection fix. Stripe or Fiverr Escrow, async</a><a href="/landlords/" data-track="offerbar_click" data-track-meta="landlords">Free landlord calculators and Excel Lites</a><a href="https://itch.io/s/235184?utm_source=site&amp;utm_campaign=winter_sale_70&amp;utm_content=offerbar" data-track="itch_click" data-track-meta="offerbar" target="_blank" rel="noopener">70% off Godot 4 sale, ends Jan 5</a></div>
+<header class="nav"><nav class="wrap" aria-label="Main"><a class="logo" href="/"><svg viewBox="0 0 1024 1024" aria-hidden="true"><defs><radialGradient id="kwbg" cx="35%" cy="28%" r="78%"><stop offset="0%" stop-color="#142437"/><stop offset="55%" stop-color="#0B121D"/><stop offset="100%" stop-color="#070B12"/></radialGradient><linearGradient id="kwac" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#5EEAD4"/><stop offset="52%" stop-color="#2DD4BF"/><stop offset="100%" stop-color="#0EA5E9"/></linearGradient><linearGradient id="kwst" x1="0%" y1="0%" x2="0%" y2="100%"><stop offset="0%" stop-color="#FFFFFF"/><stop offset="100%" stop-color="#DCE7F3"/></linearGradient></defs><rect width="1024" height="1024" rx="120" fill="url(#kwbg)"/><polygon points="296,248 408,248 408,776 296,776" fill="url(#kwst)"/><polygon points="654,248 776,248 570,504 448,504" fill="url(#kwac)"/><polygon points="448,520 570,520 776,776 654,776" fill="url(#kwst)"/></svg>Kelvarion<span>Works</span></a><input type="checkbox" id="nvt" class="nvt" aria-label="Open menu"><span class="burger" aria-hidden="true"><span></span></span><div class="navlinks"><a href="/trades/">Trades &amp; Contractors</a><a href="/extensions/">Extensions</a><a href="/landlords/">Landlords</a><a href="/studio/">Web Studio</a><a href="/fix/">Fix It</a><a href="/assets/">Game Assets</a><a href="/about/">About</a></div></nav></header>
+<main class="article" style="overflow-wrap:anywhere">
+<h1>Stripe webhook 400: "No signatures found matching the expected signature"</h1>
+<p class="lede">Read the exact message first, then sign a test event yourself to learn whether the body or the secret is at fault.</p>
+<p class="cta"><a class="btn" href="/aeo/#request" data-track="aeo_request_click" data-track-meta="guide-webhook-400">Send me the error (free)</a></p>
+<p class="note">Want the cause and the change to make today? <a href="https://buy.stripe.com/dRm14nfTF9pI8R47ws0sU09" rel="noopener" data-track="stripe_click" data-track-meta="guide-webhook-400-19">$19 written diagnosis, same day</a>, credited toward the fix. Send the error first, so we have it when you pay. I answer in writing, by email. &ndash; Nick, Kelvarion Works</p>
+<p class="note">Published December 28, 2026</p>
+<h2>Which message do you have?</h2>
+<p>We produced each of these with <code>stripe</code> 23.4.0 for Node on December 28, 2026.</p>
+<ul>
+<li><code>Webhook payload must be provided as a string or a Buffer</code> (&ldquo;Payload was provided as a parsed JavaScript object instead&rdquo;): a JSON parser ran before your handler.</li>
+<li><code>No signatures found matching the expected signature for payload</code>: the body changed on the way (parsed and written out again, or even one added newline), or the secret is not this endpoint's (another endpoint, test instead of live, the CLI's), or the secret has quotes or a newline around it.</li>
+<li><code>No stripe-signature header value was provided</code>: the request did not come from Stripe, or something in front of your app drops the header.</li>
+<li><code>Timestamp outside the tolerance zone</code>: an old request was replayed, or the server clock is wrong. The library allows five minutes by default.</li>
+<li><code>SubtleCryptoProvider cannot be used in a synchronous context</code>: you are on an edge runtime. Use <code>constructEventAsync</code>.</li>
+</ul>
+<p>A changed body and a wrong secret give the same message. The next step tells you where to look.</p>
+<h2>Sign your own test event and send it to the route</h2>
+<p>This signs a small event locally, so no Stripe account or API call is involved. Run it against a test deployment, with <code>WHSEC</code> set to the signing secret you copy from that endpoint's page in Stripe.</p>
+<pre style="overflow:auto"><code>// sign-test.mjs
+import Stripe from 'stripe';
+
+const stripe = new Stripe('sk_test_not_used'); // signing is local, no API call
+const payload = JSON.stringify({ id: 'evt_local_test', type: 'ping' }, null, 2);
+const header = stripe.webhooks.generateTestHeaderString({ payload, secret: process.env.WHSEC });
+
+const res = await fetch(process.env.WEBHOOK_URL, {
+  method: 'POST',
+  headers: { 'content-type': 'application/json', 'stripe-signature': header },
+  body: payload,
+});
+console.log(res.status, await res.text());</code></pre>
+<ul>
+<li><strong>200:</strong> your route keeps the raw body, and the server holds this secret. Check that real events go to this URL, from this mode (test or live).</li>
+<li><strong>400:</strong> either something rewrites the body, or the server reads a different secret. Run it again with the value the server itself holds: a 200 then means the body is fine and the secret is the wrong one.</li>
+</ul>
+<h2>Express</h2>
+<p>The raw parser must run for this route before any JSON parser. With <code>app.use(express.json())</code> above it, we got a 400 and the &ldquo;parsed JavaScript object&rdquo; message.</p>
+<pre style="overflow:auto"><code>app.post('/webhook', express.raw({ type: 'application/json' }), (req, res) =&gt; {
+  let event;
+  try {
+    event = stripe.webhooks.constructEvent(
+      req.body, req.get('stripe-signature'), process.env.STRIPE_WEBHOOK_SECRET);
+  } catch (err) {
+    console.error(err.message);
+    return res.sendStatus(400);
+  }
+  res.sendStatus(200);
+});
+
+app.use(express.json()); // after the webhook route</code></pre>
+<h2>Next.js App Router</h2>
+<p>Read the body once, as text. Do not call <code>request.json()</code> first.</p>
+<pre style="overflow:auto"><code>export async function POST(request) {
+  const raw = await request.text();
+  const sig = request.headers.get('stripe-signature');
+  let event;
+  try {
+    event = stripe.webhooks.constructEvent(raw, sig, process.env.STRIPE_WEBHOOK_SECRET);
+  } catch (err) {
+    return new Response(err.message, { status: 400 });
+  }
+  return new Response(null, { status: 200 });
+}</code></pre>
+<h2>Next.js Pages Router</h2>
+<p>Turn the built-in body parser off and read the stream yourself. The <code>config</code> export does nothing in the App Router.</p>
+<pre style="overflow:auto"><code>export const config = { api: { bodyParser: false } };
+
+export default async function handler(req, res) {
+  const chunks = [];
+  for await (const chunk of req) chunks.push(chunk);
+  try {
+    stripe.webhooks.constructEvent(Buffer.concat(chunks),
+      req.headers['stripe-signature'], process.env.STRIPE_WEBHOOK_SECRET);
+  } catch (err) {
+    return res.status(400).send(err.message);
+  }
+  res.status(200).end();
+}</code></pre>
+<h2>Edge runtimes and workers</h2>
+<pre style="overflow:auto"><code>const cryptoProvider = Stripe.createSubtleCryptoProvider();
+
+const event = await stripe.webhooks.constructEventAsync(
+  await request.text(), request.headers.get('stripe-signature'),
+  secret, undefined, cryptoProvider);</code></pre>
+<p>On Supabase Edge Functions there is a second trap, the JWT check: see <a href="/guides/fix-lovable-bolt-stripe-webhook-signature-failed/">the Lovable, Bolt and Cursor guide</a>.</p>
+<h2>Not a signature problem: 3xx and 401</h2>
+<p>Stripe counts a redirect as a failed delivery, so register the exact final URL: watch for a trailing slash, or a move from the bare domain to <code>www</code>. A 401 means an auth check ran first. In Next.js, leave the webhook path out of the matcher in <code>middleware.ts</code> (named <code>proxy.ts</code> from Next.js 16).</p>
+<h2>After it verifies</h2>
+<p>Stripe retries a failed live delivery for up to three days and can send an event more than once. Save the event ID before you act on it, and return 200 for one you have handled.</p>
+<p class="note">Sources, read December 28, 2026: Stripe on <a href="https://docs.stripe.com/webhooks">webhooks</a> and <a href="https://docs.stripe.com/webhooks/signature">signature verification errors</a>; Next.js on <a href="https://nextjs.org/docs/app/api-reference/file-conventions/proxy">proxy</a>.</p>
+<p class="note">Related: <a href="/tools/webhook-hmac-signature-tester/">Check a Stripe-Signature in the browser</a> (test secrets only) &middot; <a href="/guides/fix-lovable-bolt-cors-500-edge-function-error/">CORS error or 500 from a Supabase Edge Function</a></p>
+<section id="faq">
+<h2>Questions people ask</h2>
+<h3>Why do I get "No signatures found matching the expected signature for payload"?</h3>
+<p>Either the request body was changed before verification, or the signing secret is not the one for this endpoint and mode, or the secret has quotes or a newline around it. A test event signed locally and sent to the route shows which side to look at.</p>
+<h3>How do I get the raw body for a Stripe webhook in Express?</h3>
+<p>Use express.raw({ type: "application/json" }) on the webhook route and register it before any express.json() middleware.</p>
+<h3>Does Stripe follow redirects for webhooks?</h3>
+<p>No. Stripe treats a 3xx response as a failed delivery. Register the URL the redirect leads to.</p>
+</section>
+<aside class="card"><h2>Still 400?</h2><p>Send the exact error text, your route file with secrets removed, and where it is hosted. One bug is $80, fixed in 2 days. We work on a copy, Stripe in test mode only. Never send live keys or signing secrets.</p><a class="btn" href="/aeo/#request" data-track="aeo_request_click" data-track-meta="guide-webhook-400-end">Send me the error (free)</a> <a class="btn ghost" href="https://buy.stripe.com/dRm14nfTF9pI8R47ws0sU09" rel="noopener" data-track="stripe_click" data-track-meta="guide-webhook-400-end-19">$19 written diagnosis</a></aside>
+</main>
+<footer><div class="fcols"><div><p>Products</p><a href="/proof-packet/">Proof Packet</a><a href="/client-audit/">Client Audit</a><a href="/extensions/">All browser extensions</a><a href="/studio/">Web Studio</a><a href="/fix/">Site and app rescue</a><a href="/trades/quote/">Free trade quote builder</a><a href="/landlords/">Free landlord tools</a></div><div><p>Directories</p><a href="/assets/">Game and dev assets</a><a href="/apify/">Apify data</a><a href="/roblox/">Roblox Studio tools</a><a href="/games/">Free browser games</a><a href="/plugins/">WordPress and Shopify plugins</a><a href="/apps/">Android apps (in testing)</a></div><div><p>Tools and guides</p><a href="/tools/">Free tools</a><a href="/trades/">Contractor calculators</a><a href="/freelancers/">Freelancer tax tools</a><a href="/sellers/">Seller margin tools</a><a href="/guides/">Guides</a><a href="/compare/">Comparisons</a></div><div><p>Company</p><a href="/about/">About</a><a href="/privacy/">Website privacy</a><a href="https://www.linkedin.com/company/147137014/">LinkedIn</a><a href="mailto:hello@kelvarionworks.com">hello@kelvarionworks.com</a></div></div>Kelvarion · <a href="../">More guides</a> · <a href="mailto:hello@kelvarionworks.com">hello@kelvarionworks.com</a></footer>
+</body>
+</html>
