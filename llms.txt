@@ -112,6 +112,7 @@
 - [Shopify product page checklist: what to fix before you send traffic](https://kelvarionworks.com/guides/shopify-product-page-checklist/): A practical checklist for ecommerce product pages: clarity, trust links, images and alt text, search and sharing tags, product structured data and mobile basics, with how to check each one by hand.
 - [How to stop opening distracting websites on autopilot (a practical plan)](https://kelvarionworks.com/guides/stop-opening-distracting-websites-on-autopilot/): Why your hand opens the same sites mid-task, and a step-by-step plan to break the habit: spot your triggers, add friction, write if-then plans, schedule real breaks and recover from slips. Works with or without an extension.
 - [How to write a website audit report for a client (with a checklist)](https://kelvarionworks.com/guides/website-audit-report-for-clients/): A practical structure for website audit reports that clients actually read: what to check for SEO and accessibility, how to prioritize, how to word each issue, and a ready-to-use outline.
+- [Home inventory after the holidays: list gifts and what you own](https://kelvarionworks.com/guides/home-inventory-after-the-holidays/): What to write down for new things and gifts, room by room in one evening, with a one-page checklist to print and links to the state insurance pages behind it.
 
 ## Comparisons
 
