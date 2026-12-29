@@ -685,7 +685,7 @@
     if (isCrew(fid)) { crewStart(); return; }
     const e = E(), c = C();
     c.calls[fid] = (c.calls[fid] || 0) + 1;
-    if (e && e.broken) { say([words().EMPTY], { you: '' }, () => answers([{ say: sig('bye'), tag: 'Close', go: () => close() }])); return; }
+    if (e && e.broken) { say([words().EMPTY], { you: '' }, () => answers([{ say: '...', tag: 'Close', go: () => close() }])); return; }
     if (fid === 'static' && SNSx().sevWay && SNSx().sevWay(s)) c.met[fid] = 1;   // after The Severance they have spoken
     if (!c.met[fid]) { firstWords(); return; }
     const g = greeting(SNSx(), s, fid);

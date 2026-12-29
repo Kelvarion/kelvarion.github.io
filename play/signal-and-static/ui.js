@@ -1122,7 +1122,14 @@ const NUM_WORD = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', '
 const chartLineHtml = () => {
   if (SNS.galaxyOpen(S)) return '';
   const n = SNS.kerrosLeft(S), held = SNS.offworldHeld(S), again = (S.rollbacks || 0) > 0 || held > 0;
-  return `<div class="small wp-chart" style="margin:0 0 6px">${ico('route')} The <b>Star Chart</b> opens ${again ? 'again ' : ''}when all ${SNS.KERROS_BASES} are online: <b class="num">${n}</b> to go.${held ? ` Your ${held} system${held === 1 ? '' : 's'} out there keep${held === 1 ? 's' : ''} paying.` : ''}</div>`;
+  return `<div class="small wp-chart">${ico('route')} The <b>Star Chart</b> opens ${again ? 'again ' : ''}when all ${SNS.KERROS_BASES} are online: <b class="num">${n}</b> to go.${held ? ` Your ${held} system${held === 1 ? '' : 's'} out there keep${held === 1 ? 's' : ''} paying.` : ''}</div>`;
+};
+// The one base left on Kerros says what taking it does, on its card and in the goal bar (28 Dec 2026)
+const lastKerrosBase = () => !SNS.galaxyOpen(S) && SNS.kerrosLeft(S) === 1 ? (S.worldBases || []).find(b => !b.cleared) : null;
+const chartAgain = () => (S.rollbacks || 0) > 0 || SNS.offworldHeld(S) > 0;
+const finalBaseHtml = base => {
+  const f = lastKerrosBase();
+  return f && f.id === base.id ? `<div class="small wp-chart wp-final">${ico('route')} <b>Final Kerros base:</b> clearing it ${chartAgain() ? 'reopens' : 'opens'} the <b>Star Chart</b>${S.kerrosPaid ? '' : ' (+5 Beryl)'}.</div>` : '';
 };
 const mulTxt = v => '×' + String(+(+v).toFixed(2));
 // The first time a system opens, one card says what it does, what feeds it and what it feeds
@@ -3910,6 +3917,15 @@ function podsWaiting() { return Array.isArray(S.supplyPods) ? S.supplyPods.lengt
 // The goal bar points at the next decision, in this order: an open siege, the next base the squads can beat,
 // something buildable that matters, Rollback when it pays, then the Pipeline milestones.
 function nextGoal() {
+  const g = goalNow();
+  if (g && lastKerrosBase()) {
+    const line = `Final Kerros base · ${chartAgain() ? 'reopens' : 'unlocks'} the Star Chart`;
+    g.sub = `${line}. ${g.sub}`;
+    if (!g.siege && !g.repo) g.finale = line;   // a red goal keeps its own readout: there the line is in the tooltip only
+  }
+  return g;
+}
+function goalNow() {
   const go = (lbl, attrs) => `<button class="btn primary" ${attrs}>${lbl}</button>`;
   if (S.siege) {
     // 7 Dec 2026 (owner: "I didn't know I was actively being sieged"): a state, not a goal. The bar says it is happening,
@@ -4101,8 +4117,10 @@ function renderMission() {
   if (besieged) siegeLive(mp);
   const readout = mp.querySelector('.g-title b'), description = mp.querySelector('.g-hint');
   if (readout.textContent !== status) readout.textContent = status;
-  if (description.textContent !== hint) {
-    description.textContent = hint;
+  const shown = (next && next.finale) || hint;   // the guide pill shows no hint, except the last base's line
+  mp.classList.toggle('finale', !!(next && next.finale));
+  if (description.textContent !== shown || description.title !== hint) {
+    description.textContent = shown;
     description.title = hint;
     mp.title = hint;
   }
@@ -6638,6 +6656,7 @@ function renderWorldPanel(c) {
         ${b.cleared && !b.test ? '' : wpRead(b)}
         ${b.test || b.cleared ? '' : counterTipHtml(b) + raidEliteHtml(b) + hardHtml(b)}
         ${raidScoutButton(b, ready, loadCnt, 'top')}
+        ${finalBaseHtml(b)}
         ${b.test || b.cleared ? '' : `<div class="wp-loot" title="Inside (+25% for every structure overwritten intact)"><span class="small mute">Inside</span><div class="chips">${Object.entries(SNS.raidLootPreview(S, b, raidHard)).filter(([, v]) => v > 0).map(([k, v]) => `<span class="chip">${rc(k, '+' + fmt(v))}</span>`).join('')}</div></div>`}
         ${nb ? `<div class="small wp-node" title="${esc(nb.text)}"><b style="color:#6ee7b7">Signal Node:</b> ${esc(nb.text)}</div>` : ''}
         ${b.test || b.cleared ? '' : `<div class="small wp-gain">${esc(SNS.nodeText(S))}</div>`}
