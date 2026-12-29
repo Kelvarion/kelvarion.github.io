@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Next.js on Vercel: NEXT_REDIRECT in try/catch, 504 timeouts and hydration errors</title>
+<meta name="description" content="Works locally but not on Vercel? Fix a redirect() swallowed by try/catch, 504 FUNCTION_INVOCATION_TIMEOUT and React hydration errors. Tested code.">
+<link rel="canonical" href="https://kelvarionworks.com/guides/fix-nextjs-vercel-next-redirect-504-timeout-hydration/">
+<meta property="og:title" content="Next.js on Vercel: NEXT_REDIRECT in try/catch, 504 timeouts and hydration errors">
+<meta property="og:description" content="Works locally but not on Vercel? Fix a redirect() swallowed by try/catch, 504 FUNCTION_INVOCATION_TIMEOUT and React hydration errors. Tested code.">
+<meta property="og:image" content="https://kelvarionworks.com/assets/og/rescue.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta property="og:url" content="https://kelvarionworks.com/guides/fix-nextjs-vercel-next-redirect-504-timeout-hydration/">
+<meta property="og:type" content="article">
+<link rel="stylesheet" href="../../assets/site.css">
+<script type="application/ld+json">
+{"@context": "https://schema.org", "@graph": [{"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Kelvarion Works", "item": "https://kelvarionworks.com/"}, {"@type": "ListItem", "position": 2, "name": "Guides", "item": "https://kelvarionworks.com/guides/"}, {"@type": "ListItem", "position": 3, "name": "Next.js on Vercel: NEXT_REDIRECT in try/catch, 504 timeouts and hydration errors", "item": "https://kelvarionworks.com/guides/fix-nextjs-vercel-next-redirect-504-timeout-hydration/"}]}, {"@type": "Article", "headline": "Next.js on Vercel: NEXT_REDIRECT in try/catch, 504 timeouts and hydration errors", "datePublished": "2026-12-28", "dateModified": "2026-12-28", "author": {"@type": "Organization", "@id": "https://kelvarionworks.com/#org", "name": "Kelvarion Works"}, "publisher": {"@type": "Organization", "@id": "https://kelvarionworks.com/#org", "name": "Kelvarion Works"}}, {"@type": "HowTo", "name": "Fix Next.js redirect, timeout and hydration errors on Vercel", "step": [{"@type": "HowToStep", "name": "Move the redirect", "text": "Call redirect() outside try/catch, or call unstable_rethrow(err) first in the catch."}, {"@type": "HowToStep", "name": "Find the stuck call", "text": "Filter Runtime Logs for status 504, check outgoing requests and add timeouts."}, {"@type": "HowToStep", "name": "Match server and browser", "text": "Set browser-only values in useEffect after the first render."}]}, {"@type": "Service", "name": "Next.js and Vercel bug fix", "provider": {"@id": "https://kelvarionworks.com/#org"}, "offers": [{"@type": "Offer", "name": "Same-day written diagnosis", "price": "19", "priceCurrency": "USD", "url": "https://kelvarionworks.com/aeo/#diagnosis"}, {"@type": "Offer", "name": "One app bug fixed", "price": "80", "priceCurrency": "USD", "url": "https://kelvarionworks.com/aeo/#appfix"}]}]}
+</script>
+<script defer src="/kw.js"></script><script type="application/ld+json" data-ld="faq">{"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "Why does Next.js throw NEXT_REDIRECT in my login action?", "acceptedAnswer": {"@type": "Answer", "text": "redirect() works by throwing. A catch block around it takes the throw, so call redirect() after the block or call unstable_rethrow first in the catch."}}, {"@type": "Question", "name": "How do I fix a 504 FUNCTION_INVOCATION_TIMEOUT on Vercel?", "acceptedAnswer": {"@type": "Answer", "text": "Find the call that does not return, give it its own timeout, and only then raise maxDuration within your plan."}}, {"@type": "Question", "name": "Why does React say hydration failed after deploying?", "acceptedAnswer": {"@type": "Answer", "text": "The server rendered something different from the browser, for example a date, a random number or a window check. Render the same first, then update in an effect."}}]}</script>
+<link rel="stylesheet" href="/assets/kwbar.css" id="kwbar-css"><link rel="stylesheet" href="/assets/phone.css" id="phone-css"></head>
+<body><div class="kwbar" role="region" aria-label="Current offers"><a class="kwbar-lead" href="/aeo/#diagnosis" data-track="offerbar_click" data-track-meta="rescue-19">$19 written diagnosis, credited &middot; $80 app bug fix &middot; $95 store rejection fix &middot; in writing, by Nick</a><a href="/aeo/#request" data-track="offerbar_click" data-track-meta="rescue-free-check">Free check first</a></div>
+<header class="nav"><nav class="wrap" aria-label="Main"><a class="logo" href="/"><svg viewBox="0 0 1024 1024" aria-hidden="true"><defs><radialGradient id="kwbg" cx="35%" cy="28%" r="78%"><stop offset="0%" stop-color="#142437"/><stop offset="55%" stop-color="#0B121D"/><stop offset="100%" stop-color="#070B12"/></radialGradient><linearGradient id="kwac" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#5EEAD4"/><stop offset="52%" stop-color="#2DD4BF"/><stop offset="100%" stop-color="#0EA5E9"/></linearGradient><linearGradient id="kwst" x1="0%" y1="0%" x2="0%" y2="100%"><stop offset="0%" stop-color="#FFFFFF"/><stop offset="100%" stop-color="#DCE7F3"/></linearGradient></defs><rect width="1024" height="1024" rx="120" fill="url(#kwbg)"/><polygon points="296,248 408,248 408,776 296,776" fill="url(#kwst)"/><polygon points="654,248 776,248 570,504 448,504" fill="url(#kwac)"/><polygon points="448,520 570,520 776,776 654,776" fill="url(#kwst)"/></svg>Kelvarion<span>Works</span></a><input type="checkbox" id="nvt" class="nvt" aria-label="Open menu"><span class="burger" aria-hidden="true"><span></span></span><div class="navlinks"><a href="/trades/">Trades &amp; Contractors</a><a href="/extensions/">Extensions</a><a href="/landlords/">Landlords</a><a href="/studio/">Web Studio</a><a href="/aeo/">Fix It</a><a href="/assets/">Game Assets</a><a href="/about/">About</a></div></nav></header>
+<main class="article" style="overflow-wrap:anywhere">
+<h1>Next.js on Vercel: NEXT_REDIRECT in try/catch, 504 timeouts and hydration errors</h1>
+<p class="lede">Three different errors with three different fixes. Find yours by the message.</p>
+<p class="cta"><a class="btn" href="/aeo/#request" data-track="aeo_request_click" data-track-meta="guide-next">Send me the error (free)</a></p>
+<p class="note">Want the cause and the change to make today? <a href="https://buy.stripe.com/dRm14nfTF9pI8R47ws0sU09" rel="noopener" data-track="stripe_click" data-track-meta="guide-next-19">$19 written diagnosis, same day</a>, credited toward the fix. Send the error first, so we have it when you pay. I answer in writing, by email. &ndash; Nick, Kelvarion Works</p>
+<p class="note">Published December 28, 2026</p>
+<h2>NEXT_REDIRECT is logged and the user stays put</h2>
+<p><code>redirect()</code> works by throwing. A <code>try/catch</code> around it receives that throw, so the navigation never happens:</p>
+<pre style="overflow:auto"><code>try {
+  await signIn(formData)
+  redirect('/dashboard')
+} catch (err) {
+  return { error: 'Sign-in failed' }   // also catches the redirect
+}</code></pre>
+<p>Either call <code>redirect()</code> after the block, as the Next.js docs say:</p>
+<pre style="overflow:auto"><code>try {
+  await signIn(formData)
+} catch (err) {
+  return { error: 'Sign-in failed' }
+}
+redirect('/dashboard')</code></pre>
+<p>or pass Next.js's own throws on at the top of the catch:</p>
+<pre style="overflow:auto"><code>import { redirect, unstable_rethrow } from 'next/navigation'
+
+try {
+  await signIn(formData)
+  redirect('/dashboard')
+} catch (err) {
+  unstable_rethrow(err)
+  return { error: 'Sign-in failed' }
+}</code></pre>
+<p>The same goes for <code>notFound()</code>. As the name says, <code>unstable_rethrow</code> may still change.</p>
+<h2>504 FUNCTION_INVOCATION_TIMEOUT</h2>
+<p>Vercel returns it when a function reaches its maximum duration before it answers. Its docs give this for Node.js with Fluid compute, which is on by default:</p>
+<div style="overflow:auto"><table><thead><tr><th>Plan</th><th>Default</th><th>Maximum</th></tr></thead><tbody><tr><td>Hobby</td><td>300 seconds</td><td>300 seconds</td></tr><tr><td>Pro and Enterprise</td><td>300 seconds</td><td>800 seconds</td></tr></tbody></table></div>
+<p>So advice that says Hobby functions stop at 10 seconds may not describe your project: look in <strong>Settings &gt; Functions</strong>. With minutes available, a timeout often means something is stuck. In Runtime Logs, filter for status 504 and look at the outgoing requests. Give slow calls their own limit, and answer on every code path:</p>
+<pre style="overflow:auto"><code>const res = await fetch(url, { signal: AbortSignal.timeout(10_000) })</code></pre>
+<p>If the work really is long, raise the limit for that route, stream the reply, or split the work up:</p>
+<pre style="overflow:auto"><code>export const maxDuration = 300 // seconds, within your plan</code></pre>
+<h2>Hydration failed</h2>
+<p>The message reads <code>Hydration failed because the server rendered ... didn't match the client</code>. A production build shows it as <code>Minified React error #418</code>. React names these causes: a <code>typeof window</code> branch, <code>Date.now()</code> or <code>Math.random()</code>, dates formatted in the user's locale, data that changed in between, invalid HTML nesting, and a browser extension that edited the page.</p>
+<p>Render the same thing on both sides first, then fill in the browser value:</p>
+<pre style="overflow:auto"><code>'use client'
+import { useEffect, useState } from 'react'
+
+export default function Where() {
+  const [zone, setZone] = useState(null)
+  useEffect(() =&gt; setZone(Intl.DateTimeFormat().resolvedOptions().timeZone), [])
+  return &lt;p&gt;{zone ?? 'loading'}&lt;/p&gt;
+}</code></pre>
+<p class="note">We built a small app with Next.js 16.5.3 and React 19.3.1 and clicked through it in headless Chrome. With <code>redirect()</code> inside <code>try</code> the page stayed where it was and the server logged <code>NEXT_REDIRECT</code>; both fixes reached the target. A server and browser branch raised error #418, and the two-step version raised none. We did not deploy it to Vercel: the timeout section is from Vercel's docs. Sources, read December 28, 2026: <a href="https://nextjs.org/docs/app/api-reference/functions/redirect">redirect</a>, <a href="https://nextjs.org/docs/app/api-reference/functions/unstable_rethrow">unstable_rethrow</a>, <a href="https://vercel.com/docs/functions/configuring-functions/duration">function duration</a>, <a href="https://vercel.com/docs/errors/function_invocation_timeout">the 504 error</a>, <a href="https://react.dev/link/hydration-mismatch">hydration mismatch</a>.</p>
+<section id="faq">
+<h2>Questions people ask</h2>
+<h3>Why does Next.js throw NEXT_REDIRECT in my login action?</h3>
+<p>redirect() works by throwing. A catch block around it takes the throw, so call redirect() after the block or call unstable_rethrow first in the catch.</p>
+<h3>How do I fix a 504 FUNCTION_INVOCATION_TIMEOUT on Vercel?</h3>
+<p>Find the call that does not return, give it its own timeout, and only then raise maxDuration within your plan.</p>
+<h3>Why does React say hydration failed after deploying?</h3>
+<p>The server rendered something different from the browser, for example a date, a random number or a window check. Render the same first, then update in an effect.</p>
+</section>
+<aside class="card"><h2>Works on your machine and not on Vercel?</h2><p>Send the log line and the route or action. One bug is $80, fixed in 2 days, and up to three bugs are $165 in 4 days. We work on a copy. Never send environment variable values or live keys.</p><a class="btn" href="/aeo/#request" data-track="aeo_request_click" data-track-meta="guide-next-end">Send me the error (free)</a> <a class="btn ghost" href="https://buy.stripe.com/dRm14nfTF9pI8R47ws0sU09" rel="noopener" data-track="stripe_click" data-track-meta="guide-next-end-19">$19 written diagnosis</a></aside>
+</main>
+<footer><div class="fcols"><div><p>Products</p><a href="/proof-packet/">Proof Packet</a><a href="/client-audit/">Client Audit</a><a href="/extensions/">All browser extensions</a><a href="/studio/">Web Studio</a><a href="/aeo/">Site and app rescue</a><a href="/trades/quote/">Free trade quote builder</a><a href="/landlords/">Free landlord tools</a></div><div><p>Directories</p><a href="/assets/">Game and dev assets</a><a href="/apify/">Apify data</a><a href="/roblox/">Roblox Studio tools</a><a href="/games/">Free browser games</a><a href="/plugins/">WordPress and Shopify plugins</a><a href="/apps/">Android apps (in testing)</a></div><div><p>Tools and guides</p><a href="/tools/">Free tools</a><a href="/trades/">Contractor calculators</a><a href="/freelancers/">Freelancer tax tools</a><a href="/sellers/">Seller margin tools</a><a href="/guides/">Guides</a><a href="/compare/">Comparisons</a></div><div><p>Company</p><a href="/about/">About</a><a href="/privacy/">Website privacy</a><a href="https://www.linkedin.com/company/147137014/">LinkedIn</a><a href="mailto:hello@kelvarionworks.com">hello@kelvarionworks.com</a></div></div>Kelvarion · <a href="../">More guides</a> · <a href="mailto:hello@kelvarionworks.com">hello@kelvarionworks.com</a></footer>
+</body>
+</html>

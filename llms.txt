@@ -24,6 +24,8 @@
 
 ## Rescue guides
 
+- [n8n webhook 404 "not registered" and OAuth redirect_uri_mismatch: production fix](https://kelvarionworks.com/guides/fix-n8n-webhook-404-not-registered-oauth-redirect-mismatch/): test against production webhook URLs, N8N_WEBHOOK_URL behind a proxy, the OAuth callback address and webhook CORS.
+- [Next.js on Vercel: NEXT_REDIRECT in try/catch, 504 timeouts and hydration errors](https://kelvarionworks.com/guides/fix-nextjs-vercel-next-redirect-504-timeout-hydration/): redirect() inside try/catch, Vercel function duration limits and React error 418.
 - [Supabase 42P17: infinite recursion detected in policy for relation](https://kelvarionworks.com/guides/fix-supabase-rls-42p17-infinite-recursion-policy/): how to find the looping policy, the own-row fix, the security definer helper and the cases where it still fails.
 - [Supabase "Email link is invalid or has expired" (otp_expired) and localhost redirects](https://kelvarionworks.com/guides/fix-supabase-auth-otp-expired-localhost-redirect/): mail scanners and expiry, a confirm page that verifies only on a click, and the Site URL setting behind localhost:3000 links.
 - [Google Play 16 KB page size error: find and fix unaligned .so files](https://kelvarionworks.com/guides/fix-google-play-16kb-page-size-alignment-error/): the llvm-readelf and zipalign checks and the fix by who built the library.

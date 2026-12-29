@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>n8n webhook 404 "not registered" and OAuth redirect_uri_mismatch: production fix</title>
+<meta name="description" content="Fix n8n&#x27;s 404 webhook not registered, localhost:5678 callback URLs behind a proxy, Google redirect_uri_mismatch and webhook CORS errors.">
+<link rel="canonical" href="https://kelvarionworks.com/guides/fix-n8n-webhook-404-not-registered-oauth-redirect-mismatch/">
+<meta property="og:title" content="n8n webhook 404 &quot;not registered&quot; and OAuth redirect_uri_mismatch: production fix">
+<meta property="og:description" content="Fix n8n&#x27;s 404 webhook not registered, localhost:5678 callback URLs behind a proxy, Google redirect_uri_mismatch and webhook CORS errors.">
+<meta property="og:image" content="https://kelvarionworks.com/assets/og/rescue.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta property="og:url" content="https://kelvarionworks.com/guides/fix-n8n-webhook-404-not-registered-oauth-redirect-mismatch/">
+<meta property="og:type" content="article">
+<link rel="stylesheet" href="../../assets/site.css">
+<script type="application/ld+json">
+{"@context": "https://schema.org", "@graph": [{"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Kelvarion Works", "item": "https://kelvarionworks.com/"}, {"@type": "ListItem", "position": 2, "name": "Guides", "item": "https://kelvarionworks.com/guides/"}, {"@type": "ListItem", "position": 3, "name": "n8n webhook 404 \"not registered\" and OAuth redirect_uri_mismatch: production fix", "item": "https://kelvarionworks.com/guides/fix-n8n-webhook-404-not-registered-oauth-redirect-mismatch/"}]}, {"@type": "Article", "headline": "n8n webhook 404 \"not registered\" and OAuth redirect_uri_mismatch: production fix", "datePublished": "2026-12-28", "dateModified": "2026-12-28", "author": {"@type": "Organization", "@id": "https://kelvarionworks.com/#org", "name": "Kelvarion Works"}, "publisher": {"@type": "Organization", "@id": "https://kelvarionworks.com/#org", "name": "Kelvarion Works"}}, {"@type": "HowTo", "name": "Fix n8n production webhook and OAuth callback addresses", "step": [{"@type": "HowToStep", "name": "Use the production URL", "text": "Publish the workflow and give the calling service the /webhook/ URL with the right method."}, {"@type": "HowToStep", "name": "Set the public address", "text": "Set N8N_WEBHOOK_URL and N8N_PROXY_HOPS=1 and pass the X-Forwarded headers from the proxy."}, {"@type": "HowToStep", "name": "Copy the callback address", "text": "Copy the OAuth Redirect URL from the n8n credential into the provider exactly."}, {"@type": "HowToStep", "name": "Check from outside", "text": "Call the production URL with curl and then from the browser."}]}, {"@type": "Service", "name": "n8n webhook and OAuth fix", "provider": {"@id": "https://kelvarionworks.com/#org"}, "offers": [{"@type": "Offer", "name": "Same-day written diagnosis", "price": "19", "priceCurrency": "USD", "url": "https://kelvarionworks.com/aeo/#diagnosis"}, {"@type": "Offer", "name": "One app bug fixed", "price": "80", "priceCurrency": "USD", "url": "https://kelvarionworks.com/aeo/#appfix"}]}]}
+</script>
+<script defer src="/kw.js"></script><script type="application/ld+json" data-ld="faq">{"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "Why does n8n say the requested webhook is not registered?", "acceptedAnswer": {"@type": "Answer", "text": "The caller reached an address n8n is not listening on: a test URL with no test running, a workflow that is not published, or the wrong path or method."}}, {"@type": "Question", "name": "Why does self-hosted n8n show localhost:5678 in its URLs?", "acceptedAnswer": {"@type": "Answer", "text": "No public address was set. Behind a reverse proxy, set N8N_WEBHOOK_URL (WEBHOOK_URL before version 2.30.0) and N8N_PROXY_HOPS=1."}}, {"@type": "Question", "name": "Why does my React or Lovable app get a CORS error from an n8n webhook?", "acceptedAnswer": {"@type": "Answer", "text": "Check first that the webhook answers to curl. From n8n's code, a preflight to an unregistered path gets no allow-origin header. Then check the Allowed Origins option."}}]}</script>
+<link rel="stylesheet" href="/assets/kwbar.css" id="kwbar-css"><link rel="stylesheet" href="/assets/phone.css" id="phone-css"></head>
+<body><div class="kwbar" role="region" aria-label="Current offers"><a class="kwbar-lead" href="/aeo/#diagnosis" data-track="offerbar_click" data-track-meta="rescue-19">$19 written diagnosis, credited &middot; $80 app bug fix &middot; $95 store rejection fix &middot; in writing, by Nick</a><a href="/aeo/#request" data-track="offerbar_click" data-track-meta="rescue-free-check">Free check first</a></div>
+<header class="nav"><nav class="wrap" aria-label="Main"><a class="logo" href="/"><svg viewBox="0 0 1024 1024" aria-hidden="true"><defs><radialGradient id="kwbg" cx="35%" cy="28%" r="78%"><stop offset="0%" stop-color="#142437"/><stop offset="55%" stop-color="#0B121D"/><stop offset="100%" stop-color="#070B12"/></radialGradient><linearGradient id="kwac" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#5EEAD4"/><stop offset="52%" stop-color="#2DD4BF"/><stop offset="100%" stop-color="#0EA5E9"/></linearGradient><linearGradient id="kwst" x1="0%" y1="0%" x2="0%" y2="100%"><stop offset="0%" stop-color="#FFFFFF"/><stop offset="100%" stop-color="#DCE7F3"/></linearGradient></defs><rect width="1024" height="1024" rx="120" fill="url(#kwbg)"/><polygon points="296,248 408,248 408,776 296,776" fill="url(#kwst)"/><polygon points="654,248 776,248 570,504 448,504" fill="url(#kwac)"/><polygon points="448,520 570,520 776,776 654,776" fill="url(#kwst)"/></svg>Kelvarion<span>Works</span></a><input type="checkbox" id="nvt" class="nvt" aria-label="Open menu"><span class="burger" aria-hidden="true"><span></span></span><div class="navlinks"><a href="/trades/">Trades &amp; Contractors</a><a href="/extensions/">Extensions</a><a href="/landlords/">Landlords</a><a href="/studio/">Web Studio</a><a href="/aeo/">Fix It</a><a href="/assets/">Game Assets</a><a href="/about/">About</a></div></nav></header>
+<main class="article" style="overflow-wrap:anywhere">
+<h1>n8n webhook 404 "not registered" and OAuth redirect_uri_mismatch: production fix</h1>
+<p class="lede">It works when you test it in the editor and fails when the real service calls it. Usually the address being called is not the one n8n registered.</p>
+<p class="cta"><a class="btn" href="/aeo/#request" data-track="aeo_request_click" data-track-meta="guide-n8n">Send me the error (free)</a></p>
+<p class="note">Want the cause and the change to make today? <a href="https://buy.stripe.com/dRm14nfTF9pI8R47ws0sU09" rel="noopener" data-track="stripe_click" data-track-meta="guide-n8n-19">$19 written diagnosis, same day</a>, credited toward the fix. Send the error first, so we have it when you pay. I answer in writing, by email. &ndash; Nick, Kelvarion Works</p>
+<p class="note">Published December 28, 2026</p>
+<h2>Which message do you have?</h2>
+<ul>
+<li><code>The requested webhook "POST your-path" is not registered.</code></li>
+<li><code>This webhook is not registered for GET requests. Did you mean to make a POST request?</code></li>
+<li><code>Error 400: redirect_uri_mismatch</code> when you connect a Google or other account.</li>
+<li>A CORS error in the browser when your web app calls the webhook.</li>
+</ul>
+<h2>404: the test URL against the production URL</h2>
+<ul>
+<li>A URL with <code>/webhook-test/</code> works only after you select <strong>Listen for test event</strong>. n8n's docs say it stays active for 120 seconds, and the error's own hint says it takes one call.</li>
+<li>The <code>/webhook/</code> URL is registered when you <strong>publish</strong> the workflow. In n8n 1.x that was the Active switch. Edits you have not published are not live.</li>
+<li>Give the calling service the production URL, and match the method: a GET to a POST webhook is refused.</li>
+</ul>
+<p>Check it from outside. This runs the workflow, so send harmless data:</p>
+<pre style="overflow:auto"><code>curl -i -X POST https://n8n.example.com/webhook/your-path \
+  -H "Content-Type: application/json" \
+  -d '{"ping":true}' </code></pre>
+<h2>localhost:5678 in your webhook or callback URL</h2>
+<p>n8n builds its address from <code>N8N_PROTOCOL</code>, <code>N8N_HOST</code> and <code>N8N_PORT</code>. Behind a reverse proxy that is wrong, so say the public address. In Docker Compose:</p>
+<pre style="overflow:auto"><code>services:
+  n8n:
+    environment:
+      - N8N_WEBHOOK_URL=https://n8n.example.com/
+      - N8N_PROXY_HOPS=1</code></pre>
+<p><code>N8N_WEBHOOK_URL</code> arrived in n8n 2.30.0, and from 2.35.0 the old <code>WEBHOOK_URL</code> is deprecated. On a version before 2.30.0 use <code>WEBHOOK_URL</code>. Restart the container after the change. The last proxy must pass the forwarding headers. For Nginx:</p>
+<pre style="overflow:auto"><code>location / {
+    proxy_pass http://127.0.0.1:5678;
+    proxy_http_version 1.1;
+    proxy_set_header Upgrade $http_upgrade;
+    proxy_set_header Connection "upgrade";
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Host $host;
+    proxy_set_header X-Forwarded-Proto $scheme;
+}</code></pre>
+<h2>redirect_uri_mismatch</h2>
+<p>The provider compares the callback address n8n sends with the list you saved there, and they must match exactly. n8n builds it as your base address plus <code>/rest/oauth2-credential/callback</code>. The base address is <code>N8N_EDITOR_BASE_URL</code> if you set it, then the webhook URL above, then protocol, host and port. So:</p>
+<ol>
+<li>Fix the address first, and restart.</li>
+<li>Open the credential in n8n and copy the <strong>OAuth Redirect URL</strong> it shows.</li>
+<li>Paste it into the provider's authorised redirect URIs. Google says the scheme, the letter case and a trailing slash all count.</li>
+</ol>
+<h2>CORS errors from a web app</h2>
+<p>The Webhook node has an <strong>Allowed Origins (CORS)</strong> option, and its default <code>*</code> allows every origin. n8n answers the browser's preflight request itself. From its source code, a preflight for a path that is not registered gets no <code>Access-Control-Allow-Origin</code> header, so the browser can report CORS when the real fault is the 404 above. Get the <code>curl</code> call working first. If you list origins, use your app's exact origin.</p>
+<p>A webhook that a browser calls can be called by anyone. Keep secret keys out of the front end and check who is calling. For signed callbacks, the <a href="/tools/webhook-hmac-signature-tester/">HMAC signature tester</a> helps with test secrets.</p>
+<p class="note">We did not run n8n for this page. The messages and the address rules are read from n8n's documentation and source code on December 28, 2026, and n8n changes often. Sources: <a href="https://docs.n8n.io/deploy/host-n8n/configure-n8n/basic-configuration/configuration-examples/configure-webhook-urls-with-reverse-proxy">webhook URLs behind a proxy</a>, <a href="https://docs.n8n.io/integrations/builtin/core-nodes/n8n-nodes-base.webhook/workflow-development">test and production webhooks</a>, <a href="https://github.com/n8n-io/n8n/blob/master/packages/cli/src/webhooks/webhook-request-handler.ts">request handling</a>, <a href="https://github.com/n8n-io/n8n/blob/master/packages/@n8n/backend-services/src/services/url.service.ts">address building</a>, <a href="https://developers.google.com/identity/protocols/oauth2/web-server">Google OAuth for web apps</a>.</p>
+<section id="faq">
+<h2>Questions people ask</h2>
+<h3>Why does n8n say the requested webhook is not registered?</h3>
+<p>The caller reached an address n8n is not listening on: a test URL with no test running, a workflow that is not published, or the wrong path or method.</p>
+<h3>Why does self-hosted n8n show localhost:5678 in its URLs?</h3>
+<p>No public address was set. Behind a reverse proxy, set N8N_WEBHOOK_URL (WEBHOOK_URL before version 2.30.0) and N8N_PROXY_HOPS=1.</p>
+<h3>Why does my React or Lovable app get a CORS error from an n8n webhook?</h3>
+<p>Check first that the webhook answers to curl. From n8n's code, a preflight to an unregistered path gets no allow-origin header. Then check the Allowed Origins option.</p>
+</section>
+<aside class="card"><h2>Want it traced for you?</h2><p>Send the error, the names of your n8n environment variables with secret values removed, and the workflow export after checking it for keys. One bug is $80, fixed in 2 days. Never send API keys, passwords or the n8n encryption key.</p><a class="btn" href="/aeo/#request" data-track="aeo_request_click" data-track-meta="guide-n8n-end">Send me the error (free)</a> <a class="btn ghost" href="https://buy.stripe.com/dRm14nfTF9pI8R47ws0sU09" rel="noopener" data-track="stripe_click" data-track-meta="guide-n8n-end-19">$19 written diagnosis</a></aside>
+</main>
+<footer><div class="fcols"><div><p>Products</p><a href="/proof-packet/">Proof Packet</a><a href="/client-audit/">Client Audit</a><a href="/extensions/">All browser extensions</a><a href="/studio/">Web Studio</a><a href="/aeo/">Site and app rescue</a><a href="/trades/quote/">Free trade quote builder</a><a href="/landlords/">Free landlord tools</a></div><div><p>Directories</p><a href="/assets/">Game and dev assets</a><a href="/apify/">Apify data</a><a href="/roblox/">Roblox Studio tools</a><a href="/games/">Free browser games</a><a href="/plugins/">WordPress and Shopify plugins</a><a href="/apps/">Android apps (in testing)</a></div><div><p>Tools and guides</p><a href="/tools/">Free tools</a><a href="/trades/">Contractor calculators</a><a href="/freelancers/">Freelancer tax tools</a><a href="/sellers/">Seller margin tools</a><a href="/guides/">Guides</a><a href="/compare/">Comparisons</a></div><div><p>Company</p><a href="/about/">About</a><a href="/privacy/">Website privacy</a><a href="https://www.linkedin.com/company/147137014/">LinkedIn</a><a href="mailto:hello@kelvarionworks.com">hello@kelvarionworks.com</a></div></div>Kelvarion · <a href="../">More guides</a> · <a href="mailto:hello@kelvarionworks.com">hello@kelvarionworks.com</a></footer>
+</body>
+</html>
