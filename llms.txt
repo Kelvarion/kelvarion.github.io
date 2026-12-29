@@ -119,7 +119,6 @@
 
 ## Fixed-price fixes
 
-- [Fix a broken site, app or store rejection](https://kelvarionworks.com/fix/): one website security warning or broken site $49, one bug in an AI-built app $80, one App Store or Google Play rejection $95.
 
 ## Contact
 
