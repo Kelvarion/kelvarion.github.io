@@ -10655,12 +10655,20 @@ function defCoachPlace() {
   box.querySelectorAll('.bf-point').forEach(e => e.classList.remove('bf-point'));
   const t = defCoach && box.querySelector(`[data-bf="${defCoach.steps[defCoach.i][0]}"]`);
   if (t) t.classList.add('bf-point');
+  // where the card scrolls, each new step of Caret's brings what it names up under Caret's card, once
+  const br = box.querySelector('.brief'), C = defCoach, card = br && br.querySelector('.bf-coach');
+  if (t && card && C.shown !== C.i && br.scrollHeight > br.clientHeight + 4) br.scrollTop += t.getBoundingClientRect().top - card.getBoundingClientRect().bottom - 8;
+  if (C) C.shown = C.i;
 }
 function defBriefDraw() {
   if (window.SNS_BASEDEF && SNS_BASEDEF.promiseBounty) SNS_BASEDEF.promiseBounty(S, true);   // what stands here is what a win pays, at least
   const html = defBriefHtml();
   if (!html) { if (defBriefOpen()) modal(''); return false; }
-  modal(html, 'brief-box'); defBriefSig = defenseSig(); defCoachPlace();
+  // the whole card scrolls at large text: a redraw (the parts list, a new figure) keeps the player's place
+  const was = $('modal').querySelector('.brief'), at = was ? was.scrollTop : 0;
+  modal(html, 'brief-box'); defBriefSig = defenseSig();
+  if (at) $('modal').querySelector('.brief').scrollTop = at;
+  defCoachPlace();
   return true;
 }
 // beta.44 item 35: the first attack of a game is seen. The radar holds it back while a card or another screen covers
@@ -10689,7 +10697,11 @@ function openDefBrief(o) {
   if (first) { caretMark('defbrief'); save(); }
   return defBriefDraw();
 }
-function defCoachEnd() { defCoach = null; if (defBriefOpen()) defBriefDraw(); }
+function defCoachEnd() {
+  defCoach = null; if (!defBriefOpen()) return;
+  defBriefDraw();
+  const br = $('modal').querySelector('.brief'); if (br) br.scrollTop = 0;   // Caret is done: back to who is coming
+}
 // Each frame while it is open: the verdict arrives a few frames after the screen; an answered attack closes it
 function defBriefTick() {
   if (!defBriefOpen()) { defCoach = null; defPartsOpen = false; defBriefSig = ''; return; }

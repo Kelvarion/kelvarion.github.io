@@ -2140,3 +2140,25 @@ body #comms-line { top: calc(var(--rail-h) + 52px); }
 @media (max-width: 420px) and (orientation: portrait) {
   html[data-textsize="150"] #raidhud#raidhud > .rh-right { grid-column: 1 / -1; justify-content: flex-end; }
 }
+
+/* large text on a narrow phone (28 Dec 2026): what stood side by side and lay over its neighbour takes its own line. A
+   heading's side note, a row's level or odds, the buttons beside a chip or a trial, the Intercepts bar labels */
+@media (max-width: 420px) and (orientation: portrait) {
+  html:is([data-textsize="115"], [data-textsize="130"], [data-textsize="150"]) :is(.hd, .brow .b-top, .xrun .b-top) { flex-wrap: wrap; row-gap: 2px; }
+  html:is([data-textsize="115"], [data-textsize="130"], [data-textsize="150"]) .hd > h3 { flex: 1 1 9em; min-width: 0; white-space: normal; }
+  html:is([data-textsize="115"], [data-textsize="130"], [data-textsize="150"]) .trow { flex-wrap: wrap; }
+  html:is([data-textsize="115"], [data-textsize="130"], [data-textsize="150"]) .trow > div:first-child { flex: 1 1 200px; min-width: 0; }
+  html:is([data-textsize="115"], [data-textsize="130"], [data-textsize="150"]) .trow-b { margin-left: auto; }
+  html:is([data-textsize="115"], [data-textsize="130"], [data-textsize="150"]) .brow.pb-chip { flex-wrap: wrap; }
+  html:is([data-textsize="115"], [data-textsize="130"], [data-textsize="150"]) .brow.pb-chip > .b-main { flex: 1 1 100%; }
+  html:is([data-textsize="115"], [data-textsize="130"], [data-textsize="150"]) .ir-strip > span:first-child { width: 3.6em; flex: none; }
+}
+/* the attack briefing at the two largest sizes: one column that scrolls as a whole. In four fixed rows the figures were
+   pressed to nothing under Caret's card, and on a short phone the last button left the screen */
+@media (orientation: portrait) {
+  html:is([data-textsize="130"], [data-textsize="150"]) .brief { display: flex; flex-direction: column; overflow-y: auto; overscroll-behavior: contain; }
+  html:is([data-textsize="130"], [data-textsize="150"]) .brief > * { flex: none; }
+  html:is([data-textsize="130"], [data-textsize="150"]) .brief .bf-mid { overflow: visible; }
+  html:is([data-textsize="130"], [data-textsize="150"]) .brief > .bf-coach { order: -1; position: sticky; top: 0; z-index: 3; margin-top: 8px; }
+  html:is([data-textsize="130"], [data-textsize="150"]) .brief > .bf-top { order: -2; }
+}
