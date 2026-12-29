@@ -274,7 +274,7 @@ const GLYPH = {
   isotopes: '<path fill="currentColor" d="M12 2l7.5 4.3v8.6L12 19.2l-7.5-4.3V6.3L12 2zm0 3.1L7.2 7.9v5.6l4.8 2.8 4.8-2.8V7.9L12 5.1z"/><circle cx="12" cy="10.7" r="2.2" fill="currentColor"/>',
   genome: '<path d="M7 2.5c0 6.5 10 6.5 10 9.5s-10 3-10 9.5M17 2.5c0 6.5-10 6.5-10 9.5s10 3 10 9.5M8.5 6h7M8.5 18h7" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/>',
   lock: '<path fill="currentColor" d="M7 10V7a5 5 0 0110 0v3h1.5v11h-13V10H7zm2.5 0h5V7a2.5 2.5 0 00-5 0v3z"/>',
-  alloy: '<path fill="currentColor" d="M12 2.2l8.2 4.6v10.4L12 21.8 3.8 17.2V6.8L12 2.2z"/>',
+  alloy: '<path d="M12 1.6L15.8 6.8 14.8 19H12z" fill="currentColor"/><path d="M12 1.6L8.2 6.8 9.2 19H12z" fill="currentColor" fill-opacity="0.55"/><path d="M2.4 9.4L7 11.6 8 19H5z M21.6 8L16.8 11 16 19h3.4z" fill="currentColor"/><path d="M2.6 20.2h18.8v2.2H2.6z" fill="currentColor"/>',
   power: '<path fill="currentColor" d="M13 1.5L4.2 13.2h6.2L9.2 22.5 19.8 9.6h-6.3L13 1.5z"/>',
   data: '<path fill="currentColor" d="M7 2h4v3h6V2h3v6h-3v2h3v6h-3v3h-6v-3H7v3H4v-6h3v-2H4V2h3zm2 6v6h6V8H9z"/>',
   salvage: '<path fill="currentColor" d="M3 15l5-9h3.2L8.6 11H16l2.4-5H21l-5 9H3zm2.2 2.2h13.6V20H5.2v-2.8z"/>',

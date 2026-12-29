@@ -434,11 +434,11 @@ function drawTerrainTile(ctx, size, biome, mode) {
       ctx.fill();
     });
     const soil = biome === 'cryo' || biome === 'glass' ? '#eef8ff' : biome === 'abyssal' || biome === 'vex' ? '#1c1420' : '#7a5a37';
-    for (let i = 0; i < 26; i++) blob(pr() * size, pr() * size, 18 + pr() * 30, relief ? '#5e5e5e' : shadeHex(pal.ground, 0.66), relief ? 0.35 : 0.5);
-    for (let i = 0; i < 18; i++) blob(pr() * size, pr() * size, 14 + pr() * 24, relief ? '#a6a6a6' : shadeHex(pal.ground, 1.3), relief ? 0.3 : 0.45);
-    for (let i = 0; i < 11; i++) {
+    for (let i = 0; i < 26; i++) blob(pr() * size, pr() * size, 18 + pr() * 30, relief ? '#5e5e5e' : shadeHex(pal.ground, 0.66), relief ? 0.35 : (LOOK ? 0.17 : 0.5));
+    for (let i = 0; i < 18; i++) blob(pr() * size, pr() * size, 14 + pr() * 24, relief ? '#a6a6a6' : shadeHex(pal.ground, 1.3), relief ? 0.3 : (LOOK ? 0.15 : 0.45));
+    for (let i = 0; i < (LOOK ? 6 : 11); i++) {
       const x = pr() * size, y = pr() * size, rad = 13 + pr() * 22;
-      blob(x, y, rad * 1.25, relief ? '#707070' : soil, 0.35); blob(x + 2, y - 2, rad * 0.8, relief ? '#606060' : soil, 0.7);
+      blob(x, y, rad * 1.25, relief ? '#707070' : soil, LOOK && !relief ? 0.14 : 0.35); blob(x + 2, y - 2, rad * 0.8, relief ? '#606060' : soil, LOOK && !relief ? 0.24 : 0.7);
       for (let k = 0; k < 9; k++) {
         const px = x + (pr() - 0.5) * rad * 1.7, py = y + (pr() - 0.5) * rad * 1.3, pebble = 1.6 + pr() * 2.8;
         tileStamp(px, py, 8, size, (tx, ty) => {
@@ -447,7 +447,7 @@ function drawTerrainTile(ctx, size, biome, mode) {
         });
       }
     }
-    if (biome !== 'cryo' && biome !== 'glass' && biome !== 'vex' && biome !== 'abyssal') for (let i = 0; i < 40; i++) {
+    if (biome !== 'cryo' && biome !== 'glass' && biome !== 'vex' && biome !== 'abyssal') for (let i = 0; i < (LOOK ? 14 : 40); i++) {
       const x = pr() * size, y = pr() * size;
       for (let k = 0; k < 9; k++) {
         const px = x + (pr() - 0.5) * 34, py = y + (pr() - 0.5) * 28;
@@ -476,6 +476,7 @@ function drawTerrainTile(ctx, size, biome, mode) {
       const run = 37 + random() * 74, rise = (random() - 0.5) * 116;
       ctx.lineWidth = (biome === 'cryo' || biome === 'glass' || biome === 'vex' || biome === 'abyssal' ? 1.45 : 1.0) + random() * 1.2;
       ctx.globalAlpha = rough ? 0.28 : (biome === 'vex' || biome === 'abyssal' ? 0.34 + random() * 0.26 : 0.16 + random() * 0.16);
+      if (relief) ctx.globalAlpha = Math.min(0.46, ctx.globalAlpha * 1.35);
       ctx.strokeStyle = relief ? '#383838'
         : rough ? (biome === 'cryo' || biome === 'glass' || biome === 'drowned' || biome === 'abyssal' ? '#4a4a4a' : '#f4f4f4')
         : biome === 'vex' ? '#f97316' : biome === 'abyssal' ? '#06b6d4' : biome === 'belt' ? '#c084fc' : biome === 'cryo' ? '#d8f1f8' : biome === 'ash' ? pal.accent : pal.speck;
@@ -514,7 +515,7 @@ function getBiomeTerrainTex(biome, mode = false) {
 function getBiomeTerrainNormal(biome) {
   const id = PALETTE[biome] ? biome : 'ash';
   const hTex = getBiomeTerrainTex(id, 'height');
-  return heightCanvasToNormalTex(`terrain_${id}_normal`, hTex.image, LOOK ? 2.0 : 2.3, 11);
+  return heightCanvasToNormalTex(`terrain_${id}_normal`, hTex.image, LOOK ? 2.7 : 2.3, 11);
 }
 
 // The ground's height and normal picture in strips; getBiomeTerrainNormal then finds it in the cache.
@@ -522,7 +523,7 @@ function* terrainNormalSteps(biome) {
   const id = PALETTE[biome] ? biome : 'ash';
   if (texCache[`terrain_${id}_normal`]) return;
   const hTex = getBiomeTerrainTex(id, 'height'); yield 1;
-  yield* normalTexSteps(`terrain_${id}_normal`, hTex.image, LOOK ? 2.0 : 2.3, 11); yield;
+  yield* normalTexSteps(`terrain_${id}_normal`, hTex.image, LOOK ? 2.7 : 2.3, 11); yield;
 }
 
 function getBiomeTerrainRough(biome) {
@@ -1319,6 +1320,8 @@ function makeRidges() {
     vertexShader: 'attribute float lay; varying float vL; varying vec3 vN, vW; void main(){ vL = lay; vN = normal; vW = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
     fragmentShader: `uniform vec3 hor, top, sunCol, sunDir, rock; uniform float night; varying float vL; varying vec3 vN, vW;
 void main(){
+  // a range on the camera's own side is never the horizon: from far out it cut across the land
+  if (dot(vW.xz, cameraPosition.xz) > 0.35 * length(vW.xz) * length(cameraPosition.xz)) discard;
   vec3 n = normalize(vN);
   if (dot(n, -vW) < 0.0) n = -n;   // the side that looks at the base
   float lit = max(0.0, dot(n, normalize(vec3(sunDir.x, sunDir.y * 0.7, sunDir.z)))), up = n.y * 0.5 + 0.5;
@@ -4126,17 +4129,49 @@ function stepBotMesh(root, t, drilling) {
   B.drill.rotation.z = drilling ? t * 24 : 0;
   B.g.rotation.x = drilling ? Math.max(0, Math.sin(t * 7)) * 0.12 : 0;   // leaning into the work
 }
-// Refined Alloy ingot stack on a small steel conveyor tray (distinct from raw ore chunks in Hauler bins)
-function ingotRig() {
-  const g = new THREE.Group();
-  const tray = matArmor(0x232c37);
-  const ingot = new THREE.MeshStandardMaterial({ color: 0xd97706, emissive: 0xc2410c, emissiveIntensity: 0.68, roughness: 0.14, metalness: 0.88, envMapIntensity: 2.8, flatShading: true });
-  techPart(g, new THREE.BoxGeometry(0.32, 0.04, 0.36), tray, 0, 0.02, 0);
-  const bar = new THREE.CylinderGeometry(0.052, 0.075, 0.29, 4);
-  bar.rotateY(Math.PI / 4); bar.rotateX(Math.PI / 2);
-  for (const sx of [-0.08, 0.08]) techPart(g, bar, ingot, sx, 0.085, 0);
-  techPart(g, bar, ingot, 0, 0.155, 0);
-  return g;
+// Refined Alloy bars on a small steel tray (ruling 452: tempered-bismuth iridescence, the crystals' own spectrum)
+function ingotGeo() {
+  const parts = [], add = (g, film, x, y, z, col) => { const n = g.index ? g.toNonIndexed() : g; n.translate(x, y, z); n.computeVertexNormals(); parts.push([n, film, col]); };
+  add(new THREE.BoxGeometry(0.32, 0.04, 0.36), 0, 0, 0.02, 0, [0.018, 0.024, 0.034]);
+  const bar = () => { const b = new THREE.CylinderGeometry(0.052, 0.075, 0.29, 4); b.rotateY(Math.PI / 4); b.rotateX(Math.PI / 2); return b; };
+  add(bar(), 1, -0.08, 0.085, 0, [1, 1, 1]); add(bar(), 1, 0.08, 0.085, 0, [1, 1, 1]); add(bar(), 1, 0, 0.155, 0, [1, 1, 1]);
+  const pos = [], nor = [], col = [], film = [];
+  for (const [g, f, c] of parts) {
+    const p = g.attributes.position, m = g.attributes.normal;
+    for (let i = 0; i < p.count; i++) { pos.push(p.getX(i), p.getY(i), p.getZ(i)); nor.push(m.getX(i), m.getY(i), m.getZ(i)); col.push(c[0], c[1], c[2]); film.push(f); }
+    g.dispose();
+  }
+  const out = new THREE.BufferGeometry();
+  out.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); out.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  out.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); out.setAttribute('aFilm', new THREE.Float32BufferAttribute(film, 1));
+  out.computeBoundingSphere();
+  return out;
+}
+function ingotMaterial() {
+  const m = new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.2, metalness: 0.78, envMapIntensity: 1.5, flatShading: true });
+  m.onBeforeCompile = sh => {
+    sh.uniforms.snsT = CRYSTAL_U.time;
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nattribute float aFilm; varying float vFilm; varying vec3 vBarW; varying vec3 vBarL;')
+      .replace('#include <project_vertex>', `#include <project_vertex>
+{ vec4 sw = vec4( transformed, 1.0 );
+#ifdef USE_INSTANCING
+  sw = instanceMatrix * sw;
+#endif
+  vBarW = ( modelMatrix * sw ).xyz; vBarL = transformed; vFilm = aFilm; }`);
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', `#include <common>
+#define SNS_NOINK
+varying float vFilm; varying vec3 vBarW; varying vec3 vBarL; uniform float snsT;` + FILM_GLSL)
+      // bands run along and up each bar, as heat tint does, and creep as the eye and the clock move
+      .replace('#include <lights_physical_fragment>', `vec3 snsF = snsFilm( vBarL.z * 1.9 + vBarL.y * 2.6 + vBarL.x * 0.7 + ( vBarW.x + vBarW.z ) * 0.05 + ( 1.0 - abs( dot( normal, normalize( vViewPosition ) ) ) ) * 0.6 - snsT * 0.06 );
+if ( vFilm > 0.5 ) diffuseColor.rgb = snsF * snsF * 0.45 + snsF * 0.35;
+#include <lights_physical_fragment>`)
+      .replace('#include <aomap_fragment>', `#include <aomap_fragment>
+totalEmissiveRadiance += snsF * 0.13 * step( 0.5, vFilm );`);
+  };
+  m.customProgramCacheKey = () => 'snsBar1';
+  return m;
 }
 // New Haulers walk out of the Extraction Hub (or Forward Command, before the Hub stands) one at a time, a launch every
 // QUEUE_GAP seconds, and trundle to their post. New Ion Kites rise out of their vent. Units that were there when the page
@@ -4198,7 +4233,7 @@ function haulKit() {
   _haulKit = {
     mat: markShared(mat),
     botBody: botGeo().body, botLeg: botGeo().leg, botDrill: botGeo().drill, hauler: botGeo().whole,
-    ingot: merge(ingotRig()),
+    ingot: markShared(ingotGeo()), ingotMat: markShared(ingotMaterial()),
     cargoGeo: markShared(makeOreClusterGeo()),
     cargoMat: markShared(prismCargo(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.20, metalness: 0.55, flatShading: true }))),
     sparkGeo: markShared(new THREE.OctahedronGeometry(0.038, 0)),
@@ -4316,6 +4351,34 @@ function routeHaulPath(ax, az, bx, bz, obs) {
 }
 // Build (or rebuild) the elevated steel Alloy Ingot Conveyor Bridge from the Extraction Hub's smelter to Forward Command
 // (or the outpost relay). Sits at y ~1.85 m (home) / ~1.5..1.75 m (outpost) so boarding troops and Haulers pass underneath.
+// one conveyor mouth, facing +z of its own frame (toward the belt): o.w and o.h are the opening, o.front and o.back its
+// lip and back plate, o.side the thickness of a cheek wall
+let _voidMat = null;
+function chuteMouth(parent, at, yaw, o, m) {
+  const g = new THREE.Group(); g.position.set(at[0], at[1], at[2]); g.rotation.y = yaw;
+  if (!_voidMat) _voidMat = markShared(new THREE.MeshBasicMaterial({ color: 0x05060a }));
+  const d = o.front - o.back, mid = (o.front + o.back) / 2, hw = o.w / 2, top = 0.02 + o.h, outer = o.w + o.side * 2;
+  const part = (geo, mat, x, y, z) => techPart(g, geo, mat, x, y, z);
+  part(new THREE.BoxGeometry(outer, top + 0.08, 0.08), m.frame, 0, top / 2, o.back - 0.04);                    // back wall
+  for (const s of [-1, 1]) {
+    part(new THREE.BoxGeometry(o.side, top + 0.02, d), m.frame, s * (hw + o.side / 2), top / 2, mid);          // cheek wall
+    part(new THREE.BoxGeometry(o.side + 0.03, top + 0.02, 0.07), m.cap, s * (hw + o.side / 2), top / 2, o.front - 0.02);   // its front jamb
+    part(new THREE.BoxGeometry(0.012, o.h, d - 0.04), _voidMat, s * (hw - 0.007), 0.02 + o.h / 2, mid - 0.02);  // shadowed inner face
+  }
+  part(new THREE.BoxGeometry(o.w, 0.02, d - 0.04), _voidMat, 0, 0.012, mid - 0.02);                            // shadowed floor
+  part(new THREE.BoxGeometry(o.w, 0.012, d - 0.04), _voidMat, 0, top - 0.008, mid - 0.02);                     // and ceiling
+  part(new THREE.BoxGeometry(o.w, o.h, 0.012), _voidMat, 0, 0.02 + o.h / 2, o.back + 0.008);                   // the dark of the throat
+  part(new THREE.BoxGeometry(o.w * 0.66, o.h * 0.46, 0.012), m.glow, 0, 0.03 + o.h * 0.28, o.back + 0.022);     // the ember plate, inside it
+  for (let i = 0; i < 4; i++) part(new THREE.BoxGeometry(o.w * 0.72, o.h * 0.055, 0.012), _voidMat, 0, 0.03 + o.h * (0.11 + i * 0.115), o.back + 0.036);   // seen only between the grille's bars
+  part(new THREE.BoxGeometry(o.w * 0.7, 0.008, 0.14), m.glow, 0, 0.026, o.back + 0.11);                        // and its light on the floor before it
+  part(new THREE.BoxGeometry(outer + 0.03, 0.08, d + 0.06), m.cap, 0, top + 0.05, mid - 0.01);                 // roof
+  const visor = part(new THREE.BoxGeometry(outer + 0.05, 0.055, 0.2), m.frame, 0, top + 0.035, o.front + 0.07);
+  visor.rotation.x = 0.42;                                                                                    // the hood over the lip
+  part(new THREE.BoxGeometry(outer + 0.06, 0.028, 0.03), m.trim, 0, top + 0.0, o.front + 0.168);              // hazard edge
+  mergeStaticByMaterial(g);   // one draw per material, as the old blocks were
+  parent.add(g);
+  return g;
+}
 function buildHubConveyor(Y, refPos, routeObs, outpost) {
   if (Y.conv) { Y.g.remove(Y.conv.g); disposeTree(Y.conv.g); Y.conv = null; }
   if (!refPos) return;
@@ -4341,8 +4404,8 @@ function buildHubConveyor(Y, refPos, routeObs, outpost) {
   const cg = new THREE.Group();
   cg.name = 'hubConveyor';
   const steel = matArmor(TEAM.steel), dark = matArmor(0x26303c), belt = matColor(0x1e242c), warn = matColor(0xf2b33d);
-  const hoodGlow = new THREE.MeshStandardMaterial({ color: 0xffa62b, emissive: 0xff7b00, emissiveIntensity: 1.4, roughness: 0.25, metalness: 0.4 });
-  const recvGlow = new THREE.MeshStandardMaterial({ color: 0xffc857, emissive: 0xff9214, emissiveIntensity: 1.2, roughness: 0.25, metalness: 0.4 });
+  const hoodGlow = new THREE.MeshStandardMaterial({ color: 0x140a14, emissive: 0xc04a8a, emissiveIntensity: 0.4, roughness: 0.8, metalness: 0.05 });
+  const recvGlow = hoodGlow.clone();
 
   // Deck segments, guard rails, hazard trims and end/corner support pylons
   for (let i = 0; i < pts.length - 1; i++) {
@@ -4390,29 +4453,16 @@ function buildHubConveyor(Y, refPos, routeObs, outpost) {
     }
   }
 
-  // Sleek low Smelter Discharge Spout at the outer edge of the copper crucible (keeps the molten vat completely visible!)
-  const hood = new THREE.Group();
-  hood.position.set(pts[0][0], pts[0][1], pts[0][2]);
-  hood.rotation.y = Math.atan2(pts[1][0] - pts[0][0], pts[1][2] - pts[0][2]);
-  techPart(hood, new THREE.BoxGeometry(0.68, 0.30, 0.46), dark, 0, 0.14, -0.06);
-  techPart(hood, new THREE.BoxGeometry(0.50, 0.20, 0.10), hoodGlow, 0, 0.14, 0.18);
-  techPart(hood, new THREE.BoxGeometry(0.72, 0.05, 0.50), warn, 0, 0.31, -0.06);
-  cg.add(hood);
-
-  // Alloy Receiver Intake Hood flush on Forward Command / Outpost Relay's wall
+  // Both ends are recessed mouths (ruling 452): the bars come out of the dark throat of the Smelter and slide into the
+  // HQ's, past cheek walls and under an overhanging visor; the glow sits on the back plate, deep inside
   const last = pts[pts.length - 1], prev = pts[pts.length - 2];
-  const recv = new THREE.Group();
-  recv.position.set(last[0], last[1], last[2]);
-  recv.rotation.y = Math.atan2(last[0] - prev[0], last[2] - prev[2]);
-  techPart(recv, new THREE.BoxGeometry(0.84, 0.58, 0.62), steel, 0, 0.24, 0.14);
-  techPart(recv, new THREE.BoxGeometry(0.58, 0.30, 0.12), recvGlow, 0, 0.20, -0.18);
-  techPart(recv, new THREE.BoxGeometry(0.88, 0.06, 0.66), warn, 0, 0.55, 0.14);
-  cg.add(recv);
+  chuteMouth(cg, pts[0], Math.atan2(pts[1][0] - pts[0][0], pts[1][2] - pts[0][2]), { w: 0.46, h: 0.38, front: 0.22, back: -0.34, side: 0.09 }, { frame: dark, cap: steel, trim: warn, glow: hoodGlow });
+  chuteMouth(cg, last, Math.atan2(prev[0] - last[0], prev[2] - last[2]), { w: 0.52, h: 0.44, front: 0.2, back: -0.46, side: 0.13 }, { frame: steel, cap: dark, trim: warn, glow: recvGlow });
 
   // Instanced refined Alloy ingots riding along the belt (1 draw call!)
   const maxIngots = 18;
   const K = haulKit();
-  const ingots = new THREE.InstancedMesh(K.ingot, K.mat, maxIngots);
+  const ingots = new THREE.InstancedMesh(K.ingot, K.ingotMat, maxIngots);
   ingots.count = 0; ingots.visible = false; ingots.frustumCulled = false;
   ingots.castShadow = Q().unitShadows; ingots.receiveShadow = true;
   ingots.userData.unitPart = true;
@@ -4978,6 +5028,12 @@ function haulTripAt(A, tt, out) {
   return out;
 }
 // Animate the Extraction Hub's molten crucible, furnace grate glow, firelight and the elevated Alloy Ingot Conveyor
+// the warm run of the crystal's spectrum (amethyst, rose, copper, champagne, back to amethyst), for what Alloy glows with
+const WARM_FILM = [[0.55, 0.16, 0.95], [0.95, 0.10, 0.46], [1.0, 0.40, 0.10], [1.0, 0.76, 0.46], [0.86, 0.30, 0.72]];
+function snsHue(p, out) {
+  const n = WARM_FILM.length, t = (((p % 1) + 1) % 1) * n, i = Math.floor(t) % n, f = t - Math.floor(t), a = WARM_FILM[i], b = WARM_FILM[(i + 1) % n];
+  return out.setRGB(a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f);
+}
 function syncHubRefinery(Y, t, nReal, paused, hidden, s) {
   const load = hidden ? 0 : smeltLoad(nReal, paused);
   const smeltLvl = (s && s.engines && s.engines.smelter && s.engines.smelter.lvl) || 0;
@@ -4993,10 +5049,11 @@ function syncHubRefinery(Y, t, nReal, paused, hidden, s) {
       const eff = load > 0 ? Math.max(0.08, load + throb * load) : 0;
       const heatBoost = 1 + Math.min(0.65, smeltLvl * 0.045);
       sm.moltenMat.emissiveIntensity = (0.12 + eff * 3.1 * heatBoost) * gm;
-      sm.moltenMat.color.setHex(0xb9380a).lerp(_hC.setHex(smeltLvl >= 5 ? 0xfff0a8 : 0xffd26a), Math.min(1, load * 1.05));
-      sm.moltenMat.emissive.setHex(0xd93800).lerp(_hC.setHex(smeltLvl >= 5 ? 0xffbf3c : 0xff9e1c), Math.min(1, load * 1.1));
+      snsHue(t * 0.11 + 0.05, sm.moltenMat.color).lerp(_hC.setHex(smeltLvl >= 5 ? 0xfff0e0 : 0xffc8a0), Math.min(0.45, load * 0.45));
+      snsHue(t * 0.11, sm.moltenMat.emissive).lerp(_hC.setHex(0x7a2010), 0.22);
       sm.grateMat.emissiveIntensity = (0.10 + eff * 2.8 * heatBoost) * gm;
       sm.haloMat.opacity = load > 0 ? Math.min(0.95, (0.12 + eff * 0.66) * (1 + todCur.night * 0.5)) : 0;
+      snsHue(t * 0.11 + 0.08, sm.haloMat.color); sm.poolMat.color.copy(sm.haloMat.color); if (sm.light) sm.light.color.copy(sm.haloMat.color);
       const hs = 0.74 + eff * 0.52 + Math.min(0.24, smeltLvl * 0.02);
       sm.halo.scale.set(hs, hs, 1);
       sm.poolMat.opacity = load > 0 ? Math.min(0.85, (0.05 + eff * 0.26) * (1 + todCur.night * 1.45)) : 0;
@@ -5017,22 +5074,23 @@ function syncHubRefinery(Y, t, nReal, paused, hidden, s) {
       const nIngots = load > 0 ? Math.max(1, Math.min(maxFit, Math.round(1 + load * (maxFit - 1)))) : 0;
       const speed = (0.85 + load * 1.25) * smeltBoost;
       if (!paused && load > 0) C.beltDist += dts * speed;
-      C.hoodGlow.emissiveIntensity = (0.15 + load * 2.2 * (1 + Math.min(0.45, smeltLvl * 0.035))) * gm;
+      C.hoodGlow.emissiveIntensity = (0.06 + load * 0.34 * (1 + Math.min(0.45, smeltLvl * 0.035))) * gm;
+      snsHue(t * 0.11, C.hoodGlow.emissive).multiplyScalar(0.42); snsHue(t * 0.11 + 0.14, C.recvGlow.emissive).multiplyScalar(0.3);
       let pulseRecv = 0;
+      const s0 = -0.16, run = C.len + 0.26 - s0;   // past both ends, into the throats
       for (let i = 0; i < nIngots; i++) {
-        const sPos = ((C.beltDist + (i / nIngots) * C.len) % C.len + C.len) % C.len;
+        const sPos = s0 + ((C.beltDist + (i / nIngots) * run) % run + run) % run;
         let seg = 1; while (seg < C.cum.length - 1 && C.cum[seg] < sPos) seg++;
         const a = C.pts[seg - 1], b = C.pts[seg], f = (sPos - C.cum[seg - 1]) / ((C.cum[seg] - C.cum[seg - 1]) || 1);
         const ix = a[0] + (b[0] - a[0]) * f, iy = a[1] + (b[1] - a[1]) * f, iz = a[2] + (b[2] - a[2]) * f;
         const dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2], hl = Math.hypot(dx, dz) || 1;
-        // Scale down gently as the ingot emerges from the Hub hood or slips into HQ's receiver
-        const edge = Math.min(1, sPos / 0.35, (C.len - sPos) / 0.35);
-        if (C.len - sPos < 0.45) pulseRecv = Math.max(pulseRecv, 1 - (C.len - sPos) / 0.45);
+        const edge = Math.max(0, Math.min(1, (sPos - s0) / 0.1, (s0 + run - sPos) / 0.1));
+        if (C.len - sPos < 0.35) pulseRecv = Math.max(pulseRecv, Math.min(1, 1 - (C.len - sPos) / 0.35));
         _hQ.setFromEuler(_hE.set(-Math.atan2(dy, hl), Math.atan2(dx, dz), 0));
         C.ingots.setMatrixAt(i, _hM.compose(_hP.set(ix, iy + 0.04, iz), _hQ, _hS.set(edge, edge, edge)));
       }
       yardDone(C.ingots, nIngots);
-      C.recvGlow.emissiveIntensity = (0.15 + load * 1.6 + pulseRecv * 1.5) * gm;
+      C.recvGlow.emissiveIntensity = (0.04 + load * 0.16 + pulseRecv * 0.3) * gm;
     }
   }
 }
@@ -5181,6 +5239,7 @@ function syncLodeYard(Y, lay, t, nReal, paused, hidden, s) {
     // the drill spins while it cuts
     botPutLimbs(Y.legs, Y.drills, nb * 4, nb, gait, tr.x, by, tr.z, tr.yaw, bk, _hM, bite ? t * drumRate + A.seed : 0);
     if (!paused && gait.amp > 0.5) botSound('crawler_skitter', tr.x, tr.z);   // small legs heard now and then; dropping a load is silent (it knocked)
+    if (bite > 0.6) botSound('mining_cut', tr.x, tr.z);   // ruling 459: the cut, heard only with the view on the lodes
     Y.bodies.setMatrixAt(nb++, _hM);
     if (tr.cargo > 0.03) {
       // Glowing amber/gold ore cluster visibly fills the hopper and subtly pulses on return
@@ -5243,14 +5302,14 @@ function syncLodeYard(Y, lay, t, nReal, paused, hidden, s) {
       const pulse = 0.65 + 0.35 * Math.sin(t * 22 + A.seed * 4), gf = (0.72 + pulse * 0.35) * bk;
       _hP.set(cx + fx * 0.04, by + 0.22, cz + fz * 0.04);
       Y.flash.setMatrixAt(nf, _hM2.compose(_hP, _hI, _hS.set(gf, gf, gf)));
-      Y.flash.setColorAt(nf++, _hC.setRGB(pulse * 1.0, pulse * 0.68, pulse * 0.16));
+      Y.flash.setColorAt(nf++, snsHue(t * 0.11 + A.seed * 0.13, _hC).multiplyScalar(pulse));
     } else if (tr.mode === 0 && !paused && tr.toss > 0.7) {
       // the building takes it in: a short glow where the ore went
       const f = Math.min(1, (tr.f - 0.415) / 0.23), k = 0.7 + f * 1.3, a = (1 - f) * (1 - f);
       if (f >= 0 && nf < Y.flash.instanceMatrix.count) {
         _hP.set(A.L.dropSlot.ix, by + 0.62, A.L.dropSlot.iz);
         Y.flash.setMatrixAt(nf, _hM2.compose(_hP, _hI, _hS.set(k, k, k)));
-        Y.flash.setColorAt(nf++, _hC.setRGB(a, 0.66 * a, 0.2 * a));
+        Y.flash.setColorAt(nf++, snsHue(t * 0.11 + A.seed * 0.13 + 0.3, _hC).multiplyScalar(a));
       }
     }
     blobAdd(Y.blobs, tr.x, by + 0.02, tr.z, 0.32 * bk, 0.4 * bk, tr.yaw);
@@ -5259,6 +5318,7 @@ function syncLodeYard(Y, lay, t, nReal, paused, hidden, s) {
   if (!hidden) {
     ng = lodeGlints(Y, ng);
   }
+  snsHue(t * 0.17, Y.sparks.material.color).lerp(_hC.setRGB(1, 1, 1), 0.42);
   yardDone(Y.bodies, nb); yardDone(Y.legs, nb * 4); yardDone(Y.drills, nb); yardDone(Y.cargo, nc); yardDone(Y.sparks, ns); yardDone(Y.dust, nd); yardDone(Y.flash, nf); yardDone(Y.glints, ng);
   blobEnd(Y.blobs);
   syncHubRefinery(Y, t, nReal, paused, hidden, s);
@@ -5372,7 +5432,7 @@ function makeCoolingTowerMesh() {
 // The "+N" that rises where a worker's load lands, Alloy at the Hub and Power at the command post (Ruling 360-A, 26 Dec 2026; it replaces
 // the "+Power" over the stations, which gave no amount and stood in the wrong place). Eight at most, one draw call, one small picture of
 // two lines that is drawn again only when a number changes.
-const DROP_POP = { n: 8, life: 1.2, rise: 1.5, ink: ['#ffe0a0', '#c4f6ff'], edge: ['#2b1603', '#041622'] };
+const DROP_POP = { n: 8, life: 1.2, rise: 1.5, ink: ['#ffd89b', '#c4f6ff'], edge: ['#210b33', '#041622'] };
 let dropPops = null, dropOff = false;
 const dropTxt = n => n >= 1e15 ? (window.SNSFmt ? window.SNSFmt(n) : String(n)) : n < 9.95 ? String(Math.round(n * 10) / 10) : n < 999.5 ? String(Math.round(n))
   : (() => { let i = 0, v = n; while (v >= 999.5 && i < 4) { v /= 1000; i++; } return (v < 9.995 ? v.toFixed(2) : v < 99.95 ? v.toFixed(1) : Math.round(v)) + ['', 'K', 'M', 'B', 'T'][i]; })();
@@ -5402,7 +5462,9 @@ function dropPop(kind, x, y, z, amount) {
     c.clearRect(0, y0, 256, 64);
     c.font = '700 38px "Chakra Petch", "Segoe UI", system-ui, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
     c.lineWidth = 11; c.lineJoin = 'round'; c.strokeStyle = DROP_POP.edge[kind]; c.strokeText(txt, 128, y0 + 34);
-    c.fillStyle = DROP_POP.ink[kind]; c.fillText(txt, 128, y0 + 34);
+    c.fillStyle = DROP_POP.ink[kind];
+    if (kind === 0) { const half = Math.max(20, c.measureText(txt).width / 2), g = c.createLinearGradient(128 - half, 0, 128 + half, 0); g.addColorStop(0, '#e8b4ff'); g.addColorStop(0.34, '#ffb8d9'); g.addColorStop(0.66, '#ffd89b'); g.addColorStop(1, '#9ef0ff'); c.fillStyle = g; }
+    c.fillText(txt, 128, y0 + 34);
     D.tex.needsUpdate = true;
   }
   if (D.live.length >= DROP_POP.n) D.live.shift();   // the oldest gives up its place
@@ -9109,6 +9171,8 @@ vec4 mvPosition = vec4( transformed, 1.0 );
   float wy = clamp( position.y + 0.5, 0.0, 1.0 );
   float w = mix( wy * wy, 1.0 + 0.25 * wy, uWindWhole );
   wp.xz += vec2( ${WIND_DIR.x.toFixed(2)}, ${WIND_DIR.y.toFixed(2)} ) * ( g * w * uWindAmp * uWindA );
+  float off = length( wp0.xz - cameraPosition.xz ) + max( 0.0, cameraPosition.y - wp0.y - 10.0 ) * 2.0;
+  wp.xyz = mix( wp0.xyz, wp.xyz, smoothstep( 9.0, 13.0, off ) );
   mvPosition = viewMatrix * wp;
 #else
   mvPosition = modelViewMatrix * mvPosition;
@@ -9229,6 +9293,114 @@ function gridFloorY(floor, g, x, z) {
   else { const c = at((j + 1) * row + i + 1); y = c + (b - c) * (1 - u) + (d - c) * (1 - v); }
   return y + floor.position.y || 0;
 }
+// ---- ruling 452: the land past the camps steps up in rocky terraces, and runs on past the grid so no edge shows sky under it
+const LEDGE_R = 40, LEDGE_W = 4.6, LEDGE_H = 2.0, LAND_HALF = 58;
+const landRound = (x, z) => Math.pow(x * x * x * x + z * z * z * z, 0.25);   // a rounded square, not a box
+const landWander = (x, z, d) => { const a = Math.atan2(z, x); return (1.3 * Math.sin(a * 3 + 1.7) + 0.8 * Math.sin(a * 7 + 0.4)) * THREE.MathUtils.smoothstep(d, 34, 40); };
+// how far the ground rises at (x, z) past the clearing (from hill0 out), and how much of a rock face it is there
+function outerRise(x, z, hill0) {
+  const d = landRound(x, z);
+  if (d <= hill0) return { h: 0, rock: 0 };
+  const q = d + landWander(x, z, d);
+  if (q <= LEDGE_R) return { h: Math.max(0, q - hill0) * 0.42, rock: 0 };
+  const u = (q - LEDGE_R) / LEDGE_W, n = Math.floor(u), f = u - n;
+  const h = (LEDGE_R - hill0) * 0.42 + LEDGE_H * (n + THREE.MathUtils.smoothstep(f, 0.5, 0.92));
+  return { h: Math.min(14, h), rock: n < 4 ? THREE.MathUtils.smoothstep(f, 0.44, 0.6) * (1 - THREE.MathUtils.smoothstep(f, 0.86, 1)) : 0.35 };
+}
+const onLedge = (x, z) => { const d = landRound(x, z), q = d + landWander(x, z, d); if (q < LEDGE_R) return false; const f = ((q - LEDGE_R) / LEDGE_W) % 1; return f > 0.3 && f < 0.98; };
+// the apron round a ground grid: 1 at the grid's edge, falling away to 4 times its half size (a portrait phone looks that far)
+const SKIRT_S = [1, 1.12, 1.35, 1.75, 2.4, 4.0];
+function skirtProfile(e) { return e > 0 ? [e, e + 1.4, e * 0.75 + 0.6, e * 0.35 + 0.5, -6, -7] : [e, e, e, e - 0.5, -6, -7]; }
+function skirtHeightFrom(x, z, half, edge) {
+  const m = Math.max(Math.abs(x), Math.abs(z)), s = m / half;
+  if (s <= 1) return edge(x, z);
+  const p = skirtProfile(edge(x / s, z / s));
+  for (let i = 1; i < SKIRT_S.length; i++) if (s <= SKIRT_S[i]) return p[i - 1] + (p[i] - p[i - 1]) * (s - SKIRT_S[i - 1]) / (SKIRT_S[i] - SKIRT_S[i - 1]);
+  return p[p.length - 1];
+}
+// the apron's mesh: its inner ring is the grid's own edge vertices, so no crack shows. grid(i, j) is the vertex's index,
+// j running toward +z; heightOf(k) reads that vertex's height
+function makeSkirt(floorGeo, material, size, seg, heightOf) {
+  const half = size / 2, N = seg + 1, at = (i, j) => j * N + i, edge = [];
+  for (let i = 0; i < seg; i++) edge.push([i, 0]);
+  for (let j = 0; j < seg; j++) edge.push([seg, j]);
+  for (let i = seg; i > 0; i--) edge.push([i, seg]);
+  for (let j = seg; j > 0; j--) edge.push([0, j]);
+  const col = floorGeo.attributes.color, pos = [], uv = [], cl = [], rock = [], idx = [], n = edge.length;
+  SKIRT_S.forEach((s, r) => {
+    for (const [i, j] of edge) {
+      const k = at(i, j), x = (-half + i * size / seg) * s, z = (-half + j * size / seg) * s, y = skirtProfile(heightOf(k))[r];
+      pos.push(x, y, z); uv.push(x / size + 0.5, 0.5 - z / size);
+      const f = 1 - 0.07 * r;
+      cl.push(col.getX(k) * f, col.getY(k) * f, col.getZ(k) * f); rock.push(r === 1 || r === 2 ? 0.25 : 0);
+    }
+  });
+  for (let r = 0; r < SKIRT_S.length - 1; r++) for (let e = 0; e < n; e++) {
+    const p = r * n + e, q = r * n + (e + 1) % n, P = p + n, Q = q + n;
+    idx.push(p, q, P, q, Q, P);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(cl, 3));
+  g.setAttribute('rock', new THREE.Float32BufferAttribute(rock, 1));
+  g.setIndex(idx); g.computeVertexNormals();
+  const m = new THREE.Mesh(g, material); m.name = 'landSkirt';
+  return m;
+}
+// a low-poly block of layered rock, one unit each way: three slabs, each a little off the one under it
+function strataGeo() {
+  const pos = [], col = [], r = rnd(0x57a7a);
+  const tone = [0.74, 1.06, 0.9];
+  for (let l = 0; l < 3; l++) {
+    const N = 7, y0 = -0.5 + l / 3, y1 = y0 + 0.335, ox = (r() - 0.5) * 0.14, oz = (r() - 0.5) * 0.14, lo = [], hi = [];
+    for (let i = 0; i < N; i++) {
+      const a = (i + r() * 0.5) / N * Math.PI * 2, R = (0.56 - l * 0.035) * (0.82 + r() * 0.34), top = R * (0.84 + r() * 0.1);
+      lo.push([Math.cos(a) * R + ox, y0, Math.sin(a) * R + oz]); hi.push([Math.cos(a) * top + ox, y1 + (r() - 0.5) * 0.06, Math.sin(a) * top + oz]);
+    }
+    const tri = (a, b, c, k, green) => { for (const v of [a, b, c]) { pos.push(...v); col.push(k * (green ? 0.86 : 1), k * (green ? 1.04 : 0.98), k * (green ? 0.72 : 0.95)); } };
+    for (let i = 0; i < N; i++) {
+      const j = (i + 1) % N, k = tone[l] * (0.92 + r() * 0.16);
+      tri(lo[i], hi[j], lo[j], k); tri(lo[i], hi[i], hi[j], k);
+      tri(hi[i], [ox, y1 + 0.02, oz], hi[j], 1.2 * (0.92 + r() * 0.16), l === 2);
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  g.computeVertexNormals();
+  return g;
+}
+// the rock ledges themselves, set along the face of each terrace, with gaps, in one draw call
+function addLedges(parent, biome, seed, height, keep) {
+  const pal = PALETTE[biome] || PALETTE.ash, r = rnd(seed ^ 0x1ed6e), list = [];
+  for (let k = 0; k < 4; k++) {
+    const want = LEDGE_R + LEDGE_W * (k + 0.7);
+    for (let a = r() * 0.1; a < Math.PI * 2;) {
+      const s = landRound(Math.cos(a), Math.sin(a));
+      let d = want / s;
+      for (let it = 0; it < 3; it++) d = (want - landWander(Math.cos(a) * d, Math.sin(a) * d, d * s)) / s;
+      // neighbours overlap and differ in height, so a run reads as one broken cliff and not as a row of blocks
+      const w = 2.6 + r() * 3.4, x = Math.cos(a) * d, z = Math.sin(a) * d;
+      a += w * (0.5 + r() * 0.16) / d;
+      if (Math.sin(a * 5 + k * 2.3) + Math.sin(a * 11 + k) * 0.6 < -0.55) continue;   // a break in the ledge
+      if (Math.max(Math.abs(x), Math.abs(z)) > LAND_HALF - 1.5 || keep.some(p => Math.hypot(x - p.x, z - p.z) < 5)) continue;
+      const foot = height(x * (1 - 1.5 / d), z * (1 - 1.5 / d)), crag = r(), h = LEDGE_H * (crag > 0.9 ? 1.55 : 0.72 + crag * 0.7);
+      list.push([x, foot + h * 0.5 - 0.3 - r() * 0.25, z, 1.3 + r() * 1.7, h, w, -a + (r() - 0.5) * 0.6 + (r() < 0.5 ? Math.PI : 0), 0.72 + r() * 0.34, (r() - 0.5) * 0.2, (r() - 0.5) * 0.14]);
+    }
+  }
+  if (!list.length) return null;
+  const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, flatShading: true, roughness: 0.92, envMapIntensity: 0.6 });
+  const im = new THREE.InstancedMesh(strataGeo(), mat, list.length), o = new THREE.Object3D(), c = new THREE.Color();
+  const stone = new THREE.Color(pal.stone).lerp(new THREE.Color(0x67686a), 0.5).convertSRGBToLinear().multiplyScalar(1.05);
+  list.forEach(([x, y, z, sx, sy, sz, yaw, shade, rx, rz], i) => {
+    o.position.set(x, y, z); o.rotation.set(rx, yaw, rz, 'YXZ'); o.scale.set(sx, sy, sz); o.updateMatrix();
+    im.setMatrixAt(i, o.matrix); im.setColorAt(i, c.copy(stone).multiplyScalar(shade));
+  });
+  im.name = 'landLedges'; im.receiveShadow = true; im.frustumCulled = false;
+  parent.add(im);
+  return im;
+}
 function addLandscape(parent, surface, biome, seed, clearRadius, reservations = [], dryLand = () => true, groves = null) {
   const pal = PALETTE[biome] || PALETTE.ash;
   const r = rnd(seed);
@@ -9260,6 +9432,7 @@ function addLandscape(parent, surface, biome, seed, clearRadius, reservations = 
     [new THREE.IcosahedronGeometry(1, 0), FLOWER_A[biome] || 0xffd166, [], true],
     [new THREE.IcosahedronGeometry(1, 0), FLOWER_B[biome] || 0xf472b6, [], true],
     [new THREE.DodecahedronGeometry(1, 0), new THREE.Color(pal.stone).offsetHSL(0, 0, 0.08).getHex(), [], true],
+    [new THREE.DodecahedronGeometry(1, 0), new THREE.Color(pal.stone).offsetHSL(0, -0.05, 0.02).getHex(), []],   // 13: the flat weathered slab of a group
   ];
   const add = (batch, x, y, z, sx, sy, sz, yaw = r() * 6.28) =>
     batches[batch][2].push([x, y, z, sx, sy, sz, yaw, 0.76 + r() * 0.44]);
@@ -9268,16 +9441,24 @@ function addLandscape(parent, surface, biome, seed, clearRadius, reservations = 
     batches[batch][2].push([x, y, z, sx, sy, sz, yaw, 0.79 + detailRand() * 0.30, pitch, roll]);
   const sparse = biome === 'belt' || biome === 'cryo' || biome === 'vex' || biome === 'abyssal';
   const blockers = parent.userData.blockers = [];   // rocks, trees, bushes and shelters: a STATIC camp's units stand clear of them
-  if (!sparse) {
-    const inner = reservations.length ? clearRadius - 12 : clearRadius - 3;   // a base: 14 with the old 26 clearing
-    for (let i = 0; i < 100; i++) {
-      const a = r() * Math.PI * 2, d = inner + r() * 12;
-      const x = Math.cos(a) * d, z = Math.sin(a) * d;
-      if (!dryLand(x, z)) continue;
-      if (reservations.some(p => Math.hypot(x - p.x, z - p.z) < 3.6)) continue;
-      const y = height(x, z), h = 0.12 + r() * 0.24;
-      add(3, x, y + h * 0.45, z, 0.19, h, 0.13);
-      add(3, x + 0.18, y + h * 0.30, z + 0.07, 0.14, h * 0.65, 0.12);
+  {
+    const cr = rnd(seed ^ 0x452c), inner = reservations.length ? clearRadius - 12 : clearRadius - 3;   // a base: 20 and out
+    const want = sparse ? 12 : 22;
+    for (let i = 0, n = 0; i < 90 && n < want; i++) {
+      const a = cr() * Math.PI * 2, d = inner + cr() * 18, x = Math.cos(a) * d, z = Math.sin(a) * d;
+      if (!dryLand(x, z) || reservations.some(p => Math.hypot(x - p.x, z - p.z) < 4.2)) continue;
+      n++;
+      const y = height(x, z), yaw = cr() * 6.28;
+      detail(13, x, y + 0.02, z, 0.7 + cr() * 0.55, 0.22, 0.5 + cr() * 0.45, yaw, (cr() - 0.5) * 0.18, (cr() - 0.5) * 0.18);
+      for (let j = 0; j < 3; j++) {
+        const b = yaw + 1.1 + j * 1.25, s = 0.24 + cr() * 0.34, rx = x + Math.cos(b) * (0.55 + cr() * 0.3), rz = z + Math.sin(b) * (0.55 + cr() * 0.3);
+        detail(2, rx, height(rx, rz) + s * 0.18, rz, s, s * (0.5 + cr() * 0.25), s * 0.8, b, (cr() - 0.5) * 0.25);
+      }
+      for (let j = 0; j < (sparse ? 0 : 3); j++) {
+        const b = yaw - 0.6 - j * 0.9, q = 0.22 + cr() * 0.18, rx = x + Math.cos(b) * (0.7 + cr() * 0.35), rz = z + Math.sin(b) * (0.7 + cr() * 0.35);
+        detail(1, rx, height(rx, rz) + q * 0.45, rz, q * 1.2, q * 0.85, q, b);
+        for (let t = 0; t < 3; t++) { const gx = rx + (cr() - 0.5) * 0.8, gz = rz + (cr() - 0.5) * 0.8, hg = 0.18 + cr() * 0.2; detail(9, gx, height(gx, gz) + hg * 0.45, gz, 0.04, hg, 0.04, cr() * 6.28, (cr() - 0.5) * 0.4, (cr() - 0.5) * 0.4); }
+      }
     }
   }
   if (typeof groves === 'function') groves = groves(height, dryLand);
@@ -9363,7 +9544,8 @@ function addLandscape(parent, surface, biome, seed, clearRadius, reservations = 
       scratch.position.set(x, y, z); scratch.rotation.set(pitch, yaw, roll); scratch.scale.set(sx, sy, sz);
       scratch.updateMatrix();
       batch.setMatrixAt(i, scratch.matrix);
-      batch.setColorAt(i, tint.setHex(color).multiplyScalar(shade));
+      tint.setHex(color); if (LOOK && (bi === 2 || bi === 12 || bi === 13)) tint.lerp(_hC.setHex(0x6c6d6e), 0.35).convertSRGBToLinear().multiplyScalar(1.35);   // stone
+      batch.setColorAt(i, tint.multiplyScalar(shade));
     }
     batch.castShadow = !small;
     batch.receiveShadow = true;
@@ -9574,7 +9756,7 @@ function plantGroves(parent, plan, biome, blockers) {
     scratch.position.set(o.x, o.y - o.s * 1.22, o.z); scratch.rotation.set(0, o.yaw, 0); scratch.scale.set(o.s * 3.4, o.s * 2.7, o.s * 3.0); leaf(o, false);
   });
   for (const im of [pines, leaves]) if (im) windify(im.material, 'bend', 0.10);
-  batch(cliffGeo(), plan.rocks, false, o => { scratch.position.set(o.x, o.y + o.s * 0.22, o.z); scratch.rotation.set(0, o.yaw, 0); scratch.scale.set(o.s, o.s * 0.72, o.s * 0.82); c.setHex(pal.stone).multiplyScalar(0.8); });
+  batch(cliffGeo(), plan.rocks, false, o => { scratch.position.set(o.x, o.y + o.s * 0.22, o.z); scratch.rotation.set(0, o.yaw, 0); scratch.scale.set(o.s, o.s * 0.72, o.s * 0.82); c.setHex(pal.stone); if (LOOK) c.lerp(_hC.setHex(0x6c6d6e), 0.35).convertSRGBToLinear().multiplyScalar(1.35); else c.multiplyScalar(0.8); });
   for (const o of plan.trees) blockers.push({ x: o.x, z: o.z, r: 0.35 + o.w * 0.24 });
   for (const o of plan.bushes) blockers.push({ x: o.x, z: o.z, r: o.s * 0.7 });
   for (const o of plan.rocks) blockers.push({ x: o.x, z: o.z, r: o.s });
@@ -9644,22 +9826,39 @@ const LAND_T = { value: 0 }, LAND_CLOUD = { value: 0.2 };
 if (LOOK) Object.assign(LAND_DIRT, { glass: 0xb3a67c, drowned: 0x65593c, belt: 0x8a6248, cryo: 0x8699a8, capital: 0x7d7568, vex: 0x553124, abyssal: 0x46586a });
 function landMaterial(mat, tex, biome) {
   const dirt = new THREE.Color(LAND_DIRT[biome] || LAND_DIRT.ash).convertSRGBToLinear();
+  const rock = new THREE.Color((PALETTE[biome] || PALETTE.ash).stone).lerp(new THREE.Color(0x67686a), 0.5).convertSRGBToLinear();
   mat.userData.landTex = tex;
+  mat.normalScale.set(1.2, 1.2);
   mat.onBeforeCompile = sh => {
-    sh.uniforms.uLand = { value: tex }; sh.uniforms.uCloud = { value: landCloudTex() }; sh.uniforms.uLandT = LAND_T; sh.uniforms.uCloudK = LAND_CLOUD; sh.uniforms.uDirt = { value: dirt };
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vLand;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvLand = position.xz;');
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\n#define SNS_NOCRAFT\nvarying vec2 vLand; uniform sampler2D uLand; uniform sampler2D uCloud; uniform float uLandT; uniform float uCloudK; uniform vec3 uDirt;')
+    sh.uniforms.uLand = { value: tex }; sh.uniforms.uCloud = { value: landCloudTex() }; sh.uniforms.uLandT = LAND_T; sh.uniforms.uCloudK = LAND_CLOUD; sh.uniforms.uDirt = { value: dirt }; sh.uniforms.uRock = { value: rock };
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float rock; varying vec2 vLand; varying float vRock;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvLand = position.xz; vRock = rock;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\n#define SNS_NOCRAFT\nvarying vec2 vLand; varying float vRock; uniform sampler2D uLand; uniform sampler2D uCloud; uniform float uLandT; uniform float uCloudK; uniform vec3 uDirt; uniform vec3 uRock;')
       .replace('#include <color_fragment>', `#include <color_fragment>
 {
   vec3 lm = texture2D( uLand, vec2( vLand.x / ${LAND_M}.0 + 0.5, 0.5 - vLand.y / ${LAND_M}.0 ) ).rgb;
   float gl = dot( diffuseColor.rgb, vec3( 0.30, 0.59, 0.11 ) );
-  vec3 g = mix( diffuseColor.rgb * vec3( 0.72, 0.96, 0.78 ), diffuseColor.rgb * vec3( 1.28, 1.04, 0.70 ), lm.b );
+  // large patches, two sizes: warm olive and cool moss, a few metres to a few tens of metres across
+  float p1 = texture2D( uCloud, vLand * 0.0215 + vec2( 0.13, 0.71 ) ).r, p2 = texture2D( uCloud, vLand.yx * 0.0530 + vec2( 0.57, 0.19 ) ).r;
+  float warm = clamp( lm.b + ( p1 - 0.34 ) * 0.9, 0.0, 1.0 );
+  vec3 g = mix( diffuseColor.rgb * vec3( 0.66, 0.95, 0.74 ), diffuseColor.rgb * vec3( 1.34, 1.07, 0.66 ), warm );
+  g *= 1.0 + ( p2 - 0.36 ) * 0.34;
   g = mix( g, uDirt * ( 0.34 + 1.9 * gl ), lm.r );
+  g = mix( g, uRock * ( 0.42 + 2.1 * gl ), vRock * 0.88 );
+  g *= mix( vec3( 0.86, 0.94, 1.08 ), vec3( 1.0 ), smoothstep( 0.20, 0.46, lm.g ) );   // shaded loam under the trees runs cool
   float cl = smoothstep( 0.30, 0.72, texture2D( uCloud, vLand * 0.011 + vec2( uLandT * 0.0032, uLandT * 0.0014 ) ).r );
   diffuseColor.rgb = g * ( lm.g * 1.5 ) * ( 1.0 - uCloudK * cl );
-}`);
+}`)
+      // packed paths catch a little more light than loose soil and rock
+      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+{
+  float wornK = texture2D( uLand, vec2( vLand.x / ${LAND_M}.0 + 0.5, 0.5 - vLand.y / ${LAND_M}.0 ) ).r;
+  roughnessFactor = mix( mix( 0.93, 0.78, smoothstep( 0.15, 0.75, wornK ) ), 0.95, vRock ) * ( 0.93 + 0.09 * texture2D( roughnessMap, vUv ).g );
+}`)
+      // a second, four times larger pass of the same relief, so the light finds lumps as well as grit and the tile repeats less
+      .replace('#include <normal_fragment_maps>', THREE.ShaderChunk.normal_fragment_maps.replace('vec3 mapN = texture2D( normalMap, vUv ).xyz * 2.0 - 1.0;',
+        'vec3 mapN = texture2D( normalMap, vUv ).xyz * 2.0 - 1.0; vec3 mapB = texture2D( normalMap, vUv * 0.237 + 0.31 ).xyz * 2.0 - 1.0; mapN = normalize( vec3( mapN.xy + mapB.xy * 0.95, mapN.z ) );'));
   };
-  mat.customProgramCacheKey = () => 'snsLand';
+  mat.customProgramCacheKey = () => 'snsLand452';
   return mat;
 }
 
@@ -9732,12 +9931,12 @@ function buildSector(s) {
   geo.rotateX(-Math.PI / 2);
   const pos = geo.attributes.position, col = [];
   const baseC = new THREE.Color(0xffffff), c = new THREE.Color();
-  const ph = [r() * 10, r() * 10, r() * 10, r() * 10];
+  const ph = [r() * 10, r() * 10, r() * 10, r() * 10], rockMask = [];
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i), z = pos.getZ(i);
     let h = Math.sin(x * 0.11 + ph[0]) * Math.cos(z * 0.09 + ph[1]) * 1.25 + Math.sin(x * 0.31 + z * 0.27 + ph[2]) * 0.4 + Math.cos(x * 0.6 - z * 0.5 + ph[3]) * 0.16;
-    const dEdge = Math.max(Math.abs(x), Math.abs(z));
-    if (dEdge > hill0) h += (dEdge - hill0) * 0.42;
+    const up = outerRise(x, z, hill0);
+    h += up.h; rockMask.push(up.rock);
     let wear = 0;
     for (const f of flats) {
       const ramp = f.ramp || f.r * 0.6, fx = x - f.x, fz = z - f.z, reach = f.r + ramp;
@@ -9760,6 +9959,7 @@ function buildSector(s) {
     col.push(c.r, c.g, c.b);
   }
   geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  geo.setAttribute('rock', new THREE.Float32BufferAttribute(rockMask, 1));
   geo.computeVertexNormals();
   const groundMat = new THREE.MeshStandardMaterial({
     map: getBiomeTerrainTex(sec.biome),
@@ -9774,17 +9974,21 @@ function buildSector(s) {
   ground.userData.gridFloor = { size: 116, seg: 108, turned: true };
   ground.receiveShadow = true;
   sectorGroup.add(ground);
+  sectorGroup.add(makeSkirt(geo, groundMat, 116, 108, k => pos.getY(k)));
   let groves = null;
   if (LOOK) {
     const keep = [...activeMins.map(m => ({ x: m.x, z: m.z, r: 2.4 })), ...activeGeys.flatMap(gy => { const vb = SNS.ventBank(gy); return [{ x: gy.x, z: gy.z, r: 3.6 }, { x: vb.x, z: vb.z, r: 2.8 }]; }),
       ...Object.values(SNS.BASE_BUILDINGS).map(b => ({ x: b.wx, z: b.wz, r: 3.6 }))];
     if (!outpost) for (const d of DRESS_AT) keep.push({ x: d.x, z: d.z, r: d.r - 0.6, low: 1 });
     groves = planGroves(s.seed ^ 0x2d83, sec.biome, !outpost, keep, ambGroundY);
+    for (const k of ['trees', 'bushes', 'rocks']) groves[k] = groves[k].filter(o => !onLedge(o.x, o.z));
     const roads = trails.map(t => {
       const n = Math.sqrt(t.len2), pts = [];
       for (let i = 0; i <= 20; i++) { const u = 0.42 + 0.60 * i / 20, bend = Math.sin(u * Math.PI) * 1.4 * Math.sin(t.x * 0.7 + t.z); pts.push([t.x * u - t.z / n * bend, t.z * u + t.x / n * bend]); }
       return { pts, w: 2.5 };
     });
+    const hub = SNS.BASE_BUILDINGS.refinery;
+    if (hub && !outpost) for (const t of ends) roads.push({ w: 1.7, pts: Array.from({ length: 17 }, (_, i) => { const u = i / 16, bend = Math.sin(u * Math.PI) * 0.9; return [hub.wx + (t.x * 0.94 - hub.wx) * u + bend * 0.6, hub.wz + (t.z * 0.94 - hub.wz) * u - bend * 0.6]; }) });
     roads.push({ w: 2.7, pts: Array.from({ length: 49 }, (_, i) => [Math.cos(i / 48 * Math.PI * 2) * 13.9, Math.sin(i / 48 * Math.PI * 2) * 13.9]) });
     const worn = [...activeGeys.flatMap(gy => { const vb = SNS.ventBank(gy); return [{ x: gy.x, z: gy.z, r: 3.2, k: 0.85 }, { x: vb.x, z: vb.z, r: 2.3, k: 0.75 }]; }), ...activeMins.map(m => ({ x: m.x * 0.955, z: m.z * 0.955, r: 1.5, k: 0.42 }))];
     if (!outpost) { for (const d of DRESS_AT) worn.push({ x: d.x, z: d.z, r: d.r * 0.8, k: 0.8 }); buildDressing(sectorGroup, activeGeys, ambGroundY); }
@@ -9993,6 +10197,7 @@ function buildSector(s) {
   // tufts and stones keep off the Dropship Strip's deck, its parked hulls and the walkway in front of the ramps (home only)
   const stripKeep = outpost ? [] : (SNS.BASE_LANDING_PADS || []).flatMap(pd => [pd, padAt(pd, -(SNS.PAD_APPROACH || 3.75)), padAt(pd, 2.4)]);
   addLandscape(sectorGroup, ground, sec.biome, s.seed ^ 0x2d83, CLEAR, [...activeMins, ...activeGeys, ...stripKeep], undefined, groves);
+  addLedges(sectorGroup, sec.biome, s.seed ^ 0x2d83, ambGroundY, [...sec.sites.map(st => toW(st.x, st.y)), ...DRESS_AT]);
 
   workerFxGroup = new THREE.Group(); sectorGroup.add(workerFxGroup);
   skShotGroup = new THREE.Group(); sectorGroup.add(skShotGroup);
@@ -10152,6 +10357,10 @@ function addRaidTerrain(R, ar, coastal) {
   raidGroup.add(floor);
   raidGround = floor;
   raidGroundSize = size;
+  if (R.arenaType !== 'reef_platforms') {
+    const skirt = makeSkirt(geometry, floor.material, size, 48, k => positions.getZ(k));
+    skirt.position.y = -0.02; raidGroup.add(skirt);
+  }
   addLandscape(raidGroup, floor, terrainBiome, (R.tier || 1) * 13241 + (R.wave || 1) * 131, ar + 10, [],
     coastal ? (x, z) => coastDistance(x, z, ar + 9) < -3.0 : undefined, LOOK ? raidGroves(R, ar, terrainBiome) : null);
 }
@@ -15189,7 +15398,6 @@ function frameBase(s, selInfo, c, dt, t) {
           else continue;   // indoors, picking up the next cell
           const give = !back && c > walk ? Math.min(1, (c - walk) / (RUNNER_DROP * 0.7)) : 0;   // at the command post it flicks the cell in
           runnerAt(P, d, back ? -0.33 : 0.33, _rnP);
-          if (c < 0.12 && !paused) botSound('cell_take', _rnP.x, _rnP.z);   // out of the door with the next cell
           // it turns round on the spot while it stands there
           const turn = c >= walk && c < walk + RUNNER_DROP ? Math.max(0, (c - walk) / RUNNER_DROP - 0.6) / 0.4 : 0;
           const yaw = _rnP.yaw + (back ? Math.PI : Math.PI * turn);
@@ -22563,6 +22771,10 @@ function ambGlowMat() {
 // Height of the base terrain under (x, z): bilinear over the 108x108 ground grid, so animals walk on the hills
 function ambGroundY(x, z) {
   if (!ground) return 0;
+  if (Math.max(Math.abs(x), Math.abs(z)) > LAND_HALF) return skirtHeightFrom(x, z, LAND_HALF, ambGridY);
+  return ambGridY(x, z);
+}
+function ambGridY(x, z) {
   const p = ground.geometry.attributes.position, N = 109;
   const fx = Math.max(0, Math.min(107.999, (x + 58) / 116 * 108)), fz = Math.max(0, Math.min(107.999, (z + 58) / 116 * 108));
   const ix = Math.floor(fx), iz = Math.floor(fz), tx = fx - ix, tz = fz - iz;
@@ -22574,6 +22786,8 @@ function terrainHeightAt(x, z, mode) {
   if ((mode || activeMode) === 'raid') {
     if (!raidGround || !raidGround.geometry) return 0;
     const p = raidGround.geometry.attributes.position, N = 49, sz = raidGroundSize || 120, half = sz * 0.5;
+    const m = Math.max(Math.abs(x), Math.abs(z));
+    if (m > half) return Math.max(0, skirtHeightFrom(x, z, half, (a, b) => terrainHeightAt(a, b, 'raid')));
     const fx = Math.max(0, Math.min(47.999, (x + half) / sz * 48)), fz = Math.max(0, Math.min(47.999, (z + half) / sz * 48));
     const ix = Math.floor(fx), iz = Math.floor(fz), tx = fx - ix, tz = fz - iz;
     const h = (i, j) => p.getZ(j * N + i);

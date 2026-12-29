@@ -46,7 +46,7 @@
     attack: '#ef4444',
     hp: '#3b82f6',
     shield: '#3b82f6',
-    alloy: '#f59e0b',
+    alloy: '#e8b4ff',
     power: '#38bdf8',
     data: '#a855f7',
     salvage: '#a3e635',
@@ -216,8 +216,7 @@
 
     // ---- Resources & Currencies ----
     alloy: svg(
-      '<polygon points="12,2.2 20.2,6.8 20.2,17.2 12,21.8 3.8,17.2 3.8,6.8" fill="currentColor" fill-opacity="0.26" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>' +
-      '<path d="M12 2.6v9.4m0 0l7.8-4.6M12 12L4.2 7.4M12 12v9.4" stroke="currentColor" stroke-width="1.6"/>'
+      '<path d="M12 1.6L15.8 6.8 14.8 19H12z" fill="currentColor"/><path d="M12 1.6L8.2 6.8 9.2 19H12z" fill="currentColor" fill-opacity="0.55"/><path d="M2.4 9.4L7 11.6 8 19H5z M21.6 8L16.8 11 16 19h3.4z" fill="currentColor"/><path d="M2.6 20.2h18.8v2.2H2.6z" fill="currentColor"/>'
     ),
     power: svg(
       '<path d="M13.2 1.8L4.4 13.1h6.1L9.4 22.2 19.6 9.8h-6.2l-.2-8z" fill="currentColor"/>'

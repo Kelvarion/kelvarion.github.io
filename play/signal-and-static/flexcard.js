@@ -480,7 +480,7 @@
     drawStatTile(ctx, 56, 168, 256, 114, 'Sector Handover', data.sectorHandoverLabel, '#38bdf8', data.rollbacks + ' Rollbacks Completed');
     drawStatTile(ctx, 330, 168, 256, 114, 'Carrier Amplitude', data.carrierAmplitudeLabel, '#22d3ee', 'Lantern Signal Lock');
     drawStatTile(ctx, 604, 168, 256, 114, 'Deepest Band', data.deepestBandLabel, '#a78bfa', 'Verified Frontier Reach');
-    drawStatTile(ctx, 878, 168, 266, 114, 'Alloy Output', data.alloyPerSecLabel, '#f59e0b', 'Steady Extraction Flow');
+    drawStatTile(ctx, 878, 168, 266, 114, 'Alloy Output', data.alloyPerSecLabel, '#e8b4ff', 'Steady Extraction Flow');
 
     // 6. Carrier Waveform Strip
     roundRectPath(ctx, 56, 300, CARD_WIDTH - 112, 68, 10);

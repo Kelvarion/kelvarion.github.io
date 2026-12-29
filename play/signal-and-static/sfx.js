@@ -727,6 +727,16 @@ const SND = {
       L.push({ src: 'sin', at, f, f1: f * 1.12, sw: 0.01, a: 0.0008, d: 0.0028, lvl: 0.18 + 0.16 * r(), len: 0.024 });
     }
     return L; } },
+  // ruling 459: a Hauler cutting at an Alloy Lode. One short dry rasp that swells and dies, then two or three hard little grains of
+  // crystal letting go. Nothing under 650 Hz, nothing held, no note. made: no recording on purpose
+  mining_cut: { made: 1, n: 5, len: 0.48, db: -38, band: [650, 5600], gen: (r, j) => {
+    const L = [
+      { src: 'noise', at: 0.004, a: 0.055, hold: 0.07 + 0.06 * r(), d: 0.055, lvl: 0.5, bp: (820 + 220 * r()) * j, bp1: (1150 + 380 * r()) * j, fsw: 0.3, q: 1.6, len: 0.36 },
+      { src: 'crackle', at: 0.02, dens: 230 + 130 * r(), ck: 0.45, a: 0.045, hold: 0.1, d: 0.05, lvl: 0.55, bp: 1350 * j, q: 1.1, len: 0.32 },
+    ];
+    for (let k = 0, at = 0.08 + 0.06 * r(), n = 2 + Math.floor(r() * 2); k < n; k++, at += 0.065 + 0.065 * r())
+      L.push({ src: 'noise', at, a: 0.0003, d: 0.0016 + 0.0012 * r(), lvl: 0.95 - 0.18 * k, bp: (2900 + 2300 * r()) * j, q: 4.5, len: 0.012 });
+    return L; } },
   cell_take: { n: 2, len: 0.3, db: -30, gen: (r, j) => [
     { src: 'sin', f: 480 * j, f1: 1400 * j, sw: 0.11, a: 0.006, d: 0.07, lvl: 0.45 },
     { src: 'crackle', dens: 700, ck: 0.5, a: 0.002, d: 0.06, lvl: 0.45, bp: 3000, q: 1 }] },
@@ -1201,6 +1211,9 @@ const CUES = {
   cell_take: { g: 0.7, cd: 1.3, max: 1, p: 0.5, rj: 0.1, sp: 1 },
   // every 2.6 to 3.8 s at most while a worker walks, the one nearest the middle of the view: never louder for a crowd (one), fading as the camera pulls back past `far`
   crawler_skitter: { cd: 2.6, cdj: 1.2, max: 1, p: 0.2, rj: 0.08, sp: 1, one: 1, far: 36 },
+  // ruling 459: at most one cut every 2.2 to 3.6 s however many Haulers work, and only with the view on the lodes (near: how
+  // far from the middle of the view a cut can be heard; far: how far out the camera may stand)
+  mining_cut: { cd: 2.2, cdj: 1.4, max: 1, p: 0.2, rj: 0.06, sp: 1, one: 1, far: 24, near: 7 },
   radio_far: { cd: 5, max: 1, p: 0.5, rv: 0.4, rj: 0.05 },
   gust: { cd: 6, max: 1, p: 0.5, rj: 0.1 },
   clank: { cd: 3, max: 1, p: 0.5, rv: 0.35, rj: 0.12, sp: 1 },
@@ -1214,7 +1227,7 @@ const CUES = {
   comms_open_vex: { cd: 1, max: 1, ui: 1, rec: 1 }, comms_open_abyssal: { cd: 1, max: 1, ui: 1, rec: 1 }, comms_open_static: { cd: 1, max: 1, ui: 1, rec: 1 }, comms_close: { cd: 0.5, max: 1, ui: 1, rec: 1 },
 };
 // Sounds heard in crowds: no two quite as loud as each other (1 dB up or down)
-const VARY = new Set(['gun_b', 'gun_e', 'gun_r', 'turret', 'boom_s', 'boom_r', 'melee_b', 'melee_r', 'ping', 'crawler_skitter', 'deposit', 'click', 'press']);
+const VARY = new Set(['gun_b', 'gun_e', 'gun_r', 'turret', 'boom_s', 'boom_r', 'melee_b', 'melee_r', 'ping', 'crawler_skitter', 'mining_cut', 'deposit', 'click', 'press']);
 // One voice at a time (item 165). An alert speaks over the squads, the squads over Caret, Caret over an order; an equal takes the
 // place of the last one. Whatever is lower while a higher one speaks is dropped, never queued: a late alarm is a wrong one.
 const LANE = { klaxon: 5, sweep_warn: 5, def_alarm: 5, under_attack: 4, squad_down: 4, talk: 3, radio_order: 2, squad_order: 2, ord: 2, ready: 1 };
@@ -1368,6 +1381,7 @@ function Mixer(E, opt) {
       const s = spatial(o.x, o.z); pan = s[0]; g *= s[1];
       if (s[1] < 0.66) lp = 700 + 14000 * s[1] * s[1];             // distant or off screen: duller, not only quieter
       if (C.far && M.cam) g *= Math.pow(clamp(C.far / M.lookD, 0.25, 1), 1.4);
+      if (C.near && M.cam) g *= clamp((C.near - Math.hypot(o.x - M.lookX, o.z - M.lookZ)) / (C.near * 0.35), 0, 1) * clamp((C.far * 1.25 - M.lookD) / (C.far * 0.25), 0, 1);
       g *= 0.92 + Math.random() * 0.16;                              // no two shots quite alike
     }
     if (o.n > 1 && !C.one) g *= 1 + Math.min(0.35, Math.log2(o.n) * 0.08);   // a crowd of one sound reads a little louder

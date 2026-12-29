@@ -2162,3 +2162,57 @@ body #comms-line { top: calc(var(--rail-h) + 52px); }
   html:is([data-textsize="130"], [data-textsize="150"]) .brief > .bf-coach { order: -1; position: sticky; top: 0; z-index: 3; margin-top: 8px; }
   html:is([data-textsize="130"], [data-textsize="150"]) .brief > .bf-top { order: -2; }
 }
+
+/* ==========================================================================
+   Ruling 452: Alloy is iridescent, as its crystals are (amethyst, rose, coral amber, opal)
+   ========================================================================== */
+:root {
+  --alloy: #ffcb93;                      /* small inline words and prices: a warm pearl that stays readable */
+  --alloy-film: linear-gradient(100deg, #e8b4ff 0%, #ffb8d9 34%, #ffd89b 66%, #9ef0ff 100%);
+}
+/* the icon: a crystal prism on a film of its own colours */
+.tok.alloy, .rc.alloy .ico, .rt-ico.alloy, .rd.alloy .ico, .rl-row.alloy .ico {
+  --gem: rgba(232, 180, 255, .55);
+  background: linear-gradient(135deg, #e8b4ff 0%, #ffb8d9 36%, #ffd89b 66%, #9ef0ff 100%);
+  color: #25103d;
+}
+.rd.alloy, .rl-row.alloy { border-left-color: #e8b4ff; }
+.rd.alloy b, .rd.alloy small.rd-rt, .rl-row.alloy b {
+  background: var(--alloy-film);
+  -webkit-background-clip: text; background-clip: text;
+  color: transparent; -webkit-text-fill-color: transparent;
+}
+.rc.alloy, .inc-pop.alloy { color: #ffcb93; }
+/* the Alloy Lodes badge in the world */
+.tag.node.alloy:not(.gold) {
+  background: var(--alloy-film) text, linear-gradient(#10132a, #10132a) padding-box;
+  -webkit-background-clip: text, padding-box;
+  color: transparent; -webkit-text-fill-color: transparent;
+  border-color: #e8b4ff;
+}
+.tag.basebldg.b-alloy { border-color: #e8b4ff; }
+.tag.basebldg.b-alloy span { color: #f3dcff; }
+/* bars: deep film colours, so the white figure on them holds 4.5:1 at every stop, with a bright pearl edge along the top */
+.meter.alloy > i, .v2-bar.alloy > i {
+  background:
+    linear-gradient(180deg, transparent 0 2px, rgba(0, 0, 0, 0) 2px 72%, rgba(0, 0, 0, .28) 100%),
+    linear-gradient(90deg, #6a32c4 0%, #ad2668 25%, #a4501c 50%, #0f6f7e 75%, #6a32c4 100%);
+  background-size: 100% 100%, 220px 100%;
+  background-repeat: no-repeat, repeat-x;
+  box-shadow: inset 0 2px 0 #f4d9ff, inset 0 3px 0 rgba(255, 216, 155, .55);
+  animation: alloyFilm 9s linear infinite;
+}
+@keyframes alloyFilm { from { background-position: 0 0, 0 0; } to { background-position: 0 0, 220px 0; } }
+.pipe-tube.p-alloy { --pc: #ffb8d9; }
+.pipe-tube.p-alloy::after {
+  background: repeating-linear-gradient(90deg, #e8b4ff 0 5px, #ffb8d9 5px 10px, #ffd89b 10px 14px, #9ef0ff 14px 18px, transparent 18px 26px);
+  background-size: 26px 100%;
+}
+@media (prefers-reduced-motion: reduce) { .meter.alloy > i, .v2-bar.alloy > i { animation: none; } }
+
+/* ruling 452: a narrow upright phone has no room beside the clock, so the raid's "% down" line stands under it
+   (it was cut off behind the speed button) */
+@media (max-width: 420px) and (orientation: portrait) {
+  html body #raidhud#raidhud .rh-center { grid-template-columns: auto; justify-items: center; row-gap: 2px; }
+  html body #raidhud#raidhud .rh-center > * { grid-column: 1; grid-row: auto; }
+}
