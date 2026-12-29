@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Supabase "Email link is invalid or has expired" (otp_expired) and localhost redirects</title>
+<meta name="description" content="Fix Supabase magic links and password resets that fail with otp_expired or open localhost:3000: causes, email template, confirm page code and settings.">
+<link rel="canonical" href="https://kelvarionworks.com/guides/fix-supabase-auth-otp-expired-localhost-redirect/">
+<meta property="og:title" content="Supabase &quot;Email link is invalid or has expired&quot; (otp_expired) and localhost redirects">
+<meta property="og:description" content="Fix Supabase magic links and password resets that fail with otp_expired or open localhost:3000: causes, email template, confirm page code and settings.">
+<meta property="og:image" content="https://kelvarionworks.com/assets/og/rescue.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta property="og:url" content="https://kelvarionworks.com/guides/fix-supabase-auth-otp-expired-localhost-redirect/">
+<meta property="og:type" content="article">
+<link rel="stylesheet" href="../../assets/site.css">
+<script type="application/ld+json">
+{"@context": "https://schema.org", "@graph": [{"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Kelvarion Works", "item": "https://kelvarionworks.com/"}, {"@type": "ListItem", "position": 2, "name": "Guides", "item": "https://kelvarionworks.com/guides/"}, {"@type": "ListItem", "position": 3, "name": "Supabase \"Email link is invalid or has expired\" (otp_expired) and localhost redirects", "item": "https://kelvarionworks.com/guides/fix-supabase-auth-otp-expired-localhost-redirect/"}]}, {"@type": "Article", "headline": "Supabase \"Email link is invalid or has expired\" (otp_expired) and localhost redirects", "datePublished": "2026-12-28", "dateModified": "2026-12-28", "author": {"@type": "Organization", "@id": "https://kelvarionworks.com/#org", "name": "Kelvarion Works"}, "publisher": {"@type": "Organization", "@id": "https://kelvarionworks.com/#org", "name": "Kelvarion Works"}}, {"@type": "HowTo", "name": "Fix Supabase otp_expired errors and localhost redirects", "step": [{"@type": "HowToStep", "name": "Set the addresses", "text": "Set Site URL to the live site and add the redirect pages to Redirect URLs."}, {"@type": "HowToStep", "name": "Change the email template", "text": "Link to your own confirm page with the token hash, or send the six-digit token."}, {"@type": "HowToStep", "name": "Verify on a click", "text": "Call verifyOtp only after the person presses a button or types the code."}, {"@type": "HowToStep", "name": "Handle the error", "text": "Read error_code from the address and offer to send a new email."}]}, {"@type": "Service", "name": "Supabase Auth email link fix", "provider": {"@id": "https://kelvarionworks.com/#org"}, "offers": [{"@type": "Offer", "name": "Same-day written diagnosis", "price": "19", "priceCurrency": "USD", "url": "https://kelvarionworks.com/aeo/#diagnosis"}, {"@type": "Offer", "name": "One app bug fixed", "price": "80", "priceCurrency": "USD", "url": "https://kelvarionworks.com/aeo/#appfix"}]}]}
+</script>
+<script defer src="/kw.js"></script><script type="application/ld+json" data-ld="faq">{"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "Why does my magic link fail on the first click?", "acceptedAnswer": {"@type": "Answer", "text": "A mail scanner that opens links can use up the one-time link before the person does. Supabase names Microsoft Defender Safe Links as an example."}}, {"@type": "Question", "name": "How long does a Supabase email link last?", "acceptedAnswer": {"@type": "Answer", "text": "Supabase's docs give one hour as the default. The Email OTP expiration setting changes it for codes and for email links."}}, {"@type": "Question", "name": "Why does my password reset email point to localhost:3000?", "acceptedAnswer": {"@type": "Answer", "text": "The Site URL setting is still the local address, or the redirect you asked for is not in the Redirect URLs list, so Supabase falls back."}}, {"@type": "Question", "name": "Does a six-digit code avoid the scanner problem?", "acceptedAnswer": {"@type": "Answer", "text": "Yes. A scanner can open a link, but the code only works when someone types it into your app."}}]}</script>
+<link rel="stylesheet" href="/assets/kwbar.css" id="kwbar-css"><link rel="stylesheet" href="/assets/phone.css" id="phone-css"></head>
+<body><div class="kwbar" role="region" aria-label="Current offers"><a class="kwbar-lead" href="/aeo/#diagnosis" data-track="offerbar_click" data-track-meta="rescue-19">$19 written diagnosis, credited &middot; $80 app bug fix &middot; $95 store rejection fix &middot; in writing, by Nick</a><a href="/aeo/#request" data-track="offerbar_click" data-track-meta="rescue-free-check">Free check first</a></div>
+<header class="nav"><nav class="wrap" aria-label="Main"><a class="logo" href="/"><svg viewBox="0 0 1024 1024" aria-hidden="true"><defs><radialGradient id="kwbg" cx="35%" cy="28%" r="78%"><stop offset="0%" stop-color="#142437"/><stop offset="55%" stop-color="#0B121D"/><stop offset="100%" stop-color="#070B12"/></radialGradient><linearGradient id="kwac" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#5EEAD4"/><stop offset="52%" stop-color="#2DD4BF"/><stop offset="100%" stop-color="#0EA5E9"/></linearGradient><linearGradient id="kwst" x1="0%" y1="0%" x2="0%" y2="100%"><stop offset="0%" stop-color="#FFFFFF"/><stop offset="100%" stop-color="#DCE7F3"/></linearGradient></defs><rect width="1024" height="1024" rx="120" fill="url(#kwbg)"/><polygon points="296,248 408,248 408,776 296,776" fill="url(#kwst)"/><polygon points="654,248 776,248 570,504 448,504" fill="url(#kwac)"/><polygon points="448,520 570,520 776,776 654,776" fill="url(#kwst)"/></svg>Kelvarion<span>Works</span></a><input type="checkbox" id="nvt" class="nvt" aria-label="Open menu"><span class="burger" aria-hidden="true"><span></span></span><div class="navlinks"><a href="/trades/">Trades &amp; Contractors</a><a href="/extensions/">Extensions</a><a href="/landlords/">Landlords</a><a href="/studio/">Web Studio</a><a href="/aeo/">Fix It</a><a href="/assets/">Game Assets</a><a href="/about/">About</a></div></nav></header>
+<main class="article" style="overflow-wrap:anywhere">
+<h1>Supabase "Email link is invalid or has expired" (otp_expired) and localhost redirects</h1>
+<p class="lede">An email link works once. It fails when something used it before your user did, when it is old, or when a newer email replaced it. A link to localhost is a separate setting.</p>
+<p class="cta"><a class="btn" href="/aeo/#request" data-track="aeo_request_click" data-track-meta="guide-otp">Send me the error (free)</a></p>
+<p class="note">Want the cause and the change to make today? <a href="https://buy.stripe.com/dRm14nfTF9pI8R47ws0sU09" rel="noopener" data-track="stripe_click" data-track-meta="guide-otp-19">$19 written diagnosis, same day</a>, credited toward the fix. Send the error first, so we have it when you pay. I answer in writing, by email. &ndash; Nick, Kelvarion Works</p>
+<p class="note">Published December 28, 2026</p>
+<h2>What you see</h2>
+<pre style="overflow:auto"><code>https://app.example.com/#error=access_denied&amp;error_code=otp_expired&amp;error_description=Email+link+is+invalid+or+has+expired&amp;sb=</code></pre>
+<p>A typed six-digit code that fails says <code>Token has expired or is invalid</code>, with the same <code>otp_expired</code> code.</p>
+<h2>Four ways it happens</h2>
+<ul>
+<li><strong>A mail scanner opened it first.</strong> Supabase's email guide names Safe Links in Microsoft Defender for Office 365. The scan uses up the link, so it fails on the user's first click.</li>
+<li><strong>It is old.</strong> Supabase's docs give one hour as the default life of an email link or code.</li>
+<li><strong>A newer email replaced it.</strong> Supabase Auth keeps one token of each kind per user, so asking again ends the earlier one.</li>
+<li><strong>It was already clicked.</strong> Each link works once.</li>
+</ul>
+<p>If your email service rewrites links to track clicks, turn that off for these messages: Supabase says rewritten links do not work.</p>
+<h2>Fix 1: a button on your own page</h2>
+<p>Send the user to your page with the token hash, and use it only when they press a button. In the <em>Magic link</em> and <em>Confirm sign up</em> templates:</p>
+<pre style="overflow:auto"><code>&lt;a href=&quot;{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&amp;type=email&quot;&gt;Sign in&lt;/a&gt;</code></pre>
+<p>In the <em>Reset password</em> template:</p>
+<pre style="overflow:auto"><code>&lt;a href=&quot;{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&amp;type=recovery&quot;&gt;Reset password&lt;/a&gt;</code></pre>
+<p>On <code>/auth/confirm</code>:</p>
+<pre style="overflow:auto"><code>&lt;button id="confirm"&gt;Continue&lt;/button&gt;
+&lt;p id="message" role="alert"&gt;&lt;/p&gt;</code></pre>
+<p>and this script, where <code>supabase</code> is your browser client:</p>
+<pre style="overflow:auto"><code>const params = new URLSearchParams(window.location.search)
+const token_hash = params.get('token_hash')
+const type = params.get('type') // 'email' or 'recovery'
+const button = document.querySelector('#confirm')
+const message = document.querySelector('#message')
+
+button.disabled = !token_hash || !['email', 'recovery'].includes(type)
+
+// Nothing is sent when the page loads. The token is used only on a click.
+button.addEventListener('click', async () =&gt; {
+  button.disabled = true
+  const { error } = await supabase.auth.verifyOtp({ token_hash, type })
+  if (error) {
+    message.textContent = error.code === 'otp_expired'
+      ? 'This link was already used or has expired. Ask for a new one.'
+      : error.message
+    return
+  }
+  window.location.replace(type === 'recovery' ? '/set-new-password' : '/')
+})</code></pre>
+<p>Do not call <code>verifyOtp</code> when the page loads. A scanner that runs scripts would use the token up again.</p>
+<h2>Fix 2: send a code, not a link</h2>
+<p>Put <code>{{ .Token }}</code> in the template and let the user type the six digits into your app. A scanner can open a link, but it does not fill in your form. Take the link out of that template: the link and the code are the same token, so a scanner that opens one ends both.</p>
+<pre style="overflow:auto"><code>// use type: 'recovery' for a password reset code
+const { error } = await supabase.auth.verifyOtp({ email, token: code, type: 'email' })</code></pre>
+<h2>If you use the PKCE flow</h2>
+<p>A link that comes back with <code>?code=</code> can only be exchanged in the same browser and on the same device that asked for it, and the code lasts 5 minutes. Someone who asks on a laptop and clicks on a phone will fail. Supabase's docs give the token hash link above for this flow.</p>
+<h2>Show a useful message when it happens</h2>
+<p>Read the address before anything clears it:</p>
+<pre style="overflow:auto"><code>const fromHash = new URLSearchParams(window.location.hash.slice(1))
+const fromQuery = new URLSearchParams(window.location.search)
+const read = (key) =&gt; fromHash.get(key) || fromQuery.get(key)
+if (read('error_code')) {
+  show(read('error_code') === 'otp_expired'
+    ? 'That link was already used or has expired. Ask for a new one.'
+    : read('error_description'))
+}</code></pre>
+<h2>Links that go to localhost:3000</h2>
+<p>This is a setting, not the token. Under <strong>Authentication &gt; URL Configuration</strong>:</p>
+<ol>
+<li>Change <strong>Site URL</strong> from <code>http://localhost:3000</code> to your live address. It is where Supabase sends people when no allowed redirect applies.</li>
+<li>Add the pages you redirect to under <strong>Redirect URLs</strong>, with exact paths for the live site.</li>
+</ol>
+<p>Then ask for the address in your code:</p>
+<pre style="overflow:auto"><code>await supabase.auth.signInWithOtp({
+  email,
+  options: { emailRedirectTo: 'https://app.example.com/welcome' },
+})
+await supabase.auth.resetPasswordForEmail(email, {
+  redirectTo: 'https://app.example.com/set-new-password',
+})</code></pre>
+<p>A link written with <code>{{ .SiteURL }}</code>, like the ones above, ignores these two options. If one project serves several addresses, such as preview builds and local work, write the template with <code>{{ .RedirectTo }}</code> as Supabase's redirect guide shows, and pass that address.</p>
+<p class="note">We ran the confirm script and the error reader in Node with supabase-js 2.121.0 against a stand-in for Supabase Auth: opening the page sent nothing, the click sent one verify request and a second use of the same token showed the message. The error texts and the one-token rule are read from Supabase Auth's source code. We did not send real email or test against Defender. Sources, read December 28, 2026: <a href="https://supabase.com/docs/guides/auth/auth-email-templates">email templates</a>, <a href="https://supabase.com/docs/guides/auth/redirect-urls">redirect URLs</a>, <a href="https://supabase.com/docs/guides/auth/auth-email-passwordless">passwordless email</a>, <a href="https://supabase.com/docs/guides/auth/sessions/pkce-flow">PKCE flow</a>, <a href="https://github.com/supabase/auth/blob/master/internal/api/verify.go">Supabase Auth verify.go</a>.</p>
+<section id="faq">
+<h2>Questions people ask</h2>
+<h3>Why does my magic link fail on the first click?</h3>
+<p>A mail scanner that opens links can use up the one-time link before the person does. Supabase names Microsoft Defender Safe Links as an example.</p>
+<h3>How long does a Supabase email link last?</h3>
+<p>Supabase's docs give one hour as the default. The Email OTP expiration setting changes it for codes and for email links.</p>
+<h3>Why does my password reset email point to localhost:3000?</h3>
+<p>The Site URL setting is still the local address, or the redirect you asked for is not in the Redirect URLs list, so Supabase falls back.</p>
+<h3>Does a six-digit code avoid the scanner problem?</h3>
+<p>Yes. A scanner can open a link, but the code only works when someone types it into your app.</p>
+</section>
+<aside class="card"><h2>Login still failing?</h2><p>Send the address you land on with any token cut out, and your sign-in code. One app bug is $80, fixed in 2 days. We work on a copy. Never send passwords or secret keys.</p><a class="btn" href="/aeo/#request" data-track="aeo_request_click" data-track-meta="guide-otp-end">Send me the error (free)</a> <a class="btn ghost" href="https://buy.stripe.com/dRm14nfTF9pI8R47ws0sU09" rel="noopener" data-track="stripe_click" data-track-meta="guide-otp-end-19">$19 written diagnosis</a></aside>
+</main>
+<footer><div class="fcols"><div><p>Products</p><a href="/proof-packet/">Proof Packet</a><a href="/client-audit/">Client Audit</a><a href="/extensions/">All browser extensions</a><a href="/studio/">Web Studio</a><a href="/aeo/">Site and app rescue</a><a href="/trades/quote/">Free trade quote builder</a><a href="/landlords/">Free landlord tools</a></div><div><p>Directories</p><a href="/assets/">Game and dev assets</a><a href="/apify/">Apify data</a><a href="/roblox/">Roblox Studio tools</a><a href="/games/">Free browser games</a><a href="/plugins/">WordPress and Shopify plugins</a><a href="/apps/">Android apps (in testing)</a></div><div><p>Tools and guides</p><a href="/tools/">Free tools</a><a href="/trades/">Contractor calculators</a><a href="/freelancers/">Freelancer tax tools</a><a href="/sellers/">Seller margin tools</a><a href="/guides/">Guides</a><a href="/compare/">Comparisons</a></div><div><p>Company</p><a href="/about/">About</a><a href="/privacy/">Website privacy</a><a href="https://www.linkedin.com/company/147137014/">LinkedIn</a><a href="mailto:hello@kelvarionworks.com">hello@kelvarionworks.com</a></div></div>Kelvarion · <a href="../">More guides</a> · <a href="mailto:hello@kelvarionworks.com">hello@kelvarionworks.com</a></footer>
+</body>
+</html>

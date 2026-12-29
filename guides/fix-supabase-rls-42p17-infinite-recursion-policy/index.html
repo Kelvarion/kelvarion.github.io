@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Supabase 42P17: infinite recursion detected in policy for relation</title>
+<meta name="description" content="Fix PostgreSQL error 42P17 in Supabase: find the policy that reads its own table, then use an own-row check or a security definer helper. Tested SQL.">
+<link rel="canonical" href="https://kelvarionworks.com/guides/fix-supabase-rls-42p17-infinite-recursion-policy/">
+<meta property="og:title" content="Supabase 42P17: infinite recursion detected in policy for relation">
+<meta property="og:description" content="Fix PostgreSQL error 42P17 in Supabase: find the policy that reads its own table, then use an own-row check or a security definer helper. Tested SQL.">
+<meta property="og:image" content="https://kelvarionworks.com/assets/og/rescue.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta property="og:url" content="https://kelvarionworks.com/guides/fix-supabase-rls-42p17-infinite-recursion-policy/">
+<meta property="og:type" content="article">
+<link rel="stylesheet" href="../../assets/site.css">
+<script type="application/ld+json">
+{"@context": "https://schema.org", "@graph": [{"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Kelvarion Works", "item": "https://kelvarionworks.com/"}, {"@type": "ListItem", "position": 2, "name": "Guides", "item": "https://kelvarionworks.com/guides/"}, {"@type": "ListItem", "position": 3, "name": "Supabase 42P17: infinite recursion detected in policy for relation", "item": "https://kelvarionworks.com/guides/fix-supabase-rls-42p17-infinite-recursion-policy/"}]}, {"@type": "Article", "headline": "Supabase 42P17: infinite recursion detected in policy for relation", "datePublished": "2026-12-28", "dateModified": "2026-12-28", "author": {"@type": "Organization", "@id": "https://kelvarionworks.com/#org", "name": "Kelvarion Works"}, "publisher": {"@type": "Organization", "@id": "https://kelvarionworks.com/#org", "name": "Kelvarion Works"}}, {"@type": "HowTo", "name": "Fix a Supabase row level security recursion error", "step": [{"@type": "HowToStep", "name": "Find the looping policy", "text": "Query pg_policies and look for a policy that reads its own table, or two tables whose policies read each other."}, {"@type": "HowToStep", "name": "Drop it", "text": "Drop the looping policy by name. A new policy beside it does not stop the error."}, {"@type": "HowToStep", "name": "Replace it", "text": "Check the own user_id column, or call a security definer function in a private schema with an empty search_path."}, {"@type": "HowToStep", "name": "Test as two users", "text": "Set the authenticated role and a user id in a transaction and check that each user sees only their own team."}]}, {"@type": "Service", "name": "Supabase RLS recursion fix", "provider": {"@id": "https://kelvarionworks.com/#org"}, "offers": [{"@type": "Offer", "name": "Same-day written diagnosis", "price": "19", "priceCurrency": "USD", "url": "https://kelvarionworks.com/aeo/#diagnosis"}, {"@type": "Offer", "name": "One app bug fixed", "price": "80", "priceCurrency": "USD", "url": "https://kelvarionworks.com/aeo/#appfix"}]}]}
+</script>
+<script defer src="/kw.js"></script><script type="application/ld+json" data-ld="faq">{"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "What does 42P17 mean in Supabase?", "acceptedAnswer": {"@type": "Answer", "text": "A row level security policy needs to read a table whose policy needs to read it again, so PostgreSQL stops with infinite recursion detected in policy for relation."}}, {"@type": "Question", "name": "Why does the app get HTTP 500?", "acceptedAnswer": {"@type": "Answer", "text": "PostgREST, which serves the Supabase Data API, returns error 42P17 with status 500."}}, {"@type": "Question", "name": "Is a security definer function safe here?", "acceptedAnswer": {"@type": "Answer", "text": "It can be, if it returns only rows that belong to the caller, pins search_path, and sits in a schema the API does not expose, with execute revoked from public."}}, {"@type": "Question", "name": "Can I disable RLS to get past it?", "acceptedAnswer": {"@type": "Answer", "text": "That removes the protection. A table in an exposed schema without row level security is open to any role that has a grant on it."}}]}</script>
+<link rel="stylesheet" href="/assets/kwbar.css" id="kwbar-css"><link rel="stylesheet" href="/assets/phone.css" id="phone-css"></head>
+<body><div class="kwbar" role="region" aria-label="Current offers"><a class="kwbar-lead" href="/aeo/#diagnosis" data-track="offerbar_click" data-track-meta="rescue-19">$19 written diagnosis, credited &middot; $80 app bug fix &middot; $95 store rejection fix &middot; in writing, by Nick</a><a href="/aeo/#request" data-track="offerbar_click" data-track-meta="rescue-free-check">Free check first</a></div>
+<header class="nav"><nav class="wrap" aria-label="Main"><a class="logo" href="/"><svg viewBox="0 0 1024 1024" aria-hidden="true"><defs><radialGradient id="kwbg" cx="35%" cy="28%" r="78%"><stop offset="0%" stop-color="#142437"/><stop offset="55%" stop-color="#0B121D"/><stop offset="100%" stop-color="#070B12"/></radialGradient><linearGradient id="kwac" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#5EEAD4"/><stop offset="52%" stop-color="#2DD4BF"/><stop offset="100%" stop-color="#0EA5E9"/></linearGradient><linearGradient id="kwst" x1="0%" y1="0%" x2="0%" y2="100%"><stop offset="0%" stop-color="#FFFFFF"/><stop offset="100%" stop-color="#DCE7F3"/></linearGradient></defs><rect width="1024" height="1024" rx="120" fill="url(#kwbg)"/><polygon points="296,248 408,248 408,776 296,776" fill="url(#kwst)"/><polygon points="654,248 776,248 570,504 448,504" fill="url(#kwac)"/><polygon points="448,520 570,520 776,776 654,776" fill="url(#kwst)"/></svg>Kelvarion<span>Works</span></a><input type="checkbox" id="nvt" class="nvt" aria-label="Open menu"><span class="burger" aria-hidden="true"><span></span></span><div class="navlinks"><a href="/trades/">Trades &amp; Contractors</a><a href="/extensions/">Extensions</a><a href="/landlords/">Landlords</a><a href="/studio/">Web Studio</a><a href="/aeo/">Fix It</a><a href="/assets/">Game Assets</a><a href="/about/">About</a></div></nav></header>
+<main class="article" style="overflow-wrap:anywhere">
+<h1>Supabase 42P17: infinite recursion detected in policy for relation</h1>
+<p class="lede">A policy has to read a table to decide who may read it, and that read runs the policy again. PostgreSQL stops with <code>42P17</code>, and your app gets HTTP 500.</p>
+<p class="cta"><a class="btn" href="/aeo/#request" data-track="aeo_request_click" data-track-meta="guide-42p17">Send me the error (free)</a></p>
+<p class="note">Want the cause and the change to make today? <a href="https://buy.stripe.com/dRm14nfTF9pI8R47ws0sU09" rel="noopener" data-track="stripe_click" data-track-meta="guide-42p17-19">$19 written diagnosis, same day</a>, credited toward the fix. Send the error first, so we have it when you pay. I answer in writing, by email. &ndash; Nick, Kelvarion Works</p>
+<p class="note">Published December 28, 2026</p>
+<h2>The two shapes that cause it</h2>
+<p>A policy that reads its own table:</p>
+<pre style="overflow:auto"><code>-- loops: a policy on team_members reads team_members
+create policy "members see team" on public.team_members
+for select to authenticated
+using ( team_id in (
+  select team_id from public.team_members
+  where user_id = (select auth.uid())
+) );</code></pre>
+<p>Or two tables that read each other: the policy on <code>projects</code> looks in <code>team_members</code>, and the policy on <code>team_members</code> looks in <code>projects</code>. The table named in the message is not always the one you queried. With the policy above, a select on <code>projects</code> whose policy looks up membership also reports <code>team_members</code>.</p>
+<h2>Find the policy</h2>
+<pre style="overflow:auto"><code>select tablename, policyname, cmd, qual, with_check
+from pg_policies
+where schemaname = 'public'
+order by tablename, policyname;</code></pre>
+<p>Read <code>qual</code> and <code>with_check</code> for the table in the error. Look for a subquery on that same table, or on a table whose own policy leads back to it. Drop that policy by its name. Adding a better one beside it changes nothing: we tried, and the error stayed.</p>
+<pre style="overflow:auto"><code>drop policy "members see team" on public.team_members;</code></pre>
+<h2>First choice: no function at all</h2>
+<p>If people only need to see their own membership row, check that column and nothing else:</p>
+<pre style="overflow:auto"><code>create policy "see own membership" on public.team_members
+for select to authenticated
+using ( user_id = (select auth.uid()) );</code></pre>
+<p>Other tables can now look up membership with an ordinary subquery, and there is no loop.</p>
+<h2>When members must see each other</h2>
+<p>Use this in place of the own-row policy. A <code>security definer</code> function reads the membership table as its owner, so the policy is not run again. It returns only the caller's teams.</p>
+<pre style="overflow:auto"><code>create schema if not exists private;
+
+create or replace function private.my_team_ids()
+returns setof uuid
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select team_id from public.team_members
+  where user_id = (select auth.uid())
+$$;
+
+revoke execute on function private.my_team_ids() from public;
+grant usage on schema private to authenticated;
+grant execute on function private.my_team_ids() to authenticated;
+
+create policy "members see their team" on public.team_members
+for select to authenticated
+using ( team_id in (select private.my_team_ids()) );
+
+create policy "members see their projects" on public.projects
+for select to authenticated
+using ( team_id in (select private.my_team_ids()) );</code></pre>
+<p>Keep the function in a schema that the API does not expose, keep <code>set search_path = ''</code> and write every table name with its schema.</p>
+<h2>Writes loop the same way</h2>
+<p>An insert policy such as "owners can add members" that reads <code>team_members</code> raises the same error. Give it a helper too:</p>
+<pre style="overflow:auto"><code>create or replace function private.owned_team_ids()
+returns setof uuid
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select team_id from public.team_members
+  where user_id = (select auth.uid()) and role = 'owner'
+$$;
+
+revoke execute on function private.owned_team_ids() from public;
+grant execute on function private.owned_team_ids() to authenticated;
+
+create policy "owners add members" on public.team_members
+for insert to authenticated
+with check ( team_id in (select private.owned_team_ids()) );</code></pre>
+<p>This policy cannot add the first owner of a new team, because nobody owns it yet. Create the team and that first row together on the server, in a function or a trigger.</p>
+<h2>Test it as a real user</h2>
+<pre style="overflow:auto"><code>begin;
+set local role authenticated;
+select set_config('request.jwt.claim.sub', 'PASTE-A-USER-UUID', true);
+select * from public.team_members;
+rollback;</code></pre>
+<p>Run it for a member of one team and then for a member of another. Each should see their own team and no other. The SQL Editor alone proves nothing, because it runs as a role that skips row level security.</p>
+<h2>When the fix still fails</h2>
+<ul>
+<li><strong><code>54001 stack depth limit exceeded</code>:</strong> the function is <code>security invoker</code>, which is the default. The loop is still there, only hidden inside the function.</li>
+<li><strong>No rows and no error, or the same stack error:</strong> the function's owner cannot skip the policy. That happens when the table has <code>force row level security</code> and the owner has no <code>bypassrls</code>. Supabase's guide says functions owned by <code>postgres</code> have it.</li>
+<li><strong><code>42P17</code> again:</strong> an old policy is still there. Run the <code>pg_policies</code> query once more.</li>
+<li><strong>Do not turn row level security off.</strong> A table in an exposed schema without it can be read and written by any role that has a grant on it. And do not move the check to <code>user_metadata</code> in the token: the signed-in user can edit it.</li>
+</ul>
+<p class="note">We ran these statements on PostgreSQL 19 (PGlite) with stand-ins for <code>auth.uid()</code> and the roles. Both loops raised <code>42P17</code>. After the fix each member saw only their own team, a signed-out request was refused and only an owner could add a member. We did not run them on a hosted Supabase project. Sources, read December 28, 2026: <a href="https://supabase.com/docs/guides/database/postgres/row-level-security">Supabase on row level security</a>, <a href="https://docs.postgrest.org/en/stable/references/errors.html">PostgREST error codes</a>. A wider RLS checklist: <a href="https://gist.github.com/Kelvarion/b4a1917b4caa5e6bedd12e89fb4e1371">on GitHub</a>.</p>
+<section id="faq">
+<h2>Questions people ask</h2>
+<h3>What does 42P17 mean in Supabase?</h3>
+<p>A row level security policy needs to read a table whose policy needs to read it again, so PostgreSQL stops with infinite recursion detected in policy for relation.</p>
+<h3>Why does the app get HTTP 500?</h3>
+<p>PostgREST, which serves the Supabase Data API, returns error 42P17 with status 500.</p>
+<h3>Is a security definer function safe here?</h3>
+<p>It can be, if it returns only rows that belong to the caller, pins search_path, and sits in a schema the API does not expose, with execute revoked from public.</p>
+<h3>Can I disable RLS to get past it?</h3>
+<p>That removes the protection. A table in an exposed schema without row level security is open to any role that has a grant on it.</p>
+</section>
+<aside class="card"><h2>Still looping?</h2><p>Send the error and the output of the <code>pg_policies</code> query. One app bug is $80, fixed in 2 days. We work on a copy. Never send your secret or service role key or a database password.</p><a class="btn" href="/aeo/#request" data-track="aeo_request_click" data-track-meta="guide-42p17-end">Send me the error (free)</a> <a class="btn ghost" href="https://buy.stripe.com/dRm14nfTF9pI8R47ws0sU09" rel="noopener" data-track="stripe_click" data-track-meta="guide-42p17-end-19">$19 written diagnosis</a></aside>
+</main>
+<footer><div class="fcols"><div><p>Products</p><a href="/proof-packet/">Proof Packet</a><a href="/client-audit/">Client Audit</a><a href="/extensions/">All browser extensions</a><a href="/studio/">Web Studio</a><a href="/aeo/">Site and app rescue</a><a href="/trades/quote/">Free trade quote builder</a><a href="/landlords/">Free landlord tools</a></div><div><p>Directories</p><a href="/assets/">Game and dev assets</a><a href="/apify/">Apify data</a><a href="/roblox/">Roblox Studio tools</a><a href="/games/">Free browser games</a><a href="/plugins/">WordPress and Shopify plugins</a><a href="/apps/">Android apps (in testing)</a></div><div><p>Tools and guides</p><a href="/tools/">Free tools</a><a href="/trades/">Contractor calculators</a><a href="/freelancers/">Freelancer tax tools</a><a href="/sellers/">Seller margin tools</a><a href="/guides/">Guides</a><a href="/compare/">Comparisons</a></div><div><p>Company</p><a href="/about/">About</a><a href="/privacy/">Website privacy</a><a href="https://www.linkedin.com/company/147137014/">LinkedIn</a><a href="mailto:hello@kelvarionworks.com">hello@kelvarionworks.com</a></div></div>Kelvarion · <a href="../">More guides</a> · <a href="mailto:hello@kelvarionworks.com">hello@kelvarionworks.com</a></footer>
+</body>
+</html>

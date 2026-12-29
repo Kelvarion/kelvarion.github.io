@@ -24,6 +24,8 @@
 
 ## Rescue guides
 
+- [Supabase 42P17: infinite recursion detected in policy for relation](https://kelvarionworks.com/guides/fix-supabase-rls-42p17-infinite-recursion-policy/): how to find the looping policy, the own-row fix, the security definer helper and the cases where it still fails.
+- [Supabase "Email link is invalid or has expired" (otp_expired) and localhost redirects](https://kelvarionworks.com/guides/fix-supabase-auth-otp-expired-localhost-redirect/): mail scanners and expiry, a confirm page that verifies only on a click, and the Site URL setting behind localhost:3000 links.
 - [Google Play 16 KB page size error: find and fix unaligned .so files](https://kelvarionworks.com/guides/fix-google-play-16kb-page-size-alignment-error/): the llvm-readelf and zipalign checks and the fix by who built the library.
 - [Apple Guideline 5.1.1(v): add in-app account deletion](https://kelvarionworks.com/guides/fix-apple-guideline-5-1-1-v-account-deletion-rejection/): Apple's requirements, a Supabase Edge Function, Sign in with Apple token revocation and the reply.
 - [Fix an Apple App Store Guideline 4.3 spam rejection](https://kelvarionworks.com/guides/fix-apple-app-store-guideline-4-3-spam-rejection/): Apple said your app is spam or a copy. Work out which kind of 4.3 you got, change the product, then reply with facts.
