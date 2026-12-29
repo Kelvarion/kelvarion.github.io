@@ -4,7 +4,7 @@
 (function () {
   var PLAY = {
     quoteyard: { name: 'Quoteyard', pkg: 'com.enngames.fieldbill', url: '' },
-    homeledger: { name: 'HomeLedger', pkg: 'com.enngames.homeledger', url: '' },
+    homeledger: { name: 'HomeLedger', pkg: 'com.enngames.homeledger', url: 'https://play.google.com/store/apps/details?id=com.enngames.homeledger' },
     // Game cards on /games/ (Ruling 266). A line here replaces the default pay-once text.
     candlewake: { name: 'Candlewake Canals', pkg: 'com.kelvarion.candlewakecanals', url: '', line: 'Also on Android. Free, no ads.' },
     signalandstatic: { name: 'Signal & Static', pkg: 'com.enngames.signalandstatic', url: '', line: 'Also on Android.' },
