@@ -1447,8 +1447,12 @@ body:has(#coach.co-aim:not([hidden])) #opsdeck .focus{ border-color: var(--ui-li
 #console:not(.in-raid) .build-tray { margin: 0 -5px; padding: 4px 5px; }
 @media (max-width: 760px) {
   .tag.wpin:not(.sel):not(.hqpin) { max-width: calc(200px * var(--tsx, 1)); }
-  .world-bar > b { font-size: var(--fs-2); white-space: nowrap; min-width: 0; margin-right: auto; }
+  /* large text on a narrow phone: the title breaks to a second line before the count, and never runs under the zoom keys */
+  .world-bar > b { font-size: var(--fs-2); line-height: 1.15; min-width: 0; margin-right: auto; }
+  .world-bar > b > span { white-space: nowrap; }
+  .world-bar > .world-zoom, .world-bar > [data-act="world_hq_focus"] { flex: none; }
 }
+@media (max-width: 340px) { .world-bar > .tok { display: none; } }
 /* the effect chips stay slim; the finger gets 44 px */
 .fx-chip { position: relative; }
 .fx-chip::after { content: ""; position: absolute; inset: -8px -2px; }
@@ -2129,4 +2133,10 @@ body #comms-line { top: calc(var(--rail-h) + 52px); }
   .set-row input { cursor: pointer; }
   :where(button, summary, [role="button"], a[href], [data-act]):where(:not(:disabled, [aria-disabled="true"])) { cursor: pointer; }
   :where(button, summary, [role="button"], .it[data-act]):where(:not(:disabled, [aria-disabled="true"])):hover { filter: brightness(1.14); }
+}
+
+/* large text on a narrow phone (28 Dec 2026): the raid's keys take a row of their own, under the clock. Beside it they
+   lay over its last figure */
+@media (max-width: 420px) and (orientation: portrait) {
+  html[data-textsize="150"] #raidhud#raidhud > .rh-right { grid-column: 1 / -1; justify-content: flex-end; }
 }

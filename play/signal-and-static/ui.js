@@ -34,7 +34,6 @@ const PAINT_OPTS = [
   { id: 'teal',             name: 'Signal Teal',      sw: '#14b8a6', team: '#0d9488', hi: '#2dd4bf', pale: '#99f6e4', free: true },
   { id: 'cobalt',           name: 'Meridian Cobalt',  sw: '#3b82f6', team: '#2563eb', hi: '#60a5fa', pale: '#93c5fd', free: true },
   { id: 'glacier',          name: 'Kestrel Frost',    sw: '#c9d6e2', team: '#4f6d86', hi: '#bae6fd', pale: '#e0f2fe', sku: 'sns_paint_kestrel_frost', packId: 'kestrel_frost' },
-  { id: 'blackout',         name: 'Blackout',         sw: '#2f363e', team: '#3a4550', hi: '#2dd4bf', pale: '#99f6e4', free: true },
   { id: 'solar_gold',       name: 'Solar Gold',       sw: '#f59e0b', team: '#d97706', hi: '#fbbf24', pale: '#fef08a', sku: 'sns_paint_solar_gold', packId: 'solar_gold' },
   { id: 'stealth_obsidian', name: 'Stealth Obsidian', sw: '#1e242c', team: '#27303b', hi: '#38bdf8', pale: '#bae6fd', sku: 'sns_paint_stealth_obsidian', packId: 'stealth_obsidian' },
 ];
@@ -50,8 +49,6 @@ function loadCosmetics() {
   try {
     const c = JSON.parse(localStorage.getItem(COSM_KEY) || 'null');
     if (c && typeof c === 'object') {
-      if (c.paint === 'indigo') c.paint = 'blackout';   // Indigo was retired (too close to the Null); alpha owners get Blackout
-      if (Array.isArray(c.owned)) c.owned = c.owned.map(id => id === 'indigo' ? 'blackout' : id);
       const owned = Array.isArray(c.owned) ? c.owned.filter(id => PAINT_OPTS.some(p => p.id === id)) : [];
       if (!owned.includes('teal')) owned.unshift('teal');
       const validPaint = PAINT_OPTS.some(p => p.id === c.paint);
@@ -3816,8 +3813,9 @@ function showRaidResultModal(sum) {
       ${stat(sum.lostTotal || 0, ask ? 'Lost so far' : 'Sim losses', sum.lostTotal ? '#ff6b6b' : '', true)}
     </div>${grade}<div class="rs-sect"><div class="small mute">A simulation pays no loot and costs nothing: every trooper is back aboard their dropship, exactly as they left.</div></div>` : `
     <div class="rs-sect s-alloy">
-      <div class="rs-h"><b>${ico('alloy')} ${sum.active ? (sum.pullOut ? 'Kept if you pull out now' : 'Loot so far') : sum.lost ? 'Loot' : sum.pullOut ? 'Loot kept' : 'Loot secured'}</b><span>${sum.lost ? (lootRows.length ? `Wiped out: only ${Math.round(SNS.RAID_DEFEAT_SALVAGE * 100)}% of the Salvage made it home` : 'Wiped out: nothing came home') : sum.won ? (sum.razed ? 'Withered structures pay +25%' : 'Converted structures pay +25%') : sum.pullOut ? `${sum.active ? 'A pull-out keeps' : sum.timeout ? 'Out of time · kept' : 'Pulled out · kept'} ${Math.round(sum.pullOut.keep * 100)}% of the loot` : sum.active ? `A wipe-out keeps only ${Math.round(SNS.RAID_DEFEAT_SALVAGE * 100)}% of the Salvage` : 'Hauled home on return'}</span></div>
-      ${lootRows.length ? `<div class="chips">${lootRows.map(([k, v]) => `<span class="chip gd">${rc(k, `+${instant ? fmt(v) : `<span data-count="${v}">0</span>`} ${RES_NAME[k]}`)}</span>`).join('')}</div>` : `<div class="small mute">${sum.lost ? `The squads fell before they carried anything out. A wipe-out keeps ${Math.round(SNS.RAID_DEFEAT_SALVAGE * 100)}% of any Salvage taken, and these squads had taken none.` : sum.active ? 'Nothing taken yet.' : 'Nothing taken.'}</div>`}
+      ${sum.winOnly ? `<div class="rs-h"><b>${ico('alloy')} Loot</b><span>The Daily Contract pays on a win only</span></div>
+      <div class="small mute">${sum.active ? 'Leave now and nothing comes home.' : 'Nothing comes home from this run.'} Retries are open until you win it.</div>` : `<div class="rs-h"><b>${ico('alloy')} ${sum.active ? (sum.pullOut ? 'Kept if you pull out now' : 'Loot so far') : sum.lost ? 'Loot' : sum.pullOut ? 'Loot kept' : 'Loot secured'}</b><span>${sum.lost ? (lootRows.length ? `Wiped out: only ${Math.round(SNS.RAID_DEFEAT_SALVAGE * 100)}% of the Salvage made it home` : 'Wiped out: nothing came home') : sum.won ? (sum.razed ? 'Withered structures pay +25%' : 'Converted structures pay +25%') : sum.pullOut ? `${sum.active ? 'A pull-out keeps' : sum.timeout ? 'Out of time · kept' : 'Pulled out · kept'} ${Math.round(sum.pullOut.keep * 100)}% of the loot` : sum.active ? `A wipe-out keeps only ${Math.round(SNS.RAID_DEFEAT_SALVAGE * 100)}% of the Salvage` : 'Hauled home on return'}</span></div>
+      ${lootRows.length ? `<div class="chips">${lootRows.map(([k, v]) => `<span class="chip gd">${rc(k, `+${instant ? fmt(v) : `<span data-count="${v}">0</span>`} ${RES_NAME[k]}`)}</span>`).join('')}</div>` : `<div class="small mute">${sum.lost ? `The squads fell before they carried anything out. A wipe-out keeps ${Math.round(SNS.RAID_DEFEAT_SALVAGE * 100)}% of any Salvage taken, and these squads had taken none.` : sum.active ? 'Nothing taken yet.' : 'Nothing taken.'}</div>`}`}
       ${ran ? leftHtml(sum) : ''}${ratingTxt}${starTxt}
     </div>
     ${raidUnlocksHtml(sum)}
@@ -5060,7 +5058,7 @@ function renderRaidHud() {
     : R.pullOut ? `<button class="btn primary" data-act="raid_extract">${ico('drone')} Head Home</button>`
     : scoutingFree
       ? `<button class="btn" data-act="raid_back_free" title="No squads launched yet — return to the Map for free">${ico('compass')} Back to Map (free)</button>`
-      : `<button class="btn warn" data-act="raid_extract"${R.status === 'active' && SNS.RAID_LOOT_TUNE ? ` title="${esc(`Everyone runs back to the ships. You keep ${lootPct('pullOut')} of the loot and no Beryl.`)}"` : ''}>${ico('drone')} Pull Out${R.status === 'active' && SNS.RAID_LOOT_TUNE ? `<span class="po-keep">keep ${lootPct('pullOut')}</span>` : ''}</button>`;
+      : `<button class="btn warn" data-act="raid_extract"${R.status === 'active' && SNS.RAID_LOOT_TUNE ? ` title="${esc(R.daily ? 'Everyone runs back to the ships. The Daily Contract pays on a win only: nothing comes home.' : `Everyone runs back to the ships. You keep ${lootPct('pullOut')} of the loot and no Beryl.`)}"` : ''}>${ico('drone')} Pull Out${R.status === 'active' && SNS.RAID_LOOT_TUNE ? `<span class="po-keep">${R.daily ? 'win only' : `keep ${lootPct('pullOut')}`}</span>` : ''}</button>`;
   const slowOn = (R.speedScale != null ? R.speedScale : 1) < 0.99;
   const speedBtnHtml = R.status === 'active'
     ? `<button class="raid-speed-btn${slowOn ? ' on' : ''}" data-act="raid_speed" aria-pressed="${slowOn}" title="${slowOn ? 'Tactical Slow active (0.5×) — tap to return to 1×' : 'Switch to 0.5× Tactical Slow for precise micro-control'}">${slowOn ? '0.5×' : '1×'}</button>`
@@ -6612,7 +6610,7 @@ function renderWorldPanel(c) {
   wb.hidden = false;
   setHtml('worldbar', `
     ${tok('mast', 'sm')}
-    <b class="num" style="font-size:var(--fs-2)" title="${esc(KL.done ? "Every base on Kerros is online, and it stays SIGNAL's: STATIC prints no new ones. The Star Chart is next." : "Bring every STATIC base on Kerros online. Each one stays SIGNAL's for the rest of the run.")}">Kerros · ${KL.done ? "SIGNAL's" : `${KL.on}/${KL.of} online`}</b>
+    <b class="num" style="font-size:var(--fs-2)" title="${esc(KL.done ? "Every base on Kerros is online, and it stays SIGNAL's: STATIC prints no new ones. The Star Chart is next." : "Bring every STATIC base on Kerros online. Each one stays SIGNAL's for the rest of the run.")}">Kerros · <span>${KL.done ? "SIGNAL's" : `${KL.on}/${KL.of} online`}</span></b>
     ${lockBase ? `<span class="whint"><b>Overwrite Rustwall Outpost first.</b> The rest of the map opens once it is online.</span>` : `<span class="whint"><span class="world-pointer-hint">Drag to rotate · Scroll to zoom</span><span class="world-touch-hint">Drag to rotate · Pinch to zoom</span></span>
     <div class="world-zoom" role="group" aria-label="Globe zoom">
       <button class="btn" data-act="world_zoom" data-v="out" aria-label="Zoom out" title="Zoom out">−</button>
@@ -8047,7 +8045,7 @@ const HELP = [
     <li><b>Combos:</b> stun a target with Blackout, then plant a Breach Charge on it: 50% more damage. Mark a target, then Spike it: the Spike jumps twice. Put a Surge over your squads in the uplink ring: the hold runs 25% faster.</li>
     <li><b>Static:</b> troops standing in a jamming field fire 25% slower, and a Lantern broadcast sent into it is spent for nothing. A structure that sticks out of the field can be hit on the part outside.</li>
     <li><b>Quota response:</b> when your fleet out-guns a base, each standing Reprint Bay prints a <b>response team</b> of heavies sized to your fleet a few seconds after your first drop or your first broadcast. The target card warns you, and the raid header counts it down. Break the bay first: ${bcOpen('spike') ? `land beside it and Spike it (until a squad lands it takes ${bcPct('bayOrbit')} from broadcasts)` : 'land beside it'}${bcOpen('blackout') ? '. Blackout holds the print while the bay sleeps (5 s), so fire it in the last seconds of the countdown and finish the bay' : ''}.</li>
-    <li><b>Pull out</b> any time. Your dropships stay on the ground: everyone runs back to them under fire, and only troops that reach a ship come home. A pull-out keeps only ${lootPct('pullOut')} of the loot and no Beryl (so does a raid whose clock runs out). Structures broken before any squad has landed pay ${lootPct('orbit')} of their loot, and a base you won or left in the last ${lootMins()} minutes pays ${lootPct('recent')}. After a lost raid the next try pays in full. Fallen troops must be refitted at the Barracks.</li></ul>` },
+    <li><b>Pull out</b> any time. Your dropships stay on the ground: everyone runs back to them under fire, and only troops that reach a ship come home. A pull-out keeps only ${lootPct('pullOut')} of the loot and no Beryl (so does a raid whose clock runs out). The Daily Contract is the exception: it pays on a win only, and you can try it again until you win. Structures broken before any squad has landed pay ${lootPct('orbit')} of their loot, and a base you won or left in the last ${lootMins()} minutes pays ${lootPct('recent')}. After a lost raid the next try pays in full. Fallen troops must be refitted at the Barracks.</li></ul>` },
   { k: 'lantern', icon: 'mast', t: 'The Lantern & broadcasts', b: () => `
     <p><b>The Lantern</b> is SIGNAL's capital ship, its broadcast ship. It holds station off the edge of the battlefield and spends <b>Signal</b>, shown as the bars on its deck. Signal refills on its own once the clock is running, faster for every Static Mast down${bcOpen('beacon') ? ' and every Relay Beacon standing' : ''}. Each broadcast has a Signal price, and every time you use the same one again in a raid its price goes up (▲ on its card). Once the price passes what the Lantern holds, that broadcast is spent for the raid. Upgrades to Signal refill and capacity buy you more uses.</p>
     <ol><li><b>Click a broadcast once</b> to arm it (it glows gold).</li>
@@ -12010,6 +12008,7 @@ function act(a, d) {
           nodeB = !gx && firstWin ? endR.baseId : null;
           if (fin.trialDone) toast(`Trial cleared: ${SNS.TRIALS[fin.trialDone].name}. Reward: ${SNS.TRIALS[fin.trialDone].reward_text}.`);
         } else if (fin && fin.pullOut && endR.status === 'active') toast(pullOutText(fin));   // a pull-out: what came home (RAID_LOOT_TUNE)
+        else if (fin && fin.winOnly && endR.status === 'active') toast('Left the Daily Contract. It pays on a win only, and you can try again.');
         save(); renderAll();
         if (nodeB) showNewNode(nodeB);
         if (fin && fin.review) askPlayReview();

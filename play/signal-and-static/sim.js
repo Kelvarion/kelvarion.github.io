@@ -13609,7 +13609,11 @@ function settleRating(s, R) {
   s.stats.bestScore = Math.max(s.stats.bestScore || 0, r.score);
   return Object.assign(r, { newMarks: fresh, bonus, held: bitCount(mask), lootMul: RATING_TUNE.lootMul[r.n] || 1 });
 }
+// The Daily Contract pays on a victory only (28 Dec 2026): pulled out of, lost or timed out, it carries nothing home (no
+// loot, wreckage, hardware, intercepts or marks bonus), so raiding it over and over earns nothing. Retries stay open until it is won
+function winOnly(R) { return !!R && !!R.daily && !R.test && R.status !== 'victory'; }
 function raidPayout(R, s) {
+  if (winOnly(R)) return { gained: {}, residue: 0, clean: null, pullOut: null, cuts: { orbit: null, recent: null }, rateMul: 1, rateExtra: {}, winOnly: true };
   const lost = R.status === 'defeat', tech = R.tech || {};
   // a pull-out (RAID_LOOT_TUNE.pullOut) keeps a share of everything but Keys, and no Beryl; `left` is what stays behind
   const out = raidPulledOut(R), keep = out ? RAID_LOOT_TUNE.pullOut : 1;
@@ -13666,7 +13670,7 @@ function raidSummary(s) {
       survivedTotal, lostTotal, gained: {}, intercepts: {}, elapsed, tier: R.tier || 1, retreat: retreatInfo(R), lesson: raidLesson(R), response: raidResponseInfo(R), objectives: raidObjectives(R), hurtBy: Object.assign({}, R.hurtBy || {}) };
   }
   const won = R.status === 'victory', lost = R.status === 'defeat';   // a run that ended in 'retreat' is neither
-  const { gained, residue, clean, pullOut, cuts, rateMul, rateExtra } = raidPayout(R, s);
+  const { gained, residue, clean, pullOut, cuts, rateMul, rateExtra, winOnly: unpaid } = raidPayout(R, s);
   let survivedTotal = 0, lostTotal = 0;
   for (const sq of R.squads) {
     if (sq.state === 'orbit') { survivedTotal += sq.initialCount; continue; }
@@ -13695,7 +13699,7 @@ function raidSummary(s) {
     offworld: isOffworld, reclaim: !!R.reclaimId, daily: R.daily || null, dailyNumber: R.daily && R.daily.number != null ? R.daily.number : null,
     n: raidN, winOutcome, outcome,
     destroyedCount: R.destroyedCount, convertedCount: R.convertedCount || 0, totalBuildings: R.totalBuildings,
-    survivedTotal, lostTotal, gained, intercepts: R.reclaimId ? {} : raidIntercepts(s, R), reclaimId: R.reclaimId,
+    survivedTotal, lostTotal, gained, intercepts: R.reclaimId || unpaid ? {} : raidIntercepts(s, R), reclaimId: R.reclaimId, winOnly: !!unpaid,
     elapsed, tier: R.tier || 1, lesson: raidLesson(R), response: raidResponseInfo(R),
     // what hurt the squads (R.hurtBy: HP taken by cause), for the defeat card (7 Dec 2026)
     hurtBy: Object.assign({}, R.hurtBy || {}),
@@ -13704,7 +13708,7 @@ function raidSummary(s) {
     // the loot rules (RAID_LOOT_TUNE): on a pull-out, or the card that offers one, the share kept and what stays behind
     // (pullOut: { keep, left }); the orbit cut and the 10-minute rule (cuts: { orbit, recent })
     pullOut, cuts, lootFull: Object.assign({}, R.loot), retreat: retreatInfo(R),
-    rating: ratingApplies(s, R) ? ratingPreview(s, R) : null, rateMul, rateExtra, baseMarks: ratingApplies(s, R) ? baseMarks(s, R.baseId) : null,
+    rating: ratingApplies(s, R) && !unpaid ? ratingPreview(s, R) : null, rateMul, rateExtra, baseMarks: ratingApplies(s, R) ? baseMarks(s, R.baseId) : null,
     // what the troopers lost so far cost to replace (raidRefitBill: { n, cost } or null), for the squads section
     refitBill: raidRefitBill(s, R),
     // sequenced raids (7 Dec 2026): each stage and the Notary Pylon, done or not, for the result card
@@ -14118,7 +14122,7 @@ function finishRaid(s) {
   for (const k in pay.gained) s.res[k] = (s.res[k] || 0) + pay.gained[k];
   s.stats.incA = (s.stats.incA || 0) + (gained.alloy || 0); s.stats.incD = (s.stats.incD || 0) + (gained.data || 0);
   if (pay.rateExtra) { s.stats.rateLootA = (s.stats.rateLootA || 0) + (pay.rateExtra.alloy || 0); s.stats.rateLootD = (s.stats.rateLootD || 0) + (pay.rateExtra.data || 0); }
-  const rating = settleRating(s, R);   // before a win brings the node online: a base held from before this save counts as its win mark
+  const rating = pay.winOnly ? null : settleRating(s, R);   // before a win brings the node online: a base held from before this save counts as its win mark
   // Star Chart Wave cleared: its Citadel taken on a win (once per Wave, 8 Dec 2026)
   if (won && R.key === 'citadel' && !R.reclaimId) waveDropBeryl(s, R.wave || s.worldWave || 1);
   // Veterancy (VET_TUNE): stars from a clean win, one lost by a wiped squad. The first raid's catch-up counts a lost drop.
@@ -14135,7 +14139,7 @@ function finishRaid(s) {
   }
   // Wreckage: what is left of every STATIC structure razed or converted. It fills the focused Calibration Chamber.
   const residue = pay.residue;
-  const gear = R.reclaimId || lost ? [] : raidGear(s, R, won);
+  const gear = R.reclaimId || lost || pay.winOnly ? [] : raidGear(s, R, won);
   const wreckage = residue > 0 ? addWreckage(s, residue) : null;
   if (residue > 0) bumpLife(s, 'residue', residue);
   if (!R.reclaimId) {
@@ -14143,7 +14147,7 @@ function finishRaid(s) {
     bumpLife(s, 'converted', R.convertedCount || 0);
   }
   bumpLife(s, 'salvage', gained.salvage || 0);
-  const ints = R.reclaimId ? {} : raidIntercepts(s, R);
+  const ints = R.reclaimId || pay.winOnly ? {} : raidIntercepts(s, R);
   for (const k in ints) grantIntercept(s, k, ints[k]);
 
   // Each dropship flies back to its pad carrying its surviving troops
@@ -14285,7 +14289,7 @@ function finishRaid(s) {
   });
   // the 10-minute rule (RAID_LOOT_TUNE.recent): a raid that started its clock counts as a raid on this base,
   // unless it was wiped out: that raid leaves the ten minutes as they were
-  if (R.clockOn && !lost) markRaided(s, R.baseId);
+  if (R.clockOn && !lost && !pay.winOnly) markRaided(s, R.baseId);   // nor does a Daily that took nothing: the retry's win pays in full
   const finClaim = !!R.repo;
   const finLanding = !!(galaxyTake && galaxyTake.how === 'landing');
   const finColony = !!(galaxyTake && galaxyTake.how === 'overwrite' && galaxyTake.colony);
@@ -14294,7 +14298,7 @@ function finishRaid(s) {
   const summary = {
     name: R.name, won, lost, extracted: !won && !lost, timeout: R.status === 'timeout', overwritten: !!R.overwritten,
     destroyedCount: R.destroyedCount, convertedCount: R.convertedCount || 0, totalBuildings: R.totalBuildings,
-    survivedTotal, lostTotal, gained, intercepts: ints, charges, subFound, autoRefitOn, trialDone, gear, reclaimId: R.reclaimId,
+    survivedTotal, lostTotal, gained, intercepts: ints, charges, subFound, autoRefitOn, trialDone, gear, reclaimId: R.reclaimId, winOnly: !!pay.winOnly,
     clean: pay.clean, vetChanges, lessonEase, bayVariant: R.bayVariant || null, wreckage, pullOut: pay.pullOut, cuts: pay.cuts,
     review: reviewDue, secs: Math.round(R.t || 0), reclaim: !!R.reclaimId, raidNo: (s.review && s.review.n) || 0,
     razed: !!R.razed, witheredCount: R.witheredCount || 0, galaxy: galaxyTake, refitBill: null, rating, rateMul: pay.rateMul || 1, rateExtra: pay.rateExtra || {},

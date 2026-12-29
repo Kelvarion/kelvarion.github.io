@@ -52,8 +52,7 @@ const PAINTS = {
   teal:             { armor: 0x0f8a80, trim: 0x14b8a6, navy: 0x0c3533, glow: 0x2dd4bf, deep: 0x0d9488, pale: 0x99f6e4, trooper: 0x0f9488, stripe: 0x083b37, emis: 0x032a26, iris: 0x0f766e, trail: 0x2dd4bf, holo: 0x2ad4ff, mood: null },
   cobalt:           { armor: 0x1d4ed8, trim: 0x3b82f6, navy: 0x172554, glow: 0x60a5fa, deep: 0x2563eb, pale: 0x93c5fd, trooper: 0x1a4fd6, stripe: 0x0f2557, emis: 0x081a44, iris: 0x1d4ed8, trail: 0x60a5fa, holo: 0x60a5fa, mood: null },
   glacier:          { armor: 0xb9c8d6, trim: 0x7dd3fc, navy: 0x2b3a4a, glow: 0xbae6fd, deep: 0x38bdf8, pale: 0xe0f2fe, trooper: 0xc5d3e0, stripe: 0x334a5e, emis: 0x10202e, iris: 0x0369a1, trail: 0xbae6fd, holo: 0x7dd3fc, mood: null },
-  blackout:         { armor: 0x2a3138, trim: 0x2dd4bf, navy: 0x151a1f, glow: 0x5eead4, deep: 0x14b8a6, pale: 0x99f6e4, trooper: 0x2f363e, stripe: 0x14b8a6, emis: 0x06201d, iris: 0x0f766e, trail: 0x5eead4, holo: 0x2dd4bf, mood: null },
-  solar_gold:       { armor: 0xc28a1d, trim: 0xfbbf24, navy: 0x3b2608, glow: 0xfde047, deep: 0xd97706, pale: 0xfef3c7, trooper: 0xd49b24, stripe: 0x452b06, emis: 0x3a2204, iris: 0xb45309, trail: 0xfbbf24, holo: 0xfde047, mood: { sun: 0xfff0cc, hemi: 0xffe8b8, mix: 0.14, exp: 1.03 } },
+  solar_gold:       { armor: 0xe07b10, trim: 0xffa62b, navy: 0x43210a, glow: 0xffc247, deep: 0xd9650a, pale: 0xffe8c2, trooper: 0xe8871a, stripe: 0x4a2306, emis: 0x3a1b03, iris: 0xb45309, trail: 0xffa62b, holo: 0xffc247, mood: { sun: 0xfff0cc, hemi: 0xffe8b8, mix: 0.14, exp: 1.03 } },
   stealth_obsidian: { armor: 0x1b1f2a, trim: 0x6366f1, navy: 0x0b0e17, glow: 0x818cf8, deep: 0x4f46e5, pale: 0xc7d2fe, trooper: 0x202534, stripe: 0x4f46e5, emis: 0x131136, iris: 0x6366f1, trail: 0x818cf8, holo: 0xa5b4fc, mood: { sun: 0xdbeafe, hemi: 0xb8c8f0, mix: 0.16, exp: 0.98 } },
   kestrel_frost:    { armor: 0xd8e6f2, trim: 0x38bdf8, navy: 0x1e354d, glow: 0x7dd3fc, deep: 0x0284c7, pale: 0xf0f9ff, trooper: 0xe2eef7, stripe: 0x0ea5e9, emis: 0x0c2d48, iris: 0x0284c7, trail: 0x7dd3fc, holo: 0xbae6fd, mood: { sun: 0xf0f9ff, hemi: 0xd8f0ff, mix: 0.15, exp: 1.02 } },
 };
@@ -2056,12 +2055,15 @@ function fitShadowBias() {
   sun.shadow.bias = -0.0005;
 }
 // The Blender models have SIGNAL's blue baked into their textures. For other paints a shader step moves only
-// the blue hues (about 195-260 degrees) to the paint and leaves gold, grey, glass tint and warnings untouched.
-const PAINT_REMAP = { teal: [0.475, 0.92, 0.9], glacier: [0.57, 0.18, 1.3], blackout: [0.5, 0.15, 0.42] };
-const PAINT_GLSL = `uniform vec3 pR;
+// the blue and cyan hues (about 170-260 degrees) to the paint and leaves gold, grey, glass tint and warnings untouched.
+// Per paint: hue, saturation times, value times, and how much of a texel's own hue spread is kept. Every paint but Cobalt
+// (the baked colour) needs a row, or its buildings stay blue (the Founder, 28 Dec 2026: Solar Gold left them cobalt).
+const PAINT_REMAP = { teal: [0.475, 0.92, 0.9, 0.5], glacier: [0.56, 0.16, 1.35, 0.5], solar_gold: [0.088, 1.15, 1.25, 0.12], stealth_obsidian: [0.64, 0.24, 0.36, 0.5] };
+PAINT_REMAP.kestrel_frost = PAINT_REMAP.glacier;
+const PAINT_GLSL = `uniform vec4 pR;
 vec3 pRgb2hsv(vec3 c){ vec4 K=vec4(0.,-1./3.,2./3.,-1.); vec4 p=mix(vec4(c.bg,K.wz),vec4(c.gb,K.xy),step(c.b,c.g)); vec4 q=mix(vec4(p.xyw,c.r),vec4(c.r,p.yzx),step(p.x,c.r)); float d=q.x-min(q.w,q.y); return vec3(abs(q.z+(q.w-q.y)/(6.*d+1e-10)), d/(q.x+1e-10), q.x); }
 vec3 pHsv2rgb(vec3 c){ vec4 K=vec4(1.,2./3.,1./3.,3.); vec3 p=abs(fract(c.xxx+K.xyz)*6.-K.www); return c.z*mix(K.xxx,clamp(p-K.xxx,0.,1.),c.y); }
-vec3 paintRemap(vec3 c){ vec3 h=pRgb2hsv(c); float w=smoothstep(0.535,0.575,h.x)*(1.-smoothstep(0.70,0.74,h.x))*smoothstep(0.1,0.28,h.y); if(w<=0.) return c; return mix(c,pHsv2rgb(vec3(fract(pR.x+(h.x-0.61)*0.5),clamp(h.y*pR.y,0.,1.),h.z*pR.z)),w); }
+vec3 paintRemap(vec3 c){ vec3 h=pRgb2hsv(c); float w=smoothstep(0.455,0.49,h.x)*(1.-smoothstep(0.70,0.74,h.x))*smoothstep(0.1,0.28,h.y); if(w<=0.) return c; return mix(c,pHsv2rgb(vec3(fract(pR.x+clamp(h.x-0.61,-0.03,0.09)*pR.w),clamp(h.y*pR.y,0.,1.),h.z*pR.z)),w); }
 vec3 paintWall(vec3 c){ vec3 h=pRgb2hsv(c); float band=smoothstep(0.36,0.44,h.x)*(1.-smoothstep(0.72,0.8,h.x)); float wall=band*smoothstep(0.08,0.16,h.z)*(1.-smoothstep(0.4,0.56,h.z))*smoothstep(0.3,0.5,h.y); float lum=dot(c,vec3(0.299,0.587,0.114)); return mix(c,vec3(lum)*vec3(0.9,1.0,1.1)*1.35,0.78*wall); }
 `;
 const paintedMats = new WeakSet();
@@ -2071,7 +2073,7 @@ function paintMat(m) {
   paintedMats.add(m);
   const key = 'paint_' + paintKey;
   m.onBeforeCompile = sh => {
-    sh.uniforms.pR = { value: new THREE.Vector3(R[0], R[1], R[2]) };
+    sh.uniforms.pR = { value: new THREE.Vector4(R[0], R[1], R[2], R[3]) };
     sh.fragmentShader = sh.fragmentShader
       .replace('void main() {', PAINT_GLSL + 'void main() {')
       .replace('#include <map_fragment>', '#include <map_fragment>\n\tdiffuseColor.rgb = paintWall(paintRemap(diffuseColor.rgb));')
@@ -4882,6 +4884,7 @@ function syncLodeYard(Y, lay, t, nReal, paused, hidden, s) {
     Y.had[i] = has;
     // the drill spins while it cuts
     botPutLimbs(Y.legs, Y.drills, nb * 4, nb, gait, tr.x, by, tr.z, tr.yaw, bk, _hM, bite ? t * drumRate + A.seed : 0);
+    if (!paused && gait.amp > 0.5) botSound('crawler_skitter', tr.x, tr.z);   // small legs heard now and then; dropping a load is silent (it knocked)
     Y.bodies.setMatrixAt(nb++, _hM);
     if (tr.cargo > 0.03) {
       // Glowing amber/gold ore cluster visibly fills the hopper and subtly pulses on return
@@ -14682,6 +14685,7 @@ function frameBase(s, selInfo, c, dt, t) {
           const y = yardSurf(_rnP.x, _rnP.z);
           let w = runnerGait.get(kkey); if (!w) runnerGait.set(kkey, w = {});
           botStep(w, _rnP.x, _rnP.z, yaw, dtv);
+          if (!paused && w.amp > 0.5) botSound('crawler_skitter', _rnP.x, _rnP.z);
           _kQ.setFromEuler(_kE.set(-acc * 0.09 - Math.sin(give * Math.PI) * 0.22, yaw, 0, 'YXZ'));
           _kM.compose(_kP.set(_rnP.x, y + w.bob, _rnP.z), _kQ, _kS.setScalar(fade));
           botPutLimbs(RB.legs, RB.drills, ri * 4, ri, w, _rnP.x, y, _rnP.z, yaw, fade, _kM, 0);
@@ -22353,20 +22357,21 @@ function ambDome(st, dome, dt, t, full) {
 }
 
 const AMB_RING = 5.6;
-// Founder #792: Collect all placed building/turret/vent/pad obstacle footprints so engineers visibly walk around walls
-function ambBuildingObstacles(s, targetId, targetPos) {
+// Founder #792: Collect all placed building/turret/vent/pad obstacle footprints so engineers visibly walk around walls.
+// An entry is [x, z, radius to plan a way round, the mesh's outline when it is one, 1 when it only helps plan]. The outline
+// reaches further than the round at corners and struts: every step keeps off it (eveClear)
+function ambBuildingObstacles(s) {
   const obs = [[0, 0, 4.45]];
+  if (hq) { obs[0][3] = eveOutline(hq); for (const o of eveHqEdge()) obs.push(o); }
   for (const id of ['barracks', 'hangar', 'refinery', 'lab', 'dome']) {
     const o = baseObjs[id];
     if (!o || !o.g || !o.g.visible) continue;
-    const isTgt = id === targetId;
-    obs.push([o.g.position.x, o.g.position.z, isTgt ? 2.85 : 3.35]);
+    obs.push([o.g.position.x, o.g.position.z, 3.35, eveOutline(o.g)]);
   }
   for (const id in baseTurretObjs) {
     const tm = baseTurretObjs[id];
     if (!tm || !tm.visible) continue;
-    const isTgt = id === targetId;
-    obs.push([tm.position.x, tm.position.z, isTgt ? 1.42 : 1.85]);
+    obs.push([tm.position.x, tm.position.z, 1.85, eveOutline(tm, true)]);
   }
   for (const gy of geyserList) {
     if (!gy || !gy.g || !gy.g.visible) continue;
@@ -22380,6 +22385,23 @@ function ambBuildingObstacles(s, targetId, targetPos) {
     }
   }
   return obs;
+}
+// the nearest point to (x, z) that keeps a body's width from every wall, strut and overhang. A round that is no building
+// (a vent, a pad) is left alone when the step being walked starts or ends inside it: that is where the errand is
+function eveClear(obs, x, z, a, b) {
+  const door = eveSegD(x, z, EVE_IN.x, EVE_IN.z, EVE_OUT.x, EVE_OUT.z) < 0.9, inside = (o, p) => !!p && Math.hypot(p.x - o[0], p.z - o[1]) < o[2] + 0.08;
+  for (let pass = 0; pass < 3; pass++) {
+    let moved = false;
+    for (const o of obs) {
+      if (o[4] || (door && !o[0] && !o[1])) continue;   // out of and into Forward Command's own door
+      const ox = x - o[0], oz = z - o[1], d = Math.hypot(ox, oz) || 1e-4;
+      if (d >= (o[3] ? o[3].max + EVE_BODY : o[2] + 0.08) || (!o[3] && (inside(o, a) || inside(o, b)))) continue;
+      const m = o[3] ? eveReach(o[3], Math.atan2(ox, oz)) + EVE_BODY : o[2] + 0.08;
+      if (d < m - 0.001) { x = o[0] + ox / d * m; z = o[1] + oz / d * m; moved = true; }
+    }
+    if (!moved) break;
+  }
+  return { x, z };
 }
 function ambWorkers(st, s, dt, t, full, built, alarm) {
   const way = EVE.way, cap = alarm ? 0 : way ? (full && qualityMode !== 'low' ? 4 : 2) : full ? 3 : 1;   // way: after The Severance other people walk here (eveSend)
@@ -22397,54 +22419,53 @@ function ambWorkers(st, s, dt, t, full, built, alarm) {
     for (const id in baseTurretObjs) { const e = lay[id], tm = baseTurretObjs[id]; if (tm.visible && e && e.status === 'built' && !e.move) targets.push({ id, x: tm.position.x, z: tm.position.z, r: 1.75 }); }
     if (targets.length) {
       const tg = targets[Math.floor(Math.random() * targets.length)];
-      const w = ambWorker(st, 'eng');
-      const door = { x: 0.85, z: 4.55 };
-      const doorOut = { x: 1.0, z: 5.2 };
-      const obs = ambBuildingObstacles(s, tg.id, tg);
-      // Pick the cleanest unobstructed inspection spot around the target building (never inside a neighbor!)
+      const obs = ambBuildingObstacles(s), own = obs.find(o => o[3] && o[0] === tg.x && o[1] === tg.z);
+      // the cleanest inspection spot round the target: on free ground, with a clean way there (never inside a neighbor)
       const baseAng = Math.atan2(-tg.x, -tg.z);
-      let end = { x: tg.x + Math.sin(baseAng) * (tg.r + 0.35), z: tg.z + Math.cos(baseAng) * (tg.r + 0.35) };
-      for (let k = 0; k < 8; k++) {
-        const ang = baseAng + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * (Math.PI / 4);
-        const cx = tg.x + Math.sin(ang) * (tg.r + 0.38), cz = tg.z + Math.cos(ang) * (tg.r + 0.38);
-        if (!obs.some(o => Math.hypot(cx - o[0], cz - o[1]) < o[2] + 0.12)) { end = { x: cx, z: cz }; break; }
+      let spot = null;
+      for (let k = 0; own && k < 8 && !spot; k++) {
+        const ang = baseAng + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * (Math.PI / 4), ux = Math.sin(ang), uz = Math.cos(ang);
+        const ax = tg.x + ux * (own[2] + 0.25), az = tg.z + uz * (own[2] + 0.25), r = eveReach(own[3], ang) + EVE_BODY + 0.02, x = tg.x + ux * r, z = tg.z + uz * r;
+        if (obs.some(o => o !== own && Math.hypot(ax - o[0], az - o[1]) < o[2] + 0.12)) continue;
+        if (eveOver(ax, az) > 0.45 || eveOver(x, z) > 0.45 || eveInside(x, z)) continue;
+        const way = eveRoute(s, EVE_OUT, { x: ax, z: az }, false);
+        if (way) spot = { way, x, z };
       }
-      // Route cleanly around every placed building, turret, vent, and dropship pad using the obstacle polyline router
-      const routed = routeHaulPath(doorOut.x, doorOut.z, end.x, end.z, obs);
-      const path = [door];
-      for (const pt of routed) path.push({ x: pt[0], z: pt[1] });
-      Object.assign(w, { path, i: 1, x: door.x, z: door.z, rot: 0, state: 'out', hold: 4 + Math.random() * 4, walkT: 0, tg, ph: Math.random() * 6, stop: null, fy: 0 });
-      w.m.visible = true;
+      if (spot) {
+        const w = ambWorker(st, 'eng'), path = [EVE_DOOR, ...spot.way, { x: spot.x, z: spot.z }];
+        Object.assign(w, { path, i: 1, x: EVE_DOOR.x, z: EVE_DOOR.z, rot: 0, state: 'out', hold: 4 + Math.random() * 4, walkT: 0, tg, ph: Math.random() * 6, stop: null, fy: 0, near: 99, stall: 0 });
+        w.m.visible = true;
+      } else st.nextWorker = 1;
     }
   }
-  const liveObs = active > 0 ? ambBuildingObstacles(s, null, null) : null;
+  const liveObs = active > 0 ? ambBuildingObstacles(s) : null;
   for (const w of st.workers) {
     if (!w.m.visible) continue;
     const { m, armL, armR, head, ll, rl } = w;
     if (w.state === 'out' || w.state === 'back') {
-      const p = w.path[w.i], dx = p.x - w.x, dz = p.z - w.z, d = Math.hypot(dx, dz), sp = 1.35 * BASE_PEOPLE_SCALE * dt * (w.stop && alarm ? 2.6 : 1);
+      const p = w.path[w.i], from = w.path[w.i - 1], g = liveObs ? eveClear(liveObs, p.x, p.z, from, p) : p;   // a waypoint too close to a wall is walked to beside it
+      const dx = g.x - w.x, dz = g.z - w.z, d = Math.hypot(dx, dz), sp = 1.35 * BASE_PEOPLE_SCALE * dt * (w.stop && alarm ? 2.6 : 1);
       let moved = 0;
-      if (d <= sp) {
-        moved = d;
-        w.x = p.x; w.z = p.z; w.i++;
-        if (w.i >= w.path.length) {
+      if (d < (w.near ?? 99) - 0.05) { w.near = d; w.stall = 0; } else w.stall = (w.stall || 0) + dt;
+      if (d <= sp || w.stall > 5) {   // there, or as near as the walls let one come
+        if (d <= sp) { moved = d; w.x = g.x; w.z = g.z; }
+        w.i++; w.near = 99; w.stall = 0; w.side = 0;
+        if (w.i >= w.path.length && d > 1 && w.state === 'out') { w.path = [{ x: w.x, z: w.z }, EVE_OUT, EVE_DOOR]; w.i = 1; w.state = 'back'; w.mate = null; w.next = null; }
+        else if (w.i >= w.path.length) {
           if (w.state === 'out') { w.state = 'inspect'; if (w.stop) eveArrive(w, st, s, built); }
           else { m.visible = false; continue; }
         }
       } else {
         let nx = w.x + dx / d * sp, nz = w.z + dz / d * sp;
-        // Real-time obstacle-avoidance steering: if a building stands in the way (e.g. newly built/moved), slide cleanly around its radius
-        if (liveObs && w.i > (w.stop ? 1 : 0) && w.i < w.path.length - 1) {   // the first and the last steps of a stop close to a wall are its own
-          for (let oi = 0; oi < liveObs.length; oi++) {
-            const o = liveObs[oi], ox = nx - o[0], oz = nz - o[1], od = Math.hypot(ox, oz), minR = o[2] + 0.08;
-            if (od < minR && od > 1e-4) {
-              const ux = ox / od, uz = oz / od;
-              // Tangent along the side aligned with the desired waypoint direction
-              const tx = -uz, tz = ux, side = (tx * dx + tz * dz) >= 0 ? 1 : -1;
-              nx = o[0] + ux * (minR + 0.02) + tx * side * sp * 0.65;
-              nz = o[1] + uz * (minR + 0.02) + tz * side * sp * 0.65;
-            }
-          }
+        // Real-time obstacle-avoidance steering: if a building stands in the way (e.g. newly built/moved), slide cleanly round its outline
+        if (liveObs) {
+          const c = eveClear(liveObs, nx, nz, from, p);
+          if (c.x !== nx || c.z !== nz) {
+            const ox = c.x - nx, oz = c.z - nz, ol = Math.hypot(ox, oz) || 1, tx = -oz / ol, tz = ox / ol;
+            w.side = w.side || ((tx * dx + tz * dz) >= 0 ? 1 : -1); w.freed = 0;
+            const t2 = eveClear(liveObs, c.x + tx * w.side * sp * 0.65, c.z + tz * w.side * sp * 0.65, from, p);
+            nx = t2.x; nz = t2.z;
+          } else if (w.side && (w.freed = (w.freed || 0) + dt) > 0.6) w.side = 0;
         }
         const mdx = nx - w.x, mdz = nz - w.z;
         moved = Math.hypot(mdx, mdz);
@@ -22491,7 +22512,7 @@ function ambWorkers(st, s, dt, t, full, built, alarm) {
       }
       w.hold -= dt;
       m.position.set(w.x, ambGroundY(w.x, w.z) + 0.08 - 0.055 * BASE_PEOPLE_SCALE, w.z);
-      if (w.hold <= 0) { w.state = 'back'; w.path = w.path.slice().reverse(); w.i = 1; }
+      if (w.hold <= 0) { w.state = 'back'; w.path = w.path.slice().reverse(); w.i = 1; w.near = 99; w.stall = 0; }
     }
     m.rotation.y = w.rot;
   }
@@ -22748,25 +22769,54 @@ function eveNo(s, x, z, skip) {
   for (const o of ambBuildingObstacles(s)) if (o !== skip && Math.hypot(x - o[0], z - o[1]) < o[2] + 0.05 && !(skip && o[0] === skip.x && o[1] === skip.z)) return 'wall';
   return '';
 }
-// the first wall of a building on the way from (x, z) to its middle: how far from the middle it is
+// what of a building is solid: its opaque meshes (the drones circling Forward Command are no wall and no roof)
 const _eveRay = new THREE.Raycaster();
-function eveSolid(g) { const L = []; g.traverseVisible(o => { if (o.isMesh && o.material && !Array.isArray(o.material) && o.material.visible !== false && !(o.material.transparent && o.material.opacity < 0.5)) L.push(o); }); return L; }
-function eveWall(g, x, z) {
-  const c = g.position, d = Math.hypot(x - c.x, z - c.z), list = eveSolid(g); let r = 0;
-  for (const y of [0.3, 0.55, 0.8]) { _eveRay.set(_ambV.set(x, ambGroundY(x, z) + y, z), _ambV2.set(c.x - x, 0, c.z - z).normalize()); _eveRay.far = d; const h = _eveRay.intersectObjects(list, false)[0]; if (h) r = Math.max(r, d - h.distance); }
-  return r;
+function eveSolid(g) { const L = []; g.traverseVisible(o => { if (o.isMesh && o.material && !Array.isArray(o.material) && o.material.visible !== false && !o.name.startsWith('baseDrone') && !(o.material.transparent && o.material.opacity < 0.5)) L.push(o); }); return L; }
+// A building's real outline, from its mesh: how far it reaches from its middle, 96 ways round, within the heights of an
+// engineer's body. Read off the triangles (a thin strut cannot slip between two rays, and it costs a few milliseconds), once
+// for each loaded model (again only if the model is changed, turned or grows)
+const EVE_BODY = 0.5, EVE_LOW = 0.25, EVE_HIGH = 1.25;   // EVE_BODY: kept between an engineer's middle and any wall, strut or overhang
+let eveOutlines = 0;
+function eveOutline(g, round) {
+  const list = eveSolid(g), sig = list.length + '|' + g.scale.x.toFixed(2) + (round ? '' : '|' + g.rotation.y.toFixed(1));
+  const had = g.userData.eveOutline; if (had && had.sig === sig) return had;
+  const r = new Float32Array(96), cx = g.position.x, cz = g.position.z, low = ambGroundY(cx, cz) + EVE_LOW, high = low + EVE_HIGH - EVE_LOW; eveOutlines++;
+  let max = 0;
+  const mark = (x, z) => { const d = Math.hypot(x - cx, z - cz), i = (Math.floor(Math.atan2(x - cx, z - cz) / (Math.PI * 2) * 96) + 96) % 96; if (d > r[i]) { r[i] = d; if (d > max) max = d; } };
+  // the part of a triangle between the two heights, by its rim
+  const cut = (P, side, y) => { const out = []; for (let i = 0; i < P.length; i++) { const a = P[i], b = P[(i + 1) % P.length], da = (a[1] - y) * side, db = (b[1] - y) * side; if (da >= 0) out.push(a); if (da * db < 0) { const t = da / (da - db); out.push([a[0] + (b[0] - a[0]) * t, y, a[2] + (b[2] - a[2]) * t]); } } return out; };
+  g.updateWorldMatrix(true, true);
+  const M = new THREE.Matrix4(), I = new THREE.Matrix4();
+  for (const o of list) {
+    const pos = o.geometry.attributes.position, idx = o.geometry.index, n = idx ? idx.count : pos.count;
+    for (let k = 0; k < (o.isInstancedMesh ? o.count : 1); k++) {
+      M.copy(o.matrixWorld); if (o.isInstancedMesh) { o.getMatrixAt(k, I); M.multiply(I); }
+      const e = M.elements, V = new Array(pos.count);
+      for (let i = 0; i < pos.count; i++) { const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i); V[i] = [e[0] * x + e[4] * y + e[8] * z + e[12], e[1] * x + e[5] * y + e[9] * z + e[13], e[2] * x + e[6] * y + e[10] * z + e[14]]; }
+      for (let t = 0; t + 2 < n; t += 3) {
+        const a = V[idx ? idx.getX(t) : t], b = V[idx ? idx.getX(t + 1) : t + 1], c = V[idx ? idx.getX(t + 2) : t + 2];
+        if ((a[1] < low && b[1] < low && c[1] < low) || (a[1] > high && b[1] > high && c[1] > high)) continue;
+        const P = cut(cut([a, b, c], 1, low), -1, high);
+        for (let i = 0; i < P.length; i++) { const p = P[i], q = P[(i + 1) % P.length], m = Math.max(1, Math.ceil(Math.hypot(q[0] - p[0], q[2] - p[2]) / 0.05)); for (let j = 0; j < m; j++) mark(p[0] + (q[0] - p[0]) * j / m, p[2] + (q[2] - p[2]) * j / m); }
+      }
+    }
+  }
+  return (g.userData.eveOutline = { sig, r, max });
 }
-// Forward Command is no circle: its corners reach further out than the 4.45 the engineers' way keeps. Small circles where it does, taken once per model
-let _eveHq = { sig: '', list: [] };
+// how far the outline reaches toward angle a, with the neighbors on either side so that no strut slips between two rays
+function eveReach(o, a) { const i = Math.floor(a / (Math.PI * 2) * 96); let m = 0; for (let k = -1; k <= 2; k++) m = Math.max(m, o.r[(i + k + 192) % 96]); return m; }
+// Forward Command is no circle: its corners reach further out than the 4.45 the engineers' way keeps. Circles round them to plan by
+let _eveHq = { o: null, list: [] };
 function eveHqEdge() {
   if (!hq) return [];
-  const sig = hq.uuid + eveSolid(hq).length; if (sig === _eveHq.sig) return _eveHq.list;
-  const list = [];
-  for (let i = 0; i < 96; i++) {
-    const a = i / 96 * Math.PI * 2, ux = Math.sin(a), uz = Math.cos(a), r = eveWall(hq, hq.position.x + ux * 6.9, hq.position.z + uz * 6.9), x = ux * (r - 0.35), z = uz * (r - 0.35);
-    if (r > 4.5 && eveSegD(x, z, EVE_DOOR.x, EVE_DOOR.z, EVE_OUT.x, EVE_OUT.z) > 0.95 && !list.some(o => Math.hypot(o[0] - x, o[1] - z) < 0.22)) list.push([x, z, 0.62]);
+  const o = eveOutline(hq); if (o === _eveHq.o) return _eveHq.list;
+  const list = [], N = 44, R = 0.7;
+  for (let i = 0; i < N; i++) {
+    const a = i / N * Math.PI * 2; let far = 0; for (let k = -2; k <= 2; k++) far = Math.max(far, eveReach(o, a + k / N * Math.PI * 0.5));
+    const at = far + EVE_BODY - R, x = hq.position.x + Math.sin(a) * at, z = hq.position.z + Math.cos(a) * at;
+    if (far + EVE_BODY > 4.55 && eveSegD(x, z, EVE_IN.x, EVE_IN.z, EVE_OUT.x, EVE_OUT.z) > 0.95) list.push([x, z, R, null, 1]);
   }
-  _eveHq = { sig, list }; return list;
+  _eveHq = { o, list }; return list;
 }
 // closed in by walls at (x, z): something stands over it, and from all four sides a wall comes first. Under a roof or a bridge is not inside
 function eveInside(x, z) {
@@ -22796,7 +22846,7 @@ function eveTargets(s, built) {
 }
 // A way from where w stands to a free spot at the target, round every building and off the Haulers' lanes. Null when there is none
 function eveRoute(s, from, end, lanes) {
-  const obs = ambBuildingObstacles(s).concat(eveHqEdge()); for (const p of evePods(s)) obs.push([p.x, p.z, 1.9]);
+  const obs = ambBuildingObstacles(s); for (const p of evePods(s)) obs.push([p.x, p.z, 1.9]);
   const list = routeHaulPath(from.x, from.z, end.x, end.z, obs).map(p => ({ x: p[0], z: p[1] }));
   for (let i = 1; i < list.length; i++) {
     const a = list[i - 1], b = list[i], n = Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / 0.35);
@@ -22804,7 +22854,7 @@ function eveRoute(s, from, end, lanes) {
   }
   return list;
 }
-const EVE_DOOR = { x: 0.85, z: 4.55 }, EVE_OUT = { x: 1.0, z: 5.2 };
+const EVE_DOOR = { x: 0.85, z: 4.55 }, EVE_OUT = { x: 1.0, z: 5.2 }, EVE_IN = { x: 0.5, z: 3.8 };   // EVE_IN: just behind the door, where a second one waits
 function eveStop(s, st, from, tg, task, mate) {
   const cx = Math.sin(cam.az), cz = Math.cos(cam.az), spots = [], touch = task === 'panel' || task === 'pipe' || task === 'weld' && tg.g;
   if (tg.pad) for (const side of [-2.1, 2.1, -2.45, 2.45]) { const p = SNS.padPoint(tg.pad, -(SNS.PAD_RAMP + 0.95), side); spots.push([p.x, p.z, p.x, p.z, 1]); }
@@ -22818,8 +22868,8 @@ function eveStop(s, st, from, tg, task, mate) {
   for (const [ax, az, ux, uz] of order) {
     if (eveNo(s, ax, az, tg) || taken(ax, az)) continue;
     let x = ax, z = az, near = false;
-    if (touch && tg.g) { const r = eveWall(tg.g, ax, az); if (r > 0.6 && r < tg.r + 0.2) { x = tg.x + ux * (r + 0.42); z = tg.z + uz * (r + 0.42); near = true; } if (eveNo(s, x, z, tg) || taken(x, z)) continue; }
-    if (eveOver(x, z) > 0.45) continue;
+    if (touch && tg.g) { const r = eveReach(eveOutline(tg.g, tg.sort === 'turret'), Math.atan2(ux, uz)) + EVE_BODY + 0.02; x = tg.x + ux * r; z = tg.z + uz * r; near = true; if (eveNo(s, x, z, tg) || taken(x, z)) continue; }
+    if (eveOver(x, z) > 0.45 || eveOver(ax, az) > 0.45) continue;
     if (++tries > 5) return null;
     const there = eveRoute(s, from, { x: ax, z: az }, true); if (!there) continue;
     const home = eveRoute(s, { x: ax, z: az }, EVE_OUT, true); if (!home) continue;
@@ -22840,7 +22890,7 @@ function eveNext(s, st, w, from, built, mate) {
 function eveGo(w, stop, first) {   // first: out of the door
   const last = stop.near ? [{ x: stop.x, z: stop.z }] : [], cur = { x: w.x, z: w.z };
   w.path = first ? [EVE_DOOR, ...stop.there, ...last] : [cur, ...stop.there, ...last];
-  w.stop = stop; w.tg = stop.tg; w.i = 1; w.state = 'out'; (w.been = w.been || []).push(stop.tg.id);
+  w.stop = stop; w.tg = stop.tg; w.i = 1; w.state = 'out'; w.near = 99; w.stall = 0; (w.been = w.been || []).push(stop.tg.id);
 }
 // Who goes out now. Left dark: first an engineer, then people of the colony, often two together
 function eveSend(st, s, built, room) {
@@ -22850,7 +22900,7 @@ function eveSend(st, s, built, room) {
   let lead = null;
   for (const kind of kinds) {
     const w = ambWorker(st, kind); w.been = []; w.mate = null; w.stop = null; w.x = EVE_DOOR.x; w.z = EVE_DOOR.z;
-    const stop = eveNext(s, st, w, EVE_OUT, built, lead && lead.stop); if (!stop) return !!lead;
+    const stop = eveNext(s, st, w, EVE_OUT, built, lead && lead.stop); if (!stop) { w.m.visible = false; return !!lead; }
     Object.assign(w, { rot: 0.2, walkT: 0, ph: Math.random() * 6, fy: 0, hold: 0, left: 2 + Math.floor(Math.random() * 2) }); eveGo(w, stop, true);
     if (lead) { w.mate = lead; lead.mate = w; w.left = lead.left; w.x -= 0.35; w.z -= 0.75; w.path[0] = { x: w.x, z: w.z }; w.path.splice(1, 0, EVE_DOOR); }
     w.m.visible = true; lead = w;
@@ -22867,13 +22917,13 @@ function eveFoot(p) { const g = p.tg.g; if (!g) return 0; _eveRay.set(_ambV.set(
 function eveLeave(w) {
   const p = w.stop, back = p.near ? [{ x: p.ax, z: p.az }] : [];
   if (w.next) { const n = w.next; n.there = back.concat(n.there); eveGo(w, n); w.next = null; return; }
-  w.path = [{ x: w.x, z: w.z }, ...back, ...p.home, EVE_DOOR]; w.i = 1; w.state = 'back'; w.mate = null;
+  w.path = [{ x: w.x, z: w.z }, ...back, ...p.home, EVE_DOOR]; w.i = 1; w.state = 'back'; w.mate = null; w.near = 99; w.stall = 0;
 }
 // an attack: whoever is out runs for the door, the shortest way
 function eveHome(st, s) {
   for (const w of st.workers) if (w.m.visible && w.stop && w.state !== 'back') {
     const p = w.stop, close = Math.hypot(w.x - p.x, w.z - p.z) < 1.5 && p.near, from = close ? { x: p.ax, z: p.az } : { x: w.x, z: w.z }, way = eveRoute(s, from, EVE_OUT, false) || [from, EVE_OUT];
-    w.path = [{ x: w.x, z: w.z }, ...(close ? [from] : []), ...way, EVE_DOOR]; w.i = 1; w.state = 'back'; w.mate = null;
+    w.path = [{ x: w.x, z: w.z }, ...(close ? [from] : []), ...way, EVE_DOOR]; w.i = 1; w.state = 'back'; w.mate = null; w.near = 99; w.stall = 0;
   }
 }
 // ---- what they do there. u runs from 0 to 1 over the stop; every pose is reached softly
@@ -22915,7 +22965,9 @@ const eveQa = {
   step(sec, dt) { const s = lastFrameState, st = AMB.base; if (!s || !st) return; const built = id => { const o = baseObjs[id], e = SNS.buildingEntry(s, id); return o && o.g.visible && e && e.status === 'built' && !e.move ? o : null; }; eveQa.t = eveQa.t || 0; for (let u = 0; u < sec; u += dt) { eveQa.t += dt; ambWorkers(st, s, dt, eveQa.t, true, built, false); } },
   // a tap where each of them walks, with them and without them: [what it finds, what it finds]
   taps() { const st = AMB.base, keep = onPick, goal = camGoal, L = eveQa.men().men; try { return L.map(m => [true, false].map(v => { let got = null; st.workers[m.i].m.visible = v; onPick = p => { got = p; }; pick({ clientX: m.sx, clientY: m.sy, pointerType: 'mouse', button: 0 }, { button: 0, buildingId: null }); st.workers[m.i].m.visible = true; return JSON.stringify(got); })); } finally { onPick = keep; camGoal = goal; } },
-  fight: false, inside: eveInside, edge: eveHqEdge, lane: (x, z) => eveLaneD(lastFrameState, x, z), why: (x, z) => eveNo(lastFrameState, x, z),
+  fight: false, inside: eveInside, edge: eveHqEdge, body: (x, z) => [...EVE_IDS.map(id => baseObjs[id] && baseObjs[id].g), ...Object.values(baseTurretObjs), hq].some(g => { if (!g || !g.visible || Math.hypot(g.position.x - x, g.position.z - z) > 6.5) return false; _eveRay.set(_ambV.set(x, ambGroundY(x, z) + EVE_HIGH, z), _ambV2.set(0, -1, 0)); _eveRay.far = EVE_HIGH - 0.45; return _eveRay.intersectObjects(eveSolid(g), false).length > 0; }), over: eveOver, outlines: () => eveOutlines,
+  gap: (x, z) => ambBuildingObstacles(lastFrameState).reduce((g, o) => { if (!o[3]) return g; const a = Math.atan2(x - o[0], z - o[1]), n = Math.round(a / (Math.PI * 2) * 96); return Math.min(g, Math.hypot(x - o[0], z - o[1]) - o[3].r[(n + 96) % 96]); }, 99),
+  lane: (x, z) => eveLaneD(lastFrameState, x, z), why: (x, z) => eveNo(lastFrameState, x, z),
 };
 window.World = { yardQa: () => ({ veins: lodeObj && lodeObj.veins, drops: dropPops && { sum: dropPops.sum, fired: dropPops.fired, drawn: dropPops.drawn, txt: dropPops.txt, live: dropPops.im.count }, chimeAt: lineChimeAt }), raidQa: () => ({ flares: flareSeen, arcs: bayArcL.grp ? bayArcL.grp.children.length : 0, hitStop: hitStopT }), eveHour, eveQa, ghostRest, keepView, backView, lookOnce, defenseView() { const s = lastFrameState, bd = s && s.basedef, fl = bd ? defViewFlank(bd) : ''; return { on: !!defCam, fit: defCam && defCam.fit, free: defCam && defCam.key ? defCam.key.F : null, flank: fl, hq: s ? defViewHq(s) : null, entry: fl ? defViewEntry(fl) : null, tagsHidden: defFightOn, bodies: defLayer && defLayer.foeN || 0, calls: renderer.info.render.calls, bars: defLayer ? defLayer.barKind.slice() : [], shots: defLayer && defLayer.shots ? defLayer.shots.n : 0, gliding: !!camGoal }; }, raidSees(x, z) { if (!LOOK || activeMode !== 'raid') return false; _dmgV.set(x, 1, z).project(camera); const y = (1 - _dmgV.y) / 2 * viewH; return Math.abs(_dmgV.x) < 0.94 && y > cachedHudB && y < viewH - cachedBotInset; }, showDropZone, raidBarOn(id) { const o = raidUnitObjs[id] || raidDefObjs[id]; return o ? !!o.userData.barOn : null; }, flashDropZones() { raidDzFlashAt = performance.now(); }, dropZoneMarks() { return raidDropZoneMats ? { rim: raidDropZoneMats.validRim.color.getHex(), fill: raidDropZoneMats.validFill.opacity, closed: raidDropZoneMats.invalidX.color.getHex() } : null; }, get defLayer() { return defLayer; }, foeScreen() { const l = defLayer && defLayer.state && defLayer.state.basedef && defLayer.state.basedef.live; return l ? l.enemies.filter(e => !e.dead).map(e => { const o = defFoeAt(e); return { id: e.id, ...defScreen(o.x, groundAt(o.x, o.z) + defFoeTop(e) * 0.5, o.z) }; }) : []; }, defenseMarks() { return { chevrons: defLayer && defLayer.group.visible ? defLayer.arrow.count : 0, rings: defLayer && defLayer.group.visible ? defLayer.entry.count : 0, scouts: defVan ? defVan.units.map(u => ({ x: u.position.x, z: u.position.z, screen: defScreen(u.position.x, u.position.y + 1, u.position.z) })) : [] }; }, keyPan, FOE, PAINTS, setFoe(k) { if (FOE_SCHEMES[k]) { Object.assign(FOE, FOE_SCHEMES[k]); GLOW.static = FOE.light; for (const c in portraitCache) delete portraitCache[c]; } }, setPaint, get paint() { return paintKey; }, triggerHitStop, portrait, portraitCached(key, px) { return portraitCache[key + '@' + (px || 160)]; }, init, frame, covered, resize, recenter, setGuideFrame, holdHour, titleScene, titleSkip, focusBuilding, focusPoint, focusWorldBase, zoomWorld, setWorldLock, setBuildPreview, getBuildPreview, setMovePick, clearRaidUi, getCameraInfo, projectGround, panTo, getNodePos, getLanternPos, setQuality, getQuality, getQualityInfo, setAmbient, getAmbient, setTimeOfDay, getTimeOfDay, getTimeOfDayInfo, setShake, getShake, raidStageFlash, lanternCast, get ready() { return ready; } };
 })();

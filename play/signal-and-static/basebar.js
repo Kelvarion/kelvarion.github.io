@@ -16,6 +16,10 @@ window.SNSBaseBar = (() => {
     const at = Object.entries(o.data || {}).map(([k, v]) => ` data-${k}="${U.esc(v)}"`).join(''), off = o.off || (o.cost && !U.canAfford(o.cost) && !o.open);
     return Object.assign({}, o, { off: !!off, html: key => `<button class="bb-btn${o.main && !off ? ' main' : ''}${o.hot ? ' hot' : ''}${o.cls ? ' ' + o.cls : ''}${U.cue() && U.cue() === o.act && !off ? ' cue' : ''}" data-act="${o.act}"${at}${o.rv ? ` data-rv="${o.rv}"` : ''}${o.guide ? ` data-guide="${o.guide}"` : ''} title="${U.esc(o.tip || o.lbl)}"${o.why ? ` data-why="${U.esc(o.why)}"` : ''}${o.aria ? ` aria-pressed="${o.aria === 'on'}"` : ''}${off ? ' disabled' : ''}><kbd>${U.hkLabel(key)}</kbd>${o.badge ? `<em>${U.esc(o.badge)}</em>` : ''}${U.art(o.art, o.ic)}${o.pre ? `<span class="bb-p">${U.esc(o.pre)}</span>` : ''}<span class="bb-l">${U.esc(o.lbl)}</span>${o.cost ? `<span class="bb-s">${U.costNeed(o.cost, U.fmtBtn)}</span>` : o.sub ? `<span class="bb-s${o.good ? ' good' : ''}">${o.sub}</span>` : ''}</button>` });
   }
+  // pick a building up and set it down elsewhere: in its row, or beside its name where the five places are taken (the Founder, 28 Dec 2026)
+  const MOVABLE = ['refinery', 'barracks', 'hangar', 'lab', 'dome'];
+  const moveBtn = (S, id) => { const m = SNS().canMoveBuilding(S, id); return btn({ ic: 'move', lbl: 'Move', sub: 'Free', act: 'move_building', data: { id }, off: !m.ok, why: m.reason || '', tip: 'Set it down somewhere else' }); };
+  const headMove = (S, id) => { const m = SNS().canMoveBuilding(S, id); return `<button class="bb-mv" data-act="move_building" data-id="${U.esc(id)}" ${m.ok ? '' : 'disabled'} title="${U.esc(m.ok ? 'Set it down somewhere else' : m.reason || '')}">${U.ico('move')}Move</button>`; };
   const info = () => btn({ ic: 'help', lbl: 'Info', act: 'bb_win', data: { w: 'info' }, tip: 'What it does, its numbers, Move' });
   const opens = (w, o) => btn(Object.assign({ act: 'bb_win', data: { w } }, o));
 
@@ -56,7 +60,7 @@ window.SNSBaseBar = (() => {
       const n = U.enginesToFuel(), open = !SNS().systemOpen || !!SNS().systemOpen(S, 'pipeline'), all = n && S.doctrine && S.doctrine.quartermaster, why = 'The Pipeline opens a little later.';
       return { line: `${n1(Math.floor(S.rigs.harv || 0), 'Hauler')} of ${SNS().rigCap(false, 'harv')}, ${n1(Math.floor(S.rigs.tap || 0), 'Runner')} of ${SNS().rigCap(false, 'tap')}`, b: [
         n ? btn({ ic: 'pipe', lbl: `Fuel ${n}`, sub: all ? 'All at once' : 'In the Pipeline', act: all ? 'fuel_all' : 'screen', data: all ? {} : { s: 'pipeline' }, off: !open, why, main: true, tip: all ? 'Fuel every engine you can pay for' : 'Opens Grow, Pipeline: every engine and its fuel' }) : null,
-        btn({ ic: 'pipe', lbl: 'Pipeline', sub: n ? '' : 'Nothing to fuel', act: 'screen', data: { s: 'pipeline' }, off: !open, why, main: !n, tip: 'Opens Grow, Pipeline: every engine and its fuel' }), soonerBtn(S, 'hq'), info()].filter(Boolean).slice(0, 5) };
+        btn({ ic: 'pipe', lbl: 'Pipeline', sub: n ? '' : 'Nothing to fuel', act: 'screen', data: { s: 'pipeline' }, off: !open, why, main: !n, tip: 'Opens Grow, Pipeline: every engine and its fuel' }), soonerBtn(S, 'hq'), moveBtn(S, 'refinery'), info()].filter(Boolean).slice(0, 5) };
     },
     barracks(S) {
       const q = seats(S), fl = SNS().fleetRefitCost(S, U.ctx()), ar = SNS().autoRefitUnlocked(S), tr = S.queue.length, up = SNS().readyDropships(S).length;
@@ -82,18 +86,18 @@ window.SNSBaseBar = (() => {
       const rs = U.researchStartable(), run = (S.lab || [])[0], rn = run && SNS().RESEARCH_BY_ID[run.id];
       return { line: rn ? `${rn.name}, ${U.fmtSecs(run.left)} left` : rs ? 'Idle' : 'Nothing to pay for yet', b: [
         rs ? btn({ ic: 'data', pre: 'Start', lbl: rs.name, cost: { data: rs.cost }, act: 'research', data: { id: rs.id }, main: true, tip: 'Start the recommended project' }) : null,
-        btn({ ic: 'data', lbl: 'Research', sub: 'All projects', act: 'screen', data: { s: 'research' }, main: !rs, tip: 'Opens Grow, Research' }), info()] };
+        btn({ ic: 'data', lbl: 'Research', sub: 'All projects', act: 'screen', data: { s: 'research' }, main: !rs, tip: 'Opens Grow, Research' }), moveBtn(S, 'lab'), info()] };
     },
     dome(S) {
       const D = SNS().ensureDome(S), up = U.domeAlert();
-      return { line: `${n1(D.beds.length, 'bed')}, ${U.fmt(D.biomass)} Biomass`, b: [btn({ ic: 'leaf', lbl: 'Open Dome', sub: up ? 'Upgrade ready' : n1(D.beds.length, 'bed'), act: 'screen', data: { s: 'dome' }, main: true, good: up, tip: 'Tend the beds, splice strains' }), info()] };
+      return { line: `${n1(D.beds.length, 'bed')}, ${U.fmt(D.biomass)} Biomass`, b: [btn({ ic: 'leaf', lbl: 'Open Dome', sub: up ? 'Upgrade ready' : n1(D.beds.length, 'bed'), act: 'screen', data: { s: 'dome' }, main: true, good: up, tip: 'Tend the beds, splice strains' }), moveBtn(S, 'dome'), info()] };
     },
     turret(S, id) {
       const e = SNS().activeLayout(S)[id], c = SNS().turretCost(S), away = (S.activeBase || 'hq') !== 'hq';
       return { line: e.status === 'built' ? 'Online' : `Building, ${Math.round((e.progress || 0) * 100)}%`, b: [
         away ? null : opens('defense', { ic: 'strike', lbl: 'Defense', main: true, sub: 'Rating and roles', tip: 'Your turrets, Visibility and sieges' }),
         btn({ ic: 'strike', art: 'turret', lbl: c ? 'New turret' : 'Turrets', cost: c, off: !c, sub: 'All built', act: 'build_start', data: { id: 'turret' }, why: c ? '' : 'All turrets are built', tip: 'Place one more turret' }),
-        btn({ ic: 'move', lbl: 'Move', sub: 'Free', act: 'move_building', data: { id }, off: !SNS().canMoveBuilding(S, id).ok, why: SNS().canMoveBuilding(S, id).reason || '', tip: 'Set it down somewhere else' }), info()] };
+        moveBtn(S, id), info()] };
     },
     op(S, op) {
       const t = SNS().turretCost(S), hub = SNS().isBuilt(S, 'refinery'), going = SNS().isBuilding(S, 'refinery'), plan = SNS().BUILDING_PLANS.refinery, sieged = S.siege && S.siege.target === op.id;
@@ -157,7 +161,7 @@ window.SNSBaseBar = (() => {
     cmds = b.slice(0, 5).map((x, i) => ({ hk: KEYS[i], actName: x.act, dataObj: x.data || {}, enabled: !x.off, open: false })); U.setCmds(cmds);
     const away = (S.activeBase || 'hq') !== 'hq', nb = away ? 0 : SNS().BUILD_ORDER.filter(id => SNS().buildingAvailable(S, id) && U.rv(id) && U.canAfford(SNS().BUILDING_PLANS[id].cost)).length;
     el.classList.toggle('open', !!c);
-    U.setHtml('basebar', c ? `<div class="bb-head" aria-live="polite"><b>${U.esc(c.name)}</b><span>${U.esc(c.line)}</span></div><div class="bb-row" role="group" aria-label="${U.esc(c.name)}">${c.mul && U.rv('mult') ? U.mulBar() : ''}${b.slice(0, 5).map((x, i) => x.html(KEYS[i])).join('')}</div>`
+    U.setHtml('basebar', c ? `<div class="bb-head" aria-live="polite"><div class="bb-title"><b>${U.esc(c.name)}</b>${MOVABLE.includes(c.id) && !away && !b.slice(0, 5).some(x => x.act === 'move_building') ? headMove(S, c.id) : ''}</div><span>${U.esc(c.line)}</span></div><div class="bb-row" role="group" aria-label="${U.esc(c.name)}">${c.mul && U.rv('mult') ? U.mulBar() : ''}${b.slice(0, 5).map((x, i) => x.html(KEYS[i])).join('')}</div>`
       : `<button class="bb-build" data-act="bb_win" data-w="${away ? 'opbuild' : 'build'}" title="Build (B)">${U.ico('hammer')}<b>Build</b>${nb ? `<em>${nb}</em>` : ''}</button>`);
     if (win && box() && !U.held()) { const h = winHtml(S), x = box(); if (x._bb !== h) { x._bb = h; U.morph(x, h); } }
   }
