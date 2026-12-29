@@ -61,7 +61,7 @@ select has_table_privilege(
   'authenticated', 'public.projects', 'INSERT'
 );</code></pre>
 <p>Substitute your table. For private rows with a UUID owner, compare the submitted owner_id with the signed-in user ID. An owner-only INSERT policy for authenticated users could use <code>WITH CHECK ((select auth.uid()) = owner_id)</code>. UPDATE needs visibility of the old row and permission for the new values. Check SELECT too if the write returns rows. An editor session without a user JWT can return null for auth.uid().</p>
-<h2>Prove isolation</h2><p>Create a test row as A, reload, then try reading and editing it as B. Verify A still owns the unchanged row. Repeat signed out. Keep RLS enabled and service keys off the client. See <a href="https://supabase.com/docs/guides/database/postgres/row-level-security">Supabase policy examples</a>.</p><section id="faq">
+<h2>Prove isolation</h2><p>Create a test row as A, reload, then try reading and editing it as B. Verify A still owns the unchanged row. Repeat signed out. Keep RLS enabled and service keys off the client. See <a href="https://supabase.com/docs/guides/database/postgres/row-level-security">Supabase policy examples</a>.</p><p class="note">Related: <a href="/guides/supabase-rls-42501-auth-uid-fix-checklist/">Supabase 42501: is auth.uid() null?</a></p><section id="faq">
 <h2>Questions people ask</h2>
 <h3>Why does Supabase say "new row violates row-level security policy" (403)?</h3>
 <p>The table has row-level security on and no policy allows that row to be written. A typical cause is a policy for reading and none for inserting. A SELECT policy does not cover an insert: add an INSERT policy with WITH CHECK.</p>

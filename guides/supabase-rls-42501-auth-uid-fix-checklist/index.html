@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Supabase 42501 row-level security: is auth.uid() null?</title>
+<meta name="description" content="A short check for Supabase error 42501: what 401 and 403 tell you, a function that shows the user the database sees, and why auth.uid() comes back null.">
+<link rel="canonical" href="https://kelvarionworks.com/guides/supabase-rls-42501-auth-uid-fix-checklist/">
+<meta property="og:title" content="Supabase 42501 row-level security: is auth.uid() null?">
+<meta property="og:description" content="A short check for Supabase error 42501: what 401 and 403 tell you, a function that shows the user the database sees, and why auth.uid() comes back null.">
+<meta property="og:image" content="https://kelvarionworks.com/assets/og.png">
+<meta property="og:url" content="https://kelvarionworks.com/guides/supabase-rls-42501-auth-uid-fix-checklist/">
+<meta property="og:type" content="article">
+<link rel="stylesheet" href="../../assets/site.css">
+<script type="application/ld+json">
+{"@context": "https://schema.org", "@type": "Article", "headline": "Supabase 42501 row-level security: is auth.uid() null?", "datePublished": "2026-12-28", "dateModified": "2026-12-28", "author": {"@type": "Organization", "name": "Kelvarion"}, "publisher": {"@type": "Organization", "name": "Kelvarion"}}
+</script>
+<script defer src="/kw.js"></script><script type="application/ld+json" data-ld="faq">{"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "Why is auth.uid() null in Supabase?", "acceptedAnswer": {"@type": "Answer", "text": "The request reached the database without a signed-in user: the write ran before sign-in finished, server code or an Edge Function made a client without the user token, you are in the SQL editor, or a self-signed token has no sub claim."}}, {"@type": "Question", "name": "What does 401 with code 42501 mean in Supabase?", "acceptedAnswer": {"@type": "Answer", "text": "Row-level security or a grant refused the request and it had no signed-in user. With a signed-in user the same code is answered as 403."}}, {"@type": "Question", "name": "Why does an insert work in the SQL editor but fail from my app?", "acceptedAnswer": {"@type": "Answer", "text": "The SQL editor runs as postgres, which skips row-level security. Your app runs as anon or authenticated, where the policies apply."}}]}</script>
+<link rel="stylesheet" href="/assets/kwbar.css" id="kwbar-css"><link rel="stylesheet" href="/assets/phone.css" id="phone-css"></head>
+<body><div class="kwbar" role="region" aria-label="Current offers"><a class="kwbar-lead" href="/aeo/" data-track="offerbar_click" data-track-meta="aeo">Stuck in a Lovable/Bolt/Cursor/Expo loop? $80 fixed bug or $95 store rejection fix. Stripe or Fiverr Escrow, async</a><a href="/landlords/" data-track="offerbar_click" data-track-meta="landlords">Free landlord calculators and Excel Lites</a><a href="https://itch.io/s/235184?utm_source=site&amp;utm_campaign=winter_sale_70&amp;utm_content=offerbar" data-track="itch_click" data-track-meta="offerbar" target="_blank" rel="noopener">70% off Godot 4 sale, ends Jan 5</a></div>
+<header class="nav"><nav class="wrap" aria-label="Main"><a class="logo" href="/"><svg viewBox="0 0 1024 1024" aria-hidden="true"><defs><radialGradient id="kwbg" cx="35%" cy="28%" r="78%"><stop offset="0%" stop-color="#142437"/><stop offset="55%" stop-color="#0B121D"/><stop offset="100%" stop-color="#070B12"/></radialGradient><linearGradient id="kwac" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#5EEAD4"/><stop offset="52%" stop-color="#2DD4BF"/><stop offset="100%" stop-color="#0EA5E9"/></linearGradient><linearGradient id="kwst" x1="0%" y1="0%" x2="0%" y2="100%"><stop offset="0%" stop-color="#FFFFFF"/><stop offset="100%" stop-color="#DCE7F3"/></linearGradient></defs><rect width="1024" height="1024" rx="120" fill="url(#kwbg)"/><polygon points="296,248 408,248 408,776 296,776" fill="url(#kwst)"/><polygon points="654,248 776,248 570,504 448,504" fill="url(#kwac)"/><polygon points="448,520 570,520 776,776 654,776" fill="url(#kwst)"/></svg>Kelvarion<span>Works</span></a><input type="checkbox" id="nvt" class="nvt" aria-label="Open menu"><span class="burger" aria-hidden="true"><span></span></span><div class="navlinks"><a href="/trades/">Trades &amp; Contractors</a><a href="/extensions/">Extensions</a><a href="/landlords/">Landlords</a><a href="/studio/">Web Studio</a><a href="/fix/">Fix It</a><a href="/assets/">Game Assets</a><a href="/about/">About</a></div></nav></header>
+<main class="article" style="overflow-wrap:anywhere">
+<h1>Supabase 42501 row-level security: is auth.uid() null?</h1>
+<p class="lede">Before you change a policy, find out who the database thinks is writing. One small function answers that.</p>
+<p class="cta"><a class="btn" href="/aeo/#request" data-track="aeo_request_click" data-track-meta="guide-rls-42501">Send me the error (free)</a></p>
+<p class="note">Want the cause and the change to make today? <a href="https://buy.stripe.com/dRm14nfTF9pI8R47ws0sU09" rel="noopener" data-track="stripe_click" data-track-meta="guide-rls-42501-19">$19 written diagnosis, same day</a>, credited toward the fix. Send the error first, so we have it when you pay. I answer in writing, by email. &ndash; Nick, Kelvarion Works</p>
+<p class="note">Published December 28, 2026</p>
+<h2>Read the status code first</h2>
+<p>The full text is <code>new row violates row-level security policy for table "your_table"</code>, with code 42501. Supabase's REST layer (PostgREST) answers 42501 with <strong>401</strong> when the request had no signed-in user and <strong>403</strong> when it had one. A 401 sends you to the sign-in token. A 403 sends you to the row or the policy.</p>
+<h2>Ask the database who it thinks you are</h2>
+<p>In a test project, add this small function:</p>
+<pre style="overflow:auto"><code>create function public.whoami() returns jsonb
+language sql stable
+as $$ select jsonb_build_object('uid', auth.uid(), 'role', current_user) $$;
+
+grant execute on function public.whoami() to anon, authenticated;</code></pre>
+<p>Call it with the <strong>same client object</strong>, in the same place in your code, just before the write that fails:</p>
+<pre style="overflow:auto"><code>const { data, error } = await supabase.rpc('whoami');
+console.log(data, error);</code></pre>
+<ul>
+<li><code>{"uid": null, "role": "anon"}</code>: the request carried no user token. See the next section.</li>
+<li><code>{"uid": null, "role": "authenticated"}</code>: a token arrived, but it has no <code>sub</code> claim. This happens with tokens you sign yourself.</li>
+<li><code>{"uid": "&hellip;", "role": "authenticated"}</code>: sign-in is fine. Look at the row and the policy.</li>
+</ul>
+<p>Remove it afterwards with <code>drop function public.whoami();</code>.</p>
+<h2>Why auth.uid() is null</h2>
+<ol>
+<li><strong>The write runs before sign-in has finished.</strong> Wait for the session, and do not start writes from a screen that renders before it is restored.</li>
+<li><strong>Server code made its own client without the user's cookies.</strong> In Next.js use the server client from <code>@supabase/ssr</code>, which reads them. Keep its token refresh in <code>proxy.ts</code> (<code>middleware.ts</code> before Next.js 16).</li>
+<li><strong>An Edge Function made a client without the caller's token.</strong> Pass the request's <code>Authorization</code> header on to the client, or use the user-scoped client that Supabase's function helper gives you.</li>
+<li><strong>You tested in the SQL editor.</strong> It runs as <code>postgres</code>, which skips row-level security, and <code>auth.uid()</code> is empty there. A write that works there proves nothing about your app.</li>
+</ol>
+<p>For the Edge Function case, with <code>supabase-js</code>:</p>
+<pre style="overflow:auto"><code>const supabase = createClient(url, anonKey, {
+  global: { headers: { Authorization: req.headers.get('Authorization') } },
+});</code></pre>
+<h2>Test as a user inside the SQL editor</h2>
+<p>This runs one insert the way a signed-in user would, then undoes it. Use a test project, a real user ID from <code>auth.users</code>, and your own table and columns.</p>
+<pre style="overflow:auto"><code>begin;
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"USER-ID-HERE","role":"authenticated"}';
+insert into public.notes (body) values ('test');
+rollback;</code></pre>
+<h2>auth.uid() is right and it still fails</h2>
+<ul>
+<li>The row has no <code>user_id</code>. Give the column a default: <code>alter table public.notes alter column user_id set default auth.uid();</code></li>
+<li>The row carries another user's ID.</li>
+<li>There is no policy for this command, or <code>.insert().select()</code> or an upsert needs a second one. Those cases are in <a href="/guides/fix-lovable-supabase-rls-403-auth-loop/">the Lovable and Bolt RLS guide</a>.</li>
+<li>The message says <code>permission denied for table</code>: that is a missing grant, not a policy. It has the same code, 42501.</li>
+</ul>
+<p>Do not make the error go away with the service role key in the browser, or with a policy that lets <code>auth.uid() is null</code> through. The first skips every policy; the second opens rows to requests with no user at all.</p>
+<p><a href="/tools/supabase-rls-checker/" data-track="tool_click" data-track-meta="guide-rls-42501:checker">Paste your table and policies into our free checker</a>. It runs in your browser, reads only the SQL you paste, and cannot see your database.</p>
+<p class="note">We ran the function, the cases behind each result and the rolled-back insert on PostgreSQL with a stand-in for Supabase's <code>auth</code> schema. We did not run the Next.js or Edge Function setups. Sources, read December 28, 2026: <a href="https://docs.postgrest.org/en/stable/references/errors.html">PostgREST error codes</a>, Supabase on <a href="https://supabase.com/docs/guides/database/postgres/row-level-security">row-level security</a>, <a href="https://supabase.com/docs/guides/auth/server-side/creating-a-client">server-side clients</a> and <a href="https://supabase.com/docs/guides/functions/auth">securing Edge Functions</a>.</p>
+<section id="faq">
+<h2>Questions people ask</h2>
+<h3>Why is auth.uid() null in Supabase?</h3>
+<p>The request reached the database without a signed-in user: the write ran before sign-in finished, server code or an Edge Function made a client without the user token, you are in the SQL editor, or a self-signed token has no sub claim.</p>
+<h3>What does 401 with code 42501 mean in Supabase?</h3>
+<p>Row-level security or a grant refused the request and it had no signed-in user. With a signed-in user the same code is answered as 403.</p>
+<h3>Why does an insert work in the SQL editor but fail from my app?</h3>
+<p>The SQL editor runs as postgres, which skips row-level security. Your app runs as anon or authenticated, where the policies apply.</p>
+</section>
+<aside class="card"><h2>Still 42501?</h2><p>Send the exact message, the status code, what whoami returned, and the table and policies with no data in them. One bug is $80, fixed in 2 days. We work on a copy. Never send the service role key or a database password.</p><a class="btn" href="/aeo/#request" data-track="aeo_request_click" data-track-meta="guide-rls-42501-end">Send me the error (free)</a> <a class="btn ghost" href="https://buy.stripe.com/dRm14nfTF9pI8R47ws0sU09" rel="noopener" data-track="stripe_click" data-track-meta="guide-rls-42501-end-19">$19 written diagnosis</a></aside>
+</main>
+<footer><div class="fcols"><div><p>Products</p><a href="/proof-packet/">Proof Packet</a><a href="/client-audit/">Client Audit</a><a href="/extensions/">All browser extensions</a><a href="/studio/">Web Studio</a><a href="/fix/">Site and app rescue</a><a href="/trades/quote/">Free trade quote builder</a><a href="/landlords/">Free landlord tools</a></div><div><p>Directories</p><a href="/assets/">Game and dev assets</a><a href="/apify/">Apify data</a><a href="/roblox/">Roblox Studio tools</a><a href="/games/">Free browser games</a><a href="/plugins/">WordPress and Shopify plugins</a><a href="/apps/">Android apps (in testing)</a></div><div><p>Tools and guides</p><a href="/tools/">Free tools</a><a href="/trades/">Contractor calculators</a><a href="/freelancers/">Freelancer tax tools</a><a href="/sellers/">Seller margin tools</a><a href="/guides/">Guides</a><a href="/compare/">Comparisons</a></div><div><p>Company</p><a href="/about/">About</a><a href="/privacy/">Website privacy</a><a href="https://www.linkedin.com/company/147137014/">LinkedIn</a><a href="mailto:hello@kelvarionworks.com">hello@kelvarionworks.com</a></div></div>Kelvarion · <a href="../">More guides</a> · <a href="mailto:hello@kelvarionworks.com">hello@kelvarionworks.com</a></footer>
+</body>
+</html>
