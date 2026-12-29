@@ -130,6 +130,7 @@
 - [Loom alternative for static walkthroughs](https://kelvarionworks.com/compare/loom-alternative-static-walkthroughs/)
 - [Snagit alternative for redacted step PDFs](https://kelvarionworks.com/compare/snagit-alternative-redacted-step-pdf/)
 - [Screaming Frog alternative for simple client audits](https://kelvarionworks.com/compare/screaming-frog-alternative-single-page-audit/)
+- [HomeLedger comparison](https://kelvarionworks.com/compare/homeledger-vs-sortly/): HomeLedger vs Sortly for a home inventory: prices, what stays on the phone, and when the free Sortly plan is the better pick.
 
 ## For contractors
 
@@ -145,7 +146,6 @@
 
 ## Fixed-price fixes
 
-- [HomeLedger comparison](https://kelvarionworks.com/compare/homeledger-vs-sortly/): HomeLedger vs Sortly for a home inventory: prices, what stays on the phone, and when the free Sortly plan is the better pick.
 
 ## Contact
 
