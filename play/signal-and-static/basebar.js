@@ -23,6 +23,20 @@ window.SNSBaseBar = (() => {
   const info = () => btn({ ic: 'help', lbl: 'Info', act: 'bb_win', data: { w: 'info' }, tip: 'What it does, its numbers, Move' });
   const opens = (w, o) => btn(Object.assign({ act: 'bb_win', data: { w } }, o));
 
+  // ---- a structure under construction: finishing it for Beryl is one tap from the bar, never behind a window (29 Dec 2026)
+  const bName = id => isTurret(id) ? 'Defense Turret' : NAME[id] || id;
+  const going = S => { const L = SNS().activeLayout(S); return Object.keys(L).filter(id => L[id] && L[id].status === 'building'); };
+  function finishTile(S, id) {
+    const q = SNS().finishNowQuote(S, id); if (!q || q.invalid) return null;
+    return btn({ ic: 'keys', art: isTurret(id) ? 'turret' : id, pre: `${U.fmtSecs(q.secs)} left`, lbl: 'Finish now', sub: `${U.ico('keys')}${U.fmt(q.price)} Beryl`, act: 'finish_now', data: { id }, off: !q.ok, main: true, why: q.ok ? '' : `It takes ${q.price} Beryl. You have ${q.have}.`, tip: `${bName(id)}: finish it now for ${U.fmt(q.price)} Beryl, or let the drone finish it free.` });
+  }
+  // over Forward Command's row, for whatever will be done first
+  function finishStrip(S) {
+    const q = going(S).map(id => SNS().finishNowQuote(S, id)).filter(x => x && !x.invalid).sort((a, b) => a.secs - b.secs)[0];
+    if (!q) return '';
+    return `<button class="bb-finish" data-act="finish_now" data-id="${U.esc(q.id)}" ${q.ok ? '' : 'disabled'} title="${U.esc(q.ok ? 'Finish it now, or let the drone finish it free.' : `It takes ${q.price} Beryl. You have ${q.have}.`)}">${U.ico('hammer')}<b>Finish ${U.esc(bName(q.id))}</b><span>${U.ico('keys')}${U.fmt(q.price)} Beryl</span><span>${U.fmtSecs(q.secs)} left</span></button>`;
+  }
+
   // ---- what stands in the row for each building
   function seats(S) { const f = SNS().fleetSeats(S); return { have: Math.min(f.aboard, f.cap), cap: f.cap }; }   // seats are the only limit on troops
   function nextBuild(S) { return SNS().BUILD_ORDER.find(id => SNS().buildingAvailable(S, id) && U.rv(id)); }
@@ -95,6 +109,7 @@ window.SNSBaseBar = (() => {
     turret(S, id) {
       const e = SNS().activeLayout(S)[id], c = SNS().turretCost(S), away = (S.activeBase || 'hq') !== 'hq';
       return { line: e.status === 'built' ? 'Online' : `Building, ${Math.round((e.progress || 0) * 100)}%`, b: [
+        e.status === 'building' ? finishTile(S, id) : null,
         away ? null : opens('defense', { ic: 'strike', lbl: 'Defense', main: true, sub: 'Rating and roles', tip: 'Your turrets, Visibility and sieges' }),
         btn({ ic: 'strike', art: 'turret', lbl: c ? 'New turret' : 'Turrets', cost: c, off: !c, sub: 'All built', act: 'build_start', data: { id: 'turret' }, why: c ? '' : 'All turrets are built', tip: 'Place one more turret' }),
         moveBtn(S, id), info()] };
@@ -112,6 +127,8 @@ window.SNSBaseBar = (() => {
     const id = U.sel(); if (!id) return null;
     const op = SNS().activeOutpost ? SNS().activeOutpost(S) : null;
     if (isTurret(id)) return SNS().activeLayout(S)[id] ? Object.assign({ id, name: 'Defense Turret' }, ROW.turret(S, id)) : null;
+    const e = !isTurret(id) && id !== 'hq' && SNS().activeLayout(S)[id];
+    if (e && e.status === 'building') return { id, name: bName(id), line: `Under construction, ${Math.round((e.progress || 0) * 100)}%`, b: [finishTile(S, id), info()] };
     if (op) return Object.assign({ id, name: op.name }, ROW.op(S, op));
     if (id !== 'hq' && !SNS().isHomeBuilt(S, id)) return null;
     return ROW[id] ? Object.assign({ id, name: NAME[id] }, ROW[id](S)) : null;
@@ -161,8 +178,8 @@ window.SNSBaseBar = (() => {
     cmds = b.slice(0, 5).map((x, i) => ({ hk: KEYS[i], actName: x.act, dataObj: x.data || {}, enabled: !x.off, open: false })); U.setCmds(cmds);
     const away = (S.activeBase || 'hq') !== 'hq', nb = away ? 0 : SNS().BUILD_ORDER.filter(id => SNS().buildingAvailable(S, id) && U.rv(id) && U.canAfford(SNS().BUILDING_PLANS[id].cost)).length;
     el.classList.toggle('open', !!c);
-    U.setHtml('basebar', c ? `<div class="bb-head" aria-live="polite"><div class="bb-title"><b>${U.esc(c.name)}</b>${MOVABLE.includes(c.id) && !away && !b.slice(0, 5).some(x => x.act === 'move_building') ? headMove(S, c.id) : ''}</div><span>${U.esc(c.line)}</span></div><div class="bb-row" role="group" aria-label="${U.esc(c.name)}">${c.mul && U.rv('mult') ? U.mulBar() : ''}${b.slice(0, 5).map((x, i) => x.html(KEYS[i])).join('')}</div>`
-      : `<button class="bb-build" data-act="bb_win" data-w="${away ? 'opbuild' : 'build'}" title="Build (B)">${U.ico('hammer')}<b>Build</b>${nb ? `<em>${nb}</em>` : ''}</button>`);
+    U.setHtml('basebar', c ? `<div class="bb-head" aria-live="polite"><div class="bb-title"><b>${U.esc(c.name)}</b>${MOVABLE.includes(c.id) && !away && !b.slice(0, 5).some(x => x.act === 'move_building') ? headMove(S, c.id) : ''}</div><span>${U.esc(c.line)}</span></div>${c.id === 'hq' || (SNS().activeOutpost(S) && !isTurret(c.id) && !going(S).includes(c.id)) ? finishStrip(S) : ''}<div class="bb-row" role="group" aria-label="${U.esc(c.name)}">${c.mul && U.rv('mult') ? U.mulBar() : ''}${b.slice(0, 5).map((x, i) => x.html(KEYS[i])).join('')}</div>`
+      : `<button class="bb-build" data-act="bb_win" data-w="${away ? 'opbuild' : 'build'}" title="Build (B)">${U.ico('hammer')}<b>Build</b>${nb ? `<em>${nb}</em>` : ''}</button>`, false, false, going(S).length > 0);   // a countdown redraws in place, so a tap on Finish is not lost
     if (win && box() && !U.held()) { const h = winHtml(S), x = box(); if (x._bb !== h) { x._bb = h; U.morph(x, h); } }
   }
   const dress = o => { for (const k in o) o[k].ico = U.ico(o[k].ic); return o; };

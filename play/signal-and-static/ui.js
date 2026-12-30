@@ -4214,7 +4214,7 @@ function renderTopBar() {
   const camp = S.siege;
   const notice = $('siegenotice');
   const reviewing = screen === 'base' && (S.activeBase || 'hq') === camp?.target && (SNS.activeOutpost(S) || selBase === 'hq')
-    && BB.win === 'defense';
+    && BB.win === 'defense' && !fieldView() && !!document.querySelector('#modal .box.bb-win');
   notice.hidden = !camp || !!reviewing || !SNS.STAGES[S.stage];   // after the guide the goal bar carries the siege
   $('topbar').classList.toggle('has-siege-notice', !notice.hidden);
   if (!notice.hidden) {
@@ -4592,6 +4592,8 @@ function bbInfo(id, op) {
   return { text: CTX_TIP[id], rows, html };
 }
 const afterGuide = () => S.stage == null || S.stage >= SNS.STAGES.length;
+// The siege camp on screen or the Fortify view: the bottom bar and its windows are away then (basebar.js closes any that opens)
+const fieldView = () => $('console').classList.contains('camp-view') || document.documentElement.classList.contains('def-field');
 function bbChoose(id) {   // choosing never moves the picture; only a building outside it is brought in, once (World.focusBuilding looks first)
   const ships = ['barracks', 'hangar']; if (!(ships.includes(selBase) && ships.includes(id))) selShipSlot = null;
   selBase = id; sel = null; SFX.play('click');
@@ -4601,7 +4603,7 @@ function bbChoose(id) {   // choosing never moves the picture; only a building o
 function bbAttach() { BB.attach({
   S: () => S, fmtBtn, ctx: () => SNS.ctx(S), sel: () => selBase, screen: () => screen, choose: bbChoose, esc, art, ico, fmt, fmtSecs, costNeed, costStr, costPlain, rv, rigView, modal, setHtml, enginesToFuel, researchStartable, domeAlert, shipUpPlan, haulerPriceNote, siteJump, siteSooner,
   morph: (el, html) => morphChildren(el, htmlFragment(html)), canAfford: c => !!c && SNS.canAfford(S, c), hkLabel, shortName: id => SHORT_NAME[id] || id, guide: () => !afterGuide(), canMap: () => S.stage == null || S.stage >= GSTEP.fill, numbers: () => keyMode === 'numbers',
-  placing: () => !!buildMode || !!moveMode || !!moveId, fighting: () => $('console').classList.contains('camp-view') || document.documentElement.classList.contains('def-field'), held: () => uiPressHeld(), defenseAlert: defenseAlertUp, wallsUp: () => { const l = SNS.w5call('barricadeList', S); return !l || l.items.length > 0; }, setCmds: c => { currentCmds = c; },
+  placing: () => !!buildMode || !!moveMode || !!moveId, fighting: fieldView, held: () => uiPressHeld(), defenseAlert: defenseAlertUp, wallsUp: () => { const l = SNS.w5call('barricadeList', S); return !l || l.items.length > 0; }, setCmds: c => { currentCmds = c; },
   mulBar: buyMulBar, fillTip: bbFillTip, dockWhy, trainSecs: guideTrainSecs, buildCards: bbBuildCards, finishRow: finishRowHtml, defenseCard: defenseCardHtml, staticWatch: staticWatchHtml, siegeCard: siegeCardHtml,
   synergies: () => synergyBadgesHtml({ squads: S.dropships }, true), ship: barracksShip, fleetCards: ship => fleetCardsHtml(true, ship), squadTypes: squadTypeHtml, custom: () => squadCustom, training: () => trainingBarHtml(SNS.ctx(S), true), shipList: shipListHtml, recon: () => reconHtml(SNS.ctx(S)), infoOf: bbInfo, cue: () => goalCue,
 }); }
@@ -11197,6 +11199,11 @@ function renderAll() {
 function focusBaseBuilding(id) {
   if (!bldgUnlocked(id)) {
     const entry = SNS.homeBuildingEntry(S, id);
+    if (entry && entry.status === 'building' && (S.activeBase || 'hq') === 'hq') {   // chosen all the same: its row offers Finish now
+      screen = 'base'; selBase = id; selShipSlot = null; sel = null;
+      if (window.World && World.focusBuilding) World.focusBuilding(id);
+      return;
+    }
     if (entry && entry.status === 'building') {
       toastPressAt = performance.now();   // the answer to this tap: at once or not at all (it stood in the next raid)
       toast(`${SNS.BASE_BUILDINGS[id].name} is still under construction (${Math.round((entry.progress || 0) * 100)}%).`);
@@ -12500,12 +12507,18 @@ function act(a, d) {
     case 'siege_review': {
       const sg = S.siege;
       if (!sg) break;
+      if (S.raid) { toast(`Finish the raid first. The siege at ${sg.name} waits.`); break; }
       exitBuildMode();
       const moved = (S.activeBase || 'hq') !== sg.target;
       if (!SNS.visitBase(S, sg.target)) { toast(`Cannot reach ${sg.name}.`); break; }
+      // The Founder's loop (29 Dec 2026): the window opened under the camp view and was closed at once, banner and all
+      const fromCamp = $('console').classList.contains('camp-view');
+      $('console').classList.remove('camp-view');
       screen = 'base'; selBase = 'hq';
-      BB.openWin('defense');
-      if (window.World && World.recenter) { if (!moved) World.focusBuilding('hq'); else World.recenter(moved); }
+      fortOpen = false; renderDefDock();   // the Fortify view hides the same window
+      if (fieldView()) { toast(`Forward Command is under attack. Hold it first. The siege at ${sg.name} waits.`); break; }
+      if (window.World && World.recenter) { if (fromCamp && !moved && World.backView) World.backView(); else if (!moved) World.focusBuilding('hq'); else World.recenter(moved); }
+      if (BB.win !== 'defense' || !document.querySelector('#modal .box.bb-win')) BB.openWin('defense');
       break;
     }
     case 'siege_camp': {
@@ -12528,6 +12541,7 @@ function act(a, d) {
     case 'siege_camp_close':
       $('console').classList.remove('camp-view');
       if (World.backView) World.backView(); else World.recenter();
+      if (S.siege && !S.raid && screen === 'base' && S.siege.target === (S.activeBase || 'hq') && BB.win !== 'defense') { selBase = 'hq'; BB.openWin('defense'); }
       break;
     case 'pb_sel': pbSel.bus = d.bus === 'combat' ? 'combat' : 'econ'; pbSel.slot = Math.max(0, parseInt(d.slot, 10) || 0); break;
     case 'pb_clear': { const r = SNS.w5call('patchbayInstall', S, d.bus, parseInt(d.slot, 10) || 0, null); if (r && r.ok) save(); else toast((r && r.msg) || 'Could not change the rack.'); break; }
