@@ -114,7 +114,7 @@
     // beta.19 guide fix (16 Dec 2026): the card follows the real state. {t} is a m:ss time left, {n} a Beryl price.
     // Every line stays at 12 words or fewer once {t} and {n} are filled in. Waits say so, count down and go on by themselves.
     state: {
-      build: { refinery: 'The Rigger is building the Hub. {t} left.', barracks: 'The Rigger is building the Barracks. {t} left.', hangar: 'The Rigger is building the Dropship Strip. {t} left.', lab: 'The Rigger is building the Spire. {t} left.' },
+      build: { refinery: 'A Hauler is building the Hub. {t} left.', barracks: 'A Hauler is building the Barracks. {t} left.', hangar: 'A Hauler is building the Dropship Strip. {t} left.', lab: 'A Hauler is building the Spire. {t} left.' },
       haulWait: 'Haulers are building. {n} of 4 ready.',
       earn: 'Your Haulers earn it: {n} more Alloy for the {b}.',
       cmdTab: 'Tap Forward Command first.',

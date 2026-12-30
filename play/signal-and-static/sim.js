@@ -384,8 +384,10 @@ function startBuildBuilding(s, id, x, z, opts) {
   if (op?.offline) return { ok: false, msg: 'Reclaim the outpost before building.' };
   const L = activeLayout(s);
   const rigs = activeRigs(s);
+  const full = haulersFull(s, curBaseId(s));
   if (id === 'turret') {
     const cost = turretCost(s);
+    if (cost && full) return { ok: false, msg: full };
     if (!cost) return { ok: false, msg: `All ${MAX_BASE_TURRETS} Defense Turrets are already built.` };
     const sx = Math.round(x * 2) / 2, sz = Math.round(z * 2) / 2;
     const chk = canPlaceBuilding(s, 'turret', sx, sz);
@@ -396,7 +398,7 @@ function startBuildBuilding(s, id, x, z, opts) {
     const tid = 'turret_' + (op ? op.turretSeq : s.turretSeq);
     L[tid] = { kind: 'turret', x: sx, z: sz, status: 'building', progress: 0, time: op ? 60 : turretBuildSecs(s), workerId: null };
     if (rigs.harv < 1) rigs.harv = 1;
-    log(s, 'sys', `Defense Turret blueprint placed${op ? ' at ' + op.name : ''}. Sending a Rigger to build it.`);
+    log(s, 'sys', `Defense Turret blueprint placed${op ? ' at ' + op.name : ''}. A Hauler drives over to build it.`);
     return { ok: true, id: tid, kind: 'turret', x: sx, z: sz };
   }
   const plan = BUILDING_PLANS[id];
@@ -406,11 +408,12 @@ function startBuildBuilding(s, id, x, z, opts) {
   const sx = Math.round(x * 2) / 2, sz = Math.round(z * 2) / 2;
   const chk = canPlaceBuilding(s, id, sx, sz);
   if (!chk.ok) return { ok: false, msg: chk.reason };
+  if (full) return { ok: false, msg: full };
   const pf = payWithFill(s, plan.cost, !!(opts && opts.fill));   // Beryl fills a shortfall only when the player confirmed
   if (!pf.ok) return { ok: false, msg: shortMsg(pf, 'Not enough resources.'), short: pf };
   L[id] = { x: sx, z: sz, status: 'building', progress: 0, time: op ? plan.time : guideBuildSecs(s, id, plan.time), workerId: null };
   if (rigs.harv < 1) rigs.harv = 1;
-  log(s, 'sys', `Blueprint placed: ${BASE_BUILDINGS[id].name}${op ? ' at ' + op.name : ''}. Sending a Rigger to build it.`);
+  log(s, 'sys', `Blueprint placed: ${BASE_BUILDINGS[id].name}${op ? ' at ' + op.name : ''}. A Hauler drives over to build it.`);
   return { ok: true, id, x: sx, z: sz, beryl: pf.beryl || 0 };
 }
 
@@ -565,7 +568,13 @@ function troopFinishNow(s) {
 }
 function finishNowQuote(s, id) {
   const e = activeLayout(s)[id];
-  if (!e || e.status !== 'building') return null;
+  if (!e || e.status !== 'building') {
+    const j = upJob(s, id); if (!j) return null;
+    const have = berylBalance(s);
+    if (!Number.isFinite(j.left) || !(j.left > 0)) return { id, secs: 0, price: 0, have, ok: false, invalid: true, upgrade: true };
+    const secs = Math.ceil(j.left), price = finishPrice(secs);
+    return { id, secs, price, have, ok: price > 0 && have >= price, upgrade: true, to: j.from + 1 };
+  }
   const have = berylBalance(s);
   const prog = e.progress == null ? 0 : e.progress;
   const dur = e.time == null ? 5 : e.time;
@@ -585,9 +594,159 @@ function finishNow(s, id) {
   const e = activeLayout(s)[id];
   s.res[BERYL.key] -= q.price;
   premiumState(s).spent += q.price;
+  if (q.upgrade) {
+    completeUpgrade(s, e && e.up ? curBaseId(s) : 'hq', id);
+    log(s, 'sys', `Upgrade finished early for ${q.price} Beryl.`);
+    return { ok: true, price: q.price, secs: q.secs, upgrade: true };
+  }
   e.progress = 1; e.status = 'built'; e.workerId = null;
   log(s, 'sys', `${BASE_BUILDINGS[id] ? BASE_BUILDINGS[id].name : 'Defense Turret'} finished early for ${q.price} Beryl.`);
   return { ok: true, price: q.price, secs: q.secs };
+}
+// ---------------------------------------------------------------- Haulers are the builders (1.0.5, 29 Dec 2026, the Founder)
+// Every structure under construction, every building upgrade and every job on the Dropship Strip takes one Hauler off the
+// lodes of its base for as long as it runs: that base's Alloy is what the Haulers left on the lodes bring. No builder to buy:
+// the Haulers a base holds are the only limit. A building upgrade buys the next level of its Pipeline engine (the same level
+// the bar fills toward, so nothing is a second currency) and takes real time.
+const UPGRADE_TUNE = {
+  secs: [10, 10, 20, 35, 60, 90, 130, 180, 240, 360, 420, 540, 720, 900, 1200],   // by the level it stands on
+  step: 150, cap: 2700,          // past Lv.14: 150 s more a level, never more than 45 minutes
+  cost: 2,                       // times the engine's fuel price one step past its level
+  turretMax: 20, turretPer: 0.10,   // a turret level: +10% damage and health
+};
+const UP_BUILDINGS = { refinery: ['smelter'], power: ['grid'], barracks: ['drill'], lab: ['decoder'], hq: ['press', 'array'] };
+const UP_NAMES = { refinery: 'Extraction Hub', power: 'Power Stations', barracks: 'Barracks', lab: 'Research Spire', hq: 'Forward Command' };
+const buildingOfEngine = eng => Object.keys(UP_BUILDINGS).find(b => UP_BUILDINGS[b].includes(eng)) || null;
+function upgradeSecs(from) {
+  const l = Math.max(0, Math.floor(from || 0)), T = UPGRADE_TUNE.secs;
+  return l < T.length ? T[l] : Math.min(UPGRADE_TUNE.cap, T[T.length - 1] + (l - T.length + 1) * UPGRADE_TUNE.step);
+}
+// the four looks of a building: Mk I to Lv.4, Mk II from 5, Mk III from 10, Mk IV from 15
+const mkOf = lvl => lvl >= 15 ? 4 : lvl >= 10 ? 3 : lvl >= 5 ? 2 : 1;
+function turretLevel(e) { return Math.max(1, Math.min(UPGRADE_TUNE.turretMax, Math.floor((e && e.lvl) || 1))); }
+function buildingLevel(s, id) {
+  const all = UP_BUILDINGS[id]; if (!all) return 0;
+  const open = all.filter(e => engineOpen(s, e));
+  const of = e => (s.engines && s.engines[e] && s.engines[e].lvl) || 0;
+  return open.length ? Math.min(...open.map(of)) : Math.max(...all.map(of));
+}
+const curBaseId = s => activeOutpost(s) ? s.activeBase : 'hq';
+function jobLayout(s, baseId) { if (!baseId || baseId === 'hq') return s.baseLayout || {}; const op = s.outposts && s.outposts[baseId]; return (op && op.layout) || {}; }
+// seconds left of every job that holds a Hauler of this base
+function haulerJobs(s, baseId) {
+  const home = !baseId || baseId === 'hq', out = [], L = jobLayout(s, baseId), num = v => Number.isFinite(v) && v > 0 ? v : 0;
+  for (const id in L) {
+    const e = L[id]; if (!e) continue;
+    if (e.status === 'building') out.push(num((1 - (e.progress || 0)) * (e.time || 5)));
+    else if (e.up) out.push(num(e.up.left));
+  }
+  if (home) {
+    for (const id in s.up || {}) out.push(num(s.up[id].left));
+    for (const d of s.dropships || []) if (d.job) out.push(num(d.job.left));
+  }
+  return out;
+}
+function busyHaulers(s, baseId) { return haulerJobs(s, baseId).length; }
+function haulersHeld(s, baseId) {
+  const r = !baseId || baseId === 'hq' ? s.rigs : ((s.outposts && s.outposts[baseId]) || {}).rigs;
+  return Math.max(0, Math.floor((r && r.harv) || 0));
+}
+// the share of a base's Haulers still cutting: right now, or over the next dt seconds (a job that ends inside them frees its Hauler)
+function miningShare(s, baseId, dt) {
+  const H = haulersHeld(s, baseId); if (!H) return 1;
+  const jobs = haulerJobs(s, baseId); if (!jobs.length) return 1;
+  const busy = dt > 0 ? jobs.reduce((a, left) => a + Math.min(dt, left), 0) / dt : jobs.length;
+  return Math.max(0, H - busy) / H;
+}
+// Why another job may not start: every Hauler of the base already builds. A base with no Hauler at all is never held back.
+function haulersFull(s, baseId) {
+  const H = haulersHeld(s, baseId);
+  return H >= 1 && busyHaulers(s, baseId) >= H ? `All Haulers are building (${H}/${H}). Build a Hauler or finish a job.` : null;
+}
+// the Alloy a second one Hauler of this base stops bringing while it builds
+function haulerWorth(s, baseId) {
+  const H = haulersHeld(s, baseId); if (!H) return 0;
+  const home = !baseId || baseId === 'hq';
+  const only = rigTotals(s, id => (id === (home ? 'hq' : baseId) ? 1 : 0)).harvTot - rigTotals(s, () => 0).harvTot;
+  const gb = s.galaxy ? galaxyBonus(s) : { alloyMul: 1 };
+  return only / H * ctx(s).P('alloy') * gb.alloyMul;
+}
+function upJob(s, id) { const e = activeLayout(s)[id]; if (e && e.up) return e.up; return (UP_BUILDINGS[id] && s.up && s.up[id]) || null; }
+// What the next upgrade of a building (or of one engine, from the Pipeline) is: its price, its time and why it may not start.
+function upgradePlan(s, id, engine) {
+  ensureRaidState(s);
+  if (engine) id = buildingOfEngine(engine);
+  const e = activeLayout(s)[id];
+  if (e && e.kind === 'turret') {
+    if (e.status !== 'built') return null;
+    const from = turretLevel(e), baseId = curBaseId(s), max = from >= UPGRADE_TUNE.turretMax;
+    const cost = { alloy: Math.ceil(45 * Math.pow(1.55, from)), power: Math.ceil(12 * Math.pow(1.55, from)) };
+    const reason = e.up ? 'Already upgrading.' : max ? 'At its top level.' : haulersFull(s, baseId);
+    return { id, turret: true, name: 'Defense Turret', engines: [], baseId, from, to: from + 1, max, running: !!e.up,
+      cost, secs: upgradeSecs(from), gain: '+10% damage and health', reason, ok: !reason && canAfford(s, cost) };
+  }
+  const all = UP_BUILDINGS[id]; if (!all || (engine && !all.includes(engine))) return null;
+  const open = (engine ? [engine] : all).filter(k => engineOpen(s, k));
+  if (!open.length) return null;
+  const from = Math.min(...open.map(k => s.engines[k].lvl)), engines = open.filter(k => s.engines[k].lvl === from);
+  const cost = {};
+  for (const k of engines) {
+    const c = engineFuelCostAt(k, s.engines[k].lvl + 1);
+    for (const r in c) cost[r] = (cost[r] || 0) + Math.ceil(c[r] * UPGRADE_TUNE.cost);
+  }
+  const amp = k => ENGINE_PER[k] * (1 + 0.1 * tuneLvl(s, k, 'amp'));
+  const gain = engines.map(k => `+${+(amp(k) * 100).toFixed(1)}% ${FUEL_BONUS[k].text}`).join(', ');
+  const running = !!(s.up && s.up[id]);
+  const reason = running ? 'Already upgrading.'
+    : s.trial === 'dry' ? 'The engines take no upgrades in this trial.'
+    : id !== 'hq' && id !== 'power' && !isHomeBuilt(s, id) ? `Build the ${UP_NAMES[id]} first.`
+    : haulersFull(s, 'hq');
+  return { id, turret: false, name: UP_NAMES[id], engines, baseId: 'hq', from, to: from + 1, max: false, running,
+    cost, secs: upgradeSecs(from), gain, reason, ok: !reason && canAfford(s, cost) };
+}
+function startUpgrade(s, id, opts) {
+  const P = upgradePlan(s, id, opts && opts.engine);
+  if (!P) return { ok: false, msg: 'Nothing to upgrade there.' };
+  if (P.reason) return { ok: false, msg: P.reason };
+  const pf = payWithFill(s, P.cost, !!(opts && opts.fill));
+  if (!pf.ok) return { ok: false, msg: shortMsg(pf, 'Not enough resources.'), short: pf };
+  const job = { left: P.secs, total: P.secs, from: P.from };
+  if (P.turret) activeLayout(s)[P.id].up = job;
+  else { if (!s.up) s.up = {}; s.up[P.id] = Object.assign(job, { e: P.engines.slice() }); }
+  log(s, 'sys', `${P.name}: upgrading to Lv.${P.to}. A Hauler drives over to build it.`);
+  return { ok: true, id: P.id, to: P.to, secs: P.secs, beryl: pf.beryl || 0 };
+}
+function completeUpgrade(s, baseId, id) {
+  const L = jobLayout(s, baseId), e = L[id];
+  let lvl, name, turret = false;
+  if (e && e.up) {
+    lvl = Math.min(UPGRADE_TUNE.turretMax, e.up.from + 1); e.lvl = lvl; delete e.up; name = 'Defense Turret'; turret = true;
+  } else {
+    const j = s.up && s.up[id]; if (!j) return;
+    for (const k of j.e) {
+      const eng = s.engines[k]; if (!eng) continue;
+      eng.lvl++;
+      if (eng.lvl % 10 === 0) pushJuice(s, 'milestone', `★ ${BASE_ENGINES[k].name} Lv.${eng.lvl} Milestone (×${engineMilestoneMul(eng.lvl, k).toFixed(2)} Output)`);
+    }
+    delete s.up[id];
+    lvl = buildingLevel(s, id); name = UP_NAMES[id];
+  }
+  log(s, 'win', `${name} is now Lv.${lvl}.`);
+  if (!s._offline) { if (!Array.isArray(s.upDone)) s.upDone = []; s.upDone.push({ id, baseId: baseId || 'hq', name, lvl, mk: mkOf(lvl), turret }); if (s.upDone.length > 6) s.upDone.shift(); }
+}
+function tickUpgrades(s, dt) {
+  for (const id in s.up || {}) { const j = s.up[id]; j.left -= dt; if (!(j.left > 1e-6)) completeUpgrade(s, 'hq', id); }
+  const run = (baseId, L) => { for (const id in L) { const j = L[id] && L[id].up; if (!j) continue; j.left -= dt; if (!(j.left > 1e-6)) completeUpgrade(s, baseId, id); } };
+  run('hq', s.baseLayout);
+  for (const id in s.outposts || {}) { const op = s.outposts[id]; if (op && !op.offline) run(id, op.layout); }
+}
+// a save from anywhere: a job with a broken number is dropped rather than left holding a Hauler for good
+function cleanUpgrades(s) {
+  const bad = j => !j || typeof j !== 'object' || !Number.isFinite(j.left) || !Number.isFinite(j.total) || !(j.total > 0) || !Number.isFinite(j.from) || j.left > UPGRADE_TUNE.cap;
+  if (s.up != null && (typeof s.up !== 'object' || Array.isArray(s.up))) delete s.up;
+  for (const id in s.up || {}) if (!UP_BUILDINGS[id] || bad(s.up[id]) || !Array.isArray(s.up[id].e) || !s.up[id].e.every(k => UP_BUILDINGS[id].includes(k))) delete s.up[id];
+  const lay = L => { for (const id in L || {}) if (L[id] && L[id].up != null && bad(L[id].up)) delete L[id].up; };
+  lay(s.baseLayout); for (const id in s.outposts || {}) lay(s.outposts[id] && s.outposts[id].layout);
 }
 // Shortfall quote: what is missing from the bank and how much Beryl covers it (rounded up per resource).
 // Invalid costs (non-object, NaN, non-finite or negative entries) are rejected cleanly with `invalid: true`.
@@ -4468,6 +4627,7 @@ function ensureRaidState(s) {
   for (const k in BASE_ENGINES) {
     if (!s.engines[k]) s.engines[k] = { lvl: 0, xp: 0, fuel: 0 };
   }
+  cleanUpgrades(s);
   // Older layouts need regeneration, including saves made before bases had globe coordinates.
   // Keep the campaign's cleared markers as well as its lifetime liberation counts.
   if (s.worldBases[0].arenaR == null || s.worldBases[0].lat == null || s.worldBases[0].gen !== WORLD_GEN) {
@@ -4740,7 +4900,7 @@ function engineRate(s, id) {
   const ocMul = s.trial !== 'dry' && (s.overclockT || 0) > 0 ? 2.0 : 1;
   const thr = focusMul * ocMul * (1 + 0.2 * tuneLvl(s, id, 'thr')) * (s.trial === 'dry' ? 0.25 : 1) * (s.trialsDone && s.trialsDone.dry ? 1.25 : 1);
   switch (id) {
-    case 'smelter': return thr * (rigOutput(s, 'harv') * 1.0 + e.smelter.fuel * 1.6);
+    case 'smelter': return thr * (rigOutput(s, 'harv') * miningShare(s, 'hq') * 1.0 + e.smelter.fuel * 1.6);
     case 'grid':    return thr * (rigOutput(s, 'tap') * 1.15 + e.grid.fuel * 1.6);
     case 'drill':   return thr * (0.65 + e.smelter.lvl * 0.45 + e.drill.fuel * 1.8);
     case 'decoder': return thr * (0.65 + e.grid.lvl * 0.50 + e.decoder.fuel * 1.8);
@@ -4904,6 +5064,7 @@ function shipRefitBlock(s, ds) {
   if (ds.job) return ds.job.kind === 'build' ? `${ds.name} is still being built.` : `${ds.name} is already refitting.`;
   if (stripQueue(s).some(q => q.kind === 'refit' && q.shipId === ds.id)) return `${ds.name} already has a refit waiting.`;
   if ((ds.lvl || 1) >= MAX_SHIP_LVL) return `${ds.name} is at its top level.`;
+  if (stripFree(s) && !stripQueue(s).length && haulersFull(s, 'hq')) return haulersFull(s, 'hq');
   return null;
 }
 function stripPendingBuilds(s) { return stripQueue(s).filter(q => q.kind === 'build').length; }
@@ -5208,6 +5369,7 @@ function buyDropship(s, opts) {
     return ds;
   }
   if (!newDropshipCost(s) || s.dropships.length + stripPendingBuilds(s) >= MAX_DROPSHIPS) return null;
+  if (stripFree(s) && !stripQueue(s).length && haulersFull(s, 'hq')) return null;
   if (stripFree(s) && !stripQueue(s).length) return startStripJob(s, { kind: 'build' }, payMode);
   if (stripQueue(s).length >= STRIP_TUNE.queue) return null;
   stripQueue(s).push(Object.assign({ kind: 'build', payMode }, payMode === 'fill' ? { maxBeryl: shortfallQuote(s, newDropshipCost(s)).beryl } : null));   // paid when it starts, honoring confirmed payMode
@@ -7001,28 +7163,30 @@ function mine(nodes, want) {
   }
   return got;
 }
-function tickBackgroundConstruction(layout, dt) {
+function tickBackgroundConstruction(s, layout, dt) {
   for (const id in layout) {
     const building = layout[id];
     if (building?.status !== 'building') continue;
     building.progress = Math.min(1, (building.progress || 0) + dt / (building.time || 5));
     if (building.progress >= 1 - 1e-9) {   // a tolerance: 120 steps of 1/120 sum to 0.99999999999999
       building.status = 'built';
+      building.progress = 1;
       building.workerId = null;
+      if (!s._offline) log(s, 'win', `${building.kind === 'turret' ? 'Defense Turret' : ((BASE_BUILDINGS[id] && BASE_BUILDINGS[id].name) || id)} constructed.`);
     }
   }
 }
 const HUB_HAUL_MUL = 1.3;   // beta.20 item 2 (item 4 falls back to 1.15 if the balance run says so); outposts use the same number below
-function rigTotals(s) {
+function rigTotals(s, share) {
   // a siege camped outside a base cuts that base's output by a quarter
   const hm = siegeMul(s, 'hq');
   // beta.20 item 2: at home too, an Extraction Hub makes every Hauler trip shorter, so Haulers deliver x1.3 (the outposts' rule). Kites are not hauled.
-  let harvTot = rigOutput(s, 'harv') * hm * (isHomeBuilt(s, 'refinery') ? HUB_HAUL_MUL : 1), tapTot = rigOutput(s, 'tap') * hm;
+  let harvTot = rigOutput(s, 'harv') * hm * (isHomeBuilt(s, 'refinery') ? HUB_HAUL_MUL : 1) * (share ? share('hq') : 1), tapTot = rigOutput(s, 'tap') * hm;
   for (const id in s.outposts || {}) {
     const op = s.outposts[id];
     if (!op || op.offline) continue;
     const hubMul = ((op.layout && op.layout.refinery && op.layout.refinery.status === 'built') ? HUB_HAUL_MUL : 1.0) * siegeMul(s, id) * repoMul(s, id);
-    harvTot += rigOutput(op, 'harv') * hubMul;
+    harvTot += rigOutput(op, 'harv') * hubMul * (share ? share(id) : 1);
     tapTot += rigOutput(op, 'tap') * hubMul;
   }
   return { harvTot, tapTot };
@@ -7199,13 +7363,16 @@ function tick(s, dt, { coarse = dt >= 0.4, overclock = false } = {}) {
   }
   payDefenseGear(s);
   checkBerylTasks(s);   // Beryl task rewards: each paid once (8 Dec 2026)
-  // The displayed site uses its animated Haulers. Other sites build in the background.
-  const workerBase = coarse || s.raid || s.transit > 0 ? null : (s.activeBase || 'hq');
-  if (workerBase !== 'hq') tickBackgroundConstruction(s.baseLayout, dt);
+  // the Haulers building at each base over this step, read before the jobs move on (a job that ends inside it frees its Hauler)
+  const share = { hq: miningShare(s, 'hq', dt) };
+  for (const id in s.outposts) share[id] = miningShare(s, id, dt);
+  // Construction and upgrades run on the clock at every site, watched or not: the Haulers drawn at them are the picture
+  tickBackgroundConstruction(s, s.baseLayout, dt);
   for (const id in s.outposts) {
     const op = s.outposts[id];
-    if (id !== workerBase && op && !op.offline) tickBackgroundConstruction(op.layout, dt);
+    if (op && !op.offline) tickBackgroundConstruction(s, op.layout, dt);
   }
+  tickUpgrades(s, dt);
   tickRelocations(s, dt);
   tickStrip(s, dt);   // Dropship builds and refits (beta.20 items 15, 16): runs offline too
   tickConvert(s, dt);
@@ -7218,7 +7385,7 @@ function tick(s, dt, { coarse = dt >= 0.4, overclock = false } = {}) {
     s.rate.alloy = 0; s.rate.power = 0;
   } else {
     // Home Base + all online Conquered Outposts + Interstellar Trade/Colony multipliers feed the shared pool
-    const { harvTot, tapTot } = rigTotals(s);
+    const { harvTot, tapTot } = rigTotals(s, id => (share[id] != null ? share[id] : 1));
     const gb = s.galaxy ? galaxyBonus(s) : { alloyMul: 1, dataMul: 1 };
     const a = harvTot * 1.0 * c.P('alloy') * gb.alloyMul * dt;
     const p = tapTot * 0.4 * c.P('power') * dt;
@@ -15268,9 +15435,9 @@ function ensureWorkers(s) {
 }
 
 function tickWorkers(s, dt) {
-  // Haulers and Ion Kites are drawn by world3d.js straight from the hired counts (a Hauler's trips are presentation;
-  // its Alloy is a rule, see LODE_TUNE). Two Riggers per base do the construction work and otherwise wait by
-  // the Extraction Hub.
+  // Haulers and Ion Kites are drawn by world3d.js straight from the hired counts (a Hauler's trips are presentation; its
+  // Alloy is a rule, see LODE_TUNE). The list here is the Haulers that left the lodes to build: one for each job at the base
+  // in view. The job's clock runs in tick(); this only drives them out, has them weld, and drives them back.
   const ws = ensureWorkers(s);
   dt = Math.min(dt, 0.1);
   ws.sparks = [];
@@ -15280,15 +15447,22 @@ function tickWorkers(s, dt) {
   }
   if (s.raid || s.transit > 0 || activeOutpost(s)?.offline) return;
 
-  const dropPos = isBuilt(s, 'refinery') ? buildingPos(s, 'refinery') : buildingPos(s, 'hq');
-  const hubX = dropPos.x, hubZ = dropPos.z;
-  const want = 2;
-  ws.list = ws.list.filter(w => w.kind === 'rigger');
-  while (ws.list.length < want) {
+  const jobs = builderJobs(s);
+  const mins = activeMinerals(s);
+  // where a builder leaves the field from and returns to: a clump near the middle of the lodes
+  const lode = i => {
+    const m = mins.length ? mins[(Math.floor(mins.length / 2) + i * 3) % mins.length] : { x: 0, z: 14 };
+    const d = Math.hypot(m.x, m.z) || 1;
+    return { x: m.x * (1 - 1.2 / d), z: m.z * (1 - 1.2 / d) };
+  };
+  ws.list = ws.list.filter(w => w.kind === 'builder');
+  for (const w of ws.list) w.job = jobs.find(j => j.key === w.key) || null;
+  for (const j of jobs) {
+    if (ws.list.some(w => w.job === j)) continue;
     ws.seq++;
-    const a = ws.list.length * Math.PI + 0.6;
-    ws.list.push({ id: 'rg_' + ws.seq, kind: 'rigger', state: 'idle', slot: ws.list.length,
-      x: hubX + Math.cos(a) * 3, z: hubZ + Math.sin(a) * 3, rot: a, carrying: false, workT: 0, waitT: 0, walkT: Math.random() * 6 });
+    const h = lode(ws.list.length);
+    ws.list.push({ id: 'hb_' + ws.seq, kind: 'builder', key: j.key, job: j, buildId: j.buildId, state: 'build_to', x: h.x, z: h.z, hx: h.x, hz: h.z, rot: Math.PI,
+      carrying: false, workT: 0, waitT: 0, walkT: (ws.seq % 7) });
   }
 
   const moveToward = (w, tx, tz, spd, dtStep) => {
@@ -15301,51 +15475,47 @@ function tickWorkers(s, dt) {
     return false;
   };
 
-  const L = activeLayout(s);
-  for (const bid of Object.keys(L).filter(id => L[id] && L[id].status === 'building')) {
-    const entry = L[bid];
-    // beta.19 guide fix: a worker that carries this id but is not on this job (the rigger list is rebuilt on a reload, with the same ids) does not hold the job
-    if (entry.workerId && ws.list.some(w => w.id === entry.workerId && (w.state === 'build_to' || w.state === 'building') && w.buildId === bid)) continue;
-    let best = null, bd = 1e9;
-    for (const w of ws.list) {
-      if (w.state === 'build_to' || w.state === 'building') continue;
-      const d = Math.hypot(w.x - entry.x, w.z - entry.z);
-      if (d < bd) { bd = d; best = w; }
-    }
-    if (best) { best.state = 'build_to'; best.buildId = bid; entry.workerId = best.id; }
-  }
-
   for (const w of ws.list) {
-    if (w.state === 'build_to' || w.state === 'building') {
-      const entry = w.buildId && L[w.buildId];
-      if (!entry || entry.status !== 'building') { w.state = 'idle'; w.buildId = null; continue; }
-      if (w.state === 'build_to') {
-        const dx = entry.x - w.x, dz = entry.z - w.z, d = Math.hypot(dx, dz) || 1;
-        const stopX = entry.x - (dx / d) * 2.55, stopZ = entry.z - (dz / d) * 2.55;
-        if (d <= 2.75 || moveToward(w, stopX, stopZ, 6.4, dt)) { w.state = 'building'; w.rot = Math.atan2(entry.x - w.x, entry.z - w.z); }
-        continue;
-      }
-      w.rot = Math.atan2(entry.x - w.x, entry.z - w.z);
-      entry.progress = Math.min(1, (entry.progress || 0) + dt / (entry.time || 5));
-      ws.sparks.push({ x1: w.x, z1: w.z, x2: entry.x, z2: entry.z, build: true });
-      if (entry.progress >= 1 - 1e-9) {
-        entry.status = 'built';
-        entry.progress = 1;
-        entry.workerId = null;
-        ws.glints.push({ x: entry.x, z: entry.z, color: '#34d399', t: 0.9, maxT: 0.9 });
-        const bName = entry.kind === 'turret' ? 'Defense Turret' : ((BASE_BUILDINGS[w.buildId] && BASE_BUILDINGS[w.buildId].name) || w.buildId);
-        log(s, 'win', `${bName} constructed.`);
-        w.state = 'idle'; w.buildId = null;
-        checkStage(s);
-      }
+    const j = w.job;
+    if (!j) {   // the job is done: a green flash where it was, and home to the lodes
+      if (w.state === 'building') ws.glints.push({ x: w.tx, z: w.tz, color: '#34d399', t: 0.9, maxT: 0.9 });
+      w.state = 'home';
+      if (moveToward(w, w.hx, w.hz, 6.4, dt)) w.gone = true;
       continue;
     }
-    // idle: wait beside the Hub, shuffling a little (out to its sides, off the drop spots on its face)
-    w.walkT += dt;
-    const a = (w.slot || 0) * Math.PI + 0.1 + Math.sin(w.walkT * 0.35 + (w.slot || 0)) * 0.2;
-    const tx = hubX + Math.cos(a) * 3.7, tz = hubZ + Math.sin(a) * 3.7;
-    if (moveToward(w, tx, tz, 3.2, dt)) w.rot += (Math.atan2(hubX - w.x, hubZ - w.z) - w.rot) * Math.min(1, dt * 2);
+    w.tx = j.x; w.tz = j.z;
+    // stand at the site's edge, on the side that faces the lodes; two builders never on the same spot
+    const a = Math.atan2(w.hz - j.z, w.hx - j.x) + j.turn;
+    const sx = j.x + Math.cos(a) * j.r, sz = j.z + Math.sin(a) * j.r;
+    if (w.state !== 'building' || Math.hypot(w.x - sx, w.z - sz) > 0.1) {
+      w.state = 'build_to';
+      if (moveToward(w, sx, sz, 6.4, dt)) w.state = 'building';
+      if (w.state !== 'building') continue;
+    }
+    w.rot = Math.atan2(j.x - w.x, j.z - w.z);
+    ws.sparks.push({ x1: w.x, z1: w.z, x2: j.x, z2: j.z, build: true });
   }
+  ws.list = ws.list.filter(w => !w.gone);
+}
+// Every job at the base in view, with where it stands: { key, id, buildId, x, z, r, turn, upgrade }
+function builderJobs(s) {
+  const out = [], L = activeLayout(s), home = curBaseId(s) === 'hq';
+  const add = (key, id, pos, r, turn, more) => out.push(Object.assign({ key, id, x: pos.x, z: pos.z, r, turn: turn || 0 }, more));
+  const size = (id, e) => (e && e.kind === 'turret') ? 1.7 : id === 'hq' ? 5.0 : 3.1;
+  for (const id in L) {
+    const e = L[id]; if (!e) continue;
+    if (e.status === 'building') add('c:' + id, id, e, size(id, e), 0, { buildId: id });
+    else if (e.up) add('u:' + id, id, e, size(id, e), 0, { upgrade: true });
+  }
+  if (home) {
+    for (const id in s.up || {}) {
+      const g = id === 'power' ? activeGeysers(s)[0] : null;
+      add('u:' + id, id, g || buildingPos(s, id), id === 'power' ? 2.2 : size(id), 0, { upgrade: true });
+    }
+    let n = 0;
+    for (const d of s.dropships || []) if (d.job) { add('s:' + d.id, 'hangar', buildingPos(s, 'hangar'), 3.6, n * 0.55, { strip: true }); n++; }
+  }
+  return out;
 }
 function reconReturn(s, c, type, earnKeys) {
   const R = RECON[type], f = depthScale(s.depth) * c.P('recon');
@@ -16097,13 +16267,15 @@ function grantEntitlement(s, key) {
   return true;
 }
 
-// Supply Pods wait for the player (6 Dec 2026) + Ruling 249 Part C: interactive pod kinds ('alloy'|'data'|'beryl'),
-// amounts, timestamps, and Commander's Convenience auto-collection.
-const MAX_PODS = 3, POD_OVERCLOCK = 45, POD_OVERCLOCK_MAX = 135;
+// Supply Pods: Ruling 249 Part C: interactive pod kinds ('alloy'|'data'|'beryl'), amounts, timestamps, and Commander's Convenience
+// auto-collection. 1.0.5 (ruling 467-C): a landed pod stays 45 s of base view (the clock stands while nobody can tap it: away, in a
+// raid, in a live defense, behind a window), and Beryl is rare: 6% of pods, three a day (UTC) at most.
+const MAX_PODS = 3, POD_OVERCLOCK = 45, POD_OVERCLOCK_MAX = 135, POD_TTL = 45, POD_BERYL_P = 0.06, POD_BERYL_DAY = 3;
 function ensurePods(s) {
   if (!Array.isArray(s.supplyPods)) s.supplyPods = s.supplyPod ? [s.supplyPod] : [];
   for (const p of s.supplyPods) {
-    delete p.ttl; delete p.maxTtl;
+    delete p.maxTtl;
+    if (!(p.ttl <= POD_TTL)) p.ttl = POD_TTL;   // a pod saved before 1.0.5 gets its 45 s now
     if (!p.kind) p.kind = 'alloy';
     if (!Number.isFinite(p.amount)) p.amount = 0;
     if (!Number.isFinite(p.t)) p.t = s.t || 0;
@@ -16148,6 +16320,11 @@ function tickSupplyPod(s, dt) {
   if (revealOn(s)) return;   // beta.23 item 16: a new save meets its first Supply Pod after the guide
   const pods = ensurePods(s);
   if (s.nextPodT == null) s.nextPodT = 75;
+  const bd = s.basedef;
+  if (!s._offline && !s._podHold && !(bd && (bd.phase === 'prep' || bd.phase === 'live'))) {   // its 45 s run only while it can be tapped
+    for (let i = pods.length - 1; i >= 0; i--) if ((pods[i].ttl -= dt) <= 0) pods.splice(i, 1);
+    s.supplyPod = pods[0] || null;
+  }
   // something was built, moved or placed onto a waiting pod (or an older save brings one along inside a building): the pod steps aside
   for (const p of pods) if (podBlocked(s, p.x, p.z)) {
     if ((p.wait || 0) > 0) { p.wait -= dt; continue; }
@@ -16162,14 +16339,17 @@ function tickSupplyPod(s, dt) {
       const { x, z } = spot;
       const roll = Math.random();
       const c = ctx(s);
-      const kind = roll < 0.12 ? 'beryl' : roll < 0.42 ? 'data' : 'alloy';
+      const today = utcDateKey();
+      if (!s.podBerylDay || s.podBerylDay.day !== today) s.podBerylDay = { day: today, count: 0 };
+      const kind = roll < POD_BERYL_P && s.podBerylDay.count < POD_BERYL_DAY ? 'beryl' : roll < 0.42 ? 'data' : 'alloy';
+      if (kind === 'beryl') s.podBerylDay.count++;
       const amount = kind === 'beryl' ? 1
         : kind === 'data' ? Math.max(2, Math.round(dGain(18 * depthScale(s.depth || 1))))
         : Math.max(100, Math.round(Math.max(2, (s.rigs?.harv || 1) * 1.4 * c.P('alloy')) * 55));
-      pods.push({ id: 'pod_' + Math.floor((s.t || 0) * 10) + '_' + pods.length, x, z, kind, amount, t: s.t || 0 });
+      pods.push({ id: 'pod_' + Math.floor((s.t || 0) * 10) + '_' + pods.length, x, z, kind, amount, t: s.t || 0, ttl: POD_TTL });
       s.supplyPod = pods[0];
       s.nextPodT = 360 + Math.random() * 240; // Launch pace: one pod every 6–10 minutes
-      log(s, 'sys', `Orbital Supply Pod (${kind}) landed on the base perimeter. It waits for you (${pods.length}/${MAX_PODS} on the pad).`);
+      log(s, 'sys', `Orbital Supply Pod (${kind}) landed on the base perimeter. Collect within ${POD_TTL} s (${pods.length}/${MAX_PODS} on the pad).`);
     }
   }
   // Ruling 249 Part C: Commander's Convenience auto-collects landed Orbital Supply Pods smoothly
@@ -16200,8 +16380,13 @@ function collectSupplyPod(s, id) {
   if (berylGain > 0) s.res[BERYL.key] = (s.res[BERYL.key] || 0) + berylGain;
   s.overclockT = Math.min(POD_OVERCLOCK_MAX, (s.overclockT || 0) + POD_OVERCLOCK);
   const msg = `📦 Supply Pod! +${fmtAmt(alloyGain)} Alloy · +${fmtAmt(powerGain)} Power · +${fmtAmt(dataGain)} Data${berylGain ? ` · +${berylGain} Beryl` : ''}${systemOpen(s, 'pipeline') ? ` · 2× Pipeline speed · ${POD_OVERCLOCK} s` : ''}`;
-  pushJuice(s, 'jackpot', msg);
+  pushJuice(s, 'pod', msg);   // its sound is the pop, at the tap
   log(s, 'win', msg);
+  if (!s._offline) {   // the 3D view bursts it where it stood (a pod that only ran out of time just draws back)
+    if (!Array.isArray(s.podPops)) s.podPops = [];
+    s.podPops.push({ id: pod.id, x: pod.x, z: pod.z, kind: pod.kind, alloy: alloyGain, data: dataGain, beryl: berylGain });
+    if (s.podPops.length > 6) s.podPops.shift();
+  }
   checkSideLeads(s, { type: 'pod_claim', kind: pod.kind });
   return { ok: true, id: pod.id, kind: pod.kind || 'alloy', amount: pod.amount || alloyGain, x: pod.x, z: pod.z, alloy: alloyGain, power: powerGain, data: dataGain, beryl: berylGain, overclock: POD_OVERCLOCK, left: pods.length };
 }
@@ -16641,7 +16826,7 @@ function nextUnlock(s) {
     const n = Array.isArray(s.supplyPods) ? s.supplyPods.length : 1;
     return {
       label: n > 1 ? `${n} Orbital Supply Pods` : 'Orbital Supply Pod',
-      sub: `Claim resources${systemOpen(s, 'pipeline') ? ` and ${POD_OVERCLOCK} s of 2× Pipeline speed` : ''} each. Pods wait for you (up to ${MAX_PODS}).`,
+      sub: `Claim resources${systemOpen(s, 'pipeline') ? ` and ${POD_OVERCLOCK} s of 2× Pipeline speed` : ''} each. A landed pod stays ${POD_TTL} s on the base view.`,
       pct: Math.round(100 * n / MAX_PODS),
       targetScreen: 'base',
       urgent: false,
@@ -16709,7 +16894,7 @@ root.SNS = {
   galaxyMkAt, mkLabel, isoRawOf, FRONTIER_TUNE, RECEIVERSHIP, FRONT_ROWS, isFrontId, frontIdx, frontId, frontLanes, lanesOf, frontierWorld, frontSeed, galaxyWorld, touchWorld, frontWindow, frontArea, cellOf, cellIdx, lienRing, WEB_RIM,
   frontDepth, frontHeld, noteFrontDepth, frontBestBonus, frontierOpen, worldTrait, packGalaxy, LIEN_TRAITS, GALAXY_DR, dimRet, galaxyBonusRaw, isotopeRaw, CAP_SALVAGE_SECS, GEAR_WIN_MAX,
   REPO_TUNE, repoState, repoTargets, repoNotice, postRepo, resolveRepo, tickRepo, repoSettleCost, settleRepo, repoRaidBlock, startRepoRaid, heldNeighbours,
-  FACTION_RELICS, MAX_RELIC_SLOTS, ensureRelics, relicActive, toggleRelic, engineMilestoneMul, COMBAT_SOFT, combatSoft, tuneDesc, fuelPerNext, tickSupplyPod, podBlocked, POD_CLEAR, tickSupplyPods: tickSupplyPod, collectSupplyPod, claimSupplyPod: collectSupplyPod, nextUnlock, pushJuice, RELIC_TUNE,
+  FACTION_RELICS, MAX_RELIC_SLOTS, ensureRelics, relicActive, toggleRelic, engineMilestoneMul, COMBAT_SOFT, combatSoft, tuneDesc, fuelPerNext, tickSupplyPod, podBlocked, POD_CLEAR, tickSupplyPods: tickSupplyPod, collectSupplyPod, claimSupplyPod: collectSupplyPod, POD_TTL, POD_BERYL_P, POD_BERYL_DAY, nextUnlock, pushJuice, RELIC_TUNE,
   relicHits, homeSquadStats,
   ENTITLEMENT_CATALOG, ensureEntitlements, hasEntitlement, grantEntitlement,
   RAID_HARD, raidHardIds, hardBase, SQUAD_SYNERGIES, raidSynergies, DAILY_MODIFIERS, dailyContract, dailyPay, dailyStatus, startDailyContract, recordDailyContractWin, ensureDailyState,
@@ -16736,7 +16921,7 @@ root.SNS = {
   TIME_LAPSE_SPEEDS, nextTimeLapseSpeed, normalizeTimeLapseSpeed,
   newState, ensureRaidState, PERSIST_TUNE, ONRAMP_TUNE, ensureGalaxy, repoState, repossess, REPO_TUNE, persistBonus, persistCount, onrampBonus, wipeShare, persistCounted, decodeCampaignSave, encodeCampaignSave, caretHintMode, struggleOf, STRUGGLE_TUNE, syncDropships, ensureSkirmish, tickBaseSkirmish, snipeBaseRaider, RAIDER_LOCK_TIME, skirmishTrickle, setRadioSilence, radioSilenceWait, setBroadcast, broadcastMode, spoofQuota, spoofCheck, SPOOF_MIN_HEAT, LOUD_DATA, LOUD_HEAT, LOUD_PAY, postSiege, siegeApproach, siegePreview, defenceOdds, defenceModelFight, DEFENCE_MODEL_TRIALS, LASER_TUNE, laserState, outpostFell, breakSiege, breakSiegeCheck, resolveSiegeByTurrets, tickStaticLedger, pingStatic, siegeMul, siegeLossRates,
   SIEGE_FILL_H, SIEGE_GAP_H, LOUD_FILL_H, LOUD_GAP_H, SIEGE_OUTPUT, PING_TURRET, PING_ESCAPE, START_WARN, SIEGE_AFTER_SECS, holdDefense, holdFirstAttack, defenseFighting, ASSAULT_REWARD_SECS, TURRET_PAY, staticAttention, homeTurretCount, resolveUnattendedHQ, hqTurretsNeeded, planSweep,
-  SWEEP_WARN_TIME, PROBE_FIRST, ASSAULT_SNIPE_DMG, HQ_HOLD_TURRETS, RADIO_SILENCE_DATA, RADIO_SILENCE_CD, ASSAULT_HEAT_PER_WIN, ensureWorkers, tickWorkers, tickBoarding,
+  SWEEP_WARN_TIME, PROBE_FIRST, ASSAULT_SNIPE_DMG, HQ_HOLD_TURRETS, RADIO_SILENCE_DATA, RADIO_SILENCE_CD, ASSAULT_HEAT_PER_WIN, ensureWorkers, tickWorkers, tickBoarding, UPGRADE_TUNE, UP_BUILDINGS, UP_NAMES, buildingOfEngine, upgradeSecs, mkOf, turretLevel, buildingLevel, upgradePlan, startUpgrade, upJob, haulerJobs, busyHaulers, haulersHeld, haulersFull, haulerWorth, miningShare, builderJobs,
   handoverRelease, ALERT_TUNE, alertMul, raidDefense,
   loadingDropship, readyDropships, squadsReady, trainSecsLeft, refillPlan, dropshipUpgradeCost, dropshipBerylCost, dropshipUpgradeQuote, upgradeDropship, newDropshipCost, buyDropshipQuote, buyDropship, stripFinishQuote, stripFinishNow, CHAPTERS, MENU_CHAPTERS, ensureChapters, checkChapters, chapterList, RATING_TUNE, raidRating, ratingPreview, ratingApplies, ratingLootMul, baseHeld, baseMarks, kerrosMarks, bitCount, settleRating, ratingBonusFor, STRIP_TUNE, stripBuildSecs, stripRefitSecs, stripInfo, stripActive, stripFree, stripQueue, stripAdvance, stripLaunchNote, shipRefitBlock, stripPendingBuilds, cancelStripJob, cancelStripQueued, jobSecsLeft, jobFrac, fmtSecs, boardDropship, boardArmyToDropship, disbandDropship,
   engineNeed, engineRate, engineFuelCost, maxEngineFuel, boostEngine, PIPE_LANES, setPipeFocus, fuelAllEngines,

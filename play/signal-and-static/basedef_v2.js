@@ -185,6 +185,8 @@
   var VET_TUNE = { per: 3, max: 3, step: 0.04, bannerAt: 5 };
   function turretStars(bd, id) { var n = bd && bd.vets && bd.vets[id]; return n > 0 ? Math.min(VET_TUNE.max, Math.floor(n / VET_TUNE.per)) : 0; }
   function vetMul(bd, id) { return 1 + VET_TUNE.step * turretStars(bd, id); }
+  // a turret upgraded on the base (1.0.5): +10% damage and health a level over the first, up to Lv.20
+  function lvlMul(entry) { return 1 + 0.10 * (Math.max(1, Math.min(20, Math.floor((entry && entry.lvl) || 1))) - 1); }
   function countHeld(s, bd, won, outcome) {
     var L = getLayout(s), stars = 0;
     if (won) {
@@ -2576,9 +2578,9 @@
           role: role,
           x: b.x,
           z: b.z,
-          hp: Math.round(spec.hp * grow * vetMul(bd, id)),
-          maxHp: Math.round(spec.hp * grow * vetMul(bd, id)),
-          vet: vetMul(bd, id),
+          hp: Math.round(spec.hp * grow * vetMul(bd, id) * lvlMul(b)),
+          maxHp: Math.round(spec.hp * grow * vetMul(bd, id) * lvlMul(b)),
+          vet: vetMul(bd, id) * lvlMul(b),
           cd: 0,
           shotCount: 0,
           nonDefense: false,

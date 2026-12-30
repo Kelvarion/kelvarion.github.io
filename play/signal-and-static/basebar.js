@@ -5,7 +5,7 @@
 window.SNSBaseBar = (() => {
   'use strict';
   const KEYS = 'QWERT', ORDER = ['hq', 'refinery', 'barracks', 'hangar', 'lab', 'dome'];
-  const NAME = { hq: 'Forward Command', refinery: 'Extraction Hub', barracks: 'Barracks', hangar: 'Dropships', lab: 'Research Spire', dome: 'Dome' };
+  const NAME = { hq: 'Forward Command', refinery: 'Extraction Hub', barracks: 'Barracks', hangar: 'Dropships', lab: 'Research Spire', dome: 'Dome', power: 'Power Stations' };
   let U = null, win = null, cmds = [];
   const SNS = () => window.SNS;
   const isTurret = id => /^turret/.test(id || '');
@@ -25,16 +25,62 @@ window.SNSBaseBar = (() => {
 
   // ---- a structure under construction: finishing it for Beryl is one tap from the bar, never behind a window (29 Dec 2026)
   const bName = id => isTurret(id) ? 'Defense Turret' : NAME[id] || id;
-  const going = S => { const L = SNS().activeLayout(S); return Object.keys(L).filter(id => L[id] && L[id].status === 'building'); };
+  // everything that can be finished at the base in view: what is being built and, since 1.0.5, what is being upgraded
+  const going = S => {
+    const L = SNS().activeLayout(S), out = Object.keys(L).filter(id => L[id] && (L[id].status === 'building' || L[id].up));
+    return (S.activeBase || 'hq') === 'hq' ? out.concat(Object.keys(S.up || {}).filter(id => !out.includes(id))) : out;
+  };
   function finishTile(S, id) {
     const q = SNS().finishNowQuote(S, id); if (!q || q.invalid) return null;
-    return btn({ ic: 'keys', art: isTurret(id) ? 'turret' : id, pre: `${U.fmtSecs(q.secs)} left`, lbl: 'Finish now', sub: `${U.ico('keys')}${U.fmt(q.price)} Beryl`, act: 'finish_now', data: { id }, off: !q.ok, main: true, why: q.ok ? '' : `It takes ${q.price} Beryl. You have ${q.have}.`, tip: `${bName(id)}: finish it now for ${U.fmt(q.price)} Beryl, or let the drone finish it free.` });
+    return btn({ ic: 'keys', art: isTurret(id) ? 'turret' : id === 'power' ? null : id, pre: `${U.fmtSecs(q.secs)} left`, lbl: 'Finish now', sub: `${U.ico('keys')}${U.fmt(q.price)} Beryl`, act: 'finish_now', data: { id }, off: !q.ok, main: true, why: q.ok ? '' : `It takes ${q.price} Beryl. You have ${q.have}.`, tip: `${bName(id)}: finish it now for ${U.fmt(q.price)} Beryl, or let the drone finish it free.` });
   }
   // over Forward Command's row, for whatever will be done first
-  function finishStrip(S) {
-    const q = going(S).map(id => SNS().finishNowQuote(S, id)).filter(x => x && !x.invalid).sort((a, b) => a.secs - b.secs)[0];
+  function finishStrip(S, skip) {
+    const q = going(S).filter(id => id !== skip).map(id => SNS().finishNowQuote(S, id)).filter(x => x && !x.invalid).sort((a, b) => a.secs - b.secs)[0];
     if (!q) return '';
     return `<button class="bb-finish" data-act="finish_now" data-id="${U.esc(q.id)}" ${q.ok ? '' : 'disabled'} title="${U.esc(q.ok ? 'Finish it now, or let the drone finish it free.' : `It takes ${q.price} Beryl. You have ${q.have}.`)}">${U.ico('hammer')}<b>Finish ${U.esc(bName(q.id))}</b><span>${U.ico('keys')}${U.fmt(q.price)} Beryl</span><span>${U.fmtSecs(q.secs)} left</span></button>`;
+  }
+
+  // ---- 1.0.5: a building's next upgrade, one tap over its row: the level, the price, the time, the one Hauler it takes and what
+  // it gives. While it runs, Finish for Beryl stands in the same place.
+  const perSec = v => v >= 100 ? U.fmt(v) : String(Math.round(v * 10) / 10);
+  const uses = (S, baseId) => `Uses 1 Hauler (-${perSec(SNS().haulerWorth(S, baseId))} Alloy/s while building)`;
+  function upButton(o) {
+    return `<button class="bb-up${o.fin ? ' fin' : ''}" data-act="${o.act}" data-id="${U.esc(o.id)}" ${o.off ? 'disabled' : ''} title="${U.esc(o.tip)}"${o.why ? ` data-why="${U.esc(o.why)}"` : ''}><span class="bb-up-top">${U.ico(o.fin ? 'keys' : 'growth')}<b>${o.label}</b>${o.cost ? `<em>${U.costNeed(o.cost, U.fmtBtn)}</em>` : ''}</span><span class="bb-up-sub">${U.esc(o.sub)}</span></button>`;
+  }
+  const finishUp = (act, id, q, what) => upButton({ fin: true, act, id, label: `Finish · ${U.fmt(q.price)} Beryl`, sub: `${what} in ${U.fmtSecs(q.secs)}`, off: !q.ok, why: q.ok ? '' : `It takes ${q.price} Beryl. You have ${q.have}.`, tip: `${what}: finish it now for ${U.fmt(q.price)} Beryl, or wait.` });
+  function upStrip(S, id) {
+    if (U.guide()) return '';
+    if (id === 'hangar') return shipStrip(S);
+    const q = SNS().finishNowQuote(S, id);
+    if (q && q.upgrade) return finishUp('finish_now', id, q, `Lv.${q.to}`);
+    const e = SNS().activeLayout(S)[id];
+    if (e && e.status !== 'built') return '';
+    if (!e && id !== 'hq' && id !== 'power') return '';
+    const P = SNS().upgradePlan(S, id); if (!P || P.max || P.running) return '';
+    return upButton({ act: 'upgrade', id, label: `Upgrade · Lv.${P.to}`, cost: P.cost, off: !!P.reason || !U.canAfford(P.cost), why: P.reason || '',
+      sub: P.reason || `${U.fmtSecs(P.secs)} · ${uses(S, P.baseId)} · ${P.gain}`, tip: `${P.gain}. ${uses(S, P.baseId)}.` });
+  }
+  // the Dropship Strip: its job's Finish, or one tap to lift the cheapest ship a level
+  function shipStrip(S) {
+    if (!SNS().isHomeBuilt(S, 'hangar')) return '';
+    const job = S.dropships.filter(d => d.job).sort((a, b) => a.job.left - b.job.left)[0];
+    if (job) {
+      const q = SNS().stripFinishQuote(S, job.id);
+      return q && !q.invalid ? finishUp('strip_finish', job.id, q, job.job.kind === 'build' ? job.name : `${job.name} Lv.${job.job.toLvl}`) : '';
+    }
+    const all = S.dropships.map(d => SNS().dropshipUpgradeQuote(S, d.id)).filter(q => q && !q.maxed && q.cost);
+    const sum = q => Object.values(q.cost).reduce((a, v) => a + v, 0), open = all.filter(q => !q.block).sort((a, b) => sum(a) - sum(b));
+    const q = open[0] || all[0]; if (!q) return '';
+    const gain = `+${q.seatGain} ${q.seatGain === 1 ? 'seat' : 'seats'} on ${q.name}`;
+    return upButton({ act: 'ship_upgrade', id: q.shipId, label: `Upgrade · Lv.${q.nextLvl}`, cost: q.cost, off: !!q.block || !U.canAfford(q.cost), why: q.block || '',
+      sub: q.block || `${U.fmtSecs(q.secs)} · ${uses(S, 'hq')} · ${gain}`, tip: `${gain}. ${uses(S, 'hq')}.` });
+  }
+  // the level beside the name
+  function lvlOf(S, id) {
+    if (U.guide()) return 0;
+    if (isTurret(id)) { const e = SNS().activeLayout(S)[id]; return e && e.status === 'built' ? SNS().turretLevel(e) : 0; }
+    return (S.activeBase || 'hq') === 'hq' && SNS().UP_BUILDINGS[id] ? SNS().buildingLevel(S, id) : 0;
   }
 
   // ---- what stands in the row for each building
@@ -93,7 +139,7 @@ window.SNSBaseBar = (() => {
       return { line: `${ready} of ${cnt} ready${st.busy ? ', the strip is busy' : ''}`, b: [
         btn({ ic: 'compass', lbl: 'Raid', sub: `${ready} ready`, act: 'screen', data: { s: 'world' }, off: !U.canMap(), why: 'Fill your first Dropship to unlock the World Map', main: ready > 0, tip: 'Open the World Map' }),
         btn({ ic: 'drone', art: 'dropship', lbl: cost ? `${st.busy ? 'Queue' : 'Build'} ship ${cnt + pend + 1}` : 'All ships', cost, open: st.busy, off: !cost || full, sub: `${cnt} of ${SNS().MAX_DROPSHIPS}`, act: 'buy_dropship', why: !cost ? `All ${SNS().MAX_DROPSHIPS} landing pads have a ship` : full ? 'The strip has no room in its line' : '', tip: cost ? `One more squad. Takes ${SNS().fmtSecs(SNS().stripBuildSecs(S))}.` : 'Every landing pad has a ship' }),
-        opens('ships', { ic: 'supply', lbl: 'Upgrade', sub: plan.all ? `${plan.n} of ${plan.all} now` : 'All at the top', badge: plan.n ? String(plan.n) : '', tip: 'More seats for each ship' }),
+        opens('ships', { ic: 'supply', lbl: U.guide() ? 'Upgrade' : 'Ships', sub: plan.all ? `${plan.n} of ${plan.all} now` : SNS().haulersFull(S, 'hq') ? 'Haulers busy' : 'All at the top', badge: plan.n ? String(plan.n) : '', tip: 'More seats for each ship' }),
         opens('squads', { ic: 'scrapper', art: 'unit:lancer', lbl: 'Squads', sub: (q => `${q.have} of ${q.cap} seats`)(seats(S)), tip: 'Pick and fill the squads' }), info()] };
     },
     lab(S) {
@@ -114,6 +160,11 @@ window.SNSBaseBar = (() => {
         btn({ ic: 'strike', art: 'turret', lbl: c ? 'New turret' : 'Turrets', cost: c, off: !c, sub: 'All built', act: 'build_start', data: { id: 'turret' }, why: c ? '' : 'All turrets are built', tip: 'Place one more turret' }),
         moveBtn(S, id), info()] };
     },
+    power(S) {
+      const open = !SNS().systemOpen || !!SNS().systemOpen(S, 'pipeline');
+      return { line: n1(Math.floor(S.rigs.tap || 0), 'Cell Runner'), b: [U.rv('kite') && SNS().isHomeBuilt(S, 'refinery') ? rigBtn(S, 'tap') : null,
+        btn({ ic: 'pipe', lbl: 'Pipeline', act: 'screen', data: { s: 'pipeline' }, off: !open, why: 'The Pipeline opens a little later.', tip: 'Opens Grow, Pipeline: every engine and its fuel' }), info()] };
+    },
     op(S, op) {
       const t = SNS().turretCost(S), hub = SNS().isBuilt(S, 'refinery'), going = SNS().isBuilding(S, 'refinery'), plan = SNS().BUILDING_PLANS.refinery, sieged = S.siege && S.siege.target === op.id;
       if (op.offline) { const r = SNS().readyDropships(S).length; return { line: r ? 'STATIC holds it. Land a squad.' : 'STATIC holds it. Fill a Dropship first.', b: [btn({ ic: 'threat', lbl: 'Take it back', sub: `${r} ready`, act: 'raid_start', data: { id: 'reclaim:' + op.id }, off: !r, why: 'Fill a Dropship at Forward Command first', main: true })] }; }
@@ -130,7 +181,7 @@ window.SNSBaseBar = (() => {
     const e = !isTurret(id) && id !== 'hq' && SNS().activeLayout(S)[id];
     if (e && e.status === 'building') return { id, name: bName(id), line: `Under construction, ${Math.round((e.progress || 0) * 100)}%`, b: [finishTile(S, id), info()] };
     if (op) return Object.assign({ id, name: op.name }, ROW.op(S, op));
-    if (id !== 'hq' && !SNS().isHomeBuilt(S, id)) return null;
+    if (id !== 'hq' && id !== 'power' && !SNS().isHomeBuilt(S, id)) return null;
     return ROW[id] ? Object.assign({ id, name: NAME[id] }, ROW[id](S)) : null;
   }
 
@@ -178,7 +229,7 @@ window.SNSBaseBar = (() => {
     cmds = b.slice(0, 5).map((x, i) => ({ hk: KEYS[i], actName: x.act, dataObj: x.data || {}, enabled: !x.off, open: false })); U.setCmds(cmds);
     const away = (S.activeBase || 'hq') !== 'hq', nb = away ? 0 : SNS().BUILD_ORDER.filter(id => SNS().buildingAvailable(S, id) && U.rv(id) && U.canAfford(SNS().BUILDING_PLANS[id].cost)).length;
     el.classList.toggle('open', !!c);
-    U.setHtml('basebar', c ? `<div class="bb-head" aria-live="polite"><div class="bb-title"><b>${U.esc(c.name)}</b>${MOVABLE.includes(c.id) && !away && !b.slice(0, 5).some(x => x.act === 'move_building') ? headMove(S, c.id) : ''}</div><span>${U.esc(c.line)}</span></div>${c.id === 'hq' || (SNS().activeOutpost(S) && !isTurret(c.id) && !going(S).includes(c.id)) ? finishStrip(S) : ''}<div class="bb-row" role="group" aria-label="${U.esc(c.name)}">${c.mul && U.rv('mult') ? U.mulBar() : ''}${b.slice(0, 5).map((x, i) => x.html(KEYS[i])).join('')}</div>`
+    U.setHtml('basebar', c ? `<div class="bb-head" aria-live="polite"><div class="bb-title"><b>${U.esc(c.name)}${lvlOf(S, c.id) ? ` · Lv.${lvlOf(S, c.id)}` : ''}</b>${MOVABLE.includes(c.id) && !away && !b.slice(0, 5).some(x => x.act === 'move_building') ? headMove(S, c.id) : ''}</div><span>${U.esc(c.line)}</span></div>${c.id === 'hq' || (SNS().activeOutpost(S) && !isTurret(c.id) && !going(S).includes(c.id)) ? finishStrip(S, c.id) : ''}${away && !isTurret(c.id) ? '' : upStrip(S, c.id)}<div class="bb-row" role="group" aria-label="${U.esc(c.name)}">${c.mul && U.rv('mult') ? U.mulBar() : ''}${b.slice(0, 5).map((x, i) => x.html(KEYS[i])).join('')}</div>`
       : `<button class="bb-build" data-act="bb_win" data-w="${away ? 'opbuild' : 'build'}" title="Build (B)">${U.ico('hammer')}<b>Build</b>${nb ? `<em>${nb}</em>` : ''}</button>`, false, false, going(S).length > 0);   // a countdown redraws in place, so a tap on Finish is not lost
     if (win && box() && !U.held()) { const h = winHtml(S), x = box(); if (x._bb !== h) { x._bb = h; U.morph(x, h); } }
   }

@@ -18,7 +18,7 @@
   const PAT = {
     tap: [[6], 0], order: [[8], 0], tick: [[10], 0], ready: [[10], 0], hit: [[8], 0], lost: [[10], 0],
     buy: [[8], 1], buyMid: [[12], 1], buyBig: [[14, 30, 22], 1], level: [[12], 1, 1], open: [[12], 1],
-    deny: [[18, 40, 18], 1, 1], place: [[18], 1], stamp: [[20], 1], launch: [[25], 1], land: [[35], 1], go: [[40], 2],
+    deny: [[18, 40, 18], 1, 1], pop: [[14], 1], place: [[18], 1], stamp: [[20], 1], launch: [[25], 1], land: [[35], 1], go: [[40], 2],
     built: [[15, 40, 30], 1, 1], done: [[12, 40, 22], 1, 1], unlock: [[12, 30, 12, 30, 24], 2, 1], rollback: [[20, 30, 20, 30, 60], 2, 1],
     blast: [[45, 30, 70], 2], firewall: [[30, 50, 60], 2, 1], squadDown: [[50, 40, 50], 2, 1],
     alert: [[40, 60, 40, 60, 40], 3, 1], win: [[20, 60, 20, 60, 40], 3, 1], loss: [[90], 3, 1], defLost: [[60, 60, 30], 3, 1],
@@ -88,7 +88,7 @@
 
   // What each interface cue feels like. A cue that is not here (a click, a tab, a notice, Caret) has no vibration.
   const CUE = {
-    press: 'tap', build_place: 'place', build_done: 'built', research_done: 'done', milestone: 'unlock', unlock: 'unlock', jackpot: 'unlock',
+    press: 'tap', build_place: 'place', build_done: 'built', research_done: 'done', milestone: 'unlock', unlock: 'unlock', jackpot: 'unlock', pod_pop: 'pop',
     deny: 'deny', launch: 'launch', radio_order: 'order', squad_order: 'order', away_open: 'open', sweep_warn: 'alert', level_up: 'level', ready: 'ready',
     stamp: 'stamp', rollback: 'rollback', sweep_win: 'win', def_win: 'win', victory: 'win', defeat: 'loss', def_lost: 'defLost', loss: 'defLost', strike: 'launch', hq_laser: 'launch',
     coalition_strike: 'blast', loot_in: 'tick',

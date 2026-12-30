@@ -591,6 +591,14 @@ const SND = {
     { src: 'tri', f: 880, f1: 180, sw: 0.22, a: 0.005, d: 0.12, lvl: 0.4 },
     { src: 'noise', at: 0.02, a: 0.002, d: 0.08, lvl: 0.4, bp: 2600, bp1: 480, fsw: 0.14, q: 1 },
     { src: 'sin', f: 90, f1: 45, sw: 0.2, a: 0.002, d: 0.1, lvl: 0.5 }] },
+  // a Supply Pod popped like bubble wrap: a hollow thump dropping from 780 to 210 Hz and the membrane's snap; four takes, 6% apart.
+  // made: no recording on purpose
+  pod_pop: { n: 4, len: 0.14, db: -19, made: 1, gen: (r, j) => [
+    { src: 'sin', f: 780 * j, f1: 210 * j, sw: 0.045, a: 0.0008, d: 0.022, lvl: 1, len: 0.11 },
+    { src: 'noise', a: 0.0002, d: 0.0045, lvl: 0.85, hp: 2800, lp: 9000, len: 0.012 }] },
+  pod_beryl: { n: 2, len: 0.55, db: -27, made: 1, gen: (r, j) => [
+    { src: 'sin', f: 2637 * j, at: 0.045, a: 0.002, d: 0.13, lvl: 0.55 }, { src: 'sin', f: 3951 * j, at: 0.062, a: 0.002, d: 0.1, lvl: 0.3 },
+    { src: 'sin', f: 5274 * j, at: 0.085, a: 0.002, d: 0.08, lvl: 0.14 }] },
   // ---- interface
   // the title screen's Begin Transmission: a sweep up, a little data chatter, then a D major add9 (the base theme's key)
   begin: { n: 1, len: 2.0, db: -19, gen: () => [
@@ -1187,6 +1195,8 @@ const CUES = {
   research_done: { cd: 0.25, max: 1, ui: 1 },
   milestone: { cd: 0.4, max: 1, ui: 1, rv: 0.15 },
   jackpot: { cd: 0.4, max: 1, ui: 1, rv: 0.15 },
+  pod_pop: { cd: 0.03, max: 3, ui: 1, sync: 1 },
+  pod_beryl: { cd: 0.1, max: 2, ui: 1, rv: 0.2, sync: 1 },
   sweep_warn: { b: 'klaxon', r: 1.1, g: 0.8, cd: 0.5, max: 1, ui: 1 },
   sweep_win: { cd: 0.4, max: 1, ui: 1 },
   loss: { cd: 0.5, max: 1, ui: 1 },

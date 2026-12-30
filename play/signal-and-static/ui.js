@@ -3904,6 +3904,8 @@ function countUp(root, skipped) {
 
 // ---------------------------------------------------------------- TOP RAIL: identity · guide · resource readouts
 // Supply Pods: the rules may keep one (S.supplyPod) or several (S.supplyPods); both read the same here
+// a claim sounds (and on a phone feels) like a bubble popping; a Beryl adds a small ping
+function podPop(beryl) { if (typeof SFX === 'undefined' || !SFX.play) return; SFX.play('pod_pop'); if (beryl > 0) SFX.play('pod_beryl'); }
 // What is idle and waiting for the player (beta.20 item 0, Part A): feeds the tab badges, the in-row chips and two Next candidates
 function enginesToFuel() {
   if (!S.engines || !SNS.isHomeBuilt(S, 'refinery')) return 0;
@@ -4540,8 +4542,8 @@ function bbBuildCards() {
     return buildCard(id, id, bMeta.kind, bMeta.name,
       constructing ? `<span class="cy">${fmtSecs(SNS.buildSecsLeft(entry))} left</span>` : !avail ? `${ico('lock')}<span class="mute">Needs ${esc(reqName.replace(nodeSrc(false), ''))}</span>` : `${costNeed(plan.cost)}<span class="bt">${ico('time')}${fmtSecs(SNS.guideBuildSecs(S, id, plan.time))}</span>${op ? '' : berylFill(plan.cost)}`,
       { building: constructing, disabled: constructing || !afford, focus: id === nextB && afford,
-        eff: BUILD_EFF[id] || '', why: constructing ? 'A Rigger is building this' : !avail ? `Needs ${reqName}` : afford ? '' : `Needs ${missingResources(plan.cost).join(' and ')}`,
-        tip: constructing ? 'A Rigger is building this' : !avail ? `Needs ${reqName}` : plan.line ? `${bMeta.name} · ${plan.line}` : `${bMeta.name} · unlocks ${plan.unlocks}` });
+        eff: BUILD_EFF[id] || '', why: constructing ? 'A Hauler is building this' : !avail ? `Needs ${reqName}` : afford ? '' : `Needs ${missingResources(plan.cost).join(' and ')}`,
+        tip: constructing ? 'A Hauler is building this' : !avail ? `Needs ${reqName}` : plan.line ? `${bMeta.name} · ${plan.line}` : `${bMeta.name} · unlocks ${plan.unlocks}` });
   });
   const tCost = SNS.turretCost(S), tCount = SNS.turretCount(S), short = tCost && !op ? !SNS.shortfallQuote(S, tCost).ok : true;
   if (tCost && rv('turret')) cards.push(buildCard('turret', 'turret', 'strike', 'Turret', `${costNeed(tCost)}<span class="bt">${ico('time')}${fmtSecs(SNS.turretBuildSecs(S) < 60 ? SNS.turretBuildSecs(S) : 120)}</span>${op ? '' : berylFill(tCost)}`, { why: missingResources(tCost).length ? `Needs ${missingResources(tCost).join(' and ')}` : '', disabled: !SNS.canAfford(S, tCost) && short, badge: `${tCount}/${SNS.MAX_BASE_TURRETS}`, eff: BUILD_EFF.turret, tip: op ? `Guards ${op.name} against STATIC sieges` : 'A Defense Turret against attacks and STATIC sieges' }));
@@ -4559,6 +4561,13 @@ const gainTxt = (op, kind) => `+${rateTxt(SNS.rigGain(S, op || S, !!op, kind, tr
 const rateTxt = v => v < 100 ? String(+v.toFixed(2)) : fmt(v);
 function bbInfo(id, op) {
   const c = SNS.ctx(S), rows = []; let html = '';
+  const P = afterGuide() && (!op || /^turret/.test(id)) ? SNS.upgradePlan(S, id) : null;
+  if (P) {
+    const lv = P.turret ? P.from : SNS.buildingLevel(S, id);
+    rows.push(['Level', `Lv.${lv} · Mk ${['I', 'II', 'III', 'IV'][SNS.mkOf(lv) - 1]}`]);
+    if (!P.max) rows.push([`Lv.${P.to} gives`, P.gain], [`Lv.${P.to} takes`, `${fmtSecs(P.secs)}, 1 Hauler`]);
+  }
+  if (id === 'power') return { text: 'Power Stations charge the cells your Cell Runners carry, and feed the Power Capacitor engine.', rows: rows.concat([['Cell Runners', `${rigView('tap').have} of ${rigView('tap').cap}`]]), html };
   const link = (s, t, b) => `<div class="bb-line"><button class="btn sm" data-act="${b ? 'bb_go' : 'screen'}" ${b ? `data-id="${b}"` : `data-s="${s}"`}>${t}</button></div>`;
   const eng = (k, bar) => `<div class="cc-meters">${meter(k === 'drill' ? 'good' : 'data', S.engines[k].xp / SNS.engineNeed(k, S.engines[k].lvl), engineBarText(k, S.engines[k]), bar, true)}</div>`;
   if (/^turret/.test(id)) {
@@ -6793,6 +6802,18 @@ function pipeCanBuy(id) {
   return SNS.TUNING_ORDER.some(k => SNS.tuneUnlocked(S, id, k) && SNS.tuneLvl(S, id, k) < SNS.TUNING[k].max && SNS.canAfford(S, SNS.tuneCost(S, id, k, 1)));
 }
 const pipeDot = id => pipeCanBuy(id) ? '<i class="pn-dot" role="img" aria-label="You can afford something here"></i>' : '';
+// 1.0.5: the next level of an engine, built by a Hauler at its building (the same job as the building's own button)
+function pipeUpHtml(engine) {
+  if (!afterGuide()) return '';
+  const P = SNS.upgradePlan(S, null, engine); if (!P) return '';
+  if (P.running) {
+    const q = SNS.finishNowQuote(S, P.id); if (!q || !q.upgrade) return '';
+    return `<div class="pi-up"><button class="btn buy" style="width:100%" data-act="finish_now" data-id="${P.id}" ${q.ok ? '' : 'disabled'}>Finish · ${ico('keys')}${fmt(q.price)} Beryl</button><p class="small mute">${esc(P.name)}: a Hauler is building Lv.${q.to}.</p></div>`;
+  }
+  const lost = Math.round(SNS.haulerWorth(S, 'hq') * 10) / 10, ok = P.ok;
+  return `<div class="pi-up"><button class="btn ${ok ? 'buy' : ''}" style="width:100%" data-act="upgrade" data-id="${P.id}" data-engine="${engine}" ${ok ? '' : 'disabled'}>Upgrade · Lv.${P.to} <span class="cost">${costStr(P.cost)}</span></button>
+    <p class="small mute">${esc(P.reason || `${fmtSecs(P.secs)} · Uses 1 Hauler (-${lost >= 100 ? fmt(lost) : lost} Alloy/s while building) · ${P.gain}`)}</p></div>`;
+}
 function sPipeline(c) {
   const st = S.stage != null ? S.stage : 4;
   const readyCnt = SNS.readyDropships(S).length;
@@ -6825,7 +6846,7 @@ function sPipeline(c) {
     const unlocked = engOn(id), ok = unlocked && SNS.canAfford(S, cost), m10 = (Math.floor(eng.lvl / 10) + 1) * 10;
     insp = `<div class="pi-top">${head(E.kind, esc(E.name), `Lv.${eng.lvl} ${pipeQBtn}`)}
       <p class="pi-what">${esc(PIPE_WHAT[id])}.</p></div>
-      <p class="small mute">Levels up on its own, even offline. Each fuel adds a bonus for good and fills the bar faster.</p>
+      <p class="small mute">Levels up on its own, even offline, or a Hauler can build the next level. Each fuel adds a bonus for good and fills the bar faster.</p>
       ${meter(E.kind, unlocked ? eng.xp / need : 0, unlocked ? `${fmt(eng.xp)} / ${fmt(need)} (+${fmt(rate)}/s)` : engineLockText(id), 'eng_' + id + '_insp')}
       <div class="card s-${E.kind}" style="margin-top:10px">
         <div class="kv"><span>Gives now</span><span style="text-align:right;color:#6ee7b7">${engGives(id)}</span></div>
@@ -6835,6 +6856,7 @@ function sPipeline(c) {
         <div class="kv"><span>Every 10 levels</span><span style="color:var(--keys)">×${SNS.engineMilestoneMul(eng.lvl, id).toFixed(2)} now · ×${SNS.engineMilestoneMul(m10, id).toFixed(2)} at Lv.${m10}</span></div>
       </div>
       <div class="row sp" style="margin:6px 0">${buyMulBar()}</div>
+      ${pipeUpHtml(id)}
       <button class="btn ${ok ? (E.kind === 'data' ? 'buy-data' : 'buy') : ''}" style="width:100%" data-act="boost_eng" data-id="${id}" data-n="${fN}" ${ok ? '' : 'disabled'}>${esc(E.fuelName)}${fN > 1 ? ` ×${fN}` : ''} <span class="cost">${costStr(cost)}</span></button>
       <div class="sec-h" style="margin-top:12px">${ico('grid')} Tuning <span class="mute" style="font-weight:600">· resets on Rollback</span></div>${rollbackSay()}
       ${SNS.TUNING_ORDER.map(k => {
@@ -8132,7 +8154,7 @@ const HELP = [
       ['Intercept · Decode', 'a captured Ledger transmission; burning copies to make its bonus permanent.'],
       ['Subroutine · slot', 'an AI companion; you slot it into a system for a bonus.'],
       ['Grade', `how good a piece of Armory hardware is, from worst to best: ${(SNS.GRADES || []).map(g => g.name).join(', ')}. Its Mk is how strong it is; its Lv is how far it has been overhauled.`],
-      ['Supply Pod', `a drop at Forward Command: resources, and 2× Pipeline speed for ${SNS.POD_OVERCLOCK || 45} s.`],
+      ['Supply Pod', `a drop at Forward Command: resources, and 2× Pipeline speed for ${SNS.POD_OVERCLOCK || 45} s. It leaves after ${SNS.POD_TTL || 45} s.`],
       ['Overclock', 'spends Beryl to jump ahead in time (Rollback screen).'],
       ['Rollback · Doctrine', `the restart for permanent bonuses, once ${SNS.ROLLBACK_MIN} Signal Nodes are online (Kerros alone has ${SNS.KERROS_BASES}; Star Chart systems count too); the tree its points buy.`],
       [window.SNS_GUIDE_TEXT.lantern.term, window.SNS_GUIDE_TEXT.lantern.help],
@@ -9820,7 +9842,7 @@ function structKey() {
   }
   const homeSig = SNS.BUILD_ORDER.map(id => Number(SNS.isHomeBuilt(S, id))).join('');
   const occupationSig = Object.values(S.outposts || {}).filter(site => site.offline).map(site => site.id).join(',');
-  return `${S.stage}|${screen}|${S.activeBase || 'hq'}|${S.pipeFocus || 'alloy'}|${selBase}|${buildMode || ''}${moveMode ? 'M' : ''}|${layoutSig}|${homeSig}|${occupationSig}|${galSig}|${selPipe}${screen === 'pipeline' && pipeInline() ? 'i' : ''}|${selResearch}|${selWorldBase}|${S.rigs.harv},${S.rigs.tap},${SNS.fleetSeats(S).aboard}|${eLvls}|${qSig}|${dsSig}|${rSig}|${aff}|${rigAff}|${fuelAff}|${shipShortage}|${shipUpSig}|${supplySig}|${sysSig}|${S.siege ? S.siege.target + (SNS.siegePreview(S).holds ? 'h' : 'f') : ''}${SNS.staticAttention(S).key}${SNS.broadcastMode(S)}${SNS.spoofCheck(S).reason || 1}${Math.ceil(SNS.radioSilenceWait(S) / 60)}${SNS.homeTurretCount(S)}|${S.echo ? S.echo.baseId : ''}`;
+  return `${S.stage}|${screen}|${S.activeBase || 'hq'}|${S.pipeFocus || 'alloy'}|${Object.keys(S.up || {}).map(k => k + Math.ceil(S.up[k].left / 5)).join()}|${selBase}|${buildMode || ''}${moveMode ? 'M' : ''}|${layoutSig}|${homeSig}|${occupationSig}|${galSig}|${selPipe}${screen === 'pipeline' && pipeInline() ? 'i' : ''}|${selResearch}|${selWorldBase}|${S.rigs.harv},${S.rigs.tap},${SNS.fleetSeats(S).aboard}|${eLvls}|${qSig}|${dsSig}|${rSig}|${aff}|${rigAff}|${fuelAff}|${shipShortage}|${shipUpSig}|${supplySig}|${sysSig}|${S.siege ? S.siege.target + (SNS.siegePreview(S).holds ? 'h' : 'f') : ''}${SNS.staticAttention(S).key}${SNS.broadcastMode(S)}${SNS.spoofCheck(S).reason || 1}${Math.ceil(SNS.radioSilenceWait(S) / 60)}${SNS.homeTurretCount(S)}|${S.echo ? S.echo.baseId : ''}`;
 }
 
 // Forward Command's read on STATIC: how close an assault is (in words, not numbers), how many turrets would hold
@@ -11109,7 +11131,7 @@ function commitBuild(id, x, z, opts) {
   SFX.play('build_place');
   exitBuildMode();
   const bName = id === 'turret' ? 'Defense Turret' : SNS.BASE_BUILDINGS[id].name;
-  if ((S.t || 0) > 3600) toast(`${bName}: a Rigger is on its way to build it.`);   // while the guide runs its card says this, with the time left
+  if ((S.t || 0) > 3600) toast(`${bName}: a Hauler is on its way to build it.`);   // while the guide runs its card says this, with the time left
   if (window.World && World.focusPoint && !(SIDE_MQ.matches && SNS.guideRun(S))) World.focusPoint(r.x, r.z);   // in the guide on a sideways phone exitBuildMode has set the picture
   renderAll();
 }
@@ -11327,6 +11349,21 @@ function act(a, d) {
     case 'finish_training': {   // Finish every queued troop now for Beryl (9 Dec 2026)
       const r = SNS.troopFinishNow(S);
       toast(r.ok ? `Training finished early for ${r.price} Beryl.` : r.msg);
+      renderAll();
+      break;
+    }
+    case 'upgrade': {   // a building's (or engine's) next level, built by one Hauler (1.0.5)
+      if (S.raid) break;
+      const opts = d.engine ? { engine: d.engine } : {};
+      if (d.fill) opts.fill = true;
+      const P = SNS.upgradePlan(S, d.id, d.engine);
+      if (!P) break;
+      if (!d.fill && !P.reason && !SNS.canAfford(S, P.cost) && Object.keys(SNS.shortfallQuote(S, P.cost).missing).length) { fillDialog({ what: `${P.name} Lv.${P.to}`, cost: P.cost, onConfirm: () => act('upgrade', Object.assign({}, d, { fill: '1' })) }); break; }
+      const r = SNS.startUpgrade(S, P.id, opts);
+      if (!r.ok) { toast(r.msg); renderAll(); break; }
+      if (d.fill) berylChipFlash(true);
+      SFX.play('buy');
+      save();
       renderAll();
       break;
     }
@@ -11725,7 +11762,7 @@ function act(a, d) {
       if (!d.fill && !SNS.canAfford(S, cost) && Object.keys(SNS.shortfallQuote(S, cost).missing).length) { fillDialog({ what: 'A Dropship', cost, onConfirm: () => act('buy_dropship', { fill: '1' }) }); break; }
       if (d.fill) berylChipFlash(true);
       const ship = SNS.buyDropship(S, d.fill ? { fill: true } : undefined);
-      if (!ship) { toast(`Build Dropship needs ${missingResources(cost).join(' and ')}.`); break; }
+      if (!ship) { const full = SNS.haulersFull(S, 'hq'); toast(full && SNS.canAfford(S, cost) ? full : `Build Dropship needs ${missingResources(cost).join(' and ')}.`); break; }
       if (ship.queued) { toast('A new Dropship is queued on the strip. It is paid when it starts.'); break; }
       selShipSlot = ship.slot;
       const pad = SNS.BASE_LANDING_PADS[ship.slot], at = pad && SNS.padPoint ? SNS.padPoint(pad, -2) : pad;   // 2 m behind the pad, toward its ramp
@@ -12260,14 +12297,15 @@ function act(a, d) {
     case 'away_pod': {   // claim every waiting pod from the report and say what they paid, in place
       const before = Object.assign({}, S.res);
       let n = 0;
-      while (podsWaiting() && n < 10) { const r = SNS.collectSupplyPod(S); if (!r || r.ok === false) break; n++; }
+      while (podsWaiting() && n < 10) { const r = SNS.collectSupplyPod(S); if (!r || r.ok === false) break; setTimeout(podPop, n * 90, r.beryl); n++; }
       const got = Object.keys(before).filter(k => (S.res[k] || 0) - (before[k] || 0) >= 0.5).map(k => `+${fmt(S.res[k] - before[k])} ${RES_NAME[k] || k}`);
       const el = document.querySelector('#modal .away-pod');
       if (el && n) el.outerHTML = `<div class="away-pod done">${ico('drone')} ${n} Supply Pod${n === 1 ? '' : 's'} claimed${got.length ? ': ' + got.join(', ') : ''}</div>`;
       break;
     }
     case 'collect_pod': {
-      SNS.collectSupplyPod(S, d.id);
+      const r = SNS.collectSupplyPod(S, d.id);
+      if (r && r.ok) podPop(r.beryl);
       break;
     }
     case 'echo_start': {   // an unattended reclaim of a base SIGNAL held in an earlier run; the sim writes the log lines
@@ -12711,7 +12749,7 @@ function drainStageToasts() {
   if (S.juiceEvents && S.juiceEvents.length && !(S.raid && S.raid.status === 'active')) {
     for (const ev of S.juiceEvents.splice(0)) {
       toast(ev.text);
-      SFX.play(ev.kind === 'jackpot' ? 'jackpot' : ev.kind === 'warn' ? 'sweep_warn' : 'milestone');
+      if (ev.kind !== 'pod') SFX.play(ev.kind === 'jackpot' ? 'jackpot' : ev.kind === 'warn' ? 'sweep_warn' : 'milestone');
       if (ev.kind !== 'warn') triggerFxFlash();
     }
   }
@@ -13020,6 +13058,7 @@ function frame(ts) {
       // the card's test fights, a few each frame so a phone never stops for all sixteen
       if (!S.raid && S.basedef && S.basedef.phase === 'alert') SNS.w5call('defenseTests', S, 8);
       defBriefTick();
+      S._podHold = screen !== 'base' || !!turnGate || !!$('modal').innerHTML.trim() || commsUp() || World.covered() || splashUp();   // a pod's 45 s stand while it can't be tapped
       while (dt > 0) { const step = Math.min(dt, stepSz); SNS.tick(S, step); dt -= step; }
       if (!S.raid && (S.queue || []).length < prevQueued) SFX.play('trained');
       if (!S.raid && (S.dropships || []).filter(d => d.job).length < prevJobs) SFX.play('build_done');
@@ -13048,6 +13087,8 @@ function frame(ts) {
       if (loreBuf.length && now - loreAt > 900 && !liveFight() && !$('modal').innerHTML && !SNS.revealOn(S)) { if ((S.t || 0) > 3600) toast(loreBuf.length === 1 ? 'Memory recovered: ' + loreBuf[0] : `${loreBuf.length} memories recovered`); loreBuf = []; loreAt = 0; }
       applyKeyPan(fdt);
       drainStageToasts();
+      // an upgrade a Hauler finished: one chime, and the building shows its new level (1.0.5)
+      if (S.upDone && S.upDone.length && !S.raid) { const done = S.upDone.splice(0); SFX.play('build_done'); if (screen === 'base' && window.World && World.upgradeDone) done.forEach(World.upgradeDone); }
       watchGuideStats();
       watchScreenStats();
 
@@ -13159,7 +13200,12 @@ function onWorldPick(pick) {
     renderAll();
     return;
   }
-  if (pick.kind === 'vent') { if (screen === 'base' && !S.raid) { ventMeet = true; meetOpen = 'v:vent'; meetKey = ''; } return; }
+  if (pick.kind === 'vent') {
+    if (screen !== 'base' || S.raid) return;
+    if (afterGuide() && (S.activeBase || 'hq') === 'hq' && !buildMode && !moveMode) bbChoose(selBase === 'power' ? null : 'power');
+    else { ventMeet = true; meetOpen = 'v:vent'; meetKey = ''; }
+    return;
+  }
   if (pick.kind === 'move_pick') { pickMoveTarget(pick.id); return; }
   if (pick.kind === 'base' && moveMode && !buildMode) { if (pick.id !== 'hq') pickMoveTarget(pick.id); else toast('Forward Command is anchored to the relay.'); return; }
   if (pick.kind === 'world_hq') {
@@ -13199,7 +13245,7 @@ function onWorldPick(pick) {
     const hadJuice = Array.isArray(S.juice) ? S.juice.length : 0;
     const r = fn ? fn(S, pick.id) : null;
     if (r && r.ok) {
-      if (typeof SFX !== 'undefined' && SFX.play) SFX.play('jackpot');
+      podPop(r.beryl);
       const addedJuice = Array.isArray(S.juice) && S.juice.length > hadJuice;
       if (!addedJuice) {
         const parts = [];

@@ -5430,9 +5430,10 @@ function makeCoolingTowerMesh() {
   return g;
 }
 // The "+N" that rises where a worker's load lands, Alloy at the Hub and Power at the command post (Ruling 360-A, 26 Dec 2026; it replaces
-// the "+Power" over the stations, which gave no amount and stood in the wrong place). Eight at most, one draw call, one small picture of
-// two lines that is drawn again only when a number changes.
-const DROP_POP = { n: 8, life: 1.2, rise: 1.5, ink: ['#ffd89b', '#c4f6ff'], edge: ['#210b33', '#041622'] };
+// the "+Power" over the stations, which gave no amount and stood in the wrong place). 28 at most, one draw call, one small picture of
+// two lines that is drawn again only when a number changes. Each floats up and thins out over 2.2 s (1.0.5, ruling 467-B): a small
+// movement of the world, so it stops only with the game's own "Reduced" motion, not with a device that asks for less.
+const DROP_POP = { n: 28, life: 2.2, rise: 3.8, ink: ['#ffd89b', '#c4f6ff'], edge: ['#210b33', '#041622'] };
 let dropPops = null, dropOff = false;
 const dropTxt = n => n >= 1e15 ? (window.SNSFmt ? window.SNSFmt(n) : String(n)) : n < 9.95 ? String(Math.round(n * 10) / 10) : n < 999.5 ? String(Math.round(n))
   : (() => { let i = 0, v = n; while (v >= 999.5 && i < 4) { v /= 1000; i++; } return (v < 9.995 ? v.toFixed(2) : v < 99.95 ? v.toFixed(1) : Math.round(v)) + ['', 'K', 'M', 'B', 'T'][i]; })();
@@ -5467,10 +5468,14 @@ function dropPop(kind, x, y, z, amount) {
     c.fillText(txt, 128, y0 + 34);
     D.tex.needsUpdate = true;
   }
+  const still = allStill();
+  if (still) D.live = D.live.filter(p => p.kind !== kind || Math.hypot(p.x - x, p.z - z) >= 2);   // numbers that don't move: one to a spot
   if (D.live.length >= DROP_POP.n) D.live.shift();   // the oldest gives up its place
   let near = 0; for (const p of D.live) if (p.kind === kind && p.t < 0.5 && Math.hypot(p.x - x, p.z - z) < 2) near++;   // two in one breath stand one above the other
-  D.live.push({ kind, x, y: y + 0.55 * Math.min(3, near), z, t: 0 });
+  D.live.push({ kind, x: x + (still ? 0 : (Math.random() - 0.5) * 0.7), y: y + 0.55 * Math.min(3, near), z: z + (still ? 0 : (Math.random() - 0.5) * 0.7), t: 0 });
 }
+const dropUp = u => 0.7 * u + 0.3 * (1 - (1 - u) * (1 - u) * (1 - u));   // a light pop, then a steady climb
+const dropFade = t => t < 0.14 ? t / 0.14 : t <= 0.7 ? 1 : Math.pow(Math.max(0, 1 - (t - 0.7) / (DROP_POP.life - 0.7)), 1.4);   // in, held, a long fade out
 function frameDropPops(dt, still) {
   const D = dropPops; if (!D) return;
   if (dropOff) D.live.length = 0;
@@ -5478,13 +5483,13 @@ function frameDropPops(dt, still) {
   const unit = viewH / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)));
   D.live = D.live.filter(p => (p.t += dt) < DROP_POP.life);
   for (const p of D.live) {
-    const u = p.t / DROP_POP.life, up = still ? 0.6 : 1 - (1 - u) * (1 - u);
+    const up = still ? 0.2 : dropUp(p.t / DROP_POP.life);
     _hP.set(p.x, p.y + up * DROP_POP.rise, p.z);
     // the letters stand at least 13 px high on a phone, 16 on a computer; where that takes too much room there are none
     const need = (viewH < 500 || viewW < 600 ? 13 : 16) / Math.max(0.1, 0.223 * unit / camera.position.distanceTo(_hP)); if (need > 2.6) continue;
-    const k = Math.max(1, need) * (still ? 1 : 0.86 + 0.14 * Math.min(1, p.t / 0.12));
+    const k = Math.max(1, need) * (still ? 1 : 0.86 + 0.14 * Math.min(1, p.t / 0.14));
     D.im.setMatrixAt(n, _hM2.compose(_hP, camera.quaternion, _hS.set(k, k, k)));
-    D.a.setXY(n++, p.kind, Math.min(1, p.t / 0.1, (DROP_POP.life - p.t) / 0.4));
+    D.a.setXY(n++, p.kind, dropFade(p.t));
   }
   D.im.count = n; D.im.visible = n > 0;
   if (n) { D.im.instanceMatrix.needsUpdate = true; D.a.needsUpdate = true; }
@@ -8093,16 +8098,17 @@ function init(el, pickCb, opt) {   // opt.fresh: a new game, nothing but Forward
     hq = clone('hq', 'signal');
     if (!hasNewModels()) tintBlueTeam(hq);   // the new HQ is already painted; tinting would muddy its textures
     if (hasNewModels()) detailSignalBuilding(hq, 'hq', matColor(TEAM.pale, TEAM.glow, 0.9));
-    addHqEmitter(hq, 0, 2.0, { pylon: 0.62, maxPit: 0.6, reach: 0.85 });   // the Precision Laser's emitter, on the command deck
+    addHqEmitter(hq, 0, 2.0, { pylon: 0.68, maxPit: 0.6, reach: 0.83 });   // the Precision Laser's emitter, on the command deck
+    addHqPd(hq);
     if (hasNewModels()) addHqDocks(hq);
     hq.traverse(o => { if (o.isMesh && o.material && o.material.name === 'Thrust') { o.material = paintMat(o.material.clone()); thrustMats.push(o.material); } });
     // the molten strips at the foot of the side tanks lie in the same plane as the tank plinths and flickered (z-fighting)
     hq.traverse(o => { if (o.isMesh && o.material && o.material.name === 'Molten') { o.material = o.material.clone(); o.material.polygonOffset = true; o.material.polygonOffsetFactor = -2; o.material.polygonOffsetUnits = -4; } });
     hq.scale.setScalar(hasNewModels() ? 0.82 : 1.15);
     hq.traverse(o => { if (o.name === 'radar') o.name = 'seekDish'; });   // the ambient layer swings it about hunting for a signal
-    const hqR = hasNewModels() ? 5.8 : 4.2;
-    const hqHit = new THREE.Mesh(new THREE.CylinderGeometry(hqR, hqR, 5.5, 8), new THREE.MeshBasicMaterial({ visible: false }));
-    hqHit.position.y = 2.5; hqHit.userData.baseId = 'hq'; hq.add(hqHit);
+    const hqR = hasNewModels() ? 4.4 : 4.2;
+    const hqHit = new THREE.Mesh(new THREE.CylinderGeometry(hqR, hqR, 4.4, 8), new THREE.MeshBasicMaterial({ visible: false }));
+    hqHit.position.y = 2.0; hqHit.userData.baseId = 'hq'; hq.add(hqHit);
     baseObjs.hq = { g: hq, hit: hqHit };
     homeHq = baseObjs.hq;
     scene.add(hq);
@@ -9875,6 +9881,7 @@ function buildSector(s) {
   siteObjs = {}; nodeObjs = {}; baseTurretObjs = {}; skRaiderObjs = {}; skCorpses.length = 0; skCrewObjs = {}; pickRings = {}; relocRigs = {}; skMel.clear();
   mineralObjs = {}; geyserObjs = {}; geyserList = []; runnerBatch = null; dropPops = null; baseHpBars = null; workerObjs = {}; padObjs = {}; boardingObjs = {}; drones = [];
   for (const pid in supplyPodObjs) { disposeTree(supplyPodObjs[pid].g); delete supplyPodObjs[pid]; }
+  clearPodFx();
   supplyPodObj = null;
   baseObjs = { hq: homeHq };
   hangarShip = null;
@@ -13952,10 +13959,10 @@ function frameDefenseLayer(s, dt, t) {
     const hq = layout.hq || { x: 0, z: 0 }, B = L.banner; B.visible = bd.row >= 5;
     if (B.visible) { B.position.set((hq.x || 0) - 2.6, gy(hq.x || 0, hq.z || 0) + 3.4, (hq.z || 0) - 1.6);
       if (!allStill()) { const P = B.userData.flag.geometry.attributes.position, x0 = B.userData.x0; for (let i = 0; i < P.count; i++) P.setZ(i, 0.24 * (x0[i * 3] / 2.6) * Math.sin(t * 5 - x0[i * 3] * 2.4)); P.needsUpdate = true; } } }
-  // ---- Forward Command's roof gun: an orange tracer each time its shot counter moves
+  // ---- Forward Command's own gun: an orange tracer from the point-defense turret each time its shot counter moves
   {
     const n = live && live.hqShots || 0, h = live && live.structures && live.structures.hq;
-    if (h && live.hqAim && n > (L.hqShotSeen || 0)) defTracer(L, h.x, gy(h.x, h.z) + 5.4, h.z, live.hqAim.x, gy(live.hqAim.x, live.hqAim.z) + 0.7, live.hqAim.z, 0xffa94d, 0.18);
+    if (h && live.hqAim && n > (L.hqShotSeen || 0)) { const a = live.hqAim, ay = gy(a.x, a.z) + 0.8, m = hqPdFire(a.x, ay, a.z); if (m) defTracer(L, m.x, m.y, m.z, a.x, ay, a.z, 0xffa94d, 0.18); }
     L.hqShotSeen = n;
   }
   // ---- barricades (live ones carry their damage)
@@ -14110,7 +14117,7 @@ function frameDefenseLayer(s, dt, t) {
     if (L.evFor !== live) { L.evFor = live; L.evIdx = 0; }
     for (; L.evIdx < live.events.length; L.evIdx++) {
       const ev = live.events[L.evIdx], hq = live.structures.hq || { x: 0, z: 0 };
-      if (ev.kind === 'ability' && ev.ability === 'hq_laser') { defTracer(L, hq.x, 6.5, hq.z, ev.x, gy(ev.x, ev.z) + 0.6, ev.z, 0xfff1a8, 0.45); defFlash(L, ev.x, gy(ev.x, ev.z) + 0.6, ev.z, 0xfff1a8, 2.6); }
+      if (ev.kind === 'ability' && ev.ability === 'hq_laser') { if (!hqCannonStrike(ev.x, gy(ev.x, ev.z) + 0.8, ev.z)) defTracer(L, hq.x, 6.5, hq.z, ev.x, gy(ev.x, ev.z) + 0.8, ev.z, 0xfff1a8, 0.45); defFlash(L, ev.x, gy(ev.x, ev.z) + 0.8, ev.z, 0xfff1a8, 3.2); }
       else if (ev.kind === 'heavy_hit') { const by = live.enemies.find(q => q.id === ev.id), y = gy(ev.x, ev.z) + 0.5; defFlash(L, ev.x, y, ev.z, 0xff7a3c, (ev.r || 2.2) * 1.5); defFlash(L, ev.x, y + 0.5, ev.z, 0xffe0a0, ev.r || 2.2); if (by) defTracer(L, by.x, gy(by.x, by.z) + 1.3, by.z, ev.x, y, ev.z, DEF_FACTION_COL[by.faction] || 0xef4444, 0.36); }
       else if (ev.kind === 'heavy_stopped') defFlash(L, ev.x, gy(ev.x, ev.z) + 0.5, ev.z, 0x60a5fa, 2.4);
       else if (ev.kind === 'plating_broken') { defFlash(L, ev.x, gy(ev.x, ev.z) + 1, ev.z, 0xffffff, ev.boss ? 4 : 2.2); defWord(L, ev.id, 'Broken!', ev.boss); }
@@ -15043,6 +15050,403 @@ function frameHomeLantern(show, dt, t) {
     else { ch.rotation.y += dt * 1.4; ch.scale.setScalar(1 + Math.sin(t * 4) * 0.05); }
   }
 }
+// ---------------------------------------------------------------- 1.0.5 (29 Dec 2026): the four looks of a building
+// Mk I is the building as it was. Mk II (Lv.5), Mk III (Lv.10) and Mk IV (Lv.15) each add their parts on top of the ones
+// before, sized from the building's own model, so an upgraded base reads at a glance. All of it is presentation.
+let _km = null;
+function kitMats() {
+  if (_km) return _km;
+  const m = (color, rough, metal, em, k) => markShared(new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: metal, emissive: em || 0x000000, emissiveIntensity: k || 0 }));
+  return (_km = {
+    ceramic: m(0xc3ced9, 0.72, 0.12), dark: m(0x161b24, 0.6, 0.35), steel: m(0x647689, 0.45, 0.6),
+    cyan: m(0x1aa9c9, 0.35, 0.2, 0x0891b2, 0.8), amber: m(0xd97706, 0.4, 0.2, 0xc2410c, 0.55), violet: m(0x6d28d9, 0.35, 0.2, 0x4c1dd6, 0.9),
+    gold: m(0xe8c36a, 0.32, 0.75, 0x5a3f08, 0.6), iri: m(0xb9ccff, 0.16, 0.85, 0x4b2aa8, 0.75),
+    holo: markShared(new THREE.MeshBasicMaterial({ color: 0x38d9ff, transparent: true, opacity: 0.34, side: THREE.DoubleSide, depthWrite: false })),
+    glass: markShared(new THREE.MeshStandardMaterial({ color: 0xaee8ff, roughness: 0.08, metalness: 0.4, emissive: 0x3b2a9a, emissiveIntensity: 0.7, transparent: true, opacity: 0.62 })),
+  });
+}
+const kBox = (g, mat, w, h, d, x, y, z, ry, rz, rx) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); o.position.set(x, y, z); o.rotation.set(rx || 0, ry || 0, rz || 0); o.castShadow = h > 0.3 && w * d > 0.12; o.receiveShadow = true; g.add(o); return o; };
+const kCyl = (g, mat, r0, r1, h, x, y, z, seg, open) => { const o = new THREE.Mesh(new THREE.CylinderGeometry(r0, r1, h, seg || 10, 1, !!open), mat); o.position.set(x, y, z); o.castShadow = h > 0.5 && Math.max(r0, r1) > 0.15; g.add(o); return o; };
+const kRing = (g, mat, r, tube, x, y, z, tiltX, tiltZ, seg) => { const o = new THREE.Mesh(new THREE.TorusGeometry(r, tube, 6, seg || 36), mat); o.position.set(x, y, z); o.rotation.set(Math.PI / 2 + (tiltX || 0), tiltZ || 0, 0); g.add(o); return o; };
+const kBall = (g, mat, r, x, y, z) => { const o = new THREE.Mesh(new THREE.SphereGeometry(r, 10, 8), mat); o.position.set(x, y, z); g.add(o); return o; };
+// a turning part: a named pivot, so its pieces stay with it when the rest is merged
+const kSpin = (g, x, y, z, speed) => { const o = new THREE.Group(); o.name = 'kspin'; o.position.set(x, y, z); o.userData.speed = speed; g.add(o); return o; };
+
+// w, d: the building's half width and depth; H: its height
+function buildingKit(kind, mk, w, d, H, roofY) {
+  const g = new THREE.Group(), M = kitMats();
+  const corners = (dx, dz, fn) => { for (const sx of [-1, 1]) for (const sz of [-1, 1]) fn(sx * dx, sz * dz, sx, sz); };
+  if (kind === 'refinery') {
+    // Mk II: blast collar round the pad, a catwalk rail behind, a tall stack with an amber and iridescent status mast
+    corners(w * 0.92, d * 0.92, (x, z, sx, sz) => { kBox(g, M.dark, 1.15, 0.5, 0.3, x - sx * 0.45, 0.28, z); kBox(g, M.dark, 0.3, 0.5, 1.15, x, 0.28, z - sz * 0.45); kBox(g, M.amber, 0.34, 0.1, 0.34, x, 0.58, z); });
+    for (let i = -3; i <= 3; i++) kCyl(g, M.steel, 0.035, 0.035, 0.55, i * w * 0.27, H * 0.56, -d * 0.98, 6);
+    kBox(g, M.ceramic, w * 1.66, 0.07, 0.34, 0, H * 0.46, -d * 0.98); kBox(g, M.dark, w * 1.66, 0.05, 0.05, 0, H * 0.66, -d * 0.98);
+    kCyl(g, M.ceramic, 0.3, 0.38, H + 0.9, -w * 0.92, (H + 0.9) / 2, -d * 0.55, 12); kRing(g, M.dark, 0.34, 0.06, -w * 0.92, H + 0.55, -d * 0.55, 0, 0, 16);
+    kRing(g, M.amber, 0.33, 0.045, -w * 0.92, H + 0.82, -d * 0.55, 0, 0, 16); kBall(g, M.iri, 0.2, -w * 0.92, H + 1.14, -d * 0.55);
+    if (mk >= 3) {   // the crystal slurry vat and the overhead gantry crane
+      const vx = w + 0.62, vh = H * 0.78;
+      kCyl(g, M.dark, 0.62, 0.7, 0.3, vx, 0.18, 0, 14); kCyl(g, M.glass, 0.5, 0.5, vh, vx, 0.3 + vh / 2, 0, 14); kCyl(g, M.iri, 0.26, 0.26, vh * 0.86, vx, 0.3 + vh * 0.43, 0, 6);
+      kCyl(g, M.steel, 0.58, 0.58, 0.18, vx, 0.36 + vh, 0, 14); kRing(g, M.violet, 0.53, 0.035, vx, 0.3 + vh * 0.55, 0, 0, 0, 20);
+      const gy = vh + 1.05;
+      for (const sz of [-1, 1]) { kBox(g, M.dark, 0.16, gy, 0.16, vx, gy / 2, sz * 0.92); kBox(g, M.dark, 0.5, 0.1, 0.24, vx, 0.05, sz * 0.92); }
+      kBox(g, M.amber, 0.22, 0.18, 2.1, vx, gy, 0); kBox(g, M.ceramic, 0.36, 0.2, 0.3, vx, gy - 0.18, 0.2); kCyl(g, M.dark, 0.025, 0.025, 0.26, vx, gy - 0.4, 0.2, 6);
+    }
+    if (mk >= 4) {   // the plasma separator ring, lit catwalks, twin flare stacks
+      const ry = H - 0.05, r = 0.95, mz = -d * 0.28;
+      kCyl(g, M.dark, 0.16, 0.24, ry - 1.5, 0, 1.5 + (ry - 1.5) / 2, mz, 8); kBall(g, M.iri, 0.26, 0, ry + 0.1, mz);
+      const spin = kSpin(g, 0, ry, mz, 0.9);
+      kRing(spin, M.iri, r, 0.11, 0, 0, 0); kRing(spin, M.cyan, r * 0.74, 0.04, 0, 0, 0, 0.18);
+      for (let i = 0; i < 3; i++) { const a = i / 3 * Math.PI * 2; kBox(spin, M.steel, r, 0.05, 0.07, Math.cos(a) * r / 2, 0, Math.sin(a) * r / 2, -a); kBox(spin, M.dark, 0.18, 0.28, 0.18, Math.cos(a) * r, 0, Math.sin(a) * r, -a); }
+      kBox(g, M.cyan, w * 1.66, 0.05, 0.08, 0, H * 0.5, -d * 0.98 + 0.19); corners(w * 0.92, d * 0.92, (x, z, sx, sz) => kBox(g, M.cyan, 0.9, 0.06, 0.08, x - sx * 0.45, 0.56, z + sz * 0.16));
+      for (const sx of [0.35, 0.72]) { const x = w * sx; kCyl(g, M.dark, 0.13, 0.18, H + 1.5, x, (H + 1.5) / 2, -d * 0.92, 8); kCyl(g, M.amber, 0, 0.19, 0.55, x, H + 1.78, -d * 0.92, 8); }
+    }
+  } else if (kind === 'power') {
+    // Mk II: transformer ribs and twin glowing Tesla coils on the roof
+    const roof = H * 0.74;
+    for (const sx of [-1, 1]) {
+      for (let i = 0; i < 4; i++) kBox(g, M.steel, 0.22, 0.75, 0.1, sx * (w + 0.55), 0.45, -0.55 + i * 0.3);
+      const x = sx * w * 0.72, z = d * 0.3;
+      kCyl(g, M.dark, 0.09, 0.13, 0.9, x, roof + 0.45, z, 8); for (let i = 0; i < 4; i++) kRing(g, M.cyan, 0.25 - i * 0.03, 0.035, x, roof + 0.25 + i * 0.2, z, 0, 0, 16); kBall(g, M.cyan, 0.18, x, roof + 1.04, z);
+    }
+    if (mk >= 3) for (const sx of [-1, 1]) { kCyl(g, M.cyan, 0.06, 0.06, roof, sx * (w + 0.75), roof / 2, d * 0.3, 6); kBox(g, M.cyan, 0.9, 0.09, 0.09, sx * (w * 0.72 + 0.34), roof, d * 0.3); }
+  } else if (kind === 'tower') {
+    const r = Math.min(w, d);
+    if (mk >= 3) {   // an armoured cooling shroud and glowing conduits up to the rim
+      kCyl(g, M.dark, r * 0.92, r * 1.08, H * 0.34, 0, H * 0.19, 0, 10, true);
+      for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2; kBox(g, M.ceramic, 0.14, H * 0.42, 0.24, Math.cos(a) * r * 1.02, H * 0.22, Math.sin(a) * r * 1.02, -a); }
+      kRing(g, M.cyan, r * 0.93, 0.05, 0, H * 0.37, 0, 0, 0, 24);
+      for (let i = 0; i < 4; i++) { const a = i / 4 * Math.PI * 2 + Math.PI / 4; kCyl(g, M.cyan, 0.06, 0.06, H * 0.62, Math.cos(a) * r * 0.78, H * 0.68, Math.sin(a) * r * 0.78, 6); }
+    }
+    if (mk >= 4) {   // a spinning containment halo held over the mouth of the tower, and two arc pylons
+      for (let i = 0; i < 3; i++) { const a = i / 3 * Math.PI * 2; kBox(g, M.dark, 0.09, 0.62, 0.09, Math.cos(a) * r * 0.86, H + 0.24, Math.sin(a) * r * 0.86); }
+      const spin = kSpin(g, 0, H + 0.56, 0, 1.6);
+      kRing(spin, M.cyan, r * 0.92, 0.08, 0, 0, 0); kRing(spin, M.iri, r * 0.62, 0.05, 0, 0.16, 0, 0.26);
+      for (let i = 0; i < 4; i++) { const a = i / 4 * Math.PI * 2; kBox(spin, M.dark, 0.16, 0.24, 0.16, Math.cos(a) * r * 0.92, 0, Math.sin(a) * r * 0.92, -a); }
+      for (const sx of [-1, 1]) { const x = sx * (r + 0.6); kCyl(g, M.dark, 0.09, 0.18, H, x, H / 2, 0, 8); kRing(g, M.cyan, 0.2, 0.04, x, H * 0.74, 0, 0, 0, 14); kRing(g, M.cyan, 0.17, 0.035, x, H * 0.86, 0, 0, 0, 14); kBall(g, M.cyan, 0.2, x, H + 0.1, 0); }
+    }
+  } else if (kind === 'barracks') {
+    // Mk II: a tactical radar on the roof, armoury pods at the sides, bay chevrons at the door
+    H *= 0.55;   // the hangar roof (the model's full height is its flagpole)
+    kCyl(g, M.steel, 0.09, 0.13, 0.7, -w * 0.5, H + 0.3, -d * 0.35, 8);
+    const dish = kSpin(g, -w * 0.5, H + 0.72, -d * 0.35, 1.2); kCyl(dish, M.ceramic, 0.62, 0.3, 0.16, 0, 0.1, 0, 14).rotation.z = 0.5; kCyl(dish, M.cyan, 0.03, 0.03, 0.42, 0.12, 0.34, 0, 6).rotation.z = 0.5;
+    for (const sx of [-1, 1]) { kBox(g, M.ceramic, 0.55, 0.85, d * 1.1, sx * (w + 0.22), 0.48, -0.1); kBox(g, M.dark, 0.6, 0.14, d * 1.16, sx * (w + 0.22), 0.96, -0.1); kBox(g, M.amber, 0.08, 0.3, 0.5, sx * (w + 0.52), 0.55, -0.1); }
+    for (let i = -1; i <= 1; i++) for (const sx of [-1, 1]) kBox(g, M.amber, 0.34, 0.05, 0.12, i * 0.78 + sx * 0.12, 0.08, d + 0.32, sx * -0.75);
+    if (mk >= 3) {   // a blast-door canopy, a holographic squad banner, floodlights
+      kBox(g, M.dark, w * 1.45, 0.26, 0.9, 0, H * 0.7, d + 0.22, 0, 0, 0.12); kBox(g, M.steel, w * 1.3, 0.09, 0.72, 0, H * 0.7 + 0.18, d + 0.2, 0, 0, 0.12); kBox(g, M.amber, w * 1.3, 0.07, 0.06, 0, H * 0.7 + 0.14, d + 0.68);
+      for (const sx of [-1, 1]) kBox(g, M.dark, 0.26, H * 0.68, 0.3, sx * w * 0.68, H * 0.34, d + 0.5);
+      kBox(g, M.holo, 1.5, 0.82, 0.02, 0, H + 0.62, d * 0.55); for (const sx of [-1, 1]) kBox(g, M.cyan, 0.5, 0.09, 0.05, sx * 0.18, H + 0.62, d * 0.55 + 0.03, 0, sx * -0.65); kBox(g, M.cyan, 1.5, 0.05, 0.05, 0, H + 1.06, d * 0.55); kBox(g, M.cyan, 1.5, 0.05, 0.05, 0, H + 0.19, d * 0.55);
+      corners(w + 0.62, d + 0.3, (x, z) => { kCyl(g, M.dark, 0.05, 0.08, H * 0.7, x, H * 0.35, z, 6); kBox(g, M.ceramic, 0.3, 0.2, 0.22, x, H * 0.72, z); });
+    }
+    if (mk >= 4) {   // a bunker face, two roof sensor turrets, a lit drop-bay gantry
+      for (const sx of [-1, 1]) { kBox(g, M.dark, w * 0.55, 0.8, 0.34, sx * w * 0.78, 0.4, d + 0.62, 0, 0, -0.28); kBox(g, M.steel, w * 0.55, 0.1, 0.4, sx * w * 0.78, 0.82, d + 0.56); kBox(g, M.cyan, w * 0.45, 0.05, 0.05, sx * w * 0.78, 0.6, d + 0.82); }
+      for (const sx of [-1, 1]) { const x = sx * w * 0.5; kCyl(g, M.dark, 0.3, 0.36, 0.3, x, H + 0.18, d * 0.2, 10); kBall(g, M.ceramic, 0.24, x, H + 0.42, d * 0.2); kBox(g, M.steel, 0.07, 0.07, 0.6, x, H + 0.44, d * 0.2 + 0.36); kBall(g, M.cyan, 0.06, x, H + 0.44, d * 0.2 + 0.68); }
+      const px = w * 0.46, pz = -d * 0.5, py = H + 0.12;
+      for (const sx of [-1, 1]) for (const sz of [-1, 1]) kBox(g, M.steel, 0.1, py * 0.45, 0.1, px + sx * 0.5, py - py * 0.22, pz + sz * 0.5);
+      kBox(g, M.dark, 1.3, 0.14, 1.3, px, py, pz); kRing(g, M.cyan, 0.5, 0.04, px, py + 0.09, pz, 0, 0, 20);
+      kCyl(g, M.ceramic, 0.24, 0.3, 0.42, px, py + 0.34, pz, 8); kCyl(g, M.amber, 0, 0.24, 0.3, px, py + 0.7, pz, 8);
+    }
+  } else if (kind === 'lab') {
+    // Mk II: a second ring of sensor dishes and violet data bands
+    const r = Math.max(w, d);
+    kRing(g, M.violet, r * 0.72, 0.055, 0, H * 0.34, 0); kRing(g, M.violet, r * 0.56, 0.045, 0, H * 0.52, 0);
+    for (let i = 0; i < 4; i++) { const a = i / 4 * Math.PI * 2 + Math.PI / 4, x = Math.cos(a) * (r + 0.28), z = Math.sin(a) * (r + 0.28); kCyl(g, M.steel, 0.05, 0.07, H * 0.42, x, H * 0.21, z, 6); const dsh = kCyl(g, M.ceramic, 0.36, 0.16, 0.12, x, H * 0.44, z, 12); dsh.rotation.set(Math.sin(a) * 0.7, 0, -Math.cos(a) * 0.7); kBall(g, M.violet, 0.08, x, H * 0.52, z); }
+    if (mk >= 3) {   // three orbital collector fins and a floating core crystal
+      for (let i = 0; i < 3; i++) {
+        const fin = new THREE.Group(); fin.rotation.y = -(i / 3 * Math.PI * 2 + 0.3); g.add(fin);
+        const x = r * 0.92, y = H * 0.66, h = H * 0.34;
+        const blade = kCyl(fin, M.ceramic, 0.03, 0.46, h, x, y, 0, 4); blade.scale.z = 0.22; blade.rotation.z = -0.3;
+        const lit = kCyl(fin, M.violet, 0.01, 0.2, h * 0.72, x, y, 0, 4); lit.scale.z = 0.62; lit.rotation.z = -0.3;
+        kBox(fin, M.dark, x - r * 0.3, 0.07, 0.07, (x + r * 0.3) / 2, y - h * 0.22, 0);
+      }
+      const core = kSpin(g, 0, H + 0.95, 0, 1.3); const c = new THREE.Mesh(new THREE.OctahedronGeometry(0.46), M.violet); c.scale.y = 1.6; core.add(c); core.userData.bob = 0.14;
+    }
+    if (mk >= 4) {   // counter-turning holo rings and a tall lit crown
+      const a = kSpin(g, 0, H + 0.95, 0, 1.0), b = kSpin(g, 0, H + 0.95, 0, -1.4);
+      kRing(a, M.cyan, 1.3, 0.05, 0, 0, 0, 0.42); kRing(b, M.violet, 1.02, 0.05, 0, 0, 0, -0.5);
+      kRing(g, M.gold, r * 0.62, 0.07, 0, H * 0.9, 0);
+      for (let i = 0; i < 6; i++) { const q = i / 6 * Math.PI * 2; kCyl(g, M.cyan, 0, 0.11, 1.15, Math.cos(q) * r * 0.62, H * 0.9 + 0.62, Math.sin(q) * r * 0.62, 5); }
+    }
+  } else if (kind === 'hq') {
+    // Mk II: heavy corner bastions and antenna masts
+    const R = Math.max(w, d);
+    for (let i = 0; i < 4; i++) {
+      const a = i / 4 * Math.PI * 2 + Math.PI / 4, x = Math.cos(a) * (R + 0.15), z = Math.sin(a) * (R + 0.15);
+      kBox(g, M.ceramic, 1.05, 1.2, 1.05, x, 0.6, z, -a); kBox(g, M.dark, 1.2, 0.22, 1.2, x, 1.3, z, -a); kBox(g, M.dark, 1.3, 0.3, 1.3, x, 0.15, z, -a); kBox(g, M.amber, 0.5, 0.1, 0.06, x * 1.11, 0.85, z * 1.11, -a + Math.PI / 2);
+      kCyl(g, M.steel, 0.035, 0.07, H * 0.62, x, 1.4 + H * 0.31, z, 6); kBall(g, M.cyan, 0.12, x, 1.4 + H * 0.63, z);
+    }
+    // the model's top: a command deck in front (the cannon's), a radar at the back right, octagonal eaves all round
+    const E = R * 0.8, bx = -0.8, bz = -1.96, roof = roofY(bx, bz);
+    if (mk >= 3) {   // a raised bridge deck at the back of the roof, twin comm dishes, gold and cyan trim
+      kBox(g, M.dark, 2.2, 0.3, 1.1, bx, roof + 0.15, bz); kBox(g, M.ceramic, 2.4, 0.62, 1.2, bx, roof + 0.61, bz); kBox(g, M.cyan, 2.1, 0.2, 0.05, bx, roof + 0.66, bz + 0.62);
+      kBox(g, M.gold, 2.56, 0.1, 1.34, bx, roof + 0.97, bz);
+      for (const sx of [-1, 1]) { const x = sx * E * 0.82, y = roofY(x, 0); kCyl(g, M.steel, 0.08, 0.1, 0.7, x, y + 0.3, 0, 8); const sp = kSpin(g, x, y + 0.72, 0, sx * 0.9); kCyl(sp, M.ceramic, 0.55, 0.24, 0.16, 0, 0.1, 0, 14).rotation.x = 0.7; kBall(sp, M.cyan, 0.08, 0, 0.3, 0.2); }
+      kRing(g, M.gold, R * 0.95, 0.07, 0, 0.42, 0, 0, 0, 8);
+    }
+    if (mk >= 4) {   // the Citadel Crown: a gold band with eight points round the eaves, lit posts on the command deck, a beacon spire
+      const cr = R * 0.95, cy = H * 0.49;
+      kRing(g, M.gold, cr, 0.13, 0, cy, 0, 0, 0, 8); kRing(g, M.cyan, cr, 0.055, 0, cy - 0.22, 0, 0, 0, 8);
+      for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2, x = Math.cos(a) * cr, z = Math.sin(a) * cr; kCyl(g, M.gold, 0, 0.2, 0.78, x, cy + 0.48, z, 4); kBall(g, M.cyan, 0.09, x, cy + 0.92, z); kBox(g, M.dark, 0.34, 0.34, 0.34, x, cy, z, -a); }
+      for (const [x, z] of [[-1.55, 0.95], [1.55, 0.95], [-1.45, 3.0], [1.45, 3.0]]) { const y = roofY(x, z); kBox(g, M.gold, 0.26, 0.24, 0.26, x, y + 0.12, z); kBall(g, M.cyan, 0.11, x, y + 0.34, z); }
+      const base = roof + 1.0, top = base + 2.3;
+      kCyl(g, M.gold, 0.34, 0.44, 0.24, bx, base + 0.12, bz, 8); kCyl(g, M.steel, 0.07, 0.2, top - base, bx, (top + base) / 2, bz, 8); kBall(g, M.cyan, 0.3, bx, top + 0.18, bz);
+      const halo = kSpin(g, bx, top - 0.32, bz, 1.1); kRing(halo, M.cyan, 0.58, 0.045, 0, 0, 0, 0.2); kRing(halo, M.gold, 0.42, 0.035, 0, 0.24, 0, -0.25);
+    }
+  }
+  return mergeStaticByMaterial(g);
+}
+// a turret's parts: the ones on the gun turn with it, the bunker stays on the ground
+function turretKit(mk, head) {
+  const g = new THREE.Group(), M = kitMats();
+  if (head) {
+    for (const sx of [-1, 1]) { kBox(g, M.ceramic, 0.14, 0.66, 0.96, sx * 0.84, 0.06, 0.2, 0, sx * -0.22); kBox(g, M.dark, 0.16, 0.08, 1.0, sx * 0.91, 0.42, 0.2, 0, sx * -0.22); kBox(g, M.dark, 0.34, 0.34, 0.5, sx * 0.26, 0.04, 0.98); }
+    kBox(g, M.ceramic, 1.12, 0.1, 0.44, 0, 0.42, 0.62, 0, 0, 0.3);
+    if (mk >= 3) {
+      for (const sx of [-1, 1]) { const drum = kCyl(g, M.dark, 0.34, 0.34, 0.36, sx * 1.12, -0.02, -0.28, 12); drum.rotation.z = Math.PI / 2; const cap = kCyl(g, M.amber, 0.13, 0.13, 0.4, sx * 1.13, -0.02, -0.28, 8); cap.rotation.z = Math.PI / 2; kBox(g, M.steel, 0.24, 0.42, 0.8, sx * 0.72, -0.24, -0.34); }
+      kBox(g, M.dark, 0.24, 0.24, 0.62, 0, 0.72, 0.16); kCyl(g, M.cyan, 0.09, 0.09, 0.08, 0, 0.72, 0.5, 10).rotation.x = Math.PI / 2;
+    }
+    if (mk >= 4) for (const sx of [-1, 1]) for (const z of [1.3, 1.52, 1.74]) { const c = new THREE.Mesh(new THREE.TorusGeometry(0.19, 0.035, 6, 16), M.cyan); c.position.set(sx * 0.26, 0.04, z); g.add(c); }
+  } else if (mk >= 4) {
+    // one closed octagon wall (the eight faces meet), a steel cap, a lit slit on every other face
+    for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2 + Math.PI / 8, x = Math.cos(a), z = Math.sin(a); kBox(g, M.dark, 0.26, 0.46, 1.28, x * 1.5, 0.23, z * 1.5, -a); kBox(g, M.steel, 0.3, 0.07, 1.3, x * 1.5, 0.49, z * 1.5, -a); if (i % 2 === 0) kBox(g, M.cyan, 0.04, 0.07, 0.54, x * 1.65, 0.28, z * 1.65, -a); }
+  }
+  return mergeStaticByMaterial(g);
+}
+// a building's half width, depth and height, read once from its own model (not its pick shape, its shadow or its parts above)
+const _kbox = new THREE.Box3(), _kb = new THREE.Box3(), _kv = new THREE.Vector3();
+function kitSize(obj) {
+  if (obj.userData.kitSize) return obj.userData.kitSize;
+  obj.updateWorldMatrix(true, true);
+  _kbox.makeEmpty();
+  const walk = o => {
+    if (/^(mkKit|hqEmitter|hqPdTurret|hqEvolution)$/.test(o.name) || o.userData.scaffold) return;
+    const m = o.material;
+    if (o.isMesh && o.visible && m && !Array.isArray(m) && m.visible !== false && !m.transparent && o.geometry) { if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); _kbox.union(_kb.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld)); }
+    for (const c of o.children) walk(c);
+  };
+  walk(obj);
+  if (_kbox.isEmpty()) return null;
+  obj.getWorldPosition(_kv);
+  const k = obj.scale.x || 1;
+  const size = { w: Math.max(_kbox.max.x - _kv.x, _kv.x - _kbox.min.x) / k, d: Math.max(_kbox.max.z - _kv.z, _kv.z - _kbox.min.z) / k, H: (_kbox.max.y - _kv.y) / k };
+  if (!(size.H > 0.6)) return null;   // its model is not in yet
+  return (obj.userData.kitSize = size);
+}
+// the size a kit is drawn to: a building's pad is wider than what stands on it
+const KIT_FIT = { refinery: [2.3, 2.0], barracks: [2.0, 1.75], lab: [1.9, 1.9], power: [1.45, 1.45], tower: [1.2, 1.2], hq: [3.6, 3.6] };
+const kitSpins = new Set();
+function setKit(host, kind, mk) {
+  if (!host) return;
+  const have = host.userData.kit;
+  if (have && have.mk === mk && have.kind === kind && have.g.parent === host) return;
+  if (have) { have.g.traverse(o => { if (o.name === 'kspin') kitSpins.delete(o); if (o.isMesh && o.geometry) o.geometry.dispose(); }); if (have.g.parent) have.g.parent.remove(have.g); host.userData.kit = null; }
+  if (!(mk >= 2)) return;
+  const sz = kitSize(host); if (!sz) return;
+  const fit = KIT_FIT[kind];
+  const g = buildingKit(kind, mk, Math.min(sz.w, fit[0]), Math.min(sz.d, fit[1]), sz.H, kind === 'hq' ? (x, z) => roofAt(host, x, z) : null);
+  g.name = 'mkKit'; g.traverse(o => { o.raycast = () => {}; if (o.name === 'kspin') { o.userData.y0 = o.position.y; kitSpins.add(o); } });
+  host.add(g); host.userData.kit = { g, mk, kind };
+}
+function setTurretKit(tm, mk) {
+  const have = tm.userData.kit;
+  if (have && have.mk === mk) return;
+  if (have) for (const g of have.parts) { g.traverse(o => { if (o.isMesh && o.geometry) o.geometry.dispose(); }); if (g.parent) g.parent.remove(g); }
+  tm.userData.kit = null;
+  if (!(mk >= 2)) return;
+  const head = tm.getObjectByName('turretHead'), parts = [];
+  for (const [at, isHead] of [[head, true], [tm, false]]) {
+    if (!at) continue;
+    const g = turretKit(mk, isHead); g.name = 'mkKit'; g.traverse(o => { o.raycast = () => {}; }); at.add(g); parts.push(g);
+  }
+  tm.userData.kit = { mk, parts };
+}
+const bldMk = (s, id) => SNS.mkOf(SNS.buildingLevel(s, id));
+function frameTiers(s, op, dt, t) {
+  if (!SNS.mkOf) return;
+  const still = allStill(), L = SNS.activeLayout(s);
+  if (!op) {
+    for (const id of ['refinery', 'barracks', 'lab']) { const o = baseObjs[id]; if (o && !o.seat) setKit(o.g, id, L[id] && L[id].status === 'built' ? bldMk(s, id) : 1); }
+    if (homeHq) setKit(homeHq.g, 'hq', bldMk(s, 'hq'));
+  }
+  for (const v of geyserList) { const mk = op ? 1 : bldMk(s, 'power'); if (v.mesh) setKit(v.mesh, 'power', mk); if (v.bank) setKit(v.bank, 'tower', mk); }
+  if (!still) for (const o of kitSpins) { o.rotation.y += dt * o.userData.speed; if (o.userData.bob) o.position.y = o.userData.y0 + Math.sin(t * 1.7) * o.userData.bob; }
+}
+
+// ---------------------------------------------------------------- a building being upgraded: scaffolding, welding, its time
+const SITE = {}, _siteV = new THREE.Vector3(), _weldD = new THREE.Vector3(), _weldUp = new THREE.Vector3(0, 1, 0);
+let _scafMats = null;
+function scaffold(w, d, H) {
+  const g = new THREE.Group(), M = kitMats(), h = Math.max(1.6, Math.min(4.4, H * 0.86));
+  for (const sx of [-1, 0, 1]) for (const sz of [-1, 0, 1]) { if (!sx && !sz) continue; kBox(g, M.dark, 0.1, h, 0.1, sx * w, h / 2, sz * d); kBox(g, M.amber, 0.14, 0.1, 0.14, sx * w, h + 0.05, sz * d); }
+  for (const y of [h * 0.48, h * 0.92]) {
+    for (const sz of [-1, 1]) kBox(g, M.steel, w * 2, 0.07, 0.07, 0, y, sz * d);
+    for (const sx of [-1, 1]) kBox(g, M.steel, 0.07, 0.07, d * 2, sx * w, y, 0);
+  }
+  kBox(g, M.amber, w * 2, 0.05, 0.36, 0, h * 0.48 - 0.05, d + 0.12);
+  for (const sx of [-1, 1]) { const len = Math.hypot(d * 2, h * 0.48); const b = kBox(g, M.steel, 0.05, 0.05, len, sx * w, h * 0.24, 0); b.rotation.x = Math.atan2(h * 0.48, d * 2) * sx; }
+  return mergeStaticByMaterial(g);
+}
+function dropSite(key) {
+  const r = SITE[key]; if (!r) return;
+  if (r.g) { r.g.traverse(o => { if (o.isMesh && o.geometry) o.geometry.dispose(); }); if (r.g.parent) r.g.parent.remove(r.g); }
+  if (r.el) r.el.remove();
+  delete SITE[key];
+}
+function siteHost(s, op, j) {
+  if (j.strip) return null;
+  if (baseTurretObjs[j.id]) return { obj: baseTurretObjs[j.id], w: 1.45, d: 1.45, H: 2.0 };
+  if (j.id === 'power') { const v = geyserList[0]; if (!v || !v.mesh) return null; const sz = kitSize(v.mesh) || { H: 3.2 }; return { obj: v.g, w: 1.7, d: 1.7, H: sz.H }; }
+  const o = j.id === 'hq' ? homeHq : baseObjs[j.id]; if (!o) return null;
+  const sz = kitSize(o.g) || { w: 2.2, d: 2, H: 3 }, fit = KIT_FIT[j.id] || [2.4, 2.2];
+  return { obj: o.g, w: Math.min(sz.w, fit[0]) + 0.3, d: Math.min(sz.d, fit[1]) + 0.3, H: sz.H * (o.g.scale.x || 1) };
+}
+const clock = secs => `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`;
+function frameUpgradeSites(s, op, t) {
+  const seen = {};
+  const still = allStill();
+  const jobs = SNS.builderJobs && s.transit <= 0 && !op?.offline ? SNS.builderJobs(s) : [];
+  for (const j of jobs) {
+    if (!j.upgrade) continue;
+    const h = siteHost(s, op, j); if (!h) continue;
+    seen[j.key] = 1;
+    let r = SITE[j.key];
+    if (!r) r = SITE[j.key] = { g: null, el: null, next: 0, text: '' };
+    h.obj.getWorldPosition(_siteV);
+    const x = _siteV.x, z = _siteV.z, y = _siteV.y;
+    if (!r.g || r.g.parent !== sectorGroup) { r.g = scaffold(h.w, h.d, h.H); r.g.userData.scaffold = true; r.g.traverse(o => { o.raycast = () => {}; }); sectorGroup.add(r.g); }
+    r.g.position.set(x, y, z);
+    const job = SNS.upJob(s, j.id);
+    if (job) {
+      if (!r.el || !r.el.isConnected) { r.el = mkLabel('node upjob'); r.text = ''; }
+      const text = `Upgrading Lv.${job.from + 1} · ${clock(Math.max(0, Math.ceil(job.left)))}`;
+      if (text !== r.text) r.el.textContent = r.text = text;
+      place(r.el, _siteV.set(x, y + Math.max(2.4, Math.min(5.6, h.H + 0.5)), z), 0);
+    }
+    // its Hauler welds: a beam to the nearest face and a burst of sparks now and then
+    const w = s.workers && s.workers.list.find(q => q.key === j.key);
+    if (w && w.state === 'building') {
+      const dx = w.x - x, dz = w.z - z, k = Math.min(1, Math.min(h.w / Math.max(1e-3, Math.abs(dx)), h.d / Math.max(1e-3, Math.abs(dz))));
+      const hx = x + dx * k, hz = z + dz * k, hy = y + 0.9 + (still ? 0 : Math.sin(t * 2.3 + w.walkT) * 0.45);
+      const flick = still ? 0.9 : 0.6 + 0.4 * Math.random();
+      _weldD.set(hx - w.x, hy - y - 0.95, hz - w.z);
+      const len = Math.max(0.05, _weldD.length());
+      _weldD.divideScalar(len);
+      for (const [r0, color, o] of [[0.11, 0x22d3ee, 0.4], [0.04, 0xe0f7ff, 0.95]]) {
+        const beam = effectMesh(workerFxGroup, 'Cylinder', [r0, r0, len, 5], { color, transparent: true, opacity: o * flick, depthWrite: false, blending: THREE.AdditiveBlending });
+        beam.position.set((w.x + hx) / 2, (y + 0.95 + hy) / 2, (w.z + hz) / 2); beam.quaternion.setFromUnitVectors(_weldUp, _weldD);
+      }
+      const arc = effectMesh(workerFxGroup, 'Octahedron', [0.13 + 0.09 * flick], { color: 0xbfefff, transparent: true, opacity: 0.9 * flick, depthWrite: false, blending: THREE.AdditiveBlending });
+      arc.position.set(hx, hy, hz); if (!still) arc.rotation.set(t * 9, t * 13, 0);
+      const halo = effectMesh(workerFxGroup, 'Sphere', [0.3 + 0.14 * flick, 8, 6], { color: 0xff9a1f, transparent: true, opacity: 0.26 * flick, depthWrite: false, blending: THREE.AdditiveBlending });
+      halo.position.set(hx, hy, hz);
+      if (!still && vfx && t >= r.next) { r.next = t + 0.12 + Math.random() * 0.2; vfxSparks(hx, hy, hz, 0xffb020, 10, 4.2); }
+    }
+  }
+  for (const key in SITE) if (!seen[key]) dropSite(key);
+}
+
+// ---------------------------------------------------------------- an upgrade is done: the building shows it
+const UPDONE = [];
+function upgradeDone(ev) { UPDONE.push(ev); if (UPDONE.length > 6) UPDONE.shift(); }
+function frameUpgradeDone(s, op, t) {
+  if (!UPDONE.length) return;
+  const ev = UPDONE.shift();
+  if ((ev.baseId || 'hq') !== (op ? op.id : 'hq')) return;
+  let x = 0, z = 0, y = 4, obj = null, foot = 3;
+  if (ev.turret) { const tm = baseTurretObjs[ev.id]; if (!tm) return; x = tm.position.x; z = tm.position.z; y = 3.2; obj = tm; foot = 1.8; }
+  else if (ev.id === 'power') { const v = geyserList[0]; if (!v) return; x = v.g.position.x; z = v.g.position.z; y = 5.2; foot = 2.4; obj = v.mesh; }
+  else if (ev.id === 'hq') { y = 7.2; foot = 5.2; }
+  else { const o = baseObjs[ev.id]; if (!o) return; x = o.g.position.x; z = o.g.position.z; y = 5; obj = o.g; }
+  const newLook = !ev.turret && ev.mk > SNS.mkOf(ev.lvl - 1) || ev.turret && ev.mk > SNS.mkOf(ev.lvl - 1);
+  momentTag(x, y, z, ev.name.toUpperCase(), newLook ? 'MK ' + ['I', 'II', 'III', 'IV'][ev.mk - 1] : 'LV.' + ev.lvl, newLook ? 2.8 : 2.0, t, ev.id);
+  const still = !!(reducedMotionQ && reducedMotionQ.matches);
+  if (vfx) { vfxRing(x, z, 0.6, foot + 1.4, OWN_RING, 0.7, 0.85, 0.2, 0.6); if (newLook) { vfxRing(x, z, 0.4, foot + 3.2, 0x67e8f9, 1.1, 0.7, 0.35, 2.6); vfxRing(x, z, 0.4, foot + 0.8, 0xffffff, 0.9, 0.55, 1.2, 3.4); } }
+  if (obj && obj.userData) bldPulse(obj, ev.turret ? 'turret:' + ev.id : 'b:' + ev.id);
+  if (!still && vfx) for (let i = 0; i < (newLook ? 28 : 12); i++) { const a = i / (newLook ? 28 : 12) * 6.283 + Math.random() * 0.3, r = foot * (0.7 + Math.random() * 0.35); vfxEmit({ x: x + Math.cos(a) * r, y: 0.4 + Math.random() * 0.5, z: z + Math.sin(a) * r, vy: 2.6 + Math.random() * 2.2, drag: 0.96, life: 0.9 + Math.random() * 0.5, s0: 0.34, s1: 0.06, c0: 0xffffff, c1: TEAM.glow }); }
+  UPG.host[ev.id] = t; UPG.last = null;   // the small "Level" tag for an engine that rose does not follow this one
+}
+
+// ---------------------------------------------------------------- a Supply Pod goes (1.0.5, ruling 467-C)
+// Claimed: a 55 ms swell with a bright flash, then the burst (rings, droplets, four shell pieces, diamonds for a Beryl) and what it
+// paid rising from the spot. Out of time: it draws back up and is gone. With "Reduced" motion only the ring and the reward.
+const POD_SWELL = 0.055, POD_BURST = 0.45, podFx = [], podGains = [], _podV = new THREE.Vector3();
+let _podKit = null;
+const podKit = () => _podKit || (_podKit = {
+  shard: markShared(new THREE.OctahedronGeometry(0.46, 0)), gem: markShared(new THREE.OctahedronGeometry(0.2, 0)),
+  flash: markShared(new THREE.SphereGeometry(1.25, 14, 10)), shell: matArmor(0xd97706, 0xffd23a),
+});
+function podGone(po, pop) {
+  po.g.remove(po.hit); po.hit.geometry.dispose(); po.hit.material.dispose();   // it can't be tapped twice
+  const f = { po, pop, t: 0, y: po.g.position.y, by: po.bodyGrp.position.y, burst: false, bits: [], flash: null };
+  po.chute.visible = false;
+  if (!pop) po.beam.visible = po.cyanBeam.visible = false;
+  else if (!allStill()) {
+    f.flash = new THREE.Mesh(podKit().flash, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending }));
+    f.flash.position.set(po.g.position.x, f.y + f.by + 1.15, po.g.position.z); f.flash.raycast = () => {};
+    sectorGroup.add(f.flash);
+  }
+  podFx.push(f);
+}
+function podBurst(f) {
+  const x = f.po.g.position.x, z = f.po.g.position.z, y = f.y + f.by + 1.15, K = podKit(), still = allStill(), beryl = f.pop.beryl > 0;
+  f.po.g.visible = false;
+  vfxRing(x, z, 0.6, 3.6, 0xffd23a, 0.42, 0.95, y); vfxRing(x, z, 0.8, 4.4, 0xffd23a, 0.5, 0.55, 0.16);
+  if (beryl) { vfxRing(x, z, 0.3, 3.0, 0x67e8f9, 0.6, 0.95, y + 0.2, 1.2); vfxRing(x, z, 0.5, 5.2, 0x67e8f9, 0.75, 0.6, 0.18); }
+  podGain(x, y + 0.6, z, f.pop);
+  if (still) return;
+  for (let i = 0; i < 12; i++) {   // glossy droplets
+    const a = i / 12 * Math.PI * 2 + Math.random() * 0.4, v = 5 + Math.random() * 2.5;
+    vfxEmit({ x, y, z, vx: Math.cos(a) * v, vy: 1.5 + Math.random() * 3, vz: Math.sin(a) * v, g: 11, drag: 0.9, life: 0.34 + Math.random() * 0.1, s0: 0.55, s1: 0.05, c0: 0xffffff, c1: i % 2 ? 0x2ad4ff : 0xffd23a });
+  }
+  const bit = (geo, mat, size, a, v, up, g) => { const m = new THREE.Mesh(geo, mat); m.position.set(x + Math.cos(a) * 0.4, y, z + Math.sin(a) * 0.4); m.rotation.set(a, a * 2, 0); m.raycast = () => {}; sectorGroup.add(m); f.bits.push({ m, size, vx: Math.cos(a) * v, vy: up, vz: Math.sin(a) * v, g }); return m; };
+  for (let i = 0; i < 4; i++) bit(K.shard, K.shell, 1, i / 4 * Math.PI * 2 + 0.5, 4.6, 3.4, 12);
+  if (beryl) for (let i = 0; i < 8; i++) bit(K.gem, kitMats().cyan, 1.3, i / 8 * Math.PI * 2, 5.4, 1.2, 0).scale.y = 1.7;
+}
+function podGain(x, y, z, pop) {
+  const el = mkLabel('node podgain');
+  el.innerHTML = `<b>${pop.kind === 'data' && pop.data > 0 ? `+${dropTxt(pop.data)} Data` : `+${dropTxt(pop.alloy)} Alloy`}</b>${pop.beryl > 0 ? `<i>+${pop.beryl} Beryl</i>` : ''}`;
+  podGains.push({ el, x, y, z, t: 0 });
+}
+function podDone(f) {
+  for (const b of f.bits) sectorGroup.remove(b.m);
+  if (f.flash) { sectorGroup.remove(f.flash); f.flash.material.dispose(); }
+  disposeTree(f.po.g);
+}
+function clearPodFx() {
+  for (const f of podFx.splice(0)) podDone(f);
+  for (const g of podGains.splice(0)) g.el.remove();
+}
+function framePodFx(dt) {
+  for (let i = podFx.length - 1; i >= 0; i--) {
+    const f = podFx[i], g = f.po.g, body = f.po.bodyGrp; f.t += dt;
+    if (!f.pop) {   // out of time: drawn back up
+      const k = 1 - f.t / 0.6;
+      if (k > 0 && !allStill()) { g.scale.setScalar(k); g.position.y = f.y + (1 - k) * 1.6; continue; }
+    } else {
+      if (f.t < POD_SWELL && !allStill()) {   // the swell, about the pod's middle
+        const u = f.t / POD_SWELL, k = 1 + 0.32 * u;
+        body.scale.setScalar(k); body.position.y = f.by + 1.15 * (1 - k);
+        if (f.flash) { f.flash.scale.setScalar(0.8 + 0.4 * u); f.flash.material.opacity = 0.75 * u; }
+        continue;
+      }
+      if (!f.burst) { f.burst = true; podBurst(f); }
+      const k = 1 - (f.t - POD_SWELL) / (POD_BURST - POD_SWELL);
+      if (k > 0 && !allStill()) {
+        if (f.flash) { f.flash.scale.setScalar(1.2 + (1 - k)); f.flash.material.opacity = 0.75 * Math.max(0, 1 - (1 - k) * 4); }
+        for (const b of f.bits) { b.m.position.x += b.vx * dt; b.m.position.y += b.vy * dt; b.m.position.z += b.vz * dt; b.vy -= b.g * dt; b.m.rotation.x += dt * 9; b.m.rotation.y += dt * 7; b.m.scale.set(b.size * k, b.size * k * (b.g ? 1 : 1.7), b.size * k); }
+        continue;
+      }
+    }
+    podDone(f); podFx.splice(i, 1);
+  }
+  const still = allStill();
+  for (let i = podGains.length - 1; i >= 0; i--) {
+    const q = podGains[i]; q.t += dt;
+    if (q.t >= DROP_POP.life) { q.el.remove(); podGains.splice(i, 1); continue; }
+    place(q.el, _podV.set(q.x, q.y + (still ? 0.2 : dropUp(q.t / DROP_POP.life)) * DROP_POP.rise, q.z), 0, true);
+    q.el.style.opacity = dropFade(q.t).toFixed(2);
+  }
+}
+
 function frameBase(s, selInfo, c, dt, t) {
   lastBaseState = s;
   if (LOOK) frameMomentTags(t);   // they take their place first; a neighbour's label that would touch one stays away meanwhile
@@ -15332,18 +15736,20 @@ function frameBase(s, selInfo, c, dt, t) {
   if (lodeObj) {
     // the Haulers' trips are presentation: income counts every Hauler whether it's drawn or not
     const nHarv = Math.max(0, Math.floor(rigsNow?.harv || 0));
-    syncLodeYard(lodeObj, SNS.activeLayout(s), t, nHarv, paused, s.transit > 0, s);
+    const away = ws && ws.baseId === (s.activeBase || 'home') ? ws.list.length : 0;   // Haulers out building (1.0.5)
+    const busy = paused || !SNS.busyHaulers ? 0 : Math.min(nHarv, SNS.busyHaulers(s, siteId));
+    syncLodeYard(lodeObj, SNS.activeLayout(s), t, Math.max(0, nHarv - away), paused, s.transit > 0, s);
     if (labelEls.mineral_line) {
       // the real count, one vein at a time (text rebuilt only when it changes); a vein that has just filled stands in gold for two seconds
       const lab = labelEls.mineral_line, cap = SNS.rigCap ? SNS.rigCap(!!op, 'harv') : 0, V = lodeObj.veins || [], F = lineFill(nHarv, V.map(v => v.cap));
       const gold = lineGold(veinLine, siteId, F.full, t, () => lineChime('saturate_vein')), all = !V.length || (gold < 0 && nHarv >= cap), v = all ? null : V[gold < 0 ? F.i : gold];
-      const mKey = `${all ? 'a' : gold < 0 ? F.i : 'g' + gold}|${nHarv}/${cap}${paused ? 'p' : ''}`;
+      const mKey = `${all ? 'a' : gold < 0 ? F.i : 'g' + gold}|${nHarv}/${cap}${paused ? 'p' : ''}|${busy}`;
       if (lab._k !== mKey) {
         lab._k = mKey;
-        lab.textContent = (all ? `Alloy Lodes · ${nHarv}/${cap}` : gold < 0 ? `Vein ${F.i + 1} · ${F.on}/${F.cap}` : `Vein ${gold + 1} · ${v.cap}/${v.cap}`) + ` Hauler${cap === 1 ? '' : 's'}${paused ? ' · paused' : ''}`;
+        lab.textContent = busy ? `Alloy Lodes · ${nHarv - busy}/${cap} Hauler${cap === 1 ? '' : 's'} (${busy} building)` : (all ? `Alloy Lodes · ${nHarv}/${cap}` : gold < 0 ? `Vein ${F.i + 1} · ${F.on}/${F.cap}` : `Vein ${gold + 1} · ${v.cap}/${v.cap}`) + ` Hauler${cap === 1 ? '' : 's'}${paused ? ' · paused' : ''}`;
         lab.classList.toggle('gold', gold >= 0);
       }
-      if (gold >= 0 || plateFor(selBase, 'hq', 'refinery')) { const V0 = v || V[0]; if (V0 && V0.at) placeFirst(lab, V0.at, t); else place(lab, lodeObj.labelAt, 0.9); } else if (lab.style.display !== 'none') lab.style.display = 'none';
+      if (gold >= 0 || busy || plateFor(selBase, 'hq', 'refinery')) { const V0 = v || V[0]; if (V0 && V0.at) placeFirst(lab, V0.at, t); else place(lab, lodeObj.labelAt, 0.9); } else if (lab.style.display !== 'none') lab.style.display = 'none';
     }
   }
   {
@@ -15484,7 +15890,7 @@ function frameBase(s, selInfo, c, dt, t) {
       if (ci > 0) RB.cell.instanceMatrix.needsUpdate = true;
     }
   }
-  frameDropPops(dt, !!(reducedMotionQ && reducedMotionQ.matches));
+  frameDropPops(dt, allStill());
 
   const selObj = selBase ? (baseObjs[selBase] ? baseObjs[selBase].g : baseTurretObjs[selBase] || null) : null;
   ringSel.visible = !!selObj && s.transit <= 0;
@@ -15576,10 +15982,13 @@ function frameBase(s, selInfo, c, dt, t) {
         }
       }
       po.band.rotation.z = t * 2.4 + pi;
-      po.ring.scale.setScalar(1 + Math.sin(t * 5 + pi) * 0.14);
+      const leaving = landed && pod.ttl <= 10, warn = !leaving ? 0 : allStill() ? 1 : 0.5 + 0.5 * Math.sin(t * 9);   // about to leave
+      po.ring.scale.setScalar(1 + Math.sin(t * 5 + pi) * 0.14 + 0.28 * warn);
+      po.ring.material.opacity = leaving ? 0.45 + 0.5 * warn : 0.85;
+      po.bodyGrp.scale.setScalar(1 + 0.09 * warn);
       po.ringIn.scale.setScalar(1 + Math.cos(t * 4.2 + pi) * 0.10);
       po.beam.material.opacity = (0.16 + Math.sin(t * 4.5 + pi) * 0.09) * (landed ? 1 : 0.45);
-      po.cyanBeam.material.opacity = (0.18 + Math.cos(t * 5.2 + pi) * 0.10) * (landed ? 1 : 0.5);
+      po.cyanBeam.material.opacity = (0.18 + Math.cos(t * 5.2 + pi) * 0.10) * (landed ? 1 : 0.5) + 0.3 * warn;
       const plab = labelEls[po.labKey];
       if (plab) {
         const pTxt = homeKind !== 'land' ? '★ Collect' : `★ Supply Pod${podsList.length > 1 ? ' #' + (pi + 1) : ''}`;   // on a phone one word: what a tap does
@@ -15591,14 +16000,16 @@ function frameBase(s, selInfo, c, dt, t) {
   for (const pid in supplyPodObjs) {
     if (!seenPods.has(pid)) {
       const po = supplyPodObjs[pid];
-      disposeTree(po.g);
       if (labelEls[po.labKey]) { labelEls[po.labKey].remove(); delete labelEls[po.labKey]; }
       delete supplyPodObjs[pid];
+      podGone(po, s.podPops && s.podPops.find(q => q.id === pid));
     }
   }
+  if (s.podPops && s.podPops.length) s.podPops.length = 0;
+  if (sectorGroup) framePodFx(dt);
   supplyPodObj = podsList[0] ? (supplyPodObjs[podsList[0].id] || null) : null;
 
-  // Riggers: construction, otherwise waiting by the Hub
+  // The Haulers out building (1.0.5: they took the two Riggers' place)
   if (ws && workerFxGroup) {
     const seenW = new Set();
     for (const w of ws.list) {
@@ -15645,7 +16056,7 @@ function frameBase(s, selInfo, c, dt, t) {
       m.rotation.x = -Math.PI / 2; m.position.set(gl.x, 0.25, gl.z);
     }
   }
-  if (workerFxGroup) endEffectFrame(workerFxGroup);
+  if (workerFxGroup) { frameUpgradeSites(s, op, t); endEffectFrame(workerFxGroup); }
 
   // Sync player-placed Defense Turrets (one under construction is drawn up from the ground like the buildings)
   const placedTurrets = SNS.turretEntries ? SNS.turretEntries(s) : [];
@@ -15682,11 +16093,15 @@ function frameBase(s, selInfo, c, dt, t) {
     }
     tm.scale.set(1, 1, 1);
     bldTrack(tm, 'turret', pt, tBuilt, t);
+    // its look: the higher of its own level and what its barrels already earned from Rifling, Drills and the Squad Drill
+    if (SNS.mkOf) setTurretKit(tm, tBuilt && !occupier ? Math.max(SNS.mkOf(SNS.turretLevel(SNS.activeLayout(s)[pt.id])), turTier + 1) : 1);
   }
   for (const id in baseTurretObjs) {
     if (!seenTurrets.has(id)) { disposeTree(baseTurretObjs[id]); delete baseTurretObjs[id]; dropRelocRig(id); }
   }
   frameConstruction(s, op, dt, t);   // scan lines, welds, sweeps and Dropship builds
+  frameTiers(s, op, dt, t);   // Mk II to IV (1.0.5)
+  frameUpgradeDone(s, op, t);
 
   frameHqEmitter(s, dt, t);   // the Precision Laser's emitter: aim, recoil and heat (before the beam is drawn from it)
   // fallen raiders keep tumbling or burning even once the skirmish is over
@@ -15971,7 +16386,7 @@ function frameBase(s, selInfo, c, dt, t) {
 // flickers red, smoking, while the laser is locked out. Presentation only: one shared kit of geometry and materials (an
 // occupied relay's paint clones them), refs in a WeakMap rather than userData (Object3D.clone copies userData through
 // JSON, and the HQ's portrait is a clone), and nothing allocated per frame.
-const HQ_EM = { hover: null, seen: new WeakSet(), hold: 0, tx: 0, ty: 0, tz: 0 };
+const HQ_EM = { hover: null, seen: new WeakSet(), hold: 0, tx: 0, ty: 0, tz: 0, cmd: new THREE.Vector3(), cmdHold: 0 };
 const hqEmitters = new WeakMap(), _emHits = [], _emV = new THREE.Vector3();
 // linear, so ACES and the sRGB output keep them the beam's cyan, an amber and a red rather than washing them to white
 const EM_COOL = new THREE.Color(0x2ad4ff).convertSRGBToLinear(), EM_WARM = new THREE.Color(0xff9a1f).convertSRGBToLinear();
@@ -16021,24 +16436,153 @@ function addHqEmitter(g, x, z, o) {
   rx(techPart(bar, K.collar, K.shell, 0, 0, 1.2));
   const tip = rx(techPart(bar, K.tip, K.lens, 0, 0, 1.86));
   for (const m of [coil, tip]) { m.castShadow = false; m.userData.dmgSkip = true; }   // lit parts keep their glow through a hit flash
-  const muzzle = new THREE.Object3D(); muzzle.position.z = 1.98; bar.add(muzzle);
+  const muzzle = new THREE.Object3D(); muzzle.position.z = 1.98; muzzle.name = 'hqLaserMuzzle'; bar.add(muzzle);
   const E = { root, yaw, pitch, bar, coil, muzzle, s, pivY: 0.78 + ph, maxPit: o.maxPit || 0.5, minPit: o.minPit == null ? -0.06 : o.minPit, yawV: 0, pitV: -0.06, goal: 0.6, wait: 1, kick: 0, flash: 0 };
   hqEmitters.set(g, E);
   return E;
 }
+// ---------------------------------------------------------------- Forward Command's two weapons in a live defense (1.0.5, ruling 467-A)
+// The big roof emitter is the Command Laser: it moves and fires only on the player's strike. The gun that fires on its own is a
+// small amber point-defense turret on the same roof. No beam leaves the roof's middle or its mast.
+// the roof's height at (x, z) in the building's own units: its model only, not what stands on it
+const _roofR = new THREE.Raycaster(), _roofV = new THREE.Vector3(), _roofDn = new THREE.Vector3(0, -1, 0);
+function roofAt(g, x, z) {
+  g.updateMatrixWorld(true);
+  const solid = [];
+  const walk = o => {
+    if (/^(mkKit|hqEmitter|hqPdTurret|hqEvolution)$/.test(o.name || '')) return;
+    const m = o.material;
+    if (o.isMesh && !o.isInstancedMesh && o.visible && m && !Array.isArray(m) && m.visible !== false && !m.transparent) solid.push(o);
+    for (const c of o.children) walk(c);
+  };
+  walk(g);
+  g.localToWorld(_roofV.set(x, 0, z)); _roofV.y = 60; _roofR.set(_roofV, _roofDn);
+  const hit = _roofR.intersectObjects(solid, false)[0];
+  return hit ? g.worldToLocal(hit.point).y : 0;
+}
+let pdSlate = null;
+const hqPds = new WeakMap(), PD_AT = { x: -1.4, z: -0.62 }, PD_MAST = 1.2, PD_S = 1.3;
+function addHqPd(g) {
+  const K = kitMats(), lens = K.amber.clone(); lens.color.set(0xd96a00); lens.emissive.set(0xff5500); lens.emissiveIntensity = 0.45;
+  const M = { dark: pdSlate || (pdSlate = markShared(new THREE.MeshStandardMaterial({ color: 0x0a0f18, roughness: 0.85, metalness: 0.1 }))), steel: K.steel, amber: lens };
+  const root = new THREE.Group(); root.name = 'hqPdTurret';
+  root.position.set(PD_AT.x, roofAt(g, PD_AT.x, PD_AT.z), PD_AT.z);
+  g.add(root);
+  root.scale.setScalar(PD_S);
+  const flat = m => { m.rotation.x = Math.PI / 2; return m; };
+  techPart(root, new THREE.CylinderGeometry(0.42, 0.52, 0.18, 8), M.dark, 0, 0.09, 0);
+  techPart(root, new THREE.CylinderGeometry(0.19, 0.27, PD_MAST, 8), M.dark, 0, 0.16 + PD_MAST / 2, 0);
+  techPart(root, new THREE.CylinderGeometry(0.235, 0.235, 0.09, 8), M.amber, 0, PD_MAST - 0.08, 0);
+  const yaw = new THREE.Group(); yaw.position.y = 0.16 + PD_MAST; root.add(yaw);
+  techPart(yaw, new THREE.CylinderGeometry(0.42, 0.36, 0.14, 12), M.steel, 0, 0.07, 0);
+  for (const sx of [-1, 1]) {
+    techPart(yaw, new THREE.BoxGeometry(0.14, 0.44, 0.46), M.dark, sx * 0.34, 0.33, -0.02);
+    techPart(yaw, new THREE.BoxGeometry(0.03, 0.09, 0.28), M.amber, sx * 0.425, 0.38, -0.02);
+  }
+  const pitch = new THREE.Group(); pitch.position.y = 0.36; yaw.add(pitch);
+  techPart(pitch, new THREE.BoxGeometry(0.52, 0.36, 0.6), M.dark, 0, 0.02, -0.08);
+  techPart(pitch, new THREE.BoxGeometry(0.54, 0.06, 0.4), M.steel, 0, 0.23, -0.14);
+  techPart(pitch, new THREE.BoxGeometry(0.3, 0.12, 0.05), lens, 0, 0.06, -0.4);
+  const bar = new THREE.Group(); pitch.add(bar);
+  flat(techPart(bar, new THREE.CylinderGeometry(0.11, 0.14, 0.52, 10), M.steel, 0, 0, 0.45));
+  flat(techPart(bar, new THREE.CylinderGeometry(0.17, 0.17, 0.12, 12), M.dark, 0, 0, 0.66));
+  flat(techPart(bar, new THREE.CylinderGeometry(0.12, 0.12, 0.08, 12), lens, 0, 0, 0.75));
+  const muzzle = new THREE.Object3D(); muzzle.position.z = 0.82; muzzle.name = 'hqPdMuzzle'; bar.add(muzzle);
+  const E = { root, yaw, pitch, bar, muzzle, lens, pivY: 0.52 + PD_MAST, maxPit: 0.95, minPit: -0.2, yawV: -0.9, pitV: 0, kick: 0, flash: 0, goal: -0.9, wait: 2, aim: null, hold: 0 };
+  hqPds.set(g, E);
+  return E;
+}
+function hqAimAt(E, x, y, z) {
+  E.root.updateWorldMatrix(true, false);
+  E.root.worldToLocal(_emV.set(x, y, z));
+  return [Math.atan2(_emV.x, _emV.z), Math.max(E.minPit, Math.min(E.maxPit, Math.atan2(E.pivY - _emV.y, Math.hypot(_emV.x, _emV.z))))];
+}
+const _pdM = new THREE.Vector3(), _cmdM = new THREE.Vector3();
+// a shot of the gun that fires on its own: the small turret turns onto the raider and the tracer leaves its lens
+function hqPdFire(x, y, z) {
+  const E = homeHq && hqPds.get(homeHq.g);
+  if (!E) return null;
+  [E.yawV, E.pitV] = hqAimAt(E, x, y, z);
+  E.yaw.rotation.y = E.yawV; E.pitch.rotation.x = E.pitV; E.bar.position.z = 0;
+  E.kick = 1; E.flash = 1; E.hold = 1.4; E.goal = E.yawV;
+  E.muzzle.getWorldPosition(_pdM);
+  vfxEmit({ x: _pdM.x, y: _pdM.y, z: _pdM.z, life: 0.14, s0: 0.75, s1: 0.2, c0: 0xffffff, c1: 0xffa94d, a: 1 });
+  return _pdM;
+}
+function frameHqPd(dt) {
+  const E = homeHq && hqPds.get(homeHq.g);
+  if (!E) return;
+  if (E.hold > 0) E.hold -= dt;
+  else if (ambLevel !== 'off' && !allStill()) {   // quiet: it keeps a slow watch
+    const d = Math.atan2(Math.sin(E.goal - E.yawV), Math.cos(E.goal - E.yawV));
+    if (Math.abs(d) > 0.01) E.yawV += Math.sign(d) * Math.min(Math.abs(d), dt * 0.7);
+    else if ((E.wait -= dt) <= 0) { E.goal = E.yawV + (Math.random() < 0.5 ? -1 : 1) * (0.8 + Math.random() * 1.6); E.wait = 1.5 + Math.random() * 2.5; }
+    E.pitV += (0 - E.pitV) * (1 - Math.exp(-dt * 2));
+  }
+  E.yaw.rotation.y = E.yawV; E.pitch.rotation.x = E.pitV - E.kick * 0.09;
+  E.kick *= Math.exp(-dt * 12); E.flash *= Math.exp(-dt * 10);
+  E.bar.position.z = -0.14 * E.kick;
+  E.lens.emissiveIntensity = 0.45 + E.flash * 3.5;
+}
+// the Command Laser's beam: a wide gold sheath round a white core, from the emitter's lens to the strike
+let hqBeam = null;
+const _beamUp = new THREE.Vector3(0, 1, 0), _beamD = new THREE.Vector3();
+function hqBeamShot(a, x, y, z) {
+  if (!hqBeam) {
+    const geo = markShared(new THREE.CylinderGeometry(1, 1, 1, 10, 1, true));
+    const mat = color => markShared(new THREE.MeshBasicMaterial({ color, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+    hqBeam = { g: new THREE.Group(), outer: new THREE.Mesh(geo, mat(0xffb42e)), inner: new THREE.Mesh(geo, mat(0xfff6d5)), t: 0, life: 0.55, len: 1 };
+    hqBeam.g.add(hqBeam.outer, hqBeam.inner);
+  }
+  if (hqBeam.g.parent !== sectorGroup) sectorGroup.add(hqBeam.g);
+  _beamD.set(x, y, z).sub(a); hqBeam.len = _beamD.length(); _beamD.normalize();
+  hqBeam.g.position.copy(a).addScaledVector(_beamD, hqBeam.len / 2);
+  hqBeam.g.quaternion.setFromUnitVectors(_beamUp, _beamD);
+  hqBeam.t = hqBeam.life; hqBeam.g.visible = true;
+}
+function frameHqBeam(dt) {
+  if (!hqBeam || !hqBeam.g.visible) return;
+  hqBeam.t -= dt;
+  if (hqBeam.t <= 0) { hqBeam.g.visible = false; return; }
+  const k = hqBeam.t / hqBeam.life;
+  hqBeam.outer.scale.set(0.08 + 0.3 * k, hqBeam.len, 0.08 + 0.3 * k); hqBeam.outer.material.opacity = 0.75 * k;
+  hqBeam.inner.scale.set(0.03 + 0.1 * k, hqBeam.len, 0.03 + 0.1 * k); hqBeam.inner.material.opacity = Math.min(1, 1.6 * k);
+}
+// the player's strike: the big emitter snaps onto the point, kicks hard and fires
+function hqCannonStrike(x, y, z) {
+  const E = homeHq && hqEmitters.get(homeHq.g);
+  if (!E) return false;
+  [E.yawV, E.pitV] = hqAimAt(E, x, y, z);
+  E.yaw.rotation.y = E.yawV; E.pitch.rotation.x = E.pitV; E.bar.position.z = 0;
+  E.kick = 1.7; E.flash = 1;
+  HQ_EM.cmd.set(x, y, z); HQ_EM.cmdHold = 2.2;
+  E.muzzle.getWorldPosition(_cmdM);
+  hqBeamShot(_cmdM, x, y, z);
+  vfxEmit({ x: _cmdM.x, y: _cmdM.y, z: _cmdM.z, life: 0.3, s0: 2.6, s1: 0.5, c0: 0xffffff, c1: 0xffb42e, a: 1 });
+  if (vfx) vfxSparks(_cmdM.x, _cmdM.y, _cmdM.z, 0xffd27a, 10, 4.2);
+  return true;
+}
 // Each base frame, before the skirmish's shots are drawn: the aim, the recoil and the core's heat
 function frameHqEmitter(s, dt, t) {
+  frameHqBeam(dt); frameHqPd(dt);
   const E = hq && hqEmitters.get(hq);
   if (!E) return;
   const op = SNS.activeOutpost ? SNS.activeOutpost(s) : null;
   if (op && op.offline) return;   // an occupied relay's emitter stands dead in the occupier's paint
   const K = hqEmitterKit(), sk = s.skirmish;
-  let shot = null, fired = false, aim = false;
-  if (sk) for (const sh of sk.shots) if (sh.hqLaser) { shot = sh; if (!HQ_EM.seen.has(sh)) { HQ_EM.seen.add(sh); fired = true; } }
+  let shot = null, fired = false, aim = false, calm = false;
+  const live = !op && s.basedef && (s.basedef.phase === 'prep' || s.basedef.phase === 'live') ? s.basedef.live : null;
+  if (!live) HQ_EM.cmdHold = 0;
+  if (sk && !live) for (const sh of sk.shots) if (sh.hqLaser) { shot = sh; if (!HQ_EM.seen.has(sh)) { HQ_EM.seen.add(sh); fired = true; } }
   if (shot) {
     // the newest shot's raider where it's drawn (the beam's end), held a moment after the beam fades
     const q = skAt(shot.x2, shot.z2, 1.0);
     HQ_EM.tx = q.x; HQ_EM.tz = q.z; HQ_EM.ty = shot.y2 + groundAt(q.x, q.z); HQ_EM.hold = 0.9; aim = true;
+  } else if (HQ_EM.cmdHold > 0) { HQ_EM.cmdHold -= dt; HQ_EM.tx = HQ_EM.cmd.x; HQ_EM.ty = HQ_EM.cmd.y; HQ_EM.tz = HQ_EM.cmd.z; aim = true; }   // it rests on the strike
+  else if (live) {   // between strikes it follows the nearest attacker, unhurried, and holds its fire
+    let near = null, bd = Infinity;
+    for (const e of live.enemies) { if (e.dead) continue; const d = e.x * e.x + e.z * e.z; if (d < bd) { bd = d; near = e; } }
+    if (near) { HQ_EM.tx = near.x; HQ_EM.ty = groundAt(near.x, near.z) + 0.8; HQ_EM.tz = near.z; aim = calm = true; }
   } else if (HQ_EM.hold > 0) { HQ_EM.hold -= dt; aim = true; }
   else if (sk && sk.raiders.length) {
     // the raider under the mouse, else the one nearest the HQ
@@ -16059,7 +16603,7 @@ function frameHqEmitter(s, dt, t) {
   }
   let d = yawGoal - E.yawV; d = Math.atan2(Math.sin(d), Math.cos(d));
   if (fired) { E.yawV = yawGoal; E.pitV = pitGoal; E.kick = 1; E.flash = 1; }   // the beam leaves along the barrel
-  else if (aim) { E.yawV += Math.sign(d) * Math.min(Math.abs(d), dt * 6); E.pitV += (pitGoal - E.pitV) * (1 - Math.exp(-dt * 10)); }
+  else if (aim) { E.yawV += Math.sign(d) * Math.min(Math.abs(d), dt * (calm ? 1.4 : 6)); E.pitV += (pitGoal - E.pitV) * (1 - Math.exp(-dt * (calm ? 3 : 10))); }
   else {
     // a quiet base: a slow watch sweep, turning to a new bearing after each pause (held still with Ambient life off)
     if (Math.abs(d) > 0.01) E.yawV += Math.sign(d) * Math.min(Math.abs(d), dt * 0.5);
@@ -23764,5 +24308,5 @@ const eveQa = {
   gap: (x, z) => ambBuildingObstacles(lastFrameState).reduce((g, o) => { if (!o[3]) return g; const a = Math.atan2(x - o[0], z - o[1]), n = Math.round(a / (Math.PI * 2) * 96); return Math.min(g, Math.hypot(x - o[0], z - o[1]) - o[3].r[(n + 96) % 96]); }, 99),
   lane: (x, z) => eveLaneD(lastFrameState, x, z), why: (x, z) => eveNo(lastFrameState, x, z),
 };
-window.World = { yardQa: () => ({ veins: lodeObj && lodeObj.veins, drops: dropPops && { sum: dropPops.sum, fired: dropPops.fired, drawn: dropPops.drawn, txt: dropPops.txt, live: dropPops.im.count }, chimeAt: lineChimeAt }), raidQa: () => ({ flares: flareSeen, arcs: bayArcL.grp ? bayArcL.grp.children.length : 0, hitStop: hitStopT }), eveHour, eveQa, ghostRest, keepView, backView, lookOnce, defenseView() { const s = lastFrameState, bd = s && s.basedef, fl = bd ? defViewFlank(bd) : ''; return { on: !!defCam, fit: defCam && defCam.fit, free: defCam && defCam.key ? defCam.key.F : null, flank: fl, hq: s ? defViewHq(s) : null, entry: fl ? defViewEntry(fl) : null, tagsHidden: defFightOn, bodies: defLayer && defLayer.foeN || 0, calls: renderer.info.render.calls, bars: defLayer ? defLayer.barKind.slice() : [], shots: defLayer && defLayer.shots ? defLayer.shots.n : 0, gliding: !!camGoal }; }, raidSees(x, z) { if (!LOOK || activeMode !== 'raid') return false; _dmgV.set(x, 1, z).project(camera); const y = (1 - _dmgV.y) / 2 * viewH; return Math.abs(_dmgV.x) < 0.94 && y > cachedHudB && y < viewH - cachedBotInset; }, showDropZone, raidBarOn(id) { const o = raidUnitObjs[id] || raidDefObjs[id]; return o ? !!o.userData.barOn : null; }, flashDropZones() { raidDzFlashAt = performance.now(); }, dropZoneMarks() { return raidDropZoneMats ? { rim: raidDropZoneMats.validRim.color.getHex(), fill: raidDropZoneMats.validFill.opacity, closed: raidDropZoneMats.invalidX.color.getHex() } : null; }, get defLayer() { return defLayer; }, foeScreen() { const l = defLayer && defLayer.state && defLayer.state.basedef && defLayer.state.basedef.live; return l ? l.enemies.filter(e => !e.dead).map(e => { const o = defFoeAt(e); return { id: e.id, ...defScreen(o.x, groundAt(o.x, o.z) + defFoeTop(e) * 0.5, o.z) }; }) : []; }, defenseMarks() { return { chevrons: defLayer && defLayer.group.visible ? defLayer.arrow.count : 0, rings: defLayer && defLayer.group.visible ? defLayer.entry.count : 0, scouts: defVan ? defVan.units.map(u => ({ x: u.position.x, z: u.position.z, screen: defScreen(u.position.x, u.position.y + 1, u.position.z) })) : [] }; }, keyPan, FOE, PAINTS, setFoe(k) { if (FOE_SCHEMES[k]) { Object.assign(FOE, FOE_SCHEMES[k]); GLOW.static = FOE.light; for (const c in portraitCache) delete portraitCache[c]; } }, setPaint, get paint() { return paintKey; }, triggerHitStop, portrait, portraitCached(key, px) { return portraitCache[key + '@' + (px || 160)]; }, init, frame, covered, resize, recenter, setGuideFrame, holdHour, titleScene, titleSkip, focusBuilding, focusPoint, focusWorldBase, zoomWorld, setWorldLock, setBuildPreview, getBuildPreview, setMovePick, clearRaidUi, getCameraInfo, projectGround, panTo, getNodePos, getLanternPos, setQuality, getQuality, getQualityInfo, setAmbient, getAmbient, setTimeOfDay, getTimeOfDay, getTimeOfDayInfo, setShake, getShake, raidStageFlash, lanternCast, get ready() { return ready; } };
+window.World = { yardQa: () => ({ veins: lodeObj && lodeObj.veins, drops: dropPops && { sum: dropPops.sum, fired: dropPops.fired, drawn: dropPops.drawn, txt: dropPops.txt, live: dropPops.im.count }, chimeAt: lineChimeAt }), raidQa: () => ({ flares: flareSeen, arcs: bayArcL.grp ? bayArcL.grp.children.length : 0, hitStop: hitStopT }), eveHour, eveQa, ghostRest, keepView, backView, lookOnce, defenseView() { const s = lastFrameState, bd = s && s.basedef, fl = bd ? defViewFlank(bd) : ''; return { on: !!defCam, fit: defCam && defCam.fit, free: defCam && defCam.key ? defCam.key.F : null, flank: fl, hq: s ? defViewHq(s) : null, entry: fl ? defViewEntry(fl) : null, tagsHidden: defFightOn, bodies: defLayer && defLayer.foeN || 0, calls: renderer.info.render.calls, bars: defLayer ? defLayer.barKind.slice() : [], shots: defLayer && defLayer.shots ? defLayer.shots.n : 0, gliding: !!camGoal }; }, raidSees(x, z) { if (!LOOK || activeMode !== 'raid') return false; _dmgV.set(x, 1, z).project(camera); const y = (1 - _dmgV.y) / 2 * viewH; return Math.abs(_dmgV.x) < 0.94 && y > cachedHudB && y < viewH - cachedBotInset; }, showDropZone, raidBarOn(id) { const o = raidUnitObjs[id] || raidDefObjs[id]; return o ? !!o.userData.barOn : null; }, flashDropZones() { raidDzFlashAt = performance.now(); }, dropZoneMarks() { return raidDropZoneMats ? { rim: raidDropZoneMats.validRim.color.getHex(), fill: raidDropZoneMats.validFill.opacity, closed: raidDropZoneMats.invalidX.color.getHex() } : null; }, get defLayer() { return defLayer; }, foeScreen() { const l = defLayer && defLayer.state && defLayer.state.basedef && defLayer.state.basedef.live; return l ? l.enemies.filter(e => !e.dead).map(e => { const o = defFoeAt(e); return { id: e.id, ...defScreen(o.x, groundAt(o.x, o.z) + defFoeTop(e) * 0.5, o.z) }; }) : []; }, defenseMarks() { return { chevrons: defLayer && defLayer.group.visible ? defLayer.arrow.count : 0, rings: defLayer && defLayer.group.visible ? defLayer.entry.count : 0, scouts: defVan ? defVan.units.map(u => ({ x: u.position.x, z: u.position.z, screen: defScreen(u.position.x, u.position.y + 1, u.position.z) })) : [] }; }, keyPan, FOE, PAINTS, setFoe(k) { if (FOE_SCHEMES[k]) { Object.assign(FOE, FOE_SCHEMES[k]); GLOW.static = FOE.light; for (const c in portraitCache) delete portraitCache[c]; } }, upgradeDone, setPaint, get paint() { return paintKey; }, triggerHitStop, portrait, portraitCached(key, px) { return portraitCache[key + '@' + (px || 160)]; }, init, frame, covered, resize, recenter, setGuideFrame, holdHour, titleScene, titleSkip, focusBuilding, focusPoint, focusWorldBase, zoomWorld, setWorldLock, setBuildPreview, getBuildPreview, setMovePick, clearRaidUi, getCameraInfo, projectGround, panTo, getNodePos, getLanternPos, setQuality, getQuality, getQualityInfo, setAmbient, getAmbient, setTimeOfDay, getTimeOfDay, getTimeOfDayInfo, setShake, getShake, raidStageFlash, lanternCast, get ready() { return ready; } };
 })();

@@ -10,6 +10,20 @@
 .bb-mv[disabled] { cursor: not-allowed; border-style: dashed; background: #131d2e; color: var(--ui-mute); box-shadow: none; }
 .bb-head b { padding: 3px 14px; font: 700 var(--fs-4)/1.2 "Chakra Petch", Inter, sans-serif; }
 .bb-head span { padding: 3px 12px; font: 600 var(--fs-2)/1.25 "Chakra Petch", Inter, sans-serif; color: var(--ui-ink-2); }
+/* 1.0.5: the upgrade over a building's row: level and price on the first line, time, Hauler and gain under it */
+.bb-up { pointer-events: auto; cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; width: min(560px, 100%); min-height: var(--tap, 44px); padding: 6px 12px; border: 1.5px solid var(--ui-action); border-radius: var(--r-3); background: linear-gradient(180deg, #22375a, var(--ui-card)); color: var(--ui-ink); box-shadow: 0 4px 0 #060c16; font-family: "Chakra Petch", Inter, sans-serif; }
+.bb-up:hover:not([disabled]) { filter: brightness(1.14); }
+.bb-up:active:not([disabled]) { box-shadow: 0 1px 0 #060c16; }
+.bb-up.fin { border-color: #6ee7b7; background: linear-gradient(180deg, #1c8560, #146349); }
+.bb-up-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 2px 10px; font-weight: 700; font-size: var(--fs-3); line-height: 1.2; }
+.bb-up-top em { display: inline-flex; flex-wrap: wrap; justify-content: center; gap: 2px 8px; font-style: normal; font-size: var(--fs-2); }
+.bb-up-top .ico { width: 16px; height: 16px; flex: none; }
+.bb-up-top .rc { white-space: nowrap; }
+.bb-up-top .rc.short { color: #ffb3bf; text-decoration: underline; }
+.bb-up-sub { font-weight: 600; font-size: var(--fs-1); line-height: 1.25; color: var(--ui-ink-2); text-align: center; }
+.bb-up.fin .bb-up-sub { color: #e7fff5; }
+.bb-up[disabled] { cursor: not-allowed; border-style: dashed; border-color: var(--ui-line-strong); background: #131d2e; color: var(--ui-mute); box-shadow: none; }
+.bb-up[disabled] .bb-up-sub { color: var(--ui-mute); }
 .bb-row { display: flex; justify-content: center; align-items: stretch; gap: 8px; max-width: 100%; }
 .bb-finish { pointer-events: auto; cursor: pointer; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 2px 10px; max-width: 100%; min-height: var(--tap, 44px); padding: 4px 14px; border: 1.5px solid #6ee7b7; border-radius: var(--r-2); background: linear-gradient(180deg, #1c8560, #146349); color: #fff; box-shadow: 0 3px 0 #060c16; font: 700 var(--fs-2)/1.25 "Chakra Petch", Inter, sans-serif; }
 .bb-finish span { display: inline-flex; align-items: center; gap: 4px; color: #e7fff5; }
@@ -116,7 +130,7 @@ html.is-touch .bb-btn kbd { display: none; }
   html:is([data-textsize="130"], [data-textsize="150"]) .bb-row .buy-mul-bar .bm-btn.bm-cycle { flex-direction: row; }
   html:is([data-textsize="130"], [data-textsize="150"]) .bb-win .sk-call { flex-direction: column; align-items: flex-start; }
   html:is([data-textsize="130"], [data-textsize="150"]) .basebar:has(.buy-mul-bar) .bb-head { margin-right: 72px; }
-  html:is([data-textsize="130"], [data-textsize="150"]) .basebar:has(.buy-mul-bar) .bb-finish { margin-right: 72px; max-width: calc(100% - 72px); }
+  html:is([data-textsize="130"], [data-textsize="150"]) .basebar:has(.buy-mul-bar) :is(.bb-finish, .bb-up) { margin-right: 72px; max-width: calc(100% - 72px); }
 }
 @media (max-height: 500px) and (min-width: 561px) {   /* a phone held sideways: the main tabs stand at the left, the row may use the whole foot */
   .basebar { bottom: 0; padding-bottom: calc(6px + var(--sa-b, 0px)); }
