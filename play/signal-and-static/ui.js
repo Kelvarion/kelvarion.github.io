@@ -140,7 +140,7 @@ function siteJump(kind, here) {
   if (!(S.stage == null || S.stage >= GSTEP.fill)) return null;
   const nb = beatableBase() || (S.worldBases || []).find(b => !b.cleared);
   if (nb) return { act: 'next_base', data: { id: nb.id }, name: nb.name, short: 'Next base' };
-  return SNS.galaxyOpen(S) ? { act: 'screen', data: { s: 'galaxy' }, name: 'the Star Chart', short: 'Star Chart' } : null;
+  return SNS.galaxyOpen(S) ? { act: 'screen', data: { s: 'galaxy', keep: '1' }, name: 'the Star Chart', short: 'Star Chart' } : null;
 }
 // another site whose next Hauler pays back at least three times sooner than the one here
 function siteSooner(here) {
@@ -548,8 +548,8 @@ function toughGo(id) {
   toughCue = Object.assign({ at: performance.now(), was: toughMark(s) }, s, { q });
   if (s.k === 'ship' || s.k === 'seat') { SNS.visitBase(S, 'hq'); focusBaseBuilding('hangar'); if (s.k === 'seat') { BB.openWin('ships'); renderAll(); } }
   else if (s.k === 'fill') { SNS.visitBase(S, 'hq'); focusBaseBuilding('barracks'); }
-  else if (s.k === 'fuel') { pipeTab = 'engines'; selPipe = 'drill'; pipeFold = false; act('screen', { s: 'pipeline' }); }
-  else if (s.k === 'research') act('screen', { s: 'research' });
+  else if (s.k === 'fuel') { pipeTab = 'engines'; selPipe = 'drill'; pipeFold = false; act('screen', { s: 'pipeline', keep: 1 }); }
+  else if (s.k === 'research') act('screen', { s: 'research', keep: 1 });
   else act('ws_row', { id: s.id });
 }
 // a number that changes when the step is done
@@ -985,7 +985,7 @@ function showLedger(k) {
     ${feeds.length ? `<div class="small mute" style="margin-top:6px">Surplus ${esc(RES_NAME[k])} can feed ${feeds.map(X => `<button class="btn sm" data-act="ledger" data-k="${X.id === 'residue' ? 'salvage' : X.id}">${esc(X.name)}</button>`).join(' ')}</div>` : ''}
     ${['alloy', 'power', 'data', 'salvage'].includes(k) ? `<h4 style="margin-top:10px">Why the rate is what it is</h4>${ledgerBreakdown(c, k)}` : ''}
     ${k === 'salvage' && SNS.convertOpen(S, 'residue') ? converterCard('residue') : ''}
-    ${info.scr ? `<button class="btn primary" data-act="screen" data-s="${info.scr}" style="width:100%;margin-top:10px">Open ${esc({ pipeline: 'Pipeline', workshop: 'Workshop', research: 'Research', galaxy: 'Star Chart', command: 'Command' }[info.scr])}</button>` : ''}`, 'ledger-box');
+    ${info.scr ? `<button class="btn primary" data-act="screen" data-s="${info.scr}" data-keep="1" style="width:100%;margin-top:10px">Open ${esc({ pipeline: 'Pipeline', workshop: 'Workshop', research: 'Research', galaxy: 'Star Chart', command: 'Command' }[info.scr])}</button>` : ''}`, 'ledger-box');
 }
 // ---------------------------------------------------------------- unlock gates: texts read the rules, never a hardcoded "win 2"
 // The rules may count new Signal Nodes instead of wins: SNS.unlockProgress(S) when it exists, the wins count otherwise.
@@ -1393,9 +1393,9 @@ const CARET_BC = {
   overclock: { src: 'For 7s, troops inside the field fire 45% faster and move 25% faster.',
     full: '*Surge*: for 7 s, troops inside the field fire 45% faster and move 25% faster. Put it where the fighting is.',
     brief: 'For 7 s, troops inside the field fire 45% faster and move 25% faster.' },
-  hijack: { src: 'Takes over one STATIC defense for 9s. It turns on its own base and hits 50% harder.',
+  hijack: { src: 'Takes over one STATIC defense for 9s. It turns on its own base, the other guns first, and fires 33% faster.',
     full: '*Hijack* takes over one STATIC defense for 9 s. It turns on its own base, goes for the other guns first and fires 33% faster. It never sees it coming.',
-    brief: 'One STATIC defense fights for you for 9 s and hits 50% harder.' },
+    brief: 'One STATIC defense fights for you for 9 s: the other guns first, and it fires 33% faster.' },
   wave: { src: 'A volley of small rockets from the Lantern rains on the circle you aim. Rockets that come down in static fizzle.' + BC_CORE_TAIL,
     full: '*Barrage*: a volley of small rockets from the Lantern rains on the circle you aim. Rockets that come down in static fizzle.' + BC_CORE_TAIL,
     brief: 'A volley of small rockets over the circle you aim.' + BC_CORE_TAIL },
@@ -1687,7 +1687,16 @@ const introSeen = id => id.startsWith('bc:') ? !!(S.bcSeen && S.bcSeen[id.slice(
 function maybeIntroBroadcasts() {
   bcFlags();
   if (!S || !S.bcSeen) return;
-  for (const id of bcInfo().unlocked) if (!S.bcSeen[id] && !introQ.includes('bc:' + id)) introQ.push('bc:' + id);
+  const kept = Array.isArray(S.bcastKept) ? S.bcastKept : [];
+  for (const id of bcInfo().unlocked) {
+    if (!S.bcSeen[id] && ((S.bcUsed && S.bcUsed[id]) || kept.includes(id))) bcKnown(id);
+    else if (!S.bcSeen[id] && !introQ.includes('bc:' + id)) introQ.push('bc:' + id);
+  }
+}
+// 1.0.7 (ruling 471-D): a broadcast that has been fired, or that an older save already had open, is not news: no card for it
+function bcKnown(id) {
+  bcFlags(); S.bcSeen[id] = 1; if (S.seenSys) S.seenSys['bc:' + id] = 1;
+  const i = introQ.indexOf('bc:' + id); if (i >= 0) introQ.splice(i, 1);
 }
 // Ruling 249-A: Prominent framed 54px icon medallion for unlock splash pop-ups (matches deck/toolbar icon & color)
 const SYS_MEDALLION = {
@@ -3374,11 +3383,11 @@ function raidLevers() {
   const wsOk = typeof SNS.systemOpen === 'function' ? !!SNS.systemOpen(S, 'workshop') : SNS.isHomeBuilt(S, 'hangar');
   if (wsOk && SNS.WORKSHOP_BY_ID && SNS.WORKSHOP_BY_ID.rifling) {
     const id = SNS.workshopCost(S, 'rifling', 1) <= SNS.workshopCost(S, 'lamina', 1) ? 'rifling' : 'lamina', w = SNS.WORKSHOP_BY_ID[id];
-    out.push({ k: 'refit', name: `${w.name} +1`, verb: 'Refit', cost: { salvage: SNS.workshopCost(S, id, 1) }, buy: `data-act="lever_refit" data-id="${id}"`, go: 'data-act="screen" data-s="workshop"', sub: `+${Math.round(w.per * 100)}% ${w.text} for every squad.` });
+    out.push({ k: 'refit', name: `${w.name} +1`, verb: 'Refit', cost: { salvage: SNS.workshopCost(S, id, 1) }, buy: `data-act="lever_refit" data-id="${id}"`, go: 'data-act="screen" data-s="workshop" data-keep="1"', sub: `+${Math.round(w.per * 100)}% ${w.text} for every squad.` });
   }
   if (SNS.isHomeBuilt(S, 'lab') && labIdle()) {
     const r = SNS.RESEARCH.filter(x => canResearch(x.id)).sort((a, b) => SNS.researchCost(S, a.id) - SNS.researchCost(S, b.id))[0];
-    if (r) out.push({ k: 'research', name: `Research ${r.name}`, verb: 'Research', cost: { data: SNS.researchCost(S, r.id) }, buy: 'data-act="screen" data-s="research"', go: 'data-act="screen" data-s="research"', sub: 'The lab is idle.' });
+    if (r) out.push({ k: 'research', name: `Research ${r.name}`, verb: 'Research', cost: { data: SNS.researchCost(S, r.id) }, buy: 'data-act="screen" data-s="research" data-keep="1"', go: 'data-act="screen" data-s="research" data-keep="1"', sub: 'The lab is idle.' });
   }
   return out;
 }
@@ -3574,9 +3583,9 @@ function awayReport(rep, title, extra = {}) {
   if (eb) next.push([`Echo reclaim ${eb.name} · ${echoSecs(eb)} s`, `data-act="echo_start" data-id="${esc(eb.id)}"`]);
   else if (win) next.push([`Raid ${win.name} · Mk ${win.tier}`, `data-act="goal_base" data-id="${esc(win.id)}"`]);
   const E = S.exped;
-  if (SNS.expedOpen(S) && E && typeof SNS.expedSlots === 'function' && E.runs.length < SNS.expedSlots(S)) next.push([life('expeditions') > 0 ? 'Relaunch expedition' : 'Send an expedition', 'data-act="screen" data-s="exped"']);
-  if (SNS.isHomeBuilt(S, 'lab') && labIdle() && SNS.RESEARCH.some(r => canResearch(r.id) && S.res.data >= SNS.researchCost(S, r.id))) next.push(['Queue research', 'data-act="screen" data-s="research"']);
-  if (domeAlert()) next.push(['Spend Biomass in the Dome', 'data-act="screen" data-s="dome"']);
+  if (SNS.expedOpen(S) && E && typeof SNS.expedSlots === 'function' && E.runs.length < SNS.expedSlots(S)) next.push([life('expeditions') > 0 ? 'Relaunch expedition' : 'Send an expedition', 'data-act="screen" data-s="exped" data-keep="1"']);
+  if (SNS.isHomeBuilt(S, 'lab') && labIdle() && SNS.RESEARCH.some(r => canResearch(r.id) && S.res.data >= SNS.researchCost(S, r.id))) next.push(['Queue research', 'data-act="screen" data-s="research" data-keep="1"']);
+  if (domeAlert()) next.push(['Spend Biomass in the Dome', 'data-act="screen" data-s="dome" data-keep="1"']);
   if (fl.missing > 0 && !S.queue.length) next.push([S.autoRefit ? 'Refill the squads' : 'Turn on Auto-fill', S.autoRefit || !SNS.autoRefitUnlocked(S) ? 'data-act="jump_unlock" data-b="barracks"' : 'data-act="auto_refit"']);
   const g = !SNS.STAGES[S.stage] ? nextGoal() : null;
   if (g && !g.siege && !win && !eb) { const m = /data-act="[^"]+"(?: data-[a-z]+="[^"]*")*/.exec(g.btn); if (m && !/collect_pod/.test(m[0])) next.push([g.label, m[0]]); }
@@ -4029,11 +4038,11 @@ function goalNow() {
   if (!bases.length && KL.done && SNS.galaxyOpen(S) && SNS.dpGain(S) <= 0) {
     const more = Math.max(1, KL.need - KL.nodes);
     return { label: 'Take the Star Chart', sub: `Every base on Kerros is online. Each Star Chart system you take is one more Signal Node: ${more} more open${more === 1 ? 's' : ''} the Rollback.`,
-      pct: 100 * Math.min(1, KL.nodes / KL.need), status: `${KL.nodes}/${KL.need}`, btn: go(`${ico('route')} Star Chart`, 'data-act="screen" data-s="galaxy"') };
+      pct: 100 * Math.min(1, KL.nodes / KL.need), status: `${KL.nodes}/${KL.need}`, btn: go(`${ico('route')} Star Chart`, 'data-act="screen" data-s="galaxy" data-keep="1"') };
   }
   // engines you can fuel now, once no raid is waiting to be launched (beta.20 item 0, Part A)
   const FN = enginesToFuel();
-  if (FN >= 3) return { label: `Fuel ${S.doctrine.quartermaster ? 'all ' : ''}${FN} engines`, sub: 'Fuel is a permanent boost to what each engine gives.', pct: 100, status: `${FN} ready`, btn: S.doctrine.quartermaster ? go('Fuel all', 'data-act="fuel_all"') : go('Pipeline', 'data-act="screen" data-s="pipeline"') };
+  if (FN >= 3) return { label: `Fuel ${S.doctrine.quartermaster ? 'all ' : ''}${FN} engines`, sub: 'Fuel is a permanent boost to what each engine gives.', pct: 100, status: `${FN} ready`, btn: S.doctrine.quartermaster ? go('Fuel all', 'data-act="fuel_all"') : go('Pipeline', 'data-act="screen" data-s="pipeline" data-keep="1"') };
   // something buildable that matters: another dropship, the next core building, missing troops
   if (shipCost && ships.length < 3 && SNS.canAfford(S, shipCost)) {
     return { label: `Build Dropship ${ships.length + 1}`, sub: 'One more squad in every raid. You can afford it now.', pct: 100, status: 'Fleet', btn: go('Go', 'data-act="jump_unlock" data-b="hangar"'), cue: 'buy_dropship' };
@@ -4046,7 +4055,7 @@ function goalNow() {
     return { label: `Refill ${fl.missing} missing troop${fl.missing === 1 ? '' : 's'}`, sub: `Squads lost in the last raid wait for a refit at the Barracks${costPlain(fl.cost) ? `: ${costPlain(fl.cost)}${incomeTxt(fl.cost) ? ` (${incomeTxt(fl.cost)})` : ''}` : ''}.`, pct: 0, status: 'Barracks', btn: go('Go', 'data-act="jump_unlock" data-b="barracks"') };
   }
   const gain = SNS.dpGain(S);
-  if (gain > 0 && !S.trial) return { label: `Rollback pays ${gain} Doctrine Point${gain === 1 ? '' : 's'}`, sub: `${bases.length ? 'The bases left are beyond your squads.' : 'Kerros is SIGNAL\'s.'} A Rollback restarts the campaign with permanent upgrades${SNS.galaxyOpen(S) ? '; every Star Chart system you take first adds to it' : ''}.`, pct: 100, status: 'Ready', btn: go('Go', 'data-act="screen" data-s="command"') };
+  if (gain > 0 && !S.trial) return { label: `Rollback pays ${gain} Doctrine Point${gain === 1 ? '' : 's'}`, sub: `${bases.length ? 'The bases left are beyond your squads.' : 'Kerros is SIGNAL\'s.'} A Rollback restarts the campaign with permanent upgrades${SNS.galaxyOpen(S) ? '; every Star Chart system you take first adds to it' : ''}.`, pct: 100, status: 'Ready', btn: go('Go', 'data-act="screen" data-s="command" data-keep="1"') };
   if (bases.length) {
     const b = bases[0];
     return { label: `${b.name} · Mk ${b.tier} is a step up`, sub: `Your squads have beaten Mk ${Math.max(1, best)}. Refits, research and the Pipeline close the gap; or try it anyway.`, pct: 100 * cleared / total, status: `${cleared}/${total}`,
@@ -5841,7 +5850,7 @@ function renderRaidBottomDeck() {
   const now = performance.now();
   const info = bcInfo();
   bcFlags();
-  for (const id in (L.uses || {})) if (L.uses[id] > 0 && !S.bcUsed[id]) S.bcUsed[id] = 1;
+  for (const id in (L.uses || {})) if (L.uses[id] > 0 && !S.bcUsed[id]) { S.bcUsed[id] = 1; bcKnown(id); }
   const per = maxSig > 40 ? 2 : 1;   // past 40 a cell stands for two Signal, so the cells stay wide enough to count
   const cells = Array.from({ length: Math.ceil(maxSig / per) }, (_, i) => {
     const f = Math.floor(Math.max(0, Math.min(1, (sig - i * per) / Math.min(per, maxSig - i * per))) * 10) / 10;   // tenths: fewer redraws while it fills
@@ -6922,13 +6931,13 @@ function sPipeline(c) {
       <div class="pipe-tube p-cyan"></div>
       ${engNode('array', 'cyan', 'mast')}
       <div class="pipe-tube p-cyan"></div>
-      ${outNode('cyan', 'mast', 'The Lantern', `×${c.P('signal').toFixed(2)}`, '#7dd3fc', `Lantern charging · ${SNS.SIGNAL_TUNE.max + c.A('signalCap') + c.A('signalMax')} maximum Signal`, 'data-act="screen" data-s="workshop"', 'Signal pays for Lantern broadcasts in raids.', on ? '' : ' off')}
+      ${outNode('cyan', 'mast', 'The Lantern', `×${c.P('signal').toFixed(2)}`, '#7dd3fc', `Lantern charging · ${SNS.SIGNAL_TUNE.max + c.A('signalCap') + c.A('signalMax')} maximum Signal`, 'data-act="screen" data-s="workshop" data-keep="1"', 'Signal pays for Lantern broadcasts in raids.', on ? '' : ' off')}
     </div>`;
   })();
 
   // Optional 4th lane once the Star Chart is open
   const galLane = SNS.galaxyOpen(S) ? (() => {
-    const G = SNS.ensureGalaxy(S), gb = SNS.galaxyBonus(S), go = 'data-act="screen" data-s="galaxy"';
+    const G = SNS.ensureGalaxy(S), gb = SNS.galaxyBonus(S), go = 'data-act="screen" data-s="galaxy" data-keep="1"';
     const ownedW = Object.values(G.worlds).filter(w => w.owned).length, trades = Object.values(G.worlds).filter(w => w.trade).length;
     return `<div class="pipe-lane gal">
       <div class="pipe-lane-h"><div class="plh-txt"><b>${ico('route')} Star Chart → empire-wide bonuses</b><span>Systems you hold make Isotopes and lift Alloy, Data and squad damage everywhere.</span></div></div>
@@ -6982,7 +6991,7 @@ function sPipeline(c) {
         <button class="btn primary" data-act="refit_fleet" ${fl.missing ? '' : 'disabled'}>${ico('scrapper')} ${fl.missing ? `Train squads (${fl.missing})` : (fl.dock ? 'Ships in refit' : S.queue.length ? 'All queued' : 'All squads full')} <span class="cost">${fl.missing ? costStr(fl.cost) : ''}</span></button>
         <button class="btn" data-act="focus_base" data-id="barracks">${ico('foundry')} Squad types</button>
         <span class="chip ${S.autoRefit ? 'gd' : 'mute'}">${!arOk ? 'Auto-fill unlocks with your first win' : S.autoRefit ? 'Auto-fill ON' : 'Auto-fill OFF'}</span>
-        ${st >= GSTEP.fill ? `<button class="btn" data-act="screen" data-s="world" style="margin-left:auto">${ico('compass')} World Map</button>` : ''}
+        ${st >= GSTEP.fill ? `<button class="btn" data-act="screen" data-s="world" data-keep="1" style="margin-left:auto">${ico('compass')} World Map</button>` : ''}
       </div>
     </div>`; })() : '';
     return `${btn}${train}<div class="card s-cyan">
@@ -8987,9 +8996,9 @@ const callsWaiting = () => (window.SNSComms && S ? SNSComms.waiting() : 0);
 // Settings, and Settings holds only options. It comes with Help (or earlier, when somebody is calling); a wide screen names it.
 function commsButton(wide) {
   if (!window.SNSComms || S.raid) return '';
-  const n = callsWaiting();
-  if (!n && !rv('help')) return '';
-  return `<button class="rd-ico rd-comms${wide ? ' wide' : ''}" data-act="comms_open" data-home="1" title="Comms · Crew and contacts" aria-label="Comms · Crew and contacts${n ? ', a call waits' : ''}">${ico('radio')}${wide ? '<span class="rd-lbl" aria-hidden="true">Comms</span>' : ''}${n ? `<i class="rd-n rd-call">${n}</i>` : ''}</button>`;
+  const n = callsWaiting(), nu = !n && !!(SNSComms.fresh && SNSComms.fresh().length);   // 1.0.7: a small dot when somebody has something new to say
+  if (!n && !nu && !rv('help')) return '';
+  return `<button class="rd-ico rd-comms${wide ? ' wide' : ''}" data-act="comms_open" data-home="1" title="Comms · Crew and contacts" aria-label="Comms · Crew and contacts${n ? ', a call waits' : nu ? ', somebody has something new to say' : ''}">${ico('radio')}${wide ? '<span class="rd-lbl" aria-hidden="true">Comms</span>' : ''}${n ? `<i class="rd-n rd-call">${n}</i>` : nu ? '<i class="rd-new"></i>' : ''}</button>`;
 }
 // The Star Chart's door to the communication screen, with the number of matters that wait
 function galCommsBtn() {
@@ -9821,7 +9830,7 @@ function structKey() {
     S.trial || '', S.trialWins || 0, JSON.stringify(S.trialsDone || {}), confirm || '', S.standingOrder || '', S.siege && S.siege.fortified ? 'F' : '',
     JSON.stringify(I.copies || {}), JSON.stringify(I.decoded || {}), I.charges || 0, defenseSig(),
     JSON.stringify(S.subs.assign), Object.entries(S.subs.owned).map(([k, v]) => k + v.lvl).join(','),
-    S.build, S._nextBuild, S.rollbacks, S.dp, S.record, S.lore.length, callsWaiting(),
+    S.build, S._nextBuild, S.rollbacks, S.dp, S.record, S.lore.length, callsWaiting(), window.SNSComms && SNSComms.fresh ? SNSComms.fresh().length : 0,
     JSON.stringify(S.tuning || {}),
     wsTab, gearFilter, expZone, expCrew.join(','),
     S.armory ? Object.values(S.armory.eq).join(',') + ':' + S.armory.items.map(x => x.uid + (x.lvl || 0)).join(',') + ':' + S.armory.autoScrap : '',
@@ -11399,7 +11408,7 @@ function act(a, d) {
       break;
     }
     case 'next_base':   // every site is full: the map, with the next base to take picked
-      act('screen', { s: 'world' }); if (screen === 'world') act('pick_world', { id: d.id });
+      act('screen', { s: 'world', keep: 1 }); if (screen === 'world') act('pick_world', { id: d.id });
       break;
     case 'outpost_rig': {
       const n = d.n === 'max' ? 'max' : (+d.n || 1);
@@ -11801,7 +11810,7 @@ function act(a, d) {
     case 'hopeless_go': modal(''); act('raid_start', { id: d.id, sure: 1 }); break;
     case 'hopeless_alt':
       modal('');
-      if (d.id) { act('screen', { s: 'world' }); act('pick_world', { id: d.id }); }
+      if (d.id) { act('screen', { s: 'world', keep: 1 }); act('pick_world', { id: d.id }); }   // already on the map, it stays there (471-E)
       else { SNS.visitBase(S, 'hq'); focusBaseBuilding('barracks'); }
       break;
     case 'def_tool': { const r = SNS.w5call('defenseTool', S, d.id); if (r && r.ok) { save(); SFX.play('click'); } else toast((r && r.reason) || 'Could not take it.'); defenseRefreshPanel(); break; }   // item 179
@@ -11867,7 +11876,7 @@ function act(a, d) {
         const c = S.dropships.filter(x => SNS.dropshipUpgradeCost(x)).sort((a, b) => costSum(SNS.dropshipUpgradeCost(a)) - costSum(SNS.dropshipUpgradeCost(b)))[0];
         if (c) d = Object.assign({}, d, { id: c.id });
       }
-      if (d.l === 'pick_target') { act('screen', { s: 'world' }); act('pick_world', { id: d.id }); }
+      if (d.l === 'pick_target') { act('screen', { s: 'world', keep: 1 }); act('pick_world', { id: d.id }); }
       else if (d.l && d.l !== 'defeat_lever') act(d.l, d);
       if (d.l === 'ship_upgrade' || d.l === 'buy_dropship') { SNS.visitBase(S, 'hq'); focusBaseBuilding('hangar'); }
       break;
@@ -13337,6 +13346,7 @@ function onRaidPick(pick) {
       const tx = aimed.x, tz = aimed.y, focusId = aimed.bldgId;
       const pre = bayPre(R);
       const res = SNS.useBroadcast(S, abId, tx, tz, focusId);
+      if (res.ok) bcKnown(abId);
       if (!res.ok) {
         // 16 Dec 2026: short of Signal, nothing fires and nothing disarms: "Need 2 more Signal" floats where the player clicked
         if (res.short) {

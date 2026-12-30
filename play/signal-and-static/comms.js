@@ -529,13 +529,13 @@
   function chipsHtml() {
     if (firstCall) { if (Q.chips.innerHTML) Q.chips.innerHTML = ''; return; }   // the very first talk: nobody else is there yet
     const far = SNSx().galaxyOpen(api.S()), near = cast() ? CREW_IDS : [], ids = far ? [...near, ...FIDS] : near;
-    const s = ids.map(f => `${f}${f === fid ? '*' : ''}${reached(f) ? 1 : 0}${matters(f).length ? 1 : 0}`).join();
+    const nu = fresh(), s = ids.map(f => `${f}${f === fid ? '*' : ''}${reached(f) ? 1 : 0}${matters(f).length ? 1 : 0}${nu.includes(f) ? 'n' : ''}`).join();
     if (s === chipSig) return;
     chipSig = s;
     const chip = f => {
       const M = media(f), ok = reached(f), n = matters(f).length, nm = ok || isCrew(f) ? short(f) : 'Not met';
-      return `<button class="cm-chip${f === fid ? ' on' : ''}${ok ? '' : ' off'}${gone(f) ? ' gone' : ''}" data-cm="chip" data-f="${f}" style="--fc:${color(f)}" title="${esc(X(f).name)}, ${esc(isCrew(f) ? X(f).title : short(f))}${ok ? '' : ': ' + esc(gone(f) ? 'Went home' : isCrew(f) ? 'Has not called yet' : words().NO_CONTACT)}"${f === fid ? ' aria-current="true"' : ''}>
-        <span class="cm-face">${M.chip ? `<img src="${M.chip}" alt="" decoding="async" onerror="this.remove()">` : ''}<b>${esc(initial(f))}</b></span>${n ? '<i class="cm-dot"></i>' : ''}<small>${esc(nm)}</small></button>`;
+      return `<button class="cm-chip${f === fid ? ' on' : ''}${ok ? '' : ' off'}${gone(f) ? ' gone' : ''}" data-cm="chip" data-f="${f}" style="--fc:${color(f)}" title="${esc(X(f).name)}, ${esc(isCrew(f) ? X(f).title : short(f))}${nu.includes(f) ? ', something new to say' : ''}${ok ? '' : ': ' + esc(gone(f) ? 'Went home' : isCrew(f) ? 'Has not called yet' : words().NO_CONTACT)}"${f === fid ? ' aria-current="true"' : ''}>
+        <span class="cm-face">${M.chip ? `<img src="${M.chip}" alt="" decoding="async" onerror="this.remove()">` : ''}<b>${esc(initial(f))}</b></span>${n ? '<i class="cm-dot"></i>' : nu.includes(f) ? '<i class="cm-dot new"></i>' : ''}<small>${esc(nm)}</small></button>`;
     };
     Q.chips.innerHTML = (near.length ? `<div class="cm-row" role="group" aria-label="Crew"><h5>Crew</h5>${near.map(chip).join('')}</div>` : '') + (far ? `<div class="cm-row" role="group" aria-label="Far away">${near.length ? '<h5>Far away</h5>' : ''}${FIDS.map(chip).join('')}</div>` : '');
     const on = Q.chips.querySelector('.on');
@@ -936,6 +936,15 @@
     const id = SNSx().crewDue(api.S());
     return !id || (open && ((id === 'forest' && fid === 'mycelia') || (id === 'morning' && fid === 'null'))) ? null : SNSx().crewWho(id);
   }
+  // the later subjects (sim.js crewMore): looked at when the game looks for a caller, on opening, and after a question
+  function crewTick() {
+    if (!cast() || !SNSx().crewMore || !api || !api.S()) return;
+    let changed = false;
+    for (const id of CREW_IDS) if (SNSx().crewMore(api.S(), id, cast().people[id])) changed = true;
+    if (changed) { keep(); chipSig = ''; }
+  }
+  // who has something new to say
+  const fresh = () => (cast() && api && api.S() ? CREW_IDS.filter(id => SNSx().crewState(api.S()).fresh[id] && !gone(id) && SNSx().crewMet(api.S(), id)) : []);
   function crewStart() {
     const S = api.S(), N = SNSx(), id = (callOpt && callOpt.call) || N.crewDue(S);
     if (id && N.crewWho(id) === fid) { call(id, callOpt || {}); return; }
@@ -994,11 +1003,14 @@
   }
   function crewHub() {
     scene = 'crew';
-    const S = api.S(), asked = SNSx().crewState(S).topics[fid] || {};
-    const n = t => asked[t.id] || 0, all = X().topics.filter(t => SNSx().crewWhen(S, t.when)).map((t, i) => [t, i]).sort((p, q) => n(p[0]) - n(q[0]) || p[1] - q[1]).map(p => p[0]);   // what was asked least comes first
+    crewTick();
+    const S = api.S(), C = SNSx().crewState(S), asked = C.topics[fid] || {};
+    if (C.fresh[fid]) { delete C.fresh[fid]; keep(); chipSig = ''; }   // they are in front of the player now
+    chipsHtml();
+    const n = t => asked[t.id] || 0, all = SNSx().crewSubjects(S, fid, X()).map((t, i) => [t, i]).sort((p, q) => n(p[0]) - n(q[0]) || p[1] - q[1]).map(p => p[0]);   // what was asked least comes first
     answers([...all.slice(0, 4).map(t => ({
       say: t.ask, dim: !!asked[t.id], tag: asked[t.id] ? 'Asked' : '',
-      go: a => { SNSx().crewTopic(S, fid, t.id); keep(); say(t.lines, { you: a.say }, crewHub); },
+      go: a => { SNSx().crewTopic(S, fid, t.id); keep(); crewTick(); say(t.lines, { you: a.say }, crewHub); },
     })), { say: sig('bye'), tag: 'Close', cls: 'last', go: goodbye }]);
   }
 
@@ -1183,6 +1195,7 @@
   function best(home) {
     const c = C(), who = crewWaits(), f = (home && who) || FIDS.find(x => matters(x).length) || who;
     if (f) return f;
+    if (home && fresh().length) return fresh()[0];          // the dot on the button leads to the one with something new
     if (home && cast()) {                                  // the door in the base: the crew first
       const L = SNSx().crewState(api.S()).last, k = CREW_IDS.filter(x => L[x] && !gone(x) && SNSx().crewMet(api.S(), x)).sort((a, b) => (L[b].t || 0) - (L[a].t || 0))[0];
       if (k || !SNSx().galaxyOpen(api.S())) return k || 'wren';
@@ -1260,6 +1273,7 @@
     const t = now();
     if (open || t - checkAt < 1000 || !api || !api.S()) return;
     checkAt = t;
+    crewTick();
     if (lineMini() || !lineEl || lineEl.hidden) miniTick(mini);
     const ringing = !!(lineEl && !lineEl.hidden && !lineMini());
     const S = api.S(), who = crewWaits(), rung = who && SNSx().crewState(S).rung, id = who && SNSx().crewDue(S);
@@ -1314,7 +1328,7 @@
 
   function init(a) { api = a; }
   return {
-    init, open: openChannel, close, back, key, frame, watch, matters, waiting, best, card,
+    init, open: openChannel, close, back, key, frame, watch, matters, waiting, fresh, best, card,
     // the page adds a scene; holds(): the game's clock stands still while one plays
     addScene: (id, s) => { scenes[id] = s; }, holds: () => !!stage, lineHide, S: () => (api ? api.S() : null),
     isOpen: () => open, ringing: () => !!(lineEl && !lineEl.hidden && !lineMini()),

@@ -2828,7 +2828,10 @@ const CREW_WHEN = {
   sever: (s, C) => SEV_ON && C.seen.letter >= 0 && C.seen.door >= 0 && C.seen.lamp >= 0 && (s.t || 0) - (C.at.lamp || 0) >= SEV_TUNE.wait && !(C.later != null && (s.t || 0) >= C.later && (s.t || 0) - C.later < SEV_TUNE.day),
   sevOpen: s => sevWay(s) === 'open', sevDark: s => sevWay(s) === 'dark',
   sevRollback: (s, C) => !!sevWay(s) && (s.rollbacks || 0) > (C.sevRb || 0),
+  // what the later subjects react to (1.0.7): something built up, a Mk II building, a Supply Pod landed, an attack held
+  hauled: s => topLevel(s) >= 2, mk2: s => mkOf(topLevel(s)) >= 2, pods: s => !!s.podBerylDay, held: s => ((s.stats && s.stats.defended) || 0) >= 1,
 };
+const topLevel = s => Math.max(0, ...Object.keys(UP_BUILDINGS).map(id => buildingLevel(s, id)), ...Object.values(s.baseLayout || {}).map(e => (e && e.kind === 'turret' && e.lvl) || 0));
 // The first look decides whether the save is older than these calls; for such a save 'boot' and 'node1' are long past
 function crewState(s) {
   const K = commsState(s);
@@ -2838,7 +2841,7 @@ function crewState(s) {
     C = K.crew = { seen: old ? { boot: -1, node1: -1 } : {}, rb0: s.rollbacks || 0, old: old ? 1 : 0 };
     if (s.liberated && s.liberated.citadel) C.cit0 = 1;   // taken long ago: Wren calls about the next time it falls
   }
-  for (const k of ['seen', 'at', 'topics', 'last', 'rung']) if (!C[k] || typeof C[k] !== 'object') C[k] = {};
+  for (const k of ['seen', 'at', 'topics', 'last', 'rung', 'wave', 'open', 'exhaustAt', 'fresh']) if (!C[k] || typeof C[k] !== 'object') C[k] = {};
   return C;
 }
 const crewWhen = (s, when) => !when || !!(CREW_WHEN[when] && CREW_WHEN[when](s, crewState(s)));
@@ -2863,6 +2866,36 @@ function crewAnswer(s, id, i) {
 // Somebody has called when one of their calls is past
 const crewMet = (s, who) => { const C = crewState(s); return CREW_CALLS.some(c => c[1] === who && c[0] in C.seen && !(C.old && c[0] !== 'bootold' && C.seen[c[0]] < 0)); };
 function crewTopic(s, who, id) { const T = crewState(s).topics, P = T[who] || (T[who] = {}); P[id] = (P[id] || 0) + 1; }
+// ---- New things to say (29 Dec 2026, 1.0.7, ruling 472): when everything there is to ask a person has been asked, two more
+// subjects open after a while, four times over. The wait is real time (seconds since 1970), so time away counts. P is that
+// person in crew_text.js. crew.open: the later subjects that are open; crew.wave: how many times; crew.exhaustAt: since
+// when there was nothing left; crew.fresh: they have something new and have not been looked in on.
+const CREW_WAVES = [10 * 60, 20 * 60, 45 * 60, 90 * 60], CREW_PER_WAVE = 2;
+// the subjects of one person that exist now, the newest first, so that they are read first
+function crewSubjects(s, who, P) {
+  const open = crewState(s).open[who], later = (Array.isArray(open) ? open : []).map(id => (P.later || []).find(t => t.id === id)).filter(Boolean).reverse();
+  return [...later, ...P.topics].filter(t => crewWhen(s, t.when));
+}
+// Looked at now and then: notes the moment nothing is left, and opens the next two when their time has come. True = the save changed.
+function crewMore(s, who, P, now = Date.now() / 1000) {
+  if (!P || crewGone(s, who)) return false;
+  const C = crewState(s), done = C.wave[who] | 0, open = Array.isArray(C.open[who]) ? C.open[who] : [];
+  const rest = (P.later || []).filter(t => !open.includes(t.id) && crewWhen(s, t.when));
+  if (done >= CREW_WAVES.length || !rest.length) return false;
+  const at = C.exhaustAt[who];
+  if (!Number.isFinite(at)) {
+    const asked = C.topics[who] || {};
+    if (!crewSubjects(s, who, P).every(t => asked[t.id])) return false;
+    C.exhaustAt[who] = now; return true;
+  }
+  if (at > now) { C.exhaustAt[who] = now; return true; }   // the device's clock was set back: the wait starts again from here
+  if (now - at < CREW_WAVES[done]) return false;
+  // one that answers what has happened in the base and one of their own, as far as there are any
+  const news = rest.filter(t => t.when), own = rest.filter(t => !t.when), pick = [...news.slice(0, 1), ...own.slice(0, 1)];
+  for (const t of [...own.slice(1), ...news.slice(1)]) if (pick.length < CREW_PER_WAVE) pick.push(t);
+  C.open[who] = [...open, ...pick.slice(0, CREW_PER_WAVE).map(t => t.id)]; C.wave[who] = done + 1; C.fresh[who] = 1; delete C.exhaustAt[who];
+  return true;
+}
 // What happened since the last talk with them, for the greeting
 function crewNews(s, who) {
   const L = crewState(s).last[who], st = s.stats || {};
@@ -3827,7 +3860,7 @@ const BROADCAST_TUNE = { core: 0.35, team: 0.4, bayOrbit: 0.5, fuse: true };
 // its own price for the rest of that raid. Signal upgrades stay worth buying (more regen and more max Signal both buy
 // more uses), but a price that passes the Lantern's maximum closes that broadcast until the next raid.
 // Id 'wave' is the Barrage (it was Carrier Wave): the id stays so old saves keep it open.
-const BARRAGE_TUNE = { rockets: 14, first: 0.15, gap: 0.09, flight: 0.7, dmg: 20, splash: 1.1, colors: ['#ff5d8f', '#ffd23a', '#7dd3fc', '#a78bfa', '#34d399'] };
+const BARRAGE_TUNE = { rockets: 14, first: 0.15, gap: 0.09, flight: 0.7, dmg: 20, splash: 1.1, colors: ['#ffcf70'] };   // one warm gold for the whole volley (ruling 471-G)
 const BROADCASTS = {
   spike:     { id: 'spike',     hk: 'Q', name: 'Signal Spike', icon: 'strike', kind: 'energy', cost: 5, step: 3, cd: 4,  radius: 2.2, unlock: UNLOCK_WINS.spike, desc: `A precision energy spike. Heavy damage where it lands, then it arcs to the nearest structure on clear ground for half. Cores take only ${Math.round(BROADCAST_TUNE.core * 100)}% of it.` },
   beacon:    { id: 'beacon',    hk: 'W', name: 'Relay Beacon', icon: 'mast',   kind: 'cyan',   cost: 4, step: 2, cd: 6,  radius: 4.6, unlock: UNLOCK_WINS.beacon, desc: 'Plants a relay on clear ground. Its bubble cancels static and dropships can land inside it. While it stands, Signal refills faster. STATIC will shoot it. Up to 3 at once.' },
@@ -16906,7 +16939,7 @@ root.SNS = {
   ARENA_BY_FACTION, isDropZoneValid, clampToDropZone, pointInObstacle, steerAroundObstacles, resolveObstacles, configureAlienArena, relocatePhaseCore, eligibleCoalitionAlly, callCoalitionSupport, distToHazard,
   acceptRequest, fulfilRequest, declineRequest, askToWait, startSurvey, surveyBlock, surveyCost, chooseAnomaly, claimSystem, claimBlock, claimCost, colonizeBlock, terraformBlock, raidSystemBlock,
   inJumpRange, relationBand, relationCap, tickDiplomacy, offerRequest, intentTarget, syncTrade, RANGE_MSG, intentHitsYou, rollbackGalaxy, diploRaidDone, salvageWorth, archiveMk, checkGalaxyComplete, takeSystem,
-  COMMS_TUNE, COMMS_FACTIONS, COMMS_FIDS, COMMS_ASK, commsState, commsHail, commsAskDue, commsAnswer, commsTopic, commsMore, commsTaleWait, commsNeeds, commsPick, commsNews, commsNote, SEV_ON, SEV_TUNE, sevWay, sevDecide, sevLater, sevCalm, crewGone, CREW_TUNE, CREW_CALLS, CREW_WHEN, crewState, crewWhen, crewDue, crewWho, crewAnswer, crewMet, crewTopic, crewNews, crewNote,
+  COMMS_TUNE, COMMS_FACTIONS, COMMS_FIDS, COMMS_ASK, commsState, commsHail, commsAskDue, commsAnswer, commsTopic, commsMore, commsTaleWait, commsNeeds, commsPick, commsNews, commsNote, SEV_ON, SEV_TUNE, sevWay, sevDecide, sevLater, sevCalm, crewGone, CREW_TUNE, CREW_CALLS, CREW_WHEN, crewState, crewWhen, crewDue, crewWho, crewAnswer, crewMet, crewTopic, CREW_WAVES, crewSubjects, crewMore, crewNews, crewNote,
   allowIntent, denyIntent, answerBlock, waitBlock, envoyBlock, renewDue, bestTierWon, countingTier, latticeCharts, surveyTime, alienStrength, genCapitalBase, NO_INTENT, intentValid,
   isotopeRate, REQ_UNIT, REQ_DELIVER, diploStock, FACTION_NATURE, GALAXY_TAKE, isBioFaction, CAPITAL_COLONIES, colonyWorld, startLanding, finishLanding, landingBlock, thornDome, takenGuess, GALAXY_TIER, galaxyMk, forcedTakes, heldYield,
   galaxyMkAt, mkLabel, isoRawOf, FRONTIER_TUNE, RECEIVERSHIP, FRONT_ROWS, isFrontId, frontIdx, frontId, frontLanes, lanesOf, frontierWorld, frontSeed, galaxyWorld, touchWorld, frontWindow, frontArea, cellOf, cellIdx, lienRing, WEB_RIM,

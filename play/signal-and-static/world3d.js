@@ -2215,10 +2215,42 @@ function insetBarracksBlock(geo) {
   for (let i = 0; i < p.count; i++) p.setX(i, p.getX(i) * 0.99);
   p.needsUpdate = true; geo.computeBoundingSphere(); geo.computeBoundingBox();
 }
+// 1.0.7 (ruling 471-F): the Extraction Hub's smokestack was capped with a solid brass disc and the steam rose through it. The cap
+// and the flat top of the chimney are taken out of the model, and a beveled brass collar stands there around an open flue,
+// soot black inside, closed well down in the chimney. Measured in the model's own units (assets/base_rest.js, 'hub_body').
+const HUB_STACK = { x: 1.75, z: -1.6, r: 0.42, from: 4.66 };
+function openHubStack(m) {
+  const body = m.getObjectByName('hub_body');
+  if (!body) return;
+  body.traverse(o => {
+    const geo = o.isMesh && o.geometry;
+    if (!geo || !geo.index || geo.userData.stackOpened) return;
+    geo.userData.stackOpened = true;
+    const p = geo.attributes.position, I = geo.index.array, keep = [];
+    const at = i => p.getY(i) > HUB_STACK.from && Math.hypot(p.getX(i) - HUB_STACK.x, p.getZ(i) - HUB_STACK.z) < HUB_STACK.r;
+    for (let t = 0; t < I.length; t += 3) if (!(at(I[t]) && at(I[t + 1]) && at(I[t + 2]))) keep.push(I[t], I[t + 1], I[t + 2]);
+    if (keep.length < I.length) geo.setIndex(keep);
+  });
+  const turned = (points, mat, name) => {
+    const mesh = new THREE.Mesh(new THREE.LatheGeometry(points.map(([r, y]) => new THREE.Vector2(r, y)), 16), mat);
+    mesh.name = name; mesh.position.set(HUB_STACK.x, 0, HUB_STACK.z); mesh.castShadow = mesh.receiveShadow = true; body.add(mesh);
+  };
+  // the collar: up the outside, over the lip, a little way down the mouth; then the flue's wall and its floor
+  turned([[0.31, 4.6], [0.37, 4.66], [0.37, 4.8], [0.345, 4.86], [0.305, 4.86], [0.285, 4.82]], matArmor(0xaa782a), 'hub_stack_collar');
+  // The flue is shaded down its own depth (soot brown under the lip, black at the bottom): one flat colour read as a lid.
+  const FLUE = [[0.285, 4.82, 0x3d2a1c], [0.275, 4.72, 0x1c130d], [0.26, 4.5, 0x070504], [0.25, 4.1, 0x000000], [0, 4.1, 0x000000]];
+  const flue = new THREE.LatheGeometry(FLUE.map(([r, y]) => new THREE.Vector2(r, y)), 16);
+  const shade = [], tone = new THREE.Color();
+  for (let i = 0; i < flue.attributes.position.count; i++) { tone.setHex(FLUE[i % FLUE.length][2]); shade.push(tone.r, tone.g, tone.b); }
+  flue.setAttribute('color', new THREE.Float32BufferAttribute(shade, 3));
+  const soot = new THREE.Mesh(flue, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, toneMapped: false, fog: false }));
+  soot.name = 'hub_stack_flue'; soot.position.set(HUB_STACK.x, 0, HUB_STACK.z); body.add(soot);
+}
 function makeNewBaseBuilding(id) {
   const g = new THREE.Group();
   const m = clone(NEW_BASE[id]);
   m.scale.multiplyScalar(0.72);
+  if (id === 'refinery') openHubStack(m);
   // the alpha spins anything named 'spin' about the vertical axis
   m.traverse(o => { if (o.name === 'radar' || o.name === 'ring') o.name = 'spin'; });
   if (id === 'barracks') {
@@ -14130,7 +14162,7 @@ function frameDefenseLayer(s, dt, t) {
         else if (k === 'surge') defFlash(L, ev.x, y + 1, ev.z, 0xfbbf24, 5);
         else if (k === 'hijack') { defTracer(L, ev.x - 5, 24, ev.z - 7, ev.x, y + 1, ev.z, 0x2ad4ff, 0.5); defFlash(L, ev.x, y + 1, ev.z, 0x2ad4ff, 3); if (ev.id) defWord(L, ev.id, 'Hijacked!'); }
       }
-      else if (ev.kind === 'rocket') { const y = gy(ev.x, ev.z) + 0.4; defTracer(L, ev.x - 2.4, y + 9, ev.z - 3.2, ev.x, y, ev.z, 0xffc46b, 0.3); defFlash(L, ev.x, y + 0.2, ev.z, [0xff7a3c, 0xffe0a0, 0xff9ad5][L.evIdx % 3], 1.7); }
+      else if (ev.kind === 'rocket') { const y = gy(ev.x, ev.z) + 0.4; defTracer(L, ev.x - 2.4, y + 9, ev.z - 3.2, ev.x, y, ev.z, 0xfff3cf, 0.3); defFlash(L, ev.x, y + 0.2, ev.z, L.evIdx % 2 ? PYRO.amber : PYRO.gold, 1.7); defFlash(L, ev.x, y + 0.5, ev.z, PYRO.flash, 0.7); }
       else if (ev.kind === 'pick') {   // item 184
         const wl = ev.pick === 'wall', px = wl ? ev.x : hq.x, pz = wl ? ev.z : hq.z, py = gy(px, pz);
         defFlash(L, px, py + 1, pz, ev.pick === 'recharge' ? 0xffc857 : 0x7df0b0, wl ? 4 : 6); defWordAt(L, px, py + (wl ? 3.4 : 7.5), pz, wl ? 'New wall' : ev.pick === 'repair' ? '+40% health' : 'All ready');
@@ -19739,17 +19771,55 @@ function surgeFx(m, t, dt) {
   }
   if (m.moving && Math.random() < dt * 16) vfxEmit({ x: m.x + (Math.random() - 0.5) * 0.5, y: 0.3 + Math.random() * 0.9, z: m.y + (Math.random() - 0.5) * 0.5, life: 0.3, s0: 0.34, s1: 0.04, c0: 0xf7fee7, c1: SURGE_COL });
 }
-// The Barrage: each rocket leaves the lens, climbs, and drops into the circle with a coloured sparkle trail.
-// Its burst is vfxScan's 'burst'.
+// The Barrage: each rocket leaves the lens, climbs, and drops into the circle. 1.0.7 (ruling 471-G, the Founder: it looked like
+// confetti): each is a small missile, dark steel with a ceramic nose and fins, a white-gold thruster, a pale smoke trail and a
+// few warm embers. Its burst is vfxScan's 'burst' and drawBarrageBurst.
+const PYRO = { flash: 0xffffff, gold: 0xffcf70, amber: 0xff8c2e, cyan: 0x9ef0ff, hull: 0x414b59, ceramic: 0xdbe1e8, trail: 0xd5dbe2 };
+const _rkUp = new THREE.Vector3(0, 1, 0), _rkDir = new THREE.Vector3(), _rkA = new THREE.Vector3(), _rkB = new THREE.Vector3();
 function drawBarrageRocket(sh, p) {
-  const col = hexOf(sh.color, 0xffd23a);
   const sx = sh.x1 + lanternOff.x, sy = sh.h1 + lanternOff.y, sz = sh.y1 + lanternOff.z;
   const at = (q, out) => out.set(sx + (sh.x2 - sx) * q, sy + (0.4 - sy) * q + Math.sin(q * Math.PI) * 5.5, sz + (sh.y2 - sz) * q);
-  at(p, _mv3); at(Math.max(0, p - 0.1), _mv4);
-  addBeamMesh(raidBurnGroup, _mv4, _mv3, 0.15, col, 0.95);
-  const head = effectMesh(raidBurnGroup, 'Sphere', [0.26, 6, 5], { color: col, toneMapped: false }); head.position.copy(_mv3);
-  const glow = effectMesh(raidBurnGroup, 'Sphere', [0.42, 8, 6], { color: col, transparent: true, opacity: 0.4, depthWrite: false }); glow.position.copy(_mv3);
-  if (Math.random() < 0.8) vfxEmit({ x: _mv4.x, y: _mv4.y, z: _mv4.z, vx: (Math.random() - 0.5) * 1.6, vy: -0.6 - Math.random(), vz: (Math.random() - 0.5) * 1.6, g: 5, drag: 0.9, life: 0.42, s0: 0.32, s1: 0.04, c0: col, c1: col });
+  at(p, _mv3); at(Math.max(0, p - 0.12), _mv4);
+  _rkDir.subVectors(at(Math.min(1, p + 0.02), _rkA), at(Math.max(0, p - 0.02), _rkB)).normalize();
+  // a part of the missile, `back` behind the point of the nose, turned along its flight
+  const part = (type, dims, back, style) => { const m = effectMesh(raidBurnGroup, type, dims, style); m.position.copy(_mv3).addScaledVector(_rkDir, -back); m.quaternion.setFromUnitVectors(_rkUp, _rkDir); return m; };
+  part('Cone', [0.13, 0.3, 8], 0.15, { color: PYRO.ceramic });
+  part('Cylinder', [0.13, 0.13, 0.56, 8], 0.58, { color: PYRO.hull });
+  part('Cylinder', [0.138, 0.138, 0.08, 8], 0.42, { color: PYRO.ceramic });
+  const fin = part('Box', [0.42, 0.16, 0.035], 0.8, { color: PYRO.hull });
+  const fin2 = part('Box', [0.035, 0.16, 0.42], 0.8, { color: PYRO.hull });
+  fin2.quaternion.copy(fin.quaternion);
+  const flare = 0.46 + Math.sin(p * 90 + sh.x2) * 0.08;
+  const jet = part('Cone', [0.11, flare, 8], 0.86 + flare / 2, { color: 0xfff3cf, toneMapped: false, transparent: true, opacity: 0.95, depthWrite: false });
+  jet.rotateX(Math.PI);
+  const glow = effectMesh(raidBurnGroup, 'Sphere', [0.24, 8, 6], { color: PYRO.gold, transparent: true, opacity: 0.45, depthWrite: false }); glow.position.copy(_mv3).addScaledVector(_rkDir, -0.92);
+  _rkA.copy(_mv3).addScaledVector(_rkDir, -1.1);
+  if (_rkA.distanceTo(_mv4) > 0.1) addBeamMesh(raidBurnGroup, _mv4, _rkA, 0.075, PYRO.trail, 0.32, true);
+  if (Math.random() < 0.3) vfxEmit({ smoke: true, x: _mv4.x, y: _mv4.y, z: _mv4.z, vy: 0.25, drag: 0.9, life: 0.5, s0: 0.24, s1: 0.75, c0: 0xc8ced6, c1: 0x8d96a3, a: 0.34 });
+  if (Math.random() < 0.18) vfxEmit({ x: _rkA.x, y: _rkA.y, z: _rkA.z, vx: (Math.random() - 0.5) * 0.8, vy: -0.4 - Math.random() * 0.5, vz: (Math.random() - 0.5) * 0.8, g: 5, drag: 0.9, life: 0.3, s0: 0.16, s1: 0.03, c0: PYRO.gold, c1: PYRO.amber });
+}
+// Its burst, the solid part (a glow alone washes out to white on pale ground): a white-hot heart, a thin SIGNAL-cyan ring, and
+// eight thermite streaks, gold and amber, that arc out and fall
+function drawBarrageBurst(fx, p) {
+  const inv = 1 - p;
+  if (p < 0.2) {
+    const k = 1 - p / 0.2;
+    const core = effectMesh(raidFxGroup, 'Sphere', [0.3 + 0.35 * k, 10, 8], { color: PYRO.flash, toneMapped: false, transparent: true, opacity: k, depthWrite: false }); core.position.set(fx.x, 1.2, fx.y);
+    const halo = effectMesh(raidFxGroup, 'Sphere', [0.7 + 0.5 * (1 - k), 12, 8], { color: PYRO.gold, transparent: true, opacity: 0.4 * k, depthWrite: false }); halo.position.set(fx.x, 1.2, fx.y);
+  }
+  if (p < 0.4) {
+    const r = 0.35 + p * 3.4;
+    const ring = effectMesh(raidFxGroup, 'Ring', [r, r + 0.09, 32], { color: PYRO.cyan, transparent: true, opacity: (1 - p / 0.4) * 0.8, side: THREE.DoubleSide, depthWrite: false });
+    ring.rotation.x = -Math.PI / 2; ring.position.set(fx.x, 0.14, fx.y);
+  }
+  for (let i = 0; i < 8; i++) {
+    const a = i * 0.7854 + fx.x * 1.7, out = 1.25 + (i % 3) * 0.35, up = 0.9 + ((i * 5) % 4) * 0.3;
+    const at = (q, v) => { const e = 1 - (1 - q) * (1 - q); return v.set(fx.x + Math.cos(a) * out * e, Math.max(0.12, 1.2 + up * e - 2.3 * q * q), fx.y + Math.sin(a) * out * e); };
+    at(p, _rkA); at(Math.max(0, p - 0.12), _rkB);
+    if (_rkA.distanceTo(_rkB) < 0.06) continue;
+    addBeamMesh(raidFxGroup, _rkB, _rkA, 0.035 * (1 - p * 0.6), i % 2 ? PYRO.amber : PYRO.gold, Math.min(1, inv * 1.8));
+    const tip = effectMesh(raidFxGroup, 'Sphere', [0.075 * (1 - p * 0.55), 6, 5], { color: p < 0.45 ? 0xfff3cf : PYRO.amber, transparent: true, opacity: Math.min(1, inv * 2), depthWrite: false }); tip.position.copy(_rkA);
+  }
 }
 
 // Item 93: a muzzle flash is a four-point star for three frames: a tongue down the line of fire and two short side points
@@ -19842,16 +19912,12 @@ function vfxScan(R) {
         triggerHitStop(0.055); shake(0.55);
         break;
       case 'burst': {
-        // a Barrage rocket going off: a small firework in its own colour (a grey puff if static swallowed it)
+        // a Barrage rocket going off: a white-hot flash, thermite sparks, a short dark ordnance puff (a grey puff if static swallowed it)
         if (fx.fizzle) { vfxSmoke(fx.x, 0.7, fx.y, 2, false, 0.4, 0.8); vfxSparks(fx.x, 0.9, fx.y, 0x9ca3af, 5, 2.5); break; }
-        const c = hexOf(fx.color, 0xffd23a);
-        // the stars themselves are solid meshes drawn each frame (a glow alone washes out to white on pale ground);
-        // here: a small coloured flash and a few falling glitter sparks
-        for (let i = 0; i < 6; i++) {
-          const a = Math.random() * 6.283, v = 1.5 + Math.random() * 2;
-          vfxEmit({ x: fx.x, y: 2, z: fx.y, vx: Math.cos(a) * v, vy: 1 + Math.random() * 2, vz: Math.sin(a) * v, g: 7, drag: 0.92, life: 0.6 + Math.random() * 0.4, s0: 0.24, s1: 0.04, c0: c, c1: c, delay: 0.12 });
-        }
-        vfxLightFree(fx.x, 2, fx.y, c, 2.5, 0.2);
+        vfxEmit({ x: fx.x, y: 1.2, z: fx.y, life: 0.12, s0: 2.6, s1: 0.9, c0: PYRO.flash, c1: PYRO.gold });
+        vfxSparks(fx.x, 1.1, fx.y, PYRO.gold, 5, 4.6); vfxSparks(fx.x, 1.0, fx.y, PYRO.amber, 4, 3.4);
+        vfxSmoke(fx.x, 0.5, fx.y, 2, true, 0.5, 1.1);
+        vfxLightFree(fx.x, 2, fx.y, PYRO.gold, 3, 0.2);
         shake(0.07);
         break;
       }
@@ -22689,7 +22755,7 @@ function frameRaid(s, dt, t) {
       const dome = effectMesh(raidFxGroup, 'Sphere', [Math.max(0.1, r), 20, 10, 0, Math.PI * 2, 0, Math.PI / 2], { color: 0xe9d5ff, transparent: true, opacity: inv * 0.3, depthWrite: false });
       dome.position.set(fx.x, 0, fx.y);
     } else if (fx.kind === 'burst') {
-      // a firework: two shells of solid stars thrown out from a point over the ground, arcing down as they fade
+      // a Barrage rocket's burst
       if (fx.fizzle) {   // the jamming field takes it: a skin of the barrier flares where the shot broke on it
         const r = 0.7 + p * 0.9;
         const dome = effectMesh(raidFxGroup, 'Sphere', [1, 18, 9, 0, Math.PI * 2, 0, Math.PI / 2], { color: 0xff8fa3, toneMapped: false, transparent: true, opacity: inv * 0.55, depthWrite: false });
@@ -22697,15 +22763,7 @@ function frameRaid(s, dt, t) {
         const ring = effectMesh(raidFxGroup, 'Ring', [r, r + 0.16, 32], { color: 0xffffff, toneMapped: false, transparent: true, opacity: inv * 0.85, side: THREE.DoubleSide, depthWrite: false });
         ring.rotation.x = -Math.PI / 2; ring.position.set(fx.x, 0.14, fx.y);
       } else {
-        const col = fx.color || '#ffd23a', reach = 1 - (1 - p) * (1 - p);
-        for (let sI = 0; sI < 14; sI++) {
-          const a = sI * 0.4488 + fx.x, out = sI % 2 ? 1.35 : 2.4, up = sI % 2 ? 1.5 : 0.7;
-          const star = effectMesh(raidFxGroup, 'Octahedron', [(sI % 2 ? 0.22 : 0.3) * (1 - p * 0.55)], { color: col, toneMapped: false, transparent: true, opacity: Math.min(1, inv * 2) });
-          star.position.set(fx.x + Math.cos(a) * out * reach, 2 + up * reach - 1.8 * p * p, fx.y + Math.sin(a) * out * reach);
-          star.rotation.set(p * 6 + sI, p * 5, 0);
-        }
-        const ring = effectMesh(raidFxGroup, 'Ring', [0.2 + reach * 1.6, 0.42 + reach * 1.6, 24], { color: col, toneMapped: false, transparent: true, opacity: inv * 0.8, side: THREE.DoubleSide, depthWrite: false });
-        ring.rotation.x = -Math.PI / 2; ring.position.set(fx.x, 0.14, fx.y);
+        drawBarrageBurst(fx, p);
       }
     } else if (fx.kind === 'barrage_zone') {
       // where the volley is coming down, faint and steady until the last rocket has landed
@@ -23590,7 +23648,7 @@ function ambBase(s, dt, t) {
     const nHarv = Math.max(0, Math.floor(rNow?.harv || 0));
     const load = smeltLoad(nHarv, !!occupier);
     if (load > 0) {
-      hub.g.localToWorld(_ambV.set(1.26, 3.55, -1.26));
+      hub.g.localToWorld(_ambV.set(1.26, 3.55, -1.15));   // the middle of the open flue
       const rate = (full ? 1.2 + load * 7.0 : 0.8 + load * 4.0);
       const s0 = 0.36 + load * 0.52, s1 = 1.50 + load * 2.45;
       const life = (full ? 2.9 + load * 2.4 : 2.5 + load * 1.9);
