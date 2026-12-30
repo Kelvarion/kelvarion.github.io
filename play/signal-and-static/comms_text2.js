@@ -777,6 +777,105 @@
     },
   };
 
+  // where the second book's topics go next (1.0.10, ruling 476), the same shape as in crew_text.js
+  const c = (id, ask, lines, choices) => (choices ? { id, ask, lines, choices } : { id, ask, lines });
+  const further = {
+    wren: {
+      first: [
+        c('fs_hi', "What did I say back?", ["\"Hello.\" Then, \"Are you cold?\"", "I hadn't been asked that since autumn. | It was minus four. I asked."], [
+          c('fs_cold', "Were you?", ["Frozen. I'd stopped noticing.^ You noticed."]),
+          c('fs_still', "Are you cold now?", ["No. Pike brought a blanket with a number on it. We cut the number off."]),
+        ]),
+        c('fs_lost', "You hadn't lost it.", ["Jury's out. I talk to a kettle as well.", "The kettle's never answered. So you're ahead."]),
+      ],
+      hate: [
+        c('ha_name', "What was her name?", ["Sefa. S, E, F, A. It had her down as Sofa.", "Thirty years a sofa. | She laughs, and then she does not."], [
+          c('ha_fix', "I could write it down properly.", ["...Yeah. Do that. Somewhere it won't get wiped."]),
+          c('ha_like', "What was she like?", ["She answered to it, for the ration. Then she'd say her real one under her breath."]),
+        ]),
+        c('ha_me', "I'm not it.", ["I know. It never once asked how I was.", "You ask so much it's a nuisance."]),
+        c('ha_both', "You can hate it and still talk to me.", ["Is that allowed? Huh. All right, I'll do both."]),
+      ],
+      dry: [
+        c('dr_hum', "She may be humming.", ["Don't tell me what.", "...Is it the one that goes up at the end? No. Don't. | I did not."], [
+          c('dr_later', "Another day, then.", ["Another day. Keep it for me."]),
+          c('dr_sing', "Do you know the tune?", ["(She hums four notes, badly, and stops.) That's all I've got of it."]),
+        ]),
+        c('dr_socks', "Your socks are wet.", ["They're damp. Damp's a different thing. | It is not."]),
+      ],
+    },
+    pike: {
+      goggles: [
+        c('gg_write', "What do you write to them?", ["What I had to eat. Whether there's geese. Mostly no."], [
+          c('gg_read', "Read me one.", ["\"Dear Tam. Still got your goggles. Still no geese. Yours, the new head.\"", "'He means on his head.'"]),
+          c('gg_send', "Where do you send them?", ["Bolt jar. It's the safest address I've got."]),
+        ]),
+        c('gg_off', "Do you ever take them off?", ["To wash. Then everything's very far away and I don't like it. | 'He washes in them.'"]),
+      ],
+      brandt: [
+        c('bb_bread', "She cut your bread for you?", ["Little squares. All the same size. I didn't know they could be.", "I didn't want to eat it, it was so good. | 'He saved one.'"], [
+          c('bb_thank', "Did you thank her?", ["I tried. She said \"entered,\" and left. I think that's you're welcome."]),
+          c('bb_square', "Is the square still around?", ["It's in the goggles case.^ Don't tell her. It's gone green."]),
+        ]),
+        c('bb_why', "So why the fear?", ["She knows how many of everything there is. ~Everything.~", "I've had some of the everything."]),
+      ],
+      shelf: [
+        c('sh_holds', "What does it hold?", ["A spoon. It was two spoons for a bit. That was too ambitious."], [
+          c('sh_spoon', "Does Brandt know it's there?", ["She's entered the shelf under \"risk\". | 'She walks round it.'"]),
+          c('sh_more', "Build a second one.", ["Under the first one? So it can catch it.^ ~That's engineering.~"]),
+        ]),
+        c('sh_proud', "That's a start.", ["Right? Yesterday there wasn't a shelf and today there's mostly a shelf."]),
+      ],
+    },
+    doc: {
+      list: [
+        c('li_loud', "Do you read them aloud?", ["Under my breath. It takes longer that way, which is the idea."], [
+          c('li_help', "I could read them with you.", ["You'd not mispronounce them, would you? Good.^ One each. | He pulls up the second chair."]),
+          c('li_first', "Who is first?", ["A boy called Idris. Broken collar bone, and then it wasn't the collar bone. | He stops there."]),
+        ]),
+        c('li_cup', "A bigger cup, then?", ["Brandt wouldn't issue one. So I refill. She hasn't a column for that."]),
+      ],
+      miss: [
+        c('ms_lamps', "She talked to lamps?", ["Asked them to stay on. Thanked them when they did.", "I told her it was daft. | He turns the lamp up a little."], [
+          c('ms_you', "You do it now.", ["Do I? | He looks at his hand on the switch. So I do."]),
+          c('ms_name', "Will you tell me her name?", ["Ngozi.^ There. I haven't said that in this room. Thank you for waiting."]),
+        ]),
+        c('ms_sorry', "I'm sorry, Doc.", ["So am I. It's gone soft round the edges, which I didn't agree to."]),
+      ],
+      well: [
+        c('we_none', "I whistled at a mast today.", ["Did anybody need it? No? You're in good health. Off you go."], [
+          c('we_you', "And what did you do, that nobody needed?", ["Folded a paper bird for the fella by the window.^ He pretended not to like it."]),
+          c('we_wren', "Is Wren well?", ["She painted a face on the pump. Best sign I've had all month."]),
+        ]),
+        c('we_work', "Everything I do is needed.", ["That's what a poorly person says. | He writes something down and underlines it."]),
+      ],
+    },
+    brandt: {
+      pike: [
+        c('pi_spoon', "Four kilometres for a spoon?", ["In sleet. He had noticed it was numbered and thought I would worry."], [
+          c('pi_worry', "Would you have worried?", ["I had not yet noticed.^ I would have. He was correct, and I have not told him."]),
+          c('pi_tell', "You should tell him that.", ["Praise is not a stores item. | Entered under: nevertheless, Friday."]),
+        ]),
+        c('pi_cost', "Even with what he costs?", ["He costs a great deal and he returns things. Few people do both."]),
+      ],
+      ledger: [
+        c('le_quiet', "Did nobody say anything?", ["The office was very pleased. There was a biscuit."], [
+          c('le_biscuit', "Did you eat it?", ["I put it in my pocket. I still have it. It is not for eating."]),
+          c('le_left', "When did you leave?", ["At the next audit. I balanced the books, locked the drawer and walked. | Entered under: resigned, unaccepted."]),
+        ]),
+        c('le_here', "Here a loss is a person.", ["Here it gets a name and a line to itself. It is slower.^ It should be slow."]),
+      ],
+      smile: [
+        c('sm_column', "I can give you an even column.", ["Do not forge one. An honest odd column is better. I will take the door."], [
+          c('sm_door', "Which door?", ["The store room's. It sticks. Shut properly, it is a very good noise."]),
+          c('sm_smile', "Are you smiling now?", ["Certainly not. | Entered under: errors, mine."]),
+        ]),
+        c('sm_wash', "Who does your washing up?", ["Doc, when he cannot sleep. I pretend to be surprised."]),
+      ],
+    },
+  };
+  for (const who in further) for (const t of people[who].topics) if (further[who][t.id]) t.choices = further[who][t.id];
+
   function grow(a, b) {
     for (const k in b) {
       if (Array.isArray(a[k]) && Array.isArray(b[k])) a[k].push(...b[k]);

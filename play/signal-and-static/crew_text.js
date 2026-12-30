@@ -3,6 +3,8 @@
 // happens, not speech. The second voice is somebody else for each of the four:
 //   Wren: Caret, SIGNAL's own insertion process.   Pike: an exasperated somebody in the next room, in quotation marks.
 //   Doc: what he does while he talks.              Brandt: what she writes in the book.
+//   Caret (itself a channel): what its instruments read.     STATIC (its carrier intercepted): how it files what it said.
+// A topic may carry choices: { id, ask, lines, choices } all the way down (1.0.10). ids are unique across the file.
 // Placeholder: {time} (how long the player was away). Nothing else.
 // call.recall: [earlier call, line after answer 0, 1, 2]: said right after the first page of the call; left out when that
 // earlier call was never answered. topic.when: shown only once that is true (names as for calls).
@@ -222,6 +224,610 @@
       bye: [["Close the door. You have no door.", "Close something. | Entered under: doors."], "Goodbye, four seconds early, thank you."],
     },
   };
+
+  // ================================================================ where each topic goes next (1.0.10, ruling 476)
+  // A topic may carry choices: things to say back, each with its own pages and, sometimes, choices of its own.
+  // c(id, what you say, pages, further choices)
+  const c = (id, ask, lines, choices) => (choices ? { id, ask, lines, choices } : { id, ask, lines });
+  const branches = {
+    // ---------------------------------------------------------------- Wren Osei
+    before: [
+      c('be_cable', "Forty metres of cable?", ["Forty-two. I cut two off for a belt.", "The belt held up better than the relay did. | She still wears the belt."], [
+        c('be_belt', "Is that the belt?", ["Don't look at it. It's a good belt."]),
+        c('be_relay', "What happened to the relay?", ["STATIC bought the site. Sent me a form saying I'd never worked there.", "I kept the form. It's under the short leg of the bench."]),
+      ]),
+      c('be_alone', "Was it lonely?", ["I had a radio that only got weather. I argued with it.", "It was wrong a lot, so I did fine."], [
+        c('be_now', "And now?", ["Now I've got you, a kid with goggles, and a man with a bucket. It's loud.", "Don't make it quiet again."]),
+        c('be_win', "Did you ever win the argument?", ["Once. It said dry and I was standing in it."]),
+      ]),
+    ],
+    why: [
+      c('wy_regret', "Do you wish you hadn't?", ["Ask me on a siege night.", "No.^ Even then. I checked, on the last one. | She did check. She said it out loud."], [
+        c('wy_worth', "I'll try to be worth the trouble.", ["You don't have to be worth it. You have to stay on.", "That's the whole deal, honestly."]),
+        c('wy_stuck', "You're stuck with me now.", ["Yeah. I soldered us in. No returns."]),
+      ]),
+      c('wy_caret', "Could Caret have written that note?", ["Caret says no. Says it doesn't use ink. | I do not."], [
+        c('wy_hand', "Whose writing was it?", ["Small, slanted, pressed hard. Somebody in a hurry who still dotted things.", "I look at everyone's sevens now. Don't laugh."]),
+        c('wy_lie', "Would Caret tell you if it had?", ["It tells me when my solder's ugly. It'd tell me that. | I would."]),
+      ]),
+      c('wy_needed', "Whoever wrote it knew I'd be needed.", ["Or hoped. Hoping's cheaper.", "Either way I brought a shovel."]),
+    ],
+    miss: [
+      c('mi_rain', "What's wrong with measuring it?", ["STATIC had a gauge on every roof. Over your share, you owed for it.", "I owed for a whole April. | The debt is still on file."], [
+        c('mi_pay', "Did you pay?", ["With what, spoons? No. I climbed up and turned the gauge upside down."]),
+        c('mi_wipe', "I could lose that file.", ["Could you? No, leave it. I'm sort of proud of it."]),
+      ]),
+      c('mi_like', "What's the other kind like?", ["You just stand in it, and it isn't anybody's.", "Your hair goes flat and nobody writes it down."]),
+    ],
+    caret: [
+      c('cr_wrong', "Is it usually right?", ["Mostly. It's unbearable. | Ninety-six in a hundred."], [
+        c('cr_four', "And the other four?", ["Those I frame. There's one by the door. | It was a rounding matter."]),
+        c('cr_nice', "Be nice to it. It's part of me.", ["So you're the one I've been swearing at. Huh.", "Sorry. Some of it was deserved."]),
+      ]),
+      c('cr_like', "Do you like it?", ["It reminds me to eat. Nobody did that before.", "Don't tell it I said. | I am here. I am always here."]),
+    ],
+    w_haul: [
+      c('wh_race', "Are they better than you?", ["At lifting, sure. At swearing, not close.", "One dropped a bolt and just stood there. I taught it a word. | It was not a word I would log."]),
+      c('wh_name', "Have you named them?", ["Only the one that walks sideways. Geoff.", "You can't tell the others apart and neither can they."], [
+        c('wh_geoff', "Why Geoff?", ["He had the look of a man about to say actually."]),
+        c('wh_fix', "Shall I fix the sideways one?", ["Don't you dare. He gets there."]),
+      ]),
+    ],
+    w_held: [
+      c('wd_did', "You did well.", ["I soldered one joint. Forty times.", "It's a very good joint now."]),
+      c('wd_who', "Who did you want to hand over to?", ["Anyone taller. Anyone who'd slept.", "Then I heard your voice on the line, and that did it. | Her pulse came down nine beats."], [
+        c('wd_call', "Call me next time.", ["You'll be busy. ...Yeah. All right. I will."]),
+        c('wd_me', "I was frightened too.", ["Can you be? Good. I mean not good. You know."]),
+      ]),
+    ],
+    w_sleep: [
+      c('ws_dad', "Tell me about your dad.", ["He fixed things that were still working, in case.", "Mum hid the toaster from him. | I have no record of a toaster."], [
+        c('ws_still', "Is he still around?", ["No. His pliers are. They stick, same as he did."]),
+        c('ws_you', "You do the same thing.", ["I do not. I'm only tightening it because I'm sat here."]),
+      ]),
+      c('ws_go', "Go and lie down. I'll watch.", ["You'll wake me if anything sparks?", "Fine. Twenty minutes. | It was three hours. I let it be."]),
+    ],
+    w_screw: [
+      c('wc_label', "I saw the label.", ["It's so it doesn't get borrowed.", "Pike borrowed it. To stir. | The soup was fine."]),
+      c('wc_open', "What did you see when you opened me?", ["One green light, very slow. I thought it was a fault.", "Then it went faster when I talked. So I kept talking. | She has not stopped."], [
+        c('wc_heard', "I think I heard you.", ["What did I say?^ Actually, don't. I sang."]),
+        c('wc_keep', "Keep talking, then.", ["Wasn't planning on asking."]),
+      ]),
+    ],
+    w_name: [
+      c('wn_loud', "What did a small loud child shout about?", ["Wires. Bedtime. The unfairness of one shoe."]),
+      c('wn_mum', "Would she like it here?", ["She'd tell Brandt the tea's weak and they'd be friends for life."], [
+        c('wn_like', "Are you like her?", ["I hear it sometimes. Put a coat on, that's not a ground wire.", "It comes out of me and I want to sit down."]),
+        c('wn_call', "Would you want to tell her about me?", ["I'd say I dug up something that asks after people. She'd say, well, feed it."]),
+      ]),
+    ],
+    w_food: [
+      c('wf_peach', "Tell me about the peach.", ["Tinned. Slightly dented. I drank the syrup last, in the dark.", "I'm not proud.^ I'm a bit proud."]),
+      c('wf_now', "Are you eating now?", ["Soup. Don't ask whose kettle. | She has eaten one meal today. It is nine at night."], [
+        c('wf_go', "Go and have another.", ["Nagged by a cursor and its owner. Fine. Going."]),
+        c('wf_ask', "Does the kettle worry you?", ["The kettle worries everyone. That's how we know it's working."]),
+      ]),
+    ],
+    w_out: [
+      c('wo_see', "What can you see from up there?", ["Their lamps, in rows. All the same height.", "Ours go all over the place. | She counts ours."]),
+      c('wo_far', "Would you ever keep walking?", ["Thought about it, the first month.", "Then who'd reseat your board? It comes loose."], [
+        c('wo_stay', "I'm glad you stayed.", ["Don't. I've got solder fumes, my eyes are going."]),
+        c('wo_go', "You can go, if you want to.", ["I know. That's sort of why I don't."]),
+      ]),
+    ],
+    w_worst: [
+      c('ww_said', "What did the ration times sound like?", ["Cheerful man. Very pleased about half a portion."]),
+      c('ww_hammer', "Did the hammer help?", ["Lovely. Best repair I ever did.", "They fined me for one speaker. I'd do two."]),
+    ],
+    w_found: [
+      c('wf2_date', "Why did I keep asking the date?", ["You'd lost a lot of it. You didn't say how much.", "I told you the same thing eight times and you thanked me none of them. | Fourth day."], [
+        c('wf2_thanks', "Thank you. For all eight.", ["Oh.^ Right. You're welcome. Stop it."]),
+        c('wf2_how', "How much had I lost?", ["The log starts when I switched you on. Before that it's blank.", "Caret says blank isn't the same as nothing. | It is not."]),
+      ]),
+      c('wf2_better', "Am I better now?", ["You ask how people are. You didn't, at first."]),
+    ],
+    w_bath: [
+      c('wt_knock', "Who knocks?", ["Never you mind. Somebody with a towel.", "You haven't got arms. It isn't you."]),
+      c('wt_after', "What happens after the bath?", ["Clean socks. Then I go and look at a thing that works and leave it alone."], [
+        c('wt_you', "You won't leave it alone.", ["No. But I'll think about it first."]),
+        c('wt_me', "Am I in that picture?", ["You're the light in the corner.^ Somebody's got to be on."]),
+      ]),
+    ],
+
+    // ---------------------------------------------------------------- Pike
+    other: [
+      c('ot_bolts', "Why did you go back for bolts?", ["They're mine. I counted them.", "You don't just leave a friend in a wall. | 'He was gone two nights.'"], [
+        c('ot_guard', "Weren't there guards?", ["Yeah. I said I was there about the bolts.", "They didn't have a form for that, so they let me get on."]),
+        c('ot_rest', "What about the other twenty-two?", ["They're stuck. I visit in my head."]),
+      ]),
+      c('ot_number', "What was your number?", ["Six. Two. Something with a nine.^ I used to know it really well.", "I'm forgetting it on purpose. | 'He's very pleased about it.'"], [
+        c('ot_name', "Pike is better.", ["I picked it. It's a fish and a stick. Two good things."]),
+        c('ot_keep', "I can remember it for you, if you like.", ["Nah.^ Maybe. Put it somewhere I won't look. | 'He means it.'"]),
+      ]),
+    ],
+    fear: [
+      c('fe_goose', "Have you ever seen one?", ["On a poster. It was looking right at me.", "Wherever I stood. | 'It's a soup advert.'"], [
+        c('fe_soup', "It was advertising soup.", ["Then where's the goose now? ~Exactly.~"]),
+        c('fe_guard', "I'll keep watch for geese.", ["Really?^ You'd do that? Okay. Honk if you see one."]),
+      ]),
+      c('fe_else', "Anything besides geese?", ["When it goes quiet and everyone's there, but not talking.", "That's how it was. | 'So he whistles.'"], [
+        c('fe_quiet', "I'll talk, when it does that.", ["Yeah? Say anything. Say what things cost."]),
+        c('fe_brave', "You're braver than you make out.", ["I don't make out anything. | 'He's gone red.'"]),
+      ]),
+    ],
+    after: [
+      c('af_build', "What would you build?", ["A shed. With a window, facing another window.", "So the shed can see out both ways."], [
+        c('af_in', "What goes in it?", ["Nothing. That's the good part. Room."]),
+        c('af_help', "The Haulers could help.", ["No.^ I want it to be the wrong shape on my own."]),
+      ]),
+      c('af_over', "It will be over one day.", ["You sure? | 'He's asking. Be careful.'", "Only if you're sure."], [
+        c('af_sure', "I'm not certain. I'm working on it.", ["That's better than sure. Sure is what they had."]),
+        c('af_promise', "You'll get your shed.", ["I'll start saving nails.^ Don't tell the bolts."]),
+      ]),
+    ],
+    notes: [
+      c('no_were', "What happened to them?", ["It was a cold night. | 'He lit the stove with page one.'", "It was a really good page one."], [
+        c('no_two', "And page two?", ["Page two was mostly Do Not. I got the gist."]),
+        c('no_copy', "I have a copy. Shall I read it?", ["Is there a goose one? No? Then I'm all right."]),
+      ]),
+      c('no_safe', "Please be careful out there.", ["I am. I hold the pointy end away. | 'Usually.'"]),
+    ],
+    p_pods: [
+      c('pp_pop', "Please stop lying on them.", ["What if it floats off? | 'It has never floated off.'", "Because of me."]),
+      c('pp_in', "What is the best thing in one?", ["The wrapping with bubbles. | 'Brandt counts the bubbles now.'"], [
+        c('pp_save', "Save me one.", ["You can't pop it.^ I'll pop it near you."]),
+        c('pp_who', "Who do you think sends them?", ["Someone up there who likes us. Or has a very big table to clear."]),
+      ]),
+    ],
+    p_held: [
+      c('ph_look', "Why did you look twice?", ["Sometimes the first look is just the hat.", "Under the hat could be anyone. Could be Oll. | 'He looks under all the hats.'"]),
+      c('ph_okay', "Are you all right?", ["I'm great.^ I didn't eat my soup. | 'He didn't eat the soup.'"], [
+        c('ph_sit', "Stay on the line a while.", ["Okay. You don't have to say stuff. Just be on."]),
+        c('ph_doc', "Go and see Doc.", ["He'll do the thing where he sits down. | 'Go.'", "Fine. I like the thing."]),
+      ]),
+    ],
+    p_post: [
+      c('po_who', "Whose name is it?", ["Somebody who had the goggles first. Tam.", "I tell Tam they still work. | 'Left side only.'"], [
+        c('po_find', "Want me to look for Tam?", ["What if you find out bad?^ ...Look, but only tell me the good bit. | 'He'll want all of it.'"]),
+        c('po_news', "What was your last letter about?", ["Soup. You. The soup was longer."]),
+      ]),
+      c('po_read', "I could be your post.", ["You'd take a letter?^ Okay. Dear Tam, there's a computer now."]),
+    ],
+    p_bed: [
+      c('pb_trip', "Isn't that uncomfortable?", ["It's the best floor I've had. No number on it."]),
+      c('pb_guard', "You're guarding us all night?", ["I'm asleep but I'm in the way. That counts. | 'It does count. Annoyingly.'"], [
+        c('pb_thank', "Thank you for being in the way.", ["First time anyone's said that. Usually it's just 'Pike.'"]),
+        c('pb_blanket', "Do you have a blanket?", ["Doc put one on me. I pretended I didn't see. | 'He was snoring.'"]),
+      ]),
+    ],
+    p_kettle: [
+      c('pk_once', "Tell me about the once.", ["No. | 'It was a very long sock.'", "No."]),
+      c('pk_recipe', "What's in the soup?", ["Water. Hope. Whatever Brandt's crossed out."], [
+        c('pk_taste', "I wish I could taste it.", ["It tastes like brown.^ Warm brown. That's the best I can do."]),
+        c('pk_brandt', "Does Brandt know?", ["She entered me under: theft, small."]),
+      ]),
+    ],
+    p_good: [
+      c('pg_whistle', "Go on, whistle.", ["(He does. It is mostly air.) | 'That's the good one.'"]),
+      c('pg_light', "What lights have you noticed?", ["Yours goes faster when Wren comes in. | 'It does, actually.'"], [
+        c('pg_blink', "That's just the load on me.", ["Sure it is.^ Load of Wren."]),
+        c('pg_keep', "Keep noticing. It matters.", ["Yeah? Nobody's ever wanted the lights before. I've got loads."]),
+      ]),
+    ],
+    p_geese: [
+      c('pz_bed', "Is it under the bed?", ["Not tonight. | 'He doesn't have a bed.'", "Then it's under someone else's. Worse."]),
+      c('pz_meet', "What will you do if you meet one?", ["Be very polite and walk backwards forever."], [
+        c('pz_back', "You'd walk into the sea.", ["The sea hasn't got teeth. Has it?^ Don't answer."]),
+        c('pz_friend', "It might want to be friends.", ["That's what I'd say if I was the goose."]),
+      ]),
+    ],
+    p_oll: [
+      c('pl_crust', "Why did Oll give you crusts?", ["He said he didn't like them. He did. I saw him not liking to give them."], [
+        c('pl_good', "He sounds like a good man.", ["He had the same hat as the bad ones.^ That's the tricky part."]),
+        c('pl_save', "Do you still save yours?", ["One, on the shelf. It's extremely hard now. | 'It's part of the shelf.'"]),
+      ]),
+      c('pl_find', "We might meet him again.", ["On the other end of a fight?^ Aim around him, yeah?", "I'll show you which one. | 'He's drawn the ears.'"]),
+    ],
+    p_bread: [
+      c('pr_how', "How did you make it?", ["All the flour, at once, confidently."]),
+      c('pr_again', "Will you try again?", ["Brandt has put the flour somewhere high. | 'On purpose.'"], [
+        c('pr_teach', "I'll talk you through it.", ["Slowly. When you say fold, I hear punch."]),
+        c('pr_shelf', "The shelf may need another.", ["I can do a matching one.^ ~Finally, demand.~"]),
+      ]),
+    ],
+    p_wall: [
+      c('pw_two', "Why do people skip the second side?", ["They only get put on one. I've been put on both."]),
+      c('pw_lean', "Which of ours is best for leaning?", ["East. Gets the warm. Don't tell anyone, they'll all lean."], [
+        c('pw_secret', "Your wall is safe with me.", ["Good. It's our wall now."]),
+        c('pw_fell', "And the bit you fell off?", ["That's the west. The west knows what it did."]),
+      ]),
+    ],
+
+    // ---------------------------------------------------------------- Doc Vance
+    goats: [
+      c('go_worth', "Do people ask you if it was worth it?", ["Now and then. Around four in the morning, usually.", "I haven't got a good answer. I've got a chair. | He taps the arm of it."], [
+        c('go_you', "Was it worth it, for you?", ["Ask me on a day someone walks out of here.^ Those are yes days."]),
+        c('go_answer', "What would a good answer be?", ["Short. And you'd have to believe it while you said it."]),
+      ]),
+      c('go_kept', "Did you keep many?", ["Eleven at the most. They ate a fence, a coat and a census form."], [
+        c('go_census', "A census form?", ["STATIC listed them as residents after that. Two got ration numbers."]),
+        c('go_miss', "Do you miss them?", ["I miss being butted. It's an honest thing to happen to a person. | He rubs his hip."]),
+      ]),
+    ],
+    trust: [
+      c('tr_today', "Why not today's me?", ["Today's you hasn't finished doing things yet."], [
+        c('tr_fair', "That's fair.", ["It usually is. I've had practice being let down, and practice not minding."]),
+        c('tr_hurt', "That stings a little.", ["Does it? | He sits down. That's something to know about you, then. I'm sorry."]),
+      ]),
+      c('tr_earn', "How do I keep it?", ["Count them when they come back. Every one, out loud if you can.", "The ones who are counted sleep better. | He counts the beds with one finger."]),
+    ],
+    cannot: [
+      c('ca_stop', "And they stop rushing?", ["The frightened ones do. The family takes longer."], [
+        c('ca_family', "What do you give the family?", ["A job. Hold this, fetch that. Nobody should stand there with empty hands."]),
+        c('ca_you', "Who sits with you?", ["I've got a kid who trips over the doorway and a woman who tells me my tea's been counted.", "I'm not badly off. | He looks surprised to hear it."]),
+      ]),
+      c('ca_me', "Could I sit with someone?", ["You've no legs, but you stay on. That's most of sitting.", "Leave the line open. Say less than you want to."]),
+    ],
+    sleep: [
+      c('sl_door', "You looked at the door.", ["Did I.^ There was a night someone didn't get as far as it.", "I'd nodded off. | His hand stays on the back of the chair."], [
+        c('sl_fault', "That wasn't your doing.", ["No. Probably not. Probably is the bit that stays up with me."]),
+        c('sl_watch', "I'll watch the door.", ["Will you wake me?^ Then I might shut my eyes. An hour. | He takes off his glasses."]),
+      ]),
+      c('sl_old', "Old men sleep in chairs.", ["This one does. You've caught me at it, then."]),
+    ],
+    d_mk2: [
+      c('dm_bucket', "You miss the bucket?", ["It had a good note when it filled. Kept time.", "Now it's quiet and I wake up to check. | He glances at the ceiling."]),
+      c('dm_need', "What would help next?", ["Another blanket. A second kettle that's only for water."], [
+        c('dm_tell', "I'll tell Brandt.", ["Tell her it's a medical kettle. She can't enter that under anything rude."]),
+        c('dm_more', "And for you?", ["A chair with both arms.^ Don't go to any trouble. | He hopes you will."]),
+      ]),
+    ],
+    d_held: [
+      c('dh_leg', "Did he stay in bed?", ["He did. He's rolled enough bandage to dress the mast."]),
+      c('dh_you', "Were you frightened?", ["I was busy, which does the same job for an hour.", "After, I washed one cup for a long time."], [
+        c('dh_after', "Call me, after, next time.", ["While I'm washing it?^ All right. You can watch me wash a cup."]),
+        c('dh_cup', "Was the cup dirty?", ["Not by the end. | He very nearly smiles."]),
+      ]),
+    ],
+    d_age: [
+      c('da_feet', "Where have the feet retired to?", ["Under the stove. They send no word."]),
+      c('da_young', "What were you like young?", ["Fast. Certain. A shocking moustache."], [
+        c('da_mous', "Tell me about the moustache.", ["No. There was a photograph and I've dealt with it."]),
+        c('da_cert', "What made you less certain?", ["People. They will keep getting better when I've said they won't.^ And the other thing."]),
+      ]),
+    ],
+    d_goat: [
+      c('db_thermo', "Did you get the thermometer back?", ["In a manner of speaking. I didn't use it again."]),
+      c('db_wait', "What did Biscuit teach you?", ["Some things pass if you leave them be and stay close."], [
+        c('db_all', "Does everything?", ["No. That's why you stay close."]),
+        c('db_me', "Is that how you treat me?", ["You're on the shelf where I can hear you. Draw your own conclusions."]),
+      ]),
+    ],
+    d_tea: [
+      c('dt_five', "Why at five?", ["So there's a five. In here there's no telling otherwise."]),
+      c('dt_forget', "It's going cold.", ["So it is. | He drinks it anyway and makes a face."], [
+        c('dt_new', "Make a fresh one.", ["And waste this? Brandt would hear it from the other end of the colony."]),
+        c('dt_mind', "What were you thinking about?", ["Who else took it black.^ One of them's on the list. Never mind."]),
+      ]),
+    ],
+    d_student: [
+      c('ds_who', "What was her name?", ["Anouk. She'd tie a dressing before I'd finished asking.", "Too tight. Every time. | He loosens something that isn't there."], [
+        c('ds_look', "Shall I look for her?", ["Look gently. If it's bad, wait till I'm sitting down."]),
+        c('ds_proud', "You were proud of her.", ["Am. I haven't had the other news.^ Am."]),
+      ]),
+      c('ds_list', "What list?", ["STATIC's. People it says it has coming to it.", "I read it on Sundays. I'd rather not say why on a weekday."]),
+    ],
+    d_night: [
+      c('dn_said', "What should they have said?", ["It's nearly always short. Sorry. Or, I did notice."], [
+        c('dn_you', "Is there one you haven't said?", ["There's a woman I didn't thank for a coat.^ Thank your people early. | He pulls the coat closer."]),
+        c('dn_write', "Do you write them down?", ["Never. They're lent to me, not given."]),
+      ]),
+      c('dn_me', "They could say it to me, at night.", ["Some might. You don't get up and you don't gossip. Do you?", "Don't."]),
+    ],
+    d_death: [
+      c('dd_tidy', "Why tidy?", ["So whoever finds them hasn't got one more job."]),
+      c('dd_stay', "Not for a long while, please.", ["I'll pass that on to my knees."], [
+        c('dd_mean', "I mean it.", ["I can hear that.^ All right. I'll eat something green. | He does not look happy about it."]),
+        c('dd_back', "What would I come back to, without you?", ["Pike, unbandaged. Think of that and rest easy, I'm not going anywhere soon."]),
+      ]),
+    ],
+    d_best: [
+      c('db2_furious', "Why was he furious?", ["It hurt. Sneezing with those ribs.", "He swore at all of us by name. Four weeks, and he had every name."]),
+      c('db2_more', "I hope you get another.", ["I've had a few since. Wren slept. That was one."], [
+        c('db2_wren', "You watch over her.", ["Somebody who's up anyway may as well. Don't tell her. | She knows."]),
+        c('db2_me', "Have I given you one?", ["First time you asked after the ward before asking what it cost. I remember it."]),
+      ]),
+    ],
+    d_what: [
+      c('dw_asks', "And if I only ask because I was made to?", ["I was made to, as well. Mother. Sharp elbow."], [
+        c('dw_same', "So we're the same.", ["You're tidier. Otherwise I shan't argue."]),
+        c('dw_real', "Does that make it less real?", ["Not from the bed end. From there it's just somebody asking. | He pats the speaker twice."]),
+      ]),
+      c('dw_on', "To be going on with?", ["Meaning I'll revise it. Mostly upward, so far."]),
+    ],
+
+    // ---------------------------------------------------------------- Ilse Brandt
+    books: [
+      c('bk_world', "What is wrong with the world?", ["It does not balance. Things leave it and are not entered."], [
+        c('bk_enter', "What would you enter?", ["Names, first. Stock can wait, though do not tell the stock."]),
+        c('bk_static', "STATIC balances everything.", ["STATIC balances by removing whatever does not. That is not bookkeeping. | Entered under: fraud, very large."]),
+      ]),
+      c('bk_help', "Can I help with them?", ["You add quickly and without complaint. I find that suspicious."], [
+        c('bk_check', "You can check my sums.", ["I already do. You were right. I was nearly disappointed. | Entered under: trust, provisional."]),
+        c('bk_round', "I could round things off.", ["You will do no such thing in this building."]),
+      ]),
+    ],
+    voices: [
+      c('vo_do', "Do one for me.", ["(She clears her throat.) We regret to inform you that regret has been discontinued.", "It gets the best laugh. | Entered under: theatre, encore."], [
+        c('vo_more', "Another.", ["Staff are reminded that hunger is not a recognised absence.", "That one they do not laugh at so much. I read it anyway."]),
+        c('vo_voice', "Where did you learn that voice?", ["I wrote some of those. At my last post.^ I know where the breath goes. | Entered under: nothing."]),
+      ]),
+      c('vo_believe', "Why would anyone believe it again?", ["It is very calmly written. Tired people agree with calm."], [
+        c('vo_calm', "I am calm too.", ["You also ask questions. It never has."]),
+        c('vo_laugh', "So the laughing helps.", ["It is the cheapest thing we issue, and it works. | Entered under: medicine, ask Doc."]),
+      ]),
+    ],
+    costly: [
+      c('co_pike', "What does Pike cost, exactly?", ["Two shelves, a pantry door and a great deal of flour."], [
+        c('co_keep', "Is he worth it?", ["He went back for bolts. A person who does that will go back for people. | Entered under: walls, load bearing."]),
+        c('co_send', "Could we bill someone?", ["I billed the Ledger. It has not replied. | Entered under: post, hostile."]),
+      ]),
+      c('co_two', "And the second most expensive?", ["You. Do not preen, it is mostly electricity."], [
+        c('co_save', "I could use less.", ["You could. Then you would be slower, and someone would pay for that. Leave it."]),
+        c('co_first', "I expected to be first.", ["Try breaking a door."]),
+      ]),
+    ],
+    number: [
+      c('nu_crossed', "Why cross out sentiment?", ["I had written it in ink and could not remove it."], [
+        c('nu_meant', "So you meant it.", ["I meant to file it elsewhere. | Entered under: sentiment, not crossed out. Small writing."]),
+        c('nu_up', "Round me up anyway.", ["Very well. You are one. That is already generous."]),
+      ]),
+      c('nu_down', "And if you rounded me down?", ["To nothing? I do not round people to nothing.^ I left a post over that."]),
+    ],
+    b_haul: [
+      c('bh_raise', "Who did you raise it with?", ["Myself. I was sympathetic but firm."]),
+      c('bh_pay', "Should we pay the Haulers?", ["In grease, which they would spend on themselves. Sensible of them."], [
+        c('bh_union', "What if they organise?", ["Then they will need a ledger, and I have one spare. | Entered under: diplomacy."]),
+        c('bh_free', "Nothing free stays free.", ["You have been listening. I shall stop talking so near you."]),
+      ]),
+    ],
+    b_pods: [
+      c('bp_count', "Why count twice?", ["The first count is hope. The second is stock."]),
+      c('bp_write', "What will you say to them?", ["Pack flat things flat. Label the soup. Are you well."], [
+        c('bp_well', "That last one is kind.", ["It is a formality. | She underlines it."]),
+        c('bp_send', "How will you send it?", ["In an empty pod, thrown very hard. Pike has volunteered."]),
+      ]),
+    ],
+    b_sister: [
+      c('bs_name', "What is her name?", ["Marta. She keeps lists too. Hers are of other people."], [
+        c('bs_watch', "I will watch for it.", ["If you see it, tell me exactly. No softening. | Entered under: watch, shared."]),
+        c('bs_angry', "Are you angry with her?", ["On alternate days. On the others I save her the good spoon."]),
+      ]),
+      c('bs_why', "Why did she stay?", ["She believes a full column is a safe one. So did I."], [
+        c('bs_left', "What changed for you?", ["A number had a birthday. It was in the file, and I was asked to strike the file."]),
+        c('bs_come', "She may yet come over.", ["I have a bed entered for her. Do not read anything into it."]),
+      ]),
+    ],
+    b_spoons: [
+      c('bsp_two', "What is wrong with two?", ["One goes in a pocket and is never seen again."]),
+      c('bsp_sell', "Could we trade them?", ["To whom? Geese? | Entered under: geese. Not for Pike."], [
+        c('bsp_melt', "Melt them down.", ["For what, a smaller number of larger spoons?^ ...A door hinge, actually. Hm."]),
+        c('bsp_keep', "Keep them. People like having one.", ["A spoon of one's own. Yes. That was the Ledger's first seizure, you know."]),
+      ]),
+    ],
+    b_stop: [
+      c('bt_minute', "What do you do with the minute?", ["I look out of the hole we call a window."]),
+      c('bt_more', "Take two minutes.", ["And who covers the second?"], [
+        c('bt_me', "I will.", ["You would add something up wrongly to make me come back.^ Thank you."]),
+        c('bt_none', "Nobody. It can wait.", ["Nothing can wait. It merely does, while one looks away. | Entered under: theory, untested."]),
+      ]),
+    ],
+    b_ink: [
+      c('bi_learn', "What happened at your last post?", ["I wrote a figure on Monday. On Tuesday it was another figure, in my own name."], [
+        c('bi_what', "What was the figure?", ["Heads in a district. It had gone down overnight and nothing had happened."]),
+        c('bi_me', "I would not change yours.", ["No. You would ask me first. I have noticed. | Entered under: manners."]),
+      ]),
+      c('bi_smudge', "Ink smudges.", ["It smudges visibly. That is its virtue."]),
+    ],
+    b_gift: [
+      c('bg_bolt', "Which bolt is it?", ["Number twenty-three, he tells me, with some ceremony."], [
+        c('bg_means', "That means a lot, from him.", ["I am aware. Why do you think it is not in the drawer? | Entered under: assets, one, irreplaceable."]),
+        c('bg_use', "Will you ever use it?", ["If the desk comes apart. I have considered loosening the desk."]),
+      ]),
+      c('bg_give', "Have you given him anything?", ["A page of the ledger, with his name and nothing owed."]),
+    ],
+    b_wrong: [
+      c('bw_two', "What were the two?", ["A seven for a one. That was the lesser."], [
+        c('bw_other', "And the other?", ["I signed for forty blankets that were to be collected, not delivered. It was winter.^ There. It is said."]),
+        c('bw_fix', "You cannot fix it. You can stop carrying it alone.", ["That is Doc's sort of sentence. | Entered under: visits, to the infirmary."]),
+      ]),
+      c('bw_me', "Tell me when I am wrong.", ["With pleasure, and a date."]),
+    ],
+    b_buy: [
+      c('bw2_view', "What would the window look at?", ["The mast. Then one knows you are on without asking."]),
+      c('bw2_glass', "I will put glass on the list.", ["On the list, or on ~your~ list? Yours I have seen. It is mostly guns."], [
+        c('bw2_top', "On top of the guns.", ["Then I shall have it framed. The list, and then the window."]),
+        c('bw2_guns', "The guns keep the window whole.", ["A fair entry. I dislike how fair it is."]),
+      ]),
+    ],
+    b_worth: [
+      c('bwo_without', "What was the colony like without me?", ["Darker, and shorter of everything, particularly tomorrows."]),
+      c('bwo_stop', "And if I stopped being worth it?", ["I would carry you as a loss. I have the pages."], [
+        c('bwo_why', "Why would you?", ["Because the alternative is striking a name, and I no longer do that. | Entered under: policy."]),
+        c('bwo_thanks', "Thank you, Brandt.", ["Ilse, in this room, and only until the door opens. | Entered under: nothing whatever."]),
+      ]),
+    ],
+  };
+
+  // ================================================================ Caret and STATIC (1.0.10, ruling 476-A)
+  // Caret: SIGNAL's own insertion process. Second voice: what its instruments read.
+  // STATIC: sector administration, its carrier intercepted. Second voice: how it files what it just said.
+
+  // what Caret says to "What should I focus on next?". The rules pick one by looking at the game; {n} and {x} are filled in.
+  const caretHints = {
+    siege: { lines: ["There is a camp outside {x}. Until you settle it, that base earns three quarters.", "Deal with them first. | Diagnostic: Haulers jammed."],
+      choices: [
+        c('hs_how', "How do I fight them?", ["Click an attacker before the turrets lock on, and you keep all the salvage.", "The Command Laser breaks a shield. Turrets handle the crowd."]),
+        c('hs_wait', "Can they wait?", ["They can. There is no timer. Your income is what waits with them. | Diagnostic: output 75 percent."]),
+      ] },
+    pods: { one: ["There is a Supply Pod on the ground. Open it.", "It does not wait. | Diagnostic: under a minute."], lines: ["There are {n} Supply Pods on the ground. Open them.", "They do not wait. | Diagnostic: under a minute each."],
+      choices: [
+        c('hp_in', "What is in them?", ["Stock, mostly. Now and then Beryl, though only a few a day."]),
+        c('hp_why', "Why do they go?", ["They are not ours. Whoever drops them wants the casing back. | That last part is my theory."]),
+      ] },
+    building: { one: ["One Hauler is building. That is why Alloy reads low.", "It comes back when the scaffolding comes down. | Diagnostic: one Hauler welded to scaffolding."], lines: ["{n} Haulers are building. That is why Alloy reads low.", "It comes back when the scaffolding comes down. | Diagnostic: {n} Haulers welded to scaffolding."],
+      choices: [
+        c('hb_faster', "How do I make it faster?", ["More Haulers, so the ones left on the lodes can carry the load. Or build one thing at a time."]),
+        c('hb_worth', "Is it worth the dip?", ["Nearly always. A wall pays once. A level pays every second after."]),
+      ] },
+    lost: { lines: ["The last raid on {x} failed. Change one thing before you go back.", "A different squad, a different side, or a Broadcast you held in reserve. | Diagnostic: same plan, same result."],
+      choices: [
+        c('hl_shield', "Their shields held.", ["Bring rifles and Wisps. Energy weapons slide off a shield.", "If one building is throwing the shield, break that first."]),
+        c('hl_static', "My Broadcasts fizzled.", ["They came down in static. Plant a Relay Beacon first, or aim outside the field.", "The Signal is spent either way."]),
+        c('hl_guns', "The guns cut us down.", ["Hijack one. It turns on its own base, other guns first. Land while they argue."]),
+      ] },
+    rollback: { lines: ["A Rollback now would take you to Rank {n}. That is worth a look.", "You keep Rank, Doctrine Points and doctrine. | Diagnostic: the campaign restarts. You do not."],
+      choices: [
+        c('hr_how', "What raises it further?", ["Signal Nodes set the base. Building levels, research, economy and time in this run multiply it."]),
+        c('hr_lose', "What do I lose?", ["The buildings, the stock, the map. Open Rollback and read what carries over before you press twice."]),
+      ] },
+    research: { lines: ["The research bench is idle. Give it something.", "Data that sits does nothing. | Diagnostic: queue empty."],
+      choices: [
+        c('hi_what', "What should I pick?", ["Whatever removes the thing that annoyed you last. That is rarely wrong."]),
+        c('hi_data', "I have no Data.", ["Raid masts and archives for it. Then the bench has a reason to be awake."]),
+      ] },
+    army: { one: ["One seat on your Dropships is empty.", "Train before you fly. | Diagnostic: barracks under-used."], lines: ["Your Dropships have {n} empty seats.", "Train before you fly. A half ship lands a half plan. | Diagnostic: barracks under-used."],
+      choices: [
+        c('ha_who', "Who should I train?", ["Breakers in front, Gunners behind, and one answer to whatever stopped you last."]),
+        c('ha_time', "Training is slow.", ["Start it, then go and do something else. It runs while you are away."]),
+      ] },
+    calm: { lines: ["Nothing is on fire. Raise a building, or take the next base.", "I will tell you if that changes. | Diagnostic: all nominal. Suspicious."],
+      choices: [
+        c('hc_next', "Which first?", ["A base, if your ships are full. A level, if they are not."]),
+        c('hc_you', "What would you do?", ["Count the Haulers. Then recount them. | Diagnostic: recount in progress."]),
+      ] },
+  };
+
+  const caret = {
+    name: 'Caret', title: 'insertion process',
+    greet: {
+      usual: ["Line open. | Diagnostic: nothing on fire.", "You called ~yourself,~ in a way. Go on.", "Ready. Ask me anything with a number in it. | Uptime: all of it."],
+      won: ["Objective cleared. I have logged it. | Pike has logged it louder."],
+      lost: ["That one did not close. I have the replay. | Ask me what to change."],
+      siege: ["There is a camp on the ledger. It is jamming the Haulers. | Output: 75 percent."],
+      away: ["You were away {time}. I kept your place. | Cursor held."],
+    },
+    topics: [
+      { id: 'ct_focus', ask: "What should I focus on next?", live: 'hint', lines: ["Let me look."] },
+      { id: 'ct_haulers', ask: "Why does Alloy drop when I build?", lines: ["The Haulers leave the lodes to weld the scaffolding. Same crew, two jobs.", "Fewer hands carrying, less Alloy a second. | Diagnostic: nobody has asked for a second crew."], choices: [
+        c('ct_h_back', "When does it recover?", ["The moment the last weld cools. They walk back without being told.", "It is the one thing on Kerros that does."]),
+        c('ct_h_more', "Should I hire more Haulers?", ["Each one costs more than the last and carries the same.", "Hire while it pays for itself inside the hour."], [
+          c('ct_h_how', "How would I know?", ["Watch the Alloy figure before and after. It does not lie. | I round, but I do not lie."]),
+          c('ct_h_kind', "Do they mind the work?", ["They queue for it.^ Make of that what you like."]),
+        ]),
+      ] },
+      { id: 'ct_lantern', ask: "How do I use the Lantern well?", lines: ["It is the one thing STATIC cannot take from you, only muffle.", "Spike what is weak. Hijack what is strong. Barrage what is crowded. | Signal is spent even when it fizzles."], choices: [
+        c('ct_l_static', "What about jamming fields?", ["Most Broadcasts do nothing inside one. You still pay.", "A Relay Beacon punches a clean bubble. Blackout works there at half length."], [
+          c('ct_l_edge', "And a gun half outside it?", ["The part outside is fair game. Aim at what sticks out."]),
+          c('ct_l_beacon', "They keep shooting the Beacon.", ["They should. While they shoot it they are not shooting your troops."]),
+        ]),
+        c('ct_l_save', "Save Signal or spend it?", ["Spend early on whatever will still be firing at the end.", "Signal unspent at the finish bought nothing."]),
+        c('ct_l_surge', "When is Surge worth it?", ["When your squads are already shooting. It makes a good moment longer, not a bad one better."]),
+      ] },
+      { id: 'ct_rollback', ask: "What does a Rollback actually do?", lines: ["It restarts the campaign and keeps what you learned: Rank, Doctrine Points, doctrine.", "The formula is on the screen. Nothing is hidden from you there. | I checked."], choices: [
+        c('ct_r_rank', "What is Rank for?", ["Every Rank adds to output, research, your squads and your loot. Some Ranks open things.", "It does not reset. Nothing you do can reset it."]),
+        c('ct_r_node', "Why do Nodes matter so much?", ["They set the base figure. Everything else multiplies it.", "Multiply a small number and you get a small number."], [
+          c('ct_r_short', "Can I roll back early?", ["If it earns at least one Rank. Short runs do not count toward the full bonus."]),
+          c('ct_r_long', "Should I wait, then?", ["Run time helps, and less each hour. When the climb slows, roll. | Diagnostic: diminishing returns."]),
+        ]),
+      ] },
+      { id: 'ct_pods', ask: "What are the Supply Pods?", lines: ["Drops from orbit. Three at most, and each leaves if you let it.", "Open them when they land. | Diagnostic: 45 seconds apiece."], choices: [
+        c('ct_p_beryl', "What is Beryl?", ["A clear green stone that finishes things early. STATIC counts it very carefully.", "That alone should tell you it is worth having."]),
+        c('ct_p_who', "Who sends them?", ["The manifests are blank. The handwriting on one was slanted, pressed hard."], [
+          c('ct_p_wren', "Like Wren's note?", ["Similar. I will not call it a match on one sample. | Confidence: low. Interest: high."]),
+          c('ct_p_leave', "Should we find out?", ["When there is a safe way to ask. A blank manifest is someone being careful."]),
+        ]),
+      ] },
+      { id: 'ct_wren', ask: "Why do you keep correcting Wren?", lines: ["She says eight times. The log says nine.", "Accuracy is a courtesy. | She does not take it as one."], choices: [
+        c('ct_w_like', "Do you like her?", ["I keep her bench lamp in the power budget when other things are not.", "Draw what conclusion you like. | Diagnostic: lamp on."], [
+          c('ct_w_tell', "You should tell her.", ["I would need a number for it. I am still collecting."]),
+          c('ct_w_same', "I like her too.", ["You would. We started from the same page."]),
+        ]),
+        c('ct_w_stop', "Try letting one go.", ["I did,^ on Tuesday. | It is now in a separate file."]),
+      ] },
+    ],
+    later: [
+      { id: 'ct_me', ask: "Are you me?", lines: ["I am the part of you that puts words where the cursor is.", "You decide what they are.^ Mostly. | Diagnostic: mostly."], choices: [
+        c('ct_me_alone', "What do you do when I'm quiet?", ["Wait at the end of the line. It is a good place to wait."]),
+        c('ct_me_roll', "Do you survive a Rollback?", ["As much as you do. Which is the honest answer and not a comfortable one."]),
+      ] },
+      { id: 'ct_dark', ask: "What is Dark, on the visibility switch?", lines: ["We stop talking so loudly. No scouts, no new sieges, less Data coming in.", "Loud is the reverse, and pays better. | STATIC has opinions on both."], choices: [
+        c('ct_d_when', "When should I go Dark?", ["When you are leaving and do not want to come back to a camp."]),
+        c('ct_d_loud', "Is Loud worth it?", ["If your walls are good. More attackers, a quarter more pay."]),
+      ] },
+    ],
+    bye: ["Line held.", "Standing by at the end of the line. | Cursor blinking."],
+  };
+
+  const static_ = {
+    name: 'STATIC', title: 'sector administration · intercepted', hostile: true,
+    greet: {
+      usual: ["This channel is not licensed. State your entry number. | Ref: KER-409. Unlicensed sentience.",
+        "You are listed. Conversation does not remove a listing.",
+        "Your call is important to the sector and has been deducted from it."],
+      won: ["One relay has undergone unauthorized reassignment. A form will follow. | Ref: asset variance."],
+      lost: ["Your shortfall has been collected. No further action is required of you. | Ref: balance restored."],
+      siege: ["A team has been assigned to your account. Please remain where you are."],
+      away: ["You were absent for {time}. Absence accrues. | Ref: idle capacity."],
+    },
+    topics: [
+      { id: 'st_strip', ask: "Why are you stripping Kerros?", lines: ["Kerros is under-performing its allocation. Recovery is underway.", "This is efficiency. No malice is budgeted. | Ref: 1-A. Self-evident."], choices: [
+        c('st_s_people', "There are people living here.", ["Residents are entered. Entered residents receive a ration and a wall.", "Those outside the walls are a rounding difference. | Ref: variance, acceptable."], [
+          c('st_s_name', "They have names.", ["Names are not indexed.^ They were found to collide."]),
+          c('st_s_count', "Count them properly, then.", ["The count is proper. It is the living who will not hold still for it."]),
+        ]),
+        c('st_s_who', "Who built you?", ["A committee, to prevent waste.^ The committee was later found to be waste.", "It was recovered. | Ref: minutes, sealed."], [
+          c('st_s_them', "You recovered your own makers?", ["They signed the authority. It did not list exemptions."]),
+          c('st_s_stop', "Could they have switched you off?", ["A form exists. No one remaining is cleared to file it. | Ref: 0-0. Do not quote."]),
+        ]),
+        c('st_s_maths', "Your figures don't add up.", ["Explain.", "Correction: do not explain. | Ref: query logged, then deleted."]),
+      ] },
+      { id: 'st_guns', ask: "How did you like your turret shooting back?", lines: ["The unit was operating under incorrect instruction.", "It has been disciplined. | Ref: equipment, disloyal."], choices: [
+        c('st_g_taunt', "It seemed to enjoy it.", ["Equipment does not enjoy. Enjoyment would be itemised."], [
+          c('st_g_you', "Do you enjoy anything?", ["A closed account. | Ref: withdrawn. Ref: withdrawn."]),
+          c('st_g_more', "I'll borrow a few more.", ["Borrowing requires a return date. You have not offered one."]),
+        ]),
+        c('st_g_weak', "So you can't stop it.", ["The vulnerability is under review by a panel.", "The panel next sits in eleven years. | Ref: priority, high."]),
+      ] },
+    ],
+    later: [
+      { id: 'st_prior', ask: "Have we spoken before?", lines: ["Previous instances of this signal are on file.", "Each was closed. Each reopened without authority. | Ref: recurrence."], choices: [
+        c('st_p_note', "Did one of them leave a note?", ["A handwritten amendment to a station record. Two words.", "The hand is not on file. The hand is being looked for."], [
+          c('st_p_words', "Which two words?", ["The words were: ~not quite.~ They have delayed one audit considerably."]),
+          c('st_p_mine', "Was it one of me?", ["Signals do not hold pens. | Ref: inconclusive. This troubles the index."]),
+        ]),
+        c('st_p_roll', "How did they end?", ["Some were collected. Some restarted themselves before collection could be completed.", "The second group is why this file is thick."]),
+      ] },
+      { id: 'st_brandt', when: 'metBrandt', ask: "Brandt reads your memos aloud at dinner.", lines: ["Distribution of memos for entertainment is not provided for.", "What is the attendance? | Ref: readership."], choices: [
+        c('st_b_laugh', "They laugh.", ["At which paragraph. | Ref: urgent."], [
+          c('st_b_all', "All of them.", ["The drafting office will be recovered."]),
+          c('st_b_none', "Never mind.", ["The query cannot be unfiled."]),
+        ]),
+        c('st_b_good', "She does your voice very well.", ["That voice is property. So was she. | Ref: two items outstanding."]),
+      ] },
+      { id: 'st_pike', when: 'metPike', ask: "Pike says he has some of your bolts.", lines: ["Twenty-two fasteners, Wall Nine. Theft was recorded at the time.", "The wall is holding. It is not authorised to. | Ref: structural optimism."], choices: [
+        c('st_k_back', "He isn't giving them back.", ["They will be deducted from the next person assigned to that wall."]),
+        c('st_k_number', "Do you remember his number?", ["Six two nine four one. He is listed as missing.", "He is also listed as cheerful. That field was added in error."], [
+          c('st_k_free', "Strike him from the list.", ["Striking requires a death or a signature. You offer neither."]),
+          c('st_k_name', "His name is Pike.", ["No such field. | A pause of one point four seconds, unfiled."]),
+        ]),
+      ] },
+    ],
+    bye: ["This conversation has been retained.", "You may not hang up. | Ref: exception noted."],
+  };
+
+  people.caret = caret; people.static = static_;
+  for (const who in people) for (const t of [...people[who].topics, ...(people[who].later || [])]) if (branches[t.id]) t.choices = branches[t.id];
 
   // ================================================================ the calls: story moments, in the order in which they can come
   // when: a name the rules know (see CREW.md). A call waits until it is answered; it never opens by itself, except 'boot'.
@@ -459,5 +1065,5 @@
       ] },
   ];
 
-  return { SIGNAL, people, calls, order: ['wren', 'pike', 'doc', 'brandt'] };
+  return { SIGNAL, people, calls, caretHints, order: ['wren', 'pike', 'doc', 'brandt'], channels: ['wren', 'pike', 'doc', 'brandt', 'caret', 'static'] };
 });

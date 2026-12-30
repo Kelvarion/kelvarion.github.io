@@ -191,6 +191,8 @@
   .cm-tools{top:calc(6px + var(--sa-t))}
   .cm-plate{order:2;position:relative;z-index:3;margin-top:-58px;padding:20px 14px 8px;min-height:58px;align-content:flex-end;background:linear-gradient(transparent,rgba(5,9,15,.92) 46%);pointer-events:none}
   .cm-wave{order:3;height:14px}
+  .cm-longtitle .cm-plate{margin-top:-130px;min-height:130px}
+  .cm-longtitle .cm-list{padding-top:4px;min-height:96px}
   .cm-rel{order:4;padding:0 14px}
   .cm-say{order:5;flex:0 1 auto;padding:4px 14px 0}
   .cm-list{order:6;flex:1 1 0;display:flex;flex-direction:column;margin:0;padding:12px 14px 2px;min-height:112px}
@@ -311,6 +313,32 @@ html.calm #comms,html.calm .cm *,html.calm #comms-line button{animation:none!imp
 
 /* The release tool ships what a linked style sheet names. This rule never matches anything: it is the list of the
    speakers' files, written by tools/qa/comms_media_sync.cjs together with comms_media.js. */
+/* 1.0.10 (ruling 476): the six channels in three columns, name beside face, so two rows fit a short phone */
+.cm-row.near{grid-template-columns:repeat(3,minmax(0,1fr));gap:4px 6px;align-items:stretch}
+.cm-row.near h5{display:none}
+.cm-row.near .cm-chip{flex-direction:row;flex-wrap:wrap;justify-content:flex-start;align-content:center;align-items:center;max-width:none;min-width:0;min-height:44px;gap:2px 7px}
+.cm-row.near .cm-face{width:40px;height:40px;flex:0 0 40px}
+.cm-row.near .cm-dot{left:31px}
+.cm-row.near .cm-chip small{min-width:0;white-space:nowrap;letter-spacing:-.1px}
+.cm-row.near .cm-chip.off small{white-space:nowrap}
+/* STATIC's carrier: intercepted, and it shows */
+.cm-chip.intercept .cm-face{border:1px solid #f59e0b;box-shadow:inset 0 0 0 1px rgba(255,77,106,.75)}
+.cm-chip.intercept.on .cm-face{border:2px solid #f59e0b;box-shadow:0 0 12px -2px #ff4d6a}
+.cm-chip.intercept small{color:#fcd34d}
+@media (max-width:999px) and (orientation:portrait) and (max-height:760px){
+  .cm-chips{flex-direction:column;gap:4px;overflow:visible}
+  .cm-row:not(.near){display:flex;gap:2px;overflow-x:auto;scrollbar-width:none}
+  .cm-row.near{display:grid}
+  .cm-row.near .cm-face{width:36px;height:36px;flex-basis:36px}
+  .cm-row.near .cm-chip{min-height:40px;gap:2px 5px}
+}
+@media (max-width:999px) and (orientation:landscape){
+  .cm-chips{flex-direction:column;gap:4px;overflow:visible}
+  .cm-row:not(.near){display:flex;gap:2px;overflow-x:auto;scrollbar-width:none}
+  .cm-row.near{display:grid}
+  .cm-row.near .cm-face{width:34px;height:34px;flex-basis:34px}
+  .cm-row.near .cm-chip{min-height:38px;gap:2px 5px;flex:none}
+}
 /* media:start */
-#comms-files-never{background-image:url(assets/comms/mycelia_poster.jpg?v=2),url(assets/comms/mycelia_chip.jpg?v=2),url(assets/comms/mycelia_idle.mp4?v=2),url(assets/comms/mycelia_talk.mp4?v=2),url(assets/comms/archon_poster.jpg),url(assets/comms/archon_chip.jpg),url(assets/comms/archon_idle.mp4),url(assets/comms/archon_talk.mp4),url(assets/comms/abyssal_poster.jpg),url(assets/comms/abyssal_chip.jpg),url(assets/comms/abyssal_idle.mp4),url(assets/comms/abyssal_talk.mp4),url(assets/comms/null_poster.jpg),url(assets/comms/null_chip.jpg),url(assets/comms/null_idle.mp4),url(assets/comms/null_talk.mp4),url(assets/comms/vex_poster.jpg?v=2),url(assets/comms/vex_chip.jpg?v=2),url(assets/comms/vex_idle.mp4?v=2),url(assets/comms/vex_talk.mp4?v=2),url(assets/comms/static_poster.jpg),url(assets/comms/static_chip.jpg),url(assets/comms/static_idle.mp4),url(assets/comms/static_talk.mp4),url(assets/comms/wren_poster.jpg?v=2),url(assets/comms/wren_chip.jpg?v=2),url(assets/comms/wren_idle.mp4?v=2),url(assets/comms/wren_talk.mp4?v=2),url(assets/comms/pike_poster.jpg),url(assets/comms/pike_chip.jpg),url(assets/comms/pike_idle.mp4),url(assets/comms/pike_talk.mp4),url(assets/comms/doc_poster.jpg),url(assets/comms/doc_chip.jpg),url(assets/comms/doc_idle.mp4),url(assets/comms/doc_talk.mp4),url(assets/comms/brandt_poster.jpg),url(assets/comms/brandt_chip.jpg),url(assets/comms/brandt_idle.mp4),url(assets/comms/brandt_talk.mp4)}
+#comms-files-never{background-image:url(assets/comms/mycelia_poster.jpg?v=2),url(assets/comms/mycelia_chip.jpg?v=2),url(assets/comms/mycelia_idle.mp4?v=2),url(assets/comms/mycelia_talk.mp4?v=2),url(assets/comms/archon_poster.jpg),url(assets/comms/archon_chip.jpg),url(assets/comms/archon_idle.mp4),url(assets/comms/archon_talk.mp4),url(assets/comms/abyssal_poster.jpg),url(assets/comms/abyssal_chip.jpg),url(assets/comms/abyssal_idle.mp4),url(assets/comms/abyssal_talk.mp4),url(assets/comms/null_poster.jpg),url(assets/comms/null_chip.jpg),url(assets/comms/null_idle.mp4),url(assets/comms/null_talk.mp4),url(assets/comms/vex_poster.jpg?v=2),url(assets/comms/vex_chip.jpg?v=2),url(assets/comms/vex_idle.mp4?v=2),url(assets/comms/vex_talk.mp4?v=2),url(assets/comms/static_poster.jpg),url(assets/comms/static_chip.jpg),url(assets/comms/static_idle.mp4),url(assets/comms/static_talk.mp4),url(assets/comms/wren_poster.jpg),url(assets/comms/wren_chip.jpg),url(assets/comms/wren_idle.mp4),url(assets/comms/wren_talk.mp4),url(assets/comms/pike_poster.jpg),url(assets/comms/pike_chip.jpg),url(assets/comms/pike_idle.mp4),url(assets/comms/pike_talk.mp4),url(assets/comms/doc_poster.jpg),url(assets/comms/doc_chip.jpg),url(assets/comms/doc_idle.mp4),url(assets/comms/doc_talk.mp4),url(assets/comms/brandt_poster.jpg),url(assets/comms/brandt_chip.jpg),url(assets/comms/brandt_idle.mp4),url(assets/comms/brandt_talk.mp4),url(assets/comms/caret_poster.jpg),url(assets/comms/caret_chip.jpg),url(assets/comms/caret_idle.mp4),url(assets/comms/caret_talk.mp4)}
 /* media:end */

@@ -34,7 +34,7 @@
       needs: 'Needs about {n}x your squads', needsBig: 'Needs far more squads', hard: 'Even fight with full squads', hardWhy: 'Fill every seat first. Then it is an even fight.', fillFirst: 'Your squads can win this once every seat is filled.', fillBtn: 'Fill squads', trainLeft: 'New squads are training: {t} left.', firstLoss: 'First losses train twice as fast.', firstWait: 'New squads need {t}.', squads: 'Your squads', refill: 'Refill squads, {t}', finish: 'Finish now, {n} Beryl', filling: 'Your squads fill up: {t}. Then tap Raid.', short: 'New squads need more {m}.', finished: 'Squads ready for {n} Beryl. Tap Raid.', trainNow: 'The Barracks can finish them now for {n} Beryl.', trainBtn: 'Barracks', winTrain: 'Now +{p}%. Strong enough once your squads are trained: {t}.', needWhy: 'Needs about {n}x your squads with every seat filled.' },
     // the stars of a raid (25 Dec 2026): why a wiped raid has none, the rule of the third before the core falls, and the end of a won raid
     star: { wiped: 'Star 1 was reached. Stars count only if a squad comes home.', third: 'Star 3: destroy everything before the core falls', node: 'Node online · Your squads head home', razed: 'Heart destroyed · Your squads head home' },
-    rollback: 'A Rollback restarts the campaign for lasting bonuses. You choose when.',
+    rollback: 'A Rollback restarts the campaign for a Rank you never lose. You choose when.',
     // what each resource is, where it comes from and what for: said once when it first comes in, and kept under Help
     res: {
       alloy: 'Alloy is metal. Haulers bring it. Buildings and squads cost it.',

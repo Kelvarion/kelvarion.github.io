@@ -2788,11 +2788,13 @@ const CREW_CALLS = [
 // (seen.sever: 0 opened, 1 left dark), so it survives a Rollback and needs no new field.
 const SEV_ON = typeof globalThis !== 'undefined' && globalThis.SNS_SEVERANCE === true;
 const SEV_TUNE = { hp: 1.15, dmg: 1.15, alloy: 1.2, power: 1.2, train: 1.2, wait: 3600, day: 20 * 3600, first: 20, instead: 'lancer' };
+// Caret and STATIC are channels without calls of their own (1.0.10): there from the start, and they stay
+const CREW_OWN = { caret: 1, static: 1 };
 const sevSeen = s => { const C = SEV_ON && s && s.comms && s.comms.crew; return C && C.seen ? C.seen.sever : undefined; };
 const sevWay = s => { const a = sevSeen(s); return a === 0 ? 'open' : a === 1 ? 'dark' : null; };
 if (SEV_ON) CREW_CALLS.splice(CREW_CALLS.findIndex(c => c[0] === 'wish'), 0, ['sever', 'brandt', 'sever'], ['tidy', 'wren', 'sevOpen'], ['ashamed', 'doc', 'sevDark'], ['kept', 'wren', 'sevRollback']);
 // who does not call any more: the three went home when the Foundry was opened
-const crewGone = (s, who) => sevWay(s) === 'open' && who !== 'wren';
+const crewGone = (s, who) => sevWay(s) === 'open' && who !== 'wren' && !CREW_OWN[who];
 // "Not now": Brandt rings again the next day (of the game's own clock, the time away included)
 function sevLater(s) { crewState(s).later = Math.floor(s.t || 0); }
 // Nothing of an attack is on: nobody rings into that, and nothing attacks into the scene
@@ -2829,6 +2831,7 @@ const CREW_WHEN = {
   sevOpen: s => sevWay(s) === 'open', sevDark: s => sevWay(s) === 'dark',
   sevRollback: (s, C) => !!sevWay(s) && (s.rollbacks || 0) > (C.sevRb || 0),
   // what the later subjects react to (1.0.7): something built up, a Mk II building, a Supply Pod landed, an attack held
+  metBrandt: s => crewMet(s, 'brandt'), metPike: s => crewMet(s, 'pike'),
   hauled: s => topLevel(s) >= 2, mk2: s => mkOf(topLevel(s)) >= 2, pods: s => !!s.podBerylDay, held: s => ((s.stats && s.stats.defended) || 0) >= 1,
 };
 const topLevel = s => Math.max(0, ...Object.keys(UP_BUILDINGS).map(id => buildingLevel(s, id)), ...Object.values(s.baseLayout || {}).map(e => (e && e.kind === 'turret' && e.lvl) || 0));
@@ -2841,7 +2844,7 @@ function crewState(s) {
     C = K.crew = { seen: old ? { boot: -1, node1: -1 } : {}, rb0: s.rollbacks || 0, old: old ? 1 : 0 };
     if (s.liberated && s.liberated.citadel) C.cit0 = 1;   // taken long ago: Wren calls about the next time it falls
   }
-  for (const k of ['seen', 'at', 'topics', 'last', 'rung', 'wave', 'open', 'exhaustAt', 'fresh']) if (!C[k] || typeof C[k] !== 'object') C[k] = {};
+  for (const k of ['seen', 'at', 'topics', 'last', 'rung', 'wave', 'open', 'exhaustAt', 'fresh', 'branch']) if (!C[k] || typeof C[k] !== 'object') C[k] = {};
   return C;
 }
 const crewWhen = (s, when) => !when || !!(CREW_WHEN[when] && CREW_WHEN[when](s, crewState(s)));
@@ -2864,8 +2867,28 @@ function crewAnswer(s, id, i) {
   return { ok: true };
 }
 // Somebody has called when one of their calls is past
-const crewMet = (s, who) => { const C = crewState(s); return CREW_CALLS.some(c => c[1] === who && c[0] in C.seen && !(C.old && c[0] !== 'bootold' && C.seen[c[0]] < 0)); };
+const crewMet = (s, who) => { const C = crewState(s); return !!CREW_OWN[who] || CREW_CALLS.some(c => c[1] === who && c[0] in C.seen && !(C.old && c[0] !== 'bootold' && C.seen[c[0]] < 0)); };
 function crewTopic(s, who, id) { const T = crewState(s).topics, P = T[who] || (T[who] = {}); P[id] = (P[id] || 0) + 1; }
+// a follow-up that was said (1.0.10): remembered, so it shows as explored
+function crewBranch(s, who, id) { const B = crewState(s).branch; (B[who] || (B[who] = {}))[id] = 1; }
+// what Caret says to "What should I focus on next?": the first of these that is true now. Reads, never writes.
+function caretHint(s) {
+  const at = (key, extra) => Object.assign({ key, n: 0, x: '' }, extra);
+  if (s.siege) return at('siege', { x: s.siege.name || 'your base' });
+  const pods = (s.supplyPods || []).length; if (pods) return at('pods', { n: pods });
+  const G = (s.caret && s.caret.struggle) || null;
+  if (G && (G.recent || [])[G.recent.length - 1] === 'loss') {
+    const id = G.last || Object.keys(G.byBase || {}).pop(), b = (s.worldBases || []).find(x => x.id === id);
+    if (b && !b.cleared) return at('lost', { x: b.name });
+  }
+  const base = curBaseId(s), busy = busyHaulers(s, base);
+  if (busy && miningShare(s, base) <= 0.75) return at('building', { n: busy });
+  const F = rbFormula(s); if (F.ok && F.ranks >= 1) return at('rollback', { n: F.after.rank });
+  if (isHomeBuilt(s, 'lab') && !(s.lab || []).length) return at('research');
+  if (busy) return at('building', { n: busy });
+  const empty = isHomeBuilt(s, 'barracks') ? (s.dropships || []).reduce((a, d) => a + seatsOpen(s, d), 0) : 0;
+  return empty > 0 ? at('army', { n: empty }) : at('calm');
+}
 // ---- New things to say (29 Dec 2026, 1.0.7, ruling 472): when everything there is to ask a person has been asked, two more
 // subjects open after a while, four times over. The wait is real time (seconds since 1970), so time away counts. P is that
 // person in crew_text.js. crew.open: the later subjects that are open; crew.wave: how many times; crew.exhaustAt: since
@@ -4197,6 +4220,7 @@ function newState(seed) {
       decoder: { lvl: 0, xp: 0, fuel: 0 },
     },
     research: {}, doctrine: {}, dp: 0, build: 'baseline', rollbacks: 0, bestRecord: 0,
+    rbRank: 0, rbXp: 0, rbRunStart: Date.now(), rbPeak: 0, fwLvl: {},
     workshop: {}, intercepts: { copies: {}, decoded: {}, charges: 0 },
     lab: [], researchGen: 6, researchSeen: {}, life: {}, lifeTier: {}, comm: 0, locker: {}, chambers: {}, chamberFocus: 'assault',
     trial: null, trialWins: 0, trialsDone: {}, wsAuto: {}, armory: null, exped: null, dome: null,
@@ -4722,7 +4746,7 @@ function ensureRaidState(s) {
   if (!Number.isFinite(s.archiveBeat)) s.archiveBeat = 0;
   if (!s.sideLeads || typeof s.sideLeads !== 'object' || Array.isArray(s.sideLeads)) s.sideLeads = {};
   if (s.raid) raidLanded(s.raid);
-  if (s.rollbacks > 0) dropTutorial(s);   // Ruling 298
+  if (s.rollbacks > 0 || s.rbRank > 0) dropTutorial(s);   // Ruling 298
   return s;
 }
 
@@ -4767,7 +4791,7 @@ function waveDropBeryl(s, wave) {
 // Good saves pass through unchanged. What is not a number's fault (a missing part, text where Alloy was) is still refused by decode.
 const MEND_COUNTS = ['res', 'rigs', 'army', 'research', 'doctrine', 'workshop', 'stats', 'rate', 'life', 'lifeTier', 'liberated', 'built'];
 const MEND_NUMBERS = { haulerQueue: 0, haulerBuildT: 0, haulerBuildDur: 3, grid: 0, autoIdx: 0, firstRaidLosses: 0, firstLosses: 2, worldWave: 1, dp: 0, rollbacks: 0, bestRecord: 0,
-  comm: 0, trialWins: 0, depth: 1, record: 0, transit: 0, strikeFrac: 1, garrisonPct: 0.3, acT: 20, frontSeq: 0, raidT: 600, liftoffFx: 0, dropshipSeq: 0 };
+  rbRank: 0, rbXp: 0, rbPeak: 0, rbRunStart: 0, comm: 0, trialWins: 0, depth: 1, record: 0, transit: 0, strikeFrac: 1, garrisonPct: 0.3, acT: 20, frontSeq: 0, raidT: 600, liftoffFx: 0, dropshipSeq: 0 };
 const MEND_MAX = 1e300, MEND_MAX_COUNT = 1e15;   // more Haulers than this and one step's Alloy is no number any more
 function mendSave(s) {
   const rec = v => v !== null && typeof v === 'object' && !Array.isArray(v), good = Number.isFinite;
@@ -6044,6 +6068,7 @@ function computeMods(s) {
     }
   }
   if (s.rollbacks) { label = 'Rollbacks x' + s.rollbacks; for (const k of ['alloy', 'power', 'data']) M(k, 1 + ROLLBACK_PER * s.rollbacks); }
+  if (s.rbRank > 0) { label = 'Rollback Rank ' + s.rbRank; const r = Math.min(RB_TUNE.rankCap, s.rbRank); for (const B of RB_BONUS) for (const k of B.stats) M(k, 1 + B.per * r); for (const U of RB_UNLOCKS) if (r >= U.n && U.mods) U.mods(A); }
   if (s.radioSilence) { label = 'Visibility: Dark'; M('data', RADIO_SILENCE_DATA); }
   else if (s.loud) { label = 'Visibility: Loud'; M('data', LOUD_DATA); }
   if (s.research.recon) { /* reconSlots handled by research eff */ }
@@ -6992,6 +7017,89 @@ const ROLLBACK_MILESTONES = [
 ];
 function milestoneOn(s, n) { return (s.rollbacks || 0) >= n; }
 
+// ---------------------------------------------------------------- Rollback Rank (ruling 473, 1.0.8)
+// A Rollback is measured by the whole run, not only by its Signal Nodes: Nodes give the base XP and five things multiply it.
+// XP fills a Rollback Rank that is never lost; each Rank pays the six bonuses below, and each Rank gained pays 1 Doctrine
+// Point on top of the Points the Nodes pay (so no run pays fewer Points than before). A run that would gain no Rank and has
+// fewer than ROLLBACK_MIN Nodes cannot be rolled back. s.rollbacks still counts only runs of ROLLBACK_MIN Nodes or more, so
+// its +10% and its milestones cannot be farmed with short runs.
+const RB_TUNE = { nodeXp: 100, nodePow: 1.5, need: 400, growth: 1.12, rankCap: 500, timeK: 0.35, timeCapH: 72, pastRun: 1.5 };
+const RB_BONUS = [
+  { id: 'prod', label: 'Alloy and Power output', per: 0.02, stats: ['alloy', 'power'] },
+  { id: 'data', label: 'Data and research speed', per: 0.015, stats: ['data', 'labSpeed'] },
+  { id: 'atk', label: 'Squad attack', per: 0.01, stats: ['dmg'] },
+  { id: 'hp', label: 'Squad health', per: 0.01, stats: ['hp'] },
+  { id: 'xp', label: 'Rollback XP gain', per: 0.01, stats: [] },
+  { id: 'loot', label: 'Salvage and raid loot', per: 0.01, stats: ['salvage', 'loot'] },
+];
+const RB_UNLOCKS = [
+  { n: 1, text: 'Every building and the World Map are open from the start of each run.' },
+  { n: 5, text: 'Each run starts with 4 more Haulers already built.' },
+  { n: 15, text: '+2 maximum Signal.', mods: A => A('signalCap', 2) },
+  { n: 30, text: '+1 Subroutine slot.', mods: A => A('subSlots', 1) },
+  { n: 50, text: '+1 training line.', mods: A => A('lines', 1) },
+];
+function rbXpNeed(rank) { return Math.round(RB_TUNE.need * Math.pow(RB_TUNE.growth, Math.min(RB_TUNE.rankCap, Math.max(0, Math.floor(rank) || 0)))); }
+function rbNodeXp(n) { return n >= 1 ? Math.round(RB_TUNE.nodeXp * Math.pow(dimRet(n, DP_TUNE.knee), RB_TUNE.nodePow)) : 0; }
+// add XP to a Rank: as many Ranks as it fills, the rest carried
+function rbApply(rank, xp, gain) {
+  let r = Math.max(0, Math.floor(rank) || 0), x = Math.max(0, xp || 0) + Math.max(0, gain || 0);
+  while (r < RB_TUNE.rankCap && x >= rbXpNeed(r)) { x -= rbXpNeed(r); r++; }
+  return { rank: r, xp: Math.floor(Math.min(x, rbXpNeed(r) - 1)) };
+}
+// What a Rollback taken now would be worth. Every factor only ever grows with more of what it counts.
+function rbFormula(s, now) {
+  const sum = list => list.reduce((a, v) => a + (Number.isFinite(v) && v > 0 ? v : 0), 0);
+  const nodes = nodeRecord(s), base = rbNodeXp(nodes), rank = s.rbRank || 0, rankXp = s.rbXp || 0;
+  const levels = Math.floor(sum(Object.values(s.engines || {}).map(e => e && e.lvl))
+    + sum(Object.values(s.baseLayout || {}).map(e => e && e.kind === 'turret' && e.lvl))
+    + sum((s.dropships || []).map(d => (d.lvl || 1) - 1)));
+  const research = Math.floor(sum(Object.values(s.research || {})));
+  const haulers = Math.floor(sum([s.rigs && s.rigs.harv, s.rigs && s.rigs.tap])), peak = sum([s.rbPeak]);
+  const hours = s.rbRunStart > 0 ? Math.min(RB_TUNE.timeCapH, Math.max(0, ((now || Date.now()) - s.rbRunStart) / 3.6e6)) : 0;
+  const xpBonus = (RB_BONUS.find(b => b.id === 'xp').per) * rank;
+  const doctrine = Math.floor(sum(Object.values(s.doctrine || {}))), medals = Math.floor(sum([s.comm])), systems = offworldNodes(s);
+  const parts = [
+    { id: 'levels', mul: 1 + 0.2 * Math.log1p(levels / 10), levels },
+    { id: 'research', mul: 1 + 0.2 * Math.log1p(research / 8), research },
+    { id: 'economy', mul: 1 + 0.1 * Math.log1p(haulers / 5) + 0.05 * Math.log1p(peak / 20), haulers, peak },
+    { id: 'time', mul: 1 + RB_TUNE.timeK * Math.log1p(hours), secs: Math.floor(hours * 3600) },
+    { id: 'other', mul: 1 + xpBonus + 0.005 * doctrine + 0.01 * medals + 0.02 * systems, rankPct: xpBonus, doctrine, medals, systems },
+  ];
+  const mul = parts.reduce((a, p) => a * p.mul, 1);
+  const xp = Math.min(1e15, Math.max(0, Math.floor(base * mul) || 0));
+  const after = rbApply(rank, rankXp, xp), ranks = after.rank - rank, dpNodes = dpGain(s);
+  return { nodes, base, parts, mul, xp, rank, rankXp, need: rbXpNeed(rank), after: { rank: after.rank, xp: after.xp, need: rbXpNeed(after.rank) }, ranks,
+    dpNodes, dpRanks: ranks, dp: dpNodes + ranks, ok: dpNodes > 0 || ranks >= 1 };
+}
+// The Firmware that ran gets one level of Firmware Mastery (s.buildMastery, the same levels play time fills); s.fwLvl counts them
+function rbMastery(s, fid) {
+  if (!BUILDS[fid]) return;
+  const B = s.buildMastery = s.buildMastery && typeof s.buildMastery === 'object' && !Array.isArray(s.buildMastery) ? s.buildMastery : {};
+  const e = B[fid];
+  if (e && typeof e === 'object') e.lvl = Math.max(0, Math.floor(e.lvl || 0)) + 1;
+  else B[fid] = { lvl: (Math.max(0, Math.floor(e || 0))) + 1, xp: 0, bestDepth: 0 };
+  s.fwLvl = s.fwLvl || {};
+  s.fwLvl[fid] = (s.fwLvl[fid] || 0) + 1;
+}
+// A save from before Rollback Rank: what its Rollbacks earned is counted once. Nothing it has is taken away.
+function ensureRollback(s) {
+  if (!s.fwLvl || typeof s.fwLvl !== 'object' || Array.isArray(s.fwLvl)) s.fwLvl = {};
+  if (!(Number.isFinite(s.rbPeak) && s.rbPeak >= 0)) s.rbPeak = 0;
+  if (!(Number.isFinite(s.rbRunStart) && s.rbRunStart > 0)) s.rbRunStart = Date.now();
+  if (!(Number.isFinite(s.rbRank) && s.rbRank >= 0)) {
+    s.rbRank = 0; s.rbXp = 0;
+    const n = Math.max(0, Math.floor(s.rollbacks || 0));
+    if (n > 0) {
+      const one = rbNodeXp(ROLLBACK_MIN), best = Math.max(ROLLBACK_MIN, s.bestRecord || 0);
+      const at = rbApply(0, 0, Math.floor(n * one * RB_TUNE.pastRun + rbNodeXp(best) - one));
+      s.rbRank = at.rank; s.rbXp = at.xp;
+      if (Array.isArray(s.log)) log(s, 'sys', `Your earlier Rollbacks count: you stand at Rollback Rank ${at.rank}.`);
+    }
+  }
+  if (!(Number.isFinite(s.rbXp) && s.rbXp >= 0)) s.rbXp = 0;
+}
+
 // ---------------------------------------------------------------- player actions
 function buyRig(s, kind, n, opts) {
   saturateRigs(s, false);
@@ -7088,11 +7196,13 @@ function buyDoctrine(s, id) {
   s.dp -= cost; s.doctrine[id] = l + 1; return true;
 }
 function rollback(s, build, trialId) {
-  const gain = dpGain(s);
+  const F = rbFormula(s), gain = F.dpNodes;
   const trial = trialId && TRIALS[trialId] && trialUnlocked(s) && !(s.trialsDone || {})[trialId] ? trialId : null;
-  if (gain <= 0 && !trial) return false;
+  if (!F.ok && !trial) return false;
+  if (F.ok) rbMastery(s, s.build || 'baseline');
   const keep = {
-    firstLosses: s.firstLosses || 0, doctrine: s.doctrine, dp: s.dp + Math.max(0, gain), rollbacks: s.rollbacks + (gain > 0 ? 1 : 0), bestRecord: Math.max(s.bestRecord, nodeRecord(s)),
+    rbRank: F.ok ? F.after.rank : (s.rbRank || 0), rbXp: F.ok ? F.after.xp : (s.rbXp || 0), fwLvl: Object.assign({}, s.fwLvl),
+    firstLosses: s.firstLosses || 0, doctrine: s.doctrine, dp: s.dp + (F.ok ? F.dp : 0), rollbacks: s.rollbacks + (gain > 0 ? 1 : 0), bestRecord: Math.max(s.bestRecord, nodeRecord(s)),
     keys: s.res.keys, subs: s.subs, lore: s.lore, flags: s.flags, thermal: s.thermal, stats: s.stats, review: s.review,
     log: s.log, logSeq: s.logSeq, devSpeed: s.devSpeed, t: s.t, auto: s.auto, autoRefit: s.autoRefit, autoRefitIntro: s.autoRefitIntro,
     // FAPI layer kept forever: lifetime counters, commendations, the locker, chambers, trials, refit switches
@@ -7162,8 +7272,9 @@ function rollback(s, build, trialId) {
   if (gain > 0 && !milestoneOn(n, 3)) for (const id in n.subs.owned) { const sub = n.subs.owned[id]; sub.lvl = Math.max(1, Math.ceil(sub.lvl * 0.6)); sub.xp = 0; }
   const mem = n.doctrine.memory || 0;
   n.res.alloy += 400 * mem;   // the grid is 0 again: its 8% a level is Deep Memory's own bonus now
-  if (milestoneOn(n, 1)) completeAllCoreBuildings(n);
+  if (milestoneOn(n, 1) || n.rbRank >= 1) completeAllCoreBuildings(n);
   dropTutorial(n);
+  if (n.rbRank >= 5) n.rigs.harv = (n.rigs.harv || 0) + 4;
   if (milestoneOn(n, 2)) {
     n.dropships[0].lvl = 3;
     if (n.dropships.length < 2) n.dropships.push(equipNewDropship(n, mkDropship(n, 1, 1)));
@@ -7179,11 +7290,12 @@ function rollback(s, build, trialId) {
   if (s.comms) { n.comms = JSON.parse(JSON.stringify(commsState(s))); for (const f in n.comms.last) { const L = n.comms.last[f]; L.treaty = 0; if (L.nests) L.nests = []; if (L.freed) L.freed = 0; } if (n.comms.crew) delete n.comms.crew.cit0; }
   n.sector = genSector(n, 1);
   n.worldBases = genWorldBases(n); // with the kept echoes: walls broken in earlier runs stay broken
-  log(n, 'sys', gain > 0 ? `Firmware rollback #${n.rollbacks} complete. +${gain} Doctrine Points. Firmware: ${BUILDS[n.build].name}.` : `The run starts over for the Trial. It was worth no Doctrine Points yet, so it does not count as a Rollback. Firmware: ${BUILDS[n.build].name}.`);
+  log(n, 'sys', F.ok ? `Firmware rollback ${gain > 0 ? '#' + n.rollbacks + ' ' : ''}complete. +${F.dp} Doctrine Points. Rollback Rank ${n.rbRank}${F.ranks ? ` (+${F.ranks})` : ''}. Firmware: ${BUILDS[n.build].name}.`
+    : `The run starts over for the Trial. It was worth no Doctrine Points yet, so it does not count as a Rollback. Firmware: ${BUILDS[n.build].name}.`);
   checkLore(n);
   Object.keys(s).forEach(k => delete s[k]);
   Object.assign(s, n);
-  return gain;
+  return F.ok ? F.dp : 0;
 }
 
 // Sector relocation retired in v0.3 (Forward Command is a permanent home base).
@@ -7430,6 +7542,7 @@ function tick(s, dt, { coarse = dt >= 0.4, overclock = false } = {}) {
     s.res.alloy += a; s.res.power += p;
     s.stats.incA = (s.stats.incA || 0) + a;   // beta.20 item 13: gross income, to size the rating bonus against
     s.rate.alloy = a / dt; s.rate.power = p / dt;
+    s.rbPeak = Math.max(s.rbPeak || 0, s.rate.alloy + s.rate.power) || 0;
     s.stallT = a > 1e-6 ? 0 : (s.stallT || 0) + dt;
     // Isotopes: worlds you hold mine them, trade routes bring half as much. A hushed (dark) world pays nothing.
     if (s.galaxy && s.galaxy.worlds) s.res.isotopes = (s.res.isotopes || 0) + isotopeRate(s) * dt;
@@ -7997,6 +8110,7 @@ function buySeed(s, id) {
 
 // ---------------------------------------------------------------- the long game: Service Record, Locker, Chambers, Trials
 function ensureMeta(s) {
+  ensureRollback(s);
   if (!s.life || typeof s.life !== 'object') s.life = {};
   if (!s.lifeTier || typeof s.lifeTier !== 'object') s.lifeTier = {};
   if (!s.locker || typeof s.locker !== 'object') s.locker = {};
@@ -14091,7 +14205,7 @@ function recordRaidAttempt(s, R) {
   else {
     const entry = C.byBase[R.baseId];
     C.byBase[R.baseId] = { losses: (entry?.losses || 0) + 1, tip: raidCoachingTip(s, R), counted: (entry?.counted || 0) + (outcome === 'loss' && persistCounted(R) ? 1 : 0) };
-    C.hadLoss = true;
+    C.hadLoss = true; C.last = R.baseId;
   }
 }
 // SNS.struggleOf(s, baseId): should Caret coach at this target? It reads the filed results plus the open raid's own
@@ -16939,7 +17053,7 @@ root.SNS = {
   ARENA_BY_FACTION, isDropZoneValid, clampToDropZone, pointInObstacle, steerAroundObstacles, resolveObstacles, configureAlienArena, relocatePhaseCore, eligibleCoalitionAlly, callCoalitionSupport, distToHazard,
   acceptRequest, fulfilRequest, declineRequest, askToWait, startSurvey, surveyBlock, surveyCost, chooseAnomaly, claimSystem, claimBlock, claimCost, colonizeBlock, terraformBlock, raidSystemBlock,
   inJumpRange, relationBand, relationCap, tickDiplomacy, offerRequest, intentTarget, syncTrade, RANGE_MSG, intentHitsYou, rollbackGalaxy, diploRaidDone, salvageWorth, archiveMk, checkGalaxyComplete, takeSystem,
-  COMMS_TUNE, COMMS_FACTIONS, COMMS_FIDS, COMMS_ASK, commsState, commsHail, commsAskDue, commsAnswer, commsTopic, commsMore, commsTaleWait, commsNeeds, commsPick, commsNews, commsNote, SEV_ON, SEV_TUNE, sevWay, sevDecide, sevLater, sevCalm, crewGone, CREW_TUNE, CREW_CALLS, CREW_WHEN, crewState, crewWhen, crewDue, crewWho, crewAnswer, crewMet, crewTopic, CREW_WAVES, crewSubjects, crewMore, crewNews, crewNote,
+  COMMS_TUNE, COMMS_FACTIONS, COMMS_FIDS, COMMS_ASK, commsState, commsHail, commsAskDue, commsAnswer, commsTopic, commsMore, commsTaleWait, commsNeeds, commsPick, commsNews, commsNote, SEV_ON, SEV_TUNE, sevWay, sevDecide, sevLater, sevCalm, crewGone, CREW_TUNE, CREW_CALLS, CREW_WHEN, crewState, crewWhen, crewDue, crewWho, crewAnswer, crewMet, crewTopic, crewBranch, caretHint, CREW_WAVES, crewSubjects, crewMore, crewNews, crewNote,
   allowIntent, denyIntent, answerBlock, waitBlock, envoyBlock, renewDue, bestTierWon, countingTier, latticeCharts, surveyTime, alienStrength, genCapitalBase, NO_INTENT, intentValid,
   isotopeRate, REQ_UNIT, REQ_DELIVER, diploStock, FACTION_NATURE, GALAXY_TAKE, isBioFaction, CAPITAL_COLONIES, colonyWorld, startLanding, finishLanding, landingBlock, thornDome, takenGuess, GALAXY_TIER, galaxyMk, forcedTakes, heldYield,
   galaxyMkAt, mkLabel, isoRawOf, FRONTIER_TUNE, RECEIVERSHIP, FRONT_ROWS, isFrontId, frontIdx, frontId, frontLanes, lanesOf, frontierWorld, frontSeed, galaxyWorld, touchWorld, frontWindow, frontArea, cellOf, cellIdx, lienRing, WEB_RIM,
@@ -16965,7 +17079,7 @@ root.SNS = {
   GEAR_SLOTS, GEAR_SLOT_ORDER, GEAR_AFFIX, GRADES, ensureArmory, gearStats, gearScore, gearCap, rollGear, grantGear, findGear, equipGear, unequipGear, equipBest, scrapGear, scrapSpares, scrapValue, overhaulCost, overhaulGear, raidGear,
   EXPEDITIONS, EXPEDITION_ORDER, EXCHANGE, EXCHANGE_BY_ID, ensureExped, expedOpen, expedSlots, crewSize, onExpedition, crewPower, expedChance, launchExpedition, recallExpedition, tickExpeditions, exchangeCost, buyExchange, assignSub,
   STRAINS, STRAIN_ORDER, BED_COST, DOME_UP, SEEDBANK, GENOME_PER, ensureDome, domeOpen, strainOpen, rankNeed, domeGrowth, domeYield, strainBonus, tickDome, plantBed, bedCost, buyBed, domeUpCost, buyDomeUp, totalRanks, compostGain, COMPOST_MIN_RANKS, compost, seedCost, buySeed,
-  CHAMBERS, CHAMBER_ORDER, RESIDUE_XP, RESIDUE_SALVAGE, chamberNeed, chamberRate, chambersOpen, pourResidue, addWreckage, focusChamber, fillChamber, TRIALS, TRIAL_ORDER, trialUnlocked, startTrial, abandonTrial, autoRefitUnlocked, TUNING, TUNING_ORDER, tuneLvl, tuneCost, maxTune, tuneUnlocked, buyTune, enginePer, HIT_CAP, grantSub, autoFeed, autoDecode, ROLLBACK_MILESTONES, ROLLBACK_PER, ROLLBACK_MIN, milestoneOn, SUB_XP_RATE, RECON_INTERCEPT, NODE_BONUS,
+  CHAMBERS, CHAMBER_ORDER, RESIDUE_XP, RESIDUE_SALVAGE, chamberNeed, chamberRate, chambersOpen, pourResidue, addWreckage, focusChamber, fillChamber, TRIALS, TRIAL_ORDER, trialUnlocked, startTrial, abandonTrial, autoRefitUnlocked, TUNING, TUNING_ORDER, tuneLvl, tuneCost, maxTune, tuneUnlocked, buyTune, enginePer, HIT_CAP, grantSub, autoFeed, autoDecode, ROLLBACK_MILESTONES, ROLLBACK_PER, RB_TUNE, RB_BONUS, RB_UNLOCKS, rbXpNeed, rbNodeXp, rbApply, rbFormula, ensureRollback, ROLLBACK_MIN, milestoneOn, SUB_XP_RATE, RECON_INTERCEPT, NODE_BONUS,
   planSweep, onStaticRadar, GUIDE_TUNE, BERYL_CAP, berylCurve, fillPrice, caretWelcomed, mendSave, caretIntroDue, REVIEW_TUNE, reviewNoteRaid, shareCard, guideCapSecs, guideBuildSecs, guideRun, guideTrainBoost, revealOn, revealed, REVEAL_AT, newGame, firstScoutInfo, turretBuildSecs, MAX_PODS, POD_OVERCLOCK_MAX, ensurePods, UNLOCK_WINS, unlockProgress, systemOpen, interceptsOpen, kerrosDone, offworldNodes, runNodes, noteNodes, nodeRecord, hardwareStep,
   GUIDE, GUIDE_HAULERS, GUIDE_SIPHONS: GUIDE_HAULERS, engineOpen, salvageLaneOpen, researchOpen, ladderAt, MK_TUNE, BASE_STEP, mkScales, DP_TUNE, galaxyMet, galaxyComplete, sweepTurretsNeeded, outpostTurretCount, SWEEP_ROLES, JAM_RADIUS,
   canMoveBuilding, moveBuilding, layoutKind, RELOCATE_TIME, steadyIncome, raidYieldMul, raidLootPreview, raidCounter, raidEliteKind, RAID_ELITE, raidYieldSeconds, RAID_DEFEAT_SALVAGE, BOUNTY_SECS,

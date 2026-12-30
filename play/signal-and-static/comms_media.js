@@ -39,10 +39,10 @@
       "talk": "assets/comms/static_talk.mp4"
     },
     "wren": {
-      "poster": "assets/comms/wren_poster.jpg?v=2",
-      "chip": "assets/comms/wren_chip.jpg?v=2",
-      "idle": "assets/comms/wren_idle.mp4?v=2",
-      "talk": "assets/comms/wren_talk.mp4?v=2"
+      "poster": "assets/comms/wren_poster.jpg",
+      "chip": "assets/comms/wren_chip.jpg",
+      "idle": "assets/comms/wren_idle.mp4",
+      "talk": "assets/comms/wren_talk.mp4"
     },
     "pike": {
       "poster": "assets/comms/pike_poster.jpg",
@@ -61,6 +61,12 @@
       "chip": "assets/comms/brandt_chip.jpg",
       "idle": "assets/comms/brandt_idle.mp4",
       "talk": "assets/comms/brandt_talk.mp4"
+    },
+    "caret": {
+      "poster": "assets/comms/caret_poster.jpg",
+      "chip": "assets/comms/caret_chip.jpg",
+      "idle": "assets/comms/caret_idle.mp4",
+      "talk": "assets/comms/caret_talk.mp4"
     }
   } };
   if (typeof module !== 'undefined' && module.exports) module.exports = M;

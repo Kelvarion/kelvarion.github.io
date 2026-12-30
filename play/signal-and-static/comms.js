@@ -26,8 +26,12 @@
   const CREW = {
     wren: { short: 'Wren', color: '#5eead4', line: 'Calling from your base' }, pike: { short: 'Pike', color: '#fb923c', line: 'Drop bay' },
     doc: { short: 'Doc', color: '#fde68a', line: 'Infirmary' }, brandt: { short: 'Brandt', color: '#cbd5e1', line: 'Stores' },
+    caret: { short: 'Caret', color: '#22d3ee', line: 'Inside your own system' },
   };
   const CREW_IDS = Object.keys(CREW), isCrew = f => !!CREW[f] && !!cast();
+  // the six you can call from the base (1.0.10): the crew, Caret, and STATIC's carrier, intercepted. STATIC stays a faction
+  // in the rules; here it also has a tree of things to say (crew_text.js people.static), before and after the far map opens.
+  const CHANNELS = [...CREW_IDS, 'static'];
   const BAND_AT = { neutral: [0, 'Neutral'], cordial: [25, 'Cordial'], trusted: [60, 'Trusted'], allied: [90, 'Allied'] };
   const esc = v => String(v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -162,7 +166,10 @@
       for (let k = 0; k < n; k++) L.push({ src: 'noise', at: 0.004 + k * (0.019 + 0.007 * r()), a: 0.0003, d: 0.0028, lvl: 0.75 - 0.1 * k, bp: 2100 + 900 * r(), q: 2.4, len: 0.02 });
       return L; } },
     vex_bed: { n: 1, len: 1.5, loop: 0.3, db: -41, gen: () => [{ src: 'saw', f: 78, a: 0.001, hold: 2, d: 1, lvl: 0.3, lp: 420, am: [27, 0.7], drive: 1.6, vib: [0.8, 0.05] }] },   // one growl, held for the whole line
-    static: { cps: 32, per: [3, 4], step: 0.13, pre: 0.42, n: 3, len: 0.112, db: -39, gen: (r, j, vi) => [   // a telephone line: one flat note
+    caret: { cps: 36, per: [3, 4], step: 0.11, n: 5, len: 0.096, db: -40.5, gen: (r, j, vi) => {   // clean chimes on five notes
+      const f = 660 * st(pent[[0, 2, 1, 3, 2][vi % 5]]);
+      return [{ src: 'sin', f, a: 0.002, d: 0.03, lvl: 0.6, len: 0.09 }, { src: 'sin', f: f * 2, a: 0.0015, d: 0.014, lvl: 0.14, len: 0.06 }]; } },
+    static: { cps: 32, per: [3, 4], step: 0.13, pre: 0.42, n: 3, len: 0.112, db: -39, rate: 0.84, gen: (r, j, vi) => [   // a telephone line: one flat note, deep
       { src: 'sqr', f: 233, a: 0.006, hold: 0.045 + 0.012 * vi, d: 0.014, lvl: 0.34, lp: 3400, hp: 300, len: 0.11 },
       { src: 'sqr', f: 699, a: 0.006, hold: 0.04 + 0.012 * vi, d: 0.012, lvl: 0.12, lp: 3400, hp: 300, len: 0.11 },
       { src: 'noise', a: 0.004, hold: 0.05, d: 0.02, lvl: 0.05, lp: 3000, hp: 400, len: 0.11 }] },
@@ -293,11 +300,11 @@
     if (now0 && !VOICES[name].over && out.ctx.currentTime < now0.end - 0.001) cuts++;     // must never happen; the tests read it
     hush(out.ctx, (VOICES[name].fade || 0.03));            // never two at once
     if (VOICES[name].bed) bedOn(out, VOICES[name].bed);
-    const src = out.ctx.createBufferSource(), g = out.ctx.createGain();
-    src.buffer = b; src.connect(g); g.connect(out.node); src.start(); spoken++;
+    const src = out.ctx.createBufferSource(), g = out.ctx.createGain(), rate = VOICES[name].rate || 1;
+    src.buffer = b; src.playbackRate.value = rate; src.connect(g); g.connect(out.node); src.start(); spoken++;
     if (out.duck) out.duck(0.45, 0.6);
-    const me = now0 = { src, g, end: out.ctx.currentTime + b.duration };
-    busy = root.performance.now() + (VOICES[name].over ? VOICES[name].step * 900 : b.duration * 1000 + 12);
+    const me = now0 = { src, g, end: out.ctx.currentTime + b.duration / rate };
+    busy = root.performance.now() + (VOICES[name].over ? VOICES[name].step * 900 : b.duration * 1000 / rate + 12);
     src.onended = () => { try { g.disconnect(); } catch (e) { /* gone */ } if (now0 === me) now0 = null; };
   }
   // the growl under a whole line: one sound that goes round until the line is over
@@ -328,8 +335,11 @@
   const ACT = { S: null };
   const SNSx = () => root.SNS;
   const G = () => SNSx().ensureGalaxy(api.S());
-  const E = f => (isCrew(f || fid) ? null : G().empires[f || fid] || null);
+  const farOpen = () => !!SNSx().galaxyOpen(api.S());
+  const tree = f => CHANNELS.includes(f || fid) && !!(cast() && cast().people[f || fid]);   // has a tree of things to say
+  const E = f => (isCrew(f || fid) || ((f || fid) === 'static' && !farOpen()) ? null : G().empires[f || fid] || null);
   const X = f => (isCrew(f || fid) ? cast().people[f || fid] : words()[f || fid]);
+  const face = f => (tree(f) ? cast().people[f || fid] : X(f));                             // the name and title on the plate
   const C = () => SNSx().commsState(api.S());
   const color = f => (isCrew(f) ? CREW[f].color : SNSx().FACTIONS[f] && SNSx().FACTIONS[f].color) || '#38bdf8';
   const short = f => (isCrew(f) ? CREW[f].short : SNSx().FACTION_SHORT[f] || f);
@@ -337,6 +347,7 @@
   const listens = f => LISTENERS.includes(f || fid);
   const now = () => root.performance.now();
   const sigN = {};
+  const mine = k => { const p = cast().SIGNAL[k], i = sigN['crew.' + k] = ((sigN['crew.' + k] == null ? -1 : sigN['crew.' + k]) + 1) % p.length; return p[i]; };
   const sig = (k, vars) => { const p = (isCrew(fid) ? cast() : words()).SIGNAL[k], i = sigN[k] = ((sigN[k] == null ? -1 : sigN[k]) + 1) % p.length; return fill(p[i], vars); };
   const sfx = c => { if (root.SFX) root.SFX.play(c); };
   const signed = n => (n > 0 ? '+' : n < 0 ? '−' : '±') + Math.abs(n);
@@ -411,7 +422,7 @@
     logAt = now(); quiet(); phrase = null; setTalk(false);
     let who = '';
     Q.logs.innerHTML = said.map(x => {
-      const nm = x.me ? 'SIGNAL' : x.act ? '' : x.by || X().name, head = nm && nm !== who ? `<b>${esc(nm)}</b>` : ''; who = x.act ? '' : nm;
+      const nm = x.me ? 'SIGNAL' : x.act ? '' : x.by || face().name, head = nm && nm !== who ? `<b>${esc(nm)}</b>` : ''; who = x.act ? '' : nm;
       return `<div class="cm-l${x.me ? ' me' : ''}${x.act ? ' act' : ''}">${head}<p>${linesHtml(x.t)}</p>${x.under ? `<p class="u">${linesHtml(x.under)}</p>` : ''}</div>`;
     }).join('') || '<div class="cm-l act"><p>Nothing has been said yet.</p></div>';
     Q.log.hidden = false; Q.logs.scrollTop = Q.logs.scrollHeight; Q.logs.focus({ preventScroll: true });
@@ -503,6 +514,8 @@
   function relHtml() {
     const e = E(), F = X();
     el.className = el.className.replace(/ ?cm-b-\w+/g, '') + ' cm-b-' + bandOf(fid);
+    const big = +document.documentElement.style.getPropertyValue('--tsu') >= 1.25;   // the player's large text
+    el.classList.toggle('cm-longtitle', big && String(face().title).length > 24);   // a small phone lays such a plate over the picture (comms.css)
     let h = '';
     if (e && !e.broken && (listens() || fid === 'null')) {
       const cap = SNSx().relationCap(api.S(), fid), r = Math.floor(e.rel);
@@ -511,7 +524,10 @@
         ${listens() ? `<span class="chip${e.treaty ? ' gd' : ''}">${esc(treatyName(fid))}</span>` : ''}</button>`;
     }
     if (isCrew(fid) && CREW[fid].line.toLowerCase() !== F.title) h = `<div class="cm-fact">${esc(CREW[fid].line)}</div>`;
-    if (F.fact && !(e && e.broken)) h += `<div class="cm-fact">${esc(F.fact)}</div>`;
+    // STATIC before the Star Chart: one short line, so its words keep their room on a small phone (the account line speaks of the others)
+    if (fid === 'static' && tree() && !farOpen()) h += '<div class="cm-fact">They can hear you.</div>';
+    // (on a small phone with large text STATIC's words need the room its account line would take)
+    else if (F.fact && !(e && e.broken) && !(fid === 'static' && innerWidth < 500 && big)) h += `<div class="cm-fact">${esc(F.fact)}</div>`;
     if (Q.rel.innerHTML !== h) Q.rel.innerHTML = h;
     if (!Q.why.hidden) whyHtml();
   }
@@ -528,16 +544,17 @@
   let chipSig = '';
   function chipsHtml() {
     if (firstCall) { if (Q.chips.innerHTML) Q.chips.innerHTML = ''; return; }   // the very first talk: nobody else is there yet
-    const far = SNSx().galaxyOpen(api.S()), near = cast() ? CREW_IDS : [], ids = far ? [...near, ...FIDS] : near;
+    const far = SNSx().galaxyOpen(api.S()), near = cast() ? CHANNELS.filter(f => cast().people[f]) : [], away = FIDS.filter(f => !near.includes(f)), ids = far ? [...near, ...away] : near;
     const nu = fresh(), s = ids.map(f => `${f}${f === fid ? '*' : ''}${reached(f) ? 1 : 0}${matters(f).length ? 1 : 0}${nu.includes(f) ? 'n' : ''}`).join();
     if (s === chipSig) return;
     chipSig = s;
     const chip = f => {
-      const M = media(f), ok = reached(f), n = matters(f).length, nm = ok || isCrew(f) ? short(f) : 'Not met';
-      return `<button class="cm-chip${f === fid ? ' on' : ''}${ok ? '' : ' off'}${gone(f) ? ' gone' : ''}" data-cm="chip" data-f="${f}" style="--fc:${color(f)}" title="${esc(X(f).name)}, ${esc(isCrew(f) ? X(f).title : short(f))}${nu.includes(f) ? ', something new to say' : ''}${ok ? '' : ': ' + esc(gone(f) ? 'Went home' : isCrew(f) ? 'Has not called yet' : words().NO_CONTACT)}"${f === fid ? ' aria-current="true"' : ''}>
+      const M = media(f), ok = reached(f), n = matters(f).length, nm = ok || near.includes(f) ? short(f) : 'Not met';
+      return `<button class="cm-chip${f === 'static' && near.includes(f) ? ' intercept' : ''}${f === fid ? ' on' : ''}${ok ? '' : ' off'}${gone(f) ? ' gone' : ''}" data-cm="chip" data-f="${f}" style="--fc:${color(f)}" title="${esc(face(f).name)}, ${esc(tree(f) ? face(f).title : short(f))}${nu.includes(f) ? ', something new to say' : ''}${ok ? '' : ': ' + esc(gone(f) ? 'Went home' : isCrew(f) ? 'Has not called yet' : words().NO_CONTACT)}"${f === fid ? ' aria-current="true"' : ''}>
         <span class="cm-face">${M.chip ? `<img src="${M.chip}" alt="" decoding="async" onerror="this.remove()">` : ''}<b>${esc(initial(f))}</b></span>${n ? '<i class="cm-dot"></i>' : nu.includes(f) ? '<i class="cm-dot new"></i>' : ''}<small>${esc(nm)}</small></button>`;
     };
-    Q.chips.innerHTML = (near.length ? `<div class="cm-row" role="group" aria-label="Crew"><h5>Crew</h5>${near.map(chip).join('')}</div>` : '') + (far ? `<div class="cm-row" role="group" aria-label="Far away">${near.length ? '<h5>Far away</h5>' : ''}${FIDS.map(chip).join('')}</div>` : '');
+    Q.chips.innerHTML = (near.length ? `<div class="cm-row near" role="group" aria-label="Channels"><h5>Channels</h5>${near.map(chip).join('')}</div>` : '')
+      + (far ? `<div class="cm-row" role="group" aria-label="Far away">${near.length ? '<h5>Far away</h5>' : ''}${away.map(chip).join('')}</div>` : '');
     const on = Q.chips.querySelector('.on');
     if (on && Q.chips.scrollWidth > Q.chips.clientWidth) Q.chips.scrollLeft = on.offsetLeft - Q.chips.clientWidth / 2 + 24;
   }
@@ -683,6 +700,7 @@
     scene = 'start'; talkPage = 0; justMet = ''; giftLine = 0; notReadyShown = false; firstPage = true;
     const s = api.S();
     if (isCrew(fid)) { crewStart(); return; }
+    if (tree()) { staticStart(); return; }
     const e = E(), c = C();
     c.calls[fid] = (c.calls[fid] || 0) + 1;
     if (e && e.broken) { say([words().EMPTY], { you: '' }, () => answers([{ say: '...', tag: 'Close', go: () => close() }])); return; }
@@ -704,7 +722,7 @@
         justMet = fid;                                      // their own question waits for the next call: one good talk at a time
         SNSx().commsHail(api.S(), fid, i); SNSx().commsNote(api.S(), fid); keep(); chipSig = '';
         const back = o.reply.map(p => p);
-        say(back, { you: o.say, word: o.word }, () => { if (listens()) moved(r0); hub(); });
+        say(back, { you: o.say, word: o.word }, () => { if (listens()) moved(r0); if (tree()) crewHub(); else hub(); });
         chipsHtml();
       },
     }, listens() ? relTag(SNSx().COMMS_TUNE.firstRel[i]) : {}))));
@@ -906,6 +924,7 @@
     hubSig = signature();
     answers([...all.map(a => a.survey ? { say: T.survey.say, tag: a.n ? T.survey.done || 'Taken' : T.survey.tag || 'Three questions', dim: !!a.n, go: survey }
       : { say: a.x.say, dim: !!a.n, go: () => { SNSx().commsTopic(api.S(), fid, a.i); keep(); say(a.x.back ? [a.x.back] : pagesOf(a.x.lines), { you: isAct(a.x.say) ? '' : a.x.say, word: a.x.word }, () => hub(true)); } }),
+      ...(tree() ? [{ say: 'Something else.', tag: 'Back', go: () => { you0(''); crewHub(); } }] : []),
       { say: 'Goodbye.', tag: 'Close', cls: 'last', go: goodbye }],
       { facts: e && e.intent && !e.broken ? api.moveFacts(fid, e) : '' });
   }
@@ -921,7 +940,7 @@
   }
 
   function goodbye(a) {
-    const T = X(), e = E(), cold = T.byeCold && e && e.rel < 0;
+    const T = tree() && scene !== 'hub' ? cast().people[fid] : X(), e = E(), cold = T.byeCold && e && e.rel < 0;
     let p = pool(cold ? 'byeCold' : 'bye', cold ? T.byeCold : T.bye);
     if (T.byeUnder) p = [p[0] + ' | ' + T.byeUnder];
     scene = 'bye';
@@ -940,26 +959,44 @@
   function crewTick() {
     if (!cast() || !SNSx().crewMore || !api || !api.S()) return;
     let changed = false;
-    for (const id of CREW_IDS) if (SNSx().crewMore(api.S(), id, cast().people[id])) changed = true;
+    for (const id of CHANNELS) if (cast().people[id] && SNSx().crewMore(api.S(), id, cast().people[id])) changed = true;
     if (changed) { keep(); chipSig = ''; }
   }
   // who has something new to say
-  const fresh = () => (cast() && api && api.S() ? CREW_IDS.filter(id => SNSx().crewState(api.S()).fresh[id] && !gone(id) && SNSx().crewMet(api.S(), id)) : []);
+  const fresh = () => (cast() && api && api.S() ? CHANNELS.filter(id => SNSx().crewState(api.S()).fresh[id] && !gone(id) && SNSx().crewMet(api.S(), id)) : []);
   function crewStart() {
     const S = api.S(), N = SNSx(), id = (callOpt && callOpt.call) || N.crewDue(S);
     if (id && N.crewWho(id) === fid) { call(id, callOpt || {}); return; }
     const g = crewGreet();
     N.crewNote(S, fid); keep();
-    say(g, { you: sig('hello') }, crewHub);
+    say(g, { you: sig('hello') }, () => crewHub());
   }
   const awayTold = new Set();                              // who has already said how long the player was away, this time
   function crewGreet() {
     if (X().greetOpen && SNSx().sevWay && SNSx().sevWay(api.S()) === 'open') return pool('greet.open', X().greetOpen);   // the others went home: nothing that speaks of them
-    const S = api.S(), P = X().greet, W = SNSx().crewNews(S, fid), away = api.away ? api.away() : 0;
+    const S = api.S(), own = face().greet, P = fid === 'static' && farOpen() ? Object.assign({}, own, { usual: [...own.usual, ...X().greet.hostile] }) : own, W = SNSx().crewNews(S, fid), away = api.away ? api.away() : 0;
     const k = S.siege && W.siege !== Math.round(S.siege.postedT || 0) ? 'siege' : W.lost ? 'lost' : W.won ? 'won' : away > SNSx().CREW_TUNE.away && !awayTold.has(fid) ? 'away' : 'usual';
     if (k === 'away') awayTold.add(fid);
     const h = Math.round(away / 3600);
     return pool('greet.' + k, P[k], { time: h < 48 ? `${h} hours` : `${Math.round(h / 24)} days` });
+  }
+  // STATIC: what has really changed far away is said first (the book's own greetings), else the carrier's
+  function staticStart() {
+    const S = api.S(), N = SNSx(), c = C();
+    let pages = null;
+    if (farOpen()) {
+      c.calls.static = (c.calls.static || 0) + 1;
+      if (N.sevWay && N.sevWay(S)) c.met.static = 1;
+      const e = E();
+      if (e && e.broken) { say([words().EMPTY], { you: '' }, () => answers([{ say: '...', tag: 'Close', go: () => close() }])); return; }
+      if (!c.met.static) { firstWords(); return; }
+      const k = greetKey(N, S, 'static');
+      if (/^(freed|lien|sev_)/.test(k.key)) pages = greeting(N, S, 'static').pages;
+      N.commsNote(S, 'static', k.state ? { k: k.state } : undefined);
+    }
+    pages = pages || crewGreet();
+    N.crewNote(S, 'static'); keep();
+    say(pages, { you: '' }, crewHub);
   }
   // One call. o: { replay: with the answer that was given, nothing stored }
   function call(id, o) {
@@ -1001,17 +1038,58 @@
     const s = cast().SIGNAL;
     answers([{ say: s.showMe, go: () => close() }, { say: s.iKnow, tag: 'Hints off', cls: 'last', go: () => { close(); api.hintsOff(); } }]);
   }
-  function crewHub() {
+  // how much of a subject is still to be said: 2 never asked, 1 more to discuss under it, 0 all of it heard
+  const branchSeen = () => SNSx().crewState(api.S()).branch[fid] || {};
+  const unsaid = n => { const seen = branchSeen(); return (n.choices || []).some(x => !seen[x.id] || unsaid(x)); };
+  const stateOf = t => (!(SNSx().crewState(api.S()).topics[fid] || {})[t.id] ? 2 : t.live || unsaid(t) ? 1 : 0);
+  const subjectAnswer = t => { const k = stateOf(t); return { say: t.ask, dim: k === 0, tag: t.live ? 'Live' : k === 1 ? 'More to discuss' : k === 0 ? 'Asked' : '', tagCls: k === 1 ? 'soft' : '', go: a => openTopic(t, a) }; };
+  const SHOWN = 4;                                         // subjects on the first list; the rest are one tap further
+  const lastSubject = {};                                  // the last one each speaker was asked about, this time
+  function crewHub(all) {
     scene = 'crew';
     crewTick();
-    const S = api.S(), C = SNSx().crewState(S), asked = C.topics[fid] || {};
+    const S = api.S(), C = SNSx().crewState(S);
     if (C.fresh[fid]) { delete C.fresh[fid]; keep(); chipSig = ''; }   // they are in front of the player now
     chipsHtml();
-    const n = t => asked[t.id] || 0, all = SNSx().crewSubjects(S, fid, X()).map((t, i) => [t, i]).sort((p, q) => n(p[0]) - n(q[0]) || p[1] - q[1]).map(p => p[0]);   // what was asked least comes first
-    answers([...all.slice(0, 4).map(t => ({
-      say: t.ask, dim: !!asked[t.id], tag: asked[t.id] ? 'Asked' : '',
-      go: a => { SNSx().crewTopic(S, fid, t.id); keep(); crewTick(); say(t.lines, { you: a.say }, crewHub); },
-    })), { say: sig('bye'), tag: 'Close', cls: 'last', go: goodbye }]);
+    const list = SNSx().crewSubjects(S, fid, face()).map((t, i) => [t, i]).sort((p, q) => stateOf(q[0]) - stateOf(p[0]) || p[1] - q[1]).map(p => p[0]);
+    // the subject just talked about stays in sight while there is more under it, after the ones never asked
+    const held = list.findIndex(t => t.id === lastSubject[fid] && stateOf(t) === 1);
+    if (held >= SHOWN && list.length > SHOWN + 1) list.splice(SHOWN - 1, 0, list.splice(held, 1)[0]);
+    if (all === true) { scene = 'branch'; answers([...list.slice(SHOWN).map(subjectAnswer), { say: 'Something newer.', tag: 'Back', cls: 'last', go: () => { you0(''); crewHub(); } }]); return; }
+    const short1 = list.length <= SHOWN + 1;
+    answers([...list.slice(0, short1 ? list.length : SHOWN).map(subjectAnswer),
+      short1 ? null : { say: 'Something from before.', tag: `${list.length - SHOWN} more`, go: () => { you0(''); crewHub(true); } },
+      fid === 'static' && farOpen() && E() && C && SNSx().commsState(S).met.static ? { say: 'About my account.', tag: 'Accounts', go: () => { you0(''); scene = 'hub'; saysList(); } } : null,
+      { say: fid === 'static' ? mine('bye') : sig('bye'), tag: 'Close', cls: 'last', go: goodbye }].filter(Boolean));
+  }
+  function openTopic(t, a) {
+    const S = api.S();
+    lastSubject[fid] = t.id;
+    SNSx().crewTopic(S, fid, t.id); keep(); crewTick();
+    let node = t;
+    if (t.live === 'hint') {                               // Caret looks at the game now
+      const h = SNSx().caretHint(S), H = cast().caretHints[h.key], lines = (h.n === 1 && H.one) || H.lines;
+      node = { id: t.id, lines: lines.map(l => l.replace(/\{n\}/g, h.n).replace(/\{x\}/g, h.x)), choices: H.choices };
+    }
+    say(node.lines, { you: a.say }, () => (node.choices ? talkOn([node]) : crewHub()));
+  }
+  // inside a subject: what can be said back. path = the nodes we are under. What is still unsaid at this level comes first,
+  // then what was left unsaid further up, then what has been said here, dimmed and still there to hear again.
+  function talkOn(path) {
+    scene = 'branch';
+    const seen = branchSeen(), at = path.length - 1, here = path[at].choices || [], opts = [];
+    const add = (x, i) => opts.push({ x, i });
+    here.filter(x => !seen[x.id]).forEach(x => add(x, at));
+    for (let i = at - 1; i >= 0; i--) (path[i].choices || []).filter(x => !seen[x.id]).forEach(x => add(x, i));
+    here.filter(x => seen[x.id]).forEach(x => add(x, at));
+    answers([...opts.map(({ x, i }) => {
+      const done = !!seen[x.id], more = done && unsaid(x);
+      return { say: x.ask, dim: done && !more, tag: more ? 'More to discuss' : '', tagCls: 'soft', go: a => {
+        SNSx().crewBranch(api.S(), fid, x.id); keep(); chipSig = '';
+        const up = path.slice(0, i + 1);
+        say(x.lines, { you: a.say }, () => talkOn(x.choices ? [...up, x] : up));
+      } };
+    }), { say: 'Back to topics.', tag: 'Topics', cls: 'last', go: () => { you0(''); crewHub(); } }]);
   }
 
   // ================================================================ open, close, each frame
@@ -1019,8 +1097,8 @@
   function openChannel(f, o) {
     if (!api || !api.S() || !(FIDS.includes(f) || isCrew(f)) || !words()) return false;
     const S = api.S();
-    if (S.raid || (!isCrew(f) && !SNSx().galaxyOpen(S))) return false;
-    if (!isCrew(f)) SNSx().ensureGalaxy(S);
+    if (S.raid || (!isCrew(f) && !(f === 'static' && cast()) && !SNSx().galaxyOpen(S))) return false;
+    if (!isCrew(f) && (f !== 'static' || SNSx().galaxyOpen(S))) SNSx().ensureGalaxy(S);
     build();
     const was = open;
     if (stage) { const s = stage; stage = null; s.end(); }
@@ -1032,9 +1110,9 @@
     el.style.setProperty('--fc', color(f));
     el.classList.remove('closing', 'waiting', 'talking');
     el.classList.toggle('firstcall', firstCall);
-    el.setAttribute('aria-label', `Channel: ${X().name}, ${SNSx().FACTIONS[f] ? SNSx().FACTIONS[f].name : X().title}`);
+    el.setAttribute('aria-label', `Channel: ${face().name}, ${!tree() && SNSx().FACTIONS[f] ? SNSx().FACTIONS[f].name : face().title}`);
     Q.why.hidden = true; Q.log.hidden = true; said = []; Q.sr.textContent = ''; clearTimeout(rimT); Q.rim.className = 'cm-rim';
-    Q.plate.children[0].textContent = X().name; Q.plate.children[1].textContent = X().title;
+    Q.plate.children[0].textContent = face().name; Q.plate.children[1].textContent = face().title;
     Q.words.innerHTML = ''; Q.you.hidden = true; result(''); clearList(); voiceBtn(); relHtml(); chipsHtml(); setMedia(f, !!(E() && E().broken)); relHtml(); pace();
     sizeWave(); waveLvl = 0; alarmBar();
     if (root.SNST) root.SNST.design('comms:open:' + f);
@@ -1075,7 +1153,10 @@
       if (firstCall && !('boot' in SNSx().crewState(S).seen)) SNSx().crewAnswer(S, 'boot', -1);   // skipped: past, and never quoted
       firstCall = false; callOpt = null;
       if (SNSx().crewMet(S, fid)) SNSx().crewNote(S, fid);
-    } else if (C().met[fid]) SNSx().commsNote(api.S(), fid);
+    } else {
+      if (tree()) SNSx().crewNote(api.S(), fid);
+      if (C().met[fid] && (fid !== 'static' || farOpen())) SNSx().commsNote(api.S(), fid);
+    }
     keep();
   }
   function close() {
@@ -1155,7 +1236,7 @@
     if (root.SFX) root.SFX.unlock();
     if (!Q.log.hidden) { if (k === 'Escape') { e.preventDefault(); sfx('click'); logClose(); } return true; }   // the arrows scroll it
     if (stage && stage.key(e)) { keyed = true; return true; }
-    if (k === 'Escape') { e.preventDefault(); inputAt = now(); if (!Q.why.hidden) { Q.why.hidden = true; relHtml(); } else if (typing() || ['hub', 'first', 'start', 'bye', 'survey', 'call', 'firstend', 'crew'].includes(scene) || !list.length) close(); else { sfx('click'); you0(''); hub(); } return true; }
+    if (k === 'Escape') { e.preventDefault(); inputAt = now(); if (!Q.why.hidden) { Q.why.hidden = true; relHtml(); } else if (typing() || ['hub', 'first', 'start', 'bye', 'survey', 'call', 'firstend', 'crew'].includes(scene) || !list.length) close(); else { sfx('click'); you0(''); if (scene === 'branch') crewHub(); else hub(); } return true; }
     if (/^[1-9]$/.test(k)) { if (!e.repeat && list[+k - 1]) { keyed = true; choose(+k - 1); } e.preventDefault(); return true; }
     if (k === 'Enter' || k === ' ') {
       const f = document.activeElement, b = f && f !== el && el.contains(f) && f.closest('button');

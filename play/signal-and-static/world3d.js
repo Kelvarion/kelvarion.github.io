@@ -14,10 +14,13 @@ const LOOK = !(typeof location !== 'undefined' && /[#&]look=old/.test(location.h
 // shade gathering where walls meet the ground and under overhangs; a thin light inside the top and back edges; a warm
 // charcoal hairline on the silhouette (firmer on troops); and light that wraps a little past the terminator. The
 // terrain takes none of it (SNS_NOCRAFT), the crystals no ink (SNS_NOINK). #look=old keeps the old picture.
+// 1.0.9: [how dark, how wide] the outline is. Every material holds this same array, so a change shows at once, nothing recompiles.
+const SNS_INK = new Float32Array([1, 1]);
 (function snsCraft() {
   if (!LOOK || typeof THREE === 'undefined' || !THREE.ShaderLib || THREE.ShaderLib.physical.snsCraft) return;
   const lib = THREE.ShaderLib.physical;
   lib.snsCraft = true;
+  lib.uniforms.uSnsInk = { value: SNS_INK };
   lib.vertexShader = lib.vertexShader
     .replace('#include <common>', '#include <common>\nvarying float vSnsY;')
     .replace('#include <project_vertex>', `#include <project_vertex>
@@ -27,7 +30,7 @@ const LOOK = !(typeof location !== 'undefined' && /[#&]look=old/.test(location.h
 #endif
   vSnsY = ( modelMatrix * snsW ).y; }`);
   lib.fragmentShader = lib.fragmentShader
-    .replace('#include <common>', '#include <common>\nvarying float vSnsY;')
+    .replace('#include <common>', '#include <common>\nvarying float vSnsY;\nuniform vec2 uSnsInk;')
     .replace('#include <output_fragment>', `#ifndef SNS_NOCRAFT
 float snsShade = 0.0, snsInk = 0.0, snsKeep = 0.0;
 {
@@ -49,9 +52,9 @@ float snsShade = 0.0, snsInk = 0.0, snsKeep = 0.0;
   snsKeep = clamp( dot( totalEmissiveRadiance, vec3( 0.7 ) ), 0.0, 1.0 );   // lamps and lit panels keep their light
   outgoingLight += diffuseColor.rgb * 1.6 * snsRimK * pow( 1.0 - snsV, 3.5 ) * clamp( snsN.y * 0.7 + 0.55, 0.0, 1.0 );
   #ifndef SNS_NOINK
-    float snsHair = 1.0 - smoothstep( 0.9, 1.7, snsV / max( fwidth( snsV ), 1e-4 ) );
+    float snsHair = 1.0 - smoothstep( 0.9 * uSnsInk.y, 1.7 * uSnsInk.y, snsV / max( fwidth( snsV ), 1e-4 ) );
     float snsGraze = smoothstep( 0.52, 0.92, 1.0 - snsV );
-    snsInk = max( snsHair * snsHairK, snsGraze * snsInkK ) * ( 1.0 - smoothstep( 0.72, 0.95, snsN.y ) ) * step( 0.99, diffuseColor.a );
+    snsInk = min( 0.95, max( snsHair * snsHairK, snsGraze * snsInkK ) * uSnsInk.x ) * ( 1.0 - smoothstep( 0.72, 0.95, snsN.y ) ) * step( 0.99, diffuseColor.a );
   #endif
 }
 #endif
@@ -258,7 +261,7 @@ function retireMat(m) { return m; }
 // ---------------------------------------------------------------- procedural canvas textures (zero external asset cost!)
 function makeCanvasTex(key, w, h, drawFn, repeat) {
   if (texCache[key]) return texCache[key];
-  const sc = qualityMode !== 'high' && w >= 512 ? 0.5 : 1;
+  const sc = !hiQ() && w >= 512 ? 0.5 : 1;
   const tw = Math.max(1, Math.round(w * sc)), th = Math.max(1, Math.round(h * sc));
   const cv = document.createElement('canvas');
   cv.width = tw; cv.height = th;
@@ -833,7 +836,7 @@ function makePlanetData(px, w, h) {
   const t = new THREE.DataTexture(px, w, h, THREE.RGBAFormat);
   t.wrapS = THREE.RepeatWrapping; t.wrapT = THREE.ClampToEdgeWrapping;
   t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter;
-  t.generateMipmaps = true; t.anisotropy = qualityMode === 'high' ? 8 : 4; t.needsUpdate = true;
+  t.generateMipmaps = true; t.anisotropy = hiQ() ? 8 : 4; t.needsUpdate = true;
   return markShared(t);
 }
 function getSpaceTex() {
@@ -950,7 +953,7 @@ function buildPlanetLook(s) {
 // planetPump works for at most ms and says whether the picture is finished. getPlanetTex finishes whatever is left.
 let planetJob = null;
 function planetStart(bases) {
-  const k = qualityMode !== 'high' ? 0.5 : 1, w = 2048 * k, h = 1024 * k;   // the size makeCanvasTex gives it
+  const k = !hiQ() ? 0.5 : 1, w = 2048 * k, h = 1024 * k;   // the size makeCanvasTex gives it
   const anchors = [{ lat: 10, lon: 0 }, ...(bases || [])].map(site => {
     const n = latLonToVec3(site.lat || 0, site.lon || 0, 1), e = latLonToVec3(0, (site.lon || 0) + 90, 1);
     return { normal: { x: n.x, y: n.y, z: n.z }, east: { x: e.x, z: e.z }, shore: WORLD_WATER[site.key] };
@@ -1533,15 +1536,17 @@ function syncTodLights() {
   while (todLights.length > n) scene.remove(todLights.pop());
   while (todLights.length < n) { const l = new THREE.PointLight(0xffe6c2, 0, 23, 2); scene.add(l); todLights.push(l); }
 }
+const reflK = () => { const r = Q().envRefl; return r === false ? 0.35 : r === 'light' ? 0.7 : 1; };
 function applyEnvScale(root, k) {
   if (!root) return;
+  const shine = reflK();
   root.traverse(o => {
     if (!o.isMesh || !o.material) return;
     const mats = Array.isArray(o.material) ? o.material : [o.material];
     for (const m of mats) {
       if (!m || !m.isMeshStandardMaterial) continue;
       if (m.userData.todEnv0 == null) m.userData.todEnv0 = m.envMapIntensity != null ? m.envMapIntensity : 1;
-      m.envMapIntensity = m.userData.todEnv0 * k;
+      m.envMapIntensity = m.userData.todEnv0 * k * (m.metalness > 0.5 || m.name === 'glass' ? shine : 1);
     }
   });
 }
@@ -1650,7 +1655,7 @@ function applyTod(force) {
   // Environment map & unit readability uniforms
   const wantEnv = n > TOD_TUNE.envNightThreshold ? nightEnvTex() : skyEnvTex();
   if (scene.environment !== wantEnv) scene.environment = wantEnv;
-  TOD_U.env.value = T.envK;
+  TOD_U.env.value = T.envK * reflK();
   TOD_U.glow.value = TOD_TUNE.unitGlow * n;
   TOD_U.lift.value = TOD_TUNE.unitLift * n;
   if (force || Math.abs(T.envK - todLastEnvK) > 0.008) {
@@ -1720,7 +1725,7 @@ function buildBaseNight(s, outpost, occupier) {
     lampIm.setColorAt(i, C0.setHex(occupier ? p.col : eveHex(p.col, 'lamp'))); if (!occupier) tint.push([lampIm, i, p.col, 'lamp']);
   });
   poleIm.count = lampIm.count = poles.length; poleIm.visible = lampIm.visible = poles.length > 0;
-  poleIm.castShadow = qualityMode === 'high'; poleIm.receiveShadow = true; poleIm.userData.noCast = false; poleIm.userData.highShadowOnly = true;
+  poleIm.castShadow = hiQ(); poleIm.receiveShadow = true; poleIm.userData.noCast = false; poleIm.userData.highShadowOnly = true;
   poleIm.instanceMatrix.needsUpdate = lampIm.instanceMatrix.needsUpdate = true;
   if (lampIm.instanceColor) lampIm.instanceColor.needsUpdate = true;
   g.add(poleIm, lampIm);
@@ -1763,7 +1768,7 @@ function buildBaseNight(s, outpost, occupier) {
       M.compose(P0.set(sx, 0.08, sz), Q0, S0.set(1, 1, 1));
       spIm.setMatrixAt(i, M); slIm.setMatrixAt(i, M); slIm.setColorAt(i, C0.setHex(eveHex(0xd6f2ff, 'lamp'))); tint.push([slIm, i, 0xd6f2ff, 'lamp']);
     });
-    spIm.castShadow = qualityMode === 'high'; spIm.receiveShadow = true; spIm.userData.highShadowOnly = true; spIm.instanceMatrix.needsUpdate = slIm.instanceMatrix.needsUpdate = true;
+    spIm.castShadow = hiQ(); spIm.receiveShadow = true; spIm.userData.highShadowOnly = true; spIm.instanceMatrix.needsUpdate = slIm.instanceMatrix.needsUpdate = true;
     slIm.instanceColor.needsUpdate = true;
     sg.add(spIm, slIm);
     // Runway edge markers along both deck edges (1 instanced mesh)
@@ -1937,7 +1942,7 @@ function buildRaidNight(R, ar) {
         poleIm.setMatrixAt(i, M); lampIm.setMatrixAt(i, M); lampIm.setColorAt(i, C0.setHex(p.col));
         pools.push({ x: p.x + Math.sin(p.rot) * 2.6, z: p.z + Math.cos(p.rot) * 2.6, r: 9.2, col: p.col });
       });
-      poleIm.castShadow = qualityMode === 'high'; poleIm.receiveShadow = true; poleIm.userData.highShadowOnly = true;
+      poleIm.castShadow = hiQ(); poleIm.receiveShadow = true; poleIm.userData.highShadowOnly = true;
       poleIm.instanceMatrix.needsUpdate = lampIm.instanceMatrix.needsUpdate = true; lampIm.instanceColor.needsUpdate = true;
       g.add(poleIm, lampIm);
     } else {
@@ -3926,7 +3931,7 @@ let dbgYardFreeze = false, dbgYardFreezeT = null;   // dev (__dbgVis.yardFreeze)
 // sim.js (1 Alloy/s per Hauler, watched or unattended); this is presentation only. Shown Haulers follow the real count
 // 1:1 up to 48, then a soft curve toward the quality tier's cap (HAUL_CAP) and the yard's room: as many Haulers as can
 // take turns at the drop spots and crystal faces (packHaulYard), so a Hub close to the field shows fewer at once.
-const HAUL_CAP = { low: 56, medium: 108, high: 160 };
+const HAUL_CAP = { low: 56, medium: 108, high: 160, ultra: 160 };
 const HAUL_SHOW = { home: 56, outpost: 44 };             // Ruling 306: one drawn per Hauler held, two per clump (SNS.RIG_CAP)
 // Ruling 305-B: how far the Hauler Treads upgrades show (0 → 1, gently: about a third by Lv 20, 9/10 by Lv 100), and the
 // travel-speed multiplier that follows it (never above 1.8×). Looks only; Alloy income is the sim's.
@@ -7751,13 +7756,9 @@ function tintConverted(g) {
 // frames so they stay evenly spaced); the browser stops drawing a hidden tab, and an opaque overlay holds the 3D view
 // after one frame. In Auto, frames that miss the display's interval lower the render resolution in steps (DPR_STEPS)
 // before a tier drops; sustained on-time frames probe back up, and a failed probe doubles the wait before the next.
-const QUAL = {
-  //        pixel-ratio cap      MSAA         sun shadow map  shadow refresh  unit shadows        VFX particle pool  VFX lights   TOD lights  raid disc fill
-  low:    { dpr: 0.75, dprMob: 0.75, msaa: false, shadowMap: 0,    shadowMs: 0,  unitShadows: false, vfxScale: 0.25, vfxLights: 0, todLights: 0, discFill: 0    },
-  medium: { dpr: LOOK ? 1.5 : 1.25, dprMob: LOOK ? 1.5 : 1.25, msaa: true,  shadowMap: 1024, shadowMs: 33, unitShadows: false, vfxScale: 0.5,  vfxLights: 0, todLights: 1, discFill: 0.15 },
-  high:   { dpr: 2.0,  dprMob: 1.5,  msaa: true,  shadowMap: 2048, shadowMs: 0,  unitShadows: true,  vfxScale: 1,    vfxLights: 2, todLights: 2, discFill: 0.2  },
-};
-const QUAL_ORDER = ['low', 'medium', 'high'];
+// 1.0.9 (ruling 474): the presets live in gfx.js with the device detector and the player's switches.
+const QUAL = SNSGfx.PRESETS;
+const QUAL_ORDER = SNSGfx.ORDER;
 const SAVER_FPS = 30;                         // Battery Saver, and Auto on a low battery that is not charging
 const DPR_STEPS = [1, 0.9, 0.8, 0.7];         // Auto's render resolution, as a share of the tier's pixel ratio
 const STD_HZ = [30, 48, 50, 60, 72, 75, 90, 100, 120, 144, 165, 180, 240];
@@ -7771,7 +7772,15 @@ function isSmallTouchDevice() {
   return coarse || small;
 }
 const PHONE = isSmallTouchDevice();   // once, not per frame
-function baseAutoTier() { return isSmallTouchDevice() ? 'medium' : 'high'; }
+// The device, read once from a throwaway context (the renderer's own does not exist yet when the tier is first needed).
+const HW = (() => {
+  let gl = null;
+  try { const c = document.createElement('canvas'); gl = c.getContext('webgl2') || c.getContext('webgl'); } catch (_) { gl = null; }
+  const h = SNSGfx.detectHardwareProfile(gl, { mobile: PHONE });
+  try { const x = gl && gl.getExtension('WEBGL_lose_context'); if (x) x.loseContext(); } catch (_) { /* it goes with the page */ }
+  return h;
+})();
+function baseAutoTier() { return HW.tier; }
 // The tier Auto stepped down to on this device, if that happened within the last day. Older entries, and the plain
 // strings the old 25 ms rule stored for good, are dropped so the device is tested afresh.
 function readAutoStepDown() {
@@ -7793,9 +7802,17 @@ function autoTier() {
 let qualityPref = (() => { const v = lsGet('sns_qual'); return QUAL[v] ? v : 'auto'; })();
 let qualityMode = qualityPref === 'auto' ? autoTier() : qualityPref;
 let msaaActive = null;            // fixed when the WebGL context is created
+let gfxPrefs = SNSGfx.readPrefs(lsGet('sns_gfx'));   // the player's switches (1.0.9)
+let qCache = null, qCacheFor = '';
 let viewW = 1, viewH = 1;         // the 3D view's size, cached by resize() so a frame never has to read layout
 let lowBattery = false;           // discharging at 20% or less (Auto then caps at SAVER_FPS)
-function Q() { return QUAL[qualityMode] || QUAL.high; }
+function Q() {
+  if (!qCache || qCacheFor !== qualityMode) { qCacheFor = qualityMode; qCache = SNSGfx.effective(qualityMode, gfxPrefs); }
+  return qCache;
+}
+const hiQ = () => qualityMode === 'high' || qualityMode === 'ultra';
+function applyCbClass() { if (typeof document !== 'undefined') { document.documentElement.classList.toggle('cb', gfxPrefs.cb); SNSGfx.cbSheets(document, gfxPrefs.cb); } }
+applyCbClass();
 
 // Frame pacing. Times are requestAnimationFrame timestamps, which fall on the display's own frames.
 const FP = {
@@ -7810,17 +7827,18 @@ const FP = {
   miss: 0, okSince: 0, settleUntil: 0, missBase: 0,
   probe: null, wait: { dpr: 6000, tier: 45000, div: 45000 },
   limit: '',                      // '' | 'display' (the browser or display holds the rate) | 'device'
+  noBloom: false,                 // Auto's first step when frames run late: the glow goes
 };
 function activeFpsCap() {
-  if (qualityPref === 'low' || (qualityPref === 'auto' && lowBattery)) return SAVER_FPS;
-  if (LOOK && PHONE && qualityPref === 'auto' && FP.hz >= 110) return FP.hz / 2;   // item 113: a 120 Hz phone on Auto draws an even 60 and a sharper picture
-  return 0;
+  const phoneHalf = LOOK && PHONE && qualityPref === 'auto' && FP.hz >= 110 ? FP.hz / 2 : 0;   // item 113: a 120 Hz phone on Auto draws an even 60
+  return SNSGfx.fpsCap(gfxPrefs, { lowBattery: qualityPref === 'auto' && lowBattery, tier: qualityPref === 'auto' ? qualityMode : qualityPref, phoneHalf });
 }
 function activeCapReason() {
-  if (qualityPref === 'low') return 'Battery Saver';
+  if (!activeFpsCap()) return null;
+  if (gfxPrefs.fps !== 'auto') return 'your setting';
   if (qualityPref === 'auto' && lowBattery) return 'battery low';
-  if (activeFpsCap()) return 'sharper picture';
-  return null;
+  if (QUAL[qualityMode].fpsCap) return 'Battery Saver';
+  return 'sharper picture';
 }
 function initBatteryWatch() {
   if (typeof navigator === 'undefined' || typeof navigator.getBattery !== 'function') return;
@@ -7834,7 +7852,8 @@ function initBatteryWatch() {
     b.addEventListener('levelchange', sync);
   }).catch(() => {});
 }
-function resScale() { return qualityPref === 'auto' ? DPR_STEPS[FP.step] : 1; }
+function resScale() { return Q().res || (qualityPref === 'auto' ? DPR_STEPS[FP.step] : 1); }
+const bloomNow = () => LOOK && Q().bloom && !FP.noBloom;
 function applyDpr() {
   if (!renderer) return;
   const q = Q();
@@ -7870,6 +7889,9 @@ function applyQuality() {
       }
     });
   }
+  const ink = SNSGfx.INK[q.inking] || SNSGfx.INK.normal; SNS_INK[0] = ink[0]; SNS_INK[1] = ink[1];
+  for (const v of [vfx, raidVfx, baseVfx]) if (v) trimScorch(v, q);
+  if (post && !bloomNow() && !gfxPrefs.cb) post.dispose();
   syncFxLights();
   syncTodLights();
   applyTod(true);
@@ -7881,6 +7903,7 @@ function applyQuality() {
 function setQuality(mode) {
   qualityPref = QUAL[mode] ? mode : 'auto';
   lsSet('sns_qual', qualityPref === 'auto' ? null : qualityPref);
+  gfxPrefs.adv = {}; saveGfx();   // picking a preset takes it as it is
   if (qualityPref !== 'auto') lsSet('sns_qual_auto', null);
   qualityMode = qualityPref === 'auto' ? autoTier() : qualityPref;
   paceReset();
@@ -7889,6 +7912,24 @@ function setQuality(mode) {
 }
 
 function getQuality() { return qualityMode; }
+function saveGfx() { lsSet('sns_gfx', JSON.stringify(gfxPrefs)); qCache = null; }
+// key: 'fps' | 'cb' | 'ink' | one of the Advanced switches. All of it shows at once; only edge smoothing waits for a reload.
+function setGfx(key, value) {
+  if (key === 'fps') { if (SNSGfx.FPS_CHOICES.includes(value)) gfxPrefs.fps = value; }
+  else if (key === 'cb') gfxPrefs.cb = value === true || value === 'on';
+  else if (key === 'ink') { if (SNSGfx.INK[value]) gfxPrefs.ink = value; }
+  else gfxPrefs = SNSGfx.setAdv(gfxPrefs, qualityMode, key, value);
+  saveGfx(); applyCbClass();
+  paceReset();
+  if (key !== 'fps' && key !== 'cb') { applyQuality(); resize(); }
+}
+function resetGfx() { gfxPrefs.adv = {}; saveGfx(); setQuality('auto'); }
+function getGfx() {
+  const q = Q(), adv = {};
+  for (const k in SNSGfx.ADV) adv[k] = gfxPrefs.adv[k] || SNSGfx.presetValue(qualityMode, k);
+  return { pref: qualityPref, tier: qualityMode, tierName: QUAL[qualityMode].name, fps: gfxPrefs.fps, cb: gfxPrefs.cb, ink: q.inking, adv, custom: SNSGfx.isCustom(gfxPrefs),
+    hw: { gpu: HW.gpu, memory: HW.memory, tier: HW.tier } };
+}
 function getQualityInfo() {
   const ri = renderer && renderer.info;
   return {
@@ -7898,6 +7939,7 @@ function getQualityInfo() {
     dprScale: resScale(), pixelRatio: renderer ? +renderer.getPixelRatio().toFixed(2) : null,
     capFps: activeFpsCap(), capReason: activeCapReason(), limit: FP.limit,
     msaa: !!msaaActive, msaaOnReload: Q().msaa !== !!msaaActive, tiers: QUAL_ORDER.slice(),
+    hw: { gpu: HW.gpu, memory: HW.memory, tier: HW.tier }, tierName: QUAL[qualityMode].name, custom: SNSGfx.isCustom(gfxPrefs), bloom: bloomNow(), postBytes: post ? post.bytes() : 0,
     render: ri ? { calls: ri.render.calls, triangles: ri.render.triangles, programs: ri.programs ? ri.programs.length : 0, geometries: ri.memory.geometries, textures: ri.memory.textures } : null,
   };
 }
@@ -7913,6 +7955,7 @@ function paceSettle(ms) {
   FP.drawTs = 0; FP.win.length = 0; FP.winBusy = 0;
 }
 function paceReset() {
+  FP.noBloom = false; FP.wait.bloom = 12000;
   FP.step = 0; FP.div = 1; FP.miss = 0; FP.okSince = 0; FP.missBase = 0; FP.probe = null; FP.limit = '';
   FP.wait.dpr = 6000; FP.wait.tier = 45000; FP.wait.div = 45000;
   paceSettle(500);
@@ -7993,7 +8036,7 @@ function tierStep() {
     const seen = new Set(); N.mode = activeMode; N.list = [];
     scene.traverseVisible(o => { if (o.geometry && o.material && !seen.has(o.material)) { seen.add(o.material); N.list.push(o); } });
   }
-  while (N.list.length && !late) { lateCompile([N.list.pop()], activeMode, QUAL[N.t]); if (performance.now() - t0 > 5) return; }
+  while (N.list.length && !late) { lateCompile([N.list.pop()], activeMode, SNSGfx.effective(N.t, gfxPrefs)); if (performance.now() - t0 > 5) return; }
   if (LATE.wait.size && !late) return;
   tierNext = null;
   if (qualityPref !== 'auto') return;
@@ -8016,6 +8059,7 @@ function autoAdjust(ts, eff, busy) {
     if (late) P.bad++; else P.good++;
     if (P.bad >= 2) {
       if (P.kind === 'dpr') { FP.step = P.from; applyDpr(); paceSettle(500); }
+      else if (P.kind === 'bloom') { FP.noBloom = true; paceSettle(500); }
       else if (P.kind === 'tier') setAutoTier(P.from);
       else { FP.div = P.from; FP.limit = 'device'; }
       FP.wait[P.kind] = Math.min(P.kind === 'dpr' ? 120000 : 600000, FP.wait[P.kind] * 2);
@@ -8028,7 +8072,9 @@ function autoAdjust(ts, eff, busy) {
     if (++FP.miss < 2) return;
     FP.miss = 0;
     if (FP.step === 0 && !FP.missBase) FP.missBase = eff;
-    if (FP.step < DPR_STEPS.length - 1) { FP.step++; applyDpr(); paceSettle(500); return; }
+    const down = SNSGfx.nextStepDown({ bloom: bloomNow() && !gfxPrefs.adv.bloom, fixedRes: !!Q().res, step: FP.step, steps: DPR_STEPS.length, tier: qualityMode });
+    if (down === 'bloom') { FP.noBloom = true; paceSettle(500); return; }
+    if (down === 'res') { FP.step++; applyDpr(); paceSettle(500); return; }
     const helped = FP.missBase > 0 && eff < FP.missBase * 0.9;
     FP.missBase = 0;
     if (!helped && busy < eff * 0.5 && FP.div === 1 && stdHzOf(eff)) {
@@ -8054,7 +8100,10 @@ function autoAdjust(ts, eff, busy) {
   if (!onTime) { FP.okSince = 0; return; }
   if (!FP.okSince) { FP.okSince = ts; return; }
   const held = ts - FP.okSince, belowDefault = QUAL_ORDER.indexOf(qualityMode) < QUAL_ORDER.indexOf(baseAutoTier());
-  if (FP.step > 0 && held >= FP.wait.dpr) {
+  if (FP.noBloom && FP.step === 0 && !belowDefault && held >= (FP.wait.bloom || 12000)) {
+    FP.probe = { kind: 'bloom', from: true, good: 0, bad: 0 };
+    FP.noBloom = false; paceSettle(500);
+  } else if (FP.step > 0 && held >= FP.wait.dpr) {
     FP.probe = { kind: 'dpr', from: FP.step, good: 0, bad: 0 };
     FP.step--; applyDpr(); paceSettle(500);
   } else if (FP.step === 0 && belowDefault && held >= FP.wait.tier) {
@@ -9188,7 +9237,7 @@ function setKeyFill(key, fill, exp) {
 // Full 1, Reduced 0.6, Off 0 (still). Shadows keep the still pose (no custom depth material): the sway is small.
 const WIND = { t: { value: 0 }, a: { value: 1 } };
 const WIND_DIR = new THREE.Vector2(0.8, 0.6);
-function windStrength() { return (ambLevel === 'off' || qualityMode === 'low') ? 0 : ambLevel === 'reduced' ? 0.6 : 1; }
+function windStrength() { return (ambLevel === 'off' || !Q().windClouds || allStill()) ? 0 : ambLevel === 'reduced' ? 0.6 : 1; }
 // mode 'bend': the lean grows from the instance's base (local y -0.5) to its top (trunks, grass, pine tiers);
 // mode 'whole': the instance moves as one (canopies and bushes ride the top of their trunk). amp: metres at full lean.
 // Unified into one shared PBR shader program ('snsWind') via uniforms and world-space displacement (no per-vertex mat3 inverse).
@@ -9758,7 +9807,7 @@ function planGroves(seed, biome, home, keep, height) {
     for (let i = 0; i < (bare ? 4 : 2); i++) { const a = r() * 6.28, d = 1.5 + r() * 3; rock(gx + Math.cos(a) * d, gz + Math.sin(a) * d, 0.5 + r() * (bare ? 1.6 : 1.0)); }
   }
   // the woods on the slopes beyond
-  const cap = qualityMode === 'high' ? 270 : 190;
+  const cap = hiQ() ? 270 : 190;
   for (let i = 0; i < 1500 && out.trees.length < cap; i++) {
     const a = r() * 6.28, d = 29 + Math.sqrt(r()) * 27, x = Math.cos(a) * d, z = Math.sin(a) * d;
     if (Math.max(Math.abs(x), Math.abs(z)) > 56.5) continue;
@@ -9802,7 +9851,7 @@ function plantGroves(parent, plan, biome, blockers) {
 // The painted ground. Red: how worn to bare earth. Green: brightness (128 = as painted). Blue: 0 lush and cool, 255 dry and warm.
 const LAND_M = 116;
 function landTex(seed, biome, plan, roads, pads) {
-  const N = qualityMode === 'high' ? 1024 : 768, px = N / LAND_M, X = v => (v + LAND_M / 2) * px;
+  const N = hiQ() ? 1024 : 768, px = N / LAND_M, X = v => (v + LAND_M / 2) * px;
   const mk = fill => { const cv = document.createElement('canvas'); cv.width = cv.height = N; const g = cv.getContext('2d', { willReadFrequently: true }); g.fillStyle = fill; g.fillRect(0, 0, N, N); g.lineCap = g.lineJoin = 'round'; return g; };
   const R = mk('#000'), S = mk('#fff'), q = rnd(seed ^ 0x77a1);
   const line = (g, pts, w, col, off = 0) => {
@@ -9861,6 +9910,18 @@ function landCloudTex() {
   return cloudTex;
 }
 const LAND_T = { value: 0 }, LAND_CLOUD = { value: 0.2 };
+// 1.0.9: the same drifting cloud shadows on raid ground, a little fainter
+const RAID_CLOUD = { value: 0.09 };
+function raidCloudShade(mat) {
+  mat.onBeforeCompile = sh => {
+    sh.uniforms.uRcTex = { value: landCloudTex() }; sh.uniforms.uRcT = LAND_T; sh.uniforms.uRcK = RAID_CLOUD;
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vRc;')
+      .replace('#include <project_vertex>', '#include <project_vertex>\nvRc = ( modelMatrix * vec4( transformed, 1.0 ) ).xz;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vRc; uniform sampler2D uRcTex; uniform float uRcT; uniform float uRcK;')
+      .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= 1.0 - uRcK * smoothstep( 0.30, 0.72, texture2D( uRcTex, vRc * 0.011 + vec2( uRcT * 0.0032, uRcT * 0.0014 ) ).r );');
+  };
+  mat.customProgramCacheKey = () => 'snsRaidCloud';
+}
 if (LOOK) Object.assign(LAND_DIRT, { glass: 0xb3a67c, drowned: 0x65593c, belt: 0x8a6248, cryo: 0x8699a8, capital: 0x7d7568, vex: 0x553124, abyssal: 0x46586a });
 function landMaterial(mat, tex, biome) {
   const dirt = new THREE.Color(LAND_DIRT[biome] || LAND_DIRT.ash).convertSRGBToLinear();
@@ -10389,6 +10450,7 @@ function addRaidTerrain(R, ar, coastal) {
   }));
   floor.userData.landscape = true;
   floor.userData.gridFloor = { size, seg: 48 };
+  if (LOOK) raidCloudShade(floor.material);
   floor.userData.heightKey = `${size}|${ar}|${coastal ? 1 : 0}|${R.arenaType === 'reef_platforms' ? 'reef' : ''}`;   // same arena, same floor mesh: addLandscape caches its heights
   floor.rotation.x = -Math.PI / 2;
   floor.position.y = -0.02;
@@ -12784,7 +12846,8 @@ function drawFrame(s, selInfo, c, ts) {
   }
   WIND.a.value = windStrength(); if (WIND.a.value > 0) WIND.t.value = t;
   tickTod(now, s, t);
-  if (LOOK && !allStill()) LAND_T.value = t;
+  LAND_CLOUD.value = Q().windClouds ? 0.2 : 0; RAID_CLOUD.value = Q().windClouds ? 0.09 : 0;
+  if (LOOK && !allStill() && ambLevel !== 'off') LAND_T.value = t;
   if (wantMode === 'raid') { frameRaid(s, simDt, t); ambRaid(s.raid, simDt, t); }
   else { setChosenBox(window.__uiNames ? null : selInfo && selInfo.base); frameThreatPill(); frameBase(s, selInfo, c, simDt, t); ambBase(s, simDt, t); eveFrame(s, t); frameDefenseLayer(s, simDt, t); frameRoleTurrets(s, simDt, t); }
   updateContactShadows(wantMode);
@@ -12981,13 +13044,30 @@ function bootTick() {   // after a drawn frame
   if (LATE.gl && (LATE.skipped || LATE.wait.size) && performance.now() - BOOT.at < BOOT.max) return;
   if (++BOOT.n >= 2) bootEnd();
 }
+let post = null;
+function drawPost() {
+  const bloom = bloomNow(), cb = gfxPrefs.cb;
+  if (!bloom && !cb) return;
+  if (!post) post = SNSGfx.makePost(THREE, renderer);
+  post.render({ bloom, cb });
+}
+// for the performance table: n frames drawn back to back, each waited for, so the display's rate does not hide their cost
+function benchDraw(n) {
+  if (!renderer || !scene) return 0;
+  const gl = renderer.getContext(), px = new Uint8Array(4), one = () => { drawScene(false); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); };
+  one();
+  const t0 = performance.now();
+  for (let i = 0; i < n; i++) one();
+  return (performance.now() - t0) / n;
+}
 function drawScene(late) {
   LATE.skipped = LATE.links = 0;
   if (LATE.wait.size) lateTick(6);
   inkSize();
-  if (!late || !LATE.gl) { renderer.render(scene, camera); return; }
+  if (!late || !LATE.gl) { renderer.render(scene, camera); drawPost(); return; }
   LATE.on = true; LATE.at = performance.now(); renderer.debug.checkShaderErrors = false;
   try { renderer.render(scene, camera); } finally { LATE.on = false; renderer.debug.checkShaderErrors = true; }
+  drawPost();
 }
 // start the programs these objects need in a view ('base', 'world' or 'raid'), without drawing them and without waiting
 // q: the quality tier they are for
@@ -17774,7 +17854,7 @@ function blobProp(L, o, k, y) {
 
 // Shadow diet: small parts stop casting into the sun's shadow map (each caster is a second draw call per frame).
 // Units, engineers and critters follow the tier's unitShadows switch instead. Re-run cheaply as scenes change.
-const SHADOW_MIN_R = { high: 0.3, medium: 0.6, low: Infinity };
+const SHADOW_MIN_R = { ultra: 0.3, high: 0.3, medium: 0.6, low: Infinity };
 function shadowDiet(root) {
   if (!root) return;
   const thr = SHADOW_MIN_R[qualityMode] ?? 0.3;
@@ -17784,7 +17864,7 @@ function shadowDiet(root) {
     if (!o.isMesh || o.userData.unitPart || o.userData.noCast) return;
     const ud = o.userData;
     if (ud.castOrig == null) { if (!o.castShadow) return; ud.castOrig = true; }
-    if (!allow || (ud.highShadowOnly && qualityMode !== 'high')) { o.castShadow = false; return; }
+    if (!allow || (ud.highShadowOnly && !hiQ())) { o.castShadow = false; return; }
     if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere();
     const r = o.isInstancedMesh ? Infinity : o.geometry.boundingSphere.radius * o.matrixWorld.getMaxScaleOnAxis();
     o.castShadow = r >= thr;
@@ -18210,7 +18290,7 @@ const _dM = new THREE.Matrix4(), _dQ = new THREE.Quaternion(), _dE = new THREE.E
 // beta.21 item 9: less noise. Ambient smoke is capped per frame by quality tier and never lingers past 0.55 s, so nothing opaque sits over
 // a unit for long; sparks scale with the tier. Lantern broadcasts (anything emitted inside _vfxKeep) always get their full effect.
 let _vfxSmokeLeft = 99, _vfxKeep = 0;
-const VFX_SMOKE_BUDGET = { low: 3, medium: 7, high: 14 }, VFX_SPARK_SCALE = { low: 0.4, medium: 0.7, high: 1 };
+const VFX_SMOKE_BUDGET = { low: 3, medium: 7, high: 14, ultra: 18 }, VFX_SPARK_SCALE = { low: 0.4, medium: 0.7, high: 1, ultra: 1 };
 function vfxFrameBudget() { _vfxSmokeLeft = VFX_SMOKE_BUDGET[qualityMode] || 14; }
 function vfxEmit(o) {
   if (!vfx) return;
@@ -18310,6 +18390,7 @@ function vfxTick(dt) {
     if (k >= 1) { L.life = 0; L.l.intensity = 0; continue; }
     L.l.intensity = L.i0 * (1 - k) * (1 - k);
   }
+  smoulder(dt);
   camShake = Math.max(0, camShake - dt * 2.4);
   raidVigK = Math.max(0, raidVigK - dt * 1.1);
   raidFlashK = Math.max(0, raidFlashK - dt * 1.6);
@@ -18324,13 +18405,14 @@ function vfxRing(x, z, r0, r1, color, life, a, y, rise) {
 function vfxLight(x, y, z, color, intensity, life) {
   if (!vfx) return;
   if (!vfx.lights.length) return;
+  if (life <= 0.8) life = Math.min(0.26, Math.max(0.14, life * 0.5));   // a combat flash is over in 140 to 260 ms; the long Lantern lights keep their time
   const L = vfx.lights.find(q => !(q.life > 0)) || vfx.lights.reduce((a, b) => (a.age / a.life > b.age / b.life ? a : b));
   L.age = 0; L.life = life; L.i0 = intensity; L.l.color.set(color); L.l.position.set(x, y, z); L.l.intensity = intensity;
 }
 // a small flash that only takes a light nobody is using (a maul blow never steals one from an explosion)
 function vfxLightFree(x, y, z, color, intensity, life) {
   if (!vfx) return false;
-  for (const L of vfx.lights) if (!(L.life > 0)) { L.age = 0; L.life = life; L.i0 = intensity; L.l.color.set(color); L.l.position.set(x, y, z); L.l.intensity = intensity; return true; }
+  for (const L of vfx.lights) if (!(L.life > 0)) { L.age = 0; L.life = Math.min(0.26, Math.max(0.14, life * 0.5)); L.i0 = intensity; L.l.color.set(color); L.l.position.set(x, y, z); L.l.intensity = intensity; return true; }
   return false;
 }
 function vfxDebris(x, z, n, power, y0) {
@@ -18351,12 +18433,64 @@ function vfxDebris(x, z, n, power, y0) {
   }
 }
 function vfxDecal(x, z, r) {
-  if (!vfx) return;
-  const D = vfx.decals, i = D.next;
-  D.next = (i + 1) % VFX_DECALS; D.n = Math.min(VFX_DECALS, D.n + 1);
+  const cap = vfx ? Math.min(VFX_DECALS, Q().decals) : 0;
+  if (!cap) return;
+  const D = vfx.decals, i = D.next % cap;
+  D.next = (i + 1) % cap; D.n = Math.min(cap, D.n + 1);
   _dQ.setFromEuler(_dE.set(-Math.PI / 2, 0, Math.random() * 6.28));
   _dM.compose(_dP.set(x, 0.035 + i * 0.0004, z), _dQ, _dS.set(r, r, 1));
   D.im.setMatrixAt(i, _dM); D.im.count = D.n; D.im.visible = true; D.im.instanceMatrix.needsUpdate = true;
+}
+// 1.0.9: where a machine blew up, a charred hulk stays on the ground and smoulders. One instanced draw; the preset sets how many.
+const VFX_HUSKS = 16;
+let _huskGeo = null, _huskMat = null;
+function huskGeo() {
+  if (_huskGeo) return _huskGeo;
+  const pos = [], nor = [];
+  const part = (w, h, d, x, y, z, rx, ry, rz) => {
+    const g = new THREE.BoxGeometry(w, h, d).toNonIndexed();
+    g.applyMatrix4(new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz)), new THREE.Vector3(1, 1, 1)));
+    pos.push(...g.attributes.position.array); nor.push(...g.attributes.normal.array); g.dispose();
+  };
+  part(1.25, 0.30, 0.80, 0, 0.17, 0, 0, 0, 0.09);        // the hull, settled on one side
+  part(0.55, 0.26, 0.52, -0.16, 0.42, 0.04, 0.16, 0.5, -0.20);   // what is left of the top
+  part(0.80, 0.09, 0.09, 0.42, 0.46, -0.12, 0, -0.35, 0.34);     // a bent barrel
+  part(0.46, 0.07, 0.34, 0.70, 0.07, 0.48, 0.1, 0.9, 0.12);      // plates thrown clear
+  part(0.34, 0.06, 0.26, -0.78, 0.05, -0.40, -0.1, 0.3, -0.2);
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  return (_huskGeo = markShared(g));
+}
+function vfxHusk(x, y, z, s) {
+  const cap = vfx ? Math.min(VFX_HUSKS, Q().husks) : 0;
+  if (!cap) return;
+  if (!vfx.husk) {
+    _huskMat = _huskMat || markShared(new THREE.MeshStandardMaterial({ color: new THREE.Color(0x241d1a).convertSRGBToLinear(), emissive: new THREE.Color(0x2a0d02).convertSRGBToLinear(), roughness: 0.95, metalness: 0.15, flatShading: true }));
+    vfx.husk = { im: makeInstLayer(vfx.root, huskGeo(), _huskMat, VFX_HUSKS, true), next: 0, at: [] };
+  }
+  const H = vfx.husk, i = H.next % cap, k = Math.max(0.55, Math.min(1.5, s * 0.7));
+  H.next = (i + 1) % cap;
+  _dQ.setFromEuler(_dE.set(0, Math.random() * 6.28, 0));
+  _dM.compose(_dP.set(x, y, z), _dQ, _dS.set(k, k, k));
+  H.im.setMatrixAt(i, _dM); H.im.count = Math.max(H.im.count, i + 1); H.im.visible = true; H.im.instanceMatrix.needsUpdate = true;
+  H.at[i] = { x, y, z, k, t: Math.random() };
+}
+function smoulder(dt) {
+  const H = vfx.husk;
+  if (!H || allStill()) return;
+  for (let i = 0; i < H.im.count; i++) {
+    const h = H.at[i]; h.t -= dt;
+    if (h.t > 0) continue;
+    h.t = 1.1 + Math.random() * 1.2;
+    vfxEmit({ smoke: true, x: h.x, y: h.y + 0.45 * h.k, z: h.z, vx: 0.28, vy: 0.9 + Math.random() * 0.4, vz: -0.08, drag: 0.985, life: 1.8, s0: 0.35 * h.k, s1: 1.1 * h.k, c0: 0x2a2725, c1: 0x4a4644, a: 0.35 });
+    if (Math.random() < 0.35) vfxEmit({ x: h.x + (Math.random() - 0.5) * 0.5 * h.k, y: h.y + 0.3 * h.k, z: h.z + (Math.random() - 0.5) * 0.5 * h.k, vy: 0.9, drag: 0.95, life: 0.6, s0: 0.12, s1: 0.03, c0: 0xffa040, c1: 0xff3b00 });
+  }
+}
+// a lower preset keeps fewer marks and wrecks: the ones over its number go
+function trimScorch(v, q) {
+  const D = v.decals, d = Math.min(VFX_DECALS, q.decals);
+  if (D.n > d) { D.n = d; D.im.count = d; D.next = 0; }
+  if (v.husk && v.husk.im.count > q.husks) { v.husk.im.count = Math.min(VFX_HUSKS, q.husks); v.husk.at.length = v.husk.im.count; v.husk.next = 0; }
 }
 // Rubble left where a structure fell: two instanced meshes for the whole raid (it was 7 meshes a structure)
 const RUBBLE_CAP = 320;
@@ -20802,6 +20936,7 @@ function startWreck(o, ud, kind, h, gnd) {
   vfxDustRing(x, z, 3.0 * s, 14, 0x4a4238, 1.1);
   vfxLight(x, gy + 3, z, 0xffa040, 22 * s, 0.7);
   vfxRubble(x, z, 1.4 * s, kind === 3 ? 1 : 4);
+  if (kind !== 3) vfxHusk(x, gy, z, s);
   if (window.SFX) { try { SFX.play('boom_r'); } catch (e) { /* sound is optional */ } }
   const hd = h ? Math.atan2(h.dz, h.dx) : Math.random() * 6.283;   // wreckage is thrown the way the shot was going
   const W = ud.wr = { kind, pieces: [], sec: kind === 3 ? [0.22] : [0.28, 0.62], x, z, gnd };
@@ -24384,5 +24519,5 @@ const eveQa = {
   gap: (x, z) => ambBuildingObstacles(lastFrameState).reduce((g, o) => { if (!o[3]) return g; const a = Math.atan2(x - o[0], z - o[1]), n = Math.round(a / (Math.PI * 2) * 96); return Math.min(g, Math.hypot(x - o[0], z - o[1]) - o[3].r[(n + 96) % 96]); }, 99),
   lane: (x, z) => eveLaneD(lastFrameState, x, z), why: (x, z) => eveNo(lastFrameState, x, z),
 };
-window.World = { yardQa: () => ({ veins: lodeObj && lodeObj.veins, drops: dropPops && { sum: dropPops.sum, fired: dropPops.fired, drawn: dropPops.drawn, txt: dropPops.txt, live: dropPops.im.count }, chimeAt: lineChimeAt }), raidQa: () => ({ flares: flareSeen, arcs: bayArcL.grp ? bayArcL.grp.children.length : 0, hitStop: hitStopT }), eveHour, eveQa, ghostRest, keepView, backView, lookOnce, defenseView() { const s = lastFrameState, bd = s && s.basedef, fl = bd ? defViewFlank(bd) : ''; return { on: !!defCam, fit: defCam && defCam.fit, free: defCam && defCam.key ? defCam.key.F : null, flank: fl, hq: s ? defViewHq(s) : null, entry: fl ? defViewEntry(fl) : null, tagsHidden: defFightOn, bodies: defLayer && defLayer.foeN || 0, calls: renderer.info.render.calls, bars: defLayer ? defLayer.barKind.slice() : [], shots: defLayer && defLayer.shots ? defLayer.shots.n : 0, gliding: !!camGoal }; }, raidSees(x, z) { if (!LOOK || activeMode !== 'raid') return false; _dmgV.set(x, 1, z).project(camera); const y = (1 - _dmgV.y) / 2 * viewH; return Math.abs(_dmgV.x) < 0.94 && y > cachedHudB && y < viewH - cachedBotInset; }, showDropZone, raidBarOn(id) { const o = raidUnitObjs[id] || raidDefObjs[id]; return o ? !!o.userData.barOn : null; }, flashDropZones() { raidDzFlashAt = performance.now(); }, dropZoneMarks() { return raidDropZoneMats ? { rim: raidDropZoneMats.validRim.color.getHex(), fill: raidDropZoneMats.validFill.opacity, closed: raidDropZoneMats.invalidX.color.getHex() } : null; }, get defLayer() { return defLayer; }, foeScreen() { const l = defLayer && defLayer.state && defLayer.state.basedef && defLayer.state.basedef.live; return l ? l.enemies.filter(e => !e.dead).map(e => { const o = defFoeAt(e); return { id: e.id, ...defScreen(o.x, groundAt(o.x, o.z) + defFoeTop(e) * 0.5, o.z) }; }) : []; }, defenseMarks() { return { chevrons: defLayer && defLayer.group.visible ? defLayer.arrow.count : 0, rings: defLayer && defLayer.group.visible ? defLayer.entry.count : 0, scouts: defVan ? defVan.units.map(u => ({ x: u.position.x, z: u.position.z, screen: defScreen(u.position.x, u.position.y + 1, u.position.z) })) : [] }; }, keyPan, FOE, PAINTS, setFoe(k) { if (FOE_SCHEMES[k]) { Object.assign(FOE, FOE_SCHEMES[k]); GLOW.static = FOE.light; for (const c in portraitCache) delete portraitCache[c]; } }, upgradeDone, setPaint, get paint() { return paintKey; }, triggerHitStop, portrait, portraitCached(key, px) { return portraitCache[key + '@' + (px || 160)]; }, init, frame, covered, resize, recenter, setGuideFrame, holdHour, titleScene, titleSkip, focusBuilding, focusPoint, focusWorldBase, zoomWorld, setWorldLock, setBuildPreview, getBuildPreview, setMovePick, clearRaidUi, getCameraInfo, projectGround, panTo, getNodePos, getLanternPos, setQuality, getQuality, getQualityInfo, setAmbient, getAmbient, setTimeOfDay, getTimeOfDay, getTimeOfDayInfo, setShake, getShake, raidStageFlash, lanternCast, get ready() { return ready; } };
+window.World = { yardQa: () => ({ veins: lodeObj && lodeObj.veins, drops: dropPops && { sum: dropPops.sum, fired: dropPops.fired, drawn: dropPops.drawn, txt: dropPops.txt, live: dropPops.im.count }, chimeAt: lineChimeAt }), raidQa: () => ({ flares: flareSeen, arcs: bayArcL.grp ? bayArcL.grp.children.length : 0, hitStop: hitStopT }), eveHour, eveQa, ghostRest, keepView, backView, lookOnce, defenseView() { const s = lastFrameState, bd = s && s.basedef, fl = bd ? defViewFlank(bd) : ''; return { on: !!defCam, fit: defCam && defCam.fit, free: defCam && defCam.key ? defCam.key.F : null, flank: fl, hq: s ? defViewHq(s) : null, entry: fl ? defViewEntry(fl) : null, tagsHidden: defFightOn, bodies: defLayer && defLayer.foeN || 0, calls: renderer.info.render.calls, bars: defLayer ? defLayer.barKind.slice() : [], shots: defLayer && defLayer.shots ? defLayer.shots.n : 0, gliding: !!camGoal }; }, raidSees(x, z) { if (!LOOK || activeMode !== 'raid') return false; _dmgV.set(x, 1, z).project(camera); const y = (1 - _dmgV.y) / 2 * viewH; return Math.abs(_dmgV.x) < 0.94 && y > cachedHudB && y < viewH - cachedBotInset; }, showDropZone, raidBarOn(id) { const o = raidUnitObjs[id] || raidDefObjs[id]; return o ? !!o.userData.barOn : null; }, flashDropZones() { raidDzFlashAt = performance.now(); }, dropZoneMarks() { return raidDropZoneMats ? { rim: raidDropZoneMats.validRim.color.getHex(), fill: raidDropZoneMats.validFill.opacity, closed: raidDropZoneMats.invalidX.color.getHex() } : null; }, get defLayer() { return defLayer; }, foeScreen() { const l = defLayer && defLayer.state && defLayer.state.basedef && defLayer.state.basedef.live; return l ? l.enemies.filter(e => !e.dead).map(e => { const o = defFoeAt(e); return { id: e.id, ...defScreen(o.x, groundAt(o.x, o.z) + defFoeTop(e) * 0.5, o.z) }; }) : []; }, defenseMarks() { return { chevrons: defLayer && defLayer.group.visible ? defLayer.arrow.count : 0, rings: defLayer && defLayer.group.visible ? defLayer.entry.count : 0, scouts: defVan ? defVan.units.map(u => ({ x: u.position.x, z: u.position.z, screen: defScreen(u.position.x, u.position.y + 1, u.position.z) })) : [] }; }, keyPan, FOE, PAINTS, setFoe(k) { if (FOE_SCHEMES[k]) { Object.assign(FOE, FOE_SCHEMES[k]); GLOW.static = FOE.light; for (const c in portraitCache) delete portraitCache[c]; } }, upgradeDone, setPaint, get paint() { return paintKey; }, triggerHitStop, portrait, portraitCached(key, px) { return portraitCache[key + '@' + (px || 160)]; }, init, frame, covered, resize, recenter, setGuideFrame, holdHour, titleScene, titleSkip, focusBuilding, focusPoint, focusWorldBase, zoomWorld, setWorldLock, setBuildPreview, getBuildPreview, setMovePick, clearRaidUi, getCameraInfo, projectGround, panTo, getNodePos, getLanternPos, setQuality, getQuality, getQualityInfo, getGfx, setGfx, resetGfx, benchDraw, setAmbient, getAmbient, setTimeOfDay, getTimeOfDay, getTimeOfDayInfo, setShake, getShake, raidStageFlash, lanternCast, get ready() { return ready; } };
 })();

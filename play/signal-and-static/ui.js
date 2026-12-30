@@ -64,8 +64,11 @@ function applyPaint() {
   if (window.World && World.setPaint) World.setPaint(p.id);
   const r = document.documentElement.style;
   r.setProperty('--team', p.team); r.setProperty('--team-hi', p.hi); r.setProperty('--team-pale', p.pale);
-  if (window.World && World.FOE) r.setProperty('--threat', '#' + World.FOE.light.toString(16).padStart(6, '0'));   // STATIC's colour lives in world3d.js
-}
+  applyThreat();
+}
+// a red written by script stands outside the style sheets colorblind mode rewrites, so it asks here
+function uiRed(h) { return window.World && World.getGfx && window.SNSGfx && World.getGfx().cb ? SNSGfx.cbCss(h) : h; }
+function applyThreat() { if (window.World && World.FOE) document.documentElement.style.setProperty('--threat', uiRed('#' + World.FOE.light.toString(16).padStart(6, '0'))); }   // STATIC's colour lives in world3d.js
 function paintRowHtml() {
   return `<div class="paint-row">${PAINT_OPTS.map(p => {
     const own = isPaintOwned(p), on = cosm.paint === p.id;
@@ -1146,7 +1149,7 @@ const SYSTEM_INTRO = {
   record:     { name: 'Service Record', what: 'Lifetime milestones that pay Commendations, spent in the Locker on upgrades that are never reset.', fed: 'Everything you do', feeds: 'Permanent bonuses to every system' },
   dome:       { name: 'Reclamation Dome', what: 'Grow Kerros flora in beds. Each strain levels up and boosts one stat; Compost resets the beds for a permanent Genome bonus.', fed: 'Time, and Biomass from its own harvests', feeds: 'Alloy, Power, Data, Salvage and squad stats' },
   galaxy:     { name: 'Star Chart', what: 'Past Kerros, you can hear it: five civilisations share the Meridian Cluster with you. Every system you hold adds to every income.', lines: [['Relation', 'one number per faction, -100 to 100, capped by your treaty.'], ['Treaty', 'Contact, Trade Pact, Accord, Federation: each step lifts the cap and pays for good.'], ['Envoy', 'post one with a faction and relation climbs on its own, offline too.'], ['Request', 'each faction asks for one thing at a time; do it for relation and a reward.'], ['Intent', 'what each faction does next on the map, with a countdown and a way to stop it.'], ['Conquest', 'machine worlds are overwritten; living worlds lose their heart, and SIGNAL colonises them after the battle.']], fed: 'Isotopes mined by your systems, Alloy, Power and Data', feeds: 'Alloy, Data and squad damage across the whole empire' },
-  command:    { name: 'Rollback', what: `Rollback restarts the campaign for permanent bonuses once ${(NUM_WORD[SNS.ROLLBACK_MIN] || String(SNS.ROLLBACK_MIN)).toLowerCase()} Signal Nodes are online.`
+  command:    { name: 'Rollback', what: `Rollback restarts the campaign and turns the whole run into XP for your Rollback Rank, which is never lost. A run can roll back once it fills a Rank, or with ${(NUM_WORD[SNS.ROLLBACK_MIN] || String(SNS.ROLLBACK_MIN)).toLowerCase()} Signal Nodes online.`
     + ` Kerros holds ${SNS.KERROS_BASES}; each Star Chart system you take is one more. Overclock spends Beryl to jump ahead in time. Recovered memories are kept here.`, fed: 'Signal Nodes', feeds: 'Every later run' },
 };
 // ---------------------------------------------------------------- CARET: SIGNAL's insertion process, the mechanics guide
@@ -1367,9 +1370,9 @@ const CARET_SYS = {
     brief: 'Five civilisations share the Cluster. Every system you hold adds to every income.' }),
   command: () => {
     const n = (NUM_WORD[SNS.ROLLBACK_MIN] || String(SNS.ROLLBACK_MIN)).toLowerCase();
-    return { was: `Rollback restarts the campaign for permanent bonuses once ${n} Signal Nodes are online. Kerros holds ${SNS.KERROS_BASES}; each Star Chart system you take is one more. Overclock spends Beryl to jump ahead in time. Recovered memories are kept here.`,
-      full: [`*Rollback* restarts the campaign for permanent bonuses once ${n} Signal Nodes are online. Kerros holds ${SNS.KERROS_BASES}; each Star Chart system you take is one more. Overclock spends Beryl to jump ahead in time. Recovered memories are kept here; I file them.`],
-      brief: `*Rollback* restarts the campaign for permanent bonuses once ${n} Signal Nodes are online. Kerros alone has ${SNS.KERROS_BASES}; Star Chart systems count too.` };
+    return { was: SYSTEM_INTRO.command.what,
+      full: [`*Rollback* restarts the campaign and turns the whole run into XP for your Rollback Rank, which is never lost. A run can roll back once it fills a Rank, or with ${n} Signal Nodes online. Kerros holds ${SNS.KERROS_BASES}; each Star Chart system you take is one more. Overclock spends Beryl to jump ahead in time. Recovered memories are kept here; I file them.`],
+      brief: `*Rollback* turns the run into Rank XP and restarts it. The Rank is never lost. It opens once a run fills a Rank, or with ${n} Signal Nodes online.` };
   },
 };
 function caretSysLines(id) {
@@ -3035,17 +3038,34 @@ function isDebugEnabled() {
 // It refreshes twice a second while Settings is open.
 function qualLine(qi) {
   if (!qi) return '';
-  const tier = ({ high: 'High', medium: 'Medium', low: 'Low' })[qi.tier] || qi.tier;
-  const head = qi.pref === 'low' ? 'Battery Saver' : qi.auto ? `Auto (${tier})` : tier;
+  const tier = qi.tierName || qi.tier, hw = qi.hw || {};
+  const head = qi.pref === 'auto' ? `Auto · Running ${tier}` : `Running ${tier}`;
+  const facts = [hw.gpu, hw.memory ? (hw.memory >= 8 ? '8 GB+' : hw.memory + ' GB') : '', qi.capFps ? `${qi.capFps} FPS cap` : `${qi.refreshHz} Hz screen`].filter(Boolean).join(' · ');
   const res = qi.dprScale < 0.99 ? ` at ${+qi.dprScale.toFixed(2)}× resolution` : '';
   let why = '';
-  if (qi.capFps) why = qi.pref === 'low' ? `, capped at ${qi.capFps}` : `, capped at ${qi.capFps}: ${qi.capReason}`;
-  else if (qi.limit === 'display') why = ': the browser or display is holding the rate';
-  else if (qi.limit === 'device') why = ` on a ${qi.refreshHz} Hz display: as fast as this device goes`;
-  else if (qi.fps > 0 && qi.fps < qi.refreshHz * 0.9) why = ` on a ${qi.refreshHz} Hz display`;
-  return `${head}: ${qi.fps > 0 ? qi.fps + ' fps' : 'measuring'}${res}${why}.${qi.msaaOnReload ? ' Edge smoothing changes after a reload.' : ''}`;
+  if (qi.limit === 'display') why = ': the browser or display is holding the rate';
+  else if (qi.limit === 'device') why = ': as fast as this device goes';
+  return `${head} (${facts}). ${qi.fps > 0 ? qi.fps + ' fps now' : 'Measuring'}${res}${why}.${qi.msaaOnReload ? ' Edge smoothing changes after a reload.' : ''}`;
 }
 let lastQline = 0;
+// 1.0.9 (ruling 474): the graphics switches. They live on this device, not in the save.
+let gfxOpen = false;
+function gfxRows(row) {
+  if (!window.World || !World.getGfx) return '';
+  const g = World.getGfx(), adv = (k, name, note, opts) => row(name, note, seg('gfx_' + k, g.adv[k], opts)), onOff = [['off', 'Off'], ['on', 'On']];
+  return `${row('Frame rate cap', 'Lower saves battery.', seg('gfx_fps', g.fps, [['auto', 'Auto'], ['30', '30'], ['60', '60'], ['max', 'Max']]))}
+    ${row('Colorblind mode', 'Theirs orange and gold, yours cyan.', seg('gfx_cb', g.cb ? 'on' : 'off', onOff))}
+    ${row('Unit outlines', 'The line round buildings and troops.', seg('gfx_ink', g.ink, [['off', 'Off'], ['normal', 'Normal'], ['strong', 'Strong']]))}
+    <div class="set-row set-adv-head"><button type="button" class="btn" data-act="gfx_open" aria-expanded="${gfxOpen}">Advanced graphics ${gfxOpen ? '▴' : '▾'}</button>${g.custom ? '<span class="set-custom">Custom</span><button type="button" class="btn" data-act="gfx_reset">Reset to Auto</button>' : ''}</div>
+    ${gfxOpen ? `<div class="set-adv">
+      ${adv('bloom', 'Bloom', 'A soft glow on the brightest lights.', onOff)}
+      ${adv('shadows', 'Shadows', '', [['off', 'Off'], ['medium', 'Medium'], ['high', 'High']])}
+      ${adv('scorch', 'Scorch and flashes', 'Blast marks, wrecks and burst light.', [['off', 'Off'], ['reduced', 'Reduced'], ['full', 'Full']])}
+      ${adv('refl', 'Metal reflections', '', onOff)}
+      ${adv('wind', 'Wind and cloud shadows', '', onOff)}
+      ${adv('res', 'Render resolution', 'Lower is faster and softer.', [['auto', 'Auto'], ['75', '75%'], ['90', '90%'], ['100', '100%']])}
+    </div>` : ''}`;
+}
 // Comfort (item 59): kept on this device, not in the save. A missing value is the default: flashes on, the others off.
 const COMFORT = { flash: ['sns_flash', true], patterns: ['sns_patterns', false] };
 function comfortOn(k) { const [key, def] = COMFORT[k]; try { const v = localStorage.getItem(key); return v == null ? def : v === '1'; } catch (_) { return def; } }
@@ -3074,7 +3094,8 @@ function showSettingsMenu() {
       ${SFX.setMusicVolume ? vol('Music volume', SFX.musicVolume != null ? SFX.musicVolume : 0.4, 'setMusicVolume') : ''}`)}
     ${sec('Picture', `
       ${row('Screen on phones', '', seg('orient', orientPref, [['landscape', 'Sideways'], ['portrait', 'Upright']]))}
-      ${row('Graphics', qi ? `<span id="qline">${qualLine(qi)}</span>` : '', seg('quality', qual, [['auto', 'Auto'], ['high', 'High'], ['medium', 'Medium'], ['low', 'Battery Saver']]))}
+      ${row('Quality preset', qi ? `<span id="qline">${qualLine(qi)}</span>` : '', seg('quality', qual, [['auto', 'Auto'], ['ultra', 'Ultra'], ['high', 'High'], ['medium', 'Medium'], ['low', 'Battery Saver']]))}
+      ${gfxRows(row)}
       ${row('Life around the base', 'Workers, animals, smoke. Less saves battery.', seg('ambient', amb, [['full', 'Full'], ['reduced', 'Less'], ['off', 'Off']]))}
       ${row('Light', 'Your clock, always day, or a cycle of 40 minutes.', seg('tod', tod, [['local', 'My clock'], ['day', 'Always day'], ['session', 'Cycle']]))}
       <div class="set-row"><span>Paint</span>${paintRowHtml()}</div>`)}
@@ -4037,7 +4058,7 @@ function goalNow() {
   const KL = kerrosLine();
   if (!bases.length && KL.done && SNS.galaxyOpen(S) && SNS.dpGain(S) <= 0) {
     const more = Math.max(1, KL.need - KL.nodes);
-    return { label: 'Take the Star Chart', sub: `Every base on Kerros is online. Each Star Chart system you take is one more Signal Node: ${more} more open${more === 1 ? 's' : ''} the Rollback.`,
+    return { label: 'Take the Star Chart', sub: `Every base on Kerros is online. Each Star Chart system you take is one more Signal Node: ${more} more make${more === 1 ? 's' : ''} it a full Rollback.`,
       pct: 100 * Math.min(1, KL.nodes / KL.need), status: `${KL.nodes}/${KL.need}`, btn: go(`${ico('route')} Star Chart`, 'data-act="screen" data-s="galaxy" data-keep="1"') };
   }
   // engines you can fuel now, once no raid is waiting to be launched (beta.20 item 0, Part A)
@@ -4055,7 +4076,8 @@ function goalNow() {
     return { label: `Refill ${fl.missing} missing troop${fl.missing === 1 ? '' : 's'}`, sub: `Squads lost in the last raid wait for a refit at the Barracks${costPlain(fl.cost) ? `: ${costPlain(fl.cost)}${incomeTxt(fl.cost) ? ` (${incomeTxt(fl.cost)})` : ''}` : ''}.`, pct: 0, status: 'Barracks', btn: go('Go', 'data-act="jump_unlock" data-b="barracks"') };
   }
   const gain = SNS.dpGain(S);
-  if (gain > 0 && !S.trial) return { label: `Rollback pays ${gain} Doctrine Point${gain === 1 ? '' : 's'}`, sub: `${bases.length ? 'The bases left are beyond your squads.' : 'Kerros is SIGNAL\'s.'} A Rollback restarts the campaign with permanent upgrades${SNS.galaxyOpen(S) ? '; every Star Chart system you take first adds to it' : ''}.`, pct: 100, status: 'Ready', btn: go('Go', 'data-act="screen" data-s="command" data-keep="1"') };
+  const pays = gain > 0 ? SNS.rbFormula(S).dp : 0;
+  if (gain > 0 && !S.trial) return { label: `Rollback pays ${pays} Doctrine Points`, sub: `${bases.length ? 'The bases left are beyond your squads.' : 'Kerros is SIGNAL\'s.'} A Rollback restarts the campaign with permanent upgrades${SNS.galaxyOpen(S) ? '; every Star Chart system you take first adds to it' : ''}.`, pct: 100, status: 'Ready', btn: go('Go', 'data-act="screen" data-s="command" data-keep="1"') };
   if (bases.length) {
     const b = bases[0];
     return { label: `${b.name} · Mk ${b.tier} is a step up`, sub: `Your squads have beaten Mk ${Math.max(1, best)}. Refits, research and the Pipeline close the gap; or try it anyway.`, pct: 100 * cleared / total, status: `${cleared}/${total}`,
@@ -6240,7 +6262,7 @@ function renderTabBar() {
       base: [podsWaiting() ? [podsWaiting(), podsWaiting() === 1 ? 'Supply Pod waiting' : `${podsWaiting()} Supply Pods waiting`] : null, S.siege ? [1, 'Base under siege'] : null, defenseAlertUp() ? [1, 'Attack waiting', 'red'] : null].filter(Boolean),
       raid: [galReq ? [1, 'Star Chart alert'] : null].filter(Boolean),
       grow: [],
-      legacy: [firstRb ? [1, `Rollback unlocked (+${SNS.dpGain(S)} DP)`] : null].filter(Boolean),
+      legacy: [firstRb ? [1, `Rollback unlocked (+${SNS.rbFormula(S).dp} DP)`] : null].filter(Boolean),
     };
   }
   // Four group tabs; a group appears once one of its systems is open and carries the dot of the system inside it
@@ -6314,7 +6336,7 @@ function renderOverlay() {
   else if (screen === 'carrier' && SNS.systemOpen(S, 'carrier')) html = sCarrier();
   else { screen = 'base'; ov.hidden = true; lastOverlayView = ''; return; }
   // the Pipeline, the Dome, Research and the Grow hub diff in place on a click (morph); other views keep the plain rebuild
-  setHtml('overlay', groupStrip() + html, switched, screen === 'galaxy', screen === 'pipeline' || screen === 'research' || screen === 'dome' || screen === 'intercepts' || screen === 'crew' || screen === 'workshop');   // 307-309: cards keep their nodes
+  setHtml('overlay', groupStrip() + html, switched, screen === 'galaxy' || screen === 'command', screen === 'pipeline' || screen === 'research' || screen === 'dome' || screen === 'intercepts' || screen === 'crew' || screen === 'workshop' || screen === 'command');   // 307-309: cards keep their nodes
   dbSyncTimer();
 }
 
@@ -7796,7 +7818,7 @@ const UP_TABS = [
 ];
 function upOpen(id) {
   if (!S) return false;
-  if (id === 'doctrine') return (S.rollbacks || 0) > 0 || (S.dp || 0) > 0 || SNS.dpGain(S) > 0;
+  if (id === 'doctrine') return (S.rollbacks || 0) > 0 || (S.rbRank || 0) > 0 || (S.dp || 0) > 0 || SNS.dpGain(S) > 0;
   if (id === 'locker') return typeof SNS.systemOpen === 'function' ? !!SNS.systemOpen(S, 'record') : (S.stats.raidsWon >= 1 || S.rollbacks > 0 || (S.comm || 0) > 0);
   if (id === 'seed') return SNS.domeOpen(S);
   if (id === 'exchange') return SNS.expedOpen(S);
@@ -8102,7 +8124,7 @@ const HELP = [
     <p>Each STATIC base you overwrite comes <b>online as a Signal Node</b> and pays a <b>bonus for the rest of the run</b> (shown on its briefing card): more Alloy, cheaper troops, extra Data and Beryl, stronger squads and more.</p>
     <p>Your first base online <b>doubles Alloy and Power</b>. Each further base or Star Chart system adds +${Math.round(SNS.NODE_INCOME.per * 100)}%. Past ${SNS.NODE_INCOME.full} it is +${Math.round(SNS.NODE_INCOME.per * SNS.NODE_INCOME.rest * 100)}%. A Rollback starts the count again.</p>
     <p>Kerros has ${SNS.KERROS_BASES} STATIC bases. Each one you bring online <b>stays SIGNAL's</b> for the rest of the run, as an outpost you can visit and build on: STATIC prints no new ones. A higher Mk means a tougher garrison. After a Rollback STATIC holds them again, and you can raid them again for loot.</p>
-    <p>With all ${SNS.KERROS_BASES} online, Kerros is done: <b>+5 Beryl</b> (once a run) and the <b>Star Chart</b> opens. Every Star Chart system you take is one more Signal Node for the Rollback, which opens at ${SNS.ROLLBACK_MIN}. A Rollback resets Kerros: the next run starts with all ${SNS.KERROS_BASES} bases in STATIC's hands again, and the Star Chart stays closed until they are all back online.</p>
+    <p>With all ${SNS.KERROS_BASES} online, Kerros is done: <b>+5 Beryl</b> (once a run) and the <b>Star Chart</b> opens. Every Star Chart system you take is one more Signal Node for the Rollback: more nodes, more XP and Points, and ${SNS.ROLLBACK_MIN} make it a full Rollback. A Rollback resets Kerros: the next run starts with all ${SNS.KERROS_BASES} bases in STATIC's hands again, and the Star Chart stays closed until they are all back online.</p>
     <p>After your first overwrite, crewed dropships hit STATIC supply convoys while you are away. Your first six Signal Nodes make sorties run more often.</p>` },
   { k: 'research', icon: 'data', t: 'Research Lattice & Subroutines', b: () => `
     <p><b>Research</b> decides <b>what</b> you can do: new units, rule changes (Field Triage, Shaped Charges, Rangefinders, Static Dampers, Reprint Jammer...) and a few small capped boosts. Three branches: <b>Arsenal</b>, <b>Logistics</b> and <b>Spectrum</b>, each with three sub-branches you can collapse. A project opens once the projects it grows from are done. In a <b>Fork</b> pair, starting one seals the other. A <b>NEW</b> tag marks the projects added on 8 Dec 2026, until you tap them.</p>
@@ -8174,7 +8196,7 @@ const HELP = [
       ['Grade', `how good a piece of Armory hardware is, from worst to best: ${(SNS.GRADES || []).map(g => g.name).join(', ')}. Its Mk is how strong it is; its Lv is how far it has been overhauled.`],
       ['Supply Pod', `a drop at Forward Command: resources, and 2× Pipeline speed for ${SNS.POD_OVERCLOCK || 45} s. It leaves after ${SNS.POD_TTL || 45} s.`],
       ['Overclock', 'spends Beryl to jump ahead in time (Rollback screen).'],
-      ['Rollback · Doctrine', `the restart for permanent bonuses, once ${SNS.ROLLBACK_MIN} Signal Nodes are online (Kerros alone has ${SNS.KERROS_BASES}; Star Chart systems count too); the tree its points buy.`],
+      ['Rollback · Doctrine', `the restart that turns the run into Rank XP and Doctrine Points, once a run fills a Rank or has ${SNS.ROLLBACK_MIN} Signal Nodes online (Kerros alone has ${SNS.KERROS_BASES}; Star Chart systems count too); the tree the points buy.`],
       [window.SNS_GUIDE_TEXT.lantern.term, window.SNS_GUIDE_TEXT.lantern.help],
       ['Caret', "SIGNAL's insertion process: it introduces each system and broadcast as it opens, and gives a raid lesson the first time one applies (Settings › Caret hints)."],
     ];
@@ -8225,7 +8247,8 @@ const HELP = [
     <p>While you are away, Haulers, Cell Runners, the Pipeline, training queues, Auto-fill, recon drones, Subroutine XP, Workshop automation and fleet sorties keep running. Scouts only come while you are online. STATIC's ledger keeps filling while you are away, so you may come back to a siege: it waits for you, with no timer.</p>
     <p>${offlineRuleText()} A report shows what happened when you return.</p>` },
   { k: 'command', icon: 'dp', t: 'Rollback & Doctrine', b: () => `
-    <p><b>Firmware Rollback</b> (once ${SNS.ROLLBACK_MIN} Signal Nodes have been brought online: Kerros alone has ${SNS.KERROS_BASES}, and Star Chart systems count too) restarts the campaign for <b>Doctrine Points</b>, which buy permanent Doctrine upgrades (Legacy › Doctrine). Each Rollback also adds <b>+${Math.round(SNS.ROLLBACK_PER * 100)}% Alloy, Power and Data</b> for good, and some Rollback counts unlock milestones (skip the guide, keep Subroutine levels, extra Decode Charges, keep Intercepts, keep unit unlocks).</p>
+    <p><b>Firmware Rollback</b> restarts the campaign and measures the whole run. <b>Signal Nodes</b> give the XP; building and Pipeline levels, research, your Haulers and peak output, the time the run has lasted and a few other things multiply it. The XP fills your <b>Rollback Rank</b>, which is never lost, and every Rank adds to Alloy and Power, Data and research speed, squad attack and health, Rollback XP, and Salvage and loot.</p>
+    <p>A run can roll back once it fills a Rank, or with ${SNS.ROLLBACK_MIN} Signal Nodes online. It pays <b>Doctrine Points</b> (one for each new Rank, plus more from ${SNS.ROLLBACK_MIN} Nodes up), which buy permanent upgrades (Legacy › Doctrine). From ${SNS.ROLLBACK_MIN} Nodes it is a <b>full Rollback</b>: <b>+${Math.round(SNS.ROLLBACK_PER * 100)}% Alloy, Power and Data</b> for good, and some counts unlock milestones. The Firmware that ran gains a level of Mastery.</p>
     <p>Before you roll back, pick the <b>Firmware</b> for the next run: a specialization such as Siege, Logistics, Swarm, Choir or SIGINT, each with a trade-off.</p>
     <p><b>Overclock</b> spends Beryl to gain hours of progress at once, limited by the daily Thermal Load. Passive Beryl payouts require elapsed time.</p>` },
   { k: 'controls', icon: 'grid', t: 'Controls', b: () => `
@@ -8299,63 +8322,127 @@ function trialsCard() {
   return `<div class="card s-keys">${head('trial', 'Trials · restricted runs, permanent rewards', `${Object.keys(S.trialsDone || {}).length}/${SNS.TRIAL_ORDER.length} cleared`)}
     <div class="small mute" style="margin-bottom:6px">Starting a trial rolls the campaign back (you still get any Doctrine Points it is worth) with the handicap active. Overwrite enough STATIC bases to clear it; the handicap lifts and the reward is yours for good.</div>${rows}</div>`;
 }
-// 6. Command: Firmware Rollback (with milestones and the next run's firmware), Doctrine and Overclock
+// 6. Command: Firmware Rollback in three columns (ruling 473, 1.0.8): the Firmware, the run's worth, and what a Rank pays.
+// Doctrine, Trials, the Standing Order and Overclock stand under them.
+let rbKeepOpen = false, rbAccOpen = false, rbLiveAt = 0;
+const rbNext = () => (SNS.BUILDS[S._nextBuild] ? S._nextBuild : (S.build || 'baseline'));
+const rbMastery = id => { const e = (S.buildMastery || {})[id]; return Math.max(0, Math.floor((e && typeof e === 'object' ? e.lvl : e) || 0)); };
+const rbClock = secs => { const n = Math.max(0, Math.floor(secs)); return [Math.floor(n / 3600), Math.floor(n / 60) % 60, n % 60].map(x => String(x).padStart(2, '0')).join(':'); };
+const rbPct = v => '+' + (Math.round(v * 1000) / 10) + '%';
+// every number on the screen that moves while the run goes on, by the name of the element that shows it
+function rbVals(F) {
+  const P = Object.fromEntries(F.parts.map(p => [p.id, p]));
+  const x = p => '×' + p.mul.toFixed(2);
+  return {
+    rb_xp: `XP ${fmt(F.rankXp)} / ${fmt(F.need)}`,
+    rb_after: `After a Rollback: ${F.ranks ? `Rank ${F.after.rank} · ` : ''}XP ${fmt(F.after.xp)} / ${fmt(F.after.need)}`,
+    rb_nodes: `${F.nodes} online`, rb_base: `${fmt(F.base)} XP`,
+    rb_levels_d: `Lv ${fmt(P.levels.levels)} in all`, rb_levels: x(P.levels),
+    rb_research_d: `${P.research.research} level${P.research.research === 1 ? '' : 's'}`, rb_research: x(P.research),
+    rb_economy_d: `${fmt(P.economy.haulers)} Haulers · peak ${fmt(P.economy.peak)}/s`, rb_economy: x(P.economy),
+    rb_time_d: rbClock(P.time.secs), rb_time: x(P.time),
+    rb_other_d: `Rank ${rbPct(P.other.rankPct)} · Doctrine ${P.other.doctrine} · Medals ${P.other.medals} · Systems ${P.other.systems}`, rb_other: x(P.other),
+    rb_total: `+${fmt(F.xp)} XP · +${F.ok ? F.dp : 0} DP`,
+  };
+}
+const rbSig = () => { const F = SNS.rbFormula(S); return [F.ok, F.ranks, F.dp, F.dpNodes, rbKeepOpen, rbAccOpen].join(':'); };
+function rbLive() {
+  const now = performance.now();
+  if (now - rbLiveAt < 500) return;
+  rbLiveAt = now;
+  const F = SNS.rbFormula(S), V = rbVals(F);
+  for (const k in V) setLiveBar(k, 0, V[k]);
+  setLiveBar('rb_now', F.rankXp / F.need); setLiveBar('rb_next', F.ranks ? 1 : F.after.xp / F.need);
+}
+const RB_CREST = '<svg class="rbx-rings" viewBox="0 0 120 120" aria-hidden="true"><circle class="r1" cx="60" cy="60" r="55" fill="none" stroke-width="2" stroke-dasharray="44 9 6 9"/><circle class="r2" cx="60" cy="60" r="47" fill="none" stroke-width="1.5" stroke-dasharray="2 7"/><path class="r3" d="M60 3v10M60 107v10M3 60h10M107 60h10" stroke-width="2" fill="none"/></svg>';
 function sCommand(c) {
   const th = S.thermal.day === dayKey() ? S.thermal.used : 0;
-  const gain = SNS.dpGain(S);
-  const next = SNS.BUILDS[S._nextBuild] ? S._nextBuild : (S.build || 'baseline');
-  const rb = S.rollbacks || 0;
-  const showFirmware = gain > 0 || rb > 0 || S.dp > 0;
-  const fw = Object.entries(SNS.BUILDS).map(([id, B]) => `<div class="fwopt ${next === id ? 'on' : ''}" data-act="fw_pick" data-id="${id}">
-      ${tok(BUILD_KIND[id] || 'cyan', 'sm')}<div><b class="small">${esc(B.name)}${S.build === id ? ' <span class="chip">this run</span>' : ''}</b><div class="small mute">${esc(B.desc)}</div></div>
-    </div>`).join('');
+  const F = SNS.rbFormula(S), V = rbVals(F);
+  const next = rbNext(), run = SNS.BUILDS[S.build] ? S.build : 'baseline';
+  const rb = S.rollbacks || 0, need = SNS.ROLLBACK_MIN;
+  const live = k => `<span data-bartxt="${k}">${V[k]}</span>`;
+  const bar = (k, frac) => `data-bar="${k}" style="width:${Math.max(0, Math.min(100, frac * 100)).toFixed(2)}%"`;
+  const IC = window.SNS_INTERCONNECT, masteryText = id => (IC && IC.FIRMWARE_MASTERY && IC.FIRMWARE_MASTERY[id] ? IC.FIRMWARE_MASTERY[id].summary.replace(/ per Mastery Lv$/, ' for each level of Mastery') : '');
+
+  const emblems = Object.entries(SNS.BUILDS).map(([id, B]) => `<button type="button" class="rbx-emb${next === id ? ' on' : ''}${run === id ? ' run' : ''}" data-act="fw_pick" data-id="${id}" aria-pressed="${next === id}" title="${esc(B.desc)}">
+      <span class="rbx-disc">${ico(BUILD_KIND[id] || 'cyan')}</span><b>${esc(B.name)}</b><span class="rbx-lv">Lv ${rbMastery(id)}</span></button>`).join('');
+  const left = `<section class="rbx-col rbx-fw" aria-label="Firmware">
+    <h3 class="rbx-h">Firmware</h3>
+    <div class="rbx-embs">${emblems}</div>
+    <div class="rbx-card">
+      <div class="rbx-card-h">${ico(BUILD_KIND[next] || 'cyan')}<b>${esc(SNS.BUILDS[next].name)}</b><span>${next === run ? 'running now' : 'next run'}</span></div>
+      <p>${esc(SNS.BUILDS[next].desc)}</p>
+      <div class="rbx-chips"><span>Mastery Lv ${rbMastery(next)}</span><span>${(S.fwLvl || {})[next] || 0} Rollback${((S.fwLvl || {})[next] || 0) === 1 ? '' : 's'} on it</span></div>
+      <p class="rbx-dim">${esc(masteryText(next))}</p>
+    </div>
+  </section>`;
+
+  const row = (label, detail, value) => `<div class="rbx-row"><span class="rbx-l"><b>${label}</b><small>${live(detail)}</small></span><span class="rbx-v">${live(value)}</span></div>`;
+  const trialOn = S.trial && SNS.TRIALS[S.trial];
+  const arm = confirm === 'rollback';
+  const mid = `<section class="rbx-col rbx-mid" aria-label="Firmware Rollback">
+    <h3 class="rbx-h">Firmware Rollback</h3>
+    <div class="rbx-rank"><b>Rollback Rank ${F.rank}</b>${F.ranks ? `<span>(+${F.ranks} after Rollback)</span>` : ''}</div>
+    <div class="rbx-bar"><i class="next" ${bar('rb_next', F.ranks ? 1 : F.after.xp / F.need)}></i><i class="now" ${bar('rb_now', F.rankXp / F.need)}></i><em>${live('rb_xp')}</em></div>
+    <div class="rbx-after">${live('rb_after')}</div>
+    <div class="rbx-ledger">
+      ${row('Signal Nodes', 'rb_nodes', 'rb_base')}
+      ${row('Base and Pipeline levels', 'rb_levels_d', 'rb_levels')}
+      ${row('Research completed', 'rb_research_d', 'rb_research')}
+      ${row('Economy and Haulers', 'rb_economy_d', 'rb_economy')}
+      ${row('Run Time bonus', 'rb_time_d', 'rb_time')}
+      ${row('Other bonuses', 'rb_other_d', 'rb_other')}
+      <div class="rbx-total"><span>Total</span><b>${live('rb_total')}</b></div>
+      <p class="rbx-dim">${F.ok ? `${F.dp} DP: ${F.dpNodes} from Signal Nodes, ${F.dpRanks} from new Ranks. ${F.dpNodes ? `A full Rollback: Alloy, Power and Data go from +${Math.round(SNS.ROLLBACK_PER * rb * 100)}% to +${Math.round(SNS.ROLLBACK_PER * (rb + 1) * 100)}%.` : `Under ${need} Signal Nodes it pays Rank and Points, and does not count as a full Rollback.`}`
+        : `To roll back, fill a Rank or bring ${need} Signal Nodes online.`}</p>
+    </div>
+    <button type="button" class="rbx-medal${F.ok ? ' ready' : ''}${arm ? ' arm' : ''}" data-act="rollback" ${F.ok ? '' : 'disabled'} aria-label="${arm ? 'Tap again to roll back' : 'Roll back'}">${RB_CREST}<span class="rbx-medal-t">${arm ? 'TAP AGAIN' : 'ROLL BACK'}</span><small>${F.ok ? `+${F.dp} DP` : 'not yet'}</small></button>
+    <p class="rbx-next">${arm && trialOn ? `Tap again: this ends the Trial (${S.trialWins || 0}/${SNS.TRIALS[S.trial].goal}).` : arm ? 'Tap again to restart the run.' : `Next run: <b>${esc(SNS.BUILDS[next].name)}</b>`}</p>
+    <button type="button" class="rbx-fold" data-act="rb_keep" aria-expanded="${rbKeepOpen}"><span>What carries over</span><i>${rbKeepOpen ? '−' : '+'}</i></button>
+    ${rbKeepOpen ? `<div class="rbx-foldbody">
+      <p><b>Kept.</b> Rollback Rank and XP, Firmware Mastery, Doctrine and DP, Beryl, decoded Intercepts and Decode Charges, Workshop automation, Subroutines${rb + 1 < 3 ? ' (a full Rollback leaves them at 60% of their level until Rollback 3)' : ''}, the Armory, Expeditions, the Dome, Calibration Chambers, Service Record, Commendations and the Archive.</p>
+      <p><b>Starts again.</b> Buildings and their levels, Haulers, Dropships and troops, stock other than Beryl, research, the bases on Kerros and the Star Chart systems you hold, federated worlds aside.</p>
+    </div>` : ''}
+  </section>`;
+
+  const bonuses = SNS.RB_BONUS.map(B => `<div class="rbx-bon"><span>${esc(B.label)}</span><b>${rbPct(B.per * F.rank)}</b>${F.ranks ? `<i>→</i><b class="up">${rbPct(B.per * F.after.rank)}</b>` : ''}</div>`).join('');
+  const unlock = SNS.RB_UNLOCKS.find(x => x.n > F.rank);
+  const marks = SNS.RB_UNLOCKS.map(x => `<li class="${F.rank >= x.n ? 'on' : ''}"><b>Rank ${x.n}</b><span>${esc(x.text)}</span></li>`).join('');
   const ms = SNS.ROLLBACK_MILESTONES.map(m => `<div class="mstone ${rb >= m.n ? 'on' : ''}"><b>${rb >= m.n ? '✓' : ''} #${m.n}</b><span>${esc(m.text)}</span></div>`).join('');
-  return `<div class="scr-bar"><h2>${tok('dp')}<span class="bar-t">Rollback</span></h2></div>
-  <div class="scr-body">
-    <div class="scr-main">
-      <div class="ms-stack">
-        <div class="card s-keys">
-          ${head('dp', 'Firmware Rollback', rc('dp', fmt(S.dp) + ' DP'))}
-          <div class="rb-steps"><span>${SNS.nodeRecord(S) < SNS.ROLLBACK_MIN ? 'Signal Nodes brought online' : 'Rollback is ready'}</span>${meter('dp', Math.min(1, SNS.nodeRecord(S) / SNS.ROLLBACK_MIN), '', '', true)}<b>${SNS.nodeRecord(S) < SNS.ROLLBACK_MIN ? `${SNS.nodeRecord(S)}/${SNS.ROLLBACK_MIN}` : `+${gain} DP`}</b></div>
-          <button class="btn ${gain ? 'primary' : ''}" style="width:100%;margin-top:8px" data-act="rollback" ${gain ? '' : 'disabled'}>${confirm === 'rollback' ? (S.trial && SNS.TRIALS[S.trial] ? `Tap again: this ends the Trial (${S.trialWins || 0}/${SNS.TRIALS[S.trial].goal})` : 'Tap again to roll back') : `Roll back (+${gain} DP)`}</button>
-          <div class="small mute" style="margin:6px 0">Next run firmware: <b style="color:var(--keys)">${esc(SNS.BUILDS[next].name)}</b>.</div>
-          ${uiTipHtml('What carries over', 'Kept through Rollback: Doctrine, DP, Beryl, decoded Intercepts, Decode Charges, Workshop automation, Subroutines' + (rb + 1 < 3 ? ' (at 60% of their level until Rollback 3)' : '') + ', Service Record, Commendations, Calibration Chambers, and Archive logs.')}
-          ${(() => {
-            // What the next run gets, so the reset reads as a gain rather than a loss
-            const now = Math.round(SNS.ROLLBACK_PER * rb * 100), next = Math.round(SNS.ROLLBACK_PER * (rb + 1) * 100);
-            const nextMs = SNS.ROLLBACK_MILESTONES.find(m => m.n === rb + 1);
-            const nodes = SNS.nodeRecord(S), need = SNS.ROLLBACK_MIN;   // Kerros nodes plus Star Chart systems, this run's best
-            return `<div class="card s-good" style="padding:8px 10px;margin:6px 0">
-              <div class="small"><b>Next run gets</b></div>
-              <div class="kv"><span>Permanent Alloy, Power and Data</span><b style="color:var(--good)">+${now}% → +${next}%</b></div>
-              <div class="kv"><span>Doctrine Points to spend</span><b style="color:var(--good)">${gain ? '+' + gain : `${need - nodes} more node${need - nodes === 1 ? '' : 's'} first`}</b></div>
-              ${nextMs ? `<div class="kv kv-wrap"><span>Milestone #${nextMs.n}</span><b style="color:var(--good)">${esc(nextMs.text)}</b></div>` : ''}
-              <div class="small mute">Kerros holds ${SNS.KERROS_BASES} Signal Nodes; each Star Chart system you take is one more. Every node past ${need} adds more DP.${SNS.galaxyOpen(S) ? ` After a Rollback the Star Chart opens again once all ${SNS.KERROS_BASES} are back online.` : ''}</div>
-            </div>`;
-          })()}
-        </div>
-        ${rb ? `<div class="card s-keys">
-          ${head('dp', 'Rollback milestones', `Rollback ${rb}`)}
-          <div class="kv small"><span>Every Rollback</span><span style="color:var(--good)">+${Math.round(SNS.ROLLBACK_PER * 100)}% Alloy, Power, Data (now +${Math.round(SNS.ROLLBACK_PER * rb * 100)}%)</span></div>
-          <div class="ms-grid">${ms}</div>
-        </div>` : ''}
-      </div>
+  const right = `<section class="rbx-col rbx-info" aria-label="Information">
+    <h3 class="rbx-h">Information</h3>
+    <h4>Rollback Rank Bonuses</h4>
+    <div class="rbx-bons">${bonuses}</div>
+    <div class="rbx-card">
+      <b>${unlock ? `Next Bonus unlocks at Rollback Rank ${unlock.n}` : 'Every Rank unlock is yours'}</b>
+      <p>${unlock ? esc(unlock.text) : 'Each Rank still adds to the six bonuses.'}</p>
+      <ul class="rbx-marks">${marks}</ul>
+    </div>
+    <div class="rbx-card">
+      <b>Firmware Bonus</b>
+      <p>This Rollback raises ${esc(SNS.BUILDS[run].name)} Mastery to Lv ${rbMastery(run) + 1}.</p>
+      <p class="rbx-dim">${esc(masteryText(run))}</p>
+    </div>
+    <button type="button" class="rbx-fold" data-act="rb_acc" aria-expanded="${rbAccOpen}"><span>What carries over: full Rollbacks (${rb})</span><i>${rbAccOpen ? '−' : '+'}</i></button>
+    ${rbAccOpen ? `<div class="rbx-foldbody">
+      <p>A run of ${need} Signal Nodes or more is a full Rollback. Each adds +${Math.round(SNS.ROLLBACK_PER * 100)}% Alloy, Power and Data for good (now +${Math.round(SNS.ROLLBACK_PER * rb * 100)}%), and some counts unlock more:</p>
+      <div class="ms-grid">${ms}</div>
+    </div>` : ''}
+  </section>`;
+
+  return `<div class="scr-bar"><h2>${tok('dp')}<span class="bar-t">Rollback</span></h2><div class="row"><span class="chip">Rank ${F.rank}</span><span class="chip gd">${fmt(S.dp)} DP</span></div></div>
+  <div class="scr-body one rbx">
+    <div class="rbx-cols">${left}${mid}${right}</div>
+    <div class="rbx-more">
       ${standingOrderHtml('cmd') ? `<div class="card s-cyan so-card">${head('time', 'Standing Order', 'for long absences')}${caretStandingAside()}${standingOrderHtml('cmd')}</div>` : ''}
-      ${trialsCard()}
-      ${showFirmware ? `<div class="card s-cyan">
-        ${head('cyan', 'Firmware for the next run', 'one specialization per run')}
-        <div class="grid2">${fw}</div>
-      </div>
       ${upLink('doctrine')}
-      ` : ''}
+      ${trialsCard()}
       <div class="card s-keys">
         ${head('keys', 'Overclock · jump ahead in time', rc('keys', fmt(S.res.keys) + ' Beryl'))}
         ${meter('keys', th / SNS.THERMAL_LIMIT, `Thermal Load today: ${th}/${SNS.THERMAL_LIMIT}h`)}
         <div class="small mute" style="margin-top:6px">Passive Beryl payouts require elapsed time.</div>
         <div class="row" style="margin-top:8px">${Object.entries(SNS.OVERCLOCK).map(([hrs, k]) => `<button class="btn ${S.res.keys >= k && th + +hrs <= SNS.THERMAL_LIMIT ? 'buy-keys' : ''}" data-act="overclock" data-h="${hrs}" ${S.res.keys >= k && th + +hrs <= SNS.THERMAL_LIMIT ? '' : 'disabled'}>+${hrs}h <span class="cost">${rc('keys', k)}</span></button>`).join('')}</div>
       </div>
-    </div>
-    <div class="scr-side">
       <div class="card s-mast">${head('mast', 'Recovered memory', `${S.lore.length}/${SNS.LORE.length}`)}${S.lore.slice(-3).reverse().map(id => { const L = SNS.LORE.find(x => x.id === id); return L ? `<div class="lore"><b>${esc(L.title)}</b><p>${esc(L.text)}</p></div>` : ''; }).join('')}</div>
     </div>
   </div>`;
@@ -9422,7 +9509,7 @@ function sGalaxy(c) {
     const ic = f ? galFacColor(f) : '', lp = L ? Math.max(0, Math.min(1, 1 - L.left / (L.of || 1))) : 0;
     const held = x.owned && x.id !== 'kerros' ? `<i class="gheld" title="${esc(galTakenTxt(x))}">${ico(S.outposts && S.outposts[x.id] ? 'base' : 'good')}</i>` : '';
     return `<button class="star-node${x.id === w.id ? ' sel' : ''}${far ? ' far' : ''}${x.kind === 'lien' ? ' lien' : ''}${x.owned ? ' own' : ''}${x.kind === 'capital' ? ' cap' : ''}${rp ? ' repo' : ''}${x.dark > 0 ? ' dark' : ''}${L ? ' landing' : ''}${fresh ? ' taken-now' : ''}${isolated ? ' isolated' : ''}" data-act="sel_galaxy_world" data-id="${x.id}" style="${galSize(x)}left:${GAL_X(x.x).toFixed(1)}%;top:${GAL_Y(x.z).toFixed(1)}%" title="${esc(x.name)}${isolated ? ' · ISOLATED (−20% HP)' : ''}${far ? ' · out of jump range' : ''}${rp ? ' · repossession notice' : ''}${L ? " · SIGNAL's colony ships are landing" : ''}${f ? ` · the ${galShortName(f)} plan to ${SNS.INTENTS[galEmpire(G, f).intent.kind].verb} it` : ''}">
-      <span class="so" style="--wc:${L ? '#4ade80' : holderCol(x) || '#64748b'}">${galOrb(x)}${isolated ? `<em class="gcd iso-badge">ISOLATED (−20% HP)</em>` : ''}${L ? `<i class="ring lring" data-landp="${x.id}" style="--p:${(lp * 100).toFixed(1)}"></i><em class="gcd" style="--ic:#4ade80" data-gtimer="land:${x.id}">${fmtT(L.left)}</em>` : ''}${f ? `<i class="ring" style="--ic:${ic}"></i><em class="gcd${isolated ? ' side' : ''}" style="--ic:${ic}" data-gtimer="intent:${f}">${fmtT(galTimer('intent:' + f))}</em>` : ''}${sv ? `<i class="ring sv"></i><em class="gcd side" data-gtimer="survey">${fmtT(G.survey.left)}</em>` : x.dark > 0 ? `<em class="gcd side dk" data-gtimer="dark:${x.id}">${fmtT(x.dark)}</em>` : ''}${rp ? `<i class="ring rp" style="--ic:#f87171"></i><em class="gcd${f || L || isolated ? ' side' : ''}" style="--ic:#f87171">−${RN.pct}%</em>` : ''}${envoyCap[x.id] ? `<i class="genv" title="Your envoy is here">${ico('envoy')}</i>` : ''}${held}</span>
+      <span class="so" style="--wc:${L ? '#4ade80' : holderCol(x) || '#64748b'}">${galOrb(x)}${isolated ? `<em class="gcd iso-badge">ISOLATED (−20% HP)</em>` : ''}${L ? `<i class="ring lring" data-landp="${x.id}" style="--p:${(lp * 100).toFixed(1)}"></i><em class="gcd" style="--ic:#4ade80" data-gtimer="land:${x.id}">${fmtT(L.left)}</em>` : ''}${f ? `<i class="ring" style="--ic:${ic}"></i><em class="gcd${isolated ? ' side' : ''}" style="--ic:${ic}" data-gtimer="intent:${f}">${fmtT(galTimer('intent:' + f))}</em>` : ''}${sv ? `<i class="ring sv"></i><em class="gcd side" data-gtimer="survey">${fmtT(G.survey.left)}</em>` : x.dark > 0 ? `<em class="gcd side dk" data-gtimer="dark:${x.id}">${fmtT(x.dark)}</em>` : ''}${rp ? `<i class="ring rp" style="--ic:${uiRed('#f87171')}"></i><em class="gcd${f || L || isolated ? ' side' : ''}" style="--ic:#f87171">−${RN.pct}%</em>` : ''}${envoyCap[x.id] ? `<i class="genv" title="Your envoy is here">${ico('envoy')}</i>` : ''}${held}</span>
       <b><span class="ln">${esc(x.name)}</span><span class="sn">${esc(galShort(x.name))}</span></b><small>${esc(tag)}</small></button>`;
   }).join('');
   const K = G.worlds.kerros;
@@ -9708,6 +9795,7 @@ function updateLiveBars() {
   berylBannerTick();
   const c = SNS.ctx(S);
   const now = performance.now();
+  if (screen === 'command' && !S.raid) rbLive();
 
   if (!S.raid && now - lastHudText > 85) {
     lastHudText = now;
@@ -9830,7 +9918,7 @@ function structKey() {
     S.trial || '', S.trialWins || 0, JSON.stringify(S.trialsDone || {}), confirm || '', S.standingOrder || '', S.siege && S.siege.fortified ? 'F' : '',
     JSON.stringify(I.copies || {}), JSON.stringify(I.decoded || {}), I.charges || 0, defenseSig(),
     JSON.stringify(S.subs.assign), Object.entries(S.subs.owned).map(([k, v]) => k + v.lvl).join(','),
-    S.build, S._nextBuild, S.rollbacks, S.dp, S.record, S.lore.length, callsWaiting(), window.SNSComms && SNSComms.fresh ? SNSComms.fresh().length : 0,
+    S.build, S._nextBuild, S.rollbacks, S.dp, S.record, S.lore.length, screen === 'command' ? rbSig() : '', callsWaiting(), window.SNSComms && SNSComms.fresh ? SNSComms.fresh().length : 0,
     JSON.stringify(S.tuning || {}),
     wsTab, gearFilter, expZone, expCrew.join(','),
     S.armory ? Object.values(S.armory.eq).join(',') + ':' + S.armory.items.map(x => x.uid + (x.lvl || 0)).join(',') + ':' + S.armory.autoScrap : '',
@@ -12301,13 +12389,15 @@ function act(a, d) {
     // on a phone the list fills the screen and the text stood below it: a tap seemed to do nothing. The text comes into view.
     case 'help_topic': helpTopic = d.k; setTimeout(() => { const m = screen === 'help' && document.querySelector('.help-body .scr-main'); if (m && m.getBoundingClientRect().top > innerHeight * .5) m.scrollIntoView({ block: 'start' }); }, 60); break;
     case 'overclock': { const t = tallied(() => SNS.overclock(S, +d.h, dayKey())), r = t.out; if (!r.ok) toast(r.msg); else awayReport(r.report, 'Overclock complete', Object.assign(t.extra, { lore: takeLore(t.extra.loreBefore) })); break; }
+    case 'rb_keep': rbKeepOpen = !rbKeepOpen; break;
+    case 'rb_acc': rbAccOpen = !rbAccOpen; break;
     case 'rollback':
       if (confirm === 'rollback') {
-        const g = SNS.rollback(S, S._nextBuild || S.build || 'baseline');
-        confirm = null; sel = null; screen = 'base'; selBase = 'refinery';
-        if (g) toast(`Rollback ${S.rollbacks} complete: +${g} DP. Firmware: ${SNS.BUILDS[S.build].name}.`);
+        const rb0 = S.rollbacks || 0, g = SNS.rollback(S, S._nextBuild || S.build || 'baseline');
+        confirm = null; sel = null; screen = 'base'; selBase = 'refinery'; rbKeepOpen = rbAccOpen = false;
+        if (g) toast(`Rollback complete: +${g} DP. Rollback Rank ${S.rbRank}. Firmware: ${SNS.BUILDS[S.build].name}.`);
         if (g && typeof SFX !== 'undefined') SFX.play('rollback');
-        if (g && S.rollbacks === 1) toast('Trials are open on the Rollback screen. Overwrite bases under a handicap to earn permanent rewards.');
+        if (g && rb0 === 0 && S.rollbacks === 1) toast('Trials are open on the Rollback screen. Overwrite bases under a handicap to earn permanent rewards.');
       } else confirm = 'rollback';
       break;
     case 'doctrine': { if (SNS.buyDoctrine(S, d.id)) { const D = (SNS.DOCTRINE || []).find(x => x.id === d.id); if (D && (S.doctrine[d.id] || 0) >= D.max) SFX.play('level_up'); } break; }   // the last level of a line
@@ -12476,6 +12566,16 @@ function act(a, d) {
       renderAll();
       if ($('modal').querySelector('#settings-title')) { showSettingsMenu(); $('modal').querySelector(`[data-act="numfmt"][data-v="${numFmtMode}"]`)?.focus(); }
       return;
+    case 'gfx_open': case 'gfx_reset': case 'gfx_fps': case 'gfx_cb': case 'gfx_ink': case 'gfx_bloom': case 'gfx_shadows': case 'gfx_scorch': case 'gfx_refl': case 'gfx_wind': case 'gfx_res': {
+      if (!window.World || !World.setGfx) return;
+      if (a === 'gfx_open') gfxOpen = !gfxOpen;
+      else if (a === 'gfx_reset') World.resetGfx();
+      else World.setGfx(a.slice(4), d.v);
+      applyThreat();
+      showSettingsMenu();
+      $('modal').querySelector(d.v ? `[data-act="${a}"][data-v="${d.v}"]` : '[data-act="gfx_open"]')?.focus();
+      return;
+    }
     case 'quality':
       if (window.World && World.setQuality) World.setQuality(d.v);
       showSettingsMenu();
