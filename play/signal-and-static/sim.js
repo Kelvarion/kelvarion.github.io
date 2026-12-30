@@ -3833,7 +3833,7 @@ const BROADCASTS = {
   beacon:    { id: 'beacon',    hk: 'W', name: 'Relay Beacon', icon: 'mast',   kind: 'cyan',   cost: 4, step: 2, cd: 6,  radius: 4.6, unlock: UNLOCK_WINS.beacon, desc: 'Plants a relay on clear ground. Its bubble cancels static and dropships can land inside it. While it stands, Signal refills faster. STATIC will shoot it. Up to 3 at once.' },
   blackout:  { id: 'blackout',  hk: 'E', name: 'Blackout',     icon: 'emp',    kind: 'emp',    cost: 8, step: 5, cd: 18, radius: 5,   unlock: UNLOCK_WINS.blackout, lockBuilding: false, noBuildingLock: true, desc: 'Stuns defenses and conscripts for 5s and punches an 8s hole in static. Free-aimed on the ground; never locks onto buildings. Works inside a jamming field, but lasts half as long there.' },
   overclock: { id: 'overclock', hk: 'R', name: 'Surge',        icon: 'good',   kind: 'good',   cost: 4, step: 2, cd: 14, radius: 5.5, unlock: UNLOCK_WINS.overclock, lockBuilding: false, desc: 'For 7s, troops inside the field fire 45% faster and move 25% faster.' },
-  hijack:    { id: 'hijack',    hk: 'T', name: 'Hijack',       icon: 'sub',    kind: 'cyan',   cost: 7, step: 5, cd: 22, radius: 1.5, unlock: UNLOCK_WINS.hijack, lockBuilding: true, desc: 'Takes over one STATIC defense for 9s. It turns on its own base and hits 50% harder.' },
+  hijack:    { id: 'hijack',    hk: 'T', name: 'Hijack',       icon: 'sub',    kind: 'cyan',   cost: 7, step: 5, cd: 22, radius: 1.5, unlock: UNLOCK_WINS.hijack, lockBuilding: true, desc: 'Takes over one STATIC defense for 9s. It turns on its own base, the other guns first, and fires 33% faster.' },
   wave:      { id: 'wave',      hk: 'Y', name: 'Barrage',      icon: 'power',  kind: 'energy', cost: 9, step: 6, cd: 26, radius: 3.6, unlock: UNLOCK_WINS.wave, desc: `A volley of small rockets from the Lantern rains on the circle you aim. Rockets that come down in static fizzle. Cores take only ${Math.round(BROADCAST_TUNE.core * 100)}% of it.` },
 };
 
@@ -5004,6 +5004,11 @@ function squadsReady(s) {
 function trainSecsLeft(s) {
   const c = ctx(s), rate = Math.max(0.01, c.P('build') * Math.max(1, Math.round(c.A('lines'))) * guideTrainBoost(s));
   return Math.ceil((s.queue || []).reduce((a, j) => a + Math.max(0, +j.left || 0) * trainSlow(j), 0) / rate);
+}
+// ... and until the troop at the head of the queue is ready (the Barracks tag counts it down)
+function trainHeadSecs(s) {
+  const j = (s.queue || [])[0];
+  return j ? trainSecsLeft(Object.assign({}, s, { queue: [j] })) : 0;
 }
 // What the loss card may promise: the raid is closed and the squads are refilled on a copy, by the same rules the tap uses.
 // { ready, secs: the wait the Barracks will show, half, finish: the Beryl that ends it (only when he holds it and the squads can
@@ -11243,6 +11248,7 @@ function hitBuilding(s, R, b, dmg, src, vsShield, at) {
   if (src === 'lantern' && !(at ? openSpot(R, b, at.x, at.y, at.r) : openSpot(R, b))) { if (b.bayV === 'jammed') bayNote(R, b, 'jammed'); return; }
   if (b.ward && src === 'lantern') crackWard(R, b); // the warded heart (WARD_TUNE): the first broadcast to reach it cracks the ward
   if (coreSealed(R, b)) { sealNote(R, b); return; } // stage 1: nothing hurts the core while a Static Mast stands
+  if (src === 'hijack' && b.isCore) dmg = Math.min(dmg, b.maxHp * HIJACK.coreHit);
   if (b.ward) { wardNote(R, b); return; } // ...and until then nothing else hurts it
   if (b.plated) dmg *= b.spikeSeal ? (src === 'emp' ? 1 : SEAL_TUNE.spike) : FIRST_RAID.plate; // sealed plating (first raid, Rimewatch's pylon): a Spike cracks it
   // unit jobs (JOB_TUNE): a plated Quota Core (Mk 4+) takes `plate` from everything but a Breaker's maul and a Breach Charge
@@ -13621,26 +13627,38 @@ function tickRaid(s, dt) {
   if (!anyOrbit && !anyAlive && R.status === 'active') { R.status = 'defeat'; raidEvent(R, 'defeat', 'Squads lost', { sub: 'Every squad is down' }); }
 }
 
-// A hijacked defence fires on STATIC for a few seconds, harder than it ever fired on us
+// A hijacked defence fires on STATIC for 9 s (ruling 471-A, 29 Dec 2026). It picks the other defences first, then the defenders, then an
+// open core, and only then a structure that cannot shoot back. Its shots at a structure are sized so that one hijack takes `lo` to `hi` of
+// that structure's full health; at the core no more than `core` in all, and never more than `coreHit` in one shot.
+const HIJACK = { secs: 9, reach: 14, rate: 0.75, lo: 0.45, hi: 0.7, core: 0.3, coreHit: 0.05, support: ['mast', 'shield', 'kiosk', 'notary', 'reprint', 'brood_pod'] };
+const hijackShots = b => Math.floor((HIJACK.secs - 0.3) / (b.cd * HIJACK.rate)) + 1;
+function hijackHit(b, o) {
+  const max = o.maxHp || 150, n = hijackShots(b);
+  const raw = Math.max(b.dmg * 4.5, max * 0.08 * Math.max(0.5, b.cd)) * ((MULT[b.dt] && MULT[b.dt][o.at]) || 1);
+  return o.isCore ? Math.min(raw, max * Math.min(HIJACK.coreHit, HIJACK.core / n)) : clamp(raw, max * HIJACK.lo / n, max * HIJACK.hi / n);
+}
 function fireHijacked(s, R, b) {
-  let best = null, bd = 1e9;
-  for (const d of R.defenders) {
-    if (d.hp <= 0) continue;
-    const dd = Math.hypot(d.x - b.x, d.y - b.y);
-    if (dd <= b.range + b.r && dd < bd) { bd = dd; best = d; }
-  }
-  for (const o of R.buildings) {
-    if (o === b || o.destroyed || o.converted) continue;
-    if (o.isCore && (R.uplink || coreSealed(R, o))) continue;
-    const dd = Math.hypot(o.x - b.x, o.y - b.y) - o.r;
-    if (dd <= b.range + b.r && dd < bd) { bd = dd; best = o; }
-  }
+  const reach = Math.max(b.range + b.r, HIJACK.reach);
+  const near = (list, ok, edge) => {
+    let best = null, bd = 1e9;
+    for (const o of list) {
+      if (!ok(o)) continue;
+      const dd = Math.hypot(o.x - b.x, o.y - b.y) - (edge ? o.r : 0);
+      if (dd <= reach && dd < bd) { bd = dd; best = o; }
+    }
+    return best;
+  };
+  const stands = o => o !== b && !o.destroyed && !o.converted && !(o.hijackT > 0) && !o.ward;
+  const best = near(R.buildings, o => stands(o) && !o.isCore && (o.dmg > 0 || HIJACK.support.includes(o.type)), true)
+    || near(R.defenders, d => d.hp > 0, false)
+    || near(R.buildings, o => stands(o) && o.isCore && !(R.uplink || coreSealed(R, o)), true)
+    || near(R.buildings, o => stands(o) && !o.isCore, true);
   if (!best) { b.aimX = null; return; }
   b.aimX = best.x; b.aimY = best.y;
   if (b.fireCd > 0) return;
-  b.fireCd = b.cd;
+  b.fireCd = b.cd * HIJACK.rate;
   const isB = best.r != null;
-  const dmg = b.dmg * 1.5 * (isB ? ((MULT[b.dt] && MULT[b.dt][best.at]) || 1) : 1);
+  const dmg = isB ? hijackHit(b, best) : b.dmg * 1.5;
   if (b.splash > 0) {
     R.shells.push({ side: 'blue', kind: 'rocket', delay: 0, x1: b.x, y1: b.y, h1: 2.2, x2: best.x, y2: best.y, t: 1.0, maxT: 1.0, dmg, dt: b.dt, radius: b.splash, color: '#2ad4ff', hj: true });
     return;
@@ -16923,10 +16941,10 @@ root.SNS = {
   SIEGE_FILL_H, SIEGE_GAP_H, LOUD_FILL_H, LOUD_GAP_H, SIEGE_OUTPUT, PING_TURRET, PING_ESCAPE, START_WARN, SIEGE_AFTER_SECS, holdDefense, holdFirstAttack, defenseFighting, ASSAULT_REWARD_SECS, TURRET_PAY, staticAttention, homeTurretCount, resolveUnattendedHQ, hqTurretsNeeded, planSweep,
   SWEEP_WARN_TIME, PROBE_FIRST, ASSAULT_SNIPE_DMG, HQ_HOLD_TURRETS, RADIO_SILENCE_DATA, RADIO_SILENCE_CD, ASSAULT_HEAT_PER_WIN, ensureWorkers, tickWorkers, tickBoarding, UPGRADE_TUNE, UP_BUILDINGS, UP_NAMES, buildingOfEngine, upgradeSecs, mkOf, turretLevel, buildingLevel, upgradePlan, startUpgrade, upJob, haulerJobs, busyHaulers, haulersHeld, haulersFull, haulerWorth, miningShare, builderJobs,
   handoverRelease, ALERT_TUNE, alertMul, raidDefense,
-  loadingDropship, readyDropships, squadsReady, trainSecsLeft, refillPlan, dropshipUpgradeCost, dropshipBerylCost, dropshipUpgradeQuote, upgradeDropship, newDropshipCost, buyDropshipQuote, buyDropship, stripFinishQuote, stripFinishNow, CHAPTERS, MENU_CHAPTERS, ensureChapters, checkChapters, chapterList, RATING_TUNE, raidRating, ratingPreview, ratingApplies, ratingLootMul, baseHeld, baseMarks, kerrosMarks, bitCount, settleRating, ratingBonusFor, STRIP_TUNE, stripBuildSecs, stripRefitSecs, stripInfo, stripActive, stripFree, stripQueue, stripAdvance, stripLaunchNote, shipRefitBlock, stripPendingBuilds, cancelStripJob, cancelStripQueued, jobSecsLeft, jobFrac, fmtSecs, boardDropship, boardArmyToDropship, disbandDropship,
+  loadingDropship, readyDropships, squadsReady, trainSecsLeft, trainHeadSecs, refillPlan, dropshipUpgradeCost, dropshipBerylCost, dropshipUpgradeQuote, upgradeDropship, newDropshipCost, buyDropshipQuote, buyDropship, stripFinishQuote, stripFinishNow, CHAPTERS, MENU_CHAPTERS, ensureChapters, checkChapters, chapterList, RATING_TUNE, raidRating, ratingPreview, ratingApplies, ratingLootMul, baseHeld, baseMarks, kerrosMarks, bitCount, settleRating, ratingBonusFor, STRIP_TUNE, stripBuildSecs, stripRefitSecs, stripInfo, stripActive, stripFree, stripQueue, stripAdvance, stripLaunchNote, shipRefitBlock, stripPendingBuilds, cancelStripJob, cancelStripQueued, jobSecsLeft, jobFrac, fmtSecs, boardDropship, boardArmyToDropship, disbandDropship,
   engineNeed, engineRate, engineFuelCost, maxEngineFuel, boostEngine, PIPE_LANES, setPipeFocus, fuelAllEngines,
   raidBetrayal, diploAttack, firstRaidBase, leverGap, MELEE_SLOT, meleeSlots, BAY_VARIANTS, BASE_BAY_VARIANT, BAY_TUNE, bayGuard, VET_TUNE, shipVet, vetMul, raidVetChanges, raidCleanInfo, raidLessonEase, firstRaidEase, raidPayout, checkStage, skipTutorial, genWorldBases, startRaid, raidEvent, LEVEL_TUNE, structureLevelRel, uplinkRate, uplinkNeed, uplinkFoes, uplinkRepair, ANSWER_TUNE, ringSpots, DEF_TYPES, planGarrison, clearSpot, UPLINK_TUNE, raidLaunchPower, launchCost, broadcastAimPoint, blackoutAffectsBuilding, useBroadcast, broadcastCost, broadcastUses, BARRAGE_TUNE, broadcastUnlocked, broadcastUnlockInfo, BROADCAST_ORDER, BROADCAST_OLD_UNLOCK, FIRST_RAID, RESPONSE_TUNE, responseBays, responseDelay, autopilotAim, dropPointFor, LAND_SPREAD, spreadLanding, exposedBays, raidLesson, raidResponseInfo, RAID_LESSONS, raidHurtTop, HURT_LESSONS, hurtCause, setSquadAutoSkill, PURGE_WARN, fleetNeed, fleetFull, broadcastCooldown, signalRegen, jammedAt, openSpot, inBubble, useSquadAbility, raidBuildingAt, RAID_CLOCK, RAID_TUNE, OFFLINE_SORTIE, deployDropship, orderSquadTarget, orderSquadMove, tickRaid, finishRaid, raidSummary,
-  STAGE_TUNE, RAID_STAGES, RAZE_STAGES, raidStageInfo, coreSealed, coreHpMul, enterStage, mastsStanding, stageTeamPlan, orderSquadHold, orderSquadRetreat, orderSquadAuto, startPullOut, RETREAT_TUNE, shipDown, shipStand, BREACH_CORE,
+  STAGE_TUNE, RAID_STAGES, RAZE_STAGES, raidStageInfo, coreSealed, coreHpMul, enterStage, mastsStanding, stageTeamPlan, orderSquadHold, orderSquadRetreat, orderSquadAuto, startPullOut, HIJACK, fireHijacked, RETREAT_TUNE, shipDown, shipStand, BREACH_CORE,
   stageClockBonus, mastHpMul, JOB_TUNE, UNIT_JOBS, NOTARY_TUNE, NOTARY_SPOT, notarySeal,
   TRAIN_TUNE, TRAIN_TIME_MUL, trainFloorOn, LOSS_TUNE, FIRST_LOSS, halfOwed, trainSlow, replaceOwed, oweReplacement, replaceCost, unitCostBase, trainBill, raidRefitBill,
   FACTION_RESPONSE, raidObjectives, raidCoreMul, firstRaidScale, reRaidBase, noStageTeams, WARD_TUNE, wardedBase,

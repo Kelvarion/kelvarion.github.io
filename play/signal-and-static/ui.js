@@ -1394,7 +1394,7 @@ const CARET_BC = {
     full: '*Surge*: for 7 s, troops inside the field fire 45% faster and move 25% faster. Put it where the fighting is.',
     brief: 'For 7 s, troops inside the field fire 45% faster and move 25% faster.' },
   hijack: { src: 'Takes over one STATIC defense for 9s. It turns on its own base and hits 50% harder.',
-    full: '*Hijack* takes over one STATIC defense for 9 s. It turns on its own base and hits 50% harder. It never sees it coming.',
+    full: '*Hijack* takes over one STATIC defense for 9 s. It turns on its own base, goes for the other guns first and fires 33% faster. It never sees it coming.',
     brief: 'One STATIC defense fights for you for 9 s and hits 50% harder.' },
   wave: { src: 'A volley of small rockets from the Lantern rains on the circle you aim. Rockets that come down in static fizzle.' + BC_CORE_TAIL,
     full: '*Barrage*: a volley of small rockets from the Lantern rains on the circle you aim. Rockets that come down in static fizzle.' + BC_CORE_TAIL,
@@ -2833,6 +2833,9 @@ document.addEventListener('pointermove', e => {
   if (lpHold && lpHold.id === e.pointerId && Math.hypot(e.clientX - lpHold.x, e.clientY - lpHold.y) > 12) { clearTimeout(lpHold.timer); lpHold = null; }
 }, true);
 for (const type of ['pointerup', 'pointercancel']) document.addEventListener(type, e => { if (lpHold && lpHold.id === e.pointerId) { clearTimeout(lpHold.timer); lpHold = null; } }, true);
+// 1.0.6: the browser's own right-click menu never opens over the game (releasing a right-drag on a tag or a pill opened it);
+// a text field keeps it, so a save code can still be pasted
+window.addEventListener('contextmenu', e => { if (!(e.target && /^(INPUT|TEXTAREA)$/.test(e.target.tagName))) e.preventDefault(); }, true);
 document.addEventListener('contextmenu', e => { if (raidUsesTouch && (lpHold || performance.now() < lpSwallowUntil)) e.preventDefault(); }, true);
 document.addEventListener('click', e => {
   const t = e.target;
@@ -5026,6 +5029,11 @@ function raidArrows(R, B, at) {
   }
   if (n) put('foe', 'foe', String(n), sx / n, sz / n, `${n} defender${n === 1 ? '' : 's'} outside the picture: look there`);
 }
+// 1.0.6 (the owner, 29 Dec): leaving a fight is two taps on the same spot. The first arms the button for 4 s, the second leaves.
+const PULL_ARM_MS = 4000;
+let pullArm = null;   // { R, at }
+const pullArmed = () => !!pullArm && pullArm.R === S.raid && performance.now() - pullArm.at < PULL_ARM_MS;
+const twoLabels = (a, b) => `<span class="two"><span>${a}</span><span>${b}</span></span>`;
 function renderRaidHud() {
   const R = S.raid;
   if (!R) return;
@@ -5071,7 +5079,7 @@ function renderRaidHud() {
     : R.pullOut ? `<button class="btn primary" data-act="raid_extract">${ico('drone')} Head Home</button>`
     : scoutingFree
       ? `<button class="btn" data-act="raid_back_free" title="No squads launched yet — return to the Map for free">${ico('compass')} Back to Map (free)</button>`
-      : `<button class="btn warn" data-act="raid_extract"${R.status === 'active' && SNS.RAID_LOOT_TUNE ? ` title="${esc(R.daily ? 'Everyone runs back to the ships. The Daily Contract pays on a win only: nothing comes home.' : `Everyone runs back to the ships. You keep ${lootPct('pullOut')} of the loot and no Beryl.`)}"` : ''}>${ico('drone')} Pull Out${R.status === 'active' && SNS.RAID_LOOT_TUNE ? `<span class="po-keep">${R.daily ? 'win only' : `keep ${lootPct('pullOut')}`}</span>` : ''}</button>`;
+      : `<button class="btn warn pull-out${pullArmed() ? ' armed' : ''}" data-act="raid_extract" data-two="1"${R.status === 'active' && SNS.RAID_LOOT_TUNE ? ` title="${esc(R.daily ? 'Everyone runs back to the ships. The Daily Contract pays on a win only: nothing comes home.' : `Everyone runs back to the ships. You keep ${lootPct('pullOut')} of the loot and no Beryl.`)}"` : ''}>${ico('drone')} ${twoLabels('Pull Out', `${tapWord(1)} again`)}${R.status === 'active' && SNS.RAID_LOOT_TUNE ? `<span class="po-keep">${R.daily ? 'win only' : `keep ${lootPct('pullOut')}`}</span>` : ''}</button>`;
   const slowOn = (R.speedScale != null ? R.speedScale : 1) < 0.99;
   const speedBtnHtml = R.status === 'active'
     ? `<button class="raid-speed-btn${slowOn ? ' on' : ''}" data-act="raid_speed" aria-pressed="${slowOn}" title="${slowOn ? 'Tactical Slow active (0.5×) — tap to return to 1×' : 'Switch to 0.5× Tactical Slow for precise micro-control'}">${slowOn ? '0.5×' : '1×'}</button>`
@@ -5729,7 +5737,8 @@ function raidOrdersHtml(R) {
     return `<div class="ord-strip" role="group" aria-label="Orders for the selected squads">${held ? btn('auto', false, ' ends') : btn('hold', false)}${back ? btn('auto', false, ' cue') : btn('retreat', false)}</div>`;
   }
   // Ruling 249-D: ground tap/right-click is already Direct Move ('rush'), so de-bloat ord-strip to Hold / Retreat / Auto
-  return `<div class="ord-strip" role="group" aria-label="Orders for the selected squads">${btn('hold', list.every(q => q.moveMode === 'hold'))}${btn('retreat', list.every(q => q.retreating || (q.moveMode === 'rush' && retreatIds.has(q.id))))}${busy ? btn('auto', false, list.some(q => q.retreating) ? ' cue' : '') : ''}</div>`;
+  // 1.0.6: Auto's place is always kept (unseen until there is an order to end), so nothing moves under the finger when it appears
+  return `<div class="ord-strip" role="group" aria-label="Orders for the selected squads">${btn('auto', false, !busy ? ' off' : list.some(q => q.retreating) ? ' cue' : '')}${btn('hold', list.every(q => q.moveMode === 'hold'))}${btn('retreat', list.every(q => q.retreating || (q.moveMode === 'rush' && retreatIds.has(q.id))))}</div>`;
 }
 // a card too narrow for the state's word shows its sign in the health bar: crosshair fighting, shield in cover
 const SQ_SIGN = { Running: '«', Aboard: '▲', Home: '▲', Ready: '•', Holding: '■', Landing: '▼', Moving: '»', 'Pulling back': '«', Down: '×' };
@@ -10858,7 +10867,7 @@ function liveDockHtml(v) {
     <div class="dd-bar dd-hq" title="Forward Command's health"><span>Forward Command</span><i><u data-k="hq"></u></i><b data-k="hqn"></b></div>
     ${L.tools.some(t => t.cost) ? `<div class="dd-bar dd-sig" title="What your broadcasts cost. It refills by itself."><span>Signal</span><i><u data-k="sig"></u></i><b data-k="sign"></b></div>` : ''}
     <span class="dd-cue amber" data-k="surge" title="Attackers move and fire 15% faster for 8 s." hidden>Enemy rush</span>
-    <button type="button" class="btn sm ghost dd-fall" data-act="dd_fallback" data-k="fall" title="Ends the fight now as a loss: output -15% for 5 minutes. Nothing is destroyed or taken.">Fall back</button></div><div class="dd-boss" data-k="boss" hidden><span></span><i><u></u></i></div><p class="dd-line" data-k="line" role="status" hidden></p>`;
+    <button type="button" class="btn sm ghost dd-fall" data-act="dd_fallback" data-k="fall" title="Ends the fight now as a loss: output -15% for 5 minutes. Nothing is destroyed or taken."><span class="two"><span>Fall back</span><span>Confirm loss</span></span></button></div><div class="dd-boss" data-k="boss" hidden><span></span><i><u></u></i></div><p class="dd-line" data-k="line" role="status" hidden></p>`;
 }
 // Every new thing in a fight is explained once, in one line under the strip, one line at a time
 const DEF_ORDER_LINE = /^(Move|Hold|Aim): |^Your squads take orders/;   // what is said to squads: untrue once they fell
@@ -10930,8 +10939,8 @@ function defDockPatch(el, v) {
   const hn = q('hqn'), ht = L.hq ? Math.max(L.hq.hp > 0 ? 1 : 0, Math.round(100 * L.hq.hp / L.hq.maxHp)) + '%' : ''; if (hn && hn.textContent !== ht) hn.textContent = ht;
   const sb = q('sig'); if (sb) { const n = Math.floor(L.signal || 0) + '/' + Math.round(L.signalMax || 20), sn = q('sign'); sb.style.width = Math.round(100 * (L.signal || 0) / (L.signalMax || 20)) + '%'; if (sn && sn.textContent !== n) sn.textContent = n; }
   const sg = q('surge'); if (sg) sg.hidden = !(L.surgeT > 0);
-  { const fb = q('fall'), arm = performance.now() < defFallArm, txt = arm ? tapWord(1) + ' again: counts as a loss' : 'Fall back';
-    if (fb) { if (fb.textContent !== txt) fb.textContent = txt; fb.classList.toggle('armed', arm); fb.disabled = !L.spawned; } }
+  { const fb = q('fall'), arm = performance.now() < defFallArm;
+    if (fb) { fb.classList.toggle('armed', arm); fb.disabled = !L.spawned; } }
   const fx = $('deffight'); if (!fx) return;
   const fq = k => fx.querySelector(`[data-k="${k}"]`), set = (e, t) => { if (e && e.textContent !== t) e.textContent = t; };
   if (L.spawned && L.tools.some(t => t.cost)) defFirst('signal', 'Broadcasts cost Signal. Each repeat costs more.');
@@ -12039,6 +12048,11 @@ function act(a, d) {
     }
     case 'raid_extract':
       if (pullRun(S.raid)) break;
+      if (d.two && S.raid && S.raid.status === 'active' && !S.raid.pullOut) {   // the battle button: ask on the spot
+        if (!pullArmed()) { pullArm = { R: S.raid, at: performance.now() }; SFX.play('click'); renderRaidHud(); setTimeout(() => { if (S.raid) renderRaidHud(); }, PULL_ARM_MS + 30); break; }
+        if (performance.now() - pullArm.at < 250) break;   // one nervous double tap is not a second answer
+        pullArm = null; act('raid_run', {}); break;
+      }
       if (S.raid) showRaidResultModal(SNS.raidSummary(S));
       break;
     case 'raid_finish':
@@ -12853,6 +12867,7 @@ window.__snsBack = function () {
     if (sitePopOpen) { sitePopOpen = false; renderSiteChip(); return true; }
     if (moreOpen) { moreOpen = false; renderTabBar(); return true; }
     if ($('console').classList.contains('camp-view')) { act('siege_camp_close', {}); return true; }
+    if (pullArmed()) { pullArm = null; renderRaidHud(); return true; }
     if (S.raid && S.raid.status === 'active') { act('raid_extract', {}); return true; }
     if (moveId) { cancelMovePlacement(); renderAll(); return true; }
     if (buildMode || moveMode) { exitBuildMode(); renderAll(); return true; }
@@ -12889,6 +12904,7 @@ document.addEventListener('keydown', e => {
     if (sitePopOpen) { sitePopOpen = false; renderSiteChip(); $('sitechip').querySelector('button')?.focus({ preventScroll: true }); return; }
     if (moreOpen) { moreOpen = false; renderTabBar(); return; }
     if ($('console').classList.contains('camp-view')) { act('siege_camp_close', {}); return; }
+    if (pullArmed()) { pullArm = null; renderRaidHud(); return; }   // an armed Pull Out is disarmed first
     if (moveId) { cancelMovePlacement(); renderAll(); return; }
     if (buildMode || moveMode) { exitBuildMode(); renderAll(); return; }
     if (!S.raid && screen !== 'base') { act('screen', { s: 'base' }); return; }

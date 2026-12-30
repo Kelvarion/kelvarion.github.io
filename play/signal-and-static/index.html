@@ -59,6 +59,9 @@ button,select{font:inherit;color:inherit}
 .tag.node.power{color:#04202c;background:var(--power);border-color:#d7f4ff}.tag.node.podgain{display:flex;flex-direction:column;align-items:center;gap:0;background:none;border:0;box-shadow:none;pointer-events:none;font-size:var(--fs-3);line-height:1.15;text-shadow:0 0 3px #1b0b2e,0 0 3px #1b0b2e,0 1px 2px #1b0b2e}
 .tag.node.podgain b{color:#ffd89b}.tag.node.podgain i{color:#8ff0ff;font-style:normal;font-weight:700}
 .tag.node.upjob{color:#e8f8ff;background:rgba(8,22,38,.94);border:1.5px solid #2ad4ff;font-variant-numeric:tabular-nums;pointer-events:none}
+.tag.node.train{flex-direction:column;align-items:stretch;gap:0;color:#e8f8ff;background:rgba(8,22,38,.94);border:1.5px solid #2ad4ff;border-radius:999px;padding:3px 11px 5px;text-align:center;font-variant-numeric:tabular-nums;pointer-events:none}
+.tag.node.train i{display:block;height:4px;margin-top:3px;border-radius:2px;background:rgba(42,212,255,.22);overflow:hidden}
+.tag.node.train u{display:block;height:100%;background:#2ad4ff;text-decoration:none}
 /* a vein or a Power Station that has just filled: two seconds in gold */
 .tag.node.gold{color:#241600;background:var(--ui-reward,#ffd23a);border-color:#fff6d0;box-shadow:0 0 0 3px rgba(255,210,58,.35),0 3px 14px rgba(0,0,0,.5);animation:goldPlate .32s cubic-bezier(.2,1.6,.4,1)}
 @keyframes goldPlate{from{scale:.7}to{scale:1}}
@@ -1163,8 +1166,11 @@ button.shipcard{cursor:pointer}button.shipcard:hover{border-color:var(--ui-actio
 .sbadge-art{width:44px;height:44px}
 .brow.maxed .sbadge{filter:grayscale(.75) brightness(.8)}
 .dome-scr .bm-btn{min-width:44px}
-.dome-scr .bed .bed-seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
-@media (max-width:560px){.dome-scr .beds{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;padding-top:6px}.dome-scr .bed{padding:6px;min-width:0}.dome-scr .bed .bed-seg{grid-template-columns:repeat(2,minmax(0,1fr))}.dome-scr .bed .row.sp{flex-wrap:wrap}.dome-scr .gb,.dome-scr .gb.off{height:112px}.dome-scr .gb-plant{height:96px}}
+/* 1.0.6: the strain names are separate pills as wide as their own word (three equal columns cut "Ashroot" into "Voltvine") */
+.dome-scr .bed .bed-seg{display:flex;flex-wrap:wrap;gap:8px;border:0;background:transparent;overflow:visible}
+.dome-scr .bed .bed-seg button{flex:1 0 auto;width:auto;padding:6px 12px;white-space:nowrap;border:1.5px solid var(--line);border-radius:var(--r-2);background:#0d1526}
+.dome-scr .bed .bed-seg button.on{background:var(--ui-on);border-color:var(--ui-on)}
+@media (max-width:560px){.dome-scr .beds{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;padding-top:6px}.dome-scr .bed{padding:6px;min-width:0}.dome-scr .bed .row.sp{flex-wrap:wrap}.dome-scr .gb,.dome-scr .gb.off{height:112px}.dome-scr .gb-plant{height:96px}}
 @media (max-height:500px){.dome-scr .gb,.dome-scr .gb.off{height:96px}.dome-scr .gb-plant{height:80px;bottom:10px}.dome-scr .gb-soil{height:20px}.dome-scr .bed{padding:6px}}
 @keyframes gb-sway{from{transform:rotate(-1.6deg)}to{transform:rotate(1.6deg)}}
 @keyframes gb-ripe{from{opacity:.16}to{opacity:.36}}
@@ -1898,6 +1904,10 @@ body:has(#coach:not([hidden])) .offer-card{display:none}   /* never next to a co
 .rs-wreck{display:flex;align-items:center;gap:5px;margin-top:5px;color:#ddd6fe}.rs-wreck .ico{width:13px;height:13px;flex:none;color:#c4b5fd}
 /* raid loot rules (7 Dec 2026): what a pull-out keeps, the orbit cut and the 10-minute rule; the Pull Out button says its share */
 .rs-cut{display:flex;align-items:flex-start;gap:5px;margin-top:5px;color:#fde68a;line-height:1.35}.rs-cut.left{color:#fecaca}.rs-cut .ico{width:13px;height:13px;flex:none;margin-top:1px}
+/* 1.0.6: a button that asks twice keeps one size: both labels lie in the same cell, one of them unseen */
+.two{display:inline-grid;justify-items:center;align-items:center}.two>span{grid-area:1/1;white-space:nowrap}
+.two>span:last-child,.armed .two>span:first-child{visibility:hidden}.armed .two>span:last-child{visibility:visible}
+.raidhud .btn.pull-out.armed{box-shadow:0 0 0 2px #fbbf24}
 .po-keep{font:700 var(--fs-1) Inter,sans-serif;letter-spacing:.3px;opacity:.85;margin-left:5px;padding:1px 5px;border-radius:var(--r-1);background:rgba(0,0,0,.25)}
 .modal .box.notice-box{width:min(460px,100%)}.notice-box h2{display:flex;align-items:center;gap:8px;margin:0}.notice-box h2 .ico{width:20px;height:20px;color:#c4b5fd}
 .so-opts{display:flex;flex-wrap:wrap;gap:5px;margin:2px 0 7px}
@@ -2249,6 +2259,7 @@ button.ra-row{cursor:pointer}
 .ord-btn .ico{width:13px;height:13px}
 .ord-btn kbd{font:700 var(--fs-1) "Chakra Petch",sans-serif;padding:0 4px;border-radius:var(--r-1);background:#1e293b;border:1px solid #334155;color:#93c5fd}
 .ord-btn:hover{border-color:#38e8b0}
+.ord-btn.off{visibility:hidden}
 /* ruling 316: a phone held upright clipped the order strip above the squad cards, so Retreat and Auto could not be tapped */
 @media (max-width:760px) and (orientation:portrait){html #console.in-raid{max-height:calc(max(32vh,262px) + var(--sa-b))}html #console.in-raid:has(.squad-row.many){max-height:calc(312px + var(--sa-b))}html #console.in-raid #opsdeck{justify-content:safe center}}
 .ord-btn.cue{border-color:var(--ui-reward);color:#fff;animation:ordcue 1s ease-in-out infinite alternate}
@@ -2448,6 +2459,55 @@ html:is([data-textsize="115"],[data-textsize="130"],[data-textsize="150"]) #cons
 #console.in-raid .lantern-deck .bc-grid{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr))}
 #console.in-raid .lantern-deck .bc-btn{width:100%}
 #console.in-raid .sigmeter i{min-width:0}
+/* 1.0.6 (ruling 471-A): on a computer every squad card stays on screen, ALL and up to six squads, with no sideways scrolling: the deck
+   takes the width it needs, the cards share it, and a narrow one drops what its health bar and colour already say (a phone held sideways
+   keeps its sliding row) */
+@media (min-width:761px) and (min-height:501px){
+  #console.in-raid .base-left-cluster{min-width:0}
+  #console.in-raid .squad-row .sqcard:not(.allcard){container:sqcard/inline-size;flex:1 1 auto;width:170px;min-width:0;max-width:180px;padding-inline:6px}
+  #console.in-raid .squad-row .sqh .row{min-width:0;overflow:hidden}
+  #console.in-raid .sq-launch{flex-wrap:wrap;justify-content:center;row-gap:0;padding-inline:3px}
+  #console.in-raid .sq-launch small{display:block;min-width:0;white-space:normal;text-align:center}
+  @container sqcard (max-width:116px){
+    #console.in-raid .sqh .num{display:none}
+    #console.in-raid .sqtgt{min-height:2.3em;line-height:1.15}
+    #console.in-raid .sq-skill{justify-content:center;gap:3px;padding-inline:2px}
+    #console.in-raid .sq-skill span{display:none}
+    #console.in-raid .sq-launch span,#console.in-raid .sq-launch small .sl-how{display:none}
+    #console.in-raid .sq-auto{padding-inline:3px;letter-spacing:0}
+  }
+  @container sqcard (max-width:80px){
+    #console.in-raid .sqh{justify-content:center}
+    #console.in-raid .sqh .row span:not(.sqkey){display:none}
+  }
+}
+@media (min-width:761px) and (min-height:501px){
+  @container sqcard (max-width:80px){ #console.in-raid .sq-skillrow{flex-direction:column;gap:3px} }
+}
+/* large text on a computer: beside AUTO the skill's name was cut to "Bre Chu"; the icon and READY stand for it, as on a narrow card */
+@media (min-width:761px) and (min-height:501px){
+  html:is([data-textsize="130"],[data-textsize="150"]) #console.in-raid .sq-skillrow .sq-skill{justify-content:center}
+  html:is([data-textsize="130"],[data-textsize="150"]) #console.in-raid .sq-skillrow .sq-skill span{display:none}
+}
+/* a short computer window: the row of orders (Hold, Retreat) was pushed up out of the deck and could not be clicked at 960x600. The cards
+   give up two lines, and the state word moves into the health bar */
+@media (min-width:761px) and (min-height:501px) and (max-height:640px){
+  #console.in-raid .sq-pips,#console.in-raid .squad-row .sqcard:not(.allcard) .sqtgt,#console.in-raid .sq-launch small .sl-how{display:none}
+  #console.in-raid .sq-hp .hp-n{display:none}
+  #console.in-raid .sq-hp .hp-w{display:inline}
+  #console.in-raid .ops-deck .squad-row .sq-skillrow{flex-direction:row;gap:3px}
+  #console.in-raid .ops-deck .squad-row .sq-skillrow .sq-skill{flex:1 1 0;min-width:0;padding-inline:2px}
+  #console.in-raid .ops-deck .squad-row .sq-skillrow .sq-auto{min-width:30px;padding:0 2px;letter-spacing:0}
+}
+/* a 360 px phone: with three squads Breach Charge and AUTO share a card 90 px wide (AUTO stuck out of it and the row slid); with six the
+   cards are 44 px and Launch keeps its icon */
+@media (max-width:420px){
+  #console.in-raid .ops-deck .sq-skillrow{gap:3px}
+  #console.in-raid .ops-deck .sq-skillrow .sq-skill{flex:1 1 0;min-width:0;padding-inline:2px}
+  #console.in-raid .ops-deck .sq-skillrow .sq-auto{min-width:30px;padding:0 2px;letter-spacing:0}
+  #console.in-raid .ops-deck .squad-row:has(.sqcard:nth-child(7)) .sq-launch{min-width:0;padding-inline:0}
+  #console.in-raid .ops-deck .squad-row:has(.sqcard:nth-child(7)) .sq-launch span{display:none}
+}
 
 .raid-notices{position:absolute;inset:calc(var(--hud-b,56px) + 6px) 12px calc(var(--bot-inset,0px) + var(--caret-h,0px) + 10px);z-index:8;display:flex;flex-direction:column;gap:6px;pointer-events:none}
 .raid-notices .raidtip{align-self:center;max-width:100%}
@@ -3151,7 +3211,7 @@ body.clock-on #raidtip{display:none!important}
 <div id="modal"></div>
 <div id="rotategate" role="dialog" aria-modal="true" aria-labelledby="rg-title" hidden></div>
 
-<script>window.SNS_VERSION = '1.0.5'; // the one version number: title screen corner, Settings, Help; tools/build_release.py names the zip and butler --userversion from it
+<script>window.SNS_VERSION = '1.0.6'; // the one version number: title screen corner, Settings, Help; tools/build_release.py names the zip and butler --userversion from it
 window.SNS_RELEASE = true; // tools/build_release.py sets this to true in dist/: dev URL hooks are ignored, Time Lapse and Developer Tools are hidden
 if (!window.SNS_RELEASE && /[?&]hud=0(?:&|$)/.test(location.search)) document.documentElement.classList.add('hud-off');   // store-art capture mode (R268/run:825): the 3D scene alone, no interface; source builds only
 window.SNS_GA = {"key": "760a1688bff15b009274dd2e0d2b4bcb", "secret": "e4b88e31570b27232497f1637a22500ad28e81c9"}; // tools/build_release.py fills this from tools/ga_keys.json (git-ignored): anonymous opt-in stats, release builds only
@@ -3185,13 +3245,13 @@ window.SNS_PRIVACY_URL = 'https://kelvarion.github.io/signal-and-static/privacy/
 <script defer src="hotdrop.js?v=2" data-kb="5"></script>
 <script defer src="flexcard.js?v=2" data-kb="7"></script>
 <script defer src="wave5_bridge.js?v=26" data-kb="20"></script>
-<script defer src="sim.js?v=262" data-kb="368"></script>
+<script defer src="sim.js?v=263" data-kb="368"></script>
 <script defer src="touch.js?v=11" data-kb="7"></script>
 <script defer src="sfx_index.js?v=1" data-kb="6"></script>
 <script defer src="sfx_rec.js?v=1" data-kb="4"></script>
-<script defer src="sfx.js?v=34" data-kb="48"></script>
+<script defer src="sfx.js?v=35" data-kb="48"></script>
 <script defer src="world3d_preload.js?v=1" data-kb="14"></script>
-<script defer src="world3d.js?v=316" data-kb="469"></script>
+<script defer src="world3d.js?v=317" data-kb="469"></script>
 <script defer src="aliens3d.js?v=7" data-kb="31"></script>
 <script defer src="telemetry.js?v=3" data-kb="4"></script>
 <script defer src="savecode.js?v=2" data-kb="2"></script>
@@ -3202,7 +3262,7 @@ window.SNS_PRIVACY_URL = 'https://kelvarion.github.io/signal-and-static/privacy/
 <script defer src="comms_media.js?v=9" data-kb="1"></script>
 <script defer src="comms.js?v=27" data-kb="32"></script>
 <script defer src="basebar.js?v=20" data-kb="8"></script>
-<script defer src="ui.js?v=435" data-kb="375"></script>
+<script defer src="ui.js?v=436" data-kb="375"></script>
 <script type="sns/model" data-src="assets/base_hq.js?v=1" data-kb="1001"></script>
 <script type="sns/model" data-src="assets/base_rest.js?v=2" data-later data-kb="1703"></script>
 <!-- the recorded sounds: sfx_rec.js fetches them after the first picture (sfx_index.js has the names). Named here so that tools/build_release.py ships them -->

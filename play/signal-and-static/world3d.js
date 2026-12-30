@@ -15300,6 +15300,23 @@ function siteHost(s, op, j) {
   return { obj: o.g, w: Math.min(sz.w, fit[0]) + 0.3, d: Math.min(sz.d, fit[1]) + 0.3, H: sz.H * (o.g.scale.x || 1) };
 }
 const clock = secs => `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`;
+// 1.0.6 (ruling 471-B): the Barracks says above itself what it is training, how long that takes and how many wait behind it. Placed after
+// the upgrade's tag, so with both up it takes the next free line.
+let trainTag = null, trainText = '', trainSecs = 0, trainAt = -1;
+function frameTrainTag(s, op, t) {
+  const j = (s.queue || [])[0], o = baseObjs.barracks;
+  if (!j || op || s.transit > 0 || !o || !o.g.visible || !SNS.isBuilt(s, 'barracks')) { if (trainTag) trainTag.style.display = 'none'; trainAt = -1; return; }
+  if (!trainTag || !trainTag.isConnected) { trainTag = mkLabel('node train'); trainTag.innerHTML = '<span></span><i><u></u></i>'; trainTag.__rows = 6; trainText = ''; }   // above the building's name and its upgrade
+  if (trainAt < 0 || t - trainAt > 0.25 || trainTag.dataset.u !== j.u) { trainAt = t; trainTag.dataset.u = j.u; trainSecs = SNS.trainHeadSecs(s); }
+  const more = s.queue.length - 1, text = `Training ${SNS.UNITS[j.u].name} · ${clock(trainSecs)}${more > 0 ? ` (+${more})` : ''}`;
+  if (text !== trainText) trainTag.firstChild.textContent = trainText = text;
+  trainTag.lastChild.firstChild.style.width = (100 * Math.max(0, Math.min(1, 1 - j.left / SNS.UNITS[j.u].time))).toFixed(1) + '%';
+  const h = siteHost(s, op, { id: 'barracks' });
+  o.g.getWorldPosition(_siteV);
+  const x = _siteV.x, y = _siteV.y, z = _siteV.z;
+  // above the building; where the panels of a small screen leave no line free up there, on its front
+  if (!place(trainTag, _siteV.set(x, y + Math.max(2.4, Math.min(5.6, (h ? h.H : 3) + 0.5)), z), 0)) place(trainTag, _siteV.set(x, y, z), 0);
+}
 function frameUpgradeSites(s, op, t) {
   const seen = {};
   const still = allStill();
@@ -16057,6 +16074,7 @@ function frameBase(s, selInfo, c, dt, t) {
     }
   }
   if (workerFxGroup) { frameUpgradeSites(s, op, t); endEffectFrame(workerFxGroup); }
+  frameTrainTag(s, op, t);
 
   // Sync player-placed Defense Turrets (one under construction is drawn up from the ground like the buildings)
   const placedTurrets = SNS.turretEntries ? SNS.turretEntries(s) : [];
@@ -23074,7 +23092,7 @@ function place(el, p, yOff, free) {
     let ok = false;
     const aside = free ? py : callAside(px, py, hw, sz.h); if (aside !== null) py = aside;
     const under = inspBox && px - hw < inspBox.r && px + hw > inspBox.l && py - sz.h < inspBox.b && py > inspBox.t;   // two lines up it hung far from its building
-    for (let k = 0; k < 3 && !ok && aside !== null && !under; k++) {
+    for (let k = 0; k < (el.__rows || 3) && !ok && aside !== null && !under; k++) {
       const yy = py - k * (sz.h + 3);
       const l = px - hw, r = px + hw, t = yy - sz.h, b = yy;
       if (t < 4 || l < 2 || r > w - 2) break;

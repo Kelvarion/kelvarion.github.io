@@ -683,9 +683,11 @@ const SND = {
     { src: 'sin', f: 520 * j, f1: 330 * j, sw: 0.035, a: 0.0008, d: 0.025, lvl: 0.7, drive: 1.8 },
     { src: 'sin', at: 0.012, f: 1560 * j, a: 0.001, d: 0.022, lvl: 0.22 },
     { src: 'noise', a: 0.0003, d: 0.005, lvl: 0.45, bp: 3000, q: 1.2 }] },
-  trained: { n: 2, len: 0.4, db: -26, gen: (r, j) => [
-    { src: 'sin', f: 290 * j, f1: 720 * j, sw: 0.05, a: 0.002, d: 0.05, lvl: 0.65, drive: 1.5 },
-    { src: 'tri', at: 0.07, f: 880 * j, a: 0.003, d: 0.07, lvl: 0.3 }, { src: 'tri', at: 0.14, f: 1320 * j, a: 0.003, d: 0.1, lvl: 0.25 }] },
+  // a unit is ready: two quiet airy notes a fifth apart (880 to 1318.5 Hz). No noise and nothing low, so it can't read as a knock.
+  // made: the recording of this name was a door slam and is not played
+  trained: { n: 2, len: 0.46, db: -32, made: 1, gen: (r, j) => [
+    { src: 'sin', f: 880 * j, a: 0.008, d: 0.08, lvl: 0.5 }, { src: 'sin', f: 1318.5 * j, at: 0.09, a: 0.008, d: 0.08, lvl: 0.45 },
+    { src: 'sin', f: 2637 * j, at: 0.09, a: 0.008, d: 0.05, lvl: 0.05 }] },
   stamp: { n: 1, len: 0.6, db: -18, tail: 0.5, body: 1.8, gen: () => [...knock(230, 0.8, 0.07),
     { src: 'sin', f: 90, f1: 45, sw: 0.1, a: 0.001, d: 0.1, lvl: 0.7, drive: 2 },
     { src: 'noise', a: 0.0005, d: 0.03, lvl: 0.7, lp: 2600 }, ...metal([520, 1340], [0.09, 0.06], [0.2, 0.1], 0.012)] },
@@ -884,6 +886,8 @@ function fetchSounds() {
   const next = id => packs.fetch(id).catch(() => { /* the kit plays */ }).then(() => { if (id === 'home') warm(WARM_FIRST); decodePack(id); });
   ['home', 'music', 'voice', 'raid', 'score'].reduce((p, id) => p.then(() => next(id)), Promise.resolve());
 }
+// a recording is used where there is one, except where the kit's own recipe is marked made
+const taped = (name, vi) => !!REC && !(DEFS[name] && DEFS[name].made) && REC.has(name, vi);
 function slot(name) {
   let arr = bufs.get(name);
   if (!arr) { const n = DEFS[name] ? DEFS[name].n || 1 : REC ? REC.variants(name) : 0; if (!n) return null; arr = new Array(n).fill(null); bufs.set(name, arr); }
@@ -898,7 +902,7 @@ function bufFor(name, vi, sync) {
   vi = ((vi | 0) % n + n) % n;
   if (arr[vi]) return arr[vi];
   if (!sync || !DEFS[name]) { warm([name]); return null; }
-  if (REC && REC.has(name, vi)) { madeHere.add(name + '#' + vi); REC.load(name, vi); }   // for this once; the recording takes its place
+  if (taped(name, vi)) { madeHere.add(name + '#' + vi); REC.load(name, vi); }   // for this once; the recording takes its place
   const t0 = wall(), job = new Job(DEFS[name], name, vi);
   job.step(Infinity);
   arr[vi] = toBuf(job.out, job.sr);
@@ -947,7 +951,7 @@ function warm(names) {
     for (let v = 0; v < arr.length; v++) {
       const key = nm + '#' + v;
       if (arr[v] || pend.has(key)) continue;
-      if (REC && REC.has(nm, v)) { pend.add(key); REC.load(nm, v); }                 // onReady or onFail takes it from here
+      if (taped(nm, v)) { pend.add(key); REC.load(nm, v); }                 // onReady or onFail takes it from here
       else if (DEFS[nm]) { pend.add(key); add.push([nm, v]); }
     }
   }
@@ -1697,18 +1701,10 @@ function Mixer(E, opt) {
     flush();   // skirmish fire, and whatever the Riggers and Cell Runners were up to this frame
     if (M.mood !== 'defense') {
       M.intensity(fight ? 0.75 : 0.35, dt);
-      if (M.mood === 'base' && !fight) lifeSounds(dt);
     }
     M.stats.cpuMs += wall() - w0;
   };
 
-  // the odd sound of a working outpost, now and then: a far radio or the wind (no clank: nothing on screen made it)
-  function lifeSounds(dt) {
-    M.lifeIn = (M.lifeIn == null ? 3 + Math.random() * 4 : M.lifeIn) - dt;
-    if (M.lifeIn > 0) return;
-    M.lifeIn = 9 + Math.random() * 12;
-    M.cue(Math.random() < 0.5 ? 'radio_far' : 'gust', { pan: Math.random() * 1.2 - 0.6 });
-  }
   // a sound from something in the base (world3d: a Rigger handing over, a Cell Runner taking a cell)
   M.world = function (name, x, z) { if (CUES[name]) cand(name, x, z); };
   // ---- the live Base Defense (world3d calls this once a frame with the save's basedef)
@@ -1956,8 +1952,7 @@ function Mixer(E, opt) {
       for (const [sl, m, d] of MEL[S.mel]) if (Math.floor(sl / 8) === b % 4) note(inst, m + lift, t0 + (sl % 8) * e8, d * e8, inst === 'pluck' ? 0.17 : 0.13, 0.15, th.L.mel);
     }
     if (lay(th, 'perc', !!S.perc || busy, t0)) {
-      note('kick', 60, t0, 0, 0.32, 0, th.L.perc);
-      if (busy || r() < 0.5) note('kick', 60, t0 + 2.5 * beat, 0, 0.22, 0, th.L.perc);
+      // no kick here (1.0.6): on a quiet base a lone drum every bar reads as something knocking
       for (let s = 0; s < 8; s++) note('shaker', 60, t0 + s * e8, 0, s % 2 ? 0.07 : 0.045, 0.2, th.L.perc);
     }
     if (lay(th, 'blip', !!(S.blip || S.bell), t0)) {
