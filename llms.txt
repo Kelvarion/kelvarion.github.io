@@ -135,6 +135,7 @@
 - [Screaming Frog alternative for simple client audits](https://kelvarionworks.com/compare/screaming-frog-alternative-single-page-audit/)
 - [HomeLedger vs Encircle and Itemtopia](https://kelvarionworks.com/compare/homeledger-vs-encircle-and-itemtopia/): price, free limits, devices and claim reports, read from their own pages.
 - [HomeLedger comparison](https://kelvarionworks.com/compare/homeledger-vs-sortly/): HomeLedger vs Sortly for a home inventory: prices, what stays on the phone, and when the free Sortly plan is the better pick.
+- [Quoteyard comparison](https://kelvarionworks.com/compare/quoteyard-vs-invoice-simple-jobber/): Quoteyard vs Invoice Simple and Jobber for a one-person trade: one payment against two subscriptions, with prices and limits.
 
 ## For contractors
 
