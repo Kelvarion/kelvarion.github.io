@@ -4891,7 +4891,6 @@ function raidFxText(R, now) {
 // Item 99 the fuse ring on a Reprint Bay, 100 "Step out", 112 the core's last hold, 106 arrows for squads and threats outside
 // the picture. All of it is one layer of page elements over the 3D view (#raidmarks): no draw calls, and nothing moves the camera.
 const RM = { el: null, R: null, box: null, boxAt: 0, pool: {}, step: null };
-const RM_BLACKOUT_S = 1.5;   // the fuse turns to Blackout's colour in its last 1.5 seconds
 const RM_STEP_S = 2.5;       // "Step out" shows this long before the pulse charges: its fuse alone (1.5 s) is too short to press
 const svgRing = (r, w, f, extra) => `<circle cx="50" cy="50" r="${r}" stroke-width="${w}" pathLength="100" ${f == null ? '' : `stroke-dasharray="${(100 * f).toFixed(1)} 100"`} ${extra || ''}/>`;
 function rmLayer() {
@@ -4984,21 +4983,6 @@ function raidMarks(R, now) {
   if (R && R.status === 'active' && !document.body.classList.contains('camp-view')) {
     if (RM.R !== R) { RM.R = R; RM.step = null; }
     const B = rmBox(now), t = R.t || 0, at = (x, z, h) => { const p = World.projectGround(x, z, h || 0); return p && { x: p.x - B.l, y: p.y - B.t, front: p.front }; };
-    // 99: the fuse of the response, on the bay itself
-    const RP = R.resp;
-    if (RP && !RP.done && RP.at != null) for (const b of respBaysLive(R)) {
-      const c = at(b.x, b.y, 0.1), rw = (b.r || 1.8) + 1.1, px = at(b.x + rw, b.y, 0.1), pz = at(b.x, b.y + rw, 0.1);
-      if (!c || !c.front || !px || !pz) continue;
-      const left = Math.max(0, RP.at - t), f = Math.max(0, Math.min(1, left / Math.max(0.1, RP.delay || 10))), held = b.stunT > 0;
-      const w = 2 * Math.max(Math.hypot(px.x - c.x, px.y - c.y), 26), h = 2 * Math.max(Math.hypot(pz.x - c.x, pz.y - c.y), 15);
-      const n = rmNode('bay:' + b.id, `rm-bay${held ? ' held' : left <= RM_BLACKOUT_S && bcOpen('blackout') ? ' now' : ''}`);
-      const st = `${Math.round(w)}x${Math.round(h)}`;
-      if (n.__s !== st) { n.__s = st; n.style.width = Math.round(w) + 'px'; n.style.height = Math.round(h) + 'px'; }
-      if (!n.__h) rmHtml(n, `<svg viewBox="0 0 100 100" preserveAspectRatio="none">${svgRing(46, 7, null, 'class="bg"')}${svgRing(46, 7, 1, 'class="fg" transform="rotate(-90 50 50)"')}</svg>`);
-      const d = `${((held ? 1 : f) * 100).toFixed(1)} 100`;
-      if (n.__d !== d) { n.__d = d; n.querySelector('.fg').setAttribute('stroke-dasharray', d); }
-      rmAt(n, c.x, c.y);
-    }
     // 112: the last hold, in one place: how far, how long, and what blocks it
     if (R.uplink && !R.pullOut) {
       const U = R.uplink, f = Math.max(0, Math.min(1, U.progress / U.need)), foes = U.holders ? (U.foes || 0) : 0, rate = U.rate || SNS.uplinkRate(U.holders), left = Math.max(1, Math.ceil((U.need - U.progress) / Math.max(0.05, rate)));
@@ -6297,6 +6281,8 @@ document.addEventListener('pointerdown', () => { for (const a of moveAnims) try 
 function renderOverlay() {
   const ov = $('overlay');
   const wb = $('worldbar'), wp = $('worldpanel');
+  // a full page is up: the field's tags and floating numbers stand down (index.html)
+  document.body.classList.toggle('page-up', !S.raid && screen !== 'base' && screen !== 'world');
   if (S.raid || screen === 'base') {
     ov.hidden = true;
     lastOverlayView = '';
@@ -6621,7 +6607,7 @@ function stagePlanHtml(b, P) {
   // the stage teams this base sends, with their answer (7 Dec 2026, playtests: a purge team wiped squads nobody had told
   // about it). Sized to the fleet as it stands (sim stageTeamPlan, as at launch).
   const T = calm ? null : stageTeamsFor(b), fr = SNS.FACTION_RESPONSE && SNS.FACTION_RESPONSE[b.faction];
-  const teamRow = !T || !T.purge || !T.purge.n ? '' : `<div class="small band-resp tc-purge">${ico('threat')}<span><b>${fr && fr.unitLabel ? `${T.purge.n} ${esc(fr.unitLabel)}` : `Purge team of ${T.purge.n}`}.</b> When the core breaks, ${fr ? 'they rush' : 'it rushes'} into the uplink ring from the far side, and the uplink stalls while ${fr ? 'they stand' : 'it stands'} in it: have every squad at the ring first${bcOpen('blackout') ? ', and a Blackout ready (it stuns the team for 5 s)' : ''}.${T.lock && T.lock.n && P.masts ? ` The last mast's fall sends ${T.lock.n} more from the core first.` : ''}</span></div>`;
+  const teamRow = !T || !T.purge || !T.purge.n ? '' : `<div class="small band-resp tc-purge">${ico('threat')}<span><b>${fr && fr.unitLabel ? `${T.purge.n} ${esc(fr.unitLabel)}` : `Purge team of ${T.purge.n}`}.</b> When the core breaks, ${fr ? 'they rush' : 'it rushes'} into the uplink ring from the far side, and the uplink stalls while ${fr ? 'they stand' : 'it stands'} in it: have every squad at the ring first${bcOpen('blackout') ? ', and a Blackout ready (it stuns the team for 5 s)' : ''}.${T.lock && T.lock.n && P.masts ? ` The last mast's fall sends ${T.lock.n} more through a portal first.` : ''}</span></div>`;
   return `<div class="tc-stages"><div class="ob-steps">${steps}</div><div class="small mute">${lines.join(' ')}</div>${teamRow}</div>`;
 }
 // The stage teams a base would send now (sim stageTeamPlan over raidBandInfo, as startRaid sizes them), kept 2 s
@@ -8101,9 +8087,9 @@ const HELP = [
     <p>The Pipeline and chamber bars run in <b>work cycles</b>; the thin line under each is the real progress.</p>
     <p>Open the <b>World Map</b>, pick a STATIC base and press <b>Scout</b>. Scouting is free and the clock is paused: left click structures to read their range, damage and jamming fields. The <b>Tip</b> on a base card counts its structures and names the trooper that hits them hardest.</p>
     <ol>${SNS.RAID_STAGES ? `<li><b>Topple the Static Masts.</b> The <b>Quota Core</b> is sealed while any mast stands: nothing hurts it. Each mast you topple cracks its firewall ${crackPct()}% and clears its red static.</li>
-    <li><b>Break the firewall.</b> Shoot the Quota Core down to 0%. The last mast's fall locks the base down: a lockdown team leaves the core${SNS.STAGE_TUNE && SNS.STAGE_TUNE.pulse ? `, and from Mk ${SNS.STAGE_TUNE.pulse.from} the core's purge pulse hits every trooper at its foot after a red warning ring (run them out with Move; Brace halves it; a Blackout on the core holds it)` : ''}. A base with no mast starts here.</li>` : '<li><b>Break the firewall.</b> Shoot the <b>Quota Core</b> down to 0%. Every <b>Static Mast</b> you topple cracks it by 15% and clears its red static.</li>'}
+    <li><b>Break the firewall.</b> Shoot the Quota Core down to 0%. The last mast's fall locks the base down: a lockdown team comes through a portal at the edge of the base${SNS.STAGE_TUNE && SNS.STAGE_TUNE.pulse ? `, and from Mk ${SNS.STAGE_TUNE.pulse.from} the core's purge pulse hits every trooper at its foot after a red warning ring (run them out with Move; Brace halves it; a Blackout on the core holds it)` : ''}. A base with no mast starts here.</li>` : '<li><b>Break the firewall.</b> Shoot the <b>Quota Core</b> down to 0%. Every <b>Static Mast</b> you topple cracks it by 15% and clears its red static.</li>'}
     <li><b>Read the garrison.</b> STATIC posts troops round its buildings: <b>Conscripts</b> (rifles; Reprint Bays print more), <b>Wardens</b> (heavy shields plugging the gaps between buildings, from Mk 3), <b>Assessors</b> (marksmen inside a Static Mast's jamming, from Mk 3) and <b>Collectors</b> (fast melee packs walking a patrol route, from Mk 2, who go for beacons and wounded troopers). Mobile guards investigate nearby attacks and then return to their posts or patrols. Assessors hold their ground and cover the approach.${SNS.FACTION_ROSTER && SNS.FACTION_SHORT ? ` An alien base posts its own troops in the same roles, just as strong: ${['mycelia', 'archon', 'null'].map(f => `the ${SNS.FACTION_SHORT[f]}'s ${['conscript', 'warden', 'assessor', 'collector'].map(k => `<b>${SNS.FACTION_ROSTER[f][k].plural}</b>`).join(', ')}`).join('; ')}, in that order.` : ''}</li>
-    <li><b>Hold the uplink.</b> When the firewall drops, a cyan ring opens round the core${SNS.RAID_STAGES ? ' and a purge team lands on the far side and rushes into it' : ''}. Hold it for about ${Math.round((SNS.UPLINK_TUNE && SNS.UPLINK_TUNE.base) || 10)} seconds: 4 troops in the ring is full speed, and every extra trooper adds 5%, up to 160%. While a STATIC trooper stands in the ring the uplink stalls (the ring turns amber), so clear them out; a stunned one doesn't count, so a Blackout unstalls it. Troops spread round the ring facing out and fight anything that comes into it or close to its edge. A trooper that is shot shoots back: rifles step up to ${(SNS.UPLINK_TUNE && SNS.UPLINK_TUNE.answer) || 3} m out of the ring to reach the gun, and troops that can't reach it move to a part of the ring it can't hit. An empty ring slips back.</li>
+    <li><b>Hold the uplink.</b> When the firewall drops, a cyan ring opens round the core${SNS.RAID_STAGES ? ' and a purge team comes through a portal at the edge of the base and rushes into it' : ''}. Hold it for about ${Math.round((SNS.UPLINK_TUNE && SNS.UPLINK_TUNE.base) || 10)} seconds: 4 troops in the ring is full speed, and every extra trooper adds 5%, up to 160%. While a STATIC trooper stands in the ring the uplink stalls (the ring turns amber), so clear them out; a stunned one doesn't count, so a Blackout unstalls it. Troops spread round the ring facing out and fight anything that comes into it or close to its edge. A trooper that is shot shoots back: rifles step up to ${(SNS.UPLINK_TUNE && SNS.UPLINK_TUNE.answer) || 3} m out of the ring to reach the gun, and troops that can't reach it move to a part of the ring it can't hit. An empty ring slips back.</li>
     <li><b>Node online.</b> At 100% SIGNAL overwrites the core and every structure still standing changes sides intact (+25% loot each). The base becomes a permanent <b>Signal Node</b>.</li></ol>
     <ul><li><b>Launching:</b> press <b>Launch</b> on a squad card to land on the side with the least defense, or select the card and ${raidUsesTouch ? 'tap' : 'click'} the outer ring${bcOpen('beacon') ? " (or inside a Relay Beacon's bubble)" : ''} to pick the spot yourself. Your first launch or broadcast starts the ${Math.floor(SNS.RAID_CLOCK / 60)}:00 clock. After your first win each launch burns a little Power.</li>
     <li><b>Command:</b> squads fight on their own. Right click (or tap) ground to attack-move, or a structure to focus it. A selects every squad.${ordersOn() ? ` The orders above the squad cards: <b>Move</b>${raidUsesTouch ? '' : ' (V)'} runs a squad to a spot without stopping to fight, <b>Hold</b>${raidUsesTouch ? '' : ' (H)'} keeps it where it stands, <b>Retreat</b>${raidUsesTouch ? '' : ' (X)'} runs it back to its ship or a Relay Beacon, whichever is nearer, and <b>Auto</b> lets it pick its own targets again.` : ''}</li>
@@ -9635,7 +9621,7 @@ function tickIncomePop() {
   P.rate = { alloy: S.rate.alloy, power: S.rate.power };
 }
 function showIncomePop(k, gain) {
-  if (!(gain > 0.004) || S.raid) return;
+  if (!(gain > 0.004) || S.raid || commsUp() || document.body.classList.contains('page-up')) return;
   const rd = document.querySelector(`#hud .rd.${k}`), box = rd && rd.getBoundingClientRect(); if (!box || !box.width || !rd.checkVisibility()) return;
   const old = incPop.el[k], sum = gain + (old && old.isConnected ? old.__sum : 0);   // two in one breath are one number
   if (old) old.remove();

@@ -879,7 +879,8 @@ const lenOf = name => { const a = bufs.get(name), b = a && a.find(Boolean); retu
 let fetched = false;
 // Victory and defeat: their instruments, from the recordings or, where those cannot be had, from the kit
 const loadSting = () => MUS.load(STING, 'sting').then(() => { if (!MUS.ready('brass', 'sting')) warm(STING.flatMap(insNames)); });
-function decodePack(id) { if (live && (id === 'home' || (id === 'raid' && !LEAN))) warm(REC.names().filter(n => REC.pack(n) === id)); else if (live && id === 'score' && live.music) loadSting(); }
+// The raid's own sounds are decoded when a raid begins (M.setMood) and let go again at home (ruling 488)
+function decodePack(id) { if (live && id === 'home') warm(REC.names().filter(n => REC.pack(n) === id)); else if (live && id === 'score' && live.music) loadSting(); }
 function fetchSounds() {
   if (!REC || fetched || !enabled) return;
   fetched = true;
@@ -2288,10 +2289,15 @@ function setMusicEnabled(on) {
   if (musicOn && enabled) unlock();
   if (live) { live.setMusic(musicOn); applyVols(); }
 }
+let idleT = 0;
+function releaseRaid() { if (REC && mood !== 'raid' && mood !== 'defense') for (const n of raidNames()) if (!WARM_FIRST.includes(n)) bufs.delete(n); }
 function setMood(m) {
   if (!THEME[m]) return;
+  const was = mood;
   mood = m;
   if (live) live.setMood(m);
+  if (m === 'raid' || m === 'defense') clearTimeout(idleT);
+  else if (was === 'raid' || was === 'defense') { clearTimeout(idleT); idleT = setTimeout(releaseRaid, 20000); }   // the result's tails ring out first
 }
 const vol01 = v => clamp(Number(v) || 0, 0, 1);
 function setVolume(v) { volume = vol01(v); lsSet(KEY.vol, String(volume)); applyVols(); }
@@ -2363,7 +2369,7 @@ const QA = {
       voicesNow: live.voices.length, peakVoices: s.peak, peakUiVoices: s.peakUi, avgVoices: s.frames ? +(s.sumVoices / s.frames).toFixed(1) : 0,
       started: s.started, stolen: s.stolen, dropped: s.dropped, cooled: s.cooled, tooQuiet: s.quiet, notes: s.notes, nodesMade: live.E.n,
       raidFrames: s.frames, cpuMsTotal: +s.cpuMs.toFixed(1), cpuMsPerFrame: s.frames ? +(s.cpuMs / s.frames).toFixed(3) : 0, renderMs: +renderMs.toFixed(0),
-      buffers: bufs.size, rendered: renderedN, pending: pend.size, worker: worker ? 'on' : worker === false ? 'off (idle-time slices)' : 'not started',
+      buffers: bufs.size, decodedMB: +([...bufs.values()].flat(2).concat([...voiceBufs.values()], MUS ? Object.values(MUS.buffers) : []).reduce((a, b) => a + (b && b.numberOfChannels ? b.length * b.numberOfChannels * 4 : 0), 0) / 1048576).toFixed(1), rendered: renderedN, pending: pend.size, worker: worker ? 'on' : worker === false ? 'off (idle-time slices)' : 'not started',
       warmQueue: warmQ.length, cues: s.cues,
       recorded: REC ? { decoded: recordedN, instruments: MUS.loaded, missing: REC.missing.concat(MUS.missing), madeMeanwhile: [...madeHere], packs: Object.fromEntries(Object.keys(window.SNS_SOUND_INDEX.packs).map(k => [k, packs.state(k)])), phone: LEAN } : null };
   },

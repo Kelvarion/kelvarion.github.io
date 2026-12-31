@@ -9504,11 +9504,83 @@ function raiseAlarm(R, b) {
 // the countdown (`wait` game seconds) runs out, unless the player jams the ring first (jamDrop, raid view only). An
 // unattended raid never jams, so its drops always land on time. Same wave sizes and clock as REINFORCE_TUNE.
 const DROP_TUNE = { wait: 4, gap: 2.5, scatter: 1.2 }; // gap: ring distance beyond the outermost structure (clamped inside the arena); scatter: how far troops spread from the ring
+// ---- Portals (ruling 485-A, 30 Dec 2026): a wave that comes in mid-raid steps through a portal at the edge of the base,
+// never out of thin air. The portal flares open for `open` s, its troops step out `step` s apart, then it shuts.
+// R.portals: [{ id, x, y, fx, fy (the point it faces), age, out (troops through), queue (troops still behind it),
+// shutT, drop (a landing ring's id), hold (that ring is still counting down) }]. Printed troops (Reprint Bays, the Quota
+// response) still walk out of their bay: the bay is what makes them.
+// gap: m beyond the outermost structure; least: the share of the arena's radius it stands out from the middle, at least;
+// inset: m kept inside the arena's edge; minFrom: the share of that radius it keeps from the heart it charges
+const PORTAL_TUNE = { open: 0.65, step: 0.12, shut: 1.1, gap: 2.5, least: 0.72, inset: 1.6, minFrom: 0.55, apart: 3.5,
+  // the charge: a troop from a team's portal runs to the place where that team used to appear (round the core; the purge
+  // team at its old gate, STAGE_TUNE.purge.dist out) at rush x its speed and holds its fire until it is there (or `rushT`
+  // s are up). From there it fights as before, so a raid is as hard as it was; without the charge it stood at its own range
+  // out by the edge and picked off squads busy with the core, or came too late to matter on a wide arena.
+  rush: 2.2, rim: 1.2, rushT: 7 };
+// A walkable spot near the base's edge on the bearing `a` out from `from` (the core or the fallen core), else the
+// nearest bearing to it that is far enough from there and clear of the other portals
+function portalSpot(R, from, a) {
+  const P = PORTAL_TUNE, arenaR = R.arenaR || 14, fx = from ? from.x : 0, fy = from ? from.y : 0;
+  let edge = 0;
+  for (const b of R.buildings) if (!b.destroyed && !b.converted) edge = Math.max(edge, Math.hypot(b.x, b.y) + (b.r || 1));
+  const rr = Math.min(arenaR - P.inset, Math.max(arenaR * P.least, edge + P.gap));
+  let best = null, bs = -Infinity;
+  for (let k = 0; k < 16; k++) {
+    const t = a + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 0.4, ux = Math.cos(t), uy = Math.sin(t);
+    const along = fx * ux + fy * uy, out = along * along - (fx * fx + fy * fy) + rr * rr;
+    const len = out > 0 ? Math.max(0, Math.sqrt(out) - along) : 0;
+    const p = clearSpot(R, len > 0 ? fx + ux * len : ux * rr, len > 0 ? fy + uy * len : uy * rr, 1.0);
+    const far = Math.hypot(p.x - fx, p.y - fy), inside = Math.hypot(p.x, p.y) <= arenaR - 0.8;
+    let free = P.apart;
+    for (const q of R.portals || []) free = Math.min(free, Math.hypot(p.x - q.x, p.y - q.y));
+    if (inside && far >= arenaR * P.minFrom && free >= P.apart) return p;
+    const score = (inside ? 100 : 0) + far + free;
+    if (score > bs) { bs = score; best = p; }
+  }
+  return best;
+}
+function openPortal(R, x, y, face) {
+  if (!Array.isArray(R.portals)) R.portals = [];
+  R.portalSeq = (R.portalSeq || 0) + 1;
+  const q = { id: R.portalSeq, x, y, fx: face ? face.x : 0, fy: face ? face.y : 0, age: 0, out: 0, queue: [], shutT: 0 };
+  R.portals.push(q);
+  R.fx.push({ kind: 'portal', x, y, t: 0.6, maxT: 0.6 });
+  return q;
+}
+function ringPlace(R, core, i, n) {
+  const a = (i / n) * Math.PI * 2 + Math.random() * 0.5, rr = (core.r || 2) + PORTAL_TUNE.rim;
+  return clearSpot(R, core.x + Math.cos(a) * rr, core.y + Math.sin(a) * rr, UNIT_R);
+}
+// A troop waiting behind a portal: a step in front of it, three abreast, facing the way in
+function behindPortal(R, q, d, to) {
+  const dx = q.fx - q.x, dy = q.fy - q.y, len = Math.hypot(dx, dy) || 1, ux = dx / len, uy = dy / len;
+  const side = ((q.queue.length % 3) - 1) * 0.7;
+  const p = clearSpot(R, q.x + ux * 0.5 - uy * side, q.y + uy * 0.5 + ux * side, 0.5);
+  d.x = d.homeX = p.x; d.y = d.homeY = p.y; d.rot = Math.atan2(ux, uy);
+  if (to) { d.rush = PORTAL_TUNE.rushT; d.rushTo = to; }
+  q.queue.push(d);
+}
+function tickPortals(R, dt) {
+  if (!Array.isArray(R.portals) || !R.portals.length) return;
+  const P = PORTAL_TUNE;
+  for (const q of R.portals) {
+    q.age += dt;
+    while (q.queue.length && !q.hold && q.age >= P.open + P.step * q.out) { R.defenders.push(q.queue.shift()); q.out++; }
+    if (!q.queue.length && !q.hold && q.age >= P.open) q.shutT += dt;
+  }
+  R.portals = R.portals.filter(q => q.shutT < P.shut);
+}
+// The raid is won: nothing more steps through
+function shutPortals(R) { for (const q of R.portals || []) { q.queue.length = 0; q.hold = false; } }
 function spawnDrop(R, dp) {
+  let q = (R.portals || []).find(p => p.drop === dp.id);
+  if (!q) { q = openPortal(R, dp.x, dp.y, dp.goal); q.drop = dp.id; }
+  q.hold = false; q.age = PORTAL_TUNE.open; // it flared while the ring ran out: the first troop steps out now
   for (let i = 0; i < dp.n; i++) {
-    const a = Math.random() * Math.PI * 2, d = mkDefender(R, R.defenders.length, dp.x + Math.cos(a) * DROP_TUNE.scatter, dp.y + Math.sin(a) * DROP_TUNE.scatter);
+    const a = Math.random() * Math.PI * 2, d = mkDefender(R, R.defenders.length + q.queue.length, dp.x + Math.cos(a) * DROP_TUNE.scatter, dp.y + Math.sin(a) * DROP_TUNE.scatter);
     d.alertT = 40; d.alertPoint = dp.goal; d.reinf = true;
-    R.defenders.push(d);
+    d.rot = Math.atan2(q.fx - q.x, q.fy - q.y);
+    q.queue.push(d);
   }
   R.fx.push({ kind: 'print', x: dp.x, y: dp.y, text: `REINFORCEMENTS +${dp.n}`, color: '#ff6b6b', t: 1.4, maxT: 1.4 });
 }
@@ -9519,6 +9591,7 @@ function jamDrop(s, dropId) {
   const i = R.drops.findIndex(dp => dp.id === dropId);
   if (i < 0) return { ok: false, late: true };
   const dp = R.drops.splice(i, 1)[0];
+  for (const q of R.portals || []) if (q.drop === dp.id) { q.queue.length = 0; q.hold = false; q.age = Math.max(q.age, PORTAL_TUNE.open); }
   R.jammedDrops = (R.jammedDrops || 0) + 1;
   R.fx.push({ kind: 'order', x: dp.x, y: dp.y, text: 'DROP JAMMED', color: '#2ad4ff', t: 1.2, maxT: 1.2 });
   raidEvent(R, 'warn', `Drop jammed · ${dp.n} troopers never land`, { x: dp.x, y: dp.y });
@@ -9695,15 +9768,20 @@ function wardNote(R, b) {
   raidEvent(R, 'warn', `The ${b.name} is warded: your squads can't hurt it · crack the ward with a Lantern broadcast (Signal Spike, Barrage or Blackout)`, { x: b.x, y: b.y });
 }
 // a team of conscripts from the core: the lockdown and purge answers (alerted toward `goal`)
-// from: where the team appears (default: round the core's edge); spread: the radius it appears over
+// from: the edge-of-base spot its portal opens at (default: a flank, off the squads' side of the core)
 function stageTeam(R, n, goal, tag, f, from) {
   const core = R.buildings.find(b => b.isCore && !b.destroyed && !b.converted);
   if (!core || !(n > 0)) return 0;
   f = f > 1 ? f : 1;
   const fr = FACTION_RESPONSE[R.faction];
-  const ox = from ? from.x : core.x, oy = from ? from.y : core.y, rr = from ? 1.6 : core.r + 1.2;
+  let at = from;
+  if (!at) {
+    const c = squadCentroid(R), base = c ? Math.atan2(c.y - core.y, c.x - core.x) : Math.PI / 2;
+    at = portalSpot(R, core, base + (Math.random() < 0.5 ? 1.1 : -1.1));
+  }
+  const q = openPortal(R, at.x, at.y, core);
   for (let i = 0; i < n; i++) {
-    const a = (i / n) * Math.PI * 2 + Math.random() * 0.5, d = mkDefender(R, R.defenders.length, ox + Math.cos(a) * rr, oy + Math.sin(a) * rr);
+    const d = mkDefender(R, R.defenders.length + q.queue.length, at.x, at.y);
     d.alertT = 40; d.alertPoint = goal; d.reinf = true; d.team = tag;
     if (f > 1) { d.hp = d.maxHp = Math.max(1, Math.round(d.maxHp * f)); d.dmg *= f; }
     if (f >= STAGE_TUNE.team.minF) { d.type = 'bulwark'; d.scale = 1.15; d.heavy = true; } // a heavy team reads heavy
@@ -9716,21 +9794,24 @@ function stageTeam(R, n, goal, tag, f, from) {
     }
     { const e = defLook(R, d); if (e) d.type = e.mesh; } // an alien team: the faction's own runners (heavies when sized up)
     if (rosterOf(R)) applyAlienUnitTraits(R, d);
-    R.defenders.push(d);
+    // where this troop charges to: its place round the gate the team used to appear at, else round the core
+    const via = from && from.via;
+    behindPortal(R, q, d, via ? clearSpot(R, via.x + Math.cos(i / n * Math.PI * 2) * 1.6, via.y + Math.sin(i / n * Math.PI * 2) * 1.6, UNIT_R) : ringPlace(R, core, i, n));
   }
   return n;
 }
-// The purge team's gates: STAGE_TUNE.purge.dist m out from the core, round the far side from the squads' landing points.
+// The purge team's gates: at the edge of the base (portalSpot), round the far side from the squads' landing points.
 // One gate opposite them, or `groups` gates `spread` radians apart either side of that point.
 function purgeGates(R, core) {
   const P = STAGE_TUNE.purge, g = Math.max(1, Math.round(P.groups || 1));
   let lx = 0, ly = 0, k = 0;
   for (const sq of R.squads) if (sq.state !== 'orbit') { lx += sq.dropX; ly += sq.dropY; k++; }
   const a = k && Math.hypot(lx, ly) > 0.5 ? Math.atan2(ly / k - core.y, lx / k - core.x) + Math.PI : Math.PI / 2;
-  const d = Math.min((R.arenaR || 14) * 0.8, core.r + (P.dist || 9)), out = [];
+  const out = [], d = Math.min((R.arenaR || 14) * 0.8, core.r + (P.dist || 9));
   for (let i = 0; i < g; i++) {
     const ai = a + (g > 1 ? (i / (g - 1) - 0.5) * (P.spread || 0) : 0);
-    out.push(clearSpot(R, core.x + Math.cos(ai) * d, core.y + Math.sin(ai) * d, 0.6));
+    const at = portalSpot(R, core, ai);
+    out.push({ x: at.x, y: at.y, via: clearSpot(R, core.x + Math.cos(ai) * d, core.y + Math.sin(ai) * d, 0.6) });
   }
   return out;
 }
@@ -9758,7 +9839,7 @@ function enterStage(s, R, id, quiet) {
         if (R.faction === 'mycelia') {
           for (const b of R.buildings) if (!b.destroyed && !b.converted && b.hp < b.maxHp) b.hp = Math.min(b.maxHp, b.hp + b.maxHp * fr.healPct);
           R.fx.push({ kind: 'order', x: core.x, y: core.y, text: 'SPORE BLOOM · HEART EXPOSED', color: fr.color, t: 2.2, maxT: 2.2 });
-          raidEvent(R, 'stage', 'Spore Spires down · Spore Bloom!', { sub: `Brood structures mend +${Math.round(fr.healPct * 100)}% HP · ${n} regenerating ${fr.unitLabel} erupt from the Heart`, stage: id, x: core.x, y: core.y });
+          raidEvent(R, 'stage', 'Spore Spires down · Spore Bloom!', { sub: `Brood structures mend +${Math.round(fr.healPct * 100)}% HP · ${n} regenerating ${fr.unitLabel} erupt through a portal at the edge`, stage: id, x: core.x, y: core.y });
         } else if (R.faction === 'archon') {
           for (const b of R.buildings) if (!b.destroyed && !b.converted && (b.dmg > 0 || b.isCore)) {
             b.shieldMax = Math.max(b.shieldMax || 0, Math.round(b.maxHp * fr.shieldPct));
@@ -9776,7 +9857,7 @@ function enterStage(s, R, id, quiet) {
         }
       } else {
         R.fx.push({ kind: 'order', x: core.x, y: core.y, text: 'LOCKDOWN · FIREWALL UP', color: '#ff6b6b', t: 2.0, maxT: 2.0 });
-        raidEvent(R, 'stage', 'Masts down · the firewall is exposed', { sub: `Lockdown: ${n ? `${n} ${tm.f >= STAGE_TUNE.team.minF ? 'heavies sized to your fleet' : 'conscripts'} leave the core` : 'the core seals its doors'}${R.pulse ? ' · its purge pulse is online' : ''}`, stage: id, x: core.x, y: core.y });
+        raidEvent(R, 'stage', 'Masts down · the firewall is exposed', { sub: `Lockdown: ${n ? `${n} ${tm.f >= STAGE_TUNE.team.minF ? 'heavies sized to your fleet' : 'conscripts'} come through a portal at the edge` : 'the core seals its doors'}${R.pulse ? ' · its purge pulse is online' : ''}`, stage: id, x: core.x, y: core.y });
       }
     }
   } else if (id === 'uplink') {
@@ -9792,7 +9873,7 @@ function enterStage(s, R, id, quiet) {
       let more = 0;
       if (n) {
         const later = [];
-        for (let i = 1, left = tm.n - n; i < gates.length && left > 0; i++) { const m = Math.min(per, left); left -= m; more += m; later.push({ at: (R.t || 0) + (STAGE_TUNE.purge.gap || 0) * i, n: m, f: tm.f, x: gates[i].x, y: gates[i].y }); }
+        for (let i = 1, left = tm.n - n; i < gates.length && left > 0; i++) { const m = Math.min(per, left); left -= m; more += m; later.push({ at: (R.t || 0) + (STAGE_TUNE.purge.gap || 0) * i, n: m, f: tm.f, x: gates[i].x, y: gates[i].y, via: gates[i].via }); }
         if (later.length) R.purgeNext = later;
       }
       const fr = FACTION_RESPONSE[R.faction];
@@ -11273,6 +11354,7 @@ function completeOverwrite(s, R) {
   R.status = 'victory';
   R.overwritten = true;
   R.stage = 'done';
+  shutPortals(R);
   if (core) {
     core.hp = core.maxHp;
     convertBuilding(s, R, core);
@@ -11305,7 +11387,7 @@ function heartStand(s, R, core) {
   let more = 0;
   if (n) {
     const later = [];
-    for (let i = 1, left = tm.n - n; i < gates.length && left > 0; i++) { const m = Math.min(per, left); left -= m; more += m; later.push({ at: (R.t || 0) + (STAGE_TUNE.purge.gap || 0) * i, n: m, f: tm.f, x: gates[i].x, y: gates[i].y }); }
+    for (let i = 1, left = tm.n - n; i < gates.length && left > 0; i++) { const m = Math.min(per, left); left -= m; more += m; later.push({ at: (R.t || 0) + (STAGE_TUNE.purge.gap || 0) * i, n: m, f: tm.f, x: gates[i].x, y: gates[i].y, via: gates[i].via }); }
     if (later.length) R.purgeNext = later;
   }
   if (R.test) return;
@@ -11323,7 +11405,7 @@ function witherBuilding(s, R, b) {
 }
 function razeHeart(s, R, core) {
   if (R.winPct == null) R.winPct = ratingLivePct(R);
-  R.status = 'victory'; R.razed = true; R.stage = 'done';
+  R.status = 'victory'; R.razed = true; R.stage = 'done'; shutPortals(R);
   delete R.purgeNext;
   core.destroyed = true; core.hp = 0; core.hijackT = 0;
   R.destroyedCount++;
@@ -11472,12 +11554,14 @@ function hitBuilding(s, R, b, dmg, src, vsShield, at) {
           const c = squadCentroid(R) || { x: b.x, y: b.y };
           const fr = FACTION_RESPONSE[R.faction];
           if (Array.isArray(R.defenders)) {
+            // out beyond the fallen core, at the edge of the base
+            const at = portalSpot(R, b, Math.hypot(b.x, b.y) > 0.5 ? Math.atan2(b.y, b.x) : Math.random() * Math.PI * 2);
+            const q = openPortal(R, at.x, at.y, c);
             for (let si = 0; si < surgeN; si++) {
-              const ang = (si / surgeN) * Math.PI * 2;
-              const sd = mkDefender(R, R.defenders.length, b.x + Math.cos(ang) * (b.r + 1.2), b.y + Math.sin(ang) * (b.r + 1.2));
+              const sd = mkDefender(R, R.defenders.length + q.queue.length, at.x, at.y);
               sd.alertT = 25; sd.alertPoint = { x: c.x, y: c.y, stopAt: 1.5 }; sd.surge = R.coresDown;
               if (fr && fr.speedMul) sd.speed *= fr.speedMul;
-              R.defenders.push(sd);
+              behindPortal(R, q, sd, ringPlace(R, b, si, surgeN));
             }
           }
           R.fx.push({ kind: 'boom', x: b.x, y: b.y, text: parts.join(' · '), color: '#3ee08f', t: 1.8, maxT: 1.8 });
@@ -12270,6 +12354,24 @@ function wayHome(R, ship) {
     for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) { if (!i && !j) continue; const x = cx + i, y = cy + j; if (x < 0 || y < 0 || x >= n || y >= n) continue; const e = y * n + x; if (shut[e] || (i && j && (shut[cy * n + x] || shut[y * n + cx]))) continue; const d = k + (i && j ? 14 : 10); if (d < D[e]) { D[e] = d; (Q[d] || (Q[d] = [])).push(e); } } } }
   return W.by[ship.id] = { D, n, at, cell, shut };
 }
+// The same map toward a place by a core, for troops charging in from a portal at the base's edge (ruling 485-A): without it
+// they walk into the back of a building and stall there. Made again when a structure falls.
+const inWays = new WeakMap();
+function wayIn(R, to) {
+  const sig = R.buildings.reduce((n, b) => n + (b.destroyed ? 1 : 0), 0);
+  let W = inWays.get(R);
+  if (!W || W.sig !== sig) inWays.set(R, W = { sig, by: {} });
+  const key = to.x + ',' + to.y;
+  if (W.by[key]) return W.by[key];
+  const half = (R.arenaR || 14) + 9, n = Math.ceil(2 * half / WAY), D = new Float32Array(n * n).fill(Infinity), shut = new Uint8Array(n * n), at = i => (i + 0.5) * WAY - half, cell = v => clamp(Math.floor((v + half) / WAY), 0, n - 1);
+  const close = (x, y, r, f) => { for (let j = cell(y - r); j <= cell(y + r); j++) for (let i = cell(x - r); i <= cell(x + r); i++) if (f(at(i), at(j))) shut[j * n + i] = 1; };
+  for (const b of R.buildings) if (!b.destroyed) close(b.x, b.y, b.r + UNIT_R, (x, y) => Math.hypot(x - b.x, y - b.y) < b.r + UNIT_R + 0.1);
+  for (const o of R.obstacles || []) if (o) close(o.x, o.y, Math.max(o.w || 0, o.h || 0, 2 * (o.r || 0)) / 2 + 1, (x, y) => !!pointInObstacle({ obstacles: [o] }, x, y, UNIT_R + 0.1));
+  const c0 = cell(to.y) * n + cell(to.x), Q = [[c0]]; D[c0] = 0; shut[c0] = 0;
+  for (let k = 0; k < Q.length; k++) { const L = Q[k]; if (!L) continue; for (const c of L) { if (D[c] !== k) continue; const cx = c % n, cy = (c - cx) / n;
+    for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) { if (!i && !j) continue; const x = cx + i, y = cy + j; if (x < 0 || y < 0 || x >= n || y >= n) continue; const e = y * n + x; if (shut[e] || (i && j && (shut[cy * n + x] || shut[y * n + cx]))) continue; const d = k + (i && j ? 14 : 10); if (d < D[e]) { D[e] = d; (Q[d] || (Q[d] = [])).push(e); } } } }
+  return W.by[key] = { D, n, at, cell, shut };
+}
 // where to run next: straight at the ramp when nothing is in between, else the furthest cell of the way that can be seen from here
 function nextStep(G, m, gx, gy) {
   if (!G) return { x: gx, y: gy };
@@ -12838,7 +12940,7 @@ function tickRaid(s, dt) {
   if (Array.isArray(R.purgeNext) && R.purgeNext.length && R.status === 'active') {
     const pc = R.buildings.find(b => b.isCore && !b.destroyed && !b.converted);
     while (R.purgeNext.length && R.t >= R.purgeNext[0].at) {
-      const G = R.purgeNext.shift(), n = pc ? stageTeam(R, G.n, { x: pc.x, y: pc.y, stopAt: pc.r + 1.6 }, 'purge', G.f, { x: G.x, y: G.y }) : 0;
+      const G = R.purgeNext.shift(), n = pc ? stageTeam(R, G.n, { x: pc.x, y: pc.y, stopAt: pc.r + 1.6 }, 'purge', G.f, { x: G.x, y: G.y, via: G.via }) : 0;
       if (!n || R.test) continue;
       const fr = FACTION_RESPONSE[R.faction], label = fr ? fr.unitLabel : (G.f >= STAGE_TUNE.team.minF ? 'heavies' : 'conscripts');
       R.fx.push({ kind: 'print', x: G.x, y: G.y, text: `${fr ? fr.name.toUpperCase() : 'PURGE TEAM'} +${n}`, color: fr ? fr.color : '#ff3f5a', t: 1.6, maxT: 1.6 });
@@ -12877,10 +12979,14 @@ function tickRaid(s, dt) {
   }
   // Drop countdowns (8 Dec 2026): game time, watched or not. A drop at 0 lands its troops; a jammed one was already removed
   if (Array.isArray(R.drops) && R.drops.length) {
-    for (const dp of R.drops) dp.t -= dt;
+    for (const dp of R.drops) {
+      dp.t -= dt;
+      if (dp.t > 0 && dp.t <= PORTAL_TUNE.open && !(R.portals || []).some(p => p.drop === dp.id)) { const q = openPortal(R, dp.x, dp.y, dp.goal); q.drop = dp.id; q.hold = true; }
+    }
     const landed = R.drops.filter(dp => dp.t <= 0);
     if (landed.length) { R.drops = R.drops.filter(dp => dp.t > 0); for (const dp of landed) spawnDrop(R, dp); }
   }
+  tickPortals(R, dt);
   if (R.defenders.length > 40) R.defenders = R.defenders.filter(d => d.hp > 0);
 
   const alive = R.buildings.filter(b => raidFoeable(b));
@@ -13474,6 +13580,11 @@ function tickRaid(s, dt) {
     }
     const frenzyMul = d.frenzyT > 0 ? 1.25 : 1.0;
     const walk = (gx, gy, stopAt, spd) => {
+      if (d.rush > 0) {   // charging in from a portal: round the buildings, not into them
+        if (Math.hypot(gx - d.x, gy - d.y) <= stopAt) return true;
+        const to = nextStep(d.rushTo ? wayIn(R, d.rushTo) : null, d, gx, gy);
+        if (to.x !== gx || to.y !== gy) { gx = to.x; gy = to.y; stopAt = 0; }
+      }
       const dx = gx - d.x, dy = gy - d.y, dist = Math.hypot(dx, dy);
       if (dist <= stopAt) return true;
       const step = Math.min(dist - stopAt, d.speed * (spd || 1) * frenzyMul * defSpdDaily * dt);
@@ -13526,11 +13637,18 @@ function tickRaid(s, dt) {
     if (T.charge) d.chargeCd = (d.chargeCd == null ? 3 : d.chargeCd) - dt;
     const ringCall = R.uplink && !T.holdPost;
     const alert = d.alertT > 0 ? d.alertPoint : null;
-    const best = pickAlienTarget(R, d, visible);
+    // a portal team still on its charge (PORTAL_TUNE.rush): it closes first and fires once it is at the core's rim
+    let charging = d.rush > 0 && !!d.rushTo;
+    if (charging) {
+      d.rush -= dt;
+      if (d.rush <= 0 || Math.hypot(d.rushTo.x - d.x, d.rushTo.y - d.y) <= 0.7) { d.rush = 0; charging = false; }
+    }
+    const best = charging ? null : pickAlienTarget(R, d, visible);
     // The purge team (UPLINK_TUNE.contest, 7 Dec 2026) rushes into the uplink ring and holds a spot inside it, shooting
     // whatever is in range, so the uplink stalls until it is cleared. It used to stop 7 m out and shoot from there.
     const anchor = d.team === 'purge' && R.uplink && d.alertPoint ? d.alertPoint : null;
-    if (anchor && Math.hypot(d.x - anchor.x, d.y - anchor.y) > (anchor.stopAt || 0) + 0.3) walk(anchor.x, anchor.y, anchor.stopAt || 0);
+    if (charging) walk(d.rushTo.x, d.rushTo.y, 0.5, PORTAL_TUNE.rush);
+    else if (anchor && Math.hypot(d.x - anchor.x, d.y - anchor.y) > (anchor.stopAt || 0) + 0.3) walk(anchor.x, anchor.y, anchor.stopAt || 0);
     if (best) {
       const dx = best.x - d.x, dy = best.y - d.y, dist = Math.hypot(dx, dy);
       // Brood Sicklekin leap lunge onto Medics/Snipers (3.5-7.5m)
@@ -13650,7 +13768,7 @@ function tickRaid(s, dt) {
     } else if (uid === 'gnomon') {
       d.beamT = 0; d.beamTargetId = null;
     }
-    if (best || anchor) continue;
+    if (best || anchor || charging) continue;
     if (ringCall) {
       const gx = R.uplink.x - d.x, gy = R.uplink.y - d.y, gd = Math.hypot(gx, gy);
       if (gd > R.uplink.radius * 0.6) walk(R.uplink.x, R.uplink.y, R.uplink.radius * 0.6);
@@ -14102,7 +14220,7 @@ function raidHurtTop(R) {
 // that had already fallen, while the purge team wiped the squads at the uplink).
 const HURT_LESSONS = {
   purge: 'The purge team rushed the uplink ring when the core broke and stalled it. Have every squad at the ring before the core falls, and a Blackout ready: it stuns the team for 5 s.',
-  lock: 'The lockdown team leaves the core when the last mast falls. Gather your squads before you topple it, and keep a Blackout ready: it stuns the team for 5 s.',
+  lock: 'The lockdown team comes through a portal when the last mast falls. Gather your squads before you topple it, and keep a Blackout ready: it stuns the team for 5 s.',
   pulse: 'The core\'s purge pulse did the most damage. When its red ring charges, Move your squads out of it, then Hold: they keep shooting from outside it. A Blackout on the core holds the pulse.',
 };
 function raidLesson(R) {
@@ -17071,7 +17189,7 @@ root.SNS = {
   BASE_PLATEAU_R, SKIRM_TUNE, skirmRing, siegeCampSpot,
   BASE_TURRETS, BASE_MINERALS, BASE_GEYSERS, ventBank, ventBlock, VENT_RING_R, VENT_BANK_OFF, VENT_BANK_R, VENT_GUARD, seededOutpostNodes, LODE_TUNE, LODE_V, lodeSpine, LODE_APRON, LODE_CUT, LODE_REACH, lodeField, outpostLodes, yardBlock, UNIT_COMBAT, BROADCASTS, RAID_BUILDINGS, STAGES, BASE_ENGINES,
   genTestBases, findBase, TEST_LADDER,
-  KERROS_BASES: WORLD_TEMPLATES.length, WORLD_TEMPLATES, mapTutorialLock, GALAXY_DMG_CAP, AUTOPILOT_TRIALS, autopilotRaid, autopilotOdds, readStep, realRead, medicWay, sortiePick, FACTION_RAID, FACTION_AURA, ALIEN_POSTURE, initFactionRaid, tickShields, taxMonoliths, pickAutoTarget, ringAuraMasts, overchargeNull, scaleMix, leverOptions, bandOdds, bandOf, fmtAmt, lootText, raiseAlarm, REINFORCE_TUNE, DROP_TUNE, jamDrop, BAND_TUNE, raidBandInfo, raidBand, ECHO_TUNE, BAND_ORDER, WALL_TUNE, echoKey, echoBlock, canEcho, startEcho, echoState, echoDuration, bringNodeOnline, SQUAD_ABILITIES, DASH_TUNE, dashTrigger, AUTO_SKILL, REINFORCE_TUNE, autoSkillFits, PRESET_ABILITY, UNIT_ABILITY, squadAbilityFor, POSTURES, hurtUnit, BASE_POSTURES, bldgRole, BLACKOUT_TUNE, BROADCASTS, BASE_SHIFT, BASE_MAST_AT, POSTURE_AT, BUDGET_FIX, BASE_PLATE, PLATE_TUNE, SEAL_TUNE, CLUMP_TUNE, clumpMul, plateAt, insuredBy, hitBuilding, SIGNAL_TUNE, SALVAGE_TUNE, signalSalvage, RANK, faceSquad, facingFoe, LAND_TUNE, bayGap, printBays, landingBay, bayArcs, UPLINK_TUNE, MAX_BEACONS, BEACON_BUBBLE, WORLD_GEN, BASE_STATIC,
+  KERROS_BASES: WORLD_TEMPLATES.length, WORLD_TEMPLATES, mapTutorialLock, GALAXY_DMG_CAP, AUTOPILOT_TRIALS, autopilotRaid, autopilotOdds, readStep, realRead, medicWay, sortiePick, FACTION_RAID, FACTION_AURA, ALIEN_POSTURE, initFactionRaid, tickShields, taxMonoliths, pickAutoTarget, ringAuraMasts, overchargeNull, scaleMix, leverOptions, bandOdds, bandOf, fmtAmt, lootText, raiseAlarm, REINFORCE_TUNE, DROP_TUNE, PORTAL_TUNE, portalSpot, tickPortals, jamDrop, BAND_TUNE, raidBandInfo, raidBand, ECHO_TUNE, BAND_ORDER, WALL_TUNE, echoKey, echoBlock, canEcho, startEcho, echoState, echoDuration, bringNodeOnline, SQUAD_ABILITIES, DASH_TUNE, dashTrigger, AUTO_SKILL, REINFORCE_TUNE, autoSkillFits, PRESET_ABILITY, UNIT_ABILITY, squadAbilityFor, POSTURES, hurtUnit, BASE_POSTURES, bldgRole, BLACKOUT_TUNE, BROADCASTS, BASE_SHIFT, BASE_MAST_AT, POSTURE_AT, BUDGET_FIX, BASE_PLATE, PLATE_TUNE, SEAL_TUNE, CLUMP_TUNE, clumpMul, plateAt, insuredBy, hitBuilding, SIGNAL_TUNE, SALVAGE_TUNE, signalSalvage, RANK, faceSquad, facingFoe, LAND_TUNE, bayGap, printBays, landingBay, bayArcs, UPLINK_TUNE, MAX_BEACONS, BEACON_BUBBLE, WORLD_GEN, BASE_STATIC,
   INTERCEPTS, INTERCEPT_ORDER, NODE_INTERCEPT, MAX_DECODE, interceptBonus, decodeNeed, decodeIntercept, grantIntercept, ensureIntercepts,
   WORKSHOP, WORKSHOP_BY_ID, workshopCost, workshopCostN, buyWorkshop, workshopAffordN, autoBench, WS_TIER, wsTierMul, wsEff,
   BRANCHES, RESEARCH_SUBS, researchNext, researchIsNew, markResearchSeen, researchSealed, researchCostMul, researchLevel, researchTime, researchReqMet, researchBlock, startResearch, rushResearch, rushCost, cancelResearch, labThreads, labQueueCap, tickLab, ensureLab, pipeDiagnose,

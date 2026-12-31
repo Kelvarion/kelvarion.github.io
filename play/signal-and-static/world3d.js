@@ -259,6 +259,7 @@ function disposeTree(root) {
 function retireMat(m) { return m; }
 
 // ---------------------------------------------------------------- procedural canvas textures (zero external asset cost!)
+function dropTex(key) { const t = texCache[key]; if (t) { t.dispose(); delete texCache[key]; } }
 function makeCanvasTex(key, w, h, drawFn, repeat) {
   if (texCache[key]) return texCache[key];
   const sc = !hiQ() && w >= 512 ? 0.5 : 1;
@@ -515,10 +516,13 @@ function getBiomeTerrainTex(biome, mode = false) {
   return texture;
 }
 
+// The height picture is only the way to the normal one and is never drawn with, so it is not kept (ruling 488).
 function getBiomeTerrainNormal(biome) {
-  const id = PALETTE[biome] ? biome : 'ash';
-  const hTex = getBiomeTerrainTex(id, 'height');
-  return heightCanvasToNormalTex(`terrain_${id}_normal`, hTex.image, LOOK ? 2.7 : 2.3, 11);
+  const id = PALETTE[biome] ? biome : 'ash', key = `terrain_${id}_normal`;
+  if (texCache[key]) return texCache[key];
+  const t = heightCanvasToNormalTex(key, getBiomeTerrainTex(id, 'height').image, LOOK ? 2.7 : 2.3, 11);
+  dropTex(`terrain_${id}_height`);
+  return t;
 }
 
 // The ground's height and normal picture in strips; getBiomeTerrainNormal then finds it in the cache.
@@ -526,7 +530,16 @@ function* terrainNormalSteps(biome) {
   const id = PALETTE[biome] ? biome : 'ash';
   if (texCache[`terrain_${id}_normal`]) return;
   const hTex = getBiomeTerrainTex(id, 'height'); yield 1;
-  yield* normalTexSteps(`terrain_${id}_normal`, hTex.image, LOOK ? 2.7 : 2.3, 11); yield;
+  yield* normalTexSteps(`terrain_${id}_normal`, hTex.image, LOOK ? 2.7 : 2.3, 11);
+  dropTex(`terrain_${id}_height`); yield;
+}
+
+// Ground pictures are large (three per biome, about 30 MB with the GPU's copy): only the home ground, the last raid's and
+// the one being warmed for a chosen base stay (ruling 488). The others are painted again when that biome is next met.
+let homeGround = 'ash', lastRaidGround = null;
+function trimGround() {
+  const keep = [homeGround, lastRaidGround, WARM.ground && WARM.ground.biome];
+  for (const k in texCache) { const m = /^terrain_(.+)_(color|rough|normal)$/.exec(k); if (m && !keep.includes(m[1])) dropTex(k); }
 }
 
 function getBiomeTerrainRough(biome) {
@@ -626,11 +639,13 @@ function getArmorTex(hex, stripeHex) {
   return t;
 }
 
+// The relief is grey and takes nothing from the colours, only whether there is a stripe: two pictures serve every plate
+// (ruling 488; one per colour pair was about 100 MB after a few raids).
 function getArmorBump(hex, stripeHex) {
-  const key = 'armh_' + hex + '_' + (stripeHex || 0);
-  const texture = makeCanvasTex(key, 512, 512, (ctx, w, h) => paintArmorPlate(ctx, w, h, hex, stripeHex, true), 1);
+  const stripe = stripeHex ? 1 : 0;
+  const texture = makeCanvasTex('armh_' + stripe, 512, 512, (ctx, w, h) => paintArmorPlate(ctx, w, h, 0, stripe, true), 1);
   texture.encoding = THREE.LinearEncoding;
-  texture.userData.plate = { hex, stripe: stripeHex || 0, relief: true };
+  texture.userData.plate = { stripe, relief: true };
   return texture;
 }
 
@@ -1842,7 +1857,7 @@ function updateBaseNightVisuals(n) {
     if (m.userData.todWin) { m.emissive.setHex(0x1a5f7a).lerp(_todC1.setHex(0xffbe55), wn); m.emissiveIntensity = m.userData.todE0 + 2.8 * wn; }
     else if (m.userData.todGlow) m.emissiveIntensity = m.userData.todE0 * (1 + TOD_TUNE.baseGlow * n);
     else if (m.userData.todDome) m.emissiveIntensity = m.userData.todE0 * (1 + 1.45 * n);
-    else if (m.userData.todDomeGlass) m.emissiveIntensity = m.userData.todE0 + 1.1 * n;
+    else if (m.userData.todDomeGlass) m.emissiveIntensity = m.userData.todE0 + 0.4 * n;
   }
   if (growS.win && growS.kit && growS.kit.winMat) {
     growS.kit.winMat.color.setRGB(1.0, 1 - 0.16 * wn, 1 - 0.52 * wn);
@@ -1866,7 +1881,7 @@ function updateBaseNightVisuals(n) {
 function syncBaseNight(s) {
   const bn = baseNight;
   if (!bn || todCur.night <= 0.02) return;
-  const cols = { barracks: 0xffe2a4, hangar: 0x6ce8ff, refinery: 0xffc068, lab: 0xc89eff, dome: 0x56f0b0 };
+  const cols = { barracks: 0xffe2a4, hangar: 0x6ce8ff, refinery: 0xffc068, lab: 0x9fe4ff, dome: 0xffd9a0 };
   let sig = '';
   for (const id of bn.bldgIds) {
     const e = SNS.buildingEntry(s, id), o = baseObjs[id];
@@ -2178,6 +2193,7 @@ function prepNewModels() {
     cv.height = Math.max(1, Math.round(img.height * sc));
     cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
     tex.image = cv; tex.needsUpdate = true;
+    if (img.close) img.close();   // the full-size original is not needed again (ruling 488)
   };
   for (const n of ['hq', 'hub', 'barracks', 'pad', 'spire', 'station', 'tower']) {
     if (!models[n] || models[n].userData.prepped) continue;
@@ -2196,8 +2212,27 @@ function prepNewModels() {
       }
       paintMat(m);
       capTex(m.map); capTex(m.normalMap); capTex(m.roughnessMap); capTex(m.metalnessMap); capTex(m.emissiveMap);
+      if (n === 'hub') muteLemon(m.map);
     });
   }
+}
+// Ruling 485 (30 Dec 2026): the Extraction Hub's crane was painted lemon yellow in the model's own texture. Only those
+// swatches (bright, strongly saturated yellow) turn to a weathered ochre; the pale brass rings are left as they are.
+function muteLemon(tex) {
+  const img = tex && tex.image;
+  if (!img || !img.width || tex.userData.muted) return;
+  tex.userData.muted = true;
+  const cv = document.createElement('canvas'); cv.width = img.width; cv.height = img.height;
+  const g = cv.getContext('2d', { willReadFrequently: true }); g.drawImage(img, 0, 0);
+  const d = g.getImageData(0, 0, cv.width, cv.height), p = d.data;
+  for (let i = 0; i < p.length; i += 4) {
+    const r = p[i], gr = p[i + 1], b = p[i + 2];
+    if (r < 190 || gr < r * 0.68 || gr > r * 0.95 || b > r * 0.42) continue;
+    p[i] = r * 0.66; p[i + 1] = gr * 0.55; p[i + 2] = b * 0.5 + 6;
+  }
+  g.putImageData(d, 0, 0);
+  if (img.close) img.close();
+  tex.image = cv; tex.needsUpdate = true;
 }
 // The barracks model carries a stray pyramid cap (left from an older, taller roof) floating above the hut's ridge.
 // Fold its vertices into a point inside the hut so it disappears. Geometry is shared between clones, so do it once.
@@ -3230,7 +3265,7 @@ function makeBaseBuildingMesh(id) {
     rotor.rotation.x = Math.PI / 2; rotor.position.set(0, 1.72, 0.95); rotor.name = 'spin'; g.add(rotor);
     attachHubSmelter(g, false);
   } else if (id === 'lab') {
-    accentMat = matColor(0xc084fc, 0xc084fc, 2.3);
+    accentMat = matColor(0x38d9ff, 0x38d9ff, 2.0);
     const pad = new THREE.Mesh(new THREE.CylinderGeometry(2.8, 3.1, 0.3, 6), darkPanel);
     pad.position.y = 0.15; pad.receiveShadow = true; g.add(pad);
     const base = new THREE.Mesh(new THREE.CylinderGeometry(1.55, 2.05, 1.95, 6), bluePanel);
@@ -3252,40 +3287,15 @@ function makeBaseBuildingMesh(id) {
     pad.position.y = 0.15; pad.receiveShadow = true; g.add(pad);
     const collar = new THREE.Mesh(new THREE.CylinderGeometry(2.35, 2.45, 0.42, 20), steelPanel);
     collar.position.y = 0.5; collar.castShadow = true; g.add(collar);
-    const soil = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 2.2, 0.08, 20), matColor(0x3b2a1c));
-    soil.position.y = 0.74; g.add(soil);
-    const leafMat = new THREE.MeshStandardMaterial({ color: 0x4ade80, emissive: 0x16a34a, emissiveIntensity: 0.9, roughness: 0.6, flatShading: true });
-    const bloomMat = new THREE.MeshStandardMaterial({ color: 0xf0abfc, emissive: 0xd946ef, emissiveIntensity: 1.4, roughness: 0.4, flatShading: true });
-    leafMat.userData.todDome = true; bloomMat.userData.todDome = true;
-    const trough = new THREE.BoxGeometry(0.66, 0.27, 1.85);
-    const substrate = new THREE.BoxGeometry(0.49, 0.055, 1.67);
-    const leaf = new THREE.IcosahedronGeometry(0.19, 1), stem = new THREE.CylinderGeometry(0.035, 0.06, 0.39, 6);
-    for (const x of [-1.15, 0, 1.15]) {
-      techPart(g, trough, darkPanel, x, 0.87, 0);
-      techPart(g, substrate, soil.material, x, 1.02, 0);
-      for (const z of [-0.55, 0, 0.55]) {
-        techPart(g, stem, leafMat, x, 1.18, z).castShadow = false;
-        for (const side of [-1, 1]) {
-          const sprout = techPart(g, leaf, leafMat, x + side * 0.12, 1.34, z);
-          sprout.scale.set(1, 0.39, 0.63);
-          sprout.rotation.z = side * 0.5;
-          sprout.castShadow = false;
-        }
-        const cap = techPart(g, leaf, z === 0 ? bloomMat : leafMat, x, 1.54, z);
-        cap.scale.setScalar(0.54);
-        cap.castShadow = false;
-      }
-    }
+    greenhouseInterior(g);
     const glass = new THREE.Mesh(new THREE.SphereGeometry(2.3, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2),
-      new THREE.MeshStandardMaterial({ color: 0x9ff5d3, emissive: 0x0f766e, emissiveIntensity: 0.35, transparent: true, opacity: 0.26, roughness: 0.08, metalness: 0.1, depthWrite: false, side: THREE.DoubleSide }));
+      new THREE.MeshStandardMaterial({ color: 0xbfeede, emissive: 0x0b3b33, emissiveIntensity: 0.22, transparent: true, opacity: 0.17, roughness: 0.08, metalness: 0.1, depthWrite: false, side: THREE.DoubleSide }));
     glass.material.userData.todDomeGlass = true;
     glass.position.y = 0.7; g.add(glass);
     for (let i = 0; i < 6; i++) {
       const rib = new THREE.Mesh(new THREE.TorusGeometry(2.32, 0.055, 6, 24, Math.PI), steelPanel);
       rib.position.y = 0.7; rib.rotation.y = i * Math.PI / 6; g.add(rib);
     }
-    const band = new THREE.Mesh(new THREE.TorusGeometry(1.98, 0.06, 6, 32), accentMat);
-    band.rotation.x = Math.PI / 2; band.position.y = 1.85; g.add(band);
     const vent = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.34, 0.5, 8), steelPanel);
     vent.position.y = 3.15; g.add(vent);
     const lamp = new THREE.Mesh(new THREE.OctahedronGeometry(0.26), accentMat);
@@ -3296,6 +3306,203 @@ function makeBaseBuildingMesh(id) {
   const hit = new THREE.Mesh(new THREE.CylinderGeometry(3.4, 3.4, 4.6, 8), new THREE.MeshBasicMaterial({ visible: false }));
   hit.position.y = 2.0; hit.userData.baseId = id; g.add(hit);
   return { g, hit, accentMat };
+}
+
+// ---- The Reclamation Dome's greenhouse (ruling 485-B, 30 Dec 2026): a grated walkway, three timber troughs of dark loam
+// thick with leaves, fern fronds and groundcover, two vine trellises, potted plants and seedling flats round the rim, a
+// brass-banded nutrient tank feeding copper drip lines, and grow-light bars on brass frames under the ribs. Every solid
+// static piece goes into one vertex-coloured mesh. Each trough's buds and tendrils take the colour of the crop growing
+// in its bed (frameDomeCrops).
+const DOME_CROP_TINT = { ashroot: 0xff8a2a, voltvine: 0x22d3ee, glowcap: 0x2dd4bf, siltbloom: 0xe8a33d, ironmoss: 0x6ee7a0, choirlily: 0xf2ead2 };
+let _ghShared = null;
+function ghShared() {
+  if (_ghShared) return _ghShared;
+  const cv = document.createElement('canvas'); cv.width = cv.height = 128;
+  const c = cv.getContext('2d');
+  c.fillStyle = '#242d35'; c.fillRect(0, 0, 128, 128);
+  c.fillStyle = '#10161c';
+  for (let y = 0; y < 128; y += 16) for (let x = 0; x < 128; x += 32) c.fillRect(x + ((y / 16) % 2 ? 16 : 0) % 128 + 3, y + 5, 24, 6);
+  c.fillStyle = '#3d4a56';
+  for (let i = 0; i < 128; i += 32) { c.fillRect(i, 0, 2, 128); c.fillRect(0, i, 128, 2); }
+  const map = new THREE.CanvasTexture(cv);
+  map.wrapS = map.wrapT = THREE.RepeatWrapping; map.repeat.set(2.4, 2.4); map.encoding = THREE.sRGBEncoding; map.anisotropy = 4;
+  return (_ghShared = {
+    floor: markShared(new THREE.MeshStandardMaterial({ map, roughness: 0.78, metalness: 0.35 })),
+    solid: markShared(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.74, metalness: 0.12, flatShading: true, side: THREE.DoubleSide })),
+  });
+}
+// gathers coloured pieces into one geometry
+function ghBag() {
+  const pos = [], col = [], c = new THREE.Color(), v = new THREE.Vector3(), o = new THREE.Object3D();
+  const push = (geo, hex, x, y, z, rx, ry, rz, sx, sy, sz) => {
+    o.position.set(x, y, z); o.rotation.set(rx || 0, ry || 0, rz || 0, 'YXZ'); o.scale.set(sx == null ? 1 : sx, sy == null ? 1 : sy, sz == null ? 1 : sz); o.updateMatrix();
+    const g = geo.index ? geo.toNonIndexed() : geo, p = g.attributes.position;
+    c.setHex(hex).convertSRGBToLinear();
+    for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).applyMatrix4(o.matrix); pos.push(v.x, v.y, v.z); col.push(c.r, c.g, c.b); }
+    if (g !== geo) g.dispose();
+  };
+  const mesh = mat => {
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    if (mat.vertexColors) geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    geo.computeVertexNormals(); geo.computeBoundingSphere();
+    const m = new THREE.Mesh(geo, mat); m.receiveShadow = true; m.castShadow = false;
+    return m;
+  };
+  return { push, mesh };
+}
+function greenhouseInterior(g) {
+  const M = ghShared(), bag = ghBag();
+  let seed = 4850;
+  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647, pick = a => a[(rnd() * a.length) | 0];
+  const GREEN = [0x14532d, 0x1c6b35, 0x237a3b, 0x2f8f42, 0x3fa34d, 0x5a9e2f], DEEP = [0x0f3d24, 0x14532d, 0x1c6b35];
+  // a pointed blade, folded along its rib and drooping at the tip; its base at the origin, its length along +z
+  const leaf = new THREE.BufferGeometry();
+  { const b = [0, 0, 0], l = [-0.5, 0.09, 0.45], m = [0, 0, 0.5], r = [0.5, 0.09, 0.45], t = [0, -0.1, 1];
+    leaf.setAttribute('position', new THREE.Float32BufferAttribute([...b, ...l, ...m, ...b, ...m, ...r, ...l, ...t, ...m, ...m, ...t, ...r], 3)); }
+  const box = new THREE.BoxGeometry(1, 1, 1), cyl = new THREE.CylinderGeometry(1, 1, 1, 8), cone = new THREE.CylinderGeometry(1, 0.72, 1, 8), lump = new THREE.IcosahedronGeometry(1, 0);
+  const slab = (hex, w, h, d, x, y, z, ry, rz, rx) => bag.push(box, hex, x, y, z, rx, ry, rz, w, h, d);
+  const rod = (hex, r, len, x, y, z, rx, rz, ry) => bag.push(cyl, hex, x, y, z, rx, ry, rz, r, len, r);
+  const blade = (hex, x, y, z, len, wide, yaw, lift) => bag.push(leaf, hex, x, y, z, -lift, yaw, 0, wide, len, len);
+  // a clump: rings of blades, flatter below and more upright at the heart
+  const clump = (x, y, z, size, cols) => {
+    const n = 7 + ((rnd() * 4) | 0), turn = rnd() * 6.28;
+    for (let i = 0; i < n; i++) {
+      const up = i / n;
+      blade(pick(cols), x, y + up * size * 0.5, z, size * (1 - up * 0.45) * (0.85 + rnd() * 0.3), size * 0.55, turn + i * 2.4 + rnd() * 0.3, 0.2 + up * 1.0);
+    }
+  };
+  // a fern frond: a rib arching out, leaflets in pairs along it
+  const frond = (x, y, z, len, yaw, hex) => {
+    for (let i = 1; i <= 6; i++) {
+      const k = i / 6, d = len * k * 0.82, h = len * (1.1 * k - 0.72 * k * k), w = len * 0.3 * (1 - k * 0.65);
+      const px = x + Math.sin(yaw) * d, pz = z + Math.cos(yaw) * d;
+      for (const side of [-1, 1]) blade(hex, px, y + h, pz, w, w * 0.55, yaw + side * 1.15, 0.12);
+      if (i === 6) blade(hex, px, y + h, pz, w * 1.4, w * 0.6, yaw, 0.1);
+    }
+  };
+
+  // ---- the walkway: a grated deck with a brass kerb
+  const floor = new THREE.Mesh(new THREE.CylinderGeometry(2.22, 2.22, 0.08, 28), M.floor);
+  floor.position.y = 0.74; floor.receiveShadow = true; g.add(floor);
+  bag.push(new THREE.TorusGeometry(2.14, 0.035, 5, 40), 0x8a6a34, 0, 0.8, 0, Math.PI / 2, 0, 0);
+
+  // ---- three troughs of loam with timber sides and brass corners
+  const TROUGH_X = [-1.14, 0, 1.14], TOP = 1.05, bedMats = [];
+  TROUGH_X.forEach((x, ti) => {
+    const len = ti === 1 ? 2.3 : 1.85;
+    for (const side of [-1, 1]) {
+      slab(0x6d4a2c, 0.07, 0.29, len, x + side * 0.31, 0.92, 0);
+      slab(0x5a3c24, 0.69, 0.29, 0.07, x, 0.92, side * (len / 2 - 0.02));
+      slab(0x8d6237, 0.09, 0.035, len + 0.03, x + side * 0.31, 1.07, 0);
+      for (const end of [-1, 1]) slab(0xb98f45, 0.1, 0.34, 0.1, x + side * 0.315, 0.93, end * (len / 2 - 0.015));
+    }
+    slab(0x231509, 0.56, 0.2, len - 0.08, x, 0.93, 0);
+    for (let i = 0; i < 16; i++) {   // lumps and moss on the soil
+      const moss = i % 4 === 0;
+      bag.push(lump, moss ? pick([0x2e4a1c, 0x3b5a22]) : pick([0x2f1d0f, 0x1b0f07, 0x3a2614]), x + (rnd() - 0.5) * 0.46, TOP - 0.02, (rnd() - 0.5) * (len - 0.2), rnd(), rnd() * 6, rnd(), 0.05 + rnd() * 0.05, moss ? 0.02 : 0.035, 0.05 + rnd() * 0.05);
+    }
+    // the crop: tall leaf clumps with fern and groundcover between, and the crop's own buds and tendrils
+    const buds = ghBag(), mat = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0x000000, roughness: 0.5, metalness: 0.1, flatShading: true });
+    bedMats.push(mat);
+    const n = ti === 1 ? 5 : 4;
+    for (let i = 0; i < n; i++) {
+      const z = -len / 2 + 0.25 + (i * (len - 0.5)) / (n - 1), px = x + (rnd() - 0.5) * 0.14;
+      const size = (ti === 1 ? 0.42 : 0.34) * (0.82 + rnd() * 0.36);
+      rod(0x2b5a2a, 0.022, size * 0.9, px, TOP + size * 0.4, z, 0, (rnd() - 0.5) * 0.25);
+      clump(px, TOP, z, size, GREEN);
+      clump(px + (rnd() - 0.5) * 0.08, TOP + size * 0.55, z, size * 0.62, GREEN);
+      for (let j = 0; j < 4; j++) {
+        const a = rnd() * 6.28, h = TOP + size * (0.55 + rnd() * 0.6);
+        buds.push(lump, 0xffffff, px + Math.cos(a) * size * 0.34, h, z + Math.sin(a) * size * 0.34, 0, a, 0, 0.032, 0.05, 0.032);
+      }
+      // a curling tendril
+      const ta = rnd() * 6.28;
+      for (let j = 0; j < 6; j++) {
+        const q = j / 6, cr = 0.07 * (1 - q * 0.6);
+        buds.push(box, 0xffffff, px + Math.cos(ta) * (size * 0.4 + q * 0.06) + Math.cos(j * 1.3) * cr, TOP + size * 0.5 + q * 0.2, z + Math.sin(ta) * (size * 0.4 + q * 0.06) + Math.sin(j * 1.3) * cr, 0, -j * 1.3, 0.5, 0.016, 0.016, 0.075);
+      }
+    }
+    for (let i = 0; i < 9; i++) {
+      const z = (rnd() - 0.5) * (len - 0.3), side = i % 2 ? 1 : -1;
+      if (i % 3 === 0) frond(x, TOP, z, 0.34 + rnd() * 0.14, side * Math.PI / 2 + (rnd() - 0.5) * 1.1, pick(GREEN));
+      else clump(x + side * 0.19, TOP - 0.01, z, 0.14 + rnd() * 0.07, DEEP);
+    }
+    g.add(buds.mesh(mat));
+    // the drip line over the bed: a copper pipe on short stakes, a dripper at each stake
+    rod(0xb87333, 0.017, len, x - 0.21, 1.17, 0, Math.PI / 2, 0);
+    for (let i = 0; i < 4; i++) { const z = -len / 2 + 0.2 + (i * (len - 0.4)) / 3; rod(0x8a5a2b, 0.012, 0.13, x - 0.21, 1.11, z); bag.push(lump, 0xd99a5b, x - 0.21, 1.165, z, 0, 0, 0, 0.03, 0.03, 0.03); }
+  });
+
+  // ---- the manifold at the back and the nutrient tank that feeds it
+  rod(0xb87333, 0.025, 2.3, -0.02, 1.17, -1.0, 0, Math.PI / 2);
+  { const tx = 0.6, tz = -1.66;
+    rod(0x78909c, 0.21, 0.68, tx, 1.14, tz);
+    for (const y of [0.9, 1.14, 1.38]) bag.push(new THREE.TorusGeometry(0.215, 0.022, 5, 18), 0xc59a48, tx, y, tz, Math.PI / 2, 0, 0);
+    bag.push(new THREE.SphereGeometry(0.21, 10, 5, 0, Math.PI * 2, 0, Math.PI / 2), 0x90a4ae, tx, 1.48, tz, 0, 0, 0, 1, 0.6, 1);
+    rod(0xc59a48, 0.035, 0.1, tx, 1.65, tz);
+    slab(0x67e8f9, 0.04, 0.34, 0.015, tx, 1.15, tz + 0.218);
+    rod(0xb87333, 0.025, 0.66, tx, 1.17, -1.33, Math.PI / 2, 0);
+  }
+
+  // ---- two trellises against the back ribs with climbing vine
+  for (const a of [-2.3, -0.84]) {
+    const cx = Math.cos(a) * 1.78, cz = Math.sin(a) * 1.78, yaw = Math.atan2(-cx, -cz), ux = Math.cos(yaw), uz = -Math.sin(yaw);
+    for (const o of [-0.3, 0, 0.3]) rod(0x9a7a44, 0.016, o ? 1.1 : 1.24, cx + ux * o, o ? 1.33 : 1.4, cz + uz * o);
+    for (const y of [1.15, 1.5, 1.84]) slab(0x9a7a44, 0.64, 0.025, 0.025, cx, y, cz, yaw);
+    for (let i = 0; i < 26; i++) {
+      const k = i / 26, o = Math.sin(k * 13) * 0.24 + (rnd() - 0.5) * 0.1;
+      blade(pick(GREEN), cx + ux * o - Math.sin(-yaw) * 0.02, 0.86 + k * 1.14, cz + uz * o, 0.13 + rnd() * 0.07, 0.11, yaw + (rnd() - 0.5) * 2.2, -0.2 + rnd() * 0.7);
+    }
+  }
+
+  // ---- round the rim: potted plants and seedling flats
+  for (const [a, kind] of [[2.62, 0], [3.55, 1], [-1.57 - 0.42, 0], [0.55, 0], [-0.38, 1], [1.2, 0], [1.94, 0]]) {
+    const px = Math.cos(a) * 1.86, pz = Math.sin(a) * 1.86;
+    if (kind === 0) {
+      const big = 0.85 + rnd() * 0.3;
+      bag.push(cone, 0x9a4f2c, px, 0.78 + 0.11 * big, pz, 0, 0, 0, 0.14 * big, 0.22 * big, 0.14 * big);
+      rod(0x231509, 0.12 * big, 0.02, px, 0.78 + 0.22 * big, pz);
+      clump(px, 0.79 + 0.22 * big, pz, 0.24 * big, GREEN);
+    } else {
+      const yaw = Math.atan2(-px, -pz), ux = Math.cos(yaw), uz = -Math.sin(yaw);
+      slab(0x37474f, 0.52, 0.09, 0.24, px, 0.83, pz, yaw);
+      slab(0x231509, 0.46, 0.03, 0.18, px, 0.88, pz, yaw);
+      for (let i = 0; i < 4; i++) { const o = -0.165 + i * 0.11; clump(px + ux * o, 0.88, pz + uz * o, 0.075, [0x3fa34d, 0x5a9e2f, 0x7cb342]); }
+    }
+  }
+
+  // ---- grow lights on brass frames under the ribs, a misting ring above them
+  const lamps = ghBag(), lampMat = new THREE.MeshStandardMaterial({ color: 0x3a2a12, emissive: 0xffb45a, emissiveIntensity: 0.62, roughness: 0.6 });
+  lampMat.userData.todDome = true;
+  for (const x of [-0.6, 0.6]) {
+    for (const o of [-0.11, 0.11]) slab(0xa9822f, 0.022, 0.022, 1.62, x + o, 2.3, 0);
+    for (const z of [-0.81, 0.81]) { slab(0xa9822f, 0.26, 0.022, 0.022, x, 2.3, z); rod(0x6b7280, 0.008, 0.42, x, 2.5, z); }
+    lamps.push(box, 0xffffff, x, 2.27, 0, 0, 0, 0, 0.13, 0.04, 1.46);
+  }
+  g.add(lamps.mesh(lampMat));
+  bag.push(new THREE.TorusGeometry(1.66, 0.016, 5, 48), 0xb87333, 0, 2.2, 0, Math.PI / 2, 0, 0);
+  for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4 + 0.3; bag.push(lump, 0xd99a5b, Math.cos(a) * 1.66, 2.17, Math.sin(a) * 1.66, 0, 0, 0, 0.03, 0.045, 0.03); }
+
+  g.add(bag.mesh(M.solid));
+  for (const q of [leaf, box, cyl, cone, lump]) q.dispose();
+  g.userData.bedMats = bedMats;
+  tintDomeBeds(bedMats, ['ashroot']);
+}
+// each trough shows the crop of one bed (they go round the beds there are)
+function tintDomeBeds(mats, strains) {
+  mats.forEach((m, i) => {
+    const hex = DOME_CROP_TINT[strains[i % strains.length]] || DOME_CROP_TINT.ashroot;
+    m.color.setHex(hex).convertSRGBToLinear(); m.emissive.setHex(hex).convertSRGBToLinear(); m.emissiveIntensity = 0.35;
+  });
+}
+let domeCropKey = '';
+function frameDomeCrops(s) {
+  const o = baseObjs.dome, mats = o && o.g && o.g.userData.bedMats;
+  if (!mats || !s.dome || !Array.isArray(s.dome.beds) || !s.dome.beds.length) return;
+  const strains = s.dome.beds.map(b => b.strain), key = o.g.id + ':' + strains.join();
+  if (key === domeCropKey) return;
+  domeCropKey = key; tintDomeBeds(mats, strains);
 }
 
 function makeOutpostRelay() {
@@ -4291,6 +4498,7 @@ function oreBedMesh(Y) {
   for (const L of Y.lodes) { x0 = Math.min(x0, L.m.x); x1 = Math.max(x1, L.m.x); z0 = Math.min(z0, L.m.z); z1 = Math.max(z1, L.m.z); }
   const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, side = Math.max(x1 - x0, z1 - z0) + 5.2, N = 1024;
   const key = 'oreBed6_' + Y.lodes.map(L => L.m.x.toFixed(1) + ',' + L.m.z.toFixed(1)).join(';');
+  for (const k in texCache) if (k !== key && k.startsWith('oreBed6_')) dropTex(k);   // one field is on screen at a time
   const tex = makeCanvasTex(key, N, N, ctx => {
     const px = v => (v - cx + side / 2) / side * N, pz = v => (v - cz + side / 2) / side * N, ps = v => v / side * N;
     const rr = rnd(9311 + Y.lodes.length);
@@ -7111,7 +7319,7 @@ function unitPartLook(m) {
     base = new THREE.Color(pl.hex); stripe = pl.stripe ? new THREE.Color(pl.stripe) : _black;
     if (m.bumpMap) {
       const bp = m.bumpMap.userData && m.bumpMap.userData.plate;
-      if (!bp || bp.hex !== pl.hex || bp.stripe !== pl.stripe || m.bumpScale > 0.1) return null;
+      if (!bp || !bp.relief || !bp.stripe !== !pl.stripe || m.bumpScale > 0.1) return null;
       bump = m.bumpScale;
     }
   } else if (m.bumpMap) return null;
@@ -7872,6 +8080,7 @@ function applyQuality() {
   renderer.shadowMap.needsUpdate = true;
   if (sun) {
     sun.castShadow = shadows;
+    if (!shadows && sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; }   // shadows off: its picture goes too
     if (shadows && sun.shadow.mapSize.x !== q.shadowMap) {
       sun.shadow.mapSize.set(q.shadowMap, q.shadowMap);
       if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; }
@@ -8967,7 +9176,7 @@ function addWorldLabel(id, style, name, detail) {
   const title = document.createElement('b'), subtitle = document.createElement('span');
   title.textContent = name; subtitle.textContent = detail;
   label.append(title, subtitle);
-  label._sub = subtitle; label._detail = detail;
+  label._sub = subtitle; label._detail = detail; label.__view = 'world';
   label.addEventListener('click', e => { if (e.detail === 0) selectWorldPin(id); });
   labelsEl.appendChild(label);
   worldLabelEls[id] = label;
@@ -9201,6 +9410,7 @@ function baseClearR() { return basePlateau() + 9; }
 function rnd(seed) { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 function mkLabel(cls, clickable) {
   const d = document.createElement('div'); d.className = 'tag ' + cls;
+  d.__view = activeMode;
   if (clickable) d.style.pointerEvents = 'auto';
   labelsEl.appendChild(d); return d;
 }
@@ -9994,6 +10204,7 @@ function buildSector(s) {
     sectorGroup.add(hq);
   }
   setSurfaceLighting(sec.biome, false);
+  homeGround = PALETTE[sec.biome] ? sec.biome : 'ash';
   const r = rnd(s.seed ^ (sec.depth * 7919));
 
   // Detailed textured terrain with biome undulations & flattened base/seam/well/landing-strip pads
@@ -11827,9 +12038,11 @@ function* raidSteps(R) {
   if (offshore) addOffshoreDeck(ar);
   else {
     const ground = lightBiome === 'vex' || lightBiome === 'abyssal' ? lightBiome : PALETTE[R.biome] ? R.biome : 'ash';
+    lastRaidGround = ground;
     yield* terrainNormalSteps(ground);
     for (const f of [getBiomeTerrainTex, getBiomeTerrainRough, getBiomeTerrainNormal]) { f(ground); yield; }   // painted here one by one, taken from the cache below
     addRaidTerrain(R, ar, water === 'coast' && !isAbyssalWater);
+    trimGround();
   }
   yield;
   addRaidBaseAtmosphere(R, ar); yield;
@@ -12623,7 +12836,7 @@ function drawFrame(s, selInfo, c, ts) {
 
   const wantMode = s.raid ? 'raid' : (selInfo && selInfo.mode === 'world' ? 'world' : 'base');
   // the page lays out the new screen in this same frame (0.1 to 0.2 s at a slow CPU): the 3D view turns one frame later
-  if (wantMode !== activeMode && SWAP.next !== wantMode && LATE.gl) { SWAP.next = wantMode; return true; }
+  if (wantMode !== activeMode && SWAP.next !== wantMode && LATE.gl) { SWAP.next = wantMode; sweepTags(wantMode); return true; }
   SWAP.next = null;
   if (wantMode !== activeMode) {
     swapShot(activeMode, wantMode);
@@ -12850,6 +13063,7 @@ function drawFrame(s, selInfo, c, ts) {
   if (LOOK && !allStill() && ambLevel !== 'off') LAND_T.value = t;
   if (wantMode === 'raid') { frameRaid(s, simDt, t); ambRaid(s.raid, simDt, t); }
   else { setChosenBox(window.__uiNames ? null : selInfo && selInfo.base); frameThreatPill(); frameBase(s, selInfo, c, simDt, t); ambBase(s, simDt, t); eveFrame(s, t); frameDefenseLayer(s, simDt, t); frameRoleTurrets(s, simDt, t); }
+  sweepTags(wantMode);
   updateContactShadows(wantMode);
   hpBarsEnd(wantMode === 'raid' ? raidHpBars : baseHpBars);
   if (wantMode === 'raid') updateRaidDiscs();
@@ -13125,7 +13339,7 @@ function groundOf(b) {
 function* warmRaid(s, b) {
   const f = b.faction || 'static', biome = groundOf(b), types = new Set();
   // what this job is about to paint for the first time: let go again if the raid is never flown
-  if (!WARM.ground) WARM.ground = { biome, keys: ['color', 'rough', 'height', 'normal'].map(k => `terrain_${biome}_${k}`).filter(k => !texCache[k]) };
+  if (!WARM.ground) WARM.ground = { biome, keys: ['color', 'rough', 'normal'].map(k => `terrain_${biome}_${k}`).filter(k => !texCache[k]) };
   yield* warmGround(biome);
   if (!LATE.gl || WARM.built.has(b.id)) return;   // programs stay for good: a second look at this base only needs its ground again
   WARM.built.add(b.id);
@@ -13156,7 +13370,7 @@ function warmWatch(s, selInfo) {
     const b = id && (s.worldBases || []).find(x => x.id === id);
     if (s.raid) WARM.ground = null;   // the raid keeps it now
     else if (!b || groundOf(b) !== WARM.ground.biome) {
-      for (const k of WARM.ground.keys) if (texCache[k]) { texCache[k].dispose(); delete texCache[k]; }
+      for (const k of WARM.ground.keys) if (WARM.ground.biome !== homeGround && WARM.ground.biome !== lastRaidGround) dropTex(k);
       if (WARM.ground.keys.length) for (const x of s.worldBases || []) if (groundOf(x) === WARM.ground.biome) WARM.raids.delete(x.id);
       WARM.ground = null;
     }
@@ -15169,12 +15383,16 @@ let _km = null;
 function kitMats() {
   if (_km) return _km;
   const m = (color, rough, metal, em, k) => markShared(new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: metal, emissive: em || 0x000000, emissiveIntensity: k || 0 }));
+  // SIGNAL's own colours only (ruling 485, 30 Dec 2026): gunmetal, muted teal, weathered brass, cool cyan and warm amber.
+  // No violet or iridescence: those are raw Alloy's, so its lodes and ore stand out from the base.
   return (_km = {
     ceramic: m(0xc3ced9, 0.72, 0.12), dark: m(0x161b24, 0.6, 0.35), steel: m(0x647689, 0.45, 0.6),
-    cyan: m(0x1aa9c9, 0.35, 0.2, 0x0891b2, 0.8), amber: m(0xd97706, 0.4, 0.2, 0xc2410c, 0.55), violet: m(0x6d28d9, 0.35, 0.2, 0x4c1dd6, 0.9),
-    gold: m(0xe8c36a, 0.32, 0.75, 0x5a3f08, 0.6), iri: m(0xb9ccff, 0.16, 0.85, 0x4b2aa8, 0.75),
+    gunmetal: m(0x222c36, 0.48, 0.68), teal: m(0x0e3c42, 0.5, 0.45), brass: m(0x6b4a1c, 0.42, 0.78),
+    ochre: m(0x432604, 0.62, 0.35), molten: m(0x9a3a04, 0.45, 0.1, 0xa83400, 0.9),
+    cyan: m(0x1aa9c9, 0.35, 0.2, 0x0891b2, 0.8), amber: m(0xa85a0a, 0.45, 0.25, 0x8a3000, 0.45),
+    gold: m(0xe8c36a, 0.32, 0.75, 0x5a3f08, 0.6),
     holo: markShared(new THREE.MeshBasicMaterial({ color: 0x38d9ff, transparent: true, opacity: 0.34, side: THREE.DoubleSide, depthWrite: false })),
-    glass: markShared(new THREE.MeshStandardMaterial({ color: 0xaee8ff, roughness: 0.08, metalness: 0.4, emissive: 0x3b2a9a, emissiveIntensity: 0.7, transparent: true, opacity: 0.62 })),
+    glass: markShared(new THREE.MeshStandardMaterial({ color: 0x3a4a55, roughness: 0.1, metalness: 0.5, emissive: 0x3a1500, emissiveIntensity: 0.35, transparent: true, opacity: 0.5, depthWrite: false })),
   });
 }
 const kBox = (g, mat, w, h, d, x, y, z, ry, rz, rx) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); o.position.set(x, y, z); o.rotation.set(rx || 0, ry || 0, rz || 0); o.castShadow = h > 0.3 && w * d > 0.12; o.receiveShadow = true; g.add(o); return o; };
@@ -15189,25 +15407,27 @@ function buildingKit(kind, mk, w, d, H, roofY) {
   const g = new THREE.Group(), M = kitMats();
   const corners = (dx, dz, fn) => { for (const sx of [-1, 1]) for (const sz of [-1, 1]) fn(sx * dx, sz * dz, sx, sz); };
   if (kind === 'refinery') {
-    // Mk II: blast collar round the pad, a catwalk rail behind, a tall stack with an amber and iridescent status mast
+    // Mk II: blast collar round the pad, a catwalk rail behind, a tall banded stack with an amber status lamp
     corners(w * 0.92, d * 0.92, (x, z, sx, sz) => { kBox(g, M.dark, 1.15, 0.5, 0.3, x - sx * 0.45, 0.28, z); kBox(g, M.dark, 0.3, 0.5, 1.15, x, 0.28, z - sz * 0.45); kBox(g, M.amber, 0.34, 0.1, 0.34, x, 0.58, z); });
     for (let i = -3; i <= 3; i++) kCyl(g, M.steel, 0.035, 0.035, 0.55, i * w * 0.27, H * 0.56, -d * 0.98, 6);
-    kBox(g, M.ceramic, w * 1.66, 0.07, 0.34, 0, H * 0.46, -d * 0.98); kBox(g, M.dark, w * 1.66, 0.05, 0.05, 0, H * 0.66, -d * 0.98);
-    kCyl(g, M.ceramic, 0.3, 0.38, H + 0.9, -w * 0.92, (H + 0.9) / 2, -d * 0.55, 12); kRing(g, M.dark, 0.34, 0.06, -w * 0.92, H + 0.55, -d * 0.55, 0, 0, 16);
-    kRing(g, M.amber, 0.33, 0.045, -w * 0.92, H + 0.82, -d * 0.55, 0, 0, 16); kBall(g, M.iri, 0.2, -w * 0.92, H + 1.14, -d * 0.55);
-    if (mk >= 3) {   // the crystal slurry vat and the overhead gantry crane
+    kBox(g, M.gunmetal, w * 1.66, 0.07, 0.34, 0, H * 0.46, -d * 0.98); kBox(g, M.dark, w * 1.66, 0.05, 0.05, 0, H * 0.66, -d * 0.98);
+    kCyl(g, M.gunmetal, 0.3, 0.38, H + 0.9, -w * 0.92, (H + 0.9) / 2, -d * 0.55, 12); kRing(g, M.dark, 0.34, 0.06, -w * 0.92, H + 0.55, -d * 0.55, 0, 0, 16);
+    for (const y of [H * 0.34, H * 0.72]) kRing(g, M.brass, 0.36, 0.035, -w * 0.92, y, -d * 0.55, 0, 0, 16);
+    kRing(g, M.cyan, 0.33, 0.04, -w * 0.92, H + 0.82, -d * 0.55, 0, 0, 16); kCyl(g, M.brass, 0.14, 0.2, 0.16, -w * 0.92, H + 0.98, -d * 0.55, 10); kBall(g, M.amber, 0.11, -w * 0.92, H + 1.13, -d * 0.55);
+    if (mk >= 3) {   // the induction vat (molten amber in a steel cage) and the overhead gantry crane
       const vx = w + 0.62, vh = H * 0.78;
-      kCyl(g, M.dark, 0.62, 0.7, 0.3, vx, 0.18, 0, 14); kCyl(g, M.glass, 0.5, 0.5, vh, vx, 0.3 + vh / 2, 0, 14); kCyl(g, M.iri, 0.26, 0.26, vh * 0.86, vx, 0.3 + vh * 0.43, 0, 6);
-      kCyl(g, M.steel, 0.58, 0.58, 0.18, vx, 0.36 + vh, 0, 14); kRing(g, M.violet, 0.53, 0.035, vx, 0.3 + vh * 0.55, 0, 0, 0, 20);
+      kCyl(g, M.dark, 0.62, 0.7, 0.3, vx, 0.18, 0, 14); kCyl(g, M.glass, 0.5, 0.5, vh, vx, 0.3 + vh / 2, 0, 14); kCyl(g, M.molten, 0.26, 0.26, vh * 0.66, vx, 0.3 + vh * 0.34, 0, 10);
+      kCyl(g, M.gunmetal, 0.58, 0.58, 0.18, vx, 0.36 + vh, 0, 14); for (const k of [0.3, 0.68]) kRing(g, M.brass, 0.52, 0.045, vx, 0.3 + vh * k, 0, 0, 0, 20);
+      for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2 + 0.2; kBox(g, M.gunmetal, 0.07, vh, 0.07, vx + Math.cos(a) * 0.52, 0.3 + vh / 2, Math.sin(a) * 0.52, -a); }
       const gy = vh + 1.05;
       for (const sz of [-1, 1]) { kBox(g, M.dark, 0.16, gy, 0.16, vx, gy / 2, sz * 0.92); kBox(g, M.dark, 0.5, 0.1, 0.24, vx, 0.05, sz * 0.92); }
-      kBox(g, M.amber, 0.22, 0.18, 2.1, vx, gy, 0); kBox(g, M.ceramic, 0.36, 0.2, 0.3, vx, gy - 0.18, 0.2); kCyl(g, M.dark, 0.025, 0.025, 0.26, vx, gy - 0.4, 0.2, 6);
+      kBox(g, M.ochre, 0.22, 0.18, 2.1, vx, gy, 0); kBox(g, M.brass, 0.36, 0.2, 0.3, vx, gy - 0.18, 0.2); kCyl(g, M.dark, 0.025, 0.025, 0.26, vx, gy - 0.4, 0.2, 6);
     }
     if (mk >= 4) {   // the plasma separator ring, lit catwalks, twin flare stacks
       const ry = H - 0.05, r = 0.95, mz = -d * 0.28;
-      kCyl(g, M.dark, 0.16, 0.24, ry - 1.5, 0, 1.5 + (ry - 1.5) / 2, mz, 8); kBall(g, M.iri, 0.26, 0, ry + 0.1, mz);
+      kCyl(g, M.dark, 0.16, 0.24, ry - 1.5, 0, 1.5 + (ry - 1.5) / 2, mz, 8); kCyl(g, M.gunmetal, 0.24, 0.24, 0.24, 0, ry + 0.02, mz, 10); kBall(g, M.cyan, 0.17, 0, ry + 0.22, mz);
       const spin = kSpin(g, 0, ry, mz, 0.9);
-      kRing(spin, M.iri, r, 0.11, 0, 0, 0); kRing(spin, M.cyan, r * 0.74, 0.04, 0, 0, 0, 0.18);
+      kRing(spin, M.brass, r, 0.11, 0, 0, 0); kRing(spin, M.gunmetal, r, 0.07, 0, 0.09, 0); kRing(spin, M.cyan, r, 0.028, 0, 0.17, 0); kRing(spin, M.cyan, r * 0.74, 0.04, 0, 0, 0, 0.18);
       for (let i = 0; i < 3; i++) { const a = i / 3 * Math.PI * 2; kBox(spin, M.steel, r, 0.05, 0.07, Math.cos(a) * r / 2, 0, Math.sin(a) * r / 2, -a); kBox(spin, M.dark, 0.18, 0.28, 0.18, Math.cos(a) * r, 0, Math.sin(a) * r, -a); }
       kBox(g, M.cyan, w * 1.66, 0.05, 0.08, 0, H * 0.5, -d * 0.98 + 0.19); corners(w * 0.92, d * 0.92, (x, z, sx, sz) => kBox(g, M.cyan, 0.9, 0.06, 0.08, x - sx * 0.45, 0.56, z + sz * 0.16));
       for (const sx of [0.35, 0.72]) { const x = w * sx; kCyl(g, M.dark, 0.13, 0.18, H + 1.5, x, (H + 1.5) / 2, -d * 0.92, 8); kCyl(g, M.amber, 0, 0.19, 0.55, x, H + 1.78, -d * 0.92, 8); }
@@ -15232,7 +15452,7 @@ function buildingKit(kind, mk, w, d, H, roofY) {
     if (mk >= 4) {   // a spinning containment halo held over the mouth of the tower, and two arc pylons
       for (let i = 0; i < 3; i++) { const a = i / 3 * Math.PI * 2; kBox(g, M.dark, 0.09, 0.62, 0.09, Math.cos(a) * r * 0.86, H + 0.24, Math.sin(a) * r * 0.86); }
       const spin = kSpin(g, 0, H + 0.56, 0, 1.6);
-      kRing(spin, M.cyan, r * 0.92, 0.08, 0, 0, 0); kRing(spin, M.iri, r * 0.62, 0.05, 0, 0.16, 0, 0.26);
+      kRing(spin, M.cyan, r * 0.92, 0.08, 0, 0, 0); kRing(spin, M.brass, r * 0.62, 0.05, 0, 0.16, 0, 0.26);
       for (let i = 0; i < 4; i++) { const a = i / 4 * Math.PI * 2; kBox(spin, M.dark, 0.16, 0.24, 0.16, Math.cos(a) * r * 0.92, 0, Math.sin(a) * r * 0.92, -a); }
       for (const sx of [-1, 1]) { const x = sx * (r + 0.6); kCyl(g, M.dark, 0.09, 0.18, H, x, H / 2, 0, 8); kRing(g, M.cyan, 0.2, 0.04, x, H * 0.74, 0, 0, 0, 14); kRing(g, M.cyan, 0.17, 0.035, x, H * 0.86, 0, 0, 0, 14); kBall(g, M.cyan, 0.2, x, H + 0.1, 0); }
     }
@@ -15258,24 +15478,29 @@ function buildingKit(kind, mk, w, d, H, roofY) {
       kCyl(g, M.ceramic, 0.24, 0.3, 0.42, px, py + 0.34, pz, 8); kCyl(g, M.amber, 0, 0.24, 0.3, px, py + 0.7, pz, 8);
     }
   } else if (kind === 'lab') {
-    // Mk II: a second ring of sensor dishes and violet data bands
+    // Mk II: a second ring of sensor dishes and brass data bands
     const r = Math.max(w, d);
-    kRing(g, M.violet, r * 0.72, 0.055, 0, H * 0.34, 0); kRing(g, M.violet, r * 0.56, 0.045, 0, H * 0.52, 0);
-    for (let i = 0; i < 4; i++) { const a = i / 4 * Math.PI * 2 + Math.PI / 4, x = Math.cos(a) * (r + 0.28), z = Math.sin(a) * (r + 0.28); kCyl(g, M.steel, 0.05, 0.07, H * 0.42, x, H * 0.21, z, 6); const dsh = kCyl(g, M.ceramic, 0.36, 0.16, 0.12, x, H * 0.44, z, 12); dsh.rotation.set(Math.sin(a) * 0.7, 0, -Math.cos(a) * 0.7); kBall(g, M.violet, 0.08, x, H * 0.52, z); }
-    if (mk >= 3) {   // three orbital collector fins and a floating core crystal
+    kRing(g, M.brass, r * 0.72, 0.055, 0, H * 0.34, 0); kRing(g, M.teal, r * 0.56, 0.05, 0, H * 0.52, 0); kRing(g, M.cyan, r * 0.56, 0.018, 0, H * 0.52 + 0.06, 0);
+    for (let i = 0; i < 4; i++) { const a = i / 4 * Math.PI * 2 + Math.PI / 4, x = Math.cos(a) * (r + 0.28), z = Math.sin(a) * (r + 0.28); kCyl(g, M.steel, 0.05, 0.07, H * 0.42, x, H * 0.21, z, 6); const dsh = kCyl(g, M.gunmetal, 0.36, 0.16, 0.12, x, H * 0.44, z, 12); dsh.rotation.set(Math.sin(a) * 0.7, 0, -Math.cos(a) * 0.7); kRing(g, M.brass, 0.2, 0.022, x, H * 0.47, z, Math.sin(a) * 0.7, -Math.cos(a) * 0.7, 16); kBall(g, M.cyan, 0.065, x, H * 0.52, z); }
+    if (mk >= 3) {   // three slate-steel antenna fins and a sensor core turning in brass gimbals
       for (let i = 0; i < 3; i++) {
         const fin = new THREE.Group(); fin.rotation.y = -(i / 3 * Math.PI * 2 + 0.3); g.add(fin);
         const x = r * 0.92, y = H * 0.66, h = H * 0.34;
-        const blade = kCyl(fin, M.ceramic, 0.03, 0.46, h, x, y, 0, 4); blade.scale.z = 0.22; blade.rotation.z = -0.3;
-        const lit = kCyl(fin, M.violet, 0.01, 0.2, h * 0.72, x, y, 0, 4); lit.scale.z = 0.62; lit.rotation.z = -0.3;
+        const blade = kCyl(fin, M.gunmetal, 0.03, 0.46, h, x, y, 0, 4); blade.scale.z = 0.22; blade.rotation.z = -0.3;
+        const lit = kCyl(fin, M.teal, 0.01, 0.2, h * 0.72, x, y, 0, 4); lit.scale.z = 0.62; lit.rotation.z = -0.3;
+        const edge = kCyl(fin, M.cyan, 0.008, 0.02, h * 0.86, x + 0.13, y, 0, 4); edge.rotation.z = -0.3;
+        kCyl(fin, M.brass, 0.05, 0.05, 0.08, x - h * 0.15, y + h * 0.5, 0, 8);
         kBox(fin, M.dark, x - r * 0.3, 0.07, 0.07, (x + r * 0.3) / 2, y - h * 0.22, 0);
       }
-      const core = kSpin(g, 0, H + 0.95, 0, 1.3); const c = new THREE.Mesh(new THREE.OctahedronGeometry(0.46), M.violet); c.scale.y = 1.6; core.add(c); core.userData.bob = 0.14;
+      const core = kSpin(g, 0, H + 0.95, 0, 1.3); const c = new THREE.Mesh(new THREE.OctahedronGeometry(0.22), M.cyan); c.scale.y = 1.35; core.add(c); core.userData.bob = 0.14;
+      kBall(core, M.holo, 0.38, 0, 0, 0); kRing(core, M.brass, 0.52, 0.045, 0, 0, 0, 1.15, 0, 28); kRing(core, M.brass, 0.47, 0.038, 0, 0, 0, -0.2, 0.55, 28);
+      for (const sy of [-1, 1]) kCyl(core, M.gunmetal, 0.09, 0.14, 0.14, 0, sy * 0.47, 0, 10);
+      kCyl(g, M.brass, 0.06, 0.1, 0.5, 0, H + 0.18, 0, 8);
     }
     if (mk >= 4) {   // counter-turning holo rings and a tall lit crown
       const a = kSpin(g, 0, H + 0.95, 0, 1.0), b = kSpin(g, 0, H + 0.95, 0, -1.4);
-      kRing(a, M.cyan, 1.3, 0.05, 0, 0, 0, 0.42); kRing(b, M.violet, 1.02, 0.05, 0, 0, 0, -0.5);
-      kRing(g, M.gold, r * 0.62, 0.07, 0, H * 0.9, 0);
+      kRing(a, M.brass, 1.3, 0.055, 0, 0, 0, 0.42); kRing(a, M.cyan, 1.3, 0.018, 0, 0.065, 0, 0.42); kRing(b, M.brass, 1.02, 0.05, 0, 0, 0, -0.5);
+      kRing(g, M.brass, r * 0.62, 0.07, 0, H * 0.9, 0);
       for (let i = 0; i < 6; i++) { const q = i / 6 * Math.PI * 2; kCyl(g, M.cyan, 0, 0.11, 1.15, Math.cos(q) * r * 0.62, H * 0.9 + 0.62, Math.sin(q) * r * 0.62, 5); }
     }
   } else if (kind === 'hq') {
@@ -16231,6 +16456,7 @@ function frameBase(s, selInfo, c, dt, t) {
   }
   frameConstruction(s, op, dt, t);   // scan lines, welds, sweeps and Dropship builds
   frameTiers(s, op, dt, t);   // Mk II to IV (1.0.5)
+  frameDomeCrops(s);
   frameUpgradeDone(s, op, t);
 
   frameHqEmitter(s, dt, t);   // the Precision Laser's emitter: aim, recoil and heat (before the beam is drawn from it)
@@ -17871,6 +18097,7 @@ function shadowDiet(root) {
   });
 }
 
+const respPhase = new WeakMap();   // a Reprint Bay's pulse, by its own added-up phase
 function timerArc(x, z, r, frac, color) {
   const f = Math.max(0.001, Math.min(1, frac));
   const m = effectMesh(raidBurnGroup, 'Ring', [r, r + 0.22, 48, Math.PI / 2, f * Math.PI * 2],
@@ -18819,6 +19046,37 @@ if (/[#&](raid|skirm|screen|seed|move)=/.test(location.hash)) window.__dbgVis = 
   },
   // QA: the screen-space corners of each visible enemy soldier and squad member's body box (x +-0.42, y 0..2.1, z +-0.42)
   groundY(x, z) { return ambGroundY(x, z); },
+  // QA (ruling 488): what holds the memory. Every picture and every geometry the game still has, largest first.
+  mem() {
+    const tex = new Map(), geo = new Set(), pics = [];
+    const addT = (t, who) => {
+      if (!t || !t.isTexture) return;
+      const img = t.image, key = t.source ? t.source.uuid : t.uuid;
+      if (!img || !img.width || tex.has(key)) return;
+      tex.set(key, 1);
+      pics.push({ who, w: img.width, h: img.height, kind: img.constructor.name, mb: +(img.width * img.height * 4 * (t.generateMipmaps === false ? 1 : 1.333) / 1048576).toFixed(1) });
+    };
+    const addTree = (root, who) => root && root.traverse(o => {
+      if (o.geometry) geo.add(o.geometry);
+      for (const m of [].concat(o.material || [])) {
+        for (const k in m) if (m[k] && m[k].isTexture) addT(m[k], who + ':' + (o.name || m.name || k));
+        for (const k in m.uniforms || {}) addT(m.uniforms[k] && m.uniforms[k].value, who + ':' + k);
+      }
+    });
+    for (const k in texCache) addT(texCache[k], 'cache:' + k);
+    addTree(scene, 'scene');
+    for (const n in models) addTree(models[n], 'model ' + n);
+    addT(scene.environment, 'env');
+    let geoBytes = 0; const big = [];
+    for (const g of geo) {
+      let n = g.index ? g.index.array.byteLength : 0;
+      for (const k in g.attributes) { const a = g.attributes[k]; n += (a.data ? a.data.array : a.array).byteLength; }
+      geoBytes += n; big.push([Math.round(n / 1024), g.type, g.attributes.position ? g.attributes.position.count : 0]);
+    }
+    pics.sort((a, b) => b.mb - a.mb);
+    return { texMB: Math.round(pics.reduce((a, p) => a + p.mb, 0)), geoMB: +(geoBytes / 1048576).toFixed(1), geos: geo.size, shadow: sun.shadow.map ? sun.shadow.map.width : 0,
+      pics, bigGeo: big.sort((a, b) => b[0] - a[0]).slice(0, 12) };
+  },
   // QA: drop a dummy unit into a raid and kill it at once, as if a shot travelling (dx, dz) had just hit it
   deathSlow(k) { dbgDeathSlow = k || 1; return dbgDeathSlow; },
   deathTest(type, x, z, dx, dz, pw) {
@@ -19689,7 +19947,7 @@ function raidStageFlash(stage, opts) {
     shake(0.5);
     // the purge team (an alien capital's own answer) bursts out of a gate on the far side: mark where it comes from
     let gx = 0, gz = 0, gn = 0;
-    for (const d of R.defenders || []) if (d.team === 'purge' && d.hp > 0) { gx += d.x; gz += d.y; gn++; }
+    for (const q of R.portals || []) if (q.queue.some(d => d.team === 'purge')) { gx = q.x; gz = q.y; gn = 1; break; }
     if (gn) {
       const fr = FACTION_ANSWER[R.faction], gc = fr ? fr.col : FOE.light;
       gx /= gn; gz /= gn;
@@ -20305,7 +20563,7 @@ function drawPortal(P, a, t, opening, toX, toZ) {
   core.scale.setScalar(2.3 * k); core.position.set(P.x, P.y, P.z); core.rotation.order = 'YXZ'; core.rotation.set(-0.12, yaw, 0);
   const swirl = effectMesh(raidBurnGroup, 'Ring', [0.5, 2.2, 40], { ...add, color: 0x38bdf8, opacity: 0.22 * k });
   swirl.scale.setScalar(k); swirl.position.set(P.x, P.y, P.z); swirl.rotation.order = 'YXZ'; swirl.rotation.set(-0.12, yaw, t * 2.4);
-  const swirl2 = effectMesh(raidBurnGroup, 'Ring', [1.1, 1.9, 6], { ...add, color: 0xa78bfa, opacity: 0.28 * k });
+  const swirl2 = effectMesh(raidBurnGroup, 'Ring', [1.1, 1.9, 6], { ...add, color: 0x2dd4bf, opacity: 0.28 * k });
   swirl2.scale.setScalar(k); swirl2.position.set(P.x, P.y, P.z); swirl2.rotation.order = 'YXZ'; swirl2.rotation.set(-0.12, yaw, -t * 3.1);
   const rim = effectMesh(raidBurnGroup, 'Torus', [2.3, 0.14, 8, 48], { ...add, color: 0x7dd3fc, opacity: 0.95 * k });
   rim.scale.setScalar(k); rim.position.set(P.x, P.y, P.z); rim.rotation.order = 'YXZ'; rim.rotation.set(-0.12, yaw, t * 0.6);
@@ -20316,6 +20574,52 @@ function drawPortal(P, a, t, opening, toX, toZ) {
     vfxEmit({ x: P.x + Math.cos(ang) * 2.3 * k, y: P.y + Math.sin(ang) * 2.3 * k, z: P.z, life: 0.35, s0: 0.22, s1: 0.04, c0: 0xe0f2fe, c1: 0x38bdf8 });
   }
   if (opening) vfxLight(P.x + Math.sin(yaw), P.y, P.z + Math.cos(yaw), 0x60a5fa, 6, 0.5);
+}
+// The hostile portal (ruling 485-A, 30 Dec 2026): the mirror of the dropship portal, at the base's edge, where a STATIC
+// wave steps through (sim.js R.portals). STATIC's crimson with a hot scarlet swirl; an alien heart's wave in its own
+// answer's colour. Colorblind mode recolours the reds to orange and gold with the rest of the picture (the post pass).
+// Every mesh comes from the effect pool, so a portal makes nothing of its own and leaves nothing behind.
+const FOE_PORTAL_R = 1.5, foePortalOut = new WeakMap();   // portal -> troops through at the last frame
+function drawFoePortals(R, t) {
+  if (!R.portals || !R.portals.length || R.status !== 'active') return;
+  const P = SNS.PORTAL_TUNE, fr = FACTION_ANSWER[R.faction], r = FOE_PORTAL_R;
+  // crimson with a hot amber-scarlet swirl: no blue in either, so the glow can't wash to pink on pale ground
+  const main = fr ? fr.col : 0xd0101c, hot = fr ? fr.col : 0xff5a0a, deep = fr ? 0x0d1012 : 0x1c0302, soft = fr ? fr.col : 0x9a1606;
+  for (const q of R.portals) {
+    const open = Math.min(1, q.age / P.open), k = open * open * (3 - 2 * open) * Math.max(0, Math.min(1, (P.shut - q.shutT) / 0.45));
+    // it faces the way in, turned no more than about 35 degrees from the camera (it is two-sided), so it never reads as a stick
+    const camYaw = Math.atan2(camera.position.x - q.x, camera.position.z - q.y);
+    let off = Math.atan2(q.fx - q.x, q.fy - q.y) - camYaw;
+    off -= Math.round(off / Math.PI) * Math.PI;
+    const y = r + 0.2, yaw = camYaw + Math.max(-0.6, Math.min(0.6, off));
+    const seen = foePortalOut.get(q);
+    if (seen == null) {   // the flare as it tears open
+      vfxRing(q.x, q.y, 0.4, 3.4, main, 0.55, 0.9, 0.12);
+      vfxSparks(q.x, y, q.y, hot, 16, 5);
+      vfxLight(q.x, y, q.y, main, 8, 0.6);
+    } else if (q.out > seen) vfxSparks(q.x, 0.9, q.y, hot, 6, 3);
+    foePortalOut.set(q, q.out);
+    if (k <= 0.01) continue;
+    const add = { transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false };
+    const flat = { transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false };
+    // upright in the way in, a slight lean back
+    const up = (m, spin) => { m.position.set(q.x, y, q.y); m.rotation.order = 'YXZ'; m.rotation.set(-0.1, yaw, spin); return m; };
+    up(effectMesh(raidBurnGroup, 'Circle', [1, 32], { ...flat, color: deep, opacity: 0.93 * k }), 0).scale.setScalar(r * k);
+    up(effectMesh(raidBurnGroup, 'Ring', [0.42, 1.38, 26], { ...add, color: hot, opacity: 0.34 * k }), t * 2.6).scale.setScalar(k);
+    up(effectMesh(raidBurnGroup, 'Ring', [0.72, 1.12, 5], { ...flat, color: main, opacity: 0.7 * k }), -t * 3.4).scale.setScalar(k);
+    up(effectMesh(raidBurnGroup, 'Ring', [0.2, 0.55, 3], { ...add, color: hot, opacity: 0.6 * k }), t * 4.8).scale.setScalar(k);
+    up(effectMesh(raidBurnGroup, 'Torus', [r, 0.14, 8, 40], { ...flat, color: main, opacity: k }), t * 0.7).scale.setScalar(k);
+    up(effectMesh(raidBurnGroup, 'Torus', [r * 1.13, 0.24, 8, 40], { ...add, color: soft, opacity: 0.32 * k }), 0).scale.setScalar(k);
+    // its footprint on the ground
+    const foot = effectMesh(raidBurnGroup, 'Ring', [1.55, 1.82, 36], { ...flat, color: main, opacity: 0.75 * k });
+    foot.rotation.x = -Math.PI / 2; foot.position.set(q.x, 0.09, q.y); foot.scale.setScalar(0.4 + 0.6 * k);
+    const pool = effectMesh(raidBurnGroup, 'Circle', [1, 32], { ...add, color: soft, opacity: 0.2 * k });
+    pool.rotation.x = -Math.PI / 2; pool.position.set(q.x, 0.07, q.y); pool.scale.setScalar(1.55 * k);
+    if (Math.random() < 0.5 * k) {
+      const a = Math.random() * Math.PI * 2, cx = Math.cos(a) * r * k;
+      vfxEmit({ x: q.x + Math.cos(yaw) * cx, y: y + Math.sin(a) * r * k, z: q.y - Math.sin(yaw) * cx, life: 0.35, s0: 0.2, s1: 0.04, c0: 0xffc070, c1: main });
+    }
+  }
 }
 // A tracer bolt: a white-hot core inside a coloured additive glow
 // A medic's heal is a beam, not a shot (sim.js: a heal pushes a shot with colour #34d399 and t 0.22 s). The beam runs from
@@ -21391,6 +21695,7 @@ function syncRaidDrops(R, dt, t) {
     if (!o) { o = makeDropRing(dp); raidDropObjs.set(dp.id, o); raidGroup.add(o.g); }
     o.dp = dp;
     o.g.visible = R.status === 'active';
+    o.label.position.y = (R.portals || []).some(q => q.drop === dp.id) ? 4.6 : 2.2;
     o.tilt.children[0].rotation.z = t * 1.6;   // the dashed edge turns
     o.solid.material.opacity = 0.7 + 0.25 * Math.sin(t * 6);
     const key = Math.ceil(Math.max(0, dp.t) * 10);
@@ -21472,6 +21777,7 @@ function frameRaid(s, dt, t) {
   if (raidWater) raidWater.material.uniforms.clock.value = t;
   syncRaidNight(R, t);
   syncRaidDrops(R, dt, t);
+  drawFoePortals(R, t);
   const L = R.lantern;
   vfxScan(R);
   vfxTick(dt);
@@ -22252,11 +22558,25 @@ function frameRaid(s, dt, t) {
     const respLeft = respBay && RP.at != null ? Math.max(0, RP.at - (R.t || 0)) : null, respHeld = respBay && b.stunT > 0;
     if (respBay) {
       const col = respHeld ? 0xc084fc : 0xff3f5a, rate = respLeft == null ? 0.55 : respLeft < 3 ? 2.2 : 1.25;
-      const k = (t * rate + b.x * 0.07) % 1, r0 = b.r + 1.0;
+      // the pulse's phase is added up, so a change of pace never makes the ring jump
+      let ph = respPhase.get(b);
+      if (!ph) respPhase.set(b, ph = { k: b.x * 0.07, t });
+      ph.k += Math.max(0, Math.min(0.1, t - ph.t)) * rate; ph.t = t;
+      const k = ((ph.k % 1) + 1) % 1, r0 = b.r + 1.0;
       const pulse = effectMesh(raidBurnGroup, 'Ring', [r0 + k * 2.4, r0 + 0.24 + k * 2.4, 40], { color: col, transparent: true, opacity: (respLeft == null ? 0.5 : 0.9) * (1 - k), side: THREE.DoubleSide, depthWrite: false });
       pulse.rotation.x = -Math.PI / 2; pulse.position.set(b.x, 0.1, b.y);
-      const hold = effectMesh(raidBurnGroup, 'Ring', [r0 - 0.22, r0, 40], { color: col, transparent: true, opacity: respLeft == null ? 0.5 : 0.75 + Math.sin(t * 8) * 0.2, side: THREE.DoubleSide, depthWrite: false });
-      hold.rotation.x = -Math.PI / 2; hold.position.set(b.x, 0.09, b.y);
+      // The fuse, flat on the ground under the troopers' feet (30 Dec 2026, Founder: the ring drawn on the page changed
+      // shape with the camera): a dark track and an arc that runs down to the print. It turns bright violet in the last
+      // 1.5 s once Blackout is open. Before the fuse is lit, a plain ring.
+      if (respLeft == null) {
+        const hold = effectMesh(raidBurnGroup, 'Ring', [r0 - 0.22, r0, 40], { color: col, transparent: true, opacity: 0.5, side: THREE.DoubleSide, depthWrite: false });
+        hold.rotation.x = -Math.PI / 2; hold.position.set(b.x, 0.09, b.y);
+      } else {
+        const now = !respHeld && respLeft <= 1.5 && SNS.broadcastUnlocked(s, 'blackout');
+        const track = effectMesh(raidBurnGroup, 'Ring', [r0 - 0.34, r0 + 0.14, 48], { color: now ? 0x5b21b6 : 0x0a111e, transparent: true, opacity: 0.72, side: THREE.DoubleSide, depthWrite: false });
+        track.rotation.x = -Math.PI / 2; track.position.set(b.x, 0.085, b.y);
+        timerArc(b.x, b.y, r0 - 0.21, respHeld ? 1 : respLeft / Math.max(0.1, RP.delay || 10), now ? 0xe9d5ff : col);
+      }
       // r3 (6 Dec 2026): findable. While scouting its tag pulses (class scoutbay, below); while a broadcast is armed, a
       // gold reticle turns round it, so the tap lands on the bay and not a neighbour
       if (BAY_BCAST[R.activeAbility]) {
@@ -23229,6 +23549,7 @@ function placeTags() {
 const popBoxes = [];
 let popFrame = -1;
 function placePop(el, p) {
+  el.__view = activeMode;
   if (popFrame !== renderFrameNo) { popFrame = renderFrameNo; popBoxes.length = 0; }
   if (placedFrame !== renderFrameNo) { placedFrame = renderFrameNo; placedBoxes.length = 0; }
   tmp.set(p.x, p.y, p.z).project(camera);
@@ -23269,7 +23590,15 @@ function placeFirst(el, spots, t) {
   for (let i = el.__sp && t < el.__spT ? el.__sp : 0; i < spots.length; i++) if (place(el, spots[i], 0)) { if (i !== el.__sp || t >= el.__spT) { el.__sp = i; el.__spT = t + 1; } return true; }
   el.__sp = 0; return false;
 }
+// A tag belongs to the view that placed it (30 Dec 2026, Founder: the upgrade meters stayed on the World Map). Nothing
+// redraws a view's tags once the player has left it, so every picture, and the frame the page changes screens, hides
+// whatever another view placed.
+function sweepTags(mode) {
+  for (let el = labelsEl && labelsEl.firstElementChild; el; el = el.nextElementSibling)
+    if (el.__view && el.__view !== mode && el.style.display !== 'none') el.style.display = 'none';
+}
 function place(el, p, yOff, free) {
+  el.__view = activeMode;
   if (placedFrame !== renderFrameNo) { placedFrame = renderFrameNo; placedBoxes.length = 0; }
   // beta.44 item 12: building names, lode, vent and pad tags stand over the fighters, so they wait until the fight is over
   if (defFightOn && (el.classList.contains('basebldg') || el.classList.contains('node') || el.classList.contains('site'))) { if (el.style.display !== 'none') el.style.display = 'none'; return false; }
