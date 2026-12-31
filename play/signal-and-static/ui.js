@@ -2407,7 +2407,10 @@ function coachFollow() {
   const avoid = [];
   let topY = 8;
   for (const q of ['#nextline', '#buildbanner', '.world-bar', '.world-panel', '.grp-strip', '.top-rail', '#raidhud', '#raidtip', '#console.in-raid']) { const e = document.querySelector(q); if (e && !e.hidden) { const r = e.getBoundingClientRect(); if (r.width && r.height) { avoid.push({ left: r.left, top: r.top, right: r.right, bottom: r.bottom, w: q === '#nextline' ? 40 : 1 }); if (r.bottom + 8 < H * 0.45) topY = Math.max(topY, r.bottom + 8); } } }
-  if (rr) avoid.push({ left: rr.l, top: rr.t, right: rr.l + rr.w, bottom: rr.t + rr.h });
+  // the target weighs more than the tabs or the goal line, and its middle is never a place for the card (1.0.13: at 150% text
+  // on a phone held sideways no place was free, and the card sat on the very button it said to tap)
+  if (rr) avoid.push({ left: rr.l, top: rr.t, right: rr.l + rr.w, bottom: rr.t + rr.h, w: 4 });
+  const mid = rr && { x: rr.l + rr.w / 2, y: rr.t + rr.h / 2 };
   if (coachCur.id === 'settings') for (const e of document.querySelectorAll('#modal .set-row')) if (e.querySelector('[data-act="sound"],[data-act="music"]')) { const r = e.getBoundingClientRect(); if (r.width) avoid.push({ left: r.left, top: r.top, right: r.right, bottom: r.bottom, w: 3 }); }   // the switches it explains
   // the Beryl buttons a waiting card talks about stay visible, too
   for (const e of document.querySelectorAll('[data-act="finish_now"],[data-act="finish_training"]')) { if (e.closest('#coach')) continue; const r = e.getBoundingClientRect(); if (r.width && r.height && r.bottom > 0 && r.top < H) avoid.push(r); }
@@ -2432,12 +2435,13 @@ function coachFollow() {
   }
   cands.push([(W - bw) / 2, topY]);
   for (let y = topY + 36; y < H - bh; y += 36) cands.push([(W - bw) / 2, y]);
-  if (rr) { const cx = clamp(rr.l + rr.w / 2 - bw / 2, 8, W - bw - 8); cands.push([cx, rr.t - bh - 8], [cx, rr.t + rr.h + 8]); }
+  if (rr) { const cx = clamp(rr.l + rr.w / 2 - bw / 2, 8, W - bw - 8); cands.push([cx, rr.t - bh - 8], [cx, rr.t + rr.h + 8], [cx, 8], [cx, H - bh - 8]); }
   let best = null, bestScore = 1e12;
   for (const [x, y] of cands) {
     const box = { left: x, top: y, right: x + bw, bottom: y + bh };
     let score = 0;
     if (box.left < 7 || box.top < 7 || box.right > W - 7 || box.bottom > H - 7) score += 1e8;
+    if (mid && mid.x > box.left - 4 && mid.x < box.right + 4 && mid.y > box.top - 4 && mid.y < box.bottom + 4) score += 1e6;
     for (const a of avoid) { const ox = Math.min(box.right, a.right) - Math.max(box.left, a.left), oy = Math.min(box.bottom, a.bottom) - Math.max(box.top, a.top); if (ox > 0 && oy > 0) score += ox * oy * (a.w || 1); }
     if (score < bestScore) { bestScore = score; best = [x, y]; }
     if (score === 0) break;
@@ -2878,7 +2882,7 @@ const sidePhoneQ = window.matchMedia('(max-height: 500px) and (min-width: 561px)
 // Toasts: up to three stacked on a desktop; on a phone one at a time, the rest queued
 const toastQ = [];
 let toastNextAt = 0;
-function toast(text) {
+function toast(text, urgent) {   // urgent: it answers a purchase, so it never waits behind the open window
   text = mouseWords(fmtNums(text));
   if (raidUsesTouch) text = stripKeys(text);
   if (S?.raid) {
@@ -2893,12 +2897,12 @@ function toast(text) {
   // ("Needs 40 more Alloy") comes at once; the rest wait while the guide or a window is speaking, and go stale after 20 s.
   const now = performance.now();
   if (isRefusal(text) && pressBtn && now - toastPressAt < 700) denyAnswer(pressBtn.b, pressBtn.miss);
-  if (isRefusal(text) || (now - toastPressAt < 700 && now >= toastNextAt)) {
+  if (urgent || isRefusal(text) || (now - toastPressAt < 700 && now >= toastNextAt)) {
     const t = $('toast');
     if ([...t.children].some(c => c.textContent === text)) return;
     while (t.children.length) t.firstChild.remove();   // one notice at a time: the answer takes the place of the last one
-    showToast(text, 3000);
-    toastNextAt = Math.max(toastNextAt, now + 3000);
+    showToast(text, urgent ? 5000 : 3000);
+    toastNextAt = Math.max(toastNextAt, now + (urgent ? 5000 : 3000));
     return;
   }
   if (!toastQ.some(q => q.text === text)) toastQ.push({ text, at: now });
@@ -10277,7 +10281,7 @@ function reconcileGrantJournal(plugin) {
     const credit = SNS.creditJournal(S, res.entries, () => save());
     if (credit.failedSave) {
       out.failedSave = true;
-      toast('Could not save, so your purchase was not added yet. It is safe and is added on the next try.');
+      storeSay('Could not save, so your purchase was not added yet. It is safe and is added on the next try.', !!(billingState.buyingId || billingState.restoring));
       updateBillingModalDom();
       return out;
     }
@@ -10286,7 +10290,7 @@ function reconcileGrantJournal(plugin) {
     if (credit.added > 0) {
       berylChipFlash(true);
       if (typeof SFX !== 'undefined' && SFX.play) SFX.play('jackpot');
-      toast(`+${fmt(credit.added)} Beryl received!`);
+      storeSay(`+${fmt(credit.added)} Beryl received!`, !!(billingState.buyingId || billingState.restoring));
       renderAll();
     }
     updateBillingModalDom();
@@ -10296,6 +10300,15 @@ function reconcileGrantJournal(plugin) {
   billingReconcileChain = p.catch(() => {});
   return p;
 }
+// What Google Play answered. Play's own sheet takes longer than the 700 ms a press is answered in, and a notice that waited
+// behind Settings lapsed unseen: it is shown at once over the window and also written into the store panel (1.0.13).
+let storeNote = null;
+function storeSay(text, pressed) {
+  storeNote = { text, at: performance.now() };
+  toast(text, pressed || !!($('modal') && $('modal').querySelector('.beryl-store')));
+  updateBillingModalDom();
+}
+const storeNoteHtml = () => storeNote && performance.now() - storeNote.at < 600000 ? `<div class="store-note" role="status">${esc(storeNote.text)}</div>` : '';
 function updateBillingModalDom() {
   const el = $('modal') && $('modal').querySelector('.beryl-store');
   if (el) el.outerHTML = berylStoreHtml();
@@ -10309,7 +10322,7 @@ function bindBillingListener(P) {
     P.addListener('purchaseUpdated', res => {
       if (!res) return;
       const unlocked = applyEntitlementGrants(res.grants, res.entitlements);
-      if (unlocked > 0) { toast(`${unlocked} store upgrade${unlocked === 1 ? '' : 's'} unlocked!`); renderAll(); updateBillingModalDom(); }
+      if (unlocked > 0) { storeSay(`${unlocked} store upgrade${unlocked === 1 ? '' : 's'} unlocked!`, !!billingState.buyingId); renderAll(); updateBillingModalDom(); }
       if (Array.isArray(res.recorded) && res.recorded.length) reconcileGrantJournal(P);
     });
   } catch (_) {}
@@ -10331,9 +10344,9 @@ async function restoreBillingPending(manual) {
     // The journal is credited even when the Play query failed (offline start): it is on this device already.
     const credit = await reconcileGrantJournal(P);
     const outcome = SNS.billingRestoreOutcome(res, credit, unlocked);
-    if (manual) toast(outcome.text);
+    if (manual) storeSay(outcome.text, true);
   } catch (_) {
-    if (manual) toast('Could not finish, try again.');
+    if (manual) storeSay('Could not finish, try again.', true);
   } finally {
     if (manual) { billingState.restoring = false; updateBillingModalDom(); }
   }
@@ -10420,27 +10433,28 @@ async function buyBerylPack(productId) {
   const prod = billingState.products.find(p => p.productId === productId) || billingState.entitlements.find(p => p.productId === productId);
   if (!prod) return;
   billingState.buyingId = productId;
+  storeNote = null;
   updateBillingModalDom();
   try {
     const res = await P.purchase({ productId, autoConsume: false });
     const recorded = res && Array.isArray(res.recorded) && res.recorded.length > 0;
     const unlocked = res ? applyEntitlementGrants(res.grants, res.entitlements) : 0;
-    if (unlocked > 0) { toast(`${unlocked} store upgrade${unlocked === 1 ? '' : 's'} unlocked!`); renderAll(); updateBillingModalDom(); }
+    if (unlocked > 0) { storeSay(`${unlocked} store upgrade${unlocked === 1 ? '' : 's'} unlocked!`, true); renderAll(); updateBillingModalDom(); }
     if (recorded || unlocked > 0 || (res && Array.isArray(res.errors) && res.errors.length && res.status !== 'cancelled')) {
       const credit = recorded ? await reconcileGrantJournal(P) : null;
-      if (res.errors && res.errors.length) toast(recorded && credit && credit.ok ? 'Your purchase was added. Tap Restore purchases to finish it on Google Play.' : 'Could not finish your purchase. Nothing was lost: tap Restore purchases to try again.');
+      if (res.errors && res.errors.length) storeSay(recorded && credit && credit.ok ? 'Your purchase was added. Tap Restore purchases to finish it on Google Play.' : 'Could not finish your purchase. Nothing was lost: tap Restore purchases to try again.', true);
     } else if (res && res.status === 'pending') {
-      toast('Purchase pending. It will be delivered automatically when Play clears it.');
+      storeSay('Purchase pending. It will be delivered automatically when Play clears it.', true);
     } else if (res && res.status === 'cancelled') {
-      toast('Purchase cancelled.');
+      storeSay('Purchase cancelled.', true);
     } else if (res && (res.status === 'already_granted' || res.status === 'already_owned')) {
-      toast('Already owned. Restoring via Play Store.');
+      storeSay('Already owned. Restoring via Play Store.', true);
       await restoreBillingPending(false);
     } else if (res && !res.ok) {
-      toast(res.message || 'Store purchase could not be completed.');
+      storeSay(res.message || 'Store purchase could not be completed.', true);
     }
   } catch (_) {
-    toast('Store purchase could not be completed.');
+    storeSay('Store purchase could not be completed.', true);
   } finally {
     billingState.buyingId = null;
     updateBillingModalDom();
@@ -10465,11 +10479,11 @@ function berylStoreHtml() {
       }).join('')}</div></div>` : '';
     return `<div class="beryl-store"><div class="beryl-head">${ico('keys')}<b>Optional Store</b><span class="small mute">You have ${bal} Beryl · via Google Play</span></div>
       <div class="small mute">Beryl is earned free by playing. It ends waits early and pays what you are short of, upgrades for squads and ships included. Paints are looks only.</div>
-      ${entHtml}${berylHtml}${restoreRow}</div>`;
+      ${storeNoteHtml()}${entHtml}${berylHtml}${restoreRow}</div>`;
   }
   const sub = billingState.available && billingState.queryFailed ? 'Store unavailable right now · Beryl is earned by playing' : 'Beryl is earned by playing';
   return `<div class="beryl-store"><div class="beryl-head">${ico('keys')}<b>Beryl</b><span class="small mute">You have ${bal} · ${sub}</span></div>
-    <div class="small mute">Beryl ends waits early and pays what you are short of, upgrades for squads and ships included, only when you confirm. It is earned by playing.</div>${restoreRow}</div>`;
+    <div class="small mute">Beryl ends waits early and pays what you are short of, upgrades for squads and ships included, only when you confirm. It is earned by playing.</div>${storeNoteHtml()}${restoreRow}</div>`;
 }
 function renderBuildBanner() {
   const el = $('buildbanner');
@@ -11334,14 +11348,27 @@ function focusBaseBuilding(id) {
   if (window.World && World.focusBuilding) World.focusBuilding(id);   // only a building outside the picture is brought in
 }
 
+// 1.0.13 (launch QA). A double tap is one wish, not two. A button that spends Beryl ignores a press that follows another
+// press this closely: the first tap can turn the button under the finger into a Beryl button (Upgrade, then Finish).
+const BERYL_ACTS = new Set(['finish_now', 'strip_finish', 'finish_training', 'lab_rush', 'research_fill', 'build_fill', 'fill_confirm', 'ship_upgrade_beryl', 'overclock']);
+const SECOND_TAP_MS = 600;
+let tapLast = -1e9, tapPrev = -1e9, confirmAt = -1e9;
+const noteTap = () => { tapPrev = tapLast; tapLast = performance.now(); };
+window.addEventListener('pointerup', noteTap, true);
+window.addEventListener('keydown', e => { if (!e.repeat) noteTap(); }, true);
+// the armed buttons (Roll back, Trial, Recall, Compost, Abandon): the yes must come later, and mashing never counts as one
+const armTap = k => { confirm = k; confirmAt = performance.now(); };
+const tooSoon = () => { const n = performance.now(); if (n - confirmAt >= SECOND_TAP_MS) return false; confirmAt = n; return true; };
 function act(a, d) {
+  if (BERYL_ACTS.has(a) && performance.now() - tapPrev < SECOND_TAP_MS) return;
   if (d && d.close === '1' && $('modal').innerHTML) { ledgerKind = null; modal(''); }
   if (a === 'site_menu') { sitePopOpen = !sitePopOpen; renderSiteChip(); return; }
   if (sitePopOpen) { sitePopOpen = false; renderSiteChip(); }
   if (a === 'more_menu') { moreOpen = !moreOpen; renderTabBar(); return; }
   if (moreOpen) { moreOpen = false; renderTabBar(); }
   const c = SNS.ctx(S);
-  if (confirm && a !== confirm) confirm = null;
+  // an armed button stays armed for its own second tap (a Trial's and a Recall's name carry which one: they never confirmed)
+  if (confirm && confirm !== (a === 'trial_start' ? 'trial_' + d.id : a === 'exp_recall' ? 'exp_recall' + d.i : a)) confirm = null;
   switch (a) {
     case 'colonies':   // Ruling 324-C: the planet's own map, on its bases tab
       if (S.raid) return;
@@ -12341,7 +12368,8 @@ function act(a, d) {
     case 'exp_crew': { const i = expCrew.indexOf(d.id); if (i >= 0) expCrew.splice(i, 1); else if (expCrew.length < SNS.crewSize(S)) expCrew.push(d.id); else toast(`Crews hold ${SNS.crewSize(S)} Subroutines. The Relay Exchange sells more bunks.`); break; }
     case 'exp_launch': { const r = SNS.launchExpedition(S, expZone, expCrew.slice()); if (!r.ok) toast(r.msg); else { toast(`Crew sent to ${SNS.EXPEDITIONS[expZone].name}.`); expCrew = []; } break; }
     case 'exp_recall':
-      if (confirm !== 'exp_recall' + d.i) { confirm = 'exp_recall' + d.i; break; }
+      if (confirm !== 'exp_recall' + d.i) { armTap('exp_recall' + d.i); break; }
+      if (tooSoon()) break;
       confirm = null; SNS.recallExpedition(S, +d.i); break;
     case 'exp_buy': { const x = SNS.EXCHANGE_BY_ID[d.id]; if (SNS.buyExchange(S, d.id)) toast(`${x.name} Lv.${S.exped.shop[d.id]}.`); else toast('Not enough Relay Credits.'); break; }
     case 'exp_repeat': { const E = SNS.ensureExped(S); E.repeat = !E.repeat; break; }
@@ -12350,7 +12378,8 @@ function act(a, d) {
     case 'dome_up': { const n = Math.max(1, +d.n || 1); let got = 0; while (got < n && SNS.buyDomeUp(S, d.id)) got++; if (!got) toast('Not enough Biomass.'); break; }
     case 'dome_seed': if (!SNS.buySeed(S, d.id)) toast('Not enough Genome.'); break;
     case 'dome_compost':
-      if (confirm !== 'dome_compost') { confirm = 'dome_compost'; break; }
+      if (confirm !== 'dome_compost') { armTap('dome_compost'); break; }
+      if (tooSoon()) break;
       confirm = null; { const g = SNS.compost(S); if (g) toast(`Composted: +${g} Genome.`); } break;
     case 'ws_auto': S.wsAuto = S.wsAuto || {}; S.wsAuto[d.id] = !S.wsAuto[d.id]; break;
     case 'locker': { const k = SNS.LOCKER_BY_ID[d.id]; if (SNS.buyLocker(S, d.id)) toast(`${k.name} Lv.${S.locker[d.id]}.`); else toast('Not enough Commendations.'); break; }
@@ -12364,12 +12393,14 @@ function act(a, d) {
       break;
     }
     case 'trial_start':
-      if (confirm !== 'trial_' + d.id) { confirm = 'trial_' + d.id; break; }
+      if (confirm !== 'trial_' + d.id) { armTap('trial_' + d.id); break; }
+      if (tooSoon()) break;
       confirm = null;
       { const r = SNS.startTrial(S, d.id, S._nextBuild); if (!r.ok) toast(r.msg); else { sel = null; screen = 'base'; selBase = 'refinery'; toast(`Trial started: ${SNS.TRIALS[d.id].name}. Overwrite ${SNS.TRIALS[d.id].goal} STATIC bases.`); } }
       break;
     case 'trial_abandon':
-      if (confirm !== 'trial_abandon') { confirm = 'trial_abandon'; break; }
+      if (confirm !== 'trial_abandon') { armTap('trial_abandon'); break; }
+      if (tooSoon()) break;
       confirm = null; SNS.abandonTrial(S); toast('Trial abandoned. The handicap is lifted.');
       break;
     // on a phone the list fills the screen and the text stood below it: a tap seemed to do nothing. The text comes into view.
@@ -12379,12 +12410,13 @@ function act(a, d) {
     case 'rb_acc': rbAccOpen = !rbAccOpen; break;
     case 'rollback':
       if (confirm === 'rollback') {
+        if (tooSoon()) break;
         const rb0 = S.rollbacks || 0, g = SNS.rollback(S, S._nextBuild || S.build || 'baseline');
         confirm = null; sel = null; screen = 'base'; selBase = 'refinery'; rbKeepOpen = rbAccOpen = false;
         if (g) toast(`Rollback complete: +${g} DP. Rollback Rank ${S.rbRank}. Firmware: ${SNS.BUILDS[S.build].name}.`);
         if (g && typeof SFX !== 'undefined') SFX.play('rollback');
         if (g && rb0 === 0 && S.rollbacks === 1) toast('Trials are open on the Rollback screen. Overwrite bases under a handicap to earn permanent rewards.');
-      } else confirm = 'rollback';
+      } else armTap('rollback');
       break;
     case 'doctrine': { if (SNS.buyDoctrine(S, d.id)) { const D = (SNS.DOCTRINE || []).find(x => x.id === d.id); if (D && (S.doctrine[d.id] || 0) >= D.max) SFX.play('level_up'); } break; }   // the last level of a line
     case 'toggle_relic': {
@@ -12649,6 +12681,7 @@ function act(a, d) {
       screen = 'base'; selBase = 'hq';
       const r = SNS.breakSiege(S);
       if (!r.ok) toast(r.reason);
+      else window.SNSBaseBar.closeWin();   // the Defense window stood over the fight it had just started
       break;
     }
     case 'siege_review': {

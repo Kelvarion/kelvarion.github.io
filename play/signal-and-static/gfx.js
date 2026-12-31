@@ -16,6 +16,11 @@ const PRESETS = {
     vfxLights: 3, todLights: 2, windClouds: true, envRefl: true, inking: 'normal', vfxScale: 1.25, discFill: 0.2, fpsCap: 0 },
 };
 const ORDER = ['low', 'medium', 'high', 'ultra'];
+// 1.0.13: an Android phone that Auto puts on Medium (most 4 and 6 GB phones) runs it lean: no edge smoothing, one device
+// pixel, the soft blobs under things in place of the shadow map, and 30 fps while nothing moves. Picking a preset by hand
+// takes that preset as it is.
+const LITE = { msaa: false, dpr: 1, dprMob: 1, shadowMap: 0, shadowMs: 0, unitShadows: false };
+function preset(tier, lite) { const p = PRESETS[tier] || PRESETS.high; return lite && tier === 'medium' ? Object.assign({}, p, LITE) : p; }
 const FPS_CHOICES = ['auto', '30', '60', 'max'];
 const INK = { off: [0, 1], normal: [1, 1], strong: [1.75, 1.7] };   // [how dark, how wide]
 
@@ -80,14 +85,15 @@ function detectHardwareProfile(gl, env) {
     if (tier === 'high' && memory > 0 && memory < 6) { tier = 'medium'; why = 'memory'; }
   }
   if (maxTex > 0 && maxTex < 4096) { tier = 'low'; why = 'small textures only'; }
-  return { tier, gpu: cleanGpuName(raw), raw, memory: memory > 0 ? memory : 0, cores: cores > 0 ? cores : 0, maxTex, mobile, dpr: dpr || 1, why };
+  const android = 'android' in e ? !!e.android : /android/i.test(nav.userAgent || '');
+  return { tier, lite: mobile && android && tier === 'medium', gpu: cleanGpuName(raw), raw, memory: memory > 0 ? memory : 0, cores: cores > 0 ? cores : 0, maxTex, mobile, dpr: dpr || 1, why };
 }
 
 // ---- the player's switches -------------------------------------------------------------------------------------------
 const ADV = { bloom: ['off', 'on'], shadows: ['off', 'medium', 'high'], scorch: ['off', 'reduced', 'full'], refl: ['off', 'on'], wind: ['off', 'on'], res: ['auto', '75', '90', '100'] };
 // what a preset itself does, said in a switch's words
-function presetValue(tier, key) {
-  const p = PRESETS[tier] || PRESETS.high;
+function presetValue(tier, key, lite) {
+  const p = preset(tier, lite);
   if (key === 'bloom') return p.bloom ? 'on' : 'off';
   if (key === 'shadows') return !p.shadowMap ? 'off' : p.shadowMs ? 'medium' : 'high';
   if (key === 'scorch') return !p.decals ? 'off' : p.decals < 32 ? 'reduced' : 'full';
@@ -106,16 +112,16 @@ function readPrefs(text) {
   return out;
 }
 // a switch set back to what the preset does anyway is no override, so "Custom" goes away again
-function setAdv(prefs, tier, key, value) {
+function setAdv(prefs, tier, key, value, lite) {
   if (!ADV[key] || !ADV[key].includes(value)) return prefs;
   const adv = Object.assign({}, prefs.adv);
-  if (value === presetValue(tier, key)) delete adv[key]; else adv[key] = value;
+  if (value === presetValue(tier, key, lite)) delete adv[key]; else adv[key] = value;
   return Object.assign({}, prefs, { adv });
 }
 const isCustom = prefs => Object.keys(prefs.adv || {}).length > 0;
 // preset plus switches: what the renderer reads
-function effective(tier, prefs) {
-  const q = Object.assign({}, PRESETS[tier] || PRESETS.high), adv = (prefs && prefs.adv) || {};
+function effective(tier, prefs, lite) {
+  const q = Object.assign({}, preset(tier, lite)), adv = (prefs && prefs.adv) || {};
   if (adv.bloom) q.bloom = adv.bloom === 'on';
   if (adv.shadows === 'off') Object.assign(q, { shadowMap: 0, shadowMs: 0, unitShadows: false });
   else if (adv.shadows === 'medium') Object.assign(q, { shadowMap: 1024, shadowMs: 33, unitShadows: false });
@@ -134,7 +140,7 @@ function fpsCap(prefs, o) {
   if (prefs.fps === '30') return 30;
   if (prefs.fps === '60') return 60;
   if (prefs.fps === 'max') return 0;
-  if (o.lowBattery) return 30;
+  if (o.lowBattery || o.idle) return 30;
   if (PRESETS[o.tier] && PRESETS[o.tier].fpsCap) return PRESETS[o.tier].fpsCap;
   return o.phoneHalf || 0;
 }

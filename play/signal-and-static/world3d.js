@@ -4231,7 +4231,7 @@ function attachHubSmelter(g, isNew) {
   pool.renderOrder = -1;
   sg.add(pool);
 
-  const light = new THREE.PointLight(0xff8c24, 0, 10.5, 2);
+  const light = new THREE.PointLight(0xff8c24, 0, 4.2, 2);
   light.position.set(cx, cy + 0.55, cz);
   sg.add(light);
 
@@ -5298,12 +5298,12 @@ function syncHubRefinery(Y, t, nReal, paused, hidden, s) {
       snsHue(t * 0.11, sm.moltenMat.emissive).lerp(_hC.setHex(0x7a2010), 0.22);
       sm.grateMat.emissiveIntensity = (0.10 + eff * 2.8 * heatBoost) * gm;
       sm.haloMat.opacity = load > 0 ? Math.min(0.95, (0.12 + eff * 0.66) * (1 + todCur.night * 0.5)) : 0;
-      snsHue(t * 0.11 + 0.08, sm.haloMat.color); sm.poolMat.color.copy(sm.haloMat.color); if (sm.light) sm.light.color.copy(sm.haloMat.color);
+      snsHue(t * 0.11 + 0.08, sm.haloMat.color); sm.poolMat.color.setHex(0xff8c24);   // the vat cycles; what it throws on the ground and the walls stays amber
       const hs = 0.74 + eff * 0.52 + Math.min(0.24, smeltLvl * 0.02);
       sm.halo.scale.set(hs, hs, 1);
-      sm.poolMat.opacity = load > 0 ? Math.min(0.85, (0.05 + eff * 0.26) * (1 + todCur.night * 1.45)) : 0;
+      sm.poolMat.opacity = load > 0 ? Math.min(0.4, (0.03 + eff * 0.13) * (1 + todCur.night * 1.45)) : 0;
       if (!paused && load > 0) sm.slag.rotation.y = t * (0.15 + load * 0.42) * smeltBoost;
-      sm.light.intensity = qualityMode === 'low' ? 0 : eff * (2.1 + todCur.night * 1.6) * (1 + Math.min(0.35, smeltLvl * 0.03));
+      sm.light.intensity = qualityMode === 'low' ? 0 : eff * (0.62 + todCur.night * 0.45) * (1 + Math.min(0.35, smeltLvl * 0.03));
     } else {
       sm.light.intensity = 0;
     }
@@ -8015,9 +8015,11 @@ let qCache = null, qCacheFor = '';
 let viewW = 1, viewH = 1;         // the 3D view's size, cached by resize() so a frame never has to read layout
 let lowBattery = false;           // discharging at 20% or less (Auto then caps at SAVER_FPS)
 function Q() {
-  if (!qCache || qCacheFor !== qualityMode) { qCacheFor = qualityMode; qCache = SNSGfx.effective(qualityMode, gfxPrefs); }
+  const key = qualityMode + leanAuto();
+  if (!qCache || qCacheFor !== key) { qCacheFor = key; qCache = SNSGfx.effective(qualityMode, gfxPrefs, leanAuto()); }
   return qCache;
 }
+const leanAuto = () => qualityPref === 'auto' && HW.lite;   // the lean phone preset is Auto's alone (gfx.js)
 const hiQ = () => qualityMode === 'high' || qualityMode === 'ultra';
 function applyCbClass() { if (typeof document !== 'undefined') { document.documentElement.classList.toggle('cb', gfxPrefs.cb); SNSGfx.cbSheets(document, gfxPrefs.cb); } }
 applyCbClass();
@@ -8036,15 +8038,25 @@ const FP = {
   probe: null, wait: { dpr: 6000, tier: 45000, div: 45000 },
   limit: '',                      // '' | 'display' (the browser or display holds the rate) | 'device'
   noBloom: false,                 // Auto's first step when frames run late: the glow goes
+  idle: false,                    // the lean phone preset and a still base: 30 fps
+  touchAt: 0,                     // the player's last touch, wheel or key
 };
+if (typeof window !== 'undefined') for (const e of ['pointerdown', 'pointermove', 'pointerup', 'wheel', 'keydown']) window.addEventListener(e, () => { FP.touchAt = performance.now(); }, { capture: true, passive: true });
+// Nothing moves: the base or the map, no fight, no camera glide, three seconds without a touch.
+function paceIdle(s) {
+  const phase = s.basedef && s.basedef.phase;
+  const idle = leanAuto() && qualityMode === 'medium' && !s.raid && phase !== 'prep' && phase !== 'live' && !camGoal && !TITLE.on && performance.now() - FP.touchAt > 3000;
+  if (idle !== FP.idle) { FP.idle = idle; paceSettle(1000); }   // Auto does not judge frames across the change
+}
 function activeFpsCap() {
   const phoneHalf = LOOK && PHONE && qualityPref === 'auto' && FP.hz >= 110 ? FP.hz / 2 : 0;   // item 113: a 120 Hz phone on Auto draws an even 60
-  return SNSGfx.fpsCap(gfxPrefs, { lowBattery: qualityPref === 'auto' && lowBattery, tier: qualityPref === 'auto' ? qualityMode : qualityPref, phoneHalf });
+  return SNSGfx.fpsCap(gfxPrefs, { lowBattery: qualityPref === 'auto' && lowBattery, tier: qualityPref === 'auto' ? qualityMode : qualityPref, phoneHalf, idle: FP.idle });
 }
 function activeCapReason() {
   if (!activeFpsCap()) return null;
   if (gfxPrefs.fps !== 'auto') return 'your setting';
   if (qualityPref === 'auto' && lowBattery) return 'battery low';
+  if (FP.idle) return 'nothing is moving';
   if (QUAL[qualityMode].fpsCap) return 'Battery Saver';
   return 'sharper picture';
 }
@@ -8127,7 +8139,7 @@ function setGfx(key, value) {
   if (key === 'fps') { if (SNSGfx.FPS_CHOICES.includes(value)) gfxPrefs.fps = value; }
   else if (key === 'cb') gfxPrefs.cb = value === true || value === 'on';
   else if (key === 'ink') { if (SNSGfx.INK[value]) gfxPrefs.ink = value; }
-  else gfxPrefs = SNSGfx.setAdv(gfxPrefs, qualityMode, key, value);
+  else gfxPrefs = SNSGfx.setAdv(gfxPrefs, qualityMode, key, value, leanAuto());
   saveGfx(); applyCbClass();
   paceReset();
   if (key !== 'fps' && key !== 'cb') { applyQuality(); resize(); }
@@ -8135,7 +8147,7 @@ function setGfx(key, value) {
 function resetGfx() { gfxPrefs.adv = {}; saveGfx(); setQuality('auto'); }
 function getGfx() {
   const q = Q(), adv = {};
-  for (const k in SNSGfx.ADV) adv[k] = gfxPrefs.adv[k] || SNSGfx.presetValue(qualityMode, k);
+  for (const k in SNSGfx.ADV) adv[k] = gfxPrefs.adv[k] || SNSGfx.presetValue(qualityMode, k, leanAuto());
   return { pref: qualityPref, tier: qualityMode, tierName: QUAL[qualityMode].name, fps: gfxPrefs.fps, cb: gfxPrefs.cb, ink: q.inking, adv, custom: SNSGfx.isCustom(gfxPrefs),
     hw: { gpu: HW.gpu, memory: HW.memory, tier: HW.tier } };
 }
@@ -8229,7 +8241,7 @@ function paceDrawn(ts) {
   let sum = 0; for (let i = 0; i < keep; i++) sum += FP.win[i];
   const eff = sum / keep, busy = FP.winBusy / n;
   FP.win.length = 0; FP.winBusy = 0; FP.winStart = ts;
-  if (qualityPref === 'auto' && !lowBattery) autoAdjust(ts, eff, busy);
+  if (qualityPref === 'auto' && !lowBattery && !FP.idle) autoAdjust(ts, eff, busy);
 }
 // A step of the tier changes the lights, and with them every lit program in view: 0.6 to 1.4 s of standing still, and it
 // falls on slow devices, in the middle of a first raid. So the programs of the next tier are started first, a few
@@ -8245,7 +8257,7 @@ function tierStep() {
     const seen = new Set(); N.mode = activeMode; N.list = [];
     scene.traverseVisible(o => { if (o.geometry && o.material && !seen.has(o.material)) { seen.add(o.material); N.list.push(o); } });
   }
-  while (N.list.length && !late) { lateCompile([N.list.pop()], activeMode, SNSGfx.effective(N.t, gfxPrefs)); if (performance.now() - t0 > 5) return; }
+  while (N.list.length && !late) { lateCompile([N.list.pop()], activeMode, SNSGfx.effective(N.t, gfxPrefs, leanAuto())); if (performance.now() - t0 > 5) return; }
   if (LATE.wait.size && !late) return;
   tierNext = null;
   if (qualityPref !== 'auto') return;
@@ -12823,6 +12835,7 @@ function drawFrame(s, selInfo, c, ts) {
     if (overlayHeld && activeMode === 'base') baseHeld = true;
     overlayHeld = false;
   }
+  paceIdle(s);
   if (!paceShouldDraw(ts)) return false;   // Battery Saver / low battery: only every n-th display frame
   const now = performance.now();
   paceDrawn(ts);
@@ -13875,9 +13888,8 @@ function defBuildLayer() {
     } }
   const decoyGeo = defPylonGeo(); L.decoys = [];
   for (let i = 0; i < 4; i++) { const m = new THREE.Mesh(decoyGeo, new THREE.MeshStandardMaterial({ color: defLin(0xfbbf24), emissive: defLin(0x7a4a00), roughness: 0.32, metalness: 0.55, vertexColors: true })); m.visible = false; g.add(m); L.decoys.push(m); }
-  // item 177: gold stars at the foot of a turret, and the banner over Forward Command for five held in a row
-  { const sh = new THREE.Shape(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, r = i % 2 ? 0.17 : 0.4; sh[i ? 'lineTo' : 'moveTo'](Math.cos(a) * r, -Math.sin(a) * r); } sh.closePath();
-    L.stars = inst(new THREE.ShapeGeometry(sh), new THREE.MeshBasicMaterial({ color: defLin(0xffc857), side: THREE.DoubleSide, toneMapped: false }), 72);
+  // item 177: the banner over Forward Command for five held in a row (a turret's stars are told in the Defense card only, 1.0.13)
+  {
     const b = L.banner = new THREE.Group(), pole = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.1, 5.2, 6), new THREE.MeshStandardMaterial({ color: defLin(0xc9d6e6), roughness: 0.4, metalness: 0.6 })); pole.position.y = 2.6;
     const cloth = new THREE.PlaneGeometry(2.6, 1.5, 10, 2); cloth.translate(1.3, 0, 0); const col = []; for (let i = 0; i < cloth.attributes.position.count; i++) { const c = defLin(cloth.attributes.position.getY(i) < -0.1 ? 0xffc857 : 0x22c7e8); col.push(c.r, c.g, c.b); } cloth.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
     const flag = new THREE.Mesh(cloth, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, toneMapped: false })); flag.position.y = 4.35; b.userData = { flag, x0: Float32Array.from(cloth.attributes.position.array) };
@@ -14232,7 +14244,7 @@ function frameDefenseLayer(s, dt, t) {
   const bd = s && s.basedef;
   const phase = bd ? bd.phase : 'idle';
   const hasBar = !!(bd && bd.barricades && bd.barricades.length);
-  const honors = !!(bd && (bd.row >= 5 || (bd.vets && Object.values(bd.vets).some(n => n >= 3))));   // stars on a turret or the banner (item 177)
+  const honors = !!(bd && bd.row >= 5);   // the banner (item 177)
   const roleOn = honors || !!(bd && bd.turretRoles && Object.keys(bd.turretRoles).some(k => bd.turretRoles[k] && bd.turretRoles[k] !== 'autocannon'));
   if (!bd || (phase === 'idle' && !hasBar && !roleOn) || (s.activeBase && s.activeBase !== 'hq')) { defHideLayer(); return; }
   if (!defLayer) defLayer = defBuildLayer();
@@ -14275,13 +14287,8 @@ function frameDefenseLayer(s, dt, t) {
     }
   }
   for (const id in L.turretMk) if (!seenT[id]) L.turretMk[id].g.visible = false;
-  // ---- stars and the banner (item 177): the reward of attacks held
-  { const v = bd.vets || {}; let n = 0; _glQ.copy(cam); _glS.setScalar(1);
-    _defRt.set(1, 0, 0).applyQuaternion(cam); _defFwd.set(0, 0, -1).applyQuaternion(cam);
-    if (BDm && BDm.turretStars) for (const id in v) { const b = layout[id], st = b && (!b.status || b.status === 'built') ? BDm.turretStars(bd, id) : 0;
-      const fl = Math.hypot(_defFwd.x, _defFwd.z) || 1;
-      for (let i = 0; i < st && n < 72; i++) { const o = (i - (st - 1) / 2) * 0.85; _glP.set(b.x + _defRt.x * o - _defFwd.x / fl * 1.9, gy(b.x, b.z) + 0.75, b.z + _defRt.z * o - _defFwd.z / fl * 1.9); _glM.compose(_glP, _glQ, _glS); L.stars.setMatrixAt(n++, _glM); } }
-    L.stars.count = n; L.stars.visible = n > 0; L.stars.instanceMatrix.needsUpdate = true;
+  // ---- the banner (item 177): the reward of attacks held
+  {
     const hq = layout.hq || { x: 0, z: 0 }, B = L.banner; B.visible = bd.row >= 5;
     if (B.visible) { B.position.set((hq.x || 0) - 2.6, gy(hq.x || 0, hq.z || 0) + 3.4, (hq.z || 0) - 1.6);
       if (!allStill()) { const P = B.userData.flag.geometry.attributes.position, x0 = B.userData.x0; for (let i = 0; i < P.count; i++) P.setZ(i, 0.24 * (x0[i * 3] / 2.6) * Math.sin(t * 5 - x0[i * 3] * 2.4)); P.needsUpdate = true; } } }

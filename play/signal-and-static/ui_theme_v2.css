@@ -2328,5 +2328,6 @@ body #comms-line { top: calc(var(--rail-h) + 52px); }
 #qline { overflow-wrap: anywhere; }
 .set-row > span:first-child:has(#qline) { flex-basis: 100%; }   /* the hardware line reads across, the presets sit under it */
 /* paint swatches take as many columns as their names fit, so large text on a narrow phone does not cut them */
-#modal .paint-row { grid-template-columns: repeat(auto-fill, minmax(calc(var(--fs-1) * 6), 1fr)); }
+#modal .paint-row { flex: 1 0 100%; width: 100%; grid-template-columns: repeat(auto-fill, minmax(calc(var(--fs-1) * 6), 1fr)); }
+.store-note { margin: 6px 0; padding: 8px 10px; border: 1px solid var(--ui-line-strong); border-radius: 8px; background: rgba(56, 189, 248, 0.12); font-size: var(--fs-2); line-height: 1.35; }
 #modal .paint-sw { min-width: 0; }
