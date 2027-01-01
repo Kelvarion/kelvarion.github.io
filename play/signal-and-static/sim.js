@@ -151,10 +151,9 @@ const FRONT_MAX = 20;
 const DROPSHIP_CAP = 14; // max seats on a max-level Dropship
 const MAX_DROPSHIPS = 8, MAX_SHIP_LVL = 8;   // 7 Dec 2026: the owner asked for 8 (was 6)
 const SHIP_SEATS = [0, 6, 7, 8, 9, 10, 11, 12, 14];
-function shipCap(ds) {
-  const lv = clamp((ds && ds.lvl) || 1, 1, MAX_SHIP_LVL);
-  return SHIP_SEATS[lv];
-}
+// ds.pod: the Forward Drop Pod's extra seats (syncDropships keeps it in step with the Doctrine)
+function seatsAt(ds, lvl) { return SHIP_SEATS[clamp(lvl || 1, 1, MAX_SHIP_LVL)] + ((ds && ds.pod) || 0); }
+function shipCap(ds) { return seatsAt(ds, ds && ds.lvl); }
 // Seats: heavy units take more room aboard. A 12-seat ship carries 12 Breakers or 4 Howitzer Walkers.
 const UNIT_SEATS = { bulwark: 2, howitzer: 3 };
 function unitSeats(u) { return UNIT_SEATS[u] || 1; }
@@ -396,7 +395,7 @@ function startBuildBuilding(s, id, x, z, opts) {
     if (!pf.ok) return { ok: false, msg: shortMsg(pf, 'Not enough resources.'), short: pf };
     if (op) op.turretSeq = (op.turretSeq || 0) + 1; else s.turretSeq = (s.turretSeq || 0) + 1;
     const tid = 'turret_' + (op ? op.turretSeq : s.turretSeq);
-    L[tid] = { kind: 'turret', x: sx, z: sz, status: 'building', progress: 0, time: op ? 60 : turretBuildSecs(s), workerId: null };
+    L[tid] = { kind: 'turret', x: sx, z: sz, status: 'building', progress: 0, time: op ? workSecs(s, 60) : turretBuildSecs(s), workerId: null };
     if (rigs.harv < 1) rigs.harv = 1;
     log(s, 'sys', `Defense Turret blueprint placed${op ? ' at ' + op.name : ''}. A Hauler drives over to build it.`);
     return { ok: true, id: tid, kind: 'turret', x: sx, z: sz };
@@ -411,7 +410,7 @@ function startBuildBuilding(s, id, x, z, opts) {
   if (full) return { ok: false, msg: full };
   const pf = payWithFill(s, plan.cost, !!(opts && opts.fill));   // Beryl fills a shortfall only when the player confirmed
   if (!pf.ok) return { ok: false, msg: shortMsg(pf, 'Not enough resources.'), short: pf };
-  L[id] = { x: sx, z: sz, status: 'building', progress: 0, time: op ? plan.time : guideBuildSecs(s, id, plan.time), workerId: null };
+  L[id] = { x: sx, z: sz, status: 'building', progress: 0, time: op ? workSecs(s, plan.time) : guideBuildSecs(s, id, plan.time), workerId: null };
   if (rigs.harv < 1) rigs.harv = 1;
   log(s, 'sys', `Blueprint placed: ${BASE_BUILDINGS[id].name}${op ? ' at ' + op.name : ''}. A Hauler drives over to build it.`);
   return { ok: true, id, x: sx, z: sz, beryl: pf.beryl || 0 };
@@ -506,13 +505,21 @@ function berylCurve(anchors, x) {
   return anchors[anchors.length - 1][1];
 }
 const berylCeil = v => Number.isFinite(v) ? Math.min(BERYL_CAP, Math.max(BERYL.minPrice, Math.ceil(v - 1e-9))) : 0;
+// 1.1.0 (Ruling 508): late-game shortfalls. Up to 20M missing units the price is the old curve (10 to 500). Past that it climbs on
+// a log curve to BERYL_FILL_CAP at 50B, so a billion-scale gap costs more than a small one. Timers keep BERYL_CAP.
+const BERYL_FILL_CAP = 3500, BERYL_LATE_FROM = 2e7, BERYL_LATE_TO = 5e10;
+const fillWeight = res => res === 'data' ? BERYL.unitsPerBeryl / BERYL.dataUnitsPerBeryl : 1;
+function fillCapFor(units) {
+  if (!(units > BERYL_LATE_FROM)) return BERYL_CAP;
+  const t = Math.min(1, Math.log(units / BERYL_LATE_FROM) / Math.log(BERYL_LATE_TO / BERYL_LATE_FROM));
+  return Math.round(BERYL_CAP + (BERYL_FILL_CAP - BERYL_CAP) * t);
+}
 // the price of `missing` units of one resource (Data counts 20/12 as much per unit, as it always has)
 function fillPrice(res, missing) {
   if (typeof missing !== 'number' || !Number.isFinite(missing) || !(missing > 0)) return 0;
-  const maxAnchor = BERYL_CURVE_UNITS[BERYL_CURVE_UNITS.length - 1][0];
-  const weight = res === 'data' ? BERYL.unitsPerBeryl / BERYL.dataUnitsPerBeryl : 1;
-  if (missing >= maxAnchor / weight) return BERYL_CAP;
-  return berylCeil(berylCurve(BERYL_CURVE_UNITS, missing * weight));
+  const units = missing * fillWeight(res);
+  if (units >= BERYL_LATE_FROM) return fillCapFor(units);
+  return berylCeil(berylCurve(BERYL_CURVE_UNITS, units));
 }
 // Finish price for the game seconds left: roughly 1 Beryl per 1.5 minutes, at least 1 (section 15.5)
 function finishPrice(secs) {
@@ -683,7 +690,7 @@ function upgradePlan(s, id, engine) {
     const cost = { alloy: Math.ceil(45 * Math.pow(1.55, from)), power: Math.ceil(12 * Math.pow(1.55, from)) };
     const reason = e.up ? 'Already upgrading.' : max ? 'At its top level.' : haulersFull(s, baseId);
     return { id, turret: true, name: 'Defense Turret', engines: [], baseId, from, to: from + 1, max, running: !!e.up,
-      cost, secs: upgradeSecs(from), gain: '+10% damage and health', reason, ok: !reason && canAfford(s, cost) };
+      cost, secs: workSecs(s, upgradeSecs(from)), gain: '+10% damage and health', reason, ok: !reason && canAfford(s, cost) };
   }
   const all = UP_BUILDINGS[id]; if (!all || (engine && !all.includes(engine))) return null;
   const open = (engine ? [engine] : all).filter(k => engineOpen(s, k));
@@ -702,7 +709,7 @@ function upgradePlan(s, id, engine) {
     : id !== 'hq' && id !== 'power' && !isHomeBuilt(s, id) ? `Build the ${UP_NAMES[id]} first.`
     : haulersFull(s, 'hq');
   return { id, turret: false, name: UP_NAMES[id], engines, baseId: 'hq', from, to: from + 1, max: false, running,
-    cost, secs: upgradeSecs(from), gain, reason, ok: !reason && canAfford(s, cost) };
+    cost, secs: workSecs(s, upgradeSecs(from)), gain, reason, ok: !reason && canAfford(s, cost) };
 }
 function startUpgrade(s, id, opts) {
   const P = upgradePlan(s, id, opts && opts.engine);
@@ -766,29 +773,30 @@ function shortfallQuote(s, cost) {
     const m = diff >= Number.MAX_SAFE_INTEGER ? diff : Math.ceil(diff - 1e-9);
     if (m > 0) { missing[r] = m; rows[r] = fillPrice(r, m); beryl += rows[r]; }
   }
-  // One fill never costs more than BERYL_CAP; reconcile per-row rounding via largest-remainder apportionment
-  // so the displayed per-resource rows ALWAYS sum to the exact capped total (`beryl <= BERYL_CAP`), even with > 500 keys.
-  if (beryl > BERYL_CAP) {
+  // One fill never costs more than the cap for everything it misses (500 up to 20M units, then fillCapFor); reconcile per-row
+  // rounding via largest-remainder apportionment so the displayed rows ALWAYS sum to the exact capped total, even with > 500 keys.
+  const cap = fillCapFor(Object.keys(missing).reduce((a, r) => a + missing[r] * fillWeight(r), 0));
+  if (beryl > cap) {
     const keys = Object.keys(rows);
-    const minPerRow = keys.length <= BERYL_CAP ? 1 : 0;
-    const f = BERYL_CAP / beryl;
+    const minPerRow = keys.length <= cap ? 1 : 0;
+    const f = cap / beryl;
     const parts = keys.map(r => {
       const exact = rows[r] * f;
       const base = Math.max(minPerRow, Math.floor(exact));
       return { r, orig: rows[r], base, rem: exact - Math.floor(exact) };
     });
     let sum = parts.reduce((a, x) => a + x.base, 0);
-    if (sum < BERYL_CAP) {
+    if (sum < cap) {
       const inc = parts.slice().sort((a, b) => (b.rem - a.rem) || (b.orig - a.orig));
-      for (let i = 0; sum < BERYL_CAP && i < inc.length; i++) { inc[i].base += 1; sum += 1; }
-    } else if (sum > BERYL_CAP) {
+      for (let i = 0; sum < cap && i < inc.length; i++) { inc[i].base += 1; sum += 1; }
+    } else if (sum > cap) {
       const dec = parts.slice().sort((a, b) => (b.base - a.base) || (a.rem - b.rem));
-      for (let i = 0; sum > BERYL_CAP && i < dec.length; i++) {
-        while (sum > BERYL_CAP && dec[i].base > minPerRow) { dec[i].base -= 1; sum -= 1; }
+      for (let i = 0; sum > cap && i < dec.length; i++) {
+        while (sum > cap && dec[i].base > minPerRow) { dec[i].base -= 1; sum -= 1; }
       }
     }
     for (const x of parts) rows[x.r] = x.base;
-    beryl = BERYL_CAP;
+    beryl = cap;
   }
   return { missing, rows, beryl, have, ok: beryl <= have };
 }
@@ -1106,6 +1114,38 @@ function buyOutpostRig(s, kind, n, opts) {
   }
   op.rigs[kind] = (op.rigs[kind] || 0) + buy;
   return true;
+}
+
+// Hauler Dispatch (Doctrine): one tap buys what you can pay for at every outpost you hold, the cheapest place first, Haulers
+// and Cell Runners alike, until the Alloy runs out or every place is taken. dry: only count (for the button), spends nothing.
+function fillOutposts(s, dry) {
+  const out = { haulers: 0, runners: 0, sites: 0, alloy: 0, open: 0 };
+  const ops = Object.values(s.outposts || {}).filter(op => op && !op.offline);
+  if (!docLvl(s, 'haulers') || !ops.length) return out;
+  for (const op of ops) { saturateRigs(op, true); out.open += rigRoom(op, true, 'harv') + rigRoom(op, true, 'tap'); }
+  const bank = s.res.alloy, touched = new Set(), dur = haulerBuildSecs(s);
+  const copies = dry ? new Map(ops.map(op => [op, { rigs: Object.assign({}, op.rigs), haulerQueue: op.haulerQueue || 0 }])) : null;
+  for (let guard = 0; guard < 2000; guard++) {
+    let best = null;
+    for (const op of ops) {
+      const o = copies ? copies.get(op) : op;
+      for (const kind of ['harv', 'tap']) {
+        if (rigRoom(o, true, kind) <= 0) continue;
+        const cost = outpostRigCost(o, kind, 1, s).alloy;
+        if (cost <= s.res.alloy && (!best || cost < best.cost)) best = { op, o, kind, cost };
+      }
+    }
+    if (!best) break;
+    s.res.alloy -= best.cost; out.alloy += best.cost; touched.add(best.op.id);
+    const o = best.o;
+    if (best.kind === 'harv') {
+      if (!copies && !((o.haulerQueue || 0) > 0)) { o.haulerBuildDur = dur; o.haulerBuildT = dur; }
+      o.haulerQueue = Math.max(0, Math.floor(o.haulerQueue || 0)) + 1; out.haulers++;
+    } else { o.rigs = o.rigs || {}; o.rigs.tap = (o.rigs.tap || 0) + 1; out.runners++; }
+  }
+  out.sites = touched.size;
+  if (dry) s.res.alloy = bank;
+  return out;
 }
 
 // ---- Phase 2 & 3: Alien Factions + Interstellar Star Chart ("Accords", 6 Dec 2026) ----
@@ -4080,10 +4120,44 @@ const DOCTRINE_ALL = [
   { id: 'memory', name: 'Deep Memory', desc: 'Start each run with +400 Alloy. Alloy and Power +8%', max: 5, cost: l => 3 + 3 * l, eff: (M, A, l) => { M('alloy', 1 + 0.08 * l); M('power', 1 + 0.08 * l); } },
   { id: 'momentum', name: 'Momentum Drive', desc: 'Momentum sectors extract +1× faster', max: 5, cost: l => 3 + 2 * l },
   { id: 'watch', name: 'Long Watch', desc: '+2 h at the full rate while you are away', max: 4, cost: l => 4 + 3 * l },
-  { id: 'quartermaster', name: 'Quartermaster Dispatch', desc: 'Unlocks the Pipeline Quick-Buy bar (Buy Next & Fuel All) across every run.', max: 1, cost: () => 2 },
+  // 1.1.0 (Ruling 508): three steeper repeatables and eight one-time protocols (group 'protocol'), bought with the same points.
+  { id: 'capacitor', name: 'Lantern Capacitor', desc: '+3 Signal at the start of a raid (up to your maximum) and +10% Signal charging', max: 5, cost: l => [5, 10, 16, 22, 30][l], eff: (M, A, l) => { A('signalStart', 3 * l); M('signal', 1 + 0.1 * l); } },
+  { id: 'ordnance', name: 'Ordnance Calibration', desc: '+12% damage for your squads and your base turrets', max: 5, cost: l => [6, 12, 18, 24, 30][l], eff: (M, A, l) => M('dmg', 1 + 0.12 * l) },
+  { id: 'ledgers', name: 'Salvage Ledgers', desc: '+20% raid loot, Salvage included', max: 5, cost: l => [6, 12, 18, 26, 36][l], eff: (M, A, l) => M('loot', 1 + 0.2 * l) },
+  { id: 'extraction', group: 'protocol', kind: 'Tactical', name: 'Emergency Extraction', desc: 'Pulling out of a raid keeps 65% of the loot instead of 35%, and half the troopers who fell come home', max: 1, cost: () => 12 },
+  { id: 'parallel', group: 'protocol', kind: 'Progression', name: 'Parallel Lab Core', desc: 'One more research project runs at once, on every run', max: 1, cost: () => 18, eff: (M, A) => A('threads', 1) },
+  { id: 'quartermaster', group: 'protocol', kind: 'Quality of life', name: 'Quartermaster Dispatch', desc: 'Unlocks the Pipeline Quick-Buy bar (Buy Next & Fuel All) across every run.', max: 1, cost: () => 25 },
+  { id: 'haulers', group: 'protocol', kind: 'Quality of life', name: 'Hauler Dispatch', desc: 'One tap on Fill All Outposts buys the Haulers and Cell Runners you can pay for at every outpost', max: 1, cost: () => 30 },
+  { id: 'droppod', group: 'protocol', kind: 'Combat', name: 'Forward Drop Pod', desc: '+2 seats on every Dropship, so every squad you send is bigger', max: 1, cost: () => 35 },
+  { id: 'bunker', group: 'protocol', kind: 'Base', name: 'Bunker Protocols', desc: 'Base turrets hit sieges 25% harder, damaged buildings repair once a fight ends, and a lost siege no longer cuts output for 20 minutes', max: 1, cost: () => 40 },
+  { id: 'autofuel', group: 'protocol', kind: 'Automation', name: 'Auto-Fuel Relay', desc: 'Fuels every Pipeline engine you can pay for, by itself. It has an On and Off switch', max: 1, cost: () => 50 },
+  { id: 'coldstart', group: 'protocol', kind: 'Capstone', name: 'Cold-Start Override', desc: 'Every Rollback starts with the base buildings at Lv.3, and building, training and research are 10% faster', max: 1, cost: () => 60, eff: M => { M('build', 1.1); M('labSpeed', 1.1); } },
 ];
 const DOCTRINE = DOCTRINE_ALL.filter(d => d.id !== 'momentum'); // Momentum Drive retired with sector jumps
 const DOCTRINE_BY_ID = Object.fromEntries(DOCTRINE.map(r => [r.id, r]));
+const docLvl = (s, id) => (s && s.doctrine && s.doctrine[id]) || 0;
+// Cold-Start Override: building work (buildings, turrets, upgrades, Dropships) takes this much less time
+const workSecs = (s, t) => docLvl(s, 'coldstart') ? Math.max(1, Math.ceil(t / 1.1 - 1e-9)) : t;
+// base turrets: Ordnance Calibration and Bunker Protocols add damage, Composite Plating (Deep Archive) adds health
+function turretDmgMul(s) { return (1 + 0.12 * docLvl(s, 'ordnance')) * (docLvl(s, 'bunker') ? 1.25 : 1); }
+function turretHpMul(s) { return 1 + 0.04 * ((s && s.research && s.research.deep_plating) || 0); }
+// Forward Drop Pod: extra seats, carried on each ship as ds.pod
+const podSeats = s => docLvl(s, 'droppod') ? 2 : 0;
+
+// ---- Deep Archive (1.1.0): four endless projects that keep Data worth having, and one Lab Synthesis job. They are not in RESEARCH
+// (the tree, its counts and its forks stay as they were); they share the lab, the queue and s.research.
+const DEEP_RESEARCH = [
+  { id: 'deep_overmatch', deep: true, tier: 1, name: 'Ballistic Overmatch', desc: '+4% squad damage per level', max: Infinity, cost: l => 600 * Math.pow(1.65, l), time: l => 60 * Math.pow(1.12, l), eff: (M, A, l) => M('dmg', 1 + 0.04 * l) },
+  { id: 'deep_plating', deep: true, tier: 1, name: 'Composite Plating', desc: '+4% squad and base turret health per level', max: Infinity, cost: l => 600 * Math.pow(1.65, l), time: l => 60 * Math.pow(1.12, l), eff: (M, A, l) => M('hp', 1 + 0.04 * l) },
+  { id: 'deep_telemetry', deep: true, tier: 1, name: 'Deep-Core Telemetry', desc: '+6% Alloy, Power and Data output per level', max: Infinity, cost: l => 800 * Math.pow(1.65, l), time: l => 60 * Math.pow(1.12, l), eff: (M, A, l) => { M('alloy', 1 + 0.06 * l); M('power', 1 + 0.06 * l); M('data', 1 + 0.06 * l); } },
+  { id: 'deep_harmonics', deep: true, tier: 1, name: 'Carrier Harmonics', desc: '+4% Lantern Signal charging and raid Salvage per level', max: Infinity, cost: l => 600 * Math.pow(1.65, l), time: l => 60 * Math.pow(1.12, l), eff: (M, A, l) => { M('signal', 1 + 0.04 * l); M('rsalv', 1 + 0.04 * l); } },
+  { id: 'sweep', deep: true, synth: true, tier: 1, name: 'Field Telemetry Sweep', desc: 'A surge for 1 hour: +20% Alloy, Power, Data and raid loot', max: Infinity, cost: () => 1500, time: () => 75 },
+];
+for (const r of DEEP_RESEARCH) RESEARCH_BY_ID[r.id] = r;
+const SURGE = { mul: 1.2, secs: 3600, max: 14400 };
+// open once one of the three branches is finished (sealed forks count as done), or once the Star Chart's rung is reached
+function branchDone(s, b) { return RESEARCH.every(r => r.branch !== b || (s.research[r.id] || 0) >= r.max || (r.excl || []).some(x => (s.research[x] || 0) > 0)); }
+function deepOpen(s) { return unlockProgress(s) >= UNLOCK_WINS.galaxy || Object.keys(BRANCHES).some(b => branchDone(s, b)) || DEEP_RESEARCH.some(r => (s.research[r.id] || 0) > 0); }
 
 const DUAL_FIRMWARE_POTENCY = 0.6;   // the Dual-Core Firmware law (Carrier Lock 20 dB): the second firmware's strength
 // Firmware: picked at each Rollback. One specialization per run.
@@ -4325,7 +4399,7 @@ function guideCapSecs(s, secs) { return s && s.reveal && (s.stage == null ? 99 :
 // R221 F7 (21 Dec 2026): the first three structures (Hub, Barracks, Dropship Strip) of a new save build in buildSecs, and the
 // first squad trains trainBoost times faster, so the first raid is on screen by about 45 s of guided play (it was 84 to 90 s).
 const GUIDE_FIRST_BUILDS = ['refinery', 'barracks', 'hangar'];
-function guideBuildSecs(s, id, secs) { return s && s.reveal && guideRun(s) && GUIDE_FIRST_BUILDS.includes(id) ? Math.min(secs, GUIDE_TUNE.buildSecs) : guideCapSecs(s, secs); }
+function guideBuildSecs(s, id, secs) { return s && s.reveal && guideRun(s) && GUIDE_FIRST_BUILDS.includes(id) ? Math.min(secs, GUIDE_TUNE.buildSecs) : workSecs(s, guideCapSecs(s, secs)); }
 function guideRun(s) { return !!s && (s.stage == null ? 0 : s.stage) < STAGES.length && !((s.stats && s.stats.raidsWon) || 0); }
 function guideTrainBoost(s) { return guideRun(s) ? GUIDE_TUNE.trainBoost : 1; }
 // Item 16: a NEW save (s.reveal, set by newGame) starts with only what step 1 needs and reveals each part at the step that
@@ -4343,7 +4417,7 @@ function revealed(s, key) {
 function newGame(seed) { const s = newState(seed); s.reveal = { on: true, seen: {} }; return s; }
 // the first scouts' warning (item 18): { state: 'warn'|'done', left } for a save in it, else null
 function firstScoutInfo(s) { const f = s && s.firstScout; return f && f.state ? { state: f.state, left: Math.max(0, f.t || 0) } : null; }
-function turretBuildSecs(s) { return s && s.reveal && !(s.firstScout && s.firstScout.state === 'done') && turretCount(s) === 0 ? GUIDE_TUNE.turretSecs : 60; }
+function turretBuildSecs(s) { return s && s.reveal && !(s.firstScout && s.firstScout.state === 'done') && turretCount(s) === 0 ? GUIDE_TUNE.turretSecs : workSecs(s, 60); }
 
 // ---- beta.20 item 6: CHAPTERS AS ACHIEVEMENTS. Each guide step completes as a named chapter, then milestones: four bases online,
 // Kerros online, the first three-mark raid, the Star Chart. s.chapters = { id: seconds played when it finished }. A save that
@@ -4458,6 +4532,7 @@ function syncDropships(s) {
     ds.slot = i;
     ds.lvl = clamp(ds.lvl || 1, 1, MAX_SHIP_LVL);
     ds.name = 'Dropship ' + DROPSHIP_CALLSIGNS[i % DROPSHIP_CALLSIGNS.length];
+    const pod = podSeats(s); if (pod) ds.pod = pod; else delete ds.pod;
     const cap = shipCap(ds);
     // anything over the seat count (older saves, or heavy units that now take more seats) steps off into the reserve
     for (let k = UNIT_ORDER.length - 1; k >= 0 && seatsOf(ds.units) > cap; k--) {
@@ -5039,7 +5114,7 @@ function mkDropship(s, slot, lvl) {
   s.dropshipSeq = (s.dropshipSeq || 0) + 1;
   const idx = slot != null ? slot : s.dropships.length;
   const callsign = DROPSHIP_CALLSIGNS[idx % DROPSHIP_CALLSIGNS.length];
-  return { id: 'ds' + s.dropshipSeq, slot: idx, lvl: lvl || 1, name: 'Dropship ' + callsign, units: {}, status: 'loading', vet: 0 };
+  return Object.assign({ id: 'ds' + s.dropshipSeq, slot: idx, lvl: lvl || 1, name: 'Dropship ' + callsign, units: {}, status: 'loading', vet: 0 }, podSeats(s) ? { pod: podSeats(s) } : null);
 }
 function loadingDropship(s) {
   ensureRaidState(s);
@@ -5111,11 +5186,11 @@ const STRIP_TUNE = {
 function stripBuildSecs(s, have) {
   const n = have != null ? have : s.dropships.length;
   const t = STRIP_TUNE.build[clamp(n - 1, 0, STRIP_TUNE.build.length - 1)];
-  return ((s.stats && s.stats.raidsWon) || 0) < 1 ? Math.min(t, STRIP_TUNE.firstBuild) : t;
+  return ((s.stats && s.stats.raidsWon) || 0) < 1 ? Math.min(t, STRIP_TUNE.firstBuild) : workSecs(s, t);
 }
 function stripRefitSecs(s, ds) {
   const t = STRIP_TUNE.refit[clamp((ds.lvl || 1) - 1, 0, STRIP_TUNE.refit.length - 1)];
-  return ((s.stats && s.stats.raidsWon) || 0) < 1 ? Math.min(t, STRIP_TUNE.firstRefit) : t;
+  return ((s.stats && s.stats.raidsWon) || 0) < 1 ? Math.min(t, STRIP_TUNE.firstRefit) : workSecs(s, t);
 }
 function stripQueue(s) { if (!Array.isArray(s.stripQ)) s.stripQ = []; return s.stripQ; }
 function stripActive(s) { return (s.dropships || []).filter(d => d.job); }
@@ -5183,7 +5258,7 @@ function dropshipUpgradeQuote(s, dsId) {
       benefit: `Max level (${seats} seats)`, finishNow: ds.job ? stripFinishQuote(s, ds.id) : null,
     };
   }
-  const nextLvl = lvl + 1, nextSeats = SHIP_SEATS[nextLvl], seatGain = nextSeats - seats;
+  const nextLvl = lvl + 1, nextSeats = seatsAt(ds, nextLvl), seatGain = nextSeats - seats;
   const shortfall = shortfallQuote(s, cost);
   const directBeryl = dropshipBerylCost(cost);
   const afford = canAfford(s, cost);
@@ -5209,7 +5284,7 @@ function buyDropshipQuote(s) {
     };
   }
   const nextSlot = count, nextName = 'Dropship ' + DROPSHIP_CALLSIGNS[nextSlot % DROPSHIP_CALLSIGNS.length];
-  const nextSeats = SHIP_SEATS[1], shortfall = shortfallQuote(s, cost), directBeryl = dropshipBerylCost(cost);
+  const nextSeats = SHIP_SEATS[1] + podSeats(s), shortfall = shortfallQuote(s, cost), directBeryl = dropshipBerylCost(cost);
   return {
     maxed: false, count, max: MAX_DROPSHIPS, nextSlot, nextName, nextSeats, secs: stripBuildSecs(s),
     cost, canAfford: canAfford(s, cost), shortfall,
@@ -5272,23 +5347,57 @@ function startStripJob(s, entry, payMode) {
   return ds;
 }
 function fmtSecs(n) { n = Math.max(0, Math.ceil(n)); return n >= 3600 ? `${Math.floor(n / 3600)} h ${Math.floor(n % 3600 / 60)} min` : n >= 60 ? `${Math.floor(n / 60)} min${n % 60 ? ' ' + (n % 60) + ' s' : ''}` : `${n} s`; }
-// the waiting job at the head of the queue starts when the strip is free and it can be paid
+// waiting jobs start, oldest first, when the strip is free and they can be paid. 1.1.0: one that cannot be paid is passed over
+// (it keeps its place), so a ship nobody can pay for never holds up a refit that is ready to go.
 // Codex R2 #3: honor the player's stored payMode ('res' | 'fill' | 'beryl') when starting queued strip jobs.
 function stripAdvance(s) {
   const q = stripQueue(s);
-  while (q.length && stripFree(s)) {
-    const e = q[0];
-    if (e.kind === 'refit' && !s.dropships.some(d => d.id === e.shipId)) { q.shift(); continue; }
-    if (e.kind === 'build' && s.dropships.length >= MAX_DROPSHIPS) { q.shift(); continue; }
+  for (let i = 0; i < q.length && stripFree(s);) {
+    const e = q[i];
+    if (e.kind === 'refit' && !s.dropships.some(d => d.id === e.shipId)) { q.splice(i, 1); continue; }
+    if (e.kind === 'build' && s.dropships.length >= MAX_DROPSHIPS) { q.splice(i, 1); continue; }
     let mode = e.payMode === 'beryl' || e.payMode === 'fill' || e.payMode === 'res' ? e.payMode : 'res';
     // 28 Dec 2026: the fill was confirmed for a sum (maxBeryl); once the bank is spent it would cost more, and that nobody confirmed.
     // The job then waits for the resources. An order from before that carries no sum takes no Beryl.
     if (mode === 'fill') { const cost = e.kind === 'build' ? newDropshipCost(s) : dropshipUpgradeCost(s.dropships.find(d => d.id === e.shipId)); if (cost && shortfallQuote(s, cost).beryl > (e.maxBeryl || 0)) mode = 'res'; }
     const ds = startStripJob(s, e, mode);
-    if (!ds) { e.wait = true; break; }   // short of resources or Beryl: it waits at the head until it can be paid, or is cancelled
+    if (!ds) { e.wait = true; i++; continue; }   // short of resources or Beryl: it keeps its place until it can be paid, or is cancelled
     delete e.wait;
-    q.shift();
+    q.splice(i, 1);
   }
+}
+// can a job of this price be paid this way right now
+function canStripPay(s, cost, payMode) {
+  if (payMode === 'beryl') { const price = dropshipBerylCost(cost); return price > 0 && berylBalance(s) >= price; }
+  if (payMode === 'fill') { const q = shortfallQuote(s, cost); return !q.invalid && q.ok; }
+  return canAfford(s, cost);
+}
+const STRIP_FULL = 'The strip queue is full. Cancel a waiting job or wait for one to finish.';
+// Why a refit (kind 'refit', dsId) or a new ship (kind 'build') would be refused right now, or '' when it would start or queue.
+// Every screen words a refusal with this, so nothing answers "Needs Beryl" for a full queue or busy Haulers.
+function stripRefusal(s, kind, dsId, opts) {
+  ensureRaidState(s);
+  const payMode = opts && opts.beryl ? 'beryl' : opts && opts.fill ? 'fill' : 'res';
+  let cost;
+  if (kind === 'build') {
+    cost = newDropshipCost(s);
+    if (!cost || s.dropships.length + stripPendingBuilds(s) >= MAX_DROPSHIPS) return 'All landing pads are occupied.';
+    if (stripFree(s) && !stripQueue(s).length && haulersFull(s, 'hq')) return haulersFull(s, 'hq');
+  } else {
+    const ds = dsId ? s.dropships.find(d => d.id === dsId) : s.dropships[0];
+    if (!ds) return 'That Dropship is not in the fleet any more.';
+    cost = dropshipUpgradeCost(ds);
+    if (!cost) return `${ds.name} is already at its top level.`;
+    const why = shipRefitBlock(s, ds);
+    if (why) return why;
+  }
+  const free = stripFree(s), payable = canStripPay(s, cost, payMode);
+  if (free && payable) return haulersFull(s, 'hq') || '';
+  if (stripQueue(s).length >= STRIP_TUNE.queue) return STRIP_FULL;
+  if (!free || stripQueue(s).length) return '';
+  if (payMode === 'beryl') return `Needs ${dropshipBerylCost(cost)} Beryl. You have ${berylBalance(s)}.`;
+  if (payMode === 'fill') return `Covering the shortfall needs ${shortfallQuote(s, cost).beryl} Beryl. You have ${berylBalance(s)}.`;
+  return 'Not enough resources.';
 }
 function finishStripJob(s, ds) {
   const j = ds.job; if (!j) return;
@@ -5385,7 +5494,8 @@ function upgradeDropship(s, dsId, opts) {
     return true;
   }
   if (shipRefitBlock(s, ds)) return false;
-  if (stripFree(s) && !stripQueue(s).length) return !!startStripJob(s, { kind: 'refit', shipId: ds.id }, payMode);
+  stripAdvance(s);   // what already waits and can be paid goes first; what cannot be paid does not hold this one up
+  if (stripFree(s) && (!stripQueue(s).length || (canStripPay(s, cost, payMode) && !haulersFull(s, 'hq')))) return !!startStripJob(s, { kind: 'refit', shipId: ds.id }, payMode);
   if (stripQueue(s).length >= STRIP_TUNE.queue) return false;
   stripQueue(s).push(Object.assign({ kind: 'refit', shipId: ds.id, payMode }, payMode === 'fill' ? { maxBeryl: shortfallQuote(s, cost).beryl } : null));   // paid when it starts, honoring confirmed payMode
   log(s, 'sys', `${ds.name}: refit to Lv.${(ds.lvl || 1) + 1} queued on the strip.`);
@@ -5432,7 +5542,9 @@ function buyDropship(s, opts) {
   }
   if (!newDropshipCost(s) || s.dropships.length + stripPendingBuilds(s) >= MAX_DROPSHIPS) return null;
   if (stripFree(s) && !stripQueue(s).length && haulersFull(s, 'hq')) return null;
-  if (stripFree(s) && !stripQueue(s).length) return startStripJob(s, { kind: 'build' }, payMode);
+  stripAdvance(s);
+  if (!newDropshipCost(s) || s.dropships.length + stripPendingBuilds(s) >= MAX_DROPSHIPS) return null;
+  if (stripFree(s) && (!stripQueue(s).length || (canStripPay(s, newDropshipCost(s), payMode) && !haulersFull(s, 'hq')))) return startStripJob(s, { kind: 'build' }, payMode);
   if (stripQueue(s).length >= STRIP_TUNE.queue) return null;
   stripQueue(s).push(Object.assign({ kind: 'build', payMode }, payMode === 'fill' ? { maxBeryl: shortfallQuote(s, newDropshipCost(s)).beryl } : null));   // paid when it starts, honoring confirmed payMode
   log(s, 'sys', `A new Dropship is queued on the strip.`);
@@ -6008,7 +6120,9 @@ function computeMods(s) {
   if (Math.max(inc, old) > 0) { label = old > inc ? 'Kept until your next Rollback' : 'Signal Nodes online: ' + nOn; M('alloy', 1 + Math.max(inc, old)); M('power', 1 + Math.max(inc, old)); }
   if (s.grid) { label = 'Kept until your next Rollback'; A('reach', s.grid); M('build', 1 + 0.05 * s.grid); }
   for (const r of RESEARCH) { const l = s.research[r.id] || 0; if (l && r.eff) { label = r.name; r.eff(M, A, l, s); } }
+  for (const r of DEEP_RESEARCH) { const l = s.research[r.id] || 0; if (l && r.eff) { label = 'Deep Archive: ' + r.name; r.eff(M, A, l, s); } }
   for (const r of DOCTRINE) { const l = s.doctrine[r.id] || 0; if (l && r.eff) { label = 'Doctrine: ' + r.name; r.eff(M, A, l, s); } }
+  if (s.surge > 0) { label = 'Field Telemetry Sweep'; for (const k of ['alloy', 'power', 'data', 'loot']) M(k, SURGE.mul); }
   const B = BUILDS[s.build]; if (B && B.eff) { label = 'Firmware: ' + B.name; B.eff(M, A); }
   // Wave 5 (Carrier Lock, Dual-Core Firmware law): a second firmware at 60% potency on top of the primary at 100%. Every factor f becomes 1 + 0.6 (f - 1),
   // every added amount 0.6 of itself. The same firmware twice is ignored, so nothing stacks with itself. The law's latch is read straight off the save.
@@ -6429,6 +6543,7 @@ function researchTime(s, id, c) {
 function researchReqMet(s, id) { const r = RESEARCH_BY_ID[id]; return !r.req || r.req.every(q => (s.research[q] || 0) > 0); }
 function researchBlock(s, id) {
   const r = RESEARCH_BY_ID[id];
+  if (r.deep && !deepOpen(s)) return 'The Deep Archive opens when one research branch is finished, or when the Star Chart is within reach.';
   if (researchLevel(s, id) >= r.max) return `${r.name} is complete.`;
   if (!researchReqMet(s, id)) return `Needs ${r.req.filter(q => !(s.research[q] > 0)).map(q => RESEARCH_BY_ID[q].name).join(' and ')} first.`;
   const sealed = researchSealed(s, id);
@@ -6444,6 +6559,17 @@ function researchNext(s) {
     const started = RESEARCH.some(q => q.branch === r.branch && q.sub === r.sub && (s.research[q.id] || 0) > 0);
     const score = researchCost(s, r.id) * (started ? 0.6 : 1);
     if (score < bc) { bc = score; best = r.id; }
+  }
+  return best || deepNext(s);
+}
+// Nothing left to start in the tree: the cheapest endless project (the Sweep is never suggested; it is a choice)
+function deepNext(s) {
+  if (!deepOpen(s)) return null;
+  let best = null, bc = Infinity;
+  for (const r of DEEP_RESEARCH) {
+    if (r.synth || (s.lab || []).some(p => p.id === r.id)) continue;
+    const cost = researchCost(s, r.id);
+    if (cost < bc) { bc = cost; best = r.id; }
   }
   return best;
 }
@@ -6497,9 +6623,15 @@ function tickLab(s, dt, c) {
     const p = L[i];
     if (i >= n || p.left > 1e-9) continue;
     L.splice(i, 1); i--;
-    s.research[p.id] = Math.max(s.research[p.id] || 0, p.lvl);
-    bumpLife(s, 'researched', 1);
     const r = RESEARCH_BY_ID[p.id];
+    if (!r) continue;
+    bumpLife(s, 'researched', 1);
+    if (r.synth) {   // the Sweep leaves no level: it starts (or extends) the surge
+      s.surge = Math.min(SURGE.max, (s.surge || 0) + SURGE.secs);
+      log(s, 'win', `${r.name} complete: +20% Alloy, Power, Data and raid loot for ${Math.round(s.surge / 60)} minutes.`);
+      continue;
+    }
+    s.research[p.id] = Math.max(s.research[p.id] || 0, p.lvl);
     log(s, 'sys', `Research complete: ${r.name}${r.max > 1 ? ' Lv.' + p.lvl : ''}.`);
   }
 }
@@ -6514,6 +6646,8 @@ function autoLab(s, c) {
     const cost = researchCost(s, r.id);
     if (cost <= s.res.data && cost < bc) { bc = cost; best = r.id; }
   }
+  // 1.1.0: with the whole tree done or queued, the scheduler moves on to the Deep Archive
+  if (!best && !RESEARCH.some(r => !researchBlock(s, r.id) && !s.lab.some(q => q.id === r.id))) { const d = deepNext(s); if (d && researchCost(s, d) <= s.res.data) best = d; }
   if (best && startResearch(s, best).ok && s._order === 'research' && s._orderFx) s._orderFx.started = (s._orderFx.started || 0) + 1;
 }
 // v0.5: research rebuilt as a timed lattice. Retired nodes and levels above the new caps are refunded in Data.
@@ -7135,7 +7269,7 @@ function startResearch(s, id, opts) {
   if (s.lab.length >= labQueueCap(s)) return { ok: false, msg: `The research queue is full (${labQueueCap(s)} projects).` };
   const cost = researchCost(s, id);
   const pf = payWithFill(s, { data: cost }, !!(opts && opts.fill));   // Beryl covers a Data shortfall only when confirmed
-  if (!pf.ok) return { ok: false, msg: shortMsg(pf, `${r.name} needs ${Math.ceil(cost - s.res.data)} more Data.`), short: pf };
+  if (!pf.ok) return { ok: false, msg: shortMsg(pf, `${r.name} needs ${fmtAmt(Math.ceil(cost - s.res.data))} more Data.`), short: pf };
   const ask = s.galaxy && s.galaxy.empires && s.galaxy.empires.archon && s.galaxy.empires.archon.req;
   const study = ask && ask.accepted && ask.need && ask.need.study ? { id: ask.id, n: Math.min(cost, Math.max(0, ask.need.study - ((ask.prog || {}).study || 0))) } : null;
   diploDeed(s, 'study', cost);   // the Synod's "Fund the archive"
@@ -7190,10 +7324,13 @@ function overclock(s, hours, dayKey) {
   return { ok: true, report: simulate(s, hours * 3600, { overclock: true }) };
 }
 function buyDoctrine(s, id) {
-  const r = DOCTRINE_BY_ID[id]; const l = s.doctrine[id] || 0;
+  const r = DOCTRINE_BY_ID[id]; if (!r) return false; const l = s.doctrine[id] || 0;
   if (l >= r.max) return false;
   const cost = r.cost(l); if (s.dp < cost) return false;
-  s.dp -= cost; s.doctrine[id] = l + 1; return true;
+  s.dp -= cost; s.doctrine[id] = l + 1;
+  if (id === 'droppod' && Array.isArray(s.dropships)) syncDropships(s);   // the extra seats are there at once
+  if (id === 'bunker') delete s.siegeAfter;   // a running outage from a lost siege ends
+  return true;
 }
 function rollback(s, build, trialId) {
   const F = rbFormula(s), gain = F.dpNodes;
@@ -7281,6 +7418,14 @@ function rollback(s, build, trialId) {
     syncDropships(n);
   }
   if (milestoneOn(n, 12)) for (const id of ['unlock_sniper', 'unlock_rocket', 'unlock_bul', 'unlock_wisp', 'unlock_how']) if (s.research[id]) n.research[id] = 1;
+  // 1.1.0 Doctrine. Cold-Start Override: the core buildings stand and start at Lv.3. Forward Drop Pod: the new ships get its seats.
+  // The Auto-Fuel switch stays as the player left it.
+  if (docLvl(n, 'coldstart')) {
+    completeAllCoreBuildings(n);
+    for (const k of Object.values(UP_BUILDINGS).flat()) if (n.engines && n.engines[k]) n.engines[k].lvl = Math.max(3, n.engines[k].lvl || 0);
+  }
+  if (docLvl(n, 'droppod') && Array.isArray(n.dropships)) syncDropships(n);
+  if (s.autoFuel === false) n.autoFuel = false;
   // Preserve Faction Relics across Rollbacks
   if (s.relics) n.relics = JSON.parse(JSON.stringify(s.relics));
   // Star Chart: diplomacy, surveys and anomaly choices are kept; holdings reset except federated worlds
@@ -7596,6 +7741,7 @@ function tick(s, dt, { coarse = dt >= 0.4, overclock = false } = {}) {
   // Slotted subroutines keep learning on their own
   for (const id in s.subs.assign) if (s.subs.assign[id] && s.subs.owned[id]) addXp(s, id, SUB_XP_RATE * dt);
   // Research threads, Calibration Chambers and the Service Record
+  if (s.surge > 0) { s.surge -= dt; if (!(s.surge > 0)) delete s.surge; }   // Field Telemetry Sweep: runs out online and offline alike
   tickLab(s, dt, c);
   tickChambers(s, dt, c);
   tickExpeditions(s, dt, !overclock);
@@ -7605,6 +7751,8 @@ function tick(s, dt, { coarse = dt >= 0.4, overclock = false } = {}) {
   if (s.metaT <= 0) { s.metaT = 2; autoBench(s); autoLab(s, c); checkRecords(s); }
   // Workshop automation
   if (s.workshop.autofeed && s.stage > GUIDE.hub && s._order !== 'stockpile') { s.feedT = (s.feedT || 0) - dt; if (s.feedT <= 0) { s.feedT = 2; autoFeed(s); } }
+  // Auto-Fuel Relay (Doctrine): on unless the player switched it off (s.autoFuel === false); a Stockpile order holds it too
+  if (docLvl(s, 'autofuel') && s.autoFuel !== false && s._order !== 'stockpile') { s.fuelT = (s.fuelT || 0) - dt; if (s.fuelT <= 0) { s.fuelT = 2; fuelAllEngines(s); } }
   if (s.workshop.autodecode && s._order !== 'stockpile') { s.decodeT = (s.decodeT || 0) - dt; if (s.decodeT <= 0) { s.decodeT = 5; autoDecode(s); } }
   for (const id in BASE_ENGINES) {
     const rate = engineRate(s, id);
@@ -7767,7 +7915,7 @@ function overhaulGear(s, uid) {
   const it = findGear(s, uid); if (!it) return { ok: false, msg: 'No such hardware.' };
   if ((it.lvl || 0) >= GRADES[it.grade].cap) return { ok: false, msg: `${GRADES[it.grade].name} hardware tops out at +${GRADES[it.grade].cap}.` };
   const c = overhaulCost(it);
-  if ((s.res.salvage || 0) < c.salvage) return { ok: false, msg: `Overhaul needs ${Math.ceil(c.salvage - s.res.salvage)} more Salvage.` };
+  if ((s.res.salvage || 0) < c.salvage) return { ok: false, msg: `Overhaul needs ${fmtAmt(Math.ceil(c.salvage - s.res.salvage))} more Salvage.` };
   s.res.salvage -= c.salvage; it.lvl = (it.lvl || 0) + 1;
   bumpLife(s, 'overhauls', 1);
   return { ok: true };
@@ -7961,7 +8109,7 @@ const STRAINS = {
   choirlily: { name: 'Choir Lily', stat: 'signal',  per: 0.02, text: 'Lantern charging', time: 640, yield: 18, beds: 5 },
 };
 const STRAIN_ORDER = Object.keys(STRAINS);
-const BED_COST = [0, 60, 400, 2500, 15000, 90000];
+const BED_COST = [0, 60, 400, 2500, 15000, 90000, 540000, 3250000, 19500000, 120000000];   // 1.1.0: ten beds, the same ~6x curve
 const DOME_UP = [
   { id: 'lamps', name: 'Grow Lamps',    desc: '+15% growth speed per level',            max: Infinity, cost: l => 25 * Math.pow(1.2, l) },
   { id: 'feed',  name: 'Nutrient Feed', desc: '+20% Biomass per harvest per level',      max: Infinity, cost: l => 30 * Math.pow(1.2, l) },
@@ -10955,7 +11103,7 @@ function startRaid(s, baseId, opts) {
   const lantern = {
     // Holds station off the left flank, hull parallel to the base edge, so it never covers the battlefield
     x: -(arenaR + 6), y: 7.5, z: 0, baseX: -(arenaR + 6), baseZ: 0, rot: Math.PI, phase: 0,
-    signal: SIGNAL_TUNE.start + c.A('signalCap'), maxSignal: SIGNAL_TUNE.max + c.A('signalCap') + c.A('signalMax'),
+    signal: Math.min(SIGNAL_TUNE.start + c.A('signalCap') + c.A('signalStart'), SIGNAL_TUNE.max + c.A('signalCap') + c.A('signalMax')), maxSignal: SIGNAL_TUNE.max + c.A('signalCap') + c.A('signalMax'),
     regenMul: c.P('signal') * (relicActive(s, 'abyssal') ? RELIC_TUNE.signal : 1), cds: {}, uses: {},
   };
   const squads = ships.map((ds, i) => ({
@@ -10988,6 +11136,7 @@ function startRaid(s, baseId, opts) {
     tech: { heal: c.P('heal'), breaker: c.P('breaker'), range: c.P('range'), lag: c.P('lag'), print: c.P('print'), residue: c.P('residue'), rsalv: c.P('rsalv') },
     lootMul: c.P('loot') * (1 + RAID_HARD.loot * hard.length), hard: hard.length ? hard : undefined, salvageMul: raidSalvageMultiplier(c), dataMul: c.P('rdata'),
     yieldMul: base.test ? null : raidYieldMul(s),
+    ...(docLvl(s, 'extraction') ? { pullKeep: RAID_LOOT_TUNE.extraction } : null),
     // squad damage: Mk scaling (anchored at GALAXY_TIER.base so Deep Frontier stays scale-invariant), every M('dmg') multiplier, and Star Chart worlds held
     pw: Math.pow(1.16, Math.max(0, Math.min(GALAXY_TIER.base, base.tier || 1) - 1)) * c.P('dmg') * (s.galaxy ? galaxyBonus(s).dmgMul : 1),
     t: 0, status: 'active', // 'active' | 'victory' | 'defeat' | 'timeout'
@@ -11088,7 +11237,8 @@ function shipsRepair(R) {
     if (sq.state !== 'dropping') setDown(sq);
   }
 }
-const shipPortal = sq => ({ x: sq.stand.x + sq.stand.ux * 4.4, y: 4.2, z: sq.stand.y + sq.stand.uy * 4.4 });
+// where a drop comes from and climbs back to: high up, out along the landing spot's outward line
+const shipPortal = sq => ({ x: sq.stand.x + sq.stand.ux * 20, y: 22, z: sq.stand.y + sq.stand.uy * 20 });
 function setDown(sq) {
   sq.departing = false; sq.leg = 'ground'; sq.ramp = 1; sq.baySlide = false; sq.dockScale = 1;
   sq.shipX = sq.stand.x; sq.shipY = 0.02; sq.shipZ = sq.stand.y; sq.shipRot = sq.stand.rot;
@@ -11105,47 +11255,52 @@ function resolveShips(ships, u, dt) {
     u.x += nx * by; u.y += ny * by;
   }
 }
-// Portal legs of a drop. The ship comes out of the portal nose first, swings round on its flare and sets down tail to the base.
+// Orbit legs of a drop (1.1.0: SIGNAL flies in from high orbit, portals are STATIC's alone). The leg names and timings
+// are the old portal ones, so raid pacing and saved raids are unchanged. The ship dives in along the landing spot's
+// outward line, flares into a low hover, swings round and sets down tail to the base.
+const ORBIT_HOVER = 1.5, ORBIT_DIVE = 0.74;
 function portalArrive(sq, dt) {
   sq.portalT += dt;
   const T = sq.portalT, P = sq.portal, G = sq.stand || { x: sq.dropX, y: sq.dropY };
   sq.portalA = clamp(T / PORTAL_OPEN, 0, 1);
   if (T < PORTAL_OPEN) { sq.dockScale = 0.04; sq.shipX = P.x; sq.shipY = P.y; sq.shipZ = P.z; return false; }
-  const u = clamp((T - PORTAL_OPEN) / PORTAL_FLY, 0, 1), e = smooth01(u);
-  sq.dockScale = clamp(u / 0.2, 0.04, 1);
-  sq.shipX = P.x + (G.x - P.x) * e;
-  sq.shipZ = P.z + (G.y - P.z) * e;
-  sq.shipY = P.y + (0.02 - P.y) * e + Math.sin(Math.PI * e) * 0.6;
-  sq.shipRot = Math.atan2(G.x - P.x, G.y - P.z) + (sq.stand ? ((sq.num || 1) % 2 ? 1 : -1) * Math.PI * smooth01(clamp((u - 0.25) / 0.6, 0, 1)) : 0);
-  sq.ramp = clamp((u - 0.8) / 0.2, 0, 1);
-  sq.shipPitch = 0.16 * (1 - u) - (u > 0.78 ? 0.22 * Math.sin((u - 0.78) / 0.22 * Math.PI) : 0);
+  const u = clamp((T - PORTAL_OPEN) / PORTAL_FLY, 0, 1);
+  const k = clamp(u / ORBIT_DIVE, 0, 1), s = clamp((u - ORBIT_DIVE) / (1 - ORBIT_DIVE), 0, 1), h = 1 - (1 - k) * (1 - k);
+  sq.dockScale = 0.35 + 0.65 * smooth01(clamp(k / 0.7, 0, 1));   // small while it is high up
+  sq.shipX = P.x + (G.x - P.x) * h;
+  sq.shipZ = P.z + (G.y - P.z) * h;
+  sq.shipY = u < ORBIT_DIVE ? ORBIT_HOVER + (P.y - ORBIT_HOVER) * (1 - k) * (1 - k) : 0.02 + (ORBIT_HOVER - 0.02) * (1 - smooth01(s));
+  sq.shipRot = Math.atan2(G.x - P.x, G.y - P.z) + (sq.stand ? ((sq.num || 1) % 2 ? 1 : -1) * Math.PI * smooth01(clamp((u - 0.55) / 0.4, 0, 1)) : 0);
+  sq.ramp = clamp((u - 0.85) / 0.15, 0, 1);
+  sq.shipPitch = 0.42 * (1 - k) - 0.24 * Math.sin(Math.PI * clamp((u - 0.55) / 0.3, 0, 1));
   sq.shipRoll = 0;
   sq.shipThrust = 1 - u * 0.75;
-  sq.shipHover = u > 0.55 ? 1 : 0.3;
+  sq.shipHover = u > 0.55 ? 1 : 0.2;
   return u >= 1;
 }
 function portalReturn(sq, dt) {
   sq.portalT += dt;
   const T = sq.portalT, P = sq.portal, G = sq.stand || { x: sq.dropX, y: sq.dropY };
   if (T < PORTAL_UNLOAD) {
-    const k = clamp(1 - (PORTAL_UNLOAD - T) / SHIP_SHUT, 0, 1);   // the ramp comes up, the engines rise, the portal opens
+    const k = clamp(1 - (PORTAL_UNLOAD - T) / SHIP_SHUT, 0, 1);   // the ramp comes up, the engines rise, the LZ flare lights
     sq.shipX = G.x; sq.shipY = 0.02 + 0.25 * k * k; sq.shipZ = G.y; sq.shipThrust = 0.1 + 0.2 * k; sq.shipHover = 0.1 + 0.9 * k; sq.dockScale = 1; sq.portalA = k; sq.ramp = 1 - k;
     return false;
   }
   sq.ramp = 0;
-  const u = clamp((T - PORTAL_UNLOAD) / PORTAL_RETURN, 0, 1), e = smooth01(u);
-  sq.shipX = G.x + (P.x - G.x) * e;
-  sq.shipZ = G.y + (P.z - G.y) * e;
-  sq.shipY = 0.27 + (P.y - 0.27) * e + Math.sin(Math.PI * e) * 0.8;
-  // the nose points at the portal already
+  const u = clamp((T - PORTAL_UNLOAD) / PORTAL_RETURN, 0, 1);
+  // straight up off the pad into a low hover, then nose up and climb steeply out along the same line
+  const a = smooth01(clamp(u / 0.28, 0, 1)), k = clamp((u - 0.28) / 0.72, 0, 1);
+  sq.shipX = G.x + (P.x - G.x) * k * k;
+  sq.shipZ = G.y + (P.z - G.y) * k * k;
+  sq.shipY = 0.27 + (ORBIT_HOVER - 0.27) * a + (P.y - ORBIT_HOVER) * Math.pow(k, 1.6);
   const face = Math.atan2(P.x - G.x, P.z - G.y), from = sq.stand ? sq.stand.rot : face;
   let dA = face - from; dA = Math.atan2(Math.sin(dA), Math.cos(dA));
   sq.shipRot = from + dA * smooth01(clamp(u / 0.45, 0, 1));
-  sq.shipPitch = -0.14 * Math.sin(Math.PI * clamp(u / 0.5, 0, 1));
-  sq.shipRoll = 0.25 * Math.sin(Math.PI * clamp(u / 0.45, 0, 1));
-  sq.shipThrust = 0.3 + u * 0.7; sq.shipHover = u < 0.3 ? 1 : 0.2;
-  sq.dockScale = u > 0.8 ? clamp((1 - u) / 0.2, 0.04, 1) : 1;
+  sq.shipPitch = -0.55 * smooth01(clamp(k / 0.5, 0, 1));
+  sq.shipRoll = 0.2 * Math.sin(Math.PI * clamp(u / 0.45, 0, 1));
+  sq.shipThrust = 0.3 + u * 0.7; sq.shipHover = u < 0.4 ? 1 : 0.15;
   const closeT = T - PORTAL_UNLOAD - PORTAL_RETURN;
+  sq.dockScale = closeT > 0 ? 0.04 : 1 - 0.65 * smooth01(clamp((k - 0.4) / 0.6, 0, 1));
   sq.portalA = closeT > 0 ? clamp(1 - closeT / PORTAL_CLOSE, 0, 1) : 1;
   return closeT >= PORTAL_CLOSE;
 }
@@ -12204,11 +12359,21 @@ function orderSquadTarget(s, squadId, buildingId) {
   const R = s.raid;
   if (!R || R.status !== 'active' || R.pullOut) return false;
   const sq = R.squads.find(x => x.id === squadId);
+  // 1.1.0: a living enemy soldier can be the focus too (right-click or tap it). The squad follows it and fires from range.
+  const foe = (R.defenders || []).find(x => x.id === buildingId && x.hp > 0);
+  if (foe) {
+    if (!sq || (sq.state !== 'deployed' && sq.state !== 'dropping')) return false;
+    sq.foeId = foe.id; sq.targetId = null;
+    sq.movePos = null; sq.moveMode = null; sq.retreating = false; sq.retreatBeaconId = null;
+    firstRaidCommanded(R);
+    if (!R.fx.some(f => f.text === 'FOCUS FIRE' && f.x === foe.x && f.y === foe.y)) R.fx.push({ kind: 'order', x: foe.x, y: foe.y, text: 'FOCUS FIRE', color: '#ff5a4d', t: 1.0, maxT: 1.0 });   // once, however many squads
+    return true;
+  }
   const b = R.buildings.find(x => x.id === buildingId && raidFoeable(x));
   // a squad still dropping takes the order for when it lands (7 Dec 2026, playtests: focus taps were refused until then)
   if (!sq || !b || (sq.state !== 'deployed' && sq.state !== 'dropping')) return false;
   if (coreSealed(R, b)) { b.noteT = 0; sealNote(R, b); return false; } // stage 1: say why, keep the old order
-  sq.targetId = b.id;
+  sq.targetId = b.id; sq.foeId = null;
   sq.movePos = null; sq.moveMode = null; sq.retreating = false; sq.retreatBeaconId = null;
   firstRaidCommanded(R);
   R.orderFx = { squadId: sq.id, buildingId: b.id, x: b.x, y: b.y, t: 1.0, maxT: 1.0 };
@@ -12231,7 +12396,7 @@ function orderSquadMove(s, squadId, wx, wz, mode) {
   const spot = clearSpot(R, clamp(wx, -maxB, maxB), clamp(wz, -maxB, maxB), 1), mx = clamp(spot.x, -maxB, maxB), mz = clamp(spot.y, -maxB, maxB);
   sq.movePos = { x: mx, y: mz }; sq.moveNear = null;
   sq.moveMode = mode === 'rush' ? 'rush' : 'attack';
-  sq.targetId = null;
+  sq.targetId = null; sq.foeId = null;
   sq.retreating = false; sq.retreatBeaconId = null;
   const foe = facingFoe(R, mx, mz, false); faceSquad(sq, foe.x - mx, foe.y - mz);   // where they end up, the front rank looks at the nearest gun
   firstRaidCommanded(R);
@@ -12244,7 +12409,7 @@ function orderSquadAuto(s, squadId) {
   if (!R || R.status !== 'active' || R.pullOut) return false;
   const sq = R.squads.find(x => x.id === squadId);
   if (!sq || (sq.state !== 'deployed' && sq.state !== 'dropping')) return false;
-  sq.targetId = null; sq.movePos = null; sq.moveMode = null; sq.retreating = false; sq.retreatBeaconId = null;
+  sq.targetId = null; sq.foeId = null; sq.movePos = null; sq.moveMode = null; sq.retreating = false; sq.retreatBeaconId = null;
   return true;
 }
 // Hold: the squad stays where it stands and fights only what comes into weapon range, until it gets another order
@@ -12255,7 +12420,7 @@ function orderSquadHold(s, squadId) {
   if (!sq || (sq.state !== 'deployed' && sq.state !== 'dropping') || !sq.members.some(m => m.hp > 0)) return false;
   sq.movePos = { x: sq.x, y: sq.y };
   sq.moveMode = 'hold';
-  sq.targetId = null;
+  sq.targetId = null; sq.foeId = null;
   sq.retreating = false; sq.retreatBeaconId = null;
   const foe = facingFoe(R, sq.x, sq.y, true); faceSquad(sq, foe.x - sq.x, foe.y - sq.y);
   R.fx.push({ kind: 'move', x: sq.x, y: sq.y, text: 'HOLD', color: '#38e8b0', t: 0.85, maxT: 0.85 });
@@ -12283,7 +12448,7 @@ function orderSquadRetreat(s, squadId) {
   const maxB = (R.arenaR || 14) + 5.5;
   sq.movePos = { x: clamp(to.x, -maxB, maxB), y: clamp(to.y, -maxB, maxB) };
   sq.moveMode = 'rush';
-  sq.targetId = null;
+  sq.targetId = null; sq.foeId = null;
   sq.retreating = true;
   sq.retreatBeaconId = to.beaconId;
   firstRaidCommanded(R);
@@ -12318,7 +12483,7 @@ function startPullOut(s) {
   for (const q of out) if (seats.has(q)) seats.set(q, seats.get(q) - q.members.filter(m => m.hp > 0).length);
   let n = 0, slow = Infinity;
   for (const q of out) {
-    q.targetId = null; q.movePos = null; q.moveMode = null; q.retreating = true; q.retreatBeaconId = null; q.dashT = 0; q.suppressT = 0;
+    q.targetId = null; q.foeId = null; q.movePos = null; q.moveMode = null; q.retreating = true; q.retreatBeaconId = null; q.dashT = 0; q.suppressT = 0;
     for (const m of q.members) if (m.hp > 0) {
       m.slot = null; m.spotK = null; m.waiting = null; m.holdSet = false;
       if (q.state === 'dropping') { m.aboard = true; m.boardT = RETREAT_TUNE.board; continue; }
@@ -13148,7 +13313,7 @@ function tickRaid(s, dt) {
     // Founder #786: keep retreating squads locked onto their safe rally/extraction point (if a target beacon falls,
     // fall back to the nearest surviving beacon or the landing point), and never dash or auto-acquire targets!
     if (sq.retreating) {
-      sq.targetId = null;
+      sq.targetId = null; sq.foeId = null;
       sq.moveMode = 'rush';
       if (!sq.movePos || (sq.retreatBeaconId && !(R.beacons || []).some(b => b.id === sq.retreatBeaconId && b.hp > 0))) {
         const to = retreatDestination(R, sq);
@@ -13163,11 +13328,13 @@ function tickRaid(s, dt) {
     let target = sq.retreating ? null : (sq.targetId ? alive.find(b => b.id === sq.targetId) : null);
     if (!target) {
       sq.targetId = null;
-      if (!sq.movePos && !sq.retreating) target = pickAutoTarget(sq, alive, R);
+      if (!sq.movePos && !sq.retreating && !sq.foeId) target = pickAutoTarget(sq, alive, R);
     }
     const holding = target && target.isCore && R.uplink; // walk into the ring and defend it
     const maxB = (R.arenaR || 14) + 6;
     const liveDefs = R.defenders.filter(d => d.hp > 0);
+    const foe = sq.foeId && !rushing ? liveDefs.find(d => d.id === sq.foeId) || null : null;
+    if (sq.foeId && !foe && !rushing) sq.foeId = null;   // it fell: the squad picks its own targets again
     const attackMove = sq.movePos && !rushing;
     const retreatArrived = !!(sq.retreating && sq.movePos && Math.hypot(sq.movePos.x - sq.x, sq.movePos.y - sq.y) < 1.8);
     const sqIds = sq.targetId ? new Set(liveM.map(x => x.id)) : null;
@@ -13276,7 +13443,14 @@ function tickRaid(s, dt) {
       if (rushing) {
         stepTo(sq.movePos.x + m.ox, sq.movePos.y + m.oy, 0.4);
       } else {
-        if (holding) {
+        if (foe) {
+          // the ordered soldier; on the way there a ready gun answers whoever is already in range
+          aim = foe;
+          if (m.cd <= 0 && Math.hypot(foe.x - m.x, foe.y - m.y) > m.range + 0.4) {
+            let bs = 1e9;
+            for (const d of liveDefs) { const dist = Math.hypot(d.x - m.x, d.y - m.y); if (dist <= m.range + 0.4 && dist < bs) { bs = dist; aim = d; } }
+          }
+        } else if (holding) {
           // Holding the ring (7 Dec 2026, playtests): the squad guards a zone, the ring plus UPLINK_TUNE.guard m. Anything
           // in it is fair game, conscripts inside the ring first, and a trooper steps out of the ring to reach it (it comes
           // back once the zone is clear); past the zone it only shoots what is already in weapon range. It used to wait in
@@ -13945,7 +14119,9 @@ const RAID_DEFEAT_SALVAGE = 0.2;
 // Wreckage takes the same shares. A won raid keeps the clean-win bonus on top.
 // Retry-loot penalty (8 Dec 2026): a raid within recentSecs of the last one at the same base pays `recent` of its loot. PENDING REVIEW
 // (beta audit P1-3); left unchanged by the owner's decision, not tuned in this pass.
-const RAID_LOOT_TUNE = { pullOut: 0.35, orbit: 0.5, recent: 0.5, recentSecs: 600 };
+const RAID_LOOT_TUNE = { pullOut: 0.35, extraction: 0.65, orbit: 0.5, recent: 0.5, recentSecs: 600 };
+// the share of the loot a pull-out keeps for this save (Emergency Extraction, Doctrine)
+function pullOutShare(s) { return docLvl(s, 'extraction') ? RAID_LOOT_TUNE.extraction : RAID_LOOT_TUNE.pullOut; }
 // Has any squad landed? (R.firstLandT; a raid saved by an older build counts a squad on the ground, or wiped, as landed)
 function raidLanded(R) {
   if (!R) return false;
@@ -14066,7 +14242,7 @@ function raidPayout(R, s) {
   if (winOnly(R)) return { gained: {}, residue: 0, clean: null, pullOut: null, cuts: { orbit: null, recent: null }, rateMul: 1, rateExtra: {}, winOnly: true };
   const lost = R.status === 'defeat', tech = R.tech || {};
   // a pull-out (RAID_LOOT_TUNE.pullOut) keeps a share of everything but Keys, and no Beryl; `left` is what stays behind
-  const out = raidPulledOut(R), keep = out ? RAID_LOOT_TUNE.pullOut : 1;
+  const out = raidPulledOut(R), keep = out ? R.pullKeep || RAID_LOOT_TUNE.pullOut : 1;
   const rateExtra = {}, gained = {}, cleanExtra = {}, left = {}, C = raidCleanInfo(R), cm0 = C && C.ok && !R.reclaimId ? 1 + C.bonus : 1, rm = s ? ratingLootMul(s, R) : 1, cm = cm0 * rm;
   for (const k in R.loot) {
     if (lost && k !== 'salvage') continue;
@@ -14600,6 +14776,12 @@ function finishRaid(s) {
   const ints = R.reclaimId || pay.winOnly ? {} : raidIntercepts(s, R);
   for (const k in ints) grantIntercept(s, k, ints[k]);
 
+  // Emergency Extraction (Doctrine): after a pull-out, half of the troopers who fell (rounded down) come home anyway
+  const recovered = new Set();
+  if (R.pullKeep && raidPulledOut(R)) {
+    const fallen = R.squads.filter(q => q.state !== 'orbit').flatMap(q => q.members.filter(m => !(m.hp > 0)));
+    for (let i = 0; i < Math.floor(fallen.length / 2); i++) recovered.add(fallen[i * 2]);   // every other one: both ends of the fleet share it
+  }
   // Each dropship flies back to its pad carrying its surviving troops
   let survivedTotal = 0, lostTotal = 0;
   for (const sq of R.squads) {
@@ -14607,11 +14789,11 @@ function finishRaid(s) {
     if (sq.state === 'orbit') {
       survivedTotal += sq.initialCount;
     } else {
-      const live = sq.members.filter(m => m.hp > 0);
+      const live = sq.members.filter(m => m.hp > 0 || recovered.has(m));
       survivedTotal += live.length;
       lostTotal += (sq.initialCount - live.length);
       bumpLife(s, 'fallen', sq.initialCount - live.length);
-      for (const m of sq.members) if (!(m.hp > 0)) { oweReplacement(s, m.type, 1); if (firstLoss) { s.replaceHalf = s.replaceHalf || {}; s.replaceHalf[m.type] = (s.replaceHalf[m.type] || 0) + 1; } } // LOSS_TUNE: the Barracks owes a replacement (FIRST_LOSS: at half the time)
+      for (const m of sq.members) if (!(m.hp > 0) && !recovered.has(m)) { oweReplacement(s, m.type, 1); if (firstLoss) { s.replaceHalf = s.replaceHalf || {}; s.replaceHalf[m.type] = (s.replaceHalf[m.type] || 0) + 1; } } // LOSS_TUNE: the Barracks owes a replacement (FIRST_LOSS: at half the time)
       if (ds) {
         // Barracks training can fill spare seats while the original squad is deployed.
         const recruited = ds.units;
@@ -14725,7 +14907,7 @@ function finishRaid(s) {
     s.stats.lost++;
     log(s, 'loss', `Raid at ${R.name} wiped out. Emergency pods recovered scrap only: +${gained.salvage || 0} Salvage (${Math.round(RAID_DEFEAT_SALVAGE * 100)}% of the Salvage taken).`);
   } else {
-    log(s, 'jump', `${R.status === 'timeout' ? 'The clock ran out at' : R.status === 'retreat' ? 'Retreated from' : 'Extracted from'} ${R.name} with ${survivedTotal} surviving units and ${R.destroyedCount} structures destroyed. A pull-out keeps ${Math.round(RAID_LOOT_TUNE.pullOut * 100)}% of the loot and no Beryl.`);
+    log(s, 'jump', `${R.status === 'timeout' ? 'The clock ran out at' : R.status === 'retreat' ? 'Retreated from' : 'Extracted from'} ${R.name} with ${survivedTotal} surviving units and ${R.destroyedCount} structures destroyed. A pull-out keeps ${Math.round((R.pullKeep || RAID_LOOT_TUNE.pullOut) * 100)}% of the loot and no Beryl.${recovered.size ? ` Emergency Extraction brought ${recovered.size} of the fallen home.` : ''}`);
   }
 
   diploRaidDone(s, R, won);
@@ -14984,8 +15166,9 @@ function assaultReward(s, frac, clean) {
 }
 // Forward Command is lost: nothing leaves the stock, the output cut stays on. Returns the sentence that says so.
 function assaultLost(s) {
-  s.siegeAfter = SIEGE_AFTER_SECS;   // optional save field: seconds of the cut still to run
   s.stats.assaultsLost = (s.stats.assaultsLost || 0) + 1;
+  if (docLvl(s, 'bunker')) return 'Nothing is taken, and Bunker Protocols keep Forward Command at full output';
+  s.siegeAfter = SIEGE_AFTER_SECS;   // optional save field: seconds of the cut still to run
   return `Nothing is taken. Forward Command runs ${Math.round((1 - SIEGE_OUTPUT) * 100)}% short of output for ${Math.round(SIEGE_AFTER_SECS / 60)} more minutes`;
 }
 function lootText(o, sign) {
@@ -15208,7 +15391,7 @@ function defenceKey(s, target, plan, angle) {
   const L = target === 'hq' ? ensureBaseLayout(s) : ((s.outposts || {})[target] || {}).layout || {};
   const tur = Object.values(L).filter(v => v && v.kind === 'turret' && v.status === 'built' && !v.move).map(v => `${Math.round(v.x * 2)},${Math.round(v.z * 2)}`).sort().join(';');
   const fort = s.siege && s.siege.fortified && s.siege.target === target ? '|F' : '';
-  return `${target}|${((plan && plan.roles) || []).join(',')}|${Math.round((angle || 0) * 100)}|${tur}${fort}|R${Math.round(skirmRingOf(L))}`;
+  return `${target}|${((plan && plan.roles) || []).join(',')}|${Math.round((angle || 0) * 100)}|${tur}${fort}|R${Math.round(skirmRingOf(L))}|D${turretDmgMul(s)}`;
 }
 function defenceOdds(s, target, plan, angle) {
   const key = defenceKey(s, target, plan, angle);
@@ -15442,6 +15625,8 @@ function tickBaseSkirmish(s, dt) {
     if (sk.laserLock && sk.laserHeat <= LT.resume) sk.laserLock = false;
   }
   if (s.raid || s.transit > 0) return;
+  // Bunker Protocols (Doctrine): between fights the base's damaged buildings are whole again
+  if (docLvl(s, 'bunker') && !sk.sweepActive && !(sk.warnT > 0) && !sk.raiders.some(r => r.hp > 0)) for (const id in sk.bhp) sk.bhp[id] = 1;
   // a siege posted while SIGNAL was dormant starts costing output once the player is back to see it
   if (s.siege && !s.siege.surfaced) s.siege.surfaced = true;
 
@@ -15624,7 +15809,7 @@ function tickBaseSkirmish(s, dt) {
         sk.locks.push({ x1: tu.x, z1: tu.z, x2: best.x, z2: best.z, frac: best.lockT / lockNeed });
       } else if (tu.cd <= 0) {
         tu.cd = tu.backup ? 0.55 : 0.38;
-        best.hp -= (tu.backup ? 22 : 30) * (sk.sweepActive && sk.fortMul > 1 ? sk.fortMul : 1);
+        best.hp -= (tu.backup ? 22 : 30 * turretDmgMul(s)) * (sk.sweepActive && sk.fortMul > 1 ? sk.fortMul : 1);
         sk.shots.push({ x1: tu.x, y1: tu.backup ? 4.4 : 1.5, z1: tu.z, x2: best.x, y2: 1.0, z2: best.z, color: '#60a5fa', t: 0.15, maxT: 0.15 });
         if (best.hp <= 0) {
           if (sk.sweepActive) sk.sweepKilled = (sk.sweepKilled || 0) + 1;
@@ -16258,7 +16443,7 @@ function leverOptions(s, base) {
   if (up) {
     const lv = (up.lvl || 1) + 1, before = loadoutMix(s, Object.assign({}, up)), after = loadoutMix(s, Object.assign({}, up, { lvl: lv }));
     const units = Object.assign({}, up.units); for (const u in after) { const n = after[u] - (before[u] || 0); if (n > 0) units[u] = (units[u] || 0) + n; }
-    const seats = SHIP_SEATS[lv] - shipCap(up);
+    const seats = seatsAt(up, lv) - shipCap(up);
     tryOpt('seat', up.id, `+${seats} seat${seats === 1 ? '' : 's'} on ${up.name}`, addCost(Object.assign({}, dropshipUpgradeCost(up)), trainCost(up.units, units)), withShips(fleet.map(d => d === up ? Object.assign({}, d, { lvl: lv, units }) : d)));
   }
   const shipCost = newDropshipCost(s);
@@ -17161,6 +17346,7 @@ function nextUnlock(s) {
 
 root.SNS = {
   UNITS, UNIT_ORDER, MULT, SITES, BIOMES, MODIFIERS, RESEARCH, RESEARCH_BY_ID, DOCTRINE, BUILDS, SUBS, SLOTS, RECON, OVERCLOCK, THERMAL_LIMIT, POLICIES, LORE, FRONT_FRAC,
+  DEEP_RESEARCH, deepOpen, SURGE, pullOutShare, turretDmgMul, turretHpMul, stripRefusal, STRIP_FULL, canStripPay, BERYL_FILL_CAP, fillCapFor, fillOutposts, seatsAt,
   DROPSHIP_CAP, MAX_DROPSHIPS, MAX_SHIP_LVL, SHIP_SEATS, UNIT_SEATS, unitSeats, seatsOf, seatsFree, seatsOpen, isFull, BASE_LANDING_PADS, shipCap, dropCap, fleetCap,
   PAD_STEP, PAD_RAMP, PAD_HOLD, PAD_APPROACH, PAD_FILL, STRIP, STRIP_U, STRIP_CLEAR, padPoint, padOf, stripUV, stripDist, boardingRoute, inHomeYard,
   w5call, defenseView, defenseAuto, defenseSetRole, homeDefenseOn, IAP_BERYL, iapState, iapApplied, OFFER_TUNE, offerState, offerNoteRaid, offerDismiss, creditJournal, billingRestoreOutcome, BASE_BUILDINGS, BUILD_ORDER, BUILDING_PLANS, BERYL, BERYL_TASKS, claimDailyBeryl, waveDropBeryl, dayKey, takeBerylPayouts, BERYL_PACKS, premiumState, berylBalance, finishPrice, buildSecsLeft, finishNowQuote, finishNow, buildFinishQuote: finishNowQuote, buildFinishNow: finishNow, troopFinishQuote, troopFinishNow, finishAllTraining: troopFinishNow, shortfallQuote, payWithFill, checkBerylTasks, berylPurchase, MAX_BASE_TURRETS, turretEntries, turretCount, turretCost, ensureBaseLayout, activeOutpost, activeLayout, activeRigs, activeMinerals, activeGeysers, ensureOutposts, outpostList, visitBase, outpostRigCost, maxOutpostRigs, buyOutpostRig,

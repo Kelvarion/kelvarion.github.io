@@ -708,6 +708,63 @@
       ] },
   };
 
+  // 1.1.0: Caret goes through everything that can be done now, one a time it is asked (comms.js caretList). The rest of
+  // what it can say, and a second way of putting each (alt: taken in turn with lines and one).
+  Object.assign(caretHints, {
+    dp: { lines: ["You have {n} Doctrine Points unspent.", "A doctrine outlasts every Rollback. | Diagnostic: points idle."],
+      alt: [["Doctrine Points on hand: {n}.", "Something there is within reach. | I checked the prices."]],
+      choices: [
+        c('hd_where', "Where do I spend them?", ["Open Doctrine. It sits with Rollback."]),
+        c('hd_wait', "Should I save them?", ["Only for a thing you have picked. Points held do nothing by themselves."]),
+      ] },
+    engines: { one: ["One Pipeline engine can take fuel.", "Fuel is a bonus for this whole run. | Diagnostic: tank low."], lines: ["{n} Pipeline engines can take fuel.", "Fuel is a bonus for this whole run. | Diagnostic: tanks low."],
+      choices: [
+        c('he_first', "Which one first?", ["Whichever number you are short of. Alloy pays for most of the rest."]),
+        c('he_what', "What does fuel do?", ["It speeds the engine. It pays at once. Both stay this run."]),
+      ] },
+    ready: { lines: ["Your squads are ready. {x} is waiting.", "Troops on the pad earn nothing. | Diagnostic: ships loaded."],
+      alt: [["The Dropships are full.", "I suggest {x}. | Diagnostic: nobody has asked Pike."]],
+      choices: [
+        c('hy_risk', "What if we lose?", ["The Barracks retrains the fallen. You keep the base and the lesson."]),
+        c('hy_see', "Where do I look first?", ["The World Map. Read the target first."]),
+      ] },
+    daily: { lines: ["Today's Daily Contract is open.", "It pays once a day. | Diagnostic: unclaimed."],
+      alt: [["The Daily Contract is still waiting.", "Same board for everyone today. | Diagnostic: not yet run."]],
+      choices: [
+        c('hq_where', "Where is it?", ["On the World Map, with the targets."]),
+        c('hq_why', "Is it worth it?", ["Wins make a streak. A streak pays more. I would go."]),
+      ] },
+    outposts: { lines: ["{x} is short of Haulers.", "An empty lode earns nothing. | Diagnostic: under-staffed."],
+      alt: [["{x} has room for Haulers.", "Each one pays for itself, in time. | Diagnostic: vacancies."]],
+      choices: [
+        c('ho_how', "How do I send more?", ["Visit the outpost and buy them there. Each base keeps its own crew."]),
+        c('ho_later', "Can it wait?", ["It can. The Alloy stays in the ground meanwhile."]),
+      ] },
+    dome: { lines: ["The Bio-Dome can take an upgrade.", "Biomass in store grows nothing. | Diagnostic: surplus."],
+      alt: [["You can afford something in the Dome.", "Lamps or a bed, your choice. | Diagnostic: Brandt approves."]],
+      choices: [
+        c('hm_which', "Beds or lamps?", ["A bed while one is cheap. After that, whatever shortens the wait."]),
+        c('hm_why', "Why bother with it?", ["It grows while you are away. It does not mind being ignored."]),
+      ] },
+    workshop: { lines: ["The Workshop has a refit you can pay.", "Salvage does nothing in a heap. | Diagnostic: heap detected."],
+      alt: [["Your Salvage covers a Workshop refit.", "Small gains, all permanent this run. | Diagnostic: bench free."]],
+      choices: [
+        c('hw_which', "Which refit?", ["The one your squads lean on. If unsure, take the cheapest."]),
+        c('hw_get', "Where is Salvage from?", ["Raids and broken sieges. STATIC leaves a lot lying about."]),
+      ] },
+    chart: { one: ["One system on the Star Chart is open.", "Every system held is a Signal Node. | Diagnostic: one in reach."], lines: ["{n} Star Chart systems are not yours.", "Every system held is a Signal Node. | Diagnostic: chart incomplete."],
+      choices: [
+        c('ht_gain', "What does one give me?", ["A Signal Node. A Rollback is worth more."]),
+        c('ht_talk', "Must it be a fight?", ["Not always. Some of the powers can be talked round. Call them."]),
+      ] },
+  });
+  // a second way of putting the older ones
+  for (const [key, alt] of Object.entries({
+    rollback: [["Rank {n} is yours if you Roll Back.", "Your choice of when. | Diagnostic: gain is ready."]],
+    research: [["Nothing is on the research bench.", "I would fill it before anything else. | Diagnostic: lab quiet."]],
+    calm: [["I find nothing urgent.", "Take a base, or raise a building. | Diagnostic: calm. Unusual."]],
+  })) caretHints[key].alt = alt;
+
   const caret = {
     name: 'Caret', title: 'insertion process',
     greet: {

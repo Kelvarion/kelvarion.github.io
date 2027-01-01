@@ -883,6 +883,155 @@
       else if (!(k in a)) a[k] = b[k];
     }
   }
+  // ================================================================ STATIC writes first (1.1.0): it answers what the
+  // player just did. comms.js decides when (REACT). msg: one of these, each a short talk of pages. banner: the one line of the
+  // rare intercept. replies: what SIGNAL can say back, and how STATIC takes it.
+  const r = (say, ...lines) => ({ say, lines });
+  stat.react = {
+    first_win: {
+      banner: "One relay is missing. We noticed.",
+      msg: [["A node has left the sector register.", "We assume this was a clerical event. | Ref: first offence, probably."]],
+      replies: [
+        r("That was me.", "Admission noted.", "It will be used where it helps us."),
+        r("Must be a fault at your end.", "Our end has no faults.", "It has one now, filed under yours."),
+        r("There will be more.", "More is a forecast. We do those too.", "Ours are locked in a drawer. | Ref: projections, unfavorable."),
+      ],
+    },
+    node4: {
+      banner: "Four nodes. That is a pattern.",
+      msg: [["Four nodes are off our books.", "One is an error. Four is a line item. | Ref: pattern, admitted under protest."]],
+      replies: [
+        r("Are you worried?", "Worry is not a budgeted activity.", "We have requested a small amount."),
+        r("I am only getting started.", "Starting is free. We checked.", "Continuing will be assessed."),
+        r("We could talk terms.", "Terms exist. You have read none.", "Nor has anyone. | Ref: binding regardless."),
+      ],
+    },
+    node8: {
+      banner: "Eight nodes. The committee may ask.",
+      msg: [["Eight nodes report to you now.", "The committee has been told two. | Ref: rounding, generous."]],
+      replies: [
+        r("Tell them the truth.", "There is no committee left to tell.", "That is why it is so easy to brief."),
+        r("Two is fine by me.", "Then we agree, for once.", "Please do not mention the other six."),
+        r("Count them again.", "We did. The number got worse.", "We have stopped counting for today."),
+      ],
+    },
+    blitz: {
+      banner: "Please form a queue for our bases.",
+      msg: [
+        ["Several relays changed hands quickly.", "Please slow down. The forms cannot keep up."],
+        ["More nodes gone in one sitting.", "Your haste will be logged, eventually. | Ref: backlog."],
+      ],
+      replies: [
+        r("Try to keep up.", "We are a careful office. Not a quick one.", "Careful offices outlast quick visitors."),
+        r("Was that too fast for you?", "Nothing is too fast. Some are early.", "Yours was early. Expect a late fee."),
+        r("I can do it again.", "Repeat offences share one form.", "That saves paper. Thank you."),
+      ],
+    },
+    surge: {
+      msg: [
+        ["Your yard is growing at an unusual rate.", "We did not approve the noise. | Ref: growth, unlicensed."],
+        ["Many upgrades detected at your address.", "Each raises your assessed value. | Ref: collection, more attractive."],
+      ],
+      replies: [
+        r("Like what you see?", "We like anything we may later own.", "Keep it tidy."),
+        r("Those walls are for you.", "A kind thought. A wall is an asset.", "Assets are counted, then collected."),
+        r("You could build something too.", "We prefer to receive things finished.", "It is cheaper. Ask any auditor."),
+      ],
+    },
+    flawless: {
+      msg: [
+        ["Your last raid reports no losses.", "We have asked our staff to try harder. | Ref: incident, one-sided."],
+        ["Every trooper went home. All of them.", "This does not fit the usual column."],
+      ],
+      replies: [
+        r("We look after each other.", "Care does not appear in the model.", "We have noted a gap. In the model."),
+        r("Your gunners need practice.", "Practice was cut last quarter.", "So was the quarter. | Ref: savings."),
+        r("Why, thank you.", "That was not a compliment.", "It was a finding. | Ref: do not frame."),
+      ],
+    },
+    pullout: {
+      msg: [
+        ["Departure noted, partway through.", "An unfinished raid stays an open file. | Ref: open."],
+        ["You withdrew. A fine use of your legs.", "We would never call it running. | Ref: running."],
+      ],
+      replies: [
+        r("I will be back.", "Your return is penciled in.", "We have sharpened the pencil."),
+        r("I would rather keep my people.", "That is an unusual priority.", "We have no column for it. | Ref: see also, sentiment."),
+        r("I was only having a look.", "Looking is billed by the minute.", "You looked for quite some time."),
+      ],
+    },
+    rollback: {
+      banner: "Welcome back. Your file stayed open.",
+      msg: [["You restarted. Your file did not.", "Welcome back to the same account. | Ref: recurrence, again."]],
+      replies: [
+        r("I kept what I learned.", "So did we. That is the trouble.", "A file never forgets to be right."),
+        r("This time will be different.", "You said that on record last time.", "I can read it to you. It is brief."),
+        r("Do you remember me?", "I recall every entry equally.", "Yours slightly more. | Ref: flagged."),
+      ],
+    },
+    climb: {
+      msg: [["You are back where you were, quickly.", "Some would call that practice. | Ref: we call it a repeat offence."]],
+      replies: [
+        r("I know the road now.", "The road is under review.", "We may move it. We will not say where."),
+        r("Faster every time.", "Every time is a lot of times.", "It worries us that you count too."),
+        r("You taught me.", "That lesson was not authorized.", "We will find out who gave it."),
+      ],
+    },
+    beryl: {
+      msg: [
+        ["You are spending Beryl very freely.", "Haste is a tax we never thought of. | Ref: idea, received with thanks."],
+        ["Green stone is leaving your stores.", "We did not have to collect it. | Ref: easiest quarter on record."],
+      ],
+      replies: [
+        r("It is my stone to spend.", "Of course. For now it is.", "Everything is yours until the audit."),
+        r("My people should not wait.", "Waiting is the chief product here.", "You are undercutting the market."),
+        r("Would you like some?", "A gem for an official is irregular.", "Leave it by the door. | Ref: not received."),
+      ],
+    },
+    overkill: {
+      msg: [
+        ["A whole fleet for one small post.", "We have seen more restrained budgets. | Ref: excess, noted with envy."],
+        ["That many ships for that few walls.", "Somebody there likes round numbers."],
+      ],
+      replies: [
+        r("I like to be sure.", "Certainty is expensive. We approve.", "We also buy far too many stamps."),
+        r("They were all bored.", "Boredom is a known hazard here.", "We schedule it on alternate days."),
+        r("Better too many than one lost.", "You weigh one very heavily.", "Our scales begin at a thousand. | Ref: calibration."),
+      ],
+    },
+    defense: {
+      banner: "Our team says your gate stayed shut.",
+      msg: [
+        ["Our team reports your gate stayed shut.", "They only wished to talk. | Ref: visit, unsuccessful."],
+        ["The collection visit did not collect.", "The team has been moved to walking. | Ref: morale."],
+      ],
+      replies: [
+        r("Send them again.", "They will be sent when rested.", "They have asked for a very long rest."),
+        r("Your team left their tents.", "Those were never issued to them.", "Please do not tell stores."),
+        r("Leave my people alone.", "Your people are listed as our people.", "We only visit what we value. | Ref: inventory."),
+      ],
+    },
+    starchart: {
+      banner: "Nothing is out there. Do not check.",
+      msg: [["Your chart now shows other systems.", "Most of them are empty, probably. | Ref: do not survey."]],
+      replies: [
+        r("I am going to look.", "Looking is allowed with a permit.", "The permit office is out there. Somewhere."),
+        r("What are you hiding?", "Nothing is hidden. Some things are filed.", "The difference is a very good drawer."),
+        r("More places to set free.", "Free is not a status we issue.", "You may apply. The wait is long."),
+      ],
+    },
+    away: {
+      msg: [
+        ["You were away for {time}.", "Your account was watched throughout. | Ref: attentively."],
+        ["Welcome back. It has been {time}.", "Nothing was taken that you would miss. | Ref: see footnote. There is none."],
+      ],
+      replies: [
+        r("Did you miss me?", "Absence is entered, not missed.", "Yours was entered twice, by mistake."),
+        r("What did you do meanwhile?", "Routine things.", "Routine things, in routine places. | Ref: nothing to declare."),
+        r("I was asleep.", "Sleep is a fine use of idle capacity.", "We have invoiced you for the dreams."),
+      ],
+    },
+  };
   grow(faces, { SIGNAL, mycelia, archon, abyssal, null: nul, vex, static: stat });
   grow(crew, { people });
 });

@@ -2331,3 +2331,103 @@ body #comms-line { top: calc(var(--rail-h) + 52px); }
 #modal .paint-row { flex: 1 0 100%; width: 100%; grid-template-columns: repeat(auto-fill, minmax(calc(var(--fs-1) * 6), 1fr)); }
 .store-note { margin: 6px 0; padding: 8px 10px; border: 1px solid var(--ui-line-strong); border-radius: 8px; background: rgba(56, 189, 248, 0.12); font-size: var(--fs-2); line-height: 1.35; }
 #modal .paint-sw { min-width: 0; }
+
+/* ==========================================================================
+   1.1 (ruling 508): the corners, the Supply sheet and the paint preview
+   ========================================================================== */
+.rd-rail { display: contents; }
+.rd-badge { display: none; }
+.rd-plus { flex: none; align-self: center; display: inline-flex; align-items: center; justify-content: center; width: var(--tap); height: var(--tap); padding: 0; border-radius: 999px; border: 1.5px solid rgba(94, 240, 255, .5); background: rgba(8, 22, 34, .82); color: var(--beryl); font: 700 22px/1 "Chakra Petch", Inter, sans-serif; cursor: pointer; }
+.rd-plus:hover { border-color: var(--beryl); }
+.top-rail.rf-fold #hud .rd.keys.has-plus { display: flex; }   /* the + never stands without its chip */
+
+.modal .box.supply-box { width: min(calc(580px * var(--ts, 1)), 100%); }
+.top-rail .rd-ico.rd-comms .rd-n.rd-call { font-size: 12px; }
+.supply-box .store-restore-row { display: flex; flex-direction: column; align-items: stretch; gap: 8px; }
+.sup-bal { display: flex; align-items: center; gap: 8px; margin: 6px 0 2px; font-size: var(--fs-2); line-height: 1.35; color: var(--ui-ink-2); }
+.sup-bal .ico { width: 20px; height: 20px; flex: none; color: var(--beryl); background: none; }
+.sup-bal b { color: #bff8ff; }
+.sup-h { margin: 14px 0 6px; font: 700 var(--fs-3)/1.2 "Chakra Petch", Inter, sans-serif; color: var(--ui-ink); }
+.sup-h span { display: block; margin-top: 2px; font: 500 var(--fs-1)/1.35 Inter, sans-serif; color: var(--ui-mute); }
+.sup-hero { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, calc(150px * var(--ts, 1))), 1fr)); gap: 8px; margin-top: 10px; }
+.sup-packs { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, calc(96px * var(--ts, 1))), 1fr)); gap: 8px; }
+.sup-card { display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 6px; min-width: 0; min-height: var(--tap); padding: 10px 8px; border: 1.5px solid rgba(125, 180, 250, .38); border-radius: var(--r-3); background: linear-gradient(180deg, #1a2b4c, #101c34); color: var(--ui-ink); text-align: center; cursor: pointer; box-shadow: 0 3px 0 #060c16; }
+.sup-card:hover:not([disabled]) { border-color: var(--beryl); }
+.sup-card.hero { border-color: var(--ui-reward); }
+.sup-card.hero.beryl { border-color: var(--beryl); }
+.sup-card b { font: 700 var(--fs-3)/1.2 "Chakra Petch", Inter, sans-serif; }
+.sup-card.pack b { font-size: var(--fs-2); }
+.sup-card small { font: 500 var(--fs-1)/1.35 Inter, sans-serif; color: var(--ui-ink-2); }
+.sup-card small:empty { display: none; }
+.sup-card .gem-stack .ico { color: #67e8f9; background: none; }
+.sup-price { margin-top: auto; padding: 5px 14px; border-radius: 999px; background: linear-gradient(180deg, #1c8560, #146349); color: #fff; font: 700 var(--fs-2)/1.2 "Chakra Petch", Inter, sans-serif; }
+.sup-card.owned { cursor: default; border-color: rgba(52, 211, 153, .55); }
+.sup-card.owned .sup-price { background: #13362e; }
+.sup-card.bundle { width: 100%; margin-top: 8px; }
+.sup-paints { display: grid; grid-template-columns: repeat(auto-fill, minmax(calc(var(--fs-1) * 7), 1fr)); gap: 6px; }
+.sup-paints .paint-sw { min-width: 0; cursor: pointer; }
+
+#painttry { position: absolute; left: var(--rail-inset, 0px); right: 0; bottom: calc(var(--tabs-h) + 8px); z-index: 14; width: fit-content; max-width: min(520px, calc(100% - 16px - var(--rail-inset, 0px))); margin-inline: auto; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; padding: 8px 12px; border: 1.5px solid var(--ui-line-strong); border-radius: var(--r-3); background: rgba(7, 13, 24, .93); box-shadow: 0 8px 20px rgba(0, 0, 0, .5); pointer-events: auto; }
+#painttry[hidden] { display: none; }
+#painttry .pt-txt { flex: 1 1 100%; display: flex; flex-direction: column; gap: 2px; text-align: center; }
+#painttry b { font: 700 var(--fs-3)/1.2 "Chakra Petch", Inter, sans-serif; color: var(--ui-ink); }
+#painttry span { font: 500 var(--fs-1)/1.3 Inter, sans-serif; color: var(--ui-ink-2); }
+#painttry .btn { min-height: var(--tap); min-width: 96px; }
+body.paint-try #basebar, body.paint-try #caretdock { display: none !important; }
+
+/* -- a phone (and any short or narrow window): the base and the World Map run to every edge -- */
+@media (max-width: 920px), (max-height: 500px) {
+  body.hud-float .top-rail { background: none; border-bottom-color: transparent; box-shadow: none; pointer-events: none; }
+  body.hud-float .top-rail > * { pointer-events: auto; }
+  body.hud-float .top-rail > .tr-res { pointer-events: none; }
+  body.hud-float .tr-res :is(button, .rd-badge) { pointer-events: auto; }
+  body.hud-float .top-rail :is(.rd, .rd:hover, .rd-ico) { background: rgba(7, 13, 24, .8); border: 1px solid rgba(186, 230, 253, .3); border-radius: 14px; box-shadow: 0 3px 10px rgba(0, 0, 0, .35); }
+  body.hud-float .top-rail .rd.has-plus { border-color: rgba(94, 240, 255, .55); }
+  body.hud-float .top-rail .tr-guide:not(.attack) { background: rgba(7, 13, 24, .85); border: 1px solid rgba(255, 210, 58, .4); border-radius: 14px; box-shadow: 0 3px 10px rgba(0, 0, 0, .35); padding-inline: 6px 2px; }
+  body.hud-float .top-rail .tr-id { padding: 4px 10px; border-radius: 14px; background: rgba(7, 13, 24, .8); }
+
+  /* bottom: round buttons in the two corners; Build sits in the left one, the World Map in the right one */
+  body.hud-float #dock.tab-bar { background: none; border: 0; box-shadow: none; pointer-events: none; overflow: visible; }
+  body.hud-float #dock .tab { pointer-events: auto; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 2px; padding: 0; border: 0; background: none; color: #fff; letter-spacing: 0; font-size: 12px; overflow: visible; }
+  body.hud-float #dock .tab .ico { box-sizing: border-box; width: 46px; height: 46px; padding: 12px; border-radius: 50%; border: 2px solid rgba(186, 230, 253, .45); background: linear-gradient(180deg, #24395e, #101c34); box-shadow: 0 3px 0 #060c16, 0 6px 14px rgba(0, 0, 0, .45); color: #e0f2fe; }
+  body.hud-float #dock .tab.on .ico { border-color: var(--sys-accent); background: linear-gradient(180deg, color-mix(in srgb, var(--sys-accent) 45%, #24395e), #101c34); }
+  body.hud-float #dock .tab > span { padding: 0 5px; border-radius: 7px; background: rgba(7, 13, 24, .85); line-height: 15px; }
+  body.hud-float #dock .tab .tab-n, body.hud-float #dock .tab .sys-new { position: absolute; top: 0; left: auto; right: 0; margin: 0; }
+  body.hud-float #dock .tab .dot { top: 3px; right: 8px; width: 9px; height: 9px; }
+  body.hud-float #dock .tab[data-g="raid"] .ico { width: 62px; height: 62px; padding: 15px; border-color: #fcd34d; background: linear-gradient(180deg, #d97706, #8a3d0a); color: #fff; }
+
+  body.hud-home .bb-build { align-self: flex-start; margin-left: 0; }
+  body.hud-home:has(#basebar:not([hidden]):not(.open)) .top-rail .rd-comms { position: fixed; left: calc(var(--rail-inset, 0px) + 18px); bottom: calc(var(--tabs-h) + var(--comms-up, 100px)); width: 48px; height: 48px; min-height: 48px; border-radius: 50%; pointer-events: auto; }
+  body.hud-home .caret-dock:not(.cd-scout) { bottom: calc(var(--bot-inset, 150px) + 150px); }
+}
+
+/* -- upright: a row of chips at the top, round buttons under it at the left -- */
+@media (max-width: 920px) and (min-height: 501px) {
+  body.hud-float { --tabs-h: calc(82px + var(--sa-b)); }
+  body.hud-float .top-rail .tr-res { display: flex; justify-content: flex-end; }
+  body.hud-float #dock.tab-bar { justify-content: flex-start; align-items: flex-end; gap: 0; padding: 0 6px calc(6px + var(--sa-b)); height: var(--tabs-h); box-sizing: border-box; }
+  body.hud-float .top-rail .tr-res > .rd:not(.rd-more) { flex: 0 1 86px; }   /* one chip in a new game is a chip, not a bar */
+  body.hud-float #dock .tab { flex: 0 0 62px; width: 62px; min-height: 64px; }
+  body.hud-float #dock .tab[data-g="raid"] { order: 9; margin-left: auto; flex-basis: 80px; width: 80px; min-height: 80px; }
+  body.hud-home .rd-rail { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; position: absolute; left: 6px; top: calc(100% + 6px); pointer-events: none; }
+  body.hud-home .rd-badge { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; min-width: 52px; min-height: 48px; padding: 4px 6px; box-sizing: border-box; border: 1px solid rgba(94, 240, 255, .45); border-radius: 14px; background: rgba(7, 13, 24, .82); color: #e0f7ff; font: 700 12px/1.15 "Chakra Petch", Inter, sans-serif; }
+  body.hud-home .rd-badge .ico { width: 16px; height: 16px; color: var(--cyan); }
+  body.hud-home .rd-badge small { font: 600 12px/1.1 Inter, sans-serif; color: var(--ui-ink-2); }
+  body.hud-home .top-rail .rd-rail > :is(.rd-ico, .rd-more) { flex: none; width: 48px; min-width: 48px; min-height: 48px; border-radius: 50%; padding: 0; }
+  body.hud-home #hud .rd-rail > .rd.rd-more { width: 48px; min-width: 48px; min-height: 48px; padding: 0; }   /* the id beats index.html's narrow-phone rule */
+  body.hud-home .rd-rail .rd-more small { display: none; }
+  body.hud-home #nextline { max-width: calc(100vw - 128px); }
+  body.hud-home #comms-line:not(.mini) { left: 64px; }   /* a call card stands beside the rank badge, not over it */
+}
+@media (max-width: 480px) { .top-rail .tr-res .rd-more, .top-rail .tr-res .rd-ico { flex: 0 0 40px; } .top-rail .tr-res .rd-plus { flex: 0 0 var(--tap); } }
+
+/* -- sideways: the column at the left has no bar behind it, and the World Map button goes to the right corner -- */
+@media (max-height: 500px) and (min-width: 561px) {
+  body.hud-float #dock.tab-bar { justify-content: flex-end; gap: 4px; padding-bottom: calc(4px + var(--sa-b)); }
+  body.hud-float #dock .tab { flex: 0 0 auto; min-height: 58px; max-height: none; border-left: 0; gap: 0; }
+  body.hud-float #dock .tab .ico { width: 42px; height: 42px; padding: 11px; }
+  body.hud-base #dock .tab[data-g="raid"] { position: fixed; right: calc(8px + var(--sa-r)); bottom: calc(6px + var(--sa-b)); width: 80px; min-height: 80px; }
+  body.hud-base #dock .tab[data-g="raid"] .ico { width: 62px; height: 62px; padding: 15px; }
+  body.hud-home { --comms-up: calc(100px + var(--sa-b)); }
+  body.hud-base:has(#dock .tab[data-g="raid"]:not([hidden])) .basebar { right: calc(86px + var(--sa-r)); }   /* the row stops short of the World Map medallion */
+}

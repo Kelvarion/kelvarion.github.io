@@ -423,7 +423,7 @@
     let who = '';
     Q.logs.innerHTML = said.map(x => {
       const nm = x.me ? 'SIGNAL' : x.act ? '' : x.by || face().name, head = nm && nm !== who ? `<b>${esc(nm)}</b>` : ''; who = x.act ? '' : nm;
-      return `<div class="cm-l${x.me ? ' me' : ''}${x.act ? ' act' : ''}">${head}<p>${linesHtml(x.t)}</p>${x.under ? `<p class="u">${linesHtml(x.under)}</p>` : ''}</div>`;
+      return `<div class="cm-l${x.me ? ' me' : ''}${x.act ? ' act' : ''}">${head}<p>${linesHtml(x.t)}</p>${x.under ? `${whoHtml(x.who)}<p class="u">${linesHtml(x.under)}</p>` : ''}</div>`;
     }).join('') || '<div class="cm-l act"><p>Nothing has been said yet.</p></div>';
     Q.log.hidden = false; Q.logs.scrollTop = Q.logs.scrollHeight; Q.logs.focus({ preventScroll: true });
   }
@@ -545,11 +545,12 @@
   function chipsHtml() {
     if (firstCall) { if (Q.chips.innerHTML) Q.chips.innerHTML = ''; return; }   // the very first talk: nobody else is there yet
     const far = SNSx().galaxyOpen(api.S()), near = cast() ? CHANNELS.filter(f => cast().people[f]) : [], away = FIDS.filter(f => !near.includes(f)), ids = far ? [...near, ...away] : near;
-    const nu = fresh(), s = ids.map(f => `${f}${f === fid ? '*' : ''}${reached(f) ? 1 : 0}${matters(f).length ? 1 : 0}${nu.includes(f) ? 'n' : ''}`).join();
+    const waits = f => matters(f).length + (f === 'static' ? unread() : 0);
+    const nu = fresh(), s = ids.map(f => `${f}${f === fid ? '*' : ''}${reached(f) ? 1 : 0}${waits(f) ? 1 : 0}${nu.includes(f) ? 'n' : ''}`).join();
     if (s === chipSig) return;
     chipSig = s;
     const chip = f => {
-      const M = media(f), ok = reached(f), n = matters(f).length, nm = ok || near.includes(f) ? short(f) : 'Not met';
+      const M = media(f), ok = reached(f), n = waits(f), nm = ok || near.includes(f) ? short(f) : 'Not met';
       return `<button class="cm-chip${f === 'static' && near.includes(f) ? ' intercept' : ''}${f === fid ? ' on' : ''}${ok ? '' : ' off'}${gone(f) ? ' gone' : ''}" data-cm="chip" data-f="${f}" style="--fc:${color(f)}" title="${esc(face(f).name)}, ${esc(tree(f) ? face(f).title : short(f))}${nu.includes(f) ? ', something new to say' : ''}${ok ? '' : ': ' + esc(gone(f) ? 'Went home' : isCrew(f) ? 'Has not called yet' : words().NO_CONTACT)}"${f === fid ? ' aria-current="true"' : ''}>
         <span class="cm-face">${M.chip ? `<img src="${M.chip}" alt="" decoding="async" onerror="this.remove()">` : ''}<b>${esc(initial(f))}</b></span>${n ? '<i class="cm-dot"></i>' : nu.includes(f) ? '<i class="cm-dot new"></i>' : ''}<small>${esc(nm)}</small></button>`;
     };
@@ -557,6 +558,16 @@
       + (far ? `<div class="cm-row" role="group" aria-label="Far away">${near.length ? '<h5>Far away</h5>' : ''}${away.map(chip).join('')}</div>` : '');
     const on = Q.chips.querySelector('.on');
     if (on && Q.chips.scrollWidth > Q.chips.clientWidth) Q.chips.scrollLeft = on.offsetLeft - Q.chips.clientWidth / 2 + 24;
+  }
+
+  // ---- who the second voice is (1.1.0): on the channels of our own, and STATIC's, a small face and a name stand over it.
+  // [whose picture, the name]. Pike's is somebody in the next room who is never named: no picture, and no name made up.
+  const UNDER = { wren: ['caret', 'Caret'], pike: [null, 'Next room'], doc: ['doc', 'Doc'], brandt: ['brandt', "Brandt's book"], caret: ['caret', 'Caret readout'], static: ['static', 'STATIC file'] };
+  function whoHtml(f) {
+    const u = UNDER[f];
+    if (!u) return '';
+    const M = u[0] ? media(u[0]) : {};
+    return `<div class="cm-who" style="--wc:${u[0] ? color(u[0]) : '#94a3b8'}"><span class="cm-face" aria-hidden="true">${M.chip ? `<img src="${M.chip}" alt="" decoding="async" onerror="this.remove()">` : ''}<b>${u[0] ? esc(short(u[0]).charAt(0)) : '&middot;&middot;'}</b></span><span>${esc(u[1])}</span></div>`;
   }
 
   // ---- their words. pages: strings; o: { you, word, instant, then }. All pages are laid out unseen first, so nothing moves
@@ -572,7 +583,7 @@
     if (youSaid) Q.you.innerHTML = `<b>SIGNAL</b><span>${linesHtml(youSaid)}</span>`;
     result('');
     if (!queue.length) { finishSay(); return; }
-    Q.words.innerHTML = queue.map(p => `<div class="cm-page cm-sizer" aria-hidden="true"><p class="cm-main${p.act ? ' act' : ''}">${linesHtml(p.main)}</p>${p.under ? `<p class="cm-under">${linesHtml(p.under)}</p>` : ''}</div>`).join('') + '<div class="cm-page cm-live"></div>';
+    Q.words.innerHTML = queue.map(p => `<div class="cm-page cm-sizer" aria-hidden="true"><p class="cm-main${p.act ? ' act' : ''}">${linesHtml(p.main)}</p>${p.under ? `${whoHtml(fid)}<p class="cm-under">${linesHtml(p.under)}</p>` : ''}</div>`).join('') + '<div class="cm-page cm-live"></div>';
     Q.live = Q.words.lastChild;
     Q.words.scrollTop = 0;
     showPage(o.word || '', !!o.instant);
@@ -601,7 +612,7 @@
       if (g.w0 >= a && g.w0 < b) { seg(row, a, g.w0); g.word = document.createElement('em'); g.word.className = 'cm-off'; g.word.textContent = t.slice(g.w0, g.w1); row.append(g.word); seg(row, g.w1, b); } else seg(row, a, b);
     }
     Q.live.replaceChildren(P);
-    if (g.p.under) { g.under = document.createElement('p'); g.under.className = 'cm-under'; if (/^I am Caret/.test(g.p.under)) g.under.dataset.say = '1'; g.under.innerHTML = linesHtml(g.p.under); Q.live.append(g.under); }
+    if (g.p.under) { g.under = document.createElement('p'); g.under.className = 'cm-under'; if (/^I am Caret/.test(g.p.under)) g.under.dataset.say = '1'; g.under.innerHTML = linesHtml(g.p.under); Q.live.insertAdjacentHTML('beforeend', whoHtml(fid)); g.who = Q.live.querySelector('.cm-who'); Q.live.append(g.under); }
   }
   function paint(n) {
     const g = page, t = g.p.main;
@@ -614,7 +625,7 @@
       if (cut >= s.b) s.off.remove(); else s.off.textContent = t.slice(cut, s.b);
     }
     if (g.word && g.late) g.word.className = 'cm-word';
-    if (g.under && g.done) g.under.className = 'cm-under in';
+    if (g.under && g.done) { g.under.className = 'cm-under in'; if (g.who) g.who.classList.add('in'); }
   }
   function finishPage() {
     const g = page;
@@ -622,7 +633,7 @@
     g.done = true; g.late = true; g.dirty = true;
     paint(g.p.main.length);
     if (!phrase) quiet();                                   // silent the moment the text ends
-    said.push({ t: g.p.main, under: g.p.under, act: g.p.act, by: stage ? Q.plate.children[0].textContent : '' });   // in a scene more than one can be on the line
+    said.push({ t: g.p.main, under: g.p.under, who: g.p.under ? fid : '', act: g.p.act, by: stage ? Q.plate.children[0].textContent : '' });   // in a scene more than one can be on the line
     Q.sr.textContent = (g.p.act ? '' : X().name + ': ') + g.p.main + (g.p.under ? ' ' + g.p.under : '');   // a screen reader hears the line once, whole
     setTalk(false);
     if (g.p.under && fid === 'wren' && voiceOn && api.blip) api.blip();   // Caret, who talks into her sentences
@@ -984,6 +995,8 @@
   function staticStart() {
     const S = api.S(), N = SNSx(), c = C();
     let pages = null;
+    bannerHide(); bannerWaits = null;
+    if (unread()) { N.crewNote(S, 'static'); keep(); reactNext(); return; }   // what STATIC wrote comes first
     if (farOpen()) {
       c.calls.static = (c.calls.static || 0) + 1;
       if (N.sevWay && N.sevWay(S)) c.met.static = 1;
@@ -1068,8 +1081,8 @@
     SNSx().crewTopic(S, fid, t.id); keep(); crewTick();
     let node = t;
     if (t.live === 'hint') {                               // Caret looks at the game now
-      const h = SNSx().caretHint(S), H = cast().caretHints[h.key], lines = (h.n === 1 && H.one) || H.lines;
-      node = { id: t.id, lines: lines.map(l => l.replace(/\{n\}/g, h.n).replace(/\{x\}/g, h.x)), choices: H.choices };
+      const h = caretNext(SNSx(), S), w = caretSay(SNSx(), S, h); keep();
+      node = { id: t.id, lines: w.lines, choices: w.choices, again: h.more ? t : null };
     }
     say(node.lines, { you: a.say }, () => (node.choices ? talkOn([node]) : crewHub()));
   }
@@ -1089,7 +1102,240 @@
         const up = path.slice(0, i + 1);
         say(x.lines, { you: a.say }, () => talkOn(x.choices ? [...up, x] : up));
       } };
-    }), { say: 'Back to topics.', tag: 'Topics', cls: 'last', go: () => { you0(''); crewHub(); } }]);
+    }), path[0].again ? { say: 'What else is there?', tag: 'Next', go: a => openTopic(path[0].again, a) } : null,
+    { say: 'Back to topics.', tag: 'Topics', cls: 'last', go: () => { you0(''); crewHub(); } }]);
+  }
+
+  // ================================================================ STATIC WRITES FIRST (1.1.0)
+  // STATIC answers what the player just did. Nine messages in ten only wait in its channel with a count on the button; the
+  // few great moments also show a small banner, at most one in REACT_TUNE.banner. The words are comms_text2.js static.react,
+  // the state is S.comms.react (kept through a Rollback). Times are the real clock, in seconds.
+  // once: one time in the save. major: may raise the banner, and does not wait for the quiet gap. cd: seconds before again.
+  const REACT = {
+    first_win: { once: true, major: true }, node4: { once: true, major: true }, node8: { once: true, major: true },
+    starchart: { once: true, major: true }, rollback: { once: true, major: true },
+    blitz3: { cd: 1800, major: true, text: 'blitz' }, defense: { cd: 1500, major: true },
+    blitz: { cd: 1800 }, surge: { cd: 1800 }, flawless: { cd: 1500 }, pullout: { cd: 1200 }, climb: { cd: 1800 },
+    beryl: { cd: 1800 }, overkill: { cd: 1800 }, away: { cd: 900 },
+  };
+  // quiet: between two quiet messages. banner: between two banners. bannerWait: a banner that found no calm moment is dropped.
+  // blitz2, blitz3: that many nodes inside that many seconds. surge: points (3 a Hauler job begun, 1 a fuel unit) in surgeIn.
+  const REACT_TUNE = { quiet: 180, banner: 28 * 60, bannerMs: 6000, bannerWait: 600, box: 3, away: 4 * 3600,
+    blitz2: 600, blitz3: 900, surge: 21, surgeIn: 600, beryl: 3, berylIn: 300, climb: 1200, small: 10, ships: 4 };
+  const clockNow = () => Date.now() / 1000;
+  const since = (at, t) => (at == null || t < at ? Infinity : t - at);   // a clock that was set back never blocks
+  const nodesNow = (SNS, S) => SNS.runNodes(S);
+  function reactState(SNS, S) {
+    const C = SNS.commsState(S);
+    let R = C.react;
+    if (!R || typeof R !== 'object' || Array.isArray(R)) {
+      R = C.react = { done: {}, at: {}, box: [] };
+      // what was already true when these began is not news
+      const n = nodesNow(SNS, S), won = (S.stats && S.stats.raidsWon) || 0;
+      if (won) R.done.first_win = 1;
+      if (n >= 4 || (S.rollbacks || 0)) R.done.node4 = 1;
+      if (n >= 8) R.done.node8 = 1;
+      if (SNS.galaxyOpen(S)) R.done.starchart = 1;
+      if (S.rollbacks) R.done.rollback = 1;
+    }
+    if (!R.done || typeof R.done !== 'object') R.done = {};
+    if (!R.at || typeof R.at !== 'object') R.at = {};
+    if (!Array.isArray(R.box)) R.box = [];
+    return R;
+  }
+  const reactText = key => { const W = words(); return (W && W.static && W.static.react && W.static.react[key]) || null; };
+  // One moment happened. Returns { key, major, banner } when a message was left, else null.
+  function reactFire(SNS, S, id, t, vars) {
+    const d = REACT[id], key = (d && d.text) || id, X0 = d && reactText(key), R = reactState(SNS, S);
+    if (!X0) return null;
+    if (d.once) { if (R.done[id]) return null; }
+    else if (since(R.at[id], t) < d.cd) return null;
+    if (!d.major && since(R.quietAt, t) < REACT_TUNE.quiet) return null;
+    R.at[id] = Math.floor(t);
+    if (d.once) R.done[id] = 1; else R.quietAt = Math.floor(t);
+    R.box = R.box.filter(x => x.k !== key && reactText(x.k));
+    R.box.push(Object.assign({ k: key, v: SNS.commsPick(S, 'static.react.' + key, X0.msg.length) }, vars));
+    while (R.box.length > REACT_TUNE.box) R.box.shift();
+    return { key, major: !!d.major, banner: X0.banner || '' };
+  }
+  const unread = () => (api && api.S() && words() && api.S().comms && api.S().comms.react ? (api.S().comms.react.box || []).filter(x => reactText(x.k)).length : 0);
+
+  // ---- what the player did, read from the save about once a second. M lives for this visit; the save keeps only the marks.
+  const reactMemory = () => ({ S: null, was: null, raid: null, nodes: [], ups: [], spends: [] });
+  function reactSample(SNS, S) {
+    const st = S.stats || {};
+    return { won: st.raidsWon || 0, lost: st.lost || 0, nodes: nodesNow(SNS, S), rb: S.rollbacks || 0, held: st.assaultsHeld || 0,
+      spent: (S.premium && S.premium.spent) || 0, fuel: (S.life && S.life.fuel) || 0, jobs: SNS.busyHaulers ? SNS.busyHaulers(S, 'hq') : 0, chart: !!SNS.galaxyOpen(S) };
+  }
+  // a raid that is over: its object still says how it ended, and who came home
+  function reactRaid(M, R, now, was, fire) {
+    if (!R || R.test || !R.squads) return;
+    const dropped = R.squads.filter(q => q.state !== 'orbit');
+    if (!dropped.length) return;
+    const fallen = dropped.reduce((a, q) => a + (q.members || []).filter(m => !(m.hp > 0)).length, 0);
+    if (R.status === 'victory') {
+      if (!R.reclaimId && dropped.length >= REACT_TUNE.ships && (R.buildings || []).length <= REACT_TUNE.small) fire('overkill');
+      else if (!R.reclaimId && !fallen && now.won > was.won) fire('flawless');
+    } else if (R.status !== 'defeat' && R.status !== 'timeout' && now.lost === was.lost) fire('pullout');
+  }
+  // away: seconds the game says it was shut, used on the first look of a visit. t: the real clock.
+  function reactWatch(SNS, S, M, t, away) {
+    const R = reactState(SNS, S), out = [], fire = (id, vars) => { const f = reactFire(SNS, S, id, t, vars); if (f) out.push(f); return f; };
+    const now = reactSample(SNS, S), first = M.S !== S || !M.was, was = M.was;
+    const gone = Math.max(R.seen && t > R.seen ? t - R.seen : 0, first && !M.S ? away || 0 : 0);
+    const playing = now.won > 0 || now.rb > 0;               // nothing before the first win: the guide has the player's ear
+    R.seen = Math.floor(t);
+    const rebase = () => { M.S = S; M.was = now; M.raid = S.raid || null; M.nodes = []; M.ups = []; M.spends = []; };
+    if (gone >= REACT_TUNE.away && playing) {
+      const h = Math.round(gone / 3600);
+      fire('away', { x: h < 48 ? `${h} hours` : `${Math.round(h / 24)} days` });
+      rebase();
+    }
+    if (first || gone >= REACT_TUNE.away) { if (first) rebase(); }
+    if (now.rb > (was ? was.rb : now.rb)) { fire('rollback'); R.rbAt = Math.floor(t); rebase(); return out; }
+    // the great moments that happen once
+    if (now.won >= 1) fire('first_win');
+    if (now.nodes >= 4) fire('node4');
+    if (now.nodes >= 8) fire('node8');
+    if (now.chart) fire('starchart');
+    if (first || gone >= REACT_TUNE.away || !playing) { M.was = now; M.raid = S.raid || null; return out; }
+    // raids
+    if (M.raid && M.raid !== S.raid) reactRaid(M, M.raid, now, was, fire);
+    M.raid = S.raid || null;
+    // nodes in a burst
+    for (let i = was.nodes; i < now.nodes; i++) M.nodes.push(t);
+    M.nodes = M.nodes.filter(a => t - a < REACT_TUNE.blitz3);
+    if (now.nodes > was.nodes) {
+      // just after a Rollback the same burst is the climb back, and STATIC says that
+      const climbing = !!R.rbAt && since(R.rbAt, t) < REACT_TUNE.climb;
+      if (climbing && now.nodes >= 3 && fire('climb')) { delete R.rbAt; M.nodes = []; }
+      else if (M.nodes.length >= 3) { if (fire('blitz3')) M.nodes = []; }
+      else if (!climbing && M.nodes.filter(a => t - a < REACT_TUNE.blitz2).length >= 2) fire('blitz');
+    }
+    // building in a burst
+    const pts = 3 * Math.max(0, now.jobs - was.jobs) + Math.max(0, now.fuel - was.fuel);
+    if (pts) M.ups.push([t, pts]);
+    M.ups = M.ups.filter(a => t - a[0] < REACT_TUNE.surgeIn);
+    if (M.ups.reduce((a, u) => a + u[1], 0) >= REACT_TUNE.surge && fire('surge')) M.ups = [];
+    // Beryl spent again and again
+    if (now.spent > was.spent) M.spends.push(t);
+    M.spends = M.spends.filter(a => t - a < REACT_TUNE.berylIn);
+    if (M.spends.length >= REACT_TUNE.beryl && fire('beryl')) M.spends = [];
+    if (now.held > was.held) fire('defense');
+    M.was = now;
+    return out;
+  }
+
+  // ---- the banner: STATIC's face and one line, for a few seconds. One tap takes the call; left alone it goes.
+  let bannerEl = null, bannerT = 0, bannerWaits = null;
+  const react = reactMemory();
+  function bannerHide() { clearTimeout(bannerT); if (bannerEl) bannerEl.hidden = true; }
+  const bannerUp = () => !!(bannerEl && !bannerEl.hidden);
+  function bannerShow(text) {
+    if (!bannerEl) { bannerEl = document.createElement('div'); bannerEl.id = 'cm-intercept'; bannerEl.hidden = true; bannerEl.setAttribute('role', 'status'); document.body.appendChild(bannerEl); }
+    const M = media('static');
+    bannerEl.innerHTML = `<button type="button" data-act="comms_open" data-f="static"><span class="cm-face">${M.chip ? `<img src="${M.chip}" alt="" onerror="this.remove()">` : ''}<b>S</b></span><span class="ci-t"><b>STATIC · intercepted</b><span>${esc(text)}</span></span></button>`;
+    bannerEl.firstChild.setAttribute('aria-label', `STATIC says: ${text} Open Comms`);
+    bannerEl.hidden = false;
+    bannerEl.style.top = Math.round(stripBottom() + 6) + 'px';
+    sfx('toast');
+    clearTimeout(bannerT); bannerT = setTimeout(bannerHide, REACT_TUNE.bannerMs);
+  }
+  // free: nothing else is asking for the player (the guide may stand by, but is not pointing at anything)
+  function reactTick(free) {
+    const S = api.S(), N = SNSx(), t = clockNow(), R = reactState(N, S);
+    const news = reactWatch(N, S, react, t, api.away ? api.away() : 0);
+    const great = news.find(x => x.major && x.banner);
+    if (great && since(R.bannerAt, t) >= REACT_TUNE.banner) bannerWaits = { text: great.banner, key: great.key, until: t + REACT_TUNE.bannerWait };
+    if (news.length) { chipSig = ''; keep(); }
+    if (bannerUp() && (S.raid || !free)) bannerHide();
+    if (bannerWaits && (t > bannerWaits.until || !(R.box || []).some(x => x.k === bannerWaits.key))) bannerWaits = null;
+    const ringing = !!(lineEl && !lineEl.hidden && !lineMini());
+    const due = crewWaits() && N.crewDue(S), callFirst = !!due && !N.crewState(S).rung[due];   // one of the crew about to ring goes first
+    if (bannerWaits && free && !S.raid && !ringing && !callFirst && since(R.bannerAt, t) >= REACT_TUNE.banner) {
+      R.bannerAt = Math.floor(t); bannerShow(bannerWaits.text); bannerWaits = null; keep();
+    }
+  }
+
+  // ---- the message, said in STATIC's channel, with what SIGNAL can say back
+  function reactNext() {
+    const S = api.S(), N = SNSx(), R = reactState(N, S);
+    R.box = R.box.filter(x => reactText(x.k));
+    const m = R.box[0];
+    if (!m) { crewHub(); return; }
+    scene = 'react';
+    const X0 = reactText(m.k), pages = X0.msg[(m.v | 0) % X0.msg.length].map(p => p.replace(/\{time\}/g, m.x || 'a while'));
+    say(pages, { you: '' }, () => {
+      // read now: the count goes down, whatever is answered
+      const Rn = reactState(N, api.S()), i = Rn.box.findIndex(x => x.k === m.k);
+      if (i >= 0) { Rn.box.splice(i, 1); keep(); chipSig = ''; chipsHtml(); }
+      answers(X0.replies.map(o => ({ say: o.say, go: a => {
+        if (root.SNST) root.SNST.design('comms:react:' + m.k);
+        say(o.lines, { you: a.say }, () => {
+          const left = unread();
+          answers([left ? { say: 'There is more.', tag: `${left} waiting`, go: () => { you0(''); reactNext(); } } : { say: mine('talk'), go: () => { you0(''); crewHub(); } },
+            { say: mine('bye'), tag: 'Close', cls: 'last', go: goodbye }]);
+        });
+      } })));
+    });
+  }
+
+  // ---- Caret's advice: everything that can be done now, in order of weight. Reads the save; the words are caretHints.
+  function caretList(SNS, S) {
+    const out = [], add = (key, extra) => out.push(Object.assign({ key, n: 0, x: '' }, extra));
+    const base = SNS.activeOutpost && SNS.activeOutpost(S) ? S.activeBase : 'hq';
+    const home = id => !!(SNS.isHomeBuilt && SNS.isHomeBuilt(S, id)), open = id => !!(SNS.systemOpen && SNS.systemOpen(S, id));
+    const won = (S.stats && S.stats.raidsWon) || 0;
+    if (S.siege) add('siege', { x: S.siege.name || 'your base' });
+    const pods = (S.supplyPods || []).length; if (pods) add('pods', { n: pods });
+    const first = SNS.caretHint(S);                            // the lost raid and the Haulers, as the rules read them
+    if (first.key === 'lost') add('lost', { x: first.x });
+    const busy = SNS.busyHaulers ? SNS.busyHaulers(S, base) : 0;
+    if (busy) add('building', { n: busy });
+    const F = SNS.rbFormula(S); if (F.ok && F.ranks >= 1) add('rollback', { n: F.after.rank });
+    const dp = Math.floor(S.dp || 0);
+    if (dp > 0 && (SNS.DOCTRINE || []).some(d => { const l = (S.doctrine || {})[d.id] || 0; return typeof d.cost === 'function' && l < d.max && d.cost(l) <= dp; })) add('dp', { n: dp });
+    if (home('lab') && !(S.lab || []).length) add('research');
+    if (open('pipeline')) {
+      const n = Object.keys(SNS.BASE_ENGINES || {}).filter(id => SNS.engineOpen(S, id) && SNS.maxEngineFuel(S, id) > 0).length;
+      if (n) add('engines', { n });
+    }
+    const ships = (S.dropships || []).filter(d => !d.job && Object.values(d.units || {}).reduce((a, v) => a + v, 0) > 0);
+    const empty = home('barracks') ? (S.dropships || []).reduce((a, d) => a + SNS.seatsOpen(S, d), 0) : 0;
+    const target = (S.worldBases || []).find(b => !b.cleared);
+    if (empty > 0) add('army', { n: empty });
+    else if (ships.length && target) add('ready', { x: target.name });
+    if (won && open('world') && SNS.dailyStatus && !SNS.dailyStatus(S).cleared) add('daily');
+    for (const op of Object.values(S.outposts || {})) {
+      if (op.offline || !(SNS.rigRoom(op, true, 'harv') > (op.haulerQueue || 0)) || !SNS.canAfford(S, SNS.outpostRigCost(op, 'harv', 1, S))) continue;
+      add('outposts', { x: op.name }); break;
+    }
+    if (home('dome') && SNS.ensureDome) {
+      const D = SNS.ensureDome(S), bed = SNS.bedCost(S);
+      if ((isFinite(bed) && D.biomass >= bed) || (SNS.DOME_UP || []).some(u => (D.up[u.id] || 0) < u.max && D.biomass >= SNS.domeUpCost(S, u.id))) add('dome');
+    }
+    if (open('workshop') && (SNS.WORKSHOP || []).some(w => SNS.workshopAffordN(S, w.id, 1) >= 1)) add('workshop');
+    if (SNS.galaxyOpen(S) && S.galaxy && S.galaxy.worlds) {
+      const n = Object.values(S.galaxy.worlds).filter(w => w.id !== 'kerros' && !w.owned && !w.fed).length;
+      if (n) add('chart', { n });
+    }
+    if (!out.length) add('calm');
+    return out;
+  }
+  // the next one not yet said in this round; a new round never begins with what was said last
+  function caretNext(SNS, S) {
+    const list = caretList(SNS, S), C = SNS.commsState(S);
+    let said = Array.isArray(C.focus) ? C.focus : [], h = list.find(x => !said.includes(x.key));
+    if (!h) { const last = said[said.length - 1]; said = []; h = list.find(x => x.key !== last) || list[0]; }
+    C.focus = [...said.filter(k => k !== h.key), h.key].slice(-24);
+    h.more = list.length > 1;
+    return h;
+  }
+  // its words: the ways of putting it are taken in turn
+  function caretSay(SNS, S, h) {
+    const H = cast().caretHints[h.key], ways = [(h.n === 1 && H.one) || H.lines, ...(H.alt || [])];
+    const lines = ways[SNS.commsPick(S, 'caret.' + h.key, ways.length)];
+    return { lines: lines.map(l => l.replace(/\{n\}/g, h.n).replace(/\{x\}/g, () => h.x)), choices: H.choices };
   }
 
   // ================================================================ open, close, each frame
@@ -1104,7 +1350,7 @@
     if (stage) { const s = stage; stage = null; s.end(); }
     if (was) endCall();
     fid = f; open = true; closing = 0; firstCall = !!(o && o.first); callOpt = o && o.call ? o : null; page = null; queue = []; after = null; youSaid = ''; speaking = false; chipSig = '';
-    lineHide();
+    lineHide(); bannerHide();
     el.hidden = false;
     document.body.classList.add('in-channel');             // the guide's card and other small panels step aside (comms.css)
     el.style.setProperty('--fc', color(f));
@@ -1236,7 +1482,7 @@
     if (root.SFX) root.SFX.unlock();
     if (!Q.log.hidden) { if (k === 'Escape') { e.preventDefault(); sfx('click'); logClose(); } return true; }   // the arrows scroll it
     if (stage && stage.key(e)) { keyed = true; return true; }
-    if (k === 'Escape') { e.preventDefault(); inputAt = now(); if (!Q.why.hidden) { Q.why.hidden = true; relHtml(); } else if (typing() || ['hub', 'first', 'start', 'bye', 'survey', 'call', 'firstend', 'crew'].includes(scene) || !list.length) close(); else { sfx('click'); you0(''); if (scene === 'branch') crewHub(); else hub(); } return true; }
+    if (k === 'Escape') { e.preventDefault(); inputAt = now(); if (!Q.why.hidden) { Q.why.hidden = true; relHtml(); } else if (typing() || ['hub', 'first', 'start', 'bye', 'survey', 'call', 'firstend', 'crew', 'react'].includes(scene) || !list.length) close(); else { sfx('click'); you0(''); if (scene === 'branch') crewHub(); else hub(); } return true; }
     if (/^[1-9]$/.test(k)) { if (!e.repeat && list[+k - 1]) { keyed = true; choose(+k - 1); } e.preventDefault(); return true; }
     if (k === 'Enter' || k === ' ') {
       const f = document.activeElement, b = f && f !== el && el.contains(f) && f.closest('button');
@@ -1271,10 +1517,11 @@
     if (q) out.push(`ask:${f}:${q}`);
     return out;
   }
-  const waiting = () => [...CREW_IDS, ...FIDS].reduce((n, f) => n + matters(f).length, 0);
+  const waiting = () => [...CREW_IDS, ...FIDS].reduce((n, f) => n + matters(f).length, 0) + unread();   // and what STATIC wrote
   // the channel the Star Chart's head button opens: someone who waits, else the last one spoken to, else the first met
   function best(home) {
-    const c = C(), who = crewWaits(), f = (home && who) || FIDS.find(x => matters(x).length) || who;
+    // from the Star Chart, STATIC's post does not take the place of a first hail: its chip carries the count until then
+    const c = C(), who = crewWaits(), f = (home && (who || (unread() && 'static'))) || FIDS.find(x => matters(x).length) || who || (unread() && Object.keys(c.met).some(k => FIDS.includes(k) && k !== 'static') ? 'static' : null);
     if (f) return f;
     if (home && fresh().length) return fresh()[0];          // the dot on the button leads to the one with something new
     if (home && cast()) {                                  // the door in the base: the crew first
@@ -1337,10 +1584,13 @@
     sfx('toast');
     clearTimeout(lineT); if (!(o && o.stay)) lineT = setTimeout(() => { clearInterval(lineP); if (lineEl && !lineEl.hidden) { lineEl.classList.add('mini'); linePlace(); } }, LINE_MS);
   }
-  function linePlace() {
-    let top = 0;                                            // under whatever already holds the strip below the top bar
+  function stripBottom() {                                  // the bottom of whatever already holds the strip below the top bar
+    let top = 0;
     for (const e of [document.querySelector('.top-rail'), ...document.querySelectorAll('#overlay .grp-strip, #overlay .scr-bar'), ...['worldbar', 'nextline', 'buildbanner'].map(i => document.getElementById(i))]) { const r = e && !e.hidden ? e.getBoundingClientRect() : null; if (r && r.width > 2 && r.top < 150) top = Math.max(top, r.bottom); }
-    lineEl.style.top = Math.round(top + 6) + 'px';
+    return top;
+  }
+  function linePlace() {
+    lineEl.style.top = Math.round(stripBottom() + 6) + 'px';
     // a list on an upright phone starts right under the tabs: there the sign lies on the goal row and covers no card
     const strip = document.querySelector('#overlay .grp-strip'), goal = innerWidth <= 560 && !lineMini() && strip && strip.getClientRects().length && !document.querySelector('#overlay .gal-map') && document.querySelector('.tr-guide'), gr = goal && goal.getBoundingClientRect();
     lineEl.classList.toggle('on-goal', !!(gr && gr.width > 2)); if (gr && gr.width > 2) lineEl.style.top = Math.max(0, Math.round(gr.bottom - lineEl.firstChild.offsetHeight)) + 'px';
@@ -1355,6 +1605,8 @@
     if (open || t - checkAt < 1000 || !api || !api.S()) return;
     checkAt = t;
     crewTick();
+    reactTick(crewFree);
+    if (bannerUp()) return;                                // one thing at a time: a caller waits the few seconds
     if (lineMini() || !lineEl || lineEl.hidden) miniTick(mini);
     const ringing = !!(lineEl && !lineEl.hidden && !lineMini());
     const S = api.S(), who = crewWaits(), rung = who && SNSx().crewState(S).rung, id = who && SNSx().crewDue(S);
@@ -1412,8 +1664,8 @@
     init, open: openChannel, close, back, key, frame, watch, matters, waiting, fresh, best, card,
     // the page adds a scene; holds(): the game's clock stands still while one plays
     addScene: (id, s) => { scenes[id] = s; }, holds: () => !!stage, lineHide, S: () => (api ? api.S() : null),
-    isOpen: () => open, ringing: () => !!(lineEl && !lineEl.hidden && !lineMini()),
+    isOpen: () => open, ringing: () => !!(lineEl && !lineEl.hidden && !lineMini()) || bannerUp(), unread,
     get faction() { return fid; }, get scene() { return scene; },
-    __qa: { settleVoice: f => settle(f), marks, CREW_IDS, crewCall, crewWaits, lineStarts, splitPage, fill, pagesOf, greetKey, greeting, planSpeech, renderVoice, VOICES, FIDS, LISTENERS, devState, devScene, advance, typing, lineShow, effRel, choose, show: p => { scene = 'topic'; say([p], { you: '', instant: true }, null); }, speak: p => { scene = 'topic'; say([].concat(p), { you: '' }, null); }, state: () => ({ fid, scene, open, n: list.length, typing: typing(), voiceOn, spoken, cuts, bed: !!bed0, sounding: !!now0, said: said.slice(), video: !!vid, list: list.map(a => ({ say: a.say, tag: a.tag || '', off: a.off || '' })) }) },
+    __qa: { REACT, REACT_TUNE, reactState, reactFire, reactWatch, reactMemory, caretList, caretNext, caretSay, bannerShow, settleVoice: f => settle(f), marks,CREW_IDS, crewCall, crewWaits, lineStarts, splitPage, fill, pagesOf, greetKey, greeting, planSpeech, renderVoice, VOICES, FIDS, LISTENERS, devState, devScene, advance, typing, lineShow, effRel, choose, show: p => { scene = 'topic'; say([p], { you: '', instant: true }, null); }, speak: p => { scene = 'topic'; say([].concat(p), { you: '' }, null); }, state: () => ({ fid, scene, open, n: list.length, typing: typing(), voiceOn, spoken, cuts, bed: !!bed0, sounding: !!now0, said: said.slice(), video: !!vid, list: list.map(a => ({ say: a.say, tag: a.tag || '', off: a.off || '' })) }) },
   };
 });

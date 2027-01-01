@@ -65,9 +65,9 @@ function applyPaint() {
   const r = document.documentElement.style;
   r.setProperty('--team', p.team); r.setProperty('--team-hi', p.hi); r.setProperty('--team-pale', p.pale);
   applyThreat();
-}
-// a red written by script stands outside the style sheets colorblind mode rewrites, so it asks here
-function uiRed(h) { return window.World && World.getGfx && window.SNSGfx && World.getGfx().cb ? SNSGfx.cbCss(h) : h; }
+}
+// a red written by script stands outside the style sheets colorblind mode rewrites, so it asks here
+function uiRed(h) { return window.World && World.getGfx && window.SNSGfx && World.getGfx().cb ? SNSGfx.cbCss(h) : h; }
 function applyThreat() { if (window.World && World.FOE) document.documentElement.style.setProperty('--threat', uiRed('#' + World.FOE.light.toString(16).padStart(6, '0'))); }   // STATIC's colour lives in world3d.js
 function paintRowHtml() {
   return `<div class="paint-row">${PAINT_OPTS.map(p => {
@@ -77,19 +77,6 @@ function paintRowHtml() {
     return `<button class="paint-sw${on ? ' on' : ''}${own ? '' : ' locked'}" data-act="paint" data-v="${p.id}" aria-pressed="${on}" title="${esc(p.name)}${own ? '' : (liveSku && liveSku.price ? ' · ' + esc(liveSku.price) : '')}">
       <i style="--sw:${p.sw}"></i><b>${esc(p.name)}</b><em>${esc(sub)}</em></button>`;
   }).join('')}</div>`;
-}
-function showPaintOffer(id) {
-  const p = PAINT_OPTS.find(o => o.id === id); if (!p) return;
-  const liveSku = p.sku && typeof billingState !== 'undefined' && billingState.entitlements ? billingState.entitlements.find(e => e.productId === p.sku) : null;
-  const canBuyLive = !!(liveSku && liveSku.price && typeof billingState !== 'undefined' && billingState.available);
-  modal(`
-    <div class="row sp"><h2 id="paint-title">${esc(p.name)} paint</h2><button class="btn" data-act="settings">Back</button></div>
-    <div class="paint-offer"><i style="--sw:${p.sw}"></i><div>Recolours your buildings, troops and dropships.<br><span class="mute small">Cosmetic only. Yours to keep, even after a reset.</span></div></div>
-    ${canBuyLive
-      ? `<button class="btn primary" data-act="buy_store_sku" data-sku="${esc(p.sku)}" style="width:100%">Unlock via Google Play · ${esc(liveSku.price)}</button>`
-      : `<div class="small mute" style="margin-top:8px;text-align:center">Not available right now: Google Play gives no price for it. Try again with a connection.</div>`}`, 'debug-box');
-  const dialog = $('modal').querySelector('.debug-box');
-  dialog.setAttribute('role', 'dialog'); dialog.setAttribute('aria-modal', 'true'); dialog.setAttribute('aria-labelledby', 'paint-title');
 }
 function equipPaint(id) {
   if (cosm.paint === id) return;
@@ -328,7 +315,7 @@ const RESEARCH_KIND = {
   bandwidth: 'foundry', uplink: 'data', lines: 'foundry', thread: 'data', templates: 'foundry', salvager: 'salvage', labs: 'time',
   recon: 'recon', broadcast: 'mast', reconslot: 'recon', decrypt: 'mast', unlock_wisp: 'wisp', subslot: 'sub', emp: 'emp', dampers: 'cyan', jammer: 'threat',
 };
-const DOCTRINE_KIND = { quartermaster: 'pipe', hardened: 'hp', miners: 'alloy', rapid: 'foundry', archive: 'data', bandwidth: 'scrapper', memory: 'alloy', momentum: 'drone', watch: 'time' };
+const DOCTRINE_KIND = { capacitor: 'mast', ordnance: 'dmg', ledgers: 'salvage', extraction: 'route', parallel: 'data', haulers: 'alloy', droppod: 'scrapper', bunker: 'strike', autofuel: 'pipe', coldstart: 'time', quartermaster: 'pipe', hardened: 'hp', miners: 'alloy', rapid: 'foundry', archive: 'data', bandwidth: 'scrapper', memory: 'alloy', momentum: 'drone', watch: 'time' };
 const SLOT_KIND = { extraction: 'alloy', foundry: 'foundry', strike: 'strike', recon: 'recon', research: 'data', lantern: 'mast' };
 const BUILD_KIND = { baseline: 'cyan', siege: 'strike', logistics: 'alloy', swarm: 'scrapper', choir: 'mast', sigint: 'data' };
 const WORK_KIND = { treads: 'alloy', pumps: 'power', sorting: 'salvage', scrubbers: 'data', jigs: 'foundry', rifling: 'dmg', lamina: 'hp', rails: 'drone', antenna: 'mast', reserve: 'mast', emitters: 'mast', relays: 'cyan', codecs: 'data', window: 'time', servos: 'grid', autofeed: 'pipe', scheduler: 'time', autodecode: 'sub', orders: 'strike' };
@@ -2259,8 +2246,8 @@ function notifyTick(now) {
   const N = window.SNS_NOTIFY; if (!N || !N.available() || !S) return;
   const inRaid = !!S.raid, modalUp = !!$('modal').innerHTML.trim(), coachUp = !!((coachEl && !coachEl.hidden) || ($('meet') && !$('meet').hidden));
   let el = $('notify-offer');
-  if (el && (inRaid || modalUp || coachUp || N.prefs().asked)) { el.remove(); return; }
-  if (el || inRaid || modalUp || coachUp) return;
+  if (el && (inRaid || modalUp || coachUp || turnGate || N.prefs().asked)) { el.remove(); return; }   // nor under the turn-your-phone screen: its logo lay over the question
+  if (el || inRaid || modalUp || coachUp || turnGate) return;
   const p = N.prefs();
   if (p.asked || p.on) return;
   const longJob = N.gather(S, SNS, guideTrainSecs()).some(i => i.left >= N.MIN_SECS && i.name !== 'Construction');
@@ -2361,7 +2348,6 @@ function coachTick(now) {
   coachEl.classList.toggle('co-wait', !!g.wait);
   if (coachEl.hidden) { coachBx = -1e4; if (nextEl && !g.kind) nextEl.hidden = true; while ($('toast').firstChild) $('toast').firstChild.remove(); }   // shown again: where it lands is not a jump; a notice makes room for it
   coachEl.hidden = false;
-  { const oc = $('offercard'); if (oc) oc.hidden = true; }   // R268 follow-up: the optional offer yields to any coach card that opens after it, and comes back (still due) once the card is gone
   if (rvNote && !rvNote.shown && now > rvNote.toastAt && rvNote.text) { rvNote.shown = true; toast(rvNote.text); }
   coachFollow();
   if (!coachRaf) coachRaf = requestAnimationFrame(coachLoop);
@@ -2406,7 +2392,7 @@ function coachFollow() {
   // keep clear of the goal line, the placing bar, the World Map's bar and the top rail, and never sit on the ring
   const avoid = [];
   let topY = 8;
-  for (const q of ['#nextline', '#buildbanner', '.world-bar', '.world-panel', '.grp-strip', '.top-rail', '#raidhud', '#raidtip', '#console.in-raid']) { const e = document.querySelector(q); if (e && !e.hidden) { const r = e.getBoundingClientRect(); if (r.width && r.height) { avoid.push({ left: r.left, top: r.top, right: r.right, bottom: r.bottom, w: q === '#nextline' ? 40 : 1 }); if (r.bottom + 8 < H * 0.45) topY = Math.max(topY, r.bottom + 8); } } }
+  for (const q of ['#nextline', '#buildbanner', '.world-bar', '.world-panel', '.grp-strip', '.top-rail', '.rd-rail', '#raidhud', '#raidtip', '#console.in-raid']) { const e = document.querySelector(q); if (e && !e.hidden) { const r = e.getBoundingClientRect(); if (r.width && r.height) { avoid.push({ left: r.left, top: r.top, right: r.right, bottom: r.bottom, w: q === '#nextline' ? 40 : 1 }); if (r.bottom + 8 < H * 0.45) topY = Math.max(topY, r.bottom + 8); } } }
   // the target weighs more than the tabs or the goal line, and its middle is never a place for the card (1.0.13: at 150% text
   // on a phone held sideways no place was free, and the card sat on the very button it said to tap)
   if (rr) avoid.push({ left: rr.l, top: rr.t, right: rr.l + rr.w, bottom: rr.t + rr.h, w: 4 });
@@ -2942,7 +2928,7 @@ document.addEventListener('pointerup', e => {
 }, true);
 // Where the notice stands: under the top bar, at the first height where it lies on no button, no guide card, no goal line
 // and no defense card. When the whole screen is buttons it takes the place that covers least (item 53).
-const TOAST_KEEP = '.lack,#worldbar,#worldpanel,.def-dock.dd-live,#beryl-banner .bb-card,#coach .co-bubble,#meet,#nextline,#sweepbanner,#buildbanner,.def-card,.siege-card,.scr-bar h2,.offer-card';
+const TOAST_KEEP = '.lack,#worldbar,#worldpanel,.def-dock.dd-live,#beryl-banner .bb-card,#coach .co-bubble,#meet,#nextline,#sweepbanner,#buildbanner,.def-card,.siege-card,.scr-bar h2,#painttry';
 function fitToasts() {
   const t = $('toast'); if (!t || !t.children.length) return;
   t.style.top = t.style.left = '';
@@ -3004,6 +2990,7 @@ document.addEventListener('click', e => {
   if (x || m.querySelector(':scope > .box.away-box, :scope > .box.res-box, :scope > .box.ledger-box, :scope > .box.fill-box')) act('closemodal', {});
 });
 function modal(html, cls) {
+  if (html && tryPaint) endPaintTry();   // a window over the base ends a paint try-out
   html = mouseWords(html);
   const root = $('modal');
   const prevBox = root.querySelector('.box');
@@ -3402,7 +3389,7 @@ function raidLevers() {
   let sh = null, shc = null;
   for (const ds of S.dropships || []) { const c = SNS.shipRefitBlock(S, ds) ? null : SNS.dropshipUpgradeCost(ds); if (c && (!shc || costSum(c) < costSum(shc))) { sh = ds; shc = c; } }
   if (sh) out.push({ k: 'seat', name: `${seatUpTxt(sh)} on ${shortShip(sh)}`, verb: seatUpTxt(sh), cost: shc, buy: `data-act="ship_upgrade" data-id="${esc(sh.id)}"`, go: 'data-act="jump_unlock" data-b="hangar"',
-    sub: `${sh.name} Lv.${sh.lvl || 1} → ${(sh.lvl || 1) + 1}: ${SNS.shipCap(sh)} → ${SNS.SHIP_SEATS[(sh.lvl || 1) + 1]} seats.` });
+    sub: `${sh.name} Lv.${sh.lvl || 1} → ${(sh.lvl || 1) + 1}: ${SNS.shipCap(sh)} → ${SNS.seatsAt(sh, (sh.lvl || 1) + 1)} seats.` });
   const nc = SNS.newDropshipCost(S);
   if (nc) out.push({ k: 'ship', name: `Build Dropship ${(S.dropships || []).length + 1}`, verb: 'Build', cost: nc, buy: 'data-act="buy_dropship"', go: 'data-act="jump_unlock" data-b="hangar"', sub: 'One more squad in every raid.' });
   const wsOk = typeof SNS.systemOpen === 'function' ? !!SNS.systemOpen(S, 'workshop') : SNS.isHomeBuilt(S, 'hangar');
@@ -3698,7 +3685,12 @@ function gradeHtml(G) {
   </div>`;
 }
 // The rules' shares as the screens say them (sim RAID_LOOT_TUNE and BROADCAST_TUNE, 7 Dec 2026): lootPct('pullOut') -> '35%'
-function lootPct(k) { const T = SNS.RAID_LOOT_TUNE; return `${Math.round(((T && T[k] != null) ? T[k] : 1) * 100)}%`; }
+function lootPct(k) {
+  const T = SNS.RAID_LOOT_TUNE;
+  let v = (T && T[k] != null) ? T[k] : 1;
+  if (k === 'pullOut' && S) v = S.raid ? S.raid.pullKeep || v : SNS.pullOutShare(S);   // Emergency Extraction (Doctrine) keeps more
+  return `${Math.round(v * 100)}%`;
+}
 function lootMins() { const T = SNS.RAID_LOOT_TUNE; return Math.round(((T && T.recentSecs) || 600) / 60); }
 function bcPct(k) { const T = SNS.BROADCAST_TUNE; return `${Math.round(((T && T[k] != null) ? T[k] : 1) * 100)}%`; }
 // The raid loot rules on the result card and the pull-out card (sim RAID_LOOT_TUNE, 7 Dec 2026), each line only where it
@@ -4213,7 +4205,7 @@ function railItems(st, wide) {
     salvage: ledger('salvage', 'Salvage', r.salvage, null, 'refined', (st >= GSTEP.fill || r.salvage > 0) && rv('salvage')),
     isotopes: ledger('isotopes', 'Isotopes', r.isotopes || 0, null, 'exotic', (SNS.galaxyOpen(S) || SNS.offworldHeld(S) > 0) && ((r.isotopes || 0) > 0 || (wide && screen === 'galaxy'))),
     // #795 #7: always reveal the Beryl chip whenever a Beryl action or Caret/guide Beryl hint is active
-    keys: ledger('keys', 'Beryl', r.keys, null, 'rare', berylNeed || ((st >= GSTEP.lab || r.keys > 0) && rv('keys'))),
+    keys: ledger('keys', 'Beryl', r.keys, null, 'rare', berylNeed || supplyPlusShown() || ((st >= GSTEP.lab || r.keys > 0) && rv('keys'))),
     dp: spend('dp', 'DP', S.dp || 0, upOpen('doctrine'), 'spent on Doctrine', up('doctrine')),
     medal: spend('medal', 'Medals', S.comm || 0, upOpen('locker'), 'spent in the Commendation Locker', up('locker')),
     genome: spend('genome', 'Genome', S.dome?.genome || 0, upOpen('seed') && ((S.dome?.genome || 0) > 0 || (S.dome?.genomeTotal || 0) > 0), 'spent in the Seedbank', up('seed')),
@@ -4221,7 +4213,8 @@ function railItems(st, wide) {
     biomass: spend('biomass', 'Biomass', S.dome?.biomass || 0, SNS.domeOpen(S), 'grown in the Dome beds', 'data-act="screen" data-s="dome" data-keep="1"'),
   };
   const extra = screen === 'upgrades' ? [(UP_TABS.find(t => t.id === upTabNow()) || {}).kind].filter(Boolean) : (SCREEN_EXTRA_RES[screen] || []);
-  const order = ['alloy', 'power', 'data', 'salvage', 'keys', ...(wide ? RAIL_REST.filter(k => extra.includes(k) || all[k].val > 0) : extra)];
+  // 1.1: a phone's four chips at the base are Alloy, Power, Data and Beryl (the Beryl chip carries the store's +)
+  const order = ['alloy', 'power', 'data', ...(phoneLayout() && screen === 'base' ? ['keys', 'salvage'] : ['salvage', 'keys']), ...(wide ? RAIL_REST.filter(k => extra.includes(k) || all[k].val > 0) : extra)];
   const seen = new Set();
   for (const k of extra) if (all[k]) all[k].here = true;   // this screen spends it: the last to go where not all fit
   return order.filter(k => { if (!k || seen.has(k) || !all[k] || !all[k].open) return false; seen.add(k); return true; }).map(k => all[k]);
@@ -4230,6 +4223,11 @@ function renderTopBar() {
   const st = S.stage != null ? S.stage : 4;
   const inRaid = !!S.raid;
   $('topbar').hidden = inRaid;
+  // 1.1: on the base and the World Map a phone's bars float over the land; the base also has the corner column
+  document.body.classList.toggle('hud-float', !inRaid && (screen === 'base' || screen === 'world'));
+  document.body.classList.toggle('hud-base', !inRaid && screen === 'base');   // the World Map medallion has its corner from the first minute
+  document.body.classList.toggle('hud-home', !inRaid && screen === 'base' && afterGuide());   // while the guide runs the icons stay in the top row, clear of its card
+  if (!billingState.checked && !billingState.loading && rv('keys') && getBillingPlugin()) refreshBillingProducts();
   $('raidhud').hidden = !inRaid;
   $('raidtip').hidden = !inRaid;
   $('raidfeed').hidden = !inRaid;
@@ -4290,19 +4288,24 @@ function renderTopBar() {
       const maxChips = wide ? RAIL_CORE + railRoom : phoneLayout() ? (railBig() || (innerHeight <= 500 && innerWidth < 920 && !$('sitechip').hidden) ? 3 : 4) : 5;   // a sideways phone with a place picker shows three, so the goal keeps its words
       let shownRes = items.slice(0, maxChips);
       if (wide && items.length > maxChips) { const first = items.filter((it, i) => i < RAIL_CORE || it.here).concat(items.filter((it, i) => i >= RAIL_CORE && !it.here)).slice(0, maxChips); shownRes = items.filter(it => first.includes(it)); }
-      if (berylHintActive() && !shownRes.some(it => it.kind === 'keys')) {
+      if ((berylHintActive() || (screen === 'base' && supplyPlusShown())) && !shownRes.some(it => it.kind === 'keys')) {
         const kIt = items.find(it => it.kind === 'keys');
         if (kIt) shownRes = shownRes.slice(0, Math.max(1, maxChips - 1)).concat(kIt);
       }
       const shownK = new Set(shownRes.map(it => it.kind));
       const extra = allRes().filter(([k, v]) => v > 0 && !shownK.has(k)).length;
+      const plus = supplyPlusShown();
+      // 1.1: .rd-rail is the phone's column of icons at the top left (ruling 508); elsewhere it has no box of its own
       return shownRes.map(it => {
-        const actAttr = it.go || ` data-act="ledger" data-k="${it.kind}"`;
-        return `<button class="rd ${it.kind}" data-rv="${it.kind}"${actAttr} title="${esc(it.tip)}" aria-label="${esc(it.name)}">${ico(it.kind)}<div><b data-hudv="${it.kind}">${fmtHud(it.val)}</b><small class="rd-rt"${it.rate == null ? '' : ` data-hudr="${it.kind}"`}>${it.rate == null ? it.name : '+' + fmtHud(it.rate) + '/s'}</small><small class="rd-nm">${it.name}</small></div></button>`;
-      }).join('') + (rv('more') ? `<button class="rd rd-more${wide && !extra ? ' rd-none' : ''}" data-act="res_all" title="Every resource you hold, with its income" aria-label="All resources${extra ? `, ${extra} more held` : ''}"><div><b>${extra ? '+' + extra : '▾'}</b><small class="rd-nm">${extra ? 'more' : 'all'}</small></div></button>` : '')
+        const actAttr = it.go || ` data-act="ledger" data-k="${it.kind}"`, shop = plus && it.kind === 'keys';
+        return `<button class="rd ${it.kind}${shop ? ' has-plus' : ''}" data-rv="${it.kind}"${actAttr} title="${esc(it.tip)}" aria-label="${esc(it.name)}">${ico(it.kind)}<div><b data-hudv="${it.kind}">${fmtHud(it.val)}</b><small class="rd-rt"${it.rate == null ? '' : ` data-hudr="${it.kind}"`}>${it.rate == null ? it.name : '+' + fmtHud(it.rate) + '/s'}</small><small class="rd-nm">${it.name}</small></div></button>`
+          + (shop ? '<button class="rd-plus" data-act="supply_open" title="Supply: Beryl and hull paints" aria-label="Open Supply" aria-haspopup="dialog">+</button>' : '');
+      }).join('') + '<div class="rd-rail">'
+        + `<div class="rd-badge">${ico('mast')}<b>${S.rbRank > 0 ? 'Rank ' + S.rbRank : 'Kerros'}</b>${SNS.runNodes(S) ? `<small>${SNS.runNodes(S)} node${SNS.runNodes(S) === 1 ? '' : 's'}</small>` : ''}</div>`
+        + (rv('more') ? `<button class="rd rd-more${wide && !extra ? ' rd-none' : ''}" data-act="res_all" title="Every resource you hold, with its income" aria-label="All resources${extra ? `, ${extra} more held` : ''}"><div><b>${extra ? '+' + extra : '▾'}</b><small class="rd-nm">${extra ? 'more' : 'all'}</small></div></button>` : '')
         + (rv('help') ? `<button class="rd-ico" data-rv="help" data-act="screen" data-s="help" title="Help: how Signal and Static works" aria-label="Help">${ico('help')}</button>` : '')
         + commsButton(wide)
-        + `<button class="rd-ico" data-act="settings" title="Settings" aria-label="Settings" aria-haspopup="dialog"><span class="rd-gear" aria-hidden="true">⚙</span></button>`;
+        + `<button class="rd-ico" data-act="settings" title="Settings" aria-label="Settings" aria-haspopup="dialog"><span class="rd-gear" aria-hidden="true">⚙</span></button></div>`;
     };
     if (!wideRail()) railRoom = 0;
     setHtml('hud', railHud());
@@ -4433,6 +4436,9 @@ function updateLayoutInsets(now) {
   // building names step aside for the guide's card (not in a raid, where the bays read these boxes too)
   const gb = !(S && S.raid) && coachEl && !coachEl.hidden && coachEl.querySelector('.co-bubble'), gr = gb && gb.getBoundingClientRect();
   if (gr && gr.width) blocks.push({ l: gr.left - vr.left, t: gr.top - vr.top, r: gr.right - vr.left, b: gr.bottom - vr.top + 4 });
+  // the phone's corner column hangs below the top row: names and timers over the base keep out from under it
+  const cr = !(S && S.raid) && document.querySelector('body.hud-home .rd-rail'), cb = cr && cr.getBoundingClientRect();
+  if (cb && cb.width && cb.height) blocks.push({ id: 'rail', l: cb.left - vr.left, t: cb.top - vr.top, r: cb.right - vr.left, b: cb.bottom - vr.top });
   window.__uiBlocks = blocks;
   window.__uiDeskR = 0;   // nothing covers a side of the base any more
   window.__uiAway = !(S && S.raid) && screen !== 'base';   // the base's own panels are put away: world3d.js keeps the last sizes
@@ -4579,12 +4585,12 @@ function bbBuildCards() {
     const reqName = planReqName(plan);
     return buildCard(id, id, bMeta.kind, bMeta.name,
       constructing ? `<span class="cy">${fmtSecs(SNS.buildSecsLeft(entry))} left</span>` : !avail ? `${ico('lock')}<span class="mute">Needs ${esc(reqName.replace(nodeSrc(false), ''))}</span>` : `${costNeed(plan.cost)}<span class="bt">${ico('time')}${fmtSecs(SNS.guideBuildSecs(S, id, plan.time))}</span>${op ? '' : berylFill(plan.cost)}`,
-      { building: constructing, disabled: constructing || !afford, focus: id === nextB && afford,
+      { building: constructing, disabled: constructing || !avail || (!!op && !afford), focus: id === nextB && afford,   // short of resources: the tap opens the Beryl question
         eff: BUILD_EFF[id] || '', why: constructing ? 'A Hauler is building this' : !avail ? `Needs ${reqName}` : afford ? '' : `Needs ${missingResources(plan.cost).join(' and ')}`,
         tip: constructing ? 'A Hauler is building this' : !avail ? `Needs ${reqName}` : plan.line ? `${bMeta.name} · ${plan.line}` : `${bMeta.name} · unlocks ${plan.unlocks}` });
   });
-  const tCost = SNS.turretCost(S), tCount = SNS.turretCount(S), short = tCost && !op ? !SNS.shortfallQuote(S, tCost).ok : true;
-  if (tCost && rv('turret')) cards.push(buildCard('turret', 'turret', 'strike', 'Turret', `${costNeed(tCost)}<span class="bt">${ico('time')}${fmtSecs(SNS.turretBuildSecs(S) < 60 ? SNS.turretBuildSecs(S) : 120)}</span>${op ? '' : berylFill(tCost)}`, { why: missingResources(tCost).length ? `Needs ${missingResources(tCost).join(' and ')}` : '', disabled: !SNS.canAfford(S, tCost) && short, badge: `${tCount}/${SNS.MAX_BASE_TURRETS}`, eff: BUILD_EFF.turret, tip: op ? `Guards ${op.name} against STATIC sieges` : 'A Defense Turret against attacks and STATIC sieges' }));
+  const tCost = SNS.turretCost(S), tCount = SNS.turretCount(S);
+  if (tCost && rv('turret')) cards.push(buildCard('turret', 'turret', 'strike', 'Turret', `${costNeed(tCost)}<span class="bt">${ico('time')}${fmtSecs(SNS.turretBuildSecs(S) < 60 ? SNS.turretBuildSecs(S) : 120)}</span>${op ? '' : berylFill(tCost)}`, { why: missingResources(tCost).length ? `Needs ${missingResources(tCost).join(' and ')}` : '', disabled: !!op && !SNS.canAfford(S, tCost), badge: `${tCount}/${SNS.MAX_BASE_TURRETS}`, eff: BUILD_EFF.turret, tip: op ? `Guards ${op.name} against STATIC sieges` : 'A Defense Turret against attacks and STATIC sieges' }));
   if (op || (tCount > 0 && rv('turret'))) cards.push(buildCard('move', null, op ? 'move' : 'turretmove', op ? 'Move' : 'Move Turret', '<span class="mute">Free</span>', { move: true, tip: 'Pick up a building or turret and set it down somewhere else. Free. (V)' }));
   return cards.join('');
 }
@@ -5137,7 +5143,7 @@ function renderRaidHud() {
       : `${activeAb.name} armed · ${raidUsesTouch ? 'tap' : 'click'} to fire · ${raidUsesTouch ? 'tap it again' : 'right-click'} to cancel`)
     : raidMoveArm && ordSquads(R).length ? `Move armed · ${raidUsesTouch ? 'tap' : 'click'} ground to move directly · ${raidUsesTouch ? 'tap Move again' : 'right-click or Esc'} to cancel`
     : R.selAll || activeSq?.state === 'deployed'
-      ? `${R.selAll ? 'All deployed squads' : activeSq.name} selected · ${raidUsesTouch ? 'Tap ground to move · tap a building to focus fire' : 'Right-click ground to move, or a building to focus fire'}${ordersOn() && !raidUsesTouch ? ' · H hold · X retreat' : ''}`
+      ? `${R.selAll ? 'All deployed squads' : activeSq.name} selected · ${raidUsesTouch ? 'Tap ground to move · tap a building or soldier to focus fire' : 'Right-click ground to move, or a building or soldier to focus fire'}${ordersOn() && !raidUsesTouch ? ' · H hold · X retreat' : ''}`
     : activeSq?.state === 'orbit' ? (dropZoneActive(R) ? 'Restricted landing: drop inside the green zone' : (S.res.power || 0) < SNS.launchCost(S, R, activeSq) ? `This landing costs ${fmt(SNS.launchCost(S, R, activeSq))} Power. You have ${fmt(S.res.power || 0)}` : `Press Launch, or ${raidUsesTouch ? 'tap' : 'click'} the ring where ${activeSq.name.replace('Dropship ', '')} should land`)
     : activeSq?.state === 'dropping' ? `${activeSq.name} inbound…`
     : 'Select a squad below';
@@ -5747,7 +5753,7 @@ function raidOrdersHtml(R) {
   if (!ordersOn() || R.status !== 'active' || R.pullOut) { raidMoveArm = false; return ''; }
   const list = ordSquads(R);
   if (!list.length) { raidMoveArm = false; return ''; }
-  const busy = list.some(q => q.moveMode || q.targetId || q.retreating);
+  const busy = list.some(q => q.moveMode || q.targetId || q.foeId || q.retreating);
   const btn = (o, on, cls) => `<button class="ord-btn${on ? ' on' : ''}${cls || ''}" data-act="raid_order" data-o="${o}" title="${esc(ORDERS[o].tip)}">${ico(ORDERS[o].icon)}<span>${ORDERS[o].label}</span>${ORDERS[o].key && !raidUsesTouch ? `<kbd>${ORDERS[o].key}</kbd>` : ''}</button>`;
   // A phone held sideways: two buttons, one over the other, never a third, so four cards fit beside them. Auto stands in the place
   // of the order it ends. A tapped target or a move ends by itself, or by the next order.
@@ -5813,7 +5819,7 @@ function renderRaidBottomDeck() {
       : sq.state === 'dropping' ? 'Landing'
       : sq.state === 'wiped' ? 'Down'
       : sq.dashT > 0 ? 'Dashing'
-      : `${sqInCover(sq) ? `In cover · ${raidUsesTouch ? 'tap Auto or a target' : 'click Auto or right-click target'}` : sq.retreating ? 'Retreating' : R.uplink && !sq.movePos && (!tgtB || tgtB.isCore) ? 'Secured' : tgtB ? `Focus: ${tgtB.name}` : sq.moveMode === 'hold' ? 'Holding' : sq.moveMode === 'rush' && sq.movePos ? (retreatIds.has(sq.id) ? 'Retreating' : 'Moving') : sq.movePos ? 'Advancing' : 'Engaging'}${jammed ? ' · jammed' : ''}`;
+      : `${sqInCover(sq) ? `In cover · ${raidUsesTouch ? 'tap Auto or a target' : 'click Auto or right-click target'}` : sq.retreating ? 'Retreating' : sq.foeId ? 'Focus: enemy soldier' : R.uplink && !sq.movePos && (!tgtB || tgtB.isCore) ? 'Secured' : tgtB ? `Focus: ${tgtB.name}` : sq.moveMode === 'hold' ? 'Holding' : sq.moveMode === 'rush' && sq.movePos ? (retreatIds.has(sq.id) ? 'Retreating' : 'Moving') : sq.movePos ? 'Advancing' : 'Engaging'}${jammed ? ' · jammed' : ''}`;
     if (!sq.retreating && sq.moveMode !== 'rush') retreatIds.delete(sq.id);
     const ab = SNS.SQUAD_ABILITIES[sq.ability];
     const cdLeft = Math.max(0, sq.abCd || 0);
@@ -6445,7 +6451,7 @@ function stripPanelHtml() {
   if (!I.active.length && !I.queue.length) return '';
   const nm = q => q.kind === 'build' ? 'a new Dropship' : `${esc((S.dropships.find(d => d.id === q.shipId) || {}).name || 'a ship')} refit`;
   const act = I.active.map(d => `<b>${esc(shortShip(d))}</b>: <span data-jt="${esc(d.id)}" data-full="1">${esc(jobLine(d))}</span>`).join(' · ');
-  const wait = I.queue.map((q, i) => `<span class="strip-q">${nm(q)}${q.wait ? ' (short of resources)' : ''} <button class="btn" data-act="strip_cancel_q" data-i="${i}" aria-label="Cancel" style="min-height:var(--tap);padding:0 7px">✕</button></span>`).join(' ');
+  const wait = I.queue.map((q, i) => `<span class="strip-q">${nm(q)}${q.wait ? ' (waits until you can pay)' : ''} <button class="btn" data-act="strip_cancel_q" data-i="${i}" aria-label="Cancel" style="min-height:var(--tap);padding:0 7px">✕</button></span>`).join(' ');
   return `<div class="strip-note small">${act || 'Waiting for the strip.'}${wait ? ` <span class="mute">· Queued (${I.room} free):</span> ${wait}` : ''}</div>`;
 }
 function seatUpTxt(ds) { const l = ds.lvl || 1, g = Math.max(1, ((SNS.SHIP_SEATS || [])[l + 1] || 0) - ((SNS.SHIP_SEATS || [])[l] || 0)); return `+${g} seat${g === 1 ? '' : 's'}`; }
@@ -6467,7 +6473,7 @@ function shipListHtml() {
       <div class="ds-acts">${fq && fq.price > 0 ? `<button class="btn ${fq.ok ? 'buy' : ''} ds-buy ds-fill" data-act="strip_finish" data-id="${esc(ds.id)}" ${fq.ok ? '' : 'disabled'} title="${esc(`Finish this ${build ? 'build' : 'refit'} immediately for ${fmt(fq.price)} Beryl.`)}">Finish<span class="cost">${ico('keys')}${fmt(fq.price)}</span></button>` : ''}<button class="btn ds-buy" data-act="strip_cancel" data-id="${esc(ds.id)}" title="Stop the ${build ? 'build' : 'refit'}: the full cost comes back${build ? ' and the ship is removed' : ' and the ship stays at its old level'}.">Cancel<span class="cost">full refund</span></button></div>
     </div>`;
     }
-    const next = up ? SNS.SHIP_SEATS[lv + 1] : null, ok = !!up && SNS.canAfford(S, up) && qIdx < 0;
+    const next = up ? SNS.seatsAt(ds, lv + 1) : null, ok = !!up && SNS.canAfford(S, up) && qIdx < 0;
     const gainSeats = up && next ? Math.max(1, next - cap) : 0;
     const dq = up && qIdx < 0 && typeof SNS.dropshipUpgradeQuote === 'function' ? SNS.dropshipUpgradeQuote(S, ds.id) : null;
     const fillQ = up && !ok && qIdx < 0 ? SNS.shortfallQuote(S, up) : null;
@@ -6491,17 +6497,18 @@ function shipListHtml() {
 }
 // What "Upgrade all" buys with the money on hand, in the order the action buys (cheapest first, skipping what is short)
 function shipUpPlan() {
-  const left = Object.assign({}, S.res), cost = {}, total = {};
+  const left = Object.assign({}, S.res), cost = {}, total = {}, ids = [];
   let n = 0, all = 0;
-  const ups = S.dropships.filter(d => !SNS.shipRefitBlock(S, d)).map(d => SNS.dropshipUpgradeCost(d)).filter(Boolean).sort((a, b) => costSum(a) - costSum(b));
-  for (const c of ups) {
+  const st = SNS.stripInfo(S), places = Math.max(0, SNS.STRIP_TUNE.slots - st.active.length) + Math.max(0, st.room);   // free bays and places in the line
+  const ups = S.dropships.filter(d => !SNS.shipRefitBlock(S, d) && SNS.dropshipUpgradeCost(d)).map(d => ({ id: d.id, c: SNS.dropshipUpgradeCost(d) })).sort((a, b) => costSum(a.c) - costSum(b.c));
+  for (const { id, c } of ups) {
     all++;
     for (const [k, v] of Object.entries(c)) total[k] = (total[k] || 0) + v;
-    if (Object.entries(c).some(([k, v]) => (left[k] || 0) + 1e-9 < v)) continue;
-    n++;
+    if (n >= places || Object.entries(c).some(([k, v]) => (left[k] || 0) + 1e-9 < v)) continue;
+    n++; ids.push(id);
     for (const [k, v] of Object.entries(c)) { left[k] -= v; cost[k] = (cost[k] || 0) + v; }
   }
-  return { n, all, cost, total };
+  return { n, all, cost, total, ids, places };
 }
 function shipsUpAll() { const cost = {}; let n = 0; for (const d of S.dropships || []) { const c = SNS.dropshipUpgradeCost(d); if (!c) continue; n++; for (const [k, v] of Object.entries(c)) cost[k] = (cost[k] || 0) + v; } return { n, cost }; }
 // What a ship is doing right now, in one word
@@ -7086,7 +7093,8 @@ function resRow(r, next, lab, threads, c, pin) {
   } else if (st === 'locked') { meta = `<span class="res-m">${rc('data', fmt(cost))} · ${ico('time')} ${dur(t)}</span>`; right = '<span class="chip">Locked</span>'; line2 = `<div class="res-d">${esc(descTxt)} · from ${reqs}</div>`; }
   else if (st === 'sealed') { right = '<span class="chip red">Sealed</span>'; line2 = `<div class="res-d">${esc(SNS.researchBlock(S, r.id) || '')}</div>`; }
   else { right = { done: '<span class="chip gd">Done</span>', running: '<span class="chip cy">Running</span>', queued: '<span class="chip">Queued</span>' }[st]; line2 = ''; }
-  const pips = `<span class="pips" role="img" aria-label="Level ${l} of ${r.max}">${Array.from({ length: r.max }, (_, i) => `<i${i < l ? ' class="on"' : ''}></i>`).join('')}<em>Lv ${l}/${r.max}</em></span>`;
+  const pips = r.synth ? '' : r.max === Infinity ? `<span class="pips"><em>Lv ${l}</em></span>`   // Deep Archive levels have no top
+    : `<span class="pips" role="img" aria-label="Level ${l} of ${r.max}">${Array.from({ length: r.max }, (_, i) => `<i${i < l ? ' class="on"' : ''}></i>`).join('')}<em>Lv ${l}/${r.max}</em></span>`;
   const subRow = tags || meta ? `<div class="res-subrow">${tags ? `<span class="res-tags">${tags}</span>` : ''}${meta}</div>` : '';
   return `<div class="res-row cmp st-${st}${next === r.id ? ' next' : ''}${pin ? ' pin' : ''}" style="--disc:${LabArt.color(r)}">
     <div class="res-head"><span class="res-ic">${LabArt.icon(r.sub)}</span><div class="res-left"><button class="res-name" data-act="res_info" data-id="${r.id}"><b>${esc(r.name)}</b></button>${pips}</div></div>
@@ -7141,7 +7149,7 @@ function sResearchGrid(c) {
     return `<div class="bay run" style="--disc:${LabArt.color(r)}">
       <div class="bay-h"><b>Bay ${i + 1}</b><span class="mute" data-bartxt="labt_${i}">${dur(p.left)} left</span></div>
       ${LabArt.view(r.sub)}
-      <div class="bay-name"><b>${esc(r.name)}${r.max > 1 ? ' Lv.' + p.lvl : ''}</b></div>
+      <div class="bay-name"><b>${esc(r.name)}${r.max > 1 && !r.synth ? ' Lv.' + p.lvl : ''}</b></div>
       <div class="rh-bar"><i data-bar="lab_${i}" style="width:${(100 * researchFill(1 - p.left / p.total)).toFixed(1)}%"></i></div>
       <div class="bay-acts">
         <button class="btn sm" data-act="lab_rush" data-i="${i}" ${S.res.keys >= SNS.rushCost(p) ? '' : 'disabled'}>Rush <span class="cost">${rc('keys', SNS.rushCost(p))}</span></button>
@@ -7152,13 +7160,20 @@ function sResearchGrid(c) {
   const second = (S.research.thread || 0) > 0 ? '' : `<div class="bay locked"><div class="bay-h"><b>Bay ${threads + 1}</b><span class="chip">Locked</span></div><div class="bp off"></div><div class="small mute">Opens with <b>${esc(SNS.RESEARCH_BY_ID.thread.name)}</b> (Archive Relay).</div></div>`;
   const queued = lab.slice(threads).map((p, k) => {
     const i = threads + k, r = SNS.RESEARCH_BY_ID[p.id];
-    return `<div class="qchip" style="--disc:${LabArt.color(r)}">${LabArt.icon(r.sub)}<span><b>${esc(r.name)}${r.max > 1 ? ' Lv.' + p.lvl : ''}</b><small data-bartxt="labt_${i}">queued</small></span><button class="btn sm" data-act="lab_cancel" data-i="${i}">Cancel</button></div>`;
+    return `<div class="qchip" style="--disc:${LabArt.color(r)}">${LabArt.icon(r.sub)}<span><b>${esc(r.name)}${r.max > 1 && !r.synth ? ' Lv.' + p.lvl : ''}</b><small data-bartxt="labt_${i}">queued</small></span><button class="btn sm" data-act="lab_cancel" data-i="${i}">Cancel</button></div>`;
   }).join('');
+
+  // 1.1.0, the Deep Archive: endless projects for spare Data, and the Telemetry Sweep
+  const deep = SNS.deepOpen(S)
+    ? `<div class="sec-h">Deep Archive <span class="mute">No top level. Levels reset on Rollback.</span></div><div class="res-rows">${SNS.DEEP_RESEARCH.map(r => resRow(r, next, lab, threads, c)).join('')}</div>`
+    : '<div class="sec-h">Deep Archive <span class="mute">Locked</span></div><div class="res-next small mute">Opens when one research branch is finished, or when the Star Chart is within reach.</div>';
+  const surge = S.surge > 0 ? `<div class="card s-data small"><b>Telemetry surge:</b> +20% Alloy, Power, Data and raid loot, ${dur(S.surge)} left.</div>` : '';
 
   return `${researchTabs('research')}
   <div class="scr-body res-scr">
     <div class="scr-main res-main">
       ${idleLine}
+      ${surge}
       <div class="sec-h">Lab Workbench <span class="mute">${Math.min(lab.length, threads)}/${threads} running</span></div>
       <div class="bays">${bays}${second}</div>
       ${queued ? `<div class="qline">${queued}</div>` : ''}
@@ -7166,6 +7181,7 @@ function sResearchGrid(c) {
       ${readyHtml}
       <div class="sec-h">All projects</div>
       <div class="res-branches">${branches}</div>
+      ${deep}
       ${uiTipHtml('How Research works', 'Projects run in real time, offline too. In a <b>Fork</b> pair, starting one seals the other. Tap any project name for details.')}
       ${uiTipHtml('Lab Scheduler & rushing', `${S.workshop && S.workshop.scheduler ? '<b>Lab Scheduler</b> active: auto-starts the cheapest idle project.' : 'Install Workshop <b>Lab Scheduler</b> to auto-start idle projects.'} Rushing costs 1 Beryl per 30 minutes left.`)}
     </div>
@@ -7454,7 +7470,8 @@ const domeLamp = D => Math.min(1, 0.38 + 0.05 * ((D.up && D.up.lamps) || 0)).toF
 const STAGE_NAME = ['', 'Sprout', 'Young', 'Budding', 'Bloom'];
 function growBed(strain, frac, i, lamp) {
   const n = DomeArt.stageOf(frac);
-  return `<div class="gb" data-gb="${i}" data-stage="${n}" style="--strain:${DomeArt.color(strain)};--lamp:${lamp}"><div class="gb-cone"></div><div class="gb-lamp"></div><div class="gb-soil"></div>${DomeArt.plant(strain)}<span class="gb-stage">${STAGE_NAME[n]}</span></div>`;
+  // --d: each bed starts its sway at its own point, so no two move in step
+  return `<div class="gb" data-gb="${i}" data-stage="${n}" data-strain="${esc(strain)}" style="--strain:${DomeArt.color(strain)};--lamp:${lamp};--d:-${((i * 1.37) % 5).toFixed(2)}s"><div class="gb-cone"></div><div class="gb-lamp"></div><div class="gb-soil"></div>${DomeArt.plant(strain)}<i class="gb-fx"></i><i class="gb-mote m1"></i><i class="gb-mote m2"></i><i class="gb-mote m3"></i><span class="gb-stage">${STAGE_NAME[n]}</span></div>`;
 }
 const darkBed = () => '<div class="gb off"><div class="gb-lamp"></div><div class="gb-soil"></div></div>';
 // in place, so a hovered bed keeps its nodes
@@ -7521,8 +7538,8 @@ function sDome(c) {
       ${open ? '' : `<div class="card s-threat small"><b>Sealed.</b> ${esc(gateText('dome', 'The Dome opens'))}.</div>`}
       <div class="sec-h">Beds <span class="mute">growth ×${g.toFixed(2)} · Biomass ×${y.toFixed(2)}</span></div>
       <div class="beds">${beds}
-        ${isFinite(bc) ? `<button class="bed add" data-act="dome_bed" ${D.biomass >= bc ? '' : 'disabled'}>${darkBed()}<b>${ico('leaf')} Build bed ${D.beds.length + 1}</b>${rc('biomass', fmt(bc))}<span class="small mute">opens ${esc((SNS.STRAIN_ORDER.map(k => SNS.STRAINS[k]).find(s2 => s2.beds === D.beds.length + 1) || {}).name || 'another bed')}</span></button>` : ''}
-        ${Array.from({ length: Math.max(0, 6 - D.beds.length - (isFinite(bc) ? 1 : 0)) }, (_, k) => { const n = D.beds.length + (isFinite(bc) ? 2 : 1) + k; return `<div class="bed locked">${darkBed()}<b>Bed ${n}</b><span class="small mute">Build bed ${n - 1} first</span></div>`; }).join('')}
+        ${isFinite(bc) ? `<button class="bed add" data-act="dome_bed" ${D.biomass >= bc ? '' : 'disabled'}>${darkBed()}<b>${ico('leaf')} Build bed ${D.beds.length + 1}</b>${rc('biomass', fmt(bc))}<span class="small mute">${(s2 => s2 ? 'opens ' + esc(s2.name) : 'one more plant growing')(SNS.STRAIN_ORDER.map(k => SNS.STRAINS[k]).find(s2 => s2.beds === D.beds.length + 1))}</span></button>` : ''}
+        ${Array.from({ length: Math.max(0, SNS.BED_COST.length - D.beds.length - (isFinite(bc) ? 1 : 0)) }, (_, k) => { const n = D.beds.length + (isFinite(bc) ? 2 : 1) + k; return `<div class="bed locked">${darkBed()}<b>Bed ${n}</b><span class="small mute">Build bed ${n - 1} first</span></div>`; }).join('')}
       </div>
       <div class="sec-h" style="margin-top:14px">Strains <span class="mute">every harvest levels up its strain · ${tr} levels total</span></div>
       <div class="bench">${strains}</div>
@@ -7819,7 +7836,8 @@ function upHeld(id) { return id === 'doctrine' ? S.dp || 0 : id === 'locker' ? S
 // a shop's rows, read straight from the rules' tables and prices
 function upItems(id) {
   if (id === 'doctrine') return SNS.DOCTRINE.map(d => { const l = S.doctrine[d.id] || 0, max = l >= d.max, cost = max ? 0 : d.cost(l);
-    return { icon: DOCTRINE_KIND[d.id] || 'dp', name: d.name, lv: `Lv.${l}/${d.max}`, desc: d.desc, max, ok: !max && S.dp >= cost, act: `data-act="doctrine" data-id="${d.id}"`, cost: rc('dp', cost + ' DP'), cls: 'buy-keys' }; });
+    const once = d.group === 'protocol';
+    return { icon: DOCTRINE_KIND[d.id] || 'dp', name: d.name, lv: once ? (max ? 'Owned' : d.kind || '') : `Lv.${l}/${d.max}`, desc: d.desc, max, ok: !max && S.dp >= cost, act: `data-act="doctrine" data-id="${d.id}"`, cost: rc('dp', cost + ' DP'), cls: 'buy-keys', once, price: d.cost(0), auto: d.id === 'autofuel' && max }; });
   if (id === 'locker') return SNS.LOCKER.map(k => { const l = (S.locker || {})[k.id] || 0, max = l >= k.max, cost = max ? 0 : SNS.lockerCost(S, k.id);
     return { icon: k.icon, name: k.name, lv: `${l}/${k.max}`, desc: k.desc, max, ok: !max && (S.comm || 0) >= cost, act: `data-act="locker" data-id="${k.id}"`, cost: rc('medal', cost), cls: 'buy-keys' }; });
   if (id === 'seed') { const D = SNS.ensureDome(S); return SNS.SEEDBANK.map(x => { const l = D.seed[x.id] || 0, max = l >= x.max, cost = max ? 0 : SNS.seedCost(S, x.id);
@@ -7837,14 +7855,18 @@ function upLink(id) {
 function sUpgrades() {
   const open = UP_TABS.filter(t => upOpen(t.id)), cur = upTabNow(), T = UP_TABS.find(t => t.id === cur);
   const tabs = open.map(t => { const n = upAfford(t.id); return `<button class="${t.id === cur ? 'on' : ''}" data-act="up_tab" data-v="${t.id}" role="tab" aria-selected="${t.id === cur}">${ico(t.kind)}<span>${esc(t.label)}</span>${n ? `<i class="up-n" title="${n} you can buy">${n}</i>` : ''}</button>`; }).join('');
-  const rows = !upOpen(cur) ? `<div class="small mute">Opens with your first Rollback.</div>` : upItems(cur).map(x => `<div class="brow wrap${x.ok ? ' afford' : ''}${x.max ? ' maxed' : ''}">${tok(x.icon, 'sm')}
-      <div class="b-main"><div class="b-top"><b>${esc(x.name)}</b><span class="b-lv">${x.lv}</span></div><div class="b-eff mute">${esc(x.desc)}</div></div>
-      ${x.max ? (x.route ? `<button class="b-auto${S.exped.repeat ? ' on' : ''}" data-act="exp_repeat">${S.exped.repeat ? 'ON' : 'OFF'}</button>` : '<span class="chip gd">✓</span>') : `<button class="btn ${x.ok ? x.cls : ''} b-buy" ${x.act} ${x.ok ? '' : 'disabled'}>+1 <span class="cost">${x.cost}</span></button>`}
-    </div>`).join('');
+  const row = x => `<div class="brow wrap${x.ok ? ' afford' : ''}${x.max ? ' maxed' : ''}">${tok(x.icon, 'sm')}
+      <div class="b-main"><div class="b-top"><b>${esc(x.name)}</b><span class="b-lv">${esc(x.lv)}</span></div><div class="b-eff mute">${esc(x.desc)}</div></div>
+      ${x.max ? (x.route ? `<button class="b-auto${S.exped.repeat ? ' on' : ''}" data-act="exp_repeat">${S.exped.repeat ? 'ON' : 'OFF'}</button>` : x.auto ? `<button class="b-auto${S.autoFuel !== false ? ' on' : ''}" data-act="auto_fuel" aria-pressed="${S.autoFuel !== false}" title="Auto-Fuel on or off">${S.autoFuel !== false ? 'ON' : 'OFF'}</button>` : '<span class="chip gd">✓</span>') : `<button class="btn ${x.ok ? x.cls : ''} b-buy" ${x.act} ${x.ok ? '' : 'disabled'}>${x.once ? 'Buy' : '+1'} <span class="cost">${x.cost}</span></button>`}
+    </div>`;
+  const bench = list => `<div class="bench">${list.map(row).join('')}</div>`;
+  // 1.1.0: Doctrine in two shelves, the repeatable directives and the one-time protocols (cheapest first)
+  const rows = !upOpen(cur) ? `<div class="small mute">Opens with your first Rollback.</div>` : cur !== 'doctrine' ? bench(upItems(cur))
+    : `<h3 class="pb-h">Repeatable Directives</h3>${bench(upItems(cur).filter(x => !x.once))}<h3 class="pb-h">Permanent Protocols</h3>${bench(upItems(cur).filter(x => x.once).sort((a, b) => a.price - b.price))}`;
   return `  <div class="scr-body one up-body">
     <div class="scr-main">
       <div class="up-head">${tok(T.kind)}<div class="uh-txt"><b>${esc(T.name)} ${rc(T.kind, fmt(upHeld(cur)) + ' ' + esc(RES_NAME[T.kind]))}</b><small>${esc(T.from)} Bought once, kept through every Rollback.</small></div><button class="btn sm" data-act="screen" data-s="${T.src[0]}" data-keep="1">${esc(T.src[1])}</button></div>
-      <div class="bench">${rows}</div>
+      ${rows}
     </div>
   </div>`;
 }
@@ -8230,7 +8252,7 @@ const HELP = [
   { k: 'defence', icon: 'garrison', t: 'Scouts and sieges', b: () => `
     <p>STATIC only notices SIGNAL after you hit one of its bases. It does not hunt: it works a ledger, and only sends units against open entries. It never interrupts an ordinary session.</p>
     <p><b>Scouts.</b> While you are at Forward Command, one to three light units turn up every five to eight minutes, scuff a building and leave. They cannot hurt you. How they die matters, though: a scout vaporised by the <b>Precision Laser</b> (click it) sends nothing; one killed by a turret lives long enough for its transponder to ping your position; one that walks away reports everything. Each ping brings STATIC's next move a little closer. Scouts never count toward the snipe streak's Beryl.</p>
-    <p><b>Sieges.</b> STATIC's ledger fills over real time, online or off: about 16 hours on Normal. When it is full, STATIC camps a team outside one of your bases. The camp is not waiting to attack: it is already jamming that base's Haulers and Cell Runners, so the base runs at 75% output from the moment you see it until you settle it, and there is no timer. The red bar at the top of every screen counts what it has cost so far. <b>Break the siege</b> yourself for about ${Math.round(SNS.ASSAULT_REWARD_SECS / 60)} minutes of income plus Salvage and Data (and a Beryl if Forward Command barely gets scratched), or <b>leave it to the turrets</b>: enough turrets win a quarter of that; too few and an outpost is occupied, or Forward Command stays 25% short of output for ${Math.round(SNS.SIEGE_AFTER_SECS / 60)} more minutes. A lost siege takes nothing from your stock. Only one siege at a time, at least 10 hours apart.</p>
+    <p><b>Sieges.</b> STATIC's ledger fills over real time, online or off: about 16 hours on Normal. When it is full, STATIC camps a team outside one of your bases. The camp is not waiting to attack: it is already jamming that base's Haulers and Cell Runners, so the base runs at 75% output from the moment you see it until you settle it, and there is no timer. The red bar at the top of every screen counts what it has cost so far. <b>Break the siege</b> yourself for about ${Math.round(SNS.ASSAULT_REWARD_SECS / 60)} minutes of income plus Salvage and Data (and a Beryl if Forward Command barely gets scratched), or <b>leave it to the turrets</b>: enough turrets win a quarter of that; too few and an outpost is occupied, or Forward Command stays 25% short of output for ${Math.round(SNS.SIEGE_AFTER_SECS / 60)} more minutes. A lost siege takes nothing from your stock. With Bunker Protocols (Doctrine) it does not cut output afterwards either. Only one siege at a time, at least 10 hours apart.</p>
     <p>In a siege fight the <b>Precision Laser</b> does ${SNS.ASSAULT_SNIPE_DMG} damage a click; a Breacher takes three or four. Click an attacker before the ${SNS.RAIDER_LOCK_TIME || 5}-second turret IFF lock finishes for <b>all the salvage</b> (turret kills recover <b>half the salvage</b>). If the Breach meter fills, Forward Command is never occupied and your stock is not touched: STATIC leaves, and Forward Command runs 25% short of output for ${Math.round(SNS.SIEGE_AFTER_SECS / 60)} more minutes. An outpost that falls is occupied until a squad reclaims it. Closing the game mid-fight pauses it.</p>
     <p><b>Visibility</b> on Forward Command: <b>Dark</b> stops scouts and new sieges (an open one stays) for 25% of your Data income. <b>Loud</b> makes SIGNAL a priority: sieges about every 10 hours, one more attacker, payouts ×1.25, Data +25%. Switching takes the relay ten minutes. <b>Call the siege now</b> (at STATIC attention Medium or High) starts the next siege fight at once, at its current strength, so it moves a fight to when you are ready and never adds one.</p>` },
   { k: 'offline', icon: 'time', t: 'Offline progress', b: () => `
@@ -9902,7 +9924,7 @@ function structKey() {
     JSON.stringify(S.workshop || {}), selWork, wsMode, pipeTab, JSON.stringify(S.wsAuto || {}), wsBought && wsFresh(wsBought.id) ? 'wb' : '',
     screen === 'workshop' ? SNS.WORKSHOP.map(w => S.res.salvage >= SNS.workshopCost(S, w.id, wsBuyN(w.id)) ? 1 : 0).join('') + (wsMode === 'max' ? SNS.WORKSHOP.map(w => wsBuyN(w.id)).join(',') : '') : '',
     (S.lab || []).map(p => p.id + p.lvl).join(','), JSON.stringify(S.research), JSON.stringify(S.researchSeen || {}), JSON.stringify(resBranchOn) + JSON.stringify(resOpen), S.res.keys >= 1 ? Math.min(99, Math.floor(S.res.keys)) : 0,
-    screen === 'research' ? SNS.RESEARCH.map(r => S.res.data >= SNS.researchCost(S, r.id) ? 1 : 0).join('') : '',
+    screen === 'research' ? SNS.RESEARCH.concat(SNS.DEEP_RESEARCH).map(r => S.res.data >= SNS.researchCost(S, r.id) ? 1 : 0).join('') + '|' + Math.ceil((S.surge || 0) / 30) : '',
     S.comm || 0, JSON.stringify(S.locker || {}), JSON.stringify(S.lifeTier || {}), screen === 'record' ? SNS.RECORDS.map(r => Math.floor(Math.log2(1 + SNS.recordValue(S, r.id)))).join(',') : '',
     S.chambers ? SNS.CHAMBER_ORDER.map(id => (S.chambers[id] || {}).lvl).join(',') : '', S.chamberFocus, screen === 'pipeline' ? Math.min(10, SNS.convertMax(S, 'residue')) : '',
     S.trial || '', S.trialWins || 0, JSON.stringify(S.trialsDone || {}), confirm || '', S.standingOrder || '', S.siege && S.siege.fortified ? 'F' : '',
@@ -9982,6 +10004,7 @@ function siegeTurretWords(pre) {
   const lose = pre.have > 0 ? `your ${n} would lose${odds || more}` : `with no turrets there it is lost${more}`;
   return pre.outpost
     ? `No fight, but ${lose}: STATIC occupies ${pre.name} until you retake it.`
+    : S.doctrine.bunker ? `No fight, but ${lose}: nothing is taken, and Bunker Protocols keep Forward Command at full output.`
     : `No fight, but ${lose}: Forward Command stays 25% short of output for ${Math.round(SNS.SIEGE_AFTER_SECS / 60)} more min. Your stock is safe.`;
 }
 function siegeCardHtml() {
@@ -10116,7 +10139,7 @@ function renderSweepBanner() {
       : !onBase ? `<button class="btn sm primary" data-act="sweep_jump" data-id="${esc(sk.targetBaseId || 'hq')}">Back to the base</button>`
       : (tCost ? `<button class="btn sm buy" data-act="build_start" data-id="turret" ${canTurret ? '' : 'disabled'}>+ Defense Turret</button>` : '');
     const stakes = atHq
-      ? `Hold it: about ${Math.max(1, Math.round(SNS.ASSAULT_REWARD_SECS / 60 * (sk.assaultPay || 1)))} minutes of income plus Salvage and Data. Lose: Forward Command runs 25% short of output for ${Math.round(SNS.SIEGE_AFTER_SECS / 60)} minutes. Your stock is safe.`
+      ? `Hold it: about ${Math.max(1, Math.round(SNS.ASSAULT_REWARD_SECS / 60 * (sk.assaultPay || 1)))} minutes of income plus Salvage and Data. ${S.doctrine.bunker ? 'Lose: nothing is taken and output stays full (Bunker Protocols).' : `Lose: Forward Command runs 25% short of output for ${Math.round(SNS.SIEGE_AFTER_SECS / 60)} minutes. Your stock is safe.`}`
       : `Hold it: about ${Math.max(1, Math.round(SNS.ASSAULT_REWARD_SECS / 60 * (sk.assaultPay || 1)))} minutes of income. Lose the relay and the outpost is occupied.`;
     setHtml('sweepbanner', `
       <div class="sw-txt"><b>⚠ SIEGE FIGHT · ${esc(tgtName)} · from the ${esc((sk.warnDir || 'perimeter').toLowerCase())} in ${Math.ceil(sk.warnT)}s</b>
@@ -10305,14 +10328,16 @@ function reconcileGrantJournal(plugin) {
 let storeNote = null;
 function storeSay(text, pressed) {
   storeNote = { text, at: performance.now() };
-  toast(text, pressed || !!($('modal') && $('modal').querySelector('.beryl-store')));
+  toast(text, pressed || !!($('modal') && $('modal').querySelector('.beryl-store, .supply-body')));
   updateBillingModalDom();
 }
 const storeNoteHtml = () => storeNote && performance.now() - storeNote.at < 600000 ? `<div class="store-note" role="status">${esc(storeNote.text)}</div>` : '';
 function updateBillingModalDom() {
   const el = $('modal') && $('modal').querySelector('.beryl-store');
   if (el) el.outerHTML = berylStoreHtml();
-  const pr = $('modal') && $('modal').querySelector('.paint-row');
+  const sp = $('modal') && $('modal').querySelector('.supply-body');
+  if (sp) sp.outerHTML = supplyBody();
+  const pr =$('modal') && $('modal').querySelector('.paint-row');
   if (pr) pr.outerHTML = paintRowHtml();
 }
 function bindBillingListener(P) {
@@ -10425,6 +10450,7 @@ async function refreshBillingProducts() {
     billingState.checked = true;
     billingState.loading = false;
     updateBillingModalDom();
+    renderAll();   // the + on the Beryl chip comes when Play has answered
   }
 }
 async function buyBerylPack(productId) {
@@ -10471,7 +10497,7 @@ function berylStoreHtml() {
   if (liveBeryl || liveEnt) {
     const berylHtml = liveBeryl ? `<div class="beryl-packs">${billingState.products.map(p => {
         const isBuying = billingState.buyingId === p.productId;
-        return `<button class="btn beryl-pack" data-act="buy_beryl_pack" data-sku="${esc(p.productId)}" ${busy ? 'disabled' : ''} title="${esc(`Buy ${fmt(p.beryl)} Beryl for ${p.price} via Google Play`)}"><span class="gem-stack g${p.gems}">${Array.from({ length: p.gems }, () => ico('keys')).join('')}</span><span class="bp-amt">${fmt(p.beryl)} Beryl</span>${p.bonusPct ? `<span class="bp-sub">${fmt(p.baseBeryl)} + ${p.bonusPct}% bonus</span>` : ''}<span class="bp-price">${isBuying ? 'Processing…' : esc(p.price)}</span></button>`;
+        return `<button class="btn beryl-pack" data-act="buy_beryl_pack" data-sku="${esc(p.productId)}" ${busy ? 'disabled' : ''} title="${esc(`Buy ${fmt(p.beryl)} Beryl for ${p.price} via Google Play`)}"><span class="gem-stack g${p.gems}">${Array.from({ length: p.gems }, () => ico('keys')).join('')}</span><span class="bp-amt">${fmt(p.beryl)} Beryl</span><span class="bp-price">${isBuying ? 'Processing…' : esc(p.price)}</span></button>`;
       }).join('')}</div>` : '';
     const entHtml = liveEnt ? `<div class="ent-section"><div class="small" style="font-weight:700;color:#e0f2fe">One-Time QoL &amp; Hull Paints</div><div class="ent-packs">${billingState.entitlements.map(e => {
         const owned = entitlementOwned(e), isBuying = billingState.buyingId === e.productId;
@@ -10568,14 +10594,14 @@ function fillDialog(o) {
   const storeOpen = billingState.available && billingState.products.length > 0;
   const updNote = o.updatedFrom != null ? `<div class="fill-updated">Price updated while open: <b>${fmt(o.updatedFrom)} → ${fmt(q.beryl)} Beryl</b> as resources came in. Confirm the updated price below.</div>` : '';
   modal(`<h2>Buy the missing resources with Beryl?</h2>
-    <p class="small mute">${esc(o.what)} costs more than you have. Beryl covers the shortfall: about 1 Beryl per ${SNS.BERYL.unitsPerBeryl} missing units (1 per ${SNS.BERYL.dataUnitsPerBeryl} for Data), cheaper per unit for big shortfalls, and never more than ${fmt(SNS.BERYL_CAP)} Beryl.</p>
+    <p class="small mute">${esc(o.what)} costs more than you have. Beryl covers the shortfall: about 1 Beryl per ${SNS.BERYL.unitsPerBeryl} missing units (1 per ${SNS.BERYL.dataUnitsPerBeryl} for Data), cheaper per unit for big shortfalls. It is ${fmt(SNS.BERYL_CAP)} Beryl at most, and rises toward ${fmt(SNS.BERYL_FILL_CAP)} only when more than 20M units are missing.</p>
     ${updNote}
     <div class="fill-rows">${rows}</div>
     <div class="fill-line"><span>Beryl cost</span><b>${ico('keys')} ${fmt(q.beryl)}</b></div>
     <div class="fill-line"><span>You have</span><b>${fmt(q.have)} Beryl</b></div>
     ${q.ok
       ? `<button class="btn buy fill-go" data-act="fill_confirm">Buy with Beryl (${fmt(q.beryl)})</button>`
-      : `<div class="fill-short">Short by ${fmt(short)} Beryl</div>${storeOpen ? '<button class="btn primary fill-go" data-act="fill_store">Get Beryl in Settings</button>' : '<p class="small mute">Beryl is earned by playing: daily claims, tasks and wave drops.</p>'}`}
+      : `<div class="fill-short">Short by ${fmt(short)} Beryl</div>${storeOpen ? '<button class="btn primary fill-go" data-act="fill_store">Get Beryl</button>' : '<p class="small mute">Beryl is earned by playing: daily claims, tasks and wave drops.</p>'}`}
     <button class="btn fill-go" data-act="fill_cancel">Cancel</button>`, 'fill-box');
 }
 // R221 / Ruling 222 / Codex #799 #1 & #2: Google Play review prompt after a WON raid once due.
@@ -11095,32 +11121,78 @@ function renderDefDock() {
   el.classList.toggle('dd-live', v.phase === 'live');
   el.hidden = false; defDockPatch(el, v);
 }
-// R268 (22 Dec 2026): the one quiet offer. After the third WON raid, on a return that is NOT the review prompt's return, the base
-// may show a single small dismissible card for Commander's Convenience, once per install. It needs a live Play price (never a
-// painted one), never opens the store by itself, never shows over a modal, a card or a fight, and never on a first session.
-const OFFER_DONE_KEY = 'sns_offer_done_v1';
-function offerDoneLocal() { try { return localStorage.getItem(OFFER_DONE_KEY) === '1'; } catch (_) { return false; } }
-function offerSku() { return billingState.available ? billingState.entitlements.find(e => e.productId === 'sns_commanders_convenience') : null; }
-function offerFinish(open) {
-  try { localStorage.setItem(OFFER_DONE_KEY, '1'); } catch (_) {}
-  if (S) { SNS.offerDismiss(S); save(); }
-  const el = $('offercard'); if (el) el.hidden = true;
-  if (open) { act('settings', {}); setTimeout(() => { const t = $('modal').querySelector('.ent-pack'); if (t) t.scrollIntoView({ block: 'center' }); }, 80); }
+// ---- 1.1 (ruling 508): the Supply sheet, in place of R268's one-shot card. It opens from the quiet + on the Beryl chip or from a
+// shortfall dialog (openSupplySheet), never by itself. It exists only where Google Play Billing answers: a price is never painted.
+const supplyReady = () => billingState.available && (billingState.products.length > 0 || billingState.entitlements.length > 0);
+// the + waits until Beryl is on show and the first hour of play is over
+const supplyPlusShown = () => !!S && supplyReady() && rv('keys') && ((S.t || 0) >= 3600 || (S.rollbacks || 0) > 0);
+function supplyBody() {
+  const head = `<div class="sup-bal">${ico('keys')}<span>You have <b>${fmt(SNS.berylBalance(S))} Beryl</b>. Beryl is also earned by playing.</span></div>${storeNoteHtml()}`;
+  if (!supplyReady()) return `<div class="supply-body">${head}<p class="small mute">${billingState.loading || !billingState.checked ? 'Asking Google Play for prices…' : 'The store cannot be reached right now. Try again with a connection.'}</p></div>`;
+  const busy = !!billingState.buyingId || !!billingState.restoring;
+  const price = (p, owned) => owned ? '✓ Owned' : billingState.buyingId === p.productId ? 'Processing…' : esc(p.price);
+  const ent = id => billingState.entitlements.find(e => e.productId === id);
+  const card = (cls, p, act, title, text, owned, art) => `<button class="sup-card ${cls}${owned ? ' owned' : ''}" data-act="${act}" data-sku="${esc(p.productId)}" ${busy || owned ? 'disabled' : ''}>${art}<b>${esc(title)}</b><small>${esc(text)}</small><span class="sup-price">${price(p, owned)}</span></button>`;
+  const gems = n => `<span class="gem-stack g${n}">${Array.from({ length: n }, () => ico('keys')).join('')}</span>`;
+  const cc = ent('sns_commanders_convenience'), std = billingState.products.find(p => p.productId === 'sns_beryl_standard');
+  const hero = (cc ? card('hero', cc, 'buy_store_sku', cc.name, 'Yours for good: twice the offline cap, supply pods collect themselves, and all 3 hull paints.', entitlementOwned(cc), '') : '')
+    + (std ? card('hero beryl', std, 'buy_beryl_pack', `${fmt(std.beryl)} Beryl`, 'Ends waits early and covers what you are short of.', false, gems(std.gems)) : '');
+  const packs = billingState.products.filter(p => p !== std).map(p => card('pack', p, 'buy_beryl_pack', `${fmt(p.beryl)} Beryl`, '', false, gems(p.gems))).join('');
+  const bundle = ent('sns_paint_bundle');
+  const paints = PAINT_OPTS.filter(p => p.sku).map(p => {
+    const live = ent(p.sku), own = isPaintOwned(p), on = cosm.paint === p.id;
+    return `<button class="paint-sw${on ? ' on' : ''}${own ? '' : ' locked'}" data-act="paint" data-v="${p.id}" aria-pressed="${on}"><i style="--sw:${p.sw}"></i><b>${esc(p.name)}</b><em>${on ? 'On' : own ? 'Owned · use' : 'Try it' + (live ? ' · ' + esc(live.price) : '')}</em></button>`;
+  }).join('');
+  return `<div class="supply-body">${head}
+    ${hero ? `<div class="sup-hero">${hero}</div>` : ''}
+    ${packs ? `<h3 class="sup-h">More Beryl</h3><div class="sup-packs">${packs}</div>` : ''}
+    <h3 class="sup-h">Hull paints <span>Looks only. No advantage in play.</span></h3>
+    <div class="sup-paints">${paints}</div>
+    ${bundle ? card('bundle', bundle, 'buy_store_sku', 'Paint Bundle', 'All three hull paints together.', entitlementOwned(bundle), '') : ''}
+    <div class="store-restore-row"><span class="small mute">New phone or reinstalled? Restore brings back paints and Commander's Convenience. Beryl lives in your save: bring it with Export Save.</span><button class="btn sm" data-act="restore_purchases" ${busy ? 'disabled' : ''}>${billingState.restoring ? 'Restoring…' : 'Restore Purchases'}</button></div>
+  </div>`;
 }
-function renderOfferCard() {
-  let el = $('offercard');
-  const due = !!(S && S.offer && S.offer.due && !S.offer.done) && !offerDoneLocal();
-  if (due && !billingState.checked && !billingState.loading && getBillingPlugin()) refreshBillingProducts();
-  const sku = due ? offerSku() : null;
-  const show = !!sku && !entitlementOwned(sku) && !S.raid && screen === 'base' && reviewReadyNow() && !reviewInFlight && !buildMode && !moveMode && !(coachEl && !coachEl.hidden);
-  if (!show) { if (el) el.hidden = true; return; }
-  if (!el) {
-    el = document.createElement('div'); el.id = 'offercard'; el.className = 'offer-card'; el.setAttribute('role', 'region'); el.setAttribute('aria-label', 'Optional offer');
-    el.addEventListener('click', e => { const b = e.target.closest('[data-offer]'); if (b) offerFinish(b.dataset.offer === 'open'); });
-    $('view').appendChild(el);
-  }
-  const html = `<div class="oc-txt"><b>Commander's Convenience</b><span>Doubles the offline cap and auto-collects supply pods. Optional · ${esc(sku.price)}</span></div><button class="btn sm" data-offer="open">See it</button><button class="oc-x" data-offer="close" aria-label="Dismiss">✕</button>`;
-  if (el.dataset.sig !== html) { el.dataset.sig = html; el.innerHTML = html; }
+// false where nothing can be bought (the web build), so a caller can say something else
+function openSupplySheet() {
+  if (!S || S.raid || !getBillingPlugin()) return false;
+  if (!billingState.loading && !supplyReady()) refreshBillingProducts();
+  fillPending = null;
+  endPaintTry();
+  modal(`<div class="row sp"><h2>Supply</h2><button class="btn" data-act="closemodal">Close</button></div>${supplyBody()}`, 'supply-box');
+  return true;
+}
+window.openSupplySheet = openSupplySheet;
+// ---- a locked paint is tried on the player's own base before anything is paid: the sheet steps aside, a small bar stays
+let tryPaint = '';
+function startPaintTry(id) {
+  if (!S || S.raid || !window.World || !World.setPaint) return;
+  modal('');
+  if (screen !== 'base') act('screen', { s: 'base' });
+  selBase = null;
+  tryPaint = id;
+  World.setPaint(id);
+  if (World.recenter) World.recenter();
+  renderAll();
+}
+function endPaintTry() {
+  if (!tryPaint) return;
+  tryPaint = '';
+  if (window.World && World.setPaint) World.setPaint(cosm.paint);
+  renderPaintTry();
+}
+function renderPaintTry() {
+  let el = $('painttry');
+  const p = tryPaint && PAINT_OPTS.find(o => o.id === tryPaint);
+  if (p && (screen !== 'base' || S.raid || $('modal').firstChild)) { endPaintTry(); return; }
+  if (p && isPaintOwned(p) && !billingState.buyingId) { tryPaint = ''; equipPaint(p.id); return; }   // bought while trying: it stays on
+  document.body.classList.toggle('paint-try', !!p);
+  if (!p) { if (el) el.hidden = true; return; }
+  if (!el) { el = document.createElement('div'); el.id = 'painttry'; el.setAttribute('role', 'region'); el.setAttribute('aria-label', 'Paint preview'); $('view').appendChild(el); }
+  const live = billingState.entitlements.find(e => e.productId === p.sku);
+  const html = `<div class="pt-txt"><b>Trying ${esc(p.name)}</b><span>${live ? 'Looks only. No advantage in play.' : 'Google Play gives no price for it right now.'}</span></div>
+    ${live ? `<button class="btn primary" data-act="buy_store_sku" data-sku="${esc(p.sku)}" ${billingState.buyingId ? 'disabled' : ''}>${billingState.buyingId === p.sku ? 'Processing…' : 'Buy · ' + esc(live.price)}</button>` : ''}
+    <button class="btn" data-act="paint_try_end">Done</button>`;
+  setHtml('painttry', html);
   el.hidden = false;
 }
 // Codex R2 High #2: live native Play Review gate polled by SnsReviewPlugin.java right before launchReviewFlow()
@@ -11159,13 +11231,13 @@ function enterBuildMode(id) {
     toast(`Requires ${reqName} first.`);
     return;
   }
-  if (!SNS.canAfford(S, cost) && buildFillArmed !== id && Object.keys(SNS.shortfallQuote(S, cost).missing).length) {
+  const shortQ = SNS.canAfford(S, cost) ? null : SNS.shortfallQuote(S, cost);   // 1.1.0: a tap while short always says what to do, never a dead toast
+  if (shortQ && (buildFillArmed !== id || !shortQ.ok) && Object.keys(shortQ.missing).length) {
     const bn = isTurret ? 'Defense Turret' : SNS.BASE_BUILDINGS[id].name;
     if (SNS.revealOn(S)) { toast(`${bn} needs ${missingResources(cost).join(' and ')}.`); return; }
     fillDialog({ what: bn, cost, onConfirm: () => { buildFillArmed = id; enterBuildMode(id); } });
     return;
   }
-  if (!SNS.canAfford(S, cost) && !SNS.shortfallQuote(S, cost).ok) { toast('Not enough resources to build that yet, even with Beryl.'); return; }   // a shortfall Beryl can fill opens placement (8 Dec 2026)
   screen = 'base';
   buildMode = id;
   const spot = SNS.findOpenBuildSpot(S, id);
@@ -11311,7 +11383,7 @@ function renderAll() {
   document.body.classList.toggle('ov-open', !$('overlay').hidden);   // desktop toasts drop to the bottom, clear of screen titles
   renderSweepBanner();
   renderBuildBanner();
-  renderOfferCard();
+  renderPaintTry();
   renderDefDock();
   defenseNotice();
   galDeclutterSoon();
@@ -11348,19 +11420,21 @@ function focusBaseBuilding(id) {
   if (window.World && World.focusBuilding) World.focusBuilding(id);   // only a building outside the picture is brought in
 }
 
-// 1.0.13 (launch QA). A double tap is one wish, not two. A button that spends Beryl ignores a press that follows another
-// press this closely: the first tap can turn the button under the finger into a Beryl button (Upgrade, then Finish).
+// 1.0.13 (launch QA). A double tap is one wish, not two: the first tap can turn the button under the finger into a Beryl
+// button (Upgrade, then Finish). 1.1.0: only that change is guarded. A spend is ignored for a moment after a press that did
+// something else (a plain action, or a tap on the field) at the same spot. Quick taps on Finish buttons already there all count.
 const BERYL_ACTS = new Set(['finish_now', 'strip_finish', 'finish_training', 'lab_rush', 'research_fill', 'build_fill', 'fill_confirm', 'ship_upgrade_beryl', 'overclock']);
-const SECOND_TAP_MS = 600;
-let tapLast = -1e9, tapPrev = -1e9, confirmAt = -1e9;
-const noteTap = () => { tapPrev = tapLast; tapLast = performance.now(); };
-window.addEventListener('pointerup', noteTap, true);
-window.addEventListener('keydown', e => { if (!e.repeat) noteTap(); }, true);
+const SECOND_TAP_MS = 600, TURN_MS = 450, TURN_PX = 80;
+let tapAt = null, turnAt = null, turnT = -1e9, confirmAt = -1e9;
+const armTurn = () => { turnT = performance.now(); turnAt = tapAt; };
+const justTurned = () => performance.now() - turnT < TURN_MS && (!tapAt || !turnAt || Math.hypot(tapAt.x - turnAt.x, tapAt.y - turnAt.y) <= TURN_PX);
+window.addEventListener('pointerup', e => { tapAt = { x: e.clientX, y: e.clientY }; if (e.target && e.target.tagName === 'CANVAS') armTurn(); }, true);
+window.addEventListener('keydown', e => { if (!e.repeat) tapAt = null; }, true);   // a key press has no spot: any recent change guards it
 // the armed buttons (Roll back, Trial, Recall, Compost, Abandon): the yes must come later, and mashing never counts as one
 const armTap = k => { confirm = k; confirmAt = performance.now(); };
 const tooSoon = () => { const n = performance.now(); if (n - confirmAt >= SECOND_TAP_MS) return false; confirmAt = n; return true; };
 function act(a, d) {
-  if (BERYL_ACTS.has(a) && performance.now() - tapPrev < SECOND_TAP_MS) return;
+  if (BERYL_ACTS.has(a) && !(a === 'ship_upgrade_beryl' && !(d && d.confirm))) { if (justTurned()) return; } else armTurn();   // ship_upgrade_beryl first only asks
   if (d && d.close === '1' && $('modal').innerHTML) { ledgerKind = null; modal(''); }
   if (a === 'site_menu') { sitePopOpen = !sitePopOpen; renderSiteChip(); return; }
   if (sitePopOpen) { sitePopOpen = false; renderSiteChip(); }
@@ -11433,7 +11507,7 @@ function act(a, d) {
       break;
     }
     case 'fill_cancel': fillPending = null; modal(''); break;
-    case 'fill_store': { fillPending = null; modal(''); act('settings', {}); setTimeout(() => { const b = $('modal').querySelector('.beryl-store'); if (b) b.scrollIntoView({ block: 'center' }); }, 60); break; }
+    case 'fill_store': openSupplySheet(); return;
     case 'buy_beryl_pack':
     case 'buy_store_sku':
       if (d.sku) buyBerylPack(d.sku);
@@ -11813,9 +11887,10 @@ function act(a, d) {
     case 'ship_upgrade_all': {   // one level on every ship that can take one, cheapest first, while the money lasts
       if (S.raid) break;
       let n = 0;
-      for (const ds of S.dropships.slice().sort((a, b) => costSum(SNS.dropshipUpgradeCost(a)) - costSum(SNS.dropshipUpgradeCost(b)))) if (SNS.dropshipUpgradeCost(ds) && !SNS.shipRefitBlock(S, ds) && SNS.upgradeDropship(S, ds.id)) n++;
+      const plan = shipUpPlan();
+      for (const id of plan.ids) if (SNS.upgradeDropship(S, id)) n++;
       if (n) SFX.play('click');
-      toast(n ? n === 1 ? 'The upgrade runs. That ship can raid again when it is done.' : `${n} upgrades run one by one. Each ship can raid again when it is done.` : (() => { const c = S.dropships.filter(x => SNS.dropshipUpgradeCost(x) && !SNS.shipRefitBlock(S, x)).map(x => SNS.dropshipUpgradeCost(x)).sort((a, b) => costSum(a) - costSum(b))[0], m = c ? missingResources(c) : []; return m.length ? `Needs ${m.join(' and ')}.` : 'The strip is busy. Wait until the ship is done.'; })());
+      toast(n ? n === 1 ? 'The upgrade runs. That ship can raid again when it is done.' : `${n} upgrades run one by one. Each ship can raid again when it is done.` : (() => { const c = S.dropships.filter(x => SNS.dropshipUpgradeCost(x) && !SNS.shipRefitBlock(S, x)).map(x => SNS.dropshipUpgradeCost(x)).sort((a, b) => costSum(a) - costSum(b))[0], m = c ? missingResources(c) : []; return !plan.places ? SNS.STRIP_FULL : m.length ? `Needs ${m.join(' and ')}.` : 'The strip is busy. Wait until the ship is done.'; })());
       break;
     }
     case 'ship_upgrade': {
@@ -11824,9 +11899,10 @@ function act(a, d) {
       const cost = SNS.dropshipUpgradeCost(ship);
       if (!cost) { toast(`${ship.name} is already at its top level.`); break; }
       if (!d.fill && !SNS.canAfford(S, cost) && Object.keys(SNS.shortfallQuote(S, cost).missing).length) { fillDialog({ what: `${ship.name} to Lv.${(ship.lvl || 1) + 1}`, cost, onConfirm: () => act('ship_upgrade', { id: ship.id, fill: '1' }) }); break; }
-      { const why = SNS.shipRefitBlock(S, ship); if (why) { toast(why); break; } }
-      if (SNS.stripInfo(S).busy && SNS.stripInfo(S).room <= 0) { toast('The strip queue is full. Cancel a waiting job or wait for one to finish.'); break; }
-      if (!SNS.upgradeDropship(S, ship.id, d.fill ? { fill: true } : undefined)) { toast(missingResources(cost).length ? `Refit needs ${missingResources(cost).join(' and ')}.` : SNS.shipRefitBlock(S, ship) || `${ship.name} could not start its refit.`); break; }
+      const how = d.fill ? { fill: true } : undefined, why = SNS.stripRefusal(S, 'refit', ship.id, how);
+      if (why === 'Not enough resources.') { toast(`Refit needs ${missingResources(cost).join(' and ')}.`); break; }
+      if (why) { toast(why); break; }
+      if (!SNS.upgradeDropship(S, ship.id, how)) { toast(`${ship.name} could not start its refit.`); break; }
       if (d.fill) berylChipFlash(true);
       SFX.play('click');
       toast(ship.job ? `${ship.name} is in refit to Lv.${ship.job.toLvl}: ${SNS.fmtSecs(ship.job.total)}. It cannot launch until it is done.` : `${ship.name}: refit queued on the strip. It is paid when it starts.`);
@@ -11837,8 +11913,7 @@ function act(a, d) {
       const ship = S.dropships.find(x => x.id === d.id); if (!ship) { toast('That Dropship is not in the fleet any more.'); renderAll(); break; }
       const dq = typeof SNS.dropshipUpgradeQuote === 'function' ? SNS.dropshipUpgradeQuote(S, ship.id) : null;
       if (!dq || dq.maxed) { toast(`${ship.name} is already at its top level.`); break; }
-      const why = SNS.shipRefitBlock(S, ship); if (why) { toast(why); break; }
-      if (SNS.stripInfo(S).busy && SNS.stripInfo(S).room <= 0) { toast('The strip queue is full. Cancel a waiting job or wait for one to finish.'); break; }
+      const why = SNS.stripRefusal(S, 'refit', ship.id, { beryl: true }); if (why) { toast(why); break; }
       if (!d.confirm) {
         modal(`<h2>Upgrade with Beryl</h2>
           <p class="small">Upgrade <b>${esc(ship.name)}</b> to Lv.${dq.nextLvl} (${dq.seats} → ${dq.nextSeats} seats) for <b>${ico('keys')}${fmt(dq.directBeryl)} Beryl</b> directly (keeps your Alloy and Power untouched).</p>
@@ -11849,7 +11924,7 @@ function act(a, d) {
         break;
       }
       modal('');
-      if (!SNS.upgradeDropship(S, ship.id, { beryl: true })) { toast(`Needs ${fmt(dq.directBeryl)} Beryl.`); break; }
+      if (!SNS.upgradeDropship(S, ship.id, { beryl: true })) { toast(`${ship.name} could not start its refit.`); break; }
       berylChipFlash(true);
       SFX.play('click');
       toast(ship.job ? `${ship.name} is in refit to Lv.${ship.job.toLvl}: ${SNS.fmtSecs(ship.job.total)}.` : `${ship.name}: refit queued on the strip.`);
@@ -11877,11 +11952,11 @@ function act(a, d) {
       if (S.raid || !bldgUnlocked('hangar')) break;
       const cost = SNS.newDropshipCost(S);
       if (!cost || S.dropships.length + SNS.stripPendingBuilds(S) >= SNS.MAX_DROPSHIPS) { toast('All landing pads are occupied.'); break; }
-      if (SNS.stripInfo(S).busy && SNS.stripInfo(S).room <= 0) { toast('The strip queue is full. Cancel a waiting job or wait for one to finish.'); break; }
+      if (SNS.stripRefusal(S, 'build', null, { fill: true }) === SNS.STRIP_FULL) { toast(SNS.STRIP_FULL); break; }
       if (!d.fill && !SNS.canAfford(S, cost) && Object.keys(SNS.shortfallQuote(S, cost).missing).length) { fillDialog({ what: 'A Dropship', cost, onConfirm: () => act('buy_dropship', { fill: '1' }) }); break; }
       if (d.fill) berylChipFlash(true);
       const ship = SNS.buyDropship(S, d.fill ? { fill: true } : undefined);
-      if (!ship) { const full = SNS.haulersFull(S, 'hq'); toast(full && SNS.canAfford(S, cost) ? full : `Build Dropship needs ${missingResources(cost).join(' and ')}.`); break; }
+      if (!ship) { const why = SNS.stripRefusal(S, 'build', null, d.fill ? { fill: true } : undefined); toast(why && why !== 'Not enough resources.' ? why : `Build Dropship needs ${missingResources(cost).join(' and ')}.`); break; }
       if (ship.queued) { toast('A new Dropship is queued on the strip. It is paid when it starts.'); break; }
       selShipSlot = ship.slot;
       const pad = SNS.BASE_LANDING_PADS[ship.slot], at = pad && SNS.padPoint ? SNS.padPoint(pad, -2) : pad;   // 2 m behind the pad, toward its ramp
@@ -12419,6 +12494,15 @@ function act(a, d) {
       } else armTap('rollback');
       break;
     case 'doctrine': { if (SNS.buyDoctrine(S, d.id)) { const D = (SNS.DOCTRINE || []).find(x => x.id === d.id); if (D && (S.doctrine[d.id] || 0) >= D.max) SFX.play('level_up'); } break; }   // the last level of a line
+    case 'auto_fuel': S.autoFuel = S.autoFuel === false; toast(S.autoFuel ? 'Auto-Fuel is on.' : 'Auto-Fuel is off.'); break;
+    case 'fill_outposts': {
+      if (S.raid) break;
+      const r = SNS.fillOutposts(S);
+      if (!r.haulers && !r.runners) { toast(r.open ? 'Not enough Alloy for the next worker.' : 'Every outpost place is taken.'); break; }
+      SFX.play('buy');
+      toast(`${[r.haulers ? `${r.haulers} Hauler${r.haulers === 1 ? '' : 's'}` : '', r.runners ? `${r.runners} Cell Runner${r.runners === 1 ? '' : 's'}` : ''].filter(Boolean).join(' and ')} at ${r.sites} outpost${r.sites === 1 ? '' : 's'} for ${fmt(r.alloy)} Alloy.`);
+      break;
+    }
     case 'toggle_relic': {
       const r = SNS.toggleRelic(S, d.id);
       if (r.ok) toast(`${SNS.FACTION_RELICS[d.id].name} ${r.slotted ? 'slotted into Fleet' : 'unslotted'}.`);
@@ -12534,9 +12618,11 @@ function act(a, d) {
     case 'paint': {
       const p = PAINT_OPTS.find(o => o.id === d.v); if (!p) return;
       if (isPaintOwned(p)) equipPaint(p.id);
-      else showPaintOffer(p.id);
+      else startPaintTry(p.id);
       return;
     }
+    case 'supply_open': openSupplySheet(); return;
+    case 'paint_try_end': endPaintTry(); renderAll(); return;
     case 'paint_buy': {
       const p = PAINT_OPTS.find(o => o.id === d.v); if (!p) return;
       // Alpha stub: no billing yet. A store build replaces this with Google Play Billing / Steam and a server check.
@@ -12994,6 +13080,7 @@ window.__snsBack = function () {
     }
     if (sitePopOpen) { sitePopOpen = false; renderSiteChip(); return true; }
     if (moreOpen) { moreOpen = false; renderTabBar(); return true; }
+    if (tryPaint) { endPaintTry(); renderAll(); return true; }
     if ($('console').classList.contains('camp-view')) { act('siege_camp_close', {}); return true; }
     if (pullArmed()) { pullArm = null; renderRaidHud(); return true; }
     if (S.raid && S.raid.status === 'active') { act('raid_extract', {}); return true; }
@@ -13028,6 +13115,7 @@ document.addEventListener('keydown', e => {
     // mid-raid "Pull out now?" card has Keep Fighting for that)
     if ($('modal').querySelector('.box.rs-box')) { if (S.raid && S.raid.activeAbility) S.raid.activeAbility = null; return; }
     if ($('modal').innerHTML) { act('closemodal', {}); return; }
+    if (tryPaint) { endPaintTry(); renderAll(); return; }
     // an open list is the topmost thing: Esc closed the screen under it, or nothing
     if (sitePopOpen) { sitePopOpen = false; renderSiteChip(); $('sitechip').querySelector('button')?.focus({ preventScroll: true }); return; }
     if (moreOpen) { moreOpen = false; renderTabBar(); return; }
@@ -13554,15 +13642,16 @@ function onRaidPick(pick) {
     return;
   }
   let accepted = false;
+  const foeId = pick.foeId || null;   // 1.1.0: an enemy soldier under the pointer
   for (const sq of squads) {
     // Ruling 249-D: default ground tap/click = Direct Move ('rush') so squads immediately dodge out of turret fire; building click still Focus-Fires
-    const ok = b ? SNS.orderSquadTarget(S, sq.id, b.id) : SNS.orderSquadMove(S, sq.id, pick.x, pick.z, 'rush');
+    const ok = b || foeId ? SNS.orderSquadTarget(S, sq.id, b ? b.id : foeId) : SNS.orderSquadMove(S, sq.id, pick.x, pick.z, 'rush');
     if (ok && !b) retreatIds.delete(sq.id);
     accepted = accepted || ok;
   }
   if (accepted) {
     SFX.play('radio_order');
-    rbDone(b ? 'attack' : 'move');
+    rbDone(b || foeId ? 'attack' : 'move');
     renderRaidHud(); renderRaidBottomDeck();
   }
   else if (!squads.length) toast(R.squads.some(q => q.state === 'orbit') ? 'Select a squad aboard the Lantern, then click the outer ring to launch it.' : 'Launch a squad first.');

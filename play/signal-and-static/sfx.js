@@ -1007,19 +1007,36 @@ const CLIP = (() => {
   for (let i = 0; i < n; i++) { const x = i / (n - 1) * 2 - 1, ax = Math.abs(x); c[i] = Math.sign(x) * (ax < 0.8 ? ax : 0.8 + 0.18 * Math.tanh((ax - 0.8) / 0.18)); }
   return c;
 })();
-function makeIR(ac) {
-  const sr = ac.sampleRate, len = Math.floor(sr * 1.7), b = ac.createBuffer(2, len, sr);
+// The room's echo is 1.7 s of stereo noise, dying away. It is summed while the game loads (prepare, world3d.js), so the
+// first click only copies it in. A device that plays at another rate sums its own after the click, a slice at a time.
+const IR = new Map();   // rate -> [left, right]
+function* irSteps(sr) {
+  const len = Math.floor(sr * 1.7), out = [];
   for (let ch = 0; ch < 2; ch++) {
-    const d = b.getChannelData(ch), r = lcg(77 + ch * 13);
+    const d = new Float32Array(len), r = lcg(77 + ch * 13);
     let lp = 0;
     for (let i = 0; i < len; i++) {
       const t = i / sr;
       const k = 0.35 + 0.6 * Math.min(1, t / 1.1);     // the tail darkens as it decays
       lp += (1 - k) * ((r() * 2 - 1) - lp);
       d[i] = t < 0.012 ? 0 : lp * Math.exp(-t / 0.26);
+      if (i % 12000 === 11999) yield;
     }
+    out.push(d);
   }
+  IR.set(sr, out);
+}
+function prepare(sr = 48000) { if (!IR.has(sr)) { const it = irSteps(sr); while (!it.next().done) { /* behind the loading screen */ } } }
+function irBuffer(ac) {
+  const d = IR.get(ac.sampleRate), b = ac.createBuffer(2, d[0].length, ac.sampleRate);
+  for (let ch = 0; ch < 2; ch++) b.copyToChannel(d[ch], ch);
   return b;
+}
+function makeIR(ac, rev) {
+  // an offline render (tests) wants it at once
+  if (IR.has(ac.sampleRate) || !ac.resume || ac.startRendering) { prepare(ac.sampleRate); rev.buffer = irBuffer(ac); return; }
+  const it = irSteps(ac.sampleRate), go = () => { if (it.next().done) rev.buffer = irBuffer(ac); else setTimeout(go, 0); };
+  setTimeout(go, 0);
 }
 function Engine(ac) {
   const E = { ac, n: 0 };
@@ -1038,7 +1055,7 @@ function Engine(ac) {
   E.ui = G(1); E.ui.connect(E.sfxV);
   E.amb = G(1); E.ambV = G(0); E.amb.connect(E.ambV); E.ambV.connect(E.mix);
   E.mus = G(1); E.duck = G(1); E.musV = G(0); E.mus.connect(E.duck); E.duck.connect(E.musV); E.musV.connect(E.mix);
-  E.rev = ac.createConvolver(); E.rev.buffer = makeIR(ac);
+  E.rev = ac.createConvolver(); makeIR(ac, E.rev);
   E.revRet = G(REV_RET); E.rev.connect(E.revRet); E.revRet.connect(E.mix);
   E.musSend = G(0.32); E.musV.connect(E.musSend); E.musSend.connect(E.rev);
   // a ping-pong echo in time with the music, for the plucked, rung and sung lines: left, right, left, each duller
@@ -2477,7 +2494,7 @@ const QA = {
 };
 
 return {
-  buyStep, buyCue, unlock, fetchSounds, recorded, syllables, focus, play, spent, speak, raidFrame, baseFrame, defenseFrame, world, output, uplinkTension, setStill, setEnabled, setMusicEnabled, setMood, setVolume, setMusicVolume, setFxVolume,
+  buyStep, buyCue, unlock, prepare, fetchSounds, recorded, syllables, focus, play, spent, speak, raidFrame, baseFrame, defenseFrame, world, output, uplinkTension, setStill, setEnabled, setMusicEnabled, setMood, setVolume, setMusicVolume, setFxVolume,
   get enabled() { return enabled; }, get musicEnabled() { return musicOn; }, get volume() { return volume; },
   get musicVolume() { return musicVol; }, get fxVolume() { return fxVol; },
   __qa: QA,

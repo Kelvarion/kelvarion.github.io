@@ -4,13 +4,15 @@
 //   - fetches the building models beside the page, Forward Command first. A new game does not wait for the second file,
 //   - asks again for a building model until it comes; says so and offers "Try again" when nothing arrives any more, and takes
 //     that back when the line does,
+//   - keeps the bar going through the second half: world3d.js then makes ready what the first clicks would stop for (prep),
 //   - fades the title picture out over the first finished 3D picture (world3d.js calls done).
-// Nothing here waits for effect: the picture goes as soon as the game can be played.
+// Nothing here waits for effect: the picture goes as soon as the game can be played without a stop.
 (function () {
   'use strict';
   var KEY = window.SNS_SAVE_KEY || 'sns_alpha_v2';   // the save, as in ui.js
   var doc = document, el = doc.getElementById('loading'), bar = doc.getElementById('bt-bar'), say = doc.getElementById('bt-say'), again = doc.getElementById('bt-again');
   var fresh = true, got = {}, over = false, dead = false, shown = 0;
+  var PART = el && +el.getAttribute('data-files') || 1;   // the files' share of the bar; the rest is world3d.js's getting ready
   var CALM = 20000, moved = Date.now(), wait = CALM, why = '';   // how long nothing may arrive before the page says so
   try { fresh = !localStorage.getItem(KEY); } catch (_) { /* no storage: always a new game */ }
   var base = function (url) { return String(url).split('?')[0].split('#')[0].split('/').slice(-1)[0]; };
@@ -41,11 +43,13 @@
     var all = 0, have = 0;
     doc.querySelectorAll('script[data-kb]').forEach(function (t) {
       var name = base(t.getAttribute('src') || t.getAttribute('data-src')), kb = +t.getAttribute('data-kb') || 0;
-      if (fresh && t.hasAttribute('data-later')) return;
+      if (fresh && PART === 1 && t.hasAttribute('data-later')) return;
       all += kb; if (got[name]) have += kb;
     });
+    show((all ? have / all : 0) * PART);
+  }
+  function show(k) {
     if (el && el.classList.contains('bt-broken')) return;
-    var k = all ? have / all : 0;
     if (k < shown) return;
     shown = k;
     if (bar) bar.style.transform = 'scaleX(' + k.toFixed(3) + ')';
@@ -83,6 +87,7 @@
   if (doc.readyState === 'loading') doc.addEventListener('readystatechange', function once() { doc.removeEventListener('readystatechange', once); models(); }); else models();
   window.SNSBoot = {
     file: file,
+    prep: function (p) { if (over || dead) return; moved = Date.now(); show(PART + (1 - PART) * Math.min(1, p)); },
     models: function (name) { arrived(name); if (!files[name]) files[name] = { p: Promise.resolve(), ok: function () {} }; files[name].ok(); },   // the last line of a model file
     fail: fail,
     get fresh() { return fresh; },

@@ -509,6 +509,7 @@
   function barricadeList(s) {
     var BD = dep('BASEDEF'); if (!BD || !s) return null;
     return guard('barricadeList', function () {
+      if (BD.settleWalls && BD.settleWalls(s)) funnelCache = null;
       var b = BD.ensureDefenseState(s), T = BD.BARRICADE_TUNE;
       return { max: T.maxCount, free: Math.max(0, T.maxCount - b.barricades.length), items: b.barricades.map(function (r, i) { var nx = T.levels[Math.min(T.maxLevel, (r.level || 1) + 1)];
         return { id: r.id, n: i + 1, x: r.x, z: r.z, angle: r.angle || 0, level: r.level || 1, hp: r.hp, maxHp: r.maxHp || r.hp, upgradeCost: (r.level || 1) < T.maxLevel ? nx.cost : null }; }) };
@@ -527,11 +528,9 @@
         var f = segs[k] > 0 ? want / segs[k] : 0, ax = pts[k][0], az = pts[k][1], bx = pts[k + 1][0], bz = pts[k + 1][1];
         tries.push([ax + (bx - ax) * f, az + (bz - az) * f, Math.atan2(bz - az, bx - ax) + Math.PI / 2 * -1]);
       }
-      for (i = 0; i < tries.length; i++) {
-        for (var dx = 0; dx <= 3; dx += 1.5) {
-          var q = tries[i], r1 = BD.placeBarricade(s, q[0] + dx, q[1], { angle: q[2] }); if (r1.ok) { funnelCache = null; return r1; }
-          if (dx) { var r2 = BD.placeBarricade(s, q[0] - dx, q[1], { angle: q[2] }); if (r2.ok) { funnelCache = null; return r2; } }
-        }
+      for (var wide = 0; wide < 2; wide++) for (i = 0; i < tries.length; i++) {   // close to the way in first, then anywhere near it
+        var q = tries[i], at = wide ? BD.nearWallSpot(s, q[0], q[1], q[2], null) : BD.nearWallSpot(s, q[0], q[1], q[2], null, null, 4.5, 2.25);
+        if (at) { var r1 = BD.placeBarricade(s, at.x, at.z, { angle: q[2] }); if (r1.ok) { funnelCache = null; return r1; } }
       }
       return { ok: false, reason: 'No free spot on their path: remove or move a wall first.' };
     }, { ok: false, reason: 'Could not place a wall.' });

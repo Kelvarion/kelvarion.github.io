@@ -187,6 +187,8 @@
   function vetMul(bd, id) { return 1 + VET_TUNE.step * turretStars(bd, id); }
   // a turret upgraded on the base (1.0.5): +10% damage and health a level over the first, up to Lv.20
   function lvlMul(entry) { return 1 + 0.10 * (Math.max(1, Math.min(20, Math.floor((entry && entry.lvl) || 1))) - 1); }
+  // 1.1.0: the rules' own turret multipliers (Doctrine damage, Deep Archive health). sim.js loads after this file and answers at run time.
+  function ruleMul(s, name) { var N = typeof window !== 'undefined' && window.SNS; return N && N[name] ? N[name](s) : 1; }
   function countHeld(s, bd, won, outcome) {
     var L = getLayout(s), stars = 0;
     if (won) {
@@ -1411,37 +1413,147 @@
   // ---------------------------------------------------------------------------
   // 2. Modular Blast Barricades (4-6 freely movable segments)
   // ---------------------------------------------------------------------------
-  function validateBarricadeSpot(s, x, z, ignoreId, plateauR) {
+  // Ruling 508-B (1.1.0): a wall is a 4.2 x 1.3 m box and keeps clear of what is drawn, not of building middles.
+  // Reach of each building's picture from its middle [west, east, north, south], measured on the Mk IV models.
+  var WALL_GAP = 0.35;
+  var WALL_FOOT = {
+    hq:       [-4.85, 4.85, -4.5, 5.0],
+    refinery: [-2.5, 2.5, -2.3, 3.3],
+    barracks: [-2.3, 2.3, -2.1, 2.1],
+    hangar:   [-2.75, 2.55, -2.55, 3.05],
+    lab:      [-2.3, 2.3, -2.1, 2.1],
+    dome:     [-2.8, 2.8, -2.8, 2.8],
+    turret:   [-1.8, 1.8, -1.8, 1.8],
+    other:    [-2.5, 2.5, -2.5, 2.5],
+  };
+  function isTurretAt(L, id) { return L[id].kind === 'turret' || id.indexOf('turret_') === 0; }
+  function wallBox(x, z, angle, length, thickness) {
+    var c = Math.cos(angle), n = Math.sin(angle);
+    return { x: x, z: z, ux: c, uz: n, hl: length / 2, ht: thickness / 2 };
+  }
+  // separating axes: two turned boxes are apart when one of their four sides' directions shows a gap
+  function boxesApart(A, B, gap) {
+    var axes = [[A.ux, A.uz], [-A.uz, A.ux], [B.ux, B.uz], [-B.uz, B.ux]];
+    for (var i = 0; i < 4; i++) {
+      var ax = axes[i][0], az = axes[i][1];
+      var d = Math.abs((B.x - A.x) * ax + (B.z - A.z) * az);
+      var ra = A.hl * Math.abs(A.ux * ax + A.uz * az) + A.ht * Math.abs(A.ux * az - A.uz * ax);
+      var rb = B.hl * Math.abs(B.ux * ax + B.uz * az) + B.ht * Math.abs(B.ux * az - B.uz * ax);
+      if (d >= ra + rb + gap) return true;
+    }
+    return false;
+  }
+  function circleApart(W, ox, oz, r, gap) {
+    var dx = ox - W.x, dz = oz - W.z, lx = dx * W.ux + dz * W.uz, lz = -dx * W.uz + dz * W.ux;
+    return hypot(lx - clamp(lx, -W.hl, W.hl), lz - clamp(lz, -W.ht, W.ht)) >= r + gap;
+  }
+  function wallCorners(W) {
+    var out = [];
+    [-1, -0.5, 0, 0.5, 1].forEach(function (i) {
+      [-1, 1].forEach(function (j) { out.push([W.x + W.ux * W.hl * i - W.uz * W.ht * j, W.z + W.uz * W.hl * i + W.ux * W.ht * j]); });
+    });
+    return out;
+  }
+  function simApi() { return typeof globalThis !== 'undefined' && globalThis.SNS ? globalThis.SNS : null; }
+  // the Hub to Forward Command conveyor, as boxes: the drawing's own route where the world is loaded
+  function conveyorBoxes(L) {
+    var hub = L.refinery;
+    if (!hub || !Number.isFinite(hub.x) || !Number.isFinite(hub.z)) return [];
+    var pts = null, route = typeof window !== 'undefined' && window && window.SNSConveyor, S = simApi();
+    if (route) {
+      var obs = [];
+      for (var id in L) if (id !== 'hq' && id !== 'refinery' && L[id] && Number.isFinite(L[id].x)) obs.push([L[id].x, L[id].z, isTurretAt(L, id) ? 1.75 : 2.95]);
+      (S && S.BASE_GEYSERS || []).forEach(function (g) { obs.push([g.x, g.z, 3.05]); if (S.ventBank) { var v = S.ventBank(g); obs.push([v.x, v.z, v.r + 0.45]); } });
+      var r = route(hub.x, hub.z, false, obs);
+      if (!r) return [];   // no clean path: the belt is not drawn
+      pts = r.pts;
+    } else if (hub.z > 6 && Math.abs(hub.x + 2) < 3) {
+      pts = [[-2.3, 4.2], [-2.3, hub.z - 1.9]];
+    }
+    var out = [];
+    for (var i = 1; pts && i < pts.length; i++) {
+      var ax = pts[i - 1][0], az = pts[i - 1][1], bx = pts[i][0], bz = pts[i][1];
+      out.push(wallBox((ax + bx) / 2, (az + bz) / 2, Math.atan2(bz - az, bx - ax), hypot(bx - ax, bz - az) + 0.5, 1.2));
+    }
+    return out;
+  }
+  // what a wall would run into: '' when the spot is clear. Walls themselves may touch end to end, never cross.
+  function validateBarricadeSpot(s, x, z, ignoreId, plateauR, angle, length, thickness) {
     var pR = (typeof plateauR === 'number' && plateauR > 0) ? plateauR : DEFAULT_PLATEAU_R;
     if (!Number.isFinite(x) || !Number.isFinite(z)) {
       return { ok: false, reason: 'That is not a place for a wall.' };
     }
-    if (hypot(x, z) > pR - 0.5) {
+    var W = wallBox(x, z, Number.isFinite(angle) ? angle : 0,
+      Number.isFinite(length) ? length : BARRICADE_TUNE.length, Number.isFinite(thickness) ? thickness : BARRICADE_TUNE.thickness);
+    var edge = wallCorners(W), S = simApi(), i;
+    if (hypot(x, z) > pR - 0.5 || edge.some(function (p) { return hypot(p[0], p[1]) > pR; })) {
       return { ok: false, reason: 'Outside the base plateau.' };
     }
     var L = getLayout(s);
-    var hq = L.hq || { x: 0, z: 0 };
-    if (hypot(x - hq.x, z - hq.z) < BARRICADE_TUNE.hqClear) {
-      return { ok: false, reason: 'Too close to Forward Command.' };
-    }
     for (var id in L) {
-      if (!Object.prototype.hasOwnProperty.call(L, id) || id === 'hq') continue;
+      if (!Object.prototype.hasOwnProperty.call(L, id)) continue;
       var b = L[id];
       if (!b || !Number.isFinite(b.x) || !Number.isFinite(b.z)) continue;
-      var clear = (b.kind === 'turret' || id.indexOf('turret_') === 0) ? 1.5 : BARRICADE_TUNE.bldgClear;
-      if (hypot(x - b.x, z - b.z) < clear) {
-        return { ok: false, reason: 'Overlaps a permanent building.' };
+      var f = WALL_FOOT[id] || (isTurretAt(L, id) ? WALL_FOOT.turret : WALL_FOOT.other);
+      var box = wallBox(b.x + (f[0] + f[1]) / 2, b.z + (f[2] + f[3]) / 2, 0, f[1] - f[0], f[3] - f[2]);
+      if (!boxesApart(W, box, WALL_GAP)) {
+        return { ok: false, reason: id === 'hq' ? 'Too close to Forward Command.' : 'Overlaps a permanent building.' };
       }
     }
+    if (S && S.stripDist && edge.some(function (p) { return S.stripDist(p[0], p[1], true) < WALL_GAP; })) {
+      return { ok: false, reason: 'Too close to the Dropship Strip.' };
+    }
+    if (S) {
+      var lodes = S.BASE_MINERALS || [], vents = S.BASE_GEYSERS || [];
+      for (i = 0; i < lodes.length; i++) if (!circleApart(W, lodes[i].x, lodes[i].z, lodes[i].r || 0.6, WALL_GAP)) return { ok: false, reason: 'Blocked by the Alloy Lodes.' };
+      for (i = 0; i < vents.length; i++) {
+        var v = S.ventBank ? S.ventBank(vents[i]) : null;
+        if (!circleApart(W, vents[i].x, vents[i].z, S.VENT_RING_R || 2.62, WALL_GAP) || v && !circleApart(W, v.x, v.z, v.r + 0.45, WALL_GAP)) return { ok: false, reason: 'Blocked by a Power Station.' };
+      }
+    }
+    var belt = conveyorBoxes(L);
+    for (i = 0; i < belt.length; i++) if (!boxesApart(W, belt[i], 0.15)) return { ok: false, reason: 'Blocked by the conveyor.' };
     var bd = ensureDefenseState(s);
-    for (var i = 0; i < bd.barricades.length; i++) {
+    for (i = 0; i < bd.barricades.length; i++) {
       var o = bd.barricades[i];
       if (!o || o.id === ignoreId) continue;
-      if (hypot(x - o.x, z - o.z) < BARRICADE_TUNE.minSpacing) {
+      var other = wallBox(o.x, o.z, o.angle || 0, o.length || BARRICADE_TUNE.length, o.thickness || BARRICADE_TUNE.thickness);
+      if (!boxesApart(W, other, -0.05)) {
         return { ok: false, reason: 'Too close to another wall.' };
       }
     }
     return { ok: true };
+  }
+  // the nearest clear spot to (x, z) for a wall facing 'angle', looked for in rings: a step sideways counts for less than one forward or back
+  var WALL_NEAR = (function () {
+    var out = [];
+    for (var i = -10; i <= 10; i++) for (var j = -8; j <= 8; j++) out.push([i * 0.75, j * 0.75]);
+    return out.sort(function (a, b) { return (a[0] * a[0] + 1.5 * a[1] * a[1]) - (b[0] * b[0] + 1.5 * b[1] * b[1]) || b[0] - a[0] || b[1] - a[1]; });
+  })();
+  function nearWallSpot(s, x, z, angle, ignoreId, plateauR, maxSide, maxAhead) {   // without limits: anywhere within 7.5 m sideways, 6 m ahead
+    var c = Math.cos(angle), n = Math.sin(angle);
+    for (var k = 0; k < WALL_NEAR.length; k++) {
+      var side = WALL_NEAR[k][0], ahead = WALL_NEAR[k][1];
+      if (maxSide && (Math.abs(side) > maxSide || Math.abs(ahead) > maxAhead)) continue;
+      var px = Math.round((x + c * side - n * ahead) * 4) / 4, pz = Math.round((z + n * side + c * ahead) * 4) / 4;
+      if (validateBarricadeSpot(s, px, pz, ignoreId, plateauR, angle).ok) return { x: px, z: pz };
+    }
+    return null;
+  }
+  // A save from before 1.1.0 may hold walls that run into buildings or the strip: each moves, once, to the nearest clear
+  // spot (level and health stay). A wall with no clear spot within reach stays where it is.
+  function settleWalls(s) {
+    var bd = ensureDefenseState(s), moved = 0;
+    if (bd.wallFit || !simApi() || bd.phase === 'live') return moved;
+    for (var i = 0; i < bd.barricades.length; i++) {
+      var w = bd.barricades[i];
+      if (validateBarricadeSpot(s, w.x, w.z, w.id, null, w.angle || 0, w.length, w.thickness).ok) continue;
+      var at = nearWallSpot(s, w.x, w.z, w.angle || 0, w.id);
+      if (at) { w.x = at.x; w.z = at.z; moved++; }
+    }
+    bd.wallFit = 1;
+    if (moved) invalidateNavGrid(s);
+    return moved;
   }
 
   function placeBarricade(s, x, z, opts) {
@@ -1452,7 +1564,7 @@
     }
     var sx = Math.round(x * 4) / 4;
     var sz = Math.round(z * 4) / 4;
-    var chk = validateBarricadeSpot(s, sx, sz, null, opts.plateauR);
+    var chk = validateBarricadeSpot(s, sx, sz, null, opts.plateauR, opts.angle, opts.length, opts.thickness);
     if (!chk.ok) return chk;
 
     var lvl = clamp(opts.level || 1, 1, BARRICADE_TUNE.maxLevel);
@@ -1486,7 +1598,7 @@
     if (!bar) return { ok: false, reason: 'Wall not found.' };
     var sx = Math.round(x * 4) / 4;
     var sz = Math.round(z * 4) / 4;
-    var chk = validateBarricadeSpot(s, sx, sz, id, opts.plateauR);
+    var chk = validateBarricadeSpot(s, sx, sz, id, opts.plateauR, Number.isFinite(angle) ? angle : bar.angle, bar.length, bar.thickness);
     if (!chk.ok) return chk;
     bar.x = sx;
     bar.z = sz;
@@ -1560,7 +1672,7 @@
       var roleDef = TURRET_ROLES[role];
       var hpFrac = st.maxHp > 0 ? clamp(st.hp / st.maxHp, 0, 1) : 1;
       st.role = role;
-      st.maxHp = Math.round(roleDef.hp * (bd.live.eraMul || 1) * (st.vet || 1));
+      st.maxHp = Math.round(roleDef.hp * (bd.live.eraMul || 1) * (st.vet || 1) * (st.hpMul || 1));
       st.hp = st.disabled ? 0 : Math.max(1, Math.round(st.maxHp * hpFrac));
     }
     return { ok: true, turretId: turretId, role: role, spec: TURRET_ROLES[role] };
@@ -1775,7 +1887,7 @@
     for (var i = 0; i < turrets.length; i++) {
       var r = getTurretRole(s, turrets[i]);
       roleCounts[r] = (roleCounts[r] || 0) + 1;
-      turretSum += (r === 'repair' ? 75 : 95) * vetMul(bd, turrets[i]);
+      turretSum += (r === 'repair' ? 75 : 95) * vetMul(bd, turrets[i]) * (r === 'repair' ? 1 : ruleMul(s, 'turretDmgMul'));
       stars += turretStars(bd, turrets[i]);
     }
     // Synergy bonus for combined-arms turret roles
@@ -2447,16 +2559,15 @@
   }
   // the walls of one layout, placed on a copy; a spot that is taken is tried a little to either side
   function layWallPlan(c, plan, pts, n) {
-    var placed = [], side = [0, 1.5, -1.5, 3, -3];
+    var placed = [];
     for (var i = 0; i < n; i++) {
       var frac = plan.at != null ? plan.at : (n === 1 ? (plan.from + plan.to) / 2 : plan.from + (plan.to - plan.from) * i / (n - 1));
       var p = routeAt(pts, frac);
       if (!p) break;
-      var px = -Math.sin(p.dir), pz = Math.cos(p.dir), off = plan.at != null ? (i - (n - 1) / 2) * BARRICADE_TUNE.length : 0;
-      for (var j = 0; j < side.length; j++) {
-        var r = placeBarricade(c, p.x + px * (off + side[j]), p.z + pz * (off + side[j]), { angle: p.dir - Math.PI / 2 });
-        if (r.ok) { placed.push({ x: r.barricade.x, z: r.barricade.z, angle: r.barricade.angle }); break; }
-      }
+      var angle = p.dir - Math.PI / 2, off = plan.at != null ? (i - (n - 1) / 2) * (BARRICADE_TUNE.length + 0.3) : 0;
+      var at = nearWallSpot(c, p.x - Math.sin(p.dir) * off, p.z + Math.cos(p.dir) * off, angle, null, null, 4.5, 2.25);   // never far off the way in
+      var r = at && placeBarricade(c, at.x, at.z, { angle: angle });
+      if (r && r.ok) placed.push({ x: r.barricade.x, z: r.barricade.z, angle: r.barricade.angle });
     }
     return placed;
   }
@@ -2578,9 +2689,10 @@
           role: role,
           x: b.x,
           z: b.z,
-          hp: Math.round(spec.hp * grow * vetMul(bd, id) * lvlMul(b)),
-          maxHp: Math.round(spec.hp * grow * vetMul(bd, id) * lvlMul(b)),
+          hp: Math.round(spec.hp * grow * vetMul(bd, id) * lvlMul(b) * ruleMul(s, 'turretHpMul')),
+          maxHp: Math.round(spec.hp * grow * vetMul(bd, id) * lvlMul(b) * ruleMul(s, 'turretHpMul')),
           vet: vetMul(bd, id) * lvlMul(b),
+          hpMul: ruleMul(s, 'turretHpMul'), dmgMul: ruleMul(s, 'turretDmgMul'),
           cd: 0,
           shotCount: 0,
           nonDefense: false,
@@ -2766,11 +2878,14 @@
     if (pts.length < 2) return null;
     for (var f = 0, at = [0.6, 0.5, 0.7, 0.4, 0.8, 0.3]; f < at.length; f++) {
       var p = routeAt(pts, at[f]);
-      for (var k = 0, side = [0, 1.5, -1.5, 3, -3]; p && k < side.length; k++) {
-        var x = p.x - Math.sin(p.dir) * side[k], z = p.z + Math.cos(p.dir) * side[k];
-        if (!validateBarricadeSpot(s, x, z, null, g.plateauR).ok) continue;
+      var angle = p && p.dir - Math.PI / 2;
+      for (var k = 0; p && k < WALL_NEAR.length; k++) {
+        var side = WALL_NEAR[k][0], ahead = WALL_NEAR[k][1];
+        if (Math.abs(side) > 4.5 || Math.abs(ahead) > 2.25) continue;
+        var x = p.x + Math.cos(angle) * side - Math.sin(angle) * ahead, z = p.z + Math.sin(angle) * side + Math.cos(angle) * ahead;
+        if (!validateBarricadeSpot(s, x, z, null, g.plateauR, angle).ok) continue;
         if (live.barricades.some(function (w) { return dist2(w.x, w.z, x, z) < BARRICADE_TUNE.minSpacing * BARRICADE_TUNE.minSpacing; })) continue;
-        return { x: x, z: z, angle: p.dir - Math.PI / 2 };
+        return { x: x, z: z, angle: angle };
       }
     }
     return null;
@@ -3641,7 +3756,7 @@
         var bMul = spec.bonusTags[target.tags[tgi]];
         if (bMul && bMul > tagMul) tagMul = bMul;
       }
-      var dmg = spec.dmg * tagMul * eraMul * (tur.vet || 1) * (live.focus && live.focus.id === target.id ? FOCUS_TUNE.mul : 1);
+      var dmg = spec.dmg * tagMul * eraMul * (tur.vet || 1) * (tur.dmgMul || 1) * (live.focus && live.focus.id === target.id ? FOCUS_TUNE.mul : 1);
       tur.aimX = target.x; tur.aimZ = target.z;   // where this shot went, for the tracer
       var dealt = applyEnemyDamage(live, target, dmg, {
         armorPen: spec.armorPen,
@@ -3663,7 +3778,7 @@
           var ce = live.enemies[ci];
           if (ce.dead || ce.id === target.id || ce.hijackT > 0) continue;
           if (dist2(target.x, target.z, ce.x, ce.z) <= cr2) {
-            var cDealt = applyEnemyDamage(live, ce, spec.dmg * eraMul * (tur.vet || 1) * spec.chainMul, { armorPen: spec.armorPen, shieldMul: 2.0, source: 'turret_arc_chain' });
+            var cDealt = applyEnemyDamage(live, ce, spec.dmg * eraMul * (tur.vet || 1) * (tur.dmgMul || 1) * spec.chainMul, { armorPen: spec.armorPen, shieldMul: 2.0, source: 'turret_arc_chain' });
             live.turretStats.arc += cDealt;
             ce.slowPct = Math.max(ce.slowPct || 0, spec.slowPct);
             ce.slowT = Math.max(ce.slowT || 0, spec.slowDur);
@@ -3981,6 +4096,10 @@
     // Modular Blast Barricades
     placeBarricade: placeBarricade,
     moveBarricade: moveBarricade,
+    validateBarricadeSpot: validateBarricadeSpot,
+    nearWallSpot: nearWallSpot,
+    WALL_FOOT: WALL_FOOT,
+    settleWalls: settleWalls,
     removeBarricade: removeBarricade,
     upgradeBarricade: upgradeBarricade,
 

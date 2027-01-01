@@ -123,9 +123,14 @@ const PAINTS = {
 };
 const TEAM = { steel: 0x334155, visor: 0x0f172a, ...PAINTS.teal };
 let paintKey = 'teal';
-// Call before init(): materials read TEAM when they are built, so a later change needs a reload.
+// 1.1: paintWorn is the paint the scene was built with; paintTried is what a preview changed, to put back
+let paintWorn = 'teal', paintTried = [];
+const paintU = { value: new THREE.Vector4() };
+// Before init() this sets the paint the world is built with. On a standing world it repaints the buildings for a try-out
+// (the Supply sheet); asking for the worn paint again puts everything back. A paint that is kept still reloads.
 function setPaint(key) {
   if (!PAINTS[key]) key = 'teal';
+  if (ready && scene) repaintLive(key); else paintWorn = key;
   paintKey = key;
   Object.assign(TEAM, PAINTS[key]);
   TEAM.stun = TEAM.glow;
@@ -540,6 +545,31 @@ let homeGround = 'ash', lastRaidGround = null;
 function trimGround() {
   const keep = [homeGround, lastRaidGround, WARM.ground && WARM.ground.biome];
   for (const k in texCache) { const m = /^terrain_(.+)_(color|rough|normal)$/.exec(k); if (m && !keep.includes(m[1])) dropTex(k); }
+}
+
+// The grounds of targets not yet flown to are kept as packed pictures (1.1.0): unpacking beside the page takes the place of
+// painting them again inside the first raid on that biome.
+const GND = { kept: {}, busy: {}, asked: {} }, GND_KINDS = ['color', 'rough', 'normal'];
+function groundStash(biome) {   // returns at once: the canvases are copied by the call and packed beside the page
+  if (GND.asked[biome] || !window.createImageBitmap) return;
+  const tex = GND_KINDS.map(k => texCache[`terrain_${biome}_${k}`]);
+  if (!tex.every(t => t && t.image.toBlob)) return;
+  GND.asked[biome] = true;
+  const out = {};
+  tex.forEach((t, i) => t.image.toBlob(b => {
+    if (b) out[GND_KINDS[i]] = b;
+    if (GND_KINDS.every(k => out[k])) GND.kept[biome] = out;
+  }, 'image/webp', i === 2 ? 1 : 0.92));   // 1 is lossless: the normal picture must not be blurred
+}
+function groundWant(biome) {
+  const kept = GND.kept[biome];
+  if (!kept || GND.busy[biome] || GND_KINDS.every(k => texCache[`terrain_${biome}_${k}`])) return;
+  GND.busy[biome] = true;
+  Promise.all(GND_KINDS.map(k => createImageBitmap(kept[k], { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }))).then(bmps => bmps.forEach((bmp, i) => {
+    const t = makeCanvasTex(`terrain_${biome}_${GND_KINDS[i]}`, 1024, 1024, (ctx, w, h) => ctx.drawImage(bmp, 0, 0, w, h), 11);
+    if (i) t.encoding = THREE.LinearEncoding;
+    bmp.close();
+  })).catch(() => {}).then(() => { GND.busy[biome] = false; });
 }
 
 function getBiomeTerrainRough(biome) {
@@ -1100,7 +1130,8 @@ function* paintPlanet(w, h, anchors, look) {
 // The base models come in two files (24 Dec 2026, night-start): Forward Command first, the other four buildings and the breach
 // charge second (tools/pack_base_models.py; modelpack.js opens them). A new game starts as soon as Forward Command is there:
 // none of the others stands yet, so empty places keep their seats until KIT.wait ends. Any other game waits for both.
-const KIT = { wait: false };
+const KIT = { wait: false, go: null };
+const kitAsked = new Promise(r => { KIT.go = r; });   // the loading screen asks for the rest before it goes
 const HQ_FILE = 'base_hq.js', KIT_FILE = 'base_rest.js';
 function readModel(n) {
   const pack = window.SNS_PACK && window.SNS_PACK[n];
@@ -1124,7 +1155,7 @@ async function loadModels(all) {
   KIT.wait = true;
   prepNewModels();
   const end = () => { KIT.wait = false; };
-  readKit().then(async () => { await bootOver; prepNewModels(); await seatKit(); }).then(end, e => { console.error('models', e); end(); });
+  readKit().then(async () => { await Promise.race([bootOver, kitAsked]); prepNewModels(); await seatKit(); }).then(end, e => { console.error('models', e); end(); });
 }
 // an empty place for a building whose model is still on its way
 function kitSeat(id) {
@@ -1697,7 +1728,42 @@ function applyTod(force) {
   updateBaseNightVisuals(n);
   updateRaidNightVisuals(n);
 }
+// Ruling 508-D: a street lamp under a building, turret or wall placed or moved there stands aside, and comes back when
+// the ground is clear again (placement itself is never refused for a lamp)
+let lampAt = 0;
+function lampBlocked(s, p, L, walls) {
+  const F = (window.SNS_BASEDEF && window.SNS_BASEDEF.WALL_FOOT) || {};
+  for (const id in L) {
+    const e = L[id]; if (!e || !isFinite(e.x)) continue;
+    const f = F[id] || (e.kind === 'turret' ? F.turret : F.other) || [-2.5, 2.5, -2.5, 2.5];
+    if (Math.hypot(p.x - Math.max(e.x + f[0], Math.min(e.x + f[1], p.x)), p.z - Math.max(e.z + f[2], Math.min(e.z + f[3], p.z))) < 1.3) return true;
+  }
+  return walls.some(w => {
+    const c = Math.cos(w.angle || 0), n = Math.sin(w.angle || 0), dx = p.x - w.x, dz = p.z - w.z, lx = dx * c + dz * n, lz = -dx * n + dz * c, hl = (w.length || 4.2) / 2, ht = (w.thickness || 1.3) / 2;
+    return Math.hypot(lx - Math.max(-hl, Math.min(hl, lx)), lz - Math.max(-ht, Math.min(ht, lz))) < 0.6;
+  });
+}
+function syncBaseLamps(s) {
+  const bn = baseNight; if (!bn || !bn.allPoles || !s || !SNS.activeLayout) return;
+  const L = SNS.activeLayout(s), walls = (!bn.outpost && s.basedef && s.basedef.barricades) || [];
+  const shown = bn.allPoles.map(p => !lampBlocked(s, p, L, walls)), sig = shown.map(Number).join('');
+  if (sig === bn.lampSig) return;
+  const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), P = new THREE.Vector3(), V = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0);
+  bn.allPoles.forEach((p, i) => {
+    const on = shown[i] ? 1 : 0;
+    Q.setFromAxisAngle(Y, p.rot);
+    M.compose(P.set(p.x, 0.04, p.z), Q, V.set(on, on, on));
+    bn.poleIm.setMatrixAt(i, M); bn.lampIm.setMatrixAt(i, M);
+    // its pool of light on the ground (the first pool is the yard's own, the lamps' follow)
+    M.compose(P.set(p.x + Math.sin(p.rot) * 2.8, 0.14, p.z + Math.cos(p.rot) * 2.8), Q.identity(), V.set(on * 8.5, on, on * 8.5));
+    bn.poolIm.setMatrixAt(i + 1, M);
+  });
+  bn.poleIm.instanceMatrix.needsUpdate = bn.lampIm.instanceMatrix.needsUpdate = bn.poolIm.instanceMatrix.needsUpdate = true;
+  // a new record, so the Haulers' lanes are laid again round the lamps that stand
+  baseNight = Object.assign({}, bn, { lampSig: sig, poles: bn.allPoles.filter((p, i) => shown[i]) });
+}
 function tickTod(now, s, t) {
+  if (now - lampAt >= 250) { lampAt = now; syncBaseLamps(s); }
   if (now - todLastAt >= TOD_TUNE.tickMs) { todLastAt = now; applyTod(false); }
 }
 // Build plateau floodlights, ground light pools and Dropship Strip runway lights for the active base/outpost.
@@ -1716,6 +1782,7 @@ function buildBaseNight(s, outpost, occupier) {
     else if (!outpost && B) obs.push([B.wx, B.wz, 4.0]);
   }
   for (const m of activeMins) obs.push([m.x, m.z, 2.2]);
+  for (const id in lay) { const e = lay[id]; if (e && e.kind === 'turret') obs.push([e.x, e.z, 0.75]); }   // no lamp inside a turret's bunker (clearOf adds 1.3)
   for (const gy of activeGeys) obs.push([gy.x, gy.z, 3.6]);
   for (const pd of (outpost ? [] : (SNS.BASE_LANDING_PADS || []))) obs.push([pd.x, pd.z, 3.8]);
   const clearOf = (x, z, r) => !obs.some(o => (x - o[0]) ** 2 + (z - o[1]) ** 2 < (o[2] + r) ** 2);
@@ -1832,7 +1899,7 @@ function buildBaseNight(s, outpost, occupier) {
       extraMats.push(m);
     }
   });
-  baseNight = { g, lampMat, poolIm, poolMat, staticCount: staticPools.length, bldgIds, strip, extraMats, outpost: !!outpost, occupier, bldgSig: '', hqGlow: null, tint, poles };
+  baseNight = { g, lampMat, poolIm, poolMat, staticCount: staticPools.length, bldgIds, strip, extraMats, outpost: !!outpost, occupier, bldgSig: '', hqGlow: null, tint, poles, allPoles: poles, poleIm, lampIm, lampSig: '' };
   updateBaseNightVisuals(todCur.night);
 }
 // item 122: the windows come on from 16:00 and go out by 8, long before it is dark
@@ -2160,19 +2227,57 @@ vec3 paintWall(vec3 c){ vec3 h=pRgb2hsv(c); float band=smoothstep(0.36,0.44,h.x)
 const paintedMats = new WeakSet();
 function paintMat(m) {
   const R = PAINT_REMAP[paintKey];
+  if (m && m.isMeshStandardMaterial) m.userData.paintable = true;
   if (!R || !m || !m.isMeshStandardMaterial || paintedMats.has(m)) return m;
+  paintU.value.set(R[0], R[1], R[2], R[3]);
+  hookPaint(m);
+  return m;
+}
+function hookPaint(m) {
   paintedMats.add(m);
-  const key = 'paint_' + paintKey;
   m.onBeforeCompile = sh => {
-    sh.uniforms.pR = { value: new THREE.Vector4(R[0], R[1], R[2], R[3]) };
+    sh.uniforms.pR = paintU;   // one value for every building: a try-out moves them all without a new shader
     sh.fragmentShader = sh.fragmentShader
       .replace('void main() {', PAINT_GLSL + 'void main() {')
       .replace('#include <map_fragment>', '#include <map_fragment>\n\tdiffuseColor.rgb = paintWall(paintRemap(diffuseColor.rgb));')
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n\ttotalEmissiveRadiance = paintRemap(totalEmissiveRadiance);');
   };
-  m.customProgramCacheKey = () => key;
+  m.customProgramCacheKey = () => 'paint';
   m.needsUpdate = true;
-  return m;
+}
+function repaintLive(key) {
+  for (const [m, was] of paintTried) {
+    if (was.color != null) m.color.setHex(was.color);
+    if (was.emissive != null) m.emissive.setHex(was.emissive);
+    if (was.map) { m.map = was.map; if (was.bump) m.bumpMap = was.bump; m.needsUpdate = true; }
+  }
+  paintTried = [];
+  const mats = new Set();
+  scene.traverse(o => { if (o.material) for (const m of Array.isArray(o.material) ? o.material : [o.material]) mats.add(m); });
+  // the Blender buildings: the shader's shared value (Cobalt is the colour baked into them, so it takes the shader off)
+  const R = PAINT_REMAP[key];
+  if (R) paintU.value.set(R[0], R[1], R[2], R[3]);
+  for (const m of mats) {
+    if (!m.userData.paintable) continue;
+    if (R && !paintedMats.has(m)) hookPaint(m);
+    else if (!R && paintedMats.has(m)) { paintedMats.delete(m); delete m.onBeforeCompile; delete m.customProgramCacheKey; m.needsUpdate = true; }
+  }
+  if (key === paintWorn) return;
+  // the built-in plates and trim carry the worn paint's own colours
+  const from = PAINTS[paintWorn], to = new Map();
+  for (const k of ['armor', 'trim', 'glow', 'deep', 'navy', 'pale', 'trooper', 'stripe', 'emis', 'iris', 'trail', 'holo']) if (from[k] != null && !to.has(from[k])) to.set(from[k], PAINTS[key][k]);
+  for (const m of mats) {
+    const was = {}, pl = m.map && m.map.userData && m.map.userData.plate;
+    if (pl && pl.hex != null && (to.has(pl.hex) || to.has(pl.stripe))) {
+      const hex = to.has(pl.hex) ? to.get(pl.hex) : pl.hex, st = pl.stripe ? (to.has(pl.stripe) ? to.get(pl.stripe) : pl.stripe) : 0;
+      was.map = m.map; m.map = getArmorTex(hex, st);
+      if (m.bumpMap) { was.bump = m.bumpMap; m.bumpMap = getArmorBump(hex, st); }
+      m.needsUpdate = true;
+    }
+    if (m.color && to.has(m.color.getHex())) { was.color = m.color.getHex(); m.color.setHex(to.get(was.color)); }
+    if (m.emissive && m.emissive.getHex() && to.has(m.emissive.getHex())) { was.emissive = m.emissive.getHex(); m.emissive.setHex(to.get(was.emissive)); }
+    if (was.map || was.color != null || was.emissive != null) paintTried.push([m, was]);
+  }
 }
 function prepNewModels() {
   if (!hasNewModels()) return;
@@ -2195,7 +2300,7 @@ function prepNewModels() {
     tex.image = cv; tex.needsUpdate = true;
     if (img.close) img.close();   // the full-size original is not needed again (ruling 488)
   };
-  for (const n of ['hq', 'hub', 'barracks', 'pad', 'spire', 'station', 'tower']) {
+  for (const n of ['hq', 'hub', 'barracks', 'pad', 'spire', 'station', 'tower', 'dropship']) {
     if (!models[n] || models[n].userData.prepped) continue;
     models[n].userData.prepped = true;
     models[n].traverse(o => {
@@ -2234,27 +2339,6 @@ function muteLemon(tex) {
   if (img.close) img.close();
   tex.image = cv; tex.needsUpdate = true;
 }
-// The barracks model carries a stray pyramid cap (left from an older, taller roof) floating above the hut's ridge.
-// Fold its vertices into a point inside the hut so it disappears. Geometry is shared between clones, so do it once.
-function dropBarracksCap(geo) {
-  if (!geo || geo.userData.capDropped) return;
-  geo.userData.capDropped = true;
-  const p = geo.attributes.position;
-  let n = 0;
-  for (let i = 0; i < p.count; i++) if (p.getY(i) > 3.3 && Math.abs(p.getX(i)) < 1 && Math.abs(p.getZ(i)) < 1) { p.setXYZ(i, 0, 1.6, 0); n++; }
-  if (n) { p.needsUpdate = true; geo.computeBoundingSphere(); geo.computeBoundingBox(); }
-}
-// The barracks model's lower end walls are drawn twice: barracks_body_2 (an inner block) ends in exactly the plane of
-// barracks_body_3's end walls, so the two fight for the same pixels and the lower half of each end wall shimmers in fine
-// stripes (7 Dec 2026, owner report; it was taken for shadow acne, but a stronger shadow bias changed nothing). Pull the
-// inner block's ends in by 1% so the outer wall alone draws. Shared geometry: once.
-function insetBarracksBlock(geo) {
-  if (!geo || geo.userData.inset) return;
-  geo.userData.inset = true;
-  const p = geo.attributes.position;
-  for (let i = 0; i < p.count; i++) p.setX(i, p.getX(i) * 0.99);
-  p.needsUpdate = true; geo.computeBoundingSphere(); geo.computeBoundingBox();
-}
 // 1.0.7 (ruling 471-F): the Extraction Hub's smokestack was capped with a solid brass disc and the steam rose through it. The cap
 // and the flat top of the chimney are taken out of the model, and a beveled brass collar stands there around an open flue,
 // soot black inside, closed well down in the chimney. Measured in the model's own units (assets/base_rest.js, 'hub_body').
@@ -2292,20 +2376,17 @@ function makeNewBaseBuilding(id) {
   m.scale.multiplyScalar(0.72);
   if (id === 'refinery') openHubStack(m);
   // the alpha spins anything named 'spin' about the vertical axis
-  m.traverse(o => { if (o.name === 'radar' || o.name === 'ring') o.name = 'spin'; });
-  if (id === 'barracks') {
-    m.traverse(o => {
-      if (o.isMesh && o.parent && o.parent.name === 'barracks_body') dropBarracksCap(o.geometry);
-      if (o.isMesh && o.name === 'barracks_body_2') insetBarracksBlock(o.geometry);
-    });
-    addBarracksNightWindows(m, true);
-  }
+  m.traverse(o => {
+    if (/^radar_k\d\d$/.test(o.name)) { o.userData.tier = tierOf(o); o.name = 'spin'; }
+    else if (o.name === 'radar' || o.name === 'ring') o.name = 'spin';
+  });
+  setTier(m, 1);   // the first look; frameTiers shows the later parts
   // one shared glow material per building so the alpha can pulse it (quest focus / locked)
   let accentMat = null;
   m.traverse(o => { if (o.isMesh && o.material && /^Glow/.test(o.material.name)) { if (!accentMat) accentMat = paintMat(o.material.clone()); o.material = accentMat; } });
   g.add(m);
   accentMat ||= matColor(TEAM.trim, TEAM.glow, 2);
-  detailSignalBuilding(g, id, accentMat);
+  if (id !== 'barracks') detailSignalBuilding(g, id, accentMat);   // the 1.1.0 barracks is sculpted whole: no code-built ramps or lockers
   if (id === 'refinery') attachHubSmelter(g, true);
   const hit = new THREE.Mesh(new THREE.CylinderGeometry(3.4, 3.4, 4.6, 8), new THREE.MeshBasicMaterial({ visible: false }));
   hit.position.y = 2.0; hit.userData.baseId = id; g.add(hit);
@@ -2782,65 +2863,31 @@ function padAt(pd, along, side) {
 }
 function padFocus(pd) { const p = padAt(pd, -2.0); focusPoint(p.x, p.z); }
 const SHIP_HOLD = { hb: 0.9, floor: 0.62, wall: 1.4, ceil: 1.82, ceilW: 0.56, rear: -2.25, front: 0.5 };
-// A faceted loft: closed cross-sections (the same point count, anticlockwise seen from the nose, z rising), joined face
-// by face. Band j (point j to j+1) goes into the geometry named paint[j] (null leaves it open). Faces are flat (the
-// low-poly look) and face outward by their winding; uv runs along the hull and round it in `tile`-metre panels.
-function loftHull(st, paint, tile) {
-  const n = st[0].pts.length, bands = new Map();
-  const per = st.map(S => { const p = [0]; for (let j = 0; j < n; j++) { const a = S.pts[j], b = S.pts[(j + 1) % n]; p.push(p[j] + Math.hypot(b[0] - a[0], b[1] - a[1])); } return p; });
-  for (let k = 0; k < st.length - 1; k++) {
-    const a = st[k], b = st[k + 1];
-    for (let j = 0; j < n; j++) {
-      const key = paint[j];
-      if (key == null) continue;
-      let B = bands.get(key);
-      if (!B) bands.set(key, B = { pos: [], uv: [] });
-      const j1 = (j + 1) % n;
-      const q = [
-        [a.pts[j][0], a.pts[j][1], a.z, a.z / tile, per[k][j] / tile], [a.pts[j1][0], a.pts[j1][1], a.z, a.z / tile, per[k][j + 1] / tile],
-        [b.pts[j1][0], b.pts[j1][1], b.z, b.z / tile, per[k + 1][j + 1] / tile], [b.pts[j][0], b.pts[j][1], b.z, b.z / tile, per[k + 1][j] / tile],
-      ];
-      for (const [i0, i1, i2] of [[0, 1, 2], [0, 2, 3]]) {
-        const A = q[i0], P = q[i1], Q = q[i2];
-        const ux = P[0] - A[0], uy = P[1] - A[1], uz = P[2] - A[2], vx = Q[0] - A[0], vy = Q[1] - A[1], vz = Q[2] - A[2];
-        const cx = uy * vz - uz * vy, cy = uz * vx - ux * vz, cz = ux * vy - uy * vx;
-        if (cx * cx + cy * cy + cz * cz < 1e-10) continue;   // a collapsed tip
-        for (const V of [A, P, Q]) { B.pos.push(V[0], V[1], V[2]); B.uv.push(V[3], V[4]); }
-      }
-    }
-  }
-  const out = {};
-  for (const [key, B] of bands) {
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.Float32BufferAttribute(B.pos, 3));
-    geo.setAttribute('uv', new THREE.Float32BufferAttribute(B.uv, 2));
-    geo.computeVertexNormals();
-    out[key] = geo;
-  }
-  return out;
+// 1.1.0: the yard models (blender/yard_models.py) carry their later looks as parts named <name>_k<lowest><highest>.
+// Show the parts this look has. A turning part is renamed 'spin', so it keeps its range in userData.tier.
+function tierOf(o) {
+  if (o.userData.tier) return o.userData.tier;
+  const m = /_k(\d)(\d)(_\d+)?$/.exec(o.name);
+  return m ? [+m[1], +m[2]] : null;
 }
-// A hull cross-section, right half going up then mirrored: belly, wing edge (lower, upper), the edge's stripe on top,
-// where the wing deck meets the flank, the shoulder, the back
-function shipSec(z, s) {
-  const R = [[s.wB, s.yB], [s.W, s.yL], [s.W, s.yH], [s.W - Math.min(0.16, s.W * 0.4), s.yH + 0.03], [s.wD, s.yD], [s.wS, s.yS], [s.wT, s.yT]];
-  return { z, pts: R.concat(R.slice().reverse().map(p => [-p[0], p[1]])) };
+function setTier(root, mk) {
+  // its meshes are switched too: the build animation and the size readers look at a mesh's own flag
+  root.traverse(o => { const r = tierOf(o); if (r) { const on = mk >= r[0] && mk <= r[1]; o.traverse(c => { c.visible = on; }); } });
 }
-const SHIP_BANDS = ['belly', 'trim', 'trim', 'hull', 'hull', 'hull', 'hull', 'hull', 'hull', 'hull', 'trim', 'trim', 'belly', 'belly'];
-// A flat plate from a planform (x, z pairs), `t` thick, top face at y 0
-function shipPlate(pts, t) {
-  const sh = new THREE.Shape(pts.map(p => new THREE.Vector2(p[0], -p[1])));
-  const geo = new THREE.ExtrudeGeometry(sh, { depth: t, bevelEnabled: true, bevelThickness: 0.02, bevelSize: 0.02, bevelSegments: 1 });
-  geo.rotateX(-Math.PI / 2);   // shape y (= -z) to world z, the extrusion up: then sink it so its top is y 0
-  geo.translate(0, -t - 0.02, 0);
-  return geo;
-}
-// A thin fin from a side profile (z, y pairs), `t` thick, centred on x 0
-function shipFin(pts, t) {
-  const sh = new THREE.Shape(pts.map(p => new THREE.Vector2(p[0], p[1])));
-  const geo = new THREE.ExtrudeGeometry(sh, { depth: t, bevelEnabled: false });
-  geo.translate(0, 0, -t / 2);
-  geo.rotateY(-Math.PI / 2);   // shape x to world z, the extrusion across x
-  return geo;
+// The baked Dropship for one Lv.: its parts merged one mesh per material, and shared by every ship of that Lv.
+const shipHulls = new Map();
+function shipHull(lvl) {
+  let h = shipHulls.get(lvl);
+  if (h) return h;
+  h = models.dropship.clone(true);
+  setTier(h, lvl);
+  const off = [];
+  h.traverse(o => { if (!o.visible) off.push(o); else o.name = ''; });
+  for (const o of off) if (o.parent) o.parent.remove(o);
+  mergeStaticByMaterial(h);
+  markTreeShared(h);
+  shipHulls.set(lvl, h);
+  return h;
 }
 
 function makeDropshipMesh(lvl, landed, raid) {
@@ -2850,57 +2897,28 @@ function makeDropshipMesh(lvl, landed, raid) {
   // a refit stretches the hull (longer, a little taller), never wider
   g.scale.set(1, 1 + (lvl - 1) * 0.016, 1 + (lvl - 1) * 0.03);
   root.add(g);
-  const H = SHIP_HOLD, gold = lvl >= 6;
+  const H = SHIP_HOLD;
 
-  // SIGNAL's transport (design brief, 8 Dec 2026): dark gunmetal hull, teal trim and pale highlights
-  const hullMat = matArmor(0x3a4653);
+  // SIGNAL's transport (1.1.0): a blunt, armoured troop VTOL, baked in Blender (blender/yard_models.py). The code adds
+  // the hold, the gear, the ramp and the engine light; a higher Lv. shows more of the model's parts.
   const navyMat = matArmor(TEAM.navy);
-  const trimMat = gold ? matColor(0xffd23a, 0xb7791f, 0.55) : matColor(TEAM.trim, TEAM.deep, 0.35);
   const steelMat = matArmor(TEAM.steel);
   const ivory = matArmor(0xb7cbd9);
-  const glowMatC = matColor(TEAM.visor, TEAM.glow, 1.5);
   const navLamp = matColor(0x8bd4fa, 0x2ad4ff, 1.15);
   const cabinDark = matColor(0x172d41);
-  const glass = new THREE.MeshStandardMaterial({ color: 0x14304a, metalness: 0.45, roughness: 0.2, emissive: 0x123a62, emissiveIntensity: 0.42 });
-  const tipMat = matColor(0x38bdf8, 0x38bdf8, 2.6);
-  const goldMat = gold ? matArmor(0xd97706, 0xfde047) : null;
-  const paint = { hull: hullMat, belly: navyMat, trim: trimMat, glass };
-  const loft = (st, bands, tile) => { const G = loftHull(st, bands, tile || 2.2); for (const k in G) techPart(g, G[k], paint[k], 0, 0, 0); };
   const part = (geo, mat, x, y, z) => techPart(g, geo, mat, x, y, z);
-
-  // ---- the body. The wing edge W runs out from the nose tip to the hull's width at the cockpit bulkhead, then (the
-  // crank) more gently to the full span, held to the tail
-  const W = lvl >= 2 ? 1.9 : 1.76;
-  const edgeW = z => z >= H.front ? 0.06 + (3.3 - z) / (3.3 - H.front) * 1.38 : Math.min(W, 1.44 + (H.front - z) / 1.9 * (W - 1.44));
-  const hold = (z, over) => shipSec(z, Object.assign({ wB: 0.9, yB: 0.44, W: edgeW(z), yL: 0.73, yH: 0.8, wD: 1.28, yD: 0.93, wS: 1.06, yS: 1.58, wT: 0.5, yT: 2.0 }, over));
-  const body = [
-    hold(H.rear, { wS: 1.04, yS: 1.55, yT: 1.95 }),
-    hold(-1.4),
-    hold(-0.5),
-    hold(H.front),
-    shipSec(1.3, { wB: 0.7, yB: 0.46, W: edgeW(1.3), yL: 0.73, yH: 0.79, wD: 0.86, yD: 0.9, wS: 0.78, yS: 1.3, wT: 0.4, yT: 1.56 }),
-    shipSec(2.1, { wB: 0.4, yB: 0.52, W: edgeW(2.1), yL: 0.72, yH: 0.78, wD: 0.47, yD: 0.86, wS: 0.42, yS: 1.08, wT: 0.22, yT: 1.24 }),
-    shipSec(2.8, { wB: 0.18, yB: 0.6, W: edgeW(2.8), yL: 0.72, yH: 0.77, wD: 0.13, yD: 0.82, wS: 0.12, yS: 0.98, wT: 0.07, yT: 1.06 }),
-    shipSec(3.3, { wB: 0.02, yB: 0.72, W: 0.06, yL: 0.74, yH: 0.76, wD: 0.03, yD: 0.79, wS: 0.03, yS: 0.8, wT: 0.02, yT: 0.82 }),
-  ];
-  loft(body, SHIP_BANDS);
-  // the cockpit canopy: a faceted glass bubble on the nose
-  const can = (z, w, yb, yt) => ({ z, pts: [[w, yb], [w * 0.92, yb + (yt - yb) * 0.6], [w * 0.42, yt], [-w * 0.42, yt], [-w * 0.92, yb + (yt - yb) * 0.6], [-w, yb]] });
-  // (10 Dec 2026, owner: the canopy floated. Its bottom edge now sits just inside the hull's back line at each station
-  // (hull top 1.93, 1.70, 1.40, 1.18 at z 0.62, 1.05, 1.7, 2.35) instead of 0.1 to 0.25 above it)
-  loft([can(0.62, 0.08, 1.86, 2.0), can(1.05, 0.38, 1.62, 2.14), can(1.7, 0.34, 1.32, 1.9), can(2.35, 0.06, 1.10, 1.36)], ['glass', 'glass', 'glass', 'glass', 'glass', null], 1);
-  // the tail's face round the hold's opening (faces aft)
   const opening = [[-H.hb, H.floor], [H.hb, H.floor], [H.hb, H.wall], [H.ceilW, H.ceil], [-H.ceilW, H.ceil], [-H.hb, H.wall]];
   const vec2 = pts => pts.map(p => new THREE.Vector2(p[0], p[1]));
-  const rim = new THREE.Shape(vec2(body[0].pts));
-  rim.holes.push(new THREE.Path(vec2(opening)));
-  const rimGeo = new THREE.ShapeGeometry(rim);
-  rimGeo.rotateY(Math.PI);
-  part(rimGeo, navyMat, 0, 0, H.rear);
+  if (models.dropship) g.add(shipHull(lvl).clone());
+  else {   // its file is still loading: plain slabs round the hold, and the pad swaps the real ship in
+    for (const sx of [-1, 1]) part(new THREE.BoxGeometry(0.14, 1.4, 5), navyMat, sx * 1.06, 1.15, 0.2);
+    part(new THREE.BoxGeometry(2.1, 0.16, 5), navyMat, 0, 1.93, 0.2);
+    root.userData.noHull = true;
+  }
   if (!landed) part(new THREE.ExtrudeGeometry(new THREE.Shape(vec2(opening)), { depth: 0.08, bevelEnabled: false }), navyMat, 0, 0, H.rear - 0.02);   // ramp up: the tail is shut
 
-  // ---- engines: hover flames under them, thrust cones behind them (the raid drives both by name)
-  const trailHex = TEAM.trail || TEAM.glow;
+  // ---- engines: hover flames under them, thrust cones behind them (the raid drives both by name), warm exhaust
+  const trailHex = 0xff9a3c;
   const flame = (x, y, z, k) => {
     const f = new THREE.Mesh(new THREE.ConeGeometry(0.26 * k, 1.1 * k, 8), new THREE.MeshBasicMaterial({ color: trailHex, transparent: true, opacity: 0.9 }));
     f.rotation.x = Math.PI; f.position.set(x, y - 0.55 * k, z); f.name = 'flame'; f.visible = !landed; g.add(f);
@@ -2914,118 +2932,29 @@ function makeDropshipMesh(lvl, landed, raid) {
     T.material = outer.material; T.visible = false;
     g.add(T);
   };
-  // a nacelle: an octagon tube, team paint on top, dark below; a lit intake ring in front, a nozzle and ring aft
-  const nacelle = (px, py, z0, z1, r) => {
-    const sec = (z, rr) => { const pts = []; for (let i = 0; i < 8; i++) { const a = (i - 1.5) * Math.PI / 4; pts.push([px + Math.cos(a) * rr, py + Math.sin(a) * rr]); } return { z, pts }; };
-    const L = z1 - z0;
-    loft([sec(z0, r * 0.74), sec(z0 + L * 0.1, r * 0.96), sec(z0 + L * 0.6, r), sec(z1 - L * 0.12, r * 0.9), sec(z1, r * 0.7)], ['belly', 'hull', 'hull', 'hull', 'hull', 'hull', 'belly', 'belly'], 1.6);
-    part(new THREE.TorusGeometry(r * 0.62, r * 0.09, 6, 12), glowMatC, px, py, z1 + 0.01);
-    part(new THREE.CircleGeometry(r * 0.6, 10), cabinDark, px, py, z1 + 0.005);
-    // Intake splitter vane + dorsal cooling louver on each nacelle
-    part(new THREE.BoxGeometry(r * 1.12, r * 0.14, 0.10), steelMat, px, py, z1 - 0.02);
-    part(new THREE.BoxGeometry(r * 0.56, 0.07, L * 0.44), navyMat, px, py + r * 0.88, (z0 + z1) * 0.5);
-    part(new THREE.CylinderGeometry(r * 0.72, r * 0.6, 0.22, 10), steelMat, px, py, z0 - 0.09).rotation.x = Math.PI / 2;
-    const tRing = part(new THREE.TorusGeometry(r * 0.5, r * 0.08, 6, 12), glowMatC, px, py, z0 - 0.2);
-    tRing.name = 'dsThrustRing';
-    thrust(px, py, z0 - 0.22, r / 0.37);
-  };
-  const NX = 1.42, NY = 1.21, NR = 0.33;
+  // the engines stand at x = ±1.68 (yard_models.NX): a lit disc in each nozzle, thrust behind, lift jets below
+  const NX = 1.68, heat = matColor(0xffb060, 0xff7a20, 1.5);
   for (const sx of [-1, 1]) {
-    nacelle(sx * NX, NY, -2.3, -0.25, NR);
-    part(new THREE.BoxGeometry(0.12, 0.36, 0.5), hullMat, sx * NX, NY - 0.36, -1.2);   // the pod's pylon
-    flame(sx * NX, 0.72, -1.2, 0.85);   // lift jets under the wing deck
+    const disc = part(new THREE.CircleGeometry(0.17, 12), heat, sx * NX, 1.46, -2.34);
+    disc.rotation.y = Math.PI; disc.name = 'dsThrustRing';
+    thrust(sx * NX, 1.46, -2.35, 1);
+    flame(sx * NX, 1.04, -1.0, 0.85);
+    if (lvl >= 4) thrust(sx * NX, 2.04, -2.06, 0.5);   // the booster pair on top
   }
-  flame(0, 0.56, 2.0, 0.55);   // and a small one under the nose
-
-  for (const sx of [-1, 1]) {
-    part(new THREE.BoxGeometry(0.24, 0.16, 0.9), navyMat, sx * 1.3, 0.62, -0.25);
-    part(new THREE.BoxGeometry(0.07, 0.07, 0.12), tipMat, sx * 1.3, 0.62, 0.22);
-  }
-  // ---- Lv2: down-turned, lit wing tips
-  if (lvl >= 2) {
-    for (const sx of [-1, 1]) {
-      const tip = part(new THREE.BoxGeometry(0.05, 0.3, 0.8), hullMat, sx * (W + 0.01), 0.62, -1.82);
-      tip.rotation.z = sx * 0.28;
-      part(new THREE.BoxGeometry(0.06, 0.06, 0.16), tipMat, sx * (W - 0.02), 0.8, -1.38);
-    }
-  }
-  // ---- twin fins on the nacelles, canted out (taller from Lv4)
-  const finH = lvl >= 4 ? 0.74 : 0.56;
-  for (const sx of [-1, 1]) {
-    const fin = part(shipFin([[-1.45, 0], [-2.05, finH], [-2.52, finH], [-2.42, 0]], 0.07), hullMat, sx * NX, NY + NR - 0.04, 0);
-    fin.rotation.z = -sx * 0.3;
-    part(new THREE.BoxGeometry(0.09, 0.05, 0.4), tipMat, sx * (NX + Math.sin(0.3) * finH), NY + NR - 0.04 + Math.cos(0.3) * finH + 0.02, -2.3);
-  }
-
-  // ---- refits (Progressive Lv.3 / Lv.5 / Lv.7 evolution: antenna arrays, radar dishes, floodlights, reinforced plating)
-  if (lvl >= 3) {   // Lv.3: dorsal armour spine, cheek plates, and twin forward comms antenna arrays
-    part(new THREE.BoxGeometry(0.66, 0.08, 2.6), navyMat, 0, 2.03, -0.95);
-    for (const sx of [-1, 1]) {
-      part(new THREE.BoxGeometry(0.05, 0.04, 2.6), ivory, sx * 0.31, 2.08, -0.95);
-      const ch = part(new THREE.BoxGeometry(0.06, 0.34, 0.8), navyMat, sx * 1.0, 1.2, 0.95);
-      ch.rotation.z = sx * 0.2;
-      // Twin swept telemetry antennae on Lv.3+ hulls
-      const ant = part(new THREE.CylinderGeometry(0.012, 0.018, 0.56, 5), steelMat, sx * 0.28, 2.26, -1.65);
-      ant.rotation.x = -0.35;
-      part(new THREE.SphereGeometry(0.032, 5, 4), glowMatC, sx * 0.28, 2.52, -1.84);
-    }
-  }
-  if (lvl >= 4) {   // a dorsal booster pair on the shoulders
-    for (const sx of [-1, 1]) {
-      const bx = sx * 0.8, by = 1.86, br = 0.16;
-      part(new THREE.CylinderGeometry(br, br, 1.3, 8), hullMat, bx, by, -1.55).rotation.x = Math.PI / 2;
-      part(new THREE.CylinderGeometry(br * 0.55, br, 0.3, 8), steelMat, bx, by, -0.75).rotation.x = Math.PI / 2;
-      part(new THREE.TorusGeometry(br * 0.62, br * 0.14, 6, 10), glowMatC, bx, by, -2.22);
-      thrust(bx, by, -2.24, 0.5);
-    }
-  }
-  part(new THREE.CylinderGeometry(0.03, 0.04, 0.5, 6), steelMat, 0, 2.2, -0.6);
-  part(new THREE.CylinderGeometry(0.12, 0.12, 0.04, 10), navyMat, 0, 2.47, -0.6);
-  part(new THREE.SphereGeometry(0.05, 6, 4), tipMat, 0, 2.52, -0.6);
-  if (lvl >= 5) {
-    // Lv.5: sensor blade + rotating dorsal radar dish + wing-root floodlight pods
-    part(shipFin([[-0.25, 0], [-0.65, 0.32], [-0.9, 0.32], [-0.85, 0]], 0.05), steelMat, 0, lvl >= 3 ? 2.06 : 1.98, 0);
-    const rDish = new THREE.Group(); rDish.position.set(0, 2.22, -1.35); rDish.name = 'spin';
+  flame(0, 0.5, 2.0, 0.55);   // and a small one under the nose
+  if (lvl >= 5) {   // a dorsal dish that turns
+    part(new THREE.CylinderGeometry(0.03, 0.04, 0.18, 6), steelMat, 0, 2.28, -1.3);
+    const rDish = new THREE.Group(); rDish.position.set(0, 2.4, -1.3); rDish.name = 'spin';
     const dishPlate = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.08, 0.08, 10), ivory);
     dishPlate.rotation.x = 0.55; rDish.add(dishPlate);
-    const dishFeed = new THREE.Mesh(new THREE.SphereGeometry(0.045, 6, 5), glowMatC);
-    dishFeed.position.set(0, 0.08, 0.09); rDish.add(dishFeed);
+    const dishFeed = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.06, 0.1), steelMat);
+    dishFeed.position.set(0, 0.09, 0.09); rDish.add(dishFeed);
     g.add(rDish);
-    for (const sx of [-1, 1]) {
-      part(new THREE.BoxGeometry(0.14, 0.10, 0.22), steelMat, sx * 1.18, 0.88, 0.52);
-      part(new THREE.CircleGeometry(0.06, 8), navLamp, sx * 1.18, 0.88, 0.64);
-    }
   }
-  if (gold) {   // a chin turret with twin guns, and a scanner ring on the back that turns
-    part(new THREE.SphereGeometry(0.17, 8, 6), steelMat, 0, 0.5, 2.3);
-    for (const bx of [-0.07, 0.07]) part(new THREE.CylinderGeometry(0.03, 0.04, 0.5, 6), steelMat, bx, 0.47, 2.56).rotation.x = Math.PI / 2;
-    part(new THREE.CylinderGeometry(0.04, 0.05, 0.3, 6), steelMat, 0, 2.18, -1.75);
-    // a tilted ring: the pads turn 'spin' parts about y, so it sweeps like a scanner
-    const ringGeo = new THREE.TorusGeometry(0.22, 0.035, 6, 14);
-    ringGeo.rotateX(Math.PI / 2 - 0.55);
-    const dish = new THREE.Mesh(ringGeo, matColor(0xfde047, 0xffd23a, 2.2));
-    dish.position.set(0, 2.36, -1.75); dish.name = 'spin'; g.add(dish);
-  }
-  if (lvl >= 7) {   // Lv.7: canards + heavy reinforced nose/shoulder armor plating
-    for (const sx of [-1, 1]) {
-      const c = part(shipPlate([[0, 0.2], [0.5, -0.12], [0.5, -0.28], [0, -0.3]].map(p => [p[0] * sx, p[1]]), 0.04), hullMat, sx * 0.92, 0.84, 1.62);
-      c.rotation.z = -sx * 0.08;
-      const plate = part(new THREE.BoxGeometry(0.12, 0.28, 1.65), ivory, sx * 1.16, 1.38, -0.92);
-      plate.rotation.z = -sx * 0.34;
-      part(new THREE.BoxGeometry(0.06, 0.14, 1.45), trimMat, sx * 1.22, 1.38, -0.92).rotation.z = -sx * 0.34;
-    }
-  }
-  if (lvl >= 8) {   // a missile on each wing tip, and lit leading edges on the wing's outer crank
-    for (const sx of [-1, 1]) {
-      const mx = sx * (W - 0.01), my = 0.91;
-      part(new THREE.CylinderGeometry(0.06, 0.06, 1.0, 8), steelMat, mx, my, -1.6).rotation.x = Math.PI / 2;
-      part(new THREE.ConeGeometry(0.06, 0.24, 8), goldMat, mx, my, -0.98).rotation.x = Math.PI / 2;
-      part(new THREE.BoxGeometry(0.03, 0.16, 0.22), goldMat, mx, my + 0.08, -2.0);
-      part(new THREE.BoxGeometry(0.05, 0.08, 0.5), steelMat, mx, 0.83, -1.6);
-      const zA = H.front, zB = -1.4, len = Math.hypot(W - 1.44, zA - zB);
-      const le = part(new THREE.BoxGeometry(0.04, 0.04, len), glowMatC, sx * ((1.44 + W) / 2 + 0.015), 0.77, (zA + zB) / 2);
-      le.rotation.y = -sx * Math.atan2(W - 1.44, zA - zB);
-    }
+  if (lvl >= 6) {   // a bar radar on a short mast
+    part(new THREE.CylinderGeometry(0.035, 0.045, 0.3, 6), steelMat, 0, 2.14, -2.0);
+    const bar = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.07, 0.11), matArmor(0xd97706));
+    bar.position.set(0, 2.33, -2.0); bar.name = 'spin'; bar.castShadow = true; g.add(bar);
   }
 
   if (landed) {
@@ -3045,19 +2974,15 @@ function makeDropshipMesh(lvl, landed, raid) {
     part(new THREE.ExtrudeGeometry(new THREE.Shape(vec2(opening)), { depth: 0.06, bevelEnabled: false }), cabinDark, 0, 0, H.front - 0.06);
     part(new THREE.BoxGeometry(H.ceilW * 1.6, 0.05, 0.08), navLamp, 0, H.ceil - 0.06, H.rear + 0.12);
     // ---- landing gear: a nose leg and two mains, each with hydraulic damper collar, foot pad and an open bay door
-    const leg = new THREE.CylinderGeometry(0.05, 0.06, 1, 6), foot = new THREE.CylinderGeometry(0.16, 0.18, 0.06, 8);
-    const damper = new THREE.CylinderGeometry(0.078, 0.078, 0.14, 8);
-    for (const [x, z, h] of [[0, 1.75, 0.5], [-0.6, -1.2, 0.46], [0.6, -1.2, 0.46]]) {
+    const leg = new THREE.CylinderGeometry(0.09, 0.1, 1, 8), foot = new THREE.CylinderGeometry(0.24, 0.28, 0.08, 8);
+    const damper = new THREE.CylinderGeometry(0.135, 0.135, 0.16, 8);
+    for (const [x, z, h] of [[0, 1.85, 0.52], [-0.74, -1.25, 0.48], [0.74, -1.25, 0.48]]) {
       const s = part(leg, steelMat, x, h / 2, z); s.scale.y = h;
       part(damper, navyMat, x, h * 0.36, z);
-      part(foot, navyMat, x, 0.03, z);
-      part(new THREE.BoxGeometry(0.24, 0.035, 0.28), steelMat, x, 0.018, z);
-      part(new THREE.BoxGeometry(0.14, 0.09, 0.18), steelMat, x, h * 0.55, z + 0.04);
-      part(new THREE.BoxGeometry(0.03, 0.2, 0.4), navyMat, x + (x ? Math.sign(x) * 0.14 : 0.12), h - 0.08, z);
-    }
-    // Beveled dorsal armor ribs across the cargo hold roof for crisp studio silhouette
-    for (const rz of [-1.85, -1.15, -0.45]) {
-      part(new THREE.BoxGeometry(0.92, 0.055, 0.14), steelMat, 0, 1.98, rz);
+      part(foot, navyMat, x, 0.04, z);
+      part(new THREE.BoxGeometry(0.36, 0.045, 0.46), steelMat, x, 0.022, z);
+      part(new THREE.BoxGeometry(0.22, 0.12, 0.28), steelMat, x, h * 0.66, z + 0.05);
+      part(new THREE.BoxGeometry(0.05, 0.26, 0.56), navyMat, x + (x ? Math.sign(x) * 0.22 : 0.19), h - 0.1, z);
     }
   }
 
@@ -3072,7 +2997,7 @@ function makeDropshipMesh(lvl, landed, raid) {
     bay.u.bayMin.value.set(-H.hb * g.scale.x, H.floor * g.scale.y, entryZ);
     bay.u.bayMax.value.set(H.hb * g.scale.x, H.ceil * g.scale.y, frontZ);
     bay.u.bayStrip.value.set(H.ceilW * 0.8 * g.scale.x, (H.ceil - 0.06) * g.scale.y, (H.rear + 0.12) * g.scale.z);
-    for (const m of [hullMat, navyMat, steelMat, ivory, cabinDark]) bayShade(m, bay);
+    for (const m of [navyMat, steelMat, ivory, cabinDark]) bayShade(m, bay);
     root.userData.bay = bay;
     const ramp = new THREE.Mesh(
       new THREE.BoxGeometry(H.hb * 1.84, 0.08, Math.hypot(entryZ - footZ, floorY - footY) + 0.12),
@@ -3129,17 +3054,6 @@ function detailSignalBuilding(g, id, accent) {
     }
     cylinder(0.025, 0.04, 1.15, metal, -1.35, 2.65, -0.95);
     box(0.10, 0.10, 0.10, accent, -1.35, 3.24, -0.95);
-  } else if (id === 'hangar') {
-    for (const side of [-1, 1]) {
-      const x = side * 2.57;
-      box(0.84, 0.14, 0.69, metal, x, 0.15, 1.48);
-      box(0.65, 0.37, 0.43, shell, x, 0.36, 1.48);
-      box(0.48, 0.07, 0.18, accent, x, 0.58, 1.51);
-      box(0.52, 0.12, 0.08, brass, x, 0.36, 1.73);
-      // Angled guidance antenna + exhaust louver housing
-      cylinder(0.022, 0.035, 0.72, metal, x + side * 0.22, 0.82, 1.32);
-    }
-    for (const x of [-0.88, -0.44, 0.44, 0.88]) box(0.13, 0.045, 0.43, metal, x, 0.21, 2.34);
   } else if (id === 'refinery') {
     const hose = cylinder(0.082, 0.082, 1.55, brass, 0, 0.69, 1.74);
     hose.rotation.z = Math.PI / 2;
@@ -3153,16 +3067,6 @@ function detailSignalBuilding(g, id, accent) {
     }
     box(0.44, 0.40, 0.33, shell, 0, 0.49, 1.98);
     box(0.29, 0.11, 0.045, accent, 0, 0.56, 2.17);
-  } else if (id === 'lab') {
-    for (const a of [0.24, 2.33, 4.43]) {
-      const x = Math.cos(a) * 1.84, z = Math.sin(a) * 1.84;
-      cylinder(0.29, 0.34, 0.20, metal, x, 0.27, z);
-      cylinder(0.16, 0.23, 0.72, shell, x, 0.67, z);
-      cylinder(0.20, 0.20, 0.10, accent, x, 0.90, z);
-      cylinder(0.085, 0.17, 0.26, metal, x, 1.12, z);
-      // Telemetry needle spire on each collector pylon
-      cylinder(0.018, 0.028, 0.58, metal, x, 1.52, z);
-    }
   } else if (id === 'dome') {
     for (const side of [-1, 1]) {
       const x = side * 1.36;
@@ -3174,16 +3078,6 @@ function detailSignalBuilding(g, id, accent) {
     box(0.96, 0.74, 0.63, shell, 0, 0.65, 2.17);
     box(0.68, 0.48, 0.08, inset, 0, 0.64, 2.51);
     box(0.55, 0.095, 0.08, accent, 0, 0.75, 2.56);
-  } else if (id === 'hq') {
-    // Low access consoles bracket Forward Command's existing entry stairs.
-    for (const side of [-1, 1]) {
-      const x = side * 2.13;
-      box(0.66, 0.14, 0.64, metal, x, 0.20, 3.54);
-      box(0.42, 0.49, 0.45, shell, x, 0.42, 3.54);
-      box(0.51, 0.18, 0.49, metal, x, 0.71, 3.54).rotation.x = 0.19;
-      box(0.35, 0.037, 0.24, accent, x, 0.81, 3.56).rotation.x = 0.19;
-      box(0.26, 0.12, 0.052, brass, x, 0.45, 3.79);
-    }
   }
   if (dst !== g) { mergeStaticByMaterial(dst); g.add(dst); }
 }
@@ -3734,16 +3628,14 @@ function makeRoleTurretMesh(role) {
     const hole = new THREE.Mesh(new THREE.CircleGeometry(r * 0.62, 12), bore); hole.position.set(o.position.x, o.position.y, end + 0.012);
     o.parent.add(ring, hole); o.name = ''; o.material = dark;
   }
-  // a heavier foot than the rig's plain drum: four braces and a hazard collar, as on the turret it replaces
-  const brace = new THREE.BoxGeometry(0.34, 0.34, 0.42), gun = matArmor(0x8196a5);
-  for (const [sx, sz] of [[-1, -1], [-1, 1], [1, -1], [1, 1]]) techPart(g, brace, gun, sx * 0.84, 0.36, sz * 0.64).rotation.y = sx * sz * 0.6;
-  const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.90, 1.02, 0.17, 12), matHazard(0.55, 0.25)); collar.position.y = 0.90; g.add(collar);
+  // 1.1.0: the rig stands on its bare drum; what is bolted round it grows with its Mk (turretKit)
   if (role === 'arc') { const c = own.size ? [...own.values()].find(m => m.emissiveIntensity > 0.5) : null; if (c) ud.lamp = c; }
   ud.lamps = [...own.values()].filter(m => m.emissiveIntensity > 0.5); ud.lampE = ud.lamps.map(m => m.emissiveIntensity);
   const out = mergeStaticByMaterial(solidShadows(g));
   out.userData = ud; ud.heads = out.getObjectByName('turretHead'); ud.bars = out.getObjectByName('turretBarrels');
   const hitT = new THREE.Mesh(_turHitGeo || (_turHitGeo = markShared(new THREE.CylinderGeometry(0.9, 0.9, 2.2, 10))), _uHitMat || (_uHitMat = markShared(new THREE.MeshBasicMaterial({ visible: false }))));
   hitT.position.y = 1.1; hitT.userData.turretHit = true; out.add(hitT);
+  setTurretKit(out, 1);   // the bare starter frame, until its level says more
   return out;
 }
 const makeHomeTurretMesh = () => makeRoleTurretMesh('autocannon');
@@ -4242,12 +4134,13 @@ function attachHubSmelter(g, isNew) {
   });
 }
 // The worker (the Founder, 24 Dec 2026: "I don't really want them to be trucks"). One frame does every job: a low
-// four-legged porter with a single lens under a hard hat, a drill under its chin and an open cradle on its back. It
-// carries ore as a Hauler and a power cell as a Cell Runner, and builds as a Rigger. +z is forward.
+// four-legged porter with a single lens under a hard hat, a drill under its chin and an armoured power pack on its back.
+// It carries ore on the drill, held by two prongs (ruling 508-E), a power cell in the pack's saddle as a Cell Runner,
+// and builds as a Rigger. +z is forward.
 const BOT_LEGS = [[-1, 1], [1, 1], [-1, -1], [1, -1]];   // [side, fore or aft]
 const BOT_HIP = [0.15, 0.24, 0.17];                       // where a leg joins: out to the side, up, fore/aft
 const BOT_DRILL_AT = new THREE.Vector3(0, 0.19, 0.42);
-const BOT_CELL_AT = new THREE.Vector3(0, 0.45, -0.17);
+const BOT_CELL_AT = new THREE.Vector3(0, 0.495, -0.13);   // in the saddle of the back pack
 const BOT_STRIDE = 0.52;                                  // ground covered in one full step cycle
 function botBodyRig() {
   const g = new THREE.Group();
@@ -4257,17 +4150,26 @@ function botBodyRig() {
   const can = (rt, rb, h, n, m, x, y, z) => techPart(g, new THREE.CylinderGeometry(rt, rb, h, n), m, x, y, z);
   techPart(g, new THREE.CylinderGeometry(0.17, 0.17, 0.44, 8).rotateY(Math.PI / 8).rotateX(Math.PI / 2).scale(1, 0.62, 1), team, 0, 0.27, -0.03);   // hull
   box(0.2, 0.1, 0.06, ice, 0, 0.26, 0.2);                                                   // chest plate
-  box(0.3, 0.035, 0.34, dark, 0, 0.375, -0.16);                                             // cradle floor
+  const amber = matColor(0xffc64a, 0xb45309, 0.35);
+  box(0.28, 0.085, 0.3, team, 0, 0.397, -0.145);                                            // back pack: the reactor housing
+  box(0.2, 0.012, 0.22, dark, 0, 0.444, -0.13);                                             // its saddle
+  box(0.26, 0.065, 0.12, dark, 0, 0.39, -0.315).rotation.x = -0.5;                          // sloped counterweight
+  box(0.1, 0.02, 0.02, lens, 0, 0.38, -0.372);                                              // reactor light
   for (const sx of [-1, 1]) {
-    box(0.03, 0.03, 0.37, ice, sx * 0.165, 0.475, -0.16);                                   // cradle rail
-    for (const z of [0, -0.32]) box(0.035, 0.13, 0.035, steel, sx * 0.162, 0.42, z);
+    box(0.055, 0.075, 0.22, team, sx * 0.172, 0.432, -0.13);                                // armoured cheek
+    box(0.057, 0.016, 0.2, amber, sx * 0.172, 0.476, -0.13);                                // caution trim
+    can(0.032, 0.04, 0.085, 8, steel, sx * 0.075, 0.468, -0.29);                            // coolant stack
+    can(0.022, 0.022, 0.012, 8, lens, sx * 0.075, 0.515, -0.29);
+    box(0.028, 0.036, 0.2, steel, sx * 0.135, 0.175, 0.43).rotation.y = -sx * 0.08;         // ore prong beside the drill
+    box(0.034, 0.075, 0.035, team, sx * 0.128, 0.19, 0.545);                                // its claw
+    box(0.1, 0.03, 0.035, dark, sx * 0.09, 0.185, 0.33);                                    // its root on the drill arm
     box(0.02, 0.04, 0.14, lens, sx * 0.172, 0.29, -0.06);                                   // side lamp
     box(0.05, 0.04, 0.02, lens, sx * 0.08, 0.28, -0.258);                                   // rear lamp
     for (const fz of [-1, 1]) can(0.052, 0.052, 0.075, 8, steel, sx * BOT_HIP[0], BOT_HIP[1], fz * BOT_HIP[2]);   // hip sockets
     box(0.04, 0.04, 0.2, steel, sx * 0.07, 0.2, 0.27);                                      // drill arm
   }
-  box(0.33, 0.07, 0.03, steel, 0, 0.405, -0.335);
-  box(0.33, 0.05, 0.03, steel, 0, 0.395, 0.015);
+  can(0.007, 0.007, 0.17, 6, steel, 0.13, 0.55, -0.27);                                     // stub antenna
+  box(0.022, 0.022, 0.022, lens, 0.13, 0.64, -0.27);
   box(0.07, 0.11, 0.07, steel, 0, 0.375, 0.17).rotation.x = 0.4;                             // neck
   techPart(g, new THREE.IcosahedronGeometry(0.095, 0), dark, 0, 0.445, 0.22);                // head
   techPart(g, new THREE.SphereGeometry(0.11, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2), ice, 0, 0.47, 0.22);   // hard hat
@@ -4424,8 +4326,8 @@ const QUEUE_GAP = 1.0, DRIVE_OUT_T = 0.8, DRIVE_SPEED = 4.0;
 // Cell Runners: when each one first walked out of its station's door (keyed by station and slot), so a hire shows at once
 let runnersStarted = false, runnerStationSig = '';
 const runnerStart = new Map();
-const HAUL_CARGO_AT = new THREE.Vector3(0, 0.42, -0.19);   // the load's seat in the cradle
-// A thrown load: move p (the cradle's spot, updated in place) toward a point inside a building, over a little arc.
+const HAUL_CARGO_AT = new THREE.Vector3(0, 0.215, 0.545);   // the load's seat: on the drill, between the prongs
+// A thrown load: move p (the load's spot on the drill, updated in place) toward a point inside a building, over a little arc.
 // Returns the size to draw it at, shrinking as it goes in.
 const botSound = (name, x, z) => { const sfx = window.SFX; if (sfx && sfx.world) sfx.world(name, x, z); };   // window.SFX: see frameBase
 function botToss(p, x, y, z, f) {
@@ -4434,7 +4336,7 @@ function botToss(p, x, y, z, f) {
   p.y += (y - p.y) * e + Math.sin(Math.PI * f) * 0.55;
   return 1 - 0.7 * e;
 }
-function makeHaulerMesh() {   // menu icon: a worker with ore in its cradle
+function makeHaulerMesh() {   // menu icon: a worker with ore on its drill
   const m = makeBotMesh(null), K = haulKit();
   const load = new THREE.Mesh(K.cargoGeo, K.cargoMat);
   load.position.copy(HAUL_CARGO_AT); load.scale.setScalar(1.1); m.bot.g.add(load);
@@ -4456,7 +4358,7 @@ function haulKit() {
   // a sibling of the unit material, so instanced yard parts and plain units don't swap shader variants all frame
   const um = unitMaterials().base, mat = um.clone();
   mat.onBeforeCompile = um.onBeforeCompile; mat.customProgramCacheKey = um.customProgramCacheKey;
-  // Clustered glowing amber/gold ore chunks carried visibly in the Hauler hopper
+  // Clustered glowing amber/gold ore chunks carried on the Hauler's drill
   const makeOreClusterGeo = () => {
     const chunks = [
       new THREE.DodecahedronGeometry(0.115, 0).scale(1.25, 0.78, 1.15).translate(0, 0, 0),
@@ -4594,6 +4496,23 @@ function routeHaulPath(ax, az, bx, bz, obs) {
   out.push(raw[raw.length - 1]);
   return out;
 }
+// A Hauler's own footing (ruling 508). Its lane is drawn up to 0.36 to one side of the routed line and it is 0.58 wide, so it
+// keeps that much beyond a turret's outer bunker wall (1.77 from the middle) and beyond a street lamp's foot.
+const HAUL_TURRET_R = 2.45, HAUL_POLE_R = 0.8;
+// The lane from a to b. A wall that reaches over one of the two ends is drawn in to just short of it, not dropped, and when
+// the wide rounds leave no way through at all the buildings' own footprints (tight) are used.
+function routeHaulerLane(ax, az, bx, bz, wide, tight) {
+  const fit = [];
+  for (const o of wide) {
+    const r = Math.min(o[2], Math.min(Math.hypot(ax - o[0], az - o[1]), Math.hypot(bx - o[0], bz - o[1])) - 0.08);
+    if (r > 0.3) fit.push(r === o[2] ? o : [o[0], o[1], r]);
+  }
+  const path = routeHaulPath(ax, az, bx, bz, fit);
+  if (path.length > 2) return path;
+  const vx = bx - ax, vz = bz - az, l2 = vx * vx + vz * vz || 1;
+  const blocked = fit.some(o => { const k = Math.max(0, Math.min(1, ((o[0] - ax) * vx + (o[1] - az) * vz) / l2)); return Math.hypot(ax + vx * k - o[0], az + vz * k - o[1]) < o[2]; });
+  return blocked ? routeHaulPath(ax, az, bx, bz, tight) : path;
+}
 // Build (or rebuild) the elevated steel Alloy Ingot Conveyor Bridge from the Extraction Hub's smelter to Forward Command
 // (or the outpost relay). Sits at y ~1.85 m (home) / ~1.5..1.75 m (outpost) so boarding troops and Haulers pass underneath.
 // one conveyor mouth, facing +z of its own frame (toward the belt): o.w and o.h are the opening, o.front and o.back its
@@ -4620,31 +4539,81 @@ function chuteMouth(parent, at, yaw, o, m) {
   const visor = part(new THREE.BoxGeometry(outer + 0.05, 0.055, 0.2), m.frame, 0, top + 0.035, o.front + 0.07);
   visor.rotation.x = 0.42;                                                                                    // the hood over the lip
   part(new THREE.BoxGeometry(outer + 0.06, 0.028, 0.03), m.trim, 0, top + 0.0, o.front + 0.168);              // hazard edge
+  if (o.flange) {   // the plate that bolts the chute into its wall
+    part(new THREE.BoxGeometry(outer + 0.22, top + 0.22, 0.08), m.cap, 0, top / 2 - 0.02, o.back - 0.1);
+    part(new THREE.BoxGeometry(outer + 0.22, 0.045, 0.03), m.trim, 0, top + 0.08, o.back - 0.05);
+    for (const s of [-1, 1]) for (const y of [0.04, top * 0.9]) part(new THREE.BoxGeometry(0.05, 0.05, 0.03), m.frame, s * (outer / 2 + 0.06), y, o.back - 0.05);
+  }
   mergeStaticByMaterial(g);   // one draw per material, as the old blocks were
   parent.add(g);
   return g;
 }
+// 1.1.0 (Founder): the conveyor runs square to both buildings, never on a slant. It leaves a wall of the Hub and enters a
+// chute in a wall of Forward Command (or the outpost relay) in one straight run, or with right-angle turns when the Hub has
+// been moved off that line. With no clean square run it is left out.
+const CONV_HUB_END = 0.42, CONV_HQ_END = 0.54;   // how far each mouth's middle stands out from its wall
+function hubConveyorRoute(hx, hz, outpost, obs) {
+  // a face: its outward normal (nx, nz), where its wall is along that axis, and where along the wall a chute may sit
+  const face = (nx, nz, wall, lo, hi) => ({ nx, nz, wall, lo, hi });
+  const both = (nz, wall, a, b) => [face(0, nz, wall, -b, -a), face(0, nz, wall, a, b)];
+  const H = outpost
+    ? [face(0, 1, 1.56, -1.3, 1.3), face(0, -1, -1.45, -1.3, 1.3), face(1, 0, 1.8, -0.8, 0.3), face(-1, 0, -1.8, -0.8, 0.3)]
+    : [...both(1, 3.7, 2.3, 2.34), ...both(-1, -3.7, 2.55, 2.7), face(1, 0, 4.0, -1.1, 1.1), face(-1, 0, -4.0, -1.1, 1.1)];
+  const U = [face(0, -1, hz - 1.48, hx - 0.9, hx + 0.9), face(0, 1, hz + 0.47, hx - 1.0, hx + 0.2),
+    face(1, 0, hx + 1.55, hz - 0.75, hz - 0.25), face(-1, 0, hx - 2.12, hz + 0.04, hz + 0.54)];
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  // the mouth on face f at `lat` along the wall, `out` off it
+  const at = (f, lat, out) => f.nz ? [lat, f.wall + f.nz * out] : [f.wall + f.nx * out, lat];
+  const hqR = outpost ? [-1.8, 1.8, -1.45, 1.56] : [-4, 4, -3.7, 3.7], hubR = [hx - 2.12, hx + 1.55, hz - 1.48, hz + 0.47];
+  // does a square segment cross a rectangle [x0, x1, z0, z1], or come inside a circle [x, z, r]?
+  const crosses = (a, b, r) => Math.max(a[0], b[0]) > r[0] + 0.05 && Math.min(a[0], b[0]) < r[1] - 0.05 && Math.max(a[1], b[1]) > r[2] + 0.05 && Math.min(a[1], b[1]) < r[3] - 0.05;
+  const hits = (a, b, o) => Math.hypot(clamp(o[0], Math.min(a[0], b[0]), Math.max(a[0], b[0])) - o[0], clamp(o[1], Math.min(a[1], b[1]), Math.max(a[1], b[1])) - o[1]) < o[2];
+  let best = null;
+  const offer = (pts, hf, uf) => {
+    let len = 0;
+    for (let i = 1; i < pts.length; i++) {
+      const a = pts[i - 1], b = pts[i], l = Math.abs(b[0] - a[0]) + Math.abs(b[1] - a[1]);
+      if (l < (pts.length > 2 ? 0.75 : 0.15)) return;
+      if (crosses(a, b, hqR) || (i > 1 && crosses(a, b, hubR))) return;
+      if (obs.some(o => hits(a, b, o))) return;
+      len += l;
+    }
+    const score = (pts.length - 2) * 6 + len;
+    if (!best || score < best.score) best = { pts, score, hub: uf, hq: hf };
+  };
+  for (const u of U) for (const h of H) {
+    if (u.nx === -h.nx && u.nz === -h.nz) {   // facing each other: straight across, or a jog of two right angles
+      // in line if the two walls' chute spots overlap at all
+      const q = clamp(u.nz ? hx : (u.lo + u.hi) / 2, h.lo, h.hi), p = clamp(q, u.lo, u.hi);
+      const a = at(u, p, CONV_HUB_END), b = at(h, q, CONV_HQ_END), gap = u.nz ? (a[1] - b[1]) * h.nz : (a[0] - b[0]) * h.nx;
+      if (gap < (Math.abs(p - q) < 0.01 ? 0.15 : 0.45)) continue;
+      if (Math.abs(p - q) < 0.01) offer([a, b], h, u);
+      else {
+        const mid = u.nz ? (a[1] + b[1]) / 2 : (a[0] + b[0]) / 2;
+        offer(u.nz ? [a, [p, mid], [q, mid], b] : [a, [mid, p], [mid, q], b], h, u);
+      }
+    } else if (u.nx * h.nx + u.nz * h.nz === 0) {   // square to each other: one right-angle turn
+      const q = clamp(h.nz ? hx : hz, h.lo, h.hi), p = clamp(h.nz ? 0 : 0, u.lo, u.hi);
+      const a = at(u, p, CONV_HUB_END), b = at(h, q, CONV_HQ_END), c = u.nx ? [b[0], a[1]] : [a[0], b[1]];
+      if ((c[0] - a[0]) * u.nx + (c[1] - a[1]) * u.nz < 0.45 || (c[0] - b[0]) * h.nx + (c[1] - b[1]) * h.nz < 0.45) continue;
+      offer([a, c, b], h, u);
+    }
+  }
+  return best;
+}
+window.SNSConveyor = hubConveyorRoute;   // the wall rules keep off the drawn belt (basedef_v2.js)
 function buildHubConveyor(Y, refPos, routeObs, outpost) {
   if (Y.conv) { Y.g.remove(Y.conv.g); disposeTree(Y.conv.g); Y.conv = null; }
   if (!refPos) return;
-  const hx = refPos.x, hz = refPos.z, dist = Math.hypot(hx, hz) || 1;
-  const ux = -hx / dist, uz = -hz / dist;   // Hub -> HQ direction
-  const startR = 2.52, endR = outpost ? 2.25 : 4.68;
-  if (dist <= startR + endR + 0.35) return;
-  const sx = hx + ux * startR, sz = hz + uz * startR;
-  const ex = -ux * endR, ez = -uz * endR;
-  // Route around any other building sitting directly between the Hub and HQ
+  const hx = refPos.x, hz = refPos.z;
   const convObs = routeObs.filter(o => Math.hypot(o[0], o[1]) > 0.5 && Math.hypot(o[0] - hx, o[1] - hz) > 0.5);
-  const pts2 = routeHaulPath(sx, sz, ex, ez, convObs);
-  const yStart = outpost ? 1.72 : 1.88, yEnd = outpost ? 1.46 : 1.88;
+  const route = hubConveyorRoute(hx, hz, outpost, convObs);
+  if (!route) return;
+  const beltY = outpost ? 1.3 : 1.72;
+  const pts = route.pts.map(p => [p[0], beltY, p[1]]);
   const cum = [0];
-  for (let i = 1; i < pts2.length; i++) cum.push(cum[i - 1] + Math.hypot(pts2[i][0] - pts2[i - 1][0], pts2[i][1] - pts2[i - 1][1]));
+  for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][2] - pts[i - 1][2]));
   const totalLen = cum[cum.length - 1];
-  if (totalLen < 0.5) return;
-  const pts = pts2.map((p, i) => {
-    const f = cum[i] / totalLen;
-    return [p[0], yStart + (yEnd - yStart) * f, p[1]];
-  });
 
   const cg = new THREE.Group();
   cg.name = 'hubConveyor';
@@ -4652,17 +4621,17 @@ function buildHubConveyor(Y, refPos, routeObs, outpost) {
   const hoodGlow = new THREE.MeshStandardMaterial({ color: 0x140a14, emissive: 0xc04a8a, emissiveIntensity: 0.4, roughness: 0.8, metalness: 0.05 });
   const recvGlow = hoodGlow.clone();
 
-  // Deck segments, guard rails, hazard trims and end/corner support pylons
+  // Deck segments, guard rails, hazard trims, square corner plates and support pylons
+  const TURN = 0.34;   // a segment stops this short of a turn; the corner plate takes over
   for (let i = 0; i < pts.length - 1; i++) {
     const a = pts[i], b = pts[i + 1];
-    const dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2];
-    const hLen = Math.hypot(dx, dz), segLen = Math.hypot(dx, dy, dz);
+    const dx = b[0] - a[0], dz = b[2] - a[2];
+    const full = Math.hypot(dx, dz), cut0 = i > 0 ? TURN : 0, cut1 = i < pts.length - 2 ? TURN : 0;
+    const segLen = full - cut0 - cut1;
     if (segLen < 0.05) continue;
-    const seg = new THREE.Group();
-    seg.position.set((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2);
-    seg.rotation.order = 'YXZ';
+    const seg = new THREE.Group(), mid = (cut0 + segLen / 2) / full;
+    seg.position.set(a[0] + dx * mid, a[1], a[2] + dz * mid);
     seg.rotation.y = Math.atan2(dx, dz);
-    seg.rotation.x = -Math.atan2(dy, hLen);
     // Steel truss bed + dark conveyor belt + side safety rails + amber hazard edges
     techPart(seg, new THREE.BoxGeometry(0.68, 0.12, segLen + 0.14), dark, 0, -0.06, 0);
     techPart(seg, new THREE.BoxGeometry(0.48, 0.04, segLen + 0.08), belt, 0, 0.02, 0);
@@ -4678,31 +4647,34 @@ function buildHubConveyor(Y, refPos, routeObs, outpost) {
     }
     cg.add(seg);
   }
-  // Support pylons at both ends and at any bend (leaving the main centre span completely open for troops & Haulers!)
-  // the pylon stands on the ground under it; the deck (y) stays at its height
+  // The ends rest in their wall chutes. Pylons stand under each turn and under a long run; the deck (y) stays level
   const addPylon = (x, y, z) => {
     const gy = ambGroundY(x, z), h = Math.max(0.2, y - gy - 0.06);
     techPart(cg, new THREE.BoxGeometry(0.56, 0.14, 0.56), dark, x, gy + 0.11, z);
     techPart(cg, new THREE.CylinderGeometry(0.11, 0.15, h, 8), steel, x, gy + 0.08 + h * 0.5, z);
     techPart(cg, new THREE.BoxGeometry(0.74, 0.12, 0.46), dark, x, y - 0.12, z);
   };
-  addPylon(pts[0][0], pts[0][1], pts[0][2]);
-  addPylon(pts[pts.length - 1][0], pts[pts.length - 1][1], pts[pts.length - 1][2]);
-  for (let i = 1; i < pts.length - 1; i++) addPylon(pts[i][0], pts[i][1], pts[i][2]);
-  if (pts.length === 2 && totalLen > 7.5) {
-    // Only add an intermediate pylon if a custom relocated Hub is very far from HQ
-    const nMid = Math.floor(totalLen / 6.5);
-    for (let k = 1; k <= nMid; k++) {
-      const f = k / (nMid + 1);
-      addPylon(pts[0][0] + (pts[1][0] - pts[0][0]) * f, pts[0][1] + (pts[1][1] - pts[0][1]) * f, pts[0][2] + (pts[1][2] - pts[0][2]) * f);
-    }
+  for (let i = 1; i < pts.length - 1; i++) {   // a square corner: plate, belt, rails on its two outer edges
+    const [x, y, z] = pts[i], p = pts[i - 1], n = pts[i + 1];
+    techPart(cg, new THREE.BoxGeometry(0.7, 0.12, 0.7), dark, x, y - 0.06, z);
+    techPart(cg, new THREE.BoxGeometry(0.5, 0.04, 0.5), belt, x, y + 0.022, z);
+    // outer edges: the far side from where each neighbour lies
+    const ox = -Math.sign((p[0] - x) + (n[0] - x)), oz = -Math.sign((p[2] - z) + (n[2] - z));
+    techPart(cg, new THREE.BoxGeometry(0.065, 0.16, 0.7), steel, x + ox * 0.31, y + 0.04, z);
+    techPart(cg, new THREE.BoxGeometry(0.7, 0.16, 0.065), steel, x, y + 0.042, z + oz * 0.31);
+    techPart(cg, new THREE.BoxGeometry(0.11, 0.24, 0.11), dark, x + ox * 0.31, y + 0.07, z + oz * 0.31);
+    addPylon(x, y, z);
+  }
+  for (let i = 0; i < pts.length - 1; i++) {
+    const a = pts[i], b = pts[i + 1], n = Math.floor(Math.hypot(b[0] - a[0], b[2] - a[2]) / 4.2);
+    for (let k = 1; k <= n; k++) { const f = k / (n + 1); addPylon(a[0] + (b[0] - a[0]) * f, beltY, a[2] + (b[2] - a[2]) * f); }
   }
 
-  // Both ends are recessed mouths (ruling 452): the bars come out of the dark throat of the Smelter and slide into the
-  // HQ's, past cheek walls and under an overhanging visor; the glow sits on the back plate, deep inside
+  // Both ends are recessed mouths (ruling 452) on a flange bolted to the wall: the bars come out of the dark throat of
+  // the Smelter and slide into Forward Command's; the glow sits on the back plate, deep inside
   const last = pts[pts.length - 1], prev = pts[pts.length - 2];
-  chuteMouth(cg, pts[0], Math.atan2(pts[1][0] - pts[0][0], pts[1][2] - pts[0][2]), { w: 0.46, h: 0.38, front: 0.22, back: -0.34, side: 0.09 }, { frame: dark, cap: steel, trim: warn, glow: hoodGlow });
-  chuteMouth(cg, last, Math.atan2(prev[0] - last[0], prev[2] - last[2]), { w: 0.52, h: 0.44, front: 0.2, back: -0.46, side: 0.13 }, { frame: steel, cap: dark, trim: warn, glow: recvGlow });
+  chuteMouth(cg, pts[0], Math.atan2(pts[1][0] - pts[0][0], pts[1][2] - pts[0][2]), { w: 0.46, h: 0.38, front: 0.14, back: -0.34, side: 0.09, flange: 1 }, { frame: dark, cap: steel, trim: warn, glow: hoodGlow });
+  chuteMouth(cg, last, Math.atan2(prev[0] - last[0], prev[2] - last[2]), { w: 0.52, h: 0.44, front: 0.16, back: -0.46, side: 0.13, flange: 1 }, { frame: steel, cap: dark, trim: warn, glow: recvGlow });
 
   // Instanced refined Alloy ingots riding along the belt (1 draw call!)
   const maxIngots = 18;
@@ -4784,7 +4756,7 @@ function bayY(x, z) {
 // line, then along the lane to its cutting spot
 function fabExitPath(Y, A) {
   const pad = fabPadAt(Y);
-  const clear = q => !(Y.fp || []).some(f => {
+  const clear = q => !(Y.haulFp || Y.fp || []).some(f => {
     const dx = q[0] - pad.x, dz = q[1] - pad.z, d2 = dx * dx + dz * dz || 1;
     const h = Math.max(0, Math.min(1, ((f[0] - pad.x) * dx + (f[1] - pad.z) * dz) / d2));
     return Math.hypot(pad.x + dx * h - f[0], pad.z + dz * h - f[1]) < f[2];
@@ -4821,41 +4793,29 @@ function makeFabPad(haulerGeo) {
   return { g, holo, holoMat, scan };
 }
 
-// This base's own lay of its Alloy field (looks only): a bowed crescent, a broken double seam or ragged pockets, each
-// clump moved in or out from the relay by under half a metre. A move is taken only as far as it leaves the Haulers the
-// room the rules gave them: cutting spots no nearer each other, and no nearer a neighbouring clump.
+// This base's own lay of its Alloy field (looks only): one unbroken arc, shaped as a bowed crescent, a double swell or a
+// tapering reef (ruling 508-F: never in two halves), each clump moved out from the relay by about a metre at most. A move
+// is taken only as far as it leaves the Haulers the room the rules gave them: cutting spots no nearer each other, and no
+// nearer a neighbouring clump.
 function lodeLay(rulesMins, seed, pattern) {
   const lay = rnd((seed ^ 0x51ED27) >>> 0), bow = lay() < 0.5 ? 1 : -1, n = rulesMins.length;
-  const pat = pattern == null ? Math.floor(lay() * 3) : pattern % 3, mid = (a, b, u) => a + (b - a) * u;
+  const pat = pattern == null ? Math.floor(lay() * 3) : pattern % 3;
   const reach = SNS.LODE_REACH || 0.39;
   const spot = m => { const d = m.r * 1.12 + reach; return [m.x + Math.cos(m.fa) * d, m.z + Math.sin(m.fa) * d]; };
   const room = (a, b) => { const p = spot(a), q = spot(b); return [Math.hypot(p[0] - q[0], p[1] - q[1]), Math.hypot(p[0] - b.x, p[1] - b.z), Math.hypot(q[0] - a.x, q[1] - a.z)]; };
   // Each shape says, for a clump at t along the field (0 to 1): how far out it lies (d, metres, never inward) and how tall
-  // it stands (sz). FULL is a valley between two groups: lower, never bare, since a Hauler cuts at every clump
+  // it stands (sz)
   const FULL = 0.8;
   let plan;
-  if (pat === 0) {          // twin outcrops with a gap of bare rock between, one stepped well back from the other
-    const c = 0.44 + lay() * 0.12, half = 0.11 + lay() * 0.02, dA = bow > 0 ? 0 : 3.0, dB = bow > 0 ? 3.0 : 0;
-    plan = t => {
-      if (Math.abs(t - c) < half) return { d: mid(dA, dB, (t - c + half) / (2 * half)), sz: FULL };
-      const a = t < c, u = Math.max(0, Math.min(1, a ? t / (c - half) : (t - c - half) / (1 - c - half))), h = Math.sin(Math.PI * (0.12 + 0.76 * u));
-      return { d: (a ? dA : dB) + 0.6 * h, sz: 0.9 + 0.55 * h };
-    };
-  } else if (pat === 1) {   // three pockets on a staggered crescent, each at its own depth
-    const deep = [0, 2.9, 1.1], turn = Math.floor(lay() * 3), C = [0.14, 0.5, 0.86].map(c => c + (lay() - 0.5) * 0.03), half = 0.11;
-    const D = [0, 1, 2].map(k => deep[(k + turn) % 3]);
-    plan = t => {
-      let p = 0; for (let k = 1; k < 3; k++) if (Math.abs(t - C[k]) < Math.abs(t - C[p])) p = k;
-      const u = (t - C[p]) / half;
-      if (Math.abs(u) <= 1.12) return { d: D[p] + 0.5 * Math.max(0, 1 - u * u), sz: 1.5 - 0.45 * Math.min(1, u * u) };
-      const q = Math.max(0, Math.min(2, t < C[p] ? p - 1 : p + 1));
-      return { d: (D[p] + D[q]) / 2, sz: FULL };
-    };
-  } else {                  // a jagged reef: heavy and set back at one end, thinning and broken toward the other
-    const knot = 0.52 + lay() * 0.14;
+  if (pat === 0) {          // a bowed crescent, out or in at the middle
+    plan = t => { const h = Math.sin(Math.PI * t); return { d: 0.9 * (bow > 0 ? h : 1 - h), sz: 1.0 + 0.45 * h }; };
+  } else if (pat === 1) {   // a gentle double swell: two fuller clusters, joined
+    const ph = (lay() - 0.5) * 0.8;
+    plan = t => { const w = 0.5 * (1 - Math.cos(4 * Math.PI * t + ph)); return { d: w, sz: 1.05 + 0.45 * w }; };
+  } else {                  // a reef, heavy and set back at one end and thinning toward the other
     plan = (t, i) => {
-      const v = bow > 0 ? t : 1 - t, broke = Math.abs(v - knot) < 0.065;
-      return { d: 3.2 * Math.pow(1 - v, 1.4) + (v > knot ? 0.7 : 0), sz: broke ? FULL : Math.max(1.0, 1.64 - 0.8 * v + [0.2, -0.16, 0.04][i % 3]) };
+      const v = bow > 0 ? t : 1 - t;
+      return { d: 1.1 * Math.pow(1 - v, 1.4), sz: 1.62 - 0.65 * v + [0.08, -0.06, 0.02][i % 3] };
     };
   }
   const out = rulesMins.map(m => Object.assign({}, m)), want = [], k = [];
@@ -4879,6 +4839,10 @@ function lodeLay(rulesMins, seed, pattern) {
       // give ground on whichever of the two has stepped out further
       const g = want[i] * k[i] >= want[j] * k[j] ? i : j;
       if (k[g] > 0) { k[g] = Math.max(0, k[g] - 0.1); place(g); moved = true; }
+    }
+    // where one gave ground, its neighbours in the line follow it part of the way, so the arc never steps (ruling 508-F)
+    for (let r = 1; r < n; r++) for (const [i, j] of [[order[r], order[r - 1]], [order[r - 1], order[r]]]) {
+      if (want[i] > 0 && want[i] * k[i] - want[j] * k[j] > 0.5) { k[i] = (want[j] * k[j] + 0.5) / want[i]; place(i); moved = true; }
     }
     if (!moved) break;
   }
@@ -5046,8 +5010,14 @@ function layLodeYard(Y, obs, refPos, routeObs) {
     }
   }
 
-  // lanes keep off the relay, the buildings and vents (routeObs) and off the other clumps
-  const laneObs = routeObs.concat(Y.lodes.map(L => [L.m.x, L.m.z, L.vr + 0.3]));
+  // a drop spot that would stand in a turret's bunker is not used while another is free
+  const open_ = dropSlots.filter(d => !(Y.haulObs || []).some(o => o[2] === HAUL_TURRET_R && (Math.hypot(d.x - o[0], d.z - o[1]) < o[2] || (d.sx != null && Math.hypot(d.sx - o[0], d.sz - o[1]) < o[2]))));
+  if (open_.length && open_.length < dropSlots.length) dropSlots.splice(0, dropSlots.length, ...open_);
+
+  // lanes keep off the relay, the buildings and vents (routeObs), the turret bunkers and street lamps (Y.haulObs) and off
+  // the other clumps
+  const clumps = Y.lodes.map(L => [L.m.x, L.m.z, L.vr + 0.3]);
+  const laneObs = (Y.haulObs || routeObs).concat(clumps), tightObs = routeObs.concat(clumps);
   for (const L of Y.lodes) {
     L.on = !hit(L.m.x, L.m.z, L.vr);
     L.run = L.on;
@@ -5071,7 +5041,7 @@ function layLodeYard(Y, obs, refPos, routeObs) {
     L.dropSlot = cs; L.chute = ci;
     const stageR = L.vr + HAUL_CUT + 0.55;
     const sx = L.m.x + L.fx * stageR, sz = L.m.z + L.fz * stageR;
-    L.lane = cs.hub ? [[cs.x, cs.z]].concat(routeHaulPath(cs.sx, cs.sz, sx, sz, laneObs)) : routeHaulPath(cs.x, cs.z, sx, sz, laneObs);
+    L.lane = cs.hub ? [[cs.x, cs.z]].concat(routeHaulerLane(cs.sx, cs.sz, sx, sz, laneObs, tightObs)) : routeHaulerLane(cs.x, cs.z, sx, sz, laneObs, tightObs);
     // its round trip at full speed (packHaulYard fits it to the yard's beat)
     let len = 0.55;
     for (let i = 1; i < L.lane.length; i++) len += Math.hypot(L.lane[i][0] - L.lane[i - 1][0], L.lane[i][1] - L.lane[i - 1][1]);
@@ -5358,8 +5328,8 @@ function yardSig(lay, outpost) {
 // cut-face glow, occasional crystal sparkles, and the Extraction Hub smelter + Alloy conveyor.
 function syncLodeYard(Y, lay, t, nReal, paused, hidden, s) {
   const sig = yardSig(lay, Y.outpost);
-  if (sig !== Y.sig) {
-    Y.sig = sig;
+  if (sig !== Y.sig || Y.night !== baseNight) {   // the street lamps stand where baseNight put them
+    Y.sig = sig; Y.night = baseNight;
     const obs = [], routeObs = [[0, 0, Y.outpost ? 3.05 : 5.35]];
     let refPos = null;
     for (const id in lay) {
@@ -5384,6 +5354,11 @@ function syncLodeYard(Y, lay, t, nReal, paused, hidden, s) {
     // the footprints a relay Hauler must never cross: buildings and turrets, vent rings and capacitor banks (beta.22)
     Y.fp = obs.slice();
     for (const gy of geys) if (gy && isFinite(gy.x)) { Y.fp.push([gy.x, gy.z, SNS.VENT_RING_R || 2.62]); const vb = SNS.ventBank && SNS.ventBank(gy); if (vb) Y.fp.push([vb.x, vb.z, vb.r]); }
+    const poles = (baseNight && baseNight.poles) || [], turrets = [];
+    for (const id in lay) { const e = lay[id]; if (e && e.kind === 'turret' && isFinite(e.x) && isFinite(e.z)) turrets.push([e.x, e.z, HAUL_TURRET_R]); }
+    const lamps = poles.map(p => [p.x, p.z, HAUL_POLE_R]);
+    Y.haulObs = routeObs.filter(o => !turrets.some(q => q[0] === o[0] && q[1] === o[1])).concat(turrets, lamps);
+    Y.haulFp = Y.fp.filter(o => !turrets.some(q => q[0] === o[0] && q[1] === o[1])).concat(turrets, lamps);   // the way out of the fabrication pad
     layLodeYard(Y, obs, refPos, routeObs);
   }
   const want = hidden ? 0 : Math.max(0, Math.min(Math.floor(nReal || 0), HAUL_CAP[qualityMode] || HAUL_CAP.high, Y.room));
@@ -5487,10 +5462,10 @@ function syncLodeYard(Y, lay, t, nReal, paused, hidden, s) {
     if (bite > 0.6) botSound('mining_cut', tr.x, tr.z);   // ruling 459: the cut, heard only with the view on the lodes
     Y.bodies.setMatrixAt(nb++, _hM);
     if (tr.cargo > 0.03) {
-      // Glowing amber/gold ore cluster visibly fills the hopper and subtly pulses on return
+      // Glowing amber/gold ore cluster builds up on the drill and subtly pulses on the way home
       const orePulse = 1 + (tr.mode === 1 ? Math.sin(t * 4.5 + A.seed) * 0.04 : 0);
       const cs = tr.cargo * 1.18 * orePulse;
-      if (tr.mode === 0 && tr.toss > 0) {   // thrown: it arcs out of the cradle into the building and is gone
+      if (tr.mode === 0 && tr.toss > 0) {   // thrown: it is flicked off the drill into the building and is gone
         const cs2 = A.L.dropSlot;
         _hP.copy(HAUL_CARGO_AT).applyMatrix4(_hM);
         const k = botToss(_hP, cs2.ix, by + 0.6, cs2.iz, tr.toss);
@@ -5744,11 +5719,11 @@ const RUNNER_V = 1.9, RUNNER_DROP = 0.7, RUNNER_INSIDE = 1.3;   // top pace, the
 const RUNNER_PHASE = [0, 0.5, 0.25, 0.75, 0.125, 0.625, 0.375, 0.875];
 function makeRunnerMesh() { return makeBotMesh('cell'); }
 
-// Ruling 451 (29 Dec 2026): Forward Command takes Power Cells through an intake dock on each of its two side walls, under the side
-// tanks and between the landing struts. A Cell Runner stops short of the wall and flicks its cell into a lit slot; it used to walk on
-// into the plinth and the strut footings. The numbers are the model's: its side wall stands 4.66 from the middle, and it is turned HQ_YAW.
-const HQ_YAW = -0.2;
-const HQ_DOCK = { face: 4.66, front: 0.14, slots: [-0.7, 0, 0.7], y: 0.55 };
+// Ruling 451 (29 Dec 2026): Forward Command takes Power Cells through an intake dock on each of its two side walls. A Cell Runner
+// stops short of the wall and flicks its cell into a lit slot. 1.1.0: the citadel stands square to the grid (so the Hub's conveyor
+// docks into its walls at right angles); its side walls' footing is 4.14 from the middle and the docks rest on the plinth step.
+const HQ_YAW = 0;
+const HQ_DOCK = { face: 4.14, front: 0.14, slots: [-0.7, 0, 0.7], y: 0.55, up: 0.2 };
 const RUNNER_NOSE = 0.5, RUNNER_CLEAR = 0.55;   // from a runner's middle to its drill tip; the ground left between that tip and a wall
 function addHqDocks(g) {
   const dark = matArmor(0x26303c), frame = matColor(0x333f4f), steel = matColor(0x8a9aa8), well = matColor(0x050f19);
@@ -5768,7 +5743,7 @@ function addHqDocks(g) {
       box(0.07, 0.07, 0.03, core, x, 0.86, 0.14);                               // its lamp
     }
     mergeStaticByMaterial(d);
-    d.position.set(side * HQ_DOCK.face, 0, 0); d.rotation.y = side * Math.PI / 2;   // +z of a dock points out of its wall
+    d.position.set(side * HQ_DOCK.face, HQ_DOCK.up, 0); d.rotation.y = side * Math.PI / 2;   // +z of a dock points out of its wall
     g.add(d);
   }
 }
@@ -6691,7 +6666,7 @@ function makeHumanBase(scale, opts) {
   const face = faceMats(skinHex, opts.hair, opts.iris, { alien: isAlien, visorHex });
 
   // 21 Dec 2026 art pass ("less rounded, less vibe-coded"): hard-faceted limbs and plates, an anatomical head (brow ridge,
-  // sockets, cheekbones, nose, jaw; STATIC troops wear a bone skull mask) and boots and fists with real shape.
+  // sockets, cheekbones, nose, jaw; every human soldier, STATIC's too, shows a face, ruling 508) and boots and fists with real shape.
   const hexLimb = (r0, r1, len, mat) => new THREE.Mesh(flatGeo(new THREE.CylinderGeometry(r0, r1, len, low ? 5 : 6, 1)), mat);
   const facet = (geo, mat) => new THREE.Mesh(flatGeo(geo), mat);
   const bx = (parent, mat, x, y, z, w, h, d, rx, ry, rz) => {
@@ -6763,7 +6738,7 @@ function makeHumanBase(scale, opts) {
   guard.position.y = 1.245 * s; g.add(guard);
 
   const headGrp = new THREE.Group(); headGrp.position.y = 1.46 * s; headGrp.name = 'unitHead';
-  humanHead(headGrp, s, Object.assign({ low, skull: enemyRed && !isAlien, skin, metal: steel }, face));
+  humanHead(headGrp, s, Object.assign({ low, skin }, face));
 
   // Helmet (smooth faceted SIGNAL shell vs angular STATIC shell), lifted off the brow so the face shows beneath it
   const helm = new THREE.Mesh(enemyRed ? geos.redHelm : geos.blueHelm, armor);
@@ -6771,7 +6746,7 @@ function makeHumanBase(scale, opts) {
   // 20 Dec 2026 polish pass: a nape guard under the shell, ear to ear round the back of the head. Squads are mostly seen
   // from behind (the raid camera looks over their shoulders), where the helmet read as a cap on a bare head. It merges
   // into the head's one mesh, so it costs no draw call.
-  // STATIC's flared shell rides 0.045 higher: its rim sat across the skull's brow and sockets, which poked through it.
+  // STATIC's flared shell rides 0.045 higher, so its rim sits above the brow and leaves the eyes clear.
   const lift = enemyRed ? 0.045 : 0; headGrp.userData.helmLift = lift * s;
   const nape = facet(sph(0.232 * s, 9, 4, Math.PI * 1.03, Math.PI * 0.94, Math.PI * 0.4, Math.PI * 0.42), armor);
   nape.scale.set(1.04, 1.0, 1.06); nape.position.set(0, 0.015 * s, -0.012 * s); headGrp.add(nape);
@@ -6779,7 +6754,7 @@ function makeHumanBase(scale, opts) {
   brim.position.set(0, (enemyRed ? 0.235 : 0.165) * s, 0.055 * s); brim.rotation.x = 0.16; headGrp.add(brim);   // STATIC's sits higher, over its visor strip
 
   if (enemyRed) {
-    // a thin visor strip rides the helmet's brim line; a skull mask's own eyes glow in their sockets
+    // a thin visor strip rides the helmet's brim line
     const visor = new THREE.Mesh(new THREE.CylinderGeometry(0.29 * s, 0.29 * s, isAlien ? 0.065 * s : 0.03 * s, low ? 8 : 12, 1, true, -0.9, 1.8), goggle);
     visor.position.set(0, (isAlien ? 0.14 : 0.155) * s, -0.02 * s); visor.name = 'browVisor'; headGrp.add(visor);
   } else {
@@ -6844,27 +6819,23 @@ function faceMats(skinHex, hairHex, irisHex, o) {
     skinDk: mk(skinC.clone().multiplyScalar(0.72), 0.78), lip: mk(lip, 0.6), lipDk: mk(lip.clone().multiplyScalar(0.55), 0.7),
     socket: mk(unitCol(0x3a2a22), 0.95), hairMat: mk(hair, 0.86), browMat: mk(hair.clone().multiplyScalar(0.8), 0.9),
     eyeWhite: mk(unitCol(o.alien ? o.visorHex : 0xe6dfd6), 0.35), iris: mk(unitCol(irisHex || 0x4a2f1c), 0.3),
-    bone: mk(new THREE.Color(0xd6cbae), 0.62), boneDk: mk(new THREE.Color(0xb4ab94), 0.7),
     pupil: new THREE.MeshBasicMaterial({ color: 0x07090d }), catchlight: new THREE.MeshBasicMaterial({ color: 0xffffff }),
-    glowEye: new THREE.MeshBasicMaterial({ color: o.visorHex }),
   };
 }
 // Ruling 301: the head is one smooth sculpted surface (soft normals). A sphere is shaped into cranium, jaw and chin, with
-// soft dents and swells for sockets, brow and cheeks. M.skull sinks the sockets and cheeks and uses bone, so STATIC still
-// reads as a skull at a glance. A living face carries its own painted light (snsTint): the helmet's shadow on the brow,
-// warmth on the cheeks and nose, shade under the jaw.
-function sculptHeadGeo(s, skull, low) {
+// soft dents and swells for sockets, brow and cheeks. A face carries its own painted light (snsTint): the helmet's shadow on
+// the brow, warmth on the cheeks and nose, shade under the jaw.
+function sculptHeadGeo(s, low) {
   const g = new THREE.SphereGeometry(1, low ? 12 : 26, low ? 9 : 20), P = g.attributes.position, v = new THREE.Vector3();
   const dir = (x, y, z) => new THREE.Vector3(x, y, z).normalize();
   const bumps = [[dir(0, -0.80, 0.60), 0.016, 0.07]];                            // chin
   for (const sx of [-1, 1]) {
-    bumps.push([dir(sx * 0.36, 0.06, 0.93), skull ? -0.030 : -0.015, 0.040]);   // eye socket
-    bumps.push([dir(sx * 0.30, 0.32, 0.90), 0.009, 0.05]);                      // brow ridge
-    bumps.push([dir(sx * 0.58, -0.20, 0.79), skull ? 0.012 : 0.009, 0.045]);    // cheekbone
-    bumps.push([dir(sx * 0.66, -0.58, 0.40), skull ? 0.004 : 0.011, 0.05]);     // the angle of the jaw
-    if (skull) bumps.push([dir(sx * 0.52, -0.55, 0.65), -0.022, 0.06]);         // hollow cheek
+    bumps.push([dir(sx * 0.36, 0.06, 0.93), -0.015, 0.040]);   // eye socket
+    bumps.push([dir(sx * 0.30, 0.32, 0.90), 0.009, 0.05]);      // brow ridge
+    bumps.push([dir(sx * 0.58, -0.20, 0.79), 0.009, 0.045]);    // cheekbone
+    bumps.push([dir(sx * 0.66, -0.58, 0.40), 0.011, 0.05]);     // the angle of the jaw
   }
-  const tint = skull ? null : new Float32Array(P.count * 3);
+  const tint = new Float32Array(P.count * 3);
   const near = (d, w) => Math.exp(-v.distanceToSquared(d) / w), ease = (a, b, x) => { const k = Math.max(0, Math.min(1, (x - a) / (b - a))); return k * k * (3 - 2 * k); };
   const cheeks = [dir(-0.55, -0.22, 0.80), dir(0.55, -0.22, 0.80)], sockets = [dir(-0.36, 0.08, 0.93), dir(0.36, 0.08, 0.93)];
   const nose = dir(0, -0.2, 0.98), jawLine = dir(0, -0.55, 0.83);
@@ -6876,21 +6847,18 @@ function sculptHeadGeo(s, skull, low) {
     let x = v.x * 0.188 * (1 - 0.30 * low01 * low01), y = v.y * 0.200, z = v.z * 0.180;
     z *= v.z > 0 ? 1 - 0.07 * low01 * low01 : 1 - 0.42 * low01;
     P.setXYZ(i, x * r * s, (y * r + 0.012) * s, (z * r - 0.004) * s);
-    if (tint) {
-      const brow = ease(0.22, 0.52, v.y), jaw = ease(0.55, 0.92, -v.y);
-      let k = (1 - 0.42 * brow) * (1 - 0.24 * jaw) * (1 - 0.10 * (near(sockets[0], 0.035) + near(sockets[1], 0.035)));
-      const warm = near(cheeks[0], 0.07) + near(cheeks[1], 0.07) + 0.7 * near(nose, 0.04);
-      const stubble = 0.11 * near(jawLine, 0.16) * ease(0.2, 0.55, -v.y);
-      tint[i * 3] = k * (1 + 0.07 * warm) * (1 - stubble); tint[i * 3 + 1] = k * (1 - 0.09 * warm) * (1 - stubble * 0.8); tint[i * 3 + 2] = k * (1 - 0.08 * warm) * (1 - stubble * 0.5);
-    }
+    const brow = ease(0.22, 0.52, v.y), jaw = ease(0.55, 0.92, -v.y);
+    const k = (1 - 0.42 * brow) * (1 - 0.24 * jaw) * (1 - 0.10 * (near(sockets[0], 0.035) + near(sockets[1], 0.035)));
+    const warm = near(cheeks[0], 0.07) + near(cheeks[1], 0.07) + 0.7 * near(nose, 0.04);
+    const stubble = 0.11 * near(jawLine, 0.16) * ease(0.2, 0.55, -v.y);
+    tint[i * 3] = k * (1 + 0.07 * warm) * (1 - stubble); tint[i * 3 + 1] = k * (1 - 0.09 * warm) * (1 - stubble * 0.8); tint[i * 3 + 2] = k * (1 - 0.08 * warm) * (1 - stubble * 0.5);
   }
-  if (tint) g.setAttribute('snsTint', new THREE.BufferAttribute(tint, 3));
+  g.setAttribute('snsTint', new THREE.BufferAttribute(tint, 3));
   g.computeVertexNormals();
   return g;
 }
 function humanHead(headGrp, s, M) {
-  const low = M.low, sk = M.skull;
-  const face = sk ? M.bone : M.skin;
+  const low = M.low;
   const put = (geo, mat, x, y, z, sx, sy, sz, rz) => {
     const m = new THREE.Mesh(geo, mat); m.position.set(x * s, y * s, z * s);
     m.scale.set(sx, sy, sz); if (rz) m.rotation.z = rz;
@@ -6899,49 +6867,32 @@ function humanHead(headGrp, s, M) {
   const ball = (mat, x, y, z, w, h, d, rz) => put(new THREE.SphereGeometry(s, low ? 6 : 10, low ? 5 : 8), mat, x, y, z, w, h, d, rz);
   // a rounded bar, `len` long on its axis: brows lie on their side
   const bar = (mat, x, y, z, r, len, rz) => put(new THREE.CapsuleGeometry(r * s, len * s, 2, 6), mat, x, y, z, 1, 1, 1, rz);
-  headGrp.add(new THREE.Mesh(sculptHeadGeo(s, sk, low), face));
+  headGrp.add(new THREE.Mesh(sculptHeadGeo(s, low), M.skin));
   for (const sx of [-1, 1]) {
-    if (sk) {
-      ball(M.socket, sx * 0.066, 0.016, 0.142, 0.042, 0.036, 0.020, -sx * 0.22);
-      ball(M.glowEye, sx * 0.066, 0.012, 0.163, 0.015, 0.015, 0.006);
-    } else {
-      ball(M.eyeWhite, sx * 0.065, 0.016, 0.156, 0.031, 0.020, 0.016);
-      ball(M.iris, sx * 0.063, 0.0145, 0.1685, 0.0150, 0.0165, 0.0065);
-      ball(M.pupil, sx * 0.063, 0.0145, 0.1738, 0.0072, 0.0082, 0.0028);
-      if (!low) ball(M.catchlight, sx * 0.063 - 0.0062, 0.0215, 0.1765, 0.0042, 0.0042, 0.002);
-      bar(M.socket, sx * 0.065, 0.0355, 0.1675, 0.0072, 0.047, Math.PI / 2 - sx * 0.03);   // the upper lid and lashes
-      bar(M.skinDk, sx * 0.065, -0.0055, 0.1655, 0.0040, 0.036, Math.PI / 2);              // and the lower
-      bar(M.browMat, sx * 0.069, 0.060, 0.1725, 0.0108, 0.050, Math.PI / 2 + sx * 0.15);   // eyebrow, drawn down toward the nose
-    }
+    ball(M.eyeWhite, sx * 0.065, 0.016, 0.156, 0.031, 0.020, 0.016);
+    ball(M.iris, sx * 0.063, 0.0145, 0.1685, 0.0150, 0.0165, 0.0065);
+    ball(M.pupil, sx * 0.063, 0.0145, 0.1738, 0.0072, 0.0082, 0.0028);
+    if (!low) ball(M.catchlight, sx * 0.063 - 0.0062, 0.0215, 0.1765, 0.0042, 0.0042, 0.002);
+    bar(M.socket, sx * 0.065, 0.0355, 0.1675, 0.0072, 0.047, Math.PI / 2 - sx * 0.03);   // the upper lid and lashes
+    bar(M.skinDk, sx * 0.065, -0.0055, 0.1655, 0.0040, 0.036, Math.PI / 2);              // and the lower
+    bar(M.browMat, sx * 0.069, 0.060, 0.1725, 0.0108, 0.050, Math.PI / 2 + sx * 0.15);   // eyebrow, drawn down toward the nose
   }
   if (low) return;
-  if (sk) {
-    for (const sx of [-1, 1]) {
-      bar(M.boneDk, sx * 0.066, 0.052, 0.166, 0.015, 0.064, Math.PI / 2 + sx * 0.36);   // brow, low over the nose
-      bar(M.metal, sx * 0.112, -0.098, 0.118, 0.012, 0.070, sx * 0.62);                // jaw strut
-      ball(M.metal, sx * 0.146, -0.052, 0.090, 0.016, 0.016, 0.016);                     // hinge
-    }
-    bar(M.metal, 0, -0.150, 0.130, 0.013, 0.074, Math.PI / 2);                           // chin plate
-    ball(M.socket, 0, -0.047, 0.168, 0.015, 0.021, 0.008);
-    ball(M.socket, 0, -0.103, 0.154, 0.055, 0.020, 0.012);
-    for (let i = -2; i <= 2; i++) { ball(M.bone, i * 0.019, -0.093, 0.165, 0.009, 0.012, 0.006); ball(M.bone, i * 0.018, -0.114, 0.162, 0.008, 0.010, 0.006); }
-  } else {
-    // the nose: a bridge that widens to a rounded tip with two wings, shade beneath
-    const bridge = put(new THREE.CylinderGeometry(0.0085 * s, 0.0165 * s, 0.075 * s, 8), M.skin, 0, -0.010, 0.1765, 1, 1, 0.9);
-    bridge.rotation.x = -0.27;
-    ball(M.skin, 0, -0.043, 0.1835, 0.0185, 0.0165, 0.0180);
-    for (const sx of [-1, 1]) { ball(M.skin, sx * 0.0165, -0.047, 0.1740, 0.0115, 0.0105, 0.0110); ball(M.socket, sx * 0.0105, -0.0560, 0.1815, 0.0055, 0.0032, 0.0040); }
-    // the mouth: two lips and the line between them, a little down at the corners
-    for (const sx of [-1, 1]) { bar(M.lip, sx * 0.0125, -0.0855, 0.1680, 0.0062, 0.022, Math.PI / 2 + sx * 0.17); bar(M.lipDk, sx * 0.0135, -0.0935, 0.1668, 0.0030, 0.027, Math.PI / 2 + sx * 0.13); }
-    ball(M.lip, 0, -0.1035, 0.1610, 0.024, 0.0095, 0.0090);
-    for (const sx of [-1, 1]) { ball(M.skin, sx * 0.186, 0.0, -0.012, 0.016, 0.040, 0.028); ball(M.skinDk, sx * 0.1965, 0.0, -0.006, 0.006, 0.020, 0.012); }   // ears
-    if (M.noHair) return;
-    // hair: close cropped round the back and sides under the helmet, sideburns, and a few strands at the brow
-    const cap = put(new THREE.SphereGeometry(s, 18, 12, Math.PI * 0.5 + 0.92, Math.PI * 2 - 1.84, 0, Math.PI * 0.64), M.hairMat, 0, 0.018, -0.008, 0.196, 0.206, 0.190);
-    cap.rotation.x = -0.12;
-    for (const sx of [-1, 1]) bar(M.hairMat, sx * 0.170, 0.012, 0.062, 0.013, 0.062, sx * 0.08);
-    for (const [x, y, len, tilt] of [[-0.052, 0.128, 0.050, 1.05], [-0.008, 0.134, 0.056, 1.28], [0.045, 0.130, 0.046, 1.75]]) bar(M.hairMat, x, y, 0.150, 0.0125, len, tilt);
-  }
+  // the nose: a bridge that widens to a rounded tip with two wings, shade beneath
+  const bridge = put(new THREE.CylinderGeometry(0.0085 * s, 0.0165 * s, 0.075 * s, 8), M.skin, 0, -0.010, 0.1765, 1, 1, 0.9);
+  bridge.rotation.x = -0.27;
+  ball(M.skin, 0, -0.043, 0.1835, 0.0185, 0.0165, 0.0180);
+  for (const sx of [-1, 1]) { ball(M.skin, sx * 0.0165, -0.047, 0.1740, 0.0115, 0.0105, 0.0110); ball(M.socket, sx * 0.0105, -0.0560, 0.1815, 0.0055, 0.0032, 0.0040); }
+  // the mouth: two lips and the line between them, a little down at the corners
+  for (const sx of [-1, 1]) { bar(M.lip, sx * 0.0125, -0.0855, 0.1680, 0.0062, 0.022, Math.PI / 2 + sx * 0.17); bar(M.lipDk, sx * 0.0135, -0.0935, 0.1668, 0.0030, 0.027, Math.PI / 2 + sx * 0.13); }
+  ball(M.lip, 0, -0.1035, 0.1610, 0.024, 0.0095, 0.0090);
+  for (const sx of [-1, 1]) { ball(M.skin, sx * 0.186, 0.0, -0.012, 0.016, 0.040, 0.028); ball(M.skinDk, sx * 0.1965, 0.0, -0.006, 0.006, 0.020, 0.012); }   // ears
+  if (M.noHair) return;
+  // hair: close cropped round the back and sides under the helmet, sideburns, and a few strands at the brow
+  const cap = put(new THREE.SphereGeometry(s, 18, 12, Math.PI * 0.5 + 0.92, Math.PI * 2 - 1.84, 0, Math.PI * 0.64), M.hairMat, 0, 0.018, -0.008, 0.196, 0.206, 0.190);
+  cap.rotation.x = -0.12;
+  for (const sx of [-1, 1]) bar(M.hairMat, sx * 0.170, 0.012, 0.062, 0.013, 0.062, sx * 0.08);
+  for (const [x, y, len, tilt] of [[-0.052, 0.128, 0.050, 1.05], [-0.008, 0.134, 0.056, 1.28], [0.045, 0.130, 0.046, 1.75]]) bar(M.hairMat, x, y, 0.150, 0.0125, len, tilt);
 }
 
 function makeArm(len, armorMat, gloveMat, low) {
@@ -8399,8 +8350,8 @@ function init(el, pickCb, opt) {   // opt.fresh: a new game, nothing but Forward
   return loadModels(!(opt && opt.fresh)).then(() => {
     hq = clone('hq', 'signal');
     if (!hasNewModels()) tintBlueTeam(hq);   // the new HQ is already painted; tinting would muddy its textures
-    if (hasNewModels()) detailSignalBuilding(hq, 'hq', matColor(TEAM.pale, TEAM.glow, 0.9));
-    addHqEmitter(hq, 0, 2.0, { pylon: 0.68, maxPit: 0.6, reach: 0.83 });   // the Precision Laser's emitter, on the command deck
+    if (hasNewModels()) setTier(hq, 1);   // the first look; frameTiers shows the later parts
+    addHqEmitter(hq, 0, 2.15, { pylon: 0.68, maxPit: 0.5, reach: 0.83 });   // the Precision Laser's emitter, in the roof gun pit
     addHqPd(hq);
     if (hasNewModels()) addHqDocks(hq);
     hq.traverse(o => { if (o.isMesh && o.material && o.material.name === 'Thrust') { o.material = paintMat(o.material.clone()); thrustMats.push(o.material); } });
@@ -8415,7 +8366,7 @@ function init(el, pickCb, opt) {   // opt.fresh: a new game, nothing but Forward
     homeHq = baseObjs.hq;
     scene.add(hq);
     ready = true;
-    if (!BOOT.on) BOOT.over(); else { const end = () => { if (document.hidden) setTimeout(end, 1000); else bootEnd(); }; setTimeout(end, BOOT.max + 2000); }   // whatever happens, the cover goes
+    if (!BOOT.on) BOOT.over(); else { const end = () => { if (document.hidden || (PREP.on && performance.now() - PREP.moved < 5000)) setTimeout(end, 1000); else bootEnd(); }; setTimeout(end, BOOT.max + 2000); }   // whatever happens, the cover goes
     paceSettle(3000);   // first draws compile shaders and upload textures: no frame-rate verdicts yet
   });
 }
@@ -8749,6 +8700,44 @@ function ringHit(hits, cx, cy, ring) {
   aimRay(cx, cy);
   return found;
 }
+// The live enemy soldier drawn under the pointer (1.1.0): its body on screen, feet to helmet, with a finger's allowance
+// on touch. A finger that is nearer one of your own troopers picks your squad instead. Returns { id, x, z } or null.
+const _foeA = new THREE.Vector3(), _foeB = new THREE.Vector3();
+function raidFoeAt(cx, cy, touch) {
+  const R = currentRaid;
+  if (!R || R.status !== 'active') return null;
+  const r = renderer.domElement.getBoundingClientRect();
+  const away = (x, z, k) => {   // pointer to the standing figure, in pixels
+    _foeA.set(x, 0.2, z).project(camera); _foeB.set(x, 1.7 * k, z).project(camera);
+    const ax = r.left + (_foeA.x + 1) / 2 * r.width, ay = r.top + (1 - _foeA.y) / 2 * r.height;
+    const bx = r.left + (_foeB.x + 1) / 2 * r.width, by = r.top + (1 - _foeB.y) / 2 * r.height;
+    const vx = bx - ax, vy = by - ay, u = Math.max(0, Math.min(1, ((cx - ax) * vx + (cy - ay) * vy) / (vx * vx + vy * vy || 1)));
+    return Math.hypot(cx - ax - vx * u, cy - ay - vy * u);
+  };
+  let best = null, bd = touch ? 26 : 16;
+  for (const d of R.defenders || []) {
+    const o = d.hp > 0 && raidDefObjs[d.id];
+    if (!o || !o.visible) continue;
+    const dist = away(o.position.x, o.position.z, o.scale.y || 1);
+    if (dist < bd) { bd = dist; best = { id: d.id, x: d.x, z: d.y }; }
+  }
+  if (best && touch) for (const u of Object.values(raidUnitObjs)) if (u.visible && u.userData.dieT == null && away(u.position.x, u.position.z, u.scale.y || 1) < bd) return null;
+  return best;
+}
+// The base building (or Dropship pad) whose drawn model is under the ray aimed by the caller. Asked before the big
+// invisible pick cylinders (1.1.0): the Barracks' cylinder took clicks meant for the Extraction Hub behind it.
+function baseModelAt() {
+  const owner = new Map(), roots = [];
+  for (const map of [baseObjs, padObjs]) for (const k in map) { const o = map[k]; if (o.hit && o.g && o.g.visible) { owner.set(o.g, o.hit); roots.push(o.g); } }
+  for (const h of ray.intersectObjects(roots, true)) {
+    const m = h.object, mat = m.material;
+    if (!m.isMesh || !mat || !(Array.isArray(mat) || (mat.visible !== false && !(mat.transparent && mat.opacity < 0.5)))) continue;   // pick shapes, shadows, glows
+    let shown = true, hit = null;
+    for (let n = m; n; n = n.parent) { if (!n.visible) { shown = false; break; } hit = hit || owner.get(n); }
+    if (shown && hit) return { object: hit };
+  }
+  return null;
+}
 // the core while nothing can hurt it: sealed by its masts, or broken open for the uplink
 // QA: world-space box of a unit model, leaving out its pick proxy
 function modelBox(o) {
@@ -8827,6 +8816,11 @@ function pick(e, pointer) {
       onPick({ kind: 'raid_ground', x: pt.x, z: pt.z, intent, aim: { x: pt.x, z: pt.z } });
       return;
     }
+    // an enemy soldier under a right click or a tap: the squads focus it (a ground order that also names the soldier)
+    if (!armed && !onRing && intent !== 'select') {
+      const foe = raidFoeAt(e.clientX, e.clientY, intent === 'tap');
+      if (foe) { onPick({ kind: 'raid_ground', x: foe.x, z: foe.z, intent, aim, foeId: foe.id }); return; }
+    }
     const hits = [];
     if (intent !== 'order') {
       for (const u of Object.values(raidUnitObjs)) {
@@ -8859,7 +8853,7 @@ function pick(e, pointer) {
     if (pointer.button === 2) { onPick({ kind: 'build_cancel' }); return; }
     const hits = [];
     for (const id in baseObjs) if (baseObjs[id].hit && baseObjs[id].g.visible) hits.push(baseObjs[id].hit);
-    const bh = ray.intersectObjects(hits, false)[0];
+    const bh = baseModelAt() || ray.intersectObjects(hits, false)[0];
     if (bh && bh.object.userData.baseId) { onPick({ kind: 'move_pick', id: bh.object.userData.baseId }); return; }
     const tms = [];
     for (const id in baseTurretObjs) { const tm = baseTurretObjs[id]; if (tm.visible) { tm.userData.turretId = id; tms.push(tm); } }
@@ -8919,7 +8913,8 @@ function pick(e, pointer) {
   const baseHits = [];
   for (const id in baseObjs) if (baseObjs[id].hit && baseObjs[id].g.visible) baseHits.push(baseObjs[id].hit);
   for (const k in padObjs) if (padObjs[k].hit && padObjs[k].g.visible) baseHits.push(padObjs[k].hit);
-  const bh = e.pointerType === 'mouse' ? ray.intersectObjects(baseHits, false)[0] : ringHit(baseHits, e.clientX, e.clientY, BLDG_RING);   // a finger takes the nearest building within 30 px
+  // the model under the pointer first; a miss falls back to the pick shapes (a finger takes the nearest within 30 px)
+  const bh = baseModelAt() || (e.pointerType === 'mouse' ? ray.intersectObjects(baseHits, false)[0] : ringHit(baseHits, e.clientX, e.clientY, BLDG_RING));
   if (bh) {
     if (bh.object.userData.shipSlot != null) {
       const sl = bh.object.userData.shipSlot;
@@ -9329,7 +9324,13 @@ function* globeSteps(s) {
   try {
     const mini = clone('hq', 'signal');   // the same model the home base uses (see init)
     if (!hasNewModels()) tintBlueTeam(mini);
-    else detailSignalBuilding(mini, 'hq', matColor(TEAM.pale, TEAM.glow, 0.9));
+    else {
+      // the pin wears the home HQ's Mk; the parts of other Mks come off, so its size is measured on what shows
+      setTier(mini, lastFrameState ? bldMk(lastFrameState, 'hq') : 1);
+      const off = [];
+      mini.traverse(o => { if (!o.visible && tierOf(o)) off.push(o); });
+      for (const o of off) o.removeFromParent();
+    }
     const bb = new THREE.Box3().setFromObject(mini), sz = bb.getSize(new THREE.Vector3());
     const k = 1.55 / Math.max(sz.x, sz.z, 0.001);
     mini.scale.setScalar(k);
@@ -9480,8 +9481,6 @@ vec4 mvPosition = vec4( transformed, 1.0 );
   float wy = clamp( position.y + 0.5, 0.0, 1.0 );
   float w = mix( wy * wy, 1.0 + 0.25 * wy, uWindWhole );
   wp.xz += vec2( ${WIND_DIR.x.toFixed(2)}, ${WIND_DIR.y.toFixed(2)} ) * ( g * w * uWindAmp * uWindA );
-  float off = length( wp0.xz - cameraPosition.xz ) + max( 0.0, cameraPosition.y - wp0.y - 10.0 ) * 2.0;
-  wp.xyz = mix( wp0.xyz, wp.xyz, smoothstep( 9.0, 13.0, off ) );
   mvPosition = viewMatrix * wp;
 #else
   mvPosition = modelViewMatrix * mvPosition;
@@ -9696,6 +9695,8 @@ function addLedges(parent, biome, seed, height, keep) {
       if (Math.max(Math.abs(x), Math.abs(z)) > LAND_HALF - 1.5 || keep.some(p => Math.hypot(x - p.x, z - p.z) < 5)) continue;
       const foot = height(x * (1 - 1.5 / d), z * (1 - 1.5 / d)), crag = r(), h = LEDGE_H * (crag > 0.9 ? 1.55 : 0.72 + crag * 0.7);
       list.push([x, foot + h * 0.5 - 0.3 - r() * 0.25, z, 1.3 + r() * 1.7, h, w, -a + (r() - 0.5) * 0.6 + (r() < 0.5 ? Math.PI : 0), 0.72 + r() * 0.34, (r() - 0.5) * 0.2, (r() - 0.5) * 0.14]);
+      // a ledge block is long along the ring: three rounds cover it for the herd
+      for (const e of [-1, 0, 1]) (parent.userData.stones || []).push({ x: x - z / d * e * w * 0.35, z: z + x / d * e * w * 0.35, r: 1.25 });
     }
   }
   if (!list.length) return null;
@@ -9750,6 +9751,8 @@ function addLandscape(parent, surface, biome, seed, clearRadius, reservations = 
     batches[batch][2].push([x, y, z, sx, sy, sz, yaw, 0.79 + detailRand() * 0.30, pitch, roll]);
   const sparse = biome === 'belt' || biome === 'cryo' || biome === 'vex' || biome === 'abyssal';
   const blockers = parent.userData.blockers = [];   // rocks, trees, bushes and shelters: a STATIC camp's units stand clear of them
+  const stones = parent.userData.stones = [];       // the slab groups and cliff ledges: the grazing herd walks round these too
+  const crowns = parent.userData.crowns = [];       // tree tops: the camera stays above them
   {
     const cr = rnd(seed ^ 0x452c), inner = reservations.length ? clearRadius - 12 : clearRadius - 3;   // a base: 20 and out
     const want = sparse ? 12 : 22;
@@ -9758,6 +9761,7 @@ function addLandscape(parent, surface, biome, seed, clearRadius, reservations = 
       if (!dryLand(x, z) || reservations.some(p => Math.hypot(x - p.x, z - p.z) < 4.2)) continue;
       n++;
       const y = height(x, z), yaw = cr() * 6.28;
+      stones.push({ x, z, r: 1.15 });
       detail(13, x, y + 0.02, z, 0.7 + cr() * 0.55, 0.22, 0.5 + cr() * 0.45, yaw, (cr() - 0.5) * 0.18, (cr() - 0.5) * 0.18);
       for (let j = 0; j < 3; j++) {
         const b = yaw + 1.1 + j * 1.25, s = 0.24 + cr() * 0.34, rx = x + Math.cos(b) * (0.55 + cr() * 0.3), rz = z + Math.sin(b) * (0.55 + cr() * 0.3);
@@ -9786,6 +9790,7 @@ function addLandscape(parent, surface, biome, seed, clearRadius, reservations = 
     } else if ((!sparse && i % 3 === 0) || (biome === 'cryo' && i % 7 === 0)) {
       const h = 2.2 + r() * 2.7, pine = biome === 'cryo' || biome === 'glass';
       blockers.push({ x, z, r: 0.3 + h * 0.45 });   // the canopy's reach, so nobody stands under it
+      crowns.push({ x, z, r: 0.6 + h * 0.45, top: y + h * (pine ? 1.65 : 1.2) });
       add(0, x, y + h * 0.42, z, h * 0.58, h * 0.85, h * 0.58);
       if (pine) {
         add(3, x, y + h * 0.84, z, h * 0.34, h * 0.9, h * 0.34);
@@ -9924,8 +9929,21 @@ const GROVE_VIEW = { x: 0.565, z: -0.825 };   // the way the home camera looks (
 const DRESS_AT = [{ k: 'post', x: -19.4, z: -21.6, r: 5.4, yaw: 0.55 }, { k: 'carrier', x: 17.4, z: 25.3, r: 5.2, yaw: -0.5 }, { k: 'cache', x: -7.4, z: -26.4, r: 3.0, yaw: 0.2 }];
 function buildDressing(parent, geys, height) {
   const pos = [], nor = [], col = [], c = new THREE.Color(), m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), nm = new THREE.Matrix3(), v = new THREE.Vector3();
+  // a unit box with chamfered edges and faces cut fine enough to take rust and dirt in patches
+  const bevelBox = b => {
+    const g = new THREE.BoxGeometry(1, 1, 1, 4, 4, 4), P = g.attributes.position, h = 0.5 - b;
+    const map = t => Math.abs(t) > 0.4 ? t : Math.abs(t) > 0.1 ? Math.sign(t) * h : 0;
+    const p = new THREE.Vector3(), q0 = new THREE.Vector3();
+    for (let i = 0; i < P.count; i++) {
+      p.set(map(P.getX(i)), map(P.getY(i)), map(P.getZ(i)));
+      q0.set(THREE.MathUtils.clamp(p.x, -h, h), THREE.MathUtils.clamp(p.y, -h, h), THREE.MathUtils.clamp(p.z, -h, h));
+      p.sub(q0); if (p.lengthSq() > 1e-8) p.setLength(b); p.add(q0);
+      P.setXYZ(i, p.x, p.y, p.z);
+    }
+    const out = g.toNonIndexed(); g.dispose(); return out;
+  };
   const r = rnd(0x77a1), G = {
-    box: new THREE.BoxGeometry(1, 1, 1).toNonIndexed(), cyl: new THREE.CylinderGeometry(0.5, 0.5, 1, 8).toNonIndexed(), tube: new THREE.CylinderGeometry(0.5, 0.5, 1, 6, 1, true).toNonIndexed(),
+    box: bevelBox(0.07), flat: new THREE.BoxGeometry(1, 1, 1).toNonIndexed(), bell: new THREE.CylinderGeometry(0.3, 0.5, 1, 10, 2, true).toNonIndexed(), cyl: new THREE.CylinderGeometry(0.5, 0.5, 1, 8).toNonIndexed(), tube: new THREE.CylinderGeometry(0.5, 0.5, 1, 6, 1, true).toNonIndexed(),
     cone: new THREE.ConeGeometry(0.5, 1, 6).toNonIndexed(), wedge: new THREE.CylinderGeometry(0.02, 0.7071, 1, 4, 1).rotateY(Math.PI / 4).toNonIndexed(), rib: new THREE.TorusGeometry(1, 0.055, 4, 10, Math.PI).toNonIndexed(), rubble: new THREE.DodecahedronGeometry(0.5, 0),
   };
   const base = new THREE.Matrix4(), full = new THREE.Matrix4();
@@ -9937,54 +9955,89 @@ function buildDressing(parent, geys, height) {
     for (let i = 0; i < P.count; i += 3) {
       A.fromBufferAttribute(P, i).applyMatrix4(full); B.fromBufferAttribute(P, i + 1).applyMatrix4(full); C.fromBufferAttribute(P, i + 2).applyMatrix4(full);
       N.copy(C).sub(B).cross(v.copy(A).sub(B)).normalize();
-      const k = 0.88 + r() * 0.24;
-      for (const w of [A, B, C]) { pos.push(w.x, w.y, w.z); nor.push(N.x, N.y, N.z); col.push(c.r * k, c.g * k, c.b * k); }
+      if (N.lengthSq() < 0.5) continue;
+      const k = 0.92 + r() * 0.16;
+      for (const w of [A, B, C]) {
+        tint.copy(c).multiplyScalar(k);
+        if (ground != null) {   // years out here: rust in blotches, dirt climbing from the ground
+          tint.multiplyScalar(1 + 0.2 * grit(w.z * 1.9, w.x * 1.6, w.y * 2.1));
+          tint.lerp(RUSTC, THREE.MathUtils.clamp((grit(w.x, w.y, w.z) - 0.14) * 1.9, 0, 0.72));
+          tint.lerp(DIRTC, THREE.MathUtils.clamp(1 - (w.y - ground) / 0.6, 0, 1) * 0.62);
+        }
+        pos.push(w.x, w.y, w.z); nor.push(N.x, N.y, N.z); col.push(tint.r, tint.g, tint.b);
+      }
     }
   };
-  const STEEL = 0x6f7b80, DARK = 0x2f383d, TEAL = 0x3f7f78, RUST = 0x7c4a30, CONC = 0x7c7c72, WHITE = 0xa9ada6, YEL = 0xa07c30, RED = 0x662a32, SOOT = 0x23262a;
+  const tint = new THREE.Color(), RUSTC = new THREE.Color(0x6a432c).convertSRGBToLinear(), DIRTC = new THREE.Color(0x584c3e).convertSRGBToLinear();
+  const grit = (x, y, z) => Math.sin(x * 2.7 + z * 1.9 + y * 1.3) * Math.sin(y * 3.3 - x * 1.4 + 1.7) * Math.sin(z * 2.2 + y * 2.1 + x * 0.6);
+  let ground = null;   // set while a landmark is being built: its ground height
+  // dull, dusty paint only: nothing here is lit and nothing wears a live team colour, so it never reads as something to tap
+  const STEEL = 0x666c6c, DARK = 0x33393b, TEAL = 0x55655f, RUST = 0x6f4832, CONC = 0x77766c, WHITE = 0x8d8e86, YEL = 0x7d6a45, RED = 0x4d3836, SOOT = 0x242526, MOSS = 0x4c5636, EARTH = 0x5a4d3d;
   const crate = (x, z, s, yaw, hex, y = 0) => { put('box', hex, x, y + s * 0.5, z, s, s, s, 0, yaw, 0); put('box', DARK, x, y + s * 0.5, z, s * 1.04, s * 0.16, s * 1.04, 0, yaw, 0); };
   const drum = (x, z, hex, tip = 0, yaw = 0) => { put('cyl', hex, x, tip ? 0.28 : 0.42, z, 0.55, 0.84, 0.55, tip ? Math.PI / 2 : 0, 0, yaw); };
-  const at = d => base.compose(new THREE.Vector3(d.x, height(d.x, d.z), d.z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), d.yaw), new THREE.Vector3(1, 1, 1));
+  const at = d => { ground = height(d.x, d.z); base.compose(new THREE.Vector3(d.x, ground, d.z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), d.yaw), new THREE.Vector3(1, 1, 1)); };
+  // low mounds of drifted earth (it swallows edges) and pads of moss
+  const mound = (x, z, sx, sz, h = 0.5) => { put('rubble', EARTH, x, 0.02, z, sx, h, sz, 0, r() * 6, 0); };
+  const moss = (x, y, z, s) => { for (let i = 0; i < 3; i++) put('rubble', MOSS, x + (r() - 0.5) * s, y, z + (r() - 0.5) * s, s * (0.5 + r() * 0.5), 0.07, s * (0.4 + r() * 0.5), 0, r() * 6, 0); };
+  // a girder that gave way: short lengths, each bent a little further down
+  const girder = (x, y, z, yaw, len, sag, hex) => { let px = x, py = y, pz = z, a = 0; for (let i = 0; i < 4; i++) { const L = len / 4, cx = Math.cos(yaw) * Math.cos(a), cz = -Math.sin(yaw) * Math.cos(a), cy = Math.sin(a); put('flat', hex, px + cx * L / 2, py + cy * L / 2, pz + cz * L / 2, L * 1.08, 0.13, 0.11, 0, yaw, a); px += cx * L; py += cy * L; pz += cz * L; a -= sag; } };
   {   // the old relay post
     at(DRESS_AT[0]);
-    put('box', CONC, 0, 0.02, 0, 7.2, 0.5, 5.0, 0.02, 0, 0.015); put('box', CONC, 3.7, -0.02, 1.7, 1.7, 0.45, 1.8, 0.10, 0.5, 0.12);
+    // the slab broke in three and settled unevenly, with rebar in the gaps
+    put('box', CONC, -2.05, 0.02, -0.05, 3.1, 0.46, 5.0, 0.015, 0.02, 0.045); put('box', CONC, 1.15, -0.07, 0.75, 3.0, 0.46, 3.4, 0.05, -0.05, -0.055); put('box', CONC, 1.45, -0.02, -1.8, 2.6, 0.44, 1.5, -0.08, 0.13, 0.03);
+    put('box', CONC, 3.7, -0.1, 1.7, 1.7, 0.45, 1.8, 0.18, 0.5, 0.2);
+    for (let i = 0; i < 6; i++) put('cyl', RUST, -0.42 + r() * 0.18, 0.2, -1.9 + i * 0.75, 0.05, 0.8 + r() * 0.5, 0.05, r() - 0.5, 0, Math.PI / 2 + (r() - 0.5) * 0.7);
+    mound(-3.7, -1.3, 2.4, 3.2); mound(0.6, 2.7, 4.2, 1.6, 0.42); mound(3.0, -2.4, 2.6, 2.0, 0.36);
+    moss(-2.9, 0.27, -1.6, 1.3); moss(0.9, 0.18, 1.5, 1.0); moss(2.1, 0.2, -1.8, 0.8);
+    girder(-2.7, 2.5, -0.35, -0.5, 3.0, 0.3, RUST); girder(0.4, 2.2, 0.5, 1.9, 2.6, 0.36, STEEL);
     for (const [x, k] of [[-2.7, 1], [-1.1, 1], [0.5, 0.94]]) put('rib', STEEL, x, 0.25, 0, 2.1 * k, 2.5 * k, 2.2, 0, Math.PI / 2, 0);   // three ribs still stand
     put('rib', RUST, 2.2, 0.2, -0.4, 2.0, 1.5, 2.2, 0.35, Math.PI / 2, 0.5);
     put('box', TEAL, -1.9, 1.35, -1.98, 1.65, 1.9, 0.10, -0.28, 0, 0); put('box', TEAL, -0.3, 1.15, -2.05, 1.5, 1.6, 0.10, -0.24, 0, 0.03);   // what is left of the skin
     put('box', TEAL, -1.9, 2.44, -0.75, 1.62, 1.25, 0.10, -1.02, 0, 0); put('box', WHITE, -1.9, 1.3, 2.02, 1.6, 1.7, 0.10, 0.26, 0, 0);
     put('box', TEAL, 1.3, 0.42, 1.2, 1.9, 0.10, 1.4, 0.18, 0.6, -0.10); put('box', WHITE, 2.9, 0.36, -1.5, 1.5, 0.09, 1.2, -0.2, 1.1, 0.14);
-    put('box', DARK, -3.35, 1.0, 0, 0.16, 1.7, 1.5, 0, 0, 0.05); put('box', 0x4c6e78, -2.2, 0.75, 0.9, 1.0, 1.0, 0.7, 0, 0.3, 0); put('box', SOOT, -2.2, 1.28, 0.9, 1.1, 0.08, 0.8, 0, 0.3, 0);
+    put('box', DARK, -3.35, 1.0, 0, 0.16, 1.7, 1.5, 0, 0, 0.05); put('box', 0x50605f, -2.2, 0.72, 0.9, 1.0, 1.0, 0.7, 0.09, 0.3, -0.07); put('box', SOOT, -2.2, 1.28, 0.9, 1.1, 0.08, 0.8, 0, 0.3, 0);
     // its mast fell across the slab
     for (const s of [-1, 1]) put('box', STEEL, 1.9, 0.95, 0.55 + s * 0.22, 5.6, 0.09, 0.09, 0, 0.42, -0.13);
     put('box', STEEL, 1.9, 1.28, 0.55, 5.6, 0.08, 0.08, 0, 0.42, -0.13);
     for (let i = 0; i < 8; i++) { const u = i / 7 * 5.2 - 2.6; put('box', STEEL, 1.9 + u * 0.91, 1.05 - u * 0.12, 0.55 - u * 0.40, 0.07, 0.5, 0.55, 0.5 * (i % 2 ? 1 : -1), 0.42, 0); }
     put('cyl', WHITE, 4.6, 0.55, -0.85, 1.5, 0.16, 1.5, 1.1, 0.3, 0.4); put('cyl', DARK, 4.55, 0.62, -0.75, 0.3, 0.5, 0.3, 1.1, 0.3, 0.4);
-    crate(-3.9, 2.9, 0.85, 0.3, 0x51684f); crate(-2.9, 3.3, 0.7, -0.4, 0x7a6a45); crate(-3.6, 2.95, 0.6, 0.7, 0x7a6a45, 0.86); drum(-4.7, 1.9, RUST); drum(-4.9, 0.9, TEAL, 1, 0.6);
+    crate(-3.9, 2.9, 0.85, 0.3, 0x515c48, -0.12); crate(-2.9, 3.3, 0.7, -0.4, 0x6c6148, -0.15); crate(-3.6, 2.95, 0.6, 0.7, 0x6c6148, 0.72); drum(-4.7, 1.9, RUST); drum(-4.9, 0.9, TEAL, 1, 0.6);
     for (let i = 0; i < 9; i++) put('rubble', i % 3 ? CONC : 0x7b7a70, -3 + r() * 8, 0.12, -3.4 + r() * 7, 0.3 + r() * 0.6, 0.25 + r() * 0.35, 0.3 + r() * 0.6, r(), r() * 6, r());
   }
   {   // the STATIC carrier: nose down, one wing gone, the hold open
     at(DRESS_AT[1]);
+    // it sits low in its own furrow: earth heaped over the nose, the keel and the far wing
+    mound(3.5, 0.1, 2.7, 3.0, 0.95); mound(1.2, 1.35, 3.2, 1.4, 0.75); mound(0.6, -1.25, 3.4, 1.3, 0.65); mound(-2.4, -3.5, 2.8, 2.0, 0.5); mound(-3.6, 0.9, 1.8, 2.2, 0.4);
+    for (let i = 0; i < 7; i++) put('rubble', EARTH, 4.4 + r() * 1.6, 0.06, -1.4 + r() * 2.8, 0.4 + r() * 0.6, 0.22 + r() * 0.2, 0.35 + r() * 0.5, r(), r() * 6, r());
+    moss(0.4, 2.02, -0.3, 0.9); moss(-2.2, 1.5, 0.2, 0.7); moss(-0.8, 1.47, 2.2, 0.8);
+    // hull plates sprung from their frames, and the frames showing
+    for (const x of [-1.7, -1.0, -0.3]) put('rib', STEEL, x, 1.35, 0, 1.05, 0.95, 1.4, 0.12, Math.PI / 2, -0.20);
+    put('box', DARK, 1.1, 1.95, 0.75, 1.0, 0.08, 0.8, 0.55, 0.2, -0.28); put('box', STEEL, 2.0, 0.12, -1.9, 1.1, 0.07, 0.7, 0.1, 0.9, 0.22);
+    girder(-1.9, 1.6, -1.1, 2.4, 2.4, 0.34, RUST); girder(1.9, 1.5, -0.9, -0.9, 2.0, 0.4, STEEL);
     put('box', DARK, 0, 0.95, 0, 5.4, 1.5, 2.1, 0.12, 0, -0.20); put('box', SOOT, -0.4, 1.75, 0, 3.9, 0.45, 1.6, 0.12, 0, -0.20); put('box', RED, 0.5, 1.72, 0.1, 1.0, 0.52, 1.7, 0.12, 0, -0.20);
-    put('wedge', DARK, 3.25, 0.18, 0.05, 1.55, 1.7, 1.5, 0, 0, -Math.PI / 2 - 0.20); put('box', 0x5b2028, 2.3, 0.95, 0.12, 0.9, 0.24, 1.5, 0.12, 0, -0.30);
+    put('wedge', DARK, 3.25, 0.08, 0.05, 1.55, 1.7, 1.5, 0, 0, -Math.PI / 2 - 0.20); put('box', 0x46302f, 2.3, 0.95, 0.12, 0.9, 0.24, 1.5, 0.12, 0, -0.30);
     put('box', STEEL, -0.7, 1.35, 2.15, 1.8, 0.14, 2.7, 0.34, 0.24, -0.16); put('box', RED, -0.95, 1.02, 3.35, 1.5, 0.18, 0.5, 0.34, 0.24, -0.16);
     put('box', STEEL, -2.6, 0.25, -3.2, 1.9, 0.12, 2.1, -0.25, 0.9, 0.22); put('box', RED, -3.1, 0.40, -3.5, 1.5, 0.12, 0.5, -0.25, 0.9, 0.22);   // the other wing lies behind it
-    for (const s of [-1, 1]) { put('tube', STEEL, -2.95, 1.55, s * 0.72, 1.0, 1.4, 1.0, 0, 0, Math.PI / 2 - 0.20); put('cyl', SOOT, -2.75, 1.52, s * 0.72, 0.86, 1.0, 0.86, 0, 0, Math.PI / 2 - 0.20); }
+    for (const s of [-1, 1]) {   // the engines: nacelle, a flared bell burnt black, a rusted lip round its mouth
+      put('tube', STEEL, -2.9, 1.54, s * 0.72, 1.0, 1.2, 1.0, 0, 0, Math.PI / 2 - 0.20); put('cyl', SOOT, -2.7, 1.5, s * 0.72, 0.8, 0.9, 0.8, 0, 0, Math.PI / 2 - 0.20);
+      put('bell', SOOT, -3.72, 1.71, s * 0.72, 1.12, 0.75, 1.12, 0, 0, -Math.PI / 2 - 0.20); put('bell', RUST, -4.0, 1.77, s * 0.72, 1.16, 0.14, 1.16, 0, 0, -Math.PI / 2 - 0.20);
+    }
     put('box', STEEL, -1.5, 2.45, 0, 0.12, 1.3, 0.12, 0.2, 0, 0.35); put('box', STEEL, -1.1, 2.15, -0.8, 1.6, 0.08, 0.5, 0.5, 0.2, 0.3);
-    crate(1.2, -2.2, 0.75, 0.5, 0x4a2c33); crate(2.2, -2.7, 0.6, 1.1, 0x4a2c33); drum(0.2, -2.5, RED, 1, 1.2);
+    crate(1.2, -2.2, 0.75, 0.5, 0x433433, -0.14); crate(2.2, -2.7, 0.6, 1.1, 0x433433, -0.18); drum(0.2, -2.5, RED, 1, 1.2);
     for (let i = 0; i < 12; i++) { const a = r() * 6.28, d = 2.4 + r() * 2.4; put(i % 2 ? 'box' : 'rubble', i % 4 ? DARK : RED, Math.cos(a) * d, 0.08, Math.sin(a) * d * 0.9, 0.2 + r() * 0.6, 0.10 + r() * 0.2, 0.2 + r() * 0.5, r(), r() * 6, r()); }
   }
   {   // the cache: crates under a net frame, a pipe rack
     at(DRESS_AT[2]);
-    crate(-1.0, 0, 1.0, 0.1, 0x55705a); crate(0.1, 0.15, 1.0, -0.06, 0x7a6a45); crate(-0.5, 0.05, 0.85, 0.3, 0x55705a, 1.0); crate(1.35, -0.1, 0.75, 0.5, 0x4c6e78); drum(-2.0, 0.6, YEL); drum(-2.1, -0.1, YEL); drum(-1.55, 1.3, TEAL);
+    crate(-1.0, 0, 1.0, 0.1, 0x535e4c); crate(0.1, 0.15, 1.0, -0.06, 0x6c6148); crate(-0.5, 0.05, 0.85, 0.3, 0x535e4c, 1.0); crate(1.35, -0.1, 0.75, 0.5, 0x50605f, -0.1); mound(-0.2, -0.75, 3.4, 1.0, 0.35); drum(-2.0, 0.6, YEL); drum(-2.1, -0.1, YEL); drum(-1.55, 1.3, TEAL);
     for (let i = 0; i < 5; i++) put('cyl', i % 2 ? STEEL : RUST, 1.0 + (i % 3) * 0.34 + (i > 2 ? 0.17 : 0), 0.2 + (i > 2 ? 0.3 : 0), 1.6, 0.32, 2.8, 0.32, Math.PI / 2, 0.12, 0);
     put('box', DARK, 1.3, 0.05, 0.7, 1.5, 0.12, 0.14); put('box', DARK, 1.3, 0.05, 2.5, 1.5, 0.12, 0.14);
   }
-  base.identity();   // cable ducts: flat, beside the runners' path
+  base.identity(); ground = null;   // cable ducts: flat, beside the runners' path
   for (const gy of geys) {
     const d = Math.hypot(gy.x, gy.z), a = Math.atan2(gy.x, gy.z), n0 = 12.6, n1 = d - 2.9, ox = Math.cos(a) * 1.25, oz = -Math.sin(a) * 1.25;
     for (let s = n0; s < n1; s += 1.0) {
       const L = Math.min(0.92, n1 - s), u = s + L / 2, x = gy.x / d * u + ox, z = gy.z / d * u + oz, y = height(x, z);
-      put('box', 0x6a7374, x, y + 0.03, z, 0.62, 0.13, L, 0, a, 0); put('box', 0x353e42, x, y + 0.10, z, 0.30, 0.035, L * 0.84, 0, a, 0);
+      put('flat', 0x6a7374, x, y + 0.03, z, 0.62, 0.13, L, 0, a, 0); put('flat', 0x353e42, x, y + 0.10, z, 0.30, 0.035, L * 0.84, 0, a, 0);
     }
   }
   const g = new THREE.BufferGeometry();
@@ -10066,7 +10119,7 @@ function plantGroves(parent, plan, biome, blockers) {
   });
   for (const im of [pines, leaves]) if (im) windify(im.material, 'bend', 0.10);
   batch(cliffGeo(), plan.rocks, false, o => { scratch.position.set(o.x, o.y + o.s * 0.22, o.z); scratch.rotation.set(0, o.yaw, 0); scratch.scale.set(o.s, o.s * 0.72, o.s * 0.82); c.setHex(pal.stone); if (LOOK) c.lerp(_hC.setHex(0x6c6d6e), 0.35).convertSRGBToLinear().multiplyScalar(1.35); else c.multiplyScalar(0.8); });
-  for (const o of plan.trees) blockers.push({ x: o.x, z: o.z, r: 0.35 + o.w * 0.24 });
+  for (const o of plan.trees) { blockers.push({ x: o.x, z: o.z, r: 0.35 + o.w * 0.24 }); (parent.userData.crowns || []).push({ x: o.x, z: o.z, r: 0.5 + o.w * 0.3, top: o.y + o.h }); }
   for (const o of plan.bushes) blockers.push({ x: o.x, z: o.z, r: o.s * 0.7 });
   for (const o of plan.rocks) blockers.push({ x: o.x, z: o.z, r: o.s });
 }
@@ -12021,13 +12074,15 @@ function updateRaidTopology(R, dt, t) {
 let raidJob = null;
 function raidPump(R, ms) {
   if (currentRaid === R && !raidJob) return true;
-  if (raidJob && raidJob.R !== R) { while (!raidJob.it.next().done); raidJob = null; }
+  if (raidJob && raidJob.R !== R) { raidBudgeted = false; while (!raidJob.it.next().done); raidJob = null; }
   raidJob = raidJob || { R, it: raidSteps(R) };
   const t0 = performance.now();
+  raidBudgeted = ms !== Infinity;
   while (!raidJob.it.next().done) if (performance.now() - t0 >= ms) return false;
   raidJob = null; currentRaid = R;
   return true;
 }
+let raidBudgeted = false;   // true while the field is built a piece a frame (then it may wait a frame for a picture)
 function buildRaidScene(R) { raidPump(R, Infinity); }
 function* raidSteps(R) {
   if (raidGroup) removeRaidScene();
@@ -12051,6 +12106,8 @@ function* raidSteps(R) {
   else {
     const ground = lightBiome === 'vex' || lightBiome === 'abyssal' ? lightBiome : PALETTE[R.biome] ? R.biome : 'ash';
     lastRaidGround = ground;
+    groundWant(ground);
+    while (raidBudgeted && GND.busy[ground]) yield;
     yield* terrainNormalSteps(ground);
     for (const f of [getBiomeTerrainTex, getBiomeTerrainRough, getBiomeTerrainNormal]) { f(ground); yield; }   // painted here one by one, taken from the cache below
     addRaidTerrain(R, ar, water === 'coast' && !isAbyssalWater);
@@ -12084,9 +12141,10 @@ function* raidSteps(R) {
 
   // The Lantern holds station off the left flank; dropships launch from the cradle under its keel
   raidLantern = makeLanternMesh();
+  raidLantern.scale.setScalar(RAID_LANTERN.s);
   raidLantern.traverse(ch => { ch.castShadow = false; }); // its shadow would blanket the field
   const L = R.lantern;
-  if (L) { raidLantern.position.set(L.x, L.y, L.z); raidLantern.rotation.y = L.rot || 0; for (const k in (L.uses || {})) lanternUses += L.uses[k]; }
+  if (L) { raidLantern.position.set(L.x, L.y + RAID_LANTERN.lift, L.z); raidLantern.rotation.y = L.rot || 0; for (const k in (L.uses || {})) lanternUses += L.uses[k]; }
   raidLantern.updateMatrix();
   raidGroup.add(raidLantern);
   raidLantern.traverse(ch => { if (ch.userData.bloom) lanternBloom = ch; });
@@ -12824,10 +12882,11 @@ function drawFrame(s, selInfo, c, ts) {
   if (!ready) return false;
   if (BOOT.on && !BOOT.at) BOOT.at = performance.now();
   lastWarmS = s; if (!warmStarted && !BOOT.on && !KIT.wait) warmWorldStart();
-  if (tierNext && !SWAP.live) tierStep(); else warmWatch(s, selInfo);
+  if (PREP.on && !PREP.inner) { prepPump(s); return false; }   // behind #loading: everything the first clicks need (below)
+  if (tierNext && !SWAP.live) tierStep(); else if (!PREP.inner) warmWatch(s, selInfo);
   // Opaque full-screen panels (Pipeline, Research, Star Chart...) hide the 3D view: draw one frame under them, then hold.
   if (!overlayEl) overlayEl = document.getElementById('overlay');
-  if (overlayEl && !overlayEl.hidden && !s.raid) {
+  if (overlayEl && !overlayEl.hidden && !s.raid && !PREP.inner) {
     if (BOOT.on && ++BOOT.n > 2) bootEnd();   // a full page lies over the view: nobody waits for the picture under it
     if (overlayHeld) { lastT = performance.now(); return false; }
     overlayHeld = true;
@@ -12836,7 +12895,7 @@ function drawFrame(s, selInfo, c, ts) {
     overlayHeld = false;
   }
   paceIdle(s);
-  if (!paceShouldDraw(ts)) return false;   // Battery Saver / low battery: only every n-th display frame
+  if (!PREP.inner && !paceShouldDraw(ts)) return false;   // Battery Saver / low battery: only every n-th display frame
   const now = performance.now();
   paceDrawn(ts);
   renderFrameNo++;
@@ -12852,7 +12911,7 @@ function drawFrame(s, selInfo, c, ts) {
   if (wantMode !== activeMode && SWAP.next !== wantMode && LATE.gl) { SWAP.next = wantMode; sweepTags(wantMode); return true; }
   SWAP.next = null;
   if (wantMode !== activeMode) {
-    swapShot(activeMode, wantMode);
+    if (!BOOT.on) swapShot(activeMode, wantMode);
     if (wantMode === 'raid') homeCam = camPose();
     else if (activeMode === 'raid') { camSet(homeCam || camHome()); homeCam = null; }
     if (wantMode === 'base' && camGoal && !defCam) camSet(camPose());   // asked for on another screen: the base opens there, it does not travel there
@@ -12909,7 +12968,7 @@ function drawFrame(s, selInfo, c, ts) {
 
   if (wantMode === 'world') {
     frameWorld(s, selInfo, dt, t);
-    drawScene(!!SWAP.live);
+    drawScene(!!SWAP.live || BOOT.on);
     swapTick();
     return true;
   }
@@ -13009,6 +13068,9 @@ function drawFrame(s, selInfo, c, ts) {
     // Check two points ahead along the view ray so near-plane bottom edge cannot slice through hill crests
     gy = Math.max(gy, terrainHeightAt(cx + ux * 2.0, cz + uz * 2.0, wantMode));
     gy = Math.max(gy, terrainHeightAt(cx + ux * 4.5, cz + uz * 4.5, wantMode) - 0.5);
+    // trees stand at full size at every zoom (ruling 508), so the camera clears their crowns instead
+    const crowns = (wantMode === 'raid' ? raidGroup : sectorGroup)?.userData.crowns;
+    if (crowns) for (const o of crowns) if (Math.abs(o.x - cx) < o.r && Math.abs(o.z - cz) < o.r) gy = Math.max(gy, o.top + 0.8 - CAM_CLEAR);
     maxTerrainY = gy;
     const need = Math.max(0, gy + CAM_CLEAR - camera.position.y);
     camClear = need > camClear ? need : camClear + (need - camClear) * Math.min(1, dt * 3);
@@ -13230,6 +13292,8 @@ function lateInit() {
     }
   };
   renderer.domElement.addEventListener('webglcontextlost', () => { LATE.wait.clear(); LATE.mats.clear(); });
+  // a new context knows nothing of the extension until it is asked for again: without this every later question about a program was an error
+  renderer.domElement.addEventListener('webglcontextrestored', () => gl.getExtension('KHR_parallel_shader_compile'));
 }
 function lateFill(p) {
   const gl = LATE.gl, w = renderer.info.programs.find(x => x.program === p);
@@ -13267,9 +13331,185 @@ function bootEnd() {
 }
 COVERS.push(() => BOOT.on);   // no fight goes on under the title picture
 function bootTick() {   // after a drawn frame
-  if (!BOOT.on) return;
+  if (!BOOT.on || PREP.on) return;
   if (LATE.gl && (LATE.skipped || LATE.wait.size) && performance.now() - BOOT.at < BOOT.max) return;
-  if (++BOOT.n >= 2) bootEnd();
+  if (++BOOT.n < 2) return;
+  if (!PREP.ran && window.SNSBoot && SNSBoot.prep) { PREP.ran = PREP.on = true; PREP.start = PREP.moved = performance.now(); return; }
+  bootEnd();
+}
+// ---------------------------------------------------------------- the second half of the loading screen (1.1.0, ruling 508-C)
+// A first raid, a first map or a first build card stopped the page for up to two seconds (shader programs, the globe, ground
+// pictures, portraits). All of it is now done once while #loading still covers the view, about PREP_MS of it a frame, so the
+// bar moves and the tab answers. The programs of the map and of a raid come from really drawing a rehearsal, with the game's
+// own lights and fog, on a copy of the save. Anything that fails or takes too long is left to the quiet warm-up, as before.
+const PREP = { on: false, ran: false, inner: false, it: null, share: 0, moved: 0, start: 0, log: [] };
+const PREP_MS = 30, PREP_MAX = 30000;
+function prepPump(s) {
+  const t0 = performance.now(); PREP.moved = t0;
+  paceSettle(1500);   // these frames say nothing about the settings
+  let done = renderer.getContext().isContextLost();
+  try {
+    if (!done) {
+      PREP.it = PREP.it || prepSteps(s);
+      let r; do { r = PREP.it.next(); done = r.done; } while (!done && r.value !== 1 && performance.now() - t0 < PREP_MS);
+    }
+  } catch (e) { done = true; PREP.log.push(['error', e.message]); console.warn('loading:', e); }
+  SNSBoot.prep(PREP.share);
+  if (done || performance.now() - PREP.start > PREP_MAX) prepEnd();
+}
+function prepEnd() {
+  if (!PREP.on) return;
+  if (PREP.it) { try { PREP.it.return(); } catch (_) { /* the next real frame puts the view right */ } PREP.it = null; }
+  PREP.on = PREP.inner = false; PREP.ms = Math.round(performance.now() - PREP.start);
+  SNSBoot.prep(1); BOOT.n = 0; BOOT.at = performance.now();
+  window.__worldPrep = PREP;   // what each part took, for the checks
+}
+// the game's own frame, drawn again until nothing is missing from it
+function* prepDraw(s, sel, most = 40) {
+  for (let i = 0; i < most; i++) {
+    const culled = [];
+    scene.traverse(o => { if (o.frustumCulled && o.geometry) { o.frustumCulled = false; culled.push(o); } });   // what lies off screen is met too
+    PREP.inner = true;
+    try { drawFrame(s, sel, s.raid ? null : SNS.ctx(s), performance.now()); } finally { PREP.inner = false; for (const o of culled) o.frustumCulled = true; }
+    yield 1;
+    if (i >= 1 && !LATE.skipped && !LATE.wait.size) return;
+  }
+}
+// a few programs that only an effect of a later moment asks for (a glowing ball, a shadow thrown by a two-sided part)
+const PREP_KEEP = [];   // their materials stay, so the programs do
+function prepProbes(group) {
+  const ball = new THREE.Mesh(new THREE.SphereGeometry(0.05, 6, 4), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+  const box = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.05, 0.05), new THREE.MeshStandardMaterial({ side: THREE.DoubleSide }));
+  box.castShadow = true;
+  group.add(ball, box); PREP_KEEP.push(ball.material, box.material);
+  return () => { for (const m of [ball, box]) { group.remove(m); m.geometry.dispose(); } };
+}
+function* prepSettle() { for (let i = 0; i < 200 && LATE.wait.size; i++) { lateTick(6); yield 1; } }
+const portraitKeys = () => [...new Set(['hq', 'turret', ...Object.keys(SNS.BASE_BUILDINGS || {}), 'hauler', 'kite', 'dropship', ...Object.keys(SNS.UNITS || {}).map(u => 'unit:' + u)])];   // what ui.js and basebar.js ask for
+function* portraitSteps(keys) {
+  if (KIT.wait) return;   // the models never came: the cards take their pictures later
+  for (const key of keys) {
+    if (!PREP.on) for (let i = 0; i < 90 && !portraitReady(key); i++) yield 1;   // under the cover it may wait for the driver
+    portrait(key); yield;
+  }
+}
+// a copy of the save with that base being raided by every kind of trooper; null when no raid can start
+function prepRaidCopy(s, base) {
+  const c = JSON.parse(JSON.stringify(s));
+  c.raid = null; c.log = []; c.juiceEvents = []; c.echo = null; c.siege = null;
+  if (c.basedef) c.basedef.phase = 'idle';
+  const b = JSON.parse(JSON.stringify(base)); b.cleared = false;
+  c.worldBases = [b]; c.testBases = []; c._pendingCapitalBase = null;
+  c.res.power = 1e9; c.stats.raidsWon = 99; c.unlockFloor = 99;
+  c.dropships = [0, 1, 2].map(i => ({ id: 'prep' + i, name: 'Prep ' + i, lvl: 1 + i * 3, units: {}, status: 'ready' }));
+  Object.keys(SNS.UNITS).forEach((u, i) => { c.dropships[i % 3].units[u] = 2; });
+  return SNS.startRaid(c, b.id).ok ? c : null;
+}
+function* prepRaid(s, base, fight, mark) {
+  const c = prepRaidCopy(s, base);
+  if (!c) return;
+  const R = c.raid, fac = R.faction || 'static';
+  yield* warmGround(groundOf(base));
+  yield* prepDraw(c, { mode: 'base' });   // the field as it is scouted
+  mark(0.3);
+  if (fight) {
+    const ar = R.arenaR || 14;
+    R.squads.forEach((q, i) => SNS.deployDropship(c, q.id, Math.cos(1.25 + i * 0.35) * ar, Math.sin(1.25 + i * 0.35) * ar));
+    R.selAll = true;
+    const casts = ['spike', 'blackout', 'surge', 'wave', 'hijack', 'beacon'], core = R.buildings.find(b => b.isCore) || R.buildings[0];
+    for (let k = 0; k < 12 && c.raid === R && R.status === 'active'; k++) {
+      if (k % 2 === 1 && casts.length) { R.lantern.signal = 30; SNS.useBroadcast(c, casts.shift(), core.x, core.y + 2); }
+      if (k === 6) for (const x of [...R.defenders, ...R.buildings.filter((b, i) => !b.isCore && i % 2)]) x.hp = Math.min(x.hp, 1);   // things fall apart too
+      for (let i = 0; i < 12; i++) SNS.tickRaid(c, 0.05);
+      yield* prepDraw(c, { mode: 'base' }, 1);
+      mark(0.5 / 12);
+    }
+    // every kind of structure, trooper and defender, whether this base has one or not
+    for (const type in SNS.RAID_BUILDINGS) {
+      const def = SNS.RAID_BUILDINGS[type];
+      try { const g = makeRaidBuildingMesh({ id: 'pv', type, r: def.r, guard: def.guard, lvl: 1, baseLvl: 1 }, fac).g; yield* warmTree(g, 'raid'); disposeTree(g); } catch (_) { /* a type of another faction */ }
+      yield;
+    }
+    for (const t in SNS.UNITS) for (const foe of [false, true]) {
+      try { const u = makeUnitMesh(t, foe, foe ? fac : undefined), g = u.g || u; yield* warmTree(g, 'raid'); disposeTree(g); } catch (_) { /* no such trooper on that side */ }
+      yield;
+    }
+  }
+  if (raidGroup) yield* warmTree(raidGroup, 'raid');
+  if (c.raid && raidGroup) { const off = prepProbes(raidGroup); yield* prepDraw(c, { mode: 'base' }); off(); }
+}
+function* prepSteps(s) {
+  const grounds = [...new Set((s.worldBases || []).filter(b => !b.cleared).map(groundOf))].filter(x => x !== homeGround);
+  const open = (s.worldBases || []).filter(b => !b.cleared);
+  // one raid with a fight on the first target; one more for a sea shore (its water is a shader of its own) and for every other enemy
+  const raids = open.slice(0, 1).concat(open.slice(1).filter((b, i, l) => {
+    const water = x => !!(WORLD_WATER[x.key] || x.biome === 'drowned'), fac = x => x.faction || 'static';
+    return (water(b) && !water(open[0]) && l.findIndex(water) === i) || (fac(b) !== fac(open[0]) && l.findIndex(x => fac(x) === fac(b)) === i);
+  }));
+  const total = 1 + 2 + 2 + 2 + raids.length * 3 + grounds.length + 2;
+  let sum = 0;
+  const mark = w => { sum += w; PREP.share = Math.min(0.99, sum / total); };
+  const note = (name, t0) => PREP.log.push([name, Math.round(performance.now() - t0)]);
+  const title = { on: TITLE.on, k: TITLE.k }, raided = lastRaidGround;
+  let t0 = performance.now();
+  try {
+    if (window.SFX && SFX.prepare) SFX.prepare();
+    // every building model, for the holograms and the cards
+    KIT.go();
+    while (KIT.wait && performance.now() - t0 < 12000) yield 1;
+    mark(1); note('models', t0); t0 = performance.now();
+    planetStart(s.worldBases);   // painted in its worker while the base is made ready
+    // the base at the real hour (the title is drawn at golden hour), with the holograms of Build and Move
+    TITLE.on = false; TITLE.k = 0; todLastAt = -1e9;
+    const calmBase = !s.raid;
+    if (calmBase) yield* prepDraw(s, { mode: 'base' });
+    const pre = getPreload();
+    if (pre && sectorGroup && !KIT.wait) for (const id of ['turret', ...Object.keys(SNS.BASE_BUILDINGS || {})]) { pre.warmBuildGhosts([id]); yield; }
+    if (calmBase && sectorGroup) {   // the base's particles, the "+N" over a worker and the like: not in the picture yet
+      if (!baseVfx || baseVfx.root.parent !== sectorGroup) { vfxInit(sectorGroup); baseVfx = vfx; }
+      if (!defLayer) defLayer = defBuildLayer();   // Base Defense: kept for good once made
+      const pop = dropPops && dropPops.im, off = prepProbes(sectorGroup), dg = defLayer.group, dv = dg.visible;
+      dg.visible = true;
+      for (let i = 0; i < 20; i++) {
+        if (pop) { pop.visible = true; pop.count = 1; }
+        drawScene(true); yield 1;
+        if (!LATE.skipped && !LATE.wait.size) break;
+      }
+      if (pop) { pop.visible = false; pop.count = 0; }
+      off(); dg.visible = dv;
+    }
+    yield* warmTree(scene, 'base'); yield* prepSettle();
+    mark(2); note('base', t0); t0 = performance.now();
+    while (!globePump(s, 20)) yield 1;
+    mark(2); note('globe', t0); t0 = performance.now();
+    if (calmBase) {
+      // the World Map, drawn for real, a base picked so its route line shows
+      yield* prepDraw(s, { mode: 'world', worldBase: open[0] && open[0].id });
+      yield* warmTree(worldGroup, 'world');
+      for (const t of [texCache.planet_globe, planetData, texCache.space_backdrop]) if (t) { renderer.initTexture(t); yield 1; }
+      mark(2); note('world', t0); t0 = performance.now();
+      for (let i = 0; i < raids.length; i++) { yield* prepRaid(s, raids[i], i === 0, w => mark(w * 3)); if (groundOf(raids[i]) !== homeGround) groundStash(groundOf(raids[i])); mark(0.6); note('raid ' + raids[i].key, t0); t0 = performance.now(); }
+      yield* prepDraw(s, { mode: 'base' });   // home again: the field is taken down
+      yield* prepSettle();
+    }
+    // the grounds of the other targets: painted now, kept packed (under a few MB in place of about 30 each), unpacked at the pick
+    for (const biome of grounds) {
+      if (!GND.asked[biome]) {
+        yield* terrainNormalSteps(biome);
+        getBiomeTerrainTex(biome); yield 1; getBiomeTerrainRough(biome); yield 1; getBiomeTerrainNormal(biome); yield 1;
+        groundStash(biome);
+        lastRaidGround = raided; trimGround();
+      }
+      mark(1);
+    }
+    note('grounds', t0); t0 = performance.now();
+    yield* portraitSteps(portraitKeys());
+    mark(2); note('portraits', t0);
+    PREP.whole = calmBase;   // nothing is left for the warm-up's globe and base programs
+  } finally {
+    lastRaidGround = raided; raidLastFriendlyHp = null;
+    TITLE.on = title.on; TITLE.k = title.k; TITLE.t = 0; todLastAt = -1e9;
+  }
 }
 let post = null;
 function drawPost() {
@@ -13373,12 +13613,18 @@ function* warmLanding(s) {
   for (const d of R.defenders) { const t = defMeshType(d); if (had.has('d' + t)) continue; had.add('d' + t); const g = makeUnitMesh(t, true, R.faction || 'static'); yield; yield* warmTree(g, 'raid'); }
 }
 function* warmGround(biome) {
+  groundWant(biome);
+  while (GND.busy[biome]) yield 1;
   yield* terrainNormalSteps(biome);
   for (const f of [getBiomeTerrainTex, getBiomeTerrainRough, getBiomeTerrainNormal]) { const t = f(biome); yield 1; renderer.initTexture(t); yield 1; }
 }
 function warmWatch(s, selInfo) {
   const id = !s.raid && selInfo && selInfo.mode === 'world' ? selInfo.worldBase : null, now = performance.now();
-  if (id !== WARM.pick) { WARM.pick = id; WARM.pickAt = now; }
+  if (id !== WARM.pick) {
+    WARM.pick = id; WARM.pickAt = now;
+    const picked = id && (s.worldBases || []).find(x => x.id === id);
+    if (picked) groundWant(groundOf(picked));   // unpacked at the pick, long before Launch can be pressed
+  }
   if (WARM.ground) {
     const b = id && (s.worldBases || []).find(x => x.id === id);
     if (s.raid) WARM.ground = null;   // the raid keeps it now
@@ -13424,7 +13670,7 @@ function warmWorldStart() {
     // them, so the first build or move click does no mesh building and no shader compile. They go first, and on a short timer
     // rather than an idle callback (a busy renderer rarely idles), so they are ready within a couple of seconds of the base showing.
     ...['refinery', 'turret'].concat(Object.keys(SNS.BASE_BUILDINGS || {}).filter(id => id !== 'refinery')).map(id => ['ghost ' + id, () => { const p = getPreload(); if (p && sectorGroup && (id === 'turret' || (SNS.BASE_BUILDINGS || {})[id])) p.warmBuildGhosts([id]); }]),
-    LATE.gl ? ['ghost programs in pieces', () => { WARM.jobs.push({ name: 'base programs', when: () => activeMode === 'base', run: s => { if (!planetJob && !texCache.planet_globe) planetStart(s.worldBases); return warmTree(scene, 'base'); } }, { name: 'globe', when: () => activeMode === 'base', run: warmGlobe }); }]
+    PREP.whole ? ['made ready while loading', () => {}] : LATE.gl ? ['ghost programs in pieces', () => { WARM.jobs.push({ name: 'base programs', when: () => activeMode === 'base', run: s => { if (!planetJob && !texCache.planet_globe) planetStart(s.worldBases); return warmTree(scene, 'base'); } }, { name: 'globe', when: () => activeMode === 'base', run: warmGlobe }); }]
       : ['ghost programs', () => { const p = getPreload(); if (p && sectorGroup) { p.precompileShaders(); } WARM.jobs.push({ name: 'globe', when: () => activeMode === 'base', run: warmGlobe }); }],
     // Build-card art: ui.js asks for these portraits when the build deck first draws (the first build click re-draws it), and a cold
     // portrait render is a shader compile plus a pixel read-back. Rendering them here puts the cost before the first click.
@@ -14765,7 +15011,7 @@ function frameSiegeWork(s, working) {
 // Like the Alloy Lodes' yard (haulKit), each part is built once per tier change and instanced: five draw calls in all,
 // and nothing per frame but a few drone matrices. Home base only (an outpost shows its relay).
 const GROW_RESEARCH = [1, 4, 9, 16, 25], GROW_WIN = 16, GROW_DRONES = 8;
-const growS = { kit: null, spire: null, spireHost: null, spireTier: -1, win: null, winLit: -1, drones: null, droneRotors: null, droneLights: null, droneN: -1, evo: null, evoHost: null, evoTier: -1, hangarEvo: null, hangarHost: null, hangarTier: -1 };
+const growS = { kit: null, win: null, winLit: -1, drones: null, droneRotors: null, droneLights: null, droneN: -1 };
 const _grM = new THREE.Matrix4(), _grM2 = new THREE.Matrix4(), _grQ = new THREE.Quaternion(), _grQ2 = new THREE.Quaternion(), _grS = new THREE.Vector3(1, 1, 1), _grP = new THREE.Vector3(), _grE = new THREE.Euler(), _grC = new THREE.Color();
 const DRONE_PODS = [[-0.42, 0.08, 0.28], [0.42, 0.08, 0.28], [-0.42, 0.08, -0.28], [0.42, 0.08, -0.28]];
 function growKit() {
@@ -14850,7 +15096,7 @@ function growKit() {
     rod: new THREE.CylinderGeometry(0.05, 0.08, 1, 6).translate(0, 0.5, 0),
     bead: new THREE.SphereGeometry(0.14, 10, 8),
     steel: matArmor(0x9aa7b8),
-    win: new THREE.PlaneGeometry(0.4, 0.19),   // a pane inside the HQ's pale window strip (HQ_WIN)
+    win: new THREE.PlaneGeometry(0.38, 0.12),   // a pane inside one of the HQ's armored slits (HQ_PANES)
     winMat: new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false }),
     drone: markShared(droneGeo),
     droneMat: markShared(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.42, metalness: 0.48 })),
@@ -14866,172 +15112,36 @@ function growResearchTier(s) {
   let t = 0; while (t < GROW_RESEARCH.length && n >= GROW_RESEARCH[t]) t++;
   return t;
 }
-// the Spire's rings and antenna, rebuilt when the tier changes or the base is rebuilt (new building group)
-function buildSpireGrowth(host, tier) {
-  const K = growKit();
-  if (growS.spire) { growS.spire.parent && growS.spire.parent.remove(growS.spire); growS.spire.traverse(o => { if (o.isInstancedMesh) o.dispose(); }); }
-  const g = new THREE.Group(); g.name = 'spireGrowth';
-  if (tier > 0) {
-    const rings = new THREE.InstancedMesh(K.ring, K.glow, tier);
-    rings.name = 'spin';   // the base turns anything called spin: the open rings sweep round the Spire
-    for (let i = 0; i < tier; i++) {
-      _grE.set(Math.PI / 2, 0, i * 1.9); _grQ.setFromEuler(_grE);
-      const r = 1.38 - i * 0.07;
-      _grM.compose(_grP.set(0, 1.7 + i * 0.55, 0), _grQ, _grS.set(r, r, r)); rings.setMatrixAt(i, _grM);
-    }
-    _grS.set(1, 1, 1);
-    rings.instanceMatrix.needsUpdate = true; g.add(rings);
-  }
-  const h = 0.5 + tier * 0.42;
-  const rod = new THREE.Mesh(K.rod, K.steel); rod.position.y = 5.0; rod.scale.y = h; g.add(rod);
-  const bead = new THREE.Mesh(K.bead, K.glow); bead.position.y = 5.0 + h; bead.scale.setScalar(1 + tier * 0.12); bead.name = 'growBead'; g.add(bead);
-  host.add(g);
-  growS.spire = g; growS.spireHost = host; growS.spireTier = tier;
-}
-// Forward Command's windows: two panes on each of its eight sides, placed once by casting rays at the middle band.
-// (7 Dec 2026, owner report: the panes were cast at bearings 5.6 degrees off the sides' centres, so many landed on the
-// corners between two sides, straddled them and tilted with the corner's normal.) Now each pane is cast square to a
-// side, at a fixed offset either side of its centre, kept only if it lands on that flat side (its normal matches the
-// side's), and turned with the side's own frame (no roll), so every pane sits flush and level.
-const HQ_WIN = { y: 2.95, off: 0.23, sides: 8, dot: 0.97, from: 4.2 };
+// Forward Command's windows: a warm pane behind the bars of each armored slit of the command block and the bridge, in the
+// model's own units (blender/build_citadel.py, the same slits). [x, z, facing x, facing z, height]; listed camera side first.
+const HQ_PANES = [
+  [-1.88, 3.215, -1, 0, 3.10], [-1.88, 2.685, -1, 0, 3.10],                                                        // bridge, left
+  [-2.75, -0.45, -1, 0, 3.23], [-2.75, 0.01, -1, 0, 3.23], [-2.75, -1.95, -1, 0, 3.23], [-2.75, -1.49, -1, 0, 3.23], // block, left
+  [1.88, 3.215, 1, 0, 3.10], [1.88, 2.685, 1, 0, 3.10],                                                            // bridge, right
+  [2.75, -0.45, 1, 0, 3.23], [2.75, 0.01, 1, 0, 3.23], [2.75, -1.95, 1, 0, 3.23], [2.75, -1.49, 1, 0, 3.23],        // block, right
+  [-0.9, -2.8, 0, -1, 3.23], [-0.3, -2.8, 0, -1, 3.23], [0.3, -2.8, 0, -1, 3.23], [0.9, -2.8, 0, -1, 3.23],         // back
+];
 function buildHqWindows(hqG) {
-  const K = growKit();
-  hqG.updateMatrixWorld(true);
-  const meshes = [];
-  hqG.traverse(o => { const m = o.material; if (o.isMesh && o.visible && m && m.visible !== false && m.colorWrite !== false && !(m.transparent && m.opacity < 0.05) && !/radar/.test(o.name || '')) meshes.push(o); });
-  const rc = new THREE.Raycaster(), o = new THREE.Vector3(), d = new THREE.Vector3(), n = new THREE.Vector3(), nm = new THREE.Matrix3();
-  const inv = new THREE.Matrix4().copy(hqG.matrixWorld).invert(), t = new THREE.Vector3(), u = new THREE.Vector3(), B = new THREE.Matrix4();
+  const K = growKit(), n = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0);
   const win = new THREE.InstancedMesh(K.win, K.winMat, GROW_WIN);
   win.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(GROW_WIN * 3), 3);
   const winGlow = new THREE.InstancedMesh(K.win, new THREE.MeshBasicMaterial({ map: todPoolTex(), color: 0xff9828, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending }), GROW_WIN);
   winGlow.visible = false; winGlow.name = 'hqWindowGlow';
   const winPts = [];
   let k = 0;
-  for (let f = 0; f < HQ_WIN.sides && k < GROW_WIN; f++) {
-    const a = f / HQ_WIN.sides * Math.PI * 2, cx = Math.cos(a), cz = Math.sin(a);
-    for (const side of [-1, 1]) {
-      if (k >= GROW_WIN) break;
-      const ox = -cz * HQ_WIN.off * side, oz = cx * HQ_WIN.off * side;   // along the side, square to its centre line
-      o.set(cx * HQ_WIN.from + ox, HQ_WIN.y, cz * HQ_WIN.from + oz); hqG.localToWorld(o);   // from just outside the band, so tanks beside it don't hide a side
-      d.set(-cx, 0, -cz).transformDirection(hqG.matrixWorld);
-      rc.set(o, d);
-      const hit = rc.intersectObjects(meshes, false)[0];
-      if (!hit || !hit.face) continue;
-      _grP.copy(hit.point); hqG.worldToLocal(_grP);
-      const r = Math.hypot(_grP.x, _grP.z);
-      if (r < 2.4 || r > 3.8) continue;   // a tank, strut or door is in the way: leave that pane out
-      nm.getNormalMatrix(hit.object.matrixWorld); n.copy(hit.face.normal).applyMatrix3(nm).normalize();
-      n.transformDirection(inv);
-      if (n.x * cx + n.z * cz < HQ_WIN.dot * Math.hypot(n.x, n.z) || Math.abs(n.y) > 0.3) continue;   // not this side's flat face
-      _grP.addScaledVector(n, 0.025);
-      // the side's frame: x along the side, y up the (slightly sloped) face, z out of it
-      t.set(-cz, 0, cx); u.crossVectors(n, t).normalize(); t.crossVectors(u, n).normalize();
-      B.makeBasis(t, u, n); _grQ.setFromRotationMatrix(B);
-      _grM.compose(_grP, _grQ, _grS.set(1, 1, 1)); win.setMatrixAt(k, _grM);
-      winPts.push({ p: _grP.clone().addScaledVector(n, 0.03), q: _grQ.clone() });
-      k++;
-    }
+  for (const [x, z, nx, nz, y] of HQ_PANES) {
+    if (k >= GROW_WIN) break;
+    n.set(nx, 0, nz); _grQ.setFromAxisAngle(Y, Math.atan2(nx, nz));
+    _grP.set(x, y, z).addScaledVector(n, 0.045);
+    _grM.compose(_grP, _grQ, _grS.set(1, 1, 1)); win.setMatrixAt(k, _grM);
+    winPts.push({ p: _grP.clone().addScaledVector(n, 0.1), q: _grQ.clone() });
+    k++;
   }
   win.count = k; win.instanceMatrix.needsUpdate = true; win.name = 'hqWindows';
   winGlow.count = k;
   hqG.add(win, winGlow);
   growS.win = win; growS.winGlow = winGlow; growS.winPts = winPts; growS.winLit = -1;
 }
-// Progressive 3D Base Visual Evolution (Lv.3 / Lv.5 / Lv.7): extra antenna arrays, rotating radar dishes,
-// hangar floodlights, and reinforced hull plating built once per tier change (zero per-frame allocations).
-function baseEvoLevel(s, rt, nodes) {
-  const hqLv = (s && (s.hqLvl || (s.hq && s.hq.lvl))) || 0;
-  const stLv = (s && s.stage != null ? s.stage + 1 : 1);
-  const dsMax = (s && s.dropships && s.dropships.length) ? Math.max(...s.dropships.map(d => d.lvl || 1)) : 1;
-  return Math.max(hqLv, stLv, dsMax, 1 + nodes + rt);
-}
-function buildHqEvolution(host, tier) {
-  if (growS.evo) { disposeTree(growS.evo); growS.evo = null; }
-  const g = new THREE.Group(); g.name = 'hqEvolution';
-  const K = growKit();
-  const armorM = matArmor(TEAM.armor, TEAM.trim);
-  const navyM = matArmor(TEAM.navy);
-  const holoM = matColor(TEAM.holo || TEAM.glow, TEAM.holo || TEAM.glow, 2.0);
-  // Lv.3+ (Tier 1): Twin high-gain comms antenna arrays atop Forward Command flanks
-  if (tier >= 1) {
-    for (const sx of [-1, 1]) {
-      const mast = new THREE.Mesh(K.rod, K.steel);
-      mast.position.set(sx * 2.55, 3.65, -1.65); mast.scale.set(0.75, 2.2, 0.75); g.add(mast);
-      for (const h of [4.65, 5.25]) {
-        const crossbar = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.055, 0.055), K.steel);
-        crossbar.position.set(sx * 2.55, h, -1.65); g.add(crossbar);
-      }
-      const tip = new THREE.Mesh(K.bead, holoM);
-      tip.position.set(sx * 2.55, 5.92, -1.65); tip.scale.setScalar(0.72); tip.name = 'evoBeacon'; g.add(tip);
-    }
-  }
-  // Lv.5+ (Tier 2): Rotating tactical radar dish + twin forward apron floodlight pods
-  if (tier >= 2) {
-    const radarPivot = new THREE.Group(); radarPivot.position.set(-1.65, 5.15, 1.35); radarPivot.name = 'evoRadar';
-    const ped = new THREE.Mesh(new THREE.CylinderGeometry(0.20, 0.28, 0.45, 8), navyM);
-    radarPivot.add(ped);
-    const dish = new THREE.Mesh(new THREE.CylinderGeometry(0.68, 0.18, 0.20, 12), K.steel);
-    dish.position.set(0, 0.42, 0.14); dish.rotation.x = 0.65; radarPivot.add(dish);
-    const feed = new THREE.Mesh(K.bead, holoM);
-    feed.position.set(0, 0.56, 0.36); feed.scale.setScalar(0.62); radarPivot.add(feed);
-    g.add(radarPivot);
-    const floodMat = new THREE.MeshBasicMaterial({ color: 0xe0f7ff, transparent: true, opacity: 0.16, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
-    for (const sx of [-1, 1]) {
-      const lamp = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.18, 0.28), navyM);
-      lamp.position.set(sx * 2.35, 3.35, 2.35); lamp.rotation.y = sx * 0.35; g.add(lamp);
-      const cone = new THREE.Mesh(new THREE.ConeGeometry(1.15, 3.4, 10, 1, true), floodMat);
-      cone.position.set(sx * 2.95, 1.75, 3.15); cone.rotation.set(0.38, 0, -sx * 0.22); cone.name = 'evoFlood'; g.add(cone);
-    }
-  }
-  // Lv.7+ (Tier 3): Reinforced armored hull buttresses & crown collar plating
-  if (tier >= 3) {
-    for (let i = 0; i < 4; i++) {
-      const a = i * Math.PI / 2 + Math.PI / 4;
-      const buttress = new THREE.Mesh(new THREE.BoxGeometry(0.65, 2.35, 0.95), armorM);
-      buttress.position.set(Math.cos(a) * 3.18, 1.25, Math.sin(a) * 3.18);
-      buttress.rotation.y = -a + Math.PI / 2;
-      buttress.castShadow = true; buttress.receiveShadow = true; g.add(buttress);
-      const trim = new THREE.Mesh(new THREE.BoxGeometry(0.70, 0.14, 0.98), holoM);
-      trim.position.set(Math.cos(a) * 3.18, 2.46, Math.sin(a) * 3.18);
-      trim.rotation.y = -a + Math.PI / 2; g.add(trim);
-    }
-  }
-  host.add(g);
-  growS.evo = g; growS.evoHost = host; growS.evoTier = tier;
-}
-function buildHangarEvolution(host, tier) {
-  if (growS.hangarEvo) { disposeTree(growS.hangarEvo); growS.hangarEvo = null; }
-  const g = new THREE.Group(); g.name = 'hangarEvolution';
-  const K = growKit();
-  const holoM = matColor(TEAM.holo || TEAM.glow, TEAM.holo || TEAM.glow, 2.0);
-  const floodMat = new THREE.MeshBasicMaterial({ color: TEAM.pale || 0xd6f2ff, transparent: true, opacity: 0.14, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
-  if (tier >= 2) {
-    // Lv.5+: Hangar apron floodlights + rotating flight-control radar
-    const rPiv = new THREE.Group(); rPiv.position.set(1.45, 3.15, -0.85); rPiv.name = 'evoRadar';
-    const dish = new THREE.Mesh(new THREE.CylinderGeometry(0.48, 0.14, 0.16, 10), K.steel);
-    dish.rotation.x = 0.6; rPiv.add(dish);
-    g.add(rPiv);
-    for (const sx of [-1.65, 1.65]) {
-      const pole = new THREE.Mesh(K.rod, K.steel);
-      pole.position.set(sx, 0.05, 1.95); pole.scale.set(0.65, 3.2, 0.65); g.add(pole);
-      const head = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.14, 0.26), holoM);
-      head.position.set(sx, 3.25, 2.05); g.add(head);
-      const cone = new THREE.Mesh(new THREE.ConeGeometry(1.1, 3.1, 10, 1, true), floodMat);
-      cone.position.set(sx, 1.65, 2.45); cone.rotation.x = 0.25; cone.name = 'evoFlood'; g.add(cone);
-    }
-  }
-  if (tier >= 3) {
-    // Lv.7+: Reinforced hangar roof armor ribs
-    const armorM = matArmor(TEAM.armor, TEAM.trim);
-    for (const rz of [-1.0, 0, 1.0]) {
-      const rib = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.24, 0.34), armorM);
-      rib.position.set(0, 2.75, rz); rib.castShadow = true; g.add(rib);
-    }
-  }
-  host.add(g);
-  growS.hangarEvo = g; growS.hangarHost = host; growS.hangarTier = tier;
-}
-
 const _zAxis = new THREE.Vector3(0, 0, 1);
 // ---------------------------------------------------------------- items 123 and 127: an upgrade is seen, a finished building arrives
 // The levels a player can raise are read four times a second. A level that went up plays on the building it belongs to: a
@@ -15039,8 +15149,8 @@ const _zAxis = new THREE.Vector3(0, 0, 1);
 // Loading a save, a Rollback and a visit to another base only take the new numbers.
 const UPG = { s: null, key: '', at: -1, seen: -1, last: null, wait: [], next: 0, host: {} };
 const UPG_HOST = { smelter: 'refinery', grid: 'power', drill: 'barracks', decoder: 'lab', press: 'refinery', array: 'lab', treads: 'refinery', pumps: 'power', sorting: 'refinery', scrubbers: 'lab', jigs: 'barracks', rifling: 'barracks', lamina: 'barracks', emitters: 'lab', rails: 'hangar', antenna: 'lab', relays: 'hangar', codecs: 'lab', window: 'hangar' };
-function upgLevels(s, evo) {
-  const m = { evo };
+function upgLevels(s) {
+  const m = {};
   for (const k in s.engines || {}) m['e:' + k] = (s.engines[k] && s.engines[k].lvl) || 0;
   for (const k in s.workshop || {}) m['w:' + k] = +s.workshop[k] || 0;
   for (const k in s.research || {}) m['r:' + k] = +s.research[k] || 0;
@@ -15048,7 +15158,6 @@ function upgLevels(s, evo) {
 }
 function upgName(k) {
   const id = k.slice(2);
-  if (k === 'evo') return 'Forward Command';
   const o = k[0] === 'e' ? SNS.BASE_ENGINES && SNS.BASE_ENGINES[id] : k[0] === 'w' ? SNS.WORKSHOP_BY_ID && SNS.WORKSHOP_BY_ID[id] : SNS.RESEARCH_BY_ID && SNS.RESEARCH_BY_ID[id];
   return o ? o.name : '';
 }
@@ -15069,14 +15178,14 @@ function frameUpgrades(s, op, t) {
   if (t - UPG.at < 0.25 && t >= UPG.at) return;
   const gap = t - UPG.at; UPG.at = t;
   if (op) { UPG.last = null; return; }
-  const rt = growResearchTier(s), evo = baseEvoLevel(s, rt, SNS.liberationCount ? SNS.liberationCount(s) : 0), now = upgLevels(s, evo >= 7 ? 3 : evo >= 5 ? 2 : evo >= 3 ? 1 : 0);
+  const now = upgLevels(s);   // (a building's new Mk is announced by upgradeDone)
   if (!UPG.last || UPG.s !== s || UPG.key !== curSectorKey || gap > 2 || gap < 0) { UPG.s = s; UPG.key = curSectorKey; UPG.last = now; UPG.wait.length = 0; return; }
   for (const k in now) {
     if (now[k] <= (UPG.last[k] || 0)) continue;
-    const host = k === 'evo' ? 'hq' : k[0] === 'r' ? 'lab' : UPG_HOST[k.slice(2)];
+    const host = k[0] === 'r' ? 'lab' : UPG_HOST[k.slice(2)];
     if (!host || !upgName(k)) continue;
     const i = UPG.wait.findIndex(w => w.host === host); if (i >= 0) UPG.wait.splice(i, 1);   // one a building: the newest
-    UPG.wait.push({ host, k, lvl: k === 'evo' ? evo : now[k], evo: k === 'evo' });
+    UPG.wait.push({ host, k, lvl: now[k] });
   }
   UPG.last = now;
   if (!UPG.wait.length || t < UPG.next || TITLE.k > 0) return;
@@ -15084,7 +15193,7 @@ function frameUpgrades(s, op, t) {
   if (ov && !ov.hidden) return;
   if (UPG.wait.length > 4) UPG.wait.splice(0, UPG.wait.length - 4);
   const w = UPG.wait.shift(), h = upgHost(s, w.host);
-  if (!h || (!w.evo && t - (UPG.host[w.host] || -99) < (w.k[0] === 'e' ? 45 : 6))) return;   // the auto-buyers do not turn a building into a lamp
+  if (!h || t - (UPG.host[w.host] || -99) < (w.k[0] === 'e' ? 45 : 6)) return;   // the auto-buyers do not turn a building into a lamp
   UPG.host[w.host] = t; UPG.next = t + 0.45;
   const still = !!(reducedMotionQ && reducedMotionQ.matches);
   momentTag(h.x, h.y, h.z, 'Level ' + w.lvl, upgName(w.k), 1.6, t, h.id);
@@ -15092,10 +15201,6 @@ function frameUpgrades(s, op, t) {
   if (!still) for (let i = 0; i < 12; i++) {
     const a = i / 12 * 6.283 + Math.random() * 0.4, r = h.foot * (0.7 + Math.random() * 0.35);
     vfxEmit({ x: h.x + Math.cos(a) * r, y: 0.4 + Math.random() * 0.5, z: h.z + Math.sin(a) * r, vy: 2.4 + Math.random() * 1.8, drag: 0.96, life: 0.9 + Math.random() * 0.5, s0: 0.34, s1: 0.06, c0: 0xffffff, c1: TEAM.glow, delay: 0.1 + Math.random() * 0.35 });
-  }
-  if (w.evo && !still) for (let i = 0; i < 24; i++) {   // the lamps on the platform's edge answer one after the other
-    const k = (i / 3) | 0, f = (i % 3) / 3, a0 = k * Math.PI / 4 + Math.PI / 8, a1 = a0 + Math.PI / 4;
-    vfxEmit({ x: 12.15 * (Math.cos(a0) * (1 - f) + Math.cos(a1) * f), y: 0.35, z: 12.15 * (Math.sin(a0) * (1 - f) + Math.sin(a1) * f), life: 0.55, s0: 1.7, s1: 0.5, c0: 0xffffff, c1: TEAM.glow, delay: 0.15 + i * 0.045 });
   }
 }
 // ---------------------------------------------------------------- item 125 (24 Dec 2026): what an attack does to the base's look
@@ -15225,39 +15330,6 @@ function frameBaseGrowth(s, op, dt, t) {
   if (!homeHq || !homeHq.g) return;
   const home = !op;
   const rt = growResearchTier(s), nodes = SNS.liberationCount ? SNS.liberationCount(s) : 0;
-  // Progressive 3D Base Evolution (Lv.3 / Lv.5 / Lv.7)
-  const evoLvl = home ? baseEvoLevel(s, rt, nodes) : 0;
-  const evoTier = evoLvl >= 7 ? 3 : evoLvl >= 5 ? 2 : evoLvl >= 3 ? 1 : 0;
-  if (home && evoTier > 0 && (growS.evoHost !== homeHq.g || growS.evoTier !== evoTier)) buildHqEvolution(homeHq.g, evoTier);
-  if (growS.evo) {
-    growS.evo.visible = home && evoTier > 0;
-    if (growS.evo.visible) {
-      growS.evo.traverse(ch => {
-        if (ch.name === 'evoRadar') ch.rotation.y += dt * 1.45;
-        else if (ch.name === 'evoBeacon' && ch.material) ch.material.emissiveIntensity = (1.5 + Math.sin(t * 4.2 + ch.position.x) * 0.8) * todGlowMul();
-        else if (ch.name === 'evoFlood' && ch.material) ch.material.opacity = 0.08 + todCur.night * 0.22;
-      });
-    }
-  }
-  const hang = baseObjs.hangar, hangBuilt = home && hang && hang.g.visible && SNS.buildingEntry(s, 'hangar')?.status === 'built';
-  if (hangBuilt && evoTier >= 2 && (growS.hangarHost !== hang.g || growS.hangarTier !== evoTier)) buildHangarEvolution(hang.g, evoTier);
-  if (growS.hangarEvo) {
-    growS.hangarEvo.visible = !!hangBuilt && evoTier >= 2 && growS.hangarHost === (hang && hang.g);
-    if (growS.hangarEvo.visible) {
-      growS.hangarEvo.traverse(ch => {
-        if (ch.name === 'evoRadar') ch.rotation.y += dt * 1.9;
-        else if (ch.name === 'evoFlood' && ch.material) ch.material.opacity = 0.07 + todCur.night * 0.20;
-      });
-    }
-  }
-  // the Spire
-  const lab = baseObjs.lab, built = home && lab && lab.g.visible && SNS.buildingEntry(s, 'lab')?.status === 'built';
-  if (built && (growS.spireHost !== lab.g || growS.spireTier !== rt)) buildSpireGrowth(lab.g, rt);
-  if (growS.spire) {
-    growS.spire.visible = !!built && growS.spireHost === (lab && lab.g);
-    const bead = growS.spire.getObjectByName('growBead');
-    if (bead) bead.material.emissiveIntensity = 1.2 + Math.sin(t * 3) * 0.5;
-  }
   // the windows
   if (!growS.win) buildHqWindows(homeHq.g);
   const lit = Math.min(growS.win.count, 2 + nodes * 2);
@@ -15268,7 +15340,7 @@ function frameBaseGrowth(s, op, dt, t) {
       // lit ones spread round the building rather than in a clump: every other slot first
       const ord = (i % 2) * Math.ceil(growS.win.count / 2) + (i >> 1);
       const isLit = ord < lit;
-      c.setHex(isLit ? 0xffe6a6 : 0x15333a); growS.win.setColorAt(i, c);
+      c.setHex(isLit ? 0xffc46e : 0x15333a); growS.win.setColorAt(i, c);
       if (growS.winGlow && growS.winPts && growS.winPts[i]) {
         const pt = growS.winPts[i];
         _grM.compose(pt.p, pt.q, isLit ? _grS.set(2.4, 2.8, 1) : _grS.set(0, 0, 0));
@@ -15351,7 +15423,7 @@ function frameBaseGrowth(s, op, dt, t) {
   }
 }
 // Ruling 310-B: at home SIGNAL's flagship hangs moored off the noses of the Dropship Strip, the raid's own mesh.
-const HOME_LANTERN = { x: 22.8, y: 4.8, z: 10, s: 0.62 };
+const HOME_LANTERN = { x: 16.5, y: 6.4, z: 13, s: 0.87 };
 function makeHomeLantern() {
   const g = new THREE.Group(), ship = makeLanternMesh();
   ship.traverse(ch => { ch.castShadow = false; });
@@ -15365,7 +15437,7 @@ function makeHomeLantern() {
   gr.addColorStop(0, 'rgba(0,0,0,0.42)'); gr.addColorStop(0.55, 'rgba(0,0,0,0.28)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
   x.fillStyle = gr; x.fillRect(0, 0, 64, 64);
   const shade = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false }));
-  shade.rotation.x = -Math.PI / 2; shade.position.y = 0.07; shade.scale.set(4.4, 10.5, 1); g.add(shade);
+  shade.rotation.x = -Math.PI / 2; shade.position.y = 0.07; shade.scale.set(6.2, 14.7, 1); g.add(shade);
   const parts = []; ship.traverse(ch => { if (ch.name === 'halo' || ch.name === 'halo2' || ch.name === 'lens') parts.push(ch); });
   return { g, ship, parts };
 }
@@ -15410,42 +15482,16 @@ const kBall = (g, mat, r, x, y, z) => { const o = new THREE.Mesh(new THREE.Spher
 const kSpin = (g, x, y, z, speed) => { const o = new THREE.Group(); o.name = 'kspin'; o.position.set(x, y, z); o.userData.speed = speed; g.add(o); return o; };
 
 // w, d: the building's half width and depth; H: its height
-function buildingKit(kind, mk, w, d, H, roofY) {
+function buildingKit(kind, mk, w, d, H) {
   const g = new THREE.Group(), M = kitMats();
-  const corners = (dx, dz, fn) => { for (const sx of [-1, 1]) for (const sz of [-1, 1]) fn(sx * dx, sz * dz, sx, sz); };
-  if (kind === 'refinery') {
-    // Mk II: blast collar round the pad, a catwalk rail behind, a tall banded stack with an amber status lamp
-    corners(w * 0.92, d * 0.92, (x, z, sx, sz) => { kBox(g, M.dark, 1.15, 0.5, 0.3, x - sx * 0.45, 0.28, z); kBox(g, M.dark, 0.3, 0.5, 1.15, x, 0.28, z - sz * 0.45); kBox(g, M.amber, 0.34, 0.1, 0.34, x, 0.58, z); });
-    for (let i = -3; i <= 3; i++) kCyl(g, M.steel, 0.035, 0.035, 0.55, i * w * 0.27, H * 0.56, -d * 0.98, 6);
-    kBox(g, M.gunmetal, w * 1.66, 0.07, 0.34, 0, H * 0.46, -d * 0.98); kBox(g, M.dark, w * 1.66, 0.05, 0.05, 0, H * 0.66, -d * 0.98);
-    kCyl(g, M.gunmetal, 0.3, 0.38, H + 0.9, -w * 0.92, (H + 0.9) / 2, -d * 0.55, 12); kRing(g, M.dark, 0.34, 0.06, -w * 0.92, H + 0.55, -d * 0.55, 0, 0, 16);
-    for (const y of [H * 0.34, H * 0.72]) kRing(g, M.brass, 0.36, 0.035, -w * 0.92, y, -d * 0.55, 0, 0, 16);
-    kRing(g, M.cyan, 0.33, 0.04, -w * 0.92, H + 0.82, -d * 0.55, 0, 0, 16); kCyl(g, M.brass, 0.14, 0.2, 0.16, -w * 0.92, H + 0.98, -d * 0.55, 10); kBall(g, M.amber, 0.11, -w * 0.92, H + 1.13, -d * 0.55);
-    if (mk >= 3) {   // the induction vat (molten amber in a steel cage) and the overhead gantry crane
-      const vx = w + 0.62, vh = H * 0.78;
-      kCyl(g, M.dark, 0.62, 0.7, 0.3, vx, 0.18, 0, 14); kCyl(g, M.glass, 0.5, 0.5, vh, vx, 0.3 + vh / 2, 0, 14); kCyl(g, M.molten, 0.26, 0.26, vh * 0.66, vx, 0.3 + vh * 0.34, 0, 10);
-      kCyl(g, M.gunmetal, 0.58, 0.58, 0.18, vx, 0.36 + vh, 0, 14); for (const k of [0.3, 0.68]) kRing(g, M.brass, 0.52, 0.045, vx, 0.3 + vh * k, 0, 0, 0, 20);
-      for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2 + 0.2; kBox(g, M.gunmetal, 0.07, vh, 0.07, vx + Math.cos(a) * 0.52, 0.3 + vh / 2, Math.sin(a) * 0.52, -a); }
-      const gy = vh + 1.05;
-      for (const sz of [-1, 1]) { kBox(g, M.dark, 0.16, gy, 0.16, vx, gy / 2, sz * 0.92); kBox(g, M.dark, 0.5, 0.1, 0.24, vx, 0.05, sz * 0.92); }
-      kBox(g, M.ochre, 0.22, 0.18, 2.1, vx, gy, 0); kBox(g, M.brass, 0.36, 0.2, 0.3, vx, gy - 0.18, 0.2); kCyl(g, M.dark, 0.025, 0.025, 0.26, vx, gy - 0.4, 0.2, 6);
-    }
-    if (mk >= 4) {   // the plasma separator ring, lit catwalks, twin flare stacks
-      const ry = H - 0.05, r = 0.95, mz = -d * 0.28;
-      kCyl(g, M.dark, 0.16, 0.24, ry - 1.5, 0, 1.5 + (ry - 1.5) / 2, mz, 8); kCyl(g, M.gunmetal, 0.24, 0.24, 0.24, 0, ry + 0.02, mz, 10); kBall(g, M.cyan, 0.17, 0, ry + 0.22, mz);
-      const spin = kSpin(g, 0, ry, mz, 0.9);
-      kRing(spin, M.brass, r, 0.11, 0, 0, 0); kRing(spin, M.gunmetal, r, 0.07, 0, 0.09, 0); kRing(spin, M.cyan, r, 0.028, 0, 0.17, 0); kRing(spin, M.cyan, r * 0.74, 0.04, 0, 0, 0, 0.18);
-      for (let i = 0; i < 3; i++) { const a = i / 3 * Math.PI * 2; kBox(spin, M.steel, r, 0.05, 0.07, Math.cos(a) * r / 2, 0, Math.sin(a) * r / 2, -a); kBox(spin, M.dark, 0.18, 0.28, 0.18, Math.cos(a) * r, 0, Math.sin(a) * r, -a); }
-      kBox(g, M.cyan, w * 1.66, 0.05, 0.08, 0, H * 0.5, -d * 0.98 + 0.19); corners(w * 0.92, d * 0.92, (x, z, sx, sz) => kBox(g, M.cyan, 0.9, 0.06, 0.08, x - sx * 0.45, 0.56, z + sz * 0.16));
-      for (const sx of [0.35, 0.72]) { const x = w * sx; kCyl(g, M.dark, 0.13, 0.18, H + 1.5, x, (H + 1.5) / 2, -d * 0.92, 8); kCyl(g, M.amber, 0, 0.19, 0.55, x, H + 1.78, -d * 0.92, 8); }
-    }
-  } else if (kind === 'power') {
-    // Mk II: transformer ribs and twin glowing Tesla coils on the roof
+  if (kind === 'power') {
+    // Mk II: transformer ribs and twin capped insulator stacks on the roof (ruling 508: no rings that hang in the air)
     const roof = H * 0.74;
     for (const sx of [-1, 1]) {
       for (let i = 0; i < 4; i++) kBox(g, M.steel, 0.22, 0.75, 0.1, sx * (w + 0.55), 0.45, -0.55 + i * 0.3);
       const x = sx * w * 0.72, z = d * 0.3;
-      kCyl(g, M.dark, 0.09, 0.13, 0.9, x, roof + 0.45, z, 8); for (let i = 0; i < 4; i++) kRing(g, M.cyan, 0.25 - i * 0.03, 0.035, x, roof + 0.25 + i * 0.2, z, 0, 0, 16); kBall(g, M.cyan, 0.18, x, roof + 1.04, z);
+      kCyl(g, M.dark, 0.09, 0.13, 0.9, x, roof + 0.45, z, 8); for (let i = 0; i < 4; i++) kCyl(g, M.ceramic, 0.21 - i * 0.022, 0.23 - i * 0.022, 0.08, x, roof + 0.28 + i * 0.18, z, 10);
+      kCyl(g, M.steel, 0.13, 0.15, 0.12, x, roof + 0.93, z, 10); kCyl(g, M.cyan, 0.07, 0.07, 0.05, x, roof + 1.01, z, 8);
     }
     if (mk >= 3) for (const sx of [-1, 1]) { kCyl(g, M.cyan, 0.06, 0.06, roof, sx * (w + 0.75), roof / 2, d * 0.3, 6); kBox(g, M.cyan, 0.9, 0.09, 0.09, sx * (w * 0.72 + 0.34), roof, d * 0.3); }
   } else if (kind === 'tower') {
@@ -15453,87 +15499,20 @@ function buildingKit(kind, mk, w, d, H, roofY) {
     if (mk >= 3) {   // an armoured cooling shroud and glowing conduits up to the rim
       kCyl(g, M.dark, r * 0.92, r * 1.08, H * 0.34, 0, H * 0.19, 0, 10, true);
       for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2; kBox(g, M.ceramic, 0.14, H * 0.42, 0.24, Math.cos(a) * r * 1.02, H * 0.22, Math.sin(a) * r * 1.02, -a); }
-      kRing(g, M.cyan, r * 0.93, 0.05, 0, H * 0.37, 0, 0, 0, 24);
+      kRing(g, M.steel, r * 0.93, 0.05, 0, H * 0.37, 0, 0, 0, 24);   // a flange on the shroud's top edge
       for (let i = 0; i < 4; i++) { const a = i / 4 * Math.PI * 2 + Math.PI / 4; kCyl(g, M.cyan, 0.06, 0.06, H * 0.62, Math.cos(a) * r * 0.78, H * 0.68, Math.sin(a) * r * 0.78, 6); }
     }
-    if (mk >= 4) {   // a spinning containment halo held over the mouth of the tower, and two arc pylons
-      for (let i = 0; i < 3; i++) { const a = i / 3 * Math.PI * 2; kBox(g, M.dark, 0.09, 0.62, 0.09, Math.cos(a) * r * 0.86, H + 0.24, Math.sin(a) * r * 0.86); }
-      const spin = kSpin(g, 0, H + 0.56, 0, 1.6);
-      kRing(spin, M.cyan, r * 0.92, 0.08, 0, 0, 0); kRing(spin, M.brass, r * 0.62, 0.05, 0, 0.16, 0, 0.26);
-      for (let i = 0; i < 4; i++) { const a = i / 4 * Math.PI * 2; kBox(spin, M.dark, 0.16, 0.24, 0.16, Math.cos(a) * r * 0.92, 0, Math.sin(a) * r * 0.92, -a); }
-      for (const sx of [-1, 1]) { const x = sx * (r + 0.6); kCyl(g, M.dark, 0.09, 0.18, H, x, H / 2, 0, 8); kRing(g, M.cyan, 0.2, 0.04, x, H * 0.74, 0, 0, 0, 14); kRing(g, M.cyan, 0.17, 0.035, x, H * 0.86, 0, 0, 0, 14); kBall(g, M.cyan, 0.2, x, H + 0.1, 0); }
-    }
-  } else if (kind === 'barracks') {
-    // Mk II: a tactical radar on the roof, armoury pods at the sides, bay chevrons at the door
-    H *= 0.55;   // the hangar roof (the model's full height is its flagpole)
-    kCyl(g, M.steel, 0.09, 0.13, 0.7, -w * 0.5, H + 0.3, -d * 0.35, 8);
-    const dish = kSpin(g, -w * 0.5, H + 0.72, -d * 0.35, 1.2); kCyl(dish, M.ceramic, 0.62, 0.3, 0.16, 0, 0.1, 0, 14).rotation.z = 0.5; kCyl(dish, M.cyan, 0.03, 0.03, 0.42, 0.12, 0.34, 0, 6).rotation.z = 0.5;
-    for (const sx of [-1, 1]) { kBox(g, M.ceramic, 0.55, 0.85, d * 1.1, sx * (w + 0.22), 0.48, -0.1); kBox(g, M.dark, 0.6, 0.14, d * 1.16, sx * (w + 0.22), 0.96, -0.1); kBox(g, M.amber, 0.08, 0.3, 0.5, sx * (w + 0.52), 0.55, -0.1); }
-    for (let i = -1; i <= 1; i++) for (const sx of [-1, 1]) kBox(g, M.amber, 0.34, 0.05, 0.12, i * 0.78 + sx * 0.12, 0.08, d + 0.32, sx * -0.75);
-    if (mk >= 3) {   // a blast-door canopy, a holographic squad banner, floodlights
-      kBox(g, M.dark, w * 1.45, 0.26, 0.9, 0, H * 0.7, d + 0.22, 0, 0, 0.12); kBox(g, M.steel, w * 1.3, 0.09, 0.72, 0, H * 0.7 + 0.18, d + 0.2, 0, 0, 0.12); kBox(g, M.amber, w * 1.3, 0.07, 0.06, 0, H * 0.7 + 0.14, d + 0.68);
-      for (const sx of [-1, 1]) kBox(g, M.dark, 0.26, H * 0.68, 0.3, sx * w * 0.68, H * 0.34, d + 0.5);
-      kBox(g, M.holo, 1.5, 0.82, 0.02, 0, H + 0.62, d * 0.55); for (const sx of [-1, 1]) kBox(g, M.cyan, 0.5, 0.09, 0.05, sx * 0.18, H + 0.62, d * 0.55 + 0.03, 0, sx * -0.65); kBox(g, M.cyan, 1.5, 0.05, 0.05, 0, H + 1.06, d * 0.55); kBox(g, M.cyan, 1.5, 0.05, 0.05, 0, H + 0.19, d * 0.55);
-      corners(w + 0.62, d + 0.3, (x, z) => { kCyl(g, M.dark, 0.05, 0.08, H * 0.7, x, H * 0.35, z, 6); kBox(g, M.ceramic, 0.3, 0.2, 0.22, x, H * 0.72, z); });
-    }
-    if (mk >= 4) {   // a bunker face, two roof sensor turrets, a lit drop-bay gantry
-      for (const sx of [-1, 1]) { kBox(g, M.dark, w * 0.55, 0.8, 0.34, sx * w * 0.78, 0.4, d + 0.62, 0, 0, -0.28); kBox(g, M.steel, w * 0.55, 0.1, 0.4, sx * w * 0.78, 0.82, d + 0.56); kBox(g, M.cyan, w * 0.45, 0.05, 0.05, sx * w * 0.78, 0.6, d + 0.82); }
-      for (const sx of [-1, 1]) { const x = sx * w * 0.5; kCyl(g, M.dark, 0.3, 0.36, 0.3, x, H + 0.18, d * 0.2, 10); kBall(g, M.ceramic, 0.24, x, H + 0.42, d * 0.2); kBox(g, M.steel, 0.07, 0.07, 0.6, x, H + 0.44, d * 0.2 + 0.36); kBall(g, M.cyan, 0.06, x, H + 0.44, d * 0.2 + 0.68); }
-      const px = w * 0.46, pz = -d * 0.5, py = H + 0.12;
-      for (const sx of [-1, 1]) for (const sz of [-1, 1]) kBox(g, M.steel, 0.1, py * 0.45, 0.1, px + sx * 0.5, py - py * 0.22, pz + sz * 0.5);
-      kBox(g, M.dark, 1.3, 0.14, 1.3, px, py, pz); kRing(g, M.cyan, 0.5, 0.04, px, py + 0.09, pz, 0, 0, 20);
-      kCyl(g, M.ceramic, 0.24, 0.3, 0.42, px, py + 0.34, pz, 8); kCyl(g, M.amber, 0, 0.24, 0.3, px, py + 0.7, pz, 8);
-    }
-  } else if (kind === 'lab') {
-    // Mk II: a second ring of sensor dishes and brass data bands
-    const r = Math.max(w, d);
-    kRing(g, M.brass, r * 0.72, 0.055, 0, H * 0.34, 0); kRing(g, M.teal, r * 0.56, 0.05, 0, H * 0.52, 0); kRing(g, M.cyan, r * 0.56, 0.018, 0, H * 0.52 + 0.06, 0);
-    for (let i = 0; i < 4; i++) { const a = i / 4 * Math.PI * 2 + Math.PI / 4, x = Math.cos(a) * (r + 0.28), z = Math.sin(a) * (r + 0.28); kCyl(g, M.steel, 0.05, 0.07, H * 0.42, x, H * 0.21, z, 6); const dsh = kCyl(g, M.gunmetal, 0.36, 0.16, 0.12, x, H * 0.44, z, 12); dsh.rotation.set(Math.sin(a) * 0.7, 0, -Math.cos(a) * 0.7); kRing(g, M.brass, 0.2, 0.022, x, H * 0.47, z, Math.sin(a) * 0.7, -Math.cos(a) * 0.7, 16); kBall(g, M.cyan, 0.065, x, H * 0.52, z); }
-    if (mk >= 3) {   // three slate-steel antenna fins and a sensor core turning in brass gimbals
-      for (let i = 0; i < 3; i++) {
-        const fin = new THREE.Group(); fin.rotation.y = -(i / 3 * Math.PI * 2 + 0.3); g.add(fin);
-        const x = r * 0.92, y = H * 0.66, h = H * 0.34;
-        const blade = kCyl(fin, M.gunmetal, 0.03, 0.46, h, x, y, 0, 4); blade.scale.z = 0.22; blade.rotation.z = -0.3;
-        const lit = kCyl(fin, M.teal, 0.01, 0.2, h * 0.72, x, y, 0, 4); lit.scale.z = 0.62; lit.rotation.z = -0.3;
-        const edge = kCyl(fin, M.cyan, 0.008, 0.02, h * 0.86, x + 0.13, y, 0, 4); edge.rotation.z = -0.3;
-        kCyl(fin, M.brass, 0.05, 0.05, 0.08, x - h * 0.15, y + h * 0.5, 0, 8);
-        kBox(fin, M.dark, x - r * 0.3, 0.07, 0.07, (x + r * 0.3) / 2, y - h * 0.22, 0);
+    if (mk >= 4) {   // a louvred steel exhaust collar bolted on the tower's mouth and two vent stacks beside it (ruling 508: nothing floats)
+      const m = r * 0.76;
+      kCyl(g, M.gunmetal, m, m * 1.06, 0.4, 0, H + 0.12, 0, 16, true);
+      kRing(g, M.steel, m * 1.05, 0.07, 0, H - 0.05, 0, 0, 0, 24); kRing(g, M.dark, m, 0.06, 0, H + 0.33, 0, 0, 0, 24);
+      for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2; kBox(g, i % 2 ? M.steel : M.dark, 0.09, 0.3, 0.2, Math.cos(a) * m * 1.05, H + 0.12, Math.sin(a) * m * 1.05, -a); }
+      for (const sx of [-1, 1]) {
+        const x = sx * (r + 0.42);
+        kBox(g, M.dark, 0.46, 0.2, 0.46, x, 0.1, 0); kCyl(g, M.gunmetal, 0.15, 0.2, H * 0.82, x, H * 0.41, 0, 10);
+        for (const k of [0.34, 0.6]) kCyl(g, M.steel, 0.2, 0.2, 0.07, x, H * k, 0, 10);
+        kCyl(g, M.dark, 0.21, 0.17, 0.2, x, H * 0.82 + 0.08, 0, 10); kBox(g, M.steel, 0.3, 0.07, 0.1, sx * (r + 0.16), H * 0.22, 0);
       }
-      const core = kSpin(g, 0, H + 0.95, 0, 1.3); const c = new THREE.Mesh(new THREE.OctahedronGeometry(0.22), M.cyan); c.scale.y = 1.35; core.add(c); core.userData.bob = 0.14;
-      kBall(core, M.holo, 0.38, 0, 0, 0); kRing(core, M.brass, 0.52, 0.045, 0, 0, 0, 1.15, 0, 28); kRing(core, M.brass, 0.47, 0.038, 0, 0, 0, -0.2, 0.55, 28);
-      for (const sy of [-1, 1]) kCyl(core, M.gunmetal, 0.09, 0.14, 0.14, 0, sy * 0.47, 0, 10);
-      kCyl(g, M.brass, 0.06, 0.1, 0.5, 0, H + 0.18, 0, 8);
-    }
-    if (mk >= 4) {   // counter-turning holo rings and a tall lit crown
-      const a = kSpin(g, 0, H + 0.95, 0, 1.0), b = kSpin(g, 0, H + 0.95, 0, -1.4);
-      kRing(a, M.brass, 1.3, 0.055, 0, 0, 0, 0.42); kRing(a, M.cyan, 1.3, 0.018, 0, 0.065, 0, 0.42); kRing(b, M.brass, 1.02, 0.05, 0, 0, 0, -0.5);
-      kRing(g, M.brass, r * 0.62, 0.07, 0, H * 0.9, 0);
-      for (let i = 0; i < 6; i++) { const q = i / 6 * Math.PI * 2; kCyl(g, M.cyan, 0, 0.11, 1.15, Math.cos(q) * r * 0.62, H * 0.9 + 0.62, Math.sin(q) * r * 0.62, 5); }
-    }
-  } else if (kind === 'hq') {
-    // Mk II: heavy corner bastions and antenna masts
-    const R = Math.max(w, d);
-    for (let i = 0; i < 4; i++) {
-      const a = i / 4 * Math.PI * 2 + Math.PI / 4, x = Math.cos(a) * (R + 0.15), z = Math.sin(a) * (R + 0.15);
-      kBox(g, M.ceramic, 1.05, 1.2, 1.05, x, 0.6, z, -a); kBox(g, M.dark, 1.2, 0.22, 1.2, x, 1.3, z, -a); kBox(g, M.dark, 1.3, 0.3, 1.3, x, 0.15, z, -a); kBox(g, M.amber, 0.5, 0.1, 0.06, x * 1.11, 0.85, z * 1.11, -a + Math.PI / 2);
-      kCyl(g, M.steel, 0.035, 0.07, H * 0.62, x, 1.4 + H * 0.31, z, 6); kBall(g, M.cyan, 0.12, x, 1.4 + H * 0.63, z);
-    }
-    // the model's top: a command deck in front (the cannon's), a radar at the back right, octagonal eaves all round
-    const E = R * 0.8, bx = -0.8, bz = -1.96, roof = roofY(bx, bz);
-    if (mk >= 3) {   // a raised bridge deck at the back of the roof, twin comm dishes, gold and cyan trim
-      kBox(g, M.dark, 2.2, 0.3, 1.1, bx, roof + 0.15, bz); kBox(g, M.ceramic, 2.4, 0.62, 1.2, bx, roof + 0.61, bz); kBox(g, M.cyan, 2.1, 0.2, 0.05, bx, roof + 0.66, bz + 0.62);
-      kBox(g, M.gold, 2.56, 0.1, 1.34, bx, roof + 0.97, bz);
-      for (const sx of [-1, 1]) { const x = sx * E * 0.82, y = roofY(x, 0); kCyl(g, M.steel, 0.08, 0.1, 0.7, x, y + 0.3, 0, 8); const sp = kSpin(g, x, y + 0.72, 0, sx * 0.9); kCyl(sp, M.ceramic, 0.55, 0.24, 0.16, 0, 0.1, 0, 14).rotation.x = 0.7; kBall(sp, M.cyan, 0.08, 0, 0.3, 0.2); }
-      kRing(g, M.gold, R * 0.95, 0.07, 0, 0.42, 0, 0, 0, 8);
-    }
-    if (mk >= 4) {   // the Citadel Crown: a gold band with eight points round the eaves, lit posts on the command deck, a beacon spire
-      const cr = R * 0.95, cy = H * 0.49;
-      kRing(g, M.gold, cr, 0.13, 0, cy, 0, 0, 0, 8); kRing(g, M.cyan, cr, 0.055, 0, cy - 0.22, 0, 0, 0, 8);
-      for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2, x = Math.cos(a) * cr, z = Math.sin(a) * cr; kCyl(g, M.gold, 0, 0.2, 0.78, x, cy + 0.48, z, 4); kBall(g, M.cyan, 0.09, x, cy + 0.92, z); kBox(g, M.dark, 0.34, 0.34, 0.34, x, cy, z, -a); }
-      for (const [x, z] of [[-1.55, 0.95], [1.55, 0.95], [-1.45, 3.0], [1.45, 3.0]]) { const y = roofY(x, z); kBox(g, M.gold, 0.26, 0.24, 0.26, x, y + 0.12, z); kBall(g, M.cyan, 0.11, x, y + 0.34, z); }
-      const base = roof + 1.0, top = base + 2.3;
-      kCyl(g, M.gold, 0.34, 0.44, 0.24, bx, base + 0.12, bz, 8); kCyl(g, M.steel, 0.07, 0.2, top - base, bx, (top + base) / 2, bz, 8); kBall(g, M.cyan, 0.3, bx, top + 0.18, bz);
-      const halo = kSpin(g, bx, top - 0.32, bz, 1.1); kRing(halo, M.cyan, 0.58, 0.045, 0, 0, 0, 0.2); kRing(halo, M.gold, 0.42, 0.035, 0, 0.24, 0, -0.25);
     }
   }
   return mergeStaticByMaterial(g);
@@ -15541,16 +15520,35 @@ function buildingKit(kind, mk, w, d, H, roofY) {
 // a turret's parts: the ones on the gun turn with it, the bunker stays on the ground
 function turretKit(mk, head) {
   const g = new THREE.Group(), M = kitMats();
+  const legs = fn => { for (let i = 0; i < 4; i++) { const a = i / 4 * Math.PI * 2 + Math.PI / 4; fn(Math.cos(a), Math.sin(a), -a, i); } };
+  if (mk < 2) {   // Mk I: a bare starter frame, four open steel outriggers on bolted feet
+    if (!head) legs((x, z, ry) => {
+      kBox(g, M.steel, 0.74, 0.09, 0.1, x * 1.12, 0.42, z * 1.12, ry, -0.34);
+      kBox(g, M.steel, 0.62, 0.07, 0.08, x * 1.12, 0.17, z * 1.12, ry);
+      kBox(g, M.dark, 0.34, 0.09, 0.34, x * 1.44, 0.05, z * 1.44, ry);
+      kCyl(g, M.gunmetal, 0.055, 0.055, 0.3, x * 1.44, 0.22, z * 1.44, 8);
+    });
+    return mergeStaticByMaterial(g);
+  }
+  if (!head) {
+    // Mk II: armored braces and a hazard collar round the drum
+    legs((x, z, ry) => { kBox(g, M.gunmetal, 0.5, 0.36, 0.5, x * 1.14, 0.22, z * 1.14, ry); kBox(g, M.steel, 0.54, 0.06, 0.54, x * 1.14, 0.43, z * 1.14, ry); kBox(g, M.amber, 0.06, 0.18, 0.36, x * 1.4, 0.24, z * 1.4, ry); });
+    const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 1.02, 0.17, 12), matHazard(0.55, 0.25)); collar.position.y = 0.9; g.add(collar);
+    // Mk III: sloped armor buttresses that close up on the pedestal
+    if (mk === 3) legs((x, z, ry) => { kBox(g, M.steel, 0.22, 0.86, 0.78, x * 1.2, 0.5, z * 1.2, ry, 0.42); kBox(g, M.dark, 0.34, 0.24, 0.9, x * 1.4, 0.13, z * 1.4, ry); kBox(g, M.cyan, 0.04, 0.05, 0.34, x * 1.22, 0.62, z * 1.22, ry, 0.42); });
+  }
   if (head) {
-    for (const sx of [-1, 1]) { kBox(g, M.ceramic, 0.14, 0.66, 0.96, sx * 0.84, 0.06, 0.2, 0, sx * -0.22); kBox(g, M.dark, 0.16, 0.08, 1.0, sx * 0.91, 0.42, 0.2, 0, sx * -0.22); kBox(g, M.dark, 0.34, 0.34, 0.5, sx * 0.26, 0.04, 0.98); }
-    kBox(g, M.ceramic, 1.12, 0.1, 0.44, 0, 0.42, 0.62, 0, 0, 0.3);
+    if (mk >= 4) { kBox(g, M.dark, 1.5, 0.18, 1.06, 0, 0.6, -0.2); kBox(g, M.steel, 1.24, 0.1, 0.86, 0, 0.74, -0.24); kBox(g, M.amber, 1.26, 0.05, 0.08, 0, 0.74, 0.18); for (const sx of [-1, 1]) { kBox(g, M.dark, 0.2, 0.82, 0.22, sx * 0.72, 0.1, 0.78, 0, sx * -0.12); kBox(g, M.amber, 0.22, 0.07, 0.24, sx * 0.76, 0.54, 0.78, 0, sx * -0.12); } }
+    for (const sx of [-1, 1]) { kBox(g, M.steel, 0.14, 0.66, 0.96, sx * 0.84, 0.06, 0.2, 0, sx * -0.22); kBox(g, M.dark, 0.16, 0.08, 1.0, sx * 0.91, 0.42, 0.2, 0, sx * -0.22); kBox(g, M.dark, 0.34, 0.34, 0.5, sx * 0.26, 0.04, 0.98); }
+    kBox(g, M.gunmetal, 1.12, 0.1, 0.44, 0, 0.42, 0.62, 0, 0, 0.3);
     if (mk >= 3) {
       for (const sx of [-1, 1]) { const drum = kCyl(g, M.dark, 0.34, 0.34, 0.36, sx * 1.12, -0.02, -0.28, 12); drum.rotation.z = Math.PI / 2; const cap = kCyl(g, M.amber, 0.13, 0.13, 0.4, sx * 1.13, -0.02, -0.28, 8); cap.rotation.z = Math.PI / 2; kBox(g, M.steel, 0.24, 0.42, 0.8, sx * 0.72, -0.24, -0.34); }
       kBox(g, M.dark, 0.24, 0.24, 0.62, 0, 0.72, 0.16); kCyl(g, M.cyan, 0.09, 0.09, 0.08, 0, 0.72, 0.5, 10).rotation.x = Math.PI / 2;
     }
     if (mk >= 4) for (const sx of [-1, 1]) for (const z of [1.3, 1.52, 1.74]) { const c = new THREE.Mesh(new THREE.TorusGeometry(0.19, 0.035, 6, 16), M.cyan); c.position.set(sx * 0.26, 0.04, z); g.add(c); }
   } else if (mk >= 4) {
-    // one closed octagon wall (the eight faces meet), a steel cap, a lit slit on every other face
+    // a fortress: corner bastions with lamps, and one closed octagon wall (the eight faces meet), a steel cap, a lit slit on every other face
+    legs((x, z, ry) => { kCyl(g, M.gunmetal, 0.22, 0.28, 0.86, x * 1.5, 0.43, z * 1.5, 8); kCyl(g, M.steel, 0.25, 0.25, 0.07, x * 1.5, 0.89, z * 1.5, 8); kCyl(g, M.cyan, 0.09, 0.09, 0.08, x * 1.5, 0.96, z * 1.5, 8); });
     for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2 + Math.PI / 8, x = Math.cos(a), z = Math.sin(a); kBox(g, M.dark, 0.26, 0.46, 1.28, x * 1.5, 0.23, z * 1.5, -a); kBox(g, M.steel, 0.3, 0.07, 1.3, x * 1.5, 0.49, z * 1.5, -a); if (i % 2 === 0) kBox(g, M.cyan, 0.04, 0.07, 0.54, x * 1.65, 0.28, z * 1.65, -a); }
   }
   return mergeStaticByMaterial(g);
@@ -15562,7 +15560,7 @@ function kitSize(obj) {
   obj.updateWorldMatrix(true, true);
   _kbox.makeEmpty();
   const walk = o => {
-    if (/^(mkKit|hqEmitter|hqPdTurret|hqEvolution)$/.test(o.name) || o.userData.scaffold) return;
+    if (/^(mkKit|hqEmitter|hqPdTurret|hqEvolution)$/.test(o.name) || o.userData.scaffold || (!o.visible && tierOf(o))) return;
     const m = o.material;
     if (o.isMesh && o.visible && m && !Array.isArray(m) && m.visible !== false && !m.transparent && o.geometry) { if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); _kbox.union(_kb.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld)); }
     for (const c of o.children) walk(c);
@@ -15586,7 +15584,7 @@ function setKit(host, kind, mk) {
   if (!(mk >= 2)) return;
   const sz = kitSize(host); if (!sz) return;
   const fit = KIT_FIT[kind];
-  const g = buildingKit(kind, mk, Math.min(sz.w, fit[0]), Math.min(sz.d, fit[1]), sz.H, kind === 'hq' ? (x, z) => roofAt(host, x, z) : null);
+  const g = buildingKit(kind, mk, Math.min(sz.w, fit[0]), Math.min(sz.d, fit[1]), sz.H);
   g.name = 'mkKit'; g.traverse(o => { o.raycast = () => {}; if (o.name === 'kspin') { o.userData.y0 = o.position.y; kitSpins.add(o); } });
   host.add(g); host.userData.kit = { g, mk, kind };
 }
@@ -15595,7 +15593,7 @@ function setTurretKit(tm, mk) {
   if (have && have.mk === mk) return;
   if (have) for (const g of have.parts) { g.traverse(o => { if (o.isMesh && o.geometry) o.geometry.dispose(); }); if (g.parent) g.parent.remove(g); }
   tm.userData.kit = null;
-  if (!(mk >= 2)) return;
+  if (mk < 2 && !tm.userData.role) return;   // only the role rigs have a starter frame
   const head = tm.getObjectByName('turretHead'), parts = [];
   for (const [at, isHead] of [[head, true], [tm, false]]) {
     if (!at) continue;
@@ -15604,12 +15602,35 @@ function setTurretKit(tm, mk) {
   tm.userData.kit = { mk, parts };
 }
 const bldMk = (s, id) => SNS.mkOf(SNS.buildingLevel(s, id));
+// The Hangar has no upgrade levels of its own: its deck is built up as the fleet grows or is refitted.
+function hangarMk(s) {
+  const ships = s.dropships || [], n = ships.length, top = ships.reduce((m, d) => Math.max(m, d.lvl || 1), 1);
+  return Math.min(4, Math.max(1 + Math.floor((top - 1) / 2), n >= 7 ? 4 : n >= 5 ? 3 : n >= 3 ? 2 : 1));
+}
+// the Extraction Hub, the Research Spire and the Hangar change the parts of their own models (no add-on kit)
+function setLook(host, mk) {
+  if (host.userData.look === mk) return;
+  host.userData.look = mk; delete host.userData.kitSize;
+  setTier(host, mk);
+  host.userData.sweep = host.getObjectByName('sweep_k34') || null;
+}
+function setBuildingMk(id, host, mk) {
+  if (host.userData.look === mk) return;
+  setLook(host, mk);
+  let had = false;
+  for (const c in portraitCache) if (c.startsWith(id + '@')) { delete portraitCache[c]; had = true; }   // its picture is taken again
+  if (had) { PORTS.delete(id); WARM.jobs.push({ name: 'portrait ' + id, when: () => true, run: () => portraitSteps([id]) }); }
+}
 function frameTiers(s, op, dt, t) {
   if (!SNS.mkOf) return;
-  const still = allStill(), L = SNS.activeLayout(s);
+  const still = allStill(), L = SNS.activeLayout(s), built = id => L[id] && L[id].status === 'built';
   if (!op) {
-    for (const id of ['refinery', 'barracks', 'lab']) { const o = baseObjs[id]; if (o && !o.seat) setKit(o.g, id, L[id] && L[id].status === 'built' ? bldMk(s, id) : 1); }
-    if (homeHq) setKit(homeHq.g, 'hq', bldMk(s, 'hq'));
+    for (const id of ['refinery', 'lab', 'hangar']) { const o = baseObjs[id]; if (o && !o.seat) setBuildingMk(id, o.g, !built(id) ? 1 : id === 'hangar' ? hangarMk(s) : bldMk(s, id)); }
+    const bar = baseObjs.barracks;   // 1.1.0: the Barracks and Forward Command carry their Mk parts in their own models
+    if (bar && !bar.seat) setBuildingMk('barracks', bar.g, built('barracks') ? bldMk(s, 'barracks') : 1);
+    if (homeHq) setBuildingMk('hq', homeHq.g, bldMk(s, 'hq'));
+    const dish = baseObjs.lab && baseObjs.lab.g.userData.sweep;   // the deep-space dish searches slowly
+    if (dish && !still) dish.rotation.y = Math.sin(t * 0.12) * 0.45;
   }
   for (const v of geyserList) { const mk = op ? 1 : bldMk(s, 'power'); if (v.mesh) setKit(v.mesh, 'power', mk); if (v.bank) setKit(v.bank, 'tower', mk); }
   if (!still) for (const o of kitSpins) { o.rotation.y += dt * o.userData.speed; if (o.userData.bob) o.position.y = o.userData.y0 + Math.sin(t * 1.7) * o.userData.bob; }
@@ -15917,8 +15938,8 @@ function frameBase(s, selInfo, c, dt, t) {
     po.hit.position.y = hitHeight / 2;
     if (ds) {
       // Rebuild 3D ship model immediately whenever its level upgrades!
-      if (!po.ship || po.lvl !== (ds.lvl || 1)) {
-        const upgraded = !!po.ship;
+      if (!po.ship || po.lvl !== (ds.lvl || 1) || (po.ship.userData.noHull && models.dropship)) {
+        const upgraded = !!po.ship && !po.ship.userData.noHull;
         if (po.ship) { disposeTree(po.ship); po.pax = null; po.paxSig = null; }
         po.ship = makeDropshipMesh(ds.lvl || 1, true);
         po.ship.position.y = 0.08;
@@ -17105,7 +17126,7 @@ function runnerPath(o, vents, footprints) {
   const at = [0];
   for (let i = 1; i < pts.length; i++) at.push(at[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
   const mouth = at_(wall + (o.home ? HQ_DOCK.front + 0.03 : 0.02), lat);
-  return { pts, at, len: Math.max(0.1, at[at.length - 1]), slot: [mouth[0], HQ_DOCK.y, mouth[1]] };
+  return { pts, at, len: Math.max(0.1, at[at.length - 1]), slot: [mouth[0], HQ_DOCK.y + HQ_DOCK.up, mouth[1]] };
 }
 // the point d metres along a walk, stepped `side` to the right of the way out (out and back keep to their own lane)
 function runnerAt(P, d, side, out) {
@@ -18903,6 +18924,8 @@ function vfxHit(fx, col) {
 // keeps its station; whatever is drawn from the Lantern (bay ships, Spike shells, Carrier Waves, siphon beams, casts) follows
 // lanternOff, which is zero outside the opening fly-over.
 const lanternOff = new THREE.Vector3();
+// 1.1.0: the Lantern is drawn 1.4x and rides higher, a capital ship over its Dropships. The sim's station and bay are unchanged.
+const RAID_LANTERN = { s: 1.4, lift: 2.8 };
 let lanternIntro = null, peekK = 0, peekHold = 0, peekS = 0, peekT = 0, lanternParts = null;
 const _lensLocal = new THREE.Vector3(0, 0.1, 6.8), _lmP = new THREE.Vector3();
 function lanternLens(out) {
@@ -18929,6 +18952,7 @@ function frameLantern(R, L, dt, t) {
   }
   // 16 Dec 2026 (ruling 82): the peek that slid the Lantern toward the base centre while a broadcast was armed is gone. It holds
   // station at any zoom, pan or armed state; only the opening fly-over offsets it. Off screen, an edge marker shows where it is.
+  oy += RAID_LANTERN.lift;
   lanternOff.set(ox, oy, oz);
   raidLantern.position.set(L.x + ox, L.y + oy, L.z + oz);
   raidLantern.rotation.set(0, yaw, Math.sin(t * 1.1) * 0.04 + roll);
@@ -18967,13 +18991,13 @@ function lanternTagUpdate(px, py, behind, topClear, feed) {
   // strip. Where they would meet it sits under the last row; when that is too far from the ship to read as its label,
   // it waits (a feed row lasts a few seconds).
   const meets = (t, b) => !!feed && tx + hw > feed.l && tx - hw < feed.r && b > feed.t && t < feed.b;
-  const aTop = py - 30 - th;
-  if ((topClear != null && aTop < topClear) || meets(aTop, py - 30)) {
+  const aTop = py - 44 - th;
+  if ((topClear != null && aTop < topClear) || meets(aTop, py - 44)) {
     let t = Math.max(py + 26, topClear != null ? topClear + 4 : 0);
     if (meets(t, t + th)) t = feed.b + 4;
     if (t - py > 96) { lanternTagHide(); return; }
     lanternTag.style.transform = `translate(${tx.toFixed(1)}px,${t.toFixed(1)}px) translate(-50%,0)`;
-  } else lanternTag.style.transform = `translate(${tx.toFixed(1)}px,${(py - 30).toFixed(1)}px) translate(-50%,-100%)`;
+  } else lanternTag.style.transform = `translate(${tx.toFixed(1)}px,${(py - 44).toFixed(1)}px) translate(-50%,-100%)`;
   if (lanternTag.hidden) lanternTag.hidden = false;
 }
 const LM_STEPS = [0, 1, -1, 2, -2, 3, -3, 4, -4, 5, -5];
@@ -20199,11 +20223,19 @@ function drawBarrageRocket(sh, p) {
 }
 // Its burst, the solid part (a glow alone washes out to white on pale ground): a white-hot heart, a thin SIGNAL-cyan ring, and
 // eight thermite streaks, gold and amber, that arc out and fall
+// Photosensitive safety (1.1.0): a salvo's white flashes and lights fire at most about three times a second (WCAG 2.3.1),
+// launches and impacts counted together. Every other rocket still bursts, in a low warm glow with no light of its own.
+let barrageFlashAt = -1e9;
+function barrageFlash() {
+  const now = performance.now();
+  if (now - barrageFlashAt < 340) return false;
+  barrageFlashAt = now; return true;
+}
 function drawBarrageBurst(fx, p) {
   const inv = 1 - p;
   if (p < 0.2) {
     const k = 1 - p / 0.2;
-    const core = effectMesh(raidFxGroup, 'Sphere', [0.3 + 0.35 * k, 10, 8], { color: PYRO.flash, toneMapped: false, transparent: true, opacity: k, depthWrite: false }); core.position.set(fx.x, 1.2, fx.y);
+    const core = effectMesh(raidFxGroup, 'Sphere', [0.3 + 0.35 * k, 10, 8], { color: fx.dim ? PYRO.amber : PYRO.flash, toneMapped: false, transparent: true, opacity: fx.dim ? k * 0.45 : k, depthWrite: false }); core.position.set(fx.x, 1.2, fx.y);
     const halo = effectMesh(raidFxGroup, 'Sphere', [0.7 + 0.5 * (1 - k), 12, 8], { color: PYRO.gold, transparent: true, opacity: 0.4 * k, depthWrite: false }); halo.position.set(fx.x, 1.2, fx.y);
   }
   if (p < 0.4) {
@@ -20313,10 +20345,11 @@ function vfxScan(R) {
       case 'burst': {
         // a Barrage rocket going off: a white-hot flash, thermite sparks, a short dark ordnance puff (a grey puff if static swallowed it)
         if (fx.fizzle) { vfxSmoke(fx.x, 0.7, fx.y, 2, false, 0.4, 0.8); vfxSparks(fx.x, 0.9, fx.y, 0x9ca3af, 5, 2.5); break; }
-        vfxEmit({ x: fx.x, y: 1.2, z: fx.y, life: 0.12, s0: 2.6, s1: 0.9, c0: PYRO.flash, c1: PYRO.gold });
+        fx.dim = !barrageFlash();
+        if (!fx.dim) vfxEmit({ x: fx.x, y: 1.2, z: fx.y, life: 0.12, s0: 2.6, s1: 0.9, c0: PYRO.flash, c1: PYRO.gold });
         vfxSparks(fx.x, 1.1, fx.y, PYRO.gold, 5, 4.6); vfxSparks(fx.x, 1.0, fx.y, PYRO.amber, 4, 3.4);
         vfxSmoke(fx.x, 0.5, fx.y, 2, true, 0.5, 1.1);
-        vfxLightFree(fx.x, 2, fx.y, PYRO.gold, 3, 0.2);
+        if (!fx.dim) vfxLightFree(fx.x, 2, fx.y, PYRO.gold, 3, 0.2);
         shake(0.07);
         break;
       }
@@ -20491,7 +20524,7 @@ function vfxScan(R) {
       continue;
     }
     if ((sh.kind === 'spike' || sh.kind === 'dud') && sh.side === 'blue') { lanternCast(sh.x2, sh.y2, 0x7dd3fc, false); continue; }   // the shell is the bolt
-    if (sh.kind === 'barrage') { lanternLens(_mv1); vfxEmit({ x: _mv1.x, y: _mv1.y, z: _mv1.z, life: 0.16, s0: 1.8, s1: 0.4, c0: 0xffffff, c1: hexOf(sh.color, 0xffd23a) }); continue; }
+    if (sh.kind === 'barrage') { lanternLens(_mv1); const lit = barrageFlash(); vfxEmit({ x: _mv1.x, y: _mv1.y, z: _mv1.z, life: 0.16, s0: lit ? 1.8 : 0.7, s1: 0.3, c0: lit ? 0xffffff : 0xffb347, c1: hexOf(sh.color, 0xffd23a), a: lit ? 1 : 0.5 }); continue; }
     if (sh.src && raidBldgObjs[sh.src]) { raidBldgObjs[sh.src].recoil = 1; vfxEmit({ x: sh.x1, y: (sh.h1 || 2) + 0.4, z: sh.y1, life: 0.12, s0: 2.2, s1: 1, c0: 0xffffff, c1: FOE.light }); vfxSmoke(sh.x1, sh.h1 || 2, sh.y1, 2, false, 0.5, 1.5); }
   }
 }
@@ -20560,27 +20593,26 @@ function gunPath(sh) {
   gunPaths.set(sh, g);
   return g;
 }
-// Dropship portal: a vertical ring of light with a dark swirling core, facing the drop point (+Z).
-function drawPortal(P, a, t, opening, toX, toZ) {
-  // face the drop point: rings lie in their local XY plane, so yaw them toward the landing spot
-  const yaw = Math.atan2(toX - P.x, toZ - P.z);
-  const k = a * a * (3 - 2 * a);
+// SIGNAL's landing zone (1.1.0; portals are STATIC's alone): a ground flare where the Dropship is coming down. Four corner
+// flares, a beacon that breathes about once a second (slow, never a strobe) and a thin plume of signal smoke.
+function drawLzFlare(G, a, t, opening) {
+  const k = a * a * (3 - 2 * a), beat = 0.5 + 0.5 * Math.sin(t * 7.2);
   const add = { transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false };
-  const core = effectMesh(raidBurnGroup, 'Circle', [1, 40], { color: 0x0b1a3d, transparent: true, opacity: 0.9 * k, depthWrite: false, side: THREE.DoubleSide });
-  core.scale.setScalar(2.3 * k); core.position.set(P.x, P.y, P.z); core.rotation.order = 'YXZ'; core.rotation.set(-0.12, yaw, 0);
-  const swirl = effectMesh(raidBurnGroup, 'Ring', [0.5, 2.2, 40], { ...add, color: 0x38bdf8, opacity: 0.22 * k });
-  swirl.scale.setScalar(k); swirl.position.set(P.x, P.y, P.z); swirl.rotation.order = 'YXZ'; swirl.rotation.set(-0.12, yaw, t * 2.4);
-  const swirl2 = effectMesh(raidBurnGroup, 'Ring', [1.1, 1.9, 6], { ...add, color: 0x2dd4bf, opacity: 0.28 * k });
-  swirl2.scale.setScalar(k); swirl2.position.set(P.x, P.y, P.z); swirl2.rotation.order = 'YXZ'; swirl2.rotation.set(-0.12, yaw, -t * 3.1);
-  const rim = effectMesh(raidBurnGroup, 'Torus', [2.3, 0.14, 8, 48], { ...add, color: 0x7dd3fc, opacity: 0.95 * k });
-  rim.scale.setScalar(k); rim.position.set(P.x, P.y, P.z); rim.rotation.order = 'YXZ'; rim.rotation.set(-0.12, yaw, t * 0.6);
-  const halo = effectMesh(raidBurnGroup, 'Torus', [2.55, 0.32, 8, 48], { ...add, color: 0x2563eb, opacity: 0.2 * k });
-  halo.scale.setScalar(k); halo.position.set(P.x, P.y, P.z); halo.rotation.order = 'YXZ'; halo.rotation.set(-0.12, yaw, 0);
-  if (Math.random() < 0.6 * k) {
-    const ang = Math.random() * Math.PI * 2;
-    vfxEmit({ x: P.x + Math.cos(ang) * 2.3 * k, y: P.y + Math.sin(ang) * 2.3 * k, z: P.z, life: 0.35, s0: 0.22, s1: 0.04, c0: 0xe0f2fe, c1: 0x38bdf8 });
+  const yaw = Math.atan2(G.ux || 0, G.uy || 1), c = Math.cos(yaw), s = Math.sin(yaw);
+  const ring = effectMesh(raidBurnGroup, 'Ring', [2.25, 2.42, 40], { ...add, color: 0x38bdf8, opacity: (0.34 + 0.2 * beat) * k });
+  ring.rotation.x = -Math.PI / 2; ring.position.set(G.x, 0.1, G.y); ring.scale.setScalar(0.7 + 0.3 * k);
+  for (const [lx, lz] of [[-1.7, -1.9], [1.7, -1.9], [-1.7, 1.9], [1.7, 1.9]]) {
+    const x = G.x + lx * c + lz * s, z = G.y - lx * s + lz * c;
+    const pool = effectMesh(raidBurnGroup, 'Circle', [1, 16], { ...add, color: 0x7dd3fc, opacity: (0.22 + 0.12 * beat) * k });
+    pool.rotation.x = -Math.PI / 2; pool.position.set(x, 0.09, z); pool.scale.setScalar(0.5 * k);
+    const flame = effectMesh(raidBurnGroup, 'Cone', [0.13, 0.55, 8], { ...add, color: 0xe0f7ff, opacity: 0.95 * k });
+    const f = k * (0.85 + 0.15 * beat); flame.position.set(x, 0.34, z); flame.scale.set(f, 0.55 * f, f);   // effectMesh keeps the height in scale.y
   }
-  if (opening) vfxLight(P.x + Math.sin(yaw), P.y, P.z + Math.cos(yaw), 0x60a5fa, 6, 0.5);
+  // the beacon: a soft upright light over the middle of the pad
+  const beam = effectMesh(raidBurnGroup, 'Cylinder', [0.1, 0.28, 3.4, 10, 1, true], { ...add, color: 0x7dd3fc, opacity: (0.16 + 0.14 * beat) * k });
+  beam.position.set(G.x, 1.7, G.y); beam.scale.set(k, 3.4, k);
+  if (Math.random() < 0.35 * k) vfxEmit({ smoke: true, x: G.x + (Math.random() - 0.5) * 2.6, y: 0.2, z: G.y + (Math.random() - 0.5) * 2.6, vy: 0.8, drag: 0.94, life: 1.2, s0: 0.3, s1: 1.1, c0: 0x9fd8ee, c1: 0x64748b, a: 0.3 });
+  if (opening) vfxLight(G.x, 1.2, G.y, 0x60a5fa, 3.5, 0.4);
 }
 // The hostile portal (ruling 485-A, 30 Dec 2026): the mirror of the dropship portal, at the base's edge, where a STATIC
 // wave steps through (sim.js R.portals). STATIC's crimson with a hot scarlet swirl; an alien heart's wave in its own
@@ -21248,7 +21280,7 @@ function startWreck(o, ud, kind, h, gnd) {
   vfxLight(x, gy + 3, z, 0xffa040, 22 * s, 0.7);
   vfxRubble(x, z, 1.4 * s, kind === 3 ? 1 : 4);
   if (kind !== 3) vfxHusk(x, gy, z, s);
-  if (window.SFX) { try { SFX.play('boom_r'); } catch (e) { /* sound is optional */ } }
+  if (window.SFX && !PREP.on) { try { SFX.play('boom_r'); } catch (e) { /* sound is optional */ } }
   const hd = h ? Math.atan2(h.dz, h.dx) : Math.random() * 6.283;   // wreckage is thrown the way the shot was going
   const W = ud.wr = { kind, pieces: [], sec: kind === 3 ? [0.22] : [0.28, 0.62], x, z, gnd };
   const piece = (name, up, out, spin, floor) => {
@@ -21788,7 +21820,7 @@ function frameRaid(s, dt, t) {
   const L = R.lantern;
   vfxScan(R);
   vfxTick(dt);
-  { const sfx = window.SFX; if (sfx && sfx.raidFrame) sfx.raidFrame(R, camera, dt); }
+  if (!PREP.on) { const sfx = window.SFX; if (sfx && sfx.raidFrame) sfx.raidFrame(R, camera, dt); }
   // where every SIGNAL trooper stands this frame (aim lines read it)
   const unitPos = {};
   for (const q of R.squads) if (q.state === 'deployed') for (const m of q.members) if (m.hp > 0 && !m.aboard) unitPos[m.id] = m;
@@ -21861,8 +21893,8 @@ function frameRaid(s, dt, t) {
       const ph = (t * 0.62) % 1;
       raidLanternPing.visible = lanternReadyK > 0.03;
       if (raidLanternPing.visible) {
-        raidLanternPing.position.set(L.x + lanternOff.x, Math.max(0.3, L.y + lanternOff.y - 1.2), L.z + lanternOff.z);
-        raidLanternPing.scale.setScalar(3.2 + ph * 7.5);
+        raidLanternPing.position.set(L.x + lanternOff.x, Math.max(0.3, L.y + lanternOff.y - 1.2 * RAID_LANTERN.s), L.z + lanternOff.z);
+        raidLanternPing.scale.setScalar((3.2 + ph * 7.5) * RAID_LANTERN.s);
         raidLanternPing.material.opacity = lanternReadyK * 0.95 * (1 - ph * ph);
         sigSet(raidLanternPing.material, cue && (cue.armed || cue.full) ? 0xffd23a : 0x2ad4ff);
       }
@@ -22754,7 +22786,7 @@ function frameRaid(s, dt, t) {
       sm.visible = true;
       const x = sq.shipX ?? sq.dropX, z = sq.shipZ ?? sq.dropY;
       const distance = L ? Math.hypot(x - L.x, z - L.z) : 12;
-      const clearance = L ? Math.max(0, sq.shipY + (sm.userData.roofY || 0) * (sq.dockScale || 1) + 1.35 - L.y) : 0;
+      const clearance = L ? Math.max(0, sq.shipY + (sm.userData.roofY || 0) * (sq.dockScale || 1) + 1.35 * RAID_LANTERN.s - L.y) : 0;
       // A bay recovery is already below the rings. Shoving it down would pull it back out of the cradle.
       const underCradle = sq.baySlide ? 0 : 1 - THREE.MathUtils.smoothstep(distance, 2.5, 9);
       // a ship at the Lantern moves with the Lantern as drawn (fly-in, phone peek); out on its flight it is the sim's
@@ -22762,6 +22794,8 @@ function frameRaid(s, dt, t) {
       const withL = L && !(sq.stand && sq.leg !== 'bay') ? 1 - THREE.MathUtils.smoothstep(distance, 3, 14) : 0;
       sm.scale.setScalar(sq.dockScale > 0 ? sq.dockScale : 1);
       sm.position.set(x + lanternOff.x * withL, sq.shipY - clearance * underCradle + lanternOff.y * withL, z + lanternOff.z * withL);
+      // in the bay and on the way to it, the cradle's offsets grow with the drawn hull
+      if (sq.baySlide && L) { const g = (RAID_LANTERN.s - 1) * withL; sm.position.x += (x - L.x) * g; sm.position.y += (sq.shipY - L.y) * g; sm.position.z += (z - L.z) * g; }
       sm.rotation.y = sq.shipRot != null ? sq.shipRot : Math.atan2(-sq.dropX, -sq.dropY);
       sm.rotation.order = 'YXZ';
       sm.rotation.x = sq.shipPitch || 0;
@@ -22787,14 +22821,14 @@ function frameRaid(s, dt, t) {
           const s0 = 0.68 + Math.min(0.45, (lv - 1) * 0.07);
           vfxEmit({ x: sm.position.x - fx * 1.6, y: sm.position.y + 0.15, z: sm.position.z - fz * 1.6, life: 0.45, s0, s1: 0.08, c0: TEAM.pale || 0xe0f7ff, c1: trCol, a: 0.72 });
           if (lv >= 3 && qualityMode !== 'low') {
-            for (const sx of [-1.25, 1.25]) {
-              vfxEmit({ x: sm.position.x - fx * 2.0 + rx * sx, y: sm.position.y + 0.55, z: sm.position.z - fz * 2.0 + rz * sx, life: 0.38, s0: s0 * 0.65, s1: 0.06, c0: 0xffffff, c1: trCol, a: 0.62 });
+            for (const sx of [-1.68, 1.68]) {   // behind the two engines
+              vfxEmit({ x: sm.position.x - fx * 2.0 + rx * sx, y: sm.position.y + 1.1, z: sm.position.z - fz * 2.0 + rz * sx, life: 0.38, s0: s0 * 0.65, s1: 0.06, c0: 0xffffff, c1: trCol, a: 0.62 });
             }
           }
         }
       }
     } else if (raidShipObjs[sq.id]) raidShipObjs[sq.id].visible = false;
-    if (sq.portal && sq.portalA > 0.01) drawPortal(sq.portal, sq.portalA, t, sq.state === 'dropping' && sq.portalT < 0.1, sq.dropX, sq.dropY);
+    if (sq.portal && sq.portalA > 0.01 && sq.stand) drawLzFlare(sq.stand, sq.portalA, t, sq.state === 'dropping' && sq.portalT < 0.1);
 
     if (sq.state !== 'deployed') continue;
     if (sq.braceT > 0) {
@@ -22953,6 +22987,16 @@ function frameRaid(s, dt, t) {
     dm.visible = true;
     poseUnit(dm, d, dt, null);
     dm.scale.setScalar((d.scale || 1) * (LOOK ? raidUnitK : d.hitFlash > 0 ? 1.06 : 1.0));
+    // 1.1.0: the soldier a squad was ordered onto wears a red ring with four ticks while the order stands
+    if (R.squads.some(q => q.foeId === d.id && (q.state === 'deployed' || q.state === 'dropping'))) {
+      const k = dm.scale.x, red = () => ({ color: 0xff2a1f, transparent: true, opacity: 0.95, side: THREE.DoubleSide, depthWrite: false, fog: false });
+      const ring = effectMesh(raidBurnGroup, 'Ring', [0.86 * k, 1.04 * k, 32], red());
+      ring.rotation.x = -Math.PI / 2; ring.position.set(d.x, 0.14, d.y);
+      for (let i = 0; i < 4; i++) {
+        const tick = effectMesh(raidBurnGroup, 'Ring', [1.14 * k, 1.42 * k, 3, -0.16, 0.32], red());
+        tick.rotation.x = -Math.PI / 2; tick.rotation.z = t * 1.6 + i * Math.PI / 2; tick.position.set(d.x, 0.14, d.y);
+      }
+    }
     {
       unitHurtBar(dud, d, dt); const keep = d.kind === 'warden' || d.kind === 'assessor';
       hpBar(dm, d.hp / (d.maxHp || 1), dud.barOn = stillHurt(d) || keep, true, 1);
@@ -23694,7 +23738,11 @@ function adornAdjuster(dm) {
 }
 function portraitObject(key) {
   if (key === 'hq') return homeHq ? homeHq.g.clone() : null;
-  if (SNS.BASE_BUILDINGS[key]) return makeBaseBuildingMesh(key).g;
+  if (SNS.BASE_BUILDINGS[key]) {   // pictured at the Mk it wears on the base
+    const g = makeBaseBuildingMesh(key).g, own = baseObjs[key];
+    if (own && own.g.userData.look) setTier(g, own.g.userData.look);
+    return g;
+  }
   if (key === 'turret') return makeHomeTurretMesh();
   if (key.startsWith('turret:')) return makeRoleTurretMesh(key.slice(7));
   if (key === 'hauler' || key === 'siphon') return makeHaulerMesh();   // 'siphon': the old key, in case anything still asks
@@ -23719,7 +23767,7 @@ const PORTRAIT_VIEW = { hq: [1, 0.75, 1.25], dropship: [1.2, 0.8, 1], kite: [0.2
 const PORTS = new Map();
 const portraitDir = key => PORTRAIT_VIEW[key] || (key.startsWith('unit:') ? [0.7, 0.35, 1] : [1, 0.85, 1.15]);
 function portraitReady(key) {
-  if (!ready || BOOT.on || KIT.wait || (TITLE.k > 0 && !TITLE.on)) return false;   // not while the camera comes down from the title
+  if (!ready || (BOOT.on && !PREP.on) || KIT.wait || (TITLE.k > 0 && !TITLE.on)) return false;   // not while the camera comes down from the title
   if (!LATE.gl || portraitCache[key + '@160'] !== undefined) return true;
   let p = PORTS.get(key);
   if (!p) PORTS.set(key, p = { obj: null, wait: [], turn: 0 });
@@ -24029,6 +24077,33 @@ const AMB_BIOME = {
 };
 function ambBiomeCols(biome) { return AMB_BIOME[biome] || [0x2b2f2a, 0x564634, 0x343f22]; }
 
+// ---- the grazing herd's footing (ruling 508): it never stands in a rock, a trunk, a ledge, a landmark or the built plateau
+function herdObstacles() {
+  const u = sectorGroup.userData;
+  return [{ x: 0, z: 0, r: basePlateau() + 3 }, ...(u.blockers || []), ...(u.stones || []), ...DRESS_AT.map(d => ({ x: d.x, z: d.z, r: d.r * 0.9 }))];
+}
+// pushes p out of every round a body of radius rad overlaps; true when it had to
+function herdClear(obs, p, rad) {
+  let hit = false;
+  for (let pass = 0; pass < 4; pass++) {
+    let moved = false;
+    for (const o of obs) {
+      const dx = p.x - o.x, dz = p.z - o.z, m = o.r + rad, d2 = dx * dx + dz * dz;
+      if (d2 >= m * m - 1e-6) continue;
+      const d = Math.sqrt(d2) || 1e-4; p.x = o.x + (d2 ? dx / d : 1) * m; p.z = o.z + (d2 ? dz / d : 0) * m; moved = hit = true;
+    }
+    if (!moved) break;
+  }
+  return hit;
+}
+const herdFree = (obs, x, z, rad) => !obs.some(o => (x - o.x) ** 2 + (z - o.z) ** 2 < (o.r + rad) ** 2);
+// the free spot nearest to (x, z)
+function herdSpot(obs, x, z, rad) {
+  if (herdFree(obs, x, z, rad)) return { x, z };
+  for (let r = 0.75; r < 14; r += 0.75) for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2 + r, px = x + Math.cos(a) * r, pz = z + Math.sin(a) * r; if (herdFree(obs, px, pz, rad)) return { x: px, z: pz }; }
+  return { x, z };
+}
+
 // ---- base
 function ambBuildBase(s, op, occupier) {
   const full = ambLevel === 'full';
@@ -24064,15 +24139,18 @@ function ambBuildBase(s, op, occupier) {
     }
     if (best) glades.push(best);
   }
+  st.rocks = herdObstacles();
   for (let i = 0; i < herdN; i++) {
+    const side = i % 2 ? 1 : -1;
     if (glades.length) {
       const gl = glades[i % glades.length], m = ambMakeGrazer(hide, plate), sc = (i < glades.length ? 1.05 : 0.7 + Math.random() * 0.25); m.scale.setScalar(sc); st.root.add(m);
-      st.herd.push({ m, x: gl[0] + (Math.random() - 0.5) * 4.5, z: gl[1] + (Math.random() - 0.5) * 4.5, rot: Math.random() * 6.28, goal: null, state: 'graze', t: Math.random() * 8, step: 0, hx: gl[0], hz: gl[1], near: trees });
+      const rad = 0.75 * sc, p = herdSpot(st.rocks, gl[0] + (Math.random() - 0.5) * 4.5, gl[1] + (Math.random() - 0.5) * 4.5, rad);
+      st.herd.push({ m, x: p.x, z: p.z, rad, side, rot: Math.random() * 6.28, goal: null, state: 'graze', t: Math.random() * 8, step: 0, hx: gl[0], hz: gl[1], near: trees });
       continue;
     }
     const m = ambMakeGrazer(hide, plate); const sc = 0.75 + Math.random() * 0.35; m.scale.setScalar(sc); st.root.add(m);
-    const x = hx + (Math.random() - 0.5) * 8, z = hz + (Math.random() - 0.5) * 8;
-    st.herd.push({ m, x, z, rot: Math.random() * 6.28, goal: null, state: 'graze', t: Math.random() * 6, step: 0, hx, hz });
+    const rad = 0.75 * sc, p = herdSpot(st.rocks, hx + (Math.random() - 0.5) * 8, hz + (Math.random() - 0.5) * 8, rad);
+    st.herd.push({ m, x: p.x, z: p.z, rad, side, rot: Math.random() * 6.28, goal: null, state: 'graze', t: Math.random() * 6, step: 0, hx, hz });
   }
   return st;
 }
@@ -24452,17 +24530,21 @@ function ambWildlife(st, dt, t) {
         let gx, gz, n = 0;
         if (g.near && !camp) { do { gx = g.hx + (Math.random() - 0.5) * 7; gz = g.hz + (Math.random() - 0.5) * 7; n++; } while (n < 10 && (Math.hypot(gx, gz) < 25 || g.near.some(q => Math.hypot(q.x - gx, q.z - gz) < 1.8))); }
         else do { gx = g.hx + (Math.random() - 0.5) * 14; gz = g.hz + (Math.random() - 0.5) * 14; n++; } while (n < 8 && (Math.hypot(gx, gz) < baseClearR() + 1 || Math.abs(gx) > 50 || Math.abs(gz) > 50 || (camp && Math.hypot(gx - camp.x, gz - camp.z) < 9)));
-        g.goal = { x: gx, z: gz };
+        g.goal = herdSpot(st.rocks, gx, gz, g.rad); g.best = Infinity; g.stall = 0;   // never a goal inside a rock
       } else { g.state = 'graze'; g.t = 4 + Math.random() * 7; g.flee = false; }
     }
     const legs = g.m.userData.legs, neck = g.m.userData.neck;
     if (g.state === 'walk' && g.goal) {
       const dx = g.goal.x - g.x, dz = g.goal.z - g.z, d = Math.hypot(dx, dz);
-      if (d < 0.3) { g.state = 'graze'; g.t = 4 + Math.random() * 6; g.flee = false; }
+      if (d < g.best - 0.05) { g.best = d; g.stall = 0; } else g.stall += dt;
+      if (d < 0.3 || g.stall > 4) { g.state = 'graze'; g.t = 4 + Math.random() * 6; g.flee = false; }   // there, or walled off
       else {
-        const sp = Math.min(d, (g.flee ? 2.2 : 0.75) * dt);
-        g.x += dx / d * sp; g.z += dz / d * sp;
-        let dr = Math.atan2(dx, dz) - g.rot; dr = Math.atan2(Math.sin(dr), Math.cos(dr)); g.rot += dr * Math.min(1, dt * 2);
+        const sp = Math.min(d, (g.flee ? 2.2 : 0.75) * dt), p = { x: g.x + dx / d * sp, z: g.z + dz / d * sp };
+        if (herdClear(st.rocks, p, g.rad) && Math.hypot(p.x - g.x, p.z - g.z) < sp * 0.6) {   // nearly head on: step to its own side and round
+          p.x += -dz / d * sp * g.side; p.z += dx / d * sp * g.side; herdClear(st.rocks, p, g.rad);
+        }
+        const mx = p.x - g.x, mz = p.z - g.z; g.x = p.x; g.z = p.z;
+        if (mx * mx + mz * mz > 1e-8) { let dr = Math.atan2(mx, mz) - g.rot; dr = Math.atan2(Math.sin(dr), Math.cos(dr)); g.rot += dr * Math.min(1, dt * 3); }
         g.step += dt * (g.flee ? 13 : 6);
       }
       neck.rotation.x += (0 - neck.rotation.x) * Math.min(1, dt * 3);
@@ -24622,7 +24704,7 @@ function eveBuildCoat([coat, hair, skin, cap]) {
     put(arm, new THREE.SphereGeometry(0.085, 7, 5), C, 0, 0, 0); put(arm, new THREE.CylinderGeometry(0.076, 0.066, 0.46, 7), C, sx * 0.02, -0.23, 0); put(arm, new THREE.SphereGeometry(0.066, 7, 5), S, sx * 0.03, -0.49, 0.01);
   }
   const head = new THREE.Group(); head.name = 'unitHead'; head.position.y = 1.4; g.add(head);
-  humanHead(head, 0.87, Object.assign({ skull: false, noHair: true, skin: S, metal: T }, faceMats(skin, hair, 0x3a2a1c, {})));
+  humanHead(head, 0.87, Object.assign({ noHair: true, skin: S }, faceMats(skin, hair, 0x3a2a1c, {})));
   put(head, new THREE.SphereGeometry(0.18, 10, 5, 0, Math.PI * 2, 0, Math.PI * (cap ? 0.45 : 0.58)).rotateX(-0.35), H, 0, 0.04, -0.012);
   if (cap) put(head, new THREE.BoxGeometry(0.2, 0.025, 0.14), H, 0, 0.1, 0.17);
   g.traverse(o => { if (o.isMesh) o.castShadow = true; });
@@ -24855,5 +24937,5 @@ const eveQa = {
   gap: (x, z) => ambBuildingObstacles(lastFrameState).reduce((g, o) => { if (!o[3]) return g; const a = Math.atan2(x - o[0], z - o[1]), n = Math.round(a / (Math.PI * 2) * 96); return Math.min(g, Math.hypot(x - o[0], z - o[1]) - o[3].r[(n + 96) % 96]); }, 99),
   lane: (x, z) => eveLaneD(lastFrameState, x, z), why: (x, z) => eveNo(lastFrameState, x, z),
 };
-window.World = { yardQa: () => ({ veins: lodeObj && lodeObj.veins, drops: dropPops && { sum: dropPops.sum, fired: dropPops.fired, drawn: dropPops.drawn, txt: dropPops.txt, live: dropPops.im.count }, chimeAt: lineChimeAt }), raidQa: () => ({ flares: flareSeen, arcs: bayArcL.grp ? bayArcL.grp.children.length : 0, hitStop: hitStopT }), eveHour, eveQa, ghostRest, keepView, backView, lookOnce, defenseView() { const s = lastFrameState, bd = s && s.basedef, fl = bd ? defViewFlank(bd) : ''; return { on: !!defCam, fit: defCam && defCam.fit, free: defCam && defCam.key ? defCam.key.F : null, flank: fl, hq: s ? defViewHq(s) : null, entry: fl ? defViewEntry(fl) : null, tagsHidden: defFightOn, bodies: defLayer && defLayer.foeN || 0, calls: renderer.info.render.calls, bars: defLayer ? defLayer.barKind.slice() : [], shots: defLayer && defLayer.shots ? defLayer.shots.n : 0, gliding: !!camGoal }; }, raidSees(x, z) { if (!LOOK || activeMode !== 'raid') return false; _dmgV.set(x, 1, z).project(camera); const y = (1 - _dmgV.y) / 2 * viewH; return Math.abs(_dmgV.x) < 0.94 && y > cachedHudB && y < viewH - cachedBotInset; }, showDropZone, raidBarOn(id) { const o = raidUnitObjs[id] || raidDefObjs[id]; return o ? !!o.userData.barOn : null; }, flashDropZones() { raidDzFlashAt = performance.now(); }, dropZoneMarks() { return raidDropZoneMats ? { rim: raidDropZoneMats.validRim.color.getHex(), fill: raidDropZoneMats.validFill.opacity, closed: raidDropZoneMats.invalidX.color.getHex() } : null; }, get defLayer() { return defLayer; }, foeScreen() { const l = defLayer && defLayer.state && defLayer.state.basedef && defLayer.state.basedef.live; return l ? l.enemies.filter(e => !e.dead).map(e => { const o = defFoeAt(e); return { id: e.id, ...defScreen(o.x, groundAt(o.x, o.z) + defFoeTop(e) * 0.5, o.z) }; }) : []; }, defenseMarks() { return { chevrons: defLayer && defLayer.group.visible ? defLayer.arrow.count : 0, rings: defLayer && defLayer.group.visible ? defLayer.entry.count : 0, scouts: defVan ? defVan.units.map(u => ({ x: u.position.x, z: u.position.z, screen: defScreen(u.position.x, u.position.y + 1, u.position.z) })) : [] }; }, keyPan, FOE, PAINTS, setFoe(k) { if (FOE_SCHEMES[k]) { Object.assign(FOE, FOE_SCHEMES[k]); GLOW.static = FOE.light; for (const c in portraitCache) delete portraitCache[c]; } }, upgradeDone, setPaint, get paint() { return paintKey; }, triggerHitStop, portrait, portraitCached(key, px) { return portraitCache[key + '@' + (px || 160)]; }, init, frame, covered, resize, recenter, setGuideFrame, holdHour, titleScene, titleSkip, focusBuilding, focusPoint, focusWorldBase, zoomWorld, setWorldLock, setBuildPreview, getBuildPreview, setMovePick, clearRaidUi, getCameraInfo, projectGround, panTo, getNodePos, getLanternPos, setQuality, getQuality, getQualityInfo, getGfx, setGfx, resetGfx, benchDraw, setAmbient, getAmbient, setTimeOfDay, getTimeOfDay, getTimeOfDayInfo, setShake, getShake, raidStageFlash, lanternCast, get ready() { return ready; } };
+window.World = { yardQa: () => ({ lanes: lodeObj && (lodeObj.asg || []).map(A => ({ pts: A.pts, k: A.lk || 0.3 })), poles: baseNight && baseNight.poles, veins: lodeObj && lodeObj.veins, drops: dropPops && { sum: dropPops.sum, fired: dropPops.fired, drawn: dropPops.drawn, txt: dropPops.txt, live: dropPops.im.count }, chimeAt: lineChimeAt }), raidQa: () => ({ flares: flareSeen, arcs: bayArcL.grp ? bayArcL.grp.children.length : 0, hitStop: hitStopT }), eveHour, eveQa, ghostRest, keepView, backView, lookOnce, defenseView() { const s = lastFrameState, bd = s && s.basedef, fl = bd ? defViewFlank(bd) : ''; return { on: !!defCam, fit: defCam && defCam.fit, free: defCam && defCam.key ? defCam.key.F : null, flank: fl, hq: s ? defViewHq(s) : null, entry: fl ? defViewEntry(fl) : null, tagsHidden: defFightOn, bodies: defLayer && defLayer.foeN || 0, calls: renderer.info.render.calls, bars: defLayer ? defLayer.barKind.slice() : [], shots: defLayer && defLayer.shots ? defLayer.shots.n : 0, gliding: !!camGoal }; }, raidSees(x, z) { if (!LOOK || activeMode !== 'raid') return false; _dmgV.set(x, 1, z).project(camera); const y = (1 - _dmgV.y) / 2 * viewH; return Math.abs(_dmgV.x) < 0.94 && y > cachedHudB && y < viewH - cachedBotInset; }, showDropZone, raidBarOn(id) { const o = raidUnitObjs[id] || raidDefObjs[id]; return o ? !!o.userData.barOn : null; }, flashDropZones() { raidDzFlashAt = performance.now(); }, dropZoneMarks() { return raidDropZoneMats ? { rim: raidDropZoneMats.validRim.color.getHex(), fill: raidDropZoneMats.validFill.opacity, closed: raidDropZoneMats.invalidX.color.getHex() } : null; }, get defLayer() { return defLayer; }, foeScreen() { const l = defLayer && defLayer.state && defLayer.state.basedef && defLayer.state.basedef.live; return l ? l.enemies.filter(e => !e.dead).map(e => { const o = defFoeAt(e); return { id: e.id, ...defScreen(o.x, groundAt(o.x, o.z) + defFoeTop(e) * 0.5, o.z) }; }) : []; }, defenseMarks() { return { chevrons: defLayer && defLayer.group.visible ? defLayer.arrow.count : 0, rings: defLayer && defLayer.group.visible ? defLayer.entry.count : 0, scouts: defVan ? defVan.units.map(u => ({ x: u.position.x, z: u.position.z, screen: defScreen(u.position.x, u.position.y + 1, u.position.z) })) : [] }; }, keyPan, FOE, PAINTS, setFoe(k) { if (FOE_SCHEMES[k]) { Object.assign(FOE, FOE_SCHEMES[k]); GLOW.static = FOE.light; for (const c in portraitCache) delete portraitCache[c]; } }, upgradeDone, setPaint, get paint() { return paintKey; }, triggerHitStop, portrait, portraitCached(key, px) { return portraitCache[key + '@' + (px || 160)]; }, init, frame, covered, resize, recenter, setGuideFrame, holdHour, titleScene, titleSkip, focusBuilding, focusPoint, focusWorldBase, zoomWorld, setWorldLock, setBuildPreview, getBuildPreview, setMovePick, clearRaidUi, getCameraInfo, projectGround, panTo, getNodePos, getLanternPos, setQuality, getQuality, getQualityInfo, getGfx, setGfx, resetGfx, benchDraw, setAmbient, getAmbient, setTimeOfDay, getTimeOfDay, getTimeOfDayInfo, setShake, getShake, raidStageFlash, lanternCast, get ready() { return ready; } };
 })();
