@@ -1702,6 +1702,7 @@
     }
     const IC = firmwareTable();   // the one list of firmwares (interconnect.js)
     if (!IC || !IC.FIRMWARE_IDS.includes(fwId)) return { ok: false, msg: `Unknown firmware "${fwId}".` };
+    if (IC.FIRMWARE[fwId].redline) return { ok: false, msg: `${IC.FIRMWARE[fwId].name} is a Redline. A Redline runs only as your first firmware.` };
     if (!IC.firmwareOpen(s, fwId)) return { ok: false, msg: `${IC.FIRMWARE[fwId].name} is not open yet: ${IC.FIRMWARE[fwId].gate.text} first.` };
     if (fwId === (s.build || 'baseline')) return { ok: false, msg: 'Secondary firmware must differ from primary firmware.' };
     eg.carrier.secondaryFirmware = fwId;

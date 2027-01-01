@@ -1654,7 +1654,7 @@ html.def-field .labels .tag.site, html.def-field .labels .tag.basebldg, html.def
   #console#console.in-raid .side .ord-btn .ico { width: 15px; height: 15px; }
   #console#console.in-raid .sq-launch-all { display: inline-flex; align-items: center; height: 96px; white-space: normal; text-align: center; }
   #console#console.in-raid .ord-btn.ends { border-color: var(--ui-reward); color: #fff; }
-  #console#console.in-raid .squad-row.side { gap: 3px; container-type: inline-size; min-width: 0; }
+  #console#console.in-raid .squad-row.side { gap: 3px; container: sqrow / inline-size; min-width: 0; }
   #console#console.in-raid .squad-row.side .sqcard:not(.allcard) { flex: 1 0 var(--cw); width: var(--cw); min-width: var(--cw); max-width: 180px; padding-inline: 1px; border-left-width: 4px; --cw: calc((100cqw - 47px) / 1.5 - 3px); }
   #console#console.in-raid .squad-row.side .sqcard:not(.allcard) :is(.sqh, .sq-hp) { margin-inline: 2px; }
   #console#console.in-raid .squad-row.side .sq-skillrow { flex-direction: row; gap: 2px; }
@@ -1670,6 +1670,11 @@ html.def-field .labels .tag.site, html.def-field .labels .tag.basebldg, html.def
 @container (min-width: 244px) { #console#console.in-raid .squad-row.side:is(.n1, .n2) .sqcard:not(.allcard) { --cw: 97px; } }
 @container (min-width: 344px) { #console#console.in-raid .squad-row.side.n3 .sqcard:not(.allcard) { --cw: 97px; } }
 @container (min-width: 444px) { #console#console.in-raid .squad-row.side.n4 .sqcard:not(.allcard) { --cw: 97px; } }
+/* 1.2.0: beside seven broadcasts four squads still stand whole, each a little narrower (half a card only says: slide for more, from five on) */
+@container (min-width: 388px) and (max-width: 443.98px) {
+  #console#console.in-raid .squad-row.side.n4 .sqcard:not(.allcard) { --cw: calc((100cqw - 47px) / 4 - 3px); }
+}
+@container sqrow (min-width: 388px) and (max-width: 443.98px) { #console#console.in-raid .squad-row.side.n4 .sq-skillrow > button { flex: 1 1 0; min-width: 38px; } }   /* by name: the nearest container of a button is its card */
 @container (min-width: 544px) { #console#console.in-raid .squad-row.side.n5 .sqcard:not(.allcard) { --cw: 97px; } }
 /* a small phone held sideways (667 px): the broadcasts as narrow as their names, the strip on one row like its bigger sisters. "keep 35%"
    stands in the question Pull Out asks, the stars' share is written beside them. */
@@ -2155,9 +2160,6 @@ body #comms-line { top: calc(var(--rail-h) + 52px); }
 @media (max-width: 420px) and (orientation: portrait) {
   html:is([data-textsize="115"], [data-textsize="130"], [data-textsize="150"]) :is(.hd, .brow .b-top, .xrun .b-top) { flex-wrap: wrap; row-gap: 2px; }
   html:is([data-textsize="115"], [data-textsize="130"], [data-textsize="150"]) .hd > h3 { flex: 1 1 9em; min-width: 0; white-space: normal; }
-  html:is([data-textsize="115"], [data-textsize="130"], [data-textsize="150"]) .trow { flex-wrap: wrap; }
-  html:is([data-textsize="115"], [data-textsize="130"], [data-textsize="150"]) .trow > div:first-child { flex: 1 1 200px; min-width: 0; }
-  html:is([data-textsize="115"], [data-textsize="130"], [data-textsize="150"]) .trow-b { margin-left: auto; }
   html:is([data-textsize="115"], [data-textsize="130"], [data-textsize="150"]) .brow.pb-chip { flex-wrap: wrap; }
   html:is([data-textsize="115"], [data-textsize="130"], [data-textsize="150"]) .brow.pb-chip > .b-main { flex: 1 1 100%; }
   html:is([data-textsize="115"], [data-textsize="130"], [data-textsize="150"]) .ir-strip > span:first-child { width: 3.6em; flex: none; }
@@ -2201,14 +2203,15 @@ body #comms-line { top: calc(var(--rail-h) + 52px); }
 }
 .tag.basebldg.b-alloy { border-color: #e8b4ff; }
 .tag.basebldg.b-alloy span { color: #f3dcff; }
-/* bars: deep film colours, so the white figure on them holds 4.5:1 at every stop, with a bright pearl edge along the top */
+/* bars: the film as bright as the other bars' fills (1.2.0: the deep one looked muddy beside them), lit from the top and shaded below like
+   they are. The white figure keeps its dark outline, as on the lime Scrap Press bar. */
 .meter.alloy > i, .v2-bar.alloy > i {
   background:
-    linear-gradient(180deg, transparent 0 2px, rgba(0, 0, 0, 0) 2px 72%, rgba(0, 0, 0, .28) 100%),
-    linear-gradient(90deg, #6a32c4 0%, #ad2668 25%, #a4501c 50%, #0f6f7e 75%, #6a32c4 100%);
+    linear-gradient(180deg, rgba(255, 255, 255, .62) 0%, rgba(255, 255, 255, .06) 48%, rgba(70, 10, 90, .34) 100%),
+    linear-gradient(90deg, #b673ff 0%, #ff6fae 25%, #ffa24a 50%, #38cfe6 75%, #b673ff 100%);
   background-size: 100% 100%, 220px 100%;
   background-repeat: no-repeat, repeat-x;
-  box-shadow: inset 0 2px 0 #f4d9ff, inset 0 3px 0 rgba(255, 216, 155, .55);
+  box-shadow: inset 0 1px 0 #fbeaff;
   animation: alloyFilm 9s linear infinite;
 }
 @keyframes alloyFilm { from { background-position: 0 0, 0 0; } to { background-position: 0 0, 220px 0; } }
@@ -2268,6 +2271,72 @@ body #comms-line { top: calc(var(--rail-h) + 52px); }
 .rbx-card.fw-news { border-color: rgba(52, 211, 153, 0.5); }
 .rbx-card.fw-news p { margin: 0; }
 .rbx-card.fw-news .btn { justify-self: start; min-height: 44px; }
+/* 1.2.0: what is dark in this run. The loss comes first and in the warning colour; the switched-off things are grey and calm, never a fault */
+.fw-loss { color: var(--ui-warn); line-height: 1.35; overflow-wrap: anywhere; }
+p.fw-loss { margin: 6px 0; }
+.rbx .fw-loss { color: var(--ui-danger); }
+.rbx .fw-red-h { margin: 6px 0 0; padding-top: 10px; border-top: 1px dashed rgba(255, 127, 147, 0.4); font-size: var(--fs-2); line-height: 1.3; color: var(--ui-danger); overflow-wrap: anywhere; text-wrap: balance; }
+.fw-card.red { border-color: rgba(255, 127, 147, 0.5); }
+.fw-card.red.on { border-color: var(--ui-danger); background: linear-gradient(180deg, rgba(66, 20, 30, 0.72), rgba(14, 16, 24, 0.9)); box-shadow: 0 0 0 1px var(--ui-danger), 0 0 14px rgba(255, 127, 147, 0.25); }
+.fw-card.red.on .rbx-disc { border-color: var(--ui-danger); }
+.fw-card.shut { cursor: default; border-style: dashed; }
+.fw-card.shut .rbx-disc { color: #93a4bd; }
+.fw-needs { grid-column: 1 / -1; list-style: none; margin: 0; padding: 0; display: grid; gap: 3px; font-size: var(--fs-1); line-height: 1.35; color: var(--ui-ink-2); }
+.fw-needs li { display: grid; grid-template-columns: 1.2em minmax(0, 1fr); gap: 4px; overflow-wrap: anywhere; }
+.fw-needs li.on, .fw-needs li.on b { color: var(--ui-ok, #34d399); }
+.fw-needs i { font-style: normal; color: #93a4bd; white-space: nowrap; }
+.fw-cards .fw-card.red + .fw-detail { border-color: rgba(255, 127, 147, 0.45); }
+/* the Lantern's deck in a raid without broadcasts */
+.lantern-deck .bc-btn.bc-dark { border: 1px dashed #4a5b78; background: rgba(13, 20, 34, 0.72); color: #93a4bd; cursor: default; box-shadow: none; }
+.lantern-deck .bc-btn.bc-dark:hover { border-color: #64789a; filter: none; }
+.lantern-deck .bc-btn.bc-dark .ico { opacity: 0.5; filter: grayscale(1); }
+.lantern-deck .bc-btn.bc-dark :is(.lbl, .lbl-s) { color: #a9b8cc; }
+.lantern-deck .bc-btn.bc-dark .cmini { color: #93a4bd; text-align: center; line-height: 1.1; white-space: normal; }
+#console.in-raid .lantern-deck .bc-btn.bc-dark .cmini { white-space: normal; letter-spacing: -0.01em; }   /* a narrow button: the name takes two lines, the room of the meter that is gone */
+.lantern-deck.ln-dark :is(.sigmeter, .ln-sig) { display: none; }   /* Signal has no use in a raid without broadcasts: the reason stands there instead */
+.lantern-deck.ln-dark .ln-regen { white-space: normal; text-align: right; line-height: 1.2; color: #c3cfdf; overflow-wrap: anywhere; }
+.lantern-deck .bc-next.bc-dark { cursor: default; }
+/* -- the Medkit (1.2.0): medical white with a bold cross, so nobody takes it for the green Surge. While it recovers or is short of
+   Signal the button is as quiet as the others and only its case stays white -- */
+.cmd-btn.hi-med { background: linear-gradient(180deg, #f8fafc, #cfdae8); border: 1px solid #fff; color: #12203a; }
+html #console.in-raid .lantern-deck .bc-btn.hi-med :is(.lbl, .lbl-s) { color: #12203a; }
+.cmd-btn.hi-med .hk { background: #12203a; color: #dbeafe; }
+.bc-btn.hi-med::after { background: none; }   /* the recovery sweep at zero leaves a hairline, which shows on white */
+.bc-btn[data-id="medkit"]:not(.hi-med):not(.bc-dark) .ico { color: #f8fafc; }
+.df-b[data-kind="medkit"]:not(:disabled) .df-i { border-color: #fff; background: radial-gradient(circle at 50% 35%, #fff, #c9d5e4); }   /* Base Defense: the same button, round */
+.df-b[data-kind="medkit"]:not(:disabled) .df-i svg { color: #12203a; }
+.df-b[data-kind="medkit"]:not(:disabled) .df-ring { background: none; }
+/* -- seven broadcasts on the deck (1.2.0): each button as wide as its word, never under 40 px -- */
+@media (min-width: 761px) and (min-height: 501px) {
+  #console.in-raid .lantern-deck.ln-seven { width: clamp(292px, 44vw, calc(var(--n) * 90px + 14px)); }
+}
+@media (max-width: 760px) and (orientation: portrait) {
+  #console.in-raid .lantern-deck.ln-seven { padding-inline: 4px; }
+  #console#console.in-raid .lantern-deck.ln-seven .bc-grid { grid-template-columns: repeat(var(--n), minmax(40px, auto)); gap: 2px; }
+  #console#console.in-raid .lantern-deck.ln-seven .bc-btn { padding-inline: 1px; }
+}
+@media (max-height: 500px) and (min-width: 561px) {
+  #console#console.in-raid .lantern-deck.ln-seven { width: clamp(196px, max(40vw, 340px), calc(var(--n) * 88px + 14px)); padding-inline: 3px; }
+  #console#console.in-raid .lantern-deck.ln-seven .bc-grid { grid-template-columns: repeat(var(--n), minmax(40px, auto)); gap: 2px; }
+  #console#console.in-raid .lantern-deck.ln-seven .bc-btn { padding-inline: 1px; }
+}
+@media (max-width: 760px), (max-height: 500px) { #console.in-raid .lantern-deck .bc-btn.bc-dark .cmini { width: min-content; } }   /* two short lines on a phone, so the broadcast's own name decides how wide its button is */
+/* the Dropship Strip with one ship flying, and a squad type that stays home */
+.ds-dark { margin: 4px 0 8px; }
+.ds-row.benched { border-left-color: #4a5b78; background: rgba(13, 20, 34, 0.72); }
+.ds-row.benched .ds-top b { color: var(--ui-ink-2); }
+.ds-row.benched .ds-eff { white-space: normal; }
+.ds-row.benched .ds-eff b { color: var(--ui-ink-2); }
+.ds-row.benched .ds-buy { min-width: 96px; }
+.ds-top .chip { margin-left: 2px; }
+.sqtype.dark { border-style: dashed; padding-left: 9px; }
+.sqtype.dark small { font: 600 var(--fs-1) Inter, sans-serif; color: #93a4bd; }
+/* eight Trials on a phone: the words take the whole width and the button stands under them */
+.trow .trow-n { white-space: nowrap; }
+@media (max-width: 560px) {
+  .trow { flex-direction: column; align-items: stretch; gap: 8px; }
+  .trow-b { justify-content: flex-end; }
+}
 .rbx-disc { width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; background: radial-gradient(circle at 50% 35%, #1c2536, #080b12 72%); border: 2px solid rgba(148, 163, 184, 0.35); box-shadow: inset 0 0 0 2px #05070c; }
 .rbx-disc .ico { width: 20px; height: 20px; }
 .fw-card.on .rbx-disc { border-color: var(--rbx-amber); }

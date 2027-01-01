@@ -148,7 +148,7 @@
   function composeInto(s, mods) {
     var IC = dep('INTERCONNECT'), EG = dep('ENDGAME'), BD = dep('BASEDEF');
     if (IC) guard('composeInterconnect', function () {
-      var c = IC.computeInterconnect(s), fw = c.firmware || {}, crew = c.crew || {}, arm = c.armory || {}, ch = c.charges || {}, ms = (c.milestones && c.milestones.bonuses) || {};
+      var c = IC.computeInterconnect(s), fw = c.firmware || {}, crew = c.crew || {}, arm = c.armory || {}, ms = (c.milestones && c.milestones.bonuses) || {};
       // the default Combat loadout is +8% from Crew level 0: no free power before the player has put a level into a crew
       var cmb = (num(crew.totalLevel, 0) > 0 ? num(crew.combatMul) : 1) * num(arm.combatMul) * num(ms.combatMul);
       for (var i = 0; i < ECON_KEYS.length; i++) {
@@ -157,7 +157,6 @@
         pushMul(mods, k, 'Firmwares at Mastery Lv 5 and 25', fw.breadthMul);
         pushMul(mods, k, 'Crew Levels', crew.allYieldMul);
         pushMul(mods, k, 'Service Milestones', ms.allOutputMul);
-        pushMul(mods, k, 'Intercept Charges', ch.pipelineOutputMul);
       }
       // the account milestones of every firmware, each a row of its own; what an older save keeps of the old percents per level
       if (IC.firmwareAccount) { var acc = IC.firmwareAccount(s); acc.mul.forEach(function (r) { pushMul(mods, r[0], r[2], r[1]); }); acc.add.forEach(function (r) { pushAdd(mods, r[0], r[2], r[1]); }); }
@@ -166,7 +165,6 @@
       pushMul(mods, 'hp', 'Crew, Armory, Milestones', Math.sqrt(factor(cmb)));
       pushMul(mods, 'build', 'Firmware Mastery from before 1.1.2, kept', fw.build);
       pushMul(mods, 'signal', 'Firmware Mastery from before 1.1.2, kept', fw.signal);
-      pushMul(mods, 'signal', 'Intercept Charges', ch.lanternSignalMul);
       pushMul(mods, 'labSpeed', 'Calibration Chambers', num(c.chambers && c.chambers.researchSpeedMul) * num(fw.researchSpeed) * num(ms.researchSpeedMul));
       pushMul(mods, 'gearLuck', 'Expeditions and Armory', num(c.exped && c.exped.armoryRarityMul) * num(fw.armoryLuck) * num(ms.armoryLuckMul));
     }, null);
@@ -183,15 +181,14 @@
   // Rates that are not computeMods keys: the sim applies each one inside its own system.
   function rates(s) {
     var IC = dep('INTERCONNECT'), EG = dep('ENDGAME');
-    var out = { subXp: 1, expedSpeed: 1, chamberResidue: 1, diplomacyGain: 1, interceptChargeSpeed: 1, dropshipVetXp: 1, surveySpeed: 1,
-      rollbackDp: 1, workshopTierAccel: 1, stripSpeed: 1, armoryEnhance: 1, alienCounterDmg: 1 };
+    var out = { subXp: 1, expedSpeed: 1, chamberResidue: 1, diplomacyGain: 1, dropshipVetXp: 1, surveySpeed: 1,
+      rollbackDp: 1, workshopTierAccel: 1, stripSpeed: 1, armoryEnhance: 1 };
     if (IC) guard('rates', function () {
       var c = IC.computeInterconnect(s).combined;
       out.subXp = factor(c.subXpMul); out.expedSpeed = factor(c.expedSpeedMul); out.chamberResidue = factor(c.chamberResidueMul);
-      out.diplomacyGain = factor(c.diplomacyGainMul); out.interceptChargeSpeed = factor(c.interceptChargeSpeedMul);
+      out.diplomacyGain = factor(c.diplomacyGainMul);
       out.dropshipVetXp = factor(c.dropshipVetXpMul); out.surveySpeed = factor(c.surveySpeedMul); out.rollbackDp = factor(c.rollbackDpMul);
       out.workshopTierAccel = factor(c.workshopTierAccel); out.stripSpeed = factor(c.stripSpeedMul); out.armoryEnhance = factor(c.armoryEnhanceMul);
-      out.alienCounterDmg = factor(c.alienCounterDmgMul);
     });
     if (EG) guard('ratesEndgame', function () { var e = s.endgame; if (e && e.dpRollbackMul > 1) out.rollbackDp = factor(out.rollbackDp * e.dpRollbackMul); });
     return out;
@@ -284,13 +281,12 @@
 
   // opts: { inRaid, homeDefense (false = skip the siege radar), holdFight (a live defense stands still), holdFirst (the first attack of a game waits until the field is seen), unlockArchive(s, id), factions: ['mycelia', ...], nodeCount, worldTaken }
   function tickWave5(s, dt, opts) {
-    var out = { intercept: null, radar: null, hotDrop: null, carrier: null, lore: null };
+    var out = { radar: null, hotDrop: null, carrier: null, lore: null };
     if (!s || typeof s !== 'object') return out;
     opts = opts || {};
     var step = Math.max(0, num(dt, 0));
     w5(s);
     var IC = dep('INTERCONNECT'), BD = dep('BASEDEF'), HD = dep('HOTDROP'), EG = dep('ENDGAME');
-    if (IC && step > 0) out.intercept = guard('tickIntercept', function () { return IC.tickInterceptCharges(s, step); }, null);
     if (BD && step > 0 && !opts.inRaid && opts.homeDefense !== false) out.radar = guard('tickRadar', function () { return BD.tickSiegeRadar(s, step, { holdFight: !!opts.holdFight, holdFirst: !!opts.holdFirst }); }, null);
     else if (BD && step > 0 && BD.tickBuffs) guard('tickBuffs', function () { BD.tickBuffs(s, step); }, null);
     if (HD && s.hotDrop && s.hotDrop.active && step > 0) out.hotDrop = guard('tickHotDrop', function () { return HD.tickHotDrop(s, step); }, null);
@@ -333,7 +329,7 @@
     if (!s || typeof s !== 'object') return snap;
     initWave5State(s);
     if (IC) {
-      snap.interconnect = guard('snapIC', function () { var c = IC.computeInterconnect(s); return { combined: c.combined, milestones: c.milestones.bonuses, charges: s.interceptCharges, mastery: c.firmware.masteredCount }; }, null);
+      snap.interconnect = guard('snapIC', function () { var c = IC.computeInterconnect(s); return { combined: c.combined, milestones: c.milestones.bonuses, mastery: c.firmware.masteredCount }; }, null);
       snap.graph = guard('graph', function () { return IC.validateClosedLoopGraph(); }, null);
       snap.frontier = guard('frontier', function () { var d = Math.max(1, posInt(s.endgame && s.endgame.deepBand && s.endgame.deepBand.highestCleared) + 1); return { depth: d, scale: IC.frontierScale(d) }; }, null);
     }
@@ -411,7 +407,7 @@
     return { elapsed: live.elapsed, alive: alive, total: total, down: live.enemies.length - alive, aims: aims, broken: broken, shotsStopped: stopped, focus: live.focus ? live.focus.id : null, boss: boss, elite: elite, small: small, choice: live.choice ? { wave: live.choice.wave, kinds: live.choice.kinds.slice(), down: downs, over: (live.tools || ['overcharge']).indexOf('overcharge') >= 0 } : null, longOver: !!live.longOver, wave: wave, waves: waves, rest: !!live.rest, nextIn: wave < waves ? Math.max(0, (live.nextWaveT || 0) - live.elapsed) : null, hq: hq ? { hp: Math.max(0, hq.hp), maxHp: hq.maxHp, shield: hq.shield || 0 } : null, squads: sq,
       signal: live.signal, signalMax: live.maxSignal, tools: (live.tools || ['overcharge', 'decoy']).map(function (k) {
         var bc = BD0.DEFENSE_BROADCASTS[k], cd = (bc ? live.broadcastCds[k] : live.abilityCds[k]) || 0, cost = bc ? BD0.broadcastCost(live, k) : 0;
-        return { id: k, cd: cd, cdMax: (bc || BD0.DEFENSE_ABILITIES[k]).cd, cost: cost, spent: cost > live.maxSignal, short: bc && live.signal < cost ? 1 - live.signal / cost : 0, on: k === 'overcharge' ? live.overchargeT > 0 : k === 'surge' ? live.zones.length > 0 : false };
+        return { id: k, cd: cd, cdMax: (bc || BD0.DEFENSE_ABILITIES[k]).cd, cost: cost, spent: cost > live.maxSignal, short: bc && live.signal < cost ? 1 - live.signal / cost : 0, on: k === 'overcharge' ? live.overchargeT > 0 : k === 'surge' ? live.zones.length > 0 : k === 'medkit' ? (live.medkits || []).length > 0 : false };
       }),
       cds: { laser: live.abilityCds.hq_laser || 0, overcharge: live.abilityCds.overcharge || 0, decoy: live.abilityCds.decoy || 0 },
       cdMax: { laser: 10, overcharge: 25, decoy: 20 }, overchargeT: live.overchargeT || 0, surgeT: live.signalSurgeT || 0, surges: live.signalSurgeCount || 0, order: live.squadOrder || '',
@@ -762,12 +758,18 @@
   var CARRIER_RECORD_ORDER = ['deepestBand', 'totalFirmwareMastery', 'totalSubLvl', 'alienCapitals', 'chipsTuned', 'handovers'];
   // Laws whose effect is live in the sim today
   var LAW_LIVE = { dual_firmware: true, auto_low_bands: true, extra_jumper: true, uncapped_overdrive: true };
-  // the second firmware's list: every firmware of the one table the player has opened, Standard too, each with what it gives at 60%
+  // the second firmware's list: every core firmware of the one table the player has opened, Standard too, each with what it gives at 60%.
+  // A Redline never runs second. `limit`: what the second firmware cannot undo while a Redline runs first ('' without one).
   function dualOptions(s) {
     var IC = dep('INTERCONNECT'); if (!IC || !IC.FIRMWARE) return [];
-    return IC.FIRMWARE_IDS.filter(function (id) { return IC.firmwareOpen(s, id); }).map(function (id) {
-      return { id: id, name: IC.FIRMWARE[id].name, primary: id === (s.build || 'baseline'), effects: IC.firmwareEffects(id, IC.FIRMWARE_SECOND) };
+    return IC.FIRMWARE_IDS.filter(function (id) { return !IC.FIRMWARE[id].redline && IC.firmwareOpen(s, id); }).map(function (id) {
+      return { id: id, name: IC.FIRMWARE[id].name, primary: id === (s.build || 'baseline'), effects: IC.firmwareEffects(id, IC.FIRMWARE_SECOND), limit: dualLimit(s, id) };
     });
+  }
+  function dualLimit(s, id) {
+    var IC = dep('INTERCONNECT'), run = IC && IC.FIRMWARE[s.build], two = IC && IC.FIRMWARE[id];
+    if (!run || !run.redline || !run.dark || !run.dark.casts || !two || !(two.mul || []).some(function (r) { return r[0] === 'bcDmg'; })) return '';
+    return two.name + ' at 60% cannot override ' + run.name + '. Casts in raids stay dark. Charging and cap still apply.';
   }
   var AUTO_SWEEP_COOLDOWN_S = 600;
   function handoverView(s) {

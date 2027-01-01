@@ -548,12 +548,13 @@
     surge:    { id: 'surge',    name: 'Surge',        cost: 4, step: 2, cd: 14, radius: 9, dur: 7.0, fireMul: 1.45, speedMul: 1.25 },
     beacon:   { id: 'beacon',   name: 'Relay Beacon', cost: 4, step: 2, cd: 6,  radius: 4.6, dur: 25.0, maxActive: 3, squadHeal: 0, structHeal: 0, signalRegen: 0.35 },
     hijack:   { id: 'hijack',   name: 'Hijack',       cost: 7, step: 5, cd: 22, radius: 2.8, dur: 9.0, dmgMul: 1.50 },
-    barrage:  { id: 'barrage',  name: 'Barrage',      cost: 9, step: 6, cd: 26, radius: 5.0, rockets: 14, dmg: 18, splash: 1.65, every: 0.17, flight: 0.85 },
+    barrage:  { id: 'barrage',  name: 'Barrage',      cost: 9, step: 6, cd: 26, radius: 7.0, rockets: 18, dmg: 15, splash: 1.9, every: 0.17, flight: 0.85 },   // 1.2.0: wider, as in raids; 18 x 15 is what 14 x 18 was
+    medkit:   { id: 'medkit',   name: 'Medkit',       cost: 4, step: 2, cd: 8,  radius: 4.2, dur: 7.5, heal: 0.04 },   // 1.2.0: squads only, a share of their own maximum a second, as in raids
   };
   // Item 179: two places of the fight's buttons are the player's to fill (the Command Laser and the squads have theirs). A
   // broadcast costs Signal and, as in a raid, each repeat costs step more; what costs more than the Lantern holds is spent.
   // The Relay Beacon stays out: it heals nothing (the Founder's rule), and at home there is no static to clear and no ship to land.
-  var TOOLS = { base: ['overcharge', 'decoy'], air: ['spike', 'blackout', 'surge', 'hijack', 'barrage'], places: 2 };
+  var TOOLS = { base: ['overcharge', 'decoy'], air: ['spike', 'medkit', 'blackout', 'surge', 'hijack', 'barrage'], places: 2 };
   function toolOpen(s, k) { if (TOOLS.base.indexOf(k) >= 0) return true; if (TOOLS.air.indexOf(k) < 0) return false; try { return !HOST.broadcastOpen || !!HOST.broadcastOpen(s, k); } catch (e) { return false; } }
   function toolsOf(s) {
     if (s.testCopy && s.tools) return s.tools;
@@ -2608,6 +2609,12 @@
       }
       return deployDecoyBeacon(s, tx, tz);
     }
+    if (kind === 'medkit') {   // where the squads have lost the most
+      var men = live.squads.filter(function (q) { return !q.dead && !q.retreated; }), MR = DEFENSE_BROADCASTS.medkit.radius, lost = 0, by = null;
+      men.forEach(function (o) { var n = 0; men.forEach(function (q) { if (dist2(q.x, q.z, o.x, o.z) <= MR * MR) n += 1 - q.hp / q.maxHp; }); if (n > lost) { lost = n; by = o; } });
+      if (!by || lost < 0.1) return { ok: false, reason: men.length ? 'No squad is hurt enough yet.' : 'No squad is on the ground.' };
+      return castDefenseBroadcast(s, kind, by.x, by.z);
+    }
     if (DEFENSE_BROADCASTS[kind]) {
       var up = live.enemies.filter(function (o) { return !o.dead && !(o.hijackT > 0); });
       if (!up.length) return { ok: false, reason: 'No attacker to target.' };
@@ -2945,7 +2952,7 @@
       signal: 12,
       maxSignal: 20,
       signalRegen: 0.9,
-      broadcastCds: { spike: 0, blackout: 0, surge: 0, beacon: 0, hijack: 0, barrage: 0 },
+      broadcastCds: { spike: 0, blackout: 0, surge: 0, beacon: 0, hijack: 0, barrage: 0, medkit: 0 },
       abilityCds: { hq_laser: 0, overcharge: 0, decoy: 0 },
       overchargeT: 0,
       signalSurgeT: 0,
@@ -2957,6 +2964,7 @@
       squads: [],
       scrambledShips: {},
       zones: [],       // surge fields
+      medkits: [],     // circles that heal squads
       beacons: [],     // relay beacons
       decoys: [],      // decoy beacons
       events: [],
@@ -3420,6 +3428,9 @@
         speedMul: spec.speedMul,
       });
       hits = 1;
+    } else if (norm === 'medkit') {
+      (live.medkits || (live.medkits = [])).push({ x: tx, z: tz, radius: spec.radius, t: spec.dur, maxT: spec.dur, rate: spec.heal });
+      hits = 1;
     } else if (norm === 'beacon') {
       if (live.beacons.length >= spec.maxActive) live.beacons.shift();
       var beacon = {
@@ -3453,7 +3464,7 @@
       }
     } else if (norm === 'barrage') {
       live.barrages = live.barrages || [];
-      live.barrages.push({ x: tx, z: tz, r: spec.radius, left: spec.rockets, cd: 0.5 });
+      live.barrages.push({ x: tx, z: tz, r: spec.radius, left: spec.rockets, cd: 0 });   // the first missile leaves with the cast (ruling 517-A)
       hits = 1;
     }
 
@@ -3854,6 +3865,16 @@
       if (live.zones[zi].remainingSecs <= 0) live.zones.splice(zi, 1);
     }
 
+    // Medkits: a squad in the circle heals; of two circles the stronger one counts. Never a building, never the fallen
+    if (live.medkits && live.medkits.length) {
+      live.squads.forEach(function (q) {
+        var rate = 0;
+        if (!q.dead && !q.retreated && q.hp < q.maxHp) live.medkits.forEach(function (m) { if (dist2(m.x, m.z, q.x, q.z) <= m.radius * m.radius) rate = Math.max(rate, m.rate); });
+        if (rate) q.hp = Math.min(q.maxHp, q.hp + q.maxHp * rate * dt);
+      });
+      live.medkits = live.medkits.filter(function (m) { return (m.t -= dt) > 0; });
+    }
+
     // Tick Decoy Beacons
     for (var di = live.decoys.length - 1; di >= 0; di--) {
       live.decoys[di].remainingSecs -= dt;
@@ -3899,7 +3920,8 @@
       while (rb.left > 0 && rb.cd <= 0) {
         rb.cd += bs.every; rb.left--;
         var inC = live.enemies.filter(function (o) { return !o.dead && !(o.hijackT > 0) && dist2(o.x, o.z, rb.x, rb.z) <= rb.r * rb.r; });
-        var at = inC.length ? inC[(rb.left * 7) % inC.length] : null, ga = rb.left * 2.4, gr = at ? 0.4 : rb.r * Math.sqrt((rb.left + 0.5) / bs.rockets);
+        var at = inC.length ? inC[(bs.rockets - 1 - rb.left) % inC.length] : null,   // one each in turn, so the salvo covers the whole crowd (times 7, a crowd of 7 got all of it on one head)
+            ga = rb.left * 2.4, gr = at ? 0.4 : rb.r * Math.sqrt((rb.left + 0.5) / bs.rockets);
         var ox = Math.cos(ga) * gr, oz = Math.sin(ga) * gr, hx = (at ? at.x : rb.x) + ox, hz = (at ? at.z : rb.z) + oz;
         air.push({ id: at ? at.id : null, ox: ox, oz: oz, x: hx, z: hz, t: bs.flight, n: bs.rockets - 1 - rb.left });
         live.events.push({ t: live.elapsed, kind: 'rocket_launch', x: hx, z: hz });

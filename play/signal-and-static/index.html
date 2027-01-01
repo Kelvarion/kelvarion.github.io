@@ -475,8 +475,19 @@ body:has(.box.rs-win) :is(#raidhud,#console.in-raid,#raidtip,#raidfeed){visibili
 .inc-pop{position:fixed;z-index:var(--z-reward);pointer-events:none;box-sizing:border-box;padding:0 5px;border-radius:var(--r-2);background:#0b1626;border:1px solid currentColor;font:700 var(--fs-2)/1.12 "Chakra Petch",sans-serif;text-align:center;white-space:nowrap;transform:translate(-50%,-50%) scale(var(--s,1))}
 .inc-pop.alloy{color:#ffc266}.inc-pop.power{color:var(--ui-action-hi)}
 .inc-pop.go{animation:incpop 1.2s ease-out both}
+/* what a tap spent (ui.js spendShow): the sum falls out from under the counter, a bar along it drops to what is left */
+.spend-pop,.spend-bar{position:fixed;z-index:var(--z-reward);pointer-events:none}
+.spend-pop{box-sizing:border-box;padding:1px 7px 2px;border-radius:var(--r-2);background:#0b1626;border:1px solid currentColor;font:700 var(--fs-3)/1.1 "Chakra Petch",sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap;transform:translate(-50%,0)}
+.spend-pop.alloy{color:#ffc266}.spend-pop.power{color:var(--ui-action-hi)}.spend-pop.data{color:#d8b4fe}.spend-pop.salvage{color:#bef264}.spend-pop.keys{color:#a5f3fc}
+.spend-bar{height:3px;border-radius:2px;background:rgba(255,255,255,.16);overflow:hidden}
+.spend-bar i{display:block;height:100%;background:#fff;transform-origin:0 50%;transform:scaleX(var(--left,0))}
+.spend-pop.go{animation:spendpop 1s cubic-bezier(.2,.8,.3,1) both}
+.spend-bar.go{animation:spendout 1s linear both}.spend-bar.go i{animation:spendbar .42s cubic-bezier(.5,0,.2,1) both}
+@keyframes spendpop{0%{opacity:0;transform:translate(-50%,-12px) scale(1.25)}14%{opacity:1;transform:translate(-50%,2px) scale(1)}22%{transform:translate(-50%,0)}70%{opacity:1;transform:translate(-50%,3px)}100%{opacity:0;transform:translate(-50%,12px)}}
+@keyframes spendbar{from{transform:scaleX(1)}to{transform:scaleX(var(--left,0))}}
+@keyframes spendout{0%,70%{opacity:1}100%{opacity:0}}
 /* nothing of the field floats over a call or a full page (30 Dec 2026); a tag of another view is hidden by world3d.js sweepTags */
-body.in-channel .labels,body.in-channel #raidmarks,body.in-channel .inc-pop,body.in-channel .sigfly,body.in-channel .lootfly,body.page-up .labels,body.page-up .inc-pop{visibility:hidden}
+body.in-channel .labels,body.in-channel #raidmarks,body.in-channel .inc-pop,body.in-channel .spend-pop,body.in-channel .spend-bar,body.in-channel .sigfly,body.in-channel .lootfly,body.page-up .labels,body.page-up .inc-pop,body.page-up .spend-pop,body.page-up .spend-bar{visibility:hidden}
 @keyframes incpop{0%{opacity:0;transform:translate(-50%,-20%) scale(calc(var(--s,1)*.8))}12%{opacity:1;transform:translate(-50%,-50%) scale(var(--s,1))}85%{opacity:1;transform:translate(-50%,-50%) scale(var(--s,1))}100%{opacity:0;transform:translate(-50%,-50%) scale(var(--s,1))}}
 .site-row .sr-k{flex:none;font:600 var(--fs-1) Inter,sans-serif;color:#94a3b8}
 .site-row .sr-k.bad{color:#fecdd3}
@@ -620,7 +631,7 @@ body.in-channel .labels,body.in-channel #raidmarks,body.in-channel .inc-pop,body
   .gal-side .btn,.gal-side .btn.sm,.gal-side .seg button,.gal-cards .btn.sm,.fchip{min-height:var(--tap)}.gal-bar .gb-chip{display:none}.gal-bar .fchips{order:3;flex:1 1 100%}.fchip{flex:1 1 0;justify-content:center;padding:3px 6px}}
 /* the start (boot.js): the title picture, the name and a bar in the place of the button, over everything until the game can be played */
 .boot{position:fixed;inset:0;z-index:2100;background:#0d1a26;overflow:hidden;transition:opacity .45s ease}.boot.out{opacity:0;pointer-events:none}
-.bt-pic{position:absolute;inset:0;background-size:cover;background-position:67% 50%;/*land*/background-image:url(data:image/webp;base64,UklGRrwAAABXRUJQVlA4ILAAAADwAgCdASogAA8AA4BaJbACdH8AgwS3mai8Pbc95BxNgAD+NDIYQcF3oPTfnW04EixWECk6PbK7SzsakVAscf+hGMoyGgYrRoc1GzSvXXHBxKbFkS1d/WjIRLFmAbSzwipgXfW7qziAHiyZDgDbWA440aYvXCnKh2kLuxUA30SkdBQ25fP+HJ3qkP3b27Xoayic1o2IqKo9hc+bYrNFyujyVmPfN3PIgSWcs7YvuAWoAA==)}
+.bt-pic{position:absolute;inset:0;background-size:cover;background-position:67% 50%;/*land*/background-image:url(data:image/webp;base64,UklGRsoAAABXRUJQVlA4IL4AAABQBACdASogAA8APu1orU6ppiSiMAgBMB2JbACdMoBOPTUM1C23vDTk8OYQAP12TpoU0kiwSqO48+/6gODRKu4sQw7i18+4JdmSzpyFFOiS5kVhf+sUiTUAOAUpRExlheuLtevNYWFstWn+QCJIWNVe124xi05rAx5edFb4RHGErnGkRdX1LScPT3TulkhdqCqsHy04e9Inyke4bO3Mcd8Lzo7AQpYjAu/g857vKhUSOkruJ5L+FpbO+PLjJwAA)}
 .bt-pic img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:67% 50%}
 .bt-shade{position:absolute;inset:0}
 .boot .sp-stage,.boot-fade .sp-stage{animation:none}
@@ -633,7 +644,7 @@ body.in-channel .labels,body.in-channel #raidmarks,body.in-channel .inc-pop,body
 .bt-hold{position:relative}.bt-note{position:absolute;top:100%;left:50%;transform:translateX(-50%);margin:8px 0 0;white-space:nowrap;font:500 var(--fs-1)/1.35 Inter,sans-serif;color:#e4edf8;text-shadow:0 1px 3px #000;opacity:0;visibility:hidden;transition:opacity .3s}
 @media (pointer:coarse) and (orientation:portrait){.bt-note{position:static;transform:none;margin:12px 0 0}}
 .bt-slow:not(.bt-last):not(.bt-broken):not(.out) .bt-note{opacity:1;visibility:visible}.bt-broken .bt-note{display:none}
-@media (max-aspect-ratio:9/10){.bt-pic{background-position:50% 50%;/*port*/background-image:url(data:image/webp;base64,UklGRtoBAABXRUJQVlA4IM4BAAAwCQCdASogACsAPu1eq02ppKQiMBqqqTAdiWwAnTLLyKflvh8vjgBpO2hlKILY13C8Bo7hApD6p4Q5naC/a7parLL72knV9O2LB0TeOAFYx0QAAP7x/yOXb844IfIsuP8NMuDZaDHRbRSzYlfB+QcfUZ1riidO+LhcfkEGBZY10ODrgSHNs1uCavxYCnE+DUYi9tZf6KdXHBR178YSdyClEBV2/Wm2dTdkhoYG+rNEBO4xqNPSkOsmUm+BxkqZa/u0utd48YWEo9ml5gYDfgIa9nImhW4U7dKUa6IbZyGozadJzp1BjA6jd+lSHWShEBBigc9gA+tUSXqOzyUOK8FduhBPHq18eFh/pUMMPUBCzeukPxMnEenzMusIthKZf5JBqvWae0KXMITabELHe6sdJlyZXYR8mgAhqxCKGWbLEdFWaTIvwGavqkd3cz6vcg4/60QEIZAyFwhpx9bM8D8t41BOGnr7l6N0ZIMoXV7J424YcEtbwKg/MccjSAvv7LcgokCAN80vP3iQssrSK8iHybXC9u2pFY/N24P5Db2GSJzGgRuVjWossiiMPVnOGA5gjCVBZg2kmDxToA9gLGogivkb72TMXkB2pnAMAAA=)}.bt-pic img{object-position:50% 50%}}
+@media (max-aspect-ratio:9/10){.bt-pic{background-position:50% 50%;/*port*/background-image:url(data:image/webp;base64,UklGRtoBAABXRUJQVlA4IM4BAAAQCQCdASogACsAPu1iqU2ppaQiMBqqqTAdiWwAnTLA+HazuzvMgVZ95PHi3Kxzm5BHR69ZeZwFk0/WV2pv0s8+rf1Ty64OyYS3BNp1IXFYt8AA/vH/GEY+zX2b9aAIhrpYmf4zR2LMhd44PEGVczUjc02JFc754gSQjlJfzlrYvdUbVUQB45GoIok2jV/YdeaZf+euEnyo4HP4piKwvK7wPW3CE2NH2ARHao7eZKAWCMfjRmtutV3BOxgObBLMpfORSRXx9NMBR+XLnAvLzh7ESMQlobayyKI0g6+SvwD5Z/XBzROqPzH8GXgm1z23X6qLY+MqvJUl0EwG6gmXnnpXbqtltgJLJL6EYsd8X9EkDTUN4ka8UcufqqCP/XI7uSi+WzEsnb0Nl9+5T9+wAUKdGw/V9RG5PBhW5NNt7Rsg3fJvcmhkHDN++pBQwdN/fYlH6RQAOewgFUE/XJliVDQu185RcGBXZ+2QvjwmP0l8gZisS5OHewLXrwUKinHEGkYr8cAP0dL4vAnht9mmd7ps7kNZbmTivMfm7ZGKhE0ODDEaNzDBYtRXZiKJUJ0EkWbsA1QLsAmjuNblSg/MZ0fk/tRvOkgl+jJ3tyQAAAA=)}.bt-pic img{object-position:50% 50%}}
 @media (max-height:460px){.bt-load{min-height:44px;width:270px}}
 @media (min-width:1100px) and (min-height:600px){.bt-load{min-height:56px;width:340px;font-size:var(--fs-3)}}
 @media (prefers-reduced-motion:reduce){.bt-last .bt-load i{animation:none}}
@@ -693,6 +704,7 @@ body.in-channel .labels,body.in-channel #raidmarks,body.in-channel .inc-pop,body
 .cmd-btn.hi-blue{border-color:var(--team-hi);background:linear-gradient(180deg,color-mix(in srgb,var(--team) 70%,#000),color-mix(in srgb,var(--team) 30%,#000))}
 .cmd-btn.hi-gold{border-color:var(--keys);background:linear-gradient(180deg,#523c0e,#2e2208)}
 .cmd-btn.hi-purp{border-color:var(--data);background:linear-gradient(180deg,#43236b,#25143d)}
+.cmd-btn.hi-med{border-color:#fff;background:linear-gradient(180deg,#f8fafc,#cfdae8)}
 .cmd-btn .hk{position:absolute;left:4px;top:3px;font:700 var(--fs-1) "Chakra Petch",sans-serif;color:#93c5fd;background:rgba(6,10,20,.72);padding:0 4px;border-radius:var(--r-1)}
 .cmd-btn .ico{width:20px;height:20px}
 .cmd-btn .lbl{font:700 var(--fs-1)/1.1 "Chakra Petch",sans-serif;color:#f8fafc;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -1319,7 +1331,6 @@ html.calm .gb-mote{opacity:.45}html.calm .gb-mote.m2{bottom:58px}html.calm .gb-m
 .rs-kicker{font:700 var(--fs-1) "Chakra Petch",sans-serif;letter-spacing:2px;text-transform:uppercase;color:#94a3b8}
 .rs-title{font:800 calc(clamp(19px,3vw,26px)*var(--ts,1))/1.1 "Chakra Petch",sans-serif;letter-spacing:1.5px;color:#fff;margin:4px 0;text-shadow:0 0 14px rgba(255,255,255,.25)}
 .rs-big{font:600 var(--fs-2) Inter,sans-serif;color:#e2e8f0}
-.hl-box{max-width:420px}.hl-box p{margin:8px 0 0}.hl-need{font:700 var(--fs-3) "Chakra Petch",sans-serif;color:#fff}.hl-acts{gap:8px;margin-top:14px;flex-wrap:wrap}.hl-acts .btn{flex:1 1 150px;min-height:44px}
 .rs-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-bottom:8px}
 .rs-stat{background:#0d1626;border:1px solid #23324d;border-radius:var(--r-2);padding:6px 4px;text-align:center;animation:rsFade .4s ease-out backwards}
 .rs-stat:nth-child(2){animation-delay:.08s}.rs-stat:nth-child(3){animation-delay:.16s}.rs-stat:nth-child(4){animation-delay:.24s}
@@ -3187,9 +3198,9 @@ body.clock-on #raidtip{display:none!important}
 .top-rail.rf-tight{gap:6px;--ts:calc(min(var(--tsu,1),1.1)*var(--tsb))}.top-rail.rf-tight #hud .rd:not(.rd-more)>svg{display:none}.top-rail.rf-tight #hud{gap:4px}
 .gal-world .star-node.nolabel b,.gal-world .star-node.nolabel small,.gal-world .star-node.nochip small{visibility:hidden}
 </style>
-<link rel="stylesheet" href="ui_theme_v2.css?v=59">
+<link rel="stylesheet" href="ui_theme_v2.css?v=60">
 <link rel="stylesheet" href="comms.css?v=35">
-<link rel="stylesheet" href="basebar.css?v=18">
+<link rel="stylesheet" href="basebar.css?v=19">
 <script src="textsize.js?v=2"></script>
 <script src="motion.js?v=1"></script>
 </head>
@@ -3208,7 +3219,7 @@ body.clock-on #raidtip{display:none!important}
     <button class="btn bt-again" id="bt-again" type="button" hidden>Try again</button>
   </div>
 </div>
-<script src="boot.js?v=6"></script>
+<script src="boot.js?v=7"></script>
 <div id="app">
   <div id="view">
     <div class="top-rail" id="topbar">
@@ -3259,7 +3270,7 @@ body.clock-on #raidtip{display:none!important}
 <div id="modal"></div>
 <div id="rotategate" role="dialog" aria-modal="true" aria-labelledby="rg-title" hidden></div>
 
-<script>window.SNS_VERSION = '1.1.2'; // the one version number: title screen corner, Settings, Help; tools/build_release.py names the zip and butler --userversion from it
+<script>window.SNS_VERSION = '1.2.0'; // the one version number: title screen corner, Settings, Help; tools/build_release.py names the zip and butler --userversion from it
 window.SNS_RELEASE = true; // tools/build_release.py sets this to true in dist/: dev URL hooks are ignored, Time Lapse and Developer Tools are hidden
 if (!window.SNS_RELEASE && /[?&]hud=0(?:&|$)/.test(location.search)) document.documentElement.classList.add('hud-off');   // store-art capture mode (R268/run:825): the 3D scene alone, no interface; source builds only
 window.SNS_KTX = false; // tools/build_release.py --android sets this to true and ships the packed building pictures (texkit.js)
@@ -3285,41 +3296,43 @@ window.SNS_PRIVACY_URL = 'https://kelvarion.github.io/signal-and-static/privacy/
 <script defer src="domeart.js?v=2" data-kb="6"></script>
 <script defer src="labart.js?v=1" data-kb="2"></script>
 <script defer src="roomart.js?v=1" data-kb="4"></script>
-<script defer src="guidetext.js?v=57" data-kb="7"></script>
+<script defer src="guidetext.js?v=58" data-kb="7"></script>
 <script defer src="bldgtext.js?v=7" data-kb="13"></script>
 <script defer src="ui_theme_v2.js?v=3" data-kb="7"></script>
 <script defer src="sfx_comms.js?v=7" data-kb="5"></script>
-<script defer src="interconnect.js?v=3" data-kb="21"></script>
-<script defer src="endgame.js?v=11" data-kb="22"></script>
-<script defer src="basedef_v2.js?v=22" data-kb="59"></script>
+<script defer src="interconnect.js?v=4" data-kb="22"></script>
+<script defer src="endgame.js?v=12" data-kb="22"></script>
+<script defer src="basedef_v2.js?v=23" data-kb="60"></script>
 <script defer src="hotdrop.js?v=2" data-kb="5"></script>
 <script defer src="flexcard.js?v=2" data-kb="7"></script>
-<script defer src="wave5_bridge.js?v=29" data-kb="21"></script>
-<script defer src="sim.js?v=271" data-kb="398"></script>
+<script defer src="wave5_bridge.js?v=30" data-kb="21"></script>
+<script defer src="sim.js?v=272" data-kb="408"></script>
 <script defer src="touch.js?v=11" data-kb="7"></script>
 <script defer src="sfx_index.js?v=1" data-kb="7"></script>
 <script defer src="sfx_rec.js?v=1" data-kb="5"></script>
-<script defer src="sfx.js?v=38" data-kb="51"></script>
+<script defer src="sfx.js?v=39" data-kb="51"></script>
 <script defer src="gfx.js?v=2" data-kb="6"></script>
 <script defer src="world3d_preload.js?v=1" data-kb="14"></script>
-<script defer src="barragefx.js?v=1" data-kb="10"></script>
+<script defer src="barragefx.js?v=2" data-kb="11"></script>
+<script defer src="medkitfx.js?v=1" data-kb="5"></script>
 <script defer src="signalart.js?v=1" data-kb="15"></script>
-<script defer src="town3d.js?v=1" data-kb="20"></script>
-<script defer src="world3d.js?v=326" data-kb="533"></script>
+<script defer src="town3d.js?v=1" data-kb="21"></script>
+<script defer src="enemyyard.js?v=1" data-kb="7"></script>
+<script defer src="world3d.js?v=327" data-kb="543"></script>
 <script defer src="aliens3d.js?v=7" data-kb="31"></script>
 <script defer src="telemetry.js?v=3" data-kb="4"></script>
 <script defer src="savecode.js?v=2" data-kb="2"></script>
 <script defer src="notify.js?v=1" data-kb="3"></script>
 <script defer src="comms_text.js?v=10" data-kb="16"></script>
 <script defer src="crew_text.js?v=14" data-kb="28"></script>
-<script defer src="comms_text2.js?v=8" data-kb="23"></script>
+<script defer src="comms_text2.js?v=9" data-kb="23"></script>
 <script defer src="comms_media.js?v=10" data-kb="1"></script>
-<script defer src="comms.js?v=32" data-kb="41"></script>
-<script defer src="basebar.js?v=22" data-kb="12"></script>
+<script defer src="comms.js?v=33" data-kb="41"></script>
+<script defer src="basebar.js?v=23" data-kb="12"></script>
 <script defer src="awaybattle.js?v=1" data-kb="2"></script>
-<script defer src="ui.js?v=445" data-kb="396"></script>
-<script type="sns/model" data-src="assets/base_hq.js?v=2" data-raw="2121" data-kb="922"></script>
-<script type="sns/model" data-src="assets/base_rest.js?v=3" data-later data-raw="6936" data-kb="3412"></script>
+<script defer src="ui.js?v=446" data-kb="400"></script>
+<script type="sns/model" data-src="assets/base_hq.js?v=3" data-raw="2501" data-kb="1160"></script>
+<script type="sns/model" data-src="assets/base_rest.js?v=4" data-later data-raw="6940" data-kb="3413"></script>
 <!-- the recorded sounds: sfx_rec.js fetches them after the first picture (sfx_index.js has the names). Named here so that tools/build_release.py ships them -->
 <script type="sns/sound" data-src="assets/snd/home.bin"></script>
 <script type="sns/sound" data-src="assets/snd/music.bin"></script>

@@ -130,13 +130,13 @@
     float a = t.a * vC.a; if (a < 0.012) discard;
     gl_FragColor = vec4(vC.rgb * (0.45 + 0.65 * t.r), a);
   }`;
-  function partLayer(group, cap, map, additive, order) {
+  function partLayer(group, cap, map, additive, order, fs) {
     const quad = new T.PlaneGeometry(1, 1), g = new T.InstancedBufferGeometry();
     g.index = quad.index; g.setAttribute('position', quad.attributes.position); g.setAttribute('uv', quad.attributes.uv);
     const attr = n => new T.InstancedBufferAttribute(new Float32Array(cap * n), n).setUsage(T.DynamicDrawUsage);
     const aP = attr(3), aC = attr(4), aS = attr(2);
     g.setAttribute('iPos', aP); g.setAttribute('iCol', aC); g.setAttribute('iSR', aS); g.instanceCount = 0;
-    const mesh = new T.Mesh(g, new T.ShaderMaterial({ uniforms: { map: { value: map } }, vertexShader: PART_VS, fragmentShader: PART_FS, transparent: true, depthWrite: false, blending: additive ? T.AdditiveBlending : T.NormalBlending }));
+    const mesh = new T.Mesh(g, new T.ShaderMaterial({ uniforms: { map: { value: map } }, vertexShader: PART_VS, fragmentShader: fs || PART_FS, transparent: true, depthWrite: false, blending: additive ? T.AdditiveBlending : T.NormalBlending }));
     mesh.frustumCulled = false; mesh.visible = false; mesh.renderOrder = order; group.add(mesh);
     const list = []; for (let i = 0; i < cap; i++) list.push({ on: false });
     return { mesh, g, aP, aC, aS, list, cap, next: 0, extra: [], top: 0 };
@@ -450,5 +450,6 @@
       counts: () => ({ heads: heads.count, smoke: smoke.g.instanceCount, glow: glow.g.instanceCount, chunks: chunks.count, rings: rings.g.instanceCount, marks: marks.length, reticles: reticles.filter(r => r.mesh.visible).length }),
     };
   }
-  root.SNSBarrageFX = { create };
+  // the parts medkitfx.js is made of too, so both share their shader programs
+  root.SNSBarrageFX = { create, kit: three => { T = three; return { merged, partLayer, emit, tickParts, SOLID_VS, SOLID_FS }; } };
 })(typeof window !== 'undefined' ? window : globalThis);

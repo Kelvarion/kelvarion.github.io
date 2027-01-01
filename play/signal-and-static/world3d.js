@@ -2078,9 +2078,11 @@ function buildRaidNight(R, ar) {
   let poleIm = null, lampIm = null, lampMat = null;
   const perimPts = [];
   for (let i = 0; i < 6; i++) {
-    const a = (i / 6) * Math.PI * 2 + 0.35;
-    if (Math.abs(Math.sin(a)) < 0.32 && Math.cos(a) < 0) continue;   // leave Lantern side open
-    const pr = LOOK ? ar + 2.2 : ar * 0.86, px = Math.cos(a) * pr, pz = Math.sin(a) * pr;
+    const a0 = (i / 6) * Math.PI * 2 + 0.35;
+    if (Math.abs(Math.sin(a0)) < 0.32 && Math.cos(a0) < 0) continue;   // leave Lantern side open
+    const pr = LOOK ? ar + 2.2 : ar * 0.86; let a = a0;
+    for (let k = 1; k <= 10 && yardTaken(Math.cos(a) * pr, Math.sin(a) * pr, 1.1, true); k++) a = a0 + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 1.6 / pr;   // beside the lodes and the drones' way
+    const px = Math.cos(a) * pr, pz = Math.sin(a) * pr;
     if (R.buildings.some(b => Math.hypot(b.x - px, b.y - pz) < (b.r || 1.6) + 1.8)) continue;
     perimPts.push({ x: px, z: pz, rot: Math.atan2(-px, -pz), col: i % 2 ? facCols.rimB : facCols.rimA });
   }
@@ -4071,6 +4073,7 @@ function smeltLoad(nHarv, paused) {
 }
 // Attach molten crucible, furnace grate glow and warm firelight to the Extraction Hub (stored non-enumerably so
 // three.js portrait cloning never recurses on userData).
+const HUB_VAT = { x: 1.51, y: 1.91, z: 1.47, r: 0.64 };   // the crucible of the model: build_base.py hub(), times 0.72 (1.2.0: clear of the hall)
 function attachHubSmelter(g, isNew) {
   const sg = new THREE.Group();
   sg.name = 'hubSmelter';
@@ -4081,8 +4084,8 @@ function attachHubSmelter(g, isNew) {
   const haloMat = new THREE.MeshBasicMaterial({ map: todPoolTex(), color: 0xff9828, transparent: true, opacity: 0.35, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
   const poolMat = new THREE.MeshBasicMaterial({ map: todPoolTex(), color: 0xff851b, transparent: true, opacity: 0.18, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
 
-  const cx = isNew ? 1.51 : 0, cy = isNew ? 1.91 : 1.72, cz = isNew ? 1.08 : 0.95;
-  const cr = isNew ? 0.77 : 0.56;
+  const cx = isNew ? HUB_VAT.x : 0, cy = isNew ? HUB_VAT.y : 1.72, cz = isNew ? HUB_VAT.z : 0.95;
+  const cr = isNew ? HUB_VAT.r : 0.56;
   const vat = new THREE.Mesh(new THREE.CylinderGeometry(cr, cr * 0.94, 0.06, 20), moltenMat);
   vat.position.set(cx, cy, cz);
   sg.add(vat);
@@ -4125,10 +4128,10 @@ function attachHubSmelter(g, isNew) {
     }
     // Lower molten tap hearth under the copper crucible facing the intake/conveyor
     const tapF = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.34, 0.10), ironMat);
-    tapF.position.set(1.51, 0.54, 1.54);
+    tapF.position.set(1.51, 0.54, 1.93);
     sg.add(tapF);
     const tapG = new THREE.Mesh(new THREE.BoxGeometry(0.50, 0.20, 0.08), grateMat);
-    tapG.position.set(1.51, 0.54, 1.57);
+    tapG.position.set(1.51, 0.54, 1.96);
     sg.add(tapG);
   } else {
     const fg = new THREE.Mesh(new THREE.BoxGeometry(1.72, 0.44, 0.08), grateMat);
@@ -10826,9 +10829,9 @@ function removeRaidScene() {
   disposeLandscape(raidGroup);
   disposeTree(raidGroup);
   if (vfx === raidVfx) vfx = baseVfx;
-  raidVfx = null; raidBlobs = null; raidAo = null; raidHpBars = null; raidDiscs = null; raidQueueFx = null; raidBarrage = null;
+  raidVfx = null; raidBlobs = null; raidAo = null; raidHpBars = null; raidDiscs = null; raidQueueFx = null; raidBarrage = null; raidMedkit = null;
   raidUnitObjs = {}; raidDefObjs = {}; raidBldgObjs = {}; raidShipObjs = {}; raidBeaconMeshes = {}; raidFieldObjs = {};
-  raidWater = null; raidGround = null; aura = null; raidNight = null;
+  raidWater = null; raidGround = null; aura = null; raidNight = null; foeYard = null;
   raidDropZoneGroup = null; raidDropZoneMats = null;
   raidTopoGroup = null; raidTopoAnim = null; raidPhaseAnchorObjs = []; raidPhaseWarps = [];
   raidBurnGroup = raidShotGroup = raidFxGroup = raidGroup = currentRaid = null;
@@ -10969,7 +10972,7 @@ function addRaidTerrain(R, ar, coastal) {
     skirt.position.y = -0.02; raidGroup.add(skirt);
   }
   addLandscape(raidGroup, floor, terrainBiome, (R.tier || 1) * 13241 + (R.wave || 1) * 131, ar + 10, [],
-    coastal ? (x, z) => coastDistance(x, z, ar + 9) < -3.0 : undefined, LOOK ? raidGroves(R, ar, terrainBiome) : null);
+    (x, z) => (!coastal || coastDistance(x, z, ar + 9) < -3.0) && !yardTaken(x, z, 1.6) && !yardHidden(x, z), LOOK ? raidGroves(R, ar, terrainBiome) : null);
 }
 // item 91: the land beside the field is what a player sees of the place, so the trees and rocks stand there: dense groups on both
 // flanks from 4.5 m outside the ring, thinner behind it, nothing in front, and none where a squad may land.
@@ -11090,10 +11093,12 @@ function addRaidBaseAtmosphere(R, ar) {
     : matArmor(0x6e5b47);
   const count = 10;
   for (let i = 0; i < count; i++) {
-    const a = (i / count) * Math.PI * 2 + (r() - 0.5) * 0.25;
+    let a = (i / count) * Math.PI * 2 + (r() - 0.5) * 0.25;
     if (Math.abs(Math.sin(a)) < 0.28 && Math.cos(a) < 0) continue; // keep Lantern flank clear
     const d = ar + 3.2 + r() * 3.8;
-    const x = Math.cos(a) * d, z = Math.sin(a) * d;
+    const a0 = a, blocked = a => { const x = Math.cos(a) * d, z = Math.sin(a) * d; return yardTaken(x, z, 1.9, true) || yardHidden(x, z); };   // it stands beside the lodes and vents, not among them
+    for (let k = 1; k <= 14 && blocked(a); k++) a = a0 + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 2.2 / d;
+    const x = Math.cos(a) * d, z = Math.sin(a) * d, lost = blocked(a);
     const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = -a + Math.PI / 2;
     if (mood.prop === 'mirrors') {
       const post = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.25, 1.6, 6), steel); post.position.y = 0.8; g.add(post);
@@ -11131,7 +11136,7 @@ function addRaidBaseAtmosphere(R, ar) {
       const pillar = new THREE.Mesh(new THREE.BoxGeometry(0.85, 2.4 + r() * 1.5, 0.85), mood.prop === 'monoliths' ? dark : accent);
       pillar.position.y = 1.2; g.add(pillar);
     }
-    pg.add(g);
+    if (lost) g.traverse(o => { if (o.geometry) o.geometry.dispose(); }); else pg.add(g);
   }
   mergeStaticByMaterial(pg);
   raidGroup.add(pg);
@@ -11387,7 +11392,10 @@ function addArenaWear(ar, offshore, key) {
     for (let i = 0; i < 16; i++) { const a = i / 16 * 6.28 + q() * 0.3, d = c * (0.6 + q() * 0.35); ctx.lineWidth = 2 + q() * 4; ctx.beginPath(); ctx.moveTo(c + Math.cos(a) * c * 0.5, c + Math.sin(a) * c * 0.5); ctx.lineTo(c + Math.cos(a + 0.06) * d, c + Math.sin(a + 0.06) * d); ctx.stroke(); }
   });
   const decalMat = (map, opacity) => new THREE.MeshBasicMaterial({ map, transparent: true, opacity, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
-  const craters = inst(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), decalMat(craterTex, LOOK ? 0.5 : 0.85), LOOK ? 3 : 9, i => {
+  // 1.2.0: the steaming vents are holes in the bare ground, in the same three draws: a dark mouth, a rim of stones, chips round the lodes
+  const Yd = foeYard && foeYard.plan, vents = Yd ? Yd.vents : [], yr = rnd(vents.length * 53 + Math.round(ar * 17)), nCr = LOOK ? 3 : 9, onFloor = (x, z) => offshore ? 0 : foeYard.floor(x, z);
+  const craters = inst(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), decalMat(craterTex, LOOK ? 0.5 : 0.85), nCr + vents.length * 2, i => {
+    if (i >= nCr) { const v = vents[(i - nCr) >> 1], w = v.r * ((i - nCr) % 2 ? 1.5 : 2.9); p.set(v.x, onFloor(v.x, v.z) + 0.05 + (i % 2) * 0.004, v.z); e.set(0, yr() * 6.28, 0); sc.set(w, 1, w * 0.9); col.setRGB(1, 1, 1); return; }
     const a = i * (LOOK ? 2.1 : 0.698) + r() * 0.4, d = ar * (LOOK ? 0.66 + r() * 0.3 : 0.45 + r() * 0.55), w = 1.8 + r() * 2.4;
     p.set(Math.cos(a) * d, 0.035 + i * 0.0003, Math.sin(a) * d); e.set(0, r() * 6.28, 0); sc.set(w, 1, w); col.setRGB(1, 1, 1);
   });
@@ -11419,7 +11427,13 @@ function addArenaWear(ar, offshore, key) {
   marks.position.y = 0.012; marks.renderOrder = -2; raidGroup.add(marks);
   if (offshore) return;
   const L = ARENA_LOOK[key];
-  const rocks = inst(new THREE.DodecahedronGeometry(0.5, 0), new THREE.MeshStandardMaterial({ map: getArmorTex(0x8d877c), roughness: 0.95, metalness: 0.02, flatShading: true }), 90, i => {
+  const nRim = vents.length * 11, chips = Yd ? Yd.lodes : [];
+  const rocks = inst(new THREE.DodecahedronGeometry(0.5, 0), new THREE.MeshStandardMaterial({ map: getArmorTex(0x8d877c), roughness: 0.95, metalness: 0.02, flatShading: true }), 90 + nRim + chips.length * 3, i => {
+    if (i >= 90) {
+      const k = i - 90, rim = k < nRim, q = rim ? vents[k / 11 | 0] : chips[(k - nRim) / 3 | 0], b = (rim ? (k % 11) / 11 : yr()) * 6.28 + yr() * 0.35, d = rim ? q.r * (0.78 + yr() * 0.24) : q.r * (0.95 + yr() * 0.5), w = rim ? q.r * (0.36 + yr() * 0.32) : 0.25 + yr() * 0.4, x = q.x + Math.cos(b) * d, z = q.z + Math.sin(b) * d;
+      p.set(x, onFloor(x, z) + w * 0.12, z); e.set(yr() * 3, yr() * 6.28, yr() * 3); sc.set(w, w * (0.6 + yr() * 0.35), w);
+      col.setHex(L.c[2]).lerp(_mvC.setHex(rim ? 0xd9d2bd : 0x2a2433), rim ? 0.45 + yr() * 0.4 : 0.55); return;
+    }
     const a = (i / 9 | 0) * 0.63 + r() * 0.3, d = ar + 2.4 + r() * 3.2, w = 0.22 + r() * r() * 1.0;
     p.set(Math.cos(a) * d, w * 0.18, Math.sin(a) * d); e.set(r() * 3, r() * 6.28, r() * 3); sc.set(w, w * (0.5 + r() * 0.5), w);
     col.setHex(L.c[2]).lerp(_mvC.setHex(0xb8b0a2), 0.35 + r() * 0.5);
@@ -11427,7 +11441,7 @@ function addArenaWear(ar, offshore, key) {
   rocks.receiveShadow = true;
   inst(new THREE.ConeGeometry(0.16, 0.55, 5), new THREE.MeshStandardMaterial({ roughness: 0.9, metalness: 0, flatShading: true }), 150, i => {
     const a = (i / 10 | 0) * 0.42 + 0.2 + r() * 0.22, d = ar + 2.0 + r() * 3.6, h = 0.5 + r() * 0.9;
-    p.set(Math.cos(a) * d, h * 0.22, Math.sin(a) * d); e.set((r() - 0.5) * 0.7, r() * 6.28, (r() - 0.5) * 0.7); sc.set(h, h, h);
+    p.set(Math.cos(a) * d, h * 0.22, Math.sin(a) * d); e.set((r() - 0.5) * 0.7, r() * 6.28, (r() - 0.5) * 0.7); sc.setScalar(yardTaken(p.x, p.z, 0.1) ? 0 : h);
     col.setHex([0x4f6b3a, 0x7d8a4a, 0x8a7442][i % 3]);
   });
 }
@@ -12070,6 +12084,7 @@ function buildRaidTopology(R, ar) {
       if (Math.abs(Math.sin(a)) < 0.25 && Math.cos(a) < 0) continue; // keep Lantern side clean
       const rr = ar + 2.8 + rand() * 1.4;
       const mound = new THREE.Mesh(new THREE.ConeGeometry(2.1 + rand() * 1.1, 2.6 + rand() * 1.6, 6), i % 2 ? loam : chitin);
+      if (yardTaken(Math.cos(a) * rr, Math.sin(a) * rr, 2.5, true)) { mound.geometry.dispose(); continue; }   // the rim opens where the lodes lie and the drones come through
       mound.position.set(Math.cos(a) * rr, 1.1, Math.sin(a) * rr);
       mound.scale.set(1.3, 1, 0.85); mound.rotation.y = -a; mound.castShadow = true;
       staticGrp.add(mound);
@@ -12300,6 +12315,192 @@ function updateRaidTopology(R, dt, t) {
   }
 }
 
+// ---------------------------------------------------------------- an enemy base that is lived in (1.2.0)
+// While a base is scouted, Alloy Lodes and steaming vents lie round it and small drones in its owner's colour carry ore to the core. When the
+// first Dropship lands they hurry inside and are gone. enemyyard.js says where everything lies. Looks only: none of it is in the rules, can be
+// clicked, has a label or is written into the raid. Four draws at the most: the lodes with the carried ore, their shadow, the steam, the
+// drones. No lamp. On Battery Saver: lodes and a still plume, no drones. Less motion: the drones stand at the lodes.
+let foeYard = null;
+const YARD_DRONE = {   // hull, trim and light of each side's drones
+  static: () => [FOE.light, FOE.hull, FOE.visor], mycelia: () => [0x9cc22f, 0x3c5216, 0xe4ffa0], archon: () => [0xe5a52e, 0xf3ecdc, 0xfff3c4],
+  null: () => [0x8b5cf6, 0x2a1c4c, 0xe9d5ff], vex: () => [0xf97316, 0x4a1c0c, 0xfde68a], abyssal: () => [0x12b4d6, 0x123a56, 0xd0fbff],
+};
+const _yardGeo = {};
+// one drone, its nose along +z: a flat carrier with a pod on each flank and the ore riding on its back. The machine sides fly an edged hull,
+// the living ones a beetle's back with fins. One shared piece a side, drawn with the workers' own material.
+function yardDroneGeo(fac) {
+  if (_yardGeo[fac]) return _yardGeo[fac];
+  const [hull, trim, lit] = (YARD_DRONE[fac] || YARD_DRONE.static)().map(c => new THREE.Color(c).convertSRGBToLinear()), bio = fac === 'mycelia' || fac === 'vex' || fac === 'abyssal', g = new THREE.Group();
+  const H = new THREE.MeshStandardMaterial({ color: hull, roughness: 0.5, metalness: 0.25 }), D = new THREE.MeshStandardMaterial({ color: trim, roughness: 0.6, metalness: 0.3 }), G = new THREE.MeshBasicMaterial({ color: lit });
+  const put = (geo, m, x, y, z, rx, ry, rz, sx, sy, sz) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.rotation.set(rx || 0, ry || 0, rz || 0); o.scale.set(sx || 1, sy || 1, sz || 1); g.add(o); };
+  if (bio) {
+    put(new THREE.SphereGeometry(0.5, 10, 7), H, 0, 0, -0.04, 0, 0, 0, 0.98, 0.46, 1.3);
+    put(new THREE.SphereGeometry(0.27, 8, 6), D, 0, 0.03, 0.66, 0, 0, 0, 1.15, 0.8, 1);
+    for (const s of [-1, 1]) {
+      put(new THREE.SphereGeometry(0.085, 6, 5), G, s * 0.16, 0.13, 0.84);
+      put(new THREE.ConeGeometry(0.3, 0.72, 5), D, s * 0.66, 0.02, 0.12, 0, s * 0.35, s * -1.5, 1, 1, 0.34);
+      put(new THREE.ConeGeometry(0.22, 0.56, 5), D, s * 0.54, 0.02, -0.46, 0, s * 0.8, s * -1.5, 1, 1, 0.34);
+      put(new THREE.SphereGeometry(0.15, 7, 5), G, s * 0.36, 0.13, -0.42, 0, 0, 0, 1, 0.8, 1.2);
+    }
+    put(new THREE.ConeGeometry(0.17, 0.6, 5), H, 0, 0.02, -0.86, -1.6, 0, 0, 1, 1, 0.6);
+  } else {
+    put(new THREE.CylinderGeometry(0.4, 0.52, 0.26, 6), H, 0, 0, 0, 0, Math.PI / 6, 0, 1, 1, 1);
+    put(new THREE.BoxGeometry(0.6, 0.2, 1.24), H, 0, -0.01, 0);
+    put(new THREE.BoxGeometry(0.44, 0.24, 0.3), D, 0, 0.05, 0.66);
+    put(new THREE.BoxGeometry(0.36, 0.09, 0.06), G, 0, 0.09, 0.82);
+    put(new THREE.BoxGeometry(0.1, 0.3, 0.34), D, 0, 0.17, -0.62);
+    for (const s of [-1, 1]) {
+      put(new THREE.BoxGeometry(0.34, 0.1, 0.24), D, s * 0.48, 0, -0.05);
+      put(new THREE.CylinderGeometry(0.22, 0.26, 0.2, 9), H, s * 0.72, 0.02, -0.05);
+      put(new THREE.CylinderGeometry(0.13, 0.13, 0.08, 8), G, s * 0.72, 0.13, -0.05);
+      put(new THREE.BoxGeometry(0.07, 0.12, 0.7), D, s * 0.3, 0.16, -0.06);
+    }
+  }
+  g.updateMatrixWorld(true);
+  const parts = []; g.traverse(o => { if (o.isMesh) parts.push({ mesh: o, look: unitPartLook(o.material) }); });
+  const geo = mergeUnitParts(g, parts, true);   // kept for the next raid against this side
+  disposeTree(g);
+  return (_yardGeo[fac] = geo);
+}
+let _yardLode = null;
+const yardTaken = (x, z, w, path) => !!(foeYard && SNSEnemyYard.near(foeYard.plan, x, z, w, path));   // trees, rocks, props and lamps keep off the yard
+// trees and boulders also stay out of the strip between the camera and a lode or a vent, which they would hide
+const yardHidden = (x, z) => !!(foeYard && foeYard.plan.lodes.concat(foeYard.plan.vents).some(q => Math.abs(x - q.x) < q.r + 1.7 && z - q.z > -q.r - 1.8 && z - q.z < q.r + 5.5));
+const firstLanded = R => R.firstLandT != null || R.squads.some(q => q.state === 'deployed' || q.state === 'wiped');   // as the rules know it, only read
+function yardWays(R) {   // a drone's way in even steps, with the ground's height under it
+  const Y = foeYard, P = Y.plan;
+  P.paths = P.paths.length ? P.paths : SNSEnemyYard.ways(R, P);
+  const r = rnd(((R.key || 'base').length * 7919 + Math.round(P.ar * 31) + P.lodes.length * 101) >>> 0), vl = 2.7 * P.K, ve = 3.7 * P.K;
+  Y.ways = P.paths.map((w, i) => ({ tab: w.tab, len: w.len, L: P.lodes[w.lode], t1: w.len / vl / 0.86, t3: w.len / ve / 0.86, ph: (i * 0.382 + r() * 0.1) % 1, up: ((i % 3) - 1) * 0.3, ys: w.tab.map(q => Math.max(0, Y.floor(q[0], q[1]))) }));
+}
+function* foeYardSteps(R) {
+  const Y = foeYard; if (!Y) return;
+  const P = Y.plan, nL = P.lodes.length, g = Y.g = new THREE.Group(), M = new THREE.Matrix4(), E = new THREE.Euler(), Qn = new THREE.Quaternion(), Ps = new THREE.Vector3(), S = new THREE.Vector3();
+  g.name = 'foeYard'; raidGroup.add(g);
+  Y.gone = firstLanded(R);   // a fight loaded again: they are inside already
+  if (nL) {
+    _yardLode = _yardLode || markShared(seamGeo(4127, 0).geo);
+    const im = Y.lodes = new THREE.InstancedMesh(_yardLode, lodeMaterial(), nL + 8), r = rnd(nL * 131 + Math.round(P.ar * 7));
+    im.instanceMatrix.setUsage(THREE.DynamicDrawUsage); im.frustumCulled = false; im.castShadow = im.receiveShadow = true; im.name = 'foeLodes'; im.count = nL;
+    P.lodes.forEach((q, i) => {   // the worked face, with the low shards, toward the core
+      q.y = Y.floor(q.x, q.z) - 0.04 * q.s; q.face = Math.atan2(q.x - P.core.x, q.z - P.core.z) + (r() - 0.5) * 1.1; q.sy = q.s * (0.84 + r() * 0.2);
+      im.setMatrixAt(i, M.compose(Ps.set(q.x, q.y, q.z), Qn.setFromEuler(E.set(0, q.face, 0)), S.set(q.s, q.sy, q.s)));
+    });
+    g.add(im);
+  }
+  if (P.vents.length) { Y.steam = makePartLayer(g, P.vents.length * 11, false); Y.steam.mesh.name = 'foeSteam'; for (const v of P.vents) v.y = Y.floor(v.x, v.z); }
+  yield;
+  if (!Y.gone && nL && qualityMode !== 'low') { yardWays(R); yield; yardDrones(R); }
+}
+function yardDrones(R) {
+  const Y = foeYard, im = Y.drones = new THREE.InstancedMesh(yardDroneGeo(R.faction || 'static'), haulKit().mat, 8);
+  im.instanceMatrix.setUsage(THREE.DynamicDrawUsage); im.frustumCulled = false; im.castShadow = false; im.receiveShadow = true; im.name = 'foeDrones'; im.count = 0;
+  Y.n = Y.ways.length; Y.now = Y.ways.map(() => ({ x: 0, y: 0, z: 0, yaw: 0, pitch: 0, d: 0, ore: 0, ox: 0, oy: 0, oz: 0, k: 1 }));
+  Y.g.add(im);
+}
+const ySm = x => x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x);
+const yGo = u => { const a = 0.14, v = 1 / (1 - a); return u <= 0 ? 0 : u >= 1 ? 1 : u < a ? v * u * u / (2 * a) : u > 1 - a ? 1 - v * (1 - u) * (1 - u) / (2 * a) : v * (u - a / 2); };   // gathers speed, holds it, slows down
+const _yA = { x: 0, z: 0, up: 0, room: 1, y: 0, yaw: 0 };
+function yardAt(W, d) {
+  const n = W.tab.length - 1, f = Math.max(0, Math.min(n - 1e-4, d / W.len * n)), i = Math.floor(f), u = f - i, a = W.tab[i], b = W.tab[i + 1], i0 = Math.max(0, i - 1), c = W.tab[i0], e = W.tab[Math.min(n, i0 + 3)];
+  _yA.x = a[0] + (b[0] - a[0]) * u; _yA.z = a[1] + (b[1] - a[1]) * u; _yA.up = a[2] + (b[2] - a[2]) * u; _yA.room = a[3] + (b[3] - a[3]) * u; _yA.y = W.ys[i] + (W.ys[i + 1] - W.ys[i]) * u;
+  _yA.yaw = Math.atan2(e[0] - c[0], e[1] - c[1]);
+  return _yA;
+}
+// where drone i is at its own time: taking ore at the lode, flying in with it, giving it to the core, flying back empty
+function yardPose(Y, i, tt) {
+  const W = Y.ways[i], K = Y.plan.K, p = Y.now[i], t0 = 2.3, t2 = 1.5, T = t0 + W.t1 + t2 + W.t3, S = raidUnitK;
+  let u = (tt + W.ph * T) % T, d, dir = 1, go = 0, turn = 0;
+  p.ore = 0; p.k = 1;
+  let load = 0, give = 0;
+  if (u < t0) { d = 0; turn = 1 - ySm((u - 1.4) / 0.8); load = (u - 0.5) / 0.8; p.ore = load > 0 ? 1 : 0; }
+  else if ((u -= t0) < W.t1) { const q = u / W.t1; d = yGo(q) * W.len; go = Math.min(1, q / 0.14, (1 - q) / 0.14); p.ore = 1; load = 1; }
+  else if ((u -= W.t1) < t2) { d = W.len; turn = -ySm((u - 0.75) / 0.7); give = (u - 0.1) / 0.6; p.ore = give < 1 ? 1 : 0; load = 1; }
+  else { const q = (u - t2) / W.t3; d = W.len * (1 - yGo(q)); dir = -1; go = Math.min(1, q / 0.14, (1 - q) / 0.14); }
+  const A = yardAt(W, d), ends = Math.min(d, W.len - d), side = ySm(ends / 3.5) * 0.5 * K * A.room * dir, yaw = A.yaw + (dir < 0 ? Math.PI : Math.PI * turn), low = ySm(ends / 4);
+  p.d = d; p.x = A.x + Math.cos(A.yaw) * side; p.z = A.z - Math.sin(A.yaw) * side; p.yaw = yaw; p.pitch = go * 0.17;
+  p.y = A.y + (1.35 + 0.25 * K) * (1 - low) + low * (2.3 + 0.3 * K + W.up + A.up * 3.4) + Math.sin(tt * 2.2 + i * 1.7) * 0.07 * S;
+  yardSeat(p, S);
+  if (p.ore && load < 1) { const f = ySm(load), L = W.L; p.ore = 0.35 + 0.65 * f; p.ox += (L.x - p.ox) * (1 - f); p.oz += (L.z - p.oz) * (1 - f); p.oy += (L.y + L.sy * 1.1 - p.oy) * (1 - f) + Math.sin(Math.PI * f) * 0.7; }   // a piece breaks off and hops onto its back
+  if (p.ore && give > 0) { const f = ySm(give), C = Y.plan.core; p.ore = 1 - 0.75 * f; p.ox += (C.x - p.ox) * f * 0.75; p.oz += (C.z - p.oz) * f * 0.75; p.oy += Math.sin(Math.PI * f) * 0.9; }   // and off it into the core
+}
+const yardSeat = (p, S) => { p.ox = p.x - Math.sin(p.yaw) * 0.12 * S; p.oz = p.z - Math.cos(p.yaw) * 0.12 * S; p.oy = p.y + 0.15 * S; };
+// The first Dropship is down: each drone starts up, drops what it carries and dashes along its way into the core. All are in within two seconds.
+function yardFlee(Y, i, run) {
+  const W = Y.ways[i], q = Y.from[i], p = Y.now[i], left = W.len - q.d, dur = Math.min(1.5, 0.75 + left / (17 * Y.plan.K)), s = Math.max(0, Math.min(1, (run - q.wait) / dur)), f = s * s * (1.9 - 0.9 * s);
+  const A = yardAt(W, q.d + left * f), keep = 1 - ySm(s * 3), C = Y.plan.core, into = ySm((s - 0.86) / 0.14), want = q.yaw + (((A.yaw - q.yaw) % 6.2832 + 9.4248) % 6.2832 - 3.1416) * ySm(s * 4);
+  p.x = A.x + q.dx * keep; p.z = A.z + q.dz * keep; p.yaw = want; p.pitch = 0.3 * ySm(s * 5);
+  p.x += (C.x - p.x) * into * 0.7; p.z += (C.z - p.z) * into * 0.7;
+  p.y = A.y + (q.y - q.gy) * (1 - ySm(s * 1.2)) + (1.9 + A.up * 3.4) * ySm(s * 1.2) + Math.sin(Math.min(1, run / 0.3) * Math.PI) * 0.35;
+  p.k = s >= 1 ? 0 : 1 - into * 0.9;
+  const fall = Math.min(1, run / 0.45);
+  p.ore = q.ore * (1 - fall); p.ox = q.ox; p.oz = q.oz; p.oy = q.oy + (q.gy + 0.1 - q.oy) * fall * fall;
+  return s >= 1;
+}
+const _yM = new THREE.Matrix4(), _yQ = new THREE.Quaternion(), _yE = new THREE.Euler(0, 0, 0, 'YXZ'), _yP = new THREE.Vector3(), _yS = new THREE.Vector3();
+function frameFoeYard(R, dt) {
+  const Y = foeYard; if (!Y || !Y.g) return;
+  const P = Y.plan, low = qualityMode === 'low', still = allStill(), less = still || !!(reducedMotionQ && reducedMotionQ.matches), nL = P.lodes.length;
+  const now = performance.now() / 1000; if (!still) CRYSTAL_U.time.value = less ? now * 0.5 : now;
+  Y.t += dt;
+  // a ship that comes down on a lode crushes it
+  for (const q of R.squads) if (Y.lodes && q.stand && q.state !== 'orbit' && !(q.state === 'dropping' && !(q.shipY < 2.5)) && !Y.ships.has(q.stand)) {
+    Y.ships.add(q.stand); const st = q.stand;
+    P.lodes.forEach((l, i) => {
+      if (l.flat) return;
+      const rx = l.x - st.x, rz = l.z - st.y, a = Math.max(-3.6, Math.min(3.3, rx * st.ux + rz * st.uy));
+      if (Math.hypot(rx - st.ux * a, rz - st.uy * a) > 1.6 + l.r * 0.6) return;
+      l.flat = true; Y.lodes.setMatrixAt(i, _yM.compose(_yP.set(l.x, l.y, l.z), _yQ.setFromEuler(_yE.set(0, l.face, 0)), _yS.set(l.s * 1.1, l.sy * 0.13, l.s * 1.1))); Y.lodes.instanceMatrix.needsUpdate = true;
+      if (q.state === 'dropping' && !less) vfxDustRing(l.x, l.z, 2, 8, 0xb9a6d8);
+    });
+  }
+  if (Y.steam) yardSteam(Y, low || still);
+  // the drones
+  const landed = !Y.gone && firstLanded(R);
+  if (!Y.gone && nL && !low && !landed && !Y.drones) { yardWays(R); yardDrones(R); }   // Battery Saver was switched off while scouting
+  if (Y.gone || !Y.drones) { if (landed) Y.gone = true; if (Y.lodes) Y.lodes.count = nL; return; }
+  const core = R.buildings.find(b => b.id === P.core.id);
+  if (core && !landed && Math.abs(core.x - P.core.x) + Math.abs(core.y - P.core.z) > 0.4) { P.core.x = core.x; P.core.z = core.y; P.paths = []; yardWays(R); Y.n = Y.ways.length; }   // the Null core has shifted
+  Y.drones.visible = !low;
+  const S = 1.12 * raidUnitK, oreS = 0.34 * S; let out = 0, ores = nL;
+  if (landed && Y.run == null) {
+    Y.run = 0;
+    Y.from = Y.now.slice(0, Y.n).map((p, i) => { const A = yardAt(Y.ways[i], p.d); return { ...p, dx: p.x - A.x, dz: p.z - A.z, gy: A.y, wait: 0.06 + (i * 5 % Y.n) * 0.035 }; });
+  } else if (landed) Y.run += dt;
+  for (let i = 0; i < Y.n; i++) {
+    const p = Y.now[i], W = Y.ways[i];
+    if (landed) { if (less) { p.k = Math.max(0, 1 - Y.run / 0.4); p.ore *= p.k; if (p.k <= 0) out++; } else if (yardFlee(Y, i, Y.run)) out++; }
+    else if (less) { const A = yardAt(W, 0); p.d = 0; p.x = A.x; p.z = A.z; p.yaw = A.yaw + (i % 2 ? 0.25 : Math.PI + 0.2); p.pitch = 0; p.y = A.y + 1.35 + 0.25 * P.K; p.ore = i % 2; p.k = 1; yardSeat(p, S); }
+    else yardPose(Y, i, Y.t);
+    Y.drones.setMatrixAt(i, _yM.compose(_yP.set(p.x, p.y, p.z), _yQ.setFromEuler(_yE.set(p.pitch, p.yaw, 0)), _yS.setScalar(S * p.k)));
+    if (p.ore > 0.02 && !low) Y.lodes.setMatrixAt(ores++, _yM.compose(_yP.set(p.ox, p.oy, p.oz), _yQ.setFromEuler(_yE.set(0, p.yaw + 2.2 * i, 0)), _yS.setScalar(oreS * p.ore)));
+  }
+  Y.drones.count = Y.n; Y.drones.instanceMatrix.needsUpdate = true; Y.lodes.count = ores; Y.lodes.instanceMatrix.needsUpdate = true;
+  if (landed && out >= Y.n) {
+    Y.gone = true; Y.drones.visible = false; Y.drones.count = 0; Y.lodes.count = nL;
+    if (!less && core) for (let i = 0; i < 7; i++) { const a = i / 7 * 6.283; vfxEmit({ x: core.x + Math.cos(a) * 1.2, y: 1.9, z: core.y + Math.sin(a) * 1.2, vx: Math.cos(a) * 2, vy: 1.2, vz: Math.sin(a) * 2, life: 0.45, s0: 0.5, s1: 0.1, c0: (YARD_DRONE[R.faction] || YARD_DRONE.static)()[2], a: 0.9 }); }
+  }
+}
+// Steam over the vents: each puff's place follows from the clock alone, so it costs a few sums a frame. Standing: one plume, set once.
+function yardSteam(Y, fixed) {
+  const L = Y.steam, V = Y.plan.vents, K = Y.plan.K, m = 11, day = 0.90 - 0.42 * todCur.night, key = fixed ? 'fixed' + Math.round(day * 20) : '';
+  L.mesh.visible = true; L.g.instanceCount = V.length * m;
+  if (fixed && Y.steamKey === key) return;
+  Y.steamKey = key;
+  for (let v = 0, k = 0; v < V.length; v++) for (let j = 0; j < m; j++, k++) {
+    const q = V[v], h = ((j * 0.618 + v * 0.37) % 1), u = fixed ? (j + 0.5) / m : (Y.t * (0.17 + 0.03 * (v % 2)) + j / m + v * 0.3) % 1, w = q.r * (0.55 + 1.15 * u), sway = Math.sin((fixed ? 0 : Y.t * 0.7) + j * 2.4 + v) * 0.32 * q.r * u;
+    L.pos[k * 3] = q.x + sway + q.r * (0.95 * u * u + (h - 0.5) * 0.3); L.pos[k * 3 + 1] = q.y + 0.25 + u * (2.3 + 0.5 * h) * K; L.pos[k * 3 + 2] = q.z - q.r * 0.35 * u + (h - 0.5) * 0.3 * q.r;
+    L.col[k * 4] = day; L.col[k * 4 + 1] = day * 1.01; L.col[k * 4 + 2] = day * 1.04; L.col[k * 4 + 3] = 0.5 * Math.min(1, u * 7) * Math.pow(1 - u, 1.15);
+    L.sr[k * 2] = w * 1.7; L.sr[k * 2 + 1] = h * 6.283 + (fixed ? 0 : (j % 2 ? 1 : -1) * Y.t * 0.12);
+  }
+  L.aP.needsUpdate = L.aC.needsUpdate = L.aS.needsUpdate = true;
+}
+function yardShade() {   // the ground's shade under the lodes and the drones, in the layers that carry everyone's
+  const Y = foeYard; if (!Y || !Y.g) return;
+  for (const q of Y.plan.lodes) { const w = q.s * (q.flat ? 3 : 3.5); aoAdd(raidAo, q.x, q.y + 0.06 + 0.04 * q.s, q.z, w, w, q.face); }
+  if (!Y.gone && Y.drones && Y.drones.visible) for (let i = 0; i < Y.n; i++) { const p = Y.now[i], A = Math.max(0, Y.floor(p.x, p.z)); if (p.k > 0.05) blobAdd(raidBlobs, p.x, A + 0.05, p.z, 0.72 * raidUnitK * p.k, 0.72 * raidUnitK * p.k, 0); }
+}
+
 // The field of a raid, built in steps like the globe; raidJob is one under way. buildRaidScene does whatever is left at once.
 let raidJob = null;
 function raidPump(R, ms) {
@@ -12331,6 +12532,12 @@ function* raidSteps(R) {
   const water = WORLD_WATER[R.key] || (R.biome === 'drowned' ? 'coast' : isAbyssalWater ? 'coast' : null);
   const offshore = water === 'offshore';
   yield;
+  if (window.SNSEnemyYard) {   // where the lodes and vents lie, before the ground: trees, rocks and props keep clear of them
+    const plan = SNSEnemyYard.places(R, { water });
+    foeYard = { plan, t: 0, n: 0, gone: false, run: null, ships: new Set(), floor: (x, z) => raidGround ? gridFloorY(raidGround, raidGround.userData.gridFloor, x, z) : 0 };
+    yield;
+    if (qualityMode !== 'low') { plan.paths = SNSEnemyYard.ways(R, plan); yield; }   // the drones' ways
+  }
   if (water) { addRaidOcean(ar, offshore, isAbyssalWater); yield; }
   if (offshore) addOffshoreDeck(ar);
   else {
@@ -12357,6 +12564,7 @@ function* raidSteps(R) {
   if (buildRaidDropZones(R, ar)) raidDropRing.visible = false;
   buildRaidTopology(R, ar);
   yield;
+  yield* foeYardSteps(R); yield;
 
   raidSquadRing = new THREE.Mesh(new THREE.RingGeometry(2.5, 2.95, 36), new THREE.MeshBasicMaterial({ color: TEAM.glow, transparent: true, opacity: 0.92, side: THREE.DoubleSide }));
   raidSquadRing.rotation.x = -Math.PI / 2; raidSquadRing.position.y = 0.09; raidSquadRing.visible = false; raidGroup.add(raidSquadRing);
@@ -12443,6 +12651,7 @@ function* raidSteps(R) {
   raidHpBars = makeHpBarLayer(raidGroup, 256); if (LOOK) raidHpBars.fill.material = hpFillRaidMat();
   raidDiscs = makeDiscLayer(raidGroup, 256);
   raidBarrage = makeBarrage(raidGroup);   // made with the scene, so its shaders are warm before the first salvo
+  raidMedkit = makeMedkit(raidGroup);
   raidQueueFx = makeQueueFx(raidGroup);
   raidObjMarker = makeObjectiveMarker(); raidGroup.add(raidObjMarker);
   for (const p of raidDmgPops) p.el.remove(); raidDmgPops = []; raidLastFriendlyHp = null; camShake = 0; raidHoverId = null;
@@ -13419,6 +13628,7 @@ function updateContactShadows(mode) {
   if (mode === 'raid') {
     const L = raidBlobs; if (!L) return;
     for (const id in raidBldgObjs) { const o = raidBldgObjs[id]; if (o && o.g && !o.collapsed) { blobProp(L, o.g, 1.18, 0.04); aoProp(raidAo, o.g, 0.035); } }
+    yardShade();
     aoEnd(raidAo);
     for (const id in raidUnitObjs) blobUnit(L, raidUnitObjs[id], 0.52);
     for (const id in raidDefObjs) blobUnit(L, raidDefObjs[id], 0.52);
@@ -13715,13 +13925,13 @@ function* prepRaid(s, base, fight, mark) {
     const ar = R.arenaR || 14;
     R.squads.forEach((q, i) => SNS.deployDropship(c, q.id, Math.cos(1.25 + i * 0.35) * ar, Math.sin(1.25 + i * 0.35) * ar));
     R.selAll = true;
-    const casts = ['spike', 'blackout', 'surge', 'wave', 'hijack', 'beacon'], core = R.buildings.find(b => b.isCore) || R.buildings[0];
-    for (let k = 0; k < 12 && c.raid === R && R.status === 'active'; k++) {
+    const casts = ['spike', 'blackout', 'overclock', 'medkit', 'wave', 'hijack', 'beacon'], core = R.buildings.find(b => b.isCore) || R.buildings[0];
+    for (let k = 0; k < 14 && c.raid === R && R.status === 'active'; k++) {
       if (k % 2 === 1 && casts.length) { R.lantern.signal = 30; SNS.useBroadcast(c, casts.shift(), core.x, core.y + 2); }
       if (k === 6) for (const x of [...R.defenders, ...R.buildings.filter((b, i) => !b.isCore && i % 2)]) x.hp = Math.min(x.hp, 1);   // things fall apart too
       for (let i = 0; i < 12; i++) SNS.tickRaid(c, 0.05);
       yield* prepDraw(c, { mode: 'base' }, 1);
-      mark(0.5 / 12);
+      mark(0.5 / 14);
     }
     // every kind of structure, trooper and defender, whether this base has one or not
     for (const type in SNS.RAID_BUILDINGS) {
@@ -14408,6 +14618,7 @@ function inkShell(src) {
 }
 function defBarrage() {   // Base Defense has a Barrage of its own, lying on the base's ground
   if (defLayer && (!homeBarrage || homeBarrage.group.parent !== defLayer.group)) homeBarrage = makeBarrage(defLayer.group, (x, z) => groundAt(x, z));
+  if (defLayer && (!homeMedkit || homeMedkit.group.parent !== defLayer.group)) homeMedkit = makeMedkit(defLayer.group, (x, z) => groundAt(x, z));
 }
 function defBuildLayer() {
   const g = new THREE.Group(); g.name = 'defLayer'; g.visible = false; scene.add(g);
@@ -15025,6 +15236,11 @@ function frameDefenseLayer(s, dt, t) {
     for (const id of live.disabledBuildings) { const q = live.structures[id]; if (q && live.signalSurgeT > 0) ring(q.x, q.z, 2.4 + 0.5 * Math.sin(t * 7), 0xfbbf24, 0.85); }
     for (const e of live.enemies) if (e.hijackT > 0 && !e.dead) ring(e.x, e.z, 1.1, 0x2ad4ff, 0.95);
     if (L.evFor !== live && homeBarrage) homeBarrage.clear();
+    if (L.evFor !== live && homeMedkit) homeMedkit.clear();
+    if (homeMedkit) for (const mk of live.medkits || []) {
+      homeMedkit.zone(mk, mk.x, mk.z, mk.radius, mk.t, mk.maxT, { x: mk.x - 5, y: gy(mk.x, mk.z) + 22, z: mk.z - 7 }, 1.2);
+      for (const q of live.squads) if (!q.dead && !q.retreated && q.hp < q.maxHp && Math.hypot(q.x - mk.x, q.z - mk.z) <= mk.radius) homeMedkit.heal(q.id, q.x, gy(q.x, q.z), q.z, 1.5);
+    }
     for (const b of live.barrages || []) {   // the same reticle and warheads as in a raid
       if (!homeBarrage) break;
       homeBarrage.zone(b, b.x, b.z, b.r);
@@ -15047,6 +15263,7 @@ function frameDefenseLayer(s, dt, t) {
         if (k === 'spike') { defTracer(L, ev.x - 5, 24, ev.z - 7, ev.x, y + 0.6, ev.z, 0x8be9ff, 0.5); defFlash(L, ev.x, y + 0.8, ev.z, 0xc8f6ff, 3.4); }
         else if (k === 'blackout') { defFlash(L, ev.x, y + 1, ev.z, 0x60a5fa, 7); defFlash(L, ev.x, y + 0.4, ev.z, 0xdbeafe, 4); }
         else if (k === 'surge') defFlash(L, ev.x, y + 1, ev.z, 0xfbbf24, 5);
+        else if (k === 'medkit') defFlash(L, ev.x, y + 1, ev.z, 0xf8fafc, 3);
         else if (k === 'hijack') { defTracer(L, ev.x - 5, 24, ev.z - 7, ev.x, y + 1, ev.z, 0x2ad4ff, 0.5); defFlash(L, ev.x, y + 1, ev.z, 0x2ad4ff, 3); if (ev.id) defWord(L, ev.id, 'Hijacked!'); }
       }
       else if (ev.kind === 'rocket') {   // a Barrage warhead lands (a fight loaded from a save does not replay the old ones)
@@ -15067,6 +15284,7 @@ function frameDefenseLayer(s, dt, t) {
   } else { L.evFor = null; L.alive = {}; L.shotSeen = {}; L.cdSeen = {}; }
   defWordsFrame(L, live, dt);
   if (homeBarrage) { homeBarrage.setLow(qualityMode === 'low'); homeBarrage.frame(dt, allStill()); }
+  if (homeMedkit) { homeMedkit.setLow(qualityMode === 'low'); homeMedkit.frame(dt, reducedMotionQ.matches); }
   for (let i = ri; i < L.rings.length; i++) L.rings[i].visible = false;
   // ---- tracers (one LineSegments) and flashes (one InstancedMesh)
   const S = L.shots; let li = 0;
@@ -16374,6 +16592,7 @@ function frameBase(s, selInfo, c, dt, t) {
         const seatsNow = Math.max(0, SNS.seatsOf(ds.units) - runSeats), full = SNS.isFull(s, ds);
         const J = ds.job, jf = J ? SNS.jobFrac(ds) : 1;
         const sub = J ? (J.kind === 'build' ? `Building · ${stripClock(J.left)} · ${['Frame', 'Plating', 'Engines', 'Lights'][jf < 0.25 ? 0 : jf < 0.55 ? 1 : jf < 0.85 ? 2 : 3]}` : `Refitting to Lv.${J.toLvl} · ${stripClock(J.left)}`)
+          : SNS.benched(s, ds) ? `${seatsNow}/${cap} seats · benched`
           : full ? `${SNS.seatsOf(ds.units)}/${cap} seats · READY` : `${seatsNow}/${cap} seats${enRoute ? ` (+${enRoute} running)` : ''}`;
         const cls = `tag basebldg ${J ? 'b-foundry' : full ? 'b-foundry' : 'b-cyan'}${isSelShip ? ' sel' : ''}`;
         const bar = J ? `<div class="rb-hp" style="margin-top:3px"><i style="width:${(jf * 100).toFixed(1)}%;background:#f59e0b"></i></div>` : '';
@@ -17243,33 +17462,64 @@ function roofAt(g, x, z) {
   const hit = _roofR.intersectObjects(solid, false)[0];
   return hit ? g.worldToLocal(hit.point).y : 0;
 }
-let pdSlate = null;
 const hqPds = new WeakMap(), PD_AT = { x: -1.4, z: -0.62 }, PD_MAST = 1.2, PD_S = 1.3;
+// 1.2.0 (the Founder: the lit pedestal on the roof looked smeared). Flat faces instead of smooth ones, the roof cannon's own
+// plate picture in place of plain colour, weld collars and a bolted foot, and a dark bezel round every lamp. Each moving
+// piece is one mesh a material, made once and shared. No new picture, no new shader: both plates are the cannon's "metal".
+let _pdK = null;
+function hqPdKit() {
+  if (_pdK) return _pdK;
+  const steel = hqEmitterKit().metal, slate = markShared(steel.clone()); slate.color.setRGB(0.17, 0.195, 0.24);
+  // at: its place; uv: which part of the plate each side shows (width, height, and where it starts)
+  const put = (g, x, y, z, uv, rx) => {
+    if (rx) g.rotateX(rx);
+    g.translate(x, y, z);
+    const a = g.attributes.uv;
+    if (uv) for (let i = 0; i < a.count; i++) a.setXY(i, (uv[2] || 0) + a.getX(i) * uv[0], (uv[3] || 0) + a.getY(i) * uv[1]);
+    const f = g.toNonIndexed(), n = f.attributes.position.count, ix = new Uint16Array(n);   // flat faces: a facet has one tone
+    for (let i = 0; i < n; i++) ix[i] = i;
+    f.computeVertexNormals(); f.setIndex(new THREE.BufferAttribute(ix, 1)); g.dispose();
+    return f;
+  };
+  const cyl = (a, b, h, n, x, y, z, uv, rx) => put(new THREE.CylinderGeometry(a, b, h, n), x, y, z, uv, rx), box = (w, h, d, x, y, z, uv) => put(new THREE.BoxGeometry(w, h, d), x, y, z, uv);
+  const bolts = (n, r, y, s) => Array.from({ length: n }, (_, i) => { const a = (i + 0.5) / n * Math.PI * 2; return cyl(s, s, 0.03, 6, Math.sin(a) * r, y, Math.cos(a) * r, [0.1, 0.1, 0.55, 0.8]); });
+  const all = list => { const g = markShared(joinGeometry(list)); for (const x of list) x.dispose(); return g; };
+  const half = [0.5, 0.5, 0, 0.5], lie = Math.PI / 2, mast = y => 0.27 - 0.08 * (y - 0.16) / PD_MAST, ringY = PD_MAST - 0.08;
+  // four dark bars round a lamp, standing a little prouder than it does
+  const frame = (w, h, d, t, at) => [[w + 2 * t, t, 0, h / 2 + t / 2], [w + 2 * t, t, 0, -h / 2 - t / 2], [t, h, w / 2 + t / 2, 0], [t, h, -w / 2 - t / 2, 0]].map(q => at(q[0], q[1], d, q[2], q[3]));
+  return (_pdK = {
+    steel, slate,
+    rootSlate: all([cyl(0.42, 0.52, 0.18, 8, 0, 0.09, 0, [2, 0.17, 0, 0.42]), cyl(0.19, 0.27, PD_MAST, 8, 0, 0.16 + PD_MAST / 2, 0, [2, 1]),
+      ...[0.52, 0.86].map(y => cyl(mast(y) + 0.008, mast(y) + 0.012, 0.03, 8, 0, y, 0, [1, 0.06, 0, 0.6])),
+      ...[-1, 1].map(s => cyl(0.25, 0.25, 0.028, 8, 0, ringY + s * 0.052, 0, [1, 0.06, 0, 0.6]))]),
+    rootSteel: all([cyl(mast(0.2) + 0.012, mast(0.2) + 0.03, 0.06, 8, 0, 0.21, 0, [1, 0.12, 0, 0.56]), ...bolts(8, 0.355, 0.19, 0.026), cyl(0.225, 0.2, 0.04, 8, 0, PD_MAST + 0.135, 0, [1, 0.08, 0, 0.56])]),
+    rootLamp: all([cyl(0.235, 0.235, 0.078, 8, 0, ringY, 0)]),
+    yawSteel: all([cyl(0.42, 0.36, 0.14, 12, 0, 0.07, 0, [2, 0.14, 0, 0.44]), ...bolts(12, 0.388, 0.145, 0.018)]),
+    yawSlate: all([-1, 1].flatMap(s => [box(0.14, 0.44, 0.46, s * 0.34, 0.33, -0.02, half), ...frame(0.28, 0.09, 0.05, 0.028, (w, h, d, x, y) => box(d, h, w, s * 0.427, 0.38 + y, -0.02 + x, [0.12, 0.12, 0.05, 0.8]))])),
+    yawLamp: all([-1, 1].map(s => box(0.03, 0.09, 0.28, s * 0.425, 0.38, -0.02))),
+    pitchSlate: all([box(0.52, 0.36, 0.6, 0, 0.02, -0.08), ...frame(0.3, 0.12, 0.066, 0.032, (w, h, d, x, y) => box(w, h, d, x, 0.06 + y, -0.408, [0.12, 0.12, 0.05, 0.8]))]),
+    pitchSteel: all([box(0.54, 0.06, 0.4, 0, 0.23, -0.14)]),
+    pitchLamp: all([box(0.3, 0.12, 0.05, 0, 0.06, -0.4)]),
+    barSteel: all([cyl(0.11, 0.14, 0.52, 10, 0, 0, 0.45, [1, 0.5, 0, 0.5], lie)]),
+    barSlate: all([cyl(0.17, 0.17, 0.12, 12, 0, 0, 0.66, [2, 0.25, 0, 0.5], lie), ...[0.3, 0.47].map(z => cyl(0.143 - (z - 0.3) * 0.06, 0.147 - (z - 0.3) * 0.06, 0.035, 10, 0, 0, z, [1, 0.06, 0, 0.6], lie)),
+      put(new THREE.TorusGeometry(0.131, 0.015, 4, 12), 0, 0, 0.787, [0.1, 0.1, 0.05, 0.8])]),
+    barLamp: all([cyl(0.12, 0.12, 0.08, 12, 0, 0, 0.75, null, lie)]),
+  });
+}
 function addHqPd(g) {
-  const K = kitMats(), lens = K.amber.clone(); lens.color.set(0xd96a00); lens.emissive.set(0xff5500); lens.emissiveIntensity = 0.45;
-  const M = { dark: pdSlate || (pdSlate = markShared(new THREE.MeshStandardMaterial({ color: 0x0a0f18, roughness: 0.85, metalness: 0.1 }))), steel: K.steel, amber: lens };
+  const K = hqPdKit(), lens = kitMats().amber.clone(); lens.color.set(0xd96a00); lens.emissive.set(0xff5500); lens.emissiveIntensity = 0.45;
   const root = new THREE.Group(); root.name = 'hqPdTurret';
   root.position.set(PD_AT.x, roofAt(g, PD_AT.x, PD_AT.z), PD_AT.z);
   g.add(root);
   root.scale.setScalar(PD_S);
-  const flat = m => { m.rotation.x = Math.PI / 2; return m; };
-  techPart(root, new THREE.CylinderGeometry(0.42, 0.52, 0.18, 8), M.dark, 0, 0.09, 0);
-  techPart(root, new THREE.CylinderGeometry(0.19, 0.27, PD_MAST, 8), M.dark, 0, 0.16 + PD_MAST / 2, 0);
-  techPart(root, new THREE.CylinderGeometry(0.235, 0.235, 0.09, 8), M.amber, 0, PD_MAST - 0.08, 0);
+  const part = (to, n) => { techPart(to, K[n + 'Slate'], K.slate, 0, 0, 0); if (K[n + 'Steel']) techPart(to, K[n + 'Steel'], K.steel, 0, 0, 0); techPart(to, K[n + 'Lamp'], lens, 0, 0, 0).castShadow = false; };
+  part(root, 'root');
   const yaw = new THREE.Group(); yaw.position.y = 0.16 + PD_MAST; root.add(yaw);
-  techPart(yaw, new THREE.CylinderGeometry(0.42, 0.36, 0.14, 12), M.steel, 0, 0.07, 0);
-  for (const sx of [-1, 1]) {
-    techPart(yaw, new THREE.BoxGeometry(0.14, 0.44, 0.46), M.dark, sx * 0.34, 0.33, -0.02);
-    techPart(yaw, new THREE.BoxGeometry(0.03, 0.09, 0.28), M.amber, sx * 0.425, 0.38, -0.02);
-  }
+  part(yaw, 'yaw');
   const pitch = new THREE.Group(); pitch.position.y = 0.36; yaw.add(pitch);
-  techPart(pitch, new THREE.BoxGeometry(0.52, 0.36, 0.6), M.dark, 0, 0.02, -0.08);
-  techPart(pitch, new THREE.BoxGeometry(0.54, 0.06, 0.4), M.steel, 0, 0.23, -0.14);
-  techPart(pitch, new THREE.BoxGeometry(0.3, 0.12, 0.05), lens, 0, 0.06, -0.4);
+  part(pitch, 'pitch');
   const bar = new THREE.Group(); pitch.add(bar);
-  flat(techPart(bar, new THREE.CylinderGeometry(0.11, 0.14, 0.52, 10), M.steel, 0, 0, 0.45));
-  flat(techPart(bar, new THREE.CylinderGeometry(0.17, 0.17, 0.12, 12), M.dark, 0, 0, 0.66));
-  flat(techPart(bar, new THREE.CylinderGeometry(0.12, 0.12, 0.08, 12), lens, 0, 0, 0.75));
+  part(bar, 'bar');
   const muzzle = new THREE.Object3D(); muzzle.position.z = 0.82; muzzle.name = 'hqPdMuzzle'; bar.add(muzzle);
   const E = { root, yaw, pitch, bar, muzzle, lens, pivY: 0.52 + PD_MAST, maxPit: 0.95, minPit: -0.2, yawV: -0.9, pitV: 0, kick: 0, flash: 0, goal: -0.9, wait: 2, aim: null, hold: 0 };
   hqPds.set(g, E);
@@ -20597,7 +20847,11 @@ function surgeFx(m, t, dt) {
 // The Barrage (1.1.1, the Founder: it must feel heavy): the reticle, the warheads, their trails and every impact are drawn by
 // barragefx.js, one pooled set for the raid and one for Base Defense. world3d.js only tells it where things are.
 let raidBarrage = null, homeBarrage = null;
+// The Medkit (1.2.0) likewise: medkitfx.js draws the circle, the canister and the marks on the troops it heals
+let raidMedkit = null, homeMedkit = null;
+const makeMedkit = (parent, ground) => (window.SNSMedkitFX ? window.SNSMedkitFX.create(THREE, { parent, ground, low: qualityMode === 'low' }) : null);
 const makeBarrage = (parent, ground) => (window.SNSBarrageFX ? window.SNSBarrageFX.create(THREE, { parent, ground, low: qualityMode === 'low' }) : null);
+function inMedkit(R, m) { const L = R.medkits; for (let i = 0; L && i < L.length; i++) if (Math.hypot(m.x - L[i].x, m.y - L[i].y) <= L[i].radius) return true; return false; }
 function drawBarrageRocket(sh, p) {
   if (raidBarrage) raidBarrage.missile(sh, sh.x1 + lanternOff.x, sh.h1 + lanternOff.y, sh.y1 + lanternOff.z, sh.x2, 0, sh.y2, p);
 }
@@ -20644,7 +20898,7 @@ function vfxScan(R) {
     if (vfx.seen.has(fx)) continue;
     vfx.seen.add(fx);
     const col = hexOf(fx.color, 0xffd23a);   // sounds for these come from SFX.raidFrame (sfx.js reads R.fx itself)
-    const keep = fx.kind === 'emp' || fx.kind === 'spike' || fx.kind === 'beacon' || fx.kind === 'convert' || fx.kind === 'overwrite' || fx.kind === 'collapse' || fx.kind === 'order' || fx.kind === 'coalition_strike' || fx.kind === 'phase_shift';
+    const keep = fx.kind === 'emp' || fx.kind === 'spike' || fx.kind === 'beacon' || fx.kind === 'medkit' || fx.kind === 'convert' || fx.kind === 'overwrite' || fx.kind === 'collapse' || fx.kind === 'order' || fx.kind === 'coalition_strike' || fx.kind === 'phase_shift';
     if (keep) _vfxKeep++;
     switch (fx.kind) {
       case 'hit':   // a Breaker's blow sparks from the maul, a Collector's from its blade (frameSwing; the rest: bladeHitsLeft)
@@ -20783,6 +21037,7 @@ function vfxScan(R) {
         lanternCast(fx.x, fx.y, 0x2ad4ff, false);   // the beacon itself falls from the lens (frameRaid)
         vfxRing(fx.x, fx.y, 0.5, 4.8, 0x2ad4ff, 0.8, 0.9, 0.15); vfxSmoke(fx.x, 0.4, fx.y, 6, false, 0.8, 0.8); vfxLight(fx.x, 3, fx.y, 0x2ad4ff, 5, 0.5);
         break;
+      case 'medkit': lanternCast(fx.x, fx.y, 0xf8fafc, false); break;   // the canister falls from the lens (medkitfx.js)
       case 'order':
         if (fx.text === 'SURGE') lanternCast(fx.x, fx.y, 0x34d399);
         else if (fx.text === 'SEALED') sealHitK = 1;
@@ -22282,6 +22537,7 @@ function frameRaid(s, dt, t) {
 
   frameAura(R, dt, t);
   updateRaidTopology(R, dt, t);
+  frameFoeYard(R, dt);
 
   // Ruling 249 Part B + Ruling 251: Pre-Raid Tactical Recon — validates R.dropZones and shows dotted approach path (or red X on blocked sectors)
   // in a restricted raid the landing ring also follows the mouse while a squad still waits in orbit (ruling 324-E)
@@ -22395,6 +22651,7 @@ function frameRaid(s, dt, t) {
     edge.rotation.x = -Math.PI / 2; edge.position.set(bo.x, 0.12, bo.y);
     timerArc(bo.x, bo.y, bo.radius + 0.35, bo.t / bo.maxT, 0xc084fc);
   }
+  if (raidMedkit) for (const mk of (R.medkits || [])) raidMedkit.zone(mk, mk.x, mk.y, mk.radius, mk.t, mk.maxT, lanternLens(_mv1), raidUnitK);
 
   // Ruling 250 + Ruling 251 Alien & Native Arena Hazards:
   // Telegraph rings/corridors during telegraphT -> acid_geyser, solar_sweep, tide_surge, burrow_ambush, acid, root, longwave, monolith
@@ -22967,7 +23224,7 @@ function frameRaid(s, dt, t) {
         const hold = effectMesh(raidBurnGroup, 'Ring', [r0 - 0.22, r0, 40], { color: col, transparent: true, opacity: 0.5, side: THREE.DoubleSide, depthWrite: false });
         hold.rotation.x = -Math.PI / 2; hold.position.set(b.x, 0.09, b.y);
       } else {
-        const now = !respHeld && respLeft <= 1.5 && SNS.broadcastUnlocked(s, 'blackout');
+        const now = !respHeld && respLeft <= 1.5 && SNS.castReady(s, 'blackout');
         const track = effectMesh(raidBurnGroup, 'Ring', [r0 - 0.34, r0 + 0.14, 48], { color: now ? 0x5b21b6 : 0x0a111e, transparent: true, opacity: 0.72, side: THREE.DoubleSide, depthWrite: false });
         track.rotation.x = -Math.PI / 2; track.position.set(b.x, 0.085, b.y);
         timerArc(b.x, b.y, r0 - 0.21, respHeld ? 1 : respLeft / Math.max(0.1, RP.delay || 10), now ? 0xe9d5ff : col);
@@ -23246,6 +23503,7 @@ function frameRaid(s, dt, t) {
       else if (ud.wArm) ud.wArm.rotation.x = m.swingT > 0 ? Math.sin((m.swingT / 0.26) * Math.PI) * 1.35 : 0;
       else animGunner(um, m, dt, false);   // Gunners, Medics, Spotters, Rocketeers and the vehicles: run, stance, kick, rest
       if (m.surged) surgeFx(m, t, dt);
+      if (raidMedkit && m.hp < m.maxHp && inMedkit(R, m)) raidMedkit.heal(m.id, m.x, 0, m.y, 1.5 * raidUnitK);
       if (m.jammed && Math.sin(t * 40 + m.x * 9) > 0.2) {
         // signal lag: red static crackle at the feet
         const jr = effectMesh(raidBurnGroup, 'Ring', [0.5, 0.62, 6], { color: FOE.light, transparent: true, opacity: 0.7, side: THREE.DoubleSide, depthWrite: false });
@@ -23709,7 +23967,7 @@ function frameRaid(s, dt, t) {
         const mesh = effectMesh(raidFxGroup, 'Ring', [Math.max(0.1, r - 0.4), r, 32], { color: fx.color || '#2ad4ff', transparent: true, opacity: inv, side: THREE.DoubleSide, depthWrite: false });
         mesh.rotation.x = -Math.PI / 2; mesh.position.set(fx.x, 0.2, fx.y);
       }
-    } else if (!(LOOK && (fx.kind === 'order' || fx.kind === 'move'))) {   // an order's place is drawn by frameOrder alone (item 107)
+    } else if (fx.kind !== 'medkit' && !(LOOK && (fx.kind === 'order' || fx.kind === 'move'))) {   // an order's place is drawn by frameOrder alone (item 107)
       const r = 0.6 + p * 2.8;
       const mesh = effectMesh(raidFxGroup, 'Ring', [r, r + 0.3, 24], { color: fx.color || '#2ad4ff', transparent: true, opacity: inv, side: THREE.DoubleSide });
       mesh.rotation.x = -Math.PI / 2; mesh.position.set(fx.x, 0.16, fx.y);
@@ -23730,6 +23988,7 @@ function frameRaid(s, dt, t) {
   tickCapture(R, dt);      // the capture wave and the uplink's beat
   if (LOOK) { tickMuzzle(dt); shotEnd(); dangerEnd(); }
   if (raidBarrage) { raidBarrage.setLow(qualityMode === 'low'); raidBarrage.frame(dt, allStill()); }
+  if (raidMedkit) { raidMedkit.setLow(qualityMode === 'low'); raidMedkit.frame(dt, reducedMotionQ.matches); }
   for (const group of [raidBurnGroup, raidShotGroup, raidFxGroup]) endEffectFrame(group);
 }
 
@@ -24626,7 +24885,7 @@ function ambBase(s, dt, t) {
       // Hot smelting embers rising off the molten copper crucible
       const sm = hub.g._hubSmelt;
       if (full && sm && ambRate(0.35 + load * 4.0, dt)) {
-        hub.g.localToWorld(_ambV.set(sm.isNew ? 1.51 : 0, sm.isNew ? 1.92 : 1.72, sm.isNew ? 1.08 : 0.95));
+        hub.g.localToWorld(_ambV.copy(sm.light.position)); _ambV.y -= 0.54;
         vfxEmit({ x: _ambV.x + (Math.random() - 0.5) * 0.7, y: _ambV.y, z: _ambV.z + (Math.random() - 0.5) * 0.7, vx: (Math.random() - 0.5) * 0.45, vy: 1.1 + load * 0.9, vz: (Math.random() - 0.5) * 0.45, g: 0.9, life: 0.85 + load * 0.45, s0: 0.09 + load * 0.05, s1: 0.02, c0: 0xfff3b0, c1: 0xff7b00 });
       }
     }

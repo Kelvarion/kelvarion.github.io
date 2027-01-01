@@ -109,6 +109,11 @@ html.is-touch .bb-btn kbd { display: none; }
   .bb-win .meter { min-height: 22px; }
   .bb-btn { flex-basis: 150px; width: 150px; }
 }
+@media (max-width: 760px), (max-height: 500px) {
+  .bb-win .ds-row { flex-wrap: wrap; row-gap: 6px; }   /* the ship on its own line, its buttons below: side by side the name and the seats were cut, on a sideways phone too */
+  .bb-win .ds-row :is(.ds-main, .ds-acts) { flex: 1 1 100%; }
+  .bb-win .ds-row .ds-buy { flex: 1 1 0; min-width: 0; min-height: var(--tap); }
+}
 @media (max-width: 760px) {
   .basebar { padding: 0 6px 6px; }
   .bb-row { gap: 5px; width: 100%; }
@@ -120,9 +125,6 @@ html.is-touch .bb-btn kbd { display: none; }
   .bb-head b { font-size: var(--fs-3); }
   .bb-build { width: 72px; height: 72px; }
   .bb-body { padding: 10px 12px 14px; }
-  .bb-win .ds-row { flex-wrap: wrap; row-gap: 6px; }   /* the ship on its own line, its buttons below: side by side the name and the seats were cut */
-  .bb-win .ds-row :is(.ds-main, .ds-acts) { flex: 1 1 100%; }
-  .bb-win .ds-row .ds-buy { flex: 1 1 0; min-width: 0; min-height: var(--tap); }
   .basebar .buy-mul-bar .bm-btn.bm-cycle { min-width: 44px; padding: 0 4px; border-radius: var(--r-2); }
   /* large text: five buttons need the whole width, so "Buy" stands above the row, beside the name */
   html:is([data-textsize="130"], [data-textsize="150"]) .bb-row { position: relative; }

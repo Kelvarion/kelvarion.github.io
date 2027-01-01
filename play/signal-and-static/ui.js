@@ -309,6 +309,8 @@ const GLYPH = {
   scrapper: '<path fill="currentColor" d="M3 5l6-2.5L15 5v6.5c0 4-2.5 6.8-6 8.5-3.5-1.7-6-4.5-6-8.5V5zm2.2 2.4v2h7.6v-2H5.2z"/><path fill="currentColor" d="M17.5 3.5l3.2 1.2-2.6 7.5 1.1.4-.8 2.2-1.1-.4-1.3 3.8-2-.7 1.3-3.8-1-.4.8-2.2 1 .4 1.4-8z"/>',
   lancer: '<path fill="currentColor" d="M2 10h13l2-1.5h5v2.4h-4.5l-1.5 1.1h-3.5l1.2 4.5h-2.4l-1.1-4.5H7.5L6 15.5H3.5l1.2-3.5H2v-2z"/>',
   medic: '<path fill="currentColor" d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6V3z"/>',
+  // the Medkit: a case with its handle and a bold cross cut out of it
+  medkit: '<path fill="currentColor" fill-rule="evenodd" d="M8 5V4a2.4 2.4 0 0 1 2.4-2.4h3.2A2.4 2.4 0 0 1 16 4v1h3.6a2.6 2.6 0 0 1 2.6 2.6v11.8a2.6 2.6 0 0 1-2.6 2.6H4.4a2.6 2.6 0 0 1-2.6-2.6V7.6A2.6 2.6 0 0 1 4.4 5zm2 0h4V4a.5.5 0 0 0-.5-.5h-3a.5.5 0 0 0-.5.5zm-.1 2.5v3.9H6v4.2h3.9v3.9h4.2v-3.9H18v-4.2h-3.9V7.5z"/>',
   sniper: '<circle cx="12" cy="12" r="7.5" fill="none" stroke="currentColor" stroke-width="2.2"/><path stroke="currentColor" stroke-width="2.2" d="M12 2v5M12 17v5M2 12h5M17 12h5"/><circle cx="12" cy="12" r="2.2" fill="currentColor"/>',
   rocket: '<path fill="currentColor" d="M14.5 3.5c3.2-.8 5.8-.5 6 .5s-.5 3.2-2.5 6L12 16l-4-4 6.5-8.5zM6 14l4 4-4.5 2.5L3.5 18.5 6 14z"/>',
   bulwark: '<path fill="currentColor" d="M4 13h16v5H4v-5zm3-4h8l2 4H5l2-4zm8-1h7v2h-7V8z"/>',
@@ -460,7 +462,7 @@ function refitBillTxt(sum) {
 const leverCache = { key: '', t: 0, v: null, arr: null };
 function topLever(base) {
   if (typeof SNS.leverOptions !== 'function' || !base) return null;
-  const key = `${base.id}|${(S.dropships || []).length}|${(S.dropships || []).map(d => d.lvl || 1).join(',')}`, now = performance.now();
+  const key = `${base.id}|${(S.dropships || []).length}|${(S.dropships || []).map(d => (d.lvl || 1) + (d.air ? 'f' : '')).join(',')}`, now = performance.now();
   if (leverCache.key === key && now - leverCache.t < 4000) return leverCache.v;
   let v = null, arr = null;
   try { arr = SNS.leverOptions(S, base); v = Array.isArray(arr) ? arr.find(o => o && o.label && o.kind !== 'research') || null : null; } catch (_) {}
@@ -491,10 +493,10 @@ function toughStepNow(base) {
   const fl = SNS.fleetRefitCost ? SNS.fleetRefitCost(S, SNS.ctx(S)) : null;
   if (fl && fl.missing > 0 && !S.queue.length && !S.autoRefit && SNS.canAfford(S, fl.cost)) return { step: { k: 'fill', cost: fl.cost, need: n0, gain: 1, ok: true, base: base.id }, later: null, now: n0 };
   const free = !SNS.stripInfo(S).busy;   // a pad and a Hauler are free for one more job
-  const sc = free && SNS.newDropshipCost(S), lead = F.dropships.find(d => SNS.total(d.units) > 0);
+  const sc = free && !oneFlies() && SNS.newDropshipCost(S), lead = F.dropships.find(d => SNS.total(d.units) > 0);
   if (sc && lead) add('ship', sc, Object.assign({}, F, { dropships: F.dropships.concat([{ id: 'ds_next', name: 'Next', lvl: 1, units: SNS.loadoutMix(S, Object.assign({}, lead, { lvl: 1 })) }]) }), { i: S.dropships.length + 1, n: `Dropship ${S.dropships.length + 1}` });
-  const up = free && S.dropships.filter(d => !SNS.shipRefitBlock(S, d) && SNS.dropshipUpgradeCost(d)).sort((a, b) => costSum(SNS.dropshipUpgradeCost(a)) - costSum(SNS.dropshipUpgradeCost(b)))[0];
-  if (up) add('seat', SNS.dropshipUpgradeCost(up), Object.assign({}, F, { dropships: F.dropships.map(d => d.id === up.id ? Object.assign({}, d, { lvl: (up.lvl || 1) + 1, units: SNS.loadoutMix(S, Object.assign({}, up, { lvl: (up.lvl || 1) + 1 })) }) : d) }), { id: up.id, n: shortShip(up) });
+  const up = free && upShips().filter(d => !SNS.shipRefitBlock(S, d)).sort((a, b) => costSum(SNS.dropshipUpgradeCost(a, S)) - costSum(SNS.dropshipUpgradeCost(b, S)))[0];
+  if (up) add('seat', SNS.dropshipUpgradeCost(up, S), Object.assign({}, F, { dropships: F.dropships.map(d => d.id === up.id ? Object.assign({}, d, { lvl: (up.lvl || 1) + 1, units: SNS.loadoutMix(S, Object.assign({}, up, { lvl: (up.lvl || 1) + 1 })) }) : d) }), { id: up.id, n: shortShip(up) });
   const D = S.engines && S.engines.drill;
   if (D && engOn('drill') && S.trial !== 'dry') { const fed = n => Object.assign({}, F, { engines: Object.assign({}, F.engines, { drill: Object.assign({}, D, { fuel: (D.fuel || 0) + n }) }) });
     let n = Math.min(12, Math.max(1, SNS.maxEngineFuel(S, 'drill'))); if (read(fed(n)) <= 1) { let i = 1; while (i < n && read(fed(i)) > 1) i++; n = i; }
@@ -627,6 +629,8 @@ function missingResources(cost) {
 
 function trainingShortage(u, c) {
   const unit = SNS.UNITS[u];
+  const off = SNS.unitOff ? SNS.unitOff(S, u) : '';
+  if (off) return `${unit.name} stays home in this run: ${off}.`;
   if (!SNS.unitUnlocked(S, u)) return `${unit.name} is locked.`;
   const missing = missingResources(SNS.unitCost(S, c, u));
   const short = SNS.unitSeats(u) - SNS.fleetSeats(S).free;
@@ -660,7 +664,7 @@ function cycleWork(key) {
   if (key.startsWith('eng_')) {
     const k = key.slice(4), eng = S.engines && S.engines[k];
     if (!eng || !engOn(k)) return null;
-    return { need: SNS.engineNeed(k, eng.lvl), have: eng.xp, rate: SNS.engineRate(S, k), speed: hot * (((SNS.PIPE_LANES || {})[S.pipeFocus || 'alloy'] || []).includes(k) ? 1.35 : 1), pop: true };
+    return { need: SNS.engineNeedNow(S, k), have: eng.xp, rate: SNS.engineRate(S, k), speed: hot * (((SNS.PIPE_LANES || {})[S.pipeFocus || 'alloy'] || []).includes(k) ? 1.35 : 1), pop: true };
   }
   const ch = S.chambers && S.chambers[key.slice(3)];
   if (!ch) return null;
@@ -1074,7 +1078,7 @@ function bcInfo() {
     try {
       const r = SNS.broadcastUnlockInfo(S);
       if (r && Array.isArray(r.unlocked)) {
-        const unlocked = Object.keys(SNS.BROADCASTS).filter(id => r.unlocked.includes(id));   // Q to Y order
+        const unlocked = Object.keys(SNS.BROADCASTS).filter(id => r.unlocked.includes(id));   // the order of their keys, Q to U
         const nx = r.next && SNS.BROADCASTS[r.next.id] ? r.next : null;
         return { unlocked, next: nx ? { id: nx.id, at: nx.at || 0, have: Math.min(nx.have || 0, nx.at || 0) } : null };
       }
@@ -1086,9 +1090,20 @@ function bcInfo() {
   const nx = all.filter(b => !unlocked.includes(b.id)).sort((a, b) => (a.unlock || 0) - (b.unlock || 0))[0];
   return { unlocked, next: nx ? { id: nx.id, at: nx.unlock || 0, have: Math.min(have, nx.unlock || 0) } : null };
 }
-const bcOpen = id => bcInfo().unlocked.includes(id);
+// 1.2.0: a Redline or a Trial may leave broadcasts dark in raids. castDark() is its name ('' when they work); bcOpen is what a tip may ask for
+// now, bcHas what this save has opened. Lines written in the sim go through runTxt, which leaves out what this run cannot do.
+const castDark = () => (S && SNS.castsOff && ((S.raid && S.raid.castOff) || SNS.castsOff(S))) || '';
+const runTxt = t => (S && SNS.runText ? SNS.runText(S, t) : t);
+const bcHas = id => bcInfo().unlocked.includes(id);
+const bcOpen = id => !castDark() && bcHas(id);
+// Dead Air flies one Dropship: the ships an upgrade, a fill or a tip may be about, and whether the next level brings that ship a seat
+const oneFlies = () => !!(S && SNS.flagship && SNS.flagship(S));
+const fwName = () => ((S && SNS.BUILDS[S.build]) || {}).name || 'Standard Firmware';
+const flyShips = () => (S ? SNS.flyers ? SNS.flyers(S) : S.dropships || [] : []);
+const seatGain = ds => SNS.seatsAt(ds, (ds.lvl || 1) + 1) - SNS.seatsAt(ds, ds.lvl || 1);
+const upShips = () => flyShips().filter(d => SNS.dropshipUpgradeCost(d, S) && seatGain(d) > 0);
 // a locked broadcast's note: the next one names its gate, the rest wait their turn
-const bcLock = id => { const nx = bcInfo().next; return bcOpen(id) ? '' : nx && nx.id === id ? ` (opens at ${gateNote(nx.at)}${nodeSrc()})` : ' (opens later)'; };
+const bcLock = id => { const nx = bcInfo().next; return bcHas(id) ? '' : nx && nx.id === id ? ` (opens at ${gateNote(nx.at)}${nodeSrc()})` : ' (opens later)'; };
 function bcLockedMsg(id) {
   const ab = SNS.BROADCASTS[id], nx = bcInfo().next;
   if (nx && nx.id === id) return `${ab.name} opens at ${gateNote(nx.at)}${nodeSrc(!!S.raid)} (${nx.have}/${nx.at}).`;
@@ -1096,14 +1111,15 @@ function bcLockedMsg(id) {
 }
 // a counter that names a broadcast the player can't fire yet says so
 function bcCounterNote(txt) {
-  let out = String(txt || '');
-  for (const b of Object.values(SNS.BROADCASTS)) if (out.includes(b.name) && !bcOpen(b.id)) { out += ` (${b.name}${bcLock(b.id)})`; break; }
+  let out = String(runTxt(txt || ''));
+  for (const b of Object.values(SNS.BROADCASTS)) if (out.includes(b.name) && !bcHas(b.id)) { out += ` (${b.name}${bcLock(b.id)})`; break; }
   return out;
 }
 // Help: the open broadcasts in full, then the next one and its gate (the rest stay a surprise)
 const BC_HELP = {
   beacon: 'a relay on clear ground. Its bubble cancels static and dropships can land inside it. While it stands, Signal refills faster. STATIC shoots at it.',
   spike: 'a precision hit that arcs to a second structure.',
+  medkit: 'drops from the Lantern and heals every trooper in its circle for 7.5s. Wasted in static.',
   overclock: 'troops inside the field fire and move faster for 7s.',
   hijack: 'a STATIC defense fights for you for 9s.',
   blackout: 'stuns everything and punches a hole in static; it is the only broadcast that works inside a field, and lasts half as long there.',
@@ -1111,8 +1127,8 @@ const BC_HELP = {
 };
 function lanternHelpList() {
   const info = bcInfo(), B = SNS.BROADCASTS;
-  const left = Object.keys(B).length - info.unlocked.length - (info.next ? 1 : 0);
-  return `<ul>${info.unlocked.map(id => `<li><b>${bcName(id)}</b>: ${esc(BC_HELP[id] || B[id].desc)}</li>`).join('') || '<li>No broadcasts yet. Win a raid to open the first.</li>'}
+  const left = Object.keys(B).length - info.unlocked.length - (info.next ? 1 : 0), dark = castDark();
+  return `${dark ? `<p class="fw-loss"><b>No broadcasts in raids in this run: ${esc(dark)}.</b> They come back with your next Rollback. The Lantern still defends your base.</p>` : ''}<ul>${info.unlocked.map(id => `<li><b>${bcName(id)}</b>: ${esc(BC_HELP[id] || B[id].desc)}</li>`).join('') || '<li>No broadcasts yet. Win a raid to open the first.</li>'}
     ${info.next ? `<li class="mute"><b>Next to open: ${esc(B[info.next.id].name)}</b> at ${gateNote(info.next.at)}${nodeSrc()} (${info.next.have}/${info.next.at}). Broadcasts open one at a time${left > 0 ? `, ${NUM_WORD[left] ? NUM_WORD[left].toLowerCase() : left} more after that` : ''}.</li>` : ''}</ul>`;
 }
 // A broadcast that opens gets one card (S.bcSeen) and a NEW mark on the Lantern's deck until it is first fired (S.bcUsed).
@@ -1407,6 +1423,9 @@ const CARET_BC = {
   spike: { src: 'A precision energy spike. Heavy damage where it lands, then it arcs to the nearest structure on clear ground for half.' + BC_CORE_TAIL,
     full: 'Recovered: *Signal Spike*. A precision energy spike: heavy damage where it lands, then it arcs to the nearest structure on clear ground for half.' + BC_CORE_TAIL,
     brief: 'Heavy damage where it lands, then it arcs to the nearest structure on clear ground for half.' + BC_CORE_TAIL },
+  medkit: { src: 'Drops a medkit from the Lantern. For 7.5s it heals every trooper in the circle. Wasted in static.',
+    full: 'The *Medkit* drops from the Lantern, and for 7.5 s it heals every trooper in its circle. Sent into static it is wasted, so aim it at clear ground.',
+    brief: 'For 7.5 s it heals every trooper in the circle. Wasted in static.' },
   beacon: { src: 'Plants a relay on clear ground. Its bubble cancels static and dropships can land inside it. While it stands, Signal refills faster. STATIC will shoot it. Up to 3 at once.',
     full: 'The *Relay Beacon* plants a relay on clear ground. Its bubble cancels static and dropships can land inside it, and while it stands Signal refills faster. STATIC will shoot it; up to 3 at once.',
     brief: 'A relay whose bubble cancels static; dropships can land in it, and Signal refills faster. Up to 3 at once.' },
@@ -1488,6 +1507,7 @@ function caretRaidLine(key, prio, full, brief, still) {
   const heard = key === 'retry' ? D.R?.caretRetryShown : caretHeard(key);
   if (!caretOn() || heard || (D.cur && D.cur.key === key) || D.q.some(x => x.key === key)) return;
   if (S.raid && S.raid.firstRaid && CARET_LATER.test(key)) return;   // item 78: said in the second raid
+  full = runTxt(full); brief = runTxt(brief); if (!full) return;   // 1.2.0: nothing about what is dark in this run
   D.q.push({ key, prio, full, brief, still: still || (() => true), at: performance.now() });
 }
 function caretDockShow(item, now) {
@@ -1709,7 +1729,7 @@ function cardBlocked() {
 const introSeen = id => id.startsWith('bc:') ? !!(S.bcSeen && S.bcSeen[id.slice(3)]) : !!S.seenSys[id];
 function maybeIntroBroadcasts() {
   bcFlags();
-  if (!S || !S.bcSeen) return;
+  if (!S || !S.bcSeen || castDark()) return;   // a broadcast's card waits for a run that may cast it
   const kept = Array.isArray(S.bcastKept) ? S.bcastKept : [];
   for (const id of bcInfo().unlocked) {
     if (!S.bcSeen[id] && ((S.bcUsed && S.bcUsed[id]) || kept.includes(id))) bcKnown(id);
@@ -1735,7 +1755,7 @@ const SYS_MEDALLION = {
 };
 function bcMedallionColor(ab) {
   if (!ab) return '#2ad4ff';
-  return ab.kind === 'good' ? '#4ade80' : ab.kind === 'emp' ? '#c084fc' : ab.kind === 'threat' ? '#ff5c7a' : '#2ad4ff';
+  return ab.kind === 'medkit' ? '#f8fafc' : ab.kind === 'good' ? '#4ade80' : ab.kind === 'emp' ? '#c084fc' : ab.kind === 'threat' ? '#ff5c7a' : '#2ad4ff';
 }
 function unlockMedallionHtml(iconName, color) {
   return `<div class="unlock-medallion" style="--med-c:${color || '#2ad4ff'}" aria-hidden="true">${ico(iconName || 'cyan')}</div>`;
@@ -1762,7 +1782,8 @@ function unitUnlockCard(resId) {
     ${ab ? `<div class="kv"><span>Squad ability</span><b>${ico(ab.icon)} ${esc(ab.name)}</b></div><p class="small mute" style="margin:6px 0 10px">${esc(ab.desc)}</p>` : ''}
     <div class="kv"><span>Seats</span><b>${SNS.unitSeats(m.unit)} per trooper</b></div>
     <div class="kv"><span>Equip in</span><b>Barracks · Squad type picker</b></div>
-    <div class="row" style="gap:8px"><button class="btn primary" data-act="unlock_equip" data-u="${resId}">Add to Squad</button><button class="btn" data-act="closemodal">Later</button></div>`, 'intro-box');
+    ${SNS.unitOff(S, m.unit) ? `<p class="small fw-loss" style="margin:6px 0 10px">It stays home in this run: ${esc(SNS.unitOff(S, m.unit))}. Your next run can use it.</p><div class="row" style="gap:8px"><button class="btn primary" data-act="closemodal">Got it</button></div>`
+      : `<div class="row" style="gap:8px"><button class="btn primary" data-act="unlock_equip" data-u="${resId}">Add to Squad</button><button class="btn" data-act="closemodal">Later</button></div>`}`, 'intro-box');
 }
 function bcIntroCard(id, here) {
   const ab = SNS.BROADCASTS[id];
@@ -1776,7 +1797,7 @@ function bcIntroCard(id, here) {
   modal(`<div class="kicker" style="color:${medCol};font-weight:700;letter-spacing:.12em;font-size:var(--fs-1)">${here === 'replay' ? 'INTRO CARD' : 'NEW BROADCAST · THE LANTERN'}</div>
     <div class="unlock-splash-head">
       ${unlockMedallionHtml(ab.icon, medCol)}
-      <div class="unlock-splash-ttl"><h2 class="bc-intro-h"><span>${esc(ab.name)}</span>${raidUsesTouch ? '' : `<kbd>${ab.hk}</kbd>`}</h2><div class="us-sub">${ab.cost} Signal · ${ab.cd}s recharge</div></div>
+      <div class="unlock-splash-ttl"><h2 class="bc-intro-h"><span>${esc(ab.name)}</span>${raidUsesTouch ? '' : `<kbd>${ab.hk}</kbd>`}</h2><div class="us-sub">${ab.cost} Signal · ${ab.step} more each time</div></div>
     </div>
     ${caretOn() ? caretSayHtml(caretCardLines(caretBcLines(id)), { dismiss: true, intro: SNS.caretIntroDue(caretState().seen, caretMode === 'brief') }) : `<p style="margin:0 0 10px">${esc(ab.desc)}</p>`}
     <div class="small" style="margin:2px 0 6px">${esc(window.SNS_GUIDE_TEXT.lantern.card)}</div>
@@ -3433,10 +3454,10 @@ const costPlain = c => Object.entries(c || {}).filter(([, v]) => v).map(([k, v])
 function raidLevers() {
   const out = [];
   let sh = null, shc = null;
-  for (const ds of S.dropships || []) { const c = SNS.shipRefitBlock(S, ds) ? null : SNS.dropshipUpgradeCost(ds); if (c && (!shc || costSum(c) < costSum(shc))) { sh = ds; shc = c; } }
+  for (const ds of upShips()) { const c = SNS.shipRefitBlock(S, ds) ? null : SNS.dropshipUpgradeCost(ds, S); if (c && (!shc || costSum(c) < costSum(shc))) { sh = ds; shc = c; } }
   if (sh) out.push({ k: 'seat', name: `${seatUpTxt(sh)} on ${shortShip(sh)}`, verb: seatUpTxt(sh), cost: shc, buy: `data-act="ship_upgrade" data-id="${esc(sh.id)}"`, go: 'data-act="jump_unlock" data-b="hangar"',
     sub: `${sh.name} Lv.${sh.lvl || 1} → ${(sh.lvl || 1) + 1}: ${SNS.shipCap(sh)} → ${SNS.seatsAt(sh, (sh.lvl || 1) + 1)} seats.` });
-  const nc = SNS.newDropshipCost(S);
+  const nc = oneFlies() ? null : SNS.newDropshipCost(S);
   if (nc) out.push({ k: 'ship', name: `Build Dropship ${(S.dropships || []).length + 1}`, verb: 'Build', cost: nc, buy: 'data-act="buy_dropship"', go: 'data-act="jump_unlock" data-b="hangar"', sub: 'One more squad in every raid.' });
   const wsOk = typeof SNS.systemOpen === 'function' ? !!SNS.systemOpen(S, 'workshop') : SNS.isHomeBuilt(S, 'hangar');
   if (wsOk && SNS.WORKSHOP_BY_ID && SNS.WORKSHOP_BY_ID.rifling) {
@@ -3453,27 +3474,6 @@ function raidLevers() {
 function bestLever(skip) {
   const L = raidLevers().filter(l => !(skip || []).includes(l.k));
   return L.find(l => SNS.canAfford(S, l.cost)) || L.slice().sort((a, b) => costFrac(b.cost) - costFrac(a.cost))[0] || null;
-}
-// Item 103: a raid that reads Out both ways, with a fleet at most half of what it needs, asks once before it opens. It never
-// blocks, a fair fight never asks, and it waits while another dialog, an open channel or an attack on the base stands.
-const hopelessAsked = new Set();
-function askHopeless(id) {
-  const b = (S.worldBases || []).find(x => x.id === id) || (typeof SNS.findBase === 'function' && !String(id).startsWith('reclaim:') ? SNS.findBase(S, id) : null);
-  if (!b || b.test || S.raid || $('modal').innerHTML.trim() || (typeof SNS.defenseFighting === 'function' && SNS.defenseFighting(S))) return false;
-  if (document.querySelector('#comms:not([hidden]), body.in-channel')) return false;
-  const key = `${b.key || b.id}|${b.wave || 1}`;
-  if (hopelessAsked.has(key) || !SNS.readyDropships(S).length) return false;
-  let r = null, g = null;
-  try { r = SNS.raidBand(S, b); g = SNS.leverGap(S, b); } catch (_) { return false; }
-  if (!r || !g || r.band !== 'out' || (r.abilityBand || r.band) !== 'out' || !(g.need >= 1.5)) return false;
-  hopelessAsked.add(key);
-  const alt = beatableBase(), n = g.need >= 10 ? 'more than 10' : `about ${times(g.need).replace(/\.0$/, '')}`, q = alt ? null : toughStep(b), t = q && toughSay(q);
-  modal(`<h2>${esc(b.name)} is too strong for now</h2>
-    <p class="hl-need">This needs ${n} times your squads.</p>
-    <p class="mute">${alt ? 'Send anyway, or see a better target?' : t ? `${esc(t.does)} ${esc(t.cost)}` : 'Send anyway, or make your squads tougher first?'}</p>
-    <div class="row hl-acts"><button class="btn" data-act="hopeless_go" data-id="${esc(id)}">Send anyway</button>
-    ${alt ? `<button class="btn primary" data-act="hopeless_alt" data-id="${esc(alt.id)}">${ico('strike')} See a better target</button>` : toughBtn(b.id)}</div>`, 'hl-box');
-  return true;
 }
 function beatableBase() {
   if (typeof SNS.raidBand !== 'function') return null;
@@ -4033,12 +4033,15 @@ function goalNow() {
   const cleared = (S.worldBases || []).filter(b => b.cleared && !b.test).length, total = (S.worldBases || []).filter(b => !b.test).length || 1;
   if (target) {
     // Helios and up want two squads: point at Dropship 2 before the raid, not after the loss
-    if (ships.length < 2 && shipCost && (target.tier || 1) >= 2) {
+    if (ships.length < 2 && shipCost && !oneFlies() && (target.tier || 1) >= 2) {
       const miss = missingResources(shipCost);
       return { label: `Build Dropship ${ships.length + 1}`, sub: `${target.name} (Mk ${target.tier}) needs 2 squads. ${miss.length ? 'Need ' + miss.join(' and ') : 'You can afford it now'}.`,
         pct: 100 * Math.min(1, ...Object.entries(shipCost).map(([k, v]) => (S.res[k] || 0) / v)), status: 'Fleet', btn: go('Go', 'data-act="jump_unlock" data-b="hangar"'), cue: 'buy_dropship' };
     }
-    if (!ready) return { label: 'Fill your Dropships', sub: 'Every ship needs its squad aboard before it can launch.', pct: 100 * cleared / total, status: `Mk ${target.tier}`, btn: go('Go', 'data-act="jump_unlock" data-b="barracks"') };
+    const solo = !ready && oneFlies() ? flyShips()[0] : null;
+    if (solo && solo.job) return { label: `${solo.name} is ${solo.job.kind === 'build' ? 'being built' : 'in refit'}`, sub: `It is the one Dropship that flies in this run: ${SNS.BUILDS[S.build].name}. You can let another one fly at the Dropship Strip.`,
+      pct: 100 * SNS.jobFrac(solo), status: fmtSecs(Math.ceil(SNS.jobSecsLeft(solo))), btn: go('Go', 'data-act="jump_unlock" data-b="hangar"') };
+    if (!ready) return { label: oneFlies() ? `Fill ${flyShips()[0].name}` : 'Fill your Dropships', sub: oneFlies() ? `It is the one Dropship that flies in this run: ${S.build ? SNS.BUILDS[S.build].name : ''}.` : 'Every ship needs its squad aboard before it can launch.', pct: 100 * cleared / total, status: `Mk ${target.tier}`, btn: go('Go', 'data-act="jump_unlock" data-b="barracks"') };
     // obey the band chip: point at a base only when it reads Even or Below, or an echo can retake one
     const tb = playBandOf(target);
     if (tb === 'above' || tb === 'out') {
@@ -4053,7 +4056,7 @@ function goalNow() {
         // by itself, with a Go that led back to the strip. The advice below is measured on the fleet as it stands, so
         // it waits until the fleet is whole (and the words promise no more than that: the base is measured again then).
         // The label holds still; the clock is in the status.
-        const onStrip = ships.find(d => d.job && d.job.kind === 'build');
+        const onStrip = flyShips().find(d => d.job && d.job.kind === 'build');
         const far = tb === 'out' ? 'too strong' : 'hard';
         if (onStrip) {
           return { label: `Dropship ${ships.indexOf(onStrip) + 1} is being built`, sub: `${target.name} (Mk ${target.tier}) is ${far} for now. The Barracks trains the new ship's squad by itself; the bar measures the base again once it is aboard.`,
@@ -4062,7 +4065,7 @@ function goalNow() {
         if ((S.queue || []).length) {
           const n = S.queue.length;
           let seats = 0, aboard = 0;
-          for (const d of ships) { seats += SNS.dropCap(S, d); for (const u in d.units || {}) aboard += (d.units[u] || 0) * SNS.unitSeats(u); }
+          for (const d of flyShips()) { seats += SNS.dropCap(S, d); for (const u in d.units || {}) aboard += (d.units[u] || 0) * SNS.unitSeats(u); }
           return { label: 'Training squads', sub: `${n} troop${n === 1 ? ' is' : 's are'} still in training at the Barracks and board${n === 1 ? 's' : ''} by ${n === 1 ? 'itself' : 'themselves'}. ${target.name} (Mk ${target.tier}) is ${far} for now; the bar measures it again once ${n === 1 ? 'it is' : 'they are'} aboard.`,
             pct: seats ? 100 * Math.min(1, aboard / seats) : 0, status: fmtSecs(Math.ceil(guideTrainSecs())), btn: go('Go', 'data-act="jump_unlock" data-b="barracks"') };
         }
@@ -4090,7 +4093,7 @@ function goalNow() {
             pct: q ? 100 * costFill(q.step.cost) : 100 * cleared / total, status: q && q.step.ok ? 'Ready' : `${gap.needText || gap.need}×`, btn: go('Go', `data-act="tough_go" data-id="${esc(target.id)}"`) };
         }
         const L = bestLever(), ok = L && SNS.canAfford(S, L.cost);
-        if (L) return { label: `${L.name} · ${costPlain(L.cost)}`, sub: `${target.name} is ${far} ${playBandKnown(target) ? 'even with skills and broadcasts' : 'on autopilot'}. ${L.sub}`,
+        if (L) return { label: `${L.name} · ${costPlain(L.cost)}`, sub: `${target.name} is ${far} ${playBandKnown(target) ? `even with skills${castDark() ? '' : ' and broadcasts'}` : 'on autopilot'}. ${L.sub}`,
           pct: 100 * Math.min(1, costFrac(L.cost)), status: ok ? 'Ready' : `${Math.floor(100 * Math.min(1, costFrac(L.cost)))}%`, btn: go(ok ? L.verb : 'Go', ok ? L.buy : L.go) };
       }
     }
@@ -4577,7 +4580,7 @@ const CTX_TIP = {
   turret: 'Guards the base. Its role is set in Defense.',
   op: 'This outpost sends its Alloy and Power to all your bases.',
   power: 'Power Stations charge the cells your Cell Runners carry, and feed the Power Capacitor engine. Every station at every base has the same level, so one upgrade lifts them all.',
-  lantern: 'The Lantern is the ship you broadcast from. It waits here and flies over every raid. Upgrade it to charge faster, hold more Signal and hit harder with Spike and Barrage.',
+  lantern: 'The Lantern is the ship you broadcast from. It waits here and flies over every raid. Upgrade it to charge faster, hold more Signal, hit harder with Spike and Barrage and heal more with the Medkit.',
 };
 // Broadcast strikes: what the Lantern Array's levels add to Spike and Barrage in a raid, in words (1.1.2)
 const strikeTxt = l => `+${+((SNS.bcastMul(l) - 1) * 100).toFixed(1)}%`;
@@ -4621,7 +4624,7 @@ function renderSiteChip() {
 }
 // Base console engine bars: the engine, its level and what it gives. Progress shows in the bar itself.
 const ENGINE_GIVES = { smelter: 'Alloy', grid: 'Power', drill: 'HP & DMG', decoder: 'Loot & Data', array: 'Lantern charging' };
-function engineBarText(id, eng) { return `${SNS.BASE_ENGINES[id].name} Lv.${eng.lvl} · +${Math.round(SNS.enginePer(S, id) * eng.lvl * 100)}% ${ENGINE_GIVES[id] || ''}`; }
+function engineBarText(id, eng) { return `${SNS.BASE_ENGINES[id].name} Lv.${eng.lvl} · +${Math.round(SNS.enginePer(S, id) * SNS.engineEff(eng) * 100)}% ${ENGINE_GIVES[id] || ''}`; }
 const SHORT_NAME = { refinery: 'Hub', barracks: 'Barracks', hangar: 'Dropships', lab: 'Spire', dome: 'Dome' };
 // ---- what basebar.js needs from here
 const BB = window.SNSBaseBar;
@@ -4661,16 +4664,20 @@ function bbInfo(id, op, own) {   // own: this outpost's Extraction Hub or Power 
   if (P) {
     const lv = P.turret ? P.from : SNS.buildingLevel(S, id);
     rows.push(['Level', `Lv.${lv} · Mk ${['I', 'II', 'III', 'IV'][SNS.mkOf(lv) - 1]}`]);
+    const t = P.max ? '' : incomeTxt(P.cost);
     if (!P.max) rows.push([`Lv.${P.to} gives`, P.gain], [`Lv.${P.to} takes`, `${fmtSecs(P.secs)}, 1 Hauler`]);
+    if (t) rows.push([`Lv.${P.to} costs`, t]);
+    if (!P.turret) rows.push(['Built by a Hauler', 'Double the bonus. The price holds until your income doubles']);
   }
   if (id === 'power' && (!op || own)) { const v = rigView('tap', op || undefined); return { text: CTX_TIP.power, rows: rows.concat([['Cell Runners here', `${v.have} of ${v.cap}`], ['Stations here', SNS.activeGeysers(S).length], ['Power from a Runner', gainTxt(op || null, 'tap')]]), html }; }
   if (id === 'lantern' && !op) {
     const L = SNS.lanternStats(S); rows.push(['Maximum Signal', L.max], ['Charges', `${+(L.rate * 60).toFixed(1)} Signal a minute`], ['Spike and Barrage', L.strike > 1 ? `+${+((L.strike - 1) * 100).toFixed(1)}% damage` : 'No bonus yet']);
+    if (L.strike > 1) rows.push(['Medkit', `+${+((L.strike - 1) * 100).toFixed(1)}% healing`]);
     if (!L.open) rows.push(['Upgrades', 'Open with your first raid win']);
-    return { text: CTX_TIP.lantern, rows, html: L.open ? `<div class="cc-meters">${meter('data', S.engines.array.xp / SNS.engineNeed('array', S.engines.array.lvl), engineBarText('array', S.engines.array), 'eng_array', true)}</div>` : '' };
+    return { text: CTX_TIP.lantern, rows, html: L.open ? `<div class="cc-meters">${meter('data', S.engines.array.xp / SNS.engineNeedNow(S, 'array'), engineBarText('array', S.engines.array), 'eng_array', true)}</div>` : '' };
   }
   const link = (s, t, b) => `<div class="bb-line"><button class="btn sm" data-act="${b ? 'bb_go' : 'screen'}" ${b ? `data-id="${b}"` : `data-s="${s}"`}>${t}</button></div>`;
-  const eng = (k, bar) => `<div class="cc-meters">${meter(k === 'drill' ? 'good' : 'data', S.engines[k].xp / SNS.engineNeed(k, S.engines[k].lvl), engineBarText(k, S.engines[k]), bar, true)}</div>`;
+  const eng = (k, bar) => `<div class="cc-meters">${meter(k === 'drill' ? 'good' : 'data', S.engines[k].xp / SNS.engineNeedNow(S, k), engineBarText(k, S.engines[k]), bar, true)}</div>`;
   if (/^turret/.test(id)) {
     const e = SNS.activeLayout(S)[id]; rows.push(['State', e && e.status === 'built' ? 'Online' : 'Under construction'], ['Turrets here', `${SNS.turretCount(S)} of ${SNS.MAX_BASE_TURRETS}`]);
     return { text: CTX_TIP.turret, rows, html };
@@ -4720,7 +4727,7 @@ function bbAttach() { BB.attach({
   placing: () => !!buildMode || !!moveMode || !!moveId, fighting: fieldView, held: () => uiPressHeld(), defenseAlert: defenseAlertUp, wallsUp: () => { const l = SNS.w5call('barricadeList', S); return !l || l.items.length > 0; }, setCmds: c => { currentCmds = c; },
   mulBar: buyMulBar, fillTip: bbFillTip, dockWhy, trainSecs: guideTrainSecs, buildCards: bbBuildCards, finishRow: finishRowHtml, defenseCard: defenseCardHtml, staticWatch: staticWatchHtml, siegeCard: siegeCardHtml,
   pickedShip: () => selShipSlot == null ? null : S.dropships.find(d => d.slot === selShipSlot) || S.dropships[selShipSlot] || null,   // the ship whose pad was tapped, or none
-  synergies: () => synergyBadgesHtml({ squads: S.dropships }, true), ship: barracksShip, fleetCards: ship => fleetCardsHtml(true, ship), squadTypes: squadTypeHtml, custom: () => squadCustom, training: () => trainingBarHtml(SNS.ctx(S), true), shipList: shipListHtml, recon: () => reconHtml(SNS.ctx(S)), infoOf: bbInfo, cue: () => goalCue,
+  synergies: () => synergyBadgesHtml({ squads: flyShips() }, true), ship: barracksShip, fleetCards: ship => fleetCardsHtml(true, ship), squadTypes: squadTypeHtml, custom: () => squadCustom, training: () => trainingBarHtml(SNS.ctx(S), true), shipList: shipListHtml, recon: () => reconHtml(SNS.ctx(S)), infoOf: bbInfo, cue: () => goalCue,
 }); }
 window.__uiBubbles = {};   // world3d.js hangs these over the buildings
 
@@ -5244,13 +5251,14 @@ function respChip(R) {
   const two = bays.length > 1, bay = two ? 'the Reprint Bays' : 'the Reprint Bay';
   const chip = (cls, long, short, tip) => `<div class="rh-resp rr-${cls}" title="${esc(tip)}" style="${pulsePhase()}">${ico('threat')}<span class="rr-long">${esc(long)}</span><span class="rr-short">${esc(short)}</span></div>`;
   const legacy = caretLegacy();
-  const why = `Your fleet out-guns this base, so ${bay} print${two ? '' : 's'} a response team sized to your fleet ${P.delay} s after your first drop or broadcast.`;
+  const first = `s after your first drop${castDark() ? '' : ' or broadcast'}`;
+  const why = `Your fleet out-guns this base, so ${bay} print${two ? '' : 's'} a response team sized to your fleet ${P.delay} ${first}.`;
   const what = legacy ? `${why} Break ${two ? 'them' : 'it'} first${bcOpen('blackout') ? '. Blackout holds the print for 5 s, so fire it late in the countdown' : ''}.` : why;
   // while scouting, the bay puzzle leads the chip: its name and short counter (the full counter in the tooltip)
   const V = bayVariantInfo(R.bayVariant);
   if (!P.done && bays.length) {
-    if (P.at == null) return V && legacy ? chip('warn', `${V.name} · ${V.short} · response ${P.delay} s after your first drop or broadcast`, `${V.name} · ${V.short}`, `${V.name}: ${V.counter} ${what}`)
-      : chip('warn', `Response team ${P.delay} s after your first drop or broadcast`, `Response ${P.delay}s after drop`, what);
+    if (P.at == null) return V && legacy ? chip('warn', `${V.name} · ${V.short} · response ${P.delay} ${first}`,`${V.name} · ${V.short}`, `${V.name}: ${V.counter} ${what}`)
+      : chip('warn', `Response team ${P.delay} ${first}`,`Response ${P.delay}s after drop`, what);
     if (bays.every(b => b.stunT > 0)) return chip('held', 'Blackout is holding the print', 'Print held', what);
     const left = Math.max(0, Math.ceil(P.at - now));
     // Blackout stuns a bay for 5 s, so it only covers the print once the fuse is that short; before then, break it
@@ -5647,7 +5655,7 @@ function defeatHtml(R, sum) {
   const teamLed = ['purge', 'lock', 'pulse', 'resp'].includes(leadKey);
   const tot = blame.reduce((a, [, v]) => a + v, 0) || 1;
   const top = blame.filter(([, v]) => v / tot >= 0.12).slice(0, 3);
-  const tl = squadTally(R), ships = S.dropships.length, tier = R.tier || 1;
+  const tl = squadTally(R), ships = oneFlies() ? 9 : S.dropships.length, tier = R.tier || 1;   // 9: never ask for a ship that would stay on the strip
   const lines = [], btns = [];
   if (top.length) lines.push(`<b>What hit your squads:</b> ${top.map(([k, v]) => `${esc(k)} ${Math.round(v / tot * 100)}%`).join(' · ')}.`);
   // the first raid's lesson: Rustwall's lone turret covers the uplink ring, and Signal Spike is the Lantern's answer to it
@@ -5705,7 +5713,7 @@ function defeatHtml(R, sum) {
     ? ['breacher', 'overwatch', 'assault'].find(p => SNS.presetUnlocked(S, p))
     : killKind === 'collector' ? 'fireteam' : killKind === 'assessor' ? (SNS.presetUnlocked(S, 'armored') ? 'armored' : 'assault') : killer ? 'field' : null);
   if (want && R.baseId && !R.test) presetMemo[R.baseId] = want;
-  const notYet = want && !isLever('preset') && S.dropships.some(d => (d.loadout?.preset || 'assault') !== want);
+  const notYet = want && !isLever('preset') && SNS.presetUnlocked(S, want) && flyShips().some(d => (d.loadout?.preset || 'assault') !== want);
   if (notYet) {
     const P = SNS.LOADOUT_PRESETS[want];
     lines.push(`<b>${esc(P.name)}</b> squads suit this: ${esc(P.desc)}`);
@@ -5887,7 +5895,7 @@ function renderRaidBottomDeck() {
     const ab = SNS.SQUAD_ABILITIES[sq.ability];
     const cdLeft = Math.max(0, sq.abCd || 0);
     const skillOk = ab && sq.state === 'deployed' && liveM > 0 && cdLeft <= 0 && R.status === 'active' && !R.pullOut;
-    const skill = ab && sq.state !== 'wiped' ? `<button class="sq-skill ${skillOk ? 'ready' : ''}${cdLeft > 0 && sq.state === 'deployed' ? ' cool' : ''}" data-act="squad_skill" data-id="${sq.id}" ${skillOk ? '' : 'disabled'} title="${esc(ab.name + ': ' + ab.desc)}" style="--cd:${ab.cd ? (cdLeft / ab.cd).toFixed(3) : 0};${pulsePhase()}">
+    const skill = ab && sq.state !== 'wiped' ? `<button class="sq-skill ${skillOk ? 'ready' : ''}${cdLeft > 0 && sq.state === 'deployed' ? ' cool' : ''}" data-act="squad_skill" data-id="${sq.id}" ${skillOk ? '' : 'disabled'} title="${esc(ab.name + ': ' + runTxt(ab.desc))}" style="--cd:${ab.cd ? (cdLeft / ab.cd).toFixed(3) : 0};${pulsePhase()}">
         ${ico(ab.icon)}<span>${esc(ab.name).replace('Suppressing', 'Suppress&shy;ing')}</span><b>${sq.state !== 'deployed' ? '' : cdLeft > 0 ? Math.ceil(cdLeft) + 's' : (isSel && !raidUsesTouch ? 'F' : 'READY')}</b>
       </button>` : '';
     // the squad's own auto-skill switch (7 Dec 2026, playtests: Breach Charges went on a turret and a mast before the core)
@@ -5927,7 +5935,7 @@ function renderRaidBottomDeck() {
   const sig = L.signal || 0, maxSig = L.maxSignal || 24;
   const regen = SNS.signalRegen(R);
   const now = performance.now();
-  const info = bcInfo();
+  const info = bcInfo(), dark = castDark();   // 1.2.0: the name of what keeps every broadcast dark in this run
   bcFlags();
   for (const id in (L.uses || {})) if (L.uses[id] > 0 && !S.bcUsed[id]) { S.bcUsed[id] = 1; bcKnown(id); }
   const per = maxSig > 40 ? 2 : 1;   // past 40 a cell stands for two Signal, so the cells stay wide enough to count
@@ -5935,8 +5943,8 @@ function renderRaidBottomDeck() {
     const f = Math.floor(Math.max(0, Math.min(1, (sig - i * per) / Math.min(per, maxSig - i * per))) * 10) / 10;   // tenths: fewer redraws while it fills
     return `<i class="${f >= 1 ? 'on' : ''}"${f > 0 && f < 1 ? ` style="--f:${f.toFixed(1)}"` : ''}></i>`;
   }).join('');
-  const readyIds = info.unlocked.filter(id => SNS.broadcastCooldown(R, id) <= 0 && sig >= bcCost(R, id) && R.status === 'active' && !R.pullOut);
-  let cue = lanternCue(R, info, readyIds, sig, maxSig, now);
+  const readyIds = dark ? [] : info.unlocked.filter(id => SNS.broadcastCooldown(R, id) <= 0 && sig >= bcCost(R, id) && R.status === 'active' && !R.pullOut);
+  let cue = dark ? null : lanternCue(R, info, readyIds, sig, maxSig, now);
   // the armed broadcast's name stays in the cue line until it is fired or cancelled (r3: a phone misfire went unnoticed)
   const armedAb = R.status === 'active' && R.activeAbility && SNS.BROADCASTS[R.activeAbility];
   if (armedAb) {
@@ -5951,23 +5959,25 @@ function renderRaidBottomDeck() {
   const chargingNow = armedAb && sig < bcCost(R, armedAb.id) ? armedAb.id : '';
   if (bcChargeWas && !chargingNow && R.activeAbility === bcChargeWas && R.status === 'active' && typeof SFX !== 'undefined') SFX.play('ready');
   bcChargeWas = chargingNow;
-  const bcBtns = info.unlocked.map(id => {
+  const bcBtns = dark && !info.unlocked.length ? `<div class="bc-next bc-dark"><span class="bn-top">${esc(dark)}</span><span class="bn-sub">No broadcasts in raids.</span></div>` : info.unlocked.map(id => {
     const ab = SNS.BROADCASTS[id];
+    // dark: off on purpose, so calm and grey, with the name of what switched it off; a tap says the same in a toast
+    if (dark) return `<button class="cmd-btn bc-btn bc-dark" data-act="bc_arm" data-id="${id}" aria-disabled="true" title="${esc(`${ab.name} is off in this run. ${dark}: no broadcasts in raids.`)}">${ico(ab.icon)}<span class="lbl">${esc(ab.name)}</span><span class="lbl-s">${esc(BC_SHORT[id] || ab.name)}</span><span class="cmini">${esc(dark)}</span></button>`;
     const cd = SNS.broadcastCooldown(R, id);
     const cost = bcCost(R, id);
     const ready = readyIds.includes(id);
     const spent = cost > maxSig;   // each use in a raid raises the price; past what the Lantern holds it is done for this raid
     const armed = R.activeAbility === id && !spent;
     const fresh = !S.bcUsed[id] && !R.test;
-    const cls = armed ? 'hi-gold' : ready ? (ab.kind === 'good' ? 'hi' : ab.kind === 'emp' ? 'hi-purp' : 'hi-blue') : '';
+    const cls = armed ? 'hi-gold' : ready ? (ab.kind === 'medkit' ? 'hi-med' : ab.kind === 'good' ? 'hi' : ab.kind === 'emp' ? 'hi-purp' : 'hi-blue') : '';
     const charging = armed && sig < cost;   // armed with Signal short: the card dims and fills toward the cost (16 Dec 2026)
     const note = charging ? `<span class="nl">ARMED · ${Math.floor(sig)}/${cost} Signal</span><span class="ns">${Math.floor(sig)}/${cost}</span>` : armed ? 'ARMED' : cd > 0 ? `${Math.ceil(cd)}s` : spent ? 'SPENT' : !cost ? 'FREE' : `${cost}<span class="sg"> Signal</span>${cost > ab.cost ? ' ▲' : ''}`;
     return `<button class="cmd-btn bc-btn ${cls}${ready && !armed ? ' bc-ready' : ''}${armed ? ' bc-armed' : ''}${charging ? ' bc-charging' : ''}${now - (bcDenyAt[id] || -1e9) < 450 ? ' bc-deny' : ''}${fresh ? ' bc-new' : ''}${cue && cue.id === id ? ' bc-cue' : ''}" data-act="bc_arm" data-id="${id}" ${ready || armed || spent ? '' : 'disabled'} title="${esc(ab.name + ': ' + ab.desc + (ab.step ? ` Each use in a raid adds ${ab.step} to its price.` : '') + (spent ? ` Spent for this raid: it now costs ${cost} Signal and the Lantern holds ${maxSig}.` : cost > ab.cost ? ` Costs ${cost} Signal now (first use ${ab.cost}).` : '') + (fresh ? ' New: fire it once to clear the mark.' : ''))}" style="${spent ? 'opacity:.45;' : ''}--cd:${cd > 0 ? (cd / ab.cd).toFixed(2) : 0};${charging ? `animation-delay:-${((performance.now() % 1000) / 1000).toFixed(2)}s` : pulsePhase()}">
       <span class="hk">${ab.hk}</span>${fresh ? '<span class="bc-newtag">NEW</span>' : ''}${ico(ab.icon)}<span class="lbl">${esc(ab.name)}</span><span class="lbl-s">${esc(BC_SHORT[id] || ab.name)}</span>
-      <span class="cmini" style="color:${ready ? '#a7f3d0' : charging ? '#fde68a' : '#94a3b8'}">${note}</span>${charging ? `<i class="bc-fill" style="--chg:${(Math.floor(Math.max(0, Math.min(1, sig / cost)) * 20) / 20).toFixed(2)}"></i>` : ''}
+      <span class="cmini" style="color:${ready ? (ab.kind === 'medkit' && !armed ? '#12203a' : '#a7f3d0') : charging ? '#fde68a' : '#94a3b8'}">${note}</span>${charging ? `<i class="bc-fill" style="--chg:${(Math.floor(Math.max(0, Math.min(1, sig / cost)) * 20) / 20).toFixed(2)}"></i>` : ''}
     </button>`;
   }).join('');
-  const nx = info.next && SNS.BROADCASTS[info.next.id];
+  const nx = !dark && info.next && SNS.BROADCASTS[info.next.id];
   const nextSlot = nx ? `<div class="bc-next" title="${esc(`${nx.name}: ${nx.desc} Opens at ${gateNote(info.next.at)}${nodeSrc()} (${info.next.have}/${info.next.at}). Broadcasts open one at a time.`)}">
       <span class="hk">${nx.hk}</span><span class="bn-top">${ico('lock')}<b>${esc(nx.name)}</b></span>
       <span class="bn-sub"><span class="bn-long">opens at ${gateNote(info.next.at)}${nodeSrc(true)}</span><span class="bn-short">${info.next.have}/${info.next.at} nodes</span></span>
@@ -5975,8 +5985,8 @@ function renderRaidBottomDeck() {
     </div>` : '';
   const nextCost = nextOrbit ? SNS.launchCost(S, R, nextOrbit) : 0;
   const full = sig >= maxSig - 0.05 && readyIds.length > 0;
-  const slots = info.unlocked.length + (nx ? 1 : 0);
-  const deckCls = `${slots <= 4 ? ' ln-roomy' : ''}${readyIds.length ? ' ln-ready' : ''}${full ? ' ln-full' : ''}${now - lnCue.t0 < 2600 ? ' ln-intro' : ''}${cue ? ' has-cue' : ''}`;
+  const slots = Math.max(1, info.unlocked.length + (nx ? 1 : 0));
+  const deckCls = `${dark ? ' ln-dark' : ''}${slots <= 4 ? ' ln-roomy' : slots >= 7 ? ' ln-seven' : ''}${readyIds.length ? ' ln-ready' : ''}${full ? ' ln-full' : ''}${now - lnCue.t0 < 2600 ? ' ln-intro' : ''}${cue ? ' has-cue' : ''}`;
   window.__lanternCue = { ready: readyIds.length > 0, full, armed: !!R.activeAbility, intro: now - lnCue.t0 < 2600, cue: !!cue };
   const ago = ms => `animation-delay:-${(Math.max(0, ms) / 1000).toFixed(2)}s`;   // in s, so setHtml's PHASE_RE ignores it (in ms it rebuilt the deck on every render while a cue showed)
   const coalitionAlly = coalitionAllyInfo(R);
@@ -5986,10 +5996,10 @@ function renderRaidBottomDeck() {
   setHtml('rightconsole', `<div class="cmd-grid-box lantern-deck${deckCls}" style="--n:${R.clockOn && R.status === 'active' ? Math.max(1, info.unlocked.length) : slots}">
     ${coalitionBtn}
     ${nextOrbit && (R.selAll || !activeSq || activeSq.state !== 'orbit') ? `<button class="btn buy-keys next-ship" data-act="raid_squad" data-id="${nextOrbit.id}">${ico('drone')} Next Dropship (${R.squads.filter(q => q.state === 'orbit').length} ship${R.squads.filter(q => q.state === 'orbit').length === 1 ? '' : 's'} ready${nextCost ? ` · ${nextCost} Power` : ''})</button>` : ''}
-    <div class="ln-head" title="The Lantern: SIGNAL's capital ship, holding station off the battlefield. Its broadcasts spend Signal.">
+    <div class="ln-head" title="The Lantern: SIGNAL's capital ship, holding station off the battlefield. ${dark ? esc(`${dark}: no broadcasts in raids, so Signal has no use here. The Lantern still defends your base.`) : 'Its broadcasts spend Signal.'}">
       <span class="ln-ship" aria-hidden="true"></span><b class="ln-name">${window.SNS_GUIDE_TEXT.lantern.header.split(' · ').map((t, i) => i ? `<span> · ${esc(t)}</span>` : esc(t)).join('')}</b>
       <span class="ln-sig"><b>${Math.floor(sig)}</b>/${maxSig}<small> Signal</small></span>
-      <span class="ln-right">${cue ? `<span class="ln-cue k-${cue.kind}" style="${ago(now - cue.at)}">${esc(cue.text)}</span>` : `<span class="ln-regen">+${regen.toFixed(2)}/s</span>`}</span>
+      <span class="ln-right">${cue ? `<span class="ln-cue k-${cue.kind}" style="${ago(now - cue.at)}">${esc(cue.text)}</span>` : dark ? `<span class="ln-regen">${esc(dark)}: no broadcasts</span>` : `<span class="ln-regen">+${regen.toFixed(2)}/s</span>`}</span>
     </div>
     <div class="sigmeter" title="Signal refills over time: faster for every Static Mast down${bcOpen('beacon') ? ' and every Relay Beacon standing' : ''}. It glows while a broadcast is affordable. Raise the maximum in the Workshop: Signal Reserve and Lantern Antenna." style="${pulsePhase()}">${cells}${armedAb && bcCost(R, armedAb.id) <= maxSig ? `<b class="sig-cost${sig < bcCost(R, armedAb.id) ? ' short' : ''}" style="left:${(100 * bcCost(R, armedAb.id) / maxSig).toFixed(2)}%${sig < bcCost(R, armedAb.id) ? `;animation-delay:-${((performance.now() % 1000) / 1000).toFixed(2)}s` : ''}" title="${esc(`${armedAb.name} costs ${bcCost(R, armedAb.id)} Signal`)}"></b>` : ''}</div>
     <div class="bc-grid">${bcBtns}${nextSlot}</div>
@@ -6002,7 +6012,7 @@ let bcChargeWas = '';   // the broadcast that was armed and charging at the last
 const coolWas = new Map();
 function readyPing(key, cooling, mine) { const was = coolWas.get(key); coolWas.set(key, !!cooling); if (was && !cooling && mine) SFX.play('ready'); }
 const bcDenyAt = {};    // when a click on the field was refused for want of Signal (a quicker red flash on that card)
-const BC_SHORT = { spike: 'Spike', beacon: 'Beacon', blackout: 'Blackout', overclock: 'Surge', hijack: 'Hijack', wave: 'Barrage' };
+const BC_SHORT = { spike: 'Spike', medkit: 'Medkit', beacon: 'Beacon', blackout: 'Blackout', overclock: 'Surge', hijack: 'Hijack', wave: 'Barrage' };
 // The Lantern's cue line: one short prompt at a time, for a few seconds, only when it is worth a glance
 const lnCue = { R: null, t0: -1e9, id: '', key: '', text: '', kind: '', at: 0, until: 0, prio: -1, last: {}, ready: [], uses: 0, castAt: -1e9, clock: false };
 function lanternCue(R, info, readyIds, sig, maxSig, now) {
@@ -6064,6 +6074,7 @@ function lanternCue(R, info, readyIds, sig, maxSig, now) {
     else if (purgeUp && rdy('blackout')) cand.push({ key: 'purgeB', id: 'blackout', kind: 'counter', prio: 3, gap: 30000, ms: 4200, text: `${B.blackout.name} the purge team${key('blackout')} · stuns it 5 s${R.uplink.foes ? ' · unstalls the ring' : ''}` });
     if (jammed && rdy('blackout')) cand.push({ key: 'jam', id: 'blackout', kind: 'counter', prio: 2, gap: 30000, text: `Squads jammed · ${B.blackout.name}${key('blackout')} cuts through` });
     else if (jammed && rdy('beacon')) cand.push({ key: 'jam', id: 'beacon', kind: 'counter', prio: 2, gap: 30000, text: `Squads jammed · ${B.beacon.name}${key('beacon')} eats static` });
+    if (rdy('medkit') && now - (C.last.hurt || -1e9) > 30000) { const at = hurtSpot(R); if (at) cand.push({ key: 'hurt', id: 'medkit', kind: 'counter', prio: 2, gap: 30000, text: `Squads hurt · ${B.medkit.name} heals them${key('medkit')}` }); }
     if (sig >= maxSig - 0.05 && readyIds.length) {
       const best = readyIds.slice().sort((a, b) => bcCost(R, b) - bcCost(R, a))[0];
       cand.push({ key: 'full', id: best, kind: 'full', prio: 1, gap: 25000, text: `Signal full · fire ${B[best].name}${key(best)}` });
@@ -6082,6 +6093,19 @@ function lanternCue(R, info, readyIds, sig, maxSig, now) {
     break;
   }
   return C.until > now && R.status === 'active' ? { id: C.id, text: C.text, kind: C.kind, at: C.at } : null;
+}
+// Where a Medkit would do the most: a circle on clear ground with at least two troopers below 65% health and a whole trooper's health
+// missing between them; null when there is none
+function hurtSpot(R) {
+  const r = SNS.BROADCASTS.medkit.radius, all = R.squads.flatMap(q => q.state === 'deployed' ? q.members.filter(m => m.hp > 0) : []);
+  let best = null, most = 1;
+  for (const o of all) {
+    if (!(o.hp < o.maxHp * 0.65) || o.jammed) continue;
+    let lost = 0, low = 0;
+    for (const m of all) if (Math.hypot(m.x - o.x, m.y - o.y) <= r) { const f = m.hp / m.maxHp; lost += 1 - f; if (f < 0.65) low++; }
+    if (low >= 2 && lost > most) { most = lost; best = o; }
+  }
+  return best;
 }
 // Pulsing buttons get re-rendered often; a negative delay locked to the wall clock keeps their glow in phase
 function pulsePhase() { return `animation-delay:-${((performance.now() % 1600) / 1000).toFixed(2)}s`; }
@@ -6498,7 +6522,8 @@ function reconHtml(c) {
 function barracksShip() {
   const ships = S.dropships;
   if (selShipSlot != null && ships[selShipSlot]) return ships[selShipSlot];
-  return ships.find(d => SNS.squadMissing(S, d) && SNS.total(SNS.squadMissing(S, d)) > 0) || ships[0];
+  const fly = flyShips();   // a benched ship only when the player picks it
+  return fly.find(d => SNS.squadMissing(S, d) && SNS.total(SNS.squadMissing(S, d)) > 0) || fly[0] || ships[0];
 }
 function shortShip(ds) { return ds.name.replace('Dropship ', ''); }
 // Veterancy (rules: VET_TUNE, 6 Dec 2026): a ship earns a star (up to 3) with each clean win and loses one when its squad
@@ -6518,27 +6543,34 @@ function stripPanelHtml() {
   const wait = I.queue.map((q, i) => `<span class="strip-q">${nm(q)}${q.wait ? ' (waits until you can pay)' : I.full ? ' (waits for a Hauler)' : ''} <button class="btn" data-act="strip_cancel_q" data-i="${i}" aria-label="Cancel" style="min-height:var(--tap);padding:0 7px">✕</button></span>`).join(' ');
   return `<div class="strip-note small">${act || 'Waiting for the strip.'}${wait ? ` <span class="mute">· Queued (${I.room} free):</span> ${wait}` : ''}</div>`;
 }
-function seatUpTxt(ds) { const l = ds.lvl || 1, g = Math.max(1, ((SNS.SHIP_SEATS || [])[l + 1] || 0) - ((SNS.SHIP_SEATS || [])[l] || 0)); return `+${g} seat${g === 1 ? '' : 's'}`; }
+function seatUpTxt(ds) { const g = Math.max(1, seatGain(ds)); return `+${g} seat${g === 1 ? '' : 's'}`; }
 // The Dropship Strip's ship list (7 Dec 2026 redesign: the old picker cut names short and hid what a level gives). One
 // row a ship, for any fleet up to SNS.MAX_DROPSHIPS: its level, seats and veteran stars now, what the next level gives,
 // and one Upgrade button. Two columns on a wide console, one on a phone.
 function shipListHtml() {
   const on = selShipSlot != null ? S.dropships.find(d => d.slot === selShipSlot) || S.dropships[selShipSlot] : null;
   const rows = S.dropships.map(ds => {
-    const lv = ds.lvl || 1, cap = SNS.shipCap(ds), filled = SNS.seatsOf(ds.units), up = SNS.dropshipUpgradeCost(ds);
+    const lv = ds.lvl || 1, cap = SNS.shipCap(ds), filled = SNS.seatsOf(ds.units), up = SNS.dropshipUpgradeCost(ds, S);
+    const off = SNS.benched ? SNS.benched(S, ds) : '', flies = !off && oneFlies();   // Dead Air: one ship flies, the rest wait here
     const qIdx = (SNS.stripQueue(S) || []).findIndex(q => q.kind === 'refit' && q.shipId === ds.id);
     if (ds.job) {
       const build = ds.job.kind === 'build';
       const fq = typeof SNS.stripFinishQuote === 'function' ? SNS.stripFinishQuote(S, ds.id) : null;
       return `<div class="ds-row on job">
       <div class="ds-main"><div class="ds-top"><b>${esc(shortShip(ds))}</b><span class="ds-lv">${build ? 'New' : `Lv.${lv} → ${ds.job.toLvl}`}</span></div>
-        <div class="ds-eff"><b data-jt="${esc(ds.id)}" data-full="1">${esc(jobLine(ds))}</b><span class="mute"> · ${build ? jobStage(SNS.jobFrac(ds)) : `${cap} seats until it is done`}</span></div>
+        <div class="ds-eff"><b data-jt="${esc(ds.id)}" data-full="1">${esc(jobLine(ds))}</b><span class="mute"> · ${off ? `Benched by ${esc(off)}` : build ? jobStage(SNS.jobFrac(ds)) : `${cap} seats until it is done`}</span></div>
         <span class="jbar"><i data-jb="${esc(ds.id)}" style="width:${(SNS.jobFrac(ds) * 100).toFixed(1)}%"></i></span></div>
       <div class="ds-acts">${fq && fq.price > 0 ? `<button class="btn ${fq.ok ? 'buy' : ''} ds-buy ds-fill" data-act="strip_finish" data-id="${esc(ds.id)}" ${fq.ok ? '' : 'disabled'} title="${esc(`Finish this ${build ? 'build' : 'refit'} immediately for ${fmt(fq.price)} Beryl.`)}">Finish<span class="cost">${ico('keys')}${fmt(fq.price)}</span></button>` : ''}<button class="btn ds-buy" data-act="strip_cancel" data-id="${esc(ds.id)}" title="Stop the ${build ? 'build' : 'refit'}: the full cost comes back${build ? ' and the ship is removed' : ' and the ship stays at its old level'}.">Cancel<span class="cost">full refund</span></button></div>
     </div>`;
     }
     const next = up ? SNS.seatsAt(ds, lv + 1) : null, ok = !!up && SNS.canAfford(S, up) && qIdx < 0;
-    const gainSeats = up && next ? Math.max(1, next - cap) : 0;
+    const gainSeats = up && next ? Math.max(ds.air ? 0 : 1, next - cap) : 0;
+    if (off) return `<div class="ds-row benched${ds === on ? ' on' : ''}">
+      <div class="ds-main"><div class="ds-top"><b>${esc(shortShip(ds))}</b>${vetHtml(shipVetOf(ds), true)}<span class="ds-lv">Lv.${lv}</span></div>
+        <div class="ds-eff"><b>Benched by ${esc(off)}</b><span class="mute ds-ab"> · ${filled} aboard, safe</span></div></div>
+      <div class="ds-acts"><button class="btn ds-buy" data-act="ship_fly" data-id="${esc(ds.id)}" title="${esc(`${ds.name} flies in your raids instead. The ship that flies now waits on the strip, safe.`)}">Fly this one<span class="cost">free</span></button>${qIdx >= 0 ? `<button class="btn ds-buy ds-side" data-act="strip_cancel_q" data-i="${qIdx}" title="Waiting on the strip. It is paid when it starts. Tap to take it off the queue.">Queued<span class="cost">tap to cancel</span></button>`
+        : up ? `<button class="btn ds-buy ds-side" data-act="ship_upgrade" data-id="${esc(ds.id)}" title="${esc(`${ds.name}, Lv.${lv} → Lv.${lv + 1}. It stays benched: the new seats count when it flies.`)}">Upgrade Lv.${lv + 1}<span class="cost">${ok ? costStr(up) : costNeed(up)}</span></button>` : ''}</div>
+    </div>`;
     const dq = up && qIdx < 0 && typeof SNS.dropshipUpgradeQuote === 'function' ? SNS.dropshipUpgradeQuote(S, ds.id) : null;
     const fillQ = up && !ok && qIdx < 0 ? SNS.shortfallQuote(S, up) : null;
     const hasFill = !!(fillQ && Object.keys(fillQ.missing).length && fillQ.beryl > 0);
@@ -6548,8 +6580,8 @@ function shipListHtml() {
       : `${ds.name} is at its top level: ${cap} seats.`;
     const refitSecs = up ? fmtT(SNS.stripRefitSecs(S, ds)) : '';
     return `<div class="ds-row${ds === on ? ' on' : ''}${ok ? ' afford' : ''}${up ? '' : ' maxed'}">
-      <div class="ds-main"><div class="ds-top"><b>${esc(shortShip(ds))}</b>${vetHtml(shipVetOf(ds), true)}<span class="ds-lv">Lv.${lv}</span></div>
-        <div class="ds-eff">${up ? `<b>${cap}</b><span class="ds-to"> → ${next} seats</span>` : `<b>${cap} seats</b> · max level`}<span class="mute ds-ab"> · ${filled} aboard</span></div></div>
+      <div class="ds-main"><div class="ds-top"><b>${esc(shortShip(ds))}</b>${vetHtml(shipVetOf(ds), true)}<span class="ds-lv">Lv.${lv}</span>${flies ? (fl => `<span class="chip gd" title="${esc(fl > lv ? `${fwName()}: the one Dropship that flies counts as ${ds.air || 0} levels higher, up to Lv.${SNS.MAX_SHIP_LVL}.` : `${fwName()}: the one Dropship that flies in this run.`)}">${fl > lv ? `Flies as Lv.${fl}` : 'Flies'}</span>`)(SNS.flyLvl(ds)) : ''}</div>
+        <div class="ds-eff">${!up ? `<b>${cap} seats</b> · max level` : gainSeats > 0 ? `<b>${cap}</b><span class="ds-to"> → ${next} seats</span>` : `<b>${cap} seats</b> · more in your next run`}<span class="mute ds-ab"> · ${filled} aboard</span></div></div>
       ${qIdx >= 0 ? `<button class="btn ds-buy" data-act="strip_cancel_q" data-i="${qIdx}" title="Waiting on the strip. It is paid when it starts. Tap to take it off the queue.">Queued<span class="cost">tap to cancel</span></button>`
         : up ? `<div class="ds-acts"><button class="btn ${ok ? 'buy' : ''} ds-buy" data-act="ship_upgrade" data-id="${esc(ds.id)}" title="${esc(tip + ' Takes ' + SNS.fmtSecs(SNS.stripRefitSecs(S, ds)) + ' on the strip.')}">Upgrade Lv.${lv + 1}<span class="cost">${ok ? costStr(up) : costNeed(up)} · ${esc(refitSecs)}</span></button>${hasFill ? `<button class="btn ds-buy ds-fill" data-act="ship_upgrade" data-id="${esc(ds.id)}" title="${esc(`Cover missing resources with ${fmt(fillQ.beryl)} Beryl to upgrade ${ds.name} to Lv.${lv + 1} (${cap} → ${next} seats). Paid only when you confirm.`)}">Fill<span class="cost">${ico('keys')}${fmt(fillQ.beryl)}</span></button>` : showDirectBeryl ? `<button class="btn ds-buy ds-fill" data-act="ship_upgrade_beryl" data-id="${esc(ds.id)}" title="${esc(`Upgrade ${ds.name} to Lv.${lv + 1} using ${fmt(dq.directBeryl)} Beryl directly without spending Alloy or Power.`)}">Beryl<span class="cost">${ico('keys')}${fmt(dq.directBeryl)}</span></button>` : ''}</div>`
         : `<span class="chip gd ds-max" title="${esc(tip)}">✓ Max</span>`}
@@ -6557,14 +6589,14 @@ function shipListHtml() {
   }).join('');
   const per = Math.round(((SNS.VET_TUNE || {}).per || 0.04) * 100);
   const note = `Upgrade ships for more troop seats${typeof SNS.shipVet === 'function' ? `. ★ adds +${per}% HP & DMG per clean win` : ''}. A build or refit takes that ship out of service until done. Pick squad loadouts in Barracks.`;
-  return `<div class="ds-hd">${uiTipHtml('Capacity & veterancy', esc(note))}</div>${stripPanelHtml()}<div class="ds-list">${rows}</div>`;
+  return `<div class="ds-hd">${uiTipHtml('Capacity & veterancy', esc(note))}</div>${oneFlies() ? `<p class="small fw-loss ds-dark"><b>${esc(fwName())}:</b> one Dropship flies. The others stay here, safe.</p>` : ''}${stripPanelHtml()}<div class="ds-list">${rows}</div>`;
 }
 // What "Upgrade all" buys with the money on hand, in the order the action buys (cheapest first, skipping what is short)
 function shipUpPlan() {
   const left = Object.assign({}, S.res), cost = {}, total = {}, ids = [];
   let n = 0, all = 0;
   const places = SNS.stripInfo(S).places;   // one for each free Hauler, but one Hauler stays on the lodes when it can (1.1.2)
-  const ups = S.dropships.filter(d => !SNS.shipRefitBlock(S, d) && SNS.dropshipUpgradeCost(d)).map(d => ({ id: d.id, c: SNS.dropshipUpgradeCost(d) })).sort((a, b) => costSum(a.c) - costSum(b.c));
+  const ups = upShips().filter(d => !SNS.shipRefitBlock(S, d)).map(d => ({ id: d.id, c: SNS.dropshipUpgradeCost(d, S) })).sort((a, b) => costSum(a.c) - costSum(b.c));
   for (const { id, c } of ups) {
     all++;
     for (const [k, v] of Object.entries(c)) total[k] = (total[k] || 0) + v;
@@ -6574,11 +6606,12 @@ function shipUpPlan() {
   }
   return { n, all, cost, total, ids, places };
 }
-function shipsUpAll() { const cost = {}; let n = 0; for (const d of S.dropships || []) { const c = SNS.dropshipUpgradeCost(d); if (!c) continue; n++; for (const [k, v] of Object.entries(c)) cost[k] = (cost[k] || 0) + v; } return { n, cost }; }
+function shipsUpAll() { const cost = {}; let n = 0; for (const d of S.dropships || []) { const c = SNS.dropshipUpgradeCost(d, S); if (!c) continue; n++; for (const [k, v] of Object.entries(c)) cost[k] = (cost[k] || 0) + v; } return { n, cost }; }
 // What a ship is doing right now, in one word
 function shipState(ds) {
   const cap = SNS.shipCap(ds), aboard = SNS.seatsOf(ds.units);
   if (ds.job) return { label: ds.job.kind === 'build' ? 'BUILDING' : 'REFIT', cls: 'am', aboard, queued: 0, missing: 0, cap };
+  if (SNS.benched && SNS.benched(S, ds)) return { label: 'BENCHED', cls: 'mute', aboard, queued: 0, missing: 0, cap };
   let queued = 0; for (const j of S.queue) if (j.shipId === ds.id) queued++;
   const missing = SNS.total(SNS.squadMissing(S, ds));
   if (SNS.isFull(S, ds)) return { label: 'READY', cls: 'gd', aboard, queued, missing, cap };
@@ -6624,7 +6657,8 @@ function squadTypeHtml(ship) {
   const types = SNS.LOADOUT_ORDER.map(id => {
     const P = SNS.LOADOUT_PRESETS[id], ok = SNS.presetUnlocked(S, id);
     const lead = Object.keys(P.mix).sort((a, b) => P.mix[b] - P.mix[a])[0];
-    const need = !ok && P.req && SNS.RESEARCH_BY_ID[P.req] ? SNS.RESEARCH_BY_ID[P.req].name : '';
+    const need = !ok && P.req && SNS.RESEARCH_BY_ID[P.req] ? SNS.RESEARCH_BY_ID[P.req].name : '', offBy = SNS.presetOff ? SNS.presetOff(S, id) : '';
+    if (offBy) return `<button class="sqtype dark" disabled title="${esc(`${P.name} is off in this run. ${offBy}: no Bulwarks and no Howitzer Walkers.`)}">${esc(P.name)}<small>off in this run</small></button>`;
     return `<button class="sqtype${lo.preset === id ? ' on' : ''}" data-act="squad_preset" data-id="${ship.id}" data-p="${id}" ${ok ? '' : 'disabled'} title="${esc(ok ? (() => { const bill = switchBill(ship, id); return `${P.desc} Picking it trains it right away${bill ? `: ${costPlain(bill)}` : ''}.`; })() : `Research ${need} to unlock`)}">${ok ? art('unit:' + lead, lead, 'xs') : ico('lock')}${esc(P.name)}</button>`;
   }).join('');
   const P = SNS.LOADOUT_PRESETS[lo.preset];
@@ -6640,7 +6674,7 @@ function squadTypeHtml(ship) {
   }
   // Ruling 301: one line per trooper aboard, saying what that unit is for
   const roles = SNS.UNIT_ORDER.filter(u => (SNS.loadoutMix(S, ship) || {})[u]).map(u => `<div class="small sq-role">${ico(u)} <b>${esc(SNS.UNITS[u].name)}</b> <span class="mute">${esc(SNS.UNITS[u].tag || '')}</span></div>`).join('');
-  return `<div class="sqtypes">${types}${lo.preset === 'custom' ? '<button class="sqtype on" disabled>Custom</button>' : ''}</div>${custom}<div class="sq-roles">${roles}</div>`;
+  return `<div class="sqtypes">${types}${lo.preset === 'custom' ? '<button class="sqtype on" disabled>Custom</button>' : ''}</div>${SNS.unitOff(S, 'bulwark') ? `<p class="small fw-loss"><b>${esc(SNS.unitOff(S, 'bulwark'))}:</b> Bulwarks and Howitzers stay home in this run.</p>` : ''}${SNS.benched(S, ship) ? `<p class="small fw-loss"><b>${esc(ship.name)}</b> is benched by ${esc(SNS.benched(S, ship))}. Its squad waits aboard, safe.</p>` : ''}${custom}<div class="sq-roles">${roles}</div>`;
 }
 // The training queue in one bar, with what it is training and for which ship
 // "First losses train twice as fast.": under every wait that has troopers of the first two lost raids in it
@@ -6678,7 +6712,7 @@ function stagePlanHtml(b, P) {
   if (pulseFrom != null && (b.tier || 1) >= pulseFrom && !calm) lines.push(`Then the core's purge pulse hits troopers at its foot${ordersOn() ? ': Move them out of the red ring, then Hold' : ': keep clear of the red ring'}.`);
   // a plated core (sim JOB_TUNE.plateFrom, as startRaid sets R.corePlate; 7 Dec 2026, playtests: Voltaic never said so)
   const JT = SNS.JOB_TUNE;
-  if (JT && !b.test && !calm && (b.tier || 1) >= JT.plateFrom) lines.push(`The core is plated: ranged fire and broadcasts do ${Math.round(JT.plate * 100)}% of their damage, Breakers in melee and Breach Charges the full amount.`);
+  if (JT && !b.test && !calm && (b.tier || 1) >= JT.plateFrom) lines.push(`The core is plated: ranged fire ${castDark() ? 'does' : 'and broadcasts do'} ${Math.round(JT.plate * 100)}% of ${castDark() ? 'its' : 'their'} damage, Breakers in melee and Breach Charges the full amount.`);
   // the stage teams this base sends, with their answer (7 Dec 2026, playtests: a purge team wiped squads nobody had told
   // about it). Sized to the fleet as it stands (sim stageTeamPlan, as at launch).
   const T = calm ? null : stageTeamsFor(b), fr = SNS.FACTION_RESPONSE && SNS.FACTION_RESPONSE[b.faction];
@@ -6777,7 +6811,7 @@ function renderWorldPanel(c) {
         <details class="wp-details" data-wpd="${esc(b.id)}"${wpDetOpen[b.id] ? ' open' : ''}>
           <summary>Details <span class="mute" aria-hidden="true">▾</span></summary>
           ${!b.test && !b.cleared && wasHeld(b) ? `<div class="small echo-held" title="SIGNAL brought this base online in an earlier run, so its wall stays broken: it keeps its Mk without the extra wall HP and damage.">${ico('good')} Wall broken: SIGNAL held this base before</div>` : ''}
-          <p class="small mute" style="margin:0 0 8px">${esc(b.region)} · ${esc(b.desc)}</p>
+          <p class="small mute" style="margin:0 0 8px">${esc(b.region)} · ${esc(runTxt(b.desc))}</p>
           ${b.test || b.cleared ? '' : bandHtml(b)}
           ${nb && times ? `<div class="small mute" style="margin:0 0 8px">Signal Node bonus active ×${SNS.liberationFrac(times).toFixed(2)} (overwritten ${times}×)</div>` : ''}
           ${nb && !times ? '<div class="small mute" style="margin:0 0 8px">Signal Node bonus: for this run, once online</div>' : ''}
@@ -6848,14 +6882,14 @@ const fuelItem = id => SNS.BASE_ENGINES[id].fuelName.replace(/^(Add|Inject|Feed|
 const fuelPer = id => Math.round(SNS.fuelPerNext(S, id) * 1000) / 10;   // what the next fuel adds
 // What an engine gives right now (the numbers the nodes used to carry)
 function engGives(id) {
-  const l = S.engines[id].lvl, pc = Math.round(SNS.enginePer(S, id) * l * 100), amp = 1 + 0.1 * SNS.tuneLvl(S, id, 'amp');
+  const l = SNS.engineEff(S.engines[id]), pc = Math.round(SNS.enginePer(S, id) * l * 100), amp = 1 + 0.1 * SNS.tuneLvl(S, id, 'amp');
   switch (id) {
     case 'smelter': return `+${pc}% Alloy · +${Math.round(l * 6 * amp)}% training speed`;
     case 'grid': return `+${pc}% Power · +${Math.round(l * 8 * amp)}% Data`;
     case 'drill': return `+${pc}% squad HP & damage`;
     case 'decoder': return `+${pc}% raid loot & Data`;
     case 'press': return `+${pc}% Salvage`;
-    case 'array': return `+${pc}% Lantern charging · ${strikeTxt(l)} Spike and Barrage damage · +${Math.floor(l / 5)} maximum Signal`;
+    case 'array': return `+${pc}% Lantern charging · ${strikeTxt(l)} Spike and Barrage damage and Medkit healing · +${Math.floor(l / 5)} maximum Signal`;
   }
   return '';
 }
@@ -6942,12 +6976,12 @@ function sPipeline(c) {
   } else {
     const id = SNS.BASE_ENGINES[selPipe] ? selPipe : 'smelter';
     const E = SNS.BASE_ENGINES[id], eng = S.engines[id];
-    const need = SNS.engineNeed(id, eng.lvl), rate = SNS.engineRate(S, id);
+    const need = SNS.engineNeedNow(S, id), rate = SNS.engineRate(S, id);
     const fN = pickBuyN(SNS.maxEngineFuel(S, id)), cost = SNS.engineFuelCost(S, id, fN);
     const unlocked = engOn(id), ok = unlocked && SNS.canAfford(S, cost), m10 = (Math.floor(eng.lvl / 10) + 1) * 10;
     insp = `<div class="pi-top">${head(E.kind, esc(E.name), `Lv.${eng.lvl} ${pipeQBtn}`)}
       <p class="pi-what">${esc(PIPE_WHAT[id])}.</p></div>
-      <p class="small mute">Levels up on its own, even offline, or a Hauler can build the next level. Each fuel adds a bonus for good and fills the bar faster.</p>
+      <p class="small mute">Levels up on its own, even offline, or a Hauler can build the next level: that one gives double, and its price holds until your income doubles. Each fuel adds a bonus for good and fills the bar faster.</p>
       ${meter(E.kind, unlocked ? eng.xp / need : 0, unlocked ? `${fmt(eng.xp)} / ${fmt(need)} (+${fmt(rate)}/s)` : engineLockText(id), 'eng_' + id + '_insp')}
       <div class="card s-${E.kind}" style="margin-top:10px">
         <div class="kv"><span>Gives now</span><span style="text-align:right;color:#6ee7b7">${engGives(id)}</span></div>
@@ -6982,7 +7016,7 @@ function sPipeline(c) {
   // an engine: name and level, the bar to its next level, one plain line; the numbers sit in its tooltip and details
   const engNode = (id, kind, icon) => {
     const E = SNS.BASE_ENGINES[id], eng = S.engines[id], on = engOn(id);
-    const need = SNS.engineNeed(id, eng.lvl), rate = on ? SNS.engineRate(S, id) : 0, frac = on ? eng.xp / need : 0;
+    const need = SNS.engineNeedNow(S, id), rate = on ? SNS.engineRate(S, id) : 0, frac = on ? eng.xp / need : 0;
     const eta = rate > 1e-4 ? fmtT(Math.max(0, (need - eng.xp) / rate)) : '';
     const tip = on ? `${E.name}: ${engGives(id)} now. Fills at +${fmt(rate)}/s${eta ? `, next level in ${eta}` : ''}.` : `${E.name}: ${engineLockText(id)}.`;
     return `<div class="pipe-node n-${kind}${sel(id)}${on ? '' : ' off'}" data-act="pick_pipe" data-id="${id}" title="${esc(tip)}">
@@ -7616,7 +7650,7 @@ function sDome(c) {
       <p class="small">Compost the Dome to bank its strains as <b>Genome</b>: strain levels, Biomass and Dome upgrades reset, beds stay. You need ${SNS.COMPOST_MIN_RANKS || 30} strain levels to start; more levels pay more, and so does a longer wait since your last Compost.</p>
       <div class="small compost-mat" style="margin:0 0 8px;color:var(--good)">Maturity bonus: +${Math.floor((SNS.compostMaturity(S) - 1) * 100)}% · max +100% at 24h</div>
       <button class="btn ${gain > 0 ? 'buy-data' : ''}" style="width:100%" data-act="dome_compost" ${gain > 0 ? '' : 'disabled'}>${confirm === 'dome_compost' ? `Tap again: compost for ${gain} Genome` : gain > 0 ? `Compost now: +${gain} ${ico('genome')} Genome` : `Need ${Math.max(1, (SNS.COMPOST_MIN_RANKS || 30) - tr + 2 * SNS.STRAIN_ORDER.length * (D.seed.memory || 0))} more strain levels`}</button>
-      <div class="kv small" style="margin-top:6px"><span>Genetic Archive (every Genome ever earned)</span><span style="color:var(--good)">+${fmtPct(SNS.GENOME_PER * D.genomeTotal)} Alloy, Power, Data</span></div>
+      <div class="kv small" style="margin-top:6px"><span>Genetic Archive (every Genome ever earned)</span><span style="color:var(--good)">+${fmtPct(SNS.genomePer(S) * D.genomeTotal)} Alloy, Power, Data</span></div>
       ${upLink('seed')}
       <p class="small mute">The Dome grows offline and is kept through Rollback. Glass Orchard expeditions bring back Biomass.</p>
     </div>
@@ -7806,7 +7840,7 @@ function sSideLeadsHtml() {
     const id = ld.id || ld.key;
     const st = state[id] || {};
     const done = !!(st.done || st.ready || (typeof SNS.sideLeadReady === 'function' && SNS.sideLeadReady(S, id)));
-    const stages = Array.isArray(ld.stages) ? ld.stages : [];
+    const stages = Array.isArray(ld.stages) ? ld.stages : [], waits = !done && !isClaimed && SNS.sideLeadWaits ? SNS.sideLeadWaits(S, id) : '';
     const stIdx = Math.min(st.stage || 0, Math.max(0, stages.length - 1));
     const curStage = stages[stIdx] || null;
     const goal = curStage ? curStage.goal : (ld.need || 0);
@@ -7821,8 +7855,9 @@ function sSideLeadsHtml() {
       <div class="row sp"><b>${esc(ld.title || ld.name || id)}</b><span class="chip ${isClaimed ? 'gd' : done ? 'or' : ''}">${esc(prog)}</span></div>
       ${summary ? `<div class="small mute">${esc(summary)}</div>` : ''}
       ${!done && !isClaimed && curStage && curStage.desc ? `<div class="lead-obj">${esc(curStage.desc)}</div>` : ''}
+      ${waits ? `<div class="small fw-loss">${esc(waits)}</div>` : ''}
       ${rewardLine ? `<div class="small" style="color:var(--good)">Reward: ${esc(rewardLine)}</div>` : ''}
-      ${!isClaimed ? `<button class="btn sm ${done ? 'buy' : ''}" data-act="claim_side_lead" data-id="${esc(id)}" ${done ? '' : 'disabled'} style="align-self:flex-start;min-height:var(--tap)">${done ? 'Claim Lead' : 'In progress'}</button>` : ''}
+      ${!isClaimed ? `<button class="btn sm ${done ? 'buy' : ''}" data-act="claim_side_lead" data-id="${esc(id)}" ${done ? '' : 'disabled'} style="align-self:flex-start;min-height:var(--tap)">${done ? 'Claim Lead' : waits ? 'Waiting' : 'In progress'}</button>` : ''}
     </div>`;
   };
   const cards = shown.map(ld => renderCard(ld, false)).join('');
@@ -8060,8 +8095,8 @@ function sHandover() {
 function dualCoreHtml(v) {
   const d = v.dual, fwName = id => (SNS.BUILDS && SNS.BUILDS[id] && SNS.BUILDS[id].name) || id, sec = d.options.find(o => o.id === d.secondary && !o.primary), own = sec && window.SNS_INTERCONNECT.FIRMWARE[sec.id].ruleText;
   return `<div class="db-ctl" role="group" aria-label="Second firmware"><span class="mute small">Second firmware (60%): your Rollback firmware is ${esc(fwName(d.primary))} at 100%.</span>
-    <button class="btn sm${d.secondary ? '' : ' primary'}" data-act="cl_fw" data-id="" aria-pressed="${!d.secondary}">None</button>${d.options.map(o => `<button class="btn sm${d.secondary === o.id ? ' primary' : ''}" data-act="cl_fw" data-id="${o.id}" ${o.primary ? 'disabled title="Already your main firmware"' : ''} aria-pressed="${d.secondary === o.id}">${esc(o.name)}</button>`).join('')}</div>
-    ${sec ? `<div class="small mute"><b>${esc(sec.name)} as the second firmware:</b> ${esc(sec.effects.join('. '))}.${own ? ` ${esc(own)} only comes with it as your Rollback firmware.` : ''}</div>` : ''}`;
+    <button class="btn sm${d.secondary ? '' : ' primary'}" data-act="cl_fw" data-id="" aria-pressed="${!d.secondary}">None</button>${d.options.map(o => `<button class="btn sm${d.secondary === o.id ? ' primary' : ''}" data-act="cl_fw" data-id="${o.id}" ${o.primary ? 'disabled title="Already your main firmware"' : o.limit ? `title="${esc(o.limit)}"` : ''} aria-pressed="${d.secondary === o.id}">${esc(o.name)}</button>`).join('')}</div>
+    ${sec ? `<div class="small mute"><b>${esc(sec.name)} as the second firmware:</b> ${esc(sec.effects.join('. '))}.${own ? ` ${esc(own)} only comes with it as your Rollback firmware.` : ''}</div>${sec.limit ? `<div class="small fw-loss">${esc(sec.limit)}</div>` : ''}` : ''}`;
 }
 function sCarrier() {
   const v = SNS.w5call('carrierView', S);
@@ -8158,7 +8193,7 @@ const HELP = [
     <li><b>Squad Drill</b>: +4.5% squad HP & damage per level.</li>
     <li><b>Signal Decoder</b>: +12% raid loot & Data per level.</li>
     <li><b>Scrap Press</b> (fed by the Squad Drill and Decoder levels): +12% Salvage per level.</li>
-    <li><b>Lantern Array</b> (fed by the Scrap Press): +4% Lantern charging and ${strikeTxt(1)} Spike and Barrage damage per level, and +1 maximum Signal every 5 levels. Past Lv.${SNS.BCAST_ARRAY.full} a level adds ${+(SNS.BCAST_ARRAY.late * 100).toFixed(1)}% damage, up to +${Math.round(SNS.BCAST_ARRAY.max * 100)}% in all. It is the level of the Lantern over your Dropship Strip.</li></ul>
+    <li><b>Lantern Array</b> (fed by the Scrap Press): +4% Lantern charging and ${strikeTxt(1)} Spike and Barrage damage and Medkit healing per level, and +1 maximum Signal every 5 levels. Past Lv.${SNS.BCAST_ARRAY.full} a level adds ${+(SNS.BCAST_ARRAY.late * 100).toFixed(1)}%, up to +${Math.round(SNS.BCAST_ARRAY.max * 100)}% in all. It is the level of the Lantern over your Dropship Strip.</li></ul>
     <p><b>Tuning</b>: pick an engine on the Pipeline screen to upgrade it. <b>Throughput</b> (from Lv.3) fills it faster, <b>Catalysis</b> (Lv.5) strengthens every fuel boost, and <b>Amplifier</b> (Lv.10) raises the bonus each level gives. Tuning resets on Rollback.</p>
     <p><b>Fuel</b> (Catalyst, Coolant, Training Gear, Data Pack) gives an <b>instant permanent bonus</b> and fills its engine faster. The Workshop's <b>Auto-Feeder</b> adds fuel for you.</p>` },
   { k: 'resources', icon: 'alloy', t: 'What each resource is', b: () => `<ul class="help-res">${Object.entries(window.SNS_GUIDE_TEXT.res).map(([k, t]) => `<li>${ico(k)} ${esc(t)}</li>`).join('')}</ul>` },
@@ -8326,7 +8361,8 @@ const HELP = [
   { k: 'command', icon: 'dp', t: 'Rollback & Doctrine', b: () => `
     <p><b>Firmware Rollback</b> restarts the campaign and measures the whole run. <b>Signal Nodes</b> give the XP; building and Pipeline levels, research, your Haulers and peak output, the time the run has lasted and a few other things multiply it. The XP fills your <b>Rollback Rank</b>, which is never lost, and every Rank adds to Alloy and Power, Data and research speed, squad attack and health, Rollback XP, and Salvage and loot.</p>
     <p>A run can roll back once it fills a Rank, or with ${SNS.ROLLBACK_MIN} Signal Nodes online. It pays <b>Doctrine Points</b> (one for each new Rank, plus more from ${SNS.ROLLBACK_MIN} Nodes up), which buy permanent upgrades (Legacy › Doctrine). From ${SNS.ROLLBACK_MIN} Nodes it is a <b>full Rollback</b>: <b>+${Math.round(SNS.ROLLBACK_PER * 100)}% Alloy, Power and Data</b> for good, and some counts unlock milestones. The Firmware that ran gains Mastery.</p>
-    <p>Before you roll back, pick the <b>Firmware</b> for the next run: one job the whole run is better at. None has a penalty; what you give up is the other jobs. Standard does a little of everything. Some firmwares appear once you have used what they are about.</p>
+    <p>Before you roll back, pick the <b>Firmware</b> for the next run: one job the whole run is better at. None of them has a penalty; what you give up is the other jobs. Standard does a little of everything. Some firmwares appear once you have used what they are about.</p>${fwInfo().redlines.length ? `
+    <p>A <b>Redline</b> is the exception: it switches something off for the whole run and makes the rest far stronger. Its card says what goes dark before you start. It runs alone, without a Trial, and everything comes back with your next Rollback.</p>` : ''}
     <p>A firmware earns <b>Mastery</b> while it runs. At Mastery Lv 5, 10, 25 and 50 it pays a bonus that stays for good, whichever firmware runs later. One that is far behind your best learns up to ten times as fast, so it pays to change.</p>
     <p><b>Overclock</b> spends Beryl to gain hours of progress at once, limited by the daily Thermal Load. Passive Beryl payouts require elapsed time.</p>` },
   { k: 'controls', icon: 'grid', t: 'Controls', b: () => `
@@ -8335,7 +8371,7 @@ const HELP = [
     <tr><td>Select / inspect</td><td>Left click</td><td>Tap</td></tr>
     <tr><td>Launch squad</td><td>Click the outer ring or a beacon bubble</td><td>Tap the outer ring or a bubble</td></tr>
     <tr><td>Move / focus</td><td>Right click ground / structure</td><td>Tap ground / structure</td></tr>
-    <tr><td>Broadcast</td><td>Q–Y (or click), then left click target</td><td>Tap broadcast, then tap target</td></tr>
+    <tr><td>Broadcast</td><td>Q to U (or click), then left click target</td><td>Tap broadcast, then tap target</td></tr>
     <tr><td>Cancel broadcast</td><td>Right click or Esc</td><td>Tap the broadcast again</td></tr>
     <tr><td>Squads</td><td>1–8 select · A all · F squad skill</td><td>Tap squad cards · tap the skill</td></tr>
     <tr><td>Orders in a raid</td><td>V move · H hold · X retreat</td><td>Tap the order</td></tr>
@@ -8387,18 +8423,20 @@ function sHelp(c) {
 // Trials: restricted restarts with permanent rewards
 function trialsCard() {
   if (!SNS.trialUnlocked(S)) return '';
+  const fwId = rbNext(), fwN = SNS.BUILDS[fwId].name, red = SNS.isRedline(fwId);   // the Trial runs on the firmware picked above
   const rows = SNS.TRIAL_ORDER.map(id => {
-    const T = SNS.TRIALS[id], done = (S.trialsDone || {})[id], run = S.trial === id;
-    const btn = done ? '<span class="chip gd">✓ Cleared</span>'
+    const T = SNS.TRIALS[id], done = (S.trialsDone || {})[id], run = S.trial === id, no = done || run || S.trial ? '' : SNS.trialRefusal(id, fwId);
+    const fits = (T.fits || []).filter(x => SNS.firmwareOpen(S, x)).map(x => SNS.BUILDS[x].name.replace(' Firmware', ''));
+    const btn = no ? `<button class="btn sm" disabled title="${esc(no)}">Not with ${esc(fwN)}</button>` : done ? '<span class="chip gd">✓ Cleared</span>'
       : run ? `<span class="chip am">${S.trialWins || 0}/${T.goal} overwrites</span> <button class="btn sm" data-act="trial_abandon">${confirm === 'trial_abandon' ? 'Tap again' : 'Abandon'}</button>`
       : `<button class="btn sm" data-act="trial_start" data-id="${id}" ${S.trial ? 'disabled' : ''}>${confirm === 'trial_' + id ? 'Tap again: restart now' : 'Start (restarts the run)'}</button>`;
     return `<div class="trow${done ? ' done' : ''}${run ? ' run' : ''}">
-      <div><b>${esc(T.name)}</b> <span class="small mute">· overwrite ${T.goal}</span><div class="small">${esc(T.rule_text)}</div>${run ? '<div class="small mute">Echoes do not count: raid it live.</div>' : ''}<div class="small" style="color:var(--good)">Reward: ${esc(T.reward_text)} (+3 Commendations)</div></div>
+      <div><b>${esc(T.name)}</b> <span class="small mute trow-n">· overwrite ${T.goal}</span><div class="small">${esc(T.rule_text)}</div>${run ? '<div class="small mute">Echoes do not count: raid it live.</div>' : ''}<div class="small" style="color:var(--good)">Reward: ${esc(T.reward_text)} (+3 Commendations)</div>${no && !red ? `<div class="small fw-loss">${esc(no)}</div>` : fits.length && !done && !run ? `<div class="small mute">Good on ${esc(fits.join(' or '))}.</div>` : ''}</div>
       <div class="trow-b">${btn}</div>
     </div>`;
   }).join('');
   return `<div class="card s-keys">${head('trial', 'Trials · restricted runs, permanent rewards', `${Object.keys(S.trialsDone || {}).length}/${SNS.TRIAL_ORDER.length} cleared`)}
-    <div class="small mute" style="margin-bottom:6px">Starting a trial rolls the campaign back (you still get any Doctrine Points it is worth) with the handicap active. Overwrite enough STATIC bases to clear it; the handicap lifts and the reward is yours for good.</div>${rows}</div>`;
+    <div class="small mute" style="margin-bottom:6px">Starting a trial rolls the campaign back (you still get any Doctrine Points it is worth) with the handicap active. Overwrite enough STATIC bases to clear it; the handicap lifts and the reward is yours for good.${S.trial ? '' : ` It runs on the firmware you picked above: <b>${esc(fwN)}</b>.`}</div>${red && !S.trial ? `<div class="small fw-loss" style="margin-bottom:6px">${esc(SNS.trialRefusal(SNS.TRIAL_ORDER[0], fwId))}</div>` : ''}${rows}</div>`;
 }
 // 6. Command: Firmware Rollback in three columns (ruling 473, 1.0.8): the Firmware, the run's worth, and what a Rank pays.
 // Doctrine, Trials, the Standing Order and Overclock stand under them.
@@ -8408,7 +8446,7 @@ const fwInfo = () => window.SNS_INTERCONNECT.firmwareCards(S);   // 1.1.2: every
 // The milestones an older save had already earned when it came to 1.1.2 (S.fw.news), firmware by firmware. Told once.
 function fwNewsHtml(N) {
   const T = window.SNS_INTERCONNECT.FIRMWARE, n = N.earned.length;
-  return `<p>Every firmware now pays the whole account at Mastery Lv 5, 10, 25 and 50, whichever one runs, and none has a penalty any more. Your levels have already earned ${n === 1 ? 'one milestone' : n + ' milestones'}:</p>
+  return `<p>Every firmware now pays the whole account at Mastery Lv 5, 10, 25 and 50, whichever one runs, and the ones you know have no penalty any more. Your levels have already earned ${n === 1 ? 'one milestone' : n + ' milestones'}:</p>
     <ul class="fw-prizes">${N.earned.map(([id, at]) => `<li class="on"><b>${esc(T[id].name)} Lv ${at}</b><span>${esc(upper(T[id].prizes.find(p => p.at === at).text))}</span></li>`).join('')}</ul>
     ${N.kept ? '<p>What your levels paid before this update is kept as well.</p>' : ''}`;
 }
@@ -8442,7 +8480,7 @@ function rbVals(F) {
 }
 // [solid, striped]: once a Rank is already earned, the striped bar is the way to the one after it
 const rbBars = F => (F.ranks ? [0, F.after.xp / F.after.need] : [F.rankXp / F.need, F.after.xp / F.need]);
-const rbSig = () => { const F = SNS.rbFormula(S), C = fwInfo(); return [F.ok, F.ranks, F.dp, F.dpNodes, rbKeepOpen, rbAccOpen, C.recommended, C.cards.map(x => x.id + x.lvl).join(), C.locked.length, !!(S.fw && S.fw.news)].join(':'); };
+const rbSig = () => { const F = SNS.rbFormula(S), C = fwInfo(); return [F.ok, F.ranks, F.dp, F.dpNodes, rbKeepOpen, rbAccOpen, C.recommended, C.cards.concat(C.redlines).map(x => x.id + (x.open ? x.lvl : x.needs.map(n => n.on + n.have))).join(), C.locked.length, domeGrows(), !!(S.fw && S.fw.news)].join(':'); };
 function rbLive() {
   const now = performance.now();
   if (now - rbLiveAt < 500) return;
@@ -8451,17 +8489,31 @@ function rbLive() {
   for (const k in V) setLiveBar(k, 0, V[k]);
   const [held, coming] = rbBars(F);
   setLiveBar('rb_now', held); setLiveBar('rb_next', coming);
-  for (const x of fwInfo().cards) setLiveBar('fw_' + x.id, x.frac, fwXpText(x));
+  for (const x of fwOpenCards()) setLiveBar('fw_' + x.id, x.frac, fwXpText(x));
 }
 const fwXpText = x => `${fmt(Math.floor(x.xp))} / ${fmt(x.need)} XP to Lv ${x.lvl + 1}`;
-// A firmware's card on the Rollback screen. Its exact numbers stand right under it while it is the chosen one.
+const fwOpenCards = (C = fwInfo()) => C.cards.concat(C.redlines.filter(x => x.open));   // every firmware a run can start with, Redlines last
+const domeGrows = () => !!(S.dome && SNS.domeOpen(S) && (S.dome.beds || []).some(b => b.strain));
+// A Redline that is not open yet: what goes dark, and what it still asks for
+function fwShutHtml(x) {
+  return `<div class="fw-card red shut">
+      <span class="rbx-disc">${ico('lock')}</span>
+      <span class="fw-hd"><b>${esc(x.name)}</b><small>opens with</small></span>
+      <ul class="fw-needs">${x.needs.map(n => `<li class="${n.on ? 'on' : ''}"><b>${n.on ? '✓' : '○'}</b><span>${esc(n.text)}${n.have ? ` <i>(${esc(n.have)})</i>` : ''}</span></li>`).join('')}</ul>
+      <span class="fw-line fw-loss">${esc(x.loss)}</span>
+      <span class="fw-say">${esc(x.line)}</span></div>`;
+}
+// A firmware's card on the Rollback screen. Its exact numbers stand right under it while it is the chosen one. A Redline leads with what goes dark.
 function fwCardHtml(x, next, rec) {
+  if (!x.open && x.redline) return fwShutHtml(x);
   const chips = [x.running ? '<i class="run">Running</i>' : '', rec ? '<i class="rec">Recommended</i>' : '', x.catchUp >= 1.5 && x.why !== 'behind' ? `<i>Mastery fills ${Math.round(x.catchUp * 10) / 10}× as fast</i>` : ''].join('');
-  return `<button type="button" class="fw-card${x.standard ? ' std' : ''}${next === x.id ? ' on' : ''}" data-act="fw_pick" data-id="${x.id}" aria-pressed="${next === x.id}" title="${esc(x.effects.join('. '))}">
+  return `<button type="button" class="fw-card${x.standard ? ' std' : ''}${x.redline ? ' red' : ''}${next === x.id ? ' on' : ''}" data-act="fw_pick" data-id="${x.id}" aria-pressed="${next === x.id}" title="${esc(x.effects.join('. '))}">
       <span class="rbx-disc">${ico(x.icon)}</span>
       <span class="fw-hd"><b>${esc(x.name)}</b><small>${esc(x.tag)}</small></span>
       <span class="rbx-lv">Lv ${x.lvl}</span>
+      ${x.loss ? `<span class="fw-line fw-loss">${esc(x.loss)}</span>` : ''}
       <span class="fw-line">${esc(x.line)}</span>
+      ${x.empty && !domeGrows() ? `<span class="fw-line fw-loss">${esc(x.empty)}</span>` : ''}
       <span class="fw-bar" aria-hidden="true"><i data-bar="fw_${x.id}" style="width:${(x.frac * 100).toFixed(2)}%"></i></span>
       <span class="fw-say${x.why === 'next' ? ' near' : ''}">${esc(x.say)}</span>
       ${chips ? `<span class="fw-chips">${chips}</span>` : ''}</button>`;
@@ -8476,7 +8528,8 @@ function fwStay(id) {
 function fwDetailHtml(x) {
   return `<div class="rbx-card fw-detail">
       <div class="rbx-card-h">${ico(x.icon)}<b>${esc(x.name)}</b><span>${x.running ? 'running now' : 'next run'}</span></div>
-      <ul class="fw-eff">${x.effects.map(t => `<li>${esc(t)}</li>`).join('')}</ul>
+      <ul class="fw-eff">${x.loss ? `<li class="fw-loss">${esc(x.loss)}</li>` : ''}${x.effects.concat(x.keeps || []).map(t => `<li>${esc(t)}</li>`).join('')}</ul>
+      ${x.redline ? '<p class="rbx-dim">A Redline runs alone: it takes no Trial. A second firmware from the Carrier Lock can run beside it.</p>' : ''}
       <p class="rbx-dim">${x.slopePct > 0 ? `Mastery Lv ${x.lvl} adds ${esc(x.slope)} while it runs.` : 'Each level of Mastery makes it a little stronger while it runs.'}</p>
       <h4>Yours for good, whichever firmware runs</h4>
       <ul class="fw-prizes">${x.prizes.map(p => `<li class="${p.on ? 'on' : ''}"><b>${p.on ? '✓ ' : ''}Lv ${p.at}</b><span>${esc(upper(p.text))}</span></li>`).join('')}</ul>
@@ -8491,14 +8544,17 @@ function sCommand(c) {
   const rb = S.rollbacks || 0, need = SNS.ROLLBACK_MIN;
   const live = k => `<span data-bartxt="${k}">${V[k]}</span>`;
   const bar = (k, frac) => `data-bar="${k}" style="width:${Math.max(0, Math.min(100, frac * 100)).toFixed(2)}%"`;
-  const fw = fwInfo(), ranNow = fw.cards.find(x => x.id === run), pays = SNS.w5call('rollbackMastery', S, run, true), kept = window.SNS_INTERCONNECT.firmwareKept(S), news = S.fw && S.fw.news && (S.fw.news.earned || []).length ? S.fw.news : null;
+  const fw = fwInfo(), ranNow = fwOpenCards(fw).find(x => x.id === run) || fw.cards[0], pays = SNS.w5call('rollbackMastery', S, run, true), kept = window.SNS_INTERCONNECT.firmwareKept(S), news = S.fw && S.fw.news && (S.fw.news.earned || []).length ? S.fw.news : null;
   const left = `<section class="rbx-col rbx-fw" aria-label="Firmware">
     <h3 class="rbx-h">Firmware for the next run</h3>
     ${fw.waits ? '<p class="rbx-dim">Firmware starts working with your first Rollback. Mastery of Standard already grows.</p>' : ''}
     ${news ? `<div class="rbx-card fw-news"><b>Your levels pay out</b>${fwNewsHtml(news)}<button type="button" class="btn sm" data-act="fw_news">Got it</button></div>` : ''}
     <div class="fw-cards">${fw.cards.map(x => fwCardHtml(x, next, fw.recommended === x.id) + (x.id === next ? fwDetailHtml(x) : '')).join('')}</div>
     ${fw.locked.length ? `<ul class="fw-locked">${fw.locked.map(x => `<li><b>${esc(x.name)}</b> opens when you ${esc(x.text)}.</li>`).join('')}</ul>` : ''}
+    ${fw.redlines.length ? `<h4 class="fw-red-h">Redlines · give one thing up, get far more of another</h4>
+    <div class="fw-cards fw-reds">${fw.redlines.map(x => fwCardHtml(x, next, false) + (x.open && x.id === next ? fwDetailHtml(x) : '')).join('')}</div>` : ''}
   </section>`;
+  const nextLoss = (fw.redlines.find(x => x.open && x.id === next) || {}).loss || '';
 
   const row = (label, detail, value) => `<div class="rbx-row"><span class="rbx-l"><b>${label}</b><small>${live(detail)}</small></span><span class="rbx-v">${live(value)}</span></div>`;
   const trialOn = S.trial && SNS.TRIALS[S.trial];
@@ -8520,7 +8576,7 @@ function sCommand(c) {
         : `To roll back, fill a Rank or bring ${need} Signal Nodes online.`}</p>
     </div>
     <button type="button" class="rbx-medal${F.ok ? ' ready' : ''}${arm ? ' arm' : ''}" data-act="rollback" ${F.ok ? '' : 'disabled'} aria-label="${arm ? 'Tap again to roll back' : 'Roll back'}">${RB_CREST}<span class="rbx-medal-t">${arm ? 'TAP AGAIN' : 'ROLL BACK'}</span><small>${F.ok ? `+${F.dp} DP` : 'not yet'}</small></button>
-    <p class="rbx-next">${arm && trialOn ? `Tap again: this ends the Trial (${S.trialWins || 0}/${SNS.TRIALS[S.trial].goal}).` : arm ? 'Tap again to restart the run.' : `Next run: <b>${esc(SNS.BUILDS[next].name)}</b>`}</p>
+    <p class="rbx-next">${arm && trialOn ? `Tap again: this ends the Trial (${S.trialWins || 0}/${SNS.TRIALS[S.trial].goal}).` : arm ? 'Tap again to restart the run.' : `Next run: <b>${esc(SNS.BUILDS[next].name)}</b>`}</p>${nextLoss ? `<p class="rbx-next fw-loss">${esc(nextLoss)}</p>` : ''}
     <button type="button" class="rbx-fold" data-act="rb_keep" aria-expanded="${rbKeepOpen}"><span>What carries over</span><i>${rbKeepOpen ? '−' : '+'}</i></button>
     ${rbKeepOpen ? `<div class="rbx-foldbody">
       <p><b>Kept.</b> Rollback Rank and XP, Firmware Mastery, Doctrine and DP, Beryl, decoded Intercepts and Decode Charges, Workshop automation, Subroutines${rb + 1 < 3 ? ' (a full Rollback leaves them at 60% of their level until Rollback 3)' : ''}, the Armory, Expeditions, the Dome, Calibration Chambers, Service Record, Commendations and the Archive.</p>
@@ -9185,7 +9241,7 @@ function factionIntelCardHtml(fid) {
   const name = F.name || fid;
   const threatTxt = intel.threat || intel.threatWarning || intel.warning || '';
   const docTxt = intel.doctrine || intel.style || '';
-  const cntTxt = intel.counter || intel.tactic || (intel.counterCard && Array.isArray(intel.counterCard.counters) ? intel.counterCard.counters[0] : '');
+  const cntTxt = [intel.counter, intel.tactic].concat((intel.counterCard && intel.counterCard.counters) || []).map(x => x && runTxt(x)).find(Boolean) || '';   // the first one this run can follow
   const badge = intel.threatLevel || 'Threat Brief';
   return `<div class="fac-intel-card" style="--fc:${col}">
     <div class="fic-head"><span>${ico('threat')} ${esc(name)} · Tactical Intel</span><span class="chip red">${esc(badge)}</span></div>
@@ -9291,8 +9347,8 @@ const BAND_SHORT = { below: 'Easy', even: 'Even fight', above: 'Hard', out: 'Too
 function bayVariantInfo(key) {
   const V = key && SNS.BAY_VARIANTS && SNS.BAY_VARIANTS[key];
   if (!V || !V.name) return null;
-  const hint = String(V.hint || '');
-  return { key, name: V.name, hint, short: hint.split(':').pop().trim() || hint, counter: String(V.counter || hint) };
+  const hint = String(runTxt(V.hint || ''));
+  return { key, name: V.name, hint, short: hint.split(':').pop().trim() || hint, counter: String(runTxt(V.counter) || hint) };
 }
 // The warded heart (sim WARD_TUNE, 7 Dec 2026): an alien capital's heart takes no damage until a Lantern broadcast reaches
 // it (crackWard: a Signal Spike or Barrage that hits it, or a Blackout over it). A row on the Star Chart card, a chip
@@ -9316,7 +9372,7 @@ function bandHtml(base) {
   const ab = r.abilityBand && BAND_TXT[r.abilityBand] ? r.abilityBand : null;
   // 7 Dec 2026 (playtests: "Out of reach" sat beside "With skills and broadcasts: Below you" with nothing between them):
   // the chip is autopilot's estimate, this line is the player's own, and when they differ it says what makes the gap
-  const play = steerLine(base, r, ab) || (r.band === 'below' ? '' : 'Squad skills and broadcasts usually make it one step easier.');
+  const play = steerLine(base, r, ab) || (r.band === 'below' || castDark() ? '' : 'Squad skills and broadcasts usually make it one step easier.');
   // The Quota response (6 Dec 2026): said once, up top. When the sim's why already is the response sentence it moves
   // into the red row instead of repeating under the chip; a 'below' read keeps its own why and gets the generic row.
   const respWhy = !!r.response && /Reprint Bay/i.test(why);
@@ -9324,7 +9380,7 @@ function bandHtml(base) {
   const dl = r.response && typeof SNS.responseDelay === 'function' ? SNS.responseDelay(nBays) : null;
   const resp = !r.response ? '' : `<div class="small band-resp">${ico('threat')}<span><b>Quota response.</b> ${respWhy
     ? esc(why).replace('response team', '<b>response team</b>')
-    : `Answers with a <b>response team</b> sized to your fleet${dl != null ? ` ${dl} s after your first drop or broadcast` : ''} unless its Reprint Bay${nBays > 1 ? 's fall' : ' falls'} first.`}${bcOpen('blackout') ? ' Blackout holds the print.' : ''}</span></div>`;
+    : `Answers with a <b>response team</b> sized to your fleet${dl != null ? ` ${dl} s after your first drop${castDark() ? '' : ' or broadcast'}` : ''} unless its Reprint Bay${nBays > 1 ? 's fall' : ' falls'} first.`}${bcOpen('blackout') ? ' Blackout holds the print.' : ''}</span></div>`;
   const bay = BV ? `<div class="small band-bay"><b>${esc(BV.name)}</b><span>${esc(BV.counter)}</span></div>` : '';
   // the warded heart (sim WARD_TUNE, 7 Dec 2026): a row of its own, so the chip's reason only says what it means for autopilot
   const ward = r.ward ? wardRowHtml(base) : '';
@@ -9342,7 +9398,7 @@ function steerLine(base, r, ab, brief) {   // brief: the read alone, for the car
   const bb = r.response ? r.abilityBandIfBroken : null, bp = r.response ? r.abilityBandIfPrinted : null;
   if (BAND_TXT[bb] && BAND_TXT[bp] && bb !== bp)
     return `Steering it yourself: ${tag(bb)} if you break the ${nb} before it prints · ${tag(bp)} if it prints.${!brief && easier(bb, r.band) ? ` Autopilot never breaks the ${nb} in time; you can.` : ''}`;
-  const why = brief || !easier(ab, r.band) ? '' : r.ward ? ' Only your broadcasts crack the ward.' : r.response ? ` Break the ${nb} before it prints: autopilot doesn't.` : ' Your squad skills and the Lantern\'s broadcasts make the difference.';
+  const why = brief || !easier(ab, r.band) ? '' : r.ward ? ' Only your broadcasts crack the ward.' : r.response ? ` Break the ${nb} before it prints: autopilot doesn't.` : castDark() ? ' Your squad skills make the difference.' : ' Your squad skills and the Lantern\'s broadcasts make the difference.';
   return `Steering it yourself: ${tag(ab)}.${why}`;
 }
 // r3 hook: raiding a treaty partner (SNS.raidBetrayal(s, base), when the rules have it) warns first and asks once
@@ -9375,7 +9431,7 @@ function factionAnswerHtml(fid, pv) {
   const m = pv && (pv.buildings || []).find(b => b.type === 'mast'), what = m && m.name ? `${m.name}s` : 'masts';
   const bits = [];
   if (fr.healPct) bits.push(`its structures mend ${Math.round(fr.healPct * 100)}%`);
-  if (fr.shieldDur) bits.push(`its guns raise ${fr.shieldDur} s shields (a Blackout breaks them)`);
+  if (fr.shieldDur) bits.push(`its guns raise ${fr.shieldDur} s shields${castDark() ? '' : ' (a Blackout breaks them)'}`);
   if (fr.drainMax) bits.push(`it drains up to ${fr.drainMax} Signal and overcharges its guns${fr.overT ? ` for ${fr.overT} s` : ''}`);
   if (fr.unitLabel) bits.push(`${fr.unitLabel} pour out`);
   return bits.length ? `<div class="small band-resp">${ico('threat')}<span><b>${esc(fr.name)}.</b> When its ${esc(what)} fall, ${esc(bits.join(', '))}.</span></div>` : '';
@@ -9401,7 +9457,7 @@ function raidEliteHtml(b) {
 }
 function postureHtml(keys) {
   const list = (keys || []).map(k => SNS.POSTURES && SNS.POSTURES[k]).filter(Boolean);
-  return list.length ? `<div class="posture-box">${list.map(p => `<div class="posture"><b>${esc(p.name)}</b><span>${esc(p.chip)}</span><em>${esc(bcCounterNote(p.counter))}</em></div>`).join('')}</div>` : '';
+  return list.length ? `<div class="posture-box">${list.map(p => `<div class="posture"><b>${esc(p.name)}</b><span>${esc(runTxt(p.chip))}</span><em>${esc(bcCounterNote(p.counter))}</em></div>`).join('')}</div>` : '';
 }
 // The frontier's lanes in the window, and the rim's out of the Cluster, each drawn once; none runs past the horizon
 // A lane's path in the 0-100 viewBox; one that passes close to a third system bows away from it
@@ -9773,6 +9829,28 @@ function showIncomePop(k, gain) {
   if (!calmMotion()) { el.classList.add('go'); rd.classList.remove('rv-pop'); void rd.offsetWidth; rd.classList.add('rv-pop'); setTimeout(() => rd.classList.remove('rv-pop'), 520); }
   setTimeout(() => el.remove(), 1200);
 }
+// 1.2.0 (ruling 521): what a tap spent falls out of each counter as "-1.2M", and a thin bar along the counter drops from what the bank held to
+// what is left of it. Several payments in one breath are one number. It lies over the page, takes no room and no taps, and is gone in a second;
+// with less motion it stands still and shows the same.
+const spendFx = {};
+function spendWatch() { return S && !S.raid && S.res ? { S, rb: S.rollbacks || 0, tr: S.transit, res: Object.assign({}, S.res) } : null; }
+function spendShow(had) {
+  if (!had || had.S !== S || had.rb !== (S.rollbacks || 0) || had.tr !== S.transit || S.raid || commsUp() || document.body.classList.contains('page-up')) return;
+  for (const k of ['alloy', 'power', 'data', 'salvage', 'keys']) {
+    const paid = (had.res[k] || 0) - (S.res[k] || 0); if (!(paid >= 0.5)) continue;
+    const rd = document.querySelector(`#hud .rd.${k}`), box = rd && rd.getBoundingClientRect(); if (!box || !box.width || !rd.checkVisibility()) continue;
+    const old = spendFx[k], run = old && old.el.isConnected, sum = paid + (run ? old.sum : 0), was = run ? old.was : had.res[k];
+    if (run) { old.el.remove(); old.bar.remove(); clearTimeout(old.t); }
+    const el = document.createElement('div'), bar = document.createElement('div'), still = calmMotion(), left = Math.max(0, Math.min(1, (S.res[k] || 0) / Math.max(1, was)));
+    el.className = 'spend-pop ' + k; el.textContent = '-' + fmtBtn(sum); bar.className = 'spend-bar ' + k; bar.innerHTML = '<i></i>';
+    for (const e of [el, bar]) { e.setAttribute('aria-hidden', 'true'); document.body.appendChild(e); }
+    const w = el.offsetWidth, cx = Math.max(w / 2 + 4, Math.min(innerWidth - w / 2 - 4, box.left + box.width / 2));
+    el.style.left = Math.round(cx) + 'px'; el.style.top = Math.round(box.bottom + 3) + 'px';
+    bar.style.left = Math.round(box.left + 3) + 'px'; bar.style.top = Math.round(box.bottom - 4) + 'px'; bar.style.width = Math.round(box.width - 6) + 'px';
+    bar.style.setProperty('--left', left.toFixed(3)); if (!still) { el.classList.add('go'); bar.classList.add('go'); }
+    spendFx[k] = { el, bar, sum, was, t: setTimeout(() => { el.remove(); bar.remove(); }, 1000) };
+  }
+}
 function tickHudCounters(fdt) {
   if (!S) return;
   if (S !== hudS || (S.rollbacks || 0) !== hudRb) { hudDisp = {}; hudS = S; hudRb = S.rollbacks || 0; }
@@ -9953,7 +10031,7 @@ function updateLiveBars() {
   for (const id in SNS.BASE_ENGINES) {
     if (!engOn(id)) continue;
     const eng = S.engines[id];
-    const need = SNS.engineNeed(id, eng.lvl);
+    const need = SNS.engineNeedNow(S, id);
     const rate = SNS.engineRate(S, id);
     const frac = need ? eng.xp / need : 0;
     setLiveBar('eng_' + id, frac, screen === 'pipeline' ? `${pct1(frac)} to Lv.${eng.lvl + 1}` : engineBarText(id, eng));   // r4: the fill rate sits in the node's tooltip and details
@@ -10025,10 +10103,10 @@ function structKey() {
     ...SNS.RESEARCH.map(r => canResearch(r.id) && S.res.data >= SNS.researchCost(S, r.id)),
   ].map(b => b ? '1' : '0').join('');
   const qSig = S.queue.length + ':' + (S.queue[0] ? S.queue[0].u : '');
-  const dsSig = SNS.stripQueue(S).map(q => q.kind[0] + (q.shipId || '') + (q.wait ? 'w' : '')).join('') + S.dropships.map(d => d.status[0] + d.lvl + (d.job ? 'j' + d.job.kind[0] + d.job.toLvl : '') + JSON.stringify(d.units) + (d.loadout ? d.loadout.preset + JSON.stringify(d.loadout.mix) : '')).join(',') + `|${selShipSlot}|${S.autoRefit ? 1 : 0}|${squadCustom ? 1 : 0}|${SNS.canAfford(S, SNS.fleetRefitCost(S, c).cost) ? 1 : 0}|${JSON.stringify(S.army)}`;
+  const dsSig = (S.flagship || '') + SNS.stripQueue(S).map(q => q.kind[0] + (q.shipId || '') + (q.wait ? 'w' : '')).join('') + S.dropships.map(d => d.status[0] + d.lvl + (d.job ? 'j' + d.job.kind[0] + d.job.toLvl : '') + JSON.stringify(d.units) + (d.loadout ? d.loadout.preset + JSON.stringify(d.loadout.mix) : '')).join(',') + `|${selShipSlot}|${S.autoRefit ? 1 : 0}|${squadCustom ? 1 : 0}|${SNS.canAfford(S, SNS.fleetRefitCost(S, c).cost) ? 1 : 0}|${JSON.stringify(S.army)}`;
   const shipCost = screen === 'base' && selBase === 'hangar' ? SNS.newDropshipCost(S) : null;
   const shipShortage = shipCost ? missingResources(shipCost).join(',') : '';
-  const shipUpSig = screen === 'base' && selBase === 'hangar' ? S.dropships.map(d => { const up = SNS.dropshipUpgradeCost(d); return Number(!!up && SNS.canAfford(S, up)); }).join('') : '';
+  const shipUpSig = screen === 'base' && selBase === 'hangar' ? S.dropships.map(d => { const up = SNS.dropshipUpgradeCost(d, S); return Number(!!up && SNS.canAfford(S, up)); }).join('') : '';
   const supplySig = screen === 'pipeline' ? `${SNS.fleetSeats(S).used}/${SNS.fleetSeats(S).cap}` : '';
   const rSig = S.raid ? `${S.raid.status}:${S.raid.destroyedCount}:${S.raid.selectedSquadId}:${S.raid.selAll}:${S.raid.coalitionUsed ? 1 : 0}` : '0';
   const I = S.intercepts || {};
@@ -10718,7 +10796,7 @@ function fillDialog(o) {
   const storeOpen = billingState.available && billingState.products.length > 0;
   const updNote = o.updatedFrom != null ? `<div class="fill-updated">Price updated while open: <b>${fmt(o.updatedFrom)} → ${fmt(q.beryl)} Beryl</b> as resources came in. Confirm the updated price below.</div>` : '';
   modal(`<h2>Buy the missing resources with Beryl?</h2>
-    <p class="small mute">${esc(o.what)} costs more than you have. Beryl covers the shortfall: about 1 Beryl per ${SNS.BERYL.unitsPerBeryl} missing units (1 per ${SNS.BERYL.dataUnitsPerBeryl} for Data), cheaper per unit for big shortfalls. It is ${fmt(SNS.BERYL_CAP)} Beryl at most, and rises toward ${fmt(SNS.BERYL_FILL_CAP)} only when more than 20M units are missing.</p>
+    <p class="small mute">${esc(o.what)} costs more than you have. ${o.cost && o.cost.inc ? `Beryl covers the shortfall. Alloy and Power are priced by the minutes your base would need to earn them.` : `Beryl covers the shortfall: about 1 Beryl per ${SNS.BERYL.unitsPerBeryl} missing units (1 per ${SNS.BERYL.dataUnitsPerBeryl} for Data), cheaper per unit for big shortfalls. It is ${fmt(SNS.BERYL_CAP)} Beryl at most, and rises toward ${fmt(SNS.BERYL_FILL_CAP)} only when more than 20M units are missing.`}</p>
     ${updNote}
     <div class="fill-rows">${rows}</div>
     <div class="fill-line"><span>Beryl cost</span><b>${ico('keys')} ${fmt(q.beryl)}</b></div>
@@ -11076,8 +11154,8 @@ const DEF_ABIL = [['laser', 'Command Laser', 'Burns the attacker nearest Forward
 // Item 179: what may stand in the two places between them, with one line each (the cards in Defense details)
 const DEF_TOOL = {
   overcharge: ['Overcharge', DEF_ABIL[1][2], 'power'], decoy: ['Decoy', DEF_ABIL[2][2], 'mast'],
-  spike: ['Signal Spike', 'Hits one attacker hard, then jumps to the next.', 'dmg'], blackout: ['Blackout', 'Stuns a whole group for 5 s and strips its shields.', 'emp'],
-  surge: ['Surge', 'Turrets in the circle fire 45% faster for 7 s.', 'good'], hijack: ['Hijack', 'One strong attacker fights for you for 9 s.', 'sub'], barrage: ['Barrage', 'Fourteen heavy missiles on the thickest group.', 'rocket'],
+  spike: ['Signal Spike', 'Hits one attacker hard, then jumps to the next.', 'dmg'], medkit: ['Medkit', 'Heals your hurt squads in the circle for 7.5 s.', 'medkit'], blackout: ['Blackout', 'Stuns a whole group for 5 s and strips its shields.', 'emp'],
+  surge: ['Surge', 'Turrets in the circle fire 45% faster for 7 s.', 'good'], hijack: ['Hijack', 'One strong attacker fights for you for 9 s.', 'sub'], barrage: ['Barrage', 'Eighteen heavy missiles on the thickest group.', 'rocket'],
 };
 const toolCost = k => { const b = window.SNS_BASEDEF && SNS_BASEDEF.DEFENSE_BROADCASTS[k]; return b && k in DEF_TOOL ? b.cost : 0; };
 function toolCardsHtml(v) {
@@ -11447,9 +11525,9 @@ function commitBuild(id, x, z, opts) {
   }
   const spotOk = SNS.canPlaceBuilding(S, id, x, z);
   if (!spotOk.ok) { buildHover = { x, z, ...spotOk }; renderBuildBanner(); return; }   // the bar turns red and says why: no second message
-  const r = SNS.startBuildBuilding(S, id, x, z, opts);
+  const had = spendWatch(), r = SNS.startBuildBuilding(S, id, x, z, opts);
   if (!r.ok) { toast(r.msg); return; }
-  SFX.play('build_place');
+  SFX.play('build_place'); spendShow(had);
   exitBuildMode();
   const bName = id === 'turret' ? 'Defense Turret' : SNS.BASE_BUILDINGS[id].name;
   if ((S.t || 0) > 3600) toast(`${bName}: a Hauler is on its way to build it.`);   // while the guide runs its card says this, with the time left
@@ -11699,7 +11777,7 @@ function act(a, d) {
       const r = SNS.startUpgrade(S, P.id, opts);
       if (!r.ok) { toast(r.msg); renderAll(); break; }
       if (d.fill) berylChipFlash(true);
-      SFX.play('buy');
+      SFX.play('commit');
       save();
       renderAll();
       break;
@@ -12029,19 +12107,25 @@ function act(a, d) {
       if (SNS.mapTutorialLock(S)) break;
       if (window.World && World.focusWorldBase) World.focusWorldBase('hq');
       break;
+    case 'ship_fly': {   // Dead Air: another Dropship flies from now on
+      const r = SNS.setFlagship(S, d.id);
+      toast(r.ok ? `${r.name} flies now. The others stay on the strip, safe.` : r.msg);
+      if (r.ok) { SFX.play('click'); save(); }
+      break;
+    }
     case 'ship_upgrade_all': {   // one level on every ship that can take one, cheapest first, while the money lasts
       if (S.raid) break;
       let n = 0;
       const plan = shipUpPlan();
       for (const id of plan.ids) if (SNS.upgradeDropship(S, id)) n++;
       if (n) SFX.play('click');
-      toast(n ? n === 1 ? 'The upgrade runs. That ship can raid again when it is done.' : `${n} upgrades run side by side. Each ship can raid again when it is done.` : (() => { const c = S.dropships.filter(x => SNS.dropshipUpgradeCost(x) && !SNS.shipRefitBlock(S, x)).map(x => SNS.dropshipUpgradeCost(x)).sort((a, b) => costSum(a) - costSum(b))[0], m = c ? missingResources(c) : []; return !plan.places ? SNS.stripInfo(S).full || SNS.STRIP_FULL : m.length ? `Needs ${m.join(' and ')}.` : 'The strip is busy. Wait until the ship is done.'; })());
+      toast(n ? n === 1 ? 'The upgrade runs. That ship can raid again when it is done.' : `${n} upgrades run side by side. Each ship can raid again when it is done.` : (() => { const c = upShips().filter(x => !SNS.shipRefitBlock(S, x)).map(x => SNS.dropshipUpgradeCost(x, S)).sort((a, b) => costSum(a) - costSum(b))[0], m = c ? missingResources(c) : []; return !plan.places ? SNS.stripInfo(S).full || SNS.STRIP_FULL : m.length ? `Needs ${m.join(' and ')}.` : 'The strip is busy. Wait until the ship is done.'; })());
       break;
     }
     case 'ship_upgrade': {
       if (S.raid) { toast('Refits wait until the raid is over.'); break; }
       const ship = S.dropships.find(x => x.id === d.id); if (!ship) { toast('That Dropship is not in the fleet any more.'); renderAll(); break; }
-      const cost = SNS.dropshipUpgradeCost(ship);
+      const cost = SNS.dropshipUpgradeCost(ship, S);
       if (!cost) { toast(`${ship.name} is already at its top level.`); break; }
       if (!d.fill && !SNS.canAfford(S, cost) && Object.keys(SNS.shortfallQuote(S, cost).missing).length) { fillDialog({ what: `${ship.name} to Lv.${(ship.lvl || 1) + 1}`, cost, onConfirm: () => act('ship_upgrade', { id: ship.id, fill: '1' }) }); break; }
       const how = d.fill ? { fill: true } : undefined, why = SNS.stripRefusal(S, 'refit', ship.id, how);
@@ -12049,7 +12133,7 @@ function act(a, d) {
       if (why) { toast(why); break; }
       if (!SNS.upgradeDropship(S, ship.id, how)) { toast(`${ship.name} could not start its refit.`); break; }
       if (d.fill) berylChipFlash(true);
-      SFX.play('click');
+      SFX.play('commit');
       toast(ship.job ? `${ship.name} is in refit to Lv.${ship.job.toLvl}: ${SNS.fmtSecs(ship.job.total)}. It cannot launch until it is done.` : `${ship.name}: its refit waits ${SNS.stripInfo(S).full ? 'for a free Hauler' : 'on the strip'}. It is paid when it starts.`);
       break;
     }
@@ -12128,17 +12212,10 @@ function act(a, d) {
       break;
     }
     case 'tough_go': toughGo(d.id); break;
-    case 'hopeless_go': modal(''); act('raid_start', { id: d.id, sure: 1 }); break;
-    case 'hopeless_alt':
-      modal('');
-      if (d.id) { act('screen', { s: 'world', keep: 1 }); act('pick_world', { id: d.id }); }   // already on the map, it stays there (471-E)
-      else { SNS.visitBase(S, 'hq'); focusBaseBuilding('barracks'); }
-      break;
     case 'def_tool': { const r = SNS.w5call('defenseTool', S, d.id); if (r && r.ok) { save(); SFX.play('click'); } else toast((r && r.reason) || 'Could not take it.'); defenseRefreshPanel(); break; }   // item 179
     case 'def_tools': modal(defensePanelHtml(), 'def-box'); { const h = $('df-tools'); if (h) h.scrollIntoView({ block: 'start' }); } break;
     case 'raid_hard': raidHard = raidHard.includes(d.id) ? raidHard.filter(x => x !== d.id) : raidHard.concat(d.id); SFX.play('click'); renderAll(); break;   // item 185
     case 'raid_start': {
-      if (!d.sure && askHopeless(d.id)) break;
       cancelPendingReview();
       const r = SNS.startRaid(S, d.id, { hard: raidHard });
       if (!r.ok) { toast(r.msg); break; }
@@ -12194,7 +12271,7 @@ function act(a, d) {
     case 'defeat_lever': {   // a lever button on the defeat card: close the raid, then do the lever
       if (S.raid) act('raid_finish', {});
       if (d.l === 'ship_upgrade' && d.any && !S.dropships.some(x => x.id === d.id)) {
-        const c = S.dropships.filter(x => SNS.dropshipUpgradeCost(x)).sort((a, b) => costSum(SNS.dropshipUpgradeCost(a)) - costSum(SNS.dropshipUpgradeCost(b)))[0];
+        const c = upShips().sort((a, b) => costSum(SNS.dropshipUpgradeCost(a, S)) - costSum(SNS.dropshipUpgradeCost(b, S)))[0];
         if (c) d = Object.assign({}, d, { id: c.id });
       }
       if (d.l === 'pick_target') { act('screen', { s: 'world', keep: 1 }); act('pick_world', { id: d.id }); }
@@ -12233,7 +12310,7 @@ function act(a, d) {
         else { SNS.visitBase(S, 'hq'); focusBaseBuilding('hangar'); if (cost) toast(`Dropship ${S.dropships.length + 1} needs ${missingResources(cost).join(' and ')}.`); }
       } else if (a === 'defeat_preset') {
         let n = 0;
-        for (const ship of S.dropships) if ((ship.loadout?.preset || 'assault') !== d.p && SNS.setLoadout(S, ship.id, d.p)) { n++; if (SNS.total(SNS.squadMissing(S, ship))) SNS.trainSquad(S, ship, SNS.ctx(S)); }
+        for (const ship of flyShips()) if ((ship.loadout?.preset || 'assault') !== d.p && SNS.setLoadout(S, ship.id, d.p)) { n++; if (SNS.total(SNS.squadMissing(S, ship))) SNS.trainSquad(S, ship, SNS.ctx(S)); }
         SNS.visitBase(S, 'hq'); focusBaseBuilding('barracks');
         toast(n ? `${n} squad${n === 1 ? '' : 's'} switched to ${SNS.LOADOUT_PRESETS[d.p].name}. Training starts as soon as you can afford it.` : 'Your squads already use that type.');
       } else {
@@ -12253,6 +12330,7 @@ function act(a, d) {
         else {
           const ab = SNS.BROADCASTS[d.id];
           if (!ab) break;
+          if (castDark()) { toast(`No broadcasts in raids: ${castDark()}.`); break; }
           if (!bcOpen(d.id)) { toast(bcLockedMsg(d.id)); break; }
           const cd = SNS.broadcastCooldown(R, d.id);
           if (cd > 0) { toast(`${ab.name} is recharging (${Math.ceil(cd)}s).`); break; }
@@ -13215,8 +13293,10 @@ document.addEventListener('click', e => {
   // tap switched it off (every pointerdown clears raidPress; a click by key or script has detail 0)
   if (e.detail > 0 && raidPress) return;
   if (b.dataset.act !== 'caret_tap') SFX.play(pressKind(b), S);   // Caret's voice answers its own taps
+  const had = spendWatch();
   act(b.dataset.act, b.dataset);
   if (SFX.spent) SFX.spent(S);
+  spendShow(had);
 });
 // R221 F4: the Android Back button. MainActivity calls this and treats `true` as "handled"; `false` means the game is at
 // its top level, so the app runs its own press-twice-to-exit. Order: topmost card, then the open mode, then the screen.
@@ -13845,7 +13925,7 @@ function onRaidPick(pick) {
       const hardTxt = (b.plate > 0 ? ' ' + String(GHd.plate || '').replace('{n}', b.plate) : '') + (b.emHard ? ' ' + (GHd.emHard || '') : '') + (b.spikeSeal && b.plated ? ' ' + (GHd.spikeSeal || '') : '');
       const lvTxt = (b.lvl != null ? `Lv.${b.lvl} ` : '') + (bRole ? `${bRole.tag}. Punishes ${bRole.punishes}; weak to ${bRole.weak}.${hardTxt} ` : hardTxt ? hardTxt + ' ' : '');
       const RP = b.type === 'reprint' && R.resp, respLive = RP && !RP.done && !b.respSent;   // the Quota response, if this bay carries one
-      const respTxt = respLive ? (RP.at == null ? ` Quota response: a response team ${RP.delay} s after your first drop or broadcast.` : b.stunT > 0 ? ' Quota response: Blackout is holding its print.' : ` Quota response: prints a response team in ${Math.max(0, Math.ceil(RP.at - (R.t || 0)))} s.`)
+      const respTxt = respLive ? (RP.at == null ? ` Quota response: a response team ${RP.delay} s after your first drop${castDark() ? '' : ' or broadcast'}.` : b.stunT > 0 ? ' Quota response: Blackout is holding its print.' : ` Quota response: prints a response team in ${Math.max(0, Math.ceil(RP.at - (R.t || 0)))} s.`)
         : RP && b.respSent ? ' Its response team is on the field.' : '';
       const facBldgFlav = window.SNS_GUIDE_TEXT?.factionBldg?.[R.faction]?.[b.isCore ? 'core' : b.type];
       const flavTxt = facBldgFlav ? ` — ${facBldgFlav}` : bRole && bRole.flavor ? ` — ${bRole.flavor}` : '';
@@ -14089,7 +14169,7 @@ function debugRaidHook() {
     if (sk) for (let i = 0; i < Number(sk[1]) * 20; i++) SNS.tickRaid(S, 0.05);
     const fz = /[#&]freeze=(\d+)/.exec(location.hash), fzSh = /[#&]shell=(\d+)/.exec(location.hash), lant = /[#&]lant=(\d+)/.exec(location.hash);   // dev: run on until that many shots (and shells) are in flight, then stop the sim and keep drawing (stills of busy moments); lant=N: that many Lantern casts first
     if (lant && S.raid) {
-      const core = S.raid.buildings.find(b => b.isCore) || S.raid.buildings[0], ids = ['spike', 'blackout', 'surge', 'wave', 'hijack', 'beacon'];
+      const core = S.raid.buildings.find(b => b.isCore) || S.raid.buildings[0], ids = ['spike', 'blackout', 'overclock', 'wave', 'hijack', 'beacon', 'medkit'];
       for (let i = 0; i < Number(lant[1]); i++) { S.raid.lantern.signal = 30; SNS.useBroadcast(S, ids[i % ids.length], core.x + (i % 3 - 1) * 4, core.y + 2); for (let k = 0; k < 6; k++) SNS.tickRaid(S, 0.05); }
     }
     if (fz) {

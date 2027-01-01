@@ -87,7 +87,7 @@ window.SNSBaseBar = (() => {
   }
   function shipLift(S, q) {
     const full = !q.block && SNS().stripRefusal(S, 'refit', q.shipId, { fill: true }) === SNS().STRIP_FULL, block = q.block || (full ? SNS().STRIP_FULL : ''), wait = !block && SNS().stripInfo(S).busy;
-    const gain = `+${q.seatGain} ${q.seatGain === 1 ? 'seat' : 'seats'}`, how = wait ? 'Waits for a free Hauler' : uses(S, 'hq');
+    const gain = q.seatGain > 0 ? `+${q.seatGain} ${q.seatGain === 1 ? 'seat' : 'seats'}` : 'No new seats in this run', how = wait ? 'Waits for a free Hauler' : uses(S, 'hq');
     return upButton({ act: 'ship_upgrade', id: q.shipId, label: `Upgrade ${U.esc(shipShort(q.name))} · Lv.${q.nextLvl}`, cost: q.cost, off: !!block, why: block,
       sub: block || `${U.fmtSecs(q.secs)} · ${how} · ${gain}`, tip: `${gain} on ${q.name}. ${how}.` });
   }
@@ -97,7 +97,7 @@ window.SNSBaseBar = (() => {
     if (sel && sel.job) return shipFinish(S, sel);
     const own = sel && SNS().dropshipUpgradeQuote(S, sel.id);
     if (own && !own.maxed && own.cost) return shipLift(S, own);
-    const all = S.dropships.filter(d => !d.job).map(d => SNS().dropshipUpgradeQuote(S, d.id)).filter(q => q && !q.maxed && q.cost);
+    const all = SNS().flyers(S).filter(d => !d.job).map(d => SNS().dropshipUpgradeQuote(S, d.id)).filter(q => q && !q.maxed && q.cost && q.seatGain > 0);   // Dead Air: only the ship that flies
     const sum = q => Object.values(q.cost).reduce((a, v) => a + v, 0), open = all.filter(q => !q.block).sort((a, b) => sum(a) - sum(b));
     if (open.length && !SNS().stripInfo(S).busy) return shipLift(S, open[0]);
     const job = S.dropships.filter(d => d.job).sort((a, b) => a.job.left - b.job.left)[0];
@@ -114,7 +114,10 @@ window.SNSBaseBar = (() => {
   const ownBar = (S, op, id) => !op || (!op.offline && !U.guide() && (id === 'power' || (id === 'refinery' && SNS().isBuilt(S, 'refinery'))));
 
   // ---- what stands in the row for each building
-  function seats(S) { const f = SNS().fleetSeats(S); return { have: Math.min(f.aboard, f.cap), cap: f.cap }; }   // seats are the only limit on troops
+  function seats(S) {   // seats are the only limit on troops. Dead Air: the seats of the ship that flies
+    const fly = SNS().flagship(S); if (fly) return { have: Math.min(SNS().seatsOf(fly.units), SNS().shipCap(fly)), cap: SNS().shipCap(fly) };
+    const f = SNS().fleetSeats(S); return { have: Math.min(f.aboard, f.cap), cap: f.cap };
+  }
   function nextBuild(S) { return SNS().BUILD_ORDER.find(id => SNS().buildingAvailable(S, id) && U.rv(id)); }
   // the way to the site where the next worker pays back soonest, or to the next base (ui.js siteJump)
   function jumpBtn(j, kind, tip) {
@@ -169,11 +172,11 @@ window.SNSBaseBar = (() => {
     },
     hangar(S) {
       const cnt = S.dropships.length, st = SNS().stripInfo(S), pend = SNS().stripPendingBuilds(S), cost = cnt + pend >= SNS().MAX_DROPSHIPS ? null : SNS().newDropshipCost(S), full = !!cost && SNS().stripRefusal(S, 'build', null, { fill: true }) === SNS().STRIP_FULL, plan = U.shipUpPlan(), ready = SNS().readyDropships(S).length;
-      const refit = st.active.filter(d => d.job.kind === 'refit').length, made = st.active.length - refit;
-      return { line: [`${ready} of ${cnt} ready`, refit ? `${refit} refitting` : '', made ? `${made} being built` : '', st.queue.length ? `${st.queue.length} waiting` : ''].filter(Boolean).join(', '), b: [
+      const refit = st.active.filter(d => d.job.kind === 'refit').length, made = st.active.length - refit, fly = SNS().flagship(S);   // Dead Air: one ship flies
+      return { line: [fly ? `${shipShort(fly.name)} flies${cnt > 1 ? `, ${cnt - 1} benched` : ''}` : `${ready} of ${cnt} ready`, refit ? `${refit} refitting` : '', made ? `${made} being built` : '', st.queue.length ? `${st.queue.length} waiting` : ''].filter(Boolean).join(', '), b: [
         btn({ ic: 'compass', lbl: 'Raid', sub: `${ready} ready`, act: 'screen', data: { s: 'world' }, off: !U.canMap(), why: 'Fill your first Dropship to unlock the World Map', main: ready > 0, tip: 'Open the World Map' }),
-        btn({ ic: 'drone', art: 'dropship', lbl: cost ? `${st.busy ? 'Queue' : 'Build'} ship ${cnt + pend + 1}` : 'All ships', cost, open: true, off: !cost || full, sub: `${cnt} of ${SNS().MAX_DROPSHIPS}`, act: 'buy_dropship', why: !cost ? `All ${SNS().MAX_DROPSHIPS} landing pads have a ship` : full ? 'The strip has no room in its line' : '', tip: cost ? `One more squad. Takes ${SNS().fmtSecs(SNS().stripBuildSecs(S))}.` : 'Every landing pad has a ship' }),
-        opens('ships', { ic: 'supply', lbl: U.guide() ? 'Upgrade' : 'Ships', sub: plan.all && plan.places ? `${plan.n} of ${plan.all} now` : st.full ? 'Haulers busy' : st.active.length ? 'All in work' : 'All at the top', badge: plan.n ? String(plan.n) : '', tip: 'More seats for each ship' }),
+        btn({ ic: 'drone', art: 'dropship', lbl: cost ? `${st.busy ? 'Queue' : 'Build'} ship ${cnt + pend + 1}` : 'All ships', cost, open: true, off: !cost || full, sub: `${cnt} of ${SNS().MAX_DROPSHIPS}`, act: 'buy_dropship', why: !cost ? `All ${SNS().MAX_DROPSHIPS} landing pads have a ship` : full ? 'The strip has no room in its line' : '', tip: cost ? `${fly ? 'Benched in this run, one more squad in the next.' : 'One more squad.'} Takes ${SNS().fmtSecs(SNS().stripBuildSecs(S))}.` : 'Every landing pad has a ship' }),
+        opens('ships', { ic: 'supply', lbl: U.guide() ? 'Upgrade' : 'Ships', sub: plan.all && plan.places ? `${plan.n} of ${plan.all} now` : st.full ? 'Haulers busy' : fly ? (fly.job ? `${shipShort(fly.name)} in work` : `${shipShort(fly.name)} at the top`) : st.active.length ? 'All in work' : 'All at the top', badge: plan.n ? String(plan.n) : '', tip: 'More seats for each ship' }),
         opens('squads', { ic: 'scrapper', art: 'unit:lancer', lbl: 'Squads', sub: (q => `${q.have} of ${q.cap} seats`)(seats(S)), tip: 'Pick and fill the squads' }), info()] };
     },
     lab(S) {

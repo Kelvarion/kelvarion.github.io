@@ -962,7 +962,12 @@
     },
     rollback: {
       banner: "Welcome back. Your file stayed open.",
-      msg: [["You restarted. Your file did not.", "Welcome back to the same account."]],
+      msg: [
+        ["You restarted. Your file did not.", "Welcome back to the same account."],
+        ["Another restart. We kept your place.", "The form asks how many this makes. | Ref: continued on a second sheet."],
+        ["The campaign is new. The handwriting is not.", "We reopened your file. It was still warm."],
+        ["You put everything back where it was.", "We counted it twice. Thank you. | Ref: do not thank."],
+      ],
       replies: [
         r("I kept what I learned.", "So did we. That is the trouble.", "A file never forgets to be right."),
         r("This time will be different.", "You said that on record last time.", "I can read it to you. It is brief."),

@@ -98,13 +98,13 @@
     // the Power Station's card (beta.22, ruling 88): shown the first time its tag is tapped, and again on every tap
     vent: { name: 'Power Station', line: 'Cell Runners carry charged power cells from here to your relay', free: 'nothing: it never runs dry', gives: 'Power for every Cell Runner you hire' },
     // what changed, shown once per version to a returning player (item 65). A new id shows it again
-    news: { id: '1.1.2', title: 'What’s new', close: 'Close', lines: [
-      'The Lantern has its own upgrades now. Click it beside your base.',
-      'No firmware has a penalty any more. Mastery Lv 5, 10, 25 and 50 pay on every run.',
-      'Several Dropships can refit at the same time.',
-      'Click any Power Station or Extraction Hub, at every base. One upgrade lifts them all.',
-      'People live in the hills above Forward Command. More come as you free the planet.',
-      'Outpost Relays are rebuilt to match Forward Command.'
+    news: { id: '1.2.0', title: 'What’s new', close: 'Close', lines: [
+      'Enemy bases are alive: Alloy lodes, steaming vents, and miners who run inside when you land.',
+      'Building upgrades are rebalanced: a level you build gives double the bonus, and its price grows with your income.',
+      'New broadcast, Medkit: a ring that heals your squads. Barrage starts at once and covers twice the ground.',
+      'New firmware, Cultivar: the Dome grows faster and its strains give more. Choir is stronger too.',
+      'Three new Trials: Slow Muster, Paper Armor and Quiet Sky. Every prize is for good.',
+      'Redlines: firmware that gives one thing up and makes another far stronger. Master Choir or Siege to open them.'
     ] },
     // the Lantern is the capital ship (item 13): named once as such wherever it first appears; the name never changes
     lantern: { header: 'Lantern · capital ship', tip: 'The Lantern, your capital ship, fires broadcasts in raids.', card: 'Broadcasts fire from the Lantern, your capital ship.',

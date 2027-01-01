@@ -536,6 +536,18 @@ const SND = {
     { src: 'saw', f: 220, f1: 440, sw: 0.6, a: 0.2, d: 0.35, lvl: 0.25, lp: 1600, am: [16, 0.5] },
     { src: 'saw', f: 330, f1: 660, sw: 0.6, a: 0.2, d: 0.35, lvl: 0.18, lp: 1800, am: [16, 0.5] },
     { src: 'tri', at: 0.55, f: 880, a: 0.005, d: 0.3, lvl: 0.3 }] },
+  // The Medkit (1.2.0), made on purpose: the canister comes down and sets itself on the ground, softly; then the healing begins as one
+  // warm swell of held notes. Nothing sounds at each heal tick.
+  bc_medkit: { made: true, n: 1, len: 0.72, db: -21, gen: () => [
+    { src: 'noise', a: 0.16, d: 0.06, lvl: 0.42, bp: 2100, bp1: 620, fsw: 0.3, q: 1.1, len: 0.32 },
+    { src: 'sin', f: 920, f1: 410, sw: 0.28, a: 0.08, d: 0.08, lvl: 0.2, len: 0.32 },
+    ...knock(165, 0.42, 0.07, 0.29),
+    { src: 'sin', at: 0.29, f: 128, f1: 74, sw: 0.1, a: 0.002, d: 0.1, lvl: 0.7 },
+    { src: 'noise', at: 0.4, a: 0.0006, d: 0.018, lvl: 0.45, bp: 2600, q: 1.2, len: 0.06 }, { src: 'noise', at: 0.47, a: 0.0006, d: 0.018, lvl: 0.35, bp: 3100, q: 1.2, len: 0.06 }] },   // two catches open
+  bc_mend: { made: true, n: 1, len: 1.9, db: -23, gen: () => [
+    ...[[523.25, 0.34], [659.26, 0.24], [783.99, 0.28], [1046.5, 0.16]].flatMap(([f, lvl], k) => [{ src: 'sin', at: k * 0.09, f, a: 0.34, hold: 0.28, d: 0.5, lvl }, { src: 'sin', at: k * 0.09, f: f * 1.004, a: 0.4, hold: 0.24, d: 0.5, lvl: lvl * 0.5 }]),
+    { src: 'tri', f: 261.63, a: 0.4, hold: 0.3, d: 0.55, lvl: 0.26, lp: 900 },
+    { src: 'noise', a: 0.5, d: 0.6, lvl: 0.07, bp: 3400, q: 0.9 }] },
   bc_hijack: { n: 1, len: 1.0, db: -18, gen: () => [
     { src: 'bits', range: [300, 1400], step: 0.025, a: 0.005, hold: 0.45, d: 0.05, lvl: 0.3, lp: 2600, len: 0.55, am: [40, 0.8] },
     { src: 'noise', a: 0.45, d: 0.05, lvl: 0.3, bp: 600, bp1: 2400, fsw: 0.5, q: 1.5, len: 0.55 },
@@ -1191,6 +1203,8 @@ const CUES = {
   spike_hit: { cd: 0.1, max: 2, p: 3, rv: 0.3, sp: 1, duck: 0.65 },
   bc_beacon: { cd: 0.2, max: 2, p: 3, rv: 0.2, sp: 1 },
   bc_surge: { cd: 0.2, max: 2, p: 3, rv: 0.2, sp: 1 },
+  bc_medkit: { cd: 0.2, max: 2, p: 3, rv: 0.15, sp: 1 },
+  bc_mend: { cd: 0.3, max: 2, p: 3, rv: 0.3, sp: 1 },
   bc_hijack: { cd: 0.2, max: 2, p: 3, rv: 0.15, sp: 1 },
   bc_blackout: { cd: 0.2, max: 2, p: 3, rv: 0.3, sp: 1, duck: 0.6 },
   bc_wave: { cd: 0.3, max: 1, p: 3, rv: 0.2, sp: 1, duck: 0.7 },
@@ -1213,6 +1227,9 @@ const CUES = {
   tab: { cd: 0.04, max: 2, ui: 1, rj: 0.02 },
   buy: { cd: 0.06, max: 3, ui: 1 },
   buy2: { b: 'buy', cd: 0.06, max: 2, ui: 1 },
+  // 1.2.0 (ruling 521): a level, a refit or a ship paid for (playCommit): a weight drops into its seat, a latch closes, the coin under it
+  commit: { b: 'build_place', r: 0.82, g: 1.1, cd: 0.1, max: 2, ui: 1, rj: 0.02 },
+  commit_latch: { b: 'clank', r: 1.4, g: 0.32, cd: 0.1, max: 2, ui: 1, rj: 0.03 },
   toast: { cd: 1.2, max: 1, ui: 1 },
   talk: { cd: 0.09, max: 2, ui: 1, rj: 0.03, sync: 1, duck: 0.72 },   // the music steps back while Caret speaks
     // Caret's voice, a phrase at a time (ui.js limits it too)
@@ -1286,7 +1303,7 @@ function weakPhone() {
 // Rendered first after the first tap, in this order: the interface, then the commonest raid sounds
 const STING = ['brass', 'snare', 'bass', 'sub', 'bell', 'tom', 'kick', 'crash'];   // victory and defeat
 const raidNames = () => REC.names().filter(n => REC.pack(n) === 'raid');
-const WARM_FIRST = ['click', 'press', 'tab', 'buy', 'toast', 'deny', 'squad_order', 'radio_order', 'gun_b', 'gun_r', 'turret', 'melee_b', 'die_b', 'die_r', 'boom_s', 'boom_r', 'drop_land', 'drop_go', 'steps', 'rocket', 'bc_spike', 'spike_hit'];
+const WARM_FIRST = ['click', 'press', 'tab', 'buy', 'build_place', 'clank', 'toast', 'deny', 'squad_order', 'radio_order', 'gun_b', 'gun_r', 'turret', 'melee_b', 'die_b', 'die_r', 'boom_s', 'boom_r', 'drop_land', 'drop_go', 'steps', 'rocket', 'bc_spike', 'spike_hit'];
 
 // ---------------------------------------------------------------- music
 // Chords: b = bass note, p = pad voicing (MIDI). Keys: base D major, raid E minor (with a phrygian F), Star Chart C lydian.
@@ -1544,6 +1561,7 @@ function Mixer(E, opt) {
         else cand('drop_go', fx.x, fx.y);
         return;
       case 'beacon': cand('bc_beacon', fx.x, fx.y); return;
+      case 'medkit': cand('bc_medkit', fx.x, fx.y); cand('bc_mend', fx.x, fx.y, { delay: 0.32 }); return;
       case 'flame': cand('flame', fx.x1 != null ? fx.x1 : fx.x, fx.y1 != null ? fx.y1 : fx.y); return;
       case 'flak': cand('flak', fx.x, fx.y); return;
       case 'print': {
@@ -1763,6 +1781,7 @@ function Mixer(E, opt) {
       else if (e.kind === 'broadcast') {
         const k = { spike: 'spike_hit', blackout: 'bc_blackout', surge: 'bc_surge', beacon: 'bc_beacon', hijack: 'bc_hijack', barrage: 'bc_wave' }[e.broadcast];
         if (k) cand(k, e.x, e.z);
+        else if (e.broadcast === 'medkit') { cand('bc_medkit', e.x, e.z); cand('bc_mend', e.x, e.z, { delay: 0.32 }); }
       } else if (e.kind === 'ability') { if (e.ability === 'overcharge') M.cue('bc_surge'); else if (e.ability === 'decoy') cand('bc_beacon', e.x, e.z); }
       else if (e.kind === 'rocket_launch') cand('bar_whistle', e.x, e.z);   // the Barrage at home sounds as it does in a raid
       else if (e.kind === 'rocket') cand('bar_pop', e.x, e.z);
@@ -2190,9 +2209,10 @@ const ready = () => enabled && live && !focusLost && !(HAS_DOC && document.hidde
 // Interface taps: a click, tab or toast sound waits for the end of the tap's handler, and gives way to anything more
 // specific the tap set off (a purchase beats a toast, which beats the click; a launch or an order beats all three).
 // Purchases are sized by the share of the bank they spent.
-const UI_RANK = { click: 0, tab: 0, press: 0.5, toast: 1, buy: 2, level_up: 3 };
+const UI_RANK = { click: 0, tab: 0, press: 0.5, toast: 1, buy: 2, commit: 2.5, level_up: 3 };
 function uiDefer(kind, arg) {
   if (uiPend && uiPend.k === 'level_up') return;   // the level that matters is the sound of this tap
+  if (kind === 'buy' && uiPend && uiPend.k === 'commit') { uiPend.a = arg; return; }   // a level paid for is one sound (playCommit has its own coin)
   if (kind === 'buy') { if (!uiPend || uiPend.k !== 'buy' || (arg || 0) > (uiPend.a || 0)) uiPend = { k: 'buy', a: arg }; }
   else if (!uiPend || UI_RANK[kind] > UI_RANK[uiPend.k]) uiPend = { k: kind };
   if (!uiQueued) { uiQueued = true; micro(uiResolve); }
@@ -2203,6 +2223,7 @@ function uiResolve() {
   uiPend = null; uiOther = false; preRes = null;
   if (!p || !ready()) return;
   if (p.k === 'buy') playBuy(p.a);
+  else if (p.k === 'commit') playCommit(p.a);
   else if (!other || p.k === 'level_up') live.cue(p.k);
 }
 // 16 Dec 2026 (playtester: "make the sound when you make hauler repeat the escalation"): every buy pressed again within 1.2 s of the
@@ -2223,6 +2244,12 @@ function playBuy(f) {
   const c = buyCue(live.buyRun, size);
   live.cue('buy', c);
   if (size > 0.6) live.cue('buy2', { rate: c.rate / 2, g: 0.6 * size });   // a low octave under a big buy
+}
+function playCommit(f) {
+  const size = clamp(Math.log10(Math.max(f || 0.1, 0.001) * 100) / 2, 0, 1);
+  live.cue('commit', { g: 0.85 + 0.3 * size });
+  later(() => { if (ready()) live.cue('commit_latch'); }, 70);
+  later(() => { if (ready()) live.cue('buy2', { rate: Math.pow(2, -Math.round(size * 7) / 12), g: 0.45 + 0.2 * size }); }, 130);
 }
 function snapRes(S) {
   const r = S && S.res;
@@ -2247,7 +2274,7 @@ function play(cue, arg) {
   if (!ready()) return;
   try {
     if (cue === 'click' || cue === 'tab' || cue === 'press') { uiDefer(cue); return; }
-    if (cue === 'toast' || cue === 'level_up') { uiDefer(cue); return; }
+    if (cue === 'toast' || cue === 'level_up' || cue === 'commit') { uiDefer(cue); return; }
     if (cue === 'buy') { uiDefer('buy', typeof arg === 'number' ? arg : 0.03); return; }
     if (uiQueued) uiOther = true;
     switch (cue) {

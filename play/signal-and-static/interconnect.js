@@ -49,6 +49,7 @@
   //   prizes    what the account gets for good when its Mastery first reaches a level, whatever runs later: mul, add or rule
   //   icon      the picture ui.js draws (its ico())
   //   gate      hidden on the Rollback screen until the player has used what it is about
+  //   since     a firmware younger than 1.1.2: an older save hears about it when it opens, like everyone else
   var FW_TIERS = [5, 10, 25, 50];
   var FIRMWARE = {
     baseline: {
@@ -90,7 +91,7 @@
     choir: {
       id: 'choir', name: 'Choir', icon: 'mast', tag: 'Lantern casts',
       line: 'The Lantern fills faster. Broadcasts cost less, and Spike and Barrage hit harder.', job: 'win with the Lantern',
-      mul: [['signal', 1.30], ['bcCost', 0.80], ['bcDmg', 1.25]], add: [['signalCap', 3]],
+      mul: [['signal', 1.50], ['bcCost', 0.75], ['bcDmg', 1.50]], add: [['signalCap', 4]],   // 1.2.0, first measured with a player who casts: it was no stronger than Standard (0.99), now 1.13; Siege 1.19
       slope: { per: 0.004, keys: ['signal'] },
       prizes: [
         { at: 5, text: '+3% Lantern charging on every run', mul: [['signal', 1.03]] },
@@ -127,11 +128,63 @@
       gate: { text: 'send a Recon flight or an Expedition', why: 'you have sent crews out to look',
         open: function (s) { return safePos(s.life && s.life.recon) > 0 || safePos(s.life && s.life.expeditions) > 0; } },
     },
+    cultivar: {
+      id: 'cultivar', name: 'Cultivar', icon: 'leaf', tag: 'The Dome', since: '1.2.0',
+      line: 'The Dome grows faster and its strains give more.', job: 'keep every bed in the Dome planted',
+      empty: 'An empty Dome is a quiet run.',   // said on the card while a bed stands empty
+      mul: [['domeGrow', 1.50], ['domeYield', 1.50], ['strain', 1.25]], add: [],
+      slope: { per: 0.004, keys: ['domeGrow'] },
+      prizes: [
+        { at: 5, text: '+3% Dome growth on every run', mul: [['domeGrow', 1.03]] },
+        { at: 10, text: 'each Genome point gives 1.2% instead of 1% on every run', rule: { genomePer: 0.002 } },
+        { at: 25, text: '+5% Biomass on every run', mul: [['domeYield', 1.05]] },
+        { at: 50, text: '+5% to strain bonuses on every run', mul: [['strain', 1.05]] },
+      ],
+      gate: { text: 'build the Dome', why: 'the Dome stands',
+        open: function (s) { return safePos(s.life && s.life.harvests) > 0 || !!(s.baseLayout && s.baseLayout.dome && s.baseLayout.dome.status === 'built'); } },
+    },
+    // ---- Redlines (1.2.0): one verb goes dark and another gets much stronger. They stand in a second row, run only as the first firmware, never
+    // with a Trial and never as the Dual-Core second, and are never recommended.
+    //   parent, need  the core firmware and the Mastery it takes, the full Rollbacks, and the verb that must have been used once
+    //   dark          what this run goes without: units, casts (the Lantern in raids), ships (how many Dropships fly), air (levels the flying one gains)
+    //   loss          what the card leads with, in the warning color
+    glass: {
+      id: 'glass', name: 'Glass Doctrine', icon: 'power', tag: 'Redline', since: '1.2.0', redline: true, parent: 'choir',
+      need: { level: 10, rollbacks: 3, text: 'Cast Barrage once', open: function (s) { return safePos(s.bcUsed && s.bcUsed.wave) > 0; } },
+      dark: { units: ['bulwark', 'howitzer'] },
+      loss: 'No Bulwarks and no Howitzers: you cannot train them, and none of them fly.',
+      line: 'Broadcasts are cheap, and Spike and Barrage hit far harder.', job: 'break bases from above', why: 'you have mastered Choir and cast Barrage',
+      mul: [['bcDmg', 2.00], ['bcCost', 0.50], ['bcStep', 0.50], ['signal', 1.50]], add: [],
+      slope: { per: 0.003, keys: ['bcDmg'] },
+      prizes: [
+        { at: 5, text: '+5% Spike and Barrage damage on every run', mul: [['bcDmg', 1.05]] },
+        { at: 10, text: 'broadcasts cost 5% less Signal on every run', rule: { bcBack: 0.05 } },
+        { at: 25, text: '+1 maximum Signal on every run', add: [['signalCap', 1]] },
+        { at: 50, text: 'the first Spike of a raid is free when it destroys a structure', rule: { spikeFree: 1 } },
+      ],
+    },
+    deadair: {
+      id: 'deadair', name: 'Dead Air', icon: 'howitzer', tag: 'Redline', since: '1.2.0', redline: true, parent: 'siege',
+      need: { level: 10, rollbacks: 3, text: 'Research the Bulwark or the Howitzer',
+        open: function (s) { return ['bulwark', 'howitzer'].some(function (u) { return safePos(s.built && s.built[u]) > 0; }) || safePos(s.research && s.research.unlock_bul) > 0 || safePos(s.research && s.research.unlock_how) > 0; } },
+      dark: { casts: true, ships: 1, air: 2 },
+      loss: 'No broadcasts in raids, and only one Dropship flies. The others wait on the strip, safe.',
+      keeps: 'The Lantern still defends your base.',
+      line: 'Bulwarks and Howitzers train fast and hit far harder.', job: 'win with one heavy Dropship', why: 'you have mastered Siege and know the heavy troops',
+      mul: [['heavyDmg', 1.80], ['train_bulwark', 1 / 3], ['train_howitzer', 1 / 3]], add: [], ruleText: 'Your one Dropship counts as 2 levels higher, up to Lv.8, and fights with the strength of the whole fleet',   // Lv.8: MAX_SHIP_LVL in sim.js
+      slope: { per: 0.003, keys: ['heavyDmg'] },
+      prizes: [
+        { at: 5, text: '+3% squad HP on every run', mul: [['hp', 1.03]] },
+        { at: 10, text: '+5% Bulwark and Howitzer HP on every run', mul: [['heavyHp', 1.05]] },
+        { at: 25, text: '+10% raid loot on every run', mul: [['loot', 1.10]] },
+        { at: 50, text: 'a Dropship benched by Dead Air earns a veteran star for every second clean win', rule: { benchVet: 0.5 } },
+      ],
+    },
   };
   var FIRMWARE_IDS = Object.keys(FIRMWARE);
+  var CORE_IDS = FIRMWARE_IDS.filter(function (id) { return !FIRMWARE[id].redline; }), REDLINE_IDS = FIRMWARE_IDS.filter(function (id) { return FIRMWARE[id].redline; });
   var ALL_PRIZES = [];   // every prize of the table in one list, in its order
   FIRMWARE_IDS.forEach(function (id) { FIRMWARE[id].prizes.forEach(function (p) { p.id = id; p.name = FIRMWARE[id].name; ALL_PRIZES.push(p); }); });
-  var FUEL_PRIZES = ALL_PRIZES.filter(function (p) { return (p.mul || []).some(function (r) { return r[0] === 'fuel'; }); });
   // the same words for the same number everywhere: [how it is said, what it is]
   var FW_WORDS = {
     alloy: ['more', 'Alloy'], power: ['more', 'Power'], data: ['more', 'Data'], dmg: ['more', 'squad damage'], hp: ['more', 'squad HP'],
@@ -141,7 +194,10 @@
     cost_scrapper: ['cost', 'Breakers'], cost_wisp: ['cost', 'Wisps'], train_scrapper: ['train', 'Breakers'], train_wisp: ['train', 'Wisps'],
     signalCap: ['cap', 'maximum Signal'], haulerBuild: ['more', 'Hauler build speed'], salvage: ['more', 'Salvage'],
     researchSpeed: ['more', 'research speed'], armoryLuck: ['more', 'Armory luck'],
-  };
+    domeGrow: ['more', 'Dome growth'], domeYield: ['more', 'Biomass'], strain: ['fuel', 'every strain bonus'],
+    heavyDmg: ['more', 'Bulwark and Howitzer damage in raids'], heavyHp: ['more', 'Bulwark and Howitzer HP'], loot: ['more', 'raid loot'],
+    train_bulwark: ['train', 'Bulwarks'], train_howitzer: ['train', 'Howitzers'],
+  };   // bcStep has no words: it is the other half of "Broadcasts cost 50% less" (each further use of a broadcast in a raid costs more, and that part is halved too)
   function andList(a) { return a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1]; }
   function pctText(x) { return String(Math.round(x * 1000) / 10); }
   // [['alloy', 1.25], ['power', 1.25]] -> ['+25% Alloy and Power']: neighbors that say the same number in the same way share a sentence
@@ -154,7 +210,7 @@
       for (; j < rows.length; j++) { var w2 = FW_WORDS[rows[j][0]]; if (!w2 || w2[0] !== w[0] || rows[j][1] !== rows[i][1] || rows[j][2] !== rows[i][2]) break; names.push(w2[1]); }
       var v = rows[i][1], up = pctText(v - 1), down = pctText(1 - v), who = andList(names);
       out.push(w[0] === 'more' ? '+' + up + '% ' + who : w[0] === 'fuel' ? '+' + up + '% to ' + who : w[0] === 'cast' ? 'Broadcasts cost ' + down + '% less Signal'
-        : w[0] === 'short' ? 'Recon flights are ' + down + '% shorter' : w[0] === 'cost' ? who + ' cost ' + down + '% less' : w[0] === 'train' ? who + ' train in ' + down + '% less time' : '+' + v + ' ' + who);
+        : w[0] === 'short' ? 'Recon flights are ' + down + '% shorter' : w[0] === 'cost' ? who + ' cost ' + down + '% less' : w[0] === 'train' ? who + ' train in ' + (v === 1 / 3 ? 'a third of the time' : down + '% less time') : '+' + v + ' ' + who);
       i = j - 1;
     }
     return out;
@@ -187,7 +243,7 @@
   };
   var FW_ECON = ['alloy', 'power', 'data', 'salvage'];
   var FW_KEPT = ['alloy', 'power', 'data', 'salvage', 'dmg', 'build', 'signal', 'researchSpeed', 'armoryLuck'];
-  var FW_STATS = FW_KEPT.concat(['globalXp', 'chamberSpeed', 'workshopAccel', 'stripSpeed', 'expedSpeed', 'chargeSpeed']);   // what computeInterconnect multiplies with
+  var FW_STATS = FW_KEPT.concat(['globalXp', 'chamberSpeed', 'workshopAccel', 'stripSpeed', 'expedSpeed']);   // what computeInterconnect multiplies with
   var FW_KEEP_OLD = true;   // false: an older save gets the milestones and nothing of what its levels paid before
 
   var SUB_IDS = ['quartermaster', 'forgemaster', 'vanguard', 'lookout', 'archivist', 'cantor'];
@@ -276,14 +332,6 @@
   var GEAR_SLOT_KEYS = Object.keys(GEAR_SLOTS);
   var GEAR_AFFIX_KEYS = ['alloy', 'power', 'data', 'salvage', 'dmg', 'hp', 'build', 'signal', 'loot', 'residue'];
 
-  // Intercept Timed Signal Charges
-  var INTERCEPT_CHARGE_INTERVAL = 90; // base seconds per Signal Charge
-  var INTERCEPT_CHARGE_TARGETS = {
-    lantern:  { id: 'lantern',  name: 'Lantern Overdrive',  icon: 'mast',   tempBonus: 0.40, tempDuration: 60, permPer: 0.025, stat: 'lanternSignal' },
-    alien:    { id: 'alien',    name: 'Xeno Counter-Pulse', icon: 'strike', tempBonus: 0.35, tempDuration: 60, permPer: 0.025, stat: 'alienCounterDmg' },
-    pipeline: { id: 'pipeline', name: 'Pipeline Surge',     icon: 'pipe',   tempBonus: 0.45, tempDuration: 60, permPer: 0.025, stat: 'pipelineOutput' },
-  };
-
   // Service Record Cross-Milestones (require >= 2 distinct systems)
   var CROSS_MILESTONES = [
     {
@@ -295,7 +343,7 @@
       check: function (s) {
         return getDomeTotalRanks(s) >= 10 && getDecodedInterceptTotal(s) >= 3;
       },
-      reward: { allOutput: 0.08, chargeSpeed: 0.12 },
+      reward: { allOutput: 0.08 },
     },
     {
       id: 'expedition_vanguard',
@@ -338,7 +386,7 @@
         }
         return mastered >= 3 && safePos(s && s.rollbacks) >= 2 && totalSubLevel(s) >= 15;
       },
-      reward: { globalXp: 0.15, dpGain: 0.12 },
+      reward: {},   // 1.2.0: it named Crew XP and Doctrine Points that nothing ever paid or showed; the milestone stays in the save and promises nothing
     },
     {
       id: 'frontier_sovereign',
@@ -397,8 +445,8 @@
     { from: 'dome', to: 'chambers',   label: 'Chamber Residue Yield',     stat: 'chamberResidueMul' },
     { from: 'dome', to: 'galaxy',     label: 'Mycelia & Abyssal Diplomacy', stat: 'diplomacyGainMul' },
 
-    // Expeditions outputs (5)
-    { from: 'exped', to: 'intercepts', label: 'Signal Charge Speed',      stat: 'interceptChargeSpeedMul' },
+    // Expeditions outputs
+    { from: 'exped', to: 'intercepts', label: 'Intercepts brought back',  stat: 'interceptDrops' },
     { from: 'exped', to: 'fleet',      label: 'Dropship Veteran XP',      stat: 'dropshipVetXpMul' },
     { from: 'exped', to: 'galaxy',     label: 'Star Chart Survey Speed',  stat: 'surveySpeedMul' },
     { from: 'exped', to: 'armory',     label: 'Armory Pity & Rarity',     stat: 'armoryRarityMul' },
@@ -417,9 +465,9 @@
     { from: 'armory', to: 'records',    label: 'Hardware & Mastery Marks', stat: 'crossMilestones' },
 
     // Intercepts outputs (3)
-    { from: 'intercepts', to: 'fleet',    label: 'Lantern Signal & Alien Counter-Dmg', stat: 'lanternSignal' },
-    { from: 'intercepts', to: 'pipeline', label: 'Timed & Perm Pipeline Surge',        stat: 'pipelineOutput' },
-    { from: 'intercepts', to: 'galaxy',   label: 'Alien Counter-Damage & Intel',       stat: 'alienCounterDmg' },
+    { from: 'intercepts', to: 'fleet',    label: 'Decoded Combat Bonuses', stat: 'interceptDecode' },
+    { from: 'intercepts', to: 'pipeline', label: 'Decoded Output Bonuses', stat: 'interceptDecode' },
+    { from: 'intercepts', to: 'galaxy',   label: 'Alien Intel',            stat: 'interceptDecode' },
 
     // Firmware outputs (3): what the run's firmware and the account milestones change
     { from: 'firmware', to: 'pipeline',   label: 'Alloy, Power, Data & Fuel Boosts', stat: 'firmwareOutput' },
@@ -597,7 +645,7 @@
       am.pity[pk] = Math.max(0, Math.floor(safePos(am.pity[pk])));
     }
 
-    // 4. Intercept Timed Signal Charges
+    // 4. Intercept Signal Charges: nothing earns, spends or shows them (taken out in 1.2.0). The fields stay, so a save keeps the shape it had.
     if (!s.interceptCharges || typeof s.interceptCharges !== 'object' || Array.isArray(s.interceptCharges)) {
       s.interceptCharges = {};
     }
@@ -709,8 +757,11 @@
   // were, the milestones its levels already reach are its own at once, and what the old levels paid stays as a fixed factor that never grows again.
   var FW_VERSION = 2;
   function ensureFirmware(s) {
-    var fw = s.fw, i, id;
+    var fw = s.fw, i, id, c = s.endgame && s.endgame.carrier, sec = c && c.secondaryFirmware, cleared = null;
+    // a Dual-Core slot that names nothing we know, or a Redline (never a second firmware), is emptied before anything counts it as used
+    if (sec && (!FIRMWARE[sec] || FIRMWARE[sec].redline)) { c.secondaryFirmware = null; cleared = FIRMWARE[sec] ? FIRMWARE[sec].name : String(sec).slice(0, 24); }
     if (!fw || typeof fw !== 'object' || Array.isArray(fw) || fw.v !== FW_VERSION) fw = migrateFirmware(s);
+    if (cleared) fw.news = Object.assign({ earned: [], kept: false }, fw.news, { cleared: cleared, redline: !!FIRMWARE[sec] });
     if (!fw.ms || typeof fw.ms !== 'object') fw.ms = {};
     if (!fw.kept || typeof fw.kept !== 'object') fw.kept = {};
     if (!fw.open || typeof fw.open !== 'object') fw.open = {};
@@ -719,10 +770,22 @@
       id = FIRMWARE_IDS[i];
       var at = fwTier(fwLevel(s, id)), F = FIRMWARE[id];
       if (at > safePos(fw.ms[id])) fw.ms[id] = at;
-      if (F.gate && !fw.open[id] && (firmwareUsed(s, id) || F.gate.open(s))) { fw.open[id] = 1; fw.opened.push(id); }
+      if ((F.gate || F.need) && !fw.open[id] && (firmwareUsed(s, id) || (F.gate ? F.gate.open(s) : redlineNeeds(s, id).every(function (n) { return n.on; })))) { fw.open[id] = 1; fw.opened.push(id); }
     }
     return fw;
   }
+  // what a Redline asks for before it opens, each with how far this player is: [{ text, have, on }]
+  function redlineNeeds(s, id) {
+    var F = FIRMWARE[id], N = F && F.need; if (!N) return [];
+    var lv = fwLevel(s, F.parent), rb = Math.floor(safePos(s.rollbacks)), used = !!N.open(s);
+    return [
+      { text: FIRMWARE[F.parent].name + ' Mastery Lv ' + N.level, have: lv < N.level ? 'Lv ' + lv + ' now' : '', on: lv >= N.level },
+      { text: N.rollbacks + ' full Rollbacks', have: rb < N.rollbacks ? rb + ' so far' : '', on: rb >= N.rollbacks },
+      { text: N.text, have: '', on: used },
+    ];
+  }
+  // a Redline is not mentioned at all before its parent has half of the Mastery it asks for
+  function redlineShown(s, id) { var F = FIRMWARE[id]; return !!(s.fw && s.fw.open && s.fw.open[id]) || fwLevel(s, F.parent) >= F.need.level / 2; }
   // a firmware the player has put anything into never hides
   function firmwareUsed(s, id) {
     var e = s.buildMastery && s.buildMastery[id], c = s.endgame && s.endgame.carrier;
@@ -738,16 +801,14 @@
       if (e && typeof e === 'object') e.lvl = best;
       fw.ms[id] = fwTier(best);
       for (k = 0; k < FW_TIERS.length; k++) if (best >= FW_TIERS[k]) earned.push([id, FW_TIERS[k]]);
-      if (FIRMWARE[id].gate && (firmwareUsed(s, id) || FIRMWARE[id].gate.open(s))) fw.open[id] = 1;   // silently: this player has known it all along
+      if (FIRMWARE[id].gate && !FIRMWARE[id].since && (firmwareUsed(s, id) || FIRMWARE[id].gate.open(s))) fw.open[id] = 1;   // silently: this player has known it all along
     }
     for (k = 0; k < FW_ECON.length; k++) old[FW_ECON[k]] *= 1 + count * 0.05;   // what each firmware touched once used to add to the four resources
     if (FW_KEEP_OLD) {
       var now = accountMuls(s), wide = breadthOf(s);
       for (k in old) { var had = old[k] / ((now[k] || 1) * (FW_ECON.indexOf(k) >= 0 ? wide : 1)); if (had > 1.0005) fw.kept[k] = Math.round(had * 1e4) / 1e4; }
     }
-    var c = s.endgame && s.endgame.carrier, sec = c && c.secondaryFirmware, cleared = null;
-    if (sec && !FIRMWARE[sec]) { c.secondaryFirmware = null; cleared = String(sec).slice(0, 24); }
-    if (earned.length || cleared) fw.news = { earned: earned, kept: Object.keys(fw.kept).length > 0, cleared: cleared };
+    if (earned.length) fw.news = { earned: earned, kept: Object.keys(fw.kept).length > 0, cleared: null };
     return fw;
   }
   // the prizes this account has, in the table's order: [{ id, name, at, text, mul, add, rule }]
@@ -797,28 +858,40 @@
   }
   function firmwareSecond(s) {
     var c = s && s.endgame && s.endgame.carrier, id = c && c.secondaryFirmware;
-    return id && id !== s.build && FIRMWARE[id] && c.unlockedLaws && c.unlockedLaws.dual_firmware ? id : null;
+    return id && id !== s.build && FIRMWARE[id] && !FIRMWARE[id].redline && c.unlockedLaws && c.unlockedLaws.dual_firmware ? id : null;
   }
-  // Fuel boosts are read before the sum of all effects exists, so their part is asked for on its own
-  function firmwareFuelMul(s) {
+  // One number of the firmwares on its own: for what is read before the sum of all effects exists (fuel boosts, and the Dome, whose strains
+  // are themselves a part of that sum). This run's firmware with its Mastery, a second one at 60%, and the account's milestones.
+  function firmwareMul(s, key) {
     if (!s || typeof s !== 'object') return 1;
     fwReady(s);
-    var f = 1, take = function (rows) { rows.forEach(function (r) { if (r[0] === 'fuel') f *= r[1]; }); };
-    if (FIRMWARE[s.build]) take(FIRMWARE[s.build].mul);
-    var sec = firmwareSecond(s); if (sec) take(firmwareAt(sec, FW_SECOND).mul);
-    var ms = accountMuls(s, FUEL_PRIZES).fuel;
-    return f * (ms || 1);
+    var K = FW_BY_KEY[key]; if (!K) return 1;
+    var f = 1, take = function (r) { if (r[0] === key) f *= r[1]; }, run = K.ids[s.build] ? firmwareActive(s, s.build) : null, sec = firmwareSecond(s), ms = s.fw.ms;
+    if (run) { run.mul.forEach(take); run.slope.forEach(take); }
+    if (sec && K.ids[sec]) { sec = firmwareActive(s, sec, FW_SECOND); sec.mul.forEach(take); sec.slope.forEach(take); }
+    for (var i = 0; i < K.prizes.length; i++) if (K.prizes[i][0].at <= (ms[K.prizes[i][0].id] || 0)) f *= K.prizes[i][1];
+    return f;
   }
+  // number -> who touches it: { ids: { firmware: 1 }, prizes: [[prize, factor]] }. This is asked many times a second, mostly for a number nobody touches.
+  var FW_BY_KEY = (function () {
+    var out = {}, at = function (key) { return out[key] = out[key] || { ids: {}, prizes: [] }; };
+    FIRMWARE_IDS.forEach(function (id) { var F = FIRMWARE[id]; (F.mul || []).forEach(function (r) { at(r[0]).ids[id] = 1; }); (F.slope.keys || []).forEach(function (key) { at(key).ids[id] = 1; }); });
+    ALL_PRIZES.forEach(function (p) { (p.mul || []).forEach(function (r) { at(r[0]).prizes.push([p, r[1]]); }); });
+    return out;
+  })();
+  function firmwareFuelMul(s) { return firmwareMul(s, 'fuel'); }
+  // What this run's own firmware goes without (a Redline): { id, name, units, casts, ships, air } or null
+  function firmwareDark(s) { var F = s && FIRMWARE[s.build]; return F && F.dark ? Object.assign({ id: F.id, name: F.name }, F.dark) : null; }
   function firmwareOpen(s, id) {
     var F = FIRMWARE[id]; if (!F) return false;
-    if (!F.gate) return true;
+    if (!F.gate && !F.need) return true;
     ensureInterconnect(s);
     return !!s.fw.open[id];
   }
   function breadthOf(s) {
     var b = 0, ms = s && s.fw && s.fw.ms || {};
-    for (var i = 0; i < FIRMWARE_IDS.length; i++) { var at = safePos(ms[FIRMWARE_IDS[i]]); b += (at >= 5 ? 0.02 : 0) + (at >= 25 ? 0.02 : 0); }
-    return 1 + Math.min(0.2, b);
+    for (var i = 0; i < FIRMWARE_IDS.length; i++) { var at = safePos(ms[FIRMWARE_IDS[i]]); b += FIRMWARE[FIRMWARE_IDS[i]].redline ? (at >= 10 ? 0.02 : 0) : (at >= 5 ? 0.02 : 0) + (at >= 25 ? 0.02 : 0); }
+    return 1 + Math.min(0.2, b);   // a Redline adds its 2% once, at Lv 10
   }
 
   // XP from one level to the next. To Lv 10 as it always was. Above that it grew 22% a level, which only the free level of each Rollback ever climbed;
@@ -913,15 +986,20 @@
     ensureInterconnect(s);
     var run = FIRMWARE[s.build] ? s.build : 'baseline', top = 'baseline', i, id;
     for (i = 0; i < FIRMWARE_IDS.length; i++) if (fwLevel(s, FIRMWARE_IDS[i]) > fwLevel(s, top)) top = FIRMWARE_IDS[i];
-    var cards = [], locked = [], waits = firmwareWaits(s);
+    var cards = [], redlines = [], locked = [], waits = firmwareWaits(s);
     for (i = 0; i < FIRMWARE_IDS.length; i++) {
       id = FIRMWARE_IDS[i]; var F = FIRMWARE[id];
-      if (!firmwareOpen(s, id)) { if (safePos(s.rollbacks) >= 3) locked.push({ id: id, name: F.name, text: F.gate.text }); continue; }
+      if (!firmwareOpen(s, id)) {
+        if (F.redline) { if (redlineShown(s, id)) redlines.push({ id: id, name: F.name, icon: F.icon, tag: F.tag, loss: F.loss, keeps: F.keeps || '', line: F.line, effects: firmwareEffects(id), redline: true, open: false, parent: FIRMWARE[F.parent].name, needs: redlineNeeds(s, id) }); }
+        else if (safePos(s.rollbacks) >= 3) locked.push({ id: id, name: F.name, text: F.gate.text });
+        continue;
+      }
       var lvl = fwLevel(s, id), xp = safePos(s.buildMastery[id].xp), need = firmwareMasteryNeed(lvl), up = getFirmwareCatchUpMul(s, id), at = safePos(s.fw.ms[id]);
       var next = F.prizes.filter(function (p) { return p.at > at; })[0] || null, away = next ? next.at - lvl : 0, gap = fwLevel(s, top) - lvl;
       var tried = lvl > 0 || safePos(s.fwLvl && s.fwLvl[id]) > 0;   // one never run says what it is for; its catch-up stands on a chip
       var why = next && away <= 3 ? 'next' : up > 2 && tried ? 'behind' : 'job';
-      cards.push({
+      (F.redline ? redlines : cards).push({
+        redline: !!F.redline, open: true, loss: F.loss || '', keeps: F.keeps || '', parent: F.parent ? FIRMWARE[F.parent].name : '', needs: [], empty: F.empty || '',
         id: id, name: F.name, icon: F.icon, tag: F.tag, line: F.line, effects: firmwareEffects(id), standard: id === 'baseline', running: id === run && !waits,
         lvl: lvl, xp: xp, need: need, frac: clamp(xp / need, 0, 1), catchUp: up, rollbacks: Math.floor(safePos(s.fwLvl && s.fwLvl[id])),
         slope: '+' + pctText(firmwareSlope(s, id) - 1) + '% ' + andList(F.slope.keys.map(function (k) { return FW_WORDS[k][1]; })), slopePct: firmwareSlope(s, id) - 1,
@@ -931,11 +1009,11 @@
           : why === 'behind' ? 'Behind ' + FIRMWARE[top].name + ' by ' + gap + '. Mastery fills ' + (Math.round(up * 10) / 10) + ' times as fast.' : 'This run: ' + F.job + '.',
       });
     }
-    // at most one is recommended, and never Standard: a milestone within 2 levels, else the one that catches up fastest
+    // at most one is recommended, never Standard and never a Redline (they are not in this list): a milestone within 2 levels, else the one that catches up fastest
     var pick = null;
     cards.forEach(function (c) { if (!c.standard && c.next && c.next.away <= 2 && (!pick || c.next.away < pick.next.away)) pick = c; });
     if (!pick) cards.forEach(function (c) { if (!c.standard && c.catchUp > 2 && (!pick || c.catchUp > pick.catchUp)) pick = c; });
-    return { cards: cards, locked: locked, recommended: pick ? pick.id : null, run: run, waits: waits };
+    return { cards: cards, redlines: redlines, locked: locked, recommended: pick ? pick.id : null, run: run, waits: waits };
   }
 
   // ---------------------------------------------------------------- 2. Total Crew Level & 3 One-Tap Loadout Presets
@@ -1072,7 +1150,6 @@
       runsCompleted: runsDone,
       shopLevels: shopLevels,
       // 5 concrete downstream outputs:
-      interceptChargeSpeedMul: 1 + softLogScale(runsDone, 0.012, 150) + shopLevels * 0.02,
       dropshipVetXpMul: 1 + softLogScale(runsDone, 0.015, 150) + fieldLabLv * 0.06,
       surveySpeedMul: 1 + softLogScale(runsDone, 0.01, 150) + shopLevels * 0.025,
       armoryRarityMul: 1 + scannerLv * 0.10 + softLogScale(runsDone, 0.006, 150),
@@ -1249,120 +1326,6 @@
     };
   }
 
-  // ---------------------------------------------------------------- 5. Intercept Timed Signal Charges
-  function maxInterceptCharges(s) {
-    var decoded = getDecodedInterceptTotal(s);
-    return Math.min(10, 3 + Math.floor(decoded / 5));
-  }
-
-  function interceptChargeSpeed(s) {
-    ensureInterconnect(s);
-    var decoded = getDecodedInterceptTotal(s);
-    var expedOut = computeExpedOutputs(s);
-    var fmOut = getFirmwareMasteryBonuses(s);
-    var cm = computeCrossMilestones(s);
-    return (1 + decoded * 0.04) * expedOut.interceptChargeSpeedMul * fmOut.chargeSpeed * cm.bonuses.chargeSpeedMul;
-  }
-
-  function tickInterceptCharges(s, dt) {
-    ensureInterconnect(s);
-    var step = safePos(dt);
-    var ic = s.interceptCharges;
-    var cap = maxInterceptCharges(s);
-    var speed = interceptChargeSpeed(s);
-    var earned = 0;
-
-    // Tick down temporary surge timers
-    var keys = ['lantern', 'alien', 'pipeline'];
-    for (var i = 0; i < keys.length; i++) {
-      var k = keys[i];
-      if (ic.activeBuffs[k] > 0) {
-        ic.activeBuffs[k] = Math.max(0, ic.activeBuffs[k] - step);
-      }
-    }
-
-    // Accrue new charges while below cap
-    if (ic.current < cap && step > 0) {
-      ic.progress += step * speed;
-      while (ic.progress >= INTERCEPT_CHARGE_INTERVAL && ic.current < cap) {
-        ic.progress -= INTERCEPT_CHARGE_INTERVAL;
-        ic.current++;
-        ic.totalEarned++;
-        earned++;
-      }
-      if (ic.current >= cap) {
-        ic.progress = 0;
-      }
-    }
-
-    return {
-      current: ic.current,
-      max: cap,
-      progress: ic.progress,
-      interval: INTERCEPT_CHARGE_INTERVAL,
-      speed: speed,
-      earned: earned,
-      activeBuffs: Object.assign({}, ic.activeBuffs),
-      permStacks: Object.assign({}, ic.permStacks),
-    };
-  }
-
-  function getInterceptChargeBonuses(s) {
-    ensureInterconnect(s);
-    var ic = s.interceptCharges;
-    var out = {};
-    var keys = ['lantern', 'alien', 'pipeline'];
-    for (var i = 0; i < keys.length; i++) {
-      var k = keys[i];
-      var def = INTERCEPT_CHARGE_TARGETS[k];
-      var stacks = safePos(ic.permStacks[k]);
-      var permMul = 1 + softLogScale(stacks, def.permPer, 80);
-      var tempActive = safePos(ic.activeBuffs[k]) > 0;
-      var tempMul = tempActive ? (1 + def.tempBonus) : 1;
-      out[k] = {
-        tempActive: tempActive,
-        tempRemaining: safePos(ic.activeBuffs[k]),
-        tempMul: tempMul,
-        permStacks: stacks,
-        permMul: permMul,
-        totalMul: tempMul * permMul,
-      };
-    }
-    return {
-      lanternSignalMul: out.lantern.totalMul,
-      alienCounterDmgMul: out.alien.totalMul,
-      pipelineOutputMul: out.pipeline.totalMul,
-      detail: out,
-    };
-  }
-
-  function spendInterceptCharge(s, target) {
-    ensureInterconnect(s);
-    var def = INTERCEPT_CHARGE_TARGETS[target];
-    if (!def) return { ok: false, msg: 'Unknown Signal Charge target: ' + target };
-    var ic = s.interceptCharges;
-    if (ic.current < 1) {
-      return { ok: false, msg: 'No Signal Charges ready.', current: ic.current, max: maxInterceptCharges(s) };
-    }
-    ic.current--;
-    ic.totalSpent++;
-    ic.activeBuffs[target] = (ic.activeBuffs[target] || 0) + def.tempDuration;
-    ic.permStacks[target] = (ic.permStacks[target] || 0) + 1;
-    var bonuses = getInterceptChargeBonuses(s).detail[target];
-    return {
-      ok: true,
-      target: target,
-      name: def.name,
-      remainingCharges: ic.current,
-      maxCharges: maxInterceptCharges(s),
-      tempDuration: ic.activeBuffs[target],
-      tempMul: bonuses.tempMul,
-      permStacks: bonuses.permStacks,
-      permMul: bonuses.permMul,
-      totalMul: bonuses.totalMul,
-    };
-  }
-
   // ---------------------------------------------------------------- 6. Service Record Cross-Milestones
   function computeCrossMilestones(s) {
     ensureInterconnect(s);
@@ -1371,7 +1334,7 @@
     var list = [];
     var agg = {
       allOutput: 0, combat: 0, globalXp: 0, dpGain: 0,
-      chargeSpeed: 0, armoryLuck: 0, researchSpeed: 0, workshopAccel: 0, diplomacy: 0,
+      armoryLuck: 0, researchSpeed: 0, workshopAccel: 0, diplomacy: 0,
     };
 
     for (var i = 0; i < CROSS_MILESTONES.length; i++) {
@@ -1413,7 +1376,6 @@
         combatMul: 1 + agg.combat,
         globalXpMul: 1 + agg.globalXp,
         dpGainMul: 1 + agg.dpGain,
-        chargeSpeedMul: 1 + agg.chargeSpeed,
         armoryLuckMul: 1 + agg.armoryLuck,
         researchSpeedMul: 1 + agg.researchSpeed,
         workshopAccelMul: 1 + agg.workshopAccel,
@@ -1431,7 +1393,6 @@
     var exped = computeExpedOutputs(s);
     var chambers = computeChamberOutputs(s);
     var armory = computeArmoryOutputs(s);
-    var charges = getInterceptChargeBonuses(s);
     var milestones = computeCrossMilestones(s);
     var mb = milestones.bonuses;
 
@@ -1442,7 +1403,6 @@
       exped: exped,
       chambers: chambers,
       armory: armory,
-      charges: charges,
       milestones: milestones,
       combined: {
         allYieldMul: crew.allYieldMul * mb.allOutputMul * firmware.breadthMul,
@@ -1451,7 +1411,6 @@
         expedSpeedMul: dome.expedSpeedMul * firmware.expedSpeed,
         chamberResidueMul: dome.chamberResidueMul * firmware.chamberSpeed,
         diplomacyGainMul: dome.diplomacyGainMul * mb.diplomacyMul,
-        interceptChargeSpeedMul: exped.interceptChargeSpeedMul * firmware.chargeSpeed * mb.chargeSpeedMul,
         dropshipVetXpMul: exped.dropshipVetXpMul * firmware.globalXp,
         surveySpeedMul: exped.surveySpeedMul,
         armoryRarityMul: exped.armoryRarityMul * firmware.armoryLuck * mb.armoryLuckMul,
@@ -1461,9 +1420,8 @@
         researchSpeedMul: chambers.researchSpeedMul * firmware.researchSpeed * mb.researchSpeedMul,
         stripSpeedMul: chambers.stripSpeedMul * firmware.stripSpeed,
         armoryEnhanceMul: chambers.armoryEnhanceMul,
-        lanternSignalMul: charges.lanternSignalMul * firmware.signal,
-        alienCounterDmgMul: charges.alienCounterDmgMul,
-        pipelineOutputMul: charges.pipelineOutputMul * mb.allOutputMul,
+        lanternSignalMul: firmware.signal,
+        pipelineOutputMul: mb.allOutputMul,
       },
     };
   }
@@ -1535,6 +1493,8 @@
   return {
     // Constants
     FIRMWARE_IDS: FIRMWARE_IDS,
+    FIRMWARE_CORE: CORE_IDS,
+    FIRMWARE_REDLINES: REDLINE_IDS,
     FIRMWARE: FIRMWARE,
     FIRMWARE_TIERS: FW_TIERS,
     FIRMWARE_SECOND: FW_SECOND,
@@ -1544,8 +1504,6 @@
     CREW_LOADOUT_ORDER: CREW_LOADOUT_ORDER,
     ARMORY_GRADES: ARMORY_GRADES,
     PITY_THRESHOLDS: PITY_THRESHOLDS,
-    INTERCEPT_CHARGE_INTERVAL: INTERCEPT_CHARGE_INTERVAL,
-    INTERCEPT_CHARGE_TARGETS: INTERCEPT_CHARGE_TARGETS,
     CROSS_MILESTONES: CROSS_MILESTONES,
     SYSTEM_IDS: SYSTEM_IDS,
     SYSTEM_GRAPH: SYSTEM_GRAPH,
@@ -1567,6 +1525,8 @@
     firmwareAccount: firmwareAccount,
     firmwareRule: firmwareRule,
     firmwareFuelMul: firmwareFuelMul,
+    firmwareMul: firmwareMul,
+    firmwareDark: firmwareDark,
     firmwareOpen: firmwareOpen,
     firmwareEffects: firmwareEffects,
     firmwareDesc: firmwareDesc,
@@ -1592,11 +1552,6 @@
     rollWithPity: rollWithPity,
 
     // Intercept Timed Signal Charges
-    maxInterceptCharges: maxInterceptCharges,
-    interceptChargeSpeed: interceptChargeSpeed,
-    tickInterceptCharges: tickInterceptCharges,
-    spendInterceptCharge: spendInterceptCharge,
-    getInterceptChargeBonuses: getInterceptChargeBonuses,
 
     // Service Record Cross-Milestones & Dependency Graph
     computeCrossMilestones: computeCrossMilestones,

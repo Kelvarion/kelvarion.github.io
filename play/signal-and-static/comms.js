@@ -1117,7 +1117,7 @@
   // once: one time in the save. major: may raise the banner, and does not wait for the quiet gap. cd: seconds before again.
   const REACT = {
     first_win: { once: true, major: true }, node4: { once: true, major: true }, node8: { once: true, major: true },
-    starchart: { once: true, major: true }, rollback: { once: true, major: true },
+    starchart: { once: true, major: true }, rollback: { cd: 300, major: true },   // every restart (1.2.0); it was once in a save, and never in one that had restarted before 1.1.0
     blitz3: { cd: 1800, major: true, text: 'blitz' }, defense: { cd: 1500, major: true },
     blitz: { cd: 1800 }, surge: { cd: 1800 }, flawless: { cd: 1500 }, pullout: { cd: 1200 }, climb: { cd: 1800 },
     beryl: { cd: 1800 }, overkill: { cd: 1800 }, away: { cd: 900 },
@@ -1140,7 +1140,6 @@
       if (n >= 4 || (S.rollbacks || 0)) R.done.node4 = 1;
       if (n >= 8) R.done.node8 = 1;
       if (SNS.galaxyOpen(S)) R.done.starchart = 1;
-      if (S.rollbacks) R.done.rollback = 1;
     }
     if (!R.done || typeof R.done !== 'object') R.done = {};
     if (!R.at || typeof R.at !== 'object') R.at = {};
@@ -1168,7 +1167,7 @@
   const reactMemory = () => ({ S: null, was: null, raid: null, nodes: [], ups: [], spends: [] });
   function reactSample(SNS, S) {
     const st = S.stats || {};
-    return { won: st.raidsWon || 0, lost: st.lost || 0, nodes: nodesNow(SNS, S), rb: S.rollbacks || 0, held: st.assaultsHeld || 0,
+    return { won: st.raidsWon || 0, lost: st.lost || 0, nodes: nodesNow(SNS, S), rb: SNS.crewState(S).run | 0, held: st.assaultsHeld || 0,
       spent: (S.premium && S.premium.spent) || 0, fuel: (S.life && S.life.fuel) || 0, jobs: SNS.busyHaulers ? SNS.busyHaulers(S, 'hq') : 0, chart: !!SNS.galaxyOpen(S) };
   }
   // a raid that is over: its object still says how it ended, and who came home
@@ -1182,12 +1181,18 @@
       else if (!R.reclaimId && !fallen && now.won > was.won) fire('flawless');
     } else if (R.status !== 'defeat' && R.status !== 'timeout' && now.lost === was.lost) fire('pullout');
   }
+  // the campaign starts again: what STATIC wrote about the run before goes, unread or not. A great moment nobody read may come again when
+  // the new run gets there; the first win does not (raids won are counted over all runs).
+  function reactRestart(R, now) {
+    for (const x of R.box) if (x.k === 'node4' && now.nodes < 4 || x.k === 'node8' && now.nodes < 8 || x.k === 'starchart' && !now.chart) delete R.done[x.k];
+    R.box = [];
+  }
   // away: seconds the game says it was shut, used on the first look of a visit. t: the real clock.
   function reactWatch(SNS, S, M, t, away) {
     const R = reactState(SNS, S), out = [], fire = (id, vars) => { const f = reactFire(SNS, S, id, t, vars); if (f) out.push(f); return f; };
     const now = reactSample(SNS, S), first = M.S !== S || !M.was, was = M.was;
     const gone = Math.max(R.seen && t > R.seen ? t - R.seen : 0, first && !M.S ? away || 0 : 0);
-    const playing = now.won > 0 || now.rb > 0;               // nothing before the first win: the guide has the player's ear
+    const playing = now.won > 0 || now.rb > 0 || S.rollbacks > 0;               // nothing before the first win: the guide has the player's ear
     R.seen = Math.floor(t);
     const rebase = () => { M.S = S; M.was = now; M.raid = S.raid || null; M.nodes = []; M.ups = []; M.spends = []; };
     if (gone >= REACT_TUNE.away && playing) {
@@ -1196,7 +1201,7 @@
       rebase();
     }
     if (first || gone >= REACT_TUNE.away) { if (first) rebase(); }
-    if (now.rb > (was ? was.rb : now.rb)) { fire('rollback'); R.rbAt = Math.floor(t); rebase(); return out; }
+    if (now.rb > (was ? was.rb : now.rb)) { reactRestart(R, now); fire('rollback'); R.rbAt = Math.floor(t); rebase(); return out; }
     // the great moments that happen once
     if (now.won >= 1) fire('first_win');
     if (now.nodes >= 4) fire('node4');
@@ -1304,8 +1309,9 @@
       const n = Object.keys(SNS.BASE_ENGINES || {}).filter(id => SNS.engineOpen(S, id) && SNS.maxEngineFuel(S, id) > 0).length;
       if (n) add('engines', { n });
     }
-    const ships = (S.dropships || []).filter(d => !d.job && Object.values(d.units || {}).reduce((a, v) => a + v, 0) > 0);
-    const empty = home('barracks') ? (S.dropships || []).reduce((a, d) => a + SNS.seatsOpen(S, d), 0) : 0;
+    const fleet = SNS.flyers ? SNS.flyers(S) : S.dropships || [];   // Dead Air: a benched ship asks for nothing
+    const ships = fleet.filter(d => !d.job && Object.values(d.units || {}).reduce((a, v) => a + v, 0) > 0);
+    const empty = home('barracks') ? fleet.reduce((a, d) => a + SNS.seatsOpen(S, d), 0) : 0;
     const target = (S.worldBases || []).find(b => !b.cleared);
     if (empty > 0) add('army', { n: empty });
     else if (ships.length && target) add('ready', { x: target.name });

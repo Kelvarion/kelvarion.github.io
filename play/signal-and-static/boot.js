@@ -132,20 +132,20 @@
     var box = function (css, inner) { return '<i style="display:block;position:relative;flex:none;width:22px;height:16px;' + css + '">' + (inner || '') + '</i>'; };
     var R = 'border-radius:5px;', O = 'opacity:.5;', F = 'position:absolute;width:auto;height:auto;inset:';
     var cut = function (css, t) { return box(R + 'overflow:hidden;', box(F + '3px -4px -4px 3px;' + css, t)); };   // across the corner of a rounded frame
-    var lin = function (n) { return 'background:linear-gradient(160deg,' + stops(n); }, rad = function (n) { return 'background:radial-gradient(circle at 40% 30%,' + stops(n); }, con = 'background:conic-gradient(' + stops(3);
+    var lin = function (n) { return 'background:linear-gradient(160deg,' + stops(n); }, rad = function (n) { return 'background:radial-gradient(circle at 40% 30%,' + stops(n); }, con = 'background:conic-gradient(' + stops(3), mix = 'background:radial-gradient(circle at 40% 30%,color-mix(in srgb,' + A + ' 30%,' + B + ') 0,' + B + ' 72%);';   // mix: the frame round the face of a caller
     var face = function (css) { return box(R + 'overflow:hidden;', '<img alt="" src="' + img.slice(4, -1) + '" style="position:absolute;left:3px;top:3px;width:24px;height:18px;' + R + css + '">'); };   // a picture of its own in a rounded frame
     var T = 'font:700 11px/16px Inter,sans-serif;color:' + A + ';', two = 'filter:grayscale(.7) brightness(.85);', own = 'will-change:transform,opacity;', zap = '\u26A1\uFE0F';
     var P = '<svg viewBox="0 0 400 300" width="400" height="300" style="position:absolute;left:0;top:0"><path d="M4 290L200 6l60 150L396 20 300 280 160 200z" fill="' + A + '" stroke="' + A + '" stroke-width="3"/></svg>';
     var parts = [
       box(R + lin(3)) + cut(R + lin(3)) + box(lin(3)) + cut(lin(3)) + box(R + O + lin(3)) + box(O + lin(3)),
-      box(R + con) + box(R + rad(6)) + box(rad(3)),
+      box(R + con) + box(R + rad(6)) + box(rad(3)) + box(R + mix) + cut(mix),
       box(R + lin(6)) + box(lin(6)) + box(lin(12)),
       box(R + pic) + cut(R + pic) + cut(pic) + box(R + 'overflow:hidden;', box(F + '0;' + O + pic)) + box(O + pic) + box(R + O + pic) + face('') + face(O) + face(two) + cut(O + pic) + box(R + pic + two) + cut(pic + two) + box(pic + 'mix-blend-mode:screen') + box(pic + '-webkit-mask-image:linear-gradient(#000 60%,rgba(0,0,0,.2));mask-image:linear-gradient(#000 60%,rgba(0,0,0,.2))') +
         ['brightness(1.2)', 'drop-shadow(0 0 3px ' + A + ')', 'drop-shadow(0 6px 18px ' + A + ')', 'blur(3px)', 'blur(36px)'].map(function (f) { return box(pic + 'filter:' + f); }).join(''),
       box(R + 'background:' + A) + cut(R + 'background:' + A) + cut('background:' + A) + box(R + 'border:1.5px solid ' + A) + cut(R + 'border:1.5px solid ' + A) + box(R + 'box-shadow:0 0 9px ' + A + ',inset 0 1px 6px ' + A) + cut(R + 'box-shadow:0 2px 14px 1px ' + A) +
         box(T, 'A7') + cut(T, 'A7') + box(T + 'text-shadow:0 0 6px ' + A, 'A7') + box(T, zap) + box(T + lin(3) + '-webkit-background-clip:text;background-clip:text;color:transparent', 'A7'),
       P + cut(R + lin(3)) + box(R + lin(3)) + cut(R + O + lin(3)) + box(R + O + lin(3)) + box(R + con),
-      P + cut(lin(3)) + box(lin(3)) + cut(O + lin(3)) + box(O + lin(3)) + cut(rad(3)) + box(rad(3)) + cut(R + rad(3)) + cut(R + pic) + box(R + pic) + face('') + cut(pic + two) + box(T, 'A7') + box(T, zap),
+      P + cut(lin(3)) + box(lin(3)) + cut(O + lin(3)) + box(O + lin(3)) + cut(rad(3)) + box(rad(3)) + cut(R + rad(3)) + box(R + mix) + cut(mix) + cut(R + pic) + box(R + pic) + face('') + cut(pic + two) + box(T, 'A7') + box(T, zap),
       // and what the browser lays over the page as a picture of its own (a moving or fading panel, a film)
       ['', 'opacity:.6;', 'filter:brightness(1.2);', 'filter:brightness(1.2);opacity:.6;', 'filter:blur(3px);'].map(function (c) { return box(own + pic + c) + box(own + 'overflow:hidden;' + R + c, box(F + '0;' + own + pic)); }).join('') + box(R + '-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);'),
       ['', 'opacity:.9;'].map(function (c) { return '<video muted playsinline autoplay preload="auto" style="flex:none;width:3px;height:3px;object-fit:cover;border-radius:1px;' + c + '" src="' + film + '"></video>'; }).join('')   // two specks in the colour of the corner they stand in
