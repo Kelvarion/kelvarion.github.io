@@ -41,6 +41,10 @@ legend{padding:0;margin-bottom:8px;font-weight:700}
 .pick input,.level input{accent-color:var(--amber);width:18px;height:18px;margin:0}
 .level{display:flex;align-items:center;gap:9px;min-height:44px;color:var(--mute);font-size:15px;cursor:pointer}
 audio{width:100%;margin-top:6px}
+.hero{margin:6px 0 20px}
+.lab{margin:14px 0 4px;font-weight:600;font-size:15px}
+.panel figure{margin:8px 0}
+.panel figure img{border:0;border-radius:0;margin:4px 0}
 .scroll{overflow-x:auto}
 table{border-collapse:collapse;width:100%;font-size:15.5px}
 th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
@@ -51,17 +55,17 @@ footer{margin-top:52px;border-top:1px solid var(--line);padding-top:16px;font-si
 <main>
 <p class="crumb"><a href="/">Kelvarion Works</a> / <a href="/takefinish/">TakeFinish</a> / Privacy</p>
 <h1>TakeFinish privacy policy</h1>
-<p class="note"><strong>Last updated:</strong> January 1, 2027. Covers the TakeFinish app for Windows, version 1.0.1.</p>
+<p class="note"><strong>Last updated:</strong> January 1, 2027. Covers the TakeFinish app for Windows, version 1.0.2.</p>
 <h2>In short</h2>
 <p>TakeFinish works on your PC. It does not upload your recordings, it has no sign-in, and it has no analytics, advertising or tracking of our own. Kelvarion receives nothing from the app about you or your files.</p>
 <h2>Your recordings</h2>
-<p>Noise reduction, loudness, pause trimming and chapter writing all run on your PC, using models included with the app. The finished file, and the chapter text if you ask for it, are saved beside your original or in the folder you choose. Your original is not changed. While it works, the app writes temporary working files (in your Windows temporary folder and beside the output) and deletes them when it is done.</p>
+<p>Noise reduction, loudness, pause trimming and chapter writing all run on your PC (from a video file only the sound is read), using models included with the app. The finished file, and the chapter text if you ask for it, are saved beside your original or in the folder you choose. Your original is not changed. While it works, the app writes temporary working files (in your Windows temporary folder and beside the output) and deletes them when it is done.</p>
 <h2>What the app keeps on your PC</h2>
 <p>In its own folder for your Windows account, the app keeps a copy of the built-in sample, a count of the free finishes you have used, and a marker that the first-run welcome has been shown. These are not sent anywhere.</p>
 <h2>Buying through the Microsoft Store</h2>
 <p>When TakeFinish is sold through the Microsoft Store, Microsoft handles the download, the payment and the record of your purchase, and the app asks Windows whether the unlock is owned. We never receive your card or bank details. Microsoft gives developers sales and order reports. Microsoft's own handling is described in the <a href="https://privacy.microsoft.com/privacystatement">Microsoft Privacy Statement</a>.</p>
 <h2>Microsoft components inside Windows and the app</h2>
-<p>The noise model runs on Microsoft's open-source ONNX Runtime library. Its Windows build can record diagnostic events about the library itself through Windows' event system. Whether Windows sends diagnostic data to Microsoft is governed by your Windows privacy settings (Settings, Privacy &amp; security, Diagnostics &amp; feedback). We do not receive these events, and your recordings are not part of what TakeFinish hands to them. Windows may likewise collect crash reports under the same settings.</p>
+<p>The noise model runs on Microsoft's open-source ONNX Runtime library. From version 1.0.2 TakeFinish switches off the ONNX Runtime library's own diagnostic events. A start-up event may be recorded before that switch takes effect. Windows may also collect crash reports about any app, including this one, under your Windows privacy settings (Settings, Privacy &amp; security, Diagnostics &amp; feedback).</p>
 <h2>If you email us</h2>
 <p>If you write to us, for example to ask for early access, we get your address and what you send. We use it to reply and to tell you about TakeFinish as you asked, and we delete it if you ask.</p>
 <h2>This website</h2>

@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>TakeFinish: offline voice finishing for Windows | Kelvarion</title>
-<meta name="description" content="Offline Windows app that reduces fan noise and hiss, sets loudness to -14 or -16 LUFS and shortens long pauses. Hear before and after. $19.99 once, planned.">
+<meta name="description" content="Offline Windows app that reduces fan noise and hiss, sets loudness to -14 or -16 LUFS and shortens long pauses. Hear three before and afters. $19.99 once, planned.">
 <link rel="canonical" href="https://kelvarionworks.com/takefinish/">
 <meta property="og:title" content="TakeFinish: offline voice finishing for Windows | Kelvarion">
-<meta property="og:description" content="Offline Windows app that reduces fan noise and hiss, sets loudness to -14 or -16 LUFS and shortens long pauses. Hear before and after. $19.99 once, planned.">
+<meta property="og:description" content="Offline Windows app that reduces fan noise and hiss, sets loudness to -14 or -16 LUFS and shortens long pauses. Hear three before and afters. $19.99 once, planned.">
 <meta property="og:url" content="https://kelvarionworks.com/takefinish/">
 <meta property="og:type" content="website">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23101216'/%3E%3Cpath d='M5 16h2M10 11v10M16 6v20M22 10v12M27 16h-2' stroke='%23e8a948' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E">
@@ -41,6 +41,10 @@ legend{padding:0;margin-bottom:8px;font-weight:700}
 .pick input,.level input{accent-color:var(--amber);width:18px;height:18px;margin:0}
 .level{display:flex;align-items:center;gap:9px;min-height:44px;color:var(--mute);font-size:15px;cursor:pointer}
 audio{width:100%;margin-top:6px}
+.hero{margin:6px 0 20px}
+.lab{margin:14px 0 4px;font-weight:600;font-size:15px}
+.panel figure{margin:8px 0}
+.panel figure img{border:0;border-radius:0;margin:4px 0}
 .scroll{overflow-x:auto}
 table{border-collapse:collapse;width:100%;font-size:15.5px}
 th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
@@ -51,37 +55,56 @@ footer{margin-top:52px;border-top:1px solid var(--line);padding-top:16px;font-si
 <main>
 <p class="crumb"><a href="/">Kelvarion Works</a> / TakeFinish</p>
 <h1>TakeFinish: finish a voice recording on your own PC</h1>
-<p class="lede">An offline Windows app for spoken recordings. It takes down fan noise and hiss, sets the loudness and shortens long pauses. Your recordings are not uploaded, and there is no account.</p>
+<p class="lede">An offline Windows app for spoken recordings. It takes down fan noise and hiss, brings quiet and loud sentences closer, shortens long pauses and sets the loudness. Your recordings are not uploaded, and there is no account.</p>
+<img class="hero" src="img/hero-960.webp" srcset="img/hero-960.webp 960w, img/hero-1920.webp 1920w" sizes="(max-width:860px) 100vw, 828px" width="1920" height="760" alt="A grey, crowded waveform becomes a clean amber one.">
 <p><a class="btn" href="mailto:kelvariondev@gmail.com?subject=TakeFinish%20early%20access&amp;body=Hi%20Nick%2C%0A%0AI%27d%20like%20to%20hear%20when%20there%20is%20something%20to%20try.%0A%0AWhat%20I%20record%3A%20%0AWhat%20bothers%20me%20about%20the%20sound%3A%20%0A" data-track="takefinish_waitlist" data-track-meta="hero">Ask for early access by email</a></p>
 <p class="note">Not on sale yet. Planned for the Microsoft Store at $19.99, one time, with 3 free full-quality finishes. No subscription.</p>
 
-<h2 id="hear">Hear the difference</h2>
+<h2 id="hear">Hear three before and afters</h2>
+<p>Each voice is a public-domain LibriVox reading. <strong>We added the faults ourselves</strong>, so these are not recordings from a real room. Each “after” is the file TakeFinish 1.0.2 saved with the YouTube Voice card and the Room slider at Dry, untouched. Speech recognition finds the same words before and after in all three.</p>
 <div class="panel">
-<div id="ab" hidden>
-<fieldset><legend>Which version</legend>
-<label class="pick"><input type="radio" name="v" value="before" checked> Before</label>
-<label class="pick"><input type="radio" name="v" value="after"> After TakeFinish</label>
-</fieldset>
-<label class="level"><input type="checkbox" id="match" checked> Raise “Before” to about the same loudness, so that volume does not decide</label>
-<audio id="player" controls preload="metadata" src="audio/sample-original-matched.mp3">Your browser cannot play audio.</audio>
-<p class="note" id="now" aria-live="polite">Playing: before, raised to about the same loudness.</p>
+<h3>Fan noise</h3>
+<p class="note">What we did to the recording: A fan beside the microphone: air rush, motor hum and hiss.</p>
+<figure><img src="img/demo-1-fan-noise.before.svg" width="1200" height="200" alt="Waveform before: fan noise."><img src="img/demo-1-fan-noise.after.svg" width="1200" height="200" alt="Waveform after TakeFinish: fan noise."></figure>
+<p class="lab">Fan noise: before, as we damaged it (21.0 s)</p><audio controls preload="none" src="audio/demo-1-fan-noise.before.m4a" aria-label="Fan noise: before, as we damaged it (21.0 s)">Your browser cannot play audio.</audio>
+<p class="lab">Fan noise: after TakeFinish (20.4 s)</p><audio controls preload="none" src="audio/demo-1-fan-noise.after.m4a" aria-label="Fan noise: after TakeFinish (20.4 s)">Your browser cannot play audio.</audio>
+<p class="lab">Fan noise: before then after, at the same loudness</p><audio controls preload="none" src="audio/demo-1-fan-noise.before-then-after.m4a" aria-label="Fan noise: before then after, at the same loudness">Your browser cannot play audio.</audio>
+<p>Loudness −18.3 to −14.1 LUFS. In the gaps between words the noise is 52 dB further below the voice (measured there, not underneath the speech).</p>
 </div>
-<noscript><p>Before, as recorded:</p><audio controls preload="none" src="audio/sample-original.mp3"></audio><p>Before, raised in loudness:</p><audio controls preload="none" src="audio/sample-original-matched.mp3"></audio><p>After TakeFinish:</p><audio controls preload="none" src="audio/sample-finished.m4a"></audio></noscript>
+<div class="panel">
+<h3>Dead air</h3>
+<p class="note">What we did to the recording: Five long silences of 1.5 to 5.5 seconds, and a little hiss.</p>
+<figure><img src="img/demo-2-dead-air.before.svg" width="1200" height="200" alt="Waveform before: dead air."><img src="img/demo-2-dead-air.after.svg" width="1200" height="200" alt="Waveform after TakeFinish: dead air."></figure>
+<p class="lab">Dead air: before, as we damaged it (35.8 s)</p><audio controls preload="none" src="audio/demo-2-dead-air.before.m4a" aria-label="Dead air: before, as we damaged it (35.8 s)">Your browser cannot play audio.</audio>
+<p class="lab">Dead air: after TakeFinish (19.2 s)</p><audio controls preload="none" src="audio/demo-2-dead-air.after.m4a" aria-label="Dead air: after TakeFinish (19.2 s)">Your browser cannot play audio.</audio>
+<p class="lab">Dead air: before then after, at the same loudness</p><audio controls preload="none" src="audio/demo-2-dead-air.before-then-after.m4a" aria-label="Dead air: before then after, at the same loudness">Your browser cannot play audio.</audio>
+<p>35.8 seconds becomes 19.2, and the longest silence goes from 5.92 s to 0.76 s. Loudness −28.8 to −14.2 LUFS.</p>
 </div>
-<p class="note"><strong>What you are hearing:</strong> this is the sample built into the app. The voice is a public-domain LibriVox reading of <cite>The Art of War</cite>. We added the fan noise, hiss and hum ourselves, so it is not a recording from a real room. “After” is the file the app (version 1.0.1) saved with the YouTube Voice card and the Room slider at Dry. It reads −14.1 LUFS with a −2.3 dBTP peak; the original reads −27.4 LUFS. It is also shorter, 13.9 seconds against 17.2, because long pauses are cut down.</p>
+<div class="panel">
+<h3>Quiet and loud</h3>
+<p class="note">What we did to the recording: Every sentence set to a different level, up to 22 dB apart, and a little hiss.</p>
+<figure><img src="img/demo-3-uneven-voice.before.svg" width="1200" height="200" alt="Waveform before: quiet and loud."><img src="img/demo-3-uneven-voice.after.svg" width="1200" height="200" alt="Waveform after TakeFinish: quiet and loud."></figure>
+<p class="lab">Quiet and loud: before, as we damaged it (24.1 s)</p><audio controls preload="none" src="audio/demo-3-uneven-voice.before.m4a" aria-label="Quiet and loud: before, as we damaged it (24.1 s)">Your browser cannot play audio.</audio>
+<p class="lab">Quiet and loud: after TakeFinish (24.1 s)</p><audio controls preload="none" src="audio/demo-3-uneven-voice.after.m4a" aria-label="Quiet and loud: after TakeFinish (24.1 s)">Your browser cannot play audio.</audio>
+<p class="lab">Quiet and loud: before then after, at the same loudness</p><audio controls preload="none" src="audio/demo-3-uneven-voice.before-then-after.m4a" aria-label="Quiet and loud: before then after, at the same loudness">Your browser cannot play audio.</audio>
+<p>Sentences up to 21.7 LU apart end up within 8.7 LU. Loudness −20.4 to −14.2 LUFS.</p>
+</div>
+<p class="note">In the pictures, grey is before and amber is after. The grey one is turned up to the finished loudness and both share one time scale, so a shorter file is a shorter picture. The “before then after” clips are turned up the same way, so the difference is not just volume. −14 LUFS is the level YouTube turns louder videos down to.</p>
 
 <figure>
-<img src="img/takefinish-window.webp" width="1455" height="901" loading="lazy" alt="The TakeFinish window: three cards (YouTube Voice, Podcast, Spoken Lesson), a Room slider, Before and Finished waveforms with their loudness readings, and a file list.">
-<figcaption>The app with the same sample finished. The picture is rendered from the app's own window.</figcaption>
+<img src="img/app-960.webp" srcset="img/app-960.webp 960w, img/app-1920.webp 1920w" sizes="(max-width:860px) 100vw, 828px" width="1920" height="1080" loading="lazy" alt="The TakeFinish window: three cards (YouTube Voice, Podcast, Spoken Lesson), a Room slider, Before and Finished waveforms with their loudness readings, and a file list.">
+<figcaption>TakeFinish 1.0.2 after finishing a public-domain reading with fan noise we added. Rendered by the app's own window code.</figcaption>
 </figure>
 
 <h2>What it does</h2>
 <ul>
 <li><strong>Noise:</strong> reduces steady noise such as a fan or hiss. A Room slider sets how much of the room you keep.</li>
+<li><strong>Quiet and loud:</strong> brings sentences spoken at different levels closer together.</li>
 <li><strong>Loudness:</strong> measured the ITU-R BS.1770 way. YouTube Voice aims at −14 LUFS, Podcast and Spoken Lesson at −16 LUFS, with true peak held to −2.0 dBTP or lower. If a recording cannot reach the target without distorting, the app says what it reached.</li>
 <li><strong>Pauses:</strong> long silences are shortened; each card has its own limit.</li>
-<li><strong>Before and after:</strong> hold C to hear the original.</li>
-<li><strong>Batch:</strong> drop files or a folder. Reads WAV, MP3 and M4A, up to 120 minutes each. Saves <code>name.finished.m4a</code> beside the file and never changes the original.</li>
+<li><strong>Before and after:</strong> hold C to hear the original at the same loudness.</li>
+<li><strong>Batch:</strong> drop files or a folder. Reads WAV, MP3, M4A, FLAC, MP4 and MOV, up to 120 minutes each. Saves <code>name.finished.m4a</code> beside the file and never changes the original.</li>
+<li><strong>Sound from a video:</strong> open an MP4 or MOV and it saves the finished sound. Pauses are kept, so it still fits the picture when you put it back in your video editor.</li>
 <li><strong>Chapters (optional, English):</strong> writes a timestamp list to paste into YouTube. The titles are the opening words spoken there, and they can contain mistakes.</li>
 </ul>
 
@@ -90,14 +113,14 @@ footer{margin-top:52px;border-top:1px solid var(--line);padding-top:16px;font-si
 <li>Remove music or take a voice out of a song.</li>
 <li>Repair distorted or clipped microphone audio.</li>
 <li>Mix separate tracks or edit on a timeline.</li>
-<li>We make no claim about echo: we have not tested it on echoing rooms.</li>
+<li>Remove strong echo.</li>
 </ul>
 
 <h2>Where it stands today</h2>
 <ul>
-<li>Built for 64-bit Windows 10 (version 1809 or later) and Windows 11.</li>
+<li>Version 1.0.2, for 64-bit Windows 10 (version 1809 or later) and Windows 11 on an Intel or AMD processor, with 4 GB of memory or more. Windows N editions also need the free Media Feature Pack.</li>
 <li>Not yet in the Microsoft Store, and there is no download here yet.</li>
-<li>Tested on our own build PC with test recordings made from a public-domain reading and added noise. Not yet tested on a freshly set up PC.</li>
+<li>Tested on our own build PC with test recordings made from public-domain readings with faults we added. Not yet tested on a freshly set up PC.</li>
 </ul>
 
 <h2 id="early">Early access and feedback</h2>
@@ -111,24 +134,11 @@ footer{margin-top:52px;border-top:1px solid var(--line);padding-top:16px;font-si
 </main>
 <script>
 (function(){
-var box=document.getElementById('ab'),p=document.getElementById('player'),m=document.getElementById('match'),now=document.getElementById('now');
-box.hidden=false;
-var cur='before';
-// The finished file has two long silences shortened, so one moment sits at different times in the two files.
-function toAfter(t){return t<0.63?0:t<8.13?t-0.63:t<10.82?7.5:t-3.32}
-function toBefore(t){return t<7.5?t+0.63:t+3.32}
-function load(v){
-  var t=p.currentTime,was=!p.paused&&!p.ended;
-  if(v!==cur){t=v==='after'?toAfter(t):toBefore(t);cur=v}
-  var src=v==='after'?'audio/sample-finished.m4a':m.checked?'audio/sample-original-matched.mp3':'audio/sample-original.mp3';
-  p.src=src;
-  p.addEventListener('loadedmetadata',function(){p.currentTime=Math.min(t,p.duration||t);if(was)p.play().catch(function(){})},{once:true});
-  p.load();
-  now.textContent='Playing: '+(v==='after'?'after TakeFinish.':m.checked?'before, raised to about the same loudness.':'before, as recorded (much quieter).');
-}
-[].forEach.call(document.querySelectorAll('input[name=v]'),function(r){r.addEventListener('change',function(){load(r.value)})});
-m.addEventListener('change',function(){load(cur)});
-p.addEventListener('play',function once(){p.removeEventListener('play',once);if(window.kwTrack)window.kwTrack('takefinish_sample_play')});
+var all=document.querySelectorAll('audio'),sent=false;
+[].forEach.call(all,function(a){a.addEventListener('play',function(){
+  [].forEach.call(all,function(b){if(b!==a)b.pause()});
+  if(!sent&&window.kwTrack){sent=true;window.kwTrack('takefinish_sample_play')}
+})});
 })();
 </script>
 <script defer src="/kw.js"></script>
