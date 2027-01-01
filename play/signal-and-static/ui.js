@@ -2633,7 +2633,7 @@ function splashConsentHtml() {
   const priv = PRIVACY_URL ? ` <a href="${esc(PRIVACY_URL)}" target="_blank" rel="noopener">Privacy policy</a>` : '';
   if (c != null) return `<div class="sp-consent" id="sp-consent">${c ? 'Thanks! Anonymous play stats are on.' : 'Anonymous play stats are off.'} You can change this any time in Settings.${priv}</div>`;
   return `<div class="sp-consent" id="sp-consent"><b>Share anonymous play stats?</b> No names, no emails, no ads.
-      <details><summary>What is sent</summary>Raid wins and losses, which screens you open, where you stop playing, and error reports. They help balance the game. Nothing is sent unless you say yes.${priv}</details>
+      <details><summary>What is sent</summary>Raid wins and losses, which screens you open, where you stop playing, and error reports. They help balance the game. None of these are sent unless you say yes. Separately, this website counts, without cookies or an ID, that this page was opened and Begin Transmission pressed.${priv}</details>
       <div class="sp-cbtns"><button class="btn" data-act="stats_splash" data-v="on">Share stats</button><button class="btn" data-act="stats_splash" data-v="off">No thanks</button></div></div>`;
 }
 function welcomeNeeded() {
