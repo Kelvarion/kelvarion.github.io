@@ -20,9 +20,9 @@
 <meta name="twitter:image" content="https://kelvarionworks.com/assets/og/signal-and-static.jpg">
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23060a12'/%3E%3Ccircle cx='32' cy='32' r='22' fill='none' stroke='%232ad4ff' stroke-width='3' opacity='.35'/%3E%3Ccircle cx='32' cy='32' r='13' fill='none' stroke='%232dd4bf' stroke-width='3.5'/%3E%3Ccircle cx='32' cy='32' r='5' fill='%232ad4ff'/%3E%3Cpath d='M32 6v8M32 50v8M6 32h8M50 32h8' stroke='%232ad4ff' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E">
 <!-- the first picture: a still of the living title (tools/qa/title_still.cjs takes it), one of three shapes. Asked for before anything else -->
-<link rel="preload" as="image" type="image/webp" fetchpriority="high" href="assets/title_land.webp?v=1" media="(min-height:501px) and (min-aspect-ratio:9/10)">
-<link rel="preload" as="image" type="image/webp" fetchpriority="high" href="assets/title_short.webp?v=1" media="(max-height:500px) and (min-aspect-ratio:9/10)">
-<link rel="preload" as="image" type="image/webp" fetchpriority="high" href="assets/title_port.webp?v=1" media="not all and (min-aspect-ratio:9/10)">
+<link rel="preload" as="image" type="image/webp" fetchpriority="high" href="assets/title_land.webp?v=2" media="(min-height:501px) and (min-aspect-ratio:9/10)">
+<link rel="preload" as="image" type="image/webp" fetchpriority="high" href="assets/title_short.webp?v=2" media="(max-height:500px) and (min-aspect-ratio:9/10)">
+<link rel="preload" as="image" type="image/webp" fetchpriority="high" href="assets/title_port.webp?v=2" media="not all and (min-aspect-ratio:9/10)">
 <link rel="stylesheet" href="vendor/fonts/fonts.css">
 <style>
 /* SIGNAL console. Landscape first: a slim top rail (identity, guide, resource readouts), building tabs with a
@@ -620,7 +620,7 @@ body.in-channel .labels,body.in-channel #raidmarks,body.in-channel .inc-pop,body
   .gal-side .btn,.gal-side .btn.sm,.gal-side .seg button,.gal-cards .btn.sm,.fchip{min-height:var(--tap)}.gal-bar .gb-chip{display:none}.gal-bar .fchips{order:3;flex:1 1 100%}.fchip{flex:1 1 0;justify-content:center;padding:3px 6px}}
 /* the start (boot.js): the title picture, the name and a bar in the place of the button, over everything until the game can be played */
 .boot{position:fixed;inset:0;z-index:2100;background:#0d1a26;overflow:hidden;transition:opacity .45s ease}.boot.out{opacity:0;pointer-events:none}
-.bt-pic{position:absolute;inset:0;background-size:cover;background-position:67% 50%;/*land*/background-image:url(data:image/webp;base64,UklGRsIAAABXRUJQVlA4ILYAAACwAgCdASogAA8AA4BaJbACdH8Agwie/zwZ2rjpqAAA/W+tsJk7QWJhB68ToTsbTHTA2UyfdgQgF3p7SgUwrwVa7fVjdOryufI7akmzsn04O4+TqXhNTPQvVzfiBASIcZptpjEFLgB6VhYD2C3SMujKhxpJr4F7fykaRWWjRwosPCo7gZpW8XQqCbc2bvMwg1RtJ7XgrC21G/t7ZDvhNure+WVJ3jlVDNc+p4AxCKQVK/Oqy4AAAA==)}
+.bt-pic{position:absolute;inset:0;background-size:cover;background-position:67% 50%;/*land*/background-image:url(data:image/webp;base64,UklGRrwAAABXRUJQVlA4ILAAAADwAgCdASogAA8AA4BaJbACdH8AgwS3mai8Pbc95BxNgAD+NDIYQcF3oPTfnW04EixWECk6PbK7SzsakVAscf+hGMoyGgYrRoc1GzSvXXHBxKbFkS1d/WjIRLFmAbSzwipgXfW7qziAHiyZDgDbWA440aYvXCnKh2kLuxUA30SkdBQ25fP+HJ3qkP3b27Xoayic1o2IqKo9hc+bYrNFyujyVmPfN3PIgSWcs7YvuAWoAA==)}
 .bt-pic img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:67% 50%}
 .bt-shade{position:absolute;inset:0}
 .boot .sp-stage,.boot-fade .sp-stage{animation:none}
@@ -629,7 +629,11 @@ body.in-channel .labels,body.in-channel #raidmarks,body.in-channel .inc-pop,body
 .bt-load span{position:relative}
 .bt-last .bt-load i{animation:btLast 1.2s ease-in-out infinite alternate}@keyframes btLast{from{opacity:1}to{opacity:.55}}
 .bt-again{margin-top:10px;min-height:44px;min-width:160px}.bt-again[hidden]{display:none}.bt-broken .bt-load i{display:none}.boot.out .bt-load span{visibility:hidden}
-@media (max-aspect-ratio:9/10){.bt-pic{background-position:50% 50%;/*port*/background-image:url(data:image/webp;base64,UklGRtABAABXRUJQVlA4IMQBAACwCQCdASogACsAPulgpE2pJaMiNVgIASAdCWwAnTLFqh/Nu9GsyIJlraTVoVSmHGc4W1WtAuLi5v2bJNleq1lOPkPEJECOLOJg4xA1DVsFP7dezwJ7AAD+8f+KQfo6MzeZMuR10RCYC3JXgF/KOEAiylRn95yBdMcYNz/WXg6t6BgXj1dIeid5AKU1o57hLsYv9FSEQOLBIP+3HwijDmYbrLCTAj6hqGBQoq01QG7WjXaM6Bg/NchtaBl75yGs8Gqhn0dwpvQtoFQlb2HVfMQjB7a5yf7MBBWMNCDIomlZWsDmc3GXpdG3AZmRVIcAVop0NM7mbii9H5gXdJ37fHkHXka4E6mJhTWc6YUMIyxUH1Pj1MPsyQoj4DZtHrnp0IsLIaT/4UvYiDQRHXalBfzWlDYrOldWF0aKeJjJHEWgl1A+itlOvyA6hQs1nk5E10t5JHq3jVQVBay9HEjKlyOZjsyA0IGAqso6j9I6i698CACBGJGc/cbR8DPqpobBlIRPD4SC50vNRC0vLyKBg7F/c/Y89nhMRMO4A4Qb0HDIkm1/rHNyAfvSabPatdEiZlhAZEeU/BgxuQPmRVyTsTZV1rgAAA==)}.bt-pic img{object-position:50% 50%}}
+/* a slow start (boot.js, after 2 s): what is being waited for. Its room is always kept: under the bar, on an upright phone in the place of the title's own line there */
+.bt-hold{position:relative}.bt-note{position:absolute;top:100%;left:50%;transform:translateX(-50%);margin:8px 0 0;white-space:nowrap;font:500 var(--fs-1)/1.35 Inter,sans-serif;color:#e4edf8;text-shadow:0 1px 3px #000;opacity:0;visibility:hidden;transition:opacity .3s}
+@media (pointer:coarse) and (orientation:portrait){.bt-note{position:static;transform:none;margin:12px 0 0}}
+.bt-slow:not(.bt-last):not(.bt-broken):not(.out) .bt-note{opacity:1;visibility:visible}.bt-broken .bt-note{display:none}
+@media (max-aspect-ratio:9/10){.bt-pic{background-position:50% 50%;/*port*/background-image:url(data:image/webp;base64,UklGRtoBAABXRUJQVlA4IM4BAAAwCQCdASogACsAPu1eq02ppKQiMBqqqTAdiWwAnTLLyKflvh8vjgBpO2hlKILY13C8Bo7hApD6p4Q5naC/a7parLL72knV9O2LB0TeOAFYx0QAAP7x/yOXb844IfIsuP8NMuDZaDHRbRSzYlfB+QcfUZ1riidO+LhcfkEGBZY10ODrgSHNs1uCavxYCnE+DUYi9tZf6KdXHBR178YSdyClEBV2/Wm2dTdkhoYG+rNEBO4xqNPSkOsmUm+BxkqZa/u0utd48YWEo9ml5gYDfgIa9nImhW4U7dKUa6IbZyGozadJzp1BjA6jd+lSHWShEBBigc9gA+tUSXqOzyUOK8FduhBPHq18eFh/pUMMPUBCzeukPxMnEenzMusIthKZf5JBqvWae0KXMITabELHe6sdJlyZXYR8mgAhqxCKGWbLEdFWaTIvwGavqkd3cz6vcg4/60QEIZAyFwhpx9bM8D8t41BOGnr7l6N0ZIMoXV7J424YcEtbwKg/MccjSAvv7LcgokCAN80vP3iQssrSK8iHybXC9u2pFY/N24P5Db2GSJzGgRuVjWossiiMPVnOGA5gjCVBZg2kmDxToA9gLGogivkb72TMXkB2pnAMAAA=)}.bt-pic img{object-position:50% 50%}}
 @media (max-height:460px){.bt-load{min-height:44px;width:270px}}
 @media (min-width:1100px) and (min-height:600px){.bt-load{min-height:56px;width:340px;font-size:var(--fs-3)}}
 @media (prefers-reduced-motion:reduce){.bt-last .bt-load i{animation:none}}
@@ -3183,8 +3187,8 @@ body.clock-on #raidtip{display:none!important}
 .top-rail.rf-tight{gap:6px;--ts:calc(min(var(--tsu,1),1.1)*var(--tsb))}.top-rail.rf-tight #hud .rd:not(.rd-more)>svg{display:none}.top-rail.rf-tight #hud{gap:4px}
 .gal-world .star-node.nolabel b,.gal-world .star-node.nolabel small,.gal-world .star-node.nochip small{visibility:hidden}
 </style>
-<link rel="stylesheet" href="ui_theme_v2.css?v=58">
-<link rel="stylesheet" href="comms.css?v=34">
+<link rel="stylesheet" href="ui_theme_v2.css?v=59">
+<link rel="stylesheet" href="comms.css?v=35">
 <link rel="stylesheet" href="basebar.css?v=18">
 <script src="textsize.js?v=2"></script>
 <script src="motion.js?v=1"></script>
@@ -3192,19 +3196,19 @@ body.clock-on #raidtip{display:none!important}
 <body>
 <div id="loading" class="boot" data-files="0.4">
   <picture class="bt-pic">
-    <source type="image/webp" media="(max-height:500px) and (min-aspect-ratio:9/10)" srcset="assets/title_short.webp?v=1">
-    <source type="image/webp" media="(min-aspect-ratio:9/10)" srcset="assets/title_land.webp?v=1">
-    <img src="assets/title_port.webp?v=1" alt="" fetchpriority="high" decoding="async">
+    <source type="image/webp" media="(max-height:500px) and (min-aspect-ratio:9/10)" srcset="assets/title_short.webp?v=2">
+    <source type="image/webp" media="(min-aspect-ratio:9/10)" srcset="assets/title_land.webp?v=2">
+    <img src="assets/title_port.webp?v=2" alt="" fetchpriority="high" decoding="async">
   </picture>
   <div class="bt-shade"></div>
   <div class="sp-stage">
     <div class="sp-logo" role="img" aria-label="Signal and Static"><svg viewBox="40 0 640 246" aria-hidden="true" focusable="false"><defs><linearGradient id="btA" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset=".48" stop-color="#d3f6ff"/><stop offset=".52" stop-color="#7fe0fb"/><stop offset="1" stop-color="#25b4e6"/></linearGradient><linearGradient id="btB" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff4ef"/><stop offset=".48" stop-color="#ffc4bd"/><stop offset=".52" stop-color="#ff7f7c"/><stop offset="1" stop-color="#e23a4e"/></linearGradient></defs><g class="sp-word"><text x="360" y="96" text-anchor="middle" textLength="560" lengthAdjust="spacingAndGlyphs" fill="url(#btA)" stroke="#06101d" stroke-width="13" stroke-linejoin="round" paint-order="stroke">SIGNAL</text><clipPath id="btC1"><rect x="0" y="130" width="720" height="38"/></clipPath><g clip-path="url(#btC1)"><g transform="translate(0 0)"><text x="360" y="226" text-anchor="middle" textLength="560" lengthAdjust="spacingAndGlyphs" fill="url(#btB)" stroke="#06101d" stroke-width="13" stroke-linejoin="round" paint-order="stroke">STATIC</text></g></g><clipPath id="btC2"><rect x="0" y="168" width="720" height="13"/></clipPath><g clip-path="url(#btC2)"><g transform="translate(13 0)"><text x="360" y="226" text-anchor="middle" textLength="560" lengthAdjust="spacingAndGlyphs" fill="url(#btB)" stroke="#06101d" stroke-width="13" stroke-linejoin="round" paint-order="stroke">STATIC</text></g></g><clipPath id="btC3"><rect x="0" y="181" width="720" height="26"/></clipPath><g clip-path="url(#btC3)"><g transform="translate(-4 0)"><text x="360" y="226" text-anchor="middle" textLength="560" lengthAdjust="spacingAndGlyphs" fill="url(#btB)" stroke="#06101d" stroke-width="13" stroke-linejoin="round" paint-order="stroke">STATIC</text></g></g><clipPath id="btC4"><rect x="0" y="207" width="720" height="9"/></clipPath><g clip-path="url(#btC4)"><g transform="translate(-15 0)"><text x="360" y="226" text-anchor="middle" textLength="560" lengthAdjust="spacingAndGlyphs" fill="url(#btB)" stroke="#06101d" stroke-width="13" stroke-linejoin="round" paint-order="stroke">STATIC</text></g></g><clipPath id="btC5"><rect x="0" y="216" width="720" height="30"/></clipPath><g clip-path="url(#btC5)"><g transform="translate(0 0)"><text x="360" y="226" text-anchor="middle" textLength="560" lengthAdjust="spacingAndGlyphs" fill="url(#btB)" stroke="#06101d" stroke-width="13" stroke-linejoin="round" paint-order="stroke">STATIC</text></g></g></g><g fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M96 122L96 122.0L99 121.9L102 121.5L105 120.9L108 120.3L111 119.6L114 119.1L117 118.8L120 118.8L123 119.2L126 119.9L129 121.1L132 122.5L135 124.1L138 125.8L141 127.4L144 128.7L147 129.5L150 129.9L153 129.6L156 128.7L159 127.2L162 125.2L165 122.8L168 120.3L171 117.7L174 115.3L177 113.4L180 112.1L183 111.4L186 111.5L189 112.5L192 114.1L195 116.4L198 119.1L201 122.0L204 124.9L207 127.6L210 129.9L213 131.5L216 132.5L219 132.6L222 131.9L225 130.6L228 128.7L231 126.3L234 123.7L237 121.2L240 118.8L243 116.8L246 115.3L249 114.4L252 114.1L255 114.5L258 115.3L261 116.6L264 118.2L267 119.9L270 121.5L273 122.9L276 124.1L279 124.8L282 125.2L285 125.2L288 124.9L291 124.4L294 123.7L297 123.1L300 122.5L303 122.1L306 122.0" stroke="#06101d" stroke-width="9"/><path d="M414 122L421 122.30350496596229L428 119.58441775893608L435 124.39490498378686L442 120.42257657954673L449 128.79422747543512L456 113.43097677357811L463 125.25686241361112L470 116.20165770216704L477 130.6985331063147L484 119.45406722751575L491 136.36487263313188L498 111.68472654638211L505 128.77653983206343L512 108.16144345940644L519 125.99486602868421L526 133.98459808605264L533 113.103785081047L540 136.52115678299307L547 117.3112393392646L554 130.08024085613667L561 110.96762465256823L568 126.7446544216262L575 114.7520721277088L582 129.81646979266668L589 119.71492713962083L596 125.88241570024864L603 119.23950901420677L610 123.49681561486679L617 121.39610443973402L624 122.20233664397486" stroke="#06101d" stroke-width="9"/><path class="sp-wave" d="M96 122L96 122.0L99 121.9L102 121.5L105 120.9L108 120.3L111 119.6L114 119.1L117 118.8L120 118.8L123 119.2L126 119.9L129 121.1L132 122.5L135 124.1L138 125.8L141 127.4L144 128.7L147 129.5L150 129.9L153 129.6L156 128.7L159 127.2L162 125.2L165 122.8L168 120.3L171 117.7L174 115.3L177 113.4L180 112.1L183 111.4L186 111.5L189 112.5L192 114.1L195 116.4L198 119.1L201 122.0L204 124.9L207 127.6L210 129.9L213 131.5L216 132.5L219 132.6L222 131.9L225 130.6L228 128.7L231 126.3L234 123.7L237 121.2L240 118.8L243 116.8L246 115.3L249 114.4L252 114.1L255 114.5L258 115.3L261 116.6L264 118.2L267 119.9L270 121.5L273 122.9L276 124.1L279 124.8L282 125.2L285 125.2L288 124.9L291 124.4L294 123.7L297 123.1L300 122.5L303 122.1L306 122.0" stroke="#7ff0ff" stroke-width="3.4"/><path class="sp-noise" d="M414 122L421 122.30350496596229L428 119.58441775893608L435 124.39490498378686L442 120.42257657954673L449 128.79422747543512L456 113.43097677357811L463 125.25686241361112L470 116.20165770216704L477 130.6985331063147L484 119.45406722751575L491 136.36487263313188L498 111.68472654638211L505 128.77653983206343L512 108.16144345940644L519 125.99486602868421L526 133.98459808605264L533 113.103785081047L540 136.52115678299307L547 117.3112393392646L554 130.08024085613667L561 110.96762465256823L568 126.7446544216262L575 114.7520721277088L582 129.81646979266668L589 119.71492713962083L596 125.88241570024864L603 119.23950901420677L610 123.49681561486679L617 121.39610443973402L624 122.20233664397486" stroke="#ff8a86" stroke-width="3"/></g><text class="sp-and" x="360" y="131" text-anchor="middle" fill="#f5fbff" stroke="#06101d" stroke-width="7" stroke-linejoin="round" paint-order="stroke">AND</text></svg></div>
     <p class="sp-line">Rebuild Forward Command, break STATIC's jamming grid, and unite the Cluster.</p>
-    <div class="bt-load"><i id="bt-bar"></i><span id="bt-say" role="status">Loading 0%</span></div>
+    <div class="bt-hold"><div class="bt-load"><i id="bt-bar"></i><span id="bt-say" role="status">Loading 0%</span></div><p class="bt-note">Loading 3D assets...</p></div>
     <button class="btn bt-again" id="bt-again" type="button" hidden>Try again</button>
   </div>
 </div>
-<script src="boot.js?v=5"></script>
+<script src="boot.js?v=6"></script>
 <div id="app">
   <div id="view">
     <div class="top-rail" id="topbar">
@@ -3255,9 +3259,10 @@ body.clock-on #raidtip{display:none!important}
 <div id="modal"></div>
 <div id="rotategate" role="dialog" aria-modal="true" aria-labelledby="rg-title" hidden></div>
 
-<script>window.SNS_VERSION = '1.1.1'; // the one version number: title screen corner, Settings, Help; tools/build_release.py names the zip and butler --userversion from it
+<script>window.SNS_VERSION = '1.1.2'; // the one version number: title screen corner, Settings, Help; tools/build_release.py names the zip and butler --userversion from it
 window.SNS_RELEASE = true; // tools/build_release.py sets this to true in dist/: dev URL hooks are ignored, Time Lapse and Developer Tools are hidden
 if (!window.SNS_RELEASE && /[?&]hud=0(?:&|$)/.test(location.search)) document.documentElement.classList.add('hud-off');   // store-art capture mode (R268/run:825): the 3D scene alone, no interface; source builds only
+window.SNS_KTX = false; // tools/build_release.py --android sets this to true and ships the packed building pictures (texkit.js)
 window.SNS_GA = {"key": "760a1688bff15b009274dd2e0d2b4bcb", "secret": "e4b88e31570b27232497f1637a22500ad28e81c9"}; // tools/build_release.py fills this from tools/ga_keys.json (git-ignored): anonymous opt-in stats, release builds only
 window.SNS_FEEDBACK_URL = 'https://kelvarion.itch.io/signal-and-static#comments'; // PLACEHOLDER until the itch page exists: check the address (docs/beta-release.md)
 window.SNS_PRIVACY_URL = 'https://kelvarion.github.io/signal-and-static/privacy/'; // docs/privacy/index.html, not published yet (docs/beta-release.md)
@@ -3276,20 +3281,21 @@ window.SNS_PRIVACY_URL = 'https://kelvarion.github.io/signal-and-static/privacy/
 <script defer src="vendor/three.min.js" data-kb="153"></script>
 <script defer src="vendor/GLTFLoader.js" data-kb="22"></script>
 <script defer src="modelpack.js?v=1" data-kb="2"></script>
+<script defer src="texkit.js?v=1" data-kb="3"></script>
 <script defer src="domeart.js?v=2" data-kb="6"></script>
 <script defer src="labart.js?v=1" data-kb="2"></script>
 <script defer src="roomart.js?v=1" data-kb="4"></script>
-<script defer src="guidetext.js?v=56" data-kb="7"></script>
+<script defer src="guidetext.js?v=57" data-kb="7"></script>
 <script defer src="bldgtext.js?v=7" data-kb="13"></script>
 <script defer src="ui_theme_v2.js?v=3" data-kb="7"></script>
 <script defer src="sfx_comms.js?v=7" data-kb="5"></script>
-<script defer src="interconnect.js?v=2" data-kb="14"></script>
-<script defer src="endgame.js?v=10" data-kb="22"></script>
+<script defer src="interconnect.js?v=3" data-kb="21"></script>
+<script defer src="endgame.js?v=11" data-kb="22"></script>
 <script defer src="basedef_v2.js?v=22" data-kb="59"></script>
 <script defer src="hotdrop.js?v=2" data-kb="5"></script>
 <script defer src="flexcard.js?v=2" data-kb="7"></script>
-<script defer src="wave5_bridge.js?v=28" data-kb="21"></script>
-<script defer src="sim.js?v=270" data-kb="394"></script>
+<script defer src="wave5_bridge.js?v=29" data-kb="21"></script>
+<script defer src="sim.js?v=271" data-kb="398"></script>
 <script defer src="touch.js?v=11" data-kb="7"></script>
 <script defer src="sfx_index.js?v=1" data-kb="7"></script>
 <script defer src="sfx_rec.js?v=1" data-kb="5"></script>
@@ -3297,21 +3303,23 @@ window.SNS_PRIVACY_URL = 'https://kelvarion.github.io/signal-and-static/privacy/
 <script defer src="gfx.js?v=2" data-kb="6"></script>
 <script defer src="world3d_preload.js?v=1" data-kb="14"></script>
 <script defer src="barragefx.js?v=1" data-kb="10"></script>
-<script defer src="world3d.js?v=325" data-kb="524"></script>
+<script defer src="signalart.js?v=1" data-kb="15"></script>
+<script defer src="town3d.js?v=1" data-kb="20"></script>
+<script defer src="world3d.js?v=326" data-kb="533"></script>
 <script defer src="aliens3d.js?v=7" data-kb="31"></script>
 <script defer src="telemetry.js?v=3" data-kb="4"></script>
 <script defer src="savecode.js?v=2" data-kb="2"></script>
 <script defer src="notify.js?v=1" data-kb="3"></script>
-<script defer src="comms_text.js?v=9" data-kb="16"></script>
-<script defer src="crew_text.js?v=13" data-kb="29"></script>
-<script defer src="comms_text2.js?v=7" data-kb="24"></script>
+<script defer src="comms_text.js?v=10" data-kb="16"></script>
+<script defer src="crew_text.js?v=14" data-kb="28"></script>
+<script defer src="comms_text2.js?v=8" data-kb="23"></script>
 <script defer src="comms_media.js?v=10" data-kb="1"></script>
-<script defer src="comms.js?v=31" data-kb="40"></script>
-<script defer src="basebar.js?v=21" data-kb="11"></script>
+<script defer src="comms.js?v=32" data-kb="41"></script>
+<script defer src="basebar.js?v=22" data-kb="12"></script>
 <script defer src="awaybattle.js?v=1" data-kb="2"></script>
-<script defer src="ui.js?v=444" data-kb="392"></script>
-<script type="sns/model" data-src="assets/base_hq.js?v=2" data-kb="922"></script>
-<script type="sns/model" data-src="assets/base_rest.js?v=3" data-later data-kb="3412"></script>
+<script defer src="ui.js?v=445" data-kb="396"></script>
+<script type="sns/model" data-src="assets/base_hq.js?v=2" data-raw="2121" data-kb="922"></script>
+<script type="sns/model" data-src="assets/base_rest.js?v=3" data-later data-raw="6936" data-kb="3412"></script>
 <!-- the recorded sounds: sfx_rec.js fetches them after the first picture (sfx_index.js has the names). Named here so that tools/build_release.py ships them -->
 <script type="sns/sound" data-src="assets/snd/home.bin"></script>
 <script type="sns/sound" data-src="assets/snd/music.bin"></script>

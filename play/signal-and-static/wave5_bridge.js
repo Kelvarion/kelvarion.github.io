@@ -153,16 +153,19 @@
       var cmb = (num(crew.totalLevel, 0) > 0 ? num(crew.combatMul) : 1) * num(arm.combatMul) * num(ms.combatMul);
       for (var i = 0; i < ECON_KEYS.length; i++) {
         var k = ECON_KEYS[i];
-        pushMul(mods, k, 'Firmware Mastery', num(fw[k]) * num(fw.breadthMul));
+        pushMul(mods, k, 'Firmware Mastery from before 1.1.2, kept', fw[k]);
+        pushMul(mods, k, 'Firmwares at Mastery Lv 5 and 25', fw.breadthMul);
         pushMul(mods, k, 'Crew Levels', crew.allYieldMul);
         pushMul(mods, k, 'Service Milestones', ms.allOutputMul);
         pushMul(mods, k, 'Intercept Charges', ch.pipelineOutputMul);
       }
-      pushMul(mods, 'dmg', 'Firmware Mastery', fw.dmg);
+      // the account milestones of every firmware, each a row of its own; what an older save keeps of the old percents per level
+      if (IC.firmwareAccount) { var acc = IC.firmwareAccount(s); acc.mul.forEach(function (r) { pushMul(mods, r[0], r[2], r[1]); }); acc.add.forEach(function (r) { pushAdd(mods, r[0], r[2], r[1]); }); }
+      pushMul(mods, 'dmg', 'Firmware Mastery from before 1.1.2, kept', fw.dmg);
       pushMul(mods, 'dmg', 'Crew, Armory, Milestones', cmb);
       pushMul(mods, 'hp', 'Crew, Armory, Milestones', Math.sqrt(factor(cmb)));
-      pushMul(mods, 'build', 'Firmware Mastery', fw.build);
-      pushMul(mods, 'signal', 'Firmware Mastery', fw.signal);
+      pushMul(mods, 'build', 'Firmware Mastery from before 1.1.2, kept', fw.build);
+      pushMul(mods, 'signal', 'Firmware Mastery from before 1.1.2, kept', fw.signal);
       pushMul(mods, 'signal', 'Intercept Charges', ch.lanternSignalMul);
       pushMul(mods, 'labSpeed', 'Calibration Chambers', num(c.chambers && c.chambers.researchSpeedMul) * num(fw.researchSpeed) * num(ms.researchSpeedMul));
       pushMul(mods, 'gearLuck', 'Expeditions and Armory', num(c.exped && c.exped.armoryRarityMul) * num(fw.armoryLuck) * num(ms.armoryLuckMul));
@@ -268,7 +271,15 @@
     var xp = masteryRate(s) * secs, res = IC.grantFirmwareMasteryXp(s, s.build, xp), second = null;
     var dcc = s.endgame && s.endgame.carrier, sf = dcc && dcc.secondaryFirmware;
     if (sf && sf !== s.build && dcc.unlockedLaws && dcc.unlockedLaws.dual_firmware) second = IC.grantFirmwareMasteryXp(s, sf, xp * 0.6);
+    if ((res && res.prizes && res.prizes.length) || (second && second.prizes && second.prizes.length)) touch(s);   // a milestone counts from this moment
     return { main: res, second: second, xp: xp };
+  }
+  // A Rollback pays the firmware that ran half an hour of its own earning, with the catch-up on top (1.1.2: it used to add a whole level).
+  var ROLLBACK_MASTERY_SECS = 1800;
+  function rollbackMastery(s, id, dry) {
+    var IC = dep('INTERCONNECT'); if (!IC || !s || !IC.FIRMWARE[id]) return null;
+    var xp = masteryRate(s) * ROLLBACK_MASTERY_SECS;
+    return dry ? IC.firmwareAfterXp(s, id, xp) : IC.grantFirmwareMasteryXp(s, id, xp);
   }
 
   // opts: { inRaid, homeDefense (false = skip the siege radar), holdFight (a live defense stands still), holdFirst (the first attack of a game waits until the field is seen), unlockArchive(s, id), factions: ['mycelia', ...], nodeCount, worldTaken }
@@ -749,9 +760,15 @@
   // ---------------------------------------------------------------- Sector Handover and Carrier Lock panels (Wave 5 slice 2c)
   var CARRIER_RECORD_LABEL = { deepestBand: 'Deepest Deep-Band', totalFirmwareMastery: 'Firmware mastery', totalSubLvl: 'Subroutine levels', alienCapitals: 'Alien capitals taken', chipsTuned: 'Patchbay chip tunes', handovers: 'Sector Handovers' };
   var CARRIER_RECORD_ORDER = ['deepestBand', 'totalFirmwareMastery', 'totalSubLvl', 'alienCapitals', 'chipsTuned', 'handovers'];
-  // Laws whose effect is live in the sim today. Dual-Core Firmware stores a second firmware but nothing reads it yet, so the panel says so.
+  // Laws whose effect is live in the sim today
   var LAW_LIVE = { dual_firmware: true, auto_low_bands: true, extra_jumper: true, uncapped_overdrive: true };
-  var DUAL_FIRMWARE = { siege: 'Siege', logistics: 'Logistics', swarm: 'Swarm', choir: 'Choir', sigint: 'SIGINT' };
+  // the second firmware's list: every firmware of the one table the player has opened, Standard too, each with what it gives at 60%
+  function dualOptions(s) {
+    var IC = dep('INTERCONNECT'); if (!IC || !IC.FIRMWARE) return [];
+    return IC.FIRMWARE_IDS.filter(function (id) { return IC.firmwareOpen(s, id); }).map(function (id) {
+      return { id: id, name: IC.FIRMWARE[id].name, primary: id === (s.build || 'baseline'), effects: IC.firmwareEffects(id, IC.FIRMWARE_SECOND) };
+    });
+  }
   var AUTO_SWEEP_COOLDOWN_S = 600;
   function handoverView(s) {
     var EG = dep('ENDGAME');
@@ -792,7 +809,7 @@
       return { db: db, bestDb: num(eg.carrier.bestDb, 0), mul: mul, laws: laws, next: next,
         records: CARRIER_RECORD_ORDER.map(function (k) { return { id: k, label: CARRIER_RECORD_LABEL[k], value: num(rec[k], 0) }; }),
         dual: { unlocked: EG.hasBroadcastLaw(s, 'dual_firmware'), primary: s.build || 'baseline', secondary: eg.carrier.secondaryFirmware || null,
-          options: Object.keys(DUAL_FIRMWARE).map(function (id) { return { id: id, name: DUAL_FIRMWARE[id], primary: id === s.build }; }) },
+          options: dualOptions(s) },
         autoSweep: { unlocked: EG.hasBroadcastLaw(s, 'auto_low_bands'), band: maxAuto, wait: wait, cooldown: AUTO_SWEEP_COOLDOWN_S, active: !!eg.deepBand.active } };
     }, null);
   }
@@ -867,7 +884,7 @@
   }
 
   return {
-    carrierSetSecondary: carrierSetSecondary, blueprintExport: blueprintExport, blueprintCheck: blueprintCheck, blueprintApply: blueprintApply,
+    carrierSetSecondary: carrierSetSecondary, rollbackMastery: rollbackMastery, blueprintExport: blueprintExport, blueprintCheck: blueprintCheck, blueprintApply: blueprintApply,
     handoverView: handoverView, handoverPerform: handoverPerform, carrierView: carrierView, carrierAutoSweep: carrierAutoSweep,
     patchbayView: patchbayView, patchbayInstall: patchbayInstall, patchbayTune: patchbayTune, patchbayPreset: patchbayPreset, settleChips: settleChips,
     deepBandView: deepBandView, deepBandStart: deepBandStart, deepBandTick: deepBandTick, deepBandAbandon: deepBandAbandon, deepBandRating: deepBandRating,

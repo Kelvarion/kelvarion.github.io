@@ -1139,15 +1139,80 @@ function* paintPlanet(w, h, anchors, look) {
 const KIT = { wait: false, go: null };
 const kitAsked = new Promise(r => { KIT.go = r; });   // the loading screen asks for the rest before it goes
 const HQ_FILE = 'base_hq.js', KIT_FILE = 'base_rest.js';
+// Graphics memory for the building pictures (1.1, Pillar 5; texkit.js). The longest side a preset keeps of one: 0 is all of it.
+const pictureCap = () => (qualityMode === 'low' ? 512 : qualityMode === 'medium' ? 1024 : 0);
+const webpOf = new WeakMap();   // a WebP building texture -> its file's bytes, to make it again after a lost context
 function readModel(n) {
   const pack = window.SNS_PACK && window.SNS_PACK[n];
   if (!pack || models[n]) return Promise.resolve();
-  return new Promise(res => {
-    new THREE.GLTFLoader().parse(SNSModelPack.toGlb(pack), '', g => {
+  const kit = window.SNSTexKit;
+  // got: the packed (block-compressed) pictures of this model by number, or null. Those are not handed to the loader.
+  const parse = got => new Promise(res => {
+    const loader = new THREE.GLTFLoader();
+    if (got) loader.register(kit.plugin(got));
+    const glb = SNSModelPack.toGlb(got ? Object.assign({}, pack, { i: (pack.i || []).map((b, i) => (got[i] ? '' : b)) }) : pack);
+    loader.parse(glb, '', g => {
       g.scene.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+      joinParts(g);
+      if (kit) keepPictureBytes(g, pack);
       models[n] = markTreeShared(g.scene); delete window.SNS_PACK[n]; res();
-    }, err => { console.error('model', n, err); res(); });
+    }, err => {
+      console.error('model', n, err);
+      if (got) parse(null).then(res); else res();
+    });
   });
+  return (kit ? kit.model(n, pictureCap()) : Promise.resolve(null)).then(parse);
+}
+function keepPictureBytes(g, pack) {
+  const blobs = [], seen = new Set();
+  g.scene.traverse(o => {
+    const m = o.isMesh && o.material;
+    if (!m || seen.has(m)) return;
+    seen.add(m);
+    for (const t of [m.map, m.normalMap, m.roughnessMap, m.metalnessMap, m.emissiveMap]) {
+      const a = t && !t.isCompressedTexture && g.parser.associations.get(t);
+      if (!a || a.textures == null) continue;
+      const i = g.parser.json.textures[a.textures].source;
+      if (!blobs[i]) { const s = atob(pack.i[i]), u = new Uint8Array(s.length); for (let k = 0; k < s.length; k++) u[k] = s.charCodeAt(k); blobs[i] = new Blob([u], { type: 'image/webp' }); }
+      webpOf.set(t, blobs[i]);
+    }
+  });
+}
+// The model file splits one mesh into a part per run of triangles (the hangar pad: 50 draws for 5 materials). Parts of one
+// mesh that share a material become one, before anything is cloned from the model: the same triangles, fewer draws.
+function joinParts(gltf) {
+  const at = gltf.parser.associations, groups = [];
+  gltf.scene.traverse(o => { const a = at.get(o); if (o.isGroup && a && a.meshes != null && a.primitives == null) groups.push(o); });
+  for (const g of groups) {
+    const runs = new Map(), mesh = at.get(g).meshes;
+    for (const c of g.children) {
+      const a = at.get(c), geo = c.geometry;
+      if (!c.isMesh || c.isSkinnedMesh || c.children.length || !a || a.meshes !== mesh || !geo.index || Object.keys(geo.morphAttributes).length) continue;
+      const k = c.material.uuid + ':' + Object.keys(geo.attributes).sort().map(x => { const q = geo.attributes[x]; return x + (q.isInterleavedBufferAttribute ? '!' : q.array.constructor.name + q.itemSize + q.normalized); }).join();
+      if (k.includes('!')) continue;
+      if (!runs.has(k)) runs.set(k, []);
+      runs.get(k).push(c);
+    }
+    for (const list of runs.values()) {
+      if (list.length < 2) continue;
+      list[0].geometry = joinGeometry(list.map(m => m.geometry));
+      for (const m of list.slice(1)) g.remove(m);
+    }
+  }
+}
+function joinGeometry(geos) {
+  const out = new THREE.BufferGeometry(), points = geos.reduce((n, g) => n + g.attributes.position.count, 0);
+  for (const name in geos[0].attributes) {
+    const a = geos[0].attributes[name], all = new a.array.constructor(points * a.itemSize);
+    let at = 0;
+    for (const g of geos) { const b = g.attributes[name]; all.set(b.array.subarray(0, b.count * b.itemSize), at); at += b.count * b.itemSize; }
+    out.setAttribute(name, new THREE.BufferAttribute(all, a.itemSize, a.normalized));
+  }
+  const index = new (points > 65535 ? Uint32Array : Uint16Array)(geos.reduce((n, g) => n + g.index.count, 0));
+  let at = 0, base = 0;
+  for (const g of geos) { for (let i = 0; i < g.index.count; i++) index[at++] = g.index.getX(i) + base; base += g.attributes.position.count; }
+  out.setIndex(new THREE.BufferAttribute(index, 1));
+  return out;
 }
 const modelFile = f => window.SNSBoot ? SNSBoot.file(f) : Promise.resolve();
 const slice = () => new Promise(r => setTimeout(r, 0));   // the page breathes between two models
@@ -2275,6 +2340,8 @@ function repaintLive(key) {
   // the built-in plates and trim carry the worn paint's own colours
   const from = PAINTS[paintWorn], to = new Map();
   for (const k of ['armor', 'trim', 'glow', 'deep', 'navy', 'pale', 'trooper', 'stripe', 'emis', 'iris', 'trail', 'holo']) if (from[k] != null && !to.has(from[k])) to.set(from[k], PAINTS[key][k]);
+  const deep = h => new THREE.Color(h).convertSRGBToLinear().getHex();   // the relay's stripes carry the full tone of the same colours
+  for (const [a, b] of [...to]) if (!to.has(deep(a))) to.set(deep(a), deep(b));
   for (const m of mats) {
     const was = {}, pl = m.map && m.map.userData && m.map.userData.plate;
     if (pl && pl.hex != null && (to.has(pl.hex) || to.has(pl.stripe))) {
@@ -2292,22 +2359,13 @@ function prepNewModels() {
   if (!hasNewModels()) return;
   skyEnvTex();
   const seenE = new Set(), seenT = new Set();
-  const maxTex = qualityMode === 'low' ? 512 : qualityMode === 'medium' ? 1024 : 0;
+  const maxTex = pictureCap();
   const aniso = qualityMode === 'low' ? 1 : qualityMode === 'medium' ? 4 : 8;
   const capTex = tex => {
     if (!tex || seenT.has(tex)) return;
     seenT.add(tex);
     tex.anisotropy = aniso;
-    if (!maxTex) return;
-    const img = tex.image;
-    if (!img || !(img.width > maxTex || img.height > maxTex)) return;
-    const sc = maxTex / Math.max(img.width, img.height);
-    const cv = document.createElement('canvas');
-    cv.width = Math.max(1, Math.round(img.width * sc));
-    cv.height = Math.max(1, Math.round(img.height * sc));
-    cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
-    tex.image = cv; tex.needsUpdate = true;
-    if (img.close) img.close();   // the full-size original is not needed again (ruling 488)
+    capPicture(tex, maxTex);
   };
   for (const n of ['hq', 'hub', 'barracks', 'pad', 'spire', 'station', 'tower', 'dropship']) {
     if (!models[n] || models[n].userData.prepped) continue;
@@ -2327,14 +2385,39 @@ function prepNewModels() {
       paintMat(m);
       capTex(m.map); capTex(m.normalMap); capTex(m.roughnessMap); capTex(m.metalnessMap); capTex(m.emissiveMap);
       if (n === 'hub') muteLemon(m.map);
+      if (window.SNSTexKit) for (const t of [m.map, m.normalMap, m.roughnessMap, m.metalnessMap, m.emissiveMap]) keepPicture(t, maxTex, n === 'hub' && t === m.map);
     });
   }
+}
+function capPicture(tex, maxTex) {
+  if (!maxTex || tex.isCompressedTexture) return;   // a packed picture came at the preset's size already
+  const img = tex.image;
+  if (!img || !(img.width > maxTex || img.height > maxTex)) return;
+  const sc = maxTex / Math.max(img.width, img.height);
+  const cv = document.createElement('canvas');
+  cv.width = Math.max(1, Math.round(img.width * sc));
+  cv.height = Math.max(1, Math.round(img.height * sc));
+  cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
+  tex.image = cv; tex.needsUpdate = true;
+  if (img.close) img.close();   // the full-size original is not needed again (ruling 488)
+}
+// Once the graphics chip has a building picture, the page lets its own copy go; this says how to make it again.
+function keepPicture(t, maxTex, lemon) {
+  if (!t) return;
+  if (t.isCompressedTexture) { SNSTexKit.keep(t, SNSTexKit.refillPacked(maxTex)); return; }
+  const blob = webpOf.get(t);
+  if (!blob) return;
+  SNSTexKit.keep(t, tex => createImageBitmap(blob, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }).then(bmp => {
+    tex.image = bmp;
+    capPicture(tex, maxTex);
+    if (lemon) { tex.userData.muted = false; muteLemon(tex); }
+  }));
 }
 // Ruling 485 (30 Dec 2026): the Extraction Hub's crane was painted lemon yellow in the model's own texture. Only those
 // swatches (bright, strongly saturated yellow) turn to a weathered ochre; the pale brass rings are left as they are.
 function muteLemon(tex) {
   const img = tex && tex.image;
-  if (!img || !img.width || tex.userData.muted) return;
+  if (!img || !img.width || tex.userData.muted || tex.isCompressedTexture) return;   // tools/pack_textures.py did the packed one
   tex.userData.muted = true;
   const cv = document.createElement('canvas'); cv.width = img.width; cv.height = img.height;
   const g = cv.getContext('2d', { willReadFrequently: true }); g.drawImage(img, 0, 0);
@@ -3408,93 +3491,9 @@ function frameDomeCrops(s) {
   domeCropKey = key; tintDomeBeds(mats, strains);
 }
 
-function makeOutpostRelay() {
-  const g = new THREE.Group();
-  g.name = 'OutpostRelay';
-  const armor = matArmor(TEAM.armor, TEAM.trim);
-  const dark = matArmor(TEAM.navy);
-  const steel = matArmor(TEAM.steel);
-  const glow = matColor(TEAM.trim, TEAM.glow, 2); glow.userData.todGlow = true;
-  const part = (geo, mat, x, y, z) => {
-    const mesh = new THREE.Mesh(geo, mat);
-    mesh.position.set(x, y, z);
-    mesh.castShadow = mesh.receiveShadow = true;
-    g.add(mesh);
-    return mesh;
-  };
-  part(new THREE.BoxGeometry(5.2, 0.35, 3.9), dark, 0, 0.18, 0);
-  part(new THREE.BoxGeometry(3.6, 1.55, 2.9), armor, 0, 0.98, 0);
-  part(new THREE.BoxGeometry(4.15, 0.28, 3.25), steel, 0, 1.85, 0);
-  part(new THREE.BoxGeometry(3.85, 0.11, 3.0), armor, 0, 2.04, 0);
-  addRaisedTiles(g, steel, 0, 2.095, 0, 3.45, 2.55, 4, 3, {
-    gap: 0.06, tileH: 0.05, lipMat: dark,
-    skip: (tx, tz) => (tx > 0.25 && tz > -0.55 && tz < 0.75) || (tx < -0.15 && tx > -1.65 && tz > -0.65 && tz < 0.45),
-  });
-  const baseBolt = new THREE.CylinderGeometry(0.11, 0.15, 0.18, 8);
-  const vent = new THREE.BoxGeometry(0.045, 0.075, 0.56);
-  const sideGlass = matColor(0x163048, 0x1a5f7a, 0.67); sideGlass.userData.todWin = true;
-  for (const x of [-1.9, 1.9]) {
-    part(new THREE.BoxGeometry(0.6, 1.4, 0.85), dark, x, 0.9, 0.95);
-    part(new THREE.BoxGeometry(0.26, 0.9, 0.08), glow, x, 1, 1.39);
-    const side = Math.sign(x);
-    part(new THREE.BoxGeometry(0.56, 0.23, 1.13), steel, x, 0.36, -0.73);
-    part(new THREE.BoxGeometry(0.32, 0.78, 0.94), dark, x, 0.81, -0.73);
-    for (let i = 0; i < 4; i++) part(vent, steel, x + side * 0.18, 0.52 + i * 0.15, -0.73);
-    part(new THREE.BoxGeometry(0.07, 0.34, 0.98), sideGlass, side * 1.84, 1.37, 0.15);
-    part(baseBolt, steel, x + side * 0.36, 0.43, 1.49);
-    part(baseBolt, steel, x + side * 0.36, 0.43, -1.45);
-  }
-  part(new THREE.BoxGeometry(0.95, 1.15, 0.12), dark, 0, 0.78, 1.49);
-  part(new THREE.BoxGeometry(0.8, 0.11, 0.12), glow, 0, 1.47, 1.52);
-  part(new THREE.BoxGeometry(1.30, 0.12, 0.5), steel, 0, 0.17, 1.84);
-  part(new THREE.BoxGeometry(1.10, 0.22, 0.39), armor, 0, 0.24, 1.77);
-  part(new THREE.BoxGeometry(1.26, 0.14, 0.19), steel, 0, 1.55, 1.59);
-  part(new THREE.BoxGeometry(0.78, 0.12, 0.1), sideGlass, 0, 1.03, 1.58);
-  part(new THREE.BoxGeometry(1.32, 0.25, 0.99), dark, -0.93, 2.1, -0.15);
-  for (const z of [-0.43, -0.23, -0.03, 0.17]) {
-    part(new THREE.BoxGeometry(1.04, 0.075, 0.075), steel, -0.93, 2.25, z);
-  }
-  // Chamfered corner armor gussets & twin rear telemetry antenna whips
-  for (const sx of [-1, 1]) {
-    const gus = part(new THREE.BoxGeometry(0.28, 0.56, 0.34), steel, sx * 2.02, 0.62, -1.42);
-    gus.rotation.z = sx * 0.24;
-    part(new THREE.CylinderGeometry(0.02, 0.032, 1.35, 6), steel, sx * 1.52, 2.75, -1.16);
-    part(new THREE.SphereGeometry(0.055, 8, 6), glow, sx * 1.52, 3.45, -1.16);
-  }
-  part(new THREE.CylinderGeometry(0.36, 0.55, 0.36, 12), dark, 0.84, 2.16, 0.12);
-
-  const dish = new THREE.Group();
-  dish.name = 'RelayDish';
-  // the dish rides a short mast and yoke so its tilted rim clears the roof tiles
-  part(new THREE.CylinderGeometry(0.13, 0.17, 0.72, 10), steel, 0.84, 2.66, 0.12);
-  part(new THREE.CylinderGeometry(0.22, 0.22, 0.12, 12), dark, 0.84, 3.02, 0.12);
-  dish.position.set(0.84, 3.12, 0.12);
-  dish.rotation.set(0.52, 0, -0.28);
-  g.add(dish);
-  const profile = [[0, 0], [0.3, 0.023], [0.65, 0.11], [1.06, 0.27], [1.19, 0.35],
-    [1.19, 0.26], [1.06, 0.18], [0.65, 0.025], [0.3, -0.055], [0, -0.08]];
-  const reflector = new THREE.Mesh(new THREE.LatheGeometry(profile.map(p => new THREE.Vector2(...p)), 32), steel);
-  reflector.castShadow = reflector.receiveShadow = true;
-  dish.add(reflector);
-  const rim = new THREE.Mesh(new THREE.TorusGeometry(1.18, 0.048, 8, 32), armor);
-  rim.rotation.x = Math.PI / 2;
-  rim.position.y = 0.34;
-  dish.add(rim);
-  const feed = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.14, 0.47, 10), dark);
-  feed.position.y = 0.235;
-  dish.add(feed);
-  const receiver = new THREE.Mesh(new THREE.SphereGeometry(0.135, 12, 8), glow);
-  receiver.position.y = 0.49;
-  dish.add(receiver);
-  const feedBrace = new THREE.CylinderGeometry(0.033, 0.035, 1.02, 6);
-  for (let i = 0; i < 3; i++) {
-    const a = i * Math.PI * 2 / 3, x = Math.cos(a), z = Math.sin(a);
-    const brace = techPart(dish, feedBrace, dark, x * 0.45, 0.40, z * 0.45);
-    const direction = new THREE.Vector3(x, -0.2, z).normalize();
-    brace.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), direction);
-  }
-  return mergeStaticByMaterial(g);
-}
+// The Outpost Relay, Forward Command's smaller sister (1.1.2, ruling 514): built in signalart.js. { mini }: the world map's pin.
+const ART_KIT = { THREE, TEAM, matArmor, matColor, markShared };
+function makeOutpostRelay(opts) { return window.SNSSignalArt.relay(ART_KIT, opts); }
 
 function outpostColors(faction) {
   return ({
@@ -3509,9 +3508,19 @@ function paintOutpost(g, faction) {
   const recolored = new Map();
   g.traverse(o => {
     if (!o.isMesh || !o.material?.color || o.material.visible === false) return;
-    const source = o.material;
+    const source = o.material, how = source.userData;
+    // a part that says how it takes an occupier's colours (the relay): kept as it is, a shade of their armour, or their light
+    if (!recolored.has(source) && how.tintKeep) recolored.set(source, source);
+    if (!recolored.has(source) && (how.tintK || how.tintLight)) {
+      const m = source.clone();
+      if (how.tintLight) { m.color.setHex(light).convertSRGBToLinear(); m.emissive.copy(m.color); m.emissiveIntensity = how.tintLight; if (how.todWin) { delete m.userData.todWin; m.userData.todGlow = true; } delete m.userData.todE0; }
+      else { m.emissive.setHex(0); m.map = getArmorTex(armor); m.bumpMap = getArmorBump(armor); m.color.setScalar(Math.min(how.tintK, 1.9 - (armor >> 8 & 255) / 255)); }
+      recolored.set(source, m);
+    }
     if (!recolored.has(source)) {
       const m = source.clone();
+      // an unlit part (a hologram of a Mk III or IV Hub) takes their light and no bumps: its shader has none, and asking for them stopped the picture (1.1.2)
+      if (m.isMeshBasicMaterial) { m.color.setHex(light); recolored.set(source, m); o.material = m; return; }
       const lit = m.emissive && m.emissive.getHex() !== 0 && m.emissiveIntensity > 0.4;
       const shade = (source.color.r + source.color.g + source.color.b) / 3;
       m.map = lit ? null : getArmorTex(armor, source.map ? light : 0);
@@ -5333,6 +5342,156 @@ function yardSig(lay, outpost) {
   }
   return h;
 }
+// ---- 1.1.2 item 9: in an attack the crews take shelter. This is the picture only: sim.js goes on counting their Alloy and Power.
+// One of a crew is { p, bay, E, d }: p the exact spot and heading it broke off at, E the way from there to its bay, d how far along that way it
+// stands. The yard's clock and the stations' clocks stand still as long, so each takes up the very moment of its trip that it left.
+const SHEL = { v: 4.8, run: 7.2, gate: 1.9, lead: 0.42, ms: 2.5 };
+let crewsIn = false;   // this frame, at the base in the picture
+const _sA = [0, 0], _sB = [0, 0], _sC = [0, 0];
+function shelLane(pts) {
+  const cum = [0];
+  for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
+  return { pts, cum, len: Math.max(1e-3, cum[cum.length - 1]) };
+}
+function shelCrew(p, bay, parked) {
+  const h = { p: { x: p.x, z: p.z, yaw: p.yaw }, bay: bay || [p.x, p.z, p.yaw], E: null, d: 0, parked: !!parked, run: false, x: p.x, z: p.z, yaw: p.yaw };
+  if (!bay) h.E = shelLane([[p.x, p.z], [p.x, p.z]]);   // no room left anywhere: it stays where it is
+  if (parked) { h.x = h.bay[0]; h.z = h.bay[1]; h.yaw = h.bay[2]; }
+  return h;
+}
+// one step along its way to `goal`: it turns on the spot first, then pulls away and brakes. True once it stands there, squared up
+function shelStep(h, goal, v, dt) {
+  const E = h.E, left = goal - h.d, k = left > 0 ? 1 : -1, run = Math.abs(left) > 1e-3;
+  let face = h.yaw;
+  if (run) { haulLaneAt(E, h.d - 0.3, _sA); haulLaneAt(E, h.d + 0.3, _sB); face = Math.atan2((_sB[0] - _sA[0]) * k, (_sB[1] - _sA[1]) * k); }
+  else if (h.d <= 1e-3) face = h.p.yaw;
+  else if (h.d >= E.len - 1e-3) face = h.bay[2];
+  const off = wrapPi(face - h.yaw), most = 9 * dt;
+  h.yaw = wrapPi(h.yaw + Math.max(-most, Math.min(most, off)));
+  if (run) {
+    h.d += k * Math.min(Math.abs(left), v * dt * Math.max(0, Math.cos(wrapPi(face - h.yaw))) * Math.min(1, 0.3 + Math.min(h.d, E.len - h.d) / 0.9));
+    if (Math.abs(goal - h.d) <= 1e-3) h.d = goal;
+  }
+  haulLaneAt(E, h.d, _sC); h.x = _sC[0]; h.z = _sC[1]; h.run = run;
+  return !run && Math.abs(off) < 0.02;
+}
+// A whole crew, S.H. In: each as soon as it has its way. Out: whoever has farthest to go leaves first, so that they reach their work together.
+// True once they all stand where they broke off
+function shelMove(S, on, v, dt) {
+  let far = 0, ready = true, back = true;
+  for (const h of S.H) if (h) { if (h.E) far = Math.max(far, h.d); else ready = false; }
+  if (on) { S.front = far; S.late = 0; } else if (ready) { S.front = Math.max(0, S.front - v * dt); if (!S.front) S.late += dt; }
+  for (const h of S.H) if (h && h.E) { const ok = shelStep(h, on ? h.E.len : S.front < h.d + v * SHEL.lead ? 0 : h.d, v, dt); back = back && ok && h.d === 0; }
+  return !on && ready && (back || S.late > 1.5);
+}
+// Where Haulers park: rows round the Extraction Hub and the command post, the nearest to the Hub first. Never on the straight ways in to the
+// command post, in a building, at a lamp, on the fabrication pad, under the conveyor or among the lodes; and not ruled with a ruler
+function shelBays(Y) {
+  const out = [], hub = Y.refPos, c = hub || { x: 0, z: 0 }, edge = basePlateau() - 1.4, core = Y.outpost ? 4.2 : 6.4, fab = fabPadAt(Y), belt = Y.conv && Y.hasHub ? Y.conv.pts : [];
+  const off = (x, z, a, b) => { const vx = b[0] - a[0], vz = b[2] - a[2], k = Math.max(0, Math.min(1, ((x - a[0]) * vx + (z - a[2]) * vz) / (vx * vx + vz * vz || 1))); return Math.hypot(a[0] + vx * k - x, a[2] + vz * k - z); };
+  const free = (x, z) => {
+    const r = Math.hypot(x, z);
+    if (r > edge || r < core || Math.min(Math.abs(x), Math.abs(z)) < SHEL.gate || Math.hypot(x - fab.x, z - fab.z) < 2) return false;
+    if ((Y.haulFp || []).some(o => Math.hypot(x - o[0], z - o[1]) < o[2] + (o[2] > 2.5 ? 0.8 : 0.2))) return false;
+    if (Y.lodes.some(L => L.on && Math.hypot(x - L.m.x, z - L.m.z) < L.vr + 0.8)) return false;
+    for (let i = 1; i < belt.length; i++) if (off(x, z, belt[i - 1], belt[i]) < 0.8) return false;
+    return !out.some(b => Math.hypot(x - b[0], z - b[1]) < 0.86);
+  };
+  const row = (ox, oz, r) => {
+    for (let k = 0, n = Math.floor(Math.PI * 2 * r / 1.02); k < n; k++) {
+      const q = Math.sin(k * 12.9898 + r * 78.233) * 43758.5453, j = q - Math.floor(q) - 0.5, a = (k + 0.5) / n * Math.PI * 2, x = ox + Math.sin(a) * (r + j * 0.2), z = oz + Math.cos(a) * (r + j * 0.2);
+      if (free(x, z)) out.push([x, z, a + j * 0.3]);   // nose outward, ready to leave
+    }
+  };
+  if (hub) for (let r = 3.55; r < 6.6; r += 0.98) row(hub.x, hub.z, r);
+  for (let r = core + 0.2; r < edge; r += 0.98) row(0, 0, r);
+  return out.sort((a, b) => Math.hypot(a[0] - c.x, a[1] - c.z) - Math.hypot(b[0] - c.x, b[1] - c.z));
+}
+// its way there: round the buildings, lamps and lodes that lie anywhere near it
+function shelRoute(Y, p, bay) {
+  const x0 = Math.min(p.x, bay[0]) - 5, x1 = Math.max(p.x, bay[0]) + 5, z0 = Math.min(p.z, bay[1]) - 5, z1 = Math.max(p.z, bay[1]) + 5, near = o => o[0] > x0 && o[0] < x1 && o[1] > z0 && o[1] < z1;
+  const lodes = Y.lodes.filter(L => L.on).map(L => [L.m.x, L.m.z, L.vr + 0.3]).concat(Y.refPos ? [[Y.refPos.x, Y.refPos.z, 2.85]] : []).filter(near), core = [[0, 0, Y.outpost ? 3.05 : 5.35]];
+  return shelLane(routeHaulerLane(p.x, p.z, bay[0], bay[1], (Y.haulObs || []).filter(near).concat(lodes), core.concat((Y.haulFp || []).filter(near), lodes)));
+}
+// The yard's Haulers. The one nearest the Hub drives to the back of the rows, so the first to come are not in the way of the last.
+// snap: the page was opened in the middle of an attack, or nothing may move: they stand in their bays at once
+function shelYard(Y, on, tt, v, dt, snap) {
+  const waits = i => Y.launch && Y.launch[i] != null && !reducedMotionQ.matches;
+  let S = Y.shel;
+  if (S && (S.sig !== Y.sig || !Y.asg.length)) { S = Y.shel = null; snap = true; }   // the base itself has changed: they stand as it is now
+  if (!S) {
+    if (!on || !Y.asg.length) return;
+    S = Y.shel = { H: [], free: shelBays(Y), sig: Y.sig, front: 0, late: 0 };
+    const c = Y.refPos || { x: 0, z: 0 }, n = Y.lodes.length || 1, fx = Y.lodes.reduce((a, L) => a + L.m.x, 0) / n, fz = Y.lodes.reduce((a, L) => a + L.m.z, 0) / n, who = [];
+    Y.asg.forEach((A, i) => { if (!waits(i)) { const q = haulTripAt(A, tt, _trip); who.push({ i, p: { x: q.x, z: q.z, yaw: q.yaw }, r: Math.hypot(q.x - c.x, q.z - c.z) }); } });
+    who.sort((a, b) => a.r - b.r);
+    const B = S.free.splice(0, who.length).sort((a, b) => Math.hypot(b[0] - fx, b[1] - fz) - Math.hypot(a[0] - fx, a[1] - fz));
+    who.forEach((w, k) => { S.H[w.i] = shelCrew(w.p, B[k], snap); });
+  }
+  if (!on && snap) { Y.shel = null; return; }
+  if (S.H.length > Y.asg.length) S.H.length = Y.asg.length;
+  const t0 = performance.now();   // a few ways a frame: they set off one after another
+  for (const h of S.H) if (h && !h.E) { h.E = shelRoute(Y, h.p, h.bay); h.d = h.parked ? h.E.len : 0; if (performance.now() - t0 > SHEL.ms) break; }
+  if (shelMove(S, on, v, dt)) Y.shel = null;
+}
+// what the yard draws of Hauler i meanwhile, in place of its trip
+function shelTrip(Y, i, tr) {
+  const S = Y.shel, h = S.H[i] || (S.H[i] = shelCrew(tr, S.free.shift(), false));
+  tr.x = h.x; tr.z = h.z; tr.yaw = h.yaw; tr.pitch = tr.roll = tr.toss = 0; tr.mode = 1; tr.rest = !h.run; tr.parked = h.E ? h.d > 0.02 && h.d >= h.E.len - 0.02 : h.parked;
+}
+// the standby light on the back of one that is parked: amber, breathing slowly (steady under Reduced motion)
+function shelLamp(im, n, M, seed, t) {
+  if (n >= im.instanceMatrix.count) return n;
+  const k = reducedMotionQ.matches ? 0.6 : 0.34 + 0.5 * (0.5 + 0.5 * Math.sin(t * 2.3 + seed));
+  im.setMatrixAt(n, _hM2.compose(_hP.set(0, 0.56, -0.24).applyMatrix4(M), _hI, _hS.set(0.44, 1, 0.44)));
+  im.setColorAt(n, _hC.setRGB(k, k * 0.3, k * 0.02));
+  return n + 1;
+}
+// Cell Runners stay by their own Power Station: back along their walk to the place of their number before its door, two and two
+function shelRunner(P, d, side, k, parked) {
+  const room = Math.min(1, P.len / 4.2), to = (1.05 + (k >> 1) * 0.86) * room, lat = (k === 4 ? 0 : k % 2 ? -0.42 : 0.42) / (Math.min(1, to / 1.5) * Math.max(0.55, Math.min(1, (P.len - to) / 1.2)));
+  const n = Math.max(1, Math.ceil(Math.abs(to - d) / 0.35)), q = {}, pts = [];
+  for (let j = 0; j <= n; j++) { const f = j / n; runnerAt(P, d + (to - d) * f, side + (lat - side) * f * f * (3 - 2 * f), q); pts.push([q.x, q.z]); }
+  const h = shelCrew(runnerAt(P, d, side, {}), [pts[n][0], pts[n][1], q.yaw], parked);
+  h.E = shelLane(pts); h.d = parked ? h.E.len : 0;
+  return h;
+}
+// The way from (x, z) to the command post's own door: Forward Command's blast gate, or the door at the head of the Outpost Relay's ramp
+function shelDoor(Y, x, z) {
+  const door = Y.outpost ? [[0, 3.6], [0, 2.2], [0, 1.6]] : [[1.1, 6.3], [EVE_OUT.x, EVE_OUT.z], [EVE_DOOR.x, EVE_DOOR.z], [EVE_IN.x, EVE_IN.z]];
+  return shelLane(shelWalk(Y, x, z, door[0][0], door[0][1]).concat(door.slice(1)));
+}
+function shelWalk(Y, ax, az, bx, bz) {
+  const wide = [[0, 0, Y.outpost ? 3.05 : 5.35]].concat(Y.haulObs || [], Y.refPos ? [[Y.refPos.x, Y.refPos.z, 2.85]] : []), tight = [[0, 0, Y.outpost ? 2.9 : 5.0]].concat(Y.haulFp || []);
+  return routeHaulerLane(ax, az, bx, bz, wide, tight);
+}
+// An engineer out on a job (w, moved by sim.js all the while): in through the door, out again, and on to wherever the job has it by now.
+// True while this has the say over where wm is
+function shelWorker(wm, w, Y, on, dt, snap) {
+  let h = wm.userData.shel;
+  if (!h) {
+    if (!on || !Y) return false;
+    h = wm.userData.shel = shelCrew({ x: w.x, z: w.z, yaw: w.rot }, [0, 0, 0], false);
+    h.E = shelDoor(Y, w.x, w.z); h.door = true; h.late = 0; if (snap) h.d = h.E.len;
+  }
+  if (on) {
+    if (!h.door) { h.p.x = h.x; h.p.z = h.z; h.E = shelDoor(Y, h.x, h.z); h.d = 0; h.door = true; }
+    shelStep(h, h.E.len, SHEL.run, dt);
+  } else if (snap) { wm.userData.shel = null; return false; }
+  else if (h.d > 0) {
+    if (h.door && h.d >= h.E.len - 0.31 && Math.hypot(w.x - h.p.x, w.z - h.p.z) > 0.6) { h.p.x = w.x; h.p.z = w.z; h.E = shelDoor(Y, w.x, w.z); h.d = h.E.len; }
+    h.p.yaw = w.rot; shelStep(h, 0, SHEL.run, dt);
+  } else if (Math.hypot(w.x - h.x, w.z - h.z) > 3) {   // the job took it elsewhere while it was on its way
+    h.p.x = w.x; h.p.z = w.z; h.E = shelLane(shelWalk(Y, w.x, w.z, h.x, h.z)); h.d = h.E.len; h.door = false;
+  } else {
+    const dx = w.x - h.x, dz = w.z - h.z, far = Math.hypot(dx, dz), step = 9 * dt, turn = wrapPi((far > step ? Math.atan2(dx, dz) : w.rot) - h.yaw);
+    h.yaw += Math.max(-step, Math.min(step, turn)); h.late += dt;
+    if (far <= step) { h.x = w.x; h.z = w.z; if (Math.abs(turn) < 0.05 || h.late > 1.5) { wm.userData.shel = null; return false; } } else { h.x += dx / far * step; h.z += dz / far * step; }
+  }
+  wm.visible = !h.door || h.d < h.E.len - 0.3;
+  wm.position.set(h.x, yardSurf(h.x, h.z), h.z); wm.rotation.y = h.yaw;
+  return true;
+}
 // Each frame: re-lay the yard when anything built moves on or off it, (re)plan shown Haulers, animate cutting sparks,
 // cut-face glow, occasional crystal sparkles, and the Extraction Hub smelter + Alloy conveyor.
 function syncLodeYard(Y, lay, t, nReal, paused, hidden, s) {
@@ -5389,15 +5548,20 @@ function syncLodeYard(Y, lay, t, nReal, paused, hidden, s) {
   const dty = Math.min(0.1, Math.max(0, t - (Y.lastT != null ? Y.lastT : t)));
   Y.lastT = t;
   if (Y.haulClock == null) Y.haulClock = t;
-  if (!paused) Y.haulClock += dty * haulSpeedMul;
+  if (!paused && !Y.shel) Y.haulClock += dty * haulSpeedMul;   // it waits while they shelter
   if (paused) { if (Y.pauseT == null) Y.pauseT = Y.haulClock; } else Y.pauseT = null;
   const tt = paused ? (dbgYardFreezeT != null ? dbgYardFreezeT : Y.pauseT) : Y.haulClock;
+  shelYard(Y, !!Y.alarm && !hidden, tt, Math.min(7, Math.max(SHEL.v, HAUL_V * haulSpeedMul * 1.25)), dty, fresh || allStill());
+  if (Y.shel && Y.qLast != null) Y.qLast += dty + 1e-3;   // and so does whoever is next out of the bay
   let nb = 0, nc = 0, ns = 0, nf = 0, ng = 0, nd = 0;
   const still = !!(reducedMotionQ && reducedMotionQ.matches);
   ns = frameFabPad(Y, s, t, hidden, still);
   for (let i = 0; i < Y.asg.length; i++) {
-    const A = Y.asg[i], L = Y.launch && Y.launch[i];
+    const A = Y.asg[i];
+    if (Y.shel && Y.launch && Y.launch[i] != null && !(Y.lf && Y.lf[i])) Y.launch[i] += dty + 1e-3;
+    const L = Y.launch && Y.launch[i];
     let tr = haulTripAt(A, tt, _trip);
+    tr.rest = tr.parked = false;
     if (L != null && !still) {
       const pad = fabPadAt(Y), E = fabExitPath(Y, A);
       const driveT = Math.max(1.6, E.len / (DRIVE_SPEED * haulSpeedMul));
@@ -5440,6 +5604,7 @@ function syncLodeYard(Y, lay, t, nReal, paused, hidden, s) {
       tr = haulTripAt(A, tt, _trip);
       Y.launch[i] = null;   // on its post: the trip takes over
     }
+    if (Y.shel) shelTrip(Y, i, tr);
     const bk = Y.born[i] != null ? haulEase((t - Y.born[i]) / 0.6) : 1;
     if (bk <= 0.01) continue;
     // Ruling 249-C: the Hauler pecks as it drills, settles under a load and tips it out at the Hub
@@ -5449,7 +5614,7 @@ function syncLodeYard(Y, lay, t, nReal, paused, hidden, s) {
     const scoopWave = bite ? Math.sin(t * 4.2 + A.seed * 1.7) : 0;
     const scoopDip = bite ? (0.095 + Math.max(0, scoopWave) * 0.085) * bite : 0;
     const nod = bite ? scoopDip + Math.sin(t * drumRate + A.seed) * 0.042 * bite
-      : (tr.mode === 1 && !paused && treadLvl > 0 ? Math.sin(t * (14 + 14 * treadG) + A.seed) * (0.008 + 0.02 * treadG) : 0);
+      : (tr.mode === 1 && !tr.rest && !paused && treadLvl > 0 ? Math.sin(t * (14 + 14 * treadG) + A.seed) * (0.008 + 0.02 * treadG) : 0);
     const jab = bite ? (Math.max(0, scoopWave) * 0.075 + (Math.sin(t * (drumRate * 0.5) + A.seed * 2) - 1) * 0.032) * bite : 0;
     // a flick of the front end as it throws the load into the building
     const dumpTilt = tr.mode === 0 && !paused ? -Math.sin(Math.min(1, tr.toss * 1.6) * Math.PI) * 0.22 : 0;
@@ -5470,6 +5635,7 @@ function syncLodeYard(Y, lay, t, nReal, paused, hidden, s) {
     if (!paused && gait.amp > 0.5) botSound('crawler_skitter', tr.x, tr.z);   // small legs heard now and then; dropping a load is silent (it knocked)
     if (bite > 0.6) botSound('mining_cut', tr.x, tr.z);   // ruling 459: the cut, heard only with the view on the lodes
     Y.bodies.setMatrixAt(nb++, _hM);
+    if (tr.parked) nf = shelLamp(Y.flash, nf, _hM, A.seed, t);
     if (tr.cargo > 0.03) {
       // Glowing amber/gold ore cluster builds up on the drill and subtly pulses on the way home
       const orePulse = 1 + (tr.mode === 1 ? Math.sin(t * 4.5 + A.seed) * 0.04 : 0);
@@ -5486,7 +5652,7 @@ function syncLodeYard(Y, lay, t, nReal, paused, hidden, s) {
       }
     }
     const fx = Math.sin(tr.yaw), fz = Math.cos(tr.yaw);
-    if (tr.mode === 1 && !paused && (treadLvl >= 1 || LOOK)) {
+    if (tr.mode === 1 && !tr.rest && !paused && (treadLvl >= 1 || LOOK)) {
       // Upgraded Hauler Servos: it steps hard enough to kick up dust (+ overdrive sparks at Lv.3+)
       const tw = t * (2.6 + 2.4 * treadG) + A.seed;
       const dustScale = (0.38 + 0.45 * treadG) * bk;
@@ -5549,7 +5715,7 @@ function syncLodeYard(Y, lay, t, nReal, paused, hidden, s) {
   }
   snsHue(t * 0.17, Y.sparks.material.color).lerp(_hC.setRGB(1, 1, 1), 0.42);
   yardDone(Y.bodies, nb); yardDone(Y.legs, nb * 4); yardDone(Y.drills, nb); yardDone(Y.cargo, nc); yardDone(Y.sparks, ns); yardDone(Y.dust, nd); yardDone(Y.flash, nf); yardDone(Y.glints, ng);
-  blobEnd(Y.blobs);
+  blobEnd(Y.blobs); Y.nf = nf;
   syncHubRefinery(Y, t, nReal, paused, hidden, s);
   return nb;
 }
@@ -7776,12 +7942,14 @@ function makeUnitMeshRaw(type, enemyRed, faction, opts) {
   return g;
 }
 
-// The Lantern: SIGNAL's broadcast ship. A long white-and-navy keel, a caged lens at the prow that flares on
-// every broadcast, two counter-rotating halo rings, and a lit cradle underneath for the dropships.
-function makeLanternMesh() {
+// The Lantern: SIGNAL's broadcast ship. A long white-and-navy keel, two counter-rotating halo rings, a lit cradle underneath
+// for the dropships and, held between two jaws at the prow, the tesseract core that every broadcast leaves from (1.1.2,
+// ruling 514: signalart.js builds and moves it). opts.mk 1 to 4 is its look; every Mk adds parts, nothing moves.
+function makeLanternMesh(opts) {
+  const mk = Math.max(1, Math.min(4, Math.round((opts && opts.mk) || 1)));
   const g = new THREE.Group();
   const white = matArmor(0xdbe7f5, TEAM.trim), navy = matArmor(TEAM.navy), steel = matArmor(TEAM.steel);
-  const glow = matColor(0x7dd3fc, 0x2ad4ff, 3.0);
+  const glow = matColor(0x1aa9c9, 0x0891b2, 0.85);   // brighter than this and daylight washes it to white
   const keel = new THREE.Mesh(new THREE.CylinderGeometry(1.05, 1.25, 11.5, 8), white);
   keel.rotation.x = Math.PI / 2; keel.scale.set(1.0, 1.0, 0.62); g.add(keel);
   const spine = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.5, 9.5), navy); spine.position.set(0, 0.78, -0.4); g.add(spine);
@@ -7814,37 +7982,6 @@ function makeLanternMesh() {
     const tip = new THREE.Mesh(new THREE.SphereGeometry(0.12, 8, 6), glow);
     tip.position.set(0, 2.2 - i * 0.24, -3.45 + i * 2.1); g.add(tip);
   }
-  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.8, 1.4, 8), navy);
-  neck.rotation.x = Math.PI / 2; neck.position.z = 5.4; g.add(neck);
-  const cage = new THREE.Group(); cage.position.set(0, 0.1, 6.8);
-  for (let i = 0; i < 6; i++) {
-    const a = i / 6 * Math.PI * 2;
-    const strut = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 2.4, 5), steel);
-    strut.position.set(Math.cos(a) * 1.0, 0, Math.sin(a) * 1.0); cage.add(strut);
-  }
-  for (const y of [-1.2, 1.2]) {
-    const band = new THREE.Mesh(new THREE.TorusGeometry(1.02, 0.1, 6, 18), navy);
-    band.rotation.x = Math.PI / 2; band.position.y = y; cage.add(band);
-  }
-  for (let i = 0; i < 6; i++) {
-    const a = i * Math.PI / 3;
-    const clamp = techPart(cage, new THREE.BoxGeometry(0.30, 0.22, 0.30), brass, Math.cos(a) * 1.02, 0, Math.sin(a) * 1.02);
-    clamp.rotation.y = -a;
-  }
-  const lens = new THREE.Mesh(new THREE.IcosahedronGeometry(0.72, 0), glow); lens.name = 'lens'; cage.add(lens);
-  const bloom = new THREE.Mesh(new THREE.SphereGeometry(1.05, 14, 10), new THREE.MeshBasicMaterial({ color: 0x7dd3fc, transparent: true, opacity: 0.18, depthWrite: false }));
-  bloom.name = 'lens'; bloom.userData.bloom = true; cage.add(bloom);
-  g.add(cage);
-  for (const [z, nm, rr] of [[1.2, 'halo', 2.3], [-2.4, 'halo2', 2.0]]) {
-    const hg = new THREE.Group(); hg.position.z = z; hg.name = nm;
-    hg.add(new THREE.Mesh(new THREE.TorusGeometry(rr, 0.11, 6, 30), glow));
-    for (let i = 0; i < 4; i++) {
-      const a = i * Math.PI / 2;
-      const node = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.34, 0.34), white);
-      node.position.set(Math.cos(a) * rr, Math.sin(a) * rr, 0); hg.add(node);
-    }
-    g.add(hg);
-  }
   for (const [x, y] of [[-0.6, 0], [0.6, 0], [0, 0.55]]) {
     const noz = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.42, 0.6, 10), steel);
     noz.rotation.x = Math.PI / 2; noz.position.set(x, y, -6.0); g.add(noz);
@@ -7855,8 +7992,14 @@ function makeLanternMesh() {
   for (const sx of [-1.25, 1.25]) {
     const arm = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.7, 3.9), steel); arm.position.set(sx, -0.65, 0.3); g.add(arm);
   }
+  window.SNSSignalArt.lantern(ART_KIT, g, { white, navy, metal: steel, brass, gold: kitMats().gold, cyan: glow }, mk);
   mergeStaticByMaterial(g);
   return g;
+}
+// one frame of a Lantern's core and halos, at home or in a raid. pulse: 1 at a broadcast, falling; ready: 0 to 1 while the deck
+// calls for one. The game's own "Reduced" holds it still (its light still answers); a device that asks for less gets it slow.
+function lanternTick(ship, dt, o) {
+  window.SNSSignalArt.lanternTick(ART_KIT, ship, dt, Object.assign({ still: allStill(), less: reducedMotionQ.matches || htmlHas('calm'), noArc: htmlHas('no-flash'), low: qualityMode === 'low' }, o));
 }
 
 // Relay Beacon: a tripod relay the Lantern drops onto clear ground, holding a bubble of signal around it
@@ -8321,6 +8464,7 @@ function init(el, pickCb, opt) {   // opt.fresh: a new game, nothing but Forward
   renderer.shadowMap.enabled = Q().shadowMap > 0;
   renderer.shadowMap.autoUpdate = Q().shadowMs <= 0;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  if (window.SNSTexKit) SNSTexKit.init(renderer);
   lateInit(); sameInit(); lossInit();
   initBatteryWatch();
   if (typeof document !== 'undefined') document.addEventListener('visibilitychange', () => { if (!document.hidden) { FP.lastTs = 0; paceSettle(500); } });
@@ -8752,9 +8896,10 @@ function raidFoeAt(cx, cy, touch) {
 }
 // The base building (or Dropship pad) whose drawn model is under the ray aimed by the caller. Asked before the big
 // invisible pick cylinders (1.1.0): the Barracks' cylinder took clicks meant for the Extraction Hub behind it.
-function baseModelAt() {
+// all (1.1.2, ruling 514): the Power Stations with their towers and the Lantern count too; Move mode leaves them out, they stay where they are.
+function baseModelAt(all) {
   const owner = new Map(), roots = [];
-  for (const map of [baseObjs, padObjs]) for (const k in map) { const o = map[k]; if (o.hit && o.g && o.g.visible) { owner.set(o.g, o.hit); roots.push(o.g); } }
+  for (const map of all ? [baseObjs, padObjs, geyserObjs, homeLantern ? { lantern: homeLantern } : {}] : [baseObjs, padObjs]) for (const k in map) { const o = map[k]; if (o.hit && o.g && o.g.visible) { owner.set(o.g, o.hit); roots.push(o.g); } }
   for (const h of ray.intersectObjects(roots, true)) {
     const m = h.object, mat = m.material;
     if (!m.isMesh || !mat || !(Array.isArray(mat) || (mat.visible !== false && !(mat.transparent && mat.opacity < 0.5)))) continue;   // pick shapes, shadows, glows
@@ -8939,8 +9084,11 @@ function pick(e, pointer) {
   const baseHits = [];
   for (const id in baseObjs) if (baseObjs[id].hit && baseObjs[id].g.visible) baseHits.push(baseObjs[id].hit);
   for (const k in padObjs) if (padObjs[k].hit && padObjs[k].g.visible) baseHits.push(padObjs[k].hit);
+  for (const o of geyserList) if (o.hit && o.g.visible) baseHits.push(o.hit, o.hit2);
+  if (homeLantern && homeLantern.g.visible) baseHits.push(homeLantern.hit);
   // the model under the pointer first; a miss falls back to the pick shapes (a finger takes the nearest within 30 px)
-  const bh = baseModelAt() || (e.pointerType === 'mouse' ? ray.intersectObjects(baseHits, false)[0] : ringHit(baseHits, e.clientX, e.clientY, BLDG_RING));
+  const bh = baseModelAt(true) || (e.pointerType === 'mouse' ? ray.intersectObjects(baseHits, false)[0] : ringHit(baseHits, e.clientX, e.clientY, BLDG_RING));
+  if (bh && bh.object.userData.ventId) { onPick({ kind: 'vent', id: bh.object.userData.ventId }); return; }   // any Power Station stands for all of them
   if (bh) {
     if (bh.object.userData.shipSlot != null) {
       const sl = bh.object.userData.shipSlot;
@@ -8978,7 +9126,7 @@ function standsClear(pos) {
   return v.z < 1 && x > (homeKind === 'land' ? 2 * cachedDeskInset + 40 : cachedRailInset + 14) && x < viewW - (homeKind === 'land' ? 60 : 14) && y > Math.max(cachedHudB, 46) + (homeKind === 'short' ? 10 : 50) && y < viewH - (homeKind === 'short' ? 40 : 90);
 }
 function focusBuilding(id) {
-  const B = window.SNS && SNS.BASE_BUILDINGS && SNS.BASE_BUILDINGS[id];
+  const B = window.SNS && (id === 'lantern' ? { wx: HOME_LANTERN.x, wz: HOME_LANTERN.z } : SNS.BASE_BUILDINGS && SNS.BASE_BUILDINGS[id]);
   if (!B) return;
   const pos = (lastBaseState && SNS.buildingPos) ? SNS.buildingPos(lastBaseState, id) : { x: B.wx, z: B.wz };
   if (standsClear(pos)) return;   // already in plain view: a click on it leaves the picture alone (24 Dec 2026, Founder: the camera jerked on every click on Forward Command)
@@ -9403,7 +9551,7 @@ function* globeSteps(s) {
     // Node, instead of a plain cone; the old cone stays as the fallback
     try {
       let mini;
-      if (b.cleared) mini = makeOutpostRelay();
+      if (b.cleared) mini = makeOutpostRelay({ mini: true });
       else {
         const core = (b.buildings || []).find(x => x.isCore || x.type === 'core');
         if (!core) throw new Error('no core');
@@ -9649,6 +9797,38 @@ function outerRise(x, z, hill0) {
   return { h: Math.min(14, h), rock: n < 4 ? THREE.MathUtils.smoothstep(f, 0.44, 0.6) * (1 - THREE.MathUtils.smoothstep(f, 0.86, 1)) : 0.35 };
 }
 const onLedge = (x, z) => { const d = landRound(x, z), q = d + landWander(x, z, d); if (q < LEDGE_R) return false; const f = ((q - LEDGE_R) / LEDGE_W) % 1; return f > 0.3 && f < 0.98; };
+// the gentle swell of a base's ground, before the hills; ph is the seed's four phases
+function landWave(x, z, ph) { return Math.sin(x * 0.11 + ph[0]) * Math.cos(z * 0.09 + ph[1]) * 1.25 + Math.sin(x * 0.31 + z * 0.27 + ph[2]) * 0.4 + Math.cos(x * 0.6 - z * 0.5 + ph[3]) * 0.16; }
+// 1.1.2 item 8: the hamlets round Forward Command (town3d.js). A stage lasts from one count of Signal Nodes to the next; the sector is built anew with it
+function townStage(s, op) { return LOOK && window.SNSTown && !op ? SNSTown.stageOf(SNS.liberationCount(s)) : 0; }
+// takes what would stand in a hamlet out of a list that is already drawn up, so that everything else keeps the place it always had
+function townClear(list, off) { for (let i = list.length - 1; i >= 0; i--) if (off(list[i])) list.splice(i, 1); }
+// The one answer to "is there an attack on here?" for the base in the picture (items 8, 8b and 9; nobody asks the save for it a second time).
+// 0: peace. 1: STATIC is at the door: a siege stands outside, which can last for hours, or an assault has been announced. The townspeople
+// go indoors and their wards go up. 2: the fight itself, with the Brace before it: the workers, Haulers and Cell Runners take shelter as well.
+// Scouts that only look round are no attack.
+function homeAlarm(s) {
+  if (!s) return 0;
+  const site = SNS.activeOutpost && SNS.activeOutpost(s) ? s.activeBase : 'hq', sk = s.skirmish, here = sk && (sk.targetBaseId || 'hq') === site;
+  if ((site === 'hq' && SNS.defenseFighting && SNS.defenseFighting(s)) || (here && sk.sweepActive)) return 2;
+  return (here && sk.warnT > 0) || (s.siege && s.siege.target === site && s.siege.surfaced !== false) ? 1 : 0;
+}
+let town3 = null;
+function makeTown(s, plan) {
+  town3 = SNSTown.make(THREE, plan, {
+    height: ambGroundY, glowTex: todPoolTex(), shell: [SHELL_VS, SHELL_FS], rnd: rnd(s.seed ^ 0x70e2),
+    emit: q => { _vfxKeep++; vfxEmit({ smoke: true, x: q.x, y: q.y, z: q.z, vx: 0.22, vy: 0.62, vz: (Math.random() - 0.5) * 0.12, drag: 0.985, life: 3.1, s0: 0.28, s1: 1.15, c0: 0xe9e4da, c1: 0xbdb9b2, a: 0.3, spin: (Math.random() - 0.5) * 0.5 }); _vfxKeep--; },
+  });
+  sectorGroup.add(town3.group);
+}
+function frameTown(s, dt, t) {
+  if (!town3 || town3.group.parent !== sectorGroup) return;
+  // the ward and the lamplight are hidden most of the time: their programs are asked for when the town is built and when the
+  // night lamps come or go, so the first siege of an evening compiles nothing
+  const lamps = qualityMode + (todCur.night > 0.02);
+  if (town3.lamps !== lamps) { town3.lamps = lamps; if (qualityMode !== 'low') lateCompile([town3.ward, town3.light], 'base'); }
+  town3.frame({ dt, t, alarm: homeAlarm(s), night: todCur.night, glow: windowGlow(todCur.night), low: qualityMode === 'low', off: ambLevel === 'off', few: ambLevel === 'reduced', calm: reducedMotionQ.matches, still: allStill() });
+}
 // the apron round a ground grid: 1 at the grid's edge, falling away to 4 times its half size (a portrait phone looks that far)
 const SKIRT_S = [1, 1.12, 1.35, 1.75, 2.4, 4.0];
 function skirtProfile(e) { return e > 0 ? [e, e + 1.4, e * 0.75 + 0.6, e * 0.35 + 0.5, -6, -7] : [e, e, e, e - 0.5, -6, -7]; }
@@ -9732,6 +9912,8 @@ function addLedges(parent, biome, seed, height, keep) {
       for (const e of [-1, 0, 1]) (parent.userData.stones || []).push({ x: x - z / d * e * w * 0.35, z: z + x / d * e * w * 0.35, r: 1.25 });
     }
   }
+  const town = parent.userData.town;
+  if (town) { townClear(list, q => town.inside(q[0], q[2], 1 + q[5] * 0.3)); townClear(parent.userData.stones || [], q => q.r === 1.25 && town.inside(q.x, q.z, 1.6)); }
   if (!list.length) return null;
   const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, flatShading: true, roughness: 0.92, envMapIntensity: 0.6 });
   const im = new THREE.InstancedMesh(strataGeo(), mat, list.length), o = new THREE.Object3D(), c = new THREE.Color();
@@ -9877,6 +10059,8 @@ function addLandscape(parent, surface, biome, seed, clearRadius, reservations = 
   // 8 Dec 2026 (owner: strange scenery buildings): the three "utility shelter" boxes that stood on the outskirts of every
   // sector and raid (solar roof, side wing, chimney, yellow sign) are no longer placed. Nothing else drew random numbers
   // here, so the rocks, trees and tufts keep their positions.
+  const town = parent.userData.town;   // 1.1.2: a hamlet's ground is clear of slabs and boulders, and no grass grows through a floor
+  if (town) { for (const [bi, b] of batches.entries()) townClear(b[2], q => (bi === 2 || bi === 13 || bi === 1) ? town.inside(q[0], q[2], q[3] > 3 ? q[3] * 0.9 : 0.8) : town.covers(q[0], q[2], 0.15)); townClear(stones, q => town.inside(q.x, q.z, 0.8)); blockers.push(...town.rounds); }
   const scratch = new THREE.Object3D(), tint = new THREE.Color();
   for (const [geometry, color, instances, small] of batches) {
     if (!instances.length) { geometry.dispose(); continue; }
@@ -10341,11 +10525,16 @@ function buildSector(s) {
   const pos = geo.attributes.position, col = [];
   const baseC = new THREE.Color(0xffffff), c = new THREE.Color();
   const ph = [r() * 10, r() * 10, r() * 10, r() * 10], rockMask = [];
+  // 1.1.2 item 8: each hamlet stands on a shelf worked into the hill (town3d.js); the rest of the ground keeps its shape
+  const stage = townStage(s, outpost), town = sectorGroup.userData.town = stage ? SNSTown.plan(stage) : null;
+  const shelf = town && SNSTown.shelf(town, (x, z) => landWave(x, z, ph) + outerRise(x, z, hill0).h);
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i), z = pos.getZ(i);
-    let h = Math.sin(x * 0.11 + ph[0]) * Math.cos(z * 0.09 + ph[1]) * 1.25 + Math.sin(x * 0.31 + z * 0.27 + ph[2]) * 0.4 + Math.cos(x * 0.6 - z * 0.5 + ph[3]) * 0.16;
+    let h = landWave(x, z, ph);
     const up = outerRise(x, z, hill0);
-    h += up.h; rockMask.push(up.rock);
+    h += up.h;
+    const own = shelf ? shelf(x, z, h) : null; if (own) h = own.h;
+    rockMask.push(own ? up.rock * (1 - own.k) : up.rock);
     let wear = 0;
     for (const f of flats) {
       const ramp = f.ramp || f.r * 0.6, fx = x - f.x, fz = z - f.z, reach = f.r + ramp;
@@ -10390,7 +10579,7 @@ function buildSector(s) {
       ...Object.values(SNS.BASE_BUILDINGS).map(b => ({ x: b.wx, z: b.wz, r: 3.6 }))];
     if (!outpost) for (const d of DRESS_AT) keep.push({ x: d.x, z: d.z, r: d.r - 0.6, low: 1 });
     groves = planGroves(s.seed ^ 0x2d83, sec.biome, !outpost, keep, ambGroundY);
-    for (const k of ['trees', 'bushes', 'rocks']) groves[k] = groves[k].filter(o => !onLedge(o.x, o.z));
+    for (const k of ['trees', 'bushes', 'rocks']) groves[k] = groves[k].filter(o => !onLedge(o.x, o.z) && !(town && town.takes(o, k)));
     const roads = trails.map(t => {
       const n = Math.sqrt(t.len2), pts = [];
       for (let i = 0; i <= 20; i++) { const u = 0.42 + 0.60 * i / 20, bend = Math.sin(u * Math.PI) * 1.4 * Math.sin(t.x * 0.7 + t.z); pts.push([t.x * u - t.z / n * bend, t.z * u + t.x / n * bend]); }
@@ -10401,6 +10590,7 @@ function buildSector(s) {
     roads.push({ w: 2.7, pts: Array.from({ length: 49 }, (_, i) => [Math.cos(i / 48 * Math.PI * 2) * 13.9, Math.sin(i / 48 * Math.PI * 2) * 13.9]) });
     const worn = [...activeGeys.flatMap(gy => { const vb = SNS.ventBank(gy); return [{ x: gy.x, z: gy.z, r: 3.2, k: 0.85 }, { x: vb.x, z: vb.z, r: 2.3, k: 0.75 }]; }), ...activeMins.map(m => ({ x: m.x * 0.955, z: m.z * 0.955, r: 1.5, k: 0.42 }))];
     if (!outpost) { for (const d of DRESS_AT) worn.push({ x: d.x, z: d.z, r: d.r * 0.8, k: 0.8 }); buildDressing(sectorGroup, activeGeys, ambGroundY); }
+    if (town) { const w = SNSTown.wear(town, groves); roads.push(...w.roads); worn.push(...w.pads); SNSTown.orchard(town, groves, sec.biome, ambGroundY, rnd(s.seed ^ 0x70e1)); }
     sectorGroup.userData.groves = groves;
     landMaterial(groundMat, landTex(s.seed ^ 0x2d83, sec.biome, groves, roads, worn), sec.biome);
   }
@@ -10557,8 +10747,12 @@ function buildSector(s) {
   // The Alloy Lodes (Haulers walk from them to the relay) and the Power Stations (Cell Runners walk from them)
   const hubX = SNS.BASE_BUILDINGS.refinery.wx, hubZ = SNS.BASE_BUILDINGS.refinery.wz;
   lodeObj = buildLodeYard(activeMins, !!outpost, laid.seed);
-  homeLantern = outpost ? null : makeHomeLantern();
-  if (homeLantern) sectorGroup.add(homeLantern.g);
+  homeLantern = outpost ? null : makeHomeLantern(bldMk(s, 'lantern'));
+  if (homeLantern) {
+    sectorGroup.add(homeLantern.g);
+    const lab = labelEls.lantern = mkLabel('basebldg b-cyan', true); lab.dataset.spot = 'lantern';
+    lab.addEventListener('click', ev => { ev.stopPropagation(); focusBuilding('lantern'); if (onPick) onPick({ kind: 'base', id: 'lantern', bubble: true }); });
+  }
   sectorGroup.add(lodeObj.g);
   for (const m of activeMins) { const g = new THREE.Group(); g.position.set(m.x, 0, m.z); mineralObjs[m.id] = { g }; }
   labelEls.mineral_line = mkLabel('node alloy');
@@ -10576,8 +10770,10 @@ function buildSector(s) {
     const vb = SNS.ventBank(gy), bank = makeCoolingTowerMesh();
     bank.position.set(vb.x - gy.x, 0.02, vb.z - gy.z); bank.rotation.y = vb.yaw;
     g.add(bank);
+    // click shapes (1.1.2, ruling 514): one over the station, a slimmer one over its tower; both choose the Power Stations
+    const [hit, hit2] = [[1.9, 3.6, 0, 0], [1.25, 3.2, bank.position.x, bank.position.z]].map(([r, h, x, z]) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, 10), padHitMat); m.position.set(x, h / 2, z); m.userData.ventId = gy.id; g.add(m); return m; });
     sectorGroup.add(g);
-    const go = { key: gy.id, g, mesh, ring, bank, cells: mesh.userData.cells, bpos: vb, charge: 0, home: !outpost, routeSig: null, path: null };
+    const go = { key: gy.id, g, mesh, ring, bank, hit, hit2, cells: mesh.userData.cells, bpos: vb, charge: 0, home: !outpost, routeSig: null, path: null };
     geyserObjs[gy.id] = go;
     geyserList.push(go);
     const vlab = labelEls['geyser_' + gy.id] = mkLabel('node power', true);
@@ -10607,6 +10803,7 @@ function buildSector(s) {
   const stripKeep = outpost ? [] : (SNS.BASE_LANDING_PADS || []).flatMap(pd => [pd, padAt(pd, -(SNS.PAD_APPROACH || 3.75)), padAt(pd, 2.4)]);
   addLandscape(sectorGroup, ground, sec.biome, s.seed ^ 0x2d83, CLEAR, [...activeMins, ...activeGeys, ...stripKeep], undefined, groves);
   addLedges(sectorGroup, sec.biome, s.seed ^ 0x2d83, ambGroundY, [...sec.sites.map(st => toW(st.x, st.y)), ...DRESS_AT]);
+  town3 = null; if (town) makeTown(s, town);
 
   workerFxGroup = new THREE.Group(); sectorGroup.add(workerFxGroup);
   skShotGroup = new THREE.Group(); sectorGroup.add(skShotGroup);
@@ -12173,7 +12370,7 @@ function* raidSteps(R) {
   raidOrderLine.visible = false; raidGroup.add(raidOrderLine);
 
   // The Lantern holds station off the left flank; dropships launch from the cradle under its keel
-  raidLantern = makeLanternMesh();
+  raidLantern = makeLanternMesh({ mk: R.lanternMk });   // the look it had at home when the raid began (none in a raid saved before 1.1.2)
   raidLantern.scale.setScalar(RAID_LANTERN.s);
   raidLantern.traverse(ch => { ch.castShadow = false; }); // its shadow would blanket the field
   const L = R.lantern;
@@ -12851,6 +13048,7 @@ function frame(s, selInfo, c, rafTs) {
 // The moment the 3D view changes, the picture that was on screen is kept as a still, torn like a lost signal, over the
 // new view. Once the new view has drawn its first frames the still grows or shrinks a little and fades (0.24 s), so a
 // raid that is still compiling never shows a half-built field. Nothing waits: the game is already in the new view.
+let siteSeen = '';
 const SWAP = { el: null, live: 0, wait: 0, arr: 1, at: 0, turn: 0, note: null, next: null };
 // what the still says when the new view takes a moment: a short line over a moving light (index.html .swap-note, moved by the
 // compositor, so it keeps going while the page works). It fades in only after a quarter of a second.
@@ -12959,6 +13157,7 @@ function drawFrame(s, selInfo, c, ts) {
     if (sectorGroup) sectorGroup.visible = (wantMode === 'base');
     if (hq) hq.visible = (wantMode === 'base');
     if (ringSel) ringSel.visible = false;
+    for (const r of SEL_MANY) r.visible = false;
     if (worldGroup) worldGroup.visible = (wantMode === 'world');
     if (wantMode !== 'base') { chosenBox = null; setVis(labelEls, false); setVis(skFxEls, false); for (const m of MOMENT) { m.t1 = 0; m.el.style.display = 'none'; } }
     if (wantMode !== 'world') setVis(worldLabelEls, false);
@@ -12995,6 +13194,9 @@ function drawFrame(s, selInfo, c, ts) {
     syncFxLights();
     syncTodLights();
   }
+  // another of the player's own bases: the last picture stays up until the new one has its parts (1.1.2)
+  const site = s.activeBase || 'hq';
+  if (site !== siteSeen) { if (siteSeen && wantMode === 'base' && !BOOT.on && !SWAP.live) swapShot('base', 'base', true); siteSeen = site; }
 
   // Behind the still the new view is made ready a piece a frame, so the page keeps running: the planet and the globe for the
   // map, the field for a raid. Without a still (a page over the view, the title) everything happens at once, as before.
@@ -13531,6 +13733,8 @@ function* prepRaid(s, base, fight, mark) {
       try { const u = makeUnitMesh(t, foe, foe ? fac : undefined), g = u.g || u; yield* warmTree(g, 'raid'); disposeTree(g); } catch (_) { /* no such trooper on that side */ }
       yield;
     }
+    // the Outpost Relay as an occupier holds it and as its pin on the map, and the Lantern's highest mark: met before they are needed (ruling 514)
+    for (const [g, view] of [[makeOutpostRelay(), 'raid'], [makeOutpostRelay({ mini: true }), 'world'], [makeLanternMesh({ mk: 4 }), 'raid']]) { yield; if (view === 'raid' && g.name === 'OutpostRelay') paintOutpost(g, fac); yield* warmTree(g, view); yield; }
   }
   if (raidGroup) yield* warmTree(raidGroup, 'raid');
   if (c.raid && raidGroup) { const off = prepProbes(raidGroup); yield* prepDraw(c, { mode: 'base' }); off(); }
@@ -13588,7 +13792,7 @@ function* prepSteps(s) {
       if (pop) { pop.visible = false; pop.count = 0; }
       off(); dg.visible = dv;
     }
-    yield* warmTree(scene, 'base'); yield* prepSettle();
+    yield* warmTree(scene, 'base'); yield* warmTree(makeOutpostRelay(), 'base'); yield* warmTree(makeLanternMesh({ mk: 4 }), 'base'); yield* prepSettle();   // its highest look: every material an upgrade can bring
     mark(2); note('base', t0); t0 = performance.now();
     PREP.side = (function* () {   // none of it waits for the graphics card: it fills the frames in which the rehearsals do
       if (!KIT.wait && LATE.gl && renderer.capabilities.isWebGL2) yield* sheetStart(portraitKeys());
@@ -13634,8 +13838,19 @@ function benchDraw(n) {
   for (let i = 0; i < n; i++) one();
   return (performance.now() - t0) / n;
 }
+// The furnace of the Extraction Hub carries a lamp, and three makes every lit program for a fixed number of lamps. A base
+// without a Hub (a young one, a new outpost) gets a dark one in its place: so the first outpost visit and the first Hub of a
+// new player use the programs that loading made, and nothing stands still for a second set (1.1.2).
+let spareLamp = null;
+function keepLamp() {
+  const base = activeMode === 'base', hub = base && baseObjs.refinery && baseObjs.refinery.g && baseObjs.refinery.g._hubSmelt;
+  let o = hub && hub.light; while (o && o !== scene && o.visible) o = o.parent;
+  if (base && !spareLamp) spareLamp = new THREE.PointLight(0xff8c24, 0, 4.2, 2);
+  if (spareLamp) { if (spareLamp.parent !== scene) scene.add(spareLamp); spareLamp.visible = base && o !== scene; }
+}
 function drawScene(late) {
   LATE.skipped = LATE.links = 0;
+  keepLamp();
   if (LATE.wait.size) lateTick(6);
   inkSize();
   if (!late || !LATE.gl) { renderer.render(scene, camera); drawPost(); return; }
@@ -13649,6 +13864,8 @@ function lateCompile(objs, mode, q = Q()) {
   if (!LATE.gl) return;
   const lights = scene.children.filter(o => o.isLight && o.visible && !o.isPointLight), shadows = renderer.shadowMap.enabled, cast = sun.castShadow;
   for (let n = (mode === 'raid' ? q.vfxLights || 0 : 0) + (mode !== 'world' && todCur.night > 0.02 ? q.todLights || 0 : 0); n > 0; n--) lights.push(LATE.lamps[n] || (LATE.lamps[n] = new THREE.PointLight(0xffffff, 0, 20, 2)));
+  // the glow in the Extraction Hub's furnace is a lamp too, and a base without a Hub has a dark one in its place (keepLamp)
+  if (mode === 'base') lights.push(LATE.lamps[0] || (LATE.lamps[0] = new THREE.PointLight(0xffffff, 0, 20, 2)));
   renderer.shadowMap.enabled = sun.castShadow = q.shadowMap > 0;
   for (const o of objs) for (const m of [].concat(o.material)) LATE.mats.add(m);
   const view = { isScene: true, fog: scene.fog, environment: scene.environment, traverseVisible: f => lights.forEach(f), traverse: f => objs.forEach(f) };
@@ -13708,7 +13925,7 @@ function* warmRaid(s, b) {
     const g = makeRaidBuildingMesh(x, f).g; yield;
     yield* warmTree(g, 'raid');
   }
-  yield* warmTree(makeLanternMesh(), 'raid');
+  yield* warmTree(makeLanternMesh({ mk: bldMk(s, 'lantern') }), 'raid');
 }
 // while the player chooses where to land: the ships, their troops and the defenders already standing
 function* warmLanding(s) {
@@ -15274,7 +15491,7 @@ const _zAxis = new THREE.Vector3(0, 0, 1);
 // ring, a sweep of light, a dozen rising motes and a small tag. Levels bought under a full page wait until the page closes.
 // Loading a save, a Rollback and a visit to another base only take the new numbers.
 const UPG = { s: null, key: '', at: -1, seen: -1, last: null, wait: [], next: 0, host: {} };
-const UPG_HOST = { smelter: 'refinery', grid: 'power', drill: 'barracks', decoder: 'lab', press: 'refinery', array: 'lab', treads: 'refinery', pumps: 'power', sorting: 'refinery', scrubbers: 'lab', jigs: 'barracks', rifling: 'barracks', lamina: 'barracks', emitters: 'lab', rails: 'hangar', antenna: 'lab', relays: 'hangar', codecs: 'lab', window: 'hangar' };
+const UPG_HOST = { smelter: 'refinery', grid: 'power', drill: 'barracks', decoder: 'lab', press: 'refinery', array: 'lantern', treads: 'refinery', pumps: 'power', sorting: 'refinery', scrubbers: 'lab', jigs: 'barracks', rifling: 'barracks', lamina: 'barracks', emitters: 'lab', rails: 'hangar', antenna: 'lab', relays: 'hangar', codecs: 'lab', window: 'hangar' };
 function upgLevels(s) {
   const m = {};
   for (const k in s.engines || {}) m['e:' + k] = (s.engines[k] && s.engines[k].lvl) || 0;
@@ -15295,6 +15512,7 @@ function upgHost(s, id) {
     for (const o of geyserList) { if (!o.g || !o.g.visible) continue; const d = Math.hypot(o.g.position.x - view.x, o.g.position.z - view.z); if (d < bd) { bd = d; best = o; } }
     return best ? { x: best.g.position.x, z: best.g.position.z, y: 4.6, foot: 2.2, obj: null } : null;
   }
+  if (id === 'lantern') return homeLantern && homeLantern.g.visible ? { x: HOME_LANTERN.x, z: HOME_LANTERN.z, y: HOME_LANTERN.y + 2.6, foot: 2.6, air: HOME_LANTERN.y - 1.2, obj: null } : null;
   const o = baseObjs[id], e = SNS.buildingEntry(s, id);
   if (!o || !o.g.visible || !e || e.status !== 'built' || e.move) return null;
   return { x: o.g.position.x, z: o.g.position.z, y: id === 'refinery' ? 5.0 : 3.6, foot: 2.6, obj: o.g, key: 'b:' + id, id };
@@ -15323,10 +15541,11 @@ function frameUpgrades(s, op, t) {
   UPG.host[w.host] = t; UPG.next = t + 0.45;
   const still = !!(reducedMotionQ && reducedMotionQ.matches);
   momentTag(h.x, h.y, h.z, 'Level ' + w.lvl, upgName(w.k), 1.6, t, h.id);
-  if (h.obj) bldPulse(h.obj, h.key); else if (vfx) vfxRing(h.x, h.z, 0.8, h.foot + 1.6, OWN_RING, 0.6, 0.55, 0.14);
+  const air = h.air || 0;   // the Lantern hangs in the air, and so does its light
+  if (h.obj) bldPulse(h.obj, h.key); else if (vfx) vfxRing(h.x, h.z, 0.8, h.foot + 1.6, OWN_RING, 0.6, 0.55, air + 0.14);
   if (!still) for (let i = 0; i < 12; i++) {
     const a = i / 12 * 6.283 + Math.random() * 0.4, r = h.foot * (0.7 + Math.random() * 0.35);
-    vfxEmit({ x: h.x + Math.cos(a) * r, y: 0.4 + Math.random() * 0.5, z: h.z + Math.sin(a) * r, vy: 2.4 + Math.random() * 1.8, drag: 0.96, life: 0.9 + Math.random() * 0.5, s0: 0.34, s1: 0.06, c0: 0xffffff, c1: TEAM.glow, delay: 0.1 + Math.random() * 0.35 });
+    vfxEmit({ x: h.x + Math.cos(a) * r, y: air + 0.4 + Math.random() * 0.5, z: h.z + Math.sin(a) * r, vy: 2.4 + Math.random() * 1.8, drag: 0.96, life: 0.9 + Math.random() * 0.5, s0: 0.34, s1: 0.06, c0: 0xffffff, c1: TEAM.glow, delay: 0.1 + Math.random() * 0.35 });
   }
 }
 // ---------------------------------------------------------------- item 125 (24 Dec 2026): what an attack does to the base's look
@@ -15550,10 +15769,14 @@ function frameBaseGrowth(s, op, dt, t) {
 }
 // Ruling 310-B: at home SIGNAL's flagship hangs moored off the noses of the Dropship Strip, the raid's own mesh.
 const HOME_LANTERN = { x: 16.5, y: 6.4, z: 13, s: 0.87 };
-function makeHomeLantern() {
-  const g = new THREE.Group(), ship = makeLanternMesh();
+function homeLanternShip(mk) {
+  const ship = makeLanternMesh({ mk });
   ship.traverse(ch => { ch.castShadow = false; });
   ship.scale.setScalar(HOME_LANTERN.s);
+  return ship;
+}
+function makeHomeLantern(mk) {
+  const g = new THREE.Group(), ship = homeLanternShip(mk);
   const gy = ambGroundY(HOME_LANTERN.x, HOME_LANTERN.z);
   g.position.set(HOME_LANTERN.x, gy, HOME_LANTERN.z);
   ship.position.y = HOME_LANTERN.y; g.add(ship);
@@ -15564,21 +15787,48 @@ function makeHomeLantern() {
   x.fillStyle = gr; x.fillRect(0, 0, 64, 64);
   const shade = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false }));
   shade.rotation.x = -Math.PI / 2; shade.position.y = 0.07; shade.scale.set(6.2, 14.7, 1); g.add(shade);
-  const parts = []; ship.traverse(ch => { if (ch.name === 'halo' || ch.name === 'halo2' || ch.name === 'lens') parts.push(ch); });
-  return { g, ship, parts };
+  shade.raycast = () => {};   // a tap on its shadow belongs to what stands there
+  // 1.1.2 (ruling 514): it can be chosen like a building. The click shape is no wider than the hull, so the ships under it keep their taps.
+  const hit = new THREE.Mesh(new THREE.CylinderGeometry(1.3, 1.3, 12.4, 8), new THREE.MeshBasicMaterial({ visible: false }));
+  hit.rotation.x = Math.PI / 2; hit.position.set(0, HOME_LANTERN.y, 0.4); hit.userData.baseId = 'lantern'; g.add(hit);
+  return { g, ship, hit, mk };
 }
-function frameHomeLantern(show, dt, t) {
+function frameHomeLantern(s, show, sel, dt, t) {
   const H = homeLantern; if (!H) return;
   H.g.visible = show;
-  if (!show) return;
+  const lab = labelEls.lantern;
+  if (!show) { if (lab && lab.style.display !== 'none') lab.style.display = 'none'; return; }
+  const mk = bldMk(s, 'lantern');
+  if (mk !== H.mk) {   // the next look: the ship is built again where it hangs
+    const was = H.ship; H.mk = mk; H.ship = homeLanternShip(mk);
+    H.ship.position.copy(was.position); H.ship.rotation.copy(was.rotation);
+    disposeTree(was); H.g.add(H.ship);
+  }
+  if (lab) {
+    const text = SNS.engineOpen(s, 'array') ? `The Lantern · Lv.${SNS.buildingLevel(s, 'lantern')}` : 'The Lantern', cls = `tag basebldg b-cyan${sel ? ' sel' : ''}`;
+    if (lab.dataset.sig !== text + cls) { lab.dataset.sig = text + cls; lab.className = cls; lab.innerHTML = `<b>${text}</b>`; }
+    if ((sel || window.__uiNames) && !momentOn('lantern', t)) { const box = chosenBox; chosenBox = null; place(lab, H.g.position, HOME_LANTERN.y + 2.9); chosenBox = box; }   // its own plate may stand over it
+    else if (lab.style.display !== 'none') lab.style.display = 'none';
+  }
   // it hangs in the air as it does in battle (Founder, 24 Dec 2026), also when the device asks for less motion; only "Reduced" stops it
+  lanternTick(H.ship, dt);
   if (allStill()) return;
   H.ship.position.y = HOME_LANTERN.y + Math.sin(t * 0.9) * 0.36;
   H.ship.rotation.z = Math.sin(t * 1.1) * 0.04;
-  for (const ch of H.parts) {
-    if (ch.name === 'halo') ch.rotation.z += dt * 1.1;
-    else if (ch.name === 'halo2') ch.rotation.z -= dt * 0.7;
-    else { ch.rotation.y += dt * 1.4; ch.scale.setScalar(1 + Math.sin(t * 4) * 0.05); }
+}
+// 1.1.2 (ruling 514): the Power Stations are chosen together, so every station of the base in view wears the ring of a chosen
+// building; the Lantern wears a long one round its hull. Copies of ringSel: its shape and its material, one draw each while shown.
+const SEL_MANY = [];
+function frameSelMany(sel, on, t) {
+  const H = homeLantern, list = !on ? [] : sel === 'power' ? geyserList.filter(o => o.g && o.g.visible) : sel === 'lantern' && H && H.g.visible ? [H] : [];
+  for (let i = 0; i < Math.max(list.length, SEL_MANY.length); i++) {
+    let r = SEL_MANY[i];
+    if (i >= list.length) { r.visible = false; continue; }
+    if (!r) { r = SEL_MANY[i] = ringSel.clone(); scene.add(r); }
+    r.visible = true;
+    const p = list[i].g.position;
+    if (list[i] === H) { r.position.set(p.x, p.y + H.ship.position.y - 0.5, p.z + 0.4); r.rotation.z = 0; r.scale.set(0.95, 2.45, 1); }
+    else { r.position.set(p.x, 0.2, p.z); r.rotation.z = t * 0.9; r.scale.setScalar(1); }
   }
 }
 // ---------------------------------------------------------------- 1.0.5 (29 Dec 2026): the four looks of a building
@@ -15758,7 +16008,9 @@ function frameTiers(s, op, dt, t) {
     const dish = baseObjs.lab && baseObjs.lab.g.userData.sweep;   // the deep-space dish searches slowly
     if (dish && !still) dish.rotation.y = Math.sin(t * 0.12) * 0.45;
   }
-  for (const v of geyserList) { const mk = op ? 1 : bldMk(s, 'power'); if (v.mesh) setKit(v.mesh, 'power', mk); if (v.bank) setKit(v.bank, 'tower', mk); }
+  // 1.1.2 (ruling 514): one level for every base, so an outpost's Hub and its stations wear the same look as the ones at home
+  if (op && baseObjs.refinery && !baseObjs.refinery.seat) setBuildingMk('refinery', baseObjs.refinery.g, built('refinery') ? bldMk(s, 'refinery') : 1);
+  for (const v of geyserList) { const mk = bldMk(s, 'power'); if (v.mesh) setKit(v.mesh, 'power', mk); if (v.bank) setKit(v.bank, 'tower', mk); }
   if (!still) for (const o of kitSpins) { o.rotation.y += dt * o.userData.speed; if (o.userData.bob) o.position.y = o.userData.y0 + Math.sin(t * 1.7) * o.userData.bob; }
 }
 
@@ -15786,6 +16038,7 @@ function siteHost(s, op, j) {
   if (j.strip) return null;
   if (baseTurretObjs[j.id]) return { obj: baseTurretObjs[j.id], w: 1.45, d: 1.45, H: 2.0 };
   if (j.id === 'power') { const v = geyserList[0]; if (!v || !v.mesh) return null; const sz = kitSize(v.mesh) || { H: 3.2 }; return { obj: v.g, w: 1.7, d: 1.7, H: sz.H }; }
+  if (j.id === 'lantern') return homeLantern && homeLantern.g.visible ? { obj: homeLantern.g, w: 1.0, d: 4.4, H: HOME_LANTERN.y + 2.4, air: HOME_LANTERN.y - 0.7 } : null;   // it hangs: no scaffold, its Hauler welds up at the hull
   const o = j.id === 'hq' ? homeHq : baseObjs[j.id]; if (!o) return null;
   const sz = kitSize(o.g) || { w: 2.2, d: 2, H: 3 }, fit = KIT_FIT[j.id] || [2.4, 2.2];
   return { obj: o.g, w: Math.min(sz.w, fit[0]) + 0.3, d: Math.min(sz.d, fit[1]) + 0.3, H: sz.H * (o.g.scale.x || 1) };
@@ -15820,20 +16073,20 @@ function frameUpgradeSites(s, op, t) {
     if (!r) r = SITE[j.key] = { g: null, el: null, next: 0, text: '' };
     h.obj.getWorldPosition(_siteV);
     const x = _siteV.x, z = _siteV.z, y = _siteV.y;
-    if (!r.g || r.g.parent !== sectorGroup) { r.g = scaffold(h.w, h.d, h.H); r.g.userData.scaffold = true; r.g.traverse(o => { o.raycast = () => {}; }); sectorGroup.add(r.g); }
-    r.g.position.set(x, y, z);
+    if (!h.air && (!r.g || r.g.parent !== sectorGroup)) { r.g = scaffold(h.w, h.d, h.H); r.g.userData.scaffold = true; r.g.traverse(o => { o.raycast = () => {}; }); sectorGroup.add(r.g); }
+    if (r.g) r.g.position.set(x, y, z);
     const job = SNS.upJob(s, j.id);
     if (job) {
       if (!r.el || !r.el.isConnected) { r.el = mkLabel('node upjob'); r.text = ''; }
       const text = `Upgrading Lv.${job.from + 1} · ${clock(Math.max(0, Math.ceil(job.left)))}`;
       if (text !== r.text) r.el.textContent = r.text = text;
-      place(r.el, _siteV.set(x, y + Math.max(2.4, Math.min(5.6, h.H + 0.5)), z), 0);
+      place(r.el, _siteV.set(x, y + (h.air ? h.H : Math.max(2.4, Math.min(5.6, h.H + 0.5))), z), 0);
     }
     // its Hauler welds: a beam to the nearest face and a burst of sparks now and then
     const w = s.workers && s.workers.list.find(q => q.key === j.key);
     if (w && w.state === 'building') {
       const dx = w.x - x, dz = w.z - z, k = Math.min(1, Math.min(h.w / Math.max(1e-3, Math.abs(dx)), h.d / Math.max(1e-3, Math.abs(dz))));
-      const hx = x + dx * k, hz = z + dz * k, hy = y + 0.9 + (still ? 0 : Math.sin(t * 2.3 + w.walkT) * 0.45);
+      const hx = x + dx * k, hz = z + dz * k, hy = y + (h.air || 0.9) + (still ? 0 : Math.sin(t * 2.3 + w.walkT) * 0.45);
       const flick = still ? 0.9 : 0.6 + 0.4 * Math.random();
       _weldD.set(hx - w.x, hy - y - 0.95, hz - w.z);
       const len = Math.max(0.05, _weldD.length());
@@ -15858,18 +16111,22 @@ function upgradeDone(ev) { UPDONE.push(ev); if (UPDONE.length > 6) UPDONE.shift(
 function frameUpgradeDone(s, op, t) {
   if (!UPDONE.length) return;
   const ev = UPDONE.shift();
-  if ((ev.baseId || 'hq') !== (op ? op.id : 'hq')) return;
-  let x = 0, z = 0, y = 4, obj = null, foot = 3;
+  // one level for every base (1.1.2, ruling 514): the Power Stations and the Extraction Hub show it at whichever base is in view
+  const everywhere = !ev.turret && (ev.id === 'power' || ev.id === 'refinery' && SNS.isBuilt(s, 'refinery'));
+  if (!everywhere && (ev.baseId || 'hq') !== (op ? op.id : 'hq')) return;
+  let x = 0, z = 0, y = 4, obj = null, foot = 3, air = 0;
   if (ev.turret) { const tm = baseTurretObjs[ev.id]; if (!tm) return; x = tm.position.x; z = tm.position.z; y = 3.2; obj = tm; foot = 1.8; }
   else if (ev.id === 'power') { const v = geyserList[0]; if (!v) return; x = v.g.position.x; z = v.g.position.z; y = 5.2; foot = 2.4; obj = v.mesh; }
   else if (ev.id === 'hq') { y = 7.2; foot = 5.2; }
+  else if (ev.id === 'lantern') { if (!homeLantern || !homeLantern.g.visible) return; x = HOME_LANTERN.x; z = HOME_LANTERN.z; air = HOME_LANTERN.y - 1.2; y = HOME_LANTERN.y + 2.6; foot = 2.8; }
   else { const o = baseObjs[ev.id]; if (!o) return; x = o.g.position.x; z = o.g.position.z; y = 5; obj = o.g; }
   const newLook = !ev.turret && ev.mk > SNS.mkOf(ev.lvl - 1) || ev.turret && ev.mk > SNS.mkOf(ev.lvl - 1);
   momentTag(x, y, z, ev.name.toUpperCase(), newLook ? 'MK ' + ['I', 'II', 'III', 'IV'][ev.mk - 1] : 'LV.' + ev.lvl, newLook ? 2.8 : 2.0, t, ev.id);
   const still = !!(reducedMotionQ && reducedMotionQ.matches);
-  if (vfx) { vfxRing(x, z, 0.6, foot + 1.4, OWN_RING, 0.7, 0.85, 0.2, 0.6); if (newLook) { vfxRing(x, z, 0.4, foot + 3.2, 0x67e8f9, 1.1, 0.7, 0.35, 2.6); vfxRing(x, z, 0.4, foot + 0.8, 0xffffff, 0.9, 0.55, 1.2, 3.4); } }
+  if (vfx) { vfxRing(x, z, 0.6, foot + 1.4, OWN_RING, 0.7, 0.85, air + 0.2, 0.6); if (newLook) { vfxRing(x, z, 0.4, foot + 3.2, 0x67e8f9, 1.1, 0.7, air + 0.35, 2.6); vfxRing(x, z, 0.4, foot + 0.8, 0xffffff, 0.9, 0.55, air + 1.2, 3.4); } }
+  if (vfx && ev.id === 'power' && !ev.turret) for (const o of geyserList.slice(1)) vfxRing(o.g.position.x, o.g.position.z, 0.6, foot + 1.4, OWN_RING, 0.7, 0.85, 0.2, 0.6);   // the other stations answer
   if (obj && obj.userData) bldPulse(obj, ev.turret ? 'turret:' + ev.id : 'b:' + ev.id);
-  if (!still && vfx) for (let i = 0; i < (newLook ? 28 : 12); i++) { const a = i / (newLook ? 28 : 12) * 6.283 + Math.random() * 0.3, r = foot * (0.7 + Math.random() * 0.35); vfxEmit({ x: x + Math.cos(a) * r, y: 0.4 + Math.random() * 0.5, z: z + Math.sin(a) * r, vy: 2.6 + Math.random() * 2.2, drag: 0.96, life: 0.9 + Math.random() * 0.5, s0: 0.34, s1: 0.06, c0: 0xffffff, c1: TEAM.glow }); }
+  if (!still && vfx) for (let i = 0; i < (newLook ? 28 : 12); i++) { const a = i / (newLook ? 28 : 12) * 6.283 + Math.random() * 0.3, r = foot * (0.7 + Math.random() * 0.35); vfxEmit({ x: x + Math.cos(a) * r, y: air + 0.4 + Math.random() * 0.5, z: z + Math.sin(a) * r, vy: 2.6 + Math.random() * 2.2, drag: 0.96, life: 0.9 + Math.random() * 0.5, s0: 0.34, s1: 0.06, c0: 0xffffff, c1: TEAM.glow }); }
   UPG.host[ev.id] = t; UPG.last = null;   // the small "Level" tag for an engine that rose does not follow this one
 }
 
@@ -15962,7 +16219,7 @@ function frameBase(s, selInfo, c, dt, t) {
   const sec = s.sector;
   const activeBiome = (op && op.biome) || sec.biome;
   const occupier = op?.offline ? (op.occupier || 'static') : null;
-  const key = sec.code + ':' + s.seed + ':' + (op ? op.id : 'hq') + ':' + (occupier || 'signal');
+  const key = sec.code + ':' + s.seed + ':' + (op ? op.id : 'hq') + ':' + (occupier || 'signal') + ':' + townStage(s, op);
   if (key !== curSectorKey) {
     curSectorKey = key;
     const savedBiome = sec.biome;
@@ -15976,6 +16233,7 @@ function frameBase(s, selInfo, c, dt, t) {
   { const sfx = window.SFX; if (sfx && sfx.baseFrame) sfx.baseFrame(s, camera, dt); }   // window.SFX: a failed sfx.js leaves a TDZ'd const that typeof would throw on
   framePickRings(s, t);
   frameSiegeCamp(s);
+  frameTown(s, dt, t);
   frameUpgrades(s, op, t);
   frameDefenseDrama(s, op, dt, t);
   frameBaseGrowth(s, op, dt, t);   // the Spire's rings, the HQ's lit windows and the drones grow with research and Signal Nodes
@@ -16047,7 +16305,7 @@ function frameBase(s, selInfo, c, dt, t) {
   bldShipScan(s, t);   // a Dropship id not seen before is a purchase: its hull gets drawn by a rigger
   const showStrip = !op && SNS.isBuilt(s, 'hangar') && s.transit <= 0;
   if (shipStripGroup) shipStripGroup.visible = showStrip;
-  frameHomeLantern(showStrip, dt, t);
+  frameHomeLantern(s, showStrip, selBase === 'lantern', dt, t);
   const selShipSlot = selBase === 'hangar' ? selInfo.shipSlot : null;
   for (const slotStr in padObjs) {
     const sl = +slotStr, po = padObjs[sl], lab = labelEls['pad_' + sl];
@@ -16139,10 +16397,10 @@ function frameBase(s, selInfo, c, dt, t) {
         const nc = SNS.newDropshipCost(s);
         const ok = nc && SNS.canAfford(s, nc);
         const cls = `tag basebldg b-cyan${isSelShip ? ' sel' : ok ? ' quest' : ''}`;
-        const sig = `build_${sl}_${cls}`;
+        const line = SNS.stripInfo(s).busy ? 'Queue Dropship' : 'Build Dropship', sig = `build_${sl}_${cls}_${line}`;
         if (lab.dataset.sig !== sig) {
           lab.dataset.sig = sig; lab.className = cls;
-          lab.innerHTML = `<b>+ Pad ${sl + 1}</b><span>${SNS.stripInfo(s).busy ? 'Queue Dropship' : 'Build Dropship'}</span>`;
+          lab.innerHTML = `<b>+ Pad ${sl + 1}</b><span>${line}</span>`;
         }
         if (plateFor(selBase, 'hangar')) place(lab, po.g.position, 1.8); else if (lab.style.display !== 'none') lab.style.display = 'none';
       }
@@ -16241,7 +16499,10 @@ function frameBase(s, selInfo, c, dt, t) {
   const rigsNow = SNS.activeRigs ? SNS.activeRigs(s) : s.rigs;
   const paused = !!op?.offline || dbgYardFreeze, siteId = op ? op.id : 'hq';
   dropOff = paused || defFightOn || s.transit > 0 || !!(s.siege && s.siege.surfaced && s.siege.target === siteId);   // no numbers over a fight, a siege or a base that stands still
+  const shelter = !paused && !(s.transit > 0) && homeAlarm(s) === 2, shelSnap = allStill();   // item 9: the crews get out of the way of a fight
+  crewsIn = shelter;
   if (lodeObj) {
+    lodeObj.alarm = shelter;
     // the Haulers' trips are presentation: income counts every Hauler whether it's drawn or not
     const nHarv = Math.max(0, Math.floor(rigsNow?.harv || 0));
     const away = ws && ws.baseId === (s.activeBase || 'home') ? ws.list.length : 0;   // Haulers out building (1.0.5)
@@ -16269,7 +16530,7 @@ function frameBase(s, selInfo, c, dt, t) {
     const gridEngLvl = (s.engines && s.engines.grid && s.engines.grid.lvl) || 0;
     const gridLvl = Math.max(SNS.nodeIncome(SNS.nodesPaid(s)), SNS.gridIncome(s)) / 0.08;   // the bases' share of Power, on the old grid's scale
     const powerRateMul = 1 + Math.min(1.35, pumpLvl * 0.075 + gridEngLvl * 0.055 + gridLvl * 0.04);
-    let ri = 0, ci = 0;
+    let ri = 0, ci = 0, lit = false;
     // the first frame, or a different set of stations (another base): the runners are already out on their rounds
     const vsig = vents.map(o => o.key).join(',');
     const firstRun = !runnersStarted || vsig !== runnerStationSig; runnersStarted = true; runnerStationSig = vsig;
@@ -16288,9 +16549,12 @@ function frameBase(s, selInfo, c, dt, t) {
       const dtv = Math.min(0.1, Math.max(0, t - (o.lt != null ? o.lt : t)));
       o.lt = t;
       if (o.clock == null) o.clock = t;
-      if (!paused) o.clock += dtv * powerRateMul;
+      if (!paused && !o.shel) o.clock += dtv * powerRateMul;
       o.ring.material.opacity = want ? 0.55 + Math.sin(t * 2.4 + vi) * 0.12 : 0.3;
       if (want > 0 && (o.path == null || o.routeSig !== routeSig)) { o.path = runnerPath(o, vents, lodeObj && lodeObj.fp); o.routeSig = routeSig; }
+      if (o.shel && o.shel.P !== o.path) o.shel = shelter ? { P: o.path, H: [], snap: true } : null;
+      if (shelter && !o.shel && want > 0) o.shel = { P: o.path, H: [], snap: firstRun || shelSnap };
+      if (o.shel && (shelMove(o.shel, shelter, RUNNER_V * 1.8 * Math.min(1.3, powerRateMul), dtv) || (shelSnap && !shelter))) o.shel = null;
       if (RB && want > 0) {
         const P = o.path, walk = P.len / RUNNER_V, cycle = 2 * walk + RUNNER_DROP + RUNNER_INSIDE;
         for (let i = 0; i < want; i++) {
@@ -16302,7 +16566,7 @@ function frameBase(s, selInfo, c, dt, t) {
             runnerStart.set(kkey, st);
           }
           const u = o.clock - st;
-          if (u < 0) continue;
+          if (u < 0 || (o.shel && u < 0.01)) continue;   // one hired in a fight stays indoors until it is over
           const c = u % cycle;
           // out and back it pulls away and brakes like a Hauler
           let d, back = false, carry = true, acc = 0;
@@ -16310,12 +16574,17 @@ function frameBase(s, selInfo, c, dt, t) {
           else if (c < walk + RUNNER_DROP) { d = P.len; carry = c < walk + RUNNER_DROP * 0.7; }
           else if (c < 2 * walk + RUNNER_DROP) { const pr = haulProfile((c - walk - RUNNER_DROP) / walk, walk, _rnPr); d = (1 - pr.pos) * P.len; acc = pr.acc; back = true; carry = false; }
           else continue;   // indoors, picking up the next cell
-          const give = !back && c > walk ? Math.min(1, (c - walk) / (RUNNER_DROP * 0.7)) : 0;   // at the command post it flicks the cell in
+          let give = !back && c > walk ? Math.min(1, (c - walk) / (RUNNER_DROP * 0.7)) : 0;   // at the command post it flicks the cell in
           runnerAt(P, d, back ? -0.33 : 0.33, _rnP);
           // it turns round on the spot while it stands there
           const turn = c >= walk && c < walk + RUNNER_DROP ? Math.max(0, (c - walk) / RUNNER_DROP - 0.6) / 0.4 : 0;
-          const yaw = _rnP.yaw + (back ? Math.PI : Math.PI * turn);
-          const fade = Math.max(0.05, Math.min(1, d / 0.7));   // steps out of the doorway rather than popping up
+          let yaw = _rnP.yaw + (back ? Math.PI : Math.PI * turn);
+          let fade = Math.max(0.05, Math.min(1, d / 0.7));   // steps out of the doorway rather than popping up
+          const sh = o.shel && (o.shel.H[i] || (shelter && (o.shel.H[i] = shelRunner(P, d, back ? -0.33 : 0.33, i, o.shel.snap))));
+          if (sh) {
+            if (!sh.was) { sh.was = true; sh.p.yaw = yaw; if (!o.shel.snap) sh.yaw = yaw; }
+            _rnP.x = sh.x; _rnP.z = sh.z; yaw = sh.yaw; give = acc = 0; fade += (1 - fade) * Math.min(1, sh.d / 0.5);
+          }
           const y = yardSurf(_rnP.x, _rnP.z);
           let w = runnerGait.get(kkey); if (!w) runnerGait.set(kkey, w = {});
           botStep(w, _rnP.x, _rnP.z, yaw, dtv);
@@ -16324,6 +16593,7 @@ function frameBase(s, selInfo, c, dt, t) {
           _kM.compose(_kP.set(_rnP.x, y + w.bob, _rnP.z), _kQ, _kS.setScalar(fade));
           botPutLimbs(RB.legs, RB.drills, ri * 4, ri, w, _rnP.x, y, _rnP.z, yaw, fade, _kM, 0);
           RB.body.setMatrixAt(ri++, _kM);
+          if (sh && lodeObj && sh.d > 0.02 && sh.d >= sh.E.len - 0.02) { lodeObj.nf = shelLamp(lodeObj.flash, lodeObj.nf, _kM, kkey, t); lit = true; }
           if (w.had && !carry && !paused) dropPop(1, P.slot[0], y + 1.6, P.slot[2], () => SNS.crewOutput(s, op, 'tap') / (runs || 1));
           w.had = carry;
           if (carry) {
@@ -16380,7 +16650,7 @@ function frameBase(s, selInfo, c, dt, t) {
       if (lab) {
         // item 76: one name at a time, on the station the next Cell Runner goes to, and only when one can be hired now; a station that has just
         // filled stands in gold for two seconds first
-        if (sGold >= 0 ? vi !== sGold : vi !== SF.i || !canHire || !plateFor(selBase, 'hq', 'refinery')) { if (lab.style.display !== 'none') lab.style.display = 'none'; }
+        if (sGold >= 0 ? vi !== sGold : vi !== SF.i || !canHire || !plateFor(selBase, 'hq', 'refinery', 'power')) { if (lab.style.display !== 'none') lab.style.display = 'none'; }
         else {
           const gTxt = `Power Station · ${want}/${per} Runners`;
           if (lab.textContent !== gTxt) lab.textContent = gTxt;
@@ -16389,6 +16659,7 @@ function frameBase(s, selInfo, c, dt, t) {
         }
       }
     }
+    if (lit) yardDone(lodeObj.flash, lodeObj.nf);
     if (RB) {
       RB.body.count = ri; RB.body.visible = ri > 0;
       RB.legs.count = ri * 4; RB.legs.visible = ri > 0;
@@ -16402,6 +16673,7 @@ function frameBase(s, selInfo, c, dt, t) {
 
   const selObj = selBase ? (baseObjs[selBase] ? baseObjs[selBase].g : baseTurretObjs[selBase] || null) : null;
   ringSel.visible = !!selObj && s.transit <= 0;
+  frameSelMany(selBase, s.transit <= 0, t);
   if (selObj) { ringSel.position.set(selObj.position.x, 0.2, selObj.position.z); ringSel.rotation.z = t * 0.9; ringSel.scale.setScalar(selBase === 'hq' ? 2.2 : baseObjs[selBase] ? 1.18 : 0.6); }
 
   // Ruling 249 Part B: Interactive 3D Orbital Supply Pods (renders ALL S.supplyPods parachuting onto the base plateau!)
@@ -16522,7 +16794,8 @@ function frameBase(s, selInfo, c, dt, t) {
     const seenW = new Set();
     for (const w of ws.list) {
       seenW.add(w.id);
-      if (!workerObjs[w.id]) {
+      const made = !workerObjs[w.id];
+      if (made) {
         const wm = makeWorkerMesh('alloy');
         sectorGroup.add(wm);
         workerObjs[w.id] = wm;
@@ -16531,9 +16804,9 @@ function frameBase(s, selInfo, c, dt, t) {
       // Riggers hide while the base is in transit or occupied
       wm.visible = s.transit <= 0 && !op?.offline;
       if (wm.visible) {
-        wm.position.set(w.x, yardSurf(w.x, w.z), w.z);
-        wm.rotation.y = w.rot;
-        stepBotMesh(wm, t, w.state === 'building');
+        const inn = shelWorker(wm, w, lodeObj, shelter, dt, shelSnap || made);   // item 9: indoors while there is a fight
+        if (!inn) { wm.position.set(w.x, yardSurf(w.x, w.z), w.z); wm.rotation.y = w.rot; }
+        stepBotMesh(wm, t, !inn && w.state === 'building');
         const cargo = wm.getObjectByName('cargo');
         if (cargo) cargo.visible = !!w.carrying;
       }
@@ -16542,7 +16815,7 @@ function frameBase(s, selInfo, c, dt, t) {
       if (!seenW.has(id)) { disposeTree(workerObjs[id]); delete workerObjs[id]; }
     }
     for (const sp of ws.sparks) {
-      if (sp.build) continue;   // construction beams are drawn by frameConstruction, at the scan line
+      if (sp.build || shelter) continue;   // construction beams are drawn by frameConstruction, at the scan line
       const jx = (Math.sin(t * 45 + sp.x1) * 0.14), jy = 0.9 + Math.cos(t * 53 + sp.z1) * 0.18;
       effectLine(workerFxGroup, sp.x1, 0.65, sp.z1, sp.x2 + jx, jy, sp.z2, sp.well ? 0x38bdf8 : 0xffd23a, 0.95);
     }
@@ -17876,6 +18149,7 @@ function stripPadFx(po, ds, J, dt, t) {
 function bldFlying(wid) { for (let i = 0; i < _bldFlights.length; i++) if (_bldFlights[i].wid === wid) return true; return false; }
 // the nearest idle rigger flies over; with both busy, a drone comes out of the hangar
 function bldFlightFor(r, s) {
+  if (crewsIn) return null;   // nobody flies out in a fight (item 9)
   const ws = s.workers;
   let best = null, bd = 1e9;
   if (ws && ws.list) for (let i = 0; i < ws.list.length; i++) {
@@ -17902,6 +18176,7 @@ function bldFlightsTick(s, dt, t, speedK) {
   for (let i = _bldFlights.length - 1; i >= 0; i--) {
     const f = _bldFlights[i], wm = f.mesh;
     let hx = f.hx, hz = f.hz;
+    if (crewsIn) { f.going = false; if (f.rec) { f.rec.flight = null; f.rec = null; } }
     if (!f.helper) {
       let w = null;
       if (ws && ws.list) for (let j = 0; j < ws.list.length; j++) if (ws.list[j].id === f.wid) { w = ws.list[j]; break; }
@@ -18094,7 +18369,9 @@ function frameConstruction(s, op, dt, t) {
       const o = baseObjs[w.buildId] ? baseObjs[w.buildId].g : baseTurretObjs[w.buildId];
       const r = o && _bldByObj.get(o);
       if (!r || r.mode !== BLD_BUILD || r.done) continue;
-      r.weld = true; r.wm = workerObjs[w.id] || null;
+      const wm = workerObjs[w.id];
+      if (wm && wm.userData.shel) continue;   // it has gone indoors (item 9)
+      r.weld = true; r.wm = wm || null;
     }
   }
   for (let i = 0; i < _bldRecs.length; i++) {
@@ -19053,8 +19330,8 @@ function vfxHit(fx, col) {
 const lanternOff = new THREE.Vector3();
 // 1.1.0: the Lantern is drawn 1.4x and rides higher, a capital ship over its Dropships. The sim's station and bay are unchanged.
 const RAID_LANTERN = { s: 1.4, lift: 2.8 };
-let lanternIntro = null, peekK = 0, peekHold = 0, peekS = 0, peekT = 0, lanternParts = null;
-const _lensLocal = new THREE.Vector3(0, 0.1, 6.8), _lmP = new THREE.Vector3();
+let lanternIntro = null, peekK = 0, peekHold = 0, peekS = 0, peekT = 0;
+const _lensLocal = new THREE.Vector3(0, window.SNSSignalArt.HEAD.y, window.SNSSignalArt.HEAD.z), _lmP = new THREE.Vector3();
 function lanternLens(out) {
   if (!raidLantern) return out.set(0, 8, 0);
   return out.copy(_lensLocal).applyMatrix4(raidLantern.matrix);
@@ -19084,17 +19361,11 @@ function frameLantern(R, L, dt, t) {
   raidLantern.position.set(L.x + ox, L.y + oy, L.z + oz);
   raidLantern.rotation.set(0, yaw, Math.sin(t * 1.1) * 0.04 + roll);
   raidLantern.updateMatrix();
-  // halo rings spin and the lens flares on every broadcast (the parts are found once, not traversed every frame)
-  if (!lanternParts) { lanternParts = []; raidLantern.traverse(ch => { if (ch.name === 'halo' || ch.name === 'halo2' || ch.name === 'lens') lanternParts.push(ch); }); }
+  // the halo rings and the core spin up and channel on every broadcast
   let uses = 0; for (const k in (L.uses || {})) uses += L.uses[k];
   if (uses !== lanternUses) { if (uses > lanternUses) lanternPulse = 1; lanternUses = uses; }
   lanternPulse = Math.max(0, lanternPulse - dt * 1.8);
-  for (let i = 0; i < lanternParts.length; i++) {
-    const ch = lanternParts[i];
-    if (ch.name === 'halo') ch.rotation.z += dt * (1.1 + lanternPulse * 7);
-    else if (ch.name === 'halo2') ch.rotation.z -= dt * (0.7 + lanternPulse * 6);
-    else { ch.rotation.y += dt * 1.4; ch.scale.setScalar(1 + lanternPulse * 0.7 + Math.sin(t * 4) * 0.05); }
-  }
+  lanternTick(raidLantern, dt, { pulse: lanternPulse, ready: lanternReadyK, auraHeld: true });
 }
 // The edge marker (16 Dec 2026): when the Lantern is off the free part of the screen (outside the raid header, the console and the
 // edges), an arrow on that edge points at it with its Signal. While a broadcast is armed it pulses red when Signal is short of
@@ -19209,10 +19480,12 @@ if (/[#&](raid|skirm|screen|seed|move)=/.test(location.hash)) window.__dbgVis = 
     const tex = new Map(), geo = new Set(), pics = [];
     const addT = (t, who) => {
       if (!t || !t.isTexture) return;
-      const img = t.image, key = t.source ? t.source.uuid : t.uuid;
+      const img = t.image, key = t.isCompressedTexture || !t.source ? t.uuid : t.source.uuid;
       if (!img || !img.width || tex.has(key)) return;
       tex.set(key, 1);
-      pics.push({ who, w: img.width, h: img.height, kind: img.constructor.name, mb: +(img.width * img.height * 4 * (t.generateMipmaps === false ? 1 : 1.333) / 1048576).toFixed(1) });
+      const packed = t.isCompressedTexture, plain = !packed && img.constructor === Object;   // plain: let go after the upload
+      const cpu = packed ? t.mipmaps.reduce((n, m) => n + (m.data ? m.data.byteLength : 0), 0) : plain ? 0 : img.width * img.height * 4;
+      pics.push({ who, w: img.width, h: img.height, kind: packed ? 'packed' : plain ? 'released' : img.constructor.name, cpu: +(cpu / 1048576).toFixed(2), mb: +(img.width * img.height * (packed ? 1 : 4) * (t.generateMipmaps === false && !packed ? 1 : 1.333) / 1048576).toFixed(1) });
     };
     const addTree = (root, who) => root && root.traverse(o => {
       if (o.geometry) geo.add(o.geometry);
@@ -20254,7 +20527,7 @@ function vfxPulse(fx) {
 
 // a new raid scene starts with none of the last raid's moments
 function resetRaidMoments(R) {
-  lanternOff.set(0, 0, 0); lanternIntro = null; peekK = 0; peekHold = 0; peekS = 0; peekT = 0; lanternParts = null;
+  lanternOff.set(0, 0, 0); lanternIntro = null; peekK = 0; peekHold = 0; peekS = 0; peekT = 0;
   for (const c of CASTS) c.on = false;
   for (const k in sqLandAt) delete sqLandAt[k];
   for (const k in raidSqPrev) delete raidSqPrev[k];
@@ -21971,7 +22244,7 @@ function frameRaid(s, dt, t) {
     const cue = window.__lanternCue || null, live = !!cue && R.status === 'active';
     const want = live && (cue.intro || cue.cue || cue.full || cue.armed) ? 1 : 0;
     lanternReadyK += (want - lanternReadyK) * Math.min(1, dt * 4);
-    if (lanternBloom) lanternBloom.material.opacity = 0.18 + (live && cue.ready ? 0.2 : 0) + lanternReadyK * (0.12 + Math.sin(t * 4.2) * 0.08);
+    if (lanternBloom) lanternBloom.material.opacity = 0.26 + (live && cue.ready ? 0.12 : 0) + lanternReadyK * (0.14 + (allStill() ? 0 : Math.sin(t * 4.2) * 0.08)) + window.SNSSignalArt.lanternChan(raidLantern) * 0.35;
     if (raidLanternPing) {
       const ph = (t * 0.62) % 1;
       raidLanternPing.visible = lanternReadyK > 0.03;
@@ -23581,12 +23854,23 @@ function labelSize(el, free) {
 // the chosen building on the screen (ruling 350): no plate and no bubble stands over it
 let chosenBox = null;   // only at the base: frameBase sets it, leaving the base clears it
 function setChosenBox(id) {
+  if (id === 'lantern') { lanternBox(); return; }
   const o = id && (baseObjs[id] || (baseTurretObjs[id] ? { g: baseTurretObjs[id] } : null)), g = o && o.g;
   if (!g || !g.visible) { chosenBox = null; return; }
   const r = id === 'hq' ? 4.6 : baseObjs[id] ? 2.6 : 1.3, hgt = id === 'hq' ? 7 : baseObjs[id] ? 3.6 : 2.4, a = cam.az, rx = Math.cos(a) * r, rz = -Math.sin(a) * r, q = g.position, v = tmp;
   const at = (x, y, z) => { v.set(x, y, z).project(camera); return [(v.x + 1) / 2 * viewW, (1 - v.y) / 2 * viewH]; };
   const L = at(q.x - rx, q.y, q.z - rz), R = at(q.x + rx, q.y, q.z + rz), T = at(q.x, q.y + hgt, q.z), B = at(q.x + Math.sin(a) * r * 0.7, q.y, q.z + Math.cos(a) * r * 0.7);
   chosenBox = { l: Math.min(L[0], R[0]), r: Math.max(L[0], R[0]), t: T[1], b: B[1] };
+}
+// the Lantern's hull on the screen: a long box, seen from any side
+function lanternBox() {
+  const H = homeLantern; if (!H || !H.g.visible) { chosenBox = null; return; }
+  const p = H.g.position, v = tmp; let l = 1e9, r = -1e9, t = 1e9, b = -1e9;
+  for (const x of [-1.9, 1.9]) for (const z of [-5.2, 6]) for (const y of [-1.3, 1.8]) {
+    v.set(p.x + x, p.y + HOME_LANTERN.y + y, p.z + z).project(camera); const X = (v.x + 1) / 2 * viewW, Y = (1 - v.y) / 2 * viewH;
+    l = Math.min(l, X); r = Math.max(r, X); t = Math.min(t, Y); b = Math.max(b, Y);
+  }
+  chosenBox = { l, r, t, b };
 }
 function uiBlocked(l, t, r, b) {
   if (inspBox && l < inspBox.r && r > inspBox.l && t < inspBox.b && b > inspBox.t) return true;
@@ -24213,7 +24497,7 @@ function ambBiomeCols(biome) { return AMB_BIOME[biome] || [0x2b2f2a, 0x564634, 0
 // ---- the grazing herd's footing (ruling 508): it never stands in a rock, a trunk, a ledge, a landmark or the built plateau
 function herdObstacles() {
   const u = sectorGroup.userData;
-  return [{ x: 0, z: 0, r: basePlateau() + 3 }, ...(u.blockers || []), ...(u.stones || []), ...DRESS_AT.map(d => ({ x: d.x, z: d.z, r: d.r * 0.9 }))];
+  return [{ x: 0, z: 0, r: basePlateau() + 3 }, ...(u.town ? u.town.fold : []), ...(u.blockers || []), ...(u.stones || []), ...DRESS_AT.map(d => ({ x: d.x, z: d.z, r: d.r * 0.9 }))];
 }
 // pushes p out of every round a body of radius rad overlaps; true when it had to
 function herdClear(obs, p, rad) {
@@ -24392,7 +24676,8 @@ function ambBase(s, dt, t) {
 
   // Engineers walk out of Forward Command to look over the buildings
   const alarm = !!EVE.way && !op && !(s.transit > 0) && (fight || eveQa.fight || !!(s.basedef && s.basedef.phase && s.basedef.phase !== 'idle'));   // after The Severance they run for the door
-  if (!op && (calm || alarm)) ambWorkers(st, s, dt, t, full, built, alarm);
+  const inside = !EVE.way && !op && !(s.transit > 0) && (fight || homeAlarm(s) === 2);   // 1.1.2 item 9: and before it as well
+  if (!op && (calm || alarm || inside)) ambWorkers(st, s, dt, t, full, built, alarm || inside);
   else for (const w of st.workers) w.m.visible = false;
 
   ambWildlife(st, dt, t);
@@ -24508,6 +24793,12 @@ function ambWorkers(st, s, dt, t, full, built, alarm) {
   if (way) {
     if (alarm) eveHome(st, s);
     else if (st.nextWorker <= 0 && active < cap) st.nextWorker = eveSend(st, s, built, cap - active) ? 4 + Math.random() * 4 : 3;
+  } else if (alarm) {   // whoever is out takes the same way back to the blast gate, at a run; the next one comes out soon after it is over
+    st.nextWorker = 2.5;
+    for (const w of st.workers) if (w.m.visible && w.state !== 'back') {
+      w.path = w.state === 'inspect' ? w.path.slice().reverse() : [{ x: w.x, z: w.z }, ...w.path.slice(0, w.i).reverse()];
+      w.i = 1; w.state = 'back'; w.near = 99; w.stall = 0;
+    }
   } else if (st.nextWorker <= 0 && active < cap) {
     st.nextWorker = 7 + Math.random() * 9;
     const targets = [];
@@ -24541,7 +24832,7 @@ function ambWorkers(st, s, dt, t, full, built, alarm) {
     const { m, armL, armR, head, ll, rl } = w;
     if (w.state === 'out' || w.state === 'back') {
       const p = w.path[w.i], from = w.path[w.i - 1], g = liveObs ? eveClear(liveObs, p.x, p.z, from, p) : p;   // a waypoint too close to a wall is walked to beside it
-      const dx = g.x - w.x, dz = g.z - w.z, d = Math.hypot(dx, dz), sp = 1.35 * BASE_PEOPLE_SCALE * dt * (w.stop && alarm ? 2.6 : 1);
+      const dx = g.x - w.x, dz = g.z - w.z, d = Math.hypot(dx, dz), sp = 1.35 * BASE_PEOPLE_SCALE * dt * (!alarm ? 1 : w.stop ? 2.6 : 1.8);
       let moved = 0;
       if (d < (w.near ?? 99) - 0.05) { w.near = d; w.stall = 0; } else w.stall = (w.stall || 0) + dt;
       if (d <= sp || w.stall > 5) {   // there, or as near as the walls let one come

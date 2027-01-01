@@ -1542,7 +1542,7 @@
       id: 'dual_firmware',
       name: 'Dual-Core Firmware',
       minDb: 20,
-      desc: 'Slot a second Firmware specialization simultaneously at 60% potency.',
+      desc: 'A second firmware runs beside your Rollback firmware, at 60% of its strength.',
     },
     auto_low_bands: {
       id: 'auto_low_bands',
@@ -1687,6 +1687,10 @@
     return db >= BROADCAST_LAWS[lawId].minDb;
   }
 
+  function firmwareTable() {
+    if (typeof globalThis !== 'undefined' && globalThis.SNS_INTERCONNECT) return globalThis.SNS_INTERCONNECT;
+    try { return typeof module === 'object' && module.exports && typeof require === 'function' ? require('./interconnect.js') : null; } catch (e) { return null; }
+  }
   function setSecondaryFirmware(s, fwId) {
     const eg = ensureEndgame(s);
     if (!hasBroadcastLaw(s, 'dual_firmware')) {
@@ -1696,9 +1700,10 @@
       eg.carrier.secondaryFirmware = null;
       return { ok: true, secondaryFirmware: null };
     }
-    const valid = ['siege', 'logistics', 'swarm', 'choir', 'sigint', 'baseline'];
-    if (!valid.includes(fwId)) return { ok: false, msg: `Unknown firmware "${fwId}".` };
-    if (fwId === s.build && fwId !== 'baseline') return { ok: false, msg: 'Secondary firmware must differ from primary firmware.' };
+    const IC = firmwareTable();   // the one list of firmwares (interconnect.js)
+    if (!IC || !IC.FIRMWARE_IDS.includes(fwId)) return { ok: false, msg: `Unknown firmware "${fwId}".` };
+    if (!IC.firmwareOpen(s, fwId)) return { ok: false, msg: `${IC.FIRMWARE[fwId].name} is not open yet: ${IC.FIRMWARE[fwId].gate.text} first.` };
+    if (fwId === (s.build || 'baseline')) return { ok: false, msg: 'Secondary firmware must differ from primary firmware.' };
     eg.carrier.secondaryFirmware = fwId;
     return { ok: true, secondaryFirmware: fwId };
   }

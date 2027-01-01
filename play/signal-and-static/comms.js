@@ -36,7 +36,7 @@
   const esc = v => String(v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
   // ================================================================ TEXT
-  // "main | second voice"; a page wholly in round brackets is what happens, not speech
+  // "main | second voice"; what stands wholly in round brackets is what happens, not speech: a page, or the beat after the bar
   const isAct = t => /^\([^()]*\)$/.test(t);
   // Two marks for the pace, never shown: ~a stretch at half speed~ and ^ a hold of half a second (^^ a whole one). One or two
   // lines for each speaker at most, where the meaning asks for it.
@@ -62,7 +62,7 @@
   const linesHtml = t => lineSpans(t).map(([a, b]) => `<span class="cm-ln">${esc(t.slice(a, b))}</span>`).join('');
   function splitPage(page) {
     const i = page.indexOf('|'), m = marks((i < 0 ? page : page.slice(0, i)).trim()), under = i < 0 ? '' : marks(page.slice(i + 1).trim()).text;
-    return { main: m.text, under, act: isAct(m.text), slow: m.slow, hold: m.hold, lines: lineStarts(m.text) };
+    return { main: m.text, under, uact: isAct(under), act: isAct(m.text), slow: m.slow, hold: m.hold, lines: lineStarts(m.text) };
   }
   const fill = (t, vars) => t.replace(/\{(world|time|treaty)\}/g, (m, k) => (vars && vars[k] != null ? vars[k] : m));
   const pagesOf = (alt, vars) => (Array.isArray(alt) ? alt : [alt]).filter(p => typeof p === 'string').map(p => fill(p, vars));
@@ -423,7 +423,7 @@
     let who = '';
     Q.logs.innerHTML = said.map(x => {
       const nm = x.me ? 'SIGNAL' : x.act ? '' : x.by || face().name, head = nm && nm !== who ? `<b>${esc(nm)}</b>` : ''; who = x.act ? '' : nm;
-      return `<div class="cm-l${x.me ? ' me' : ''}${x.act ? ' act' : ''}">${head}<p>${linesHtml(x.t)}</p>${x.under ? `${whoHtml(x.who)}<p class="u">${linesHtml(x.under)}</p>` : ''}</div>`;
+      return `<div class="cm-l${x.me ? ' me' : ''}${x.act ? ' act' : ''}">${head}<p>${linesHtml(x.t)}</p>${x.under ? `${whoHtml(x.who)}<p class="u${x.uact ? ' act' : ''}">${linesHtml(x.under)}</p>` : ''}</div>`;
     }).join('') || '<div class="cm-l act"><p>Nothing has been said yet.</p></div>';
     Q.log.hidden = false; Q.logs.scrollTop = Q.logs.scrollHeight; Q.logs.focus({ preventScroll: true });
   }
@@ -562,13 +562,17 @@
 
   // ---- who the second voice is (1.1.0): on the channels of our own, and STATIC's, a small face and a name stand over it.
   // [whose picture, the name]. Pike's is somebody in the next room who is never named: no picture, and no name made up.
-  const UNDER = { wren: ['caret', 'Caret'], pike: [null, 'Next room'], doc: ['doc', 'Doc'], brandt: ['brandt', "Brandt's book"], caret: ['caret', 'Caret readout'], static: ['static', 'STATIC file'] };
+  // What happens, "(He puts the cup down.)", is nobody's voice: no face over it, and it stands in italics (1.1.2). Doc has
+  // only those, so Doc is not in this list.
+  const UNDER = { wren: ['caret', 'Caret'], pike: [null, 'Next room'], brandt: ['brandt', "Brandt's book"], caret: ['caret', 'Caret readout'], static: ['static', 'STATIC file'] };
   function whoHtml(f) {
     const u = UNDER[f];
     if (!u) return '';
     const M = u[0] ? media(u[0]) : {};
     return `<div class="cm-who" style="--wc:${u[0] ? color(u[0]) : '#94a3b8'}"><span class="cm-face" aria-hidden="true">${M.chip ? `<img src="${M.chip}" alt="" decoding="async" onerror="this.remove()">` : ''}<b>${u[0] ? esc(short(u[0]).charAt(0)) : '&middot;&middot;'}</b></span><span>${esc(u[1])}</span></div>`;
   }
+
+  const voiceUnder = p => (p.under && !p.uact ? fid : '');                 // whose face stands over the second line of a page
 
   // ---- their words. pages: strings; o: { you, word, instant, then }. All pages are laid out unseen first, so nothing moves
   // while text types and the next page never pushes the answers.
@@ -583,7 +587,7 @@
     if (youSaid) Q.you.innerHTML = `<b>SIGNAL</b><span>${linesHtml(youSaid)}</span>`;
     result('');
     if (!queue.length) { finishSay(); return; }
-    Q.words.innerHTML = queue.map(p => `<div class="cm-page cm-sizer" aria-hidden="true"><p class="cm-main${p.act ? ' act' : ''}">${linesHtml(p.main)}</p>${p.under ? `${whoHtml(fid)}<p class="cm-under">${linesHtml(p.under)}</p>` : ''}</div>`).join('') + '<div class="cm-page cm-live"></div>';
+    Q.words.innerHTML = queue.map(p => `<div class="cm-page cm-sizer" aria-hidden="true"><p class="cm-main${p.act ? ' act' : ''}">${linesHtml(p.main)}</p>${p.under ? `${whoHtml(voiceUnder(p))}<p class="cm-under${p.uact ? ' act' : ''}">${linesHtml(p.under)}</p>` : ''}</div>`).join('') + '<div class="cm-page cm-live"></div>';
     Q.live = Q.words.lastChild;
     Q.words.scrollTop = 0;
     showPage(o.word || '', !!o.instant);
@@ -612,7 +616,7 @@
       if (g.w0 >= a && g.w0 < b) { seg(row, a, g.w0); g.word = document.createElement('em'); g.word.className = 'cm-off'; g.word.textContent = t.slice(g.w0, g.w1); row.append(g.word); seg(row, g.w1, b); } else seg(row, a, b);
     }
     Q.live.replaceChildren(P);
-    if (g.p.under) { g.under = document.createElement('p'); g.under.className = 'cm-under'; if (/^I am Caret/.test(g.p.under)) g.under.dataset.say = '1'; g.under.innerHTML = linesHtml(g.p.under); Q.live.insertAdjacentHTML('beforeend', whoHtml(fid)); g.who = Q.live.querySelector('.cm-who'); Q.live.append(g.under); }
+    if (g.p.under) { g.under = document.createElement('p'); g.under.className = 'cm-under' + (g.p.uact ? ' act' : ''); if (/^I am Caret/.test(g.p.under)) g.under.dataset.say = '1'; g.under.innerHTML = linesHtml(g.p.under); Q.live.insertAdjacentHTML('beforeend', whoHtml(voiceUnder(g.p))); g.who = Q.live.querySelector('.cm-who'); Q.live.append(g.under); }
   }
   function paint(n) {
     const g = page, t = g.p.main;
@@ -625,7 +629,7 @@
       if (cut >= s.b) s.off.remove(); else s.off.textContent = t.slice(cut, s.b);
     }
     if (g.word && g.late) g.word.className = 'cm-word';
-    if (g.under && g.done) { g.under.className = 'cm-under in'; if (g.who) g.who.classList.add('in'); }
+    if (g.under && g.done) { g.under.classList.add('in'); if (g.who) g.who.classList.add('in'); }
   }
   function finishPage() {
     const g = page;
@@ -633,10 +637,10 @@
     g.done = true; g.late = true; g.dirty = true;
     paint(g.p.main.length);
     if (!phrase) quiet();                                   // silent the moment the text ends
-    said.push({ t: g.p.main, under: g.p.under, who: g.p.under ? fid : '', act: g.p.act, by: stage ? Q.plate.children[0].textContent : '' });   // in a scene more than one can be on the line
+    said.push({ t: g.p.main, under: g.p.under, uact: g.p.uact, who: voiceUnder(g.p), act: g.p.act, by: stage ? Q.plate.children[0].textContent : '' });   // in a scene more than one can be on the line
     Q.sr.textContent = (g.p.act ? '' : X().name + ': ') + g.p.main + (g.p.under ? ' ' + g.p.under : '');   // a screen reader hears the line once, whole
     setTalk(false);
-    if (g.p.under && fid === 'wren' && voiceOn && api.blip) api.blip();   // Caret, who talks into her sentences
+    if (voiceUnder(g.p) === 'wren' && voiceOn && api.blip) api.blip();   // Caret, who talks into her sentences
     if (qi < queue.length - 1) el.classList.add('waiting'); else finishSay();
   }
   function finishSay() { const f = after; after = null; el.classList.remove('waiting'); setTalk(false); if (f) f(); }
@@ -952,8 +956,7 @@
 
   function goodbye(a) {
     const T = tree() && scene !== 'hub' ? cast().people[fid] : X(), e = E(), cold = T.byeCold && e && e.rel < 0;
-    let p = pool(cold ? 'byeCold' : 'bye', cold ? T.byeCold : T.bye);
-    if (T.byeUnder) p = [p[0] + ' | ' + T.byeUnder];
+    const p = pool(cold ? 'byeCold' : 'bye', cold ? T.byeCold : T.bye);
     scene = 'bye';
     say(p, { you: youFrom(a) }, () => { closing = now() + (api.calm() ? 2200 : 1500); });
   }
@@ -1667,6 +1670,6 @@
     addScene: (id, s) => { scenes[id] = s; }, holds: () => !!stage, lineHide, S: () => (api ? api.S() : null),
     isOpen: () => open, ringing: () => !!(lineEl && !lineEl.hidden && !lineMini()) || bannerUp(), unread,
     get faction() { return fid; }, get scene() { return scene; },
-    __qa: { REACT, REACT_TUNE, reactState, reactFire, reactWatch, reactMemory, caretList, caretNext, caretSay, bannerShow, settleVoice: f => settle(f), marks,CREW_IDS, crewCall, crewWaits, lineStarts, splitPage, fill, pagesOf, greetKey, greeting, planSpeech, renderVoice, VOICES, FIDS, LISTENERS, devState, devScene, advance, typing, lineShow, effRel, choose, show: p => { scene = 'topic'; say([p], { you: '', instant: true }, null); }, speak: p => { scene = 'topic'; say([].concat(p), { you: '' }, null); }, state: () => ({ fid, scene, open, n: list.length, typing: typing(), voiceOn, spoken, cuts, bed: !!bed0, sounding: !!now0, said: said.slice(), video: !!vid, list: list.map(a => ({ say: a.say, tag: a.tag || '', off: a.off || '' })) }) },
+    __qa: { REACT, REACT_TUNE, reactState, reactFire, reactWatch, reactMemory, caretList, caretNext, caretSay, bannerShow, settleVoice: f => settle(f), marks,CREW_IDS, crewCall, crewWaits, lineStarts, splitPage, UNDER, voiceUnder, fill, pagesOf, greetKey, greeting, planSpeech, renderVoice, VOICES, FIDS, LISTENERS, devState, devScene, advance, typing, lineShow, effRel, choose, show: p => { scene = 'topic'; say([p], { you: '', instant: true }, null); }, speak: p => { scene = 'topic'; say([].concat(p), { you: '' }, null); }, state: () => ({ fid, scene, open, n: list.length, typing: typing(), voiceOn, spoken, cuts, bed: !!bed0, sounding: !!now0, said: said.slice(), video: !!vid, list: list.map(a => ({ say: a.say, tag: a.tag || '', off: a.off || '' })) }) },
   };
 });

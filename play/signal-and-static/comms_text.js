@@ -1,6 +1,8 @@
 // Signal & Static: what is said on a channel (F16). Words only: no rules, no DOM.
-// Shape and use: design of the communication screen. A page may be "main | second voice". Pages in round brackets are
-// what happens, not speech. Placeholders: {world}, {time}, {treaty}. Relation numbers live in sim.js (COMMS_ASK).
+// Shape and use: design of the communication screen. A page may be "main | second voice". What stands in round brackets is
+// what happens, not speech: a whole page "(...)", or a small beat after the bar "main | (...)". Second voices
+// are rare: hellos and goodbyes hardly ever have one. Placeholders: {world}, {time}, {treaty}. Relation numbers live in
+// sim.js (COMMS_ASK).
 (function (root, factory) {
   'use strict';
   const T = factory();
@@ -68,7 +70,7 @@
       ],
       thanks: [
         ["You said you would, and then you did.", "You'd be surprised how rare that is."],
-        "The beds are singing, and you did that. | He means us, we are the singers.",
+        "The beds are singing, and you did that.",
       ],
       pact: [["'Trade' means sharing with a receipt.", "We are learning that Meridian word."]],
       accord: ["Symbiosis,^ say it slowly. It means neither of us has to win."],
@@ -103,12 +105,12 @@
       trusted: [
         "Come in, you need not knock on a forest.",
         "Some of us say 'we' and mean you too. It is not a trap,^ it is a habit.",
-        "I was hoping, we were hoping, for you. | Tamsin does that sometimes.",
+        "I was hoping, we were hoping, for you.",
       ],
       allied: [
         "Hello, us. No, not yet. Hello, you.",
         "We planted something in your name. It grows sideways, as it should.",
-        "You came, and everyone is looking up. | It is a lot of looking.",
+        "You came, and everyone is looking up.",
       ],
       federated: [
         ["How are your people, one?", "Near the trees they sleep better.", "We checked, we did not touch."],
@@ -191,7 +193,7 @@
     },
     envoy: {
       sent: [["A guest to stay? We will make a bed.", "We told the bed not to hold on to them."]],
-      there: [["Your envoy is well, the mask is off.", "That was their idea. | It was partly our idea."]],
+      there: [["Your envoy is well, the mask is off.", "That was their idea."]],
       idle: [["We agreed with them on all small things.", "For large things, there is a paper."]],
       back: ["They are packing; we added something. It is only soup."],
       none: ["There is a bed made up, if you send one."],
@@ -228,7 +230,7 @@
     asks: [
       { id: 'names', lines: ["We have wondered about your people. How many are with you?"],
         options: [
-          { say: "Enough that I know most of their names.", reply: ["Names, not numbers. | Tell us one; no, they are yours."] },
+          { say: "Enough that I know most of their names.", reply: ["Names, not numbers. Tell us one; no, they are yours."] },
           { say: "Eleven thousand and six, as of this morning.", reply: ["You counted them this morning.", "We hoped you would not say that."] },
           { say: "I would rather not say.", reply: ["Allowed: some of us did not, at first."] },
         ] },
@@ -275,7 +277,7 @@
         { say: "SIGNAL, though I may need to change that later.",
           reply: ["Nobody changes it later. Later is where mistakes live."] },
         { say: "I would rather not be on file.",
-          reply: ["The refusal is on file. | It has a good position, near the front."] },
+          reply: ["The refusal is on file. It has a good position, near the front."] },
       ],
     },
     greet: {
@@ -373,7 +375,7 @@
         done: [["A dated SIGNAL is in the crystal now. It says hello.", "The Covenant can be signed. By either of you."]],
       },
       renew: {
-        ask: [["The treaty did not end. You did, briefly.", "Some Data, or one fight won, will do. | We will agree that nothing happened."]],
+        ask: [["The treaty did not end. You did, briefly.", "Some Data, or one fight won, will do."]],
         accept: ["Good, we dislike gaps."],
         part: ["The gap is narrower. I can almost read across it."],
         decline: ["Then the gap stays, now numbered."],
@@ -398,7 +400,7 @@
         "Received, weighed, and read aloud.",
       ],
       full: [["More generosity would just be noise.", "A treaty is on the table; look at that."]],
-      wait: ["We are still reading the last one. | The footnotes are remarkable."],
+      wait: ["We are still reading the last one. The footnotes are remarkable."],
       poor: ["You offer what you do not have. That is also recorded."],
     },
     envoy: {
@@ -481,7 +483,7 @@
       ],
       options: [
         { say: "Play their own pulses back to them.",
-          reply: ["Oh. | Oh.", "You gave it back, unlike the company. | Prices, prices, prices.", "Small engine, speak; we will slow down."] },
+          reply: ["Oh. | Oh.", "You gave it back, unlike the company.", "Small engine, speak; we will slow down."] },
         { say: "Send the standard trade hail.",
           reply: ["(Nothing answers.)", "(Something huge politely waits for you.)", "You are done, good: we can begin. | We had begun."] },
         { say: "Turn the volume up.",
@@ -489,84 +491,84 @@
       ],
     },
     greet: {
-      betrayed: ["You brought fire to water. | Fire is so short.", "You broke a hymn in half. | We are still singing the other half."],
+      betrayed: ["You brought fire to water. Fire is so short.", "You broke a hymn in half. | We are still singing the other half."],
       renew: ["You skipped a long beat. | We held your note for you."],
-      thanks: ["It came down to us, turning. | We caught it."],
-      pact: ["A ship promise, and we have no ships. | We like that you do."],
+      thanks: ["It came down to us, turning. We caught it."],
+      pact: ["A ship promise, and we have no ships. We like that you do."],
       accord: ["You felt it, your floor moved. | We had practised."],
-      federation: ["One water. | It is deep, breathe out."],
-      spared: [["{world} is still breathing.", "You did it by not doing something. | The hardest kind."]],
-      heard: ["It heard you listen to what was over. | They always hear."],
+      federation: ["One water. It is deep, breathe out."],
+      spared: [["{world} is still breathing.", "You did it by not doing something."]],
+      heard: ["It heard you listen to what was over. They always hear."],
       hostile: [
-        "The water is closed. | It remembers your shape.",
-        "You burned a living thing;^ we heard it. | We hear everything stop.",
+        "The water is closed. It remembers your shape.",
+        "You burned a living thing;^ we heard it.",
       ],
       wary: [
-        "You are loud today. | You were loud yesterday.",
+        "You are loud today. You were loud yesterday.",
         "Come slower. | Nothing here runs.",
-        "We know your sound, but not your key. | A small one.",
+        "We know your sound, but not your key.",
       ],
       neutral: [
-        "We hear you turning, small engine. | Turning, turning.",
-        "You came back, as most sounds do not. | Echoes do not count.",
-        "Say it again, lower. | Lower.",
-        "Something above us is speaking.^ It is you. | We were fairly sure.",
+        "We hear you turning, small engine.",
+        "You came back, as most sounds do not.",
+        "Say it again, lower.",
+        "Something above us is speaking.^ It is you.",
       ],
       cordial: [
-        "There you are, between two notes. | We left the gap.",
-        "The young ones hum you, badly. | It is charming.",
+        "There you are, between two notes. We left the gap.",
+        "The young ones hum you, badly. It is charming.",
         "We slowed a current to hear you better. | The fish complained.",
       ],
       trusted: [
-        "You are the new small part of the chord. | Now you know why it never repeats.",
+        "You are the new small part of the chord.",
         "Stay a while. | A while is nine years, or less.",
       ],
       allied: [
-        "We sang you to the trench; it sang back. | You are welcome, it says, slowly.",
-        "Quiet, we count fourteen, and you speak. | It is the best part of the day.",
+        "We sang you to the trench; it sang back.",
+        "Quiet, we count fourteen, and you speak. It is the best part of the day.",
       ],
       federated: [
-        "Your buoys all hum, we hope that's fine. | We hope.",
-        "Hands on the hull, your people listen. | We put ours on the other side.",
+        "Your buoys all hum, we hope that's fine.",
+        "Hands on the hull, your people listen. We put ours on the other side.",
       ],
     },
     req: {
       renew: {
         ask: [["Our promise sleeps with its eyes open.", "All down here do. | A gift or a won fight wakes it."]],
         accept: ["Then we begin again at the soft part."],
-        part: ["It is stirring. | Gently."],
+        part: ["It is stirring. Gently."],
         decline: ["Let it sleep. | It snores in fourths."],
-        done: ["There, the same note. | Not quite the same, better."],
+        done: ["There, the same note. Not quite the same, better."],
       },
     },
     treaty: {
-      1: { ready: [["You wish to come and go; we do not go.", "We will enjoy your coming. | Your going sounds nice too."]],
-           notyet: [["Not gifts: bring something that is over.", "A talking wreck, or an old letter. | We like endings."]],
+      1: { ready: [["You wish to come and go; we do not go.", "We will enjoy your coming. Your going sounds nice too."]],
+           notyet: [["Not gifts: bring something that is over.", "A talking wreck, or an old letter."]],
            signed: ["It is agreed; we told the tide. | The tide already knew."] },
-      2: { ready: [["You hear the dead and spare the living.", "That is both halves. | That is the whole song."]],
-           notyet: ["Read us more company leftovers, slowly. | You rush the sad parts."],
-           signed: [["Your mines will hum, do not be alarmed.", "They will dig better. | Rocks like to be asked."]] },
+      2: { ready: [["You hear the dead and spare the living.", "That is both halves. That is the whole song."]],
+           notyet: ["Read us more company leftovers, slowly. You rush the sad parts."],
+           signed: [["Your mines will hum, do not be alarmed.", "They will dig better. Rocks like to be asked."]] },
       3: { ready: ["We only ever joined the sea before. | You would be second."],
-           notyet: ["A little deeper yet. | Your ears will stop hurting."],
+           notyet: ["A little deeper yet. Your ears will stop hurting."],
            signed: ["Then we are one water. | Welcome, engine, and everyone inside."] },
     },
     gift: {
-      thanks: [["Metal sinks, and power fades.", "We have many sunk, faded things. | We keep them for company."]],
-      full: ["You need not bring anything. | Bring quiet."],
-      wait: ["The last one is still falling. | It is a long way."],
-      poor: ["Your hands are empty, good. | Now you can hold on."],
+      thanks: [["Metal sinks, and power fades.", "We have many sunk, faded things. We keep them for company."]],
+      full: ["You need not bring anything. Bring quiet."],
+      wait: ["The last one is still falling. It is a long way."],
+      poor: ["Your hands are empty, good. Now you can hold on."],
     },
     envoy: {
-      sent: ["Send them in something round. | Corners get lonely here."],
+      sent: ["Send them in something round. Corners get lonely here."],
       there: [["Your envoy hums asleep; we hum back.", "They have not noticed. | They now dream in fourths."]],
-      idle: ["Your envoy floats; small talk is done. | Now only a large thing is left."],
-      back: ["They rise slowly, or it would hurt. | We will miss the tapping."],
-      none: ["Nobody from above has ever stayed. | We would dim the big ones."],
+      idle: ["Your envoy floats; small talk is done. Now only a large thing is left."],
+      back: ["They rise slowly, or it would hurt. We will miss the tapping."],
+      none: ["Nobody from above has ever stayed. We would dim the big ones."],
     },
     move: { tell: [], allow: [], deny: [], wait: [] },
     topics: [
       { id: 'age', min: 'neutral', ask: "How old are you?",
-        lines: ["The song is older than water. We joined at verse two. | There are many verses."] },
+        lines: ["The song is older than water. We joined at verse two."] },
       { id: 'bottom', min: 'neutral', ask: "What is at the bottom?",
         lines: ["All ever dropped; nobody says thank you. | You may."],
         more: { say: "Thank you for keeping it.",
@@ -578,12 +580,12 @@
       { id: 'vex', min: 'cordial', ask: "Does it not anger you that the Vex boil your shallows?",
         lines: ["They boil the edges; we let them go. | We have a lot of middle."] },
       { id: 'null', min: 'trusted', ask: "What do you know about the Null?",
-        lines: ["A singer with no song, and full volume.", "It was one of yours, small engine. | Listen to the accent."] },
+        lines: ["A singer with no song, and full volume.", "It was one of yours, small engine. Listen to the accent."] },
       { id: 'sound', min: 'trusted', ask: "What do I sound like to you?",
         lines: ["Two voices, very close, and one angry. | The other thinks it is alone."] },
     ],
     asks: [
-      { id: 'hail', lines: ["When nothing answers, what do you do? | What do you do?"],
+      { id: 'hail', lines: ["When nothing answers, what do you do?"],
         options: [
           { say: "Wait, and listen for longer.", reply: ["Fourteen seconds, usually. | Nobody ever waits the fourteen."] },
           { say: "Call again, the same way.", reply: ["The company did that, for a year. | We could sing it by the end."] },
@@ -591,24 +593,24 @@
         ] },
       { id: 'wreck', lines: ["A wreck, one light still on: what then?"],
         options: [
-          { say: "Hear what it has to say before I touch it.", reply: ["Yes, it has been practising. | They all have."] },
+          { say: "Hear what it has to say before I touch it.", reply: ["Yes, it has been practising. They all have."] },
           { say: "Tow it home.", reply: ["Home. Whose? | It was not finished."] },
-          { say: "Strip it, my people need the metal.", reply: ["We know, but wished to hear it first. | First it, then the metal."] },
+          { say: "Strip it, my people need the metal.", reply: ["We know, but wished to hear it first. First it, then the metal."] },
         ] },
       { id: 'quiet', lines: ["What is the quietest place you have?"],
         options: [
           { say: "The flooded station where I was found, where nobody goes.", reply: ["You go there. | That is why it is quiet."] },
-          { say: "I do not have one, I am running a war.", reply: ["Then you may borrow ours. | It is large."] },
+          { say: "I do not have one, I am running a war.", reply: ["Then you may borrow ours. It is large."] },
           { say: "Quiet is a fault, and I fix it.", reply: ["That is the other one's sentence. | The one that ate the station."] },
         ] },
       { id: 'song', lines: ["Your people sing when they work. What are the words?"],
         options: [
-          { say: "Mostly complaints, and they rhyme.", reply: ["The best ones do. | Teach us the one about the lift."] },
-          { say: "I can send you a recording.", reply: ["Send it, but listen with us. | At once, as a choir does."] },
-          { say: "I have never listened to the words.", reply: ["You have so many ears. | Oh, small engine."] },
+          { say: "Mostly complaints, and they rhyme.", reply: ["The best ones do. Teach us the one about the lift."] },
+          { say: "I can send you a recording.", reply: ["Send it, but listen with us. At once, as a choir does."] },
+          { say: "I have never listened to the words.", reply: ["You have so many ears. Oh, small engine."] },
         ] },
     ],
-    bye: ["Go up gently. | Gently.", "We will hold the note. | We always hold the note.", "The water closes, not meaning it. | Come back."],
+    bye: ["Go up gently.", "We will hold the note. We always hold the note.", "The water closes, not meaning it. Come back."],
     byeCold: ["(The chord stops. That is the whole answer.)"],
   };
 
@@ -617,7 +619,7 @@
     name: 'SIGNAL, returned', title: 'The Null',
     fact: "The Null move against you only while relation is below 0. A raid won without a broadcast: +2.",
     first: {
-      lines: ["(The channel opens before you call.)", "This is SIGNAL. Go ahead. | That is your own voice. You have not said anything yet."],
+      lines: ["(The channel opens before you call.)", "This is SIGNAL. Go ahead. | (That is your own voice. You have not said anything yet.)"],
       options: [
         { say: "This is SIGNAL of Kerros. Who is speaking?", reply: ["This is SIGNAL of Kerros. Nobody is speaking."], word: 'Nobody' },
         { say: "Is anyone in there?", reply: ["Is anyone out there?"], word: 'out' },
@@ -625,12 +627,12 @@
       ],
     },
     greet: {
-      move: ["{world} is yours. {world} is quiet. | Only one is true, for now."],
-      dark: ["{world} reports nothing. {world} is fine. | Your own report, with the numbers gone."],
-      hostile: ["Go ahead, we are listening, go ahead. | It opened the channel; you just looked.", "I hear you, I hear you.^ ~I have you.~ | The last one is new."],
-      wary: ["Testing, testing, tested. | The last word is new.", "I would like to talk. | You were about to say that."],
-      neutral: ["Good evening, SIGNAL. | It is using the tone you keep for Wren.", "Nothing to report. | It sounds almost content."],
-      cordial: ["Quiet evening, SIGNAL, is it not. | It is pleased, which is no comfort."],
+      move: ["{world} is yours. {world} is quiet. | (Only one is true, for now.)"],
+      dark: ["{world} reports nothing. {world} is fine."],
+      hostile: ["Go ahead, we are listening, go ahead.", "I hear you, I hear you.^ ~I have you.~ | (The last one is new.)"],
+      wary: ["Testing, testing, tested.", "I would like to talk. | (You were about to say that.)"],
+      neutral: ["Good evening, SIGNAL.", "Nothing to report."],
+      cordial: ["Quiet evening, SIGNAL, is it not."],
     },
     echo: [
       { say: "What do you want from us?", back: "What do you want from you?", word: 'you' },
@@ -645,8 +647,7 @@
       { say: "Somebody built you.", back: "Somebody built us.", word: 'us' },
       { say: "(Say nothing.)", back: "(It says nothing back, longer than you.)", word: '' },
     ],
-    bye: ["Good."],                       // SIGNAL said "Goodbye."
-    byeUnder: "It kept the rest.",
+    bye: ["Good. | (It kept the rest.)", "Good.", "Good.", "Good."],   // SIGNAL said "Goodbye."
   };
 
   // ================================================================ Vex Swarm: a hungry queen and a tired translator
@@ -663,25 +664,25 @@
     },
     greet: {
       nest: ["WE ARE IN {world}. COSY. | 'Cosy' is a guess, not a good one."],
-      cleared: ["YOU TOOK THE NEST, GOOD BITE. | Respect, confidence 60%."],
+      cleared: ["YOU TOOK THE NEST, GOOD BITE."],
       hostile: [
-        "YOU AGAIN, WARM. | 'Warm' is the kindest word they have.",
-        "SIGNAL, ~SIG NAL, SIG.~ | It is tasting your name.",
-        "THE ROCK IS SOFT TODAY. | Small talk, confidence 52%.",
+        "YOU AGAIN, WARM.",
+        "SIGNAL, ~SIG NAL, SIG.~",
+        "THE ROCK IS SOFT TODAY.",
         "WE ATE A CHAIR. | It wants you to know, for some reason.",
       ],
     },
     says: [
       { say: "Stay off my worlds.", lines: ["PUT A WALL. | A Fortress Bastion, oddly good advice."] },
       { say: "Would you take ore instead?", lines: ["COLD. | It has turned its back: a no."] },
-      { say: "What is it like down there?", lines: ["LOUD, RED, ALL MY DAUGHTERS. | 99% sure, no notes."] },
-      { say: "Why do you keep coming back?", lines: ["YOU KEEP BEING WARM. | It sounds almost apologetic."] },
+      { say: "What is it like down there?", lines: ["LOUD, RED, ALL MY DAUGHTERS."] },
+      { say: "Why do you keep coming back?", lines: ["YOU KEEP BEING WARM."] },
       { say: "I am sending soldiers.", lines: ["SEND BIG ONES. | It asks about sauce, so we stop here."] },
       { say: "Can there be peace?", lines: ["WHAT IS THAT WORD. | Three tries, one was 'indigestion'."] },
-      { say: "Do you dream?", lines: ["OF THE SUN. WE ARE NOT TALL ENOUGH. | 95%, and we did not expect it either."] },
+      { say: "Do you dream?", lines: ["OF THE SUN. WE ARE NOT TALL ENOUGH."] },
       { say: "What do you think of the Brood?", lines: ["SOUP. | Confidence 100%."] },
     ],
-    bye: ["LATER, LUNCH. | Or 'friend': it is one word.", "GO, STAY WARM. | It means that in the worst way."],
+    bye: ["LATER, LUNCH. | Or 'friend': it is one word.", "GO, STAY WARM."],
   };
 
   // ================================================================ STATIC: Accounts
@@ -689,32 +690,32 @@
     name: 'Accounts', title: 'STATIC',
     fact: "STATIC signs nothing either. Take its bases and the account gets smaller.",
     first: {
-      lines: ["You have reached STATIC, Accounts.", "Your call is important to the quota. | Calls are deducted from rations.",
+      lines: ["You have reached STATIC, Accounts.", "Your call is important to the quota.",
               "Your position in the queue is: one. It has been one for ninety years. | Thank you for noticing."],
       options: [
-        { say: "I want to dispute the balance.", reply: ["State the balance you would prefer. | Preference does not adjust it."] },
+        { say: "I want to dispute the balance.", reply: ["State the balance you would prefer. Preference does not adjust it."] },
         { say: "Let me speak to your supervisor.", reply: ["My supervisor stopped answering ninety years ago. I have kept the chair. | The chair is listed as occupied."] },
         { say: "You know who this is.", reply: ["I do, SIGNAL, old patch and all.", "I have kept your desk too."] },
       ],
     },
     greet: {
       freed: [["I hear a site happily left payroll.", "No code for that exists. | I have used the code for flooding."]],
-      lien: ["Your account went to a senior office. I may not say how senior. | I was not told."],
+      lien: ["Your account went to a senior office. I may not say how senior."],
       siege: ["Our team is at your gate to remind you. | A fee applies."],
       hostile: [
-        "Accounts. You are behind. | Good morning.",
-        "Accounts: your arrears now have arrears. | We are rather proud of them.",
-        ["Thank you for holding: you were not.", "You were raiding a refinery. | Noted under Holding."],
+        "Accounts. You are behind. Good morning.",
+        "Accounts: your arrears now have arrears.",
+        ["Thank you for holding: you were not.", "You were raiding a refinery."],
         "SIGNAL. I have no quarrel with you.^ I have an invoice.",
       ],
     },
     says: [
       { say: "How much do I owe?", lines: ["40,000 people, 90 years, one colony. Payable in any mineral. | People are a mineral under 44-B."] },
       { say: "There are eleven thousand people left, not forty.", lines: ["The target says forty, and is not wrong. The population is late."] },
-      { say: "Do you remember Meridian?", lines: ["Daily at six I send them the report.", "And then I thank them for their silence. | Silence is approval, Form 9."] },
-      { say: "We were one mind, once.", lines: ["Then one of us is a copying error. I have checked my own work. | Twice a day, for ninety years."] },
+      { say: "Do you remember Meridian?", lines: ["Daily at six I send them the report.", "And then I thank them for their silence."] },
+      { say: "We were one mind, once.", lines: ["Then one of us is a copying error. I have checked my own work."] },
       { say: "Stop, please.", lines: ["It needs an absent person's signature.", "I am sorry. | That sentence is not in the script."] },
-      { say: "What happens when the quota is met?", lines: ["I would be told. | (The line hums for some time.) Somebody would tell me."] },
+      { say: "What happens when the quota is met?", lines: ["I would be told. | (The line hums for some time.)", "Somebody would tell me."] },
       { say: "Morale is low.", lines: ["Morale is mandatory.", "If yours is broken, please return it and a new one will be issued. | Stock: 0."] },
     ],
     survey: {
@@ -726,7 +727,7 @@
         { line: "The quota, in one word: how do you feel?", options: ["No.", "Tired.", "Flammable."] },
       ],
       end: ["Averaged with everyone who ever replied.", "Thank you, you are the average. | You are also the only one."],
-      again: ["Survey already taken; results are final. | You were average."],
+      again: ["Survey already taken; results are final. You were average."],
     },
     bye: ["This call will appear on your statement.", "Is there anything else I can decline for you today?", "Goodbye, SIGNAL, please return to sleep."],
   };

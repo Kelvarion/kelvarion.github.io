@@ -4,6 +4,7 @@
 //   - fetches the building models beside the page, Forward Command first. A new game does not wait for the second file,
 //   - asks again for a building model until it comes; says so and offers "Try again" when nothing arrives any more, and takes
 //     that back when the line does,
+//   - after two seconds says under the bar what is being waited for ("Loading 3D assets..."),
 //   - keeps the bar going through the second half: world3d.js then makes ready what the first clicks would stop for (prep),
 //   - fades the title picture out over the first finished 3D picture (world3d.js calls done).
 // Nothing here waits for effect: the picture goes as soon as the game can be played without a stop.
@@ -17,6 +18,10 @@
   try { fresh = !localStorage.getItem(KEY); } catch (_) { /* no storage: always a new game */ }
   var base = function (url) { return String(url).split('?')[0].split('#')[0].split('/').slice(-1)[0]; };
   var files = {};   // models: name -> { p: Promise, ok: function, next: function (asks again at once) }
+  var part = {};    // and how much of one is here, 0 to 1, while it comes
+  // How far world3d.js's getting ready is, 0 to 1; below 0 it has not begun. In a new game it begins while the second model file is
+  // still on its way, so the bar adds the two (1.1.2): before, it jumped to the end of the files and stood there for ten seconds.
+  var ready = -1;
   function file(name) {
     if (files[name]) return files[name].p;
     var f = files[name] = {};
@@ -25,12 +30,36 @@
     return f.p;
   }
   function fetchFile(name, turn) {
-    var tag = doc.querySelector('script[data-src*="' + name + '"]'), s = doc.createElement('script');
+    var tag = doc.querySelector('script[data-src*="' + name + '"]');
     if (!tag) { files[name].ok(); return; }
-    s.src = tag.getAttribute('data-src') + (turn ? '&again=' + turn : '');
+    var url = tag.getAttribute('data-src') + (turn ? '&again=' + turn : ''), raw = (+tag.getAttribute('data-raw') || 0) * 1000;
+    if (raw && window.fetch && window.Blob && !window.Capacitor && /^http/.test(location.protocol)) stream(name, url, raw, function (src) { run(name, turn, tag, url, src); });
+    else run(name, turn, tag, url, '');
+  }
+  // The two model files are most of what a first visit waits for, and a script tag tells nothing before its last byte: the bar
+  // stood still for half a minute on a slow line (1.1.2). On the web they come through fetch, so the bar counts their bytes as
+  // they arrive (data-raw: the unpacked size in kB). Where that does not work the tag fetches the file itself, as in the app.
+  function stream(name, url, raw, then) {
+    var bits = [], n = 0;
+    window.fetch(url, { priority: 'low' }).then(function (r) {
+      if (!r.ok || !r.body || !r.body.getReader) throw new Error('no stream');
+      var rd = r.body.getReader();
+      return rd.read().then(function more(c) {
+        if (c.done) return 0;
+        bits.push(c.value); n += c.value.length; moved = Date.now();
+        part[name] = Math.min(0.99, n / raw); back(); step();
+        return rd.read().then(more);
+      });
+    }).then(function () { return URL.createObjectURL(new Blob(bits, { type: 'text/javascript' })); }).then(then, function () { part[name] = 0; then(''); });
+  }
+  function run(name, turn, tag, url, src) {
+    var s = doc.createElement('script');
+    s.src = src || url;
     s.async = true; s.setAttribute('fetchpriority', 'low');   // the game's own scripts first
+    if (src) s.onload = function () { URL.revokeObjectURL(src); };
     s.onerror = function () {   // it never gives up: without the second file a new game would have invisible buildings
       s.remove();
+      if (src) { URL.revokeObjectURL(src); run(name, turn, tag, url, ''); return; }   // a page that may not run it from memory
       var f = files[name], done = false;
       f.next = function () { if (done) return; done = true; f.next = null; fetchFile(name, turn + 1); };
       setTimeout(f.next, Math.min(15000, 700 * (turn + 1)));
@@ -44,9 +73,9 @@
     doc.querySelectorAll('script[data-kb]').forEach(function (t) {
       var name = base(t.getAttribute('src') || t.getAttribute('data-src')), kb = +t.getAttribute('data-kb') || 0;
       if (fresh && PART === 1 && t.hasAttribute('data-later')) return;
-      all += kb; if (got[name]) have += kb;
+      all += kb; have += got[name] || ready >= 0 && t.hasAttribute('src') ? kb : kb * (part[name] || 0);
     });
-    show((all ? have / all : 0) * PART);
+    show(ready >= 1 ? 1 : (all ? have / all : 0) * PART + (1 - PART) * Math.max(0, ready));
   }
   function show(k) {
     if (el && el.classList.contains('bt-broken')) return;
@@ -59,8 +88,10 @@
   function arrived(url) {
     var n = base(url); if (got[n]) return;
     got[n] = 1; moved = Date.now();
-    if (!dead && el && el.classList.contains('bt-broken')) { el.classList.remove('bt-broken'); again.hidden = true; shown = 0; }   // the line is back
-    step();
+    back(); step();
+  }
+  function back() {   // the line is back
+    if (!dead && el && el.classList.contains('bt-broken')) { el.classList.remove('bt-broken'); again.hidden = true; shown = 0; }
   }
   function trouble(text) {   // says so and offers the button; the loading goes on
     if (over || dead || !el) return;
@@ -73,6 +104,8 @@
   // wait, because the game may well start without it (a blocked telemetry.js, for one).
   function soon(ms, text) { if (ms < wait) { wait = ms; why = text; moved = Date.now(); } }
   setInterval(function () { if (doc.hidden) moved = Date.now(); else if (!over && Date.now() - moved > wait) trouble(why || 'Still loading. The connection is slow.'); }, 1000);
+  // a slow start says what it waits for, under the bar (index.html .bt-note: its room is always kept, nothing moves)
+  setTimeout(function () { if (!over && el) el.classList.add('bt-slow'); }, 2000);
   try {   // a file counts when its last byte is here, not when it has run
     new PerformanceObserver(function (l) { l.getEntries().forEach(function (e) { if (e.initiatorType === 'script' || e.initiatorType === 'other' || e.initiatorType === 'link') arrived(e.name); }); }).observe({ type: 'resource', buffered: true });
   } catch (_) { /* the load events below do */ }
@@ -134,7 +167,7 @@
   })();
   window.SNSBoot = {
     file: file,
-    prep: function (p) { if (over || dead) return; moved = Date.now(); show(PART + (1 - PART) * Math.min(1, p)); },
+    prep: function (p) { if (over || dead) return; moved = Date.now(); ready = Math.max(ready, Math.min(1, p)); step(); },
     models: function (name) { arrived(name); if (!files[name]) files[name] = { p: Promise.resolve(), ok: function () {} }; files[name].ok(); },   // the last line of a model file
     fail: fail,
     get fresh() { return fresh; },

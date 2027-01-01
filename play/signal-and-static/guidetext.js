@@ -98,13 +98,13 @@
     // the Power Station's card (beta.22, ruling 88): shown the first time its tag is tapped, and again on every tap
     vent: { name: 'Power Station', line: 'Cell Runners carry charged power cells from here to your relay', free: 'nothing: it never runs dry', gives: 'Power for every Cell Runner you hire' },
     // what changed, shown once per version to a returning player (item 65). A new id shows it again
-    news: { id: '1.1.1', title: 'What’s new', close: 'Close', lines: [
-      'Kerros has eight new STATIC bases, 24 in all, and every enemy base shows its level on the map.',
-      'Any 16 bases online open the Star Chart. Bringing all 24 online pays 5 Beryl, once.',
-      'Leave a fight for more than 15 seconds and it finishes without you. The result waits for you.',
-      'Barrage hits a wider area with heavier missiles.',
-      'Compost pays more Genome the longer you wait, up to double after 24 hours.',
-      'Five new hull paints to try on your base, in Settings.'
+    news: { id: '1.1.2', title: 'What’s new', close: 'Close', lines: [
+      'The Lantern has its own upgrades now. Click it beside your base.',
+      'No firmware has a penalty any more. Mastery Lv 5, 10, 25 and 50 pay on every run.',
+      'Several Dropships can refit at the same time.',
+      'Click any Power Station or Extraction Hub, at every base. One upgrade lifts them all.',
+      'People live in the hills above Forward Command. More come as you free the planet.',
+      'Outpost Relays are rebuilt to match Forward Command.'
     ] },
     // the Lantern is the capital ship (item 13): named once as such wherever it first appears; the name never changes
     lantern: { header: 'Lantern · capital ship', tip: 'The Lantern, your capital ship, fires broadcasts in raids.', card: 'Broadcasts fire from the Lantern, your capital ship.',

@@ -338,7 +338,6 @@ const RESEARCH_KIND = {
 };
 const DOCTRINE_KIND = { capacitor: 'mast', ordnance: 'dmg', ledgers: 'salvage', extraction: 'route', parallel: 'data', haulers: 'alloy', droppod: 'scrapper', bunker: 'strike', autofuel: 'pipe', coldstart: 'time', quartermaster: 'pipe', hardened: 'hp', miners: 'alloy', rapid: 'foundry', archive: 'data', bandwidth: 'scrapper', memory: 'alloy', momentum: 'drone', watch: 'time' };
 const SLOT_KIND = { extraction: 'alloy', foundry: 'foundry', strike: 'strike', recon: 'recon', research: 'data', lantern: 'mast' };
-const BUILD_KIND = { baseline: 'cyan', siege: 'strike', logistics: 'alloy', swarm: 'scrapper', choir: 'mast', sigint: 'data' };
 const WORK_KIND = { treads: 'alloy', pumps: 'power', sorting: 'salvage', scrubbers: 'data', jigs: 'foundry', rifling: 'dmg', lamina: 'hp', rails: 'drone', antenna: 'mast', reserve: 'mast', emitters: 'mast', relays: 'cyan', codecs: 'data', window: 'time', servos: 'grid', autofeed: 'pipe', scheduler: 'time', autodecode: 'sub', orders: 'strike' };
 function dur(sec) {
   sec = Math.max(0, Math.ceil(sec));
@@ -491,7 +490,7 @@ function toughStepNow(base) {
   const add = (k, cost, x, o) => { const n = read(x), gain = n0 / Math.max(1e-6, n); if (gain > 1.004) out.push(Object.assign({ k, cost, need: n, gain, ok: SNS.canAfford(S, cost) }, o)); };
   const fl = SNS.fleetRefitCost ? SNS.fleetRefitCost(S, SNS.ctx(S)) : null;
   if (fl && fl.missing > 0 && !S.queue.length && !S.autoRefit && SNS.canAfford(S, fl.cost)) return { step: { k: 'fill', cost: fl.cost, need: n0, gain: 1, ok: true, base: base.id }, later: null, now: n0 };
-  const free = !SNS.stripInfo(S).busy;   // the strip builds or refits one ship at a time
+  const free = !SNS.stripInfo(S).busy;   // a pad and a Hauler are free for one more job
   const sc = free && SNS.newDropshipCost(S), lead = F.dropships.find(d => SNS.total(d.units) > 0);
   if (sc && lead) add('ship', sc, Object.assign({}, F, { dropships: F.dropships.concat([{ id: 'ds_next', name: 'Next', lvl: 1, units: SNS.loadoutMix(S, Object.assign({}, lead, { lvl: 1 })) }]) }), { i: S.dropships.length + 1, n: `Dropship ${S.dropships.length + 1}` });
   const up = free && S.dropships.filter(d => !SNS.shipRefitBlock(S, d) && SNS.dropshipUpgradeCost(d)).sort((a, b) => costSum(SNS.dropshipUpgradeCost(a)) - costSum(SNS.dropshipUpgradeCost(b)))[0];
@@ -691,7 +690,8 @@ function cyclePop(fill, txt) {
 }
 
 function bldgUnlocked(id) {
-  return SNS.isHomeBuilt(S, id);
+  if (id === 'power') return true;
+  return SNS.isHomeBuilt(S, id === 'lantern' ? 'hangar' : id);   // the Lantern waits over the Dropship Strip once that stands
 }
 function canResearch(id) { return S.trial !== 'blind' && !SNS.researchBlock(S, id); }
 function labIdle() { return (S.lab || []).length < SNS.labThreads(S); }
@@ -2660,14 +2660,25 @@ function titleLogoSvg(pre = 'sp') {
     <text class="sp-and" x="360" y="131" text-anchor="middle" fill="#f5fbff" stroke="#06101d" stroke-width="7" stroke-linejoin="round" paint-order="stroke">AND</text></svg>`;
   return pre === 'sp' ? svg : svg.replace(/(id="|url\(#)sp/g, '$1' + pre);   // a second copy on the page needs its own names
 }
-// The title screen asks once about anonymous play stats (release builds with GameAnalytics keys only); never blocks Begin
+// The title screen asks once about anonymous play stats (release builds with GameAnalytics keys only); never blocks Begin.
+// 1.1.2 (ruling 514): not in the first session. A new player's title leads straight to Begin; the question waits for the title
+// of a later session, which opens once for it. Until somebody says yes nothing is sent, and Settings has the switch from the start.
+// A session is this tab until it has been left for ten minutes: a reload (new paint, another save, F5) goes on with the same one.
+const HERE_KEY = 'sns_here', HERE_GAP = 600000, STATS_ASKED = 'sns_stats_asked';
+let statsLater = false;   // this is a later session: the title may speak of the statistics
+function sessionGoesOn() { try { const t = +sessionStorage.getItem(HERE_KEY) || 0; return t > 0 && Math.abs(Date.now() - t) < HERE_GAP; } catch (_) { return false; } }
+function sessionMark() { try { sessionStorage.setItem(HERE_KEY, String(Date.now())); } catch (_) { /* then every start counts as a new session */ } }
+function statsAskDue() {
+  if (!statsLater || !SNST.available() || SNST.consent() != null) return false;
+  try { return !localStorage.getItem(STATS_ASKED); } catch (_) { return false; }
+}
 function splashConsentHtml() {
-  if (!SNST.available()) return '';
+  if (!SNST.available() || !statsLater) return '';
   const c = SNST.consent();
   const priv = PRIVACY_URL ? ` <a href="${esc(PRIVACY_URL)}" target="_blank" rel="noopener">Privacy policy</a>` : '';
   if (c != null) return `<div class="sp-consent" id="sp-consent">${c ? 'Thanks! Anonymous play stats are on.' : 'Anonymous play stats are off.'} You can change this any time in Settings.${priv}</div>`;
   return `<div class="sp-consent" id="sp-consent"><b>Share anonymous play stats?</b> No names, no emails, no ads.
-      <details><summary>What is sent</summary>Raid wins and losses, which screens you open, where you stop playing, and error reports. They help balance the game. None of these are sent unless you say yes. Separately, this website counts, without cookies or an ID, that this page was opened and Begin Transmission pressed.${priv}</details>
+      <details><summary>What is sent</summary>Raid wins and losses, which screens you open, where you stop playing, and error reports. They help balance the game. None of these are sent unless you say yes. Separately, this website counts, without cookies or an ID, that this page was opened, Begin Transmission pressed and the comments link clicked.${priv}</details>
       <div class="sp-cbtns"><button class="btn" data-act="stats_splash" data-v="on">Share stats</button><button class="btn" data-act="stats_splash" data-v="off">No thanks</button></div></div>`;
 }
 function welcomeNeeded() {
@@ -2680,6 +2691,7 @@ function dismissSplash(replay) {
   beforeBegin = false;
   let asked = 1; try { asked = localStorage.getItem(ORIENT_KEY); } catch (_) {}
   if (!asked && TOUCH_MQ.matches && UPRIGHT_MQ.matches) setOrientPref('portrait');
+  if ($('sp-consent')) try { localStorage.setItem(STATS_ASKED, '1'); } catch (_) { /* asked again next time */ }   // gone past without an answer: that is an answer too, and Settings has the switch
   const el = $('splash');
   if (el) { el.classList.add('out'); setTimeout(() => { el.remove(); updateTurnGate(); }, 380); }
   const H = document.documentElement;
@@ -4564,7 +4576,11 @@ const CTX_TIP = {
   dome: 'Grows strains in beds for Biomass and lasting bonuses.',
   turret: 'Guards the base. Its role is set in Defense.',
   op: 'This outpost sends its Alloy and Power to all your bases.',
+  power: 'Power Stations charge the cells your Cell Runners carry, and feed the Power Capacitor engine. Every station at every base has the same level, so one upgrade lifts them all.',
+  lantern: 'The Lantern is the ship you broadcast from. It waits here and flies over every raid. Upgrade it to charge faster, hold more Signal and hit harder with Spike and Barrage.',
 };
+// Broadcast strikes: what the Lantern Array's levels add to Spike and Barrage in a raid, in words (1.1.2)
+const strikeTxt = l => `+${+((SNS.bcastMul(l) - 1) * 100).toFixed(1)}%`;
 
 // The site switcher (beta.20 item 0, Part A): one chip in the top bar, a list under it, number keys 1 to 9 on a desktop.
 // It replaces the pill row that sat on top of the building tabs and the "Return to Home Base" banner.
@@ -4604,7 +4620,7 @@ function renderSiteChip() {
   pop.style.left = Math.max(6, Math.min(Math.round(r.left), innerWidth - pop.offsetWidth - 6)) + 'px';
 }
 // Base console engine bars: the engine, its level and what it gives. Progress shows in the bar itself.
-const ENGINE_GIVES = { smelter: 'Alloy', grid: 'Power', drill: 'HP & DMG', decoder: 'Loot & Data' };
+const ENGINE_GIVES = { smelter: 'Alloy', grid: 'Power', drill: 'HP & DMG', decoder: 'Loot & Data', array: 'Lantern charging' };
 function engineBarText(id, eng) { return `${SNS.BASE_ENGINES[id].name} Lv.${eng.lvl} · +${Math.round(SNS.enginePer(S, id) * eng.lvl * 100)}% ${ENGINE_GIVES[id] || ''}`; }
 const SHORT_NAME = { refinery: 'Hub', barracks: 'Barracks', hangar: 'Dropships', lab: 'Spire', dome: 'Dome' };
 // ---- what basebar.js needs from here
@@ -4639,20 +4655,29 @@ function bbFillTip(fl) {
 // what one more worker here really adds a second (sim rigGain: with the Extraction Hub, a siege and everything else)
 const gainTxt = (op, kind) => `+${rateTxt(SNS.rigGain(S, op || S, !!op, kind, true))}/s`;
 const rateTxt = v => v < 100 ? String(+v.toFixed(2)) : fmt(v);
-function bbInfo(id, op) {
+function bbInfo(id, op, own) {   // own: this outpost's Extraction Hub or Power Stations, which share their level with every base (1.1.2)
   const c = SNS.ctx(S), rows = []; let html = '';
-  const P = afterGuide() && (!op || /^turret/.test(id)) ? SNS.upgradePlan(S, id) : null;
+  const P = afterGuide() && (!op || own || /^turret/.test(id)) ? SNS.upgradePlan(S, id) : null;
   if (P) {
     const lv = P.turret ? P.from : SNS.buildingLevel(S, id);
     rows.push(['Level', `Lv.${lv} · Mk ${['I', 'II', 'III', 'IV'][SNS.mkOf(lv) - 1]}`]);
     if (!P.max) rows.push([`Lv.${P.to} gives`, P.gain], [`Lv.${P.to} takes`, `${fmtSecs(P.secs)}, 1 Hauler`]);
   }
-  if (id === 'power') return { text: 'Power Stations charge the cells your Cell Runners carry, and feed the Power Capacitor engine.', rows: rows.concat([['Cell Runners', `${rigView('tap').have} of ${rigView('tap').cap}`]]), html };
+  if (id === 'power' && (!op || own)) { const v = rigView('tap', op || undefined); return { text: CTX_TIP.power, rows: rows.concat([['Cell Runners here', `${v.have} of ${v.cap}`], ['Stations here', SNS.activeGeysers(S).length], ['Power from a Runner', gainTxt(op || null, 'tap')]]), html }; }
+  if (id === 'lantern' && !op) {
+    const L = SNS.lanternStats(S); rows.push(['Maximum Signal', L.max], ['Charges', `${+(L.rate * 60).toFixed(1)} Signal a minute`], ['Spike and Barrage', L.strike > 1 ? `+${+((L.strike - 1) * 100).toFixed(1)}% damage` : 'No bonus yet']);
+    if (!L.open) rows.push(['Upgrades', 'Open with your first raid win']);
+    return { text: CTX_TIP.lantern, rows, html: L.open ? `<div class="cc-meters">${meter('data', S.engines.array.xp / SNS.engineNeed('array', S.engines.array.lvl), engineBarText('array', S.engines.array), 'eng_array', true)}</div>` : '' };
+  }
   const link = (s, t, b) => `<div class="bb-line"><button class="btn sm" data-act="${b ? 'bb_go' : 'screen'}" ${b ? `data-id="${b}"` : `data-s="${s}"`}>${t}</button></div>`;
   const eng = (k, bar) => `<div class="cc-meters">${meter(k === 'drill' ? 'good' : 'data', S.engines[k].xp / SNS.engineNeed(k, S.engines[k].lvl), engineBarText(k, S.engines[k]), bar, true)}</div>`;
   if (/^turret/.test(id)) {
     const e = SNS.activeLayout(S)[id]; rows.push(['State', e && e.status === 'built' ? 'Online' : 'Under construction'], ['Turrets here', `${SNS.turretCount(S)} of ${SNS.MAX_BASE_TURRETS}`]);
     return { text: CTX_TIP.turret, rows, html };
+  }
+  if (op && own) {
+    const h = rigView('harv', op); rows.push(['Haulers here', `${h.have} of ${h.cap}`], ['Alloy from a Hauler', gainTxt(op, 'harv')], ['This outpost', '+30% yield']);
+    return { text: 'Smelts this outpost\'s ore into Alloy. Every Extraction Hub at every base has the same level, so one upgrade lifts them all.', rows, html: link('pipeline', 'Open the Pipeline') };
   }
   if (op) {
     const h = rigView('harv', op), t = rigView('tap', op); rows.push(['Haulers', `${h.have} of ${h.cap}`], ['Cell Runners', `${t.have} of ${t.cap}`], ['Alloy from a Hauler', gainTxt(op, 'harv')], ['Power from a Runner', gainTxt(op, 'tap')], ['Turrets', `${SNS.turretCount(S)} of ${SNS.MAX_BASE_TURRETS}`], ['Extraction Hub', SNS.isBuilt(S, 'refinery') ? '+30% yield' : 'Not built']);
@@ -4694,6 +4719,7 @@ function bbAttach() { BB.attach({
   morph: (el, html) => morphChildren(el, htmlFragment(html)), canAfford: c => !!c && SNS.canAfford(S, c), hkLabel, shortName: id => SHORT_NAME[id] || id, guide: () => !afterGuide(), canMap: () => S.stage == null || S.stage >= GSTEP.fill, numbers: () => keyMode === 'numbers',
   placing: () => !!buildMode || !!moveMode || !!moveId, fighting: fieldView, held: () => uiPressHeld(), defenseAlert: defenseAlertUp, wallsUp: () => { const l = SNS.w5call('barricadeList', S); return !l || l.items.length > 0; }, setCmds: c => { currentCmds = c; },
   mulBar: buyMulBar, fillTip: bbFillTip, dockWhy, trainSecs: guideTrainSecs, buildCards: bbBuildCards, finishRow: finishRowHtml, defenseCard: defenseCardHtml, staticWatch: staticWatchHtml, siegeCard: siegeCardHtml,
+  pickedShip: () => selShipSlot == null ? null : S.dropships.find(d => d.slot === selShipSlot) || S.dropships[selShipSlot] || null,   // the ship whose pad was tapped, or none
   synergies: () => synergyBadgesHtml({ squads: S.dropships }, true), ship: barracksShip, fleetCards: ship => fleetCardsHtml(true, ship), squadTypes: squadTypeHtml, custom: () => squadCustom, training: () => trainingBarHtml(SNS.ctx(S), true), shipList: shipListHtml, recon: () => reconHtml(SNS.ctx(S)), infoOf: bbInfo, cue: () => goalCue,
 }); }
 window.__uiBubbles = {};   // world3d.js hangs these over the buildings
@@ -5935,7 +5961,7 @@ function renderRaidBottomDeck() {
     const fresh = !S.bcUsed[id] && !R.test;
     const cls = armed ? 'hi-gold' : ready ? (ab.kind === 'good' ? 'hi' : ab.kind === 'emp' ? 'hi-purp' : 'hi-blue') : '';
     const charging = armed && sig < cost;   // armed with Signal short: the card dims and fills toward the cost (16 Dec 2026)
-    const note = charging ? `<span class="nl">ARMED · ${Math.floor(sig)}/${cost} Signal</span><span class="ns">${Math.floor(sig)}/${cost}</span>` : armed ? 'ARMED' : cd > 0 ? `${Math.ceil(cd)}s` : spent ? 'SPENT' : `${cost}<span class="sg"> Signal</span>${cost > ab.cost ? ' ▲' : ''}`;
+    const note = charging ? `<span class="nl">ARMED · ${Math.floor(sig)}/${cost} Signal</span><span class="ns">${Math.floor(sig)}/${cost}</span>` : armed ? 'ARMED' : cd > 0 ? `${Math.ceil(cd)}s` : spent ? 'SPENT' : !cost ? 'FREE' : `${cost}<span class="sg"> Signal</span>${cost > ab.cost ? ' ▲' : ''}`;
     return `<button class="cmd-btn bc-btn ${cls}${ready && !armed ? ' bc-ready' : ''}${armed ? ' bc-armed' : ''}${charging ? ' bc-charging' : ''}${now - (bcDenyAt[id] || -1e9) < 450 ? ' bc-deny' : ''}${fresh ? ' bc-new' : ''}${cue && cue.id === id ? ' bc-cue' : ''}" data-act="bc_arm" data-id="${id}" ${ready || armed || spent ? '' : 'disabled'} title="${esc(ab.name + ': ' + ab.desc + (ab.step ? ` Each use in a raid adds ${ab.step} to its price.` : '') + (spent ? ` Spent for this raid: it now costs ${cost} Signal and the Lantern holds ${maxSig}.` : cost > ab.cost ? ` Costs ${cost} Signal now (first use ${ab.cost}).` : '') + (fresh ? ' New: fire it once to clear the mark.' : ''))}" style="${spent ? 'opacity:.45;' : ''}--cd:${cd > 0 ? (cd / ab.cd).toFixed(2) : 0};${charging ? `animation-delay:-${((performance.now() % 1000) / 1000).toFixed(2)}s` : pulsePhase()}">
       <span class="hk">${ab.hk}</span>${fresh ? '<span class="bc-newtag">NEW</span>' : ''}${ico(ab.icon)}<span class="lbl">${esc(ab.name)}</span><span class="lbl-s">${esc(BC_SHORT[id] || ab.name)}</span>
       <span class="cmini" style="color:${ready ? '#a7f3d0' : charging ? '#fde68a' : '#94a3b8'}">${note}</span>${charging ? `<i class="bc-fill" style="--chg:${(Math.floor(Math.max(0, Math.min(1, sig / cost)) * 20) / 20).toFixed(2)}"></i>` : ''}
@@ -6489,7 +6515,7 @@ function stripPanelHtml() {
   if (!I.active.length && !I.queue.length) return '';
   const nm = q => q.kind === 'build' ? 'a new Dropship' : `${esc((S.dropships.find(d => d.id === q.shipId) || {}).name || 'a ship')} refit`;
   const act = I.active.map(d => `<b>${esc(shortShip(d))}</b>: <span data-jt="${esc(d.id)}" data-full="1">${esc(jobLine(d))}</span>`).join(' · ');
-  const wait = I.queue.map((q, i) => `<span class="strip-q">${nm(q)}${q.wait ? ' (waits until you can pay)' : ''} <button class="btn" data-act="strip_cancel_q" data-i="${i}" aria-label="Cancel" style="min-height:var(--tap);padding:0 7px">✕</button></span>`).join(' ');
+  const wait = I.queue.map((q, i) => `<span class="strip-q">${nm(q)}${q.wait ? ' (waits until you can pay)' : I.full ? ' (waits for a Hauler)' : ''} <button class="btn" data-act="strip_cancel_q" data-i="${i}" aria-label="Cancel" style="min-height:var(--tap);padding:0 7px">✕</button></span>`).join(' ');
   return `<div class="strip-note small">${act || 'Waiting for the strip.'}${wait ? ` <span class="mute">· Queued (${I.room} free):</span> ${wait}` : ''}</div>`;
 }
 function seatUpTxt(ds) { const l = ds.lvl || 1, g = Math.max(1, ((SNS.SHIP_SEATS || [])[l + 1] || 0) - ((SNS.SHIP_SEATS || [])[l] || 0)); return `+${g} seat${g === 1 ? '' : 's'}`; }
@@ -6537,7 +6563,7 @@ function shipListHtml() {
 function shipUpPlan() {
   const left = Object.assign({}, S.res), cost = {}, total = {}, ids = [];
   let n = 0, all = 0;
-  const st = SNS.stripInfo(S), places = Math.max(0, SNS.STRIP_TUNE.slots - st.active.length) + Math.max(0, st.room);   // free bays and places in the line
+  const places = SNS.stripInfo(S).places;   // one for each free Hauler, but one Hauler stays on the lodes when it can (1.1.2)
   const ups = S.dropships.filter(d => !SNS.shipRefitBlock(S, d) && SNS.dropshipUpgradeCost(d)).map(d => ({ id: d.id, c: SNS.dropshipUpgradeCost(d) })).sort((a, b) => costSum(a.c) - costSum(b.c));
   for (const { id, c } of ups) {
     all++;
@@ -6811,7 +6837,7 @@ const PIPE_WHAT = {
   grid: 'More Power and more Data',
   decoder: 'More raid loot and Data',
   press: 'More Salvage, a faster Lantern Array',
-  array: 'Faster charging, more maximum Signal',
+  array: 'Faster charging, harder Spikes and Barrages',
 };
 const PIPE_LANE = {
   alloy: ['alloy', 'Alloy → stronger squads', 'Haulers → Smelter → Squad Drill'],
@@ -6829,7 +6855,7 @@ function engGives(id) {
     case 'drill': return `+${pc}% squad HP & damage`;
     case 'decoder': return `+${pc}% raid loot & Data`;
     case 'press': return `+${pc}% Salvage`;
-    case 'array': return `+${pc}% Lantern charging · +${Math.floor(l / 5)} maximum Signal`;
+    case 'array': return `+${pc}% Lantern charging · ${strikeTxt(l)} Spike and Barrage damage · +${Math.floor(l / 5)} maximum Signal`;
   }
   return '';
 }
@@ -8032,10 +8058,10 @@ function sHandover() {
   </div></div>`;
 }
 function dualCoreHtml(v) {
-  const d = v.dual, fwName = id => (SNS.BUILDS && SNS.BUILDS[id] && SNS.BUILDS[id].name) || id;
+  const d = v.dual, fwName = id => (SNS.BUILDS && SNS.BUILDS[id] && SNS.BUILDS[id].name) || id, sec = d.options.find(o => o.id === d.secondary && !o.primary), own = sec && window.SNS_INTERCONNECT.FIRMWARE[sec.id].ruleText;
   return `<div class="db-ctl" role="group" aria-label="Second firmware"><span class="mute small">Second firmware (60%): your Rollback firmware is ${esc(fwName(d.primary))} at 100%.</span>
     <button class="btn sm${d.secondary ? '' : ' primary'}" data-act="cl_fw" data-id="" aria-pressed="${!d.secondary}">None</button>${d.options.map(o => `<button class="btn sm${d.secondary === o.id ? ' primary' : ''}" data-act="cl_fw" data-id="${o.id}" ${o.primary ? 'disabled title="Already your main firmware"' : ''} aria-pressed="${d.secondary === o.id}">${esc(o.name)}</button>`).join('')}</div>
-    ${d.secondary && SNS.BUILDS && SNS.BUILDS[d.secondary] ? `<div class="small mute">${esc(SNS.BUILDS[d.secondary].name)}: ${esc(SNS.BUILDS[d.secondary].desc)} Every number counts at 60%.</div>` : ''}`;
+    ${sec ? `<div class="small mute"><b>${esc(sec.name)} as the second firmware:</b> ${esc(sec.effects.join('. '))}.${own ? ` ${esc(own)} only comes with it as your Rollback firmware.` : ''}</div>` : ''}`;
 }
 function sCarrier() {
   const v = SNS.w5call('carrierView', S);
@@ -8132,7 +8158,7 @@ const HELP = [
     <li><b>Squad Drill</b>: +4.5% squad HP & damage per level.</li>
     <li><b>Signal Decoder</b>: +12% raid loot & Data per level.</li>
     <li><b>Scrap Press</b> (fed by the Squad Drill and Decoder levels): +12% Salvage per level.</li>
-    <li><b>Lantern Array</b> (fed by the Scrap Press): +4% Lantern charging per level and +1 maximum Signal every 5 levels.</li></ul>
+    <li><b>Lantern Array</b> (fed by the Scrap Press): +4% Lantern charging and ${strikeTxt(1)} Spike and Barrage damage per level, and +1 maximum Signal every 5 levels. Past Lv.${SNS.BCAST_ARRAY.full} a level adds ${+(SNS.BCAST_ARRAY.late * 100).toFixed(1)}% damage, up to +${Math.round(SNS.BCAST_ARRAY.max * 100)}% in all. It is the level of the Lantern over your Dropship Strip.</li></ul>
     <p><b>Tuning</b>: pick an engine on the Pipeline screen to upgrade it. <b>Throughput</b> (from Lv.3) fills it faster, <b>Catalysis</b> (Lv.5) strengthens every fuel boost, and <b>Amplifier</b> (Lv.10) raises the bonus each level gives. Tuning resets on Rollback.</p>
     <p><b>Fuel</b> (Catalyst, Coolant, Training Gear, Data Pack) gives an <b>instant permanent bonus</b> and fills its engine faster. The Workshop's <b>Auto-Feeder</b> adds fuel for you.</p>` },
   { k: 'resources', icon: 'alloy', t: 'What each resource is', b: () => `<ul class="help-res">${Object.entries(window.SNS_GUIDE_TEXT.res).map(([k, t]) => `<li>${ico(k)} ${esc(t)}</li>`).join('')}</ul>` },
@@ -8299,8 +8325,9 @@ const HELP = [
     <p>${offlineRuleText()} A report shows what happened when you return.</p>` },
   { k: 'command', icon: 'dp', t: 'Rollback & Doctrine', b: () => `
     <p><b>Firmware Rollback</b> restarts the campaign and measures the whole run. <b>Signal Nodes</b> give the XP; building and Pipeline levels, research, your Haulers and peak output, the time the run has lasted and a few other things multiply it. The XP fills your <b>Rollback Rank</b>, which is never lost, and every Rank adds to Alloy and Power, Data and research speed, squad attack and health, Rollback XP, and Salvage and loot.</p>
-    <p>A run can roll back once it fills a Rank, or with ${SNS.ROLLBACK_MIN} Signal Nodes online. It pays <b>Doctrine Points</b> (one for each new Rank, plus more from ${SNS.ROLLBACK_MIN} Nodes up), which buy permanent upgrades (Legacy › Doctrine). From ${SNS.ROLLBACK_MIN} Nodes it is a <b>full Rollback</b>: <b>+${Math.round(SNS.ROLLBACK_PER * 100)}% Alloy, Power and Data</b> for good, and some counts unlock milestones. The Firmware that ran gains a level of Mastery.</p>
-    <p>Before you roll back, pick the <b>Firmware</b> for the next run: a specialization such as Siege, Logistics, Swarm, Choir or SIGINT, each with a trade-off.</p>
+    <p>A run can roll back once it fills a Rank, or with ${SNS.ROLLBACK_MIN} Signal Nodes online. It pays <b>Doctrine Points</b> (one for each new Rank, plus more from ${SNS.ROLLBACK_MIN} Nodes up), which buy permanent upgrades (Legacy › Doctrine). From ${SNS.ROLLBACK_MIN} Nodes it is a <b>full Rollback</b>: <b>+${Math.round(SNS.ROLLBACK_PER * 100)}% Alloy, Power and Data</b> for good, and some counts unlock milestones. The Firmware that ran gains Mastery.</p>
+    <p>Before you roll back, pick the <b>Firmware</b> for the next run: one job the whole run is better at. None has a penalty; what you give up is the other jobs. Standard does a little of everything. Some firmwares appear once you have used what they are about.</p>
+    <p>A firmware earns <b>Mastery</b> while it runs. At Mastery Lv 5, 10, 25 and 50 it pays a bonus that stays for good, whichever firmware runs later. One that is far behind your best learns up to ten times as fast, so it pays to change.</p>
     <p><b>Overclock</b> spends Beryl to gain hours of progress at once, limited by the daily Thermal Load. Passive Beryl payouts require elapsed time.</p>` },
   { k: 'controls', icon: 'grid', t: 'Controls', b: () => `
     <table class="help-tbl"><tr><th></th><th>Mouse & keyboard</th><th>Touch</th></tr>
@@ -8322,7 +8349,7 @@ const HELP = [
     <p>This is <b>Signal and Static ${esc(VERSION_TAG)}</b>. Thank you for playing it.</p>
     <p><b>Feedback:</b> press <b>Send feedback</b> at the top of this screen (it is in Settings too). It copies a line with your version and where you are in the game, and opens the comments on the game's itch.io page. Tell me what confused you, what felt slow or unfair, and anything that broke.</p>
     <p><b>Your save</b> ${window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform() ? "lives on this device only. Clearing the app's storage or uninstalling the app erases it" : "lives in this browser only. Clearing the browser's site data erases it"}, so use <b>Settings › Export Save</b> to keep a backup code, and <b>Import Save</b> to carry the campaign to another device or browser.</p>
-    <p>${SNST.available() ? '<b>Play stats:</b> if you said yes on the title screen, the game sends anonymous play stats (raid wins and losses, guide steps, which screens you open, where you stop playing, error reports) to GameAnalytics. Turn them on or off in Settings.' : RELEASE ? 'This build sends no play statistics.' : 'This is the source copy: no play statistics, and the Time Lapse button and dev hooks stay on.'}</p>` },
+    <p>${SNST.available() ? '<b>Play stats:</b> off until you say yes. The title screen asks once, when you come back to play again; the switch is in Settings. With a yes, the game sends anonymous play stats (raid wins and losses, guide steps, which screens you open, where you stop playing, error reports) to GameAnalytics.' : RELEASE ? 'This build sends no play statistics.' : 'This is the source copy: no play statistics, and the Time Lapse button and dev hooks stay on.'}</p>` },
 ];
 // Help prose was written for a mouse: on a touch screen the same sentences say tap
 const TOUCH_COPY = [
@@ -8376,8 +8403,24 @@ function trialsCard() {
 // 6. Command: Firmware Rollback in three columns (ruling 473, 1.0.8): the Firmware, the run's worth, and what a Rank pays.
 // Doctrine, Trials, the Standing Order and Overclock stand under them.
 let rbKeepOpen = false, rbAccOpen = false, rbLiveAt = 0;
-const rbNext = () => (SNS.BUILDS[S._nextBuild] ? S._nextBuild : (S.build || 'baseline'));
-const rbMastery = id => { const e = (S.buildMastery || {})[id]; return Math.max(0, Math.floor((e && typeof e === 'object' ? e.lvl : e) || 0)); };
+const rbNext = () => [S._nextBuild, S.build].find(id => SNS.firmwareOpen(S, id)) || 'baseline';
+const fwInfo = () => window.SNS_INTERCONNECT.firmwareCards(S);   // 1.1.2: every name, number and sentence about firmware comes from the one table
+// The milestones an older save had already earned when it came to 1.1.2 (S.fw.news), firmware by firmware. Told once.
+function fwNewsHtml(N) {
+  const T = window.SNS_INTERCONNECT.FIRMWARE, n = N.earned.length;
+  return `<p>Every firmware now pays the whole account at Mastery Lv 5, 10, 25 and 50, whichever one runs, and none has a penalty any more. Your levels have already earned ${n === 1 ? 'one milestone' : n + ' milestones'}:</p>
+    <ul class="fw-prizes">${N.earned.map(([id, at]) => `<li class="on"><b>${esc(T[id].name)} Lv ${at}</b><span>${esc(upper(T[id].prizes.find(p => p.at === at).text))}</span></li>`).join('')}</ul>
+    ${N.kept ? '<p>What your levels paid before this update is kept as well.</p>' : ''}`;
+}
+const upper = t => t.charAt(0).toUpperCase() + t.slice(1);
+// On opening the game, once the screen is free: for a player who has rolled back before. Anyone else meets it on the Rollback screen.
+function fwNewsNotice() {
+  const N = S && S.fw && S.fw.news; if (!N || !(N.earned || []).length || !((S.rollbacks || 0) > 0 || (S.rbRank || 0) > 0)) return;
+  if (awayRunning || S.raid || splashUp() || $('modal').innerHTML.trim()) { setTimeout(fwNewsNotice, 1500); return; }
+  S.fw.news = null; save();
+  modal(`<h2>${ico('dp')} Your Firmware Mastery pays out</h2><div class="fw-news">${fwNewsHtml(N)}</div>
+    <div class="row" style="gap:8px;justify-content:flex-end"><button class="btn" data-act="screen" data-s="command" data-close="1">Open Rollback</button><button class="btn primary" data-act="closemodal">Got it</button></div>`, 'notice-box');
+}
 const rbClock = secs => { const n = Math.max(0, Math.floor(secs)); return [Math.floor(n / 3600), Math.floor(n / 60) % 60, n % 60].map(x => String(x).padStart(2, '0')).join(':'); };
 const rbPct = v => '+' + (Math.round(v * 1000) / 10) + '%';
 // every number on the screen that moves while the run goes on, by the name of the element that shows it
@@ -8393,13 +8436,13 @@ function rbVals(F) {
     rb_research_d: `${P.research.research} level${P.research.research === 1 ? '' : 's'}`, rb_research: x(P.research),
     rb_economy_d: `${fmt(P.economy.haulers)} Haulers · peak ${fmt(P.economy.peak)}/s`, rb_economy: x(P.economy),
     rb_time_d: rbClock(P.time.secs), rb_time: x(P.time),
-    rb_other_d: `Rank ${rbPct(P.other.rankPct)} · Doctrine ${P.other.doctrine} · Medals ${P.other.medals} · Systems ${P.other.systems}`, rb_other: x(P.other),
+    rb_other_d: `Rank ${rbPct(P.other.rankPct)} · Doctrine ${P.other.doctrine} · Medals ${P.other.medals} · Systems ${P.other.systems}${P.other.mastery ? ` · Mastery ${rbPct(P.other.mastery)}` : ''}`, rb_other: x(P.other),
     rb_total: `+${fmt(F.xp)} XP · +${F.ok ? F.dp : 0} DP`,
   };
 }
 // [solid, striped]: once a Rank is already earned, the striped bar is the way to the one after it
 const rbBars = F => (F.ranks ? [0, F.after.xp / F.after.need] : [F.rankXp / F.need, F.after.xp / F.need]);
-const rbSig = () => { const F = SNS.rbFormula(S); return [F.ok, F.ranks, F.dp, F.dpNodes, rbKeepOpen, rbAccOpen].join(':'); };
+const rbSig = () => { const F = SNS.rbFormula(S), C = fwInfo(); return [F.ok, F.ranks, F.dp, F.dpNodes, rbKeepOpen, rbAccOpen, C.recommended, C.cards.map(x => x.id + x.lvl).join(), C.locked.length, !!(S.fw && S.fw.news)].join(':'); };
 function rbLive() {
   const now = performance.now();
   if (now - rbLiveAt < 500) return;
@@ -8408,6 +8451,37 @@ function rbLive() {
   for (const k in V) setLiveBar(k, 0, V[k]);
   const [held, coming] = rbBars(F);
   setLiveBar('rb_now', held); setLiveBar('rb_next', coming);
+  for (const x of fwInfo().cards) setLiveBar('fw_' + x.id, x.frac, fwXpText(x));
+}
+const fwXpText = x => `${fmt(Math.floor(x.xp))} / ${fmt(x.need)} XP to Lv ${x.lvl + 1}`;
+// A firmware's card on the Rollback screen. Its exact numbers stand right under it while it is the chosen one.
+function fwCardHtml(x, next, rec) {
+  const chips = [x.running ? '<i class="run">Running</i>' : '', rec ? '<i class="rec">Recommended</i>' : '', x.catchUp >= 1.5 && x.why !== 'behind' ? `<i>Mastery fills ${Math.round(x.catchUp * 10) / 10}× as fast</i>` : ''].join('');
+  return `<button type="button" class="fw-card${x.standard ? ' std' : ''}${next === x.id ? ' on' : ''}" data-act="fw_pick" data-id="${x.id}" aria-pressed="${next === x.id}" title="${esc(x.effects.join('. '))}">
+      <span class="rbx-disc">${ico(x.icon)}</span>
+      <span class="fw-hd"><b>${esc(x.name)}</b><small>${esc(x.tag)}</small></span>
+      <span class="rbx-lv">Lv ${x.lvl}</span>
+      <span class="fw-line">${esc(x.line)}</span>
+      <span class="fw-bar" aria-hidden="true"><i data-bar="fw_${x.id}" style="width:${(x.frac * 100).toFixed(2)}%"></i></span>
+      <span class="fw-say${x.why === 'next' ? ' near' : ''}">${esc(x.say)}</span>
+      ${chips ? `<span class="fw-chips">${chips}</span>` : ''}</button>`;
+}
+// The numbers open right under the chosen card and close under the one before. The card that was tapped stays where the finger is.
+function fwStay(id) {
+  const card = () => document.querySelector(`.fw-card[data-id="${id}"]`), was = card(); if (!was) return;
+  const top = e => e.parentElement.getBoundingClientRect().top + e.offsetTop - e.parentElement.offsetTop, y = top(was);   // its place in the list: a card being pressed is drawn a little lower
+  queueMicrotask(() => { const now = card(), box = now && now.closest('.scr-body'); if (box) box.scrollTop += top(now) - y; });   // after the redraw of this tap, before it is painted
+}
+// ... and what the chosen one does, in numbers: this run, its Mastery, and what it pays the account for good
+function fwDetailHtml(x) {
+  return `<div class="rbx-card fw-detail">
+      <div class="rbx-card-h">${ico(x.icon)}<b>${esc(x.name)}</b><span>${x.running ? 'running now' : 'next run'}</span></div>
+      <ul class="fw-eff">${x.effects.map(t => `<li>${esc(t)}</li>`).join('')}</ul>
+      <p class="rbx-dim">${x.slopePct > 0 ? `Mastery Lv ${x.lvl} adds ${esc(x.slope)} while it runs.` : 'Each level of Mastery makes it a little stronger while it runs.'}</p>
+      <h4>Yours for good, whichever firmware runs</h4>
+      <ul class="fw-prizes">${x.prizes.map(p => `<li class="${p.on ? 'on' : ''}"><b>${p.on ? '✓ ' : ''}Lv ${p.at}</b><span>${esc(upper(p.text))}</span></li>`).join('')}</ul>
+      <div class="rbx-chips"><span data-bartxt="fw_${x.id}">${fwXpText(x)}</span>${x.rollbacks ? `<span>${x.rollbacks} Rollback${x.rollbacks === 1 ? '' : 's'} on it</span>` : ''}</div>
+    </div>`;
 }
 const RB_CREST = '<svg class="rbx-rings" viewBox="0 0 120 120" aria-hidden="true"><circle class="r1" cx="60" cy="60" r="55" fill="none" stroke-width="2" stroke-dasharray="44 9 6 9"/><circle class="r2" cx="60" cy="60" r="47" fill="none" stroke-width="1.5" stroke-dasharray="2 7"/><path class="r3" d="M60 3v10M60 107v10M3 60h10M107 60h10" stroke-width="2" fill="none"/></svg>';
 function sCommand(c) {
@@ -8417,19 +8491,13 @@ function sCommand(c) {
   const rb = S.rollbacks || 0, need = SNS.ROLLBACK_MIN;
   const live = k => `<span data-bartxt="${k}">${V[k]}</span>`;
   const bar = (k, frac) => `data-bar="${k}" style="width:${Math.max(0, Math.min(100, frac * 100)).toFixed(2)}%"`;
-  const IC = window.SNS_INTERCONNECT, masteryText = id => (IC && IC.FIRMWARE_MASTERY && IC.FIRMWARE_MASTERY[id] ? IC.FIRMWARE_MASTERY[id].summary.replace(/ per Mastery Lv$/, ' for each level of Mastery') : '');
-
-  const emblems = Object.entries(SNS.BUILDS).map(([id, B]) => `<button type="button" class="rbx-emb${next === id ? ' on' : ''}${run === id ? ' run' : ''}" data-act="fw_pick" data-id="${id}" aria-pressed="${next === id}" title="${esc(B.desc)}">
-      <span class="rbx-disc">${ico(BUILD_KIND[id] || 'cyan')}</span><b>${esc(B.name)}</b><span class="rbx-lv">Lv ${rbMastery(id)}</span></button>`).join('');
+  const fw = fwInfo(), ranNow = fw.cards.find(x => x.id === run), pays = SNS.w5call('rollbackMastery', S, run, true), kept = window.SNS_INTERCONNECT.firmwareKept(S), news = S.fw && S.fw.news && (S.fw.news.earned || []).length ? S.fw.news : null;
   const left = `<section class="rbx-col rbx-fw" aria-label="Firmware">
-    <h3 class="rbx-h">Firmware</h3>
-    <div class="rbx-embs">${emblems}</div>
-    <div class="rbx-card">
-      <div class="rbx-card-h">${ico(BUILD_KIND[next] || 'cyan')}<b>${esc(SNS.BUILDS[next].name)}</b><span>${next === run ? 'running now' : 'next run'}</span></div>
-      <p>${esc(SNS.BUILDS[next].desc)}</p>
-      <div class="rbx-chips"><span>Mastery Lv ${rbMastery(next)}</span><span>${(S.fwLvl || {})[next] || 0} Rollback${((S.fwLvl || {})[next] || 0) === 1 ? '' : 's'} on it</span></div>
-      <p class="rbx-dim">${esc(masteryText(next))}</p>
-    </div>
+    <h3 class="rbx-h">Firmware for the next run</h3>
+    ${fw.waits ? '<p class="rbx-dim">Firmware starts working with your first Rollback. Mastery of Standard already grows.</p>' : ''}
+    ${news ? `<div class="rbx-card fw-news"><b>Your levels pay out</b>${fwNewsHtml(news)}<button type="button" class="btn sm" data-act="fw_news">Got it</button></div>` : ''}
+    <div class="fw-cards">${fw.cards.map(x => fwCardHtml(x, next, fw.recommended === x.id) + (x.id === next ? fwDetailHtml(x) : '')).join('')}</div>
+    ${fw.locked.length ? `<ul class="fw-locked">${fw.locked.map(x => `<li><b>${esc(x.name)}</b> opens when you ${esc(x.text)}.</li>`).join('')}</ul>` : ''}
   </section>`;
 
   const row = (label, detail, value) => `<div class="rbx-row"><span class="rbx-l"><b>${label}</b><small>${live(detail)}</small></span><span class="rbx-v">${live(value)}</span></div>`;
@@ -8475,8 +8543,9 @@ function sCommand(c) {
     </div>
     <div class="rbx-card">
       <b>Firmware Bonus</b>
-      <p>This Rollback raises ${esc(SNS.BUILDS[run].name)} Mastery to Lv ${rbMastery(run) + 1}.</p>
-      <p class="rbx-dim">${esc(masteryText(run))}</p>
+      <p>${pays ? `This Rollback gives ${esc(SNS.BUILDS[run].name)} ${fmt(Math.round(pays.gained))} Mastery XP, as much as half an hour of running it. ${pays.lvl > ranNow.lvl ? `It goes from Lv ${ranNow.lvl} to Lv ${pays.lvl}.` : `It stays at Lv ${ranNow.lvl}.`}` : ''}</p>
+      <p class="rbx-dim">The firmware of a run also earns Mastery all the time. One that is behind your best earns it faster.</p>
+      ${kept.length ? `<p class="rbx-dim"><b>Kept from before 1.1.2, for good:</b> ${esc(kept.join(', '))}.</p>` : ''}
     </div>
     <button type="button" class="rbx-fold" data-act="rb_acc" aria-expanded="${rbAccOpen}"><span>What carries over: full Rollbacks (${rb})</span><i>${rbAccOpen ? '−' : '+'}</i></button>
     ${rbAccOpen ? `<div class="rbx-foldbody">
@@ -11925,7 +11994,8 @@ function act(a, d) {
         }).join('')}</div>`, 'sub-pick-box');
       return;
     }
-    case 'fw_pick': if (SNS.BUILDS[d.id]) S._nextBuild = d.id; break;
+    case 'fw_pick': if (SNS.firmwareOpen(S, d.id)) { fwStay(d.id); S._nextBuild = d.id; } break;
+    case 'fw_news': if (S.fw) S.fw.news = null; save(); break;
     case 'world_tab': {
       worldTab = d.v;
       const list = worldTab === 'proving' ? S.testBases || [] : S.worldBases;
@@ -11965,7 +12035,7 @@ function act(a, d) {
       const plan = shipUpPlan();
       for (const id of plan.ids) if (SNS.upgradeDropship(S, id)) n++;
       if (n) SFX.play('click');
-      toast(n ? n === 1 ? 'The upgrade runs. That ship can raid again when it is done.' : `${n} upgrades run one by one. Each ship can raid again when it is done.` : (() => { const c = S.dropships.filter(x => SNS.dropshipUpgradeCost(x) && !SNS.shipRefitBlock(S, x)).map(x => SNS.dropshipUpgradeCost(x)).sort((a, b) => costSum(a) - costSum(b))[0], m = c ? missingResources(c) : []; return !plan.places ? SNS.STRIP_FULL : m.length ? `Needs ${m.join(' and ')}.` : 'The strip is busy. Wait until the ship is done.'; })());
+      toast(n ? n === 1 ? 'The upgrade runs. That ship can raid again when it is done.' : `${n} upgrades run side by side. Each ship can raid again when it is done.` : (() => { const c = S.dropships.filter(x => SNS.dropshipUpgradeCost(x) && !SNS.shipRefitBlock(S, x)).map(x => SNS.dropshipUpgradeCost(x)).sort((a, b) => costSum(a) - costSum(b))[0], m = c ? missingResources(c) : []; return !plan.places ? SNS.stripInfo(S).full || SNS.STRIP_FULL : m.length ? `Needs ${m.join(' and ')}.` : 'The strip is busy. Wait until the ship is done.'; })());
       break;
     }
     case 'ship_upgrade': {
@@ -11980,7 +12050,7 @@ function act(a, d) {
       if (!SNS.upgradeDropship(S, ship.id, how)) { toast(`${ship.name} could not start its refit.`); break; }
       if (d.fill) berylChipFlash(true);
       SFX.play('click');
-      toast(ship.job ? `${ship.name} is in refit to Lv.${ship.job.toLvl}: ${SNS.fmtSecs(ship.job.total)}. It cannot launch until it is done.` : `${ship.name}: refit queued on the strip. It is paid when it starts.`);
+      toast(ship.job ? `${ship.name} is in refit to Lv.${ship.job.toLvl}: ${SNS.fmtSecs(ship.job.total)}. It cannot launch until it is done.` : `${ship.name}: its refit waits ${SNS.stripInfo(S).full ? 'for a free Hauler' : 'on the strip'}. It is paid when it starts.`);
       break;
     }
     case 'ship_upgrade_beryl': {
@@ -12032,7 +12102,7 @@ function act(a, d) {
       if (d.fill) berylChipFlash(true);
       const ship = SNS.buyDropship(S, d.fill ? { fill: true } : undefined);
       if (!ship) { const why = SNS.stripRefusal(S, 'build', null, d.fill ? { fill: true } : undefined); toast(why && why !== 'Not enough resources.' ? why : `Build Dropship needs ${missingResources(cost).join(' and ')}.`); break; }
-      if (ship.queued) { toast('A new Dropship is queued on the strip. It is paid when it starts.'); break; }
+      if (ship.queued) { toast(`A new Dropship waits ${SNS.stripInfo(S).full ? 'for a free Hauler' : 'on the strip'}. It is paid when it starts.`); break; }
       selShipSlot = ship.slot;
       const pad = SNS.BASE_LANDING_PADS[ship.slot], at = pad && SNS.padPoint ? SNS.padPoint(pad, -2) : pad;   // 2 m behind the pad, toward its ramp
       if (at && window.World) World.focusPoint(at.x, at.z);
@@ -12546,7 +12616,7 @@ function act(a, d) {
       if (confirm !== 'trial_' + d.id) { armTap('trial_' + d.id); break; }
       if (tooSoon()) break;
       confirm = null;
-      { const r = SNS.startTrial(S, d.id, S._nextBuild); if (!r.ok) toast(r.msg); else { sel = null; screen = 'base'; selBase = 'refinery'; toast(`Trial started: ${SNS.TRIALS[d.id].name}. Overwrite ${SNS.TRIALS[d.id].goal} STATIC bases.`); } }
+      { const r = SNS.startTrial(S, d.id, rbNext()); if (!r.ok) toast(r.msg); else { sel = null; screen = 'base'; selBase = 'refinery'; toast(`Trial started: ${SNS.TRIALS[d.id].name}. Overwrite ${SNS.TRIALS[d.id].goal} STATIC bases.`); } }
       break;
     case 'trial_abandon':
       if (confirm !== 'trial_abandon') { armTap('trial_abandon'); break; }
@@ -12561,7 +12631,7 @@ function act(a, d) {
     case 'rollback':
       if (confirm === 'rollback') {
         if (tooSoon()) break;
-        const rb0 = S.rollbacks || 0, g = SNS.rollback(S, S._nextBuild || S.build || 'baseline');
+        const rb0 = S.rollbacks || 0, g = SNS.rollback(S, rbNext());
         confirm = null; sel = null; screen = 'base'; selBase = 'refinery'; rbKeepOpen = rbAccOpen = false;
         if (g) toast(`Rollback complete: +${g} DP. Rollback Rank ${S.rbRank}. Firmware: ${SNS.BUILDS[S.build].name}.`);
         if (g && typeof SFX !== 'undefined') SFX.play('rollback');
@@ -13595,7 +13665,8 @@ function onWorldPick(pick) {
   }
   if (pick.kind === 'vent') {
     if (screen !== 'base' || S.raid) return;
-    if (afterGuide() && (S.activeBase || 'hq') === 'hq' && !buildMode && !moveMode) bbChoose(selBase === 'power' ? null : 'power');
+    const op = SNS.activeOutpost(S), to = op && op.offline ? 'hq' : 'power';   // an occupied outpost's stations are STATIC's: the bar is the outpost's own, open since the visit began, so a tap never shuts it
+    if (afterGuide() && !buildMode && !moveMode) bbChoose(to === 'power' && selBase === to ? null : to);   // home and outposts alike (1.1.2)
     else { ventMeet = true; meetOpen = 'v:vent'; meetKey = ''; }
     return;
   }
@@ -14070,6 +14141,7 @@ function start(hotData) {
     caretState(true); SNS.ensureOutposts(S); S.newLore = S.newLore || []; S.newStage = S.newStage || []; SNS.crewState(S);
   }
   save.starting = false;
+  statsLater = !firstRun && !sessionGoesOn(); sessionMark();
   if (forceSplash || firstRun) {
     beforeBegin = firstRun;
     showSplash(forceSplash && !firstRun);
@@ -14078,6 +14150,8 @@ function start(hotData) {
   } else if (welcomeNeeded()) {
     showWelcome();
   }
+  // the one question about play stats: at the title, over whatever waits (the away card comes when the title goes); never over a fight or the first hello
+  if (!$('splash') && !devHookActive && !canRestoreHot && !battleDue && !S.raid && !welcomeNeeded() && statsAskDue()) showSplash(true);
   bootDone = true; updateTurnGate();
   if (getBillingPlugin()) refreshBillingProducts();
   if (window.claude && window.claude.hot && window.claude.hot.snapshot) window.claude.hot.snapshot(() => S && { ...S, resetStamp: saveStamp });
@@ -14085,6 +14159,7 @@ function start(hotData) {
   if (afterGuide()) selBase = null;   // nothing is chosen until the player taps; in the guide Forward Command is
   renderAll();
   residueMovedNotice();   // once, for a save that still banked Static Residue (the away digest may have said it already)
+  setTimeout(fwNewsNotice, 1500);   // once, for a save from before 1.1.2 whose Mastery had already earned milestones
   setInterval(save, 10000);
   setTimeout(readIdle, 3000);
   if (window.SNS_NOTIFY) window.SNS_NOTIFY.foreground();   // drop what was pending while the app was closed
@@ -14100,6 +14175,7 @@ function start(hotData) {
     if (!S) return;
     if (document.hidden) {
       if (!awayRunning) battleStamp();
+      sessionMark();
       S.last = Date.now();
       S.lastHi = Math.max(S.lastHi || 0, S.last);
       save();
@@ -14117,7 +14193,7 @@ function start(hotData) {
   window.addEventListener('storage', e => {
     if (S && e.key === KEY && e.newValue && readResetStamp(e.newValue) !== saveStamp) reloadAfterReset();
   });
-  window.addEventListener('pagehide', () => { if (!document.hidden && !awayRunning) battleStamp(); save(); });
+  window.addEventListener('pagehide', () => { if (!document.hidden && !awayRunning) battleStamp(); if (!document.hidden) sessionMark(); save(); });
   window.addEventListener('resize', renderTopBar);
   loadCosmetics(); applyPaint();
   // the title picture (#loading) goes when the first 3D picture is whole: World calls SNSBoot.done()

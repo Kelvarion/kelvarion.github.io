@@ -40,40 +40,155 @@
   }
 
   // ---------------------------------------------------------------- constants
-  var FIRMWARE_IDS = ['baseline', 'siege', 'logistics', 'swarm', 'choir', 'sigint'];
-
-  var FIRMWARE_MASTERY = {
+  // ---------------------------------------------------------------- Firmware 2.0 (1.1.2): the ONE table for every firmware
+  // The save ids never change (logistics is shown as Refinery, sigint as Survey). The sim's BUILDS, the Dual-Core list, the picker and
+  // every sentence with a number in it are made from this table, so none of them can say something else than the game does.
+  //   mul, add  what the firmware of the run does, at full strength (a Dual-Core second firmware gets 60% of it)
+  //   rule      a part that only the run's own firmware has, never a second one
+  //   slope     what one level of Mastery adds while this firmware runs
+  //   prizes    what the account gets for good when its Mastery first reaches a level, whatever runs later: mul, add or rule
+  //   icon      the picture ui.js draws (its ico())
+  //   gate      hidden on the Rollback screen until the player has used what it is about
+  var FW_TIERS = [5, 10, 25, 50];
+  var FIRMWARE = {
     baseline: {
-      id: 'baseline', name: 'Baseline', icon: 'firmware',
-      per: { globalXp: 0.03, alloy: 0.02, power: 0.02 },
-      summary: '+3% cross-system XP, +2% Alloy & Power per Mastery Lv',
-    },
-    siege: {
-      id: 'siege', name: 'Siege', icon: 'strike',
-      per: { dmg: 0.04, chamberSpeed: 0.03 },
-      summary: '+4% Squad Damage, +3% Calibration Chamber fill speed per Mastery Lv',
+      id: 'baseline', name: 'Standard', icon: 'cyan', tag: 'No specialty',
+      line: 'A little more of everything.', job: 'do a bit of everything',
+      mul: [['alloy', 1.08], ['power', 1.08], ['dmg', 1.08], ['hp', 1.08]], add: [],
+      slope: { per: 0.004, keys: ['dmg', 'hp'] },
+      prizes: [
+        { at: 5, text: '+3% Alloy and Power on every run', mul: [['alloy', 1.03], ['power', 1.03]] },
+        { at: 10, text: '+3% squad HP on every run', mul: [['hp', 1.03]] },
+        { at: 25, text: '+1% Rollback XP from every run', rule: { rbXp: 0.01 } },
+        { at: 50, text: 'every run starts with the Ore Smelter at Lv 5', rule: { smelterLv: 5 } },
+      ],
     },
     logistics: {
-      id: 'logistics', name: 'Logistics', icon: 'alloy',
-      per: { alloy: 0.04, power: 0.04, workshopAccel: 0.03 },
-      summary: '+4% Alloy & Power, +3% Workshop tier acceleration per Mastery Lv',
+      id: 'logistics', name: 'Refinery', icon: 'alloy', tag: 'Economy',
+      line: 'More Alloy and Power. Troops and Haulers are made faster.', job: 'fill the yard and outbuild them',
+      mul: [['alloy', 1.25], ['power', 1.25], ['build', 1.15], ['fuel', 1.20]], add: [],
+      slope: { per: 0.005, keys: ['alloy', 'power'] },
+      prizes: [
+        { at: 5, text: '+3% Alloy and Power on every run', mul: [['alloy', 1.03], ['power', 1.03]] },
+        { at: 10, text: '+10% to every fuel boost on every run', mul: [['fuel', 1.10]] },
+        { at: 25, text: 'Haulers are built 10% faster on every run', mul: [['haulerBuild', 1.10]] },
+        { at: 50, text: '2 more Haulers at the start of every run', rule: { startHaulers: 2 } },
+      ],
     },
-    swarm: {
-      id: 'swarm', name: 'Swarm', icon: 'foundry',
-      per: { stripSpeed: 0.04, expedSpeed: 0.03, build: 0.03 },
-      summary: '+4% Dropship Strip speed, +3% Expedition & Training speed per Mastery Lv',
+    siege: {
+      id: 'siege', name: 'Siege', icon: 'strike', tag: 'Ground push',
+      line: 'Structures take more. Breakers hit harder.', job: 'crack structures',
+      mul: [['dmg', 1.15], ['breaker', 1.25], ['struct', 1.30]], add: [],
+      slope: { per: 0.004, keys: ['struct'] },
+      prizes: [
+        { at: 5, text: '+3% squad damage on every run', mul: [['dmg', 1.03]] },
+        { at: 10, text: '+5% squad damage against structures on every run', mul: [['struct', 1.05]] },
+        { at: 25, text: '+5% Breaker damage on every run', mul: [['breaker', 1.05]] },
+        { at: 50, text: 'the Dropships you start a run with have 2 veteran stars', rule: { startVets: 2 } },
+      ],
     },
     choir: {
-      id: 'choir', name: 'Choir', icon: 'mast',
-      per: { signal: 0.04, chargeSpeed: 0.04 },
-      summary: '+4% Lantern charging, +4% Intercept Signal Charge speed per Mastery Lv',
+      id: 'choir', name: 'Choir', icon: 'mast', tag: 'Lantern casts',
+      line: 'The Lantern fills faster. Broadcasts cost less, and Spike and Barrage hit harder.', job: 'win with the Lantern',
+      mul: [['signal', 1.30], ['bcCost', 0.80], ['bcDmg', 1.25]], add: [['signalCap', 3]],
+      slope: { per: 0.004, keys: ['signal'] },
+      prizes: [
+        { at: 5, text: '+3% Lantern charging on every run', mul: [['signal', 1.03]] },
+        { at: 10, text: '+1 maximum Signal on every run', add: [['signalCap', 1]] },
+        { at: 25, text: 'Spike costs 1 less Signal on every run', add: [['spikeCut', 1]] },
+        { at: 50, text: 'the first broadcast of every raid is free', rule: { freeCast: 1 } },
+      ],
+    },
+    swarm: {
+      id: 'swarm', name: 'Swarm', icon: 'scrapper', tag: 'Breakers and Wisps',
+      line: 'Breakers and Wisps are cheaper and train faster. EMP hits harder.', job: 'flood them with Breakers and Wisps',
+      mul: [['cost_scrapper', 0.75], ['cost_wisp', 0.60], ['train_scrapper', 0.70], ['train_wisp', 0.70], ['dmg_emp', 1.30]], add: [],
+      slope: { per: 0.004, keys: ['dmg_emp'] },
+      prizes: [
+        { at: 5, text: '+3% EMP damage on every run', mul: [['dmg_emp', 1.03]] },
+        { at: 10, text: 'Wisps cost 10% less on every run', mul: [['cost_wisp', 0.90]] },
+        { at: 25, text: 'Breakers cost 10% less on every run', mul: [['cost_scrapper', 0.90]] },
+        { at: 50, text: 'Redaction Flak hurts your Wisps a quarter less on every run', rule: { wispFlak: 0.75 } },
+      ],
+      gate: { text: 'train a Wisp', why: 'you have Wisps now',
+        open: function (s) { return safePos(s.built && s.built.wisp) > 0 || safePos(s.research && s.research.unlock_wisp) > 0; } },
     },
     sigint: {
-      id: 'sigint', name: 'SIGINT', icon: 'data',
-      per: { data: 0.05, researchSpeed: 0.04, armoryLuck: 0.04 },
-      summary: '+5% Data, +4% Research speed & Armory rarity luck per Mastery Lv',
+      id: 'sigint', name: 'Survey', icon: 'data', tag: 'Recon and Data',
+      line: 'More Data. Recon flights are shorter and bring back more.', job: 'send flights and bank Data',
+      mul: [['data', 1.35], ['reconTime', 0.80], ['recon', 1.25]], add: [], rule: { overwriteCopy: 1 }, ruleText: '+1 Intercept from every base you overwrite',
+      slope: { per: 0.005, keys: ['data'] },
+      prizes: [
+        { at: 5, text: '+3% Data on every run', mul: [['data', 1.03]] },
+        { at: 10, text: '+10% Recon rewards on every run', mul: [['recon', 1.10]] },
+        { at: 25, text: '1 Decode Charge from every Rollback', rule: { rollbackCharge: 1 } },
+        { at: 50, text: '+1 Intercept from every Expedition', rule: { expedCopy: 1 } },
+      ],
+      gate: { text: 'send a Recon flight or an Expedition', why: 'you have sent crews out to look',
+        open: function (s) { return safePos(s.life && s.life.recon) > 0 || safePos(s.life && s.life.expeditions) > 0; } },
     },
   };
+  var FIRMWARE_IDS = Object.keys(FIRMWARE);
+  var ALL_PRIZES = [];   // every prize of the table in one list, in its order
+  FIRMWARE_IDS.forEach(function (id) { FIRMWARE[id].prizes.forEach(function (p) { p.id = id; p.name = FIRMWARE[id].name; ALL_PRIZES.push(p); }); });
+  var FUEL_PRIZES = ALL_PRIZES.filter(function (p) { return (p.mul || []).some(function (r) { return r[0] === 'fuel'; }); });
+  // the same words for the same number everywhere: [how it is said, what it is]
+  var FW_WORDS = {
+    alloy: ['more', 'Alloy'], power: ['more', 'Power'], data: ['more', 'Data'], dmg: ['more', 'squad damage'], hp: ['more', 'squad HP'],
+    build: ['more', 'training speed, Haulers too'], fuel: ['fuel', 'every fuel boost'], breaker: ['more', 'Breaker damage'],
+    struct: ['more', 'squad damage against structures'], signal: ['more', 'Lantern charging'], bcDmg: ['more', 'Spike and Barrage damage'],
+    dmg_emp: ['more', 'EMP damage'], recon: ['more', 'Recon rewards'], bcCost: ['cast', ''], reconTime: ['short', ''],
+    cost_scrapper: ['cost', 'Breakers'], cost_wisp: ['cost', 'Wisps'], train_scrapper: ['train', 'Breakers'], train_wisp: ['train', 'Wisps'],
+    signalCap: ['cap', 'maximum Signal'], haulerBuild: ['more', 'Hauler build speed'], salvage: ['more', 'Salvage'],
+    researchSpeed: ['more', 'research speed'], armoryLuck: ['more', 'Armory luck'],
+  };
+  function andList(a) { return a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1]; }
+  function pctText(x) { return String(Math.round(x * 1000) / 10); }
+  // [['alloy', 1.25], ['power', 1.25]] -> ['+25% Alloy and Power']: neighbors that say the same number in the same way share a sentence
+  function firmwareWords(mul, add) {
+    var out = [], rows = (mul || []).map(function (r) { return [r[0], r[1], 0]; }).concat((add || []).map(function (r) { return [r[0], r[1], 1]; }));
+    for (var i = 0; i < rows.length; i++) {
+      var w = FW_WORDS[rows[i][0]], names = [];
+      if (!w) continue;
+      var j = i;
+      for (; j < rows.length; j++) { var w2 = FW_WORDS[rows[j][0]]; if (!w2 || w2[0] !== w[0] || rows[j][1] !== rows[i][1] || rows[j][2] !== rows[i][2]) break; names.push(w2[1]); }
+      var v = rows[i][1], up = pctText(v - 1), down = pctText(1 - v), who = andList(names);
+      out.push(w[0] === 'more' ? '+' + up + '% ' + who : w[0] === 'fuel' ? '+' + up + '% to ' + who : w[0] === 'cast' ? 'Broadcasts cost ' + down + '% less Signal'
+        : w[0] === 'short' ? 'Recon flights are ' + down + '% shorter' : w[0] === 'cost' ? who + ' cost ' + down + '% less' : w[0] === 'train' ? who + ' train in ' + down + '% less time' : '+' + v + ' ' + who);
+      i = j - 1;
+    }
+    return out;
+  }
+  var FW_SECOND = 0.6;   // the Dual-Core Firmware law: how much of its effect a second firmware gives
+  function firmwareAt(id, share) {
+    var F = FIRMWARE[id], k = share == null ? 1 : share;
+    if (!F) return { mul: [], add: [] };
+    return { mul: F.mul.map(function (r) { return [r[0], k === 1 ? r[1] : 1 + k * (r[1] - 1)]; }), add: F.add.map(function (r) { return [r[0], k === 1 ? r[1] : Math.round(k * r[1])]; }) };
+  }
+  // what the card of a firmware says, in full: every number it changes this run
+  function firmwareEffects(id, share) {
+    var F = FIRMWARE[id]; if (!F) return [];
+    var a = firmwareAt(id, share), out = firmwareWords(a.mul, a.add);
+    if (F.ruleText && (share == null || share === 1)) out.push(F.ruleText);
+    return out;
+  }
+  function firmwareDesc(id) { return firmwareEffects(id).map(function (t) { return t + '.'; }).join(' '); }
+
+  // What a level of Mastery paid the whole account up to 1.1.1. Nothing pays this any more: the milestones above replaced it. It stays here for one
+  // thing, counting once what an older save was getting, so that no total of that save goes down (migrateFirmware). The old table also named Crew XP,
+  // Chamber, Workshop, Strip, Expedition and Intercept Charge speed: the sim never read those (wave5_bridge.js rates()), so there is nothing to keep.
+  var FW_OLD_PER = {
+    baseline: { alloy: 0.02, power: 0.02 },
+    siege: { dmg: 0.04 },
+    logistics: { alloy: 0.04, power: 0.04 },
+    swarm: { build: 0.03 },
+    choir: { signal: 0.04 },
+    sigint: { data: 0.05, researchSpeed: 0.04, armoryLuck: 0.04 },
+  };
+  var FW_ECON = ['alloy', 'power', 'data', 'salvage'];
+  var FW_KEPT = ['alloy', 'power', 'data', 'salvage', 'dmg', 'build', 'signal', 'researchSpeed', 'armoryLuck'];
+  var FW_STATS = FW_KEPT.concat(['globalXp', 'chamberSpeed', 'workshopAccel', 'stripSpeed', 'expedSpeed', 'chargeSpeed']);   // what computeInterconnect multiplies with
+  var FW_KEEP_OLD = true;   // false: an older save gets the milestones and nothing of what its levels paid before
 
   var SUB_IDS = ['quartermaster', 'forgemaster', 'vanguard', 'lookout', 'archivist', 'cantor'];
   var SLOT_IDS = ['extraction', 'foundry', 'strike', 'recon', 'research', 'lantern'];
@@ -212,14 +327,14 @@
       name: 'Firmware Polymath',
       icon: 'firmware',
       systems: ['firmware', 'rollback', 'subs'],
-      desc: 'Master 3 different Firmwares to Lv.2+, complete 2 Rollbacks, and reach Total Crew Level 15.',
+      desc: 'Bring 3 different Firmwares to Mastery Lv.5, complete 2 Rollbacks, and reach Total Crew Level 15.',
       check: function (s) {
         var bm = s && s.buildMastery || {};
         var mastered = 0;
         for (var i = 0; i < FIRMWARE_IDS.length; i++) {
           var entry = bm[FIRMWARE_IDS[i]];
           var lv = typeof entry === 'number' ? entry : safePos(entry && entry.lvl);
-          if (lv >= 2) mastered++;
+          if (lv >= FW_TIERS[0]) mastered++;
         }
         return mastered >= 3 && safePos(s && s.rollbacks) >= 2 && totalSubLevel(s) >= 15;
       },
@@ -306,11 +421,10 @@
     { from: 'intercepts', to: 'pipeline', label: 'Timed & Perm Pipeline Surge',        stat: 'pipelineOutput' },
     { from: 'intercepts', to: 'galaxy',   label: 'Alien Counter-Damage & Intel',       stat: 'alienCounterDmg' },
 
-    // Firmware Mastery outputs (4)
-    { from: 'firmware', to: 'chambers',   label: 'Siege Chamber Fill Speed',   stat: 'chamberSpeed' },
-    { from: 'firmware', to: 'exped',      label: 'Swarm Expedition Speed',     stat: 'expedSpeed' },
-    { from: 'firmware', to: 'intercepts', label: 'Choir Charge Speed',         stat: 'chargeSpeed' },
-    { from: 'firmware', to: 'research',   label: 'SIGINT Decrypt Speed',       stat: 'researchSpeed' },
+    // Firmware outputs (3): what the run's firmware and the account milestones change
+    { from: 'firmware', to: 'pipeline',   label: 'Alloy, Power, Data & Fuel Boosts', stat: 'firmwareOutput' },
+    { from: 'firmware', to: 'fleet',      label: 'Squad Damage, HP & Troop Costs',   stat: 'firmwareCombat' },
+    { from: 'firmware', to: 'intercepts', label: 'Survey: Extra Intercepts',         stat: 'firmwareIntercepts' },
 
     // Subroutine Crew outputs (4)
     { from: 'subs', to: 'exped',    label: 'Expedition Crew Power',  stat: 'expedPowerMul' },
@@ -442,6 +556,7 @@
         raw.bestDepth = Math.max(0, Math.floor(safePos(raw.bestDepth)));
       }
     }
+    ensureFirmware(s);
 
     // 2. Crew Loadout Presets (3 one-tap slots)
     if (!s.crewLoadouts || typeof s.crewLoadouts !== 'object' || Array.isArray(s.crewLoadouts)) {
@@ -586,17 +701,137 @@
     return sum;
   }
 
-  // ---------------------------------------------------------------- 1. Firmware Mastery + Catch-Up Speed
+  // ---------------------------------------------------------------- 1. Firmware: Mastery, milestones, gates
+  function fwLevel(s, id) { var e = s && s.buildMastery && s.buildMastery[id]; return Math.max(0, Math.floor(safePos(typeof e === 'number' ? e : e && e.lvl))); }
+  function fwTier(lvl) { var t = 0; for (var i = 0; i < FW_TIERS.length; i++) if (lvl >= FW_TIERS[i]) t = FW_TIERS[i]; return t; }
+  // s.fw, additive and kept through a Rollback: { v, ms: { id: highest milestone reached }, kept: { stat: factor }, open: { id: 1 }, opened: [ids to announce], news }
+  // Made once for a save from before 1.1.2. Its Mastery becomes the higher of the two levels it had (never their sum), XP and the count of Rollbacks stay as they
+  // were, the milestones its levels already reach are its own at once, and what the old levels paid stays as a fixed factor that never grows again.
+  var FW_VERSION = 2;
+  function ensureFirmware(s) {
+    var fw = s.fw, i, id;
+    if (!fw || typeof fw !== 'object' || Array.isArray(fw) || fw.v !== FW_VERSION) fw = migrateFirmware(s);
+    if (!fw.ms || typeof fw.ms !== 'object') fw.ms = {};
+    if (!fw.kept || typeof fw.kept !== 'object') fw.kept = {};
+    if (!fw.open || typeof fw.open !== 'object') fw.open = {};
+    if (!Array.isArray(fw.opened)) fw.opened = [];
+    for (i = 0; i < FIRMWARE_IDS.length; i++) {
+      id = FIRMWARE_IDS[i];
+      var at = fwTier(fwLevel(s, id)), F = FIRMWARE[id];
+      if (at > safePos(fw.ms[id])) fw.ms[id] = at;
+      if (F.gate && !fw.open[id] && (firmwareUsed(s, id) || F.gate.open(s))) { fw.open[id] = 1; fw.opened.push(id); }
+    }
+    return fw;
+  }
+  // a firmware the player has put anything into never hides
+  function firmwareUsed(s, id) {
+    var e = s.buildMastery && s.buildMastery[id], c = s.endgame && s.endgame.carrier;
+    return fwLevel(s, id) > 0 || safePos(e && e.xp) > 0 || safePos(s.fwLvl && s.fwLvl[id]) > 0 || s.build === id || !!(c && c.secondaryFirmware === id);
+  }
+  function migrateFirmware(s) {
+    var fw = s.fw = { v: FW_VERSION, ms: {}, kept: {}, open: {}, opened: [], news: null }, earned = [], i, k, id, old = {}, count = 0;
+    for (k = 0; k < FW_KEPT.length; k++) old[FW_KEPT[k]] = 1;
+    for (i = 0; i < FIRMWARE_IDS.length; i++) {
+      id = FIRMWARE_IDS[i];
+      var lv = fwLevel(s, id), e = s.buildMastery && s.buildMastery[id], best = Math.max(lv, Math.floor(safePos(s.fwLvl && s.fwLvl[id])));
+      if (lv > 0) { count++; for (k in FW_OLD_PER[id]) old[k] += softLogScale(lv, FW_OLD_PER[id][k], 80); }
+      if (e && typeof e === 'object') e.lvl = best;
+      fw.ms[id] = fwTier(best);
+      for (k = 0; k < FW_TIERS.length; k++) if (best >= FW_TIERS[k]) earned.push([id, FW_TIERS[k]]);
+      if (FIRMWARE[id].gate && (firmwareUsed(s, id) || FIRMWARE[id].gate.open(s))) fw.open[id] = 1;   // silently: this player has known it all along
+    }
+    for (k = 0; k < FW_ECON.length; k++) old[FW_ECON[k]] *= 1 + count * 0.05;   // what each firmware touched once used to add to the four resources
+    if (FW_KEEP_OLD) {
+      var now = accountMuls(s), wide = breadthOf(s);
+      for (k in old) { var had = old[k] / ((now[k] || 1) * (FW_ECON.indexOf(k) >= 0 ? wide : 1)); if (had > 1.0005) fw.kept[k] = Math.round(had * 1e4) / 1e4; }
+    }
+    var c = s.endgame && s.endgame.carrier, sec = c && c.secondaryFirmware, cleared = null;
+    if (sec && !FIRMWARE[sec]) { c.secondaryFirmware = null; cleared = String(sec).slice(0, 24); }
+    if (earned.length || cleared) fw.news = { earned: earned, kept: Object.keys(fw.kept).length > 0, cleared: cleared };
+    return fw;
+  }
+  // the prizes this account has, in the table's order: [{ id, name, at, text, mul, add, rule }]
+  function claimedPrizes(s, list) {
+    var ms = s && s.fw && s.fw.ms || {};
+    return (list || ALL_PRIZES).filter(function (p) { return p.at <= (ms[p.id] || 0); });
+  }
+  function accountMuls(s, list) {
+    var out = {};
+    claimedPrizes(s, list).forEach(function (p) { (p.mul || []).forEach(function (r) { out[r[0]] = (out[r[0]] || 1) * r[1]; }); });
+    return out;
+  }
+  // for the readers that run many times a second: the full repair only when the save has no firmware record yet
+  function fwReady(s) { if (!(s.fw && s.fw.v === FW_VERSION && s.fw.ms && s.buildMastery)) ensureInterconnect(s); }
+  // the milestones as rows for computeMods: [[key, factor, label]]
+  function firmwareAccount(s) {
+    fwReady(s);
+    var mul = [], add = [];
+    claimedPrizes(s).forEach(function (p) {
+      var label = 'Mastery: ' + p.name + ' Lv ' + p.at;
+      (p.mul || []).forEach(function (r) { mul.push([r[0], r[1], label]); });
+      (p.add || []).forEach(function (r) { add.push([r[0], r[1], label]); });
+    });
+    return { mul: mul, add: add };
+  }
+  // the sum of one rule over the prizes the account has (0 when it has none)
+  function firmwareRule(s, name) {
+    if (!s) return 0;
+    fwReady(s);
+    return claimedPrizes(s).reduce(function (a, p) { return a + safePos(p.rule && p.rule[name]); }, 0);
+  }
+  // A bigger share of its own milestone makes coming back to a firmware worth it: its slope grows with the milestone it has reached
+  function firmwareSlope(s, id) {
+    var F = FIRMWARE[id]; if (!F) return 1;
+    var at = safePos(s && s.fw && s.fw.ms && s.fw.ms[id]), res = at >= 50 ? 1.75 : at >= 25 ? 1.5 : at >= 10 ? 1.25 : 1;
+    return 1 + softLogScale(fwLevel(s, id), F.slope.per * res, 80);
+  }
+  // The first life has no firmware yet: Standard starts with the first Rollback, so a first life takes as long as it did before 1.1.2
+  function firmwareWaits(s) { return !!s && s.build === 'baseline' && !(safePos(s.rollbacks) > 0 || safePos(s.rbRank) > 0); }
+  // What a firmware does in this run: its own rows, then what its Mastery adds. share 0.6 for a Dual-Core second firmware.
+  function firmwareActive(s, id, share) {
+    var F = FIRMWARE[id]; if (!F) return null;
+    fwReady(s);
+    if (id === s.build && firmwareWaits(s)) return { name: F.name, lvl: fwLevel(s, id), mul: [], add: [], slope: [] };
+    var k = share == null ? 1 : share, a = firmwareAt(id, k), f = 1 + k * (firmwareSlope(s, id) - 1), lvl = fwLevel(s, id);
+    return { name: F.name, lvl: lvl, mul: a.mul, add: a.add, slope: f > 1 ? F.slope.keys.map(function (key) { return [key, f]; }) : [] };
+  }
+  function firmwareSecond(s) {
+    var c = s && s.endgame && s.endgame.carrier, id = c && c.secondaryFirmware;
+    return id && id !== s.build && FIRMWARE[id] && c.unlockedLaws && c.unlockedLaws.dual_firmware ? id : null;
+  }
+  // Fuel boosts are read before the sum of all effects exists, so their part is asked for on its own
+  function firmwareFuelMul(s) {
+    if (!s || typeof s !== 'object') return 1;
+    fwReady(s);
+    var f = 1, take = function (rows) { rows.forEach(function (r) { if (r[0] === 'fuel') f *= r[1]; }); };
+    if (FIRMWARE[s.build]) take(FIRMWARE[s.build].mul);
+    var sec = firmwareSecond(s); if (sec) take(firmwareAt(sec, FW_SECOND).mul);
+    var ms = accountMuls(s, FUEL_PRIZES).fuel;
+    return f * (ms || 1);
+  }
+  function firmwareOpen(s, id) {
+    var F = FIRMWARE[id]; if (!F) return false;
+    if (!F.gate) return true;
+    ensureInterconnect(s);
+    return !!s.fw.open[id];
+  }
+  function breadthOf(s) {
+    var b = 0, ms = s && s.fw && s.fw.ms || {};
+    for (var i = 0; i < FIRMWARE_IDS.length; i++) { var at = safePos(ms[FIRMWARE_IDS[i]]); b += (at >= 5 ? 0.02 : 0) + (at >= 25 ? 0.02 : 0); }
+    return 1 + Math.min(0.2, b);
+  }
+
+  // XP from one level to the next. To Lv 10 as it always was. Above that it grew 22% a level, which only the free level of each Rollback ever climbed;
+  // that level is gone, so from 10 to 25 a level asks 11% more than the one before and after that 5% more: about 70 hours of one firmware to Lv 25, 500 to Lv 50.
   function firmwareMasteryNeed(lvl) {
-    var l = Math.max(0, Math.floor(safePos(lvl)));
-    // Softly tapered past Lv.60 so Lv.300+ remains strictly finite
-    var raw = 100 * softPow(1.22, l, 60, 1.08) * (1 + 0.1 * Math.min(l, 500));
+    var l = Math.max(0, Math.floor(safePos(lvl))), a = Math.min(l, 10);
+    var raw = 100 * Math.pow(1.22, a) * (1 + 0.1 * a) * Math.pow(1.11, Math.max(0, Math.min(l, 25) - 10)) * Math.pow(1.05, Math.min(1000, Math.max(0, l - 25)));
     return Math.max(100, Math.round(raw));
   }
 
   function getFirmwareCatchUpMul(s, id) {
     ensureInterconnect(s);
-    if (!FIRMWARE_MASTERY[id]) return 1;
+    if (!FIRMWARE[id]) return 1;
     var maxLvl = 0;
     for (var i = 0; i < FIRMWARE_IDS.length; i++) {
       var lv = safePos(s.buildMastery[FIRMWARE_IDS[i]] && s.buildMastery[FIRMWARE_IDS[i]].lvl);
@@ -611,8 +846,8 @@
 
   function grantFirmwareMasteryXp(s, id, baseXp) {
     ensureInterconnect(s);
-    var fid = FIRMWARE_MASTERY[id] ? id : (FIRMWARE_MASTERY[s.build] ? s.build : 'baseline');
-    var entry = s.buildMastery[fid];
+    var fid = FIRMWARE[id] ? id : (FIRMWARE[s.build] ? s.build : 'baseline');
+    var entry = s.buildMastery[fid], before = safePos(s.fw.ms[fid]);
     var catchUpMul = getFirmwareCatchUpMul(s, fid);
     var gained = safePos(baseXp) * catchUpMul;
     entry.xp = safePos(entry.xp) + gained;
@@ -628,8 +863,12 @@
       guard++;
     }
     if (s.depth != null) entry.bestDepth = Math.max(entry.bestDepth || 0, Math.floor(safePos(s.depth)));
+    var reached = fwTier(entry.lvl), prizes = FIRMWARE[fid].prizes.filter(function (p) { return p.at > before && p.at <= reached; }).map(function (p) { return { at: p.at, text: p.text }; });
+    if (reached > before) s.fw.ms[fid] = reached;
     return {
       id: fid,
+      name: FIRMWARE[fid].name,
+      prizes: prizes,   // milestones this step reached for the first time
       gained: gained,
       catchUpMul: catchUpMul,
       levelsGained: levelsGained,
@@ -639,39 +878,64 @@
     };
   }
 
+  // what an older save keeps of the old percents per level, in words
+  function firmwareKept(s) {
+    ensureInterconnect(s);
+    return firmwareWords(FW_KEPT.filter(function (k) { return s.fw.kept[k] > 1.0005; }).map(function (k) { return [k, s.fw.kept[k]]; }).sort(function (a, b) { return b[1] - a[1]; }));
+  }
+  // what baseXp would do to a firmware, without doing it: { lvl, xp, need, gained }
+  function firmwareAfterXp(s, id, baseXp) {
+    ensureInterconnect(s);
+    var e = s.buildMastery[id] || {}, gained = safePos(baseXp) * getFirmwareCatchUpMul(s, id), lvl = fwLevel(s, id), xp = safePos(e.xp) + gained, n = 0;
+    while (xp >= firmwareMasteryNeed(lvl) && n++ < 1000) { xp -= firmwareMasteryNeed(lvl); lvl++; }
+    return { lvl: lvl, xp: xp, need: firmwareMasteryNeed(lvl), gained: gained };
+  }
+
+  // Account-wide factors outside computeMods' own rows: what an older save keeps (s.fw.kept), and the breadth of a collection.
+  // The milestones themselves are rows of their own (firmwareAccount), so the ledgers can name them.
   function getFirmwareMasteryBonuses(s) {
     ensureInterconnect(s);
-    var totals = {
-      globalXp: 0, alloy: 0, power: 0, dmg: 0, build: 0, data: 0, signal: 0,
-      chamberSpeed: 0, workshopAccel: 0, stripSpeed: 0, expedSpeed: 0,
-      chargeSpeed: 0, researchSpeed: 0, armoryLuck: 0,
-    };
-    var totalMasteryLvl = 0;
-    var masteredCount = 0;
+    var muls = {}, kept = s.fw.kept, totalMasteryLvl = 0, masteredCount = 0;
+    for (var k = 0; k < FW_STATS.length; k++) muls[FW_STATS[k]] = clamp(safeNum(kept[FW_STATS[k]], 1) || 1, 1, 100);
     for (var i = 0; i < FIRMWARE_IDS.length; i++) {
-      var fid = FIRMWARE_IDS[i];
-      var def = FIRMWARE_MASTERY[fid];
-      var lv = safePos(s.buildMastery[fid] && s.buildMastery[fid].lvl);
-      if (lv <= 0) continue;
+      var lv = fwLevel(s, FIRMWARE_IDS[i]);
       totalMasteryLvl += lv;
-      masteredCount++;
-      for (var stat in def.per) {
-        if (Object.prototype.hasOwnProperty.call(def.per, stat)) {
-          totals[stat] = (totals[stat] || 0) + softLogScale(lv, def.per[stat], 80);
-        }
-      }
-    }
-    var muls = {};
-    for (var k in totals) {
-      if (Object.prototype.hasOwnProperty.call(totals, k)) {
-        muls[k] = 1 + totals[k];
-      }
+      if (lv >= FW_TIERS[0]) masteredCount++;
     }
     muls.totalMasteryLvl = totalMasteryLvl;
     muls.masteredCount = masteredCount;
-    // Breadth synergy: mastering multiple distinct Firmwares grants +5% global cross-system mastery bonus each
-    muls.breadthMul = 1 + masteredCount * 0.05;
+    muls.breadthMul = breadthOf(s);   // +2% for each firmware at Lv 5, +2% more at Lv 25, 20% at most
     return muls;
+  }
+
+  // Everything the Rollback screen says about firmware, as plain data
+  function firmwareCards(s) {
+    ensureInterconnect(s);
+    var run = FIRMWARE[s.build] ? s.build : 'baseline', top = 'baseline', i, id;
+    for (i = 0; i < FIRMWARE_IDS.length; i++) if (fwLevel(s, FIRMWARE_IDS[i]) > fwLevel(s, top)) top = FIRMWARE_IDS[i];
+    var cards = [], locked = [], waits = firmwareWaits(s);
+    for (i = 0; i < FIRMWARE_IDS.length; i++) {
+      id = FIRMWARE_IDS[i]; var F = FIRMWARE[id];
+      if (!firmwareOpen(s, id)) { if (safePos(s.rollbacks) >= 3) locked.push({ id: id, name: F.name, text: F.gate.text }); continue; }
+      var lvl = fwLevel(s, id), xp = safePos(s.buildMastery[id].xp), need = firmwareMasteryNeed(lvl), up = getFirmwareCatchUpMul(s, id), at = safePos(s.fw.ms[id]);
+      var next = F.prizes.filter(function (p) { return p.at > at; })[0] || null, away = next ? next.at - lvl : 0, gap = fwLevel(s, top) - lvl;
+      var tried = lvl > 0 || safePos(s.fwLvl && s.fwLvl[id]) > 0;   // one never run says what it is for; its catch-up stands on a chip
+      var why = next && away <= 3 ? 'next' : up > 2 && tried ? 'behind' : 'job';
+      cards.push({
+        id: id, name: F.name, icon: F.icon, tag: F.tag, line: F.line, effects: firmwareEffects(id), standard: id === 'baseline', running: id === run && !waits,
+        lvl: lvl, xp: xp, need: need, frac: clamp(xp / need, 0, 1), catchUp: up, rollbacks: Math.floor(safePos(s.fwLvl && s.fwLvl[id])),
+        slope: '+' + pctText(firmwareSlope(s, id) - 1) + '% ' + andList(F.slope.keys.map(function (k) { return FW_WORDS[k][1]; })), slopePct: firmwareSlope(s, id) - 1,
+        next: next ? { at: next.at, text: next.text, away: away } : null, why: why,
+        prizes: F.prizes.map(function (p) { return { at: p.at, text: p.text, on: p.at <= at }; }),
+        say: why === 'next' ? 'Mastery Lv ' + next.at + ' is ' + away + (away === 1 ? ' level' : ' levels') + ' away: ' + next.text + '.'
+          : why === 'behind' ? 'Behind ' + FIRMWARE[top].name + ' by ' + gap + '. Mastery fills ' + (Math.round(up * 10) / 10) + ' times as fast.' : 'This run: ' + F.job + '.',
+      });
+    }
+    // at most one is recommended, and never Standard: a milestone within 2 levels, else the one that catches up fastest
+    var pick = null;
+    cards.forEach(function (c) { if (!c.standard && c.next && c.next.away <= 2 && (!pick || c.next.away < pick.next.away)) pick = c; });
+    if (!pick) cards.forEach(function (c) { if (!c.standard && c.catchUp > 2 && (!pick || c.catchUp > pick.catchUp)) pick = c; });
+    return { cards: cards, locked: locked, recommended: pick ? pick.id : null, run: run, waits: waits };
   }
 
   // ---------------------------------------------------------------- 2. Total Crew Level & 3 One-Tap Loadout Presets
@@ -1271,7 +1535,9 @@
   return {
     // Constants
     FIRMWARE_IDS: FIRMWARE_IDS,
-    FIRMWARE_MASTERY: FIRMWARE_MASTERY,
+    FIRMWARE: FIRMWARE,
+    FIRMWARE_TIERS: FW_TIERS,
+    FIRMWARE_SECOND: FW_SECOND,
     SUB_IDS: SUB_IDS,
     SLOT_IDS: SLOT_IDS,
     CREW_LOADOUT_PRESETS: CREW_LOADOUT_PRESETS,
@@ -1293,6 +1559,19 @@
     getFirmwareCatchUpMul: getFirmwareCatchUpMul,
     grantFirmwareMasteryXp: grantFirmwareMasteryXp,
     getFirmwareMasteryBonuses: getFirmwareMasteryBonuses,
+    firmwareAfterXp: firmwareAfterXp,
+    firmwareKept: firmwareKept,
+    firmwareActive: firmwareActive,
+    firmwareWaits: firmwareWaits,
+    firmwareSecond: firmwareSecond,
+    firmwareAccount: firmwareAccount,
+    firmwareRule: firmwareRule,
+    firmwareFuelMul: firmwareFuelMul,
+    firmwareOpen: firmwareOpen,
+    firmwareEffects: firmwareEffects,
+    firmwareDesc: firmwareDesc,
+    firmwareCards: firmwareCards,
+    firmwarePrizes: function (s) { ensureInterconnect(s); return claimedPrizes(s); },
 
     // Crew Level & 3 One-Tap Loadouts
     totalSubLevel: totalSubLevel,
