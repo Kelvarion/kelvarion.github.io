@@ -19,6 +19,7 @@
 - [Game asset packs](https://kelvarionworks.com/assets/): Kelvarion packs for indie games: a UI and HUD kit, seven Godot 4 code kits, sound libraries, ship computer voice lines and 3D creatures. Free Lites on itch.io. Royalty-free for commercial games.
 - [Game sound previews](https://kelvarionworks.com/assets/sound-previews/): Hear free sounds from the Kelvarion game audio packs in your browser: a preview page and an itch.io page for each pack, and the three-library bundle.
 - [Mochi, a free animated low-poly bunny (GLB and FBX)](https://kelvarionworks.com/assets/creatures-preview/): Play all six clips of Mochi, a rigged low-poly bunny, and recolour it in your browser. The model, its sounds and a Godot 4 enemy demo are a free download.
+- [TakeFinish, offline voice finishing for Windows](https://kelvarionworks.com/takefinish/): Reduces fan noise and hiss, sets loudness to -14 or -16 LUFS and shortens long pauses, on the PC with no uploads. Before and after sample on the page. Not on sale yet; planned for the Microsoft Store at $19.99 once with 3 free finishes.
 - [Offline Android apps](https://kelvarionworks.com/apps/): Home inventory, estimates, time, rent, stock and tool records stored on your phone. One-time Pro unlock planned, no monthly subscription. Join the Android closed test.
 - [Start here](https://kelvarionworks.com/go/): One short page with the free tools, games, game assets and fixes.
 
