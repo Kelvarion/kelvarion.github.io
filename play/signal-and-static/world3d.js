@@ -120,6 +120,12 @@ const PAINTS = {
   solar_gold:       { armor: 0xe07b10, trim: 0xffa62b, navy: 0x43210a, glow: 0xffc247, deep: 0xd9650a, pale: 0xffe8c2, trooper: 0xe8871a, stripe: 0x4a2306, emis: 0x3a1b03, iris: 0xb45309, trail: 0xffa62b, holo: 0xffc247, mood: { sun: 0xfff0cc, hemi: 0xffe8b8, mix: 0.14, exp: 1.03 } },
   stealth_obsidian: { armor: 0x1b1f2a, trim: 0x6366f1, navy: 0x0b0e17, glow: 0x818cf8, deep: 0x4f46e5, pale: 0xc7d2fe, trooper: 0x202534, stripe: 0x4f46e5, emis: 0x131136, iris: 0x6366f1, trail: 0x818cf8, holo: 0xa5b4fc, mood: { sun: 0xdbeafe, hemi: 0xb8c8f0, mix: 0.16, exp: 0.98 } },
   kestrel_frost:    { armor: 0xd8e6f2, trim: 0x38bdf8, navy: 0x1e354d, glow: 0x7dd3fc, deep: 0x0284c7, pale: 0xf0f9ff, trooper: 0xe2eef7, stripe: 0x0ea5e9, emis: 0x0c2d48, iris: 0x0284c7, trail: 0x7dd3fc, holo: 0xbae6fd, mood: { sun: 0xf0f9ff, hemi: 0xd8f0ff, mix: 0.15, exp: 1.02 } },
+  // 1.1.1 (ruling 512): five more, none near STATIC's red
+  tactical_olive:   { armor: 0x66732a, trim: 0x9aad3f, navy: 0x262d10, glow: 0xc3dc5a, deep: 0x77892c, pale: 0xe9f2bd, trooper: 0x6d7b2e, stripe: 0x2e3612, emis: 0x161b05, iris: 0x566418, trail: 0xc3dc5a, holo: 0xd2e87a, mood: null },
+  ion_violet:       { armor: 0x6b2bd9, trim: 0xa855f7, navy: 0x27104f, glow: 0xc89bff, deep: 0x7c3aed, pale: 0xeadcff, trooper: 0x7033d6, stripe: 0x37126e, emis: 0x17062f, iris: 0x6d28d9, trail: 0xc084fc, holo: 0xc4a0ff, mood: null },
+  dune_tan:         { armor: 0xbd9f6c, trim: 0xe2c68e, navy: 0x4b3c24, glow: 0xf6dfae, deep: 0xa9885a, pale: 0xfff2d8, trooper: 0xc3a775, stripe: 0x5e4b2d, emis: 0x2b200e, iris: 0x8a6d3b, trail: 0xf6dfae, holo: 0xf3e2bd, mood: null },
+  gunmetal_steel:   { armor: 0x56616e, trim: 0xa3b6c9, navy: 0x1f262f, glow: 0xd5e4f2, deep: 0x66798f, pale: 0xeef4fa, trooper: 0x5c6875, stripe: 0x2b333d, emis: 0x121820, iris: 0x475a70, trail: 0xd5e4f2, holo: 0xc3dcf5, mood: null },
+  jade_pulse:       { armor: 0x0f9a52, trim: 0x2ee07f, navy: 0x07311d, glow: 0x63f59b, deep: 0x07904a, pale: 0xc6f9da, trooper: 0x13a85a, stripe: 0x063a20, emis: 0x032315, iris: 0x047a43, trail: 0x63f59b, holo: 0x7dffb2, mood: null },
 };
 const TEAM = { steel: 0x334155, visor: 0x0f172a, ...PAINTS.teal };
 let paintKey = 'teal';
@@ -543,7 +549,7 @@ function* terrainNormalSteps(biome) {
 // the one being warmed for a chosen base stay (ruling 488). The others are painted again when that biome is next met.
 let homeGround = 'ash', lastRaidGround = null;
 function trimGround() {
-  const keep = [homeGround, lastRaidGround, WARM.ground && WARM.ground.biome];
+  const keep = [homeGround, lastRaidGround, WARM.ground && WARM.ground.biome, PREP.ground];
   for (const k in texCache) { const m = /^terrain_(.+)_(color|rough|normal)$/.exec(k); if (m && !keep.includes(m[1])) dropTex(k); }
 }
 
@@ -2214,15 +2220,18 @@ function fitShadowBias() {
 }
 // The Blender models have SIGNAL's blue baked into their textures. For other paints a shader step moves only
 // the blue and cyan hues (about 170-260 degrees) to the paint and leaves gold, grey, glass tint and warnings untouched.
-// Per paint: hue, saturation times, value times, and how much of a texel's own hue spread is kept. Every paint but Cobalt
-// (the baked colour) needs a row, or its buildings stay blue (the Founder, 28 Dec 2026: Solar Gold left them cobalt).
+// Per paint: hue, saturation times, value times, and how much of a texel's own hue spread is kept. Every paint needs a row,
+// or its buildings stay blue (the Founder, 28 Dec 2026: Solar Gold left them cobalt). Cobalt is the baked colour: -1 leaves
+// every texel as it is. It used to go without the shader step, so trying it on made every building's shader anew (1.1.1).
 const PAINT_REMAP = { teal: [0.475, 0.92, 0.9, 0.5], glacier: [0.56, 0.16, 1.35, 0.5], solar_gold: [0.088, 1.15, 1.25, 0.12], stealth_obsidian: [0.64, 0.24, 0.36, 0.5] };
 PAINT_REMAP.kestrel_frost = PAINT_REMAP.glacier;
+PAINT_REMAP.cobalt = [0, 1, 1, -1];
+Object.assign(PAINT_REMAP, { tactical_olive: [0.2, 0.74, 0.8, 0.3], ion_violet: [0.755, 1.0, 1.05, 0.4], dune_tan: [0.092, 0.74, 1.2, 0.12], gunmetal_steel: [0.58, 0.08, 0.82, 0.3], jade_pulse: [0.36, 1.05, 1.05, 0.4] });
 const PAINT_GLSL = `uniform vec4 pR;
 vec3 pRgb2hsv(vec3 c){ vec4 K=vec4(0.,-1./3.,2./3.,-1.); vec4 p=mix(vec4(c.bg,K.wz),vec4(c.gb,K.xy),step(c.b,c.g)); vec4 q=mix(vec4(p.xyw,c.r),vec4(c.r,p.yzx),step(p.x,c.r)); float d=q.x-min(q.w,q.y); return vec3(abs(q.z+(q.w-q.y)/(6.*d+1e-10)), d/(q.x+1e-10), q.x); }
 vec3 pHsv2rgb(vec3 c){ vec4 K=vec4(1.,2./3.,1./3.,3.); vec3 p=abs(fract(c.xxx+K.xyz)*6.-K.www); return c.z*mix(K.xxx,clamp(p-K.xxx,0.,1.),c.y); }
-vec3 paintRemap(vec3 c){ vec3 h=pRgb2hsv(c); float w=smoothstep(0.455,0.49,h.x)*(1.-smoothstep(0.70,0.74,h.x))*smoothstep(0.1,0.28,h.y); if(w<=0.) return c; return mix(c,pHsv2rgb(vec3(fract(pR.x+clamp(h.x-0.61,-0.03,0.09)*pR.w),clamp(h.y*pR.y,0.,1.),h.z*pR.z)),w); }
-vec3 paintWall(vec3 c){ vec3 h=pRgb2hsv(c); float band=smoothstep(0.36,0.44,h.x)*(1.-smoothstep(0.72,0.8,h.x)); float wall=band*smoothstep(0.08,0.16,h.z)*(1.-smoothstep(0.4,0.56,h.z))*smoothstep(0.3,0.5,h.y); float lum=dot(c,vec3(0.299,0.587,0.114)); return mix(c,vec3(lum)*vec3(0.9,1.0,1.1)*1.35,0.78*wall); }
+vec3 paintRemap(vec3 c){ if(pR.w<0.) return c; vec3 h=pRgb2hsv(c); float w=smoothstep(0.455,0.49,h.x)*(1.-smoothstep(0.70,0.74,h.x))*smoothstep(0.1,0.28,h.y); if(w<=0.) return c; return mix(c,pHsv2rgb(vec3(fract(pR.x+clamp(h.x-0.61,-0.03,0.09)*pR.w),clamp(h.y*pR.y,0.,1.),h.z*pR.z)),w); }
+vec3 paintWall(vec3 c){ if(pR.w<0.) return c; vec3 h=pRgb2hsv(c); float band=smoothstep(0.36,0.44,h.x)*(1.-smoothstep(0.72,0.8,h.x)); float wall=band*smoothstep(0.08,0.16,h.z)*(1.-smoothstep(0.4,0.56,h.z))*smoothstep(0.3,0.5,h.y); float lum=dot(c,vec3(0.299,0.587,0.114)); return mix(c,vec3(lum)*vec3(0.9,1.0,1.1)*1.35,0.78*wall); }
 `;
 const paintedMats = new WeakSet();
 function paintMat(m) {
@@ -2254,7 +2263,7 @@ function repaintLive(key) {
   paintTried = [];
   const mats = new Set();
   scene.traverse(o => { if (o.material) for (const m of Array.isArray(o.material) ? o.material : [o.material]) mats.add(m); });
-  // the Blender buildings: the shader's shared value (Cobalt is the colour baked into them, so it takes the shader off)
+  // the Blender buildings: the shader's shared value
   const R = PAINT_REMAP[key];
   if (R) paintU.value.set(R[0], R[1], R[2], R[3]);
   for (const m of mats) {
@@ -4830,7 +4839,7 @@ function lodeLay(rulesMins, seed, pattern) {
   // cutting Hauler land on the clump beside it: that one gives ground a tenth at a time until there is room
   const place = i => { const m = rulesMins[i], R = Math.hypot(m.x, m.z) || 1, d = want[i] * k[i]; out[i].x = m.x + m.x / R * d; out[i].z = m.z + m.z / R * d; };
   const was = rulesMins.map((m, i) => rulesMins.map((o, j) => i === j || m.fa == null ? null : room(m, o)));
-  const tight = (i, j) => { if (!was[i][j]) return false; const now = room(out[i], out[j]); return now.some((v, q) => v < Math.min(was[i][j][q], q === 0 ? 1.55 : 1.2) - 0.005); };
+  const tight = (i, j) => { if (!was[i][j]) return false; const now = room(out[i], out[j]); return now.some((v, q) => v < Math.min(was[i][j][q], q === 0 ? 1.55 : 1.2) - 0.015); };   // 1.1.1: 1.5 cm of give, so the shorter centred home line still lies differently on every save
   for (let i = 0; i < n; i++) place(i);
   for (let pass = 0; pass < 60; pass++) {
     let moved = false;
@@ -7964,6 +7973,7 @@ let msaaActive = null;            // fixed when the WebGL context is created
 let gfxPrefs = SNSGfx.readPrefs(lsGet('sns_gfx'));   // the player's switches (1.0.9)
 let qCache = null, qCacheFor = '';
 let viewW = 1, viewH = 1;         // the 3D view's size, cached by resize() so a frame never has to read layout
+let viewDpr = 1;                  // the pixel ratio that size was drawn for
 let lowBattery = false;           // discharging at 20% or less (Auto then caps at SAVER_FPS)
 function Q() {
   const key = qualityMode + leanAuto();
@@ -8311,7 +8321,7 @@ function init(el, pickCb, opt) {   // opt.fresh: a new game, nothing but Forward
   renderer.shadowMap.enabled = Q().shadowMap > 0;
   renderer.shadowMap.autoUpdate = Q().shadowMs <= 0;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-  lateInit();
+  lateInit(); sameInit(); lossInit();
   initBatteryWatch();
   if (typeof document !== 'undefined') document.addEventListener('visibilitychange', () => { if (!document.hidden) { FP.lastTs = 0; paceSettle(500); } });
   el.appendChild(renderer.domElement);
@@ -8346,6 +8356,13 @@ function init(el, pickCb, opt) {   // opt.fresh: a new game, nothing but Forward
     }
   }
   window.addEventListener('resize', resize);
+  // 1.1.1: an embedding page (itch.io) can change the frame without a window 'resize' we can rely on, and the picture
+  // stayed at its old size with a dead band beside it. Watch the box itself, and look again every quarter second
+  // (browser zoom changes only the pixel ratio).
+  if (typeof ResizeObserver !== 'undefined') new ResizeObserver(syncView).observe(el);
+  for (const ev of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(ev, syncView);
+  if (window.visualViewport) window.visualViewport.addEventListener('resize', syncView);
+  setInterval(() => { if (!document.hidden) syncView(); }, 250);
   resize();
   return loadModels(!(opt && opt.fresh)).then(() => {
     hq = clone('hq', 'signal');
@@ -8371,13 +8388,22 @@ function init(el, pickCb, opt) {   // opt.fresh: a new game, nothing but Forward
   });
 }
 
+// Re-fits the picture only when its box or the pixel ratio really changed; a hidden box keeps its last size.
+function syncView() {
+  if (!renderer || !container) return;
+  const w = container.clientWidth, h = container.clientHeight;
+  if (!w || !h) return;
+  if (w !== viewW || h !== viewH) resize();
+  else if ((window.devicePixelRatio || 1) !== viewDpr) { viewDpr = window.devicePixelRatio || 1; applyDpr(); renderer.setSize(w, h, false); }
+}
+
 function resize() {
   if (!renderer) return;
   const w = container.clientWidth || 1, h = container.clientHeight || 1;
-  viewW = w; viewH = h;
+  viewW = w; viewH = h; viewDpr = window.devicePixelRatio || 1;
   applyDpr();
   renderer.setSize(w, h, false);
-  renderer.domElement.style.width = w + 'px'; renderer.domElement.style.height = h + 'px';
+  renderer.domElement.style.width = '100%'; renderer.domElement.style.height = '100%';
   camera.aspect = w / Math.max(1, h);
   worldLayout = null;
   raidFrame = null;
@@ -9402,7 +9428,14 @@ function* globeSteps(s) {
     worldGroup.add(pin);
     worldPinObjs[b.id] = { g: pin, hit, pos, lat: b.lat || 0, lon: b.lon || 0, base: b };
 
-    addWorldLabel(b.id, b.cleared ? 'cleared' : '', b.name, b.cleared ? 'Signal Node · online' : `Mk ${b.tier} STATIC · ${b.buildings.length} structures`);
+    // 1.1.1 (ruling 512): a STATIC base wears its level on the left edge of its tag; a Signal Node wears none
+    const lv = b.cleared ? 0 : SNS.baseLevel(b);
+    addWorldLabel(b.id, b.cleared ? 'cleared' : 'foe', b.name, b.cleared ? 'Signal Node · online' : `Lv ${lv} · Mk ${b.tier} STATIC · ${b.buildings.length} structures`);
+    if (lv) {
+      const badge = document.createElement('i');
+      badge.className = 'lvb'; badge.textContent = lv; badge.title = `Level ${lv}`;
+      worldLabelEls[b.id].appendChild(badge);
+    }
     yield;
   }
 
@@ -10596,7 +10629,7 @@ function removeRaidScene() {
   disposeLandscape(raidGroup);
   disposeTree(raidGroup);
   if (vfx === raidVfx) vfx = baseVfx;
-  raidVfx = null; raidBlobs = null; raidAo = null; raidHpBars = null; raidDiscs = null; raidQueueFx = null;
+  raidVfx = null; raidBlobs = null; raidAo = null; raidHpBars = null; raidDiscs = null; raidQueueFx = null; raidBarrage = null;
   raidUnitObjs = {}; raidDefObjs = {}; raidBldgObjs = {}; raidShipObjs = {}; raidBeaconMeshes = {}; raidFieldObjs = {};
   raidWater = null; raidGround = null; aura = null; raidNight = null;
   raidDropZoneGroup = null; raidDropZoneMats = null;
@@ -12212,6 +12245,7 @@ function* raidSteps(R) {
   raidAo = makeAoLayer(raidGroup, 96, 0.88);
   raidHpBars = makeHpBarLayer(raidGroup, 256); if (LOOK) raidHpBars.fill.material = hpFillRaidMat();
   raidDiscs = makeDiscLayer(raidGroup, 256);
+  raidBarrage = makeBarrage(raidGroup);   // made with the scene, so its shaders are warm before the first salvo
   raidQueueFx = makeQueueFx(raidGroup);
   raidObjMarker = makeObjectiveMarker(); raidGroup.add(raidObjMarker);
   for (const p of raidDmgPops) p.el.remove(); raidDmgPops = []; raidLastFriendlyHp = null; camShake = 0; raidHoverId = null;
@@ -12968,8 +13002,8 @@ function drawFrame(s, selInfo, c, ts) {
 
   if (wantMode === 'world') {
     frameWorld(s, selInfo, dt, t);
-    drawScene(!!SWAP.live || BOOT.on);
-    swapTick();
+    drawScene(!!SWAP.live || BOOT.on || BACK.on);
+    swapTick(); backTick();
     return true;
   }
 
@@ -13081,7 +13115,7 @@ function drawFrame(s, selInfo, c, ts) {
   let shx = 0, shy = 0, shz = 0;
   calm.on = false;
   if (pointerHeld) camShake = 0;   // never shake under a finger or a held button
-  if (wantMode === 'raid' && camShake > 0.002) {
+  if ((wantMode === 'raid' || performance.now() < homeShakeUntil) && camShake > 0.002) {   // homeShakeUntil: a Barrage landing at home
     // scaled by the camera distance, so a phone (framed further back) shakes as many pixels as a desktop
     const a = camShake * camShake * 0.9 * THREE.MathUtils.clamp(dist / 45, 0.7, 1.8);
     shx = (Math.sin(t * 71) + Math.sin(t * 43.7)) * a; shy = Math.sin(t * 59.3) * a * 0.7; shz = (Math.cos(t * 67) + Math.sin(t * 31.1)) * a;
@@ -13144,8 +13178,8 @@ function drawFrame(s, selInfo, c, ts) {
   if (wantMode === 'raid') updateRaidDiscs();
   if (now - lastDietAt >= 1500) { lastDietAt = now; shadowDiet(wantMode === 'raid' ? raidGroup : sectorGroup); if (wantMode !== 'raid' && hq) shadowDiet(hq); }
 
-  drawScene(!!SWAP.live || wantMode === 'raid' || BOOT.on);
-  bootTick(); swapTick();
+  drawScene(!!SWAP.live || wantMode === 'raid' || BOOT.on || BACK.on);
+  bootTick(); swapTick(); backTick();
   return true;
 }
 
@@ -13279,8 +13313,8 @@ function lateInit() {
     if (!LATE.on && !LATE.wait.size) return draw(cam, sc, geo, mat, obj, group);
     // behind the still nobody sees the parts come in: what was never drawn before (its buffers and textures go up now) is
     // left for the next frame once this one has had 50 ms
-    if (LATE.on && (SWAP.live || BOOT.on) && !LATE.drawn.has(geo) && performance.now() - LATE.at > (BOOT.on ? 40 : 50)) { LATE.skipped++; return; }
-    if (LATE.on && LATE.links >= (BOOT.on ? 20 : 6)) {   // six new programs a frame are enough
+    if (LATE.on && (SWAP.live || BOOT.on || BACK.on) && !LATE.drawn.has(geo) && performance.now() - LATE.at > (BOOT.on || BACK.on ? 40 : 50)) { LATE.skipped++; return; }
+    if (LATE.on && LATE.links >= (BOOT.on || BACK.on ? 20 : 6)) {   // six new programs a frame are enough
       const P = renderer.properties.get(mat);
       if (!P.currentProgram || P.__version !== mat.version) { LATE.skipped++; return; }
     }
@@ -13291,10 +13325,71 @@ function lateInit() {
       lateFill(e.p); draw(cam, sc, geo, mat, obj, group);   // an ordinary picture never leaves anything out: it waits for this one program
     }
   };
-  renderer.domElement.addEventListener('webglcontextlost', () => { LATE.wait.clear(); LATE.mats.clear(); });
+  renderer.domElement.addEventListener('webglcontextlost', () => { LATE.wait.clear(); LATE.mats.clear(); LATE.drawn = new WeakSet(); });
   // a new context knows nothing of the extension until it is asked for again: without this every later question about a program was an error
-  renderer.domElement.addEventListener('webglcontextrestored', () => gl.getExtension('KHR_parallel_shader_compile'));
+  renderer.domElement.addEventListener('webglcontextrestored', () => { gl.getExtension('KHR_parallel_shader_compile'); BACK.on = true; BACK.at = performance.now(); });
 }
+// ---------------------------------------------------------------- one program, whatever the number of lamps (1.1.1)
+// three files a program under the number of lamps in the scene, also where the shader knows no lamps (sparks, rings, bars,
+// shadows, the whole Barrage). So the map, the day, the night and a raid each made the very same program anew, and the first
+// Barrage in Base Defense made ten in one fight. Such a material now gets the program that is there already, under the name
+// three looks for. And what loading made is kept: a rehearsed field is thrown away, its programs are wanted again in the raid.
+const SAME = { off: false, made: new Map(), kept: new WeakSet(), given: 0,
+  LAMPS: ['numDirLights', 'numPointLights', 'numSpotLights', 'numSpotLightMaps', 'numHemiLights', 'numRectAreaLights', 'numDirLightShadows', 'numPointLightShadows', 'numSpotLightShadows', 'numSpotLightShadowsWithMaps'] };   // in the order of three's key
+function sameInit() {
+  const plain = new Set(['basic', 'depth', 'points', 'sprite', 'dashed', 'distanceRGBA']), leave = new Set(['vertexShader', 'fragmentShader', 'uniforms', ...SAME.LAMPS]);
+  const lampless = (m, P) => P.shaderID ? plain.has(P.shaderID) : !m.lights && !m.isRawShaderMaterial && !/lights_|shadowm|NUM_[A-Z]+_LIGHT/.test(P.vertexShader + P.fragmentShader);
+  THREE.Material.prototype.onBuild = function (obj, P, r) {   // three calls it between making the key and looking for the program
+    const mine = r === renderer && renderer.properties.get(this).programs, list = renderer.info.programs;
+    if (!mine || !list || SAME.off) return;
+    let sig = '', gave = null;
+    if (lampless(this, P)) {
+      for (const k in P) if (!leave.has(k)) { const v = P[k]; sig += (v && typeof v === 'object' ? JSON.stringify(v) : v) + '|'; }
+      const had = SAME.made.get(sig);
+      if (had && !list.includes(had.w)) SAME.made.delete(sig);   // of a graphics context that was lost
+      else if (had) {
+        const key = had.key.split(','), at = key.length - 18 - String(P.customProgramCacheKey).split(',').length;
+        SAME.LAMPS.forEach((k, i) => { key[at + i] = P[k]; });
+        const name = key.join();
+        if (!list.some(w => w.cacheKey === name)) { gave = Object.create(had.w); gave.cacheKey = name; gave.usedTimes = 0; gave.destroy = () => {}; list.push(gave); }
+      }
+    }
+    mine.set = function (key, w) {   // the program three has settled on
+      delete mine.set;
+      if (gave && w !== gave) { list.splice(list.indexOf(gave), 1); SAME.off = true; } else if (gave) SAME.given++;
+      if (sig && !SAME.made.has(sig)) SAME.made.set(sig, { w, key });
+      if ((sig || BOOT.on || PREP.on) && !SAME.kept.has(w)) { SAME.kept.add(w); w.usedTimes++; }
+      return mine.set(key, w);
+    };
+  };
+}
+// ---------------------------------------------------------------- a graphics context that was lost (1.1.1)
+// A phone may take the context away (memory, another app). three builds everything anew in the next one, but what was made in
+// the old one is still thrown away later (a raid's field, an old globe), and each such call was a WebGL error. From the first
+// loss on, only what belongs to the living context is deleted. The sky's light was drawn by the lost context and by nothing
+// else, so it is drawn again. BACK: the view then fills in a part at a time (LATE) in place of one stop of four seconds.
+const BACK = { on: false, at: 0 };
+COVERS.push(() => BACK.on);   // no fight goes on meanwhile
+function lossInit() {
+  const gl = renderer.getContext(), el = renderer.domElement;
+  let live = null;
+  el.addEventListener('webglcontextlost', () => {
+    const first = !live; live = new WeakSet();
+    if (first) for (const k of ['Buffer', 'Texture', 'Framebuffer', 'Renderbuffer', 'VertexArray', 'Program', 'Shader']) {
+      const make = gl['create' + k], drop = gl['delete' + k];
+      if (!make || !drop) continue;
+      gl['create' + k] = function (...a) { const o = make.apply(gl, a); if (o) live.add(o); return o; };
+      gl['delete' + k] = function (o) { if (o && live.has(o)) drop.call(gl, o); };
+    }
+  });
+  el.addEventListener('webglcontextrestored', () => {   // after three's own listener: it was there first
+    newEnvTex = _nightEnvTex = null;
+    if (scene) scene.environment = skyEnvTex();
+    if (portraitScene) portraitScene.environment = skyEnvTex();
+    todLastAt = -1e9; lastShadowAt = 0; renderer.shadowMap.needsUpdate = true;
+  });
+}
+function backTick() { if (BACK.on && ((!LATE.skipped && !LATE.wait.size) || performance.now() - BACK.at > 8000)) BACK.on = false; }
 function lateFill(p) {
   const gl = LATE.gl, w = renderer.info.programs.find(x => x.program === p);
   LATE.wait.delete(p);
@@ -13302,7 +13397,7 @@ function lateFill(p) {
     if (!gl.getProgramParameter(p, 35714)) console.error('A shader program did not link:', w.name, gl.getProgramInfoLog(p));
     const u = w.getUniforms(), real = new u.constructor(gl, p);
     u.seq = real.seq; u.map = real.map;
-    for (const m of LATE.mats) { const P = renderer.properties.get(m); if (P.currentProgram === w) { P.uniformsList = u.seq.filter(x => x.id in P.uniforms); LATE.mats.delete(m); } }
+    for (const m of LATE.mats) { const P = renderer.properties.get(m); if (P.currentProgram && P.currentProgram.program === p) { P.uniformsList = u.seq.filter(x => x.id in P.uniforms); LATE.mats.delete(m); } }
   }
   if (!LATE.wait.size) LATE.mats.clear();
 }
@@ -13342,7 +13437,7 @@ function bootTick() {   // after a drawn frame
 // pictures, portraits). All of it is now done once while #loading still covers the view, about PREP_MS of it a frame, so the
 // bar moves and the tab answers. The programs of the map and of a raid come from really drawing a rehearsal, with the game's
 // own lights and fog, on a copy of the save. Anything that fails or takes too long is left to the quiet warm-up, as before.
-const PREP = { on: false, ran: false, inner: false, it: null, share: 0, moved: 0, start: 0, log: [] };
+const PREP = { on: false, ran: false, inner: false, it: null, side: null, ground: null, share: 0, moved: 0, start: 0, log: [] };
 const PREP_MS = 30, PREP_MAX = 30000;
 function prepPump(s) {
   const t0 = performance.now(); PREP.moved = t0;
@@ -13352,6 +13447,8 @@ function prepPump(s) {
     if (!done) {
       PREP.it = PREP.it || prepSteps(s);
       let r; do { r = PREP.it.next(); done = r.done; } while (!done && r.value !== 1 && performance.now() - t0 < PREP_MS);
+      // what is left of this frame goes to the work that waits for nobody (other grounds, the models of the card pictures)
+      while (!done && PREP.side && performance.now() - t0 < PREP_MS) { try { if (PREP.side.next().done) PREP.side = null; } catch (e) { PREP.side = null; PREP.log.push(['side', e.message]); } }
     }
   } catch (e) { done = true; PREP.log.push(['error', e.message]); console.warn('loading:', e); }
   SNSBoot.prep(PREP.share);
@@ -13438,11 +13535,21 @@ function* prepRaid(s, base, fight, mark) {
   if (raidGroup) yield* warmTree(raidGroup, 'raid');
   if (c.raid && raidGroup) { const off = prepProbes(raidGroup); yield* prepDraw(c, { mode: 'base' }); off(); }
 }
+// the grounds of the other targets: painted now, kept packed (under a few MB in place of about 30 each), unpacked at the pick
+function* prepGrounds(list) {
+  for (const biome of list) {
+    if (GND.asked[biome]) continue;
+    PREP.ground = biome;   // the rehearsed raid tidies up the grounds it does not need; not this one
+    yield* terrainNormalSteps(biome);
+    getBiomeTerrainTex(biome); yield; getBiomeTerrainRough(biome); yield; getBiomeTerrainNormal(biome); yield;
+    groundStash(biome); PREP.ground = null; trimGround(); yield;
+  }
+}
 function* prepSteps(s) {
   const grounds = [...new Set((s.worldBases || []).filter(b => !b.cleared).map(groundOf))].filter(x => x !== homeGround);
   const open = (s.worldBases || []).filter(b => !b.cleared);
   // one raid with a fight on the first target; one more for a sea shore (its water is a shader of its own) and for every other enemy
-  const raids = open.slice(0, 1).concat(open.slice(1).filter((b, i, l) => {
+  const raids = s.raid ? [] : open.slice(0, 1).concat(open.slice(1).filter((b, i, l) => {
     const water = x => !!(WORLD_WATER[x.key] || x.biome === 'drowned'), fac = x => x.faction || 'static';
     return (water(b) && !water(open[0]) && l.findIndex(water) === i) || (fac(b) !== fac(open[0]) && l.findIndex(x => fac(x) === fac(b)) === i);
   }));
@@ -13453,7 +13560,7 @@ function* prepSteps(s) {
   const title = { on: TITLE.on, k: TITLE.k }, raided = lastRaidGround;
   let t0 = performance.now();
   try {
-    if (window.SFX && SFX.prepare) SFX.prepare();
+    if (window.SFX && SFX.prepare) { SFX.prepare(); if (title.on && SFX.prepareBegin) SFX.prepareBegin(); }
     // every building model, for the holograms and the cards
     KIT.go();
     while (KIT.wait && performance.now() - t0 < 12000) yield 1;
@@ -13461,13 +13568,16 @@ function* prepSteps(s) {
     planetStart(s.worldBases);   // painted in its worker while the base is made ready
     // the base at the real hour (the title is drawn at golden hour), with the holograms of Build and Move
     TITLE.on = false; TITLE.k = 0; todLastAt = -1e9;
-    const calmBase = !s.raid;
-    if (calmBase) yield* prepDraw(s, { mode: 'base' });
+    // the page was loaded again in the middle of a raid: the base and the map to come home to are made ready all the same (1.1.1),
+    // from a copy of the save without that raid
+    const home = s.raid ? { ...JSON.parse(JSON.stringify(s)), raid: null } : s;
+    yield* prepDraw(home, { mode: 'base' });
     const pre = getPreload();
     if (pre && sectorGroup && !KIT.wait) for (const id of ['turret', ...Object.keys(SNS.BASE_BUILDINGS || {})]) { pre.warmBuildGhosts([id]); yield; }
-    if (calmBase && sectorGroup) {   // the base's particles, the "+N" over a worker and the like: not in the picture yet
+    if (sectorGroup) {   // the base's particles, the "+N" over a worker and the like: not in the picture yet
       if (!baseVfx || baseVfx.root.parent !== sectorGroup) { vfxInit(sectorGroup); baseVfx = vfx; }
       if (!defLayer) defLayer = defBuildLayer();   // Base Defense: kept for good once made
+      defBarrage();
       const pop = dropPops && dropPops.im, off = prepProbes(sectorGroup), dg = defLayer.group, dv = dg.visible;
       dg.visible = true;
       for (let i = 0; i < 20; i++) {
@@ -13480,34 +13590,31 @@ function* prepSteps(s) {
     }
     yield* warmTree(scene, 'base'); yield* prepSettle();
     mark(2); note('base', t0); t0 = performance.now();
+    PREP.side = (function* () {   // none of it waits for the graphics card: it fills the frames in which the rehearsals do
+      if (!KIT.wait && LATE.gl && renderer.capabilities.isWebGL2) yield* sheetStart(portraitKeys());
+      const met = new Set(raids.map(groundOf)); yield* prepGrounds(grounds.filter(x => !met.has(x)));
+    })();
     while (!globePump(s, 20)) yield 1;
     mark(2); note('globe', t0); t0 = performance.now();
-    if (calmBase) {
+    {
       // the World Map, drawn for real, a base picked so its route line shows
-      yield* prepDraw(s, { mode: 'world', worldBase: open[0] && open[0].id });
+      yield* prepDraw(home, { mode: 'world', worldBase: open[0] && open[0].id });
       yield* warmTree(worldGroup, 'world');
       for (const t of [texCache.planet_globe, planetData, texCache.space_backdrop]) if (t) { renderer.initTexture(t); yield 1; }
       mark(2); note('world', t0); t0 = performance.now();
       for (let i = 0; i < raids.length; i++) { yield* prepRaid(s, raids[i], i === 0, w => mark(w * 3)); if (groundOf(raids[i]) !== homeGround) groundStash(groundOf(raids[i])); mark(0.6); note('raid ' + raids[i].key, t0); t0 = performance.now(); }
-      yield* prepDraw(s, { mode: 'base' });   // home again: the field is taken down
+      yield* prepDraw(s, { mode: 'base' });   // home again: the field is taken down (or, in the middle of a raid, set up)
+      if (s.raid && raidGroup) { yield* warmTree(raidGroup, 'raid'); const off = prepProbes(raidGroup); yield* prepDraw(s, { mode: 'base' }); off(); }
       yield* prepSettle();
     }
-    // the grounds of the other targets: painted now, kept packed (under a few MB in place of about 30 each), unpacked at the pick
-    for (const biome of grounds) {
-      if (!GND.asked[biome]) {
-        yield* terrainNormalSteps(biome);
-        getBiomeTerrainTex(biome); yield 1; getBiomeTerrainRough(biome); yield 1; getBiomeTerrainNormal(biome); yield 1;
-        groundStash(biome);
-        lastRaidGround = raided; trimGround();
-      }
-      mark(1);
-    }
-    note('grounds', t0); t0 = performance.now();
-    yield* portraitSteps(portraitKeys());
+    while (PREP.side) { PREP.side.next().done && (PREP.side = null); yield; }   // whatever the waits above did not cover
+    mark(grounds.length); note('grounds', t0); t0 = performance.now();
+    if (renderer.capabilities.isWebGL2 && LATE.gl) { yield* prepSettle(); yield* sheetDraw(); }
+    yield* portraitSteps(portraitKeys());   // those the sheet has made are there already
     mark(2); note('portraits', t0);
-    PREP.whole = calmBase;   // nothing is left for the warm-up's globe and base programs
+    PREP.whole = true;   // nothing is left for the warm-up's globe and base programs
   } finally {
-    lastRaidGround = raided; raidLastFriendlyHp = null;
+    lastRaidGround = raided; raidLastFriendlyHp = null; PREP.side = PREP.ground = null; SHEET.list.length = 0;
     TITLE.on = title.on; TITLE.k = title.k; TITLE.t = 0; todLastAt = -1e9;
   }
 }
@@ -13806,12 +13913,14 @@ function frameWorld(s, selInfo, dt, t) {
     tmp.copy(p.pos).multiplyScalar(1.11).project(camera);
     const x = (tmp.x + 1) * layout.w / 2, y = (1 - tmp.y) * layout.h / 2;
     const halfWidth = pinWidth / 2 + 4;
-    const visible = x >= halfWidth && x <= layout.right - halfWidth && y >= layout.top + pinHeight && y <= layout.bottom - 4
-      && !shown.some(p => Math.abs(x - p.x) < pinWidth + 5 && Math.abs(y - p.y) < pinHeight + 3)
+    const badge = p.base && !p.base.cleared ? 12 : 0;   // the level badge stands out past the tag's left edge
+    const visible = x >= halfWidth + badge && x <= layout.right - halfWidth && y >= layout.top + pinHeight && y <= layout.bottom - 4
+      && !shown.some(p => Math.abs(x - p.x) < (pinWidth + p.w) / 2 + 5 && Math.abs(y - p.y) < pinHeight + 3)
       && !uiBlocked(x - pinWidth / 2, y - pinHeight, x + pinWidth / 2, y);
     lab.style.display = visible ? '' : 'none';
     if (visible) {
-      shown.push({ x, y });
+      // (the chosen enemy pill spells out level, Mk and structures, so it keeps its neighbours further off)
+      shown.push({ x, y, w: id === selW && badge ? 232 : pinWidth });
       lab.style.transform = `translate3d(${x.toFixed(1)}px,${y.toFixed(1)}px,0) translate(-50%,-100%)`;
     }
   }
@@ -14080,6 +14189,9 @@ function inkShell(src) {
   shell.raycast = () => {};
   src.add(shell);
 }
+function defBarrage() {   // Base Defense has a Barrage of its own, lying on the base's ground
+  if (defLayer && (!homeBarrage || homeBarrage.group.parent !== defLayer.group)) homeBarrage = makeBarrage(defLayer.group, (x, z) => groundAt(x, z));
+}
 function defBuildLayer() {
   const g = new THREE.Group(); g.name = 'defLayer'; g.visible = false; scene.add(g);
   const L = { group: g, turretMk: {}, shotSeen: {}, cdSeen: {}, alive: {}, evIdx: 0, evFor: null, funnelKey: '', tr: [], fl: [], rings: [] };
@@ -14255,12 +14367,16 @@ function defSpread(L, live, dt) {
     const p = (w - d) * 0.5 * k / d; u.ox += dx * p; u.oz += dz * p; v.ox -= dx * p; v.oz -= dz * p;
   }
   for (const [, u] of a) { const c = Math.max(0, Math.min(1, (u.near - 5) / 8)); u.crowd = (u.crowd || 0) + (c - (u.crowd || 0)) * k * 0.5; const m = 1.8 + 1.2 * u.crowd, d = Math.hypot(u.ox, u.oz); if (d > m) { u.ox *= m / d; u.oz *= m / d; } }
-  // the rules measure reach from a building's middle, so a blade fighter would stand inside the walls: it is drawn outside them
-  for (const [e, u, r] of a) for (const id in live.structures) {
-    const q = live.structures[id], w = id === 'hq' ? 4.6 + r : q.kind === 'turret' && q.hp > 0 ? 1.5 + r : 0; if (!w) continue;
-    let dx = e.x + u.ox - q.x, dz = e.z + u.oz - q.z, d = Math.hypot(dx, dz); if (d >= w) continue;
-    if (d < 0.05) { dx = e.x - q.x || 0.05; dz = e.z - q.z || 0.05; d = Math.hypot(dx, dz); }
-    const x = q.x + dx / d * w - e.x, z = q.z + dz / d * w - e.z; u.ox += (x - u.ox) * k; u.oz += (z - u.oz) * k;
+  // 1.1.1: nobody is drawn inside a building or a Power Station. The rules keep them out; the spreading here must too.
+  const BDs = window.SNS_BASEDEF;
+  if (BDs && BDs.solidsFor && L.state) {
+    const solids = BDs.solidsFor(L.state);
+    for (const [e, u] of a) {
+      const m = 0.4 * defBodyScale(e);
+      let p = BDs.freePoint(solids, e.x + u.ox, e.z + u.oz, m);
+      if (Math.hypot(p.x - e.x, p.z - e.z) > 3.2) p = BDs.freePoint(solids, e.x, e.z, m);   // never drawn across to a far side
+      u.ox = p.x - e.x; u.oz = p.z - e.z;
+    }
   }
 }
 // one attacker's frame: e the rules' unit, fired whether it shot this frame, tx/tz what it shoots at
@@ -14494,6 +14610,7 @@ function frameDefenseLayer(s, dt, t) {
   const roleOn = honors || !!(bd && bd.turretRoles && Object.keys(bd.turretRoles).some(k => bd.turretRoles[k] && bd.turretRoles[k] !== 'autocannon'));
   if (!bd || (phase === 'idle' && !hasBar && !roleOn) || (s.activeBase && s.activeBase !== 'hq')) { defHideLayer(); return; }
   if (!defLayer) defLayer = defBuildLayer();
+  defBarrage();
   defLayer.state = s;
   const L = defLayer, g = L.group, live = phase === 'prep' || phase === 'live' ? bd.live : null, bridge = window.SNS_WAVE5_BRIDGE;
   { const sfx = window.SFX; if (sfx && sfx.defenseFrame) sfx.defenseFrame(bd, camera, dt); }   // shots, casts, breaches, alarms
@@ -14690,7 +14807,13 @@ function frameDefenseLayer(s, dt, t) {
     for (const zc of live.zones) if (zc.kind === 'surge') ring(zc.x, zc.z, zc.radius * (0.92 + 0.08 * Math.sin(t * 5)), 0xfbbf24, 0.55);
     for (const id of live.disabledBuildings) { const q = live.structures[id]; if (q && live.signalSurgeT > 0) ring(q.x, q.z, 2.4 + 0.5 * Math.sin(t * 7), 0xfbbf24, 0.85); }
     for (const e of live.enemies) if (e.hijackT > 0 && !e.dead) ring(e.x, e.z, 1.1, 0x2ad4ff, 0.95);
-    for (const b of live.barrages || []) ring(b.x, b.z, b.r, 0xffc46b, 0.8);
+    if (L.evFor !== live && homeBarrage) homeBarrage.clear();
+    for (const b of live.barrages || []) {   // the same reticle and warheads as in a raid
+      if (!homeBarrage) break;
+      homeBarrage.zone(b, b.x, b.z, b.r);
+      const flight = window.SNS_BASEDEF.DEFENSE_BROADCASTS.barrage.flight;
+      for (const m of b.air || []) homeBarrage.missile(m, m.x - 7, gy(m.x, m.z) + 24, m.z - 10, m.x, gy(m.x, m.z), m.z, 1 - m.t / flight);
+    }
     if (live.overchargeT > 0 && live.structures.hq) ring(live.structures.hq.x, live.structures.hq.z, 4.2 + 0.4 * Math.sin(t * 8), 0xffc857, 0.7);
     live.decoys.forEach((d, i) => { if (i >= L.decoys.length) return; const m = L.decoys[i]; m.visible = true; m.position.set(d.x, gy(d.x, d.z) + 0.6, d.z); m.rotation.y = t * 2; ring(d.x, d.z, d.tauntR || 11.5, 0xfbbf24, 0.14); });
     if (L.evFor !== live) { L.evFor = live; L.evIdx = 0; }
@@ -14709,7 +14832,9 @@ function frameDefenseLayer(s, dt, t) {
         else if (k === 'surge') defFlash(L, ev.x, y + 1, ev.z, 0xfbbf24, 5);
         else if (k === 'hijack') { defTracer(L, ev.x - 5, 24, ev.z - 7, ev.x, y + 1, ev.z, 0x2ad4ff, 0.5); defFlash(L, ev.x, y + 1, ev.z, 0x2ad4ff, 3); if (ev.id) defWord(L, ev.id, 'Hijacked!'); }
       }
-      else if (ev.kind === 'rocket') { const y = gy(ev.x, ev.z) + 0.4; defTracer(L, ev.x - 2.4, y + 9, ev.z - 3.2, ev.x, y, ev.z, 0xfff3cf, 0.3); defFlash(L, ev.x, y + 0.2, ev.z, L.evIdx % 2 ? PYRO.amber : PYRO.gold, 1.7); defFlash(L, ev.x, y + 0.5, ev.z, PYRO.flash, 0.7); }
+      else if (ev.kind === 'rocket') {   // a Barrage warhead lands (a fight loaded from a save does not replay the old ones)
+        if (homeBarrage && ev.t >= live.elapsed - 0.5) { homeBarrage.impact(ev.x, gy(ev.x, ev.z), ev.z, barrageFlash()); homeShakeUntil = performance.now() + 600; shake(0.42); }
+      }
       else if (ev.kind === 'pick') {   // item 184
         const wl = ev.pick === 'wall', px = wl ? ev.x : hq.x, pz = wl ? ev.z : hq.z, py = gy(px, pz);
         defFlash(L, px, py + 1, pz, ev.pick === 'recharge' ? 0xffc857 : 0x7df0b0, wl ? 4 : 6); defWordAt(L, px, py + (wl ? 3.4 : 7.5), pz, wl ? 'New wall' : ev.pick === 'repair' ? '+40% health' : 'All ready');
@@ -14724,6 +14849,7 @@ function frameDefenseLayer(s, dt, t) {
     }
   } else { L.evFor = null; L.alive = {}; L.shotSeen = {}; L.cdSeen = {}; }
   defWordsFrame(L, live, dt);
+  if (homeBarrage) { homeBarrage.setLow(qualityMode === 'low'); homeBarrage.frame(dt, allStill()); }
   for (let i = ri; i < L.rings.length; i++) L.rings[i].visible = false;
   // ---- tracers (one LineSegments) and flashes (one InstancedMesh)
   const S = L.shots; let li = 0;
@@ -18154,6 +18280,7 @@ function addBeamMesh(grp, p1, p2, radius, color, opacity = 0.92, soft = false) {
 // light flashes, scorch decals, camera shake, tracer bolts, damage numbers and the hit vignette
 const VFX_GLOW = 520, VFX_SMOKE = 260, VFX_DEBRIS = 70, VFX_RINGS = 48, VFX_LIGHTS = 4, VFX_DECALS = 48;
 let raidDzFlashAt = -1e9, _dzFlashCol = null, raidMousePt = null;
+let homeShakeUntil = 0;
 let vfx = null, camShake = 0, hitStopT = 0, raidHoverId = null, raidScoutPt = null, raidObjMarker = null, raidDmgPops = [], raidCallouts = [], raidSqBadges = {}, raidSqState = {}, raidVig = null, raidVigK = 0, raidFlashK = 0, raidLastFriendlyHp = null;
 const _scoutHitV = new THREE.Vector3();
 function triggerHitStop(sec) {
@@ -20194,63 +20321,21 @@ function surgeFx(m, t, dt) {
   }
   if (m.moving && Math.random() < dt * 16) vfxEmit({ x: m.x + (Math.random() - 0.5) * 0.5, y: 0.3 + Math.random() * 0.9, z: m.y + (Math.random() - 0.5) * 0.5, life: 0.3, s0: 0.34, s1: 0.04, c0: 0xf7fee7, c1: SURGE_COL });
 }
-// The Barrage: each rocket leaves the lens, climbs, and drops into the circle. 1.0.7 (ruling 471-G, the Founder: it looked like
-// confetti): each is a small missile, dark steel with a ceramic nose and fins, a white-gold thruster, a pale smoke trail and a
-// few warm embers. Its burst is vfxScan's 'burst' and drawBarrageBurst.
-const PYRO = { flash: 0xffffff, gold: 0xffcf70, amber: 0xff8c2e, cyan: 0x9ef0ff, hull: 0x414b59, ceramic: 0xdbe1e8, trail: 0xd5dbe2 };
-const _rkUp = new THREE.Vector3(0, 1, 0), _rkDir = new THREE.Vector3(), _rkA = new THREE.Vector3(), _rkB = new THREE.Vector3();
+// The Barrage (1.1.1, the Founder: it must feel heavy): the reticle, the warheads, their trails and every impact are drawn by
+// barragefx.js, one pooled set for the raid and one for Base Defense. world3d.js only tells it where things are.
+let raidBarrage = null, homeBarrage = null;
+const makeBarrage = (parent, ground) => (window.SNSBarrageFX ? window.SNSBarrageFX.create(THREE, { parent, ground, low: qualityMode === 'low' }) : null);
 function drawBarrageRocket(sh, p) {
-  const sx = sh.x1 + lanternOff.x, sy = sh.h1 + lanternOff.y, sz = sh.y1 + lanternOff.z;
-  const at = (q, out) => out.set(sx + (sh.x2 - sx) * q, sy + (0.4 - sy) * q + Math.sin(q * Math.PI) * 5.5, sz + (sh.y2 - sz) * q);
-  at(p, _mv3); at(Math.max(0, p - 0.12), _mv4);
-  _rkDir.subVectors(at(Math.min(1, p + 0.02), _rkA), at(Math.max(0, p - 0.02), _rkB)).normalize();
-  // a part of the missile, `back` behind the point of the nose, turned along its flight
-  const part = (type, dims, back, style) => { const m = effectMesh(raidBurnGroup, type, dims, style); m.position.copy(_mv3).addScaledVector(_rkDir, -back); m.quaternion.setFromUnitVectors(_rkUp, _rkDir); return m; };
-  part('Cone', [0.13, 0.3, 8], 0.15, { color: PYRO.ceramic });
-  part('Cylinder', [0.13, 0.13, 0.56, 8], 0.58, { color: PYRO.hull });
-  part('Cylinder', [0.138, 0.138, 0.08, 8], 0.42, { color: PYRO.ceramic });
-  const fin = part('Box', [0.42, 0.16, 0.035], 0.8, { color: PYRO.hull });
-  const fin2 = part('Box', [0.035, 0.16, 0.42], 0.8, { color: PYRO.hull });
-  fin2.quaternion.copy(fin.quaternion);
-  const flare = 0.46 + Math.sin(p * 90 + sh.x2) * 0.08;
-  const jet = part('Cone', [0.11, flare, 8], 0.86 + flare / 2, { color: 0xfff3cf, toneMapped: false, transparent: true, opacity: 0.95, depthWrite: false });
-  jet.rotateX(Math.PI);
-  const glow = effectMesh(raidBurnGroup, 'Sphere', [0.24, 8, 6], { color: PYRO.gold, transparent: true, opacity: 0.45, depthWrite: false }); glow.position.copy(_mv3).addScaledVector(_rkDir, -0.92);
-  _rkA.copy(_mv3).addScaledVector(_rkDir, -1.1);
-  if (_rkA.distanceTo(_mv4) > 0.1) addBeamMesh(raidBurnGroup, _mv4, _rkA, 0.075, PYRO.trail, 0.32, true);
-  if (Math.random() < 0.3) vfxEmit({ smoke: true, x: _mv4.x, y: _mv4.y, z: _mv4.z, vy: 0.25, drag: 0.9, life: 0.5, s0: 0.24, s1: 0.75, c0: 0xc8ced6, c1: 0x8d96a3, a: 0.34 });
-  if (Math.random() < 0.18) vfxEmit({ x: _rkA.x, y: _rkA.y, z: _rkA.z, vx: (Math.random() - 0.5) * 0.8, vy: -0.4 - Math.random() * 0.5, vz: (Math.random() - 0.5) * 0.8, g: 5, drag: 0.9, life: 0.3, s0: 0.16, s1: 0.03, c0: PYRO.gold, c1: PYRO.amber });
+  if (raidBarrage) raidBarrage.missile(sh, sh.x1 + lanternOff.x, sh.h1 + lanternOff.y, sh.y1 + lanternOff.z, sh.x2, 0, sh.y2, p);
 }
-// Its burst, the solid part (a glow alone washes out to white on pale ground): a white-hot heart, a thin SIGNAL-cyan ring, and
-// eight thermite streaks, gold and amber, that arc out and fall
-// Photosensitive safety (1.1.0): a salvo's white flashes and lights fire at most about three times a second (WCAG 2.3.1),
-// launches and impacts counted together. Every other rocket still bursts, in a low warm glow with no light of its own.
+// Photosensitive safety (1.1.0): a salvo's white flashes and lights fire at most about three times a second (WCAG 2.3.1).
+// Every other impact is the same fire in warm colours with no light of its own. None at all when flashes are to stay away.
 let barrageFlashAt = -1e9;
 function barrageFlash() {
+  if (reducedMotionQ.matches || htmlHas('calm') || htmlHas('no-flash')) return false;
   const now = performance.now();
   if (now - barrageFlashAt < 340) return false;
   barrageFlashAt = now; return true;
-}
-function drawBarrageBurst(fx, p) {
-  const inv = 1 - p;
-  if (p < 0.2) {
-    const k = 1 - p / 0.2;
-    const core = effectMesh(raidFxGroup, 'Sphere', [0.3 + 0.35 * k, 10, 8], { color: fx.dim ? PYRO.amber : PYRO.flash, toneMapped: false, transparent: true, opacity: fx.dim ? k * 0.45 : k, depthWrite: false }); core.position.set(fx.x, 1.2, fx.y);
-    const halo = effectMesh(raidFxGroup, 'Sphere', [0.7 + 0.5 * (1 - k), 12, 8], { color: PYRO.gold, transparent: true, opacity: 0.4 * k, depthWrite: false }); halo.position.set(fx.x, 1.2, fx.y);
-  }
-  if (p < 0.4) {
-    const r = 0.35 + p * 3.4;
-    const ring = effectMesh(raidFxGroup, 'Ring', [r, r + 0.09, 32], { color: PYRO.cyan, transparent: true, opacity: (1 - p / 0.4) * 0.8, side: THREE.DoubleSide, depthWrite: false });
-    ring.rotation.x = -Math.PI / 2; ring.position.set(fx.x, 0.14, fx.y);
-  }
-  for (let i = 0; i < 8; i++) {
-    const a = i * 0.7854 + fx.x * 1.7, out = 1.25 + (i % 3) * 0.35, up = 0.9 + ((i * 5) % 4) * 0.3;
-    const at = (q, v) => { const e = 1 - (1 - q) * (1 - q); return v.set(fx.x + Math.cos(a) * out * e, Math.max(0.12, 1.2 + up * e - 2.3 * q * q), fx.y + Math.sin(a) * out * e); };
-    at(p, _rkA); at(Math.max(0, p - 0.12), _rkB);
-    if (_rkA.distanceTo(_rkB) < 0.06) continue;
-    addBeamMesh(raidFxGroup, _rkB, _rkA, 0.035 * (1 - p * 0.6), i % 2 ? PYRO.amber : PYRO.gold, Math.min(1, inv * 1.8));
-    const tip = effectMesh(raidFxGroup, 'Sphere', [0.075 * (1 - p * 0.55), 6, 5], { color: p < 0.45 ? 0xfff3cf : PYRO.amber, transparent: true, opacity: Math.min(1, inv * 2), depthWrite: false }); tip.position.copy(_rkA);
-  }
 }
 
 // Item 93: a muzzle flash is a four-point star for three frames: a tongue down the line of fire and two short side points
@@ -20343,14 +20428,12 @@ function vfxScan(R) {
         triggerHitStop(0.055); shake(0.55);
         break;
       case 'burst': {
-        // a Barrage rocket going off: a white-hot flash, thermite sparks, a short dark ordnance puff (a grey puff if static swallowed it)
+        // a Barrage warhead going off (barragefx.js: fireball, shockwave, rubble, plumes, scorch; a grey puff if static swallowed it)
         if (fx.fizzle) { vfxSmoke(fx.x, 0.7, fx.y, 2, false, 0.4, 0.8); vfxSparks(fx.x, 0.9, fx.y, 0x9ca3af, 5, 2.5); break; }
-        fx.dim = !barrageFlash();
-        if (!fx.dim) vfxEmit({ x: fx.x, y: 1.2, z: fx.y, life: 0.12, s0: 2.6, s1: 0.9, c0: PYRO.flash, c1: PYRO.gold });
-        vfxSparks(fx.x, 1.1, fx.y, PYRO.gold, 5, 4.6); vfxSparks(fx.x, 1.0, fx.y, PYRO.amber, 4, 3.4);
-        vfxSmoke(fx.x, 0.5, fx.y, 2, true, 0.5, 1.1);
-        if (!fx.dim) vfxLightFree(fx.x, 2, fx.y, PYRO.gold, 3, 0.2);
-        shake(0.07);
+        const lit = barrageFlash();
+        if (raidBarrage) raidBarrage.impact(fx.x, 0, fx.y, lit);
+        if (lit) vfxLight(fx.x, 2.4, fx.y, 0xffa63c, 9, 0.4);
+        shake(0.42);   // a thud in the camera; none with shake off or reduced motion (shakeAllowed)
         break;
       }
       case 'drop':
@@ -20524,7 +20607,7 @@ function vfxScan(R) {
       continue;
     }
     if ((sh.kind === 'spike' || sh.kind === 'dud') && sh.side === 'blue') { lanternCast(sh.x2, sh.y2, 0x7dd3fc, false); continue; }   // the shell is the bolt
-    if (sh.kind === 'barrage') { lanternLens(_mv1); const lit = barrageFlash(); vfxEmit({ x: _mv1.x, y: _mv1.y, z: _mv1.z, life: 0.16, s0: lit ? 1.8 : 0.7, s1: 0.3, c0: lit ? 0xffffff : 0xffb347, c1: hexOf(sh.color, 0xffd23a), a: lit ? 1 : 0.5 }); continue; }
+    if (sh.kind === 'barrage') { if (raidBarrage) raidBarrage.launch(sh.x1 + lanternOff.x, sh.h1 + lanternOff.y, sh.y1 + lanternOff.z); continue; }   // warm rack puff, no white: the flash budget is the impacts'
     if (sh.src && raidBldgObjs[sh.src]) { raidBldgObjs[sh.src].recoil = 1; vfxEmit({ x: sh.x1, y: (sh.h1 || 2) + 0.4, z: sh.y1, life: 0.12, s0: 2.2, s1: 1, c0: 0xffffff, c1: FOE.light }); vfxSmoke(sh.x1, sh.h1 || 2, sh.y1, 2, false, 0.5, 1.5); }
   }
 }
@@ -23268,16 +23351,10 @@ function frameRaid(s, dt, t) {
         dome.scale.setScalar(r); dome.position.set(fx.x, 0.1, fx.y);
         const ring = effectMesh(raidFxGroup, 'Ring', [r, r + 0.16, 32], { color: 0xffffff, toneMapped: false, transparent: true, opacity: inv * 0.85, side: THREE.DoubleSide, depthWrite: false });
         ring.rotation.x = -Math.PI / 2; ring.position.set(fx.x, 0.14, fx.y);
-      } else {
-        drawBarrageBurst(fx, p);
-      }
+      }   // else: its impact was handed to barragefx.js when it appeared (vfxScan)
     } else if (fx.kind === 'barrage_zone') {
-      // where the volley is coming down, faint and steady until the last rocket has landed
-      const r = fx.r || 3.6, a = Math.min(1, fx.t / 0.35);
-      const ring = effectMesh(raidFxGroup, 'Ring', [r - 0.16, r, 56], { color: 0xffd23a, transparent: true, opacity: (0.55 + Math.sin(t * 9) * 0.1) * a, side: THREE.DoubleSide, depthWrite: false });
-      ring.rotation.x = -Math.PI / 2; ring.position.set(fx.x, 0.12, fx.y);
-      const disc = effectMesh(raidFxGroup, 'Circle', [r, 48], { color: 0xffd23a, transparent: true, opacity: 0.08 * a, depthWrite: false });
-      disc.rotation.x = -Math.PI / 2; disc.position.set(fx.x, 0.1, fx.y);
+      // the bombardment reticle over the whole zone, until the last warhead has landed
+      if (raidBarrage) raidBarrage.zone(fx, fx.x, fx.y, fx.r || 5, Math.min(1, fx.t / 0.35));
     } else if (fx.kind === 'collapse') {
       // a jamming field folding in on its mast
       const r = Math.max(0.1, (fx.r || 7) * (1 - p));
@@ -23379,6 +23456,7 @@ function frameRaid(s, dt, t) {
   tickCasts(dt);           // broadcast bolts from the Lantern's lens
   tickCapture(R, dt);      // the capture wave and the uplink's beat
   if (LOOK) { tickMuzzle(dt); shotEnd(); dangerEnd(); }
+  if (raidBarrage) { raidBarrage.setLow(qualityMode === 'low'); raidBarrage.frame(dt, allStill()); }
   for (const group of [raidBurnGroup, raidShotGroup, raidFxGroup]) endEffectFrame(group);
 }
 
@@ -23767,8 +23845,9 @@ const PORTRAIT_VIEW = { hq: [1, 0.75, 1.25], dropship: [1.2, 0.8, 1], kite: [0.2
 const PORTS = new Map();
 const portraitDir = key => PORTRAIT_VIEW[key] || (key.startsWith('unit:') ? [0.7, 0.35, 1] : [1, 0.85, 1.15]);
 function portraitReady(key) {
-  if (!ready || (BOOT.on && !PREP.on) || KIT.wait || (TITLE.k > 0 && !TITLE.on)) return false;   // not while the camera comes down from the title
-  if (!LATE.gl || portraitCache[key + '@160'] !== undefined) return true;
+  if (portraitCache[key + '@160'] !== undefined) return true;
+  if (!ready || BOOT.on || KIT.wait || (TITLE.k > 0 && !TITLE.on)) return false;   // not while loading (the sheet makes them all), nor while the camera comes down from the title
+  if (!LATE.gl) return true;
   let p = PORTS.get(key);
   if (!p) PORTS.set(key, p = { obj: null, wait: [], turn: 0 });
   else if (p.done) return true;
@@ -23815,8 +23894,10 @@ function portraitStage(px) {
     portraitRT.texture.encoding = THREE.sRGBEncoding;
   }
 }
-function renderPortrait(obj, px, dir, late) {   // late: only drawn, nothing is read (portraitReady)
+function renderPortrait(obj, px, dir, late, cell) {   // late: only drawn, nothing is read (portraitReady); cell: into a field of a sheet (sheetDraw)
   portraitStage(px);
+  const into = cell ? cell.rt : portraitRT;
+  if (cell) { into.viewport.set(cell.x, cell.y, px, px); into.scissor.set(cell.x, cell.y, px, px); into.scissorTest = true; }
   // invisible hit volumes would inflate the framing
   const drop = [], envRestore = [];
   obj.traverse(o => {
@@ -23847,12 +23928,13 @@ function renderPortrait(obj, px, dir, late) {   // late: only drawn, nothing is 
   renderer.shadowMap.enabled = false;
   renderer.toneMappingExposure = KEY.exposure;
   TOD_U.env.value = 1; TOD_U.glow.value = 0; TOD_U.lift.value = 0;
-  renderer.setRenderTarget(portraitRT);
+  renderer.setRenderTarget(into);
   renderer.setClearColor(0x000000, 0);
   renderer.clear();
-  inkSize(portraitRT);
+  inkSize({ width: px, height: px });
   renderer.render(portraitScene, portraitCam);
   inkSize();
+  if (cell) late = true;
   const buf = late ? null : new Uint8Array(px * px * 4);
   if (buf) renderer.readRenderTargetPixels(portraitRT, 0, 0, px, px, buf);
   renderer.setRenderTarget(prevRT);
@@ -23868,6 +23950,57 @@ function renderPortrait(obj, px, dir, late) {   // late: only drawn, nothing is 
   for (let y = 0; y < px; y++) img.data.set(buf.subarray((px - 1 - y) * px * 4, (px - y) * px * 4), y * px * 4);
   c2.putImageData(img, 0, 0);
   return portraitCanvas.toDataURL('image/png');
+}
+
+// All the card pictures at once (1.1.1). One by one each of them waited twice for the graphics card, for its programs and for
+// its pixels: 1.5 to 2.4 s of the loading screen. Now the models are built and their programs started while the rehearsals
+// run (sheetStart), then every model is drawn into a field of one sheet and the pixels are fetched once, without a stop.
+const SHEET = { list: [] };
+function* sheetStart(keys) {
+  for (const key of keys) {
+    if (portraitCache[key + '@160'] !== undefined) continue;
+    const it = { key, obj: null };
+    try { it.obj = portraitObject(key); } catch (e) { console.warn('portrait', key, e); }
+    yield;
+    if (!it.obj) continue;
+    const skipped = LATE.skipped, links = LATE.links;
+    LATE.skipped = LATE.links = 0; LATE.on = true; LATE.at = performance.now(); renderer.debug.checkShaderErrors = false;
+    try { renderPortrait(it.obj, 160, portraitDir(key), true); } catch (e) { it.obj = null; } finally { LATE.on = false; LATE.skipped = skipped; LATE.links = links; renderer.debug.checkShaderErrors = true; }
+    if (it.obj) SHEET.list.push(it);
+    yield;
+  }
+}
+function* sheetDraw() {
+  const L = SHEET.list.splice(0), gl = renderer.getContext(), px = 160;
+  if (!L.length) return;
+  const cols = Math.min(6, L.length), rows = Math.ceil(L.length / cols), W = cols * px, H = rows * px;
+  const rt = new THREE.WebGLRenderTarget(W, H, { samples: 4 }); rt.texture.encoding = THREE.sRGBEncoding;
+  let pbo = null, sync = null;
+  try {
+    for (let i = 0; i < L.length; i++) {
+      try { renderPortrait(L[i].obj, px, portraitDir(L[i].key), false, { rt, x: (i % cols) * px, y: Math.floor(i / cols) * px }); } catch (e) { L[i].bad = true; console.warn('portrait', L[i].key, e); }
+      L[i].obj = null; yield;
+    }
+    const was = renderer.getRenderTarget(), buf = new Uint8Array(W * H * 4);
+    renderer.state.bindFramebuffer(gl.FRAMEBUFFER, renderer.properties.get(rt).__webglFramebuffer);
+    pbo = gl.createBuffer(); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, pbo); gl.bufferData(gl.PIXEL_PACK_BUFFER, buf.length, gl.STREAM_READ);
+    gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, 0);
+    gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null); sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush();
+    renderer.setRenderTarget(was);
+    for (let i = 0; i < 600; i++) { yield 1; const at = gl.clientWaitSync(sync, 0, 0); if (at === gl.ALREADY_SIGNALED || at === gl.CONDITION_SATISFIED) break; }
+    gl.bindBuffer(gl.PIXEL_PACK_BUFFER, pbo); gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, buf); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
+    yield;
+    portraitCanvas.width = portraitCanvas.height = px;
+    const c2 = portraitCanvas.getContext('2d', { willReadFrequently: true }), img = c2.createImageData(px, px);
+    for (let i = 0; i < L.length; i++) {
+      if (L[i].bad || gl.isContextLost()) continue;
+      const x = (i % cols) * px, y = Math.floor(i / cols) * px;
+      for (let r = 0; r < px; r++) { const at = ((y + px - 1 - r) * W + x) * 4; img.data.set(buf.subarray(at, at + px * 4), r * px * 4); }
+      c2.putImageData(img, 0, 0);
+      portraitCache[L[i].key + '@' + px] = portraitCanvas.toDataURL('image/png');
+      yield;
+    }
+  } finally { if (sync) gl.deleteSync(sync); if (pbo) gl.deleteBuffer(pbo); rt.dispose(); }
 }
 
 // ---------------------------------------------------------------- Ambient life: idle motion around the bases and in raids
@@ -24937,5 +25070,5 @@ const eveQa = {
   gap: (x, z) => ambBuildingObstacles(lastFrameState).reduce((g, o) => { if (!o[3]) return g; const a = Math.atan2(x - o[0], z - o[1]), n = Math.round(a / (Math.PI * 2) * 96); return Math.min(g, Math.hypot(x - o[0], z - o[1]) - o[3].r[(n + 96) % 96]); }, 99),
   lane: (x, z) => eveLaneD(lastFrameState, x, z), why: (x, z) => eveNo(lastFrameState, x, z),
 };
-window.World = { yardQa: () => ({ lanes: lodeObj && (lodeObj.asg || []).map(A => ({ pts: A.pts, k: A.lk || 0.3 })), poles: baseNight && baseNight.poles, veins: lodeObj && lodeObj.veins, drops: dropPops && { sum: dropPops.sum, fired: dropPops.fired, drawn: dropPops.drawn, txt: dropPops.txt, live: dropPops.im.count }, chimeAt: lineChimeAt }), raidQa: () => ({ flares: flareSeen, arcs: bayArcL.grp ? bayArcL.grp.children.length : 0, hitStop: hitStopT }), eveHour, eveQa, ghostRest, keepView, backView, lookOnce, defenseView() { const s = lastFrameState, bd = s && s.basedef, fl = bd ? defViewFlank(bd) : ''; return { on: !!defCam, fit: defCam && defCam.fit, free: defCam && defCam.key ? defCam.key.F : null, flank: fl, hq: s ? defViewHq(s) : null, entry: fl ? defViewEntry(fl) : null, tagsHidden: defFightOn, bodies: defLayer && defLayer.foeN || 0, calls: renderer.info.render.calls, bars: defLayer ? defLayer.barKind.slice() : [], shots: defLayer && defLayer.shots ? defLayer.shots.n : 0, gliding: !!camGoal }; }, raidSees(x, z) { if (!LOOK || activeMode !== 'raid') return false; _dmgV.set(x, 1, z).project(camera); const y = (1 - _dmgV.y) / 2 * viewH; return Math.abs(_dmgV.x) < 0.94 && y > cachedHudB && y < viewH - cachedBotInset; }, showDropZone, raidBarOn(id) { const o = raidUnitObjs[id] || raidDefObjs[id]; return o ? !!o.userData.barOn : null; }, flashDropZones() { raidDzFlashAt = performance.now(); }, dropZoneMarks() { return raidDropZoneMats ? { rim: raidDropZoneMats.validRim.color.getHex(), fill: raidDropZoneMats.validFill.opacity, closed: raidDropZoneMats.invalidX.color.getHex() } : null; }, get defLayer() { return defLayer; }, foeScreen() { const l = defLayer && defLayer.state && defLayer.state.basedef && defLayer.state.basedef.live; return l ? l.enemies.filter(e => !e.dead).map(e => { const o = defFoeAt(e); return { id: e.id, ...defScreen(o.x, groundAt(o.x, o.z) + defFoeTop(e) * 0.5, o.z) }; }) : []; }, defenseMarks() { return { chevrons: defLayer && defLayer.group.visible ? defLayer.arrow.count : 0, rings: defLayer && defLayer.group.visible ? defLayer.entry.count : 0, scouts: defVan ? defVan.units.map(u => ({ x: u.position.x, z: u.position.z, screen: defScreen(u.position.x, u.position.y + 1, u.position.z) })) : [] }; }, keyPan, FOE, PAINTS, setFoe(k) { if (FOE_SCHEMES[k]) { Object.assign(FOE, FOE_SCHEMES[k]); GLOW.static = FOE.light; for (const c in portraitCache) delete portraitCache[c]; } }, upgradeDone, setPaint, get paint() { return paintKey; }, triggerHitStop, portrait, portraitCached(key, px) { return portraitCache[key + '@' + (px || 160)]; }, init, frame, covered, resize, recenter, setGuideFrame, holdHour, titleScene, titleSkip, focusBuilding, focusPoint, focusWorldBase, zoomWorld, setWorldLock, setBuildPreview, getBuildPreview, setMovePick, clearRaidUi, getCameraInfo, projectGround, panTo, getNodePos, getLanternPos, setQuality, getQuality, getQualityInfo, getGfx, setGfx, resetGfx, benchDraw, setAmbient, getAmbient, setTimeOfDay, getTimeOfDay, getTimeOfDayInfo, setShake, getShake, raidStageFlash, lanternCast, get ready() { return ready; } };
+window.World = { yardQa: () => ({ lanes: lodeObj && (lodeObj.asg || []).map(A => ({ pts: A.pts, k: A.lk || 0.3 })), poles: baseNight && baseNight.poles, veins: lodeObj && lodeObj.veins, drops: dropPops && { sum: dropPops.sum, fired: dropPops.fired, drawn: dropPops.drawn, txt: dropPops.txt, live: dropPops.im.count }, chimeAt: lineChimeAt }), raidQa: () => ({ flares: flareSeen, arcs: bayArcL.grp ? bayArcL.grp.children.length : 0, hitStop: hitStopT }), eveHour, eveQa, ghostRest, keepView, backView, lookOnce, defenseView() { const s = lastFrameState, bd = s && s.basedef, fl = bd ? defViewFlank(bd) : ''; return { on: !!defCam, fit: defCam && defCam.fit, free: defCam && defCam.key ? defCam.key.F : null, flank: fl, hq: s ? defViewHq(s) : null, entry: fl ? defViewEntry(fl) : null, tagsHidden: defFightOn, bodies: defLayer && defLayer.foeN || 0, calls: renderer.info.render.calls, bars: defLayer ? defLayer.barKind.slice() : [], shots: defLayer && defLayer.shots ? defLayer.shots.n : 0, gliding: !!camGoal }; }, raidSees(x, z) { if (!LOOK || activeMode !== 'raid') return false; _dmgV.set(x, 1, z).project(camera); const y = (1 - _dmgV.y) / 2 * viewH; return Math.abs(_dmgV.x) < 0.94 && y > cachedHudB && y < viewH - cachedBotInset; }, showDropZone, raidBarOn(id) { const o = raidUnitObjs[id] || raidDefObjs[id]; return o ? !!o.userData.barOn : null; }, flashDropZones() { raidDzFlashAt = performance.now(); }, dropZoneMarks() { return raidDropZoneMats ? { rim: raidDropZoneMats.validRim.color.getHex(), fill: raidDropZoneMats.validFill.opacity, closed: raidDropZoneMats.invalidX.color.getHex() } : null; }, get defLayer() { return defLayer; }, foeScreen() { const l = defLayer && defLayer.state && defLayer.state.basedef && defLayer.state.basedef.live; return l ? l.enemies.filter(e => !e.dead).map(e => { const o = defFoeAt(e); return { id: e.id, ...defScreen(o.x, groundAt(o.x, o.z) + defFoeTop(e) * 0.5, o.z) }; }) : []; }, defenseMarks() { return { chevrons: defLayer && defLayer.group.visible ? defLayer.arrow.count : 0, rings: defLayer && defLayer.group.visible ? defLayer.entry.count : 0, scouts: defVan ? defVan.units.map(u => ({ x: u.position.x, z: u.position.z, screen: defScreen(u.position.x, u.position.y + 1, u.position.z) })) : [] }; }, keyPan, FOE, PAINTS, setFoe(k) { if (FOE_SCHEMES[k]) { Object.assign(FOE, FOE_SCHEMES[k]); GLOW.static = FOE.light; for (const c in portraitCache) delete portraitCache[c]; } }, upgradeDone, setPaint, get paint() { return paintKey; }, triggerHitStop, portrait, portraitReady, portraitCached(key, px) { return portraitCache[key + '@' + (px || 160)]; }, init, frame, covered, resize, recenter, setGuideFrame, holdHour, titleScene, titleSkip, focusBuilding, focusPoint, focusWorldBase, zoomWorld, setWorldLock, setBuildPreview, getBuildPreview, setMovePick, clearRaidUi, getCameraInfo, projectGround, panTo, getNodePos, getLanternPos, setQuality, getQuality, getQualityInfo, getGfx, setGfx, resetGfx, benchDraw, setAmbient, getAmbient, setTimeOfDay, getTimeOfDay, getTimeOfDayInfo, setShake, getShake, raidStageFlash, lanternCast, get ready() { return ready; } };
 })();

@@ -722,7 +722,7 @@
       intro: "Thank you for choosing three questions. They are not optional now.",
       q: [
         { line: "Would you recommend Kerros to a friend? Answer from 0 to 10.", options: ["Ten, it is home.", "Zero.", "What friend?"] },
-        { line: "Was your last siege on time?", options: ["Yes, sadly.", "It was early.", "I did not wait for it."] },
+        { line: "Was our last invoice on time?", options: ["Yes, sadly.", "It was early.", "I did not wait for it."] },
         { line: "The quota, in one word: how do you feel?", options: ["No.", "Tired.", "Flammable."] },
       ],
       end: ["Averaged with everyone who ever replied.", "Thank you, you are the average. | You are also the only one."],

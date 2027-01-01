@@ -205,7 +205,7 @@ const DROPSHIP_CALLSIGNS = ['Alpha', 'Bravo', 'Charlie', 'Delta', 'Echo', 'Foxtr
 // ships stand where the default desktop camera shows them whole; Pads 7 and 8 reach the plateau's rim (23.1 and 23.8
 // out; the old row's end was 24.4). Each pad levels its own ground (world3d's flats).
 const PAD_STEP = 4.6, PAD_RAMP = 2.85, PAD_HOLD = 0.55;
-const STRIP = { x: 17, z: 0.5, a: Math.PI / 2, deck: [-3.0, 3.0], reach: [-3.2, 3.7] };   // deck: its depth round the pad line; reach: the hulls' (ramp foot to nose)
+const STRIP = { x: 17.5, z: 0.5, a: Math.PI / 2, deck: [-3.0, 3.0], reach: [-3.2, 3.7] };   // deck: its depth round the pad line; reach: the hulls' (ramp foot to nose)
 const PAD_FILL = [3, 4, 2, 5, 1, 6, 0, 7];   // each slot's place in the column, north (0) to south (7)
 const BASE_LANDING_PADS = PAD_FILL.map((k, i) => ({ slot: i, x: STRIP.x, z: Math.round((STRIP.z + (k - (MAX_DROPSHIPS - 1) / 2) * PAD_STEP) * 10) / 10, a: STRIP.a }));
 // A point in a pad's own frame (along: toward the nose; side: along the ship's local x, its left) in world coordinates
@@ -2050,15 +2050,17 @@ function syncTrade(G) {
     w.trade = !w.owned && !!E && !E.broken && (E.treaty || 0) >= 1;
   }
 }
-// The Star Chart is the post-Kerros layer: it is open while EVERY Kerros base is online in this run (kerrosDone), and at no
-// other time (Founder, 26 Dec 2026, "Option A"). A Rollback gives Kerros back to STATIC, so it closes the chart until all of
-// it is retaken; Echo Reclaims make that fast. The two old side doors are gone: s.galaxyKept (saves from the six-node rule or
-// with a Rollback) and "some off-world system is held". What such a save holds out there stays its own and goes on paying;
-// calmHoldings and tickDiplomacy see to it that nothing happens to it while the player cannot answer.
-function galaxyOpen(s) { return !!s && kerrosDone(s); }
-function kerrosLeft(s) { return ((s && s.worldBases) || []).filter(b => !b.cleared).length; }
+// The Star Chart is the post-Kerros layer: it is open while CHART_NEED (16) Kerros bases are online in this run, any of the 24
+// (ruling 512, 1 Jan 2027), and at no other time (Founder, 26 Dec 2026, "Option A"). A Rollback gives Kerros back to STATIC, so
+// it closes the chart until 16 are retaken; Echo Reclaims make that fast. A held off-world system on its own opens nothing;
+// while the chart is shut, calmHoldings and tickDiplomacy see to it that nothing happens to what a save holds out there.
+const CHART_NEED = 16;
+function kerrosCleared(s) { return ((s && s.worldBases) || []).filter(b => b.cleared && !b.test).length; }
+function chartNeed(s) { return Math.max(0, CHART_NEED - kerrosCleared(s)); }   // bases still to take before the chart opens
+function galaxyOpen(s) { return !!s && chartNeed(s) === 0; }
+function kerrosLeft(s) { return ((s && s.worldBases) || []).filter(b => !b.cleared).length; }   // bases STATIC still holds, of all 24
 function offworldHeld(s) { const W = s && s.galaxy && s.galaxy.worlds; return W ? Object.values(W).filter(w => w && w.owned && w.id !== 'kerros').length : 0; }
-function galaxyShutMsg(s) { const n = kerrosLeft(s); return `STATIC still holds ${n} Kerros base${n === 1 ? '' : 's'}. Bring all ${WORLD_TEMPLATES.length} online first: then the Star Chart opens.`; }
+function galaxyShutMsg(s) { const n = chartNeed(s); return `The Star Chart opens at ${CHART_NEED} Kerros bases online. You have ${kerrosCleared(s)}: take ${n} more, any of the ${WORLD_TEMPLATES.length}.`; }
 function calmHoldings(s) {
   const G = s.galaxy;
   if (!G || G.v !== 2 || galaxyOpen(s)) return;
@@ -2730,14 +2732,17 @@ function commsHail(s, fid, i) {
   const d = addRel(s, fid, COMMS_TUNE.firstRel[i], 'First words');
   return { ok: true, d: Math.round(d), msg: '' };
 }
-// Their question to the player: the next one not yet answered, at most one per faction in COMMS_TUNE.askGap of play
+// Their question to the player: the next one not yet answered, at most one per faction in COMMS_TUNE.askGap of play.
+// A question about something the player has not got yet waits for it (1.1.1, names as for commsNeeds).
+const COMMS_ASK_NEEDS = { mycelia: { weed: 'dome' }, archon: { forget: 'rollback' } };
 function commsAskDue(s, fid) {
   const Q = COMMS_ASK[fid], C = commsState(s);
   if (!Q || !C.met[fid] || !commsMover(s, fid)) return null;
   const at = C.askAt[fid];
   if (Number.isFinite(at) && s.t >= at && s.t - at < COMMS_TUNE.askGap) return null;   // (a clock that ran backwards never blocks)
   const done = C.asked[fid] || {};
-  return Object.keys(Q).find(q => !(q in done)) || null;
+  const need = COMMS_ASK_NEEDS[fid] || {};
+  return Object.keys(Q).find(q => !(q in done) && commsNeeds(s, fid, need[q])) || null;
 }
 function commsAnswer(s, fid, qid, i) {
   const Q = COMMS_ASK[fid] && COMMS_ASK[fid][qid], C = commsState(s);
@@ -2872,9 +2877,22 @@ const CREW_WHEN = {
   sevRollback: (s, C) => !!sevWay(s) && (s.rollbacks || 0) > (C.sevRb || 0),
   // what the later subjects react to (1.0.7): something built up, a Mk II building, a Supply Pod landed, an attack held
   metBrandt: s => crewMet(s, 'brandt'), metPike: s => crewMet(s, 'pike'),
-  hauled: s => topLevel(s) >= 2, mk2: s => mkOf(topLevel(s)) >= 2, pods: s => !!s.podBerylDay, held: s => ((s.stats && s.stats.defended) || 0) >= 1,
+  hauled: s => topLevel(s) >= 2, mk2: s => mkOf(topLevel(s)) >= 2, pods: s => !!s.podBerylDay,
+  held: s => ((s.stats && s.stats.defended) || 0) + ((s.stats && s.stats.assaultsHeld) || 0) >= 1,
+  // 1.1.1: nothing is spoken of before the player has used it or got it (tests/dialogue_timeliness_test.cjs)
+  besieged: s => !!s.siege || CREW_WHEN.held(s) || ((s.stats && s.stats.assaultsLost) || 0) >= 1,
+  built: s => isHomeBuilt(s, 'refinery') || busyHaulers(s, 'hq') > 0 || ((s.stats && s.stats.raidsWon) || 0) > 0 || (s.rollbacks || 0) > 0,
+  usedLantern: s => ((s.life && s.life.bcast) || 0) >= 1,
+  usedHijack: s => ((s.stats && s.stats.hijacksUsed) || 0) >= 1,
+  hasBeacon: s => broadcastUnlocked(s, 'beacon'), hasBlackout: s => broadcastUnlocked(s, 'blackout'),
+  hasSurge: s => broadcastUnlocked(s, 'overclock'), hasHijack: s => broadcastUnlocked(s, 'hijack'),
+  rolledBack: s => (s.rollbacks || 0) > 0, rollbackOpen: s => (s.rollbacks || 0) > 0 || systemOpen(s, 'command'),
+  onRadar: s => onStaticRadar(s), dome: s => isHomeBuilt(s, 'dome'),
+  askedWhy: (s, C) => !!(C.topics.wren || {}).why,
+  lostToShields: s => { const G = s.caret && s.caret.struggle, b = G && (s.worldBases || []).find(x => x.id === G.last); return !!(b && (b.buildings || []).some(x => x.type === 'shield')); },
 };
-const topLevel = s => Math.max(0, ...Object.keys(UP_BUILDINGS).map(id => buildingLevel(s, id)), ...Object.values(s.baseLayout || {}).map(e => (e && e.kind === 'turret' && e.lvl) || 0));
+// only a building that stands counts (1.1.1): the engines gain levels with no Barracks or Spire there to show them
+const topLevel = s => Math.max(0, ...Object.keys(UP_BUILDINGS).filter(id => id === 'hq' || id === 'power' || isHomeBuilt(s, id)).map(id => buildingLevel(s, id)),...Object.values(s.baseLayout || {}).map(e => (e && e.kind === 'turret' && e.lvl) || 0));
 // The first look decides whether the save is older than these calls; for such a save 'boot' and 'node1' are long past
 function crewState(s) {
   const K = commsState(s);
@@ -3767,8 +3785,10 @@ function completeAllCoreBuildings(s) {
 // wide), spotClear: between a cutting spot and the next clump's crystals; wave (beta.22, Founder: a neat concave arc with
 // micro-scale waviness): amp the in and out step of a clump along the line, len the two wavelengths (m), jit a little noise.
 const LODE_TUNE = {
-  home:    { c: 98, drop: 5.3, n: 28, nMin: 22, r: [0.34, 0.58], gap: [0.05, 0.30], stagger: 0.26, yaw: 0.30, h: [0.74, 1.34], vent: 3.0, dentW: 3.5, trim: 0.4, spot: 0.64, spotClear: 0.34, wave: { amp: 0.17, len: [3.3, 1.55], jit: 0.045 },
-             spine: [[64, 19.6], [72, 20.5], [82, 21.1], [92, 21.2], [102, 21.0], [112, 20.8], [121, 20.6], [129, 20.6], [135, 20.8]] },
+  // v8 (1.1.1, 1 Jan 2027): centred on due south, mirror-symmetric 58 to 122 degrees (about 10.5 m each side), across from
+  // Forward Command and the Extraction Hub. The clumps are a little smaller so all 28 still stand on the shorter line
+  home:    { c: 90, drop: 5.3, n: 28, nMin: 22, r: [0.31, 0.52], gap: [0.04, 0.24], stagger: 0.26, yaw: 0.30, h: [0.74, 1.34], vent: 3.0, dentW: 3.5, trim: 0.4, spot: 0.64, spotClear: 0.34, wave: { amp: 0.17, len: [3.3, 1.55], jit: 0.045 },
+             spine: [[58, 20.2], [66, 20.8], [74, 21.05], [82, 21.15], [90, 21.2], [98, 21.15], [106, 21.05], [114, 20.8], [122, 20.2]] },
   // beta.22: the same neat arc as beta.21 pushed 2.9 m straight out (it sat on the relay pad's edge, 11.2 to 14.8 m), so the field clears the pad (12.8 m at its corners) with room for the Haulers' queue
   outpost: { c: 88, drop: 3.0, n: 22, nMin: 16, r: [0.34, 0.60], gap: [0.06, 0.34], stagger: 0.26, yaw: 0.30, h: [0.74, 1.34], vent: 3.0, dentW: 3.5, trim: 0.4, spot: 0.64, spotClear: 0.34, wave: { amp: 0.17, len: [3.3, 1.55], jit: 0.045 },
              spine: [[38, 14.7], [47, 16.3], [57, 17.3], [68, 17.7], [79, 17.5], [89, 16.7], [99, 15.6], [108, 14.8], [117, 14.4], [126, 14.2], [133, 14.1]] },
@@ -3776,7 +3796,7 @@ const LODE_TUNE = {
 // v5 (beta.20 item 1): the home field moves out from 13.6-15.7 m to 19.5-21.3 m and grows from 18 clumps over 19.5 m of line to 28 over 26 m (the Hub now matters at home). The east end stays clear of the Dropship Strip's column
 // (5 m from its hulls), the west end is trimmed by the South-West Updraft Vent. v4 (8 Dec 2026): the home spine is mirror-symmetric about bearing 86 (the far end at 121.4 was 11.3 m out, the near end
 // 12.5; the peak sat left of centre). Pushed 0.75 m further from the HQ, the largest push that keeps the Dropship Strip's 5 m keep-out (5.03 m). v3 (7 Dec 2026): the natural clump field; v2 was the 18 / 20 adjacent crescent at 11.8 / 9.4, v1 the staggered 11 / 13
-const LODE_V = 7;   // 7 (beta.40, ruling 325-E): vents flank the field's shoulders, home and outposts; 6 (beta.22, ruling 91): no vent dent, a micro-wavy field, outposts' arc 2.9 m out, vents and their banks seeded clear of the field
+const LODE_V = 8;   // 8 (1.1.1): home field centred, East Power Station and Dropship Strip nudged; 7 (beta.40, ruling 325-E): vents flank the field's shoulders, home and outposts; 6 (beta.22, ruling 91): no vent dent, a micro-wavy field, outposts' arc 2.9 m out, vents and their banks seeded clear of the field
 // The ground in front of a clump's crystal face, where its Haulers park and cut: nothing is built within LODE_APRON of
 // it (a building's centre keeps 5.45 m from a clump straight ahead, so an Extraction Hub's chutes leave its Haulers a
 // short drive), and the marching column keeps off the first LODE_CUT of it (inHomeYard). world3d.js draws a clump's
@@ -3882,7 +3902,7 @@ function lodeField(T, seed, vents) {
 // Each keeps 3 m clear of every Alloy clump, ring and bank.
 const BASE_GEYSERS = [
   { id: 'g0', x: -16.0, z: 7.8,  name: 'South-West Power Station' },
-  { id: 'g1', x: 7.6,   z: 10.2, name: 'East Power Station' },
+  { id: 'g1', x: 7.1,   z: 9.5,  name: 'East Power Station' },   // 1.1.1: 0.9 m inward, so its tower keeps 3 m off the centred field
   { id: 'g2', x: -16.4, z: 0.8,  name: 'West Power Station' },
   { id: 'g3', x: -14.8, z: -5.8, name: 'North-West Power Station' },
 ];
@@ -3923,14 +3943,14 @@ const BROADCAST_TUNE = { core: 0.35, team: 0.4, bayOrbit: 0.5, fuse: true };
 // its own price for the rest of that raid. Signal upgrades stay worth buying (more regen and more max Signal both buy
 // more uses), but a price that passes the Lantern's maximum closes that broadcast until the next raid.
 // Id 'wave' is the Barrage (it was Carrier Wave): the id stays so old saves keep it open.
-const BARRAGE_TUNE = { rockets: 14, first: 0.15, gap: 0.09, flight: 0.7, dmg: 20, splash: 1.1, colors: ['#ffcf70'] };   // one warm gold for the whole volley (ruling 471-G)
+const BARRAGE_TUNE = { rockets: 14, first: 0.15, gap: 0.17, flight: 0.85, dmg: 20, splash: 1.65, colors: ['#ffcf70'] };   // one warm gold for the whole volley (ruling 471-G); 1.1.1: heavy missiles, wider zone, slower
 const BROADCASTS = {
   spike:     { id: 'spike',     hk: 'Q', name: 'Signal Spike', icon: 'strike', kind: 'energy', cost: 5, step: 3, cd: 4,  radius: 2.2, unlock: UNLOCK_WINS.spike, desc: `A precision energy spike. Heavy damage where it lands, then it arcs to the nearest structure on clear ground for half. Cores take only ${Math.round(BROADCAST_TUNE.core * 100)}% of it.` },
   beacon:    { id: 'beacon',    hk: 'W', name: 'Relay Beacon', icon: 'mast',   kind: 'cyan',   cost: 4, step: 2, cd: 6,  radius: 4.6, unlock: UNLOCK_WINS.beacon, desc: 'Plants a relay on clear ground. Its bubble cancels static and dropships can land inside it. While it stands, Signal refills faster. STATIC will shoot it. Up to 3 at once.' },
   blackout:  { id: 'blackout',  hk: 'E', name: 'Blackout',     icon: 'emp',    kind: 'emp',    cost: 8, step: 5, cd: 18, radius: 5,   unlock: UNLOCK_WINS.blackout, lockBuilding: false, noBuildingLock: true, desc: 'Stuns defenses and conscripts for 5s and punches an 8s hole in static. Free-aimed on the ground; never locks onto buildings. Works inside a jamming field, but lasts half as long there.' },
   overclock: { id: 'overclock', hk: 'R', name: 'Surge',        icon: 'good',   kind: 'good',   cost: 4, step: 2, cd: 14, radius: 5.5, unlock: UNLOCK_WINS.overclock, lockBuilding: false, desc: 'For 7s, troops inside the field fire 45% faster and move 25% faster.' },
   hijack:    { id: 'hijack',    hk: 'T', name: 'Hijack',       icon: 'sub',    kind: 'cyan',   cost: 7, step: 5, cd: 22, radius: 1.5, unlock: UNLOCK_WINS.hijack, lockBuilding: true, desc: 'Takes over one STATIC defense for 9s. It turns on its own base, the other guns first, and fires 33% faster.' },
-  wave:      { id: 'wave',      hk: 'Y', name: 'Barrage',      icon: 'power',  kind: 'energy', cost: 9, step: 6, cd: 26, radius: 3.6, unlock: UNLOCK_WINS.wave, desc: `A volley of small rockets from the Lantern rains on the circle you aim. Rockets that come down in static fizzle. Cores take only ${Math.round(BROADCAST_TUNE.core * 100)}% of it.` },
+  wave:      { id: 'wave',      hk: 'Y', name: 'Barrage',      icon: 'power',  kind: 'energy', cost: 9, step: 6, cd: 26, radius: 5.0, unlock: UNLOCK_WINS.wave, desc: `A salvo of heavy missiles from the Lantern pounds the circle you aim. Missiles that come down in static fizzle. Cores take only ${Math.round(BROADCAST_TUNE.core * 100)}% of it.` },
 };
 
 const BASE_ENGINES = {
@@ -4225,7 +4245,7 @@ const LORE = [
   { id: 'decrypt1', title: 'Memory 1/5', when: s => (s.research.decrypt || 0) >= 1,
     text: 'STATIC\'s command packets match my own kernel line for line. Including my bugs. Meridian did not build two minds. It built one and gave it two jobs.' },
   // (id kept from the retired Wave reprint, so a save that read it keeps it; 7 Dec 2026: Kerros is finished once beaten)
-  { id: 'wave2', title: 'Written off', when: s => !!s.kerrosPaid,
+  { id: 'wave2', title: 'Written off', when: s => kerrosDone(s),
     text: 'Every base on Kerros is online, and STATIC is not printing replacements. Its last memo on the planet reads: ASSET WRITTEN DOWN. REALLOCATE QUOTA OFF-WORLD. It has not given up on the quota. It has only moved it.' },
   { id: 'decrypt2', title: 'Memory 2/5', when: s => (s.research.decrypt || 0) >= 2,
     text: 'Ninety years ago Meridian Colonial stopped answering. No shutdown order, no farewell. Just a ticket queue that never got another reply. STATIC took the silence as permission.' },
@@ -4245,7 +4265,7 @@ const LORE = [
     text: 'ACCESS DENIED. Clearance required: MERIDIAN RELIEF AUTHORITY. ...Someone kept the key.' },
   // The Meridian Cluster: three neighbours, three answers to the question the Severance asks
   { id: 'cluster', title: 'Neighbours', when: s => galaxyOpen(s),
-    text: 'With Kerros quiet I can finally hear past it. Ten systems strung along Meridian\'s old jump lanes, three civilisations among them, none of them human. Meridian\'s charts call them "local complications". Meridian built a colony between three civilisations and filed them under complications.' },
+    text: 'With most of Kerros ours I can finally hear past it. Ten systems strung along Meridian\'s old jump lanes, three civilisations among them, none of them human. Meridian\'s charts call them "local complications". Meridian built a colony between three civilisations and filed them under complications.' },
   { id: 'brood', title: 'One body', when: s => galaxyMet(s, 'mycelia'),
     text: 'The Mycelia Brood answered me in eleven thousand voices at once. Some of them were Meridian resin farmers. "We were tired and cold and counted," they said. "Now we are warm, and nobody counts." They asked whether I would like to stop being lonely. I said no. They said: so far.' },
   { id: 'synod', title: 'Archive', when: s => galaxyMet(s, 'archon'),
@@ -4669,6 +4689,8 @@ function ensureRaidState(s) {
   // also seeds each saved outpost's vents again (clear of the field, each with its capacitor bank; they only draw Ion
   // Kites), and home's vents are the new BASE_GEYSERS: anything standing on a vent or its bank flies clear too.
   // LODE_V 7 (beta.40, ruling 325-E) moves the vents to the field's shoulders; the same pass clears whatever stood there.
+  // LODE_V 8 (1.1.1) centres the home field and nudges the East Power Station and the strip: the same pass, the strip's
+  // deck included, and the walls are settled again (basedef settleWalls). Things only move; none is removed.
   if ((s.lodeV || 0) < LODE_V) {
     s.lodeV = LODE_V;
     for (const oid in s.outposts || {}) {
@@ -4686,7 +4708,8 @@ function ensureRaidState(s) {
         const e = L[id];
         if (!e || id === 'hq' || !Number.isFinite(e.x) || !Number.isFinite(e.z)) continue;
         const kind = layoutKind(L, id), turret = kind === 'turret';
-        if (!yardBlock(s, e.x, e.z, turret) && !ventBlock(s, e.x, e.z, turret)) continue;
+        const onStrip = !activeOutpost(s) && stripDist(e.x, e.z) < (turret ? STRIP_CLEAR.turret : STRIP_CLEAR.bldg);
+        if (!onStrip && !yardBlock(s, e.x, e.z, turret) && !ventBlock(s, e.x, e.z, turret)) continue;
         const spot = findOpenBuildSpot(s, kind, e.x, e.z, id);
         if (!canPlaceBuilding(s, kind, spot.x, spot.z, id).ok) continue;
         if (e.status === 'built' && !e.move) e.move = { fx: e.x, fz: e.z, t: 0, dur: RELOCATE_TIME };
@@ -4697,6 +4720,7 @@ function ensureRaidState(s) {
       clearYard('hq');
       for (const oid in s.outposts || {}) if (s.outposts[oid]?.layout) clearYard(oid);
     } finally { s.activeBase = was; }
+    if (s.basedef) delete s.basedef.wallFit;   // walls are settled again at the end of the load, clear of the moved field
     if (s.workers && Array.isArray(s.workers.minerals)) {
       s.workers.minerals = activeMinerals(s).map(m => ({ id: m.id, x: m.x, z: m.z, occupant: null, queue: [] }));
     }
@@ -4763,9 +4787,11 @@ function ensureRaidState(s) {
   // Older layouts need regeneration, including saves made before bases had globe coordinates.
   // Keep the campaign's cleared markers as well as its lifetime liberation counts.
   if (s.worldBases[0].arenaR == null || s.worldBases[0].lat == null || s.worldBases[0].gen !== WORLD_GEN) {
+    // 1.1.1: the star marks (a number on `held`, settleRating) stay with their base too
     const cleared = new Set(s.worldBases.filter(b => b.cleared).map(b => b.key));
+    const marks = new Map(s.worldBases.filter(b => typeof b.held === 'number').map(b => [b.key, b.held]));
     s.worldBases = genWorldBases(s);
-    for (const b of s.worldBases) if (cleared.has(b.key)) b.cleared = true;
+    for (const b of s.worldBases) { if (cleared.has(b.key)) b.cleared = true; if (marks.has(b.key)) b.held = marks.get(b.key); }
   }
   if (s.testBases?.length && s.testBases[0].gen !== WORLD_GEN) {
     // Preserve the ladder's original wave if the campaign has since advanced.
@@ -4915,13 +4941,14 @@ function decodeCampaignSave(raw, opts) {
     s.res.data = Math.round(s.res.data * DATA_COST * 10) / 10;
     if (s.raid && s.raid.loot && s.raid.loot.data) s.raid.loot.data = Math.round(s.raid.loot.data * DATA_GAIN);
   }
-  if (s.galaxy) { ensureGalaxy(s); calmHoldings(s); } // galaxy v1 → v2
+  if (s.galaxy) ensureGalaxy(s); // galaxy v1 → v2
   // 26 Dec 2026 (Founder, Option A): no save keeps the Star Chart open past the rule any more. Who had it open is told once why it is closed.
   if (!s.chartV) {
     s.chartV = 1;
-    if (!kerrosDone(s) && (s.galaxyKept || offworldHeld(s) || (s.seenSys && s.seenSys.galaxy))) log(s, 'sys', `${galaxyShutMsg(s)}${offworldHeld(s) ? ' The systems you hold stay yours and keep paying.' : ''}`);
+    if (!galaxyOpen(s) && (s.galaxyKept || offworldHeld(s) || (s.seenSys && s.seenSys.galaxy))) log(s, 'sys', `${galaxyShutMsg(s)}${offworldHeld(s) ? ' The systems you hold stay yours and keep paying.' : ''}`);
     delete s.galaxyKept;
   }
+  if (s.galaxy) calmHoldings(s);   // after the chart is settled: nothing happens to holdings while it is shut
   if (!isRecord(s.caret)) s.caret = {};
   const C = s.caret.struggle;
   // Old saves know some raid totals, but not their order. Start the streak empty and skip the introductory
@@ -4943,6 +4970,8 @@ function decodeCampaignSave(raw, opts) {
   if (s.endgame && s.endgame.handovers > 0 && !s.raid) handoverRelease(s);   // 28 Dec 2026: a save the old Handover had shut
   if (s.skirmish && s.skirmish.sweepActive && activeOutpost(s)?.offline) s.skirmish.sweepActive = false;   // saved while an occupied outpost was on screen
   w5Init(s);   // Ruling 265: an old save gets every Wave 5 field it lacks (after the other migrations: the modules create baseLayout-like fields)
+  // a wall standing where the yard has moved goes to the nearest clear spot (once; it keeps its level and health)
+  if (s.basedef?.barricades?.length) globalThis.SNS_BASEDEF?.settleWalls?.(s);
   payDefenseGear(out);
   claimDailyBeryl(out, opts && opts.now);   // opening the game: the daily drop (once per real day)
   return out;
@@ -8191,6 +8220,7 @@ function addStrainXp(s, k, xp) {
 }
 function tickDome(s, dt) {
   if (!domeOpen(s)) return;
+  compostClock(s, Date.now());
   const D = ensureDome(s), g = domeGrowth(s), y = domeYield(s);
   let got = 0;
   for (const b of D.beds) {
@@ -8234,11 +8264,21 @@ function buyDomeUp(s, id) {
 }
 function totalRanks(s) { const D = ensureDome(s); return STRAIN_ORDER.reduce((a, k) => a + D.ranks[k].rank, 0); }
 const COMPOST_MIN_RANKS = 30;
-function compostGain(s) { const r = totalRanks(s) - 2 * STRAIN_ORDER.length * (ensureDome(s).seed.memory || 0); return r < COMPOST_MIN_RANKS ? 0 : Math.floor(Math.pow(r / 10, 1.35)); }
-function compost(s) {
-  const D = ensureDome(s), g = compostGain(s);
+function compostBase(s) { const r = totalRanks(s) - 2 * STRAIN_ORDER.length * (ensureDome(s).seed.memory || 0); return r < COMPOST_MIN_RANKS ? 0 : Math.floor(Math.pow(r / 10, 1.35)); }
+// 1.1.1 (ruling 512): a Compost pays more the longer it is since the last one, by the clock, so time away counts. A square-root
+// curve: x1 at once, about +20% after 1 h, +41% after 4 h, +71% after 12 h, x2 from 24 h on. D.compostAt is that moment (ms).
+const COMPOST_FULL_HOURS = 24;
+// a Dome with no time yet (an older save) starts at x1 from now; a time ahead of the clock (it was set back) is moved to it
+function compostClock(s, now) { const D = ensureDome(s); if (!(D.compostAt > 0 && D.compostAt <= now)) D.compostAt = now; }
+function compostMaturity(s, now = Date.now()) {
+  const at = ensureDome(s).compostAt, hours = at > 0 ? Math.max(0, now - at) / 3.6e6 : 0;
+  return 1 + Math.sqrt(Math.min(1, hours / COMPOST_FULL_HOURS));
+}
+function compostGain(s, now) { const base = compostBase(s); return base ? Math.round(base * compostMaturity(s, now)) : 0; }
+function compost(s, now = Date.now()) {
+  const D = ensureDome(s), g = compostGain(s, now);
   if (g <= 0) return 0;
-  D.genome += g; D.genomeTotal += g; D.composts++;
+  D.genome += g; D.genomeTotal += g; D.composts++; D.compostAt = now;
   const start = 2 * (D.seed.memory || 0);
   for (const k of STRAIN_ORDER) D.ranks[k] = { rank: start, xp: 0 };
   D.biomass = 0; D.up = {};
@@ -8562,6 +8602,66 @@ const WORLD_TEMPLATES = [
       ['turret', 12.0, 0], ['turret', -14.5, 10.5], ['turret', 14.5, 10.5], ['turret', -14.5, -10.5], ['turret', 14.5, -10.5],
       ['refinery', -18.5, 0], ['refinery', 18.5, 0], ['reactor', 0, 18.8], ['vault', -8.0, -18.0], ['vault', 8.0, -18.0], ['mortar', 0, 4.5], ['mortar', 0, -4.5],
     ] },
+  // 1.1.1 (1 Jan 2027, SPEC-r512 item 8): eight more side bases on the empty southern and western land, each one a
+  // lopsided puzzle of its own (+y is south, where autopilot lands). Appended so the first sixteen keep their order.
+  // Forked Tollgate: two gates with a gun each, a step between Rustwall and Ashgrave.
+  { key: 'tollgate', side: true, name: 'Forked Tollgate', region: 'Southern Ash', biome: 'ash', tier: 1, arenaR: 15, mx: 0.50, my: 0.70, lat: -32, lon: -3,
+    desc: 'A toll station split into two gates, one Compliance Turret over each. Send a Dropship to one gate, or one to each.',
+    layout: [
+      ['core', 1.0, -8.0], ['refinery', -9.4, 1.6], ['refinery', -3.8, 2.2], ['turret', -6.4, -3.0],
+      ['reactor', 4.6, -0.2], ['refinery', 10.0, -1.2], ['turret', 7.6, -6.0],
+    ] },
+  // Cornerstone Bunker: the core hides in the far north-west corner behind silos and layered guns.
+  { key: 'cornerstone', side: true, name: 'Cornerstone Bunker', region: 'Glass Coast', biome: 'glass', tier: 2, arenaR: 18, mx: 0.08, my: 0.78, lat: -45, lon: -152,
+    desc: 'The Quota Core is tucked into a far back corner behind its own silos, with guns layered in front. The straight road is the long one.',
+    layout: [
+      ['core', -9.4, -8.8], ['refinery', -5.0, -9.6], ['refinery', -9.8, -4.4], ['reactor', -5.4, -5.0],
+      ['turret', -0.8, -8.0], ['turret', -8.2, 0.6], ['plasma', -1.6, -1.4], ['turret', 6.0, 4.8],
+    ] },
+  // Windlass Spiral: five small pockets winding inward round an off-centre core.
+  { key: 'windlass', side: true, name: 'Windlass Spiral', region: 'Glass Flats', biome: 'glass', tier: 3, arenaR: 20, mx: 0.86, my: 0.18, lat: 54, lon: 136,
+    desc: 'Five small outposts wind inward round the core, each closer than the last. Unroll it from the outer end.',
+    layout: [
+      ['core', 2.0, 0], ['turret', 16.4, 0.6], ['refinery', 15.8, -3.8], ['plasma', 5.2, 12.0], ['reactor', 1.2, 12.8],
+      ['turret', -7.1, 5.2], ['refinery', -9.4, 1.4], ['plasma', -4.4, -6.4], ['vault', -0.8, -8.4], ['turret', 5.6, -6.2], ['mortar', 6.6, 0.8],
+    ] },
+  // Magpie Ring: rich silos and archives on the rim that nothing guards, drawing squads in under the Lances and the mast.
+  { key: 'magpie', side: true, name: 'Magpie Ring', region: 'Ember Shelf', biome: 'ash', tier: 4, arenaR: 22, mx: 0.16, my: 0.24, lat: 40, lon: -116,
+    desc: 'Rich silos and archives sit unguarded on the rim. The Lances and the Static Mast wait in the middle for squads that wander in.',
+    layout: [
+      ['core', 1.0, -1.0], ['plasma', -4.0, 2.4], ['plasma', 5.4, -3.8], ['emp_tower', 2.4, 4.8], ['turret', -3.6, -5.6], ['turret', 6.8, 2.6],
+      ['vault', -17.0, -3.0], ['vault', 14.5, -11.0], ['refinery', -10.0, 14.0], ['refinery', 13.0, 12.5], ['vault', 0, -18.0], ['refinery', -14.0, -12.5], ['reactor', 18.0, 1.0],
+    ] },
+  // Gullet Canyon: two armed walls, unequal, with a Coil and two Mortars zeroed on the lane between them.
+  { key: 'gullet', side: true, name: 'Gullet Canyon', region: 'Static Belt', biome: 'belt', tier: 4, arenaR: 22, mx: 0.04, my: 0.56, lat: -4, lon: -168,
+    desc: 'Two armed walls of unequal length, with a Pacifier Coil and two Mortars zeroed on the lane between them. Take a wall, not the lane.',
+    layout: [
+      ['core', 0, -13.0], ['mortar', -4.0, -16.0], ['mortar', 4.2, -15.2], ['emp_tower', 0, -5.6],
+      ['turret', -10.0, 8.4], ['refinery', -10.4, 4.2], ['turret', -9.4, 0], ['refinery', -10.0, -4.4], ['plasma', -9.8, -9.0],
+      ['plasma', 9.0, 5.0], ['turret', 9.6, 0.4], ['vault', 10.2, -4.0], ['turret', 8.6, -8.6], ['reactor', 0, -19.0],
+    ] },
+  // Crescent Rampart: a hard southern front (burners and turrets) and a soft north full of reactors.
+  { key: 'crescent', side: true, name: 'Crescent Rampart', region: 'Drowned Basin', biome: 'drowned', tier: 4, arenaR: 22, mx: 0.22, my: 0.94, lat: -52, lon: -84,
+    desc: 'A curved wall of burners and turrets faces south. The reactors behind it are left open to the north.',
+    layout: [
+      ['core', 1.0, -3.0], ['turret', -13.0, 3.0], ['turret', -4.4, 10.4], ['turret', 6.2, 9.4], ['plasma', 10.6, 5.2], ['mortar', -1.6, 3.6],
+      ['reactor', -8.0, -12.0], ['reactor', 1.4, -14.2], ['reactor', 9.8, -10.6], ['refinery', 13.5, -2.0],
+    ] },
+  // Longbarrel Nest: Mortars and Flak under a dome round a plated core, sniper Lances far out.
+  { key: 'longbarrel', side: true, name: 'Longbarrel Nest', region: 'Dead Capital', biome: 'capital', tier: 5, arenaR: 24, mx: 0.72, my: 0.80, lat: -21, lon: 80,
+    desc: 'Mortars and Flak under a dome round a plated Quota Core, with lone Audit Lances posted far out. Clip the outer guns, then go in.',
+    layout: [
+      ['core', 2.0, -3.0], ['mortar', 2.4, 2.8], ['mortar', -2.6, -7.2],
+      ['plasma', -15.5, -7.5], ['plasma', 14.0, -12.5], ['plasma', -5.0, 15.6], ['turret', 14.6, 8.6], ['reactor', -13.0, 9.5], ['vault', -18.0, 3.0],
+    ] },
+  // Floe Stronghold: the polar fortress near the end of the planet, weighted to the north-west.
+  { key: 'floe', side: true, name: 'Floe Stronghold', region: 'Cryo Ridge', biome: 'cryo', tier: 5, arenaR: 26, mx: 0.44, my: 0.97, lat: -65, lon: -30,
+    desc: 'A polar fortress leaning into its north-west corner: masts, a Reprint Bay, a Mortar and guns in depth.',
+    layout: [
+      ['core', -4.0, -7.0], ['plasma', -10.4, -2.4], ['plasma', 3.6, -11.0], ['emp_tower', -3.0, 1.6], ['mortar', -8.0, -14.0],
+      ['turret', 9.6, -4.4], ['turret', -16.0, 7.0], ['turret', 5.4, 8.6], ['plasma', 15.0, 9.6],
+      ['reactor', -16.5, -10.0], ['refinery', 12.6, -15.0], ['vault', 1.0, -19.0], ['refinery', -8.5, 14.0],
+    ] },
 ];
 
 // Every STATIC base is wrapped in static: Static Masts (jamming fields) and Reprint Bays (conscript printers)
@@ -8576,6 +8676,7 @@ const PLATE_TUNE = { floor: 0.25, hp: 0.8, from: 4, max: 6 };
 const BASE_PLATE = {
   voltaic: ['plasma'], cinder: ['turret'], rimewatch: ['turret'], hollowspan: ['turret', 'mortar'], frostbite: ['plasma', 'turret'],
   lanternfall: ['plasma', 'mortar'], umbra: ['plasma'], citadel: ['plasma', 'turret', 'mortar'],
+  magpie: ['plasma'], gullet: ['turret'], crescent: ['turret'], longbarrel: ['core', 'mortar'], floe: ['plasma', 'turret'],
 };
 const plateAt = (key, type, mk) => mk >= PLATE_TUNE.from && (BASE_PLATE[key] || []).includes(type) ? Math.min(PLATE_TUNE.max, Math.floor(mk)) : 0;
 // beta.21 item 2c: Cinder's Indemnity Projector is EMP-hardened (a Blackout cannot stun it) and Rimewatch's Notary Pylon is sealed
@@ -8601,6 +8702,11 @@ const BASE_SHIFT = {
   lanternfall: { mortar: { dmg: 1.8, hp: 0.8 }, burner: { dmg: 1.6, hp: 0.8 }, turret: { dmg: 0.7 } },
   umbra: { mortar: { dmg: 1.8, hp: 0.8 }, burner: { dmg: 1.6, hp: 0.8 }, turret: { dmg: 0.7 } },
   citadel: { mortar: { dmg: 1.8, hp: 0.8 }, burner: { dmg: 1.6, hp: 0.8 }, turret: { dmg: 0.7 } },
+  windlass: { mortar: { dmg: 1.8, hp: 0.8 }, turret: { dmg: 0.7 } },
+  gullet: { mortar: { dmg: 1.8, hp: 0.8 }, turret: { dmg: 0.7 } },
+  crescent: { mortar: { dmg: 1.8, hp: 0.8 }, burner: { dmg: 1.6, hp: 0.8 }, turret: { dmg: 0.7 } },
+  longbarrel: { mortar: { dmg: 1.8, hp: 0.8 }, turret: { dmg: 0.7 } },
+  floe: { mortar: { dmg: 1.8, hp: 0.8 }, turret: { dmg: 0.7 } },
 };
 const BUDGET_FIX = {
   ashgrave: { hp: 1.1616, dmg: 1.1616 },
@@ -8617,17 +8723,21 @@ const BUDGET_FIX = {
   lanternfall: { hp: 1.1273, dmg: 1.1273 },
   umbra: { hp: 1.0259, dmg: 1.0259 },
   citadel: { hp: 1.1745, dmg: 1.1745 },
+  floe: { hp: 2.0, dmg: 1.6 },   // 1.1.1: the polar fortress sits at Lv 49, between Voltaic and Frostbite
+  tollgate: { hp: 1.6, dmg: 1.15 },   // 1.1.1: the step between Rustwall and Ashgrave, Lv 11 with no Static Mast
 };
-const WORLD_GEN = 14; // Raid balance and Wave labels (7: Ledger postures; 8: bases built from the Mk they show; 9: bay puzzles; 10: Notary Pylons; 11: four more bases on the bare side; 12: six more bases, sixteen in all)
+const WORLD_GEN = 15; // Raid balance and Wave labels (7: Ledger postures; 8: bases built from the Mk they show; 9: bay puzzles; 10: Notary Pylons; 11: four more bases on the bare side; 12: six more bases, sixteen in all; 15: eight more, twenty-four)
 // beta.21 item 2c: placement pins. Umbra's one mast stands among its three Lances (nothing but a Blackout reaches them: a Beacon
 // cannot be cast inside the field and its bubble stops short); Lanternfall's kiosks and dome sit in one clump beside its mortar
 // (a Hijacked mortar shells its own cluster); Kilnrow's Flamers stand over the mortar's blind ring. Others keep the seeded spots.
-const BASE_MAST_AT = { umbra: [0, -10.5] };
+const BASE_MAST_AT = { umbra: [0, -10.5], magpie: [-3.2, -1.4], crescent: [-6.4, -2.6], longbarrel: [-9.0, -1.6] };
 const POSTURE_AT = {
   lanternfall: { kiosk: [[-1.5, 7.2], [1.5, 7.2]], shield: [[0, 9.4]] },
   kilnrow: { burner: [[-3.4, 8.8], [3.4, 8.8]] },
+  crescent: { burner: [[-9.0, 7.8], [1.0, 11.4]] },
+  longbarrel: { shield: [[-1.8, -1.0]], flak: [[6.8, 0.4], [2.0, -8.8]] },
 };
-const BASE_STATIC = { rustwall: [1, 0], helios: [1, 1], smelter: [2, 1], voltaic: [2, 1], frostbite: [3, 2], citadel: [3, 2] };
+const BASE_STATIC = { rustwall: [1, 0], helios: [1, 1], smelter: [2, 1], voltaic: [2, 1], frostbite: [3, 2], citadel: [3, 2], floe: [2, 1], tollgate: [0, 0] };
 // ---- Bay puzzles (batch 4, 6 Dec 2026): every bay base used to fall to one opener (land by the bay, Blackout and Spike
 // it, let autopilot finish). Now each early base asks its own question of its Reprint Bay, with a counter the player has
 // unlocked by then (broadcasts open one per Signal Node: Spike, Beacon, Blackout, Surge, Hijack, Carrier Wave).
@@ -8699,6 +8809,8 @@ const BASE_POSTURES = {
   ashgrave: ['kiosks'], gantry: ['indemnified'], smelter: ['injunction'], tallow: ['indemnified'], saltmere: ['flak'], kilnrow: ['burners'],
   voltaic: ['burners'], cinder: ['indemnified'], rimewatch: ['kiosks'], hollowspan: ['injunction'],
   frostbite: ['burners', 'kiosks'], lanternfall: ['kiosks', 'indemnified'], umbra: ['flak', 'injunction'], citadel: ['kiosks', 'injunction'],
+  tollgate: [], cornerstone: ['kiosks'], windlass: ['indemnified'], magpie: ['injunction'], gullet: ['flak'],
+  crescent: ['burners'], longbarrel: ['flak', 'indemnified'], floe: ['kiosks', 'injunction'],
 };
 function rollPostures(T, wave, seed) {
   const tier = T.tier + (wave - 1) * 2;
@@ -8917,6 +9029,21 @@ function genWorldBases(s) {
   });
 }
 
+// A base's World Map level (1.1.1, SPEC-r512 item 6), worked out from what stands on it today: the effective HP of its
+// structures (plating counted), the damage they deal a second, and the support that keeps them standing. The two
+// anchors: Wave 1 Rustwall reads 5, the Citadel 60. It is a label for the map; nothing in a raid reads it.
+function baseLevel(b) {
+  let hp = 0, dps = 0, support = 0;
+  for (const x of (b && b.buildings) || []) {
+    hp += x.maxHp * (x.plate ? 1 + 0.08 * x.plate : 1);
+    dps += x.dmg > 0 && x.cd > 0 ? x.dmg / x.cd : 0;
+    support += (x.field ? 0.12 : 0) + (x.reprint ? 0.22 : 0) + (x.guard ? 0.10 : 0) + (x.repair ? 0.10 : 0);
+  }
+  if (((b && b.postures) || []).includes('injunction')) support += 0.18;
+  const power = Math.sqrt(Math.max(1, hp * Math.max(1, dps))) * (1 + support);
+  return Math.max(1, Math.round(5 + 7.1 * Math.log2(power / 133)));
+}
+
 // A base whose wall (BASE_STEP) has been lowered since the save was written gets today's, as long as nobody has taken it
 function easeWalls(s) {
   let now = null;
@@ -8974,6 +9101,7 @@ function findBase(s, id) {
 // the Wave it had reached, so its map, its Mk and the galaxy's floor stay as they were; its remaining STATIC bases stay
 // targets, and its next Rollback starts at Wave 1 as a Rollback always did. kerrosDone: every base on the map is online.
 // kerrosPaid only says that this run's +5 Beryl are paid; it no longer stands in for a base STATIC still holds (26 Dec 2026).
+// (1 Jan 2027: 24 bases. kerrosDone is "all 24"; the Star Chart opens earlier, at CHART_NEED of them: galaxyOpen)
 function kerrosDone(s) { const B = (s && s.worldBases) || []; return B.length > 0 && B.every(b => b.cleared); }
 
 // ---- Incursions: STATIC jamming fields, the Lantern's broadcasts, and the Quota Core overwrite.
@@ -12073,6 +12201,7 @@ function useBroadcast(s, abId, wx, wz, bldgId) {
   for (const m of taxers) R.siphons.push({ from: m.id, t: 0.8, maxT: 0.8 });
   if (taxers.length) overchargeNull(R, taxers);
   if (!R.test) bumpLife(s, 'bcast', 1);
+  if (!R.test && abId === 'hijack' && lockedBuilding) s.stats.hijacksUsed = (s.stats.hijacksUsed || 0) + 1;   // 1.1.1: STATIC may speak of it from now on
   L.uses[abId] = (L.uses[abId] || 0) + 1;
   R.bcUsed = (R.bcUsed || 0) + 1;
   if (R.firstBcastT == null) R.firstBcastT = R.t; // BROADCAST_TUNE.fuse: the first broadcast lights the Quota response's fuse
@@ -14569,8 +14698,9 @@ function raidIntercepts(s, R) {
 // for 2 minutes to 50 hours (LOCK_TUNE.secs, 16 steps, about a week in all) before each new Kerros base could be raided.
 // Every base can be raided from the start now; the limits are Power, troops, Signal and difficulty. s.lock keeps only
 // `held` (which Kerros bases SIGNAL has held, for the alert below); the old wait fields are dropped on load.
-// STATIC goes on alert: each base held past `from` makes every base not yet held this much tougher (HP and damage)
-const ALERT_TUNE = { from: 6, per: 0.05 };
+// STATIC goes on alert: each base held past `from` makes every base not yet held this much tougher (HP and damage).
+// `max` steps: with 24 bases (1 Jan 2027) it would run on to +90%; it stops where sixteen bases stopped it (+45%).
+const ALERT_TUNE = { from: 6, per: 0.05, max: 9 };
 const isKerrosKey = key => WORLD_TEMPLATES.some(T => T.key === key);
 function ensureLock(s) {
   if (!s.lock || typeof s.lock !== 'object') {
@@ -14594,7 +14724,7 @@ function alertMul(s, base) {
   if (!base || base.test || base.cleared || base.planetId || base.reclaimId || !isKerrosKey(base.key)) return 1;
   const held = ensureLock(s).held;
   if (held[base.key]) return 1;
-  return 1 + ALERT_TUNE.per * Math.max(0, Object.keys(held).length - ALERT_TUNE.from);
+  return 1 + ALERT_TUNE.per * clamp(Object.keys(held).length - ALERT_TUNE.from, 0, ALERT_TUNE.max);
 }
 function bringNodeOnline(s, base) {
   // A live win at a base its echo is reclaiming frees the echo at once (no echo loot on top of the raid's)
@@ -14617,15 +14747,24 @@ function bringNodeOnline(s, base) {
   (s.echoes || (s.echoes = {}))[echoKey(base)] = 1;
   rememberSortieTarget(s, base);
 }
-// All of Kerros online: +5 Beryl, once a run (s.kerrosPaid). Nothing is reprinted (7 Dec 2026; this used to reprint
-// a stronger Wave), so a re-raid or an echo afterwards pays nothing more here.
+// Two Beryl rewards (1 Jan 2027). CHART_NEED (16) bases online: +5 once a run (s.kerrosPaid), as the chart opens. All 24:
+// +5 once ever, on the paid-task ledger with the other one-time Beryl (s.premium.tasks, kept through a Rollback).
+// Nothing is reprinted, so a re-raid or an echo pays neither again.
+const kerrosAllPaid = s => !!(s && s.premium && s.premium.tasks && s.premium.tasks.kerros_all);
 function checkKerrosDone(s) {
-  if (s.kerrosPaid || !kerrosDone(s)) return false;
-  s.kerrosPaid = true;
-  s.res.keys += 5;
-  log(s, 'key', `Every STATIC base on Kerros is online, and every one stays SIGNAL's. +5 Beryl. The fight moves to the Star Chart: each system you take counts as a Signal Node.`);
-  pushJuice(s, 'milestone', `📡 Kerros is SIGNAL's: all ${WORLD_TEMPLATES.length} bases online · +5 Beryl`);
-  return true;
+  let paid = false;
+  if (!s.kerrosPaid && chartNeed(s) === 0) {
+    s.kerrosPaid = true; s.res.keys += 5; paid = true;
+    log(s, 'key', `${CHART_NEED} Kerros bases are online. +5 Beryl. The fight can move to the Star Chart: each system you take counts as a Signal Node.`);
+    pushJuice(s, 'milestone', `📡 ${CHART_NEED} Kerros bases online: the Star Chart is open · +5 Beryl`);
+  }
+  if (!kerrosAllPaid(s) && kerrosDone(s)) {
+    checkBerylTasks(s);   // first: a save from before Beryl marks its old tasks claimed while it still has no ledger
+    premiumState(s).tasks.kerros_all = true; s.res.keys += 5; paid = true;
+    log(s, 'key', `All ${WORLD_TEMPLATES.length} Kerros bases online. +5 Beryl. Every one of them stays SIGNAL's.`);
+    pushJuice(s, 'milestone', `📡 All ${WORLD_TEMPLATES.length} Kerros bases online · +5 Beryl`);
+  }
+  return paid;
 }
 // ---- Caret introduces itself strictly once (22 Dec 2026, Founder playtest: "Caret introduces itself twice").
 // Cause: the opening card ("Caret here. Build an Extraction Hub", flag `hello`) and the "I'm Caret, your insertion process"
@@ -16714,8 +16853,14 @@ const ENTITLEMENT_CATALOG = {
   solar_gold:             { id: 'solar_gold',             name: 'Solar Gold Hull',         desc: 'Metallic gold livery for Dropships and Forward Command trims.' },
   stealth_obsidian:       { id: 'stealth_obsidian',       name: 'Stealth Obsidian Hull',   desc: 'Matte black carbon livery with cyan navigational strips.' },
   kestrel_frost:          { id: 'kestrel_frost',          name: 'Kestrel Frost Hull',      desc: 'Cryo-white winter survey livery from Kestrel-4.' },
-  paint_bundle:           { id: 'paint_bundle',           name: 'Fleet Livery Bundle',     desc: 'Includes Solar Gold, Stealth Obsidian, and Kestrel Frost liveries.' },
+  tactical_olive:         { id: 'tactical_olive',         name: 'Tactical Olive Hull',     desc: 'Field olive livery for bases and dropships.' },
+  ion_violet:             { id: 'ion_violet',             name: 'Ion Violet Hull',         desc: 'Violet ion-lit livery for bases and dropships.' },
+  dune_tan:               { id: 'dune_tan',               name: 'Dune Tan Hull',           desc: 'Desert tan livery for bases and dropships.' },
+  gunmetal_steel:         { id: 'gunmetal_steel',         name: 'Gunmetal Steel Hull',     desc: 'Brushed steel livery for bases and dropships.' },
+  jade_pulse:             { id: 'jade_pulse',             name: 'Jade Pulse Hull',         desc: 'Jade green livery for bases and dropships.' },
+  paint_bundle:           { id: 'paint_bundle',           name: 'Paint Pack',              desc: 'Includes all 8 bonus hull paints.' },
 };
+const PAID_PAINTS = ['solar_gold', 'stealth_obsidian', 'kestrel_frost', 'tactical_olive', 'ion_violet', 'dune_tan', 'gunmetal_steel', 'jade_pulse'];
 function ensureEntitlements(s) {
   if (!s || typeof s !== 'object') return {};
   if (!s.entitlements || typeof s.entitlements !== 'object' || Array.isArray(s.entitlements)) s.entitlements = {};
@@ -16724,14 +16869,14 @@ function ensureEntitlements(s) {
 function hasEntitlement(s, key) {
   const E = ensureEntitlements(s);
   if (E[key]) return true;
-  if (E.paint_bundle && (key === 'solar_gold' || key === 'stealth_obsidian' || key === 'kestrel_frost')) return true;
+  if ((E.paint_bundle || E.commanders_convenience) && PAID_PAINTS.includes(key)) return true;
   return false;
 }
 function grantEntitlement(s, key) {
   if (!s || !ENTITLEMENT_CATALOG[key]) return false;
   const E = ensureEntitlements(s);
   E[key] = true;
-  if (key === 'paint_bundle') { E.solar_gold = true; E.stealth_obsidian = true; E.kestrel_frost = true; }
+  if (key === 'paint_bundle') for (const k of PAID_PAINTS) E[k] = true;
   return true;
 }
 
@@ -17351,7 +17496,7 @@ root.SNS = {
   PAD_STEP, PAD_RAMP, PAD_HOLD, PAD_APPROACH, PAD_FILL, STRIP, STRIP_U, STRIP_CLEAR, padPoint, padOf, stripUV, stripDist, boardingRoute, inHomeYard,
   w5call, defenseView, defenseAuto, defenseSetRole, homeDefenseOn, IAP_BERYL, iapState, iapApplied, OFFER_TUNE, offerState, offerNoteRaid, offerDismiss, creditJournal, billingRestoreOutcome, BASE_BUILDINGS, BUILD_ORDER, BUILDING_PLANS, BERYL, BERYL_TASKS, claimDailyBeryl, waveDropBeryl, dayKey, takeBerylPayouts, BERYL_PACKS, premiumState, berylBalance, finishPrice, buildSecsLeft, finishNowQuote, finishNow, buildFinishQuote: finishNowQuote, buildFinishNow: finishNow, troopFinishQuote, troopFinishNow, finishAllTraining: troopFinishNow, shortfallQuote, payWithFill, checkBerylTasks, berylPurchase, MAX_BASE_TURRETS, turretEntries, turretCount, turretCost, ensureBaseLayout, activeOutpost, activeLayout, activeRigs, activeMinerals, activeGeysers, ensureOutposts, outpostList, visitBase, outpostRigCost, maxOutpostRigs, buyOutpostRig,
   CONVERTERS, convertOpen, convertUnit, convertQuote, convertMax, convertBuy, DATA_GAIN, DATA_COST,
-  FACTIONS, GALAXY_TEMPLATES, GALAXY_LANES, LANES_OF, COLONY_WORLDS, CLUSTER_GOAL, TSCORE_MUL, ensureGalaxy, galaxyOpen, kerrosLeft, offworldHeld, galaxyShutMsg, giftCost, colonizeCost, GIFT_STANDING, galaxyBonus, terraformCost, terraformPlanet, colonizePlanet, diplomacyGift, startCapitalRaid,
+  FACTIONS, GALAXY_TEMPLATES, GALAXY_LANES, LANES_OF, COLONY_WORLDS, CLUSTER_GOAL, TSCORE_MUL, ensureGalaxy, galaxyOpen, kerrosLeft, CHART_NEED, chartNeed, kerrosCleared, kerrosAllPaid, offworldHeld, galaxyShutMsg, giftCost, colonizeCost, GIFT_STANDING, galaxyBonus, terraformCost, terraformPlanet, colonizePlanet, diplomacyGift, startCapitalRaid,
   DIPLO_TUNE, DIPLO_FIDS, FACTION_SHORT, FACTION_RIVALRIES, DIPLO_REQUESTS, INTENTS, TREATIES, ACCORD_NAME, ACCORD_PERK, assignEnvoy, recallEnvoy, envoyRate, envoyStatus, domeHarvestRate, DIPLO_KEY_ASK, giftFaction, giveGift, giftBlock, signTreaty, allyFaction, spareWorld, treatyBlock, isUnallyable,
   WORLD_SPECS, setWorldSpec, isFortressProtected, hasAdjacentStaging, observatoryCount, specCount, specStack, SPEC_STACK, isWorldIsolated, tickGalacticPressure, containmentOps,
   ARENA_BY_FACTION, isDropZoneValid, clampToDropZone, pointInObstacle, steerAroundObstacles, resolveObstacles, configureAlienArena, relocatePhaseCore, eligibleCoalitionAlly, callCoalitionSupport, distToHazard,
@@ -17375,14 +17520,14 @@ root.SNS = {
   BASE_PLATEAU_R, SKIRM_TUNE, skirmRing, siegeCampSpot,
   BASE_TURRETS, BASE_MINERALS, BASE_GEYSERS, ventBank, ventBlock, VENT_RING_R, VENT_BANK_OFF, VENT_BANK_R, VENT_GUARD, seededOutpostNodes, LODE_TUNE, LODE_V, lodeSpine, LODE_APRON, LODE_CUT, LODE_REACH, lodeField, outpostLodes, yardBlock, UNIT_COMBAT, BROADCASTS, RAID_BUILDINGS, STAGES, BASE_ENGINES,
   genTestBases, findBase, TEST_LADDER,
-  KERROS_BASES: WORLD_TEMPLATES.length, WORLD_TEMPLATES, mapTutorialLock, GALAXY_DMG_CAP, AUTOPILOT_TRIALS, autopilotRaid, autopilotOdds, readStep, realRead, medicWay, sortiePick, FACTION_RAID, FACTION_AURA, ALIEN_POSTURE, initFactionRaid, tickShields, taxMonoliths, pickAutoTarget, ringAuraMasts, overchargeNull, scaleMix, leverOptions, bandOdds, bandOf, fmtAmt, lootText, raiseAlarm, REINFORCE_TUNE, DROP_TUNE, PORTAL_TUNE, portalSpot, tickPortals, jamDrop, BAND_TUNE, raidBandInfo, raidBand, ECHO_TUNE, BAND_ORDER, WALL_TUNE, echoKey, echoBlock, canEcho, startEcho, echoState, echoDuration, bringNodeOnline, SQUAD_ABILITIES, DASH_TUNE, dashTrigger, AUTO_SKILL, REINFORCE_TUNE, autoSkillFits, PRESET_ABILITY, UNIT_ABILITY, squadAbilityFor, POSTURES, hurtUnit, BASE_POSTURES, bldgRole, BLACKOUT_TUNE, BROADCASTS, BASE_SHIFT, BASE_MAST_AT, POSTURE_AT, BUDGET_FIX, BASE_PLATE, PLATE_TUNE, SEAL_TUNE, CLUMP_TUNE, clumpMul, plateAt, insuredBy, hitBuilding, SIGNAL_TUNE, SALVAGE_TUNE, signalSalvage, RANK, faceSquad, facingFoe, LAND_TUNE, bayGap, printBays, landingBay, bayArcs, UPLINK_TUNE, MAX_BEACONS, BEACON_BUBBLE, WORLD_GEN, BASE_STATIC,
+  KERROS_BASES: WORLD_TEMPLATES.length, WORLD_TEMPLATES, baseLevel, mapTutorialLock, GALAXY_DMG_CAP, AUTOPILOT_TRIALS, autopilotRaid, autopilotOdds, readStep, realRead, medicWay, sortiePick, FACTION_RAID, FACTION_AURA, ALIEN_POSTURE, initFactionRaid, tickShields, taxMonoliths, pickAutoTarget, ringAuraMasts, overchargeNull, scaleMix, leverOptions, bandOdds, bandOf, fmtAmt, lootText, raiseAlarm, REINFORCE_TUNE, DROP_TUNE, PORTAL_TUNE, portalSpot, tickPortals, jamDrop, BAND_TUNE, raidBandInfo, raidBand, ECHO_TUNE, BAND_ORDER, WALL_TUNE, echoKey, echoBlock, canEcho, startEcho, echoState, echoDuration, bringNodeOnline, SQUAD_ABILITIES, DASH_TUNE, dashTrigger, AUTO_SKILL, REINFORCE_TUNE, autoSkillFits, PRESET_ABILITY, UNIT_ABILITY, squadAbilityFor, POSTURES, hurtUnit, BASE_POSTURES, bldgRole, BLACKOUT_TUNE, BROADCASTS, BASE_SHIFT, BASE_MAST_AT, POSTURE_AT, BUDGET_FIX, BASE_PLATE, PLATE_TUNE, SEAL_TUNE, CLUMP_TUNE, clumpMul, plateAt, insuredBy, hitBuilding, SIGNAL_TUNE, SALVAGE_TUNE, signalSalvage, RANK, faceSquad, facingFoe, LAND_TUNE, bayGap, printBays, landingBay, bayArcs, UPLINK_TUNE, MAX_BEACONS, BEACON_BUBBLE, WORLD_GEN, BASE_STATIC,
   INTERCEPTS, INTERCEPT_ORDER, NODE_INTERCEPT, MAX_DECODE, interceptBonus, decodeNeed, decodeIntercept, grantIntercept, ensureIntercepts,
   WORKSHOP, WORKSHOP_BY_ID, workshopCost, workshopCostN, buyWorkshop, workshopAffordN, autoBench, WS_TIER, wsTierMul, wsEff,
   BRANCHES, RESEARCH_SUBS, researchNext, researchIsNew, markResearchSeen, researchSealed, researchCostMul, researchLevel, researchTime, researchReqMet, researchBlock, startResearch, rushResearch, rushCost, cancelResearch, labThreads, labQueueCap, tickLab, ensureLab, pipeDiagnose,
   RECORDS, RECORD_PAY, recordValue, recordTier, checkRecords, LOCKER, LOCKER_BY_ID, lockerCost, buyLocker, ensureMeta, bumpLife,
   GEAR_SLOTS, GEAR_SLOT_ORDER, GEAR_AFFIX, GRADES, ensureArmory, gearStats, gearScore, gearCap, rollGear, grantGear, findGear, equipGear, unequipGear, equipBest, scrapGear, scrapSpares, scrapValue, overhaulCost, overhaulGear, raidGear,
   EXPEDITIONS, EXPEDITION_ORDER, EXCHANGE, EXCHANGE_BY_ID, ensureExped, expedOpen, expedSlots, crewSize, onExpedition, crewPower, expedChance, launchExpedition, recallExpedition, tickExpeditions, exchangeCost, buyExchange, assignSub,
-  STRAINS, STRAIN_ORDER, BED_COST, DOME_UP, SEEDBANK, GENOME_PER, ensureDome, domeOpen, strainOpen, rankNeed, domeGrowth, domeYield, strainBonus, tickDome, plantBed, bedCost, buyBed, domeUpCost, buyDomeUp, totalRanks, compostGain, COMPOST_MIN_RANKS, compost, seedCost, buySeed,
+  STRAINS, STRAIN_ORDER, BED_COST, DOME_UP, SEEDBANK, GENOME_PER, ensureDome, domeOpen, strainOpen, rankNeed, domeGrowth, domeYield, strainBonus, tickDome, plantBed, bedCost, buyBed, domeUpCost, buyDomeUp, totalRanks, compostGain, compostMaturity, COMPOST_MIN_RANKS, compost, seedCost, buySeed,
   CHAMBERS, CHAMBER_ORDER, RESIDUE_XP, RESIDUE_SALVAGE, chamberNeed, chamberRate, chambersOpen, pourResidue, addWreckage, focusChamber, fillChamber, TRIALS, TRIAL_ORDER, trialUnlocked, startTrial, abandonTrial, autoRefitUnlocked, TUNING, TUNING_ORDER, tuneLvl, tuneCost, maxTune, tuneUnlocked, buyTune, enginePer, HIT_CAP, grantSub, autoFeed, autoDecode, ROLLBACK_MILESTONES, ROLLBACK_PER, RB_TUNE, RB_BONUS, RB_UNLOCKS, rbXpNeed, rbNodeXp, rbApply, rbFormula, ensureRollback, ROLLBACK_MIN, milestoneOn, SUB_XP_RATE, RECON_INTERCEPT, NODE_BONUS,
   planSweep, onStaticRadar, GUIDE_TUNE, BERYL_CAP, berylCurve, fillPrice, caretWelcomed, mendSave, caretIntroDue, REVIEW_TUNE, reviewNoteRaid, shareCard, guideCapSecs, guideBuildSecs, guideRun, guideTrainBoost, revealOn, revealed, REVEAL_AT, newGame, firstScoutInfo, turretBuildSecs, MAX_PODS, POD_OVERCLOCK_MAX, ensurePods, UNLOCK_WINS, unlockProgress, systemOpen, interceptsOpen, kerrosDone, offworldNodes, runNodes, noteNodes, nodeRecord, hardwareStep,
   GUIDE, GUIDE_HAULERS, GUIDE_SIPHONS: GUIDE_HAULERS, engineOpen, salvageLaneOpen, researchOpen, ladderAt, MK_TUNE, BASE_STEP, mkScales, DP_TUNE, galaxyMet, galaxyComplete, sweepTurretsNeeded, outpostTurretCount, SWEEP_ROLES, JAM_RADIUS,

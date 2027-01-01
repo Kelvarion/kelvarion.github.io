@@ -85,6 +85,53 @@
   // the page is read, the scripts are asked for: now the models, behind them in the line
   function models() { file('base_hq.js').then(function () { if (fresh) file('base_rest.js'); }); if (!fresh) file('base_rest.js'); step(); }
   if (doc.readyState === 'loading') doc.addEventListener('readystatechange', function once() { doc.removeEventListener('readystatechange', once); models(); }); else models();
+  // ---- the page's own paints (1.1.1)
+  // The first time a browser meets a new kind of painting (a rounded box with a turning or a round gradient, a rounded picture,
+  // a blur, a film), its graphics driver builds a program for it and everything stops: 50 to 110 ms each. That was most of the
+  // stop at the first raid, the first landing and Begin. So one small sample of each kind the game uses is painted here, over
+  // the title picture at less than one step of brightness, while the scripts are still on their way: a few a frame, so the bar
+  // moves on. Some of them twice: beside a large drawn shape (P) a browser smooths edges another way and builds them again.
+  function kit() {
+    if (!el || over || doc.getElementById('bt-kit')) return;
+    var A = 'rgba(90,150,200,.004)', B = 'rgba(10,20,30,.004)', stops = function (n) { for (var s = A, i = 1; i < n; i++) s += ',' + (i % 2 ? B : A); return s + ');'; };
+    var img = 'url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAYAAADED76LAAAAEklEQVR42mOImnaCER9mGBkKAPhwbkFmGtypAAAAAElFTkSuQmCC)', pic = 'background:' + img + ' center/cover;';
+    var film = 'data:video/mp4;base64,AAAAIGZ0eXBpc29tAAACAGlzb21pc28yYXZjMW1wNDEAAAMlbW9vdgAAAGxtdmhkAAAAAAAAAAAAAAAAAAAD6AAAA+gAAQAAAQAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAgAAAnR0cmFrAAAAXHRraGQAAAADAAAAAAAAAAAAAAABAAAAAAAAA+gAAAAAAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAABAAAAAA8AAAAKAAAAAAAAkZWR0cwAAABxlbHN0AAAAAAAAAAEAAAPoAAAAAAABAAAAAAHsbWRpYQAAACBtZGhkAAAAAAAAAAAAAAAAAABAAAAAQABVxAAAAAAALWhkbHIAAAAAAAAAAHZpZGUAAAAAAAAAAAAAAABWaWRlb0hhbmRsZXIAAAABl21pbmYAAAAUdm1oZAAAAAEAAAAAAAAAAAAAACRkaW5mAAAAHGRyZWYAAAAAAAAAAQAAAAx1cmwgAAAAAQAAAVdzdGJsAAAA13N0c2QAAAAAAAAAAQAAAMdhdmMxAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAAAA8ACgABIAAAASAAAAAAAAAABDExhdmMgbGlieDI2NAAAAAAAAAAAAAAAAAAAAAAAAAAAGP//AAAAOmF2Y0MBZAAf/+EAHWdkAB+s2UDwFGwFqAhoCgAAAwACAAADAAgeMGMsAQAGaOvjyyLA/fj4AAAAABNjb2xybmNseAABAA0AAQAAAAAQcGFzcAAAAAEAAAABAAAAFGJ0cnQAAAAAAAAGSAAAAAAAAAAYc3R0cwAAAAAAAAABAAAAAgAAIAAAAAAUc3RzcwAAAAAAAAABAAAAAQAAABxzdHNjAAAAAAAAAAEAAAABAAAAAgAAAAEAAAAcc3RzegAAAAAAAAAAAAAAAgAAAKkAAAAgAAAAFHN0Y28AAAAAAAAAAQAAA1UAAAA9dWR0YQAAADVtZXRhAAAAAAAAACFoZGxyAAAAAAAAAABtZGlyYXBwbAAAAAAAAAAAAAAAAAhpbHN0AAAACGZyZWUAAADRbWRhdAAAAKVliIQAFP/+7Np+BTblhnmxg94mtyupp6Ymdi5vpKRwBBxnrs9YAAADAAADAAADAAAOg6b6mwhRE6Kq4AAAAwALQACPgBgABdgCTADsAIMAWIBGAC+ALgAiACIAAAMAAAMAAAMAAAMAAAMAAAMAAAMAAAMAAAMAAAMAAAMAAAMAAAMAAAMAAAMAAAMAAAMAAAMAAAMAAAMAAAMAAAMAAAMAAAMAJmEAAAAcQZohbEEv/rUqgAAAAwAAAwAAAwAAAwAAAwBCwA==';
+    var box = function (css, inner) { return '<i style="display:block;position:relative;flex:none;width:22px;height:16px;' + css + '">' + (inner || '') + '</i>'; };
+    var R = 'border-radius:5px;', O = 'opacity:.5;', F = 'position:absolute;width:auto;height:auto;inset:';
+    var cut = function (css, t) { return box(R + 'overflow:hidden;', box(F + '3px -4px -4px 3px;' + css, t)); };   // across the corner of a rounded frame
+    var lin = function (n) { return 'background:linear-gradient(160deg,' + stops(n); }, rad = function (n) { return 'background:radial-gradient(circle at 40% 30%,' + stops(n); }, con = 'background:conic-gradient(' + stops(3);
+    var face = function (css) { return box(R + 'overflow:hidden;', '<img alt="" src="' + img.slice(4, -1) + '" style="position:absolute;left:3px;top:3px;width:24px;height:18px;' + R + css + '">'); };   // a picture of its own in a rounded frame
+    var T = 'font:700 11px/16px Inter,sans-serif;color:' + A + ';', two = 'filter:grayscale(.7) brightness(.85);', own = 'will-change:transform,opacity;', zap = '\u26A1\uFE0F';
+    var P = '<svg viewBox="0 0 400 300" width="400" height="300" style="position:absolute;left:0;top:0"><path d="M4 290L200 6l60 150L396 20 300 280 160 200z" fill="' + A + '" stroke="' + A + '" stroke-width="3"/></svg>';
+    var parts = [
+      box(R + lin(3)) + cut(R + lin(3)) + box(lin(3)) + cut(lin(3)) + box(R + O + lin(3)) + box(O + lin(3)),
+      box(R + con) + box(R + rad(6)) + box(rad(3)),
+      box(R + lin(6)) + box(lin(6)) + box(lin(12)),
+      box(R + pic) + cut(R + pic) + cut(pic) + box(R + 'overflow:hidden;', box(F + '0;' + O + pic)) + box(O + pic) + box(R + O + pic) + face('') + face(O) + face(two) + cut(O + pic) + box(R + pic + two) + cut(pic + two) + box(pic + 'mix-blend-mode:screen') + box(pic + '-webkit-mask-image:linear-gradient(#000 60%,rgba(0,0,0,.2));mask-image:linear-gradient(#000 60%,rgba(0,0,0,.2))') +
+        ['brightness(1.2)', 'drop-shadow(0 0 3px ' + A + ')', 'drop-shadow(0 6px 18px ' + A + ')', 'blur(3px)', 'blur(36px)'].map(function (f) { return box(pic + 'filter:' + f); }).join(''),
+      box(R + 'background:' + A) + cut(R + 'background:' + A) + cut('background:' + A) + box(R + 'border:1.5px solid ' + A) + cut(R + 'border:1.5px solid ' + A) + box(R + 'box-shadow:0 0 9px ' + A + ',inset 0 1px 6px ' + A) + cut(R + 'box-shadow:0 2px 14px 1px ' + A) +
+        box(T, 'A7') + cut(T, 'A7') + box(T + 'text-shadow:0 0 6px ' + A, 'A7') + box(T, zap) + box(T + lin(3) + '-webkit-background-clip:text;background-clip:text;color:transparent', 'A7'),
+      P + cut(R + lin(3)) + box(R + lin(3)) + cut(R + O + lin(3)) + box(R + O + lin(3)) + box(R + con),
+      P + cut(lin(3)) + box(lin(3)) + cut(O + lin(3)) + box(O + lin(3)) + cut(rad(3)) + box(rad(3)) + cut(R + rad(3)) + cut(R + pic) + box(R + pic) + face('') + cut(pic + two) + box(T, 'A7') + box(T, zap),
+      // and what the browser lays over the page as a picture of its own (a moving or fading panel, a film)
+      ['', 'opacity:.6;', 'filter:brightness(1.2);', 'filter:brightness(1.2);opacity:.6;', 'filter:blur(3px);'].map(function (c) { return box(own + pic + c) + box(own + 'overflow:hidden;' + R + c, box(F + '0;' + own + pic)); }).join('') + box(R + '-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);'),
+      ['', 'opacity:.9;'].map(function (c) { return '<video muted playsinline autoplay preload="auto" style="flex:none;width:3px;height:3px;object-fit:cover;border-radius:1px;' + c + '" src="' + film + '"></video>'; }).join('')   // two specks in the colour of the corner they stand in
+    ];
+    var k = doc.createElement('div'); k.id = 'bt-kit'; k.setAttribute('aria-hidden', 'true');
+    k.style.cssText = 'position:absolute;left:0;top:0;width:400px;max-width:100%;height:300px;pointer-events:none;contain:layout style';
+    el.appendChild(k);
+    (function next() {
+      if (over || !parts.length) return;
+      var d = doc.createElement('div'); d.style.cssText = 'position:absolute;left:0;top:0;width:100%;height:100%;display:flex;flex-wrap:wrap;gap:2px;align-content:flex-start;overflow:hidden;will-change:transform';
+      d.innerHTML = parts.shift(); k.appendChild(d);
+      requestAnimationFrame(function () { requestAnimationFrame(next); });
+    })();
+  }
+  (function () {   // after the title picture is up: the player sees that first
+    var pic = el && el.querySelector && el.querySelector('img'), once = false, go = function () { if (once) return; once = true; requestAnimationFrame(function () { requestAnimationFrame(kit); }); };
+    if (!pic) return;
+    if (pic.complete) go(); else { pic.addEventListener('load', go); pic.addEventListener('error', go); setTimeout(go, 2500); }
+  })();
   window.SNSBoot = {
     file: file,
     prep: function (p) { if (over || dead) return; moved = Date.now(); show(PART + (1 - PART) * Math.min(1, p)); },

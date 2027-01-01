@@ -546,16 +546,25 @@ const SND = {
     { src: 'saw', f: 240, f1: 35, sw: 1.2, a: 0.004, d: 0.5, lvl: 0.45, lp: 1800, lp1: 150, fsw: 1.2 },
     { src: 'noise', a: 0.001, d: 0.1, lvl: 0.7, lp: 3000, lp1: 300, fsw: 0.4 },
     { src: 'crackle', at: 0.1, dens: 300, ck: 0.5, a: 0.05, d: 0.6, lvl: 0.4, bp: 1800, q: 0.7 }] },
-  bc_wave: { n: 1, len: 0.9, db: -18, gen: () => [0, 1, 2, 3, 4, 5].flatMap(k => [
-    { src: 'noise', at: k * 0.09, a: 0.004, d: 0.06, lvl: 0.45, bp: 600 + k * 90, q: 1, len: 0.12 },
-    { src: 'sin', at: k * 0.09, f: 150 + k * 14, f1: 60, sw: 0.08, a: 0.001, d: 0.06, lvl: 0.55, len: 0.11 }]) },
-  bar_whistle: { n: 3, len: 0.75, db: -30, gen: (r, j) => [
-    { src: 'sin', f: 2250 * j, f1: 1350 * j, sw: 0.62, a: 0.1, hold: 0.3, d: 0.1, lvl: 0.5, vib: [9, 0.012], len: 0.64 },
-    { src: 'noise', a: 0.12, d: 0.2, lvl: 0.05, bp: 3000, bp1: 1600, fsw: 0.6, q: 3, len: 0.62 }] },
-  bar_pop: { n: 4, len: 0.6, db: -22, tail: 0.8, gen: (r, j) => [
-    { src: 'noise', a: 0.0005, d: 0.035, lvl: 0.7, bp: 1400 * j, q: 0.8 },
-    { src: 'sin', f: 190 * j, f1: 70, sw: 0.1, a: 0.001, d: 0.07, lvl: 0.6 },
-    { src: 'crackle', at: 0.06, dens: 260, ck: 0.5, a: 0.005, d: 0.26, lvl: 0.35, bp: 3600 * j, q: 0.9 }] },
+  // The Barrage, 1.1.1 (the Founder: it sounded like a volley of whistling arrows). Made here on purpose (`made`), not recorded:
+  // a deep rack launch from orbit, the roar of a heavy rocket, and an artillery blast. The cue names stay.
+  bc_wave: { made: true, n: 1, len: 1.1, db: -17, tail: 0.6, body: 2.6, gen: () => [
+    ...knock(190, 0.65, 0.09),
+    { src: 'noise', a: 0.0005, d: 0.035, lvl: 1.5, bp: 1800, q: 0.7, len: 0.14 },   // the rack's latches let go
+    { src: 'noise', at: 0.02, a: 0.02, hold: 0.06, d: 0.22, lvl: 0.5, lp: 1200, lp1: 220, fsw: 0.5 },   // the rush out of the tubes
+    { src: 'sin', f: 90, f1: 38, sw: 0.45, a: 0.004, hold: 0.14, d: 0.28, lvl: 1.1 },
+    { src: 'tri', f: 180, f1: 76, sw: 0.45, a: 0.004, d: 0.22, lvl: 0.3, drive: 2 }] },
+  bar_whistle: { made: true, n: 3, len: 0.86, db: -27, body: 1.4, gen: (r, j) => [
+    { src: 'pink', a: 0.3, hold: 0.44, d: 0.07, lvl: 1.0, bp: 650 * j, bp1: 260 * j, fsw: 0.85, q: 1.3, am: [31 * j, 0.45] },
+    { src: 'noise', a: 0.35, hold: 0.39, d: 0.07, lvl: 0.4, lp: 900 * j, lp1: 300 * j, fsw: 0.85, am: [47, 0.35] },
+    { src: 'saw', f: 130 * j, f1: 62 * j, sw: 0.85, a: 0.25, hold: 0.47, d: 0.07, lvl: 0.25, lp: 650, lp1: 260, fsw: 0.85, fm: 0.53, fmI: 0.5 }] },
+  bar_pop: { made: true, n: 4, len: 1.1, db: -13, tail: 0.8, body: 2.2, gen: (r, j) => [
+    { src: 'noise', a: 0.0003, d: 0.022, lvl: 2.4, hp: 1300, len: 0.12 },   // the crack
+    { src: 'noise', a: 0.001, d: 0.1, lvl: 0.85, lp: 2600 * j, lp1: 240, fsw: 0.3 },
+    ...knock(150 * j, 0.95, 0.1),
+    { src: 'sin', f: 110 * j, f1: 28, sw: 0.5, a: 0.002, hold: 0.07, d: 0.24, lvl: 1.4, drive: 1.5 },   // the sub-boom
+    { src: 'pink', at: 0.08, a: 0.04, d: 0.32, lvl: 0.7, lp: 420 * j, lp1: 110, fsw: 0.7 },   // rubble coming down
+    { src: 'crackle', at: 0.14, dens: 110, ck: 0.5, a: 0.01, d: 0.28, lvl: 0.3, bp: 1400 * j, q: 0.8 }] },
   // ---- squad skills
   charge: { n: 1, len: 0.35, db: -24, gen: () => notesL([1175, 1175], 0.12, { src: 'sin', a: 0.002, hold: 0.05, d: 0.02, lvl: 0.4, len: 0.09 }) },
   suppress: { n: 1, len: 0.6, db: -21, gen: r => {
@@ -904,6 +913,7 @@ function bufFor(name, vi, sync) {
   if (arr[vi]) return arr[vi];
   if (!sync || !DEFS[name]) { warm([name]); return null; }
   if (taped(name, vi)) { madeHere.add(name + '#' + vi); REC.load(name, vi); }   // for this once; the recording takes its place
+  if (name === 'begin' && begun) { arr[vi] = begun; begun = null; return arr[vi]; }   // made while the game was loading
   const t0 = wall(), job = new Job(DEFS[name], name, vi);
   job.step(Infinity);
   arr[vi] = toBuf(job.out, job.sr);
@@ -1027,6 +1037,9 @@ function* irSteps(sr) {
   IR.set(sr, out);
 }
 function prepare(sr = 48000) { if (!IR.has(sr)) { const it = irSteps(sr); while (!it.next().done) { /* behind the loading screen */ } } }
+// The sound of Begin Transmission is asked for in the first tap itself: made there, it held that picture back by 20 ms (1.1.1)
+let begun = null;
+function prepareBegin() { try { const job = new Job(DEFS.begin, 'begin', 0); job.step(Infinity); begun = toBuf(job.out, job.sr); } catch (e) { /* made in the tap, as before */ } }
 function irBuffer(ac) {
   const d = IR.get(ac.sampleRate), b = ac.createBuffer(2, d[0].length, ac.sampleRate);
   for (let ch = 0; ch < 2; ch++) b.copyToChannel(d[ch], ch);
@@ -1180,9 +1193,9 @@ const CUES = {
   bc_surge: { cd: 0.2, max: 2, p: 3, rv: 0.2, sp: 1 },
   bc_hijack: { cd: 0.2, max: 2, p: 3, rv: 0.15, sp: 1 },
   bc_blackout: { cd: 0.2, max: 2, p: 3, rv: 0.3, sp: 1, duck: 0.6 },
-  bc_wave: { cd: 0.3, max: 1, p: 3, rv: 0.2, sp: 1 },
-  bar_whistle: { cd: 0.2, max: 3, p: 1, rv: 0.2, sp: 1 },
-  bar_pop: { cd: 0.07, max: 4, p: 2, rv: 0.2, sp: 1 },
+  bc_wave: { cd: 0.3, max: 1, p: 3, rv: 0.2, sp: 1, duck: 0.7 },
+  bar_whistle: { g: 0.85, cd: 0.14, max: 3, p: 1, rv: 0.12, sp: 1 },
+  bar_pop: { g: 0.8, cd: 0.07, max: 3, p: 3, rj: 0.05, rv: 0.18, sp: 1, duck: 0.65 },   // three at a time: the oldest boom gives way
   feedback: { b: 'coil', r: 0.75, g: 0.9, cd: 0.3, max: 2, p: 3, sp: 1 },
   stun: { b: 'coil', r: 0.65, g: 0.8, cd: 0.3, max: 2, p: 2, sp: 1 },
   charge: { cd: 0.2, max: 2, p: 3, sp: 1 },
@@ -1751,7 +1764,8 @@ function Mixer(E, opt) {
         const k = { spike: 'spike_hit', blackout: 'bc_blackout', surge: 'bc_surge', beacon: 'bc_beacon', hijack: 'bc_hijack', barrage: 'bc_wave' }[e.broadcast];
         if (k) cand(k, e.x, e.z);
       } else if (e.kind === 'ability') { if (e.ability === 'overcharge') M.cue('bc_surge'); else if (e.ability === 'decoy') cand('bc_beacon', e.x, e.z); }
-      else if (e.kind === 'rocket') { if (D.ev % 3 === 0) cand('boom_s', e.x, e.z); }   // item 179: one bang for three rockets
+      else if (e.kind === 'rocket_launch') cand('bar_whistle', e.x, e.z);   // the Barrage at home sounds as it does in a raid
+      else if (e.kind === 'rocket') cand('bar_pop', e.x, e.z);
       else if (e.kind === 'heavy_aim') cand('charge', e.x, e.z);
       else if (e.kind === 'heavy_hit') cand('boom_s', e.x, e.z);
       else if (e.kind === 'heavy_stopped') cand('stun', e.x, e.z);
@@ -2494,7 +2508,7 @@ const QA = {
 };
 
 return {
-  buyStep, buyCue, unlock, prepare, fetchSounds, recorded, syllables, focus, play, spent, speak, raidFrame, baseFrame, defenseFrame, world, output, uplinkTension, setStill, setEnabled, setMusicEnabled, setMood, setVolume, setMusicVolume, setFxVolume,
+  buyStep, buyCue, unlock, prepare, prepareBegin, fetchSounds, recorded, syllables, focus, play, spent, speak, raidFrame, baseFrame, defenseFrame, world, output, uplinkTension, setStill, setEnabled, setMusicEnabled, setMood, setVolume, setMusicVolume, setFxVolume,
   get enabled() { return enabled; }, get musicEnabled() { return musicOn; }, get volume() { return volume; },
   get musicVolume() { return musicVol; }, get fxVolume() { return fxVol; },
   __qa: QA,

@@ -36,14 +36,25 @@ const PAINT_OPTS = [
   { id: 'glacier',          name: 'Kestrel Frost',    sw: '#c9d6e2', team: '#4f6d86', hi: '#bae6fd', pale: '#e0f2fe', sku: 'sns_paint_kestrel_frost', packId: 'kestrel_frost' },
   { id: 'solar_gold',       name: 'Solar Gold',       sw: '#f59e0b', team: '#d97706', hi: '#fbbf24', pale: '#fef08a', sku: 'sns_paint_solar_gold', packId: 'solar_gold' },
   { id: 'stealth_obsidian', name: 'Stealth Obsidian', sw: '#1e242c', team: '#27303b', hi: '#38bdf8', pale: '#bae6fd', sku: 'sns_paint_stealth_obsidian', packId: 'stealth_obsidian' },
+  // 1.1.1 (ruling 512): five more, each with its own Play product. Never a red: red is STATIC's
+  { id: 'tactical_olive',   name: 'Tactical Olive',   sw: '#7d8c2f', team: '#66732a', hi: '#c3dc5a', pale: '#e9f2bd', sku: 'sns_paint_tactical_olive', packId: 'tactical_olive' },
+  { id: 'ion_violet',       name: 'Ion Violet',       sw: '#8b3cf0', team: '#6d28d9', hi: '#c084fc', pale: '#e9d5ff', sku: 'sns_paint_ion_violet', packId: 'ion_violet' },
+  { id: 'dune_tan',         name: 'Dune Tan',         sw: '#cdae78', team: '#8a7149', hi: '#f0d59c', pale: '#fff2d8', sku: 'sns_paint_dune_tan', packId: 'dune_tan' },
+  { id: 'gunmetal_steel',   name: 'Gunmetal Steel',   sw: '#66737f', team: '#4b5866', hi: '#c3d3e3', pale: '#e5edf5', sku: 'sns_paint_gunmetal_steel', packId: 'gunmetal_steel' },
+  { id: 'jade_pulse',       name: 'Jade Pulse',       sw: '#12b866', team: '#067a45', hi: '#4ade80', pale: '#bbf7d0', sku: 'sns_paint_jade_pulse', packId: 'jade_pulse' },
 ];
-let cosm = { paint: 'teal', owned: ['teal'] };
-function isPaintOwned(p) {
+// free to everybody, or paid for: the paint itself, the Paint Pack or the Convenience
+function paintBought(p) {
   if (!p) return false;
   if (p.free || cosm.owned.includes(p.id)) return true;
   const ent = S && S.entitlements;
-  if (ent && ((p.packId && (ent[p.packId] || ent['paint_' + p.packId])) || (p.sku && ent[p.sku]) || ent.paint_bundle || ent.sns_paint_bundle || ent.commanders_convenience || ent.sns_commanders_convenience)) return true;
-  return !STORE_LIVE && !getBillingPlugin();   // the web beta wears them all; on the phone only what was bought (kept above, so it holds without a network)
+  return !!ent && !!((p.packId && (ent[p.packId] || ent['paint_' + p.packId])) || (p.sku && ent[p.sku]) || ent.paint_bundle || ent.sns_paint_bundle || ent.commanders_convenience || ent.sns_commanders_convenience);
+}
+// the web build sells nothing and wears them all; on the phone only what was bought (kept above, so it holds without a network)
+const paintsFreeHere = () => !STORE_LIVE && !getBillingPlugin();
+let cosm = { paint: 'teal', owned: ['teal'] };
+function isPaintOwned(p) {   // may it be worn here
+  return !!p && (paintBought(p) || paintsFreeHere());
 }
 function loadCosmetics() {
   try {
@@ -70,13 +81,22 @@ function applyPaint() {
 function uiRed(h) { return window.World && World.getGfx && window.SNSGfx && World.getGfx().cb ? SNSGfx.cbCss(h) : h; }
 function applyThreat() { if (window.World && World.FOE) document.documentElement.style.setProperty('--threat', uiRed('#' + World.FOE.light.toString(16).padStart(6, '0'))); }   // STATIC's colour lives in world3d.js
 function paintRowHtml() {
+  const here = paintsFreeHere();
   return `<div class="paint-row">${PAINT_OPTS.map(p => {
     const own = isPaintOwned(p), on = cosm.paint === p.id;
     const liveSku = p.sku && typeof billingState !== 'undefined' && billingState.entitlements ? billingState.entitlements.find(e => e.productId === p.sku) : null;
-    const sub = on ? 'On' : own ? (p.free ? 'Free' : 'Owned') : (liveSku && liveSku.price ? liveSku.price : 'Not available');
+    // "Owned" only for what was paid for; a paint Play does not sell yet shows no price and can still be tried
+    const sub = on ? 'On' : p.free || (here && !paintBought(p)) ? 'Free' : own ? 'Owned' : (liveSku && liveSku.price ? liveSku.price : 'Try it');
     return `<button class="paint-sw${on ? ' on' : ''}${own ? '' : ' locked'}" data-act="paint" data-v="${p.id}" aria-pressed="${on}" title="${esc(p.name)}${own ? '' : (liveSku && liveSku.price ? ' · ' + esc(liveSku.price) : '')}">
       <i style="--sw:${p.sw}"></i><b>${esc(p.name)}</b><em>${esc(sub)}</em></button>`;
   }).join('')}</div>`;
+}
+// the line under the swatches in Settings
+function paintNoteHtml() {
+  if (paintsFreeHere()) return `All ${PAINT_OPTS.length} are free to wear in this web version. Tap one to try it on your base.`;
+  const pack = billingState.entitlements.find(e => e.productId === 'sns_paint_bundle'), pct = paintPackSaving();
+  const offer = pack && !PAINT_OPTS.every(paintBought) ? ` The Paint Pack has all 8 bonus paints for ${esc(pack.price)}${pct ? `, about ${pct}% less than one by one` : ''}.` : '';
+  return `Looks only. Tap a locked paint to try it on your base.${offer}`;
 }
 function equipPaint(id) {
   if (cosm.paint === id) return;
@@ -146,6 +166,7 @@ function siteFullNote(kind, op, cls) {
 }
 const saturatedNote = op => siteFullNote('harv', op) + siteFullNote('tap', op);
 let confirm = null, lastHudText = 0, lastRaidHud = 0, raidEndedShown = false, lastStructSig = '';
+let awayRunning = false, hereAt = 0, stampAt = 0, battleSavedAt = 0, awayCardUp = false;   // 1.1.1: a battle left alone (awaybattle.js)
 let currentCmds = [];
 let goalCue = '';   // the console action the goal bar is asking for right now (renderMission sets it): that card takes the pulse
 // Touch vs mouse hint wording. Start from the device (maxTouchPoints, ontouchstart, coarse/no-hover pointer, or native Capacitor app), then follow whatever the player used last: a tap switches to "Tap" hints, a mouse click switches back to "Right-click / Esc".
@@ -908,7 +929,7 @@ const CURRENCY_INFO = {
   salvage:  { tier: 'Refined', tierTip: 'counted in hundreds', scr: 'workshop', earn: ['Raid loot', 'Base defense and clicked scouts', 'Scrap Compactor ← Alloy'], spend: ['Workshop refits and automation', 'Scrap Press fuel', 'Armory overhauls', 'Calibration Still → Chamber fill'] },
   data:     { tier: 'Scarce', tierTip: 'counted in tens: 100 Data is a lot', scr: 'research', earn: ['Raid loot (Static Masts, Ledger Archives, the Quota Core)', 'Archive Relay research and Signal Nodes', 'Clicked scouts and Supply Pods', 'Decrypt Cycles ← Power'], spend: ['Research', 'Signal Decoder fuel', 'Dropships 3 to 8', 'Diplomatic gifts'] },
   isotopes: { tier: 'Exotic', tierTip: 'mined off-world', scr: 'galaxy', earn: ['Worlds you own (more at higher terraform levels)', 'Trade routes'], spend: ['Terraforming', 'Colony Packs'] },
-  keys:     { tier: 'Rare', tierTip: 'single digits', scr: 'command', earn: ['The daily drop and the Daily Contract', 'Quota Cores and Ledger Archives', 'Every third snipe in a streak', 'The Voltaic Archive node', 'All of Kerros online (once a run)', 'Six tasks, each paid once (first build, first raid win, 10 Dropship launches, 10 Lantern casts, first research, all five Forward Command structures)'], spend: ['Overclock (jump ahead in time)', 'Rushing research', 'Finishing troop training now', 'Finishing a build now (long waits cost less per minute)', 'Covering a resource shortfall (large gaps cost less per unit)'], note: 'It ends waits early and pays what you are short of, upgrades for squads and ships included.' },
+  keys:     { tier: 'Rare', tierTip: 'single digits', scr: 'command', earn: ['The daily drop and the Daily Contract', 'Quota Cores and Ledger Archives', 'Every third snipe in a streak', 'The Voltaic Archive node', '16 Kerros bases online (once a run)', 'All 24 Kerros bases online (once)','Six tasks, each paid once (first build, first raid win, 10 Dropship launches, 10 Lantern casts, first research, all five Forward Command structures)'], spend: ['Overclock (jump ahead in time)', 'Rushing research', 'Finishing troop training now', 'Finishing a build now (long waits cost less per minute)', 'Covering a resource shortfall (large gaps cost less per unit)'], note: 'It ends waits early and pays what you are short of, upgrades for squads and ships included.' },
 };
 const STAT_LEDGER = { dmg: 'Squad damage', hp: 'Squad HP', loot: 'Raid loot', signal: 'Lantern charge per second' };
 function mulRows(c, k) {
@@ -1086,7 +1107,7 @@ const BC_HELP = {
   overclock: 'troops inside the field fire and move faster for 7s.',
   hijack: 'a STATIC defense fights for you for 9s.',
   blackout: 'stuns everything and punches a hole in static; it is the only broadcast that works inside a field, and lasts half as long there.',
-  wave: 'a volley of small rockets over the circle you aim; rockets that come down in static fizzle.',
+  wave: 'a salvo of heavy missiles over the circle you aim; missiles that come down in static fizzle.',
 };
 function lanternHelpList() {
   const info = bcInfo(), B = SNS.BROADCASTS;
@@ -1109,18 +1130,30 @@ const kerrosLine = () => {
   return { on, of: B.length || 6, done: SNS.kerrosDone(S), nodes: SNS.nodeRecord(S), need: SNS.ROLLBACK_MIN };
 };
 const NUM_WORD = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten'];
-// The World Map says when the Star Chart opens, for as long as it is closed (26 Dec 2026): how many bases are still missing
-const chartLineHtml = () => {
-  if (SNS.galaxyOpen(S)) return '';
-  const n = SNS.kerrosLeft(S), held = SNS.offworldHeld(S), again = (S.rollbacks || 0) > 0 || held > 0;
-  return `<div class="small wp-chart">${ico('route')} The <b>Star Chart</b> opens ${again ? 'again ' : ''}when all ${SNS.KERROS_BASES} are online: <b class="num">${n}</b> to go.${held ? ` Your ${held} system${held === 1 ? '' : 's'} out there keep${held === 1 ? 's' : ''} paying.` : ''}</div>`;
-};
-// The one base left on Kerros says what taking it does, on its card and in the goal bar (28 Dec 2026)
-const lastKerrosBase = () => !SNS.galaxyOpen(S) && SNS.kerrosLeft(S) === 1 ? (S.worldBases || []).find(b => !b.cleared) : null;
+// The World Map says when the Star Chart opens, for as long as it is closed (ruling 512, 1 Jan 2027): CHART_NEED (16) of the
+// 24 bases in this run, any of them. While it is open the line names the one-time +5 Beryl for all 24, until that is paid
 const chartAgain = () => (S.rollbacks || 0) > 0 || SNS.offworldHeld(S) > 0;
+const chartLineHtml = () => {
+  if (SNS.galaxyOpen(S)) {
+    const left = SNS.kerrosLeft(S);
+    return left && !SNS.kerrosAllPaid(S) ? `<div class="small wp-chart">${ico('route')} Optional: all ${SNS.KERROS_BASES} online pays <b>+5 Beryl</b>, once. <b class="num">${left}</b> to go.</div>` : '';
+  }
+  const n = SNS.chartNeed(S), held = SNS.offworldHeld(S);
+  return `<div class="small wp-chart">${ico('route')} The <b>Star Chart</b> opens ${chartAgain() ? 'again ' : ''}at ${SNS.CHART_NEED} bases online, any of the ${SNS.KERROS_BASES}: <b class="num">${n}</b> more.${held ? ` Your ${held} system${held === 1 ? '' : 's'} out there keep${held === 1 ? 's' : ''} paying.` : ''}</div>`;
+};
+// A base that would pay or open something says so, on its card and in the goal bar (28 Dec 2026; 1 Jan 2027 for 16 of 24):
+// the 16th base of a run opens the Star Chart and pays +5 Beryl; the 24th pays +5 Beryl, once ever
+const chartStake = () => {
+  if (SNS.chartNeed(S) === 1) {
+    const verb = chartAgain() ? 'reopens' : 'opens';
+    return { card: `<b>${SNS.CHART_NEED}th base:</b> clearing it ${verb} the <b>Star Chart</b>${S.kerrosPaid ? '' : ' (+5 Beryl)'}.`, line: `${SNS.CHART_NEED}th Kerros base · ${verb} the Star Chart` };
+  }
+  if (SNS.kerrosLeft(S) === 1 && !SNS.kerrosAllPaid(S)) return { card: `<b>Last Kerros base:</b> clearing it brings all ${SNS.KERROS_BASES} online (+5 Beryl).`, line: `Last Kerros base · all ${SNS.KERROS_BASES} online pays +5 Beryl` };
+  return null;
+};
 const finalBaseHtml = base => {
-  const f = lastKerrosBase();
-  return f && f.id === base.id ? `<div class="small wp-chart wp-final">${ico('route')} <b>Final Kerros base:</b> clearing it ${chartAgain() ? 'reopens' : 'opens'} the <b>Star Chart</b>${S.kerrosPaid ? '' : ' (+5 Beryl)'}.</div>` : '';
+  const at = base && !base.cleared && !base.test ? chartStake() : null;
+  return at ? `<div class="small wp-chart wp-final">${ico('route')} ${at.card}</div>` : '';
 };
 const mulTxt = v => '×' + String(+(+v).toFixed(2));
 // The first time a system opens, one card says what it does, what feeds it and what it feeds
@@ -1386,9 +1419,9 @@ const CARET_BC = {
   hijack: { src: 'Takes over one STATIC defense for 9s. It turns on its own base, the other guns first, and fires 33% faster.',
     full: '*Hijack* takes over one STATIC defense for 9 s. It turns on its own base, goes for the other guns first and fires 33% faster. It never sees it coming.',
     brief: 'One STATIC defense fights for you for 9 s: the other guns first, and it fires 33% faster.' },
-  wave: { src: 'A volley of small rockets from the Lantern rains on the circle you aim. Rockets that come down in static fizzle.' + BC_CORE_TAIL,
-    full: '*Barrage*: a volley of small rockets from the Lantern rains on the circle you aim. Rockets that come down in static fizzle.' + BC_CORE_TAIL,
-    brief: 'A volley of small rockets over the circle you aim.' + BC_CORE_TAIL },
+  wave: { src: 'A salvo of heavy missiles from the Lantern pounds the circle you aim. Missiles that come down in static fizzle.' + BC_CORE_TAIL,
+    full: '*Barrage*: a salvo of heavy missiles from the Lantern pounds the circle you aim. Missiles that come down in static fizzle.' + BC_CORE_TAIL,
+    brief: 'A salvo of heavy missiles on the circle you aim.' + BC_CORE_TAIL },
 };
 function caretBcLines(id) {
   const ab = SNS.BROADCASTS[id], C = CARET_BC[id];
@@ -1894,7 +1927,8 @@ function menuCoachCur() {
     let due = false; try { due = !!MENU_COACH[id].due(); } catch (_) {}
     if (!due) continue;
     if (menuBeatId !== id) { menuBeatId = id; menuBeat = 0; }
-    return { id, beat: menuBeat, total: window.SNS_GUIDE_TEXT.coach[id].length };
+    // 1.1.1: the Crew coach's last line is about Expeditions: only once they are open
+    return { id, beat: menuBeat, total: window.SNS_GUIDE_TEXT.coach[id].length - (id === 'crew' && !SNS.expedOpen(S) ? 1 : 0) };
   }
   return null;
 }
@@ -3089,7 +3123,7 @@ function showSettingsMenu() {
       ${gfxRows(row)}
       ${row('Life around the base', 'Workers, animals, smoke. Less saves battery.', seg('ambient', amb, [['full', 'Full'], ['reduced', 'Less'], ['off', 'Off']]))}
       ${row('Light', 'Your clock, always day, or a cycle of 40 minutes.', seg('tod', tod, [['local', 'My clock'], ['day', 'Always day'], ['session', 'Cycle']]))}
-      <div class="set-row"><span>Paint</span>${paintRowHtml()}</div>`)}
+      <div class="set-row"><span>Paint</span>${paintRowHtml()}<p class="small mute paint-note">${paintNoteHtml()}</p></div>`)}
     ${sec('Comfort', `
       ${row('Text size', '', seg('textsize', window.SNSTextSize ? window.SNSTextSize.get() : 100, (window.SNSTextSize ? window.SNSTextSize.STEPS : [100]).map(p => [p, p + '%'])))}
       ${row('Text speed', 'When somebody speaks to you.', seg('textspeed', textSpeed(), [['slow', 'Slow'], ['normal', 'Normal'], ['fast', 'Fast'], ['instant', 'Instant']]))}
@@ -3833,6 +3867,7 @@ function showRaidResultModal(sum) {
       <div class="rs-title">${title}</div>
       <div class="rs-big">${sim && !ran ? `${esc(sum.name)} · ${sum.destroyedCount} / ${sum.totalBuildings} razed` : big}</div>${gainTxt ? `<div class="small rs-gain">${esc(gainTxt)}</div>` : ''}
     </div>
+    ${!sum.active && S.raid && S.raid.away ? `<div class="rs-ask rs-away" role="status">${ico('threat')}<b>${AWAY_NOTE}</b></div>` : ''}
     ${ask ? `<div class="rs-ask">${ico('threat')}<b>Only troops that reach a ship come home.</b></div>` : ''}
     ${ran ? `<div class="rs-sect rs-ranbox">${troopTableHtml(ran)}${ran.way ? `<div class="small mute">${ran.way} fell on the way to the ships.</div>` : ''}</div>` : ''}
     ${loss || why}
@@ -3950,8 +3985,9 @@ function podsWaiting() { return Array.isArray(S.supplyPods) ? S.supplyPods.lengt
 // something buildable that matters, Rollback when it pays, then the Pipeline milestones.
 function nextGoal() {
   const g = goalNow();
-  if (g && lastKerrosBase()) {
-    const line = `Final Kerros base · ${chartAgain() ? 'reopens' : 'unlocks'} the Star Chart`;
+  const stake = g && chartStake();
+  if (stake) {
+    const line = stake.line;
     g.sub = `${line}. ${g.sub}`;
     if (!g.siege && !g.repo) g.finale = line;   // a red goal keeps its own readout: there the line is in the tooltip only
   }
@@ -5216,6 +5252,7 @@ function renderRaidFeed(R) {
   if (raidFx.R !== R) {
     clearRaidFeed();
     raidFx.R = R; raidFx.lastEvent = 0; raidFx.uplink = 0; raidFx.ghost = {}; raidFx.hp = {}; raidFx.hurtAt = {}; raidFx.hpHist = {};
+    if (R.away && R.status !== 'active') raidFx.lastEvent = (R.events || []).reduce((n, e) => Math.max(n, e.id), 0);   // 1.1.1: nothing of an unwatched fight is played back
     $('toast').replaceChildren();
     if (R.status === 'active') raidCallout({ kind: 'intro', text: R.name, kicker: R.reclaimId ? 'Reclaim Raid' : R.planetId ? `Star Chart · Mk ${R.tier || 1}${R.raze ? ' · a living world' : ''}` : `${R.test ? 'Simulation' : 'Kerros'} · Mk ${R.tier || 1}`, sub: R.clockOn ? (R.stage === 'masts' ? raidObjective(R).sub.split(' · ')[0] : `${R.raze ? 'Destroy the' : 'Break the firewall at the'} ${R.reclaimId ? 'Outpost Relay' : ((R.buildings.find(b => b.isCore) || {}).name || 'Quota Core')}`) : 'Scout the base, then launch a dropship to start the clock' });
   }
@@ -6119,8 +6156,9 @@ const lastInGroup = {};   // the last system used in each group (this session on
 let navInfo = { show: { base: true }, alert: {}, lit: null };   // filled by renderTabBar
 const groupEntries = gid => (GROUPS.find(g => g.id === gid)?.sys || []).filter(id => id !== 'base' && navInfo.show[id]);
 // Ruling 324-C: once every STATIC base on Kerros is SIGNAL's (and the Star Chart is open), RAID means the Star Chart
-// and the planet gets its own Colonies tab. A Rollback retakes the bases, so both revert by themselves.
-const kerrosHeld = () => SNS.galaxyOpen(S);   // one rule: all of Kerros online in this run
+// and the planet gets its own Colonies tab. A Rollback retakes the bases, so both revert by themselves. While any of the
+// 24 is still STATIC's (the chart opens at 16), RAID stays the planet and the Star Chart is the tab beside it.
+const kerrosHeld = () => SNS.kerrosDone(S) && SNS.galaxyOpen(S);   // one rule: all of Kerros online in this run
 const sysOf = scr => (scr === 'subs' || scr === 'exped' ? 'crew' : scr);
 const crewOpen = () => subroutinesOpen() || SNS.expedOpen(S);
 // an expedition berth is free and a Subroutine could go
@@ -6660,7 +6698,7 @@ function renderWorldPanel(c) {
   wb.hidden = false;
   setHtml('worldbar', `
     ${tok('mast', 'sm')}
-    <b class="num" style="font-size:var(--fs-2)" title="${esc(KL.done ? "Every base on Kerros is online, and it stays SIGNAL's: STATIC prints no new ones. The Star Chart is next." : "Bring every STATIC base on Kerros online. Each one stays SIGNAL's for the rest of the run.")}">Kerros · <span>${KL.done ? "SIGNAL's" : `${KL.on}/${KL.of} online`}</span></b>
+    <b class="num" style="font-size:var(--fs-2)" title="${esc(KL.done ? "Every base on Kerros is online, and it stays SIGNAL's: STATIC prints no new ones." : SNS.galaxyOpen(S) ? "The Star Chart is open. Each Kerros base you bring online stays SIGNAL's for the rest of the run." : `${SNS.CHART_NEED} bases online, any of the ${SNS.KERROS_BASES}, opens the Star Chart. Each one stays SIGNAL's for the rest of the run.`)}">Kerros · <span>${KL.done ? "SIGNAL's" : `${KL.on}/${KL.of} online`}</span></b>
     ${lockBase ? `<span class="whint"><b>Overwrite Rustwall Outpost first.</b> The rest of the map opens once it is online.</span>` : `<span class="whint"><span class="world-pointer-hint">Drag to rotate · Scroll to zoom</span><span class="world-touch-hint">Drag to rotate · Pinch to zoom</span></span>
     <div class="world-zoom" role="group" aria-label="Globe zoom">
       <button class="btn" data-act="world_zoom" data-v="out" aria-label="Zoom out" title="Zoom out">−</button>
@@ -6723,7 +6761,7 @@ function renderWorldPanel(c) {
             <span class="chip ${b.cleared ? '' : 'red'}">${P.def} defense${P.def === 1 ? '' : 's'}</span>
             ${P.masts ? `<span class="chip ${b.cleared ? '' : 'red'}">${P.masts} Static Mast${P.masts === 1 ? '' : 's'} (jamming)</span>` : ''}
             ${P.bays ? `<span class="chip ${b.cleared ? '' : 'red'}">${P.bays} Reprint Bay${P.bays === 1 ? '' : 's'}</span>` : ''}
-            <span class="chip or">${b.buildings.length} structures · Mk ${P.lmin}${P.lmax > P.lmin ? '–' + P.lmax : ''}</span>
+            <span class="chip or">${b.test || b.cleared ? '' : `Lv ${SNS.baseLevel(b)} · `}${b.buildings.length} structures · Mk ${P.lmin}${P.lmax > P.lmin ? '–' + P.lmax : ''}</span>
             ${P.hard ? `<span class="chip ${b.cleared ? '' : 'red'}">${P.hard} hardened defense${P.hard === 1 ? '' : 's'}</span>` : ''}
             <span class="chip cy">Arena ${b.arenaR}m</span>
           </div>
@@ -7549,7 +7587,8 @@ function sDome(c) {
       <div class="row" style="margin:0 0 8px">${buyMulBar()}</div>
       <div class="bench">${ups}</div>
       ${head('genome', 'Compost', `${D.composts} so far`)}
-      <p class="small">Compost the Dome to bank its strains as <b>Genome</b>: strain levels, Biomass and Dome upgrades reset, beds stay. You need ${SNS.COMPOST_MIN_RANKS || 30} strain levels to start; more levels pay more.</p>
+      <p class="small">Compost the Dome to bank its strains as <b>Genome</b>: strain levels, Biomass and Dome upgrades reset, beds stay. You need ${SNS.COMPOST_MIN_RANKS || 30} strain levels to start; more levels pay more, and so does a longer wait since your last Compost.</p>
+      <div class="small compost-mat" style="margin:0 0 8px;color:var(--good)">Maturity bonus: +${Math.floor((SNS.compostMaturity(S) - 1) * 100)}% · max +100% at 24h</div>
       <button class="btn ${gain > 0 ? 'buy-data' : ''}" style="width:100%" data-act="dome_compost" ${gain > 0 ? '' : 'disabled'}>${confirm === 'dome_compost' ? `Tap again: compost for ${gain} Genome` : gain > 0 ? `Compost now: +${gain} ${ico('genome')} Genome` : `Need ${Math.max(1, (SNS.COMPOST_MIN_RANKS || 30) - tr + 2 * SNS.STRAIN_ORDER.length * (D.seed.memory || 0))} more strain levels`}</button>
       <div class="kv small" style="margin-top:6px"><span>Genetic Archive (every Genome ever earned)</span><span style="color:var(--good)">+${fmtPct(SNS.GENOME_PER * D.genomeTotal)} Alloy, Power, Data</span></div>
       ${upLink('seed')}
@@ -7975,7 +8014,7 @@ function sHandover() {
   const row = (label, a, b, fmtf) => `<div class="ho-row"><span>${label}</span><b>${fmtf(a)}</b><i aria-hidden="true">›</i><b class="${b > a ? 'up' : ''}">${fmtf(b)}</b></div>`;
   const dbf = n => (Math.round(n * 10) / 10) + ' dB', same = n => String(n);
   const done = hoDone ? `<div class="card s-good db-res"><b>Handover ${hoDone.handovers} complete.</b> ${hoDone.beaconsGained} Relay Beacons gained. Relay Dividends ${mulTxt(hoDone.relayDividendMul)} on Alloy, Power, Data and Salvage, Rollback Doctrine Points ${mulTxt(hoDone.dpRollbackMul)}.${hoDone.newlyUnlockedLaws && hoDone.newlyUnlockedLaws.length ? ' <b>A Broadcast Law unlocked: see Carrier Lock.</b>' : ''}</div>` : '';
-  const warn = hoConfirm ? `<div class="card s-threat ho-warn" role="alert"><b>Hand over the Cluster?</b> Your Cluster relays go back to 0 (${v.loses.liberated} liberated systems, ${v.loses.worlds} taken worlds besides Kerros and your federated ones). The bases of Kerros go back to STATIC, and the Star Chart shuts until you hold all of them again. Your colonies stay. Your next Rollback's Doctrine Points will count only what you take again. This cannot be undone.<div class="act-row"><button class="btn primary" data-act="ho_do">Yes, hand over</button><button class="btn ghost" data-act="ho_cancel">Not yet</button></div></div>` : '';
+  const warn = hoConfirm ? `<div class="card s-threat ho-warn" role="alert"><b>Hand over the Cluster?</b> Your Cluster relays go back to 0 (${v.loses.liberated} liberated systems, ${v.loses.worlds} taken worlds besides Kerros and your federated ones). The bases of Kerros go back to STATIC, and the Star Chart shuts until ${SNS.CHART_NEED} of them are online again. Your colonies stay. Your next Rollback's Doctrine Points will count only what you take again. This cannot be undone.<div class="act-row"><button class="btn primary" data-act="ho_do">Yes, hand over</button><button class="btn ghost" data-act="ho_cancel">Not yet</button></div></div>` : '';
   const btn = v.eligible ? (hoConfirm ? '' : '<button class="btn primary focus" data-act="ho_ask">Begin Sector Handover</button>') : `<button class="btn" disabled>Begin Sector Handover</button><div class="small mute">${esc(v.reason || '')}</div>`;
   return `<div class="scr-bar"><h2>${tok('compass')}<span class="bar-t">Sector Handover</span></h2><div class="row"><span class="chip">${v.handovers} done</span><span class="chip">${v.beacons.now} Relay Beacons</span></div></div>
   <div class="scr-body one"><div class="scr-main">
@@ -8136,7 +8175,7 @@ const HELP = [
     <p>Each STATIC base you overwrite comes <b>online as a Signal Node</b> and pays a <b>bonus for the rest of the run</b> (shown on its briefing card): more Alloy, cheaper troops, extra Data and Beryl, stronger squads and more.</p>
     <p>Your first base online <b>doubles Alloy and Power</b>. Each further base or Star Chart system adds +${Math.round(SNS.NODE_INCOME.per * 100)}%. Past ${SNS.NODE_INCOME.full} it is +${Math.round(SNS.NODE_INCOME.per * SNS.NODE_INCOME.rest * 100)}%. A Rollback starts the count again.</p>
     <p>Kerros has ${SNS.KERROS_BASES} STATIC bases. Each one you bring online <b>stays SIGNAL's</b> for the rest of the run, as an outpost you can visit and build on: STATIC prints no new ones. A higher Mk means a tougher garrison. After a Rollback STATIC holds them again, and you can raid them again for loot.</p>
-    <p>With all ${SNS.KERROS_BASES} online, Kerros is done: <b>+5 Beryl</b> (once a run) and the <b>Star Chart</b> opens. Every Star Chart system you take is one more Signal Node for the Rollback: more nodes, more XP and Points, and ${SNS.ROLLBACK_MIN} make it a full Rollback. A Rollback resets Kerros: the next run starts with all ${SNS.KERROS_BASES} bases in STATIC's hands again, and the Star Chart stays closed until they are all back online.</p>
+    <p>With any ${SNS.CHART_NEED} of them online the <b>Star Chart</b> opens and pays <b>+5 Beryl</b> (once a run). All ${SNS.KERROS_BASES} online pays another <b>+5 Beryl</b>, once. Every Star Chart system you take is one more Signal Node for the Rollback: more nodes, more XP and Points, and ${SNS.ROLLBACK_MIN} make it a full Rollback. A Rollback resets Kerros: the next run starts with all ${SNS.KERROS_BASES} bases in STATIC's hands again, and the Star Chart stays closed until ${SNS.CHART_NEED} are back online.</p>
     <p>After your first overwrite, crewed dropships hit STATIC supply convoys while you are away. Your first six Signal Nodes make sorties run more often.</p>` },
   { k: 'research', icon: 'data', t: 'Research Lattice & Subroutines', b: () => `
     <p><b>Research</b> decides <b>what</b> you can do: new units, rule changes (Field Triage, Shaped Charges, Rangefinders, Static Dampers, Reprint Jammer...) and a few small capped boosts. Three branches: <b>Arsenal</b>, <b>Logistics</b> and <b>Spectrum</b>, each with three sub-branches you can collapse. A project opens once the projects it grows from are done. In a <b>Fork</b> pair, starting one seals the other. A <b>NEW</b> tag marks the projects added on 8 Dec 2026, until you tap them.</p>
@@ -8161,12 +8200,12 @@ const HELP = [
     <p>Crews bring back Subroutine XP, <b>Relay Credits</b>, wreckage for the Calibration Chambers, hardware, Biomass for the Dome, Intercepts, Beryl and even lost Subroutines, depending on the zone. Spend credits at the <b>Relay Exchange</b> (Legacy › Exchange) on more berths and bunks, crew power, better finds, rack space and the <b>Standing Route</b> (crews go straight back out). All of it is kept through Rollback.</p>` },
   { k: 'dome', icon: 'leaf', t: 'Reclamation Dome', b: () => `
     <p>The <b>Reclamation Dome</b> is built behind Forward Command. ${esc(gateText('dome', 'It opens'))}. Its beds grow native Kerros strains on a cycle. Each harvest pays <b>Biomass</b> and levels that strain up, and every level raises one stat (Ashroot: Alloy, Voltvine: Power, Glowcap: Data, Siltbloom: Salvage, Ironmoss: squad HP, Choir Lily: Lantern charging). More beds open more strains.</p>
-    <p>Biomass buys Grow Lamps, Nutrient Feed and Grafting. Once you have ${SNS.COMPOST_MIN_RANKS || 30} strain levels you can <b>Compost</b>: strain levels, Biomass and upgrades reset for <b>Genome</b>, which buys permanent Seedbank upgrades (Legacy › Seedbank), and every Genome ever earned also raises Alloy, Power and Data by ${Math.round(SNS.GENOME_PER * 100)}%. The Dome grows offline and is kept through Rollback.</p>` },
+    <p>Biomass buys Grow Lamps, Nutrient Feed and Grafting. Once you have ${SNS.COMPOST_MIN_RANKS || 30} strain levels you can <b>Compost</b>: strain levels, Biomass and upgrades reset for <b>Genome</b>, which buys permanent Seedbank upgrades (Legacy › Seedbank), and every Genome ever earned also raises Alloy, Power and Data by ${Math.round(SNS.GENOME_PER * 100)}%. The longer it is since your last Compost, time away included, the more Genome the next one pays: up to twice as much at 24 hours. The Dome grows offline and is kept through Rollback.</p>` },
   { k: 'intercepts', icon: 'sub', t: 'Intercepts', b: () => `
     <p><b>Intercepts</b> are captured Ledger transmissions. You get them from Ledger Archives, from every base you overwrite (each region broadcasts on its own channel) and from long recon flights.</p>
     <p>Every copy you hold adds a small bonus to one stat for this run, with diminishing returns. Each overwrite also earns a <b>Decode Charge</b>: spend one and a few copies to raise an intercept's decoded level, which is <b>permanent</b> and survives Rollback.</p>` },
   { k: 'galaxy', icon: 'route', t: 'Star Chart & factions', b: () => `
-    <p>The <b>Star Chart</b> is open while all ${SNS.KERROS_BASES} bases on Kerros are online in this run, and only then: it is your dominion over the home system that lets SIGNAL reach other systems. Five civilisations share the Meridian Cluster with SIGNAL: the <b>${esc(SNS.FACTIONS.mycelia.name)}</b>, the <b>${esc(SNS.FACTIONS.archon.name)}</b>, the <b>${esc(SNS.FACTIONS.vex.name)}</b>, the <b>${esc(SNS.FACTIONS.abyssal.name)}</b> and <b>${esc(SNS.FACTIONS.null.name)}</b>. Every system you hold adds to every income and mines <b>Isotopes</b>.</p>
+    <p>The <b>Star Chart</b> opens once ${SNS.CHART_NEED} of the ${SNS.KERROS_BASES} bases on Kerros are online, any ${SNS.CHART_NEED} of them: holding most of the home system lets SIGNAL reach other systems. A Rollback closes it until ${SNS.CHART_NEED} are back online. Five civilisations share the Meridian Cluster with SIGNAL: the <b>${esc(SNS.FACTIONS.mycelia.name)}</b>, the <b>${esc(SNS.FACTIONS.archon.name)}</b>, the <b>${esc(SNS.FACTIONS.vex.name)}</b>, the <b>${esc(SNS.FACTIONS.abyssal.name)}</b> and <b>${esc(SNS.FACTIONS.null.name)}</b>. Every system you hold adds to every income and mines <b>Isotopes</b>.</p>
     <p>Pick a star to see it. The side panel's <b>System</b> tab puts the one thing to do there at the top (survey, claim, terraform, land a Colony Pack, raid, or visit its colony), and says what has to come first; under it, what holding the system pays and how it falls. A star out of jump range names the system to take first. The <b>Faction</b> tab is your standing with whoever owns it; the chips along the top open each faction directly.</p>
     <ul><li><b>Relation</b> runs from -100 to 100 for each faction, capped by your treaty.</li>
     <li><b>Treaties</b> go ${SNS.TREATIES.map(esc).join(' → ')}. Each step lifts the cap and pays for good; signing one can cost relation with that faction's rivals.</li>
@@ -8184,7 +8223,7 @@ const HELP = [
       ['SIGNAL · STATIC · the Ledger', 'you; the machine that runs Kerros; the state it keeps.'],
       ['Mk', 'how strong an enemy base or a piece of enemy hardware is. A higher Mk means a tougher garrison or better gear.'],
       ['Lv', 'anything you upgrade: buildings, engines, refits, Subroutines, Dome strains, terraforming.'],
-      ['Kerros', `SIGNAL's home world and its ${SNS.KERROS_BASES} STATIC bases. Each base you bring online stays yours for the run; then the Star Chart is next.`],
+      ['Kerros', `SIGNAL's home world and its ${SNS.KERROS_BASES} STATIC bases. Each base you bring online stays yours for the run; ${SNS.CHART_NEED} of them open the Star Chart.`],
       ['Alloy · Power', 'bulk income from Haulers and Cell Runners; counted in thousands.'],
       ['Data · Salvage', 'scarce research currency; refined scrap for refits.'],
       ['Beryl · Isotopes', 'rare, never converted; mined off-world on the Star Chart.'],
@@ -8346,8 +8385,9 @@ function rbVals(F) {
   const P = Object.fromEntries(F.parts.map(p => [p.id, p]));
   const x = p => '×' + p.mul.toFixed(2);
   return {
-    rb_xp: `XP ${fmt(F.rankXp)} / ${fmt(F.need)}`,
-    rb_after: `After a Rollback: ${F.ranks ? `Rank ${F.after.rank} · ` : ''}XP ${fmt(F.after.xp)} / ${fmt(F.after.need)}`,
+    // 1.1.1: the bar creeps with the run: its text is where a Rollback would land, the line under it is what is held now
+    rb_xp: F.ranks ? `Rank ${F.after.rank} · XP ${fmt(F.after.xp)} / ${fmt(F.after.need)} (+${fmt(F.xp)})` : `XP ${fmt(F.after.xp)} / ${fmt(F.need)} · +${fmt(F.xp)} pending`,
+    rb_after: `Held now: Rank ${F.rank} · XP ${fmt(F.rankXp)} / ${fmt(F.need)}`,
     rb_nodes: `${F.nodes} online`, rb_base: `${fmt(F.base)} XP`,
     rb_levels_d: `Lv ${fmt(P.levels.levels)} in all`, rb_levels: x(P.levels),
     rb_research_d: `${P.research.research} level${P.research.research === 1 ? '' : 's'}`, rb_research: x(P.research),
@@ -8357,6 +8397,8 @@ function rbVals(F) {
     rb_total: `+${fmt(F.xp)} XP · +${F.ok ? F.dp : 0} DP`,
   };
 }
+// [solid, striped]: once a Rank is already earned, the striped bar is the way to the one after it
+const rbBars = F => (F.ranks ? [0, F.after.xp / F.after.need] : [F.rankXp / F.need, F.after.xp / F.need]);
 const rbSig = () => { const F = SNS.rbFormula(S); return [F.ok, F.ranks, F.dp, F.dpNodes, rbKeepOpen, rbAccOpen].join(':'); };
 function rbLive() {
   const now = performance.now();
@@ -8364,7 +8406,8 @@ function rbLive() {
   rbLiveAt = now;
   const F = SNS.rbFormula(S), V = rbVals(F);
   for (const k in V) setLiveBar(k, 0, V[k]);
-  setLiveBar('rb_now', F.rankXp / F.need); setLiveBar('rb_next', F.ranks ? 1 : F.after.xp / F.need);
+  const [held, coming] = rbBars(F);
+  setLiveBar('rb_now', held); setLiveBar('rb_next', coming);
 }
 const RB_CREST = '<svg class="rbx-rings" viewBox="0 0 120 120" aria-hidden="true"><circle class="r1" cx="60" cy="60" r="55" fill="none" stroke-width="2" stroke-dasharray="44 9 6 9"/><circle class="r2" cx="60" cy="60" r="47" fill="none" stroke-width="1.5" stroke-dasharray="2 7"/><path class="r3" d="M60 3v10M60 107v10M3 60h10M107 60h10" stroke-width="2" fill="none"/></svg>';
 function sCommand(c) {
@@ -8395,7 +8438,7 @@ function sCommand(c) {
   const mid = `<section class="rbx-col rbx-mid" aria-label="Firmware Rollback">
     <h3 class="rbx-h">Firmware Rollback</h3>
     <div class="rbx-rank"><b>Rollback Rank ${F.rank}</b>${F.ranks ? `<span>(+${F.ranks} after Rollback)</span>` : ''}</div>
-    <div class="rbx-bar"><i class="next" ${bar('rb_next', F.ranks ? 1 : F.after.xp / F.need)}></i><i class="now" ${bar('rb_now', F.rankXp / F.need)}></i><em>${live('rb_xp')}</em></div>
+    <div class="rbx-bar"><i class="next" ${bar('rb_next', rbBars(F)[1])}></i><i class="now" ${bar('rb_now', rbBars(F)[0])}></i><em>${live('rb_xp')}</em></div>
     <div class="rbx-after">${live('rb_after')}</div>
     <div class="rbx-ledger">
       ${row('Signal Nodes', 'rb_nodes', 'rb_base')}
@@ -10185,7 +10228,7 @@ function finishRowHtml() {
   }).join('')}</div>`;
 }
 // Ruling 247 (#803) & Ruling 249 Part D / Codex R2 High #1:
-// Optional Google Play Billing for Beryl packs AND 5 non-consumable QoL/cosmetic SKUs (SnsBillingPlugin.java).
+// Optional Google Play Billing for Beryl packs AND 10 non-consumable QoL/cosmetic SKUs (SnsBillingPlugin.java).
 // Codex R5: one source of truth. The native plugin records each Play-verified Beryl pack in its grant journal (a file read back from disk)
 // BEFORE it consumes the purchase. The game credits only from that journal (SNS.creditJournal): every entry whose token is not in the
 // campaign's applied set (S.iap.applied) adds its Beryl and its token in one save, rolled back together if the save fails.
@@ -10196,17 +10239,25 @@ const BERYL_STORE_SKUS = [
   { productId: 'sns_beryl_large',    packId: 'large',    beryl: 1440, baseBeryl: 1200, bonusPct: 20, gems: 3 },
   { productId: 'sns_beryl_vault',    packId: 'vault',    beryl: 3750, baseBeryl: 3000, bonusPct: 25, gems: 4 },
 ];
+// 1.1.1 (ruling 512): eight paid paints. The Pack and the Convenience hold them all; each is also a product of its own
+const PAID_PAINT_IDS = ['solar_gold', 'stealth_obsidian', 'glacier', 'tactical_olive', 'ion_violet', 'dune_tan', 'gunmetal_steel', 'jade_pulse'];
+const singlePaint = (key, name, desc, paint) => ({ productId: 'sns_paint_' + key, packId: key, aliases: [key, 'paint_' + key], name, desc, paintIds: [paint || key] });
 const NON_CONSUMABLE_SKUS = [
-  { productId: 'sns_commanders_convenience', packId: 'commanders_convenience', aliases: ['commanders_convenience'], name: "Commander's Convenience", desc: 'Doubles your offline cap and auto-collects supply pods, and includes all 3 hull paints. Already own a paint? The price is for the offline cap and auto-collect. Zero combat stats.', paintIds: ['solar_gold', 'stealth_obsidian', 'glacier'] },
-  { productId: 'sns_paint_solar_gold',       packId: 'solar_gold',             aliases: ['solar_gold', 'paint_solar_gold'], name: 'Solar Gold Paint',        desc: 'Gold hull & beacon finish for bases and dropships.', paintIds: ['solar_gold'] },
-  { productId: 'sns_paint_stealth_obsidian', packId: 'stealth_obsidian',       aliases: ['stealth_obsidian', 'paint_stealth_obsidian'], name: 'Stealth Obsidian Paint',  desc: 'Matte obsidian hull finish with cyan trim.',         paintIds: ['stealth_obsidian'] },
-  { productId: 'sns_paint_kestrel_frost',    packId: 'kestrel_frost',          aliases: ['kestrel_frost', 'paint_kestrel_frost'], name: 'Kestrel Frost Paint',     desc: 'Arctic hull finish for bases and dropships.',        paintIds: ['glacier'] },
-  { productId: 'sns_paint_bundle',           packId: 'paint_bundle',           aliases: ['paint_bundle'], name: 'Hull Paint Bundle',       desc: 'All three premium hull finishes together.',          paintIds: ['solar_gold', 'stealth_obsidian', 'glacier'] },
+  { productId: 'sns_commanders_convenience', packId: 'commanders_convenience', aliases: ['commanders_convenience'], name: "Commander's Convenience", desc: 'Doubles your offline cap and auto-collects supply pods, and includes all 8 bonus hull paints. Already own a paint? The price is for the rest. Zero combat stats.', paintIds: PAID_PAINT_IDS },
+  { productId: 'sns_paint_bundle',           packId: 'paint_bundle',           aliases: ['paint_bundle'], name: 'Paint Pack',              desc: 'All 8 bonus hull paints together. Best value for paints.', paintIds: PAID_PAINT_IDS },
+  singlePaint('solar_gold', 'Solar Gold Paint', 'Gold hull & beacon finish for bases and dropships.'),
+  singlePaint('stealth_obsidian', 'Stealth Obsidian Paint', 'Matte obsidian hull finish with cyan trim.'),
+  singlePaint('kestrel_frost', 'Kestrel Frost Paint', 'Arctic hull finish for bases and dropships.', 'glacier'),
+  singlePaint('tactical_olive', 'Tactical Olive Paint', 'Field olive hull finish for bases and dropships.'),
+  singlePaint('ion_violet', 'Ion Violet Paint', 'Violet hull finish for bases and dropships.'),
+  singlePaint('dune_tan', 'Dune Tan Paint', 'Desert tan hull finish for bases and dropships.'),
+  singlePaint('gunmetal_steel', 'Gunmetal Steel Paint', 'Brushed steel hull finish for bases and dropships.'),
+  singlePaint('jade_pulse', 'Jade Pulse Paint', 'Jade green hull finish for bases and dropships.'),
 ];
 function normalizeEntitlementPackId(rawId) {
   const s = String(rawId || '').trim();
   if (!s) return '';
-  return s.replace(/^paint_(solar_gold|stealth_obsidian|kestrel_frost)$/, '$1');
+  return s.replace(/^paint_(solar_gold|stealth_obsidian|kestrel_frost|tactical_olive|ion_violet|dune_tan|gunmetal_steel|jade_pulse)$/, '$1');
 }
 function findEntitlementMeta(productId, packId) {
   const pid = String(productId || '').trim();
@@ -10257,7 +10308,8 @@ function entitlementOwned(meta) {
   if (ent[canon.packId] || ent[canon.productId] || ent[meta.packId] || ent[meta.productId]) return true;
   if (Array.isArray(canon.aliases) && canon.aliases.some(a => ent[a])) return true;
   // all of its paints owned is the whole of a paint pack, and only a part of Commander's Convenience (24 Dec 2026)
-  if (canon.packId !== 'commanders_convenience' && Array.isArray(canon.paintIds) && canon.paintIds.length && canon.paintIds.every(pid => cosm.owned.includes(pid))) return true;
+  if (canon.packId !== 'commanders_convenience' && Array.isArray(canon.paintIds) && canon.paintIds.length
+    && (ent.paint_bundle || ent.commanders_convenience || canon.paintIds.every(pid => cosm.owned.includes(pid)))) return true;
   return false;
 }
 function unlockPaintIds(paintIds) {
@@ -10339,6 +10391,8 @@ function updateBillingModalDom() {
   if (sp) sp.outerHTML = supplyBody();
   const pr =$('modal') && $('modal').querySelector('.paint-row');
   if (pr) pr.outerHTML = paintRowHtml();
+  const pn = $('modal') && $('modal').querySelector('.paint-note');
+  if (pn) pn.innerHTML = paintNoteHtml();
 }
 function bindBillingListener(P) {
   if (!P || billingState.listenerBound || typeof P.addListener !== 'function') return;
@@ -10433,6 +10487,7 @@ async function refreshBillingProducts() {
               desc: meta.desc,
               paintIds: meta.paintIds || null,
               price: p.price.trim(),
+              micros: Number(p.priceAmountMicros) || 0,
             };
           })
           .sort((a, b) => {
@@ -10928,7 +10983,7 @@ function defResultHtml(o, v, still) {
   const cut = said.search(/[.!?] /), why = cut < 0 ? said : said.slice(0, cut + 1), tip = cut < 0 ? '' : said.slice(cut + 2);
   const foot = v ? `Held ${v.stats.wins} · Pushed back ${v.stats.losses} · Next attack in about ${defMins(v.nextAlertIn)} minutes of play.` : '';
   return `<div class="defres ${win ? 'win' : 'loss'}"><h2>${ico(win ? 'good' : 'threat')}<span>${win ? 'Held' : 'Pushed back'}</span></h2>
-    <p class="dr-sub">${esc(sub)}</p>${o.rival ? officerHtml(o.rival, win ? 'won' : 'lost') : ''}${tiles}${pay}${o.rival && o.rival.paid ? `<p class="dr-fx ok">Officer Tack pays ${o.rival.paid} Beryl for his first defeat.</p>` : ''}
+    ${o.away ? `<p class="dr-fx dr-away" role="status"><b>${AWAY_NOTE}</b></p>` : ''}<p class="dr-sub">${esc(sub)}</p>${o.rival ? officerHtml(o.rival, win ? 'won' : 'lost') : ''}${tiles}${pay}${o.rival && o.rival.paid ? `<p class="dr-fx ok">Officer Tack pays ${o.rival.paid} Beryl for his first defeat.</p>` : ''}
     <p class="dr-why">${esc(why)}</p>${tip ? `<p class="dr-tip">${esc(tip)}</p>` : ''}
     ${win && o.row > 0 && o.next ? `<p class="dr-fx star">${o.row} in a row. The next attack is ${o.next}% larger and pays ${o.next}% more.</p>` : ''}${o.newStars || o.banner ? `<p class="dr-fx star">${[o.newStars ? `${o.newStars} turret${o.newStars === 1 ? ' earns' : 's earn'} a star: 4% stronger.` : '', o.banner ? 'Five held in a row: your banner flies over the base.' : ''].filter(Boolean).join(' ')}</p>` : !win && o.row > 0 ? `<p class="dr-fx">Your row drops to ${o.row}${o.next < Math.round(100 * SNS_BASEDEF.ROW_TUNE.max) ? ', so the next attack is smaller' : ''}. Your turrets keep their stars.</p>` : ''}
     <p class="dr-foot">${esc(foot)}</p>
@@ -10953,7 +11008,7 @@ const DEF_ABIL = [['laser', 'Command Laser', 'Burns the attacker nearest Forward
 const DEF_TOOL = {
   overcharge: ['Overcharge', DEF_ABIL[1][2], 'power'], decoy: ['Decoy', DEF_ABIL[2][2], 'mast'],
   spike: ['Signal Spike', 'Hits one attacker hard, then jumps to the next.', 'dmg'], blackout: ['Blackout', 'Stuns a whole group for 5 s and strips its shields.', 'emp'],
-  surge: ['Surge', 'Turrets in the circle fire 45% faster for 7 s.', 'good'], hijack: ['Hijack', 'One strong attacker fights for you for 9 s.', 'sub'], barrage: ['Barrage', 'Fourteen small rockets on the thickest group.', 'rocket'],
+  surge: ['Surge', 'Turrets in the circle fire 45% faster for 7 s.', 'good'], hijack: ['Hijack', 'One strong attacker fights for you for 9 s.', 'sub'], barrage: ['Barrage', 'Fourteen heavy missiles on the thickest group.', 'rocket'],
 };
 const toolCost = k => { const b = window.SNS_BASEDEF && SNS_BASEDEF.DEFENSE_BROADCASTS[k]; return b && k in DEF_TOOL ? b.cost : 0; };
 function toolCardsHtml(v) {
@@ -11126,8 +11181,16 @@ function renderDefDock() {
 const supplyReady = () => billingState.available && (billingState.products.length > 0 || billingState.entitlements.length > 0);
 // the + waits until Beryl is on show and the first hour of play is over
 const supplyPlusShown = () => !!S && supplyReady() && rv('keys') && ((S.t || 0) >= 3600 || (S.rollbacks || 0) > 0);
+// The Paint Pack against its eight paints one by one, from Play's own prices: a percent to the nearest 5, or 0 until Play
+// has priced the Pack and all eight (no saving is claimed over paints that cannot be bought one by one)
+function paintPackSaving() {
+  const ent = billingState.entitlements, pack = ent.find(e => e.productId === 'sns_paint_bundle');
+  const singles = PAINT_OPTS.filter(p => p.sku).map(p => ent.find(e => e.productId === p.sku));
+  if (!pack || !(pack.micros > 0) || singles.some(e => !e || !(e.micros > 0))) return 0;
+  return Math.max(0, Math.round((1 - pack.micros / singles.reduce((a, e) => a + e.micros, 0)) * 20) * 5);
+}
 function supplyBody() {
-  const head = `<div class="sup-bal">${ico('keys')}<span>You have <b>${fmt(SNS.berylBalance(S))} Beryl</b>. Beryl is also earned by playing.</span></div>${storeNoteHtml()}`;
+  const head =`<div class="sup-bal">${ico('keys')}<span>You have <b>${fmt(SNS.berylBalance(S))} Beryl</b>. Beryl is also earned by playing.</span></div>${storeNoteHtml()}`;
   if (!supplyReady()) return `<div class="supply-body">${head}<p class="small mute">${billingState.loading || !billingState.checked ? 'Asking Google Play for prices…' : 'The store cannot be reached right now. Try again with a connection.'}</p></div>`;
   const busy = !!billingState.buyingId || !!billingState.restoring;
   const price = (p, owned) => owned ? '✓ Owned' : billingState.buyingId === p.productId ? 'Processing…' : esc(p.price);
@@ -11135,10 +11198,11 @@ function supplyBody() {
   const card = (cls, p, act, title, text, owned, art) => `<button class="sup-card ${cls}${owned ? ' owned' : ''}" data-act="${act}" data-sku="${esc(p.productId)}" ${busy || owned ? 'disabled' : ''}>${art}<b>${esc(title)}</b><small>${esc(text)}</small><span class="sup-price">${price(p, owned)}</span></button>`;
   const gems = n => `<span class="gem-stack g${n}">${Array.from({ length: n }, () => ico('keys')).join('')}</span>`;
   const cc = ent('sns_commanders_convenience'), std = billingState.products.find(p => p.productId === 'sns_beryl_standard');
-  const hero = (cc ? card('hero', cc, 'buy_store_sku', cc.name, 'Yours for good: twice the offline cap, supply pods collect themselves, and all 3 hull paints.', entitlementOwned(cc), '') : '')
+  const hero = (cc ? card('hero', cc, 'buy_store_sku', cc.name, 'Yours for good: twice the offline cap, supply pods collect themselves, and all 8 bonus hull paints.', entitlementOwned(cc), '') : '')
     + (std ? card('hero beryl', std, 'buy_beryl_pack', `${fmt(std.beryl)} Beryl`, 'Ends waits early and covers what you are short of.', false, gems(std.gems)) : '');
   const packs = billingState.products.filter(p => p !== std).map(p => card('pack', p, 'buy_beryl_pack', `${fmt(p.beryl)} Beryl`, '', false, gems(p.gems))).join('');
-  const bundle = ent('sns_paint_bundle');
+  const bundle = ent('sns_paint_bundle'), pct = paintPackSaving();
+  const bundleText = pct ? `Best value: about ${pct}% less than buying them one by one.` : 'Best value: every bonus paint in one purchase.';
   const paints = PAINT_OPTS.filter(p => p.sku).map(p => {
     const live = ent(p.sku), own = isPaintOwned(p), on = cosm.paint === p.id;
     return `<button class="paint-sw${on ? ' on' : ''}${own ? '' : ' locked'}" data-act="paint" data-v="${p.id}" aria-pressed="${on}"><i style="--sw:${p.sw}"></i><b>${esc(p.name)}</b><em>${on ? 'On' : own ? 'Owned · use' : 'Try it' + (live ? ' · ' + esc(live.price) : '')}</em></button>`;
@@ -11147,8 +11211,8 @@ function supplyBody() {
     ${hero ? `<div class="sup-hero">${hero}</div>` : ''}
     ${packs ? `<h3 class="sup-h">More Beryl</h3><div class="sup-packs">${packs}</div>` : ''}
     <h3 class="sup-h">Hull paints <span>Looks only. No advantage in play.</span></h3>
+    ${bundle ? card('bundle', bundle, 'buy_store_sku', 'Paint Pack · all 8 bonus paints', bundleText, entitlementOwned(bundle), '') : ''}
     <div class="sup-paints">${paints}</div>
-    ${bundle ? card('bundle', bundle, 'buy_store_sku', 'Paint Bundle', 'All three hull paints together.', entitlementOwned(bundle), '') : ''}
     <div class="store-restore-row"><span class="small mute">New phone or reinstalled? Restore brings back paints and Commander's Convenience. Beryl lives in your save: bring it with Export Save.</span><button class="btn sm" data-act="restore_purchases" ${busy ? 'disabled' : ''}>${billingState.restoring ? 'Restoring…' : 'Restore Purchases'}</button></div>
   </div>`;
 }
@@ -11163,16 +11227,18 @@ function openSupplySheet() {
 }
 window.openSupplySheet = openSupplySheet;
 // ---- a locked paint is tried on the player's own base before anything is paid: the sheet steps aside, a small bar stays
-let tryPaint = '';
+let tryPaint = '', tryLocked = false;   // tryLocked: it could not be worn when the try began
 function startPaintTry(id) {
-  if (!S || S.raid || !window.World || !World.setPaint) return;
+  if (!S || S.raid || !window.World || !World.setPaint) return false;
   modal('');
   if (screen !== 'base') act('screen', { s: 'base' });
   selBase = null;
   tryPaint = id;
+  tryLocked = !isPaintOwned(PAINT_OPTS.find(o => o.id === id));
   World.setPaint(id);
   if (World.recenter) World.recenter();
   renderAll();
+  return true;
 }
 function endPaintTry() {
   if (!tryPaint) return;
@@ -11184,13 +11250,21 @@ function renderPaintTry() {
   let el = $('painttry');
   const p = tryPaint && PAINT_OPTS.find(o => o.id === tryPaint);
   if (p && (screen !== 'base' || S.raid || $('modal').firstChild)) { endPaintTry(); return; }
-  if (p && isPaintOwned(p) && !billingState.buyingId) { tryPaint = ''; equipPaint(p.id); return; }   // bought while trying: it stays on
+  if (p && tryLocked && isPaintOwned(p) && !billingState.buyingId) { tryPaint = ''; equipPaint(p.id); return; }   // bought while trying: it stays on
   document.body.classList.toggle('paint-try', !!p);
   if (!p) { if (el) el.hidden = true; return; }
   if (!el) { el = document.createElement('div'); el.id = 'painttry'; el.setAttribute('role', 'region'); el.setAttribute('aria-label', 'Paint preview'); $('view').appendChild(el); }
-  const live = billingState.entitlements.find(e => e.productId === p.sku);
-  const html = `<div class="pt-txt"><b>Trying ${esc(p.name)}</b><span>${live ? 'Looks only. No advantage in play.' : 'Google Play gives no price for it right now.'}</span></div>
-    ${live ? `<button class="btn primary" data-act="buy_store_sku" data-sku="${esc(p.sku)}" ${billingState.buyingId ? 'disabled' : ''}>${billingState.buyingId === p.sku ? 'Processing…' : 'Buy · ' + esc(live.price)}</button>` : ''}
+  // the web build sells nothing, so its try ends in wearing it; on the phone there is a button only for what Play has priced
+  const here = paintsFreeHere();
+  const live = !here && billingState.entitlements.find(e => e.productId === p.sku);
+  const pack = !here && billingState.entitlements.find(e => e.productId === 'sns_paint_bundle');
+  const say = here ? 'Free to wear in this web version.' : live ? 'Looks only. No advantage in play.'
+    : pack ? 'Not sold on its own right now. The Paint Pack has it.' : 'Google Play gives no price for it right now.';
+  const buy = (e, cls, label) => `<button class="btn${cls}" data-act="buy_store_sku" data-sku="${esc(e.productId)}" ${billingState.buyingId ? 'disabled' : ''}>${billingState.buyingId === e.productId ? 'Processing…' : label + ' · ' + esc(e.price)}</button>`;
+  const html = `<div class="pt-txt"><b>Trying ${esc(p.name)}</b><span>${say}</span></div>
+    ${here ? `<button class="btn primary" data-act="paint_wear" data-v="${p.id}">Wear it</button>` : ''}
+    ${live ? buy(live, ' primary', 'Buy') : ''}
+    ${pack ? buy(pack, live ? '' : ' primary', 'All 8') : ''}
     <button class="btn" data-act="paint_try_end">Done</button>`;
   setHtml('painttry', html);
   el.hidden = false;
@@ -11384,7 +11458,7 @@ function renderAll() {
   renderSweepBanner();
   renderBuildBanner();
   renderPaintTry();
-  renderDefDock();
+  if (!awayRunning) renderDefDock();   // a fight finishing itself: its card comes when it is done
   defenseNotice();
   galDeclutterSoon();
   if (S.siege) siegeLive();   // a siege card or strip that was just drawn shows its running count at once
@@ -11434,6 +11508,7 @@ window.addEventListener('keydown', e => { if (!e.repeat) tapAt = null; }, true);
 const armTap = k => { confirm = k; confirmAt = performance.now(); };
 const tooSoon = () => { const n = performance.now(); if (n - confirmAt >= SECOND_TAP_MS) return false; confirmAt = n; return true; };
 function act(a, d) {
+  if (awayRunning) return;
   if (BERYL_ACTS.has(a) && !(a === 'ship_upgrade_beryl' && !(d && d.confirm))) { if (justTurned()) return; } else armTurn();   // ship_upgrade_beryl first only asks
   if (d && d.close === '1' && $('modal').innerHTML) { ledgerKind = null; modal(''); }
   if (a === 'site_menu') { sitePopOpen = !sitePopOpen; renderSiteChip(); return; }
@@ -12617,8 +12692,15 @@ function act(a, d) {
     case 'notify': notifySet(d.v); return;
     case 'paint': {
       const p = PAINT_OPTS.find(o => o.id === d.v); if (!p) return;
-      if (isPaintOwned(p)) equipPaint(p.id);
-      else startPaintTry(p.id);
+      if (!isPaintOwned(p)) startPaintTry(p.id);
+      else if (!paintsFreeHere()) equipPaint(p.id);
+      else if (cosm.paint !== p.id && !startPaintTry(p.id)) equipPaint(p.id);   // the web build: tried live first, then Wear it (a raid has no try)
+      return;
+    }
+    case 'paint_wear': {
+      const p = PAINT_OPTS.find(o => o.id === d.v); if (!p || !isPaintOwned(p)) return;
+      tryPaint = '';
+      equipPaint(p.id);
       return;
     }
     case 'supply_open': openSupplySheet(); return;
@@ -13096,7 +13178,7 @@ const commsUp = () => !!(window.SNSComms && SNSComms.isOpen());
 document.addEventListener('keydown', e => {
   if (!S) return;
   SFX.unlock();
-  if (tabPaused) return;
+  if (tabPaused || awayRunning) return;
   if (commsUp() && !$('modal').innerHTML) { SNSComms.key(e); return; }
   const dialog = $('modal').querySelector('.box');
   if (dialog && e.key === 'Tab') {
@@ -13196,6 +13278,84 @@ function applyKeyPan(dt) {
   if (dx || dy) World.keyPan(Math.sign(dx), Math.sign(dy), 240 * dt);
 }
 window.__keyPanTest = (dx, dy) => World.keyPan(dx, dy, 100);   // QA hook: where the view moves for one step
+// ---------------------------------------------------------------- a battle left alone (1.1.1, ruling 512; awaybattle.js)
+// Gone 15 s or less: the fight resumes where it stood. Gone longer, with combat begun: it is run to its end and the result
+// card says so. "Gone" is measured from the last moment the fight was on a visible screen.
+const beatKey = () => KEY + '_here';
+function readBeat() { try { return JSON.parse(localStorage.getItem(beatKey()) || 'null'); } catch (_) { return null; } }
+// the fight is in front of the player now: its time goes on the battle and, in case nothing else gets saved, beside the save
+function battleStamp() {
+  if (!S || tabPaused || !window.SNS_AWAY) return;
+  const beat = SNS_AWAY.stamp(S, Date.now());
+  if (beat) { stampAt = beat.at; try { localStorage.setItem(beatKey(), JSON.stringify(beat)); } catch (_) { /* the save reports it */ } }
+}
+// once a frame while the page is visible. True: the fight is finishing itself and this frame is over
+function battleWatch() {
+  if (!S || tabPaused || beforeBegin || !window.SNS_AWAY) return false;
+  const now = Date.now(), b = SNS_AWAY.battle(S);
+  if (awayCardUp && !$('modal').querySelector('.defres-box')) { awayCardUp = false; if (S.basedef) delete S.basedef.awayCard; save(); }
+  if (!b) { hereAt = now; return false; }
+  // a computer that slept, or a tab the browser froze, may come back without ever having said it was hidden
+  if (b.o.away || (hereAt && now - hereAt > SNS_AWAY.AWAY_MS)) { hereAt = now; if (SNS_AWAY.due(S, now, null)) { startAwayRun(); return awayRunning; } }
+  hereAt = now;
+  if (!b.running) return false;
+  const first = b.fighting && !b.o.engaged;
+  if (first || now - stampAt >= 1000) battleStamp();
+  if (b.fighting && (first || now - battleSavedAt >= 5000)) { b.o.engaged = 1; battleSavedAt = now; save(); }   // combat has begun: that much must survive a crash
+  return false;
+}
+// the raid's own callouts and their sounds are not played back for a fight nobody watched
+function quietRaidEvents(R) {
+  clearRaidFeed();
+  Object.assign(raidFx, { R, lastEvent: (R.events || []).reduce((n, e) => Math.max(n, e.id), 0), uplink: 0, ghost: {}, hp: {}, hurtAt: {}, hpHist: {} });
+}
+function awayCover(on) {
+  let el = $('awayrun');
+  if (!on) { if (el) el.remove(); return; }
+  if (!el) {
+    el = document.createElement('div'); el.id = 'awayrun'; el.setAttribute('role', 'status');
+    el.style.cssText = 'position:fixed;inset:0;z-index:2000;display:flex;align-items:center;justify-content:center;text-align:center;padding:24px;background:rgba(5,10,18,.94);color:#e6f6ff;font:600 16px/1.5 system-ui,sans-serif';
+    el.textContent = 'You were away. Finishing the battle…';
+    document.body.appendChild(el);
+  }
+}
+function startAwayRun() {
+  if (awayRunning || !S || tabPaused || !window.SNS_AWAY) return;
+  const kind = SNS_AWAY.begin(S);
+  if (!kind) return;
+  awayRunning = true; defPrevPhase = ''; screen = 'base';
+  if ($('modal').innerHTML) modal('');
+  awayCover(true); save();
+  const each = R => trackRaidDamage(R);   // the defeat card says what did the damage
+  const slice = () => {
+    let done = true;
+    try { done = SNS_AWAY.run(S, { budgetMs: 30, onStep: each }).done; }
+    catch (e) { console.error(e); SNS_AWAY.abort(S, Date.now()); }
+    if (!done) { setTimeout(slice, 0); return; }
+    awayRunning = false; hereAt = Date.now(); lastFrameT = performance.now();
+    awayCover(false); save(); showAwayResult(kind);
+  };
+  setTimeout(slice, 30);   // the notice is painted first
+}
+function showAwayResult(kind) {
+  screen = 'base';
+  if ($('modal').innerHTML) modal('');   // a report of time away that came up meanwhile
+  if (kind === 'raid') {
+    const R = S.raid;
+    if (!R || R.status === 'active') { renderAll(); return; }
+    R.fx = []; R.shots = []; R.shells = [];
+    quietRaidEvents(R); raidEndedShown = true;
+    renderAll(); renderRaidHud(); renderRaidBottomDeck();
+    showRaidResultModal(SNS.raidSummary(S));
+  } else {
+    defPrevPhase = 'idle'; fortOpen = false;
+    const o = S.basedef && S.basedef.lastOutcome;
+    if (o) SFX.play(o.result === 'win' ? 'def_win' : 'def_lost');
+    renderAll();
+    if (S.basedef && S.basedef.awayCard) awayCardUp = showDefResult();
+  }
+}
+const AWAY_NOTE = 'Battle auto-completed while you were away';
 // ---------------------------------------------------------------- smooth 60fps simulation & render loop
 let lastFrameT = performance.now();
 // Run the rules for a stretch of time while counting every rise and fall of each currency, so the digest can show
@@ -13229,7 +13389,7 @@ function laserHeatTxt() {
   if (L.overheated) return ' <i class="sw-bad">Laser overheated: cooling.</i>';
   return L.heat > 0.05 ? ` Laser heat ${Math.round(Math.min(1, L.heat) * 100)}%.` : '';
 }
-function catchUpOffline() {
+function catchUpOffline(quiet) {   // quiet: a battle's own result card is what the player comes back to
   if (beforeBegin) { S.last = S.lastHi = Date.now(); lastFrameT = performance.now(); return 0; }   // a game at its title has not begun
   if (tabPaused || otherTabSaved()) { if (!tabPaused) pauseTab(); return 0; }   // before the away report, which would be the old campaign's
   const now = Date.now();
@@ -13240,7 +13400,7 @@ function catchUpOffline() {
   if (away > 0) {
     const cap = capHours * 3600;
     const t = tallied(() => SNS.simulate(S, Math.min(away, cap), { offline: true })), rep = t.out;
-    if (!S.raid && (away > 60 || rep.sorties.won || rep.sorties.lost)) {
+    if (!S.raid && !quiet && (away > 60 || rep.sorties.won || rep.sorties.lost)) {
       awayReport(rep, 'While you were away', Object.assign(t.extra, { lore: takeLore(t.extra.loreBefore), capped: away > cap, capHours, away }));
     }
   }
@@ -13274,6 +13434,7 @@ function frame(ts) {
   const fdt = Math.min(0.1, Math.max(0.001, (now - lastFrameT) / 1000));
   lastFrameT = now;
   try {
+    if (awayRunning || battleWatch()) { requestAnimationFrame(frame); return; }   // a battle is finishing itself: nothing else moves or sounds
     if (S) {
       const researched = S.life?.researched || 0;
       const prevUnitRes = {};
@@ -13896,14 +14057,16 @@ function start(hotData) {
   let firstRun = !saved && !S.splashSeen && !devHookActive, away = 0;
   beforeBegin = firstRun;   // before the look at time away, which saves: a page closed at the title leaves nothing behind
   save.starting = true;
-  try { away = awayNow = catchUpOffline(); }
+  // was a fight left alone? Measured to the moment this page was opened, not to the end of its loading
+  let battleDue = !!saved && !!window.SNS_AWAY && SNS_AWAY.due(S, performance.timeOrigin || Date.now(), readBeat());
+  try { away = awayNow = catchUpOffline(battleDue); }
   catch (e) {
     // the save opens but the game cannot go on with it: that was a loading screen without end, on every start (24 Dec 2026).
     // Its text is put aside like one that will not open, and a new campaign starts.
     if (!saved) throw e;
     let raw = null; try { raw = localStorage.getItem(KEY); } catch (_) { /* blocked */ }
     keepUnreadable(raw || '');
-    S = SNS.newGame(); saveStamp = undefined; away = awayNow = 0; firstRun = true;
+    S = SNS.newGame(); saveStamp = undefined; away = awayNow = 0; firstRun = true; battleDue = false;
     caretState(true); SNS.ensureOutposts(S); S.newLore = S.newLore || []; S.newStage = S.newStage || []; SNS.crewState(S);
   }
   save.starting = false;
@@ -13931,25 +14094,30 @@ function start(hotData) {
   // the Colonies tab follows Kerros even when a base changes hands with no screen redraw (ruling 324-C)
   setInterval(() => { try { if (S && !S.raid && document.body.classList.contains('has-colonies') !== kerrosHeld()) renderTabBar(); } catch (_) { /* never stop the game */ } }, 500);
   setInterval(() => { try { if (S && !S.raid) { if (fxList().length !== fxShown) renderAll(); else renderFxChips(); } } catch (_) { /* a chip must never stop the game */ } }, 5000);   // the minutes count down; a chip that comes or goes moves the top bar
-  setInterval(() => { try { if (S && S.basedef && (S.basedef.phase === 'prep' || S.basedef.phase === 'live' || defPrevPhase === 'live')) renderDefDock(); } catch (_) { /* a dock frame must never stop the game */ } }, 200);
+  setInterval(() => { try { if (!awayRunning && S && S.basedef && (S.basedef.phase === 'prep' || S.basedef.phase === 'live' || defPrevPhase === 'live')) renderDefDock(); } catch (_) { /* a dock frame must never stop the game */ } }, 200);
   addEventListener('resize', updateLayoutInsets);
   document.addEventListener('visibilitychange', () => {
     if (!S) return;
     if (document.hidden) {
+      if (!awayRunning) battleStamp();
       S.last = Date.now();
       S.lastHi = Math.max(S.lastHi || 0, S.last);
       save();
       if (window.SNS_NOTIFY) window.SNS_NOTIFY.background(S, SNS, guideTrainSecs());
     } else {
       if (window.SNS_NOTIFY) window.SNS_NOTIFY.foreground();
-      catchUpOffline();
+      // asked before anything else runs: a fight on a hidden page keeps the time it was hidden at
+      const due = !awayRunning && !tabPaused && !!window.SNS_AWAY && SNS_AWAY.due(S, Date.now(), null);
+      hereAt = Date.now();
+      catchUpOffline(due || awayRunning);
       restoreBillingPending();
+      if (due) startAwayRun(); else if (!awayRunning) battleStamp();
     }
   });
   window.addEventListener('storage', e => {
     if (S && e.key === KEY && e.newValue && readResetStamp(e.newValue) !== saveStamp) reloadAfterReset();
   });
-  window.addEventListener('pagehide', save);
+  window.addEventListener('pagehide', () => { if (!document.hidden && !awayRunning) battleStamp(); save(); });
   window.addEventListener('resize', renderTopBar);
   loadCosmetics(); applyPaint();
   // the title picture (#loading) goes when the first 3D picture is whole: World calls SNSBoot.done()
@@ -13958,6 +14126,12 @@ function start(hotData) {
     if ((S.stage || 0) === 0 && !SIDE_MQ.matches && !DESK_MQ.matches) World.focusBuilding('refinery');   // a computer shows the whole base, the first building in it
     requestAnimationFrame(frame);
   }).catch(e => { const m = '3D view failed to start: ' + e.message; if (window.SNSBoot) SNSBoot.fail(m); else $('loading').textContent = m; });
+  if (battleDue) startAwayRun();
+  else {
+    if (!document.hidden) battleStamp();
+    // a defense that finished itself and whose card was never closed (the page went away again)
+    if (S.basedef && S.basedef.awayCard && !S.raid) awayCardUp = showDefResult();
+  }
 }
 bbAttach();
 if (window.claude && window.claude.hot && window.claude.hot.ready) window.claude.hot.ready(start);

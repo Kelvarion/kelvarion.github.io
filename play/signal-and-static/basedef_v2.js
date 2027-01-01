@@ -41,6 +41,7 @@
   var CELL_HQ = 1;
   var CELL_BUILDING = 2;
   var CELL_BARRICADE = 3;
+  var CELL_SOLID = 4;      // a Power Station or its cooling tower: nothing walks through it and nothing breaks it
 
   var FLANK_ORDER = ['north', 'east', 'south', 'west'];
   var FLANK_LABELS = { north: 'North', east: 'East', south: 'South', west: 'West' };
@@ -72,10 +73,12 @@
     stakesText: 'Nothing is destroyed or taken. A loss cuts output 15% for 5 minutes.',
   };
 
-  // Forward Command in a radar defense (beta.44): twice the health and a gun on the roof, so a fight can be answered and
+  // Forward Command in a radar defense (beta.44): more than twice the health and a gun on the roof, so a fight can be answered and
   // is never lost to one unit that nothing reaches. The gun grows with the era as the attackers do. After marchAfter
   // seconds every attacker makes for Forward Command, so no fight goes on for ever.
-  var HQ_TUNE = { hpMul: 2, gunDps: 15, gunRange: 16, gunEvery: 0.5, gunArmorPen: 0.3, marchAfter: 75 };
+  // 1.1.1: attackers stop at its walls now (about 5 m from its middle, 2 m before), out of reach of the turrets behind it.
+  // Health x2 -> x2.4 and the gun 15 -> 26 a second keep a fight about as hard as it was in 1.1.0.
+  var HQ_TUNE = { hpMul: 2.4, gunDps: 26, gunRange: 16, gunEvery: 0.5, gunArmorPen: 0.3, marchAfter: 75 };
 
   // A live fight comes in waves (item 169): three, two in the first era. share is the size of each wave against the team on
   // the card; the last one is always the largest. A cleared field gives a breather before the next wave, and a wave that
@@ -545,7 +548,7 @@
     surge:    { id: 'surge',    name: 'Surge',        cost: 4, step: 2, cd: 14, radius: 9, dur: 7.0, fireMul: 1.45, speedMul: 1.25 },
     beacon:   { id: 'beacon',   name: 'Relay Beacon', cost: 4, step: 2, cd: 6,  radius: 4.6, dur: 25.0, maxActive: 3, squadHeal: 0, structHeal: 0, signalRegen: 0.35 },
     hijack:   { id: 'hijack',   name: 'Hijack',       cost: 7, step: 5, cd: 22, radius: 2.8, dur: 9.0, dmgMul: 1.50 },
-    barrage:  { id: 'barrage',  name: 'Barrage',      cost: 9, step: 6, cd: 26, radius: 3.6, rockets: 14, dmg: 20, splash: 1.1, every: 0.12 },
+    barrage:  { id: 'barrage',  name: 'Barrage',      cost: 9, step: 6, cd: 26, radius: 5.0, rockets: 14, dmg: 18, splash: 1.65, every: 0.17, flight: 0.85 },
   };
   // Item 179: two places of the fight's buttons are the player's to fill (the Command Laser and the squads have theirs). A
   // broadcast costs Signal and, as in a raid, each repeat costs step more; what costs more than the Lantern holds is spent.
@@ -764,6 +767,216 @@
   var DC8 = [10, 10, 10, 10, 14, 14, 14, 14];
 
   // ---------------------------------------------------------------------------
+  // Solid ground (1.1.1): no unit stands inside a permanent building or a Power Station, attacker or defender.
+  // A building's footprint is the reach of its picture (WALL_FOOT, below); a Power Station is its ring and its cooling
+  // tower. Blast Barricades are not in here: they can be broken, and some attackers go under them.
+  // body: half a unit's width. reach: how much further than that still counts as touching a building it is attacking.
+  // ---------------------------------------------------------------------------
+  var SOLID_TUNE = { body: 0.45, reach: 0.4, lane: 0.16 };
+  var _solidCache = typeof WeakMap !== 'undefined' ? new WeakMap() : null;
+
+  function solidList(layout) {
+    var out = [], S = simApi(), id, i;
+    var L = layout || {};
+    var ids = Object.keys(L);
+    if (!L.hq) ids.push('hq');
+    for (i = 0; i < ids.length; i++) {
+      id = ids[i];
+      var b = L[id] || { x: 0, z: 0 };
+      if (b.status && b.status !== 'built' && b.status !== 'building') continue;
+      if (!Number.isFinite(b.x) || !Number.isFinite(b.z)) continue;
+      var f = WALL_FOOT[id] || (id !== 'hq' && isTurretAt(L, id) ? WALL_FOOT.turret : WALL_FOOT.other);
+      out.push({ id: id, x0: b.x + f[0], x1: b.x + f[1], z0: b.z + f[2], z1: b.z + f[3] });
+    }
+    var vents = (S && S.BASE_GEYSERS) || [];
+    for (i = 0; i < vents.length; i++) {
+      out.push({ id: 'vent_' + vents[i].id, cx: vents[i].x, cz: vents[i].z, r: S.VENT_RING_R || 2.62 });
+      if (S.ventBank) { var v = S.ventBank(vents[i]); out.push({ id: 'tower_' + vents[i].id, cx: v.x, cz: v.z, r: v.r }); }
+    }
+    return out;
+  }
+  // The save's solid ground, with the way round it worked out once and kept until a building moves
+  function solidsFor(s) {
+    var L = getLayout(s), sig = '', id;
+    for (id in L) { var b = L[id]; if (b) sig += id + ',' + b.x + ',' + b.z + ',' + (b.status || '') + ';'; }
+    var c = _solidCache && _solidCache.get(s);
+    if (c && c.sig === sig) return c.solids;
+    var solids = solidList(L);
+    if (_solidCache) _solidCache.set(s, { sig: sig, solids: solids });
+    return solids;
+  }
+  // is (x, z) nearer to this footprint than m?
+  function inSolid(o, x, z, m) {
+    if (o.r !== undefined) { var dx = x - o.cx, dz = z - o.cz, rr = o.r + m; return dx * dx + dz * dz < rr * rr - 1e-9; }
+    return x > o.x0 - m + 1e-9 && x < o.x1 + m - 1e-9 && z > o.z0 - m + 1e-9 && z < o.z1 + m - 1e-9;
+  }
+  function solidAt(solids, x, z, m) {
+    for (var i = 0; i < solids.length; i++) if (inSolid(solids[i], x, z, m)) return solids[i];
+    return null;
+  }
+  function solidById(solids, id) {
+    for (var i = 0; i < solids.length; i++) if (solids[i].id === id) return solids[i];
+    return null;
+  }
+  function edgeDist(o, x, z) {
+    if (o.r !== undefined) return Math.max(0, hypot(x - o.cx, z - o.cz) - o.r);
+    return hypot(Math.max(0, o.x0 - x, x - o.x1), Math.max(0, o.z0 - z, z - o.z1));
+  }
+  // the nearest place to (x, z) that is no nearer than m to any footprint
+  function freePoint(solids, x, z, m) {
+    m = m === undefined ? SOLID_TUNE.body : m;
+    var px = x, pz = z, n, o = solidAt(solids, px, pz, m);
+    for (n = 0; o && n < 4; n++) {
+      if (o.r !== undefined) {
+        var dx = px - o.cx, dz = pz - o.cz, d = hypot(dx, dz);
+        if (d < 1e-6) { dx = 1; dz = 0; d = 1; }
+        px = o.cx + dx / d * (o.r + m); pz = o.cz + dz / d * (o.r + m);
+      } else {
+        var w = px - (o.x0 - m), e = o.x1 + m - px, nn = pz - (o.z0 - m), so = o.z1 + m - pz, least = Math.min(w, e, nn, so);
+        if (least === w) px = o.x0 - m; else if (least === e) px = o.x1 + m; else if (least === nn) pz = o.z0 - m; else pz = o.z1 + m;
+      }
+      o = solidAt(solids, px, pz, m);
+    }
+    if (o) {   // footprints that overlap can hand a unit back and forth: look outward, ring by ring
+      for (var rad = 0.25; rad <= 16; rad += 0.25) {
+        for (var k = 0; k < 24; k++) {
+          var a = k / 24 * Math.PI * 2, qx = x + Math.cos(a) * rad, qz = z + Math.sin(a) * rad;
+          if (!solidAt(solids, qx, qz, m)) return { x: qx, z: qz };
+        }
+      }
+    }
+    return { x: px, z: pz };
+  }
+  // does the straight line from a to b stay out of every footprint (grown by m)?
+  function lineClear(solids, ax, az, bx, bz, m) {
+    var dx = bx - ax, dz = bz - az, l2 = dx * dx + dz * dz;
+    for (var i = 0; i < solids.length; i++) {
+      var o = solids[i];
+      if (o.r !== undefined) {
+        var t = l2 > 0 ? clamp(((o.cx - ax) * dx + (o.cz - az) * dz) / l2, 0, 1) : 0;
+        var ex = ax + dx * t - o.cx, ez = az + dz * t - o.cz, rr = o.r + m;
+        if (ex * ex + ez * ez < rr * rr - 1e-9) return false;
+        continue;
+      }
+      var lo = 0, hi = 1, x0 = o.x0 - m + 1e-6, x1 = o.x1 + m - 1e-6, z0 = o.z0 - m + 1e-6, z1 = o.z1 + m - 1e-6, t0, t1;
+      if (dx === 0) { if (ax <= x0 || ax >= x1) continue; }
+      else { t0 = (x0 - ax) / dx; t1 = (x1 - ax) / dx; lo = Math.max(lo, Math.min(t0, t1)); hi = Math.min(hi, Math.max(t0, t1)); }
+      if (dz === 0) { if (az <= z0 || az >= z1) continue; }
+      else { t0 = (z0 - az) / dz; t1 = (z1 - az) / dz; lo = Math.max(lo, Math.min(t0, t1)); hi = Math.min(hi, Math.max(t0, t1)); }
+      if (lo < hi) return false;
+    }
+    return true;
+  }
+  // corners to walk round by, and which of them see each other
+  function cornerGraph(solids) {
+    if (solids.graph) return solids.graph;
+    var m = SOLID_TUNE.body + SOLID_TUNE.lane, block = SOLID_TUNE.body - 0.05, nodes = [], i, j, k;
+    function add(x, z) { if (!solidAt(solids, x, z, SOLID_TUNE.body)) nodes.push({ x: x, z: z }); }
+    for (i = 0; i < solids.length; i++) {
+      var o = solids[i];
+      if (o.r !== undefined) {
+        var R = (o.r + m) / Math.cos(Math.PI / 8);
+        for (k = 0; k < 8; k++) add(o.cx + Math.cos(k * Math.PI / 4) * R, o.cz + Math.sin(k * Math.PI / 4) * R);
+      } else { add(o.x0 - m, o.z0 - m); add(o.x1 + m, o.z0 - m); add(o.x0 - m, o.z1 + m); add(o.x1 + m, o.z1 + m); }
+    }
+    var links = nodes.map(function () { return []; });
+    for (i = 0; i < nodes.length; i++) {
+      for (j = i + 1; j < nodes.length; j++) {
+        var a = nodes[i], b = nodes[j];
+        if (!lineClear(solids, a.x, a.z, b.x, b.z, block)) continue;
+        var d = hypot(b.x - a.x, b.z - a.z);
+        links[i].push([j, d]); links[j].push([i, d]);
+      }
+    }
+    solids.graph = { nodes: nodes, links: links, fields: {}, kept: 0 };
+    return solids.graph;
+  }
+  // the places a body can stand against a footprint, all the way round it: where no other footprint covers that side
+  function standsBy(solids, o) {
+    if (o.stands) return o.stands;
+    var pad = SOLID_TUNE.body + 0.01, out = [], i;
+    function add(x, z) { if (!solidAt(solids, x, z, SOLID_TUNE.body)) out.push({ x: x, z: z }); }
+    if (o.r !== undefined) {
+      for (i = 0; i < 24; i++) add(o.cx + Math.cos(i / 24 * Math.PI * 2) * (o.r + pad), o.cz + Math.sin(i / 24 * Math.PI * 2) * (o.r + pad));
+    } else {
+      var x0 = o.x0 - pad, x1 = o.x1 + pad, z0 = o.z0 - pad, z1 = o.z1 + pad;
+      var nx = Math.ceil((x1 - x0) / 0.7), nz = Math.ceil((z1 - z0) / 0.7);
+      for (i = 0; i <= nx; i++) { add(x0 + (x1 - x0) * i / nx, z0); add(x0 + (x1 - x0) * i / nx, z1); }
+      for (i = 1; i < nz; i++) { add(x0, z0 + (z1 - z0) * i / nz); add(x1, z0 + (z1 - z0) * i / nz); }
+    }
+    o.stands = out;
+    return out;
+  }
+  // how far each corner is from the nearest of the goals by the ways that are clear
+  function fieldTo(solids, goals, key) {
+    var G = cornerGraph(solids), d = G.fields[key];
+    if (d) return d;
+    var n = G.nodes.length, done = [], i, k, block = SOLID_TUNE.body - 0.05;
+    d = [];
+    for (i = 0; i < n; i++) {
+      var q = G.nodes[i], near = INF;
+      for (k = 0; k < goals.length; k++) {
+        var l = hypot(goals[k].x - q.x, goals[k].z - q.z);
+        if (l < near && lineClear(solids, q.x, q.z, goals[k].x, goals[k].z, block)) near = l;
+      }
+      d.push(near);
+    }
+    for (;;) {
+      var best = -1, bd = INF;
+      for (i = 0; i < n; i++) if (!done[i] && d[i] < bd) { bd = d[i]; best = i; }
+      if (best < 0) break;
+      done[best] = true;
+      var L = G.links[best];
+      for (i = 0; i < L.length; i++) if (bd + L[i][1] < d[L[i][0]]) d[L[i][0]] = bd + L[i][1];
+    }
+    if (++G.kept > 400) { G.fields = {}; G.kept = 1; }
+    G.fields[key] = d;
+    return d;
+  }
+  // where a unit at (ax, az) heads now to reach the nearest of the goals: the goal itself, or the next corner on the
+  // way round. null when every way is shut.
+  function wayRound(solids, ax, az, goals, key) {
+    var block = SOLID_TUNE.body - 0.05, best = null, bestC = INF, i, q, l;
+    for (i = 0; i < goals.length; i++) {
+      q = goals[i]; l = hypot(q.x - ax, q.z - az);
+      if (l < bestC && lineClear(solids, ax, az, q.x, q.z, block)) { bestC = l; best = q; }
+    }
+    if (best && goals.length === 1) return best;
+    var G = cornerGraph(solids), d = fieldTo(solids, goals, key || (Math.round(goals[0].x * 4) + ',' + Math.round(goals[0].z * 4)));
+    for (i = 0; i < G.nodes.length; i++) {
+      if (d[i] >= INF) continue;
+      q = G.nodes[i]; l = hypot(q.x - ax, q.z - az);
+      if (l < 0.08 || l + d[i] >= bestC || !lineClear(solids, ax, az, q.x, q.z, block)) continue;
+      bestC = l + d[i]; best = q;
+    }
+    return best;
+  }
+  // one step of `len` from a unit toward the nearest of the goals, round the buildings, never into one.
+  // false when there is no way there at all.
+  function walkToward(solids, u, goals, key, len) {
+    var to = wayRound(solids, u.x, u.z, goals, key), open = !!to;
+    if (!to) to = goals[0];
+    var vx = to.x - u.x, vz = to.z - u.z, vd = hypot(vx, vz);
+    if (vd > 0.05 && len > 0) {
+      var mv = Math.min(vd, len), p = freePoint(solids, u.x + vx / vd * mv, u.z + vz / vd * mv);
+      u.x = p.x; u.z = p.z;
+    }
+    return open;
+  }
+  // every unit on the field is put outside every footprint: after it has walked, and when it is set down
+  function settleUnits(s, live) {
+    var solids = solidsFor(s), i, u, p;
+    for (i = 0; i < live.enemies.length; i++) {
+      u = live.enemies[i];
+      if (!u.dead && solidAt(solids, u.x, u.z, SOLID_TUNE.body)) { p = freePoint(solids, u.x, u.z); u.x = p.x; u.z = p.z; }
+    }
+    for (i = 0; i < live.squads.length; i++) {
+      u = live.squads[i];
+      if (!u.dead && !u.retreated && solidAt(solids, u.x, u.z, SOLID_TUNE.body)) { p = freePoint(solids, u.x, u.z); u.x = p.x; u.z = p.z; }
+    }
+  }
+
+  // ---------------------------------------------------------------------------
   // 1. 32x32 Plateau Navigation Grid (< 1 ms rebuild)
   // ---------------------------------------------------------------------------
   function buildNavGrid(layout, barricades, plateauR) {
@@ -794,44 +1007,35 @@
     function cellCenterX(gx) { return -extent + (gx + 0.5) * cellSize; }
     function cellCenterZ(gz) { return -extent + (gz + 0.5) * cellSize; }
 
-    // 1) Rasterize permanent buildings (excluding HQ)
-    if (layout && typeof layout === 'object') {
-      for (var id in layout) {
-        if (!Object.prototype.hasOwnProperty.call(layout, id) || id === 'hq') continue;
-        var b = layout[id];
-        if (!b || b.disabled) continue;
-        if (b.status && b.status !== 'built') continue;
-        if (!Number.isFinite(b.x) || !Number.isFinite(b.z)) continue;
-        var isTurret = b.kind === 'turret' || id.indexOf('turret_') === 0;
-        var rad = isTurret ? 1.25 : 2.15;
+    // 1) Rasterize every permanent building and Power Station, by its true footprint (Forward Command is stamped in 3)
+    var solids = solidList(layout);
+    for (var si0 = 0; si0 < solids.length; si0++) {
+      var o = solids[si0];
+      if (o.id === 'hq') continue;
+      var fixed = o.r !== undefined;
+      var bRefIdx = -1;
+      if (!fixed) {
+        var b = layout[o.id];
+        var isTurret = b.kind === 'turret' || o.id.indexOf('turret_') === 0;
         var bHp = Number.isFinite(b.hp) ? b.hp : (isTurret ? 240 : 320);
-        var bRefIdx = blockers.length;
+        bRefIdx = blockers.length;
         blockers.push({
-          id: id,
+          id: o.id,
           kind: isTurret ? 'turret' : 'building',
           x: b.x,
           z: b.z,
           hp: bHp,
           maxHp: Number.isFinite(b.maxHp) ? b.maxHp : bHp,
         });
-        var minGx = worldToCellX(b.x - rad - cellSize * 0.5);
-        var maxGx = worldToCellX(b.x + rad + cellSize * 0.5);
-        var minGz = worldToCellZ(b.z - rad - cellSize * 0.5);
-        var maxGz = worldToCellZ(b.z + rad + cellSize * 0.5);
-        var rad2 = (rad + cellSize * 0.35) * (rad + cellSize * 0.35);
-        for (var gz = minGz; gz <= maxGz; gz++) {
-          var wz = cellCenterZ(gz);
-          var dz = wz - b.z;
-          var dz2 = dz * dz;
-          var rowOff = gz * GRID_SIZE;
-          for (var gx = minGx; gx <= maxGx; gx++) {
-            var dx = cellCenterX(gx) - b.x;
-            if (dx * dx + dz2 <= rad2) {
-              var ci = rowOff + gx;
-              cells[ci] = CELL_BUILDING;
-              blockerIdx[ci] = bRefIdx;
-            }
-          }
+      }
+      var minGx = worldToCellX((fixed ? o.cx - o.r : o.x0) - cellSize), maxGx = worldToCellX((fixed ? o.cx + o.r : o.x1) + cellSize);
+      var minGz = worldToCellZ((fixed ? o.cz - o.r : o.z0) - cellSize), maxGz = worldToCellZ((fixed ? o.cz + o.r : o.z1) + cellSize);
+      for (var gz = minGz; gz <= maxGz; gz++) {
+        for (var gx = minGx; gx <= maxGx; gx++) {
+          if (!inSolid(o, cellCenterX(gx), cellCenterZ(gz), SOLID_TUNE.body)) continue;
+          var ci = gz * GRID_SIZE + gx;
+          if (fixed) { cells[ci] = CELL_SOLID; blockerIdx[ci] = -1; }
+          else if (cells[ci] !== CELL_SOLID) { cells[ci] = CELL_BUILDING; blockerIdx[ci] = bRefIdx; }
         }
       }
     }
@@ -890,22 +1094,17 @@
       }
     }
 
-    // 3) Stamp HQ goal cells (always passable seed for BFS/Dijkstra)
+    // 3) Stamp HQ goal cells: all of Forward Command's footprint (always passable seed for BFS/Dijkstra)
     var hqGx = worldToCellX(hqX);
     var hqGz = worldToCellZ(hqZ);
-    var hqSeedRadius = 1.65;
+    var hqSolid = solidById(solids, 'hq');
     var hqSeeds = [];
-    for (var hgz = Math.max(0, hqGz - 2); hgz <= Math.min(GRID_SIZE - 1, hqGz + 2); hgz++) {
-      for (var hgx = Math.max(0, hqGx - 2); hgx <= Math.min(GRID_SIZE - 1, hqGx + 2); hgx++) {
-        var hdx = cellCenterX(hgx) - hqX;
-        var hdz = cellCenterZ(hgz) - hqZ;
-        if (hdx * hdx + hdz * hdz <= hqSeedRadius * hqSeedRadius) {
-          var hci = hgz * GRID_SIZE + hgx;
-          cells[hci] = CELL_HQ;
-          blockerIdx[hci] = -1;
-          hqSeeds.push(hci);
-        }
-      }
+    for (var hci = 0; hci < GRID_CELLS; hci++) {
+      if (!hqSolid || !inSolid(hqSolid, cellCenterX(hci & 31), cellCenterZ(hci >> 5), SOLID_TUNE.body)) continue;
+      if (cells[hci] === CELL_SOLID) continue;
+      cells[hci] = CELL_HQ;
+      blockerIdx[hci] = -1;
+      hqSeeds.push(hci);
     }
     if (!hqSeeds.length) {
       var centerCi = hqGz * GRID_SIZE + hqGx;
@@ -1026,6 +1225,7 @@
           if (bnx < 0 || bnx >= GRID_SIZE || bnz < 0 || bnz >= GRID_SIZE) continue;
           var bni = (bnz << 5) | bnx;
           var bnc = cells[bni];
+          if (bnc === CELL_SOLID) continue;
           var stepCost = DC8[bd];
           // Diagonal step across two blocked corners isn't cheaper than breaching
           if (bd >= 4 && bnc === CELL_OPEN) {
@@ -1117,7 +1317,8 @@
       }
 
       var pts = [{ x: Math.round(startPt.x * 100) / 100, z: Math.round(startPt.z * 100) / 100 }];
-      for (var j = 1; j < kept.length - 1; j++) {
+      for (var j = 1; j < kept.length; j++) {
+        if (j === kept.length - 1 && cells[kept[j]] !== CELL_HQ) break;
         var ci = kept[j];
         pts.push({
           x: Math.round(cellCenterX(ci & 31) * 100) / 100,
@@ -1256,14 +1457,12 @@
     }
 
     var pts = [{ x: Math.round(fromX * 100) / 100, z: Math.round(fromZ * 100) / 100 }];
-    for (var j = 1; j < chain.length - 1; j++) {
+    for (var j = 1; j < chain.length; j++) {
       var prev = chain[j - 1], c = chain[j], next = chain[j + 1];
-      var dx1 = (c & 31) - (prev & 31), dz1 = (c >> 5) - (prev >> 5);
-      var dx2 = (next & 31) - (c & 31), dz2 = (next >> 5) - (c >> 5);
-      if (dx1 !== dx2 || dz1 !== dz2) {
-        var wp = grid.cellToWorld(c & 31, c >> 5);
-        pts.push({ x: Math.round(wp.x * 100) / 100, z: Math.round(wp.z * 100) / 100 });
-      }
+      if (next === undefined) { if (grid.cells[c] !== CELL_HQ) break; }
+      else if ((c & 31) - (prev & 31) === (next & 31) - (c & 31) && (c >> 5) - (prev >> 5) === (next >> 5) - (c >> 5)) continue;
+      var wp = grid.cellToWorld(c & 31, c >> 5);
+      pts.push({ x: Math.round(wp.x * 100) / 100, z: Math.round(wp.z * 100) / 100 });
     }
     pts.push({ x: Math.round(gx * 100) / 100, z: Math.round(gz * 100) / 100 });
 
@@ -1378,17 +1577,9 @@
     }
     var liveLayout = getLayout(s);
     var liveBarricades = bd.barricades;
-    // During an active siege, reflect disabled structures/barricades without mutating s.baseLayout
+    // During an active siege, reflect the fight's barricades without mutating s.baseLayout. A building that has been
+    // disabled still stands where it was, so it stays in the way.
     if (bd.phase === 'live' && bd.live) {
-      var effLayout = { hq: liveLayout.hq || { x: 0, z: 0, status: 'built' } };
-      for (var id in bd.live.structures) {
-        if (!Object.prototype.hasOwnProperty.call(bd.live.structures, id) || id === 'hq') continue;
-        var st = bd.live.structures[id];
-        if (!st.disabled && st.hp > 0) {
-          effLayout[id] = { x: st.x, z: st.z, kind: st.kind, status: 'built', hp: st.hp, maxHp: st.maxHp };
-        }
-      }
-      liveLayout = effLayout;
       liveBarricades = bd.live.barricades;
     }
     var grid = buildNavGrid(liveLayout, liveBarricades, pR);
@@ -2869,6 +3060,7 @@
         slot++;
       }
     }
+    settleUnits(s, live);
     live.events.push({ t: live.elapsed, kind: 'wave_spawn', flank: alert.flank, count: slot, wave: waveNow(live), waves: wavesOf(live) });
   }
 
@@ -3026,6 +3218,7 @@
     if (!spawned.length) {
       return { ok: false, reason: (ship.name || ship.id) + ' has no troops aboard.' };
     }
+    settleUnits(s, bd.live);
     bd.live.scrambledShips[ship.id] = true;
     bd.live.events.push({ t: bd.live.elapsed, kind: 'scramble', shipId: ship.id, count: spawned.length });
     return { ok: true, shipId: ship.id, spawned: spawned.length, squads: spawned };
@@ -3264,6 +3457,7 @@
       hits = 1;
     }
 
+    settleUnits(s, live);   // an elite that split under it
     live.events.push({ t: live.elapsed, kind: 'broadcast', broadcast: norm, x: tx, z: tz, hits: hits, id: detail.primaryId || detail.hijackedId });
     return { ok: true, broadcast: norm, signalLeft: live.signal, hits: hits, detail: detail };
   }
@@ -3305,6 +3499,8 @@
       live.longOver = false;
       hits = 1;
     } else if (norm === 'decoy') {
+      var clear = freePoint(solidsFor(s), tx, tz);   // a beacon inside a building could not be reached
+      tx = clear.x; tz = clear.z;
       var decoy = {
         id: 'decoy_' + (++live.unitSeq),
         x: tx,
@@ -3318,6 +3514,7 @@
       hits = 1;
     }
 
+    settleUnits(s, live);
     live.events.push({ t: live.elapsed, kind: 'ability', ability: norm, x: tx, z: tz, hits: hits });
     return { ok: true, ability: norm, hits: hits };
   }
@@ -3472,7 +3669,13 @@
     return best;
   }
 
-  function findEnemyCombatTarget(live, e) {
+  // an attacker pressed against a building it is attacking can hit it: its middle is out of a blade's reach
+  function touching(solids, id, e) {
+    var o = solids && solidById(solids, id);
+    return !!o && edgeDist(o, e.x, e.z) <= SOLID_TUNE.body + SOLID_TUNE.reach;
+  }
+
+  function findEnemyCombatTarget(live, e, solids) {
     // Hijacked enemies attack nearest non-hijacked enemy!
     if (e.hijackT > 0) {
       var allyTgt = null, bestAD = INF;
@@ -3523,7 +3726,7 @@
       var st = live.structures[sid];
       if (st.disabled || st.hp <= 0) continue;
       var bd2 = dist2(e.x, e.z, st.x, st.z);
-      if (bd2 <= r2 && bd2 < bestD) {
+      if (bd2 < bestD && (bd2 <= r2 || touching(solids, sid, e))) {
         bestD = bd2;
         best = { kind: st.kind, obj: st, x: st.x, z: st.z };
       }
@@ -3680,18 +3883,28 @@
     }
     live.signal = Math.min(live.maxSignal, live.signal + (live.signalRegen + extraRegen) * dt);
 
-    // Barrage: small rockets, one after the other; each comes down on somebody who is inside the circle
+    // Barrage: heavy missiles, one after the other. Each is launched at somebody inside the circle, follows that attacker
+    // while it falls (rb.air, world3d.js draws them) and comes down `flight` seconds later on everybody within `splash`
     if (live.barrages) for (var ri = live.barrages.length - 1; ri >= 0; ri--) {
-      var rb = live.barrages[ri], bs = DEFENSE_BROADCASTS.barrage; rb.cd -= dt;
+      var rb = live.barrages[ri], bs = DEFENSE_BROADCASTS.barrage, air = rb.air || (rb.air = []); rb.cd -= dt;
+      for (var mi = 0; mi < air.length; mi++) {
+        var ms = air[mi]; ms.t -= dt;
+        var who = ms.id == null ? null : live.enemies.find(function (o) { return o.id === ms.id && !o.dead; });
+        if (who) { ms.x = who.x + ms.ox; ms.z = who.z + ms.oz; }
+        if (ms.t > 0) continue;
+        live.enemies.forEach(function (o) { if (!o.dead && !(o.hijackT > 0) && dist2(o.x, o.z, ms.x, ms.z) <= bs.splash * bs.splash) applyEnemyDamage(live, o, bs.dmg * (live.eraMul || 1), { armorPen: 0.35, source: 'barrage' }); });
+        live.events.push({ t: live.elapsed, kind: 'rocket', x: ms.x, z: ms.z });
+        air.splice(mi--, 1);
+      }
       while (rb.left > 0 && rb.cd <= 0) {
         rb.cd += bs.every; rb.left--;
         var inC = live.enemies.filter(function (o) { return !o.dead && !(o.hijackT > 0) && dist2(o.x, o.z, rb.x, rb.z) <= rb.r * rb.r; });
         var at = inC.length ? inC[(rb.left * 7) % inC.length] : null, ga = rb.left * 2.4, gr = at ? 0.4 : rb.r * Math.sqrt((rb.left + 0.5) / bs.rockets);
-        var hx = (at ? at.x : rb.x) + Math.cos(ga) * gr, hz = (at ? at.z : rb.z) + Math.sin(ga) * gr;
-        inC.forEach(function (o) { if (dist2(o.x, o.z, hx, hz) <= bs.splash * bs.splash) applyEnemyDamage(live, o, bs.dmg * (live.eraMul || 1), { armorPen: 0.35, source: 'barrage' }); });
-        live.events.push({ t: live.elapsed, kind: 'rocket', x: hx, z: hz });
+        var ox = Math.cos(ga) * gr, oz = Math.sin(ga) * gr, hx = (at ? at.x : rb.x) + ox, hz = (at ? at.z : rb.z) + oz;
+        air.push({ id: at ? at.id : null, ox: ox, oz: oz, x: hx, z: hz, t: bs.flight, n: bs.rockets - 1 - rb.left });
+        live.events.push({ t: live.elapsed, kind: 'rocket_launch', x: hx, z: hz });
       }
-      if (rb.left <= 0) live.barrages.splice(ri, 1);
+      if (rb.left <= 0 && !air.length) live.barrages.splice(ri, 1);
     }
     if (live.focus) { live.focus.t -= dt; if (!focusTarget(live)) live.focus = null; }
 
@@ -3810,6 +4023,7 @@
     }
 
     // 2) Scrambled Dropship Squads (with symmetric Move/Flare, Focus, Hold, Retreat orders!)
+    var solids = solidsFor(s);
     for (var qi = 0; qi < live.squads.length; qi++) {
       var sq = live.squads[qi];
       if (sq.dead || sq.retreated) continue;
@@ -3818,27 +4032,21 @@
       var sqSpdMul = sqSurge ? sqSurge.speedMul : 1.0;
 
       if (sq.order === 'retreat') {
-        var rdx = sq.homeX - sq.x, rdz = sq.homeZ - sq.z;
-        var rd = hypot(rdx, rdz);
+        var home = freePoint(solids, sq.homeX, sq.homeZ);
+        var rd = hypot(home.x - sq.x, home.z - sq.z);
         if (rd <= 0.8) {
           sq.retreated = true;
           live.events.push({ t: live.elapsed, kind: 'squad_retreated', id: sq.id, shipId: sq.shipId });
-        } else {
-          var rStep = Math.min(rd, sq.speed * 1.25 * dt);
-          sq.x += (rdx / rd) * rStep;
-          sq.z += (rdz / rd) * rStep;
-        }
+        } else walkToward(solids, sq, [home], null, sq.speed * 1.25 * dt);
         continue;
       }
 
       // Move order (Flare): march toward flare waypoint
       if ((sq.order === 'move' || sq.order === 'hold') && Number.isFinite(sq.orderX) && Number.isFinite(sq.orderZ)) {
-        var mdx = sq.orderX - sq.x, mdz = sq.orderZ - sq.z;
-        var md = hypot(mdx, mdz);
+        var post = freePoint(solids, sq.orderX, sq.orderZ);   // an order into a building: they stand beside it
+        var md = hypot(post.x - sq.x, post.z - sq.z);
         if (md > 0.5) {
-          var mStep = Math.min(md, sq.speed * sqSpdMul * dt);
-          sq.x += (mdx / md) * mStep;
-          sq.z += (mdz / md) * mStep;
+          walkToward(solids, sq, [post], null, sq.speed * sqSpdMul * dt);
         } else if (sq.thenFree) { sq.thenFree = false; sq.order = 'engage'; sq.orderX = sq.orderZ = null; }   // item 178: there, and now they fight freely
       }
 
@@ -3886,10 +4094,7 @@
           }
         } else if (sq.order !== 'hold' && sq.order !== 'move') {
           var stepS = Math.min(distToT - sq.range * 0.85, sq.speed * sqSpdMul * dt);
-          if (stepS > 0) {
-            sq.x += ((sTarget.x - sq.x) / distToT) * stepS;
-            sq.z += ((sTarget.z - sq.z) / distToT) * stepS;
-          }
+          if (stepS > 0) walkToward(solids, sq, [sTarget], null, stepS);
         }
       }
     }
@@ -3934,7 +4139,7 @@
         e.navRevSeen = bd.navRev;
       }
 
-      var tgt = findEnemyCombatTarget(live, e);
+      var tgt = findEnemyCombatTarget(live, e, solids);
       // no fight without an end: late on, turrets and walls no longer distract them from Forward Command
       if (live.elapsed - (e.bornT || 0) > HQ_TUNE.marchAfter && tgt && (tgt.kind === 'turret' || tgt.kind === 'building' || tgt.kind === 'barricade')) {
         var mhq = live.structures.hq;
@@ -3946,6 +4151,8 @@
       e.cd = Math.max(0, e.cd - dt * effRate);
 
       var attacked = false, heavy = e.hijackT <= 0 && isHeavyShooter(e);
+      // the building it is after, if it is after one
+      var wall = tgt && (tgt.kind === 'hq' || tgt.kind === 'turret' || tgt.kind === 'building') ? solidById(solids, tgt.kind === 'hq' ? 'hq' : tgt.obj.id) : null;
       if (e.aim) {
         // it stands still until the shot is away; only a Decoy draws a shot that is already aimed
         attacked = true;
@@ -3956,7 +4163,8 @@
         }
       } else if (tgt) {
         var td = hypot(tgt.x - e.x, tgt.z - e.z);
-        if (td <= e.range) {
+        // (noWay: buildings shut every way to it, so it shoots over the roofs and the fight goes on)
+        if (td <= e.range || (wall && (e.noWay === wall.id || edgeDist(wall, e.x, e.z) <= SOLID_TUNE.body + SOLID_TUNE.reach))) {
           attacked = true;
           if (heavy) {
             // the ring lies while the gun loads, so a warned shot comes no slower than an unwarned one
@@ -3981,28 +4189,27 @@
       }
 
       if (!attacked) {
-        // Move along nav-grid waypoints (or directly toward breach/decoy/hijack target)
+        // Move along nav-grid waypoints (or directly toward breach/decoy/hijack target), round every building
         var moveX = tgt ? tgt.x : grid.hq.x;
         var moveZ = tgt ? tgt.z : grid.hq.z;
+        var goal = wall;   // the footprint it walks up to
         if (!e.ignoresWalls && e.hijackT <= 0 && (!tgt || tgt.kind === 'hq') && e.waypoints && e.wpIdx < e.waypoints.length) {
-          var wp = e.waypoints[e.wpIdx];
-          moveX = wp.x;
-          moveZ = wp.z;
-          if (hypot(moveX - e.x, moveZ - e.z) < 0.7 && e.wpIdx < e.waypoints.length - 1) {
+          var wp = freePoint(solids, e.waypoints[e.wpIdx].x, e.waypoints[e.wpIdx].z);
+          if (hypot(wp.x - e.x, wp.z - e.z) < 0.7 && e.wpIdx < e.waypoints.length - 1) {
             e.wpIdx++;
-            moveX = e.waypoints[e.wpIdx].x;
-            moveZ = e.waypoints[e.wpIdx].z;
+            wp = freePoint(solids, e.waypoints[e.wpIdx].x, e.waypoints[e.wpIdx].z);
           }
+          // the last point is Forward Command's middle: its nearest wall is where the walk ends
+          if (e.wpIdx < e.waypoints.length - 1) { moveX = wp.x; moveZ = wp.z; goal = null; }
         }
-        var vx = moveX - e.x, vz = moveZ - e.z;
-        var vd = hypot(vx, vz);
-        if (vd > 0.05) {
-          var mv = Math.min(vd, effSpd * dt);
-          e.x += (vx / vd) * mv;
-          e.z += (vz / vd) * mv;
-        }
+        var goals = goal ? standsBy(solids, goal) : null, key = goal ? 's:' + goal.id : null;
+        if (!goals || !goals.length) { goals = [freePoint(solids, moveX, moveZ)]; key = null; }
+        var open = walkToward(solids, e, goals, key, effSpd * dt);
+        e.noWay = goal && !open ? goal.id : null;
+        if (!open && !goal && e.waypoints && e.wpIdx < e.waypoints.length - 1) e.wpIdx++;   // a bend of the route that is shut in
       }
     }
+    settleUnits(s, live);
 
     // 4) Win / Loss checks
     if (hq && hq.hp <= 0) {
@@ -4092,6 +4299,13 @@
     getNavGrid: getNavGrid,
     invalidateNavGrid: invalidateNavGrid,
     unitIgnoresWalls: unitIgnoresWalls,
+
+    // Solid footprints
+    SOLID_TUNE: SOLID_TUNE,
+    solidList: solidList,
+    solidsFor: solidsFor,
+    solidAt: solidAt,
+    freePoint: freePoint,
 
     // Modular Blast Barricades
     placeBarricade: placeBarricade,

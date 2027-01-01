@@ -1053,7 +1053,8 @@
   }
   // how much of a subject is still to be said: 2 never asked, 1 more to discuss under it, 0 all of it heard
   const branchSeen = () => SNSx().crewState(api.S()).branch[fid] || {};
-  const unsaid = n => { const seen = branchSeen(); return (n.choices || []).some(x => !seen[x.id] || unsaid(x)); };
+  const saidNow = n => (n.choices || []).filter(x => SNSx().crewWhen(api.S(), x.when));   // 1.1.1: never one about something not got yet
+  const unsaid = n => { const seen = branchSeen(); return saidNow(n).some(x => !seen[x.id] || unsaid(x)); };
   const stateOf = t => (!(SNSx().crewState(api.S()).topics[fid] || {})[t.id] ? 2 : t.live || unsaid(t) ? 1 : 0);
   const subjectAnswer = t => { const k = stateOf(t); return { say: t.ask, dim: k === 0, tag: t.live ? 'Live' : k === 1 ? 'More to discuss' : k === 0 ? 'Asked' : '', tagCls: k === 1 ? 'soft' : '', go: a => openTopic(t, a) }; };
   const SHOWN = 4;                                         // subjects on the first list; the rest are one tap further
@@ -1090,10 +1091,10 @@
   // then what was left unsaid further up, then what has been said here, dimmed and still there to hear again.
   function talkOn(path) {
     scene = 'branch';
-    const seen = branchSeen(), at = path.length - 1, here = path[at].choices || [], opts = [];
+    const seen = branchSeen(), at = path.length - 1, here = saidNow(path[at]), opts = [];
     const add = (x, i) => opts.push({ x, i });
     here.filter(x => !seen[x.id]).forEach(x => add(x, at));
-    for (let i = at - 1; i >= 0; i--) (path[i].choices || []).filter(x => !seen[x.id]).forEach(x => add(x, i));
+    for (let i = at - 1; i >= 0; i--) saidNow(path[i]).filter(x => !seen[x.id]).forEach(x => add(x, i));
     here.filter(x => seen[x.id]).forEach(x => add(x, at));
     answers([...opts.map(({ x, i }) => {
       const done = !!seen[x.id], more = done && unsaid(x);

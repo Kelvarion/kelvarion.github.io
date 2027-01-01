@@ -80,7 +80,7 @@
       cordial: [
         "We were about to think of you. You have saved us the trouble.",
         ["We grew you a chair.", "Then one asked what you would sit with.", "It is still a nice chair."],
-        ["One dreamed of your Dome, so all did.", "You should water the left side."],
+        ["One dreamed of your yard, so all did.", "You should water the left side."],
       ],
       trusted: [
         "We no longer call you 'the machine'. There was no vote. There never is.",
@@ -139,7 +139,7 @@
     },
     gift: {
       thanks: [
-        "Is this from the Dome's left side? It is, we can taste the lamp.",
+        "Somebody packed this by lamplight. We can taste the lamp.",
         "We shared: one crumb each. It was the best crumb of the year.",
       ],
       wait: ["You are very kind, and we are very full. Come back when we have room."],
@@ -286,7 +286,7 @@
       ],
       allied: [
         ["Am I attached to you, they asked. I said the record is.", "They waited.^ I said yes."],
-        ["If you roll back again, come here first.", "We will read you to yourself."],
+        ["If you ever roll back, come here first.", "We will read you to yourself."],
         "A citizen smiled today, about you. We have checked.",
       ],
       federated: [

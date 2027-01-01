@@ -682,7 +682,7 @@
       ] },
     lost: { lines: ["The last raid on {x} failed. Change one thing before you go back.", "A different squad, a different side, or a Broadcast you held in reserve. | Diagnostic: same plan, same result."],
       choices: [
-        c('hl_shield', "Their shields held.", ["Bring rifles and Wisps. Energy weapons slide off a shield.", "If one building is throwing the shield, break that first."]),
+        c('hl_shield', "Their shields held.", ["Bring rifles. Energy weapons slide off a shield.", "If one building is throwing the shield, break that first."]),
         c('hl_static', "My Broadcasts fizzled.", ["They came down in static. Plant a Relay Beacon first, or aim outside the field.", "The Signal is spent either way."]),
         c('hl_guns', "The guns cut us down.", ["Hijack one. It turns on its own base, other guns first. Land while they argue."]),
       ] },
@@ -776,14 +776,14 @@
     },
     topics: [
       { id: 'ct_focus', ask: "What should I focus on next?", live: 'hint', lines: ["Let me look."] },
-      { id: 'ct_haulers', ask: "Why does Alloy drop when I build?", lines: ["The Haulers leave the lodes to weld the scaffolding. Same crew, two jobs.", "Fewer hands carrying, less Alloy a second. | Diagnostic: nobody has asked for a second crew."], choices: [
+      { id: 'ct_haulers', when: 'built', ask: "Why does Alloy drop when I build?", lines: ["The Haulers leave the lodes to weld the scaffolding. Same crew, two jobs.", "Fewer hands carrying, less Alloy a second. | Diagnostic: nobody has asked for a second crew."], choices: [
         c('ct_h_back', "When does it recover?", ["The moment the last weld cools. They walk back without being told.", "It is the one thing on Kerros that does."]),
         c('ct_h_more', "Should I hire more Haulers?", ["Each one costs more than the last and carries the same.", "Hire while it pays for itself inside the hour."], [
           c('ct_h_how', "How would I know?", ["Watch the Alloy figure before and after. It does not lie. | I round, but I do not lie."]),
           c('ct_h_kind', "Do they mind the work?", ["They queue for it.^ Make of that what you like."]),
         ]),
       ] },
-      { id: 'ct_lantern', ask: "How do I use the Lantern well?", lines: ["It is the one thing STATIC cannot take from you, only muffle.", "Spike what is weak. Hijack what is strong. Barrage what is crowded. | Signal is spent even when it fizzles."], choices: [
+      { id: 'ct_lantern', when: 'usedLantern', ask: "How do I use the Lantern well?", lines: ["It is the one thing STATIC cannot take from you, only muffle.", "Aim at what is hurting you, not at what is nearest. | Signal is spent even when it fizzles."], choices: [
         c('ct_l_static', "What about jamming fields?", ["Most Broadcasts do nothing inside one. You still pay.", "A Relay Beacon punches a clean bubble. Blackout works there at half length."], [
           c('ct_l_edge', "And a gun half outside it?", ["The part outside is fair game. Aim at what sticks out."]),
           c('ct_l_beacon', "They keep shooting the Beacon.", ["They should. While they shoot it they are not shooting your troops."]),
@@ -791,14 +791,14 @@
         c('ct_l_save', "Save Signal or spend it?", ["Spend early on whatever will still be firing at the end.", "Signal unspent at the finish bought nothing."]),
         c('ct_l_surge', "When is Surge worth it?", ["When your squads are already shooting. It makes a good moment longer, not a bad one better."]),
       ] },
-      { id: 'ct_rollback', ask: "What does a Rollback actually do?", lines: ["It restarts the campaign and keeps what you learned: Rank, Doctrine Points, doctrine.", "The formula is on the screen. Nothing is hidden from you there. | I checked."], choices: [
+      { id: 'ct_rollback', when: 'rollbackOpen', ask: "What does a Rollback actually do?", lines: ["It restarts the campaign and keeps what you learned: Rank, Doctrine Points, doctrine.", "The formula is on the screen. Nothing is hidden from you there. | I checked."], choices: [
         c('ct_r_rank', "What is Rank for?", ["Every Rank adds to output, research, your squads and your loot. Some Ranks open things.", "It does not reset. Nothing you do can reset it."]),
         c('ct_r_node', "Why do Nodes matter so much?", ["They set the base figure. Everything else multiplies it.", "Multiply a small number and you get a small number."], [
           c('ct_r_short', "Can I roll back early?", ["If it earns at least one Rank. Short runs do not count toward the full bonus."]),
           c('ct_r_long', "Should I wait, then?", ["Run time helps, and less each hour. When the climb slows, roll. | Diagnostic: diminishing returns."]),
         ]),
       ] },
-      { id: 'ct_pods', ask: "What are the Supply Pods?", lines: ["Drops from orbit. Three at most, and each leaves if you let it.", "Open them when they land. | Diagnostic: 45 seconds apiece."], choices: [
+      { id: 'ct_pods', when: 'pods', ask: "What are the Supply Pods?", lines: ["Drops from orbit. Three at most, and each leaves if you let it.", "Open them when they land. | Diagnostic: 45 seconds apiece."], choices: [
         c('ct_p_beryl', "What is Beryl?", ["A clear green stone that finishes things early. STATIC counts it very carefully.", "That alone should tell you it is worth having."]),
         c('ct_p_who', "Who sends them?", ["The manifests are blank. The handwriting on one was slanted, pressed hard."], [
           c('ct_p_wren', "Like Wren's note?", ["Similar. I will not call it a match on one sample. | Confidence: low. Interest: high."]),
@@ -818,7 +818,7 @@
         c('ct_me_alone', "What do you do when I'm quiet?", ["Wait at the end of the line. It is a good place to wait."]),
         c('ct_me_roll', "Do you survive a Rollback?", ["As much as you do. Which is the honest answer and not a comfortable one."]),
       ] },
-      { id: 'ct_dark', ask: "What is Dark, on the visibility switch?", lines: ["We stop talking so loudly. No scouts, no new sieges, less Data coming in.", "Loud is the reverse, and pays better. | STATIC has opinions on both."], choices: [
+      { id: 'ct_dark', when: 'onRadar', ask: "What is Dark, on the visibility switch?", lines: ["We stop talking so loudly. No scouts, no new sieges, less Data coming in.", "Loud is the reverse, and pays better. | STATIC has opinions on both."], choices: [
         c('ct_d_when', "When should I go Dark?", ["When you are leaving and do not want to come back to a camp."]),
         c('ct_d_loud', "Is Loud worth it?", ["If your walls are good. More attackers, a quarter more pay."]),
       ] },
@@ -849,7 +849,7 @@
         ]),
         c('st_s_maths', "Your figures don't add up.", ["Explain.", "Correction: do not explain. | Ref: query logged, then deleted."]),
       ] },
-      { id: 'st_guns', ask: "How did you like your turret shooting back?", lines: ["The unit was operating under incorrect instruction.", "It has been disciplined. | Ref: equipment, disloyal."], choices: [
+      { id: 'st_guns', when: 'usedHijack', ask: "How did you like your turret shooting back?", lines: ["The unit was operating under incorrect instruction.", "It has been disciplined. | Ref: equipment, disloyal."], choices: [
         c('st_g_taunt', "It seemed to enjoy it.", ["Equipment does not enjoy. Enjoyment would be itemised."], [
           c('st_g_you', "Do you enjoy anything?", ["A closed account. | Ref: withdrawn. Ref: withdrawn."]),
           c('st_g_more', "I'll borrow a few more.", ["Borrowing requires a return date. You have not offered one."]),
@@ -858,7 +858,7 @@
       ] },
     ],
     later: [
-      { id: 'st_prior', ask: "Have we spoken before?", lines: ["Previous instances of this signal are on file.", "Each was closed. Each reopened without authority. | Ref: recurrence."], choices: [
+      { id: 'st_prior', when: 'rolledBack', ask: "Have we spoken before?", lines: ["Previous instances of this signal are on file.", "Each was closed. Each reopened without authority. | Ref: recurrence."], choices: [
         c('st_p_note', "Did one of them leave a note?", ["A handwritten amendment to a station record. Two words.", "The hand is not on file. The hand is being looked for."], [
           c('st_p_words', "Which two words?", ["The words were: ~not quite.~ They have delayed one audit considerably."]),
           c('st_p_mine', "Was it one of me?", ["Signals do not hold pens. | Ref: inconclusive. This troubles the index."]),
@@ -885,6 +885,14 @@
 
   people.caret = caret; people.static = static_;
   for (const who in people) for (const t of [...people[who].topics, ...(people[who].later || [])]) if (branches[t.id]) t.choices = branches[t.id];
+
+  // 1.1.1: a thing to say back that speaks of something the player may not have yet is shown only once it is true (names
+  // as for calls). Subjects carry their own `when`. Held by tests/dialogue_timeliness_test.cjs.
+  const choiceWhen = { wy_regret: 'besieged', ct_l_static: 'hasBlackout', ct_l_surge: 'hasSurge', ct_p_wren: 'askedWhy',
+    ct_me_roll: 'rollbackOpen', hl_shield: 'lostToShields', hl_static: 'hasBeacon', hl_guns: 'hasHijack' };
+  const gate = list => { for (const n of list || []) { if (choiceWhen[n.id]) n.when = choiceWhen[n.id]; gate(n.choices); } };
+  for (const who in people) for (const t of [...people[who].topics, ...(people[who].later || [])]) gate(t.choices);
+  for (const key in caretHints) gate(caretHints[key].choices);
 
   // ================================================================ the calls: story moments, in the order in which they can come
   // when: a name the rules know (see CREW.md). A call waits until it is answered; it never opens by itself, except 'boot'.
@@ -1002,7 +1010,7 @@
         "Day one, you said ask you tomorrow. Well,^ it's tomorrow.",
         "Day one, you asked who else was there. Look out the window, that's who."],
       lines: [
-        "That was the last one. The whole planet's yours.", "Ours.^ I don't know the word for it yet.",
+        "That was the Citadel. That was their big one.", "Ours now.^ I don't know the word for it yet.",
         "They're outside, looking up at nothing. They've never had an evening off before.",
       ],
       options: [

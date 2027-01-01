@@ -86,7 +86,7 @@
       command: ['Rollback restarts the run for permanent bonuses.', 'It pays Doctrine Points, spent on the Doctrine tab.', 'Standing Order shapes what happens while you are away.'],
       record: ['Milestones here pay Commendations.', 'Spend Commendations in the Locker tab.', 'Gold medals pay the most.'],
       doctrine: ['Doctrine Points buy permanent upgrades.', 'Each upgrade has several levels.', 'Every Rollback earns more points.'],
-      locker: ['Commendations buy permanent upgrades.', 'Head Start lifts every refit each run.', 'Record milestones and Trials pay Commendations.'],
+      locker: ['Commendations buy permanent upgrades.', 'Head Start lifts every refit each run.', 'Record milestones pay Commendations.'],
       seedbank: ['Genome buys permanent Dome upgrades.', 'Compost the Dome to earn Genome.', 'Everything here survives Rollback.'],
       exchange: ['Relay Credits come home with expeditions.', 'They buy berths, bunks and crew power.', 'Repeat sends the crew out again on its own.'],
       settings: ['Sound, music and text size are here.', 'Export Save keeps a backup code.', 'Play stats stay off unless you turn them on.']
@@ -98,11 +98,13 @@
     // the Power Station's card (beta.22, ruling 88): shown the first time its tag is tapped, and again on every tap
     vent: { name: 'Power Station', line: 'Cell Runners carry charged power cells from here to your relay', free: 'nothing: it never runs dry', gives: 'Power for every Cell Runner you hire' },
     // what changed, shown once per version to a returning player (item 65). A new id shows it again
-    news: { id: 'beta.59', title: 'What’s new', close: 'Close', lines: [
-      'Coming back after hours away is quick again, also with many ships and many bases.',
-      'The cards of the second bases say how hard they really are, and your next two Dropships start with Medics aboard.',
-      'The Citadel is weaker, so the Star Chart opens sooner.',
-      'Many repairs: Sector Handover, the Dropship queue, move orders in raids, Trials, and what you see when you open an old save.'
+    news: { id: '1.1.1', title: 'What’s new', close: 'Close', lines: [
+      'Kerros has eight new STATIC bases, 24 in all, and every enemy base shows its level on the map.',
+      'Any 16 bases online open the Star Chart. Bringing all 24 online pays 5 Beryl, once.',
+      'Leave a fight for more than 15 seconds and it finishes without you. The result waits for you.',
+      'Barrage hits a wider area with heavier missiles.',
+      'Compost pays more Genome the longer you wait, up to double after 24 hours.',
+      'Five new hull paints to try on your base, in Settings.'
     ] },
     // the Lantern is the capital ship (item 13): named once as such wherever it first appears; the name never changes
     lantern: { header: 'Lantern · capital ship', tip: 'The Lantern, your capital ship, fires broadcasts in raids.', card: 'Broadcasts fire from the Lantern, your capital ship.',
