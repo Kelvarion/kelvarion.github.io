@@ -4,28 +4,42 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Supabase 42501 row-level security: is auth.uid() null?</title>
-<meta name="description" content="A short check for Supabase error 42501: what 401 and 403 tell you, a function that shows the user the database sees, and why auth.uid() comes back null.">
+<meta name="description" content="A short check for Supabase error 42501: the missing GRANT behind permission denied for table, what 401 and 403 tell you, and why auth.uid() is null.">
 <link rel="canonical" href="https://kelvarionworks.com/guides/supabase-rls-42501-auth-uid-fix-checklist/">
 <meta property="og:title" content="Supabase 42501 row-level security: is auth.uid() null?">
-<meta property="og:description" content="A short check for Supabase error 42501: what 401 and 403 tell you, a function that shows the user the database sees, and why auth.uid() comes back null.">
+<meta property="og:description" content="A short check for Supabase error 42501: the missing GRANT behind permission denied for table, what 401 and 403 tell you, and why auth.uid() is null.">
 <meta property="og:image" content="https://kelvarionworks.com/assets/og.png"><meta property="og:image:alt" content="Kelvarion Works: async bug rescue and app store rejection fixes. $19 paid diagnosis, $80 to $95 fixed scope, no live calls.">
 <meta property="og:url" content="https://kelvarionworks.com/guides/supabase-rls-42501-auth-uid-fix-checklist/">
 <meta property="og:type" content="article">
 <link rel="stylesheet" href="../../assets/site.css">
 <script type="application/ld+json">
-{"@context": "https://schema.org", "@type": "Article", "headline": "Supabase 42501 row-level security: is auth.uid() null?", "datePublished": "2026-12-28", "dateModified": "2026-12-28", "author": {"@type": "Organization", "name": "Kelvarion"}, "publisher": {"@type": "Organization", "name": "Kelvarion"}}
+{"@context": "https://schema.org", "@type": "Article", "headline": "Supabase 42501 row-level security: is auth.uid() null?", "datePublished": "2026-12-28", "dateModified": "2027-01-01", "author": {"@type": "Organization", "name": "Kelvarion"}, "publisher": {"@type": "Organization", "name": "Kelvarion"}}
 </script>
-<script defer src="/kw.js"></script><script type="application/ld+json" data-ld="faq">{"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "Why is auth.uid() null in Supabase?", "acceptedAnswer": {"@type": "Answer", "text": "The request reached the database without a signed-in user: the write ran before sign-in finished, server code or an Edge Function made a client without the user token, you are in the SQL editor, or a self-signed token has no sub claim."}}, {"@type": "Question", "name": "What does 401 with code 42501 mean in Supabase?", "acceptedAnswer": {"@type": "Answer", "text": "Row-level security or a grant refused the request and it had no signed-in user. With a signed-in user the same code is answered as 403."}}, {"@type": "Question", "name": "Why does an insert work in the SQL editor but fail from my app?", "acceptedAnswer": {"@type": "Answer", "text": "The SQL editor runs as postgres, which skips row-level security. Your app runs as anon or authenticated, where the policies apply."}}]}</script>
+<script defer src="/kw.js"></script><script type="application/ld+json" data-ld="faq">{"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "What does permission denied for table mean in Supabase?", "acceptedAnswer": {"@type": "Answer", "text": "The role your app uses has no GRANT on that table, so no policy was checked. Turn row-level security on, grant the role what it needs, then add policies. The code is 42501, the same as for a policy that says no."}}, {"@type": "Question", "name": "Why is auth.uid() null in Supabase?", "acceptedAnswer": {"@type": "Answer", "text": "The request reached the database without a signed-in user: the write ran before sign-in finished, server code or an Edge Function made a client without the user token, you are in the SQL editor, or a self-signed token has no sub claim."}}, {"@type": "Question", "name": "What does 401 with code 42501 mean in Supabase?", "acceptedAnswer": {"@type": "Answer", "text": "Row-level security or a grant refused the request and it had no signed-in user. With a signed-in user the same code is answered as 403."}}, {"@type": "Question", "name": "Why does an insert work in the SQL editor but fail from my app?", "acceptedAnswer": {"@type": "Answer", "text": "The SQL editor runs as postgres, which skips row-level security. Your app runs as anon or authenticated, where the policies apply."}}]}</script>
 <link rel="stylesheet" href="/assets/kwbar.css" id="kwbar-css"><link rel="stylesheet" href="/assets/phone.css" id="phone-css"></head>
 <body><div class="kwbar" role="region" aria-label="Current offers"><a class="kwbar-lead" href="/aeo/#diagnosis" data-track="offerbar_click" data-track-meta="rescue-19">$19 written diagnosis, credited &middot; $80 app bug fix &middot; $95 store rejection fix &middot; in writing, by Nick</a><a href="/aeo/#request" data-track="offerbar_click" data-track-meta="rescue-free-check">Free check first</a></div>
 <header class="nav"><nav class="wrap" aria-label="Main"><a class="logo" href="/"><svg viewBox="0 0 1024 1024" aria-hidden="true"><defs><radialGradient id="kwbg" cx="35%" cy="28%" r="78%"><stop offset="0%" stop-color="#142437"/><stop offset="55%" stop-color="#0B121D"/><stop offset="100%" stop-color="#070B12"/></radialGradient><linearGradient id="kwac" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#5EEAD4"/><stop offset="52%" stop-color="#2DD4BF"/><stop offset="100%" stop-color="#0EA5E9"/></linearGradient><linearGradient id="kwst" x1="0%" y1="0%" x2="0%" y2="100%"><stop offset="0%" stop-color="#FFFFFF"/><stop offset="100%" stop-color="#DCE7F3"/></linearGradient></defs><rect width="1024" height="1024" rx="120" fill="url(#kwbg)"/><polygon points="296,248 408,248 408,776 296,776" fill="url(#kwst)"/><polygon points="654,248 776,248 570,504 448,504" fill="url(#kwac)"/><polygon points="448,520 570,520 776,776 654,776" fill="url(#kwst)"/></svg>Kelvarion<span>Works</span></a><input type="checkbox" id="nvt" class="nvt" aria-label="Open menu"><span class="burger" aria-hidden="true"><span></span></span><div class="navlinks"><a href="/trades/">Trades &amp; Contractors</a><a href="/extensions/">Extensions</a><a href="/landlords/">Landlords</a><a href="/studio/">Web Studio</a><a href="/aeo/">Fix It</a><a href="/assets/">Game Assets</a><a href="/about/">About</a></div></nav></header>
 <main class="article" style="overflow-wrap:anywhere">
 <h1>Supabase 42501 row-level security: is auth.uid() null?</h1>
-<p class="lede">Before you change a policy, find out who the database thinks is writing. One small function answers that.</p>
+<p class="lede">Before you change a policy, read the exact message. Error 42501 has two common causes: a missing grant, or a policy that says no.</p>
 <p class="cta"><a class="btn" href="/aeo/#request" data-track="aeo_request_click" data-track-meta="guide-rls-42501">Send me the error (free)</a></p>
 <p class="note">Want the cause and the change to make today? <a href="https://buy.stripe.com/dRm14nfTF9pI8R47ws0sU09" rel="noopener" data-track="stripe_click" data-track-meta="guide-rls-42501-19">$19 written diagnosis, same day</a>, credited toward the fix. Send the error first, so we have it when you pay. I answer in writing, by email. &ndash; Nick, Kelvarion Works</p>
-<p class="note">Published December 28, 2026</p>
-<h2>Read the status code first</h2>
+<p class="note">Published December 28, 2026. Updated January 1, 2027.</p>
+<h2 id="missing-grant" style="scroll-margin-top:84px">&ldquo;permission denied for table&rdquo;: a missing grant</h2>
+<p>If the message is <code>permission denied for table your_table</code>, no policy was checked. The role your app uses has no <code>GRANT</code> on that table, so changing a policy will not help.</p>
+<p>New tables run into this more now. Supabase announced that tables created in <code>public</code> would stop being open to its API by default: from May 30, 2026 in new projects, and from October 30, 2026 in existing ones. Tables you already had keep their grants.</p>
+<p>Turn row-level security on, then grant only what your app needs. For signed-in users:</p>
+<pre style="overflow:auto"><code>alter table public.your_table enable row level security;
+
+grant select, insert, update, delete
+  on table public.your_table to authenticated;</code></pre>
+<ul>
+<li><strong>Then add your policies.</strong> With the grant and no policy, a select comes back empty and an insert fails with the row-level security message below.</li>
+<li><strong>Read the hint before you run it.</strong> Supabase&rsquo;s error names the grant that is missing. If it says <code>TO anon</code> and your users should be signed in, the request had no user token. Go to <a href="#uid-null">Why auth.uid() is null</a> and do not open the table to <code>anon</code>.</li>
+<li><strong><code>permission denied for sequence</code></strong> can come next if the table has a <code>serial</code> ID. Run <code>grant usage, select on sequence public.your_table_id_seq to authenticated;</code>. In our test an identity column did not need it.</li>
+<li><strong>Do not turn row-level security off.</strong> With this grant and no row-level security, every signed-in user can read and change every row.</li>
+</ul>
+<h2>&ldquo;violates row-level security policy&rdquo;: read the status code</h2>
 <p>The full text is <code>new row violates row-level security policy for table "your_table"</code>, with code 42501. Supabase's REST layer (PostgREST) answers 42501 with <strong>401</strong> when the request had no signed-in user and <strong>403</strong> when it had one. A 401 sends you to the sign-in token. A 403 sends you to the row or the policy.</p>
 <h2>Ask the database who it thinks you are</h2>
 <p>In a test project, add this small function:</p>
@@ -43,7 +57,7 @@ console.log(data, error);</code></pre>
 <li><code>{"uid": "&hellip;", "role": "authenticated"}</code>: sign-in is fine. Look at the row and the policy.</li>
 </ul>
 <p>Remove it afterwards with <code>drop function public.whoami();</code>.</p>
-<h2>Why auth.uid() is null</h2>
+<h2 id="uid-null" style="scroll-margin-top:84px">Why auth.uid() is null</h2>
 <ol>
 <li><strong>The write runs before sign-in has finished.</strong> Wait for the session, and do not start writes from a screen that renders before it is restored.</li>
 <li><strong>Server code made its own client without the user's cookies.</strong> In Next.js use the server client from <code>@supabase/ssr</code>, which reads them. Keep its token refresh in <code>proxy.ts</code> (<code>middleware.ts</code> before Next.js 16).</li>
@@ -66,13 +80,15 @@ rollback;</code></pre>
 <li>The row has no <code>user_id</code>. Give the column a default: <code>alter table public.notes alter column user_id set default auth.uid();</code></li>
 <li>The row carries another user's ID.</li>
 <li>There is no policy for this command, or <code>.insert().select()</code> or an upsert needs a second one. Those cases are in <a href="/guides/fix-lovable-supabase-rls-403-auth-loop/">the Lovable and Bolt RLS guide</a>.</li>
-<li>The message says <code>permission denied for table</code>: that is a missing grant, not a policy. It has the same code, 42501.</li>
+<li>The message says <code>permission denied for table</code>: that is <a href="#missing-grant">a missing grant</a>, not a policy.</li>
 </ul>
 <p>Do not make the error go away with the service role key in the browser, or with a policy that lets <code>auth.uid() is null</code> through. The first skips every policy; the second opens rows to requests with no user at all.</p>
 <p><a href="/tools/supabase-rls-checker/" data-track="tool_click" data-track-meta="guide-rls-42501:checker">Paste your table and policies into our free checker</a>. It runs in your browser, reads only the SQL you paste, and cannot see your database.</p>
-<p class="note">We ran the function, the cases behind each result and the rolled-back insert on PostgreSQL with a stand-in for Supabase's <code>auth</code> schema. We did not run the Next.js or Edge Function setups. Sources, read December 28, 2026: <a href="https://docs.postgrest.org/en/stable/references/errors.html">PostgREST error codes</a>, Supabase on <a href="https://supabase.com/docs/guides/database/postgres/row-level-security">row-level security</a>, <a href="https://supabase.com/docs/guides/auth/server-side/creating-a-client">server-side clients</a> and <a href="https://supabase.com/docs/guides/functions/auth">securing Edge Functions</a>.</p>
+<p class="note">We ran the grants, the function, the cases behind each result and the rolled-back insert on PostgreSQL with a stand-in for Supabase's <code>auth</code> schema. We did not run the Next.js or Edge Function setups. Sources, read December 28, 2026 and January 1, 2027: Supabase on <a href="https://supabase.com/docs/guides/api/securing-your-api">API grants</a> and <a href="https://github.com/orgs/supabase/discussions/45329">the change to new tables</a>, <a href="https://docs.postgrest.org/en/stable/references/errors.html">PostgREST error codes</a>, Supabase on <a href="https://supabase.com/docs/guides/database/postgres/row-level-security">row-level security</a>, <a href="https://supabase.com/docs/guides/auth/server-side/creating-a-client">server-side clients</a> and <a href="https://supabase.com/docs/guides/functions/auth">securing Edge Functions</a>.</p>
 <section id="faq">
 <h2>Questions people ask</h2>
+<h3>What does permission denied for table mean in Supabase?</h3>
+<p>The role your app uses has no GRANT on that table, so no policy was checked. Turn row-level security on, grant the role what it needs, then add policies. The code is 42501, the same as for a policy that says no.</p>
 <h3>Why is auth.uid() null in Supabase?</h3>
 <p>The request reached the database without a signed-in user: the write ran before sign-in finished, server code or an Edge Function made a client without the user token, you are in the SQL editor, or a self-signed token has no sub claim.</p>
 <h3>What does 401 with code 42501 mean in Supabase?</h3>
