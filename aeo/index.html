@@ -264,14 +264,16 @@ footer a{color:#fff}
   <div class="card" id="audit">
     <div class="price">$149 <small>24 to 48 hours, zero calls</small></div>
     <h3>Cross-Model Pre-Launch Audit</h3>
-    <p>An independent check of an app before you launch it, run across more than one model. You get one fix report, with the evidence linked to each finding.</p>
+    <p>A written check of your AI-built app before your first testers arrive, run across more than one model. You get one report, with the evidence and the exact change for each finding. <strong>You pay after you have the report.</strong></p>
     <ul>
-      <li>Code, Supabase row level security, sign-in and Stripe webhook handling</li>
-      <li>The live pages rendered on desktop and on a phone, checked for layout and usability faults</li>
-      <li>Attempts to break it, and a check against common store rejection reasons</li>
+      <li>The Supabase tables and storage policies you point at, tried as two users, and missing grants</li>
+      <li>Secret keys in the code your app sends to the browser, sign-in, and the Stripe webhook signature</li>
+      <li>The live pages on desktop and on a phone, and common store rejection reasons</li>
     </ul>
-    <p class="note">No audit finds everything, and this is not a security certification. We test your own app only, with your permission. Never send passwords or live keys. The invoice comes after the report; the audit does not include making the fixes.</p>
-    <div class="buy"><a class="btn" href="#request" data-track="aeo_offer_click" data-track-meta="Pre-Launch Audit ($149)">Ask for the $149 audit</a></div>
+    <p class="note"><strong>Free first:</strong> send the SQL for one table from a test or staging project. Within 24 hours you get what two test users could read and change, and the exact SQL we would change.</p>
+    <p class="note">Test or staging only. Never send production passwords, secret keys or real people&rsquo;s data. This is not a penetration test or a certification. Fixes are quoted separately.</p>
+    <div class="buy"><a class="btn" href="#request" data-track="aeo_offer_click" data-track-meta="Pre-Launch Audit ($149)">Free one-table check first</a></div>
+    <div class="pay"><a href="/aeo/pre-launch-audit/" data-track="audit_page_click" data-track-meta="aeo-card">See what the $149 audit covers, with a sample</a></div>
   </div>
   <div class="card" id="httpsfix">
     <div class="price">$49 <small>one problem, 2 days, zero calls</small></div>

@@ -5,6 +5,7 @@
 ## Paid fixes and triage
 
 - [Fixed-price async fixes](https://kelvarionworks.com/aeo/): free written check first. $19 written diagnosis, $80 one bug, $95 one store rejection reason, $149 several reasons, $165 up to three bugs, or a fixed quote. We work on a copy and never take passwords or keys. We cannot run iOS: Apple rejections get the change, the reviewer note and the steps to confirm it.
+- [Pre-launch audit for AI-built apps](https://kelvarionworks.com/aeo/pre-launch-audit/): one table checked free within 24 hours, then $149 for the written report, paid after you have it. Test or staging projects only. Not a penetration test or a certification.
 - [Lovable, Bolt and Cursor bug triage](https://kelvarionworks.com/aeo/lovable-bug-triage/): symptom checklists for Supabase 403, sign-in loops, Stripe webhooks and build failures; nothing is uploaded.
 - [App Store and Google Play rejection triage](https://kelvarionworks.com/aeo/store-rejection-triage/): checklists for Apple 2.1, 4.2, 4.3 and 5.1.1(v), and Google Play testers, Data Safety, misleading claims and 16 KB pages.
 - [Android tester swap and Play rejection help](https://kelvarionworks.com/android-testers/): free 12-tester swap for Android developers; rejection help from $19.
